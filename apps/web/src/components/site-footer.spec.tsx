@@ -20,7 +20,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// `connection()` needs a request; the spec renders without one.
+// `connection()` needs a request; the spec renders without one. Both the
+// privacy link (T-1969) and the feedback link (T-1965) ask for it before
+// their variables are read.
 vi.mock('next/server', async (original) => ({
   ...(await original<typeof NextServer>()),
   connection: async () => undefined,
@@ -48,7 +50,8 @@ const tag = (html: string, testId: string): string =>
 beforeEach(() => {
   pathname = '/en/scores';
   holds = new Map();
-  // No privacy notice configured unless a test says so (T-1969, D-465).
+  // No privacy notice (T-1969, D-465) and no feedback link (T-1965, D-466)
+  // configured unless a test says so.
   vi.stubEnv('PRIVACY_CONTROLLER_NAME', '');
   vi.stubEnv('SITE_CONTACT_EMAIL', '');
 });
@@ -155,14 +158,36 @@ describe('the site footer', () => {
       pathname = `/${locale}/scores`;
       const html = await draw(locale);
       const strip = html.slice(html.indexOf('data-testid="footer-legal"'));
-      expect(ids(strip, 'footer'), locale).toEqual(['legal', 'rules', 'privacy', 'data']);
+      // The mailbox is the one "Send feedback" writes to (D-466), so its link
+      // ends the strip whenever the notice can be shown.
+      expect(ids(strip, 'footer'), locale).toEqual([
+        'legal',
+        'rules',
+        'privacy',
+        'data',
+        'feedback',
+      ]);
       expect(tag(strip, 'footer-privacy'), locale).toContain(`href="/${locale}/privacy"`);
       expect(tag(strip, 'footer-privacy'), locale).toContain('class="footer-link underline"');
       expect(strip.slice(0, strip.indexOf('</ul>')), locale).toContain(words);
       // The footer names nobody: who the notice names is the page's to say.
       expect(html, locale).not.toContain('Test Controller');
-      expect(html, locale).not.toContain('privacy@example.test');
     }
+  });
+
+  it('ends the strip on "Send feedback", an e-mail naming this page, only with an address (T-1965)', async () => {
+    expect(await draw('en')).not.toContain('footer-feedback');
+    vi.stubEnv('SITE_CONTACT_EMAIL', 'feedback@example.test');
+    const html = await draw('en');
+    const strip = html.slice(html.indexOf('data-testid="footer-legal"'));
+    expect(ids(strip, 'footer')).toEqual(['legal', 'rules', 'data', 'feedback']);
+    const subject = encodeURIComponent('Feedback on Stadiomind, from /en/scores');
+    expect(tag(strip, 'footer-feedback')).toBe(
+      `<a href="mailto:feedback@example.test?subject=${subject}" class="footer-link underline" data-testid="footer-feedback">`,
+    );
+    expect(strip).toContain('>Send feedback</a>');
+    pathname = '/fa/scores';
+    expect(await draw('fa')).toContain('>ارسال بازخورد</a>');
   });
 
   it('offers this page in each language, with test ids of its own', async () => {
