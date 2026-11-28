@@ -49,7 +49,12 @@
 //     do rm "$f"` is `rm docs/*.md`); one filled by what the guard cannot place (a command's output
 //     `$(...)`, a `while read` loop, PowerShell's `foreach` and `$_`, "$@") makes it a fed remover,
 //     judged also by the paths in that command and the input the line reads, as is a PowerShell
-//     remover with no path of its own (`Remove-Item (Get-ChildItem x)`) (T-1980).
+//     remover with no path of its own (`Remove-Item (Get-ChildItem x)`) (T-1980). A shell's
+//     positional parameters (`$1`, `${2}`, `$@`, `$*`; `$N` stands for word N and every later one,
+//     for `shift`) are the words after its `-c` script or `-s` (`bash -c 'rm "$@"' _ docs/*.md`),
+//     or a `set --` line's, and, when xargs runs the shell, also the line's input (`xargs sh -c 'rm
+//     "$@"' _`; with `-I {}`, {} is `./$1`); where nothing binds them, and for bash's `$_`, they are
+//     a fed source. find -exec already puts each start before `{}`.
 //   - The maintainer's own files, by name and in every spelling (~, $HOME, %USERPROFILE%,
 //     C:\Users\..., where they really land): everything under ~/.claude/ (CLAUDE.md,
 //     settings*.json, projects/<key>/memory/, commands, transcripts), ~/.claude.json, any
@@ -934,7 +939,19 @@ const WRAPPERS = {
   doas: (args) => skipOptions(args, ['-u', '-C']),
   xargs(args) {
     // xargs adds arguments this file never sees: `echo push | xargs git` is a push.
-    const rest = skipOptions(args, ['-n', '-I', '-P', '-d', '-L', '-s', '-a', '-E']);
+    let rest = skipOptions(args, ['-n', '-I', '-P', '-d', '-L', '-s', '-a', '-E']);
+    // `-I {}`: each input line takes the place of {} (T-1980), so {} is the shell's `$1`, fed by
+    // xargs, and still a path in the current folder as before (`./$1`: nothing newly allowed).
+    let replace = null;
+    for (let k = 0; k < args.length - rest.length; k++) {
+      const a = args[k];
+      if (a === '-I') replace = args[++k] ?? null;
+      else if (/^-I./.test(a)) replace = a.slice(2);
+      else if (a === '-i' || a === '--replace') replace = '{}';
+      else if (/^(-i|--replace=)./.test(a)) replace = a.slice(a.startsWith('-i') ? 2 : 10);
+      else if (['-n', '-P', '-d', '-L', '-s', '-a', '-E'].includes(a)) k++;
+    }
+    if (replace) rest = rest.map((x) => x.split(replace).join('./$1'));
     const program = baseName(rest[0] ?? '');
     if (SENSITIVE.has(program)) deny(`runs ${program} through xargs, which hands it arguments the guard cannot see`);
     if (rest.some((a) => FINDING_DOOR.test(a.replace(/\\/g, '/')))) deny('runs finding.mjs through xargs, which hands it arguments the guard cannot see');
@@ -1026,8 +1043,37 @@ function substitutionPaths(texts, ps, depth = 0) {
  * (T-1951, T-1980). A list read from a file (`cat list | xargs rm`) is judged by the file's folder only.
  */
 function checkFedRemove(c, ctx, more = []) {
-  const words = [...pathWords((c.line ?? []).filter((o) => o !== c)), ...pathWords([c], true), ...more];
+  const words = [...linePaths(c), ...more];
   checkRemove('rm', ['-r', ...(words.length > 0 ? words : ['.'])], ctx);
+}
+
+/** The paths written on a command's line outside it, and the input it reads: what a pipe, xargs or a loop can hand it. */
+const linePaths = (c) => [...pathWords((c.line ?? []).filter((o) => o !== c)), ...pathWords([c], true)];
+
+/**
+ * The key under which a shell's positional parameters are bound (T-1980): `$0`, `$1`.., `$@`,
+ * `$*`. A `-c` script's are the words after it (`bash -c 'rm "$@"' _ docs/*.md`), and, when xargs
+ * runs the shell, also the line's input (`fed`, with the paths of the outer line); `set -- a b`
+ * binds them on its line. Where nothing binds them (the top of a line, a function's body) they
+ * are a fed source: judged by the paths on the line.
+ */
+const ARGS = ' args';
+
+/** A context whose shell's positional parameters are `words` (`[$0, $1, ...]`), and fed by the line of `c` when `fed`. */
+function withArgs(ctx, words, c, fed) {
+  const binds = [...(words.length > 0 ? [{ words, subs: c.subs }] : []), ...(fed ? [{ fed: true, paths: linePaths(c) }] : [])];
+  return { ...ctx, loops: new Map(ctx.loops ?? []).set(ARGS, binds) };
+}
+
+/** `$N` may be any later word once `shift` has run, so it stands for words N and after; `$0` for the first. */
+function positionalBinds(name, ctx) {
+  const list = ctx.loops?.get(ARGS);
+  if (list === undefined) return [{ fed: true }];
+  return list.flatMap((b) => {
+    if (b.fed) return [b];
+    const words = name === '0' ? b.words.slice(0, 1) : b.words.slice(/^\d+$/.test(name) ? Math.max(Number(name), 1) : 1);
+    return words.length > 0 ? [{ words, subs: b.subs }] : [];
+  });
 }
 
 /**
@@ -1055,19 +1101,35 @@ function bindLoops(cmds, ps, loops, every = false) {
         else if (/^[A-Za-z_]\w*$/.test(w[i])) bind(w[i], { fed: true });
       }
       if (w[0] !== 'read') bind('MAPFILE', { fed: true });
+    } else if (w[0] === 'set' && w.length > 1) {
+      // `set -- a b` (or `set a b`): the positional parameters; `set -e`, `set -o x` leave them.
+      const at = w.indexOf('--');
+      const words = at >= 0 ? w.slice(at + 1) : /^[-+]/.test(w[1]) ? null : w.slice(1);
+      if (words !== null) loops.set(ARGS, [{ words: ['$0', ...words], subs: cmd.subs }]);
     }
   }
   return loops;
 }
 
-/** `$f`, `${f}`, `${f%.md}` (and in PowerShell `$f.FullName`): a variable put into a word. */
-const VAR_REF = /\$\{([A-Za-z_]\w*)[^}]*\}|\$([A-Za-z_]\w*)/g;
+/**
+ * `$f`, `${f}`, `${f%.md}` (and in PowerShell `$f.FullName`): a variable put into a word. In bash
+ * also the positional and special parameters `$1`, `${2}`, `$@`, `$*`, `$0` (T-1980).
+ */
+const VAR_REF = /\$\{([A-Za-z_]\w*|[@*]|\d+)[^}]*\}|\$([A-Za-z_]\w*|[@*\d])/g;
 
-/** The first variable in a word that a loop fills: where it stands and what fills it. */
+/**
+ * The first variable in a word that a loop fills: where it stands and what fills it. A bash
+ * positional parameter is always filled (positionalBinds), and so is `$_`, the previous command's
+ * last word (judged as fed); PowerShell's `$_` and `$PSItem` are the pipeline's.
+ */
 function boundRef(word, ctx) {
   for (const m of word.matchAll(VAR_REF)) {
     const name = ctx.ps ? (m[1] ?? m[2]).toLowerCase() : (m[1] ?? m[2]);
-    const binds = ctx.ps && (name === '_' || name === 'psitem') ? [{ fed: true }] : ctx.loops?.get(name);
+    let binds;
+    if (/^([@*]|\d+)$/.test(name)) binds = ctx.ps ? undefined : positionalBinds(name, ctx);
+    else if (ctx.ps && (name === '_' || name === 'psitem')) binds = [{ fed: true }];
+    else if (!ctx.ps && name === '_') binds = ctx.loops?.get('_') ?? [{ fed: true }];
+    else binds = ctx.loops?.get(name);
     if (binds) return { at: m.index, text: m[0], binds };
   }
   return null;
@@ -1085,12 +1147,12 @@ function filledForms(t, c, ctx) {
   const out = [];
   const fed = new Set();
   let budget = 256;
-  const feed = (subs) => {
-    const key = subs.join('\0');
+  const feed = (subs, paths = []) => {
+    const key = `${subs.join('\0')}\u0001${paths.join('\0')}`;
     if (fed.has(key)) return;
     fed.add(key);
     try {
-      checkFedRemove(c, ctx, substitutionPaths(subs, ctx.ps));
+      checkFedRemove(c, ctx, [...substitutionPaths(subs, ctx.ps), ...paths]);
     } catch (error) {
       if (error instanceof Deny) deny(`${error.message}; ${t} is filled by a loop or a command's output the guard cannot place, so it is judged by the paths on its line, as rm -r of each (the current folder when none is): name the files outright, or cd into the scratchpad first`);
       throw error;
@@ -1101,7 +1163,7 @@ function filledForms(t, c, ctx) {
     const ref = depth < 8 ? boundRef(word, ctx) : null;
     if (ref) {
       for (const bind of ref.binds) {
-        if (bind.fed) feed([]);
+        if (bind.fed) feed([], bind.paths);
         else for (const w of bind.words) fill(`${word.slice(0, ref.at)}${w}${word.slice(ref.at + ref.text.length)}`, bind.subs, true, depth + 1);
       }
       return undefined;
@@ -1258,7 +1320,7 @@ function checkSimple(allWords, cmd, ctx) {
   }
   if (name === 'psql') return checkPsql(args, c, ctx);
   if (DB_WRITERS.has(name)) deny(`changes a database (${name})`);
-  if (SHELLS.has(name)) return checkShell(args, c, ctx);
+  if (SHELLS.has(name)) return checkShell(args, c, ctx, viaXargs);
   if (name === 'eval' || name === 'invoke-expression' || name === 'iex') return checkText(args.join(' '), ctx.ps, ctx);
   if (name === 'alias' || name === 'set-alias' || name === 'sal' || name === 'new-alias') {
     for (const a of args) checkText(a.includes('=') ? a.slice(a.indexOf('=') + 1) : a, ctx.ps, ctx);
@@ -1654,7 +1716,12 @@ function checkPsql(args, c, ctx) {
   if (m) deny(`runs psql in a command that names "${m[0].trim()}", so it may write (SQL goes through data-audit/run.sh, whose session is read-only)`);
 }
 
-function checkShell(args, c, ctx) {
+/**
+ * A shell's own script: `-c '<script>' <$0> <$1>...`, a heredoc or `<<<` (with `-s`, the words
+ * after the options are `$1`...). Its positional parameters are those words, and the line's input
+ * as well when xargs runs it (`fed`; T-1980).
+ */
+function checkShell(args, c, ctx, fed = false) {
   let i = 0;
   let fromStdin = false;
   for (; i < args.length; i++) {
@@ -1663,14 +1730,15 @@ function checkShell(args, c, ctx) {
       i++;
       break;
     }
-    if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(a)) return checkText(args[i + 1] ?? '', false, ctx);
+    if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(a)) return checkText(args[i + 1] ?? '', false, withArgs(ctx, args.slice(i + 2), c, fed));
     if (/^-[a-zA-Z]*s[a-zA-Z]*$/.test(a)) fromStdin = true;
     if (a === '-o' || a === '-O' || a === '--rcfile' || a === '--init-file') i++;
     else if (!a.startsWith('-') && !a.startsWith('+')) break;
   }
   if (!fromStdin && args[i] !== undefined) return checkScriptFile(args[i]);
-  for (const body of c.heredocs) checkText(body, false, ctx);
-  for (const r of c.redirects) if (r.op === '<<<') checkText(r.target, false, ctx);
+  const script = withArgs(ctx, ['$0', ...args.slice(i)], c, fed);
+  for (const body of c.heredocs) checkText(body, false, script);
+  for (const r of c.redirects) if (r.op === '<<<') checkText(r.target, false, script);
   if (c.pipedIn || c.redirects.some((r) => r.op === '<')) rawScan(ctx.full, 'feeds a shell a script');
 }
 
