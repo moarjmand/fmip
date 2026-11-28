@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { siteContactEmail } from './feedback';
 import { PRIVACY_NOTICE, PRIVACY_PATH, privacyController } from './privacy-notice';
 
 /**
@@ -73,8 +74,17 @@ describe('who the notice names', () => {
       { ...env, SITE_CONTACT_EMAIL: 'a@example.com?cc=b@example.com' },
     ],
     ['a top-level name that is not letters', { ...env, SITE_CONTACT_EMAIL: 'a@example.c0m' }],
+    // The feedback link's validator (D-466) is the notice's too: what it
+    // refuses, the notice does not name (rev-2026-11-27-15).
+    ['a second recipient after a comma', { ...env, SITE_CONTACT_EMAIL: 'a,b@example.test' }],
+    ['a semicolon in the local part', { ...env, SITE_CONTACT_EMAIL: 'a;b@example.test' }],
+    ['an encoded separator', { ...env, SITE_CONTACT_EMAIL: 'a%2Cb@example.test' }],
   ])('is nobody with %s: the page says it is being prepared', (_, given) => {
     expect(privacyController(given)).toBeNull();
+  });
+
+  it('names the mailbox the feedback link writes to, read by the same validator', () => {
+    expect(privacyController(env)?.email).toBe(siteContactEmail(env));
   });
 
   it('is at /privacy under each locale', () => {
@@ -132,17 +142,22 @@ describe('nothing personal in the repository (D-465)', () => {
     expect(en['privacy.who.ico']).toContain('{ico}');
   });
 
-  it('leaves the four variables empty in .env.example, for the server’s .env to fill', () => {
+  it('leaves the four variables empty in .env.example, once each, for the server’s .env to fill', () => {
     const example = readFileSync(join(ROOT, '.env.example'), 'utf8');
     for (const name of VARIABLES) {
       expect(example, name).toMatch(new RegExp(`^${name}=$`, 'm'));
+      // SITE_CONTACT_EMAIL is shared with the feedback link (D-466): one line.
+      expect(example.match(new RegExp(`^${name}=`, 'gm')), name).toHaveLength(1);
     }
   });
 
-  it('passes them to the web container with no value of its own', () => {
-    const compose = readFileSync(join(ROOT, 'deploy', 'docker-compose.prod.yml'), 'utf8');
-    for (const name of VARIABLES) {
-      expect(compose, name).toContain(`${name}: \${${name}:-}`);
+  it('passes them, once each, to the web container with no value of its own', () => {
+    for (const file of [join('deploy', 'docker-compose.prod.yml'), 'docker-compose.yml']) {
+      const compose = readFileSync(join(ROOT, file), 'utf8');
+      for (const name of VARIABLES) {
+        const line = `${name}: \${${name}:-}`;
+        expect(compose.split(line).length - 1, `${file} ${name}`).toBe(1);
+      }
     }
   });
 });

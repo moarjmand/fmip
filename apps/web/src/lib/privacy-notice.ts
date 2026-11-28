@@ -23,6 +23,8 @@
  * build's, which is none.
  */
 
+import { siteContactEmail } from '@/lib/feedback';
+
 /** The notice's path under each locale. */
 export const PRIVACY_PATH = '/privacy';
 
@@ -38,13 +40,6 @@ export interface PrivacyController {
   icoNumber: string | null;
 }
 
-/**
- * One address, nothing around it: no space, one `@`, a domain of letters,
- * digits and hyphens ending in a top-level name of letters -- so nothing
- * like `?cc=` can ride into the `mailto:` link.
- */
-const EMAIL = /^[^\s@<>"?&=]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
-
 /** A value, trimmed; empty or absent is null. */
 function value(env: Record<string, string | undefined>, name: string): string | null {
   const raw = env[name]?.trim();
@@ -55,14 +50,17 @@ function value(env: Record<string, string | undefined>, name: string): string | 
  * The controller and how to reach him, or null when the notice cannot be
  * shown: the name or the mailbox unset, or the mailbox not an address (a
  * typo is not a contact; the page then says the notice is being prepared,
- * which is what the maintainer sees and corrects).
+ * which is what the maintainer sees and corrects). The mailbox is the site's
+ * one contact address, read through the feedback link's own validator
+ * (`siteContactEmail`, D-466), so the notice never names an address that
+ * link would refuse, and no second rule of what an address is can drift.
  */
 export function privacyController(
   env: Record<string, string | undefined> = process.env,
 ): PrivacyController | null {
   const name = value(env, 'PRIVACY_CONTROLLER_NAME');
-  const email = value(env, 'SITE_CONTACT_EMAIL');
-  if (name === null || email === null || !EMAIL.test(email)) return null;
+  const email = siteContactEmail(env);
+  if (name === null || email === null) return null;
   return {
     name,
     email,
