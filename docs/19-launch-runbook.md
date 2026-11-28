@@ -146,9 +146,11 @@ systemctl list-timers --all 'fmip-*'       # 2 timers: backup within a day, dril
 journalctl -u fmip-backup.service -n 6     # ends "recorded: backup ok=true" and "OK fmip-<stamp>"
 ```
 
-**The last drill:** 2026-11-02 11:19 UTC, **passed** in 229 s, on the local dump
-`fmip-20261102T103116Z.dump`: 169 migrations, 185 tables, 28,174,236 rows. That day's scheduled
-drill at 04:43 had failed on row counts, the fault T-1712 fixed.
+**The last drill:** 2026-11-28 07:15 UTC, **passed** in 307 s, on the local dump
+`fmip-20261128T033901Z.dump`: 197 migrations, 212 tables, 32,121,159 rows (the record below).
+The one before: 2026-11-02 11:19 UTC, passed in 229 s, on `fmip-20261102T103116Z.dump` (169
+migrations, 185 tables, 28,174,236 rows); that day's scheduled drill at 04:43 had failed on row
+counts, the fault T-1712 fixed.
 
 **A drill by hand.** The restore goes into a throwaway container and never touches the live
 database. Run it in a match-free hour, away from the backup (03:30 to 03:50 UTC) and from a deploy.
@@ -174,9 +176,15 @@ tail -n 20 ~/drill.log                                       # repeat until DRIL
   (8.3 GB, with 38 GB free), and the drill frees it at the end (T-1735). The unit's `Nice=10` does
   not reach the container, so the restore competes with live Postgres as an equal.
 
-**Drill of 2026-11-27, COORDINATOR TO FILL IN:** started `__:__` UTC, ended `__:__` UTC (`___` s),
-dump `fmip-________T______Z.dump`, `___` migrations, `___` tables, `__________` rows, result
-`DRILL ______`, run with / without `--no-record`.
+**Drill of 2026-11-28** (planned for 2026-11-27, run the next morning in a match-free hour by a
+one-time task with the preconditions above): started `07:15:39` UTC, ended `07:20:46` UTC (`307` s),
+dump `fmip-20261128T033901Z.dump` (3 h old; checksum `ok`), `197` migrations (last
+`1765901888200_console-command-finding-kinds`), `212` tables, `32,121,159` rows,
+`forecast_probabilities_total_one` and `forecast_immutable` ok, result `DRILL PASSED`
+(`DRILL_EXIT=0`), run with `--no-record` (nothing written to `backup_run`). Before: no live match,
+none within 45 min, no rollout, 36 GB free. `check-setup.sh` PASS during and after; 36 GB free after,
+the throwaway container removed. Five minutes at 32.1 M rows: plan about 5 to 6 minutes of one
+vCPU and heavy disk writes for the next one.
 
 **Restoring for real** (data lost or wrong): `07-backups.md`, "Restoring for real". Restore
 beside live as `fmip_restore`, inspect, then swap. That is the maintainer's call, never an agent's.
