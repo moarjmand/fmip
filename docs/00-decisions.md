@@ -16389,6 +16389,8 @@ These are reported beside the verdict but are not gates:
 
 **Consequences.** The journeys' `registerAndVerify` expects the new landing. The profile's "Your first steps" stays where it was, reached from "You".
 
+**Amended 2026-11-28 (T-1976).** Point 2's "beside a pick waiting for the e-mail confirmation" reads: while any pick of the member waits for it, on the previewed match or on any other day's. A waiting pick is not a prediction and is never in the history (D-361), so `GET /me/predictions` also says `has_pending_pick`, a yes or no about the member's own picks still waiting (stored as waiting, match not kicked off), and nothing else of them; an answer without it hides the card, as an unread history does. A pick that expired at kick-off unconfirmed, or was taken back, waits no longer, and the card may show again. The rest of this decision stands.
+
 ## D-468 — A search's story filed to none of ours is listed only with football evidence beyond one passing word
 
 **Date.** 2026-11-28. **Status.** Accepted (the engineering session, within the brief of T-1978; on read, nothing stored changes). **Task:** T-1978. **Amends:** D-429 (one more step in `notFootballOf`). **Follows:** D-215, D-290, D-321, D-449, rule 3.
