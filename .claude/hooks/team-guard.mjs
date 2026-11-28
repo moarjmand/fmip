@@ -44,7 +44,12 @@
 //     or .eslintcache, one by one) nor into the private ops repository outside the roots, no
 //     link or junction that touches the repository or the findings folder or whose target holds
 //     a root. A remover fed by xargs, a PowerShell pipeline or `find -exec` is judged by the
-//     paths written elsewhere on its line, as `rm -r` of each.
+//     paths written elsewhere on its line, as `rm -r` of each. A remover's or a move's operand
+//     that a `for` loop fills is judged with each of the loop's words put in (`for f in docs/*.md;
+//     do rm "$f"` is `rm docs/*.md`); one filled by what the guard cannot place (a command's output
+//     `$(...)`, a `while read` loop, PowerShell's `foreach` and `$_`, "$@") makes it a fed remover,
+//     judged also by the paths in that command and the input the line reads, as is a PowerShell
+//     remover with no path of its own (`Remove-Item (Get-ChildItem x)`) (T-1980).
 //   - The maintainer's own files, by name and in every spelling (~, $HOME, %USERPROFILE%,
 //     C:\Users\..., where they really land): everything under ~/.claude/ (CLAUDE.md,
 //     settings*.json, projects/<key>/memory/, commands, transcripts), ~/.claude.json, any
@@ -93,7 +98,9 @@
 //     one is placed in the current folder, as before T-1951); a program the guard does not know
 //     that writes through its own options (`curl -o apps/x`) is judged for the findings, another
 //     agent's memory and the maintainer's files only; a list of files read from a file
-//     (`cat list | xargs rm`) is judged by that file's folder only;
+//     (`cat list | xargs rm`) is judged by that file's folder only; a loop's variable is put in
+//     for removers and moves only (`sed -i`, `>` and cp's destination through one are judged as
+//     before), and a variable set by an assignment (`f=docs/a.md; rm "$f"`) is not expanded;
 //   - a command built from variables or aliases (`g=git; $g push`, `$g = 'git'; & $g push`), from
 //     an encoding (base64 piped to a shell), by dot-sourcing, by Invoke-Expression on a variable,
 //     or through an interpreter's own API (`spawn('git', ['push'])`, a string put together in
@@ -378,14 +385,27 @@ function realCase(canon) {
   const parts = canon.split('/');
   for (let keep = parts.length; keep >= 1; keep--) {
     const head = parts.slice(0, keep).join('/');
-    try {
-      const real = realpathSync.native(/^[a-zA-Z]:$/.test(head) || head === '' ? `${head}/` : head);
-      return canonPath([real.replace(/\\/g, '/').replace(/\/+$/, ''), ...parts.slice(keep)].join('/'), null) ?? canon;
-    } catch {
-      // not there (yet): its parent decides
-    }
+    const real = realOf(/^[a-zA-Z]:$/.test(head) || head === '' ? `${head}/` : head);
+    if (real !== null) return canonPath([real.replace(/\\/g, '/').replace(/\/+$/, ''), ...parts.slice(keep)].join('/'), null) ?? canon;
+    // not there (yet): its parent decides
   }
   return canon;
+}
+
+/**
+ * The file system's answer for one folder, asked once per call (T-1980: a loop's words, each
+ * judged in up to four spellings, share their folders), or null where nothing is there.
+ */
+const REAL = new Map();
+function realOf(p) {
+  if (!REAL.has(p)) {
+    try {
+      REAL.set(p, realpathSync.native(p));
+    } catch {
+      REAL.set(p, null);
+    }
+  }
+  return REAL.get(p);
 }
 const realPath = (canon) => realCase(canon).toLowerCase();
 
@@ -481,6 +501,12 @@ function otherMemory(p) {
   return within(S.memoryAny, p) && memoryOwner(`${p}/x`, S.memoryAny) !== S.agent;
 }
 
+/** A path that starts with a variable or a command's output the guard does not expand (`"$OUT"`, `$(ls)`, `"$@"`). */
+function unexpanded(raw) {
+  const t = String(raw ?? '').trim();
+  return /^[$%]/.test(t) && !/^\$\{?PWD\}?([\\/]|$)/i.test(t) && normPath(t, null, true) === null;
+}
+
 /**
  * A path the shell is about to change (a redirect, tee, Set-Content, cp's destination, mv, rm,
  * sed -i, tar -x). Closed: the .claude controls, another agent's memory, the findings files
@@ -511,8 +537,7 @@ function checkShellTarget(value, ctx, mode = 'write') {
     return;
   }
   // `> "$OUT"`: a variable the guard does not expand may well hold an absolute path.
-  const t = raw.trim();
-  const variable = /^[$%]/.test(t) && !/^\$\{?PWD\}?([\\/]|$)/i.test(t) && normPath(raw, null, true) === null;
+  const variable = unexpanded(raw);
   const unplaced = mode === 'maybe' || (variable && mode !== 'copy');
   const closeRepo = !unplaced;
   for (const p of places) {
@@ -557,7 +582,8 @@ function checkTempTarget(value, ctx, what) {
 // The lexer: a command line as simple commands (words with their quotes removed), the texts of
 // `$(...)` and backticks, heredoc bodies and redirect targets. Bash rules, or PowerShell's.
 
-const newCommand = () => ({ words: [], redirects: [], heredocs: [], pipedIn: false, cwdUnknown: false });
+/** `subs`: the texts of the command substitutions in its words and redirects, for a remover they fill (T-1980). */
+const newCommand = () => ({ words: [], redirects: [], heredocs: [], subs: [], pipedIn: false, cwdUnknown: false });
 
 /** `text[from]` is just past `$(`: the text up to its closing bracket, and the index after it. */
 function readBalanced(text, from, ps) {
@@ -631,11 +657,13 @@ function lex(text, ps) {
       } else if (c === '$' && text[j + 1] === '(') {
         const [inner, k] = readBalanced(text, j + 2, ps);
         subs.push(inner);
+        cur.subs.push(inner);
         add('$()');
         j = k - 1;
       } else if (!ps && c === '`') {
         const k = closeTick(j + 1);
-        subs.push(text.slice(j + 1, k));
+        cur.subs.push(text.slice(j + 1, k));
+        subs.push(cur.subs.at(-1));
         add('$()');
         j = k;
       } else add(c);
@@ -726,7 +754,8 @@ function lex(text, ps) {
       }
       if (ch === '`') {
         const k = closeTick(i + 1);
-        subs.push(text.slice(i + 1, k));
+        cur.subs.push(text.slice(i + 1, k));
+        subs.push(cur.subs.at(-1));
         add('$()');
         i = k + 1;
         continue;
@@ -809,6 +838,7 @@ function lex(text, ps) {
     if (ch === '$' && next === '(') {
       const [inner, j] = readBalanced(text, i + 2, ps);
       subs.push(inner);
+      cur.subs.push(inner);
       add('$()');
       i = j;
       continue;
@@ -945,9 +975,13 @@ function checkText(text, ps, ctx) {
   const { cmds, subs } = lex(String(text), ps);
   // A .NET call that writes, removes, moves or links (`(Get-Item x).Delete()`): every path on the line.
   const net = ps && (ctx.net === true || NET_CHANGE.test(String(text)));
-  const inner = { ...ctx, ps, depth, net };
+  // A loop's variable (T-1980): a command sees the loops opened before it; the substitutions,
+  // judged first, every binding the line makes of a name.
+  const inner = { ...ctx, ps, depth, net, loops: bindLoops(cmds, ps, new Map(ctx.loops ?? []), true) };
   for (const sub of subs) checkText(sub, ps, { ...inner });
+  inner.loops = new Map(ctx.loops ?? []);
   for (const cmd of cmds) {
+    bindLoops([cmd], ps, inner.loops);
     if (cmd.cwdUnknown) {
       inner.cwd = null;
       inner.pcwd = null;
@@ -962,18 +996,122 @@ function checkText(text, ps, ctx) {
 const PATH_WORD = /^(?!-)(?!.*:\/\/)(.*[\\/]|[a-zA-Z]:|~|\$(env:|home\b|pwd\b)|%\w+%|\.\.?$)/i;
 
 /**
- * A remover whose paths come from elsewhere: `ls E:/FMIP/ops/findings/*.jsonl | xargs rm`,
- * `Get-Item E:\FMIP\ops | Remove-Item -Recurse`, `echo E:/FMIP/ops | xargs rmdir`. Every path
- * written elsewhere on the line is a tree it may empty (the current folder when none is), judged
- * like `rm -r` (T-1951). A list read from a file (`cat list | xargs rm`) is judged by the file's folder only.
+ * The words of some commands that name paths (each command's name left out), and the input they
+ * read (`< list`, `<<< x`, a heredoc's body). `inputOnly`: the input alone.
  */
-function checkFedRemove(c, ctx) {
-  const words = (c.line ?? [])
-    .filter((o) => o !== c)
-    .flatMap((o) => (o.words.length === 1 ? o.words : o.words.slice(1)))
+function pathWords(cmds, inputOnly = false) {
+  return cmds
+    .flatMap((o) => [
+      ...(inputOnly ? [] : o.words.length === 1 ? o.words : o.words.slice(1)),
+      ...o.redirects.filter((r) => r.op === '<' || r.op === '<<<').flatMap((r) => r.target.split(/\s+/)),
+      ...o.heredocs.flatMap((body) => body.split(/\s+/)),
+    ])
     .map((x) => x.replace(/[,;]+$/, ''))
     .filter((x) => PATH_WORD.test(x));
+}
+
+/** The paths written in command substitutions' texts (`$(ls docs/)`), theirs nested in them included. */
+function substitutionPaths(texts, ps, depth = 0) {
+  return texts.flatMap((text) => {
+    const { cmds, subs } = lex(String(text), ps);
+    return [...pathWords(cmds), ...(depth < 4 ? substitutionPaths(subs, ps, depth + 1) : [])];
+  });
+}
+
+/**
+ * A remover whose paths come from elsewhere: `ls E:/FMIP/ops/findings/*.jsonl | xargs rm`,
+ * `Get-Item E:\FMIP\ops | Remove-Item -Recurse`, `echo E:/FMIP/ops | xargs rmdir`. Every path
+ * written elsewhere on the line, in the input it reads, and (`more`) in the command substitutions
+ * that fill it, is a tree it may empty (the current folder when none is), judged like `rm -r`
+ * (T-1951, T-1980). A list read from a file (`cat list | xargs rm`) is judged by the file's folder only.
+ */
+function checkFedRemove(c, ctx, more = []) {
+  const words = [...pathWords((c.line ?? []).filter((o) => o !== c)), ...pathWords([c], true), ...more];
   checkRemove('rm', ['-r', ...(words.length > 0 ? words : ['.'])], ctx);
+}
+
+/**
+ * The variables a loop fills, read before the line is judged (T-1980). `for f in docs/*.md` and
+ * `select f in ...` bind `f` to their words, with the texts of the command substitutions among
+ * them; `for f` with no `in` binds it to "$@". `read f`, `mapfile a` and PowerShell's
+ * `foreach ($f in ...)` bind theirs to the line's input (`fed`), as `$_` and `$PSItem` always are.
+ * A name maps to its bindings: the last one, or (`every`) all that the commands make, each judged.
+ */
+function bindLoops(cmds, ps, loops, every = false) {
+  const bind = (name, value) => loops.set(name, every ? [...(loops.get(name) ?? []), value] : [value]);
+  for (const cmd of cmds) {
+    let k = 0;
+    while (k < cmd.words.length && (KEYWORDS.has(cmd.words[k]) || (!ps && /^[A-Za-z_]\w*\+?=/.test(cmd.words[k])))) k++;
+    const w = cmd.words.slice(k);
+    if (ps) {
+      if (/^\$[A-Za-z_]\w*$/.test(w[0] ?? '') && /^in$/i.test(w[1] ?? '')) bind(w[0].slice(1).toLowerCase(), { fed: true });
+    } else if ((w[0] === 'for' || w[0] === 'select') && /^[A-Za-z_]\w*$/.test(w[1] ?? '')) {
+      bind(w[1], w[2] === 'in' ? { words: w.slice(3), subs: cmd.subs } : { words: ['$@'], subs: [] });
+    } else if (w[0] === 'read' || w[0] === 'mapfile' || w[0] === 'readarray') {
+      // An option's value is no name: read's -d -i -n -N -p -t -u, mapfile's -d -n -O -s -u -C -c.
+      const valued = w[0] === 'read' ? /^-[a-zA-Z]*[dinNptu]$/ : /^-[a-zA-Z]*[dnOsuCc]$/;
+      for (let i = 1; i < w.length; i++) {
+        if (valued.test(w[i])) i++;
+        else if (/^[A-Za-z_]\w*$/.test(w[i])) bind(w[i], { fed: true });
+      }
+      if (w[0] !== 'read') bind('MAPFILE', { fed: true });
+    }
+  }
+  return loops;
+}
+
+/** `$f`, `${f}`, `${f%.md}` (and in PowerShell `$f.FullName`): a variable put into a word. */
+const VAR_REF = /\$\{([A-Za-z_]\w*)[^}]*\}|\$([A-Za-z_]\w*)/g;
+
+/** The first variable in a word that a loop fills: where it stands and what fills it. */
+function boundRef(word, ctx) {
+  for (const m of word.matchAll(VAR_REF)) {
+    const name = ctx.ps ? (m[1] ?? m[2]).toLowerCase() : (m[1] ?? m[2]);
+    const binds = ctx.ps && (name === '_' || name === 'psitem') ? [{ fed: true }] : ctx.loops?.get(name);
+    if (binds) return { at: m.index, text: m[0], binds };
+  }
+  return null;
+}
+
+/**
+ * What the shell puts in a remover's or a move's operand from a loop or a command's output (T-1980). Each
+ * word of a `for` loop is put in for its variable (`for f in docs/*.md; do rm "$f"` removes
+ * docs/*.md): those spellings are returned, to be judged as the operand itself is. What the
+ * guard cannot place, a command's output (`rm $(ls)`, a `$(...)` among a loop's words), a loop
+ * word that is a variable ("$@"), a `while read` or PowerShell loop's variable, makes the remover
+ * a fed one (checkFedRemove), judged by the paths in those commands and elsewhere on its line.
+ */
+function filledForms(t, c, ctx) {
+  const out = [];
+  const fed = new Set();
+  let budget = 256;
+  const feed = (subs) => {
+    const key = subs.join('\0');
+    if (fed.has(key)) return;
+    fed.add(key);
+    try {
+      checkFedRemove(c, ctx, substitutionPaths(subs, ctx.ps));
+    } catch (error) {
+      if (error instanceof Deny) deny(`${error.message}; ${t} is filled by a loop or a command's output the guard cannot place, so it is judged by the paths on its line, as rm -r of each (the current folder when none is): name the files outright, or cd into the scratchpad first`);
+      throw error;
+    }
+  };
+  const fill = (word, subs, derived, depth) => {
+    if (--budget < 0) deny(`fills a remover's operand (${t}) from more loop words than the guard reads`);
+    const ref = depth < 8 ? boundRef(word, ctx) : null;
+    if (ref) {
+      for (const bind of ref.binds) {
+        if (bind.fed) feed([]);
+        else for (const w of bind.words) fill(`${word.slice(0, ref.at)}${w}${word.slice(ref.at + ref.text.length)}`, bind.subs, true, depth + 1);
+      }
+      return undefined;
+    }
+    if (unexpanded(word) && (derived || word.startsWith('$()'))) return feed(subs);
+    if (derived) out.push(word);
+    return undefined;
+  };
+  fill(t, c.subs, false, 0);
+  return out;
 }
 
 /** awk's program, without its file arguments (reading another agent's memory with awk is free). */
@@ -1144,10 +1282,11 @@ function checkSimple(allWords, cmd, ctx) {
   }
   if (name === 'find') return checkFind(args, ctx);
   if (REMOVERS.has(name)) {
-    // Fed by xargs, or in PowerShell by the pipeline when it names no path of its own (`Get-Item x | Remove-Item`).
+    // Fed by xargs, or in PowerShell when it names no path of its own: by the pipeline (`Get-Item x
+    // | Remove-Item`) or a bracket's output (`Remove-Item (Get-ChildItem docs)`, T-1980).
     const own = args.filter((a) => !a.startsWith('-') && !SWITCH.test(a) && a !== '{}');
-    if (viaXargs || (ctx.ps && c.pipedIn && own.length === 0)) checkFedRemove(c, ctx);
-    return checkRemove(name, args, ctx);
+    if (viaXargs || (ctx.ps && own.length === 0)) checkFedRemove(c, ctx);
+    return checkRemove(name, args, ctx, c);
   }
   if (AWKS.has(name)) return rawScan(args.join(' '), 'runs an awk program', awkProgram(args));
   if (name === 'sed' || name === 'perl') {
@@ -1173,7 +1312,7 @@ function checkSimple(allWords, cmd, ctx) {
   }
   if (name === 'fsutil' && /^(hardlink|reparsepoint)$/i.test(args[0] ?? '')) return checkLink(args.slice(2), ctx);
   if (name === 'tar' || name === 'bsdtar') return checkTar(args, ctx);
-  if (Object.hasOwn(WRITERS, name)) return checkWriter(name, args, ctx);
+  if (Object.hasOwn(WRITERS, name)) return checkWriter(name, args, ctx, c);
   if (READERS.has(name)) return;
   if (INTERPRETERS.has(name)) return checkInterpreter(name, w, c, ctx);
   return checkGeneric(w, c, ctx);
@@ -1278,7 +1417,7 @@ function pathArguments(args) {
   return { paths, destination };
 }
 
-function checkWriter(name, args, ctx) {
+function checkWriter(name, args, ctx, c = null) {
   const kind = WRITERS[name];
   // `-ItemType Junction`, `-It SymbolicLink`, `-Type:HardLink`: any word naming a link type makes it a link.
   if ((name === 'new-item' || name === 'ni') && args.some((a) => LINK_TYPES.test(a.replace(/^-\w*:/, '')))) {
@@ -1292,8 +1431,16 @@ function checkWriter(name, args, ctx) {
   }
   if (kind === 'move') {
     for (const t of [...paths, ...(destination === null ? [] : [destination])]) {
-      checkAnchor(t, ctx);
-      checkShellTarget(t, ctx, 'copy');
+      // A move takes its source away: a loop's word in it is judged as the path itself (T-1980).
+      for (const form of [t, ...(c === null ? [] : filledForms(t, c, ctx))]) {
+        try {
+          checkAnchor(form, ctx);
+          checkShellTarget(form, ctx, 'copy');
+        } catch (error) {
+          if (error instanceof Deny && form !== t) deny(`${error.message}; the loop puts ${form} in ${t}`);
+          throw error;
+        }
+      }
     }
   }
   if (kind === 'copy') {
@@ -1586,28 +1733,46 @@ function checkFind(args, ctx) {
   }
 }
 
-function checkRemove(name, args, ctx) {
+/**
+ * A remover's operands. `c`, the command they are written in: an operand a loop or a command's
+ * output fills is also judged as each spelling it takes, or as a fed remover (filledForms).
+ */
+function checkRemove(name, args, ctx, c = null) {
   const windows = ctx.ps || name !== 'rm';
   const recursive = windows
     ? args.some((a) => /^-r(e(c(u(r(s(e)?)?)?)?)?)?$/i.test(a) || /^\/{1,2}s$/i.test(a))
     : args.some((a) => /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a) || a === '--recursive');
   const targets = args.filter((a) => !a.startsWith('-') && !SWITCH.test(a));
   for (const t of targets) {
-    checkAnchor(t, ctx); // `rmdir E:/FMIP/ops` takes the junction away; the next `mklink /J` re-points it
-    checkShellTarget(t, ctx, 'remove');
-    if (!recursive) continue;
-    const p = normPath(t, ctx.cwd, true);
-    if (p === null || /[$`]/.test(p)) deny(`removes a folder tree the guard cannot place (${t})`);
-    for (const q of shellPlaces(t, ctx)) {
-      const fixed = q.split('/');
-      const wild = fixed.findIndex((seg) => /[*?[\]{}]/.test(seg));
-      const tree = (wild < 0 ? fixed : fixed.slice(0, wild)).join('/');
-      // A wildcard may empty the agent's own scratchpad, never a whole temp folder.
-      // (<temp>/claude holds every session's scratchpad: its children may go, never the folder itself.)
-      // The repository first: a checkout that itself lives under the temp folder is still the repository.
-      const own = wild >= 0 && S.scratch && tree === S.temps[0];
-      if (within(S.repo, tree) || (!own && (!inTemp(tree, S.shellTemps) || S.pool.includes(tree)))) deny(`removes a folder tree outside the scratchpad and temp folders (${t})`);
+    removeTarget(t, recursive, ctx);
+    if (c === null) continue;
+    for (const form of filledForms(t, c, ctx)) {
+      try {
+        removeTarget(form, recursive, ctx);
+      } catch (error) {
+        if (error instanceof Deny) deny(`${error.message}; the loop puts ${form} in ${t}`);
+        throw error;
+      }
     }
+  }
+}
+
+/** One spelling of a remover operand: the anchors, the closed places and, for `-r`, the tree it empties. */
+function removeTarget(t, recursive, ctx) {
+  checkAnchor(t, ctx); // `rmdir E:/FMIP/ops` takes the junction away; the next `mklink /J` re-points it
+  checkShellTarget(t, ctx, 'remove');
+  if (!recursive) return;
+  const p = normPath(t, ctx.cwd, true);
+  if (p === null || /[$`]/.test(p)) deny(`removes a folder tree the guard cannot place (${t})`);
+  for (const q of shellPlaces(t, ctx)) {
+    const fixed = q.split('/');
+    const wild = fixed.findIndex((seg) => /[*?[\]{}]/.test(seg));
+    const tree = (wild < 0 ? fixed : fixed.slice(0, wild)).join('/');
+    // A wildcard may empty the agent's own scratchpad, never a whole temp folder.
+    // (<temp>/claude holds every session's scratchpad: its children may go, never the folder itself.)
+    // The repository first: a checkout that itself lives under the temp folder is still the repository.
+    const own = wild >= 0 && S.scratch && tree === S.temps[0];
+    if (within(S.repo, tree) || (!own && (!inTemp(tree, S.shellTemps) || S.pool.includes(tree)))) deny(`removes a folder tree outside the scratchpad and temp folders (${t})`);
   }
 }
 
