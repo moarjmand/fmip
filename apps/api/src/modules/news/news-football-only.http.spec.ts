@@ -26,7 +26,11 @@ import { NO_FILTERS, PostgresNewsReadStore } from './internal/news-read-store';
  *
  * T-1979 (D-469): a Racing Post preview and a page in a publisher's betting
  * section, both filed to the club, are left out of the lists, the club's news,
- * the Following feed and story search beside the club's football report.
+ * the Following feed and story search beside the club's football report and a
+ * report on the same match that the same search finds. Their headlines are of
+ * production's kind that `nonArticleKind` does not catch ("Football Bet of the
+ * Day", "Betfred bonus code"), so each read path's assertion is the betting
+ * rule's alone.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
@@ -97,6 +101,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
   let playoffs: string;
   let racingPost: string;
   let bettingSection: string;
+  let matchReport: string;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: DATABASE_URL });
@@ -211,7 +216,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
     racingPost = await story(
       english,
       'en',
-      `Footballford vs Otherton predictions, team news, odds and betting tips ${RUN}`,
+      `Football Bet of the Day: Footballford vs Otherton ${RUN}`,
       null,
       [],
       true,
@@ -221,12 +226,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
     bettingSection = await story(
       searched,
       'en',
-      `Footballford vs Otherton prediction and tips: get £50 in free bets ${RUN}`,
+      `Betfred bonus code: Bet £10, get £50 ahead of Footballford vs Otherton ${RUN}`,
       null,
       [],
       true,
       11,
-      `https://www.fo.test/betting/football/footballford-vs-otherton-prediction-tips-${RUN}/`,
+      `https://www.fo.test/betting/football/footballford-vs-otherton-bonus-code-${RUN}/`,
+    );
+    matchReport = await story(
+      english,
+      'en',
+      `Footballford vs Otherton: a late winner settles the derby ${RUN}`,
+      null,
+      [],
+      true,
+      12,
+      `https://www.fo.test/sport/football/footballford-vs-otherton-report-${RUN}/`,
     );
   }, 60_000);
 
@@ -330,6 +345,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
     );
     for (const ids of [latest, club]) {
       expect(ids).toContain(englishReport);
+      expect(ids).toContain(matchReport);
       expect(ids).not.toContain(racingPost);
       expect(ids).not.toContain(bettingSection);
     }
@@ -347,12 +363,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
       )
     ).map((r) => r.story_id);
     expect(fed).toContain(englishReport);
+    expect(fed).toContain(matchReport);
     expect(fed).not.toContain(racingPost);
     expect(fed).not.toContain(bettingSection);
 
+    // The same query finds the match's report, so it would find the two.
     const found = (
-      await new PostgresCommunitySearchStore(pool).stories(`Footballford Otherton ${RUN}`, 10, 'en')
+      await new PostgresCommunitySearchStore(pool).stories(
+        `Footballford vs Otherton ${RUN}`,
+        10,
+        'en',
+      )
     ).map((r) => r.story_id);
+    expect(found).toContain(matchReport);
     expect(found).not.toContain(racingPost);
     expect(found).not.toContain(bettingSection);
   });

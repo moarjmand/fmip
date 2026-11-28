@@ -420,11 +420,13 @@ export function notFootballPageOf(url: string | null, headline: string): NotFoot
 
 /**
  * The publishers whose site is a bookmaker's or a betting service's (T-1979,
- * D-469), by the article's host (`www.` and any subdomain aside), never by
- * the source's name: Racing Post's football pages are previews with odds and
- * bet builders, new-customer offers and the betting industry's news.
+ * D-469), by the article's host (`www.`, any subdomain and a trailing dot
+ * aside), never by the source's name: Racing Post's football pages are
+ * previews with odds and bet builders, new-customer offers and the betting
+ * industry's news; Paddy Power News (`news.paddypower.com`) is a bookmaker's
+ * own site of tips.
  */
-export const BETTING_PUBLISHER_HOSTS: readonly string[] = ['racingpost.com'];
+export const BETTING_PUBLISHER_HOSTS: readonly string[] = ['racingpost.com', 'paddypower.com'];
 
 /**
  * A publisher's betting section (T-1979, D-469), as a whole directory of the
@@ -446,13 +448,15 @@ export type BettingPage = 'betting_publisher' | 'betting_section';
  * publisher's betting section (`BETTING_SECTIONS`). Tips, odds and
  * new-customer offers are a bookmaker's advertising, not news; the site has
  * no age check; and a bookmaker's "prediction" is none of the site's three
- * prediction products (rule 6). Filed or not -- such pages are filed to our
- * fixtures and teams -- and on read only: the GNews job still writes them.
+ * prediction products (rule 6). Filed or not -- many such pages are filed to
+ * our fixtures and teams, others carry football's evidence unfiled -- and on
+ * read only: the GNews job still writes them.
  */
 export function bettingPageOf(url: string | null): BettingPage | null {
   const page = directoriesOf(url);
   if (page === null) return null;
-  if (BETTING_PUBLISHER_HOSTS.some((h) => page.host === h || page.host.endsWith(`.${h}`))) {
+  const host = page.host.replace(/\.$/, '');
+  if (BETTING_PUBLISHER_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
     return 'betting_publisher';
   }
   return page.dirs.some((d) => BETTING_SECTION.has(d)) ? 'betting_section' : null;

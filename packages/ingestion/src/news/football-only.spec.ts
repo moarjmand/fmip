@@ -1053,9 +1053,15 @@ describe('bettingPageOf', () => {
   it.each([
     'https://www.racingpost.com/sport/football-tips/premier-league/everton-vs-liverpool-predictions-team-news-odds-betting-tips-bet-builder-aFVRT7t402qo/',
     'https://www.racingpost.com/news/betting-offers/manchester-united-aston-villa-offer-get-50-1-for-a-goal-to-be-scored-with-sky-bet-today-aek0b1I2tLhy/',
-    // Written for the spec: any page of the host, and a subdomain.
+    'https://news.paddypower.com/football/champions-league/2026/11/02/man-united-v-roma-tips-champions-league-tuesday-3-nov/',
+    // Written for the spec: any page of the host, a subdomain, the host's
+    // case, a port, a trailing dot, and a user name before the host.
     'https://www.racingpost.com/news/features/a-day-at-the-races/',
     'https://m.racingpost.com/sport/football-tips/',
+    'https://WWW.RacingPost.COM/sport/football-tips/',
+    'https://racingpost.com:443/sport/football-tips/',
+    'https://racingpost.com./sport/football-tips/everton-vs-liverpool/',
+    'https://evil.example@racingpost.com/sport/football-tips/',
   ])('takes a betting publisher’s page by its host: %s', (url) => {
     expect(bettingPageOf(url)).toBe('betting_publisher');
   });
@@ -1068,6 +1074,11 @@ describe('bettingPageOf', () => {
     'https://www.thesun.co.uk/betting/40895845/arsenal-vs-hull-bet365-bonus-code/',
     'https://www.standard.co.uk/sport/betting/american-football-betting-odds-explained-b1304156.html',
     'https://nypost.com/2026/11/23/betting/everton-vs-brentford-prediction-premier-league-pick',
+    // Written for the spec: a trailing slash makes "betting" a directory; a
+    // query after the section, the directory's case.
+    'https://www.example.co.uk/news/betting/',
+    'https://www.example.co.uk/betting/?x=1',
+    'https://www.example.co.uk/Betting/football/tips',
   ])('takes a publisher’s betting section, anywhere in the path: %s', (url) => {
     expect(bettingPageOf(url)).toBe('betting_section');
   });
@@ -1079,7 +1090,18 @@ describe('bettingPageOf', () => {
     'https://www.example.co.uk/sport/football/against-the-odds-how-a-non-league-club-reached-the-third-round/',
     'https://www.example.co.uk/sport/football/bet-you-did-not-see-that-coming-34822252',
     'https://www.example.co.uk/news/betting',
+    'https://www.example.co.uk/news/betting-industry-faces-new-levy',
+    'https://www.example.co.uk/sports-betting/football/tips',
+    // Hosts that only look like a betting publisher's.
     'https://notracingpost.com/sport/football-tips/',
+    'https://racingpost.com.evil/sport/football-tips/',
+    'https://racingpost.com.evil.example/sport/football-tips/',
+    'https://racingpost.com@evil.example/sport/football-tips/',
+    'https://evil.example/racingpost.com/sport/x',
+    // "betting" in the query or the fragment is no section.
+    'https://www.example.co.uk/news/story?section=betting',
+    'https://www.example.co.uk/news/story?u=https://racingpost.com/sport/',
+    'https://www.example.co.uk/news/story#/betting/',
   ])('leaves ordinary football addresses alone: %s', (url) => {
     expect(bettingPageOf(url)).toBeNull();
   });
@@ -1087,7 +1109,7 @@ describe('bettingPageOf', () => {
   it('reads no address as no betting page', () => {
     expect(bettingPageOf(null)).toBeNull();
     expect(bettingPageOf('not a url')).toBeNull();
-    expect(BETTING_PUBLISHER_HOSTS).toEqual(['racingpost.com']);
+    expect(BETTING_PUBLISHER_HOSTS).toEqual(['racingpost.com', 'paddypower.com']);
   });
 });
 
