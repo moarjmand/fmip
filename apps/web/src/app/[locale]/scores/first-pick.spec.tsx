@@ -73,6 +73,16 @@ describe('a member’s first prediction', () => {
     expect(shows({ history: history(0, false), pending: null })).toBe(true);
   });
 
+  it('comes back once the pick on the previewed match no longer waits: taken back', () => {
+    // The match's read answers the newest pick whatever became of it (D-467 as amended).
+    const withdrawn = { outcome: 'home', status: 'withdrawn' } as unknown as PendingPick;
+    const replaced = { outcome: 'home', status: 'replaced' } as unknown as PendingPick;
+    expect(shows({ history: history(0, false), pending: withdrawn })).toBe(true);
+    expect(shows({ history: history(0, false), pending: replaced })).toBe(true);
+    // Still waiting on that match: hidden, whatever the history says.
+    expect(shows({ history: history(0, false), pending: PENDING })).toBe(false);
+  });
+
   it('claims nothing about a waiting pick it was not told of', () => {
     expect(shows({ history: history(0, 'absent') })).toBe(false);
   });

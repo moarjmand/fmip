@@ -202,6 +202,11 @@ describe('a new member on "Not picked yet"', () => {
     expect(await render({ unpicked: '1' })).not.toContain('first-pick');
   });
 
+  it('comes back beside a pick the member took back, which no longer waits (T-1976)', async () => {
+    api.fetchPendingPick.mockResolvedValueOnce({ outcome: 'home', status: 'withdrawn' } as never);
+    expect(await render({ unpicked: '1' })).toContain('data-testid="first-pick"');
+  });
+
   it('does not come back on any day’s list while a pick of theirs waits for the e-mail (T-1976)', async () => {
     // The waiting pick is on another match: none on the previewed one, no
     // prediction in the history, and the history says one waits.

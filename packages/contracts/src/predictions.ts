@@ -133,7 +133,10 @@ export interface PredictionHistoryItem {
   prediction: Prediction;
 }
 
-/** `GET /users/:username/predictions?limit=&offset=`, `GET /me/predictions`. */
+/**
+ * `GET /users/:username/predictions?limit=&offset=`. `GET /me/predictions` answers
+ * its visible shape with one field more: `OwnPredictionHistoryResponse` (T-1976).
+ */
 export type PredictionHistoryResponse =
   | {
       kind: 'visible';
@@ -163,8 +166,12 @@ export type OwnPredictionHistoryResponse = Extract<
   PredictionHistoryResponse,
   { kind: 'visible' }
 > & {
-  /** At least one pick still waiting: saved before the confirmation, its match not kicked off. */
-  has_pending_pick: boolean;
+  /**
+   * At least one pick still waiting: saved before the confirmation, its match
+   * not kicked off. Absent when that could not be read; the history is still
+   * answered, and a reader claims nothing about a waiting pick.
+   */
+  has_pending_pick?: boolean;
 };
 
 // ---------------------------------------------------------------------------

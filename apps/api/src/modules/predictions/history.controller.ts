@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Controller,
   Get,
+  Logger,
   NotFoundException,
   Param,
   Query,
@@ -41,6 +42,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  */
 @Controller()
 export class HistoryController {
+  private readonly log = new Logger('History');
+
   constructor(
     private readonly predictions: PredictionsService,
     private readonly profiles: ProfileService,
@@ -162,9 +165,18 @@ export class HistoryController {
       parseCookies(request.headers.cookie)[SESSION_COOKIE],
     );
     if (user === null) throw new UnauthorizedException(UNAUTHENTICATED);
+    // The history is the answer; whether a pick waits is beside it. A failure
+    // of that read leaves the field out (the page then claims nothing) rather
+    // than failing the history.
     const [page, waiting] = await Promise.all([
       this.predictions.history(user.id, paging),
-      this.pendingPicks.hasWaiting(user.id),
+      this.pendingPicks.hasWaiting(user.id).catch((error: unknown) => {
+        this.log.error(
+          `history.pending_read_failed member=${user.id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+        return null;
+      }),
     ]);
     return {
       kind: 'visible',
@@ -174,7 +186,7 @@ export class HistoryController {
       limit: paging.limit,
       offset: paging.offset,
       items: page.items,
-      has_pending_pick: waiting,
+      ...(waiting === null ? {} : { has_pending_pick: waiting }),
     };
   }
 

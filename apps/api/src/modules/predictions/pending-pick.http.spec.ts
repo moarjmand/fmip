@@ -232,6 +232,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(predicting.json() as ApiError).toMatchObject({ error: 'email_unverified' });
     });
 
+    it('answers the history when whether a pick waits cannot be read, leaving the field out', async () => {
+      const read = vi
+        .spyOn(app.get(PendingPickService), 'hasWaiting')
+        .mockRejectedValueOnce(new Error('connection terminated'));
+      try {
+        const response = await call('GET', '/me/predictions?limit=50', 'early');
+        expect(response.statusCode).toBe(200);
+        const answer = response.json() as OwnPredictionHistoryResponse;
+        expect(answer).toMatchObject({ kind: 'visible', total: 0 });
+        expect(answer).not.toHaveProperty('has_pending_pick');
+      } finally {
+        read.mockRestore();
+      }
+      expect(await history('early')).toEqual({ total: 0, waiting: true });
+    });
+
     it('names what is not part of a pick', async () => {
       const response = await pick('early', OPEN, 'win');
       expect(response.statusCode).toBe(400);
