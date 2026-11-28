@@ -273,6 +273,8 @@ describe('otherCodeOf', () => {
   it('compiles every rule', () => {
     for (const rule of OTHER_CODE_RULES) {
       expect(() => new RegExp(rule.pattern)).not.toThrow();
+      const { alongside } = rule;
+      if (alongside !== undefined) expect(() => new RegExp(alongside)).not.toThrow();
     }
   });
 });
@@ -373,6 +375,156 @@ describe('otherCodeOf, the general feeds’ other sports (T-1841)', () => {
     ['استقلال و پرسپولیس در دربی شطرنج بازی کردند', null],
     ['استقلال و پرسپولیس شطرنج‌بازی کردند', null],
   ])('%s is not', (headline, summary) => {
+    expect(otherCodeOf(headline, summary)).toBeNull();
+  });
+});
+
+/**
+ * T-1982 (D-470): the other sports production's English news still listed,
+ * GNews items of the 30 days to 2026-11-28 filed to nothing of ours, and the
+ * football that shares their leagues' names. Descriptions abridged with
+ * "..."; the cases written for the spec say so.
+ */
+describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T-1982)', () => {
+  it.each([
+    // Cricket's leagues by the names and initials no football league has.
+    [
+      "ISPL Season 4 Auction: Chennai Singams retain last season's MVP Jagat Sarkar for 26.03 lakhs",
+      'Defending champions Chennai Singams have opened their Season 4 account at the Indian Street Premier League (ISPL) Player Auction ...',
+      'other_sport',
+    ],
+    [
+      'Back your instincts on the field, use technology only in practice: Sachin Tendulkar',
+      'Speaking on the sidelines of the Indian Street Premier League (ISPL) Season 4 Player Auction, Tendulkar, a member of the ISPL Core Committee, ...',
+      'other_sport',
+    ],
+    [
+      'Pokhara Avengers vs Karnali Yaks: Canadian Yuvraj Samra lights up NPL 2026 with first hundred of the season',
+      'Canadian cricketer Yuvraj Samra scored the maiden hundred of Nepal Premier League 2026 season. ... Samra scored 102 off 48 balls.',
+      'other_sport',
+    ],
+    // The initials football shares, beside cricket's own words.
+    [
+      'Irfan Pathan breaks silence on Mohammad Amir joining his APL team',
+      'Former Pakistan fast bowler Mohammad Amir joins the Afghanistan Premier League (APL) team Kandahar Warriors, ...',
+      'other_sport',
+    ],
+    // Written for the spec: the other leagues of the same kind.
+    ['Tamim’s innings lifts Fortune Barishal into the BPL final', null, 'other_sport'],
+    ['Shaheen leads Lahore’s bowlers to a PSL win over Karachi', null, 'other_sport'],
+    ['Trinbago chase down 180 in 19.2 overs to reach the CPL final', null, 'other_sport'],
+    ['Jaffna Kings sign two overseas players for the Lanka Premier League', null, 'other_sport'],
+    ['Pakistan Super League adds two franchises for next season', null, 'other_sport'],
+    ['Caribbean Premier League final moves to Guyana', null, 'other_sport'],
+    // Rugby league's governing body, and rugby union's league by its new name.
+    [
+      'London Broncos’ promotion and 15-team Super League confirmed for 2027 season',
+      'London Broncos’ promotion to Super League for the 2027 season has been confirmed following an agreement between the top-flight clubs and the Rugby Football League',
+      'rugby_league',
+    ],
+    [
+      'Wasps partner with Uefa marketing firm Team in Prem bid',
+      'Wasps are set to announce a partnership with Team, the firm behind the Champions League’s commercial rise, as they eye a Prem Rugby return.',
+      'rugby_union',
+    ],
+    // Written for the spec.
+    ['RFL confirms the dates of next season’s Magic Weekend', null, 'rugby_league'],
+    ['Brisbane Broncos re-sign their halfback for three more NRL seasons', null, 'rugby_league'],
+    ['Knights win a second NRLW premiership', null, 'rugby_league'],
+    ['A new era for Super League rugby in the capital', null, 'rugby_league'],
+    // American and Canadian football.
+    [
+      'Vanier Cup preview: Can young Western Mustangs topple mighty Montreal Carabins?',
+      'The national university football final is set for 12:15 p.m. on Saturday.',
+      'american_football',
+    ],
+    [
+      'Roethlisberger, Gronkowski are among first-time eligibles advancing in Hall of Fame voting process',
+      'Ben Roethlisberger and Rob Gronkowski are among the first-time eligible players who have advanced in the voting process for the Pro Football Hall of Fame Class…',
+      'american_football',
+    ],
+    [
+      'Florida State taking $50 million buyout to fire head coach Mike Norvell after disaster 3-5 start to season',
+      'FLORIDA STATE UNIVERSITY has fired head football coach Mike Norvell following a disappointing start to the season. ...',
+      'american_football',
+    ],
+    [
+      'College footbal star rushed to the hospital after bizarre referee collision caused horror injury',
+      'EAST Carolina football star David Coleman fell victim to an unfortunate collision that might have ended his season. ...',
+      'american_football',
+    ],
+    [
+      'USC stripped of unique advantage for Rose Bowl rivalry clash against UCLA after campus vandalism',
+      'Actions have consequences and for the USC Trojans football team, through no fault of their own, ...',
+      'american_football',
+    ],
+    [
+      'Chaos during Monday Night Football as Bengals-Commanders goes DARK after sudden power outage',
+      'MONDAY Night Football has come to a screeching halt. ...',
+      'american_football',
+    ],
+    [
+      'Tom Brady issues response after his new screaming habit on Fox commentary turns heads',
+      'Tom Brady was just like all other football fans when watching the action unfold between the San Francisco 49ers and Dallas Cowboys on Sunday.',
+      'american_football',
+    ],
+    [
+      "ESPN analyst lobbies for Dallas Cowboys job as Jones blasts 'unacceptable' football",
+      null,
+      'american_football',
+    ],
+    [
+      'Scary Jack Campbell injury may force Lions teammate to make tough decision',
+      "JACK Campbell's injury is forcing some Detroit Lions players to rethink the risks of football. ...",
+      'american_football',
+    ],
+  ])('%s -> %s', (headline, summary, code) => {
+    expect(otherCodeOf(headline, summary)).toBe(code);
+  });
+
+  it.each([
+    // The Canadian Premier League is the CPL, as production stored it.
+    [
+      "CPL final of Calgary vs. Ottawa a rematch of last year's 'snow bowl'",
+      "Calgary's Cavalry FC have a shot at winning their second Canadian Premier League championship in a rematch of last year’s famous “snow bowl.”",
+    ],
+    [
+      'Chateau winner, hat trick lifts Atletico Ottawa past Forge FC into CPL final',
+      'Atletico Ottawa is back in the Canadian Premier League final. Nicolas Fleuriau Chateau sealed his hat trick ...',
+    ],
+    // "Super League", "Premier League", the Lions and the Jets alone are
+    // football's (production).
+    [
+      "Arsenal sack women's coach Slegers after poor start to WSL season",
+      "LONDON, Nov 27 - Arsenal sacked women's coach Renee Slegers on Friday after a dismal start to the Women's Super League season, ...",
+    ],
+    [
+      'Green Lions roar again in 5',
+      '... as Guernsey beat play-off rivals East Grinstead 5-1 in another dominant Southern Combination Premier League display at Victoria Park.',
+    ],
+    ['More misery for winless Jets in wet weather ACL loss', null],
+    // A football club's head coach (production).
+    [
+      'Man United head coach Michael Carrick addresses fresh speculation surrounding his future ahead of fascinating Roma showdown',
+      null,
+    ],
+    // Written for the spec: the football leagues that share cricket's
+    // initials and names, with football's words that look like cricket's
+    // ("batter", a run), and rugby league's look-alikes.
+    ['Mamelodi Sundowns batter Orlando Pirates to go top of the PSL', null],
+    ['Sundowns extend their unbeaten run to 12 PSL matches', null],
+    ['NPL Victoria: Melbourne Knights crowned champions after 3-1 win', null],
+    ['Bashundhara Kings clinch the Bangladesh Premier League title', null],
+    ['BPL: Abahani beat Mohammedan in the Dhaka derby', null],
+    ['Afghan Premier League final ends in penalties', null],
+    ['ISL: Mohun Bagan beat East Bengal in the Kolkata derby', null],
+    ['Chinese Super League: Shanghai Port retain the title', null],
+    ['Kilmarnock host Challenge Cup tie at Rugby Park', null],
+    ['Matildas’ semi-final outdrew State of Origin on Australian television', null],
+    ['AFC Wimbledon’s Plough Lane pitch recovers after London Broncos fixture', null],
+    ['Millwall: the Lions roar back to beat Leeds at The Den', null],
+    ['Crystal Palace Eagles soar into the Conference League last 16', null],
+  ])('%s is association football', (headline, summary) => {
     expect(otherCodeOf(headline, summary)).toBeNull();
   });
 });

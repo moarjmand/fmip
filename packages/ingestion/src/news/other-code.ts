@@ -36,6 +36,14 @@
  * report is association football, but not the football this platform
  * covers, and the "soccer" in "Hermitage football adds girls soccer standout
  * as kicker" let a US high-school American football story through.
+ *
+ * T-1982 (D-470): cricket's other "Premier Leagues" the search brings
+ * (the Indian Street, Nepal and Afghanistan Premier Leagues), rugby league's
+ * governing body, Canada's university final and the NFL's forms the lists
+ * still showed. A league whose initials or name are also association
+ * football's (South Africa's PSL, Australia's NPL, the Canadian Premier
+ * League's CPL, Bangladesh's football BPL) counts only with cricket's own
+ * words beside it (`alongside`).
  */
 export type OtherCode =
   | 'american_football'
@@ -57,11 +65,43 @@ export interface OtherCodeRule {
    * D-321): school and college sport only.
    */
   despiteSoccer?: boolean;
+  /**
+   * A second pattern the text must also carry, matched without case
+   * (T-1982, D-470): for a marker that alone is also association football's,
+   * such as the "PSL" of South Africa's Premier Soccer League.
+   */
+  alongside?: string;
 }
 
 const START = '(^|[^A-Za-z0-9])';
 const END = '([^A-Za-z0-9]|$)';
 const words = (alternatives: string): string => `${START}(${alternatives})${END}`;
+
+/**
+ * Cricket's own words, beside a league whose initials or name association
+ * football also has (T-1982, D-470): South Africa's Premier Soccer League is
+ * the PSL, Australia's National Premier Leagues the NPL, the Canadian Premier
+ * League the CPL, Bangladesh's football league the BPL and "Bangladesh Premier
+ * League", Afghanistan's the "Afghan Premier League" (APL). Nouns and scores a
+ * football story does not use; not "batter" (Bournemouth batter Milan),
+ * "runs" alone (a run of wins, runs in behind), "sixes" (at sixes and
+ * sevens), "batting" (without batting an eyelid) or "bowled over".
+ */
+const CRICKET_WORDS = words(
+  [
+    'cricketers?',
+    'innings',
+    'bowlers?',
+    'batsm[ae]n',
+    'all-rounders?',
+    'spinners?',
+    'pacers?',
+    '[0-9]+ runs',
+    'run[- ]chases?',
+    'off [0-9]+ balls',
+    '[0-9]+(\\.[0-9])? overs',
+  ].join('|'),
+);
 
 /**
  * US colleges whose football team the American press names "<college>
@@ -80,6 +120,7 @@ const US_COLLEGES = [
   'cal',
   'clemson',
   'duke',
+  'east carolina',
   'florida',
   'florida state',
   'fresno state',
@@ -166,6 +207,8 @@ const US_COLLEGE_NICKNAMES = [
   'Wolverines',
   'Utes',
   'Vols',
+  // T-1982: "the USC Trojans football team".
+  'Trojans',
 ].join('|');
 
 export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
@@ -232,6 +275,27 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     pattern: words('(High|JV|[Vv]arsity|[Pp]rep) [Ff]ootball|FGs?|WRs?'),
     caseSensitive: true,
   },
+  // T-1982 (D-470): the American and Canadian football the lists still showed
+  // in the 30 days to 2026-11-28 -- "Vanier Cup preview: Can young Western
+  // Mustangs topple mighty Montreal Carabins?" (Canada's university final),
+  // "the Pro Football Hall of Fame Class", "has fired head football coach
+  // Mike Norvell".
+  {
+    code: 'american_football',
+    pattern: words('vanier cup|pro football hall of fame|head football coach(es)?'),
+    caseSensitive: false,
+  },
+  // And the NFL's teams named in them, as written: "the San Francisco 49ers
+  // and Dallas Cowboys", "Bengals-Commanders goes DARK", "some Detroit Lions
+  // players". A nickname alone only where no football club carries it; the
+  // others with their city, since the Lions are also Millwall, the Eagles
+  // Crystal Palace, the Saints Southampton and the Jets Newcastle's A-League
+  // club.
+  {
+    code: 'american_football',
+    pattern: words('49ers|Bengals|Dallas Cowboys|Detroit Lions'),
+    caseSensitive: true,
+  },
   // "Nemo Rangers v Carrigaline ... Cork Senior Football Championship semi".
   { code: 'gaelic_games', pattern: words('GAA|LGFA'), caseSensitive: true },
   {
@@ -258,11 +322,29 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     pattern: words('brownlow|aussie rules|australian rules'),
     caseSensitive: false,
   },
-  { code: 'rugby_league', pattern: words('NRL'), caseSensitive: true },
+  // T-1982 (D-470): and its governing body, by name and in capitals ("London
+  // Broncos' promotion to Super League ... following an agreement between the
+  // top-flight clubs and the Rugby Football League"), the women's NRL and
+  // "Super League rugby". Not "Super League" alone (the Women's, Chinese and
+  // Indian Super Leagues are football's), "Challenge Cup" (Scotland's is
+  // football's, and Kilmarnock play at Rugby Park) or "State of Origin"
+  // (Australian football measures its crowds against it).
+  { code: 'rugby_league', pattern: words('NRL|NRLW|RFL'), caseSensitive: true },
   {
     code: 'rugby_league',
-    pattern: words('rugby league|super league grand final'),
+    pattern: words(
+      'rugby league|super league grand final|rugby football league|super league rugby',
+    ),
     caseSensitive: false,
+  },
+  // Its Broncos only beside Super League or the NRL: London Broncos have
+  // shared a football club's ground, and Brisbane Broncos' has been the
+  // A-League's too.
+  {
+    code: 'rugby_league',
+    pattern: words('(london|brisbane) broncos'),
+    caseSensitive: false,
+    alongside: words('super league|nrl'),
   },
   // T-1619 (D-290): rugby union, which a publisher's football feed carried
   // ("Ireland prop Furlong cited ... in Leinster's United Rugby Championship
@@ -285,6 +367,8 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
         'rugby world cup',
         'rugby football union',
         'gallagher prem',
+        // T-1982: "as they eye a Prem Rugby return" (Wasps).
+        'prem rugby',
         'fly-halfs?',
         'fly-halves',
         'scrum-halfs?',
@@ -321,6 +405,42 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     code: 'other_sport',
     pattern: words('WPL|PKL|BCCI|T20Is?|ODIs|PDC|WTA|ATP|NBA|WNBA|NHL|MLB|PGA|LPGA|UFC|F1|MotoGP'),
     caseSensitive: true,
+  },
+  // T-1982 (D-470): cricket's other leagues named "Premier League" or "Super
+  // League" that the search brings -- "ISPL Season 4 Auction: Chennai Singams
+  // retain last season's MVP", "Canadian Yuvraj Samra lights up NPL 2026 ...
+  // the maiden hundred of Nepal Premier League 2026 season" -- by the names
+  // and initials no football league has.
+  { code: 'other_sport', pattern: words('ISPL'), caseSensitive: true },
+  {
+    code: 'other_sport',
+    pattern: words(
+      [
+        'indian street premier league',
+        'nepal premier league',
+        'lanka premier league',
+        'pakistan super league',
+        'caribbean premier league',
+      ].join('|'),
+    ),
+    caseSensitive: false,
+  },
+  // The ones football shares, only beside cricket's own words: "Former
+  // Pakistan fast bowler Mohammad Amir joins the Afghanistan Premier League
+  // (APL) team Kandahar Warriors". Alone, the Canadian Premier League's CPL
+  // final, the PSL of Mamelodi Sundowns and the NPL of Australia's state
+  // leagues stay.
+  {
+    code: 'other_sport',
+    pattern: words('NPL|APL|LPL|BPL|PSL|CPL'),
+    caseSensitive: true,
+    alongside: CRICKET_WORDS,
+  },
+  {
+    code: 'other_sport',
+    pattern: words('bangladesh premier league|afghanistan premier league|afghan premier league'),
+    caseSensitive: false,
+    alongside: CRICKET_WORDS,
   },
   {
     code: 'other_sport',
@@ -522,18 +642,26 @@ const COMPILED = OTHER_CODE_RULES.map((rule) => ({
   code: rule.code,
   despiteSoccer: rule.despiteSoccer === true,
   re: new RegExp(rule.pattern, rule.caseSensitive ? '' : 'i'),
+  alongside: rule.alongside === undefined ? null : new RegExp(rule.alongside, 'i'),
 }));
 
 /**
  * The other sport an item's own title and description name, or `null` when
  * they name none or say "soccer" (association football) -- except school and
- * college sport, which counts either way (T-1669, D-321).
+ * college sport, which counts either way (T-1669, D-321). A rule with a
+ * second pattern counts only where the text carries both (T-1982, D-470).
  */
 export function otherCodeOf(headline: string, summary: string | null): OtherCode | null {
   const text = `${headline}\n${summary ?? ''}`;
   const soccer = SOCCER.test(text);
   for (const rule of COMPILED) {
-    if ((rule.despiteSoccer || !soccer) && rule.re.test(text)) return rule.code;
+    if (
+      (rule.despiteSoccer || !soccer) &&
+      rule.re.test(text) &&
+      (rule.alongside === null || rule.alongside.test(text))
+    ) {
+      return rule.code;
+    }
   }
   return null;
 }
