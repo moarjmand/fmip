@@ -20,8 +20,9 @@ import { NO_FILTERS, PostgresNewsReadStore } from './internal/news-read-store';
  *
  * T-1978 (D-468): a story GNews' search brought, filed to none of ours, with
  * one passing football word (TechBullion's data-centre interview) is left out
- * of the lists and story search beside a searched MLS report filed to none;
- * the Following feed lists filed stories only.
+ * of the lists and story search beside a searched MLS report filed to none,
+ * which stays on the publisher's own soccer section (its address as
+ * Yardbarker writes it); the Following feed lists filed stories only.
  *
  * T-1979 (D-469): a Racing Post preview and a page in a publisher's betting
  * section, both filed to the club, are left out of the lists, the club's news,
@@ -205,7 +206,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
       [],
       false,
       9,
-      `https://fo.test/news/top-seeded-whitecaps-${RUN}/`,
+      `https://www.yardbarker.com/soccer/articles/top_seeded_whitecaps_hope_to_roll_through_salt_lake_${RUN}/s1_17064_44625069`,
     );
     racingPost = await story(
       english,
