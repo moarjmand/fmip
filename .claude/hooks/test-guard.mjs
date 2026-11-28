@@ -15,7 +15,8 @@
 // 2026-11-21 junctions, the folders themselves without them (T-1951). ${LINKS} (also _BASH, _WIN)
 // is a folder under <temp>/claude/ this file makes for the run, holding three junctions:
 // to-controls (the checkout's .claude), to-hooks (its .claude/hooks) and to-plain (a plain folder
-// beside them); a case that names it is skipped where no link can be made.
+// beside them); a case that names it is skipped where no link can be made. The budget checks
+// (T-1981) generate their own large lines, and one runs the guard with TEAM_GUARD_BUDGET_MS=1.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
@@ -74,9 +75,9 @@ function place(value) {
 }
 
 /** One run of a guard on one hook input: its verdict and what it said. */
-function verdict(guard, input) {
+function verdict(guard, input, env = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(here, guard)], { stdio: ['pipe', 'ignore', 'pipe'] });
+    const child = spawn(process.execPath, [join(here, guard)], { stdio: ['pipe', 'ignore', 'pipe'], env: { ...process.env, ...env } });
     let said = '';
     // The settings give each hook 60 s (T-1949: a cold start from the external drive took 7 s); a
     // warm run takes about 1 s, so one that takes over 10 s here is still a wrong verdict.
@@ -93,7 +94,7 @@ function verdict(guard, input) {
 }
 
 const checks = [];
-const expect = (expected, guard, input, label) => checks.push({ expected, guard, input, label });
+const expect = (expected, guard, input, label, env = {}) => checks.push({ expected, guard, input, label, env });
 
 // guard.mjs: the same for every caller.
 for (const [expected, tool, value] of JSON.parse(readFileSync(join(here, 'guard.cases.json'), 'utf8'))) {
@@ -123,6 +124,20 @@ expect('block', 'team-guard.mjs', '{"agent_type": "qa-engineer", "tool_name": "B
 expect('pass', 'team-guard.mjs', { agent_type: 'qa-engineer', tool_name: 'Bash', tool_input: null }, 'a team agent call with no input has nothing to refuse');
 expect('pass', 'team-guard.mjs', { agent_type: 'qa-engineer', tool_name: 'Read', tool_input: { file_path: `${PLACES.REPO}/CLAUDE.md` } }, 'reading is never judged');
 
+// The whole call's budget (T-1981): a line built to be slow to judge is refused, well inside the
+// 10 s this file allows (the hook itself has 60 s, after which the call would go ahead unjudged).
+{
+  const sp = `${tmp}/claude/abc/s1/scratchpad`;
+  const words = (k) => Array.from({ length: k }, (_, i) => `${sp}/d${i % 7}/f${i}.tmp`).join(' ');
+  const bash = (command) => ({ agent_type: 'architect', tool_name: 'Bash', cwd: PLACES.REPO, scratchpad_dir: sp, tool_input: { command } });
+  const loop = `for f in ${words(250)}; do rm -f ${Array.from({ length: 1000 }, () => '"$f"').join(' ')}; done`;
+  expect('block', 'team-guard.mjs', bash(loop), `a generated ${(loop.length / 1024).toFixed(0)} KB loop of 250 words and 1000 operands is refused by the work budget`);
+  expect('block', 'team-guard.mjs', bash(`echo ${'x'.repeat(300 * 1024)}`), 'a 300 KB command line is refused by the size budget');
+  expect('pass', 'team-guard.mjs', bash(`for f in ${words(200)}; do rm -f "$f"; done`), 'a 200-word loop over the scratchpad stays allowed');
+  expect('pass', 'team-guard.mjs', bash(`ls ${words(1000)} | while read -r f; do rm -f ${Array.from({ length: 200 }, () => '"$f"').join(' ')}; done`), 'a 1000-path fed loop over the scratchpad is judged once and allowed');
+  expect('block', 'team-guard.mjs', bash(`for f in ${words(200)}; do rm -f "$f"; done`), 'past the clock budget (lowered to 1 ms for the test) a call is refused', { TEAM_GUARD_BUDGET_MS: '1' });
+}
+
 // A link on the way: a Write is judged where it lands.
 if (linkRoot !== null) {
   const write = (agent, path) => ({ agent_type: agent, tool_name: 'Write', cwd: PLACES.REPO, tool_input: { file_path: slash(join(linkRoot, path)), content: 'x' } });
@@ -138,8 +153,8 @@ let next = 0;
 async function worker() {
   while (next < checks.length) {
     const at = next++;
-    const { expected, guard, input, label } = checks[at];
-    const { got, said } = await verdict(guard, input);
+    const { expected, guard, input, label, env } = checks[at];
+    const { got, said } = await verdict(guard, input, env);
     // A refusal must name its guard and its reason on stderr: that text is what the agent is shown.
     if (got !== expected) wrong[at] = `WRONG  ${guard}: expected ${expected}, got ${got}: ${label}`;
     else if (got === 'block' && !said.includes(guard)) wrong[at] = `WRONG  ${guard}: blocked without saying why: ${label}`;

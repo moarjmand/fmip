@@ -54,7 +54,27 @@
 //     for `shift`) are the words after its `-c` script or `-s` (`bash -c 'rm "$@"' _ docs/*.md`),
 //     or a `set --` line's, and, when xargs runs the shell, also the line's input (`xargs sh -c 'rm
 //     "$@"' _`; with `-I {}`, {} is `./$1`); where nothing binds them, and for bash's `$_`, they are
-//     a fed source. find -exec already puts each start before `{}`.
+//     a fed source. find -exec already puts each start before `{}`. Since T-1981 the same holds for
+//     writes (a redirect `>`/`>>`, tee, touch, truncate, sed -i, cp's destination, sort -o, dd of=)
+//     and for a variable set by an assignment on the line (`f=docs/a.md`, `export F=...`, a
+//     PowerShell `$f = '...'` or `Join-Path`; from a command's output or `+=`, a fed source);
+//     `$PWD` in a loop's words or an assignment is the folder of that moment, `$OLDPWD` the one
+//     before the last cd; bash's operators (`${f:-x}`, `${f:+x}`, `${f#x}`, `${f%x}`, `${f/x/y}`)
+//     are applied when their pattern is literal, and otherwise (`${f:1:3}`, `${!f}`) the value is a
+//     fed source; `$(mktemp)` is where mktemp puts it; cmd's `for %f in (...) do` binds `%f`. A
+//     loop's body also sees what it binds later (the next pass). shred and busybox are removers, a
+//     move fed by xargs is a fed remover, a script echoed into a shell is read, and PowerShell's
+//     `ForEach-Object Delete` and `$args` are judged like `.Delete()` and `$_`.
+//   - The folder a relative path is placed in (T-1981): every folder the shell may stand in at that
+//     point is judged. A cd holds for the rest of its `&&` chain; after `;`, `||`, a newline or `&`
+//     the folders it passed through all stay possible (a cd may fail). A bash `( ... )` is a
+//     subshell, so the folder from before it comes back after it; a pipeline's parts each start
+//     where it starts; a compound command (for, while, if, case, `{ ...; }`) and a PowerShell or
+//     cmd bracket or block leave the folders from before and from inside. Where the folder cannot
+//     be known (`cd "$X"`, `cd -` with no folder before, popd, more than eight possible) a relative
+//     write, copy, move or removal is refused: the guard fails closed.
+//   - The whole call has a budget: 50000 path judgements, 15 s, a 256 KB command line. Past it the
+//     call is refused, never left to the hook's 60 s timeout, after which it would run (T-1981).
 //   - The maintainer's own files, by name and in every spelling (~, $HOME, %USERPROFILE%,
 //     C:\Users\..., where they really land): everything under ~/.claude/ (CLAUDE.md,
 //     settings*.json, projects/<key>/memory/, commands, transcripts), ~/.claude.json, any
@@ -103,9 +123,11 @@
 //     one is placed in the current folder, as before T-1951); a program the guard does not know
 //     that writes through its own options (`curl -o apps/x`) is judged for the findings, another
 //     agent's memory and the maintainer's files only; a list of files read from a file
-//     (`cat list | xargs rm`) is judged by that file's folder only; a loop's variable is put in
-//     for removers and moves only (`sed -i`, `>` and cp's destination through one are judged as
-//     before), and a variable set by an assignment (`f=docs/a.md; rm "$f"`) is not expanded;
+//     (`cat list | xargs rm`, `rm $(cat list)`, `mapfile a < list`) is judged by that file's folder
+//     only; a variable from the environment, not set on the line (`rm "$OUT"`), is not expanded; an
+//     operand that is written with a variable is still judged as written first, so a recursive
+//     remove through one (`rm -rf "$d"`) and a copy or move through one from the checkout stay
+//     refused even where every value the guard can see is in the scratchpad;
 //   - a command built from variables or aliases (`g=git; $g push`, `$g = 'git'; & $g push`), from
 //     an encoding (base64 piped to a shell), by dot-sourcing, by Invoke-Expression on a variable,
 //     or through an interpreter's own API (`spawn('git', ['push'])`, a string put together in
@@ -115,8 +137,8 @@
 //   - WebFetch and WebSearch are not limited by host, so data an agent may read can leave in a
 //     URL; the browser's javascript_tool is not read either;
 //   - a query file given to run.sh is not read (run.sh's read-only session is that lock);
-//   - a removal, move or link of a path the guard cannot place (`cd "$D" && rmdir ops`) is
-//     judged by its text only;
+//   - a removal, move or link of a path the guard cannot place (`rmdir "$D"/ops`) is judged by its
+//     text only (after `cd "$D"` a relative one is refused, T-1981);
 //   - an agent started as general-purpose (the console chat, until T-1891) is not a team agent
 //     to this hook.
 // Its cases are team-guard.cases.json, run by test-guard.mjs.
@@ -285,15 +307,15 @@ const LINK_TYPES = /^(junction|symboliclink|hardlink)$/i;
 const NULL_DEVICE = /^(\$null|\$\{null\}|nul:?|con:?)$/i;
 /** PowerShell calling .NET to write, remove, move or link a file: the paths on its line are judged. */
 const NET_CHANGE =
-  /\]::\s*(write|append)all\w*\s*\(|\]::\s*(create\w*|copy|move|delete\w*|replace|setattributes|openwrite)\s*\(|\.\s*(delete|moveto|copyto|createasymboliclink|createsubdirectory|appendtext|createtext|openwrite)\s*\(/i;
-const CD_NAMES = new Set(['cd', 'pushd', 'chdir', 'set-location', 'sl']);
+  /\]::\s*(write|append)all\w*\s*\(|\]::\s*(create\w*|copy|move|delete\w*|replace|setattributes|openwrite)\s*\(|\.\s*(delete|moveto|copyto|createasymboliclink|createsubdirectory|appendtext|createtext|openwrite)\s*\(|\b(foreach-object|foreach|%)\s+(-membername\s+)?['"]?(delete|moveto|copyto)\b/i;
+const CD_NAMES = new Set(['cd', 'pushd', 'chdir', 'set-location', 'sl', 'push-location', 'popd', 'pop-location']);
 /** Build files a test run leaves in the checkout: the only files a team agent may remove there, one by one (T-1885). */
 const BUILD_FILES = /(^|\/)([^/]+\.tsbuildinfo|\.eslintcache)$/;
 /** A CLAUDE.md or CLAUDE.local.md: instructions the maintainer's sessions load. */
 const INSTRUCTIONS = /(^|\/)claude(\.local)?\.md$/;
 /** A cmd or Windows switch, `/s` or (Git Bash, which would turn `/s` into a drive) `//s`. */
 const SWITCH = /^\/{1,2}[a-zA-Z]$/;
-const REMOVERS = new Set(['rm', 'del', 'erase', 'rd', 'rmdir', 'ri', 'remove-item', 'unlink']);
+const REMOVERS = new Set(['rm', 'del', 'erase', 'rd', 'rmdir', 'ri', 'remove-item', 'unlink', 'shred']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ash', 'ksh', 'fish']);
 const INTERPRETERS = new Set(['node', 'nodejs', 'deno', 'bun', 'tsx', 'ts-node', 'python', 'python3', 'py', 'perl', 'ruby', 'php', 'lua']);
 const AWKS = new Set(['awk', 'gawk', 'mawk']);
@@ -306,6 +328,20 @@ class Deny extends Error {}
 const deny = (why) => {
   throw new Deny(why);
 };
+
+/**
+ * The whole call's budget (T-1981). A call the hook does not answer within its 60 s timeout is a
+ * "non-blocking error" and goes ahead, so a line built to be slow to judge would run unjudged: past
+ * the budget it is refused instead. `work` counts path judgements (shellPlaces) and loop words put
+ * in; `ms` is the clock (TEAM_GUARD_BUDGET_MS may only lower it, for the tests); `bytes` the text.
+ */
+const BUDGET = { work: 50000, ms: Math.min(15000, Number(process.env.TEAM_GUARD_BUDGET_MS) || 15000), bytes: 256 * 1024 };
+const SPENT = { work: 0, since: Date.now() };
+function work() {
+  SPENT.work++;
+  if (SPENT.work > BUDGET.work) deny(`takes more than the guard's budget to judge (${BUDGET.work} path judgements in one call): split it into smaller commands, or name the files outright`);
+  if ((SPENT.work & 63) === 0 && Date.now() - SPENT.since > BUDGET.ms) deny(`takes longer than the guard's ${BUDGET.ms / 1000} s budget to judge: split it into smaller commands`);
+}
 
 /**
  * Filled once the caller is known to be a team agent. `memory`: the memory folder's real path
@@ -418,22 +454,66 @@ const realPath = (canon) => realCase(canon).toLowerCase();
 const pcwdOf = (ctx) => (ctx.pcwd === undefined ? ctx.cwd : ctx.pcwd);
 
 /**
+ * The folders the shell may stand in at this point of a line (T-1981): the one it stands in if
+ * every `cd` so far worked (`cwd`, `pcwd`), and `alts`, the others it may still be in (a `cd`
+ * that failed, a block that may or may not have run). Each is `{ cwd, pcwd }`; null is a folder
+ * the guard cannot know (after `cd "$X"`, `cd -`, `popd`), where a relative write is refused.
+ */
+const statesOf = (ctx) => [{ cwd: ctx.cwd ?? null, pcwd: pcwdOf(ctx) ?? null }, ...(ctx.alts ?? [])];
+const MAX_STATES = 8;
+function setStates(ctx, list) {
+  const seen = new Map();
+  for (const s of list) seen.set(`${s.cwd}\0${s.pcwd}`, s);
+  let u = [...seen.values()];
+  if (u.length > MAX_STATES) u = [...u.slice(0, MAX_STATES - 1), { cwd: null, pcwd: null }]; // too many to follow: unknown
+  ctx.cwd = u[0].cwd;
+  ctx.pcwd = u[0].pcwd;
+  ctx.alts = u.slice(1);
+}
+const unionStates = (...lists) => {
+  const holder = {};
+  setStates(holder, lists.flat());
+  return statesOf(holder);
+};
+
+/**
  * Every place a shell path may land, lower-case: as written, and where it really lands; for Git
  * Bash also with each `..` applied physically, from the folder `cd` named and from the one it
- * may have reached (bash's `cd` is logical, but falls back to the physical folder). Empty when
- * the path cannot be placed.
+ * may have reached (bash's `cd` is logical, but falls back to the physical folder); from every
+ * folder the shell may stand in. Empty when the path cannot be placed.
  */
 function shellPlaces(raw, ctx) {
+  work();
   const out = new Set();
-  for (const base of new Set([ctx.cwd ?? null, pcwdOf(ctx) ?? null])) {
-    for (const physical of ctx.ps ? [false] : [false, true]) {
-      const c = canonPath(raw, base, true, physical);
-      if (c === null) continue;
-      out.add(c.toLowerCase());
-      out.add(resolvable(c) ? realPath(c) : c.toLowerCase());
+  for (const st of statesOf(ctx)) {
+    for (const base of new Set([st.cwd, st.pcwd])) {
+      for (const physical of ctx.ps ? [false] : [false, true]) {
+        const c = canonPath(raw, base, true, physical);
+        if (c === null) continue;
+        out.add(c.toLowerCase());
+        out.add(resolvable(c) ? realPath(c) : c.toLowerCase());
+      }
     }
   }
   return [...out];
+}
+
+/** A path every folder the shell may stand in can place, with none of `bad` in it (`$`, a wildcard). */
+const placedEverywhere = (raw, ctx, bad = /[$`]/) =>
+  raw !== undefined && statesOf(ctx).every((s) => {
+    const p = normPath(raw, s.cwd, true);
+    return p !== null && !bad.test(p);
+  });
+
+/**
+ * A relative path (or a drive-relative one, `E:x`) where the folder it is relative to cannot be
+ * known: after a `cd` the guard cannot place, `cd -`, `popd`, or a block that may have moved the
+ * shell (T-1981). Written, copied, moved or removed, it is refused: the guard fails closed.
+ */
+function relativeUnknown(raw, ctx) {
+  const t = String(raw ?? '').trim();
+  if (t === '' || unexpanded(t) || canonPath(t, null, true) !== null) return false;
+  return canonPath(t, 'c:/', true) === null || statesOf(ctx).some((s) => s.cwd === null || s.pcwd === null);
 }
 
 /** A `cd`: the folder as bash names it (logical) and the one Git Bash may really stand in. */
@@ -443,6 +523,32 @@ function moveTo(ctx, to) {
   const clean = (p) => (p !== null && /[$`*?]/.test(p) ? null : p);
   return { cwd: clean(logical), pcwd: clean(physical) };
 }
+
+/**
+ * A `cd` (T-1981): every folder the shell may stand in moves to the target, `-P` or not, each
+ * spelling of it once a loop or an assignment fills it (`D=<scratch>/x; cd "$D"`), and
+ * `$(mktemp -d)` where mktemp makes it. `cd` alone goes home, `cd -` to `$OLDPWD`; `popd`, a bare
+ * `pushd` and a target the guard cannot place leave a folder it cannot know. `$OLDPWD` is bound to
+ * where the shell stood.
+ */
+function cdTo(name, args, c, ctx) {
+  const before = statesOf(ctx);
+  const plain = args.filter((a) => !a.startsWith('-') || a === '-');
+  let tos;
+  if (name === 'popd' || name === 'pop-location' || ((name === 'pushd' || name === 'push-location') && plain.length === 0)) tos = [null];
+  else if (plain[0] === '-') tos = (ctx.loops?.get('OLDPWD') ?? [{ words: [null] }]).flatMap((b) => (b.fed ? [null] : b.words));
+  else if (plain.length === 0) tos = ['~'];
+  else if (/^[+-]\d+$/.test(plain[0])) tos = [null];
+  else {
+    const { forms, feeds } = expandWord(plain[0], c, ctx);
+    tos = forms.length + feeds.length === 0 ? [plain[0]] : [...forms, ...(feeds.length > 0 ? [null] : [])];
+  }
+  setStates(ctx, movedTo(ctx, tos));
+  ctx.loops?.set('OLDPWD', [{ words: before.map((s) => s.cwd ?? '$()'), subs: [] }]);
+}
+
+/** Every folder the shell may stand in, moved by `cd <each of tos>` (a target null: unknown). */
+const movedTo = (ctx, tos) => statesOf(ctx).flatMap((s) => tos.map((to) => (to === null ? { cwd: null, pcwd: null } : moveTo({ ps: ctx.ps, cwd: s.cwd, pcwd: s.pcwd }, to))));
 
 const inside = (root, p) => Boolean(root) && p.startsWith(`${root}/`);
 const within = (root, p) => p === root || inside(root, p);
@@ -529,6 +635,9 @@ function unexpanded(raw) {
 function checkShellTarget(value, ctx, mode = 'write') {
   const raw = String(value ?? '');
   if (ctx.ps && NULL_DEVICE.test(raw.trim())) mode = 'maybe';
+  if (mode !== 'maybe' && relativeUnknown(raw, ctx)) {
+    deny(`writes, copies, moves or removes a relative path (${raw}) where the folder it is relative to cannot be known (after a cd the guard cannot place, cd -, popd, or a block that may have moved the shell): give its full path`);
+  }
   const places = shellPlaces(raw, ctx);
   if (places.length === 0) {
     const text = raw.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
@@ -557,7 +666,8 @@ function checkShellTarget(value, ctx, mode = 'write') {
       deny(`writes, moves or removes a findings file from the shell (${raw}${lands}; the only door is \`node .claude/skills/team-charter/bin/finding.mjs\`)`);
     }
     if (closeRepo && within(S.repo, p) && memoryOwner(`${p}/x`) !== S.agent && !(mode === 'remove' && BUILD_FILES.test(p))) {
-      deny(`writes, copies, moves, removes or unpacks into the repository from the shell (${raw}${lands}); a team agent never changes it, only its own memory there (and a build file such as tsconfig.tsbuildinfo may be removed)`);
+      const many = statesOf(ctx).length > 1 ? '; the shell may still stand in more than one folder here (a cd joined with ; or || may have failed): join it with &&' : '';
+      deny(`writes, copies, moves, removes or unpacks into the repository from the shell (${raw}${lands}); a team agent never changes it, only its own memory there (and a build file such as tsconfig.tsbuildinfo may be removed)${many}`);
     }
   }
 }
@@ -578,8 +688,7 @@ function checkAnchor(value, ctx, strict = false) {
 
 /** A place a team agent may put a pull request's code or an archive: the scratchpad or the temp folder. */
 function checkTempTarget(value, ctx, what) {
-  const p = value === undefined ? null : normPath(value, ctx.cwd, true);
-  if (p === null || /[$`*?]/.test(p)) deny(`${what} at a path the guard cannot place (${value ?? 'none given'})`);
+  if (!placedEverywhere(value, ctx, /[$`*?]/)) deny(`${what} at a path the guard cannot place (${value ?? 'none given'})`);
   for (const q of shellPlaces(value, ctx)) if (within(S.repo, q) || !inTemp(q, S.shellTemps)) deny(`${what} outside the scratchpad and temp folders (${value})`);
 }
 
@@ -587,8 +696,13 @@ function checkTempTarget(value, ctx, what) {
 // The lexer: a command line as simple commands (words with their quotes removed), the texts of
 // `$(...)` and backticks, heredoc bodies and redirect targets. Bash rules, or PowerShell's.
 
-/** `subs`: the texts of the command substitutions in its words and redirects, for a remover they fill (T-1980). */
-const newCommand = () => ({ words: [], redirects: [], heredocs: [], subs: [], pipedIn: false, cwdUnknown: false });
+/**
+ * `subs`: the texts of the command substitutions in its words and redirects, for a remover they
+ * fill (T-1980). `before`: the separators and brackets between the previous command and this one
+ * (`;`, `&&`, `||`, `|`, `&`, newline, `(`, `)` and in PowerShell `{`, `}`), from which the folder
+ * the shell stands in is followed (T-1981); `sep`: the one that ends it.
+ */
+const newCommand = () => ({ words: [], redirects: [], heredocs: [], subs: [], pipedIn: false, before: [], sep: '' });
 
 /** `text[from]` is just past `$(`: the text up to its closing bracket, and the index after it. */
 function readBalanced(text, from, ps) {
@@ -631,11 +745,14 @@ function lex(text, ps) {
     endWord();
     redir = null;
     const kept = cur.words.length > 0 || cur.redirects.length > 0 || pending.some((p) => p.cmd === cur);
-    const carried = !kept && cur.cwdUnknown; // `(cd x); rm y`: the bracket's mark outlives the empty command after it
-    if (kept) cmds.push(cur);
+    const before = kept ? [] : cur.before; // `(:); rm y`: the brackets of an empty command still count
+    if (kept) {
+      cur.sep = sep;
+      cmds.push(cur);
+    }
     cur = newCommand();
     cur.pipedIn = sep === '|';
-    cur.cwdUnknown = carried || sep === ')' || sep === '}';
+    cur.before = [...before, sep];
   };
   const closeTick = (j) => {
     while (j < n && text[j] !== '`') j += text[j] === '\\' ? 2 : 1;
@@ -970,6 +1087,8 @@ const WRAPPERS = {
   winpty: (args) => skipOptions(args, []),
   builtin: (args) => args,
   unbuffer: (args) => args,
+  busybox: (args) => args, // `busybox rm x` is `rm x` (T-1981)
+  toybox: (args) => args,
   call: (args) => args,
 };
 
@@ -992,20 +1111,94 @@ function checkText(text, ps, ctx) {
   const { cmds, subs } = lex(String(text), ps);
   // A .NET call that writes, removes, moves or links (`(Get-Item x).Delete()`): every path on the line.
   const net = ps && (ctx.net === true || NET_CHANGE.test(String(text)));
-  // A loop's variable (T-1980): a command sees the loops opened before it; the substitutions,
-  // judged first, every binding the line makes of a name.
-  const inner = { ...ctx, ps, depth, net, loops: bindLoops(cmds, ps, new Map(ctx.loops ?? []), true) };
-  for (const sub of subs) checkText(sub, ps, { ...inner });
-  inner.loops = new Map(ctx.loops ?? []);
-  for (const cmd of cmds) {
-    bindLoops([cmd], ps, inner.loops);
-    if (cmd.cwdUnknown) {
-      inner.cwd = null;
-      inner.pcwd = null;
+  // A loop's or an assignment's variable (T-1980, T-1981): a command sees the bindings made before it.
+  const inner = { ...ctx, ps, depth, net, loops: new Map(ctx.loops ?? []) };
+  // A substitution no command holds (none should) is judged where the line starts.
+  if (cmds.reduce((n, c) => n + c.subs.length, 0) !== subs.length) for (const sub of subs) checkText(sub, ps, { ...inner });
+  // The folders the shell may stand in (T-1981). A `cd` holds for the rest of its `&&` chain; at
+  // any other separator the chain may have stopped short, so every folder it passed stays
+  // possible. A bash `( ... )` is a subshell: the folder from before it comes back after it. A
+  // PowerShell (or cmd) bracket or block runs in the same process, maybe not at all: after it, the
+  // folders from before it and from inside it.
+  // A bash (or cmd) pipeline binds tighter than `&&` and runs each part in a subshell: every part
+  // starts where the pipeline started, and a `cd` in one is gone after it.
+  const frames = [];
+  let seen = statesOf(inner);
+  let pipeStart = statesOf(inner);
+  let inPipe = false;
+  const chainEnd = () => {
+    seen = unionStates(seen, statesOf(inner));
+    setStates(inner, seen);
+  };
+  const event = (ev) => {
+    if (ev === '|' && (!ps || inner.cmdExe)) {
+      inPipe = true;
+      setStates(inner, pipeStart);
+      return;
     }
+    if (inPipe) setStates(inner, pipeStart);
+    inPipe = false;
+    step(ev);
+    pipeStart = statesOf(inner);
+  };
+  // A bash compound command (`for`/`while`/`until`/`select`/`if`/`case` ... `done`/`fi`/`esac`, `{
+  // ...; }`) is one link of its chain: inside it a fresh chain starts where it starts, and after it
+  // the folders from before it and from inside it (its body may run any number of times).
+  const open = (kind) => {
+    frames.push({ kind, states: statesOf(inner), seen });
+    seen = statesOf(inner);
+  };
+  const close = (kind) => {
+    if (frames.at(-1)?.kind !== kind) return chainEnd(); // unmatched: every folder seen stays possible
+    const frame = frames.pop();
+    if (kind === 'sub') {
+      setStates(inner, frame.states);
+      seen = frame.seen;
+    } else {
+      setStates(inner, unionStates(frame.states, seen, statesOf(inner)));
+      seen = unionStates(frame.seen, statesOf(inner));
+    }
+    return undefined;
+  };
+  const step = (ev) => {
+    if (ev === '&&') return;
+    if (ev === '(') open(ps ? 'block' : 'sub');
+    else if (ps && ev === '{') open('block');
+    else if (ev === ')') close(ps ? 'block' : 'sub');
+    else if (ps && ev === '}') close('block');
+    else chainEnd(); // `;`, newline, `||`, `|`, `&`
+  };
+  /** A bash command's leading keywords: the compounds it opens and closes. */
+  const compound = (cmd) => {
+    let opens = 0;
+    let closes = 0;
+    for (const w of cmd.words) {
+      if (/^(done|fi|esac|\})$/.test(w)) closes++;
+      else if (/^(if|while|until|\{)$/.test(w)) opens++;
+      else if (/^(for|select|case)$/.test(w)) {
+        opens++;
+        break;
+      } else if (!KEYWORDS.has(w)) break;
+    }
+    return { opens, closes };
+  };
+  for (const [at, cmd] of cmds.entries()) {
+    for (const ev of cmd.before) event(ev);
+    if (!ps) {
+      const { opens, closes } = compound(cmd);
+      for (let k = 0; k < closes; k++) close('compound');
+      for (let k = 0; k < opens; k++) open('compound');
+      if (opens + closes > 0) pipeStart = statesOf(inner);
+    }
+    work();
+    if (!ps && cmd.words[0] === 'do') bindBody(cmds, at, ps, inner.loops, inner);
+    bindLoops(cmd, ps, inner.loops, inner, cmds[at + 1] ?? null);
+    // Its substitutions run where it stands, in a subshell of their own (T-1981).
+    for (const sub of cmd.subs) checkText(sub, ps, { ...inner });
     cmd.line = cmds; // a remover fed by xargs or a pipe is judged by the paths elsewhere on its line
     if (net) checkNetWords(cmd.words, inner);
     checkSimple(cmd.words, cmd, inner);
+    seen = unionStates(seen, statesOf(inner)); // where a `cd` in it led, if the chain stops after it
   }
 }
 
@@ -1044,8 +1237,13 @@ function substitutionPaths(texts, ps, depth = 0) {
  */
 function checkFedRemove(c, ctx, more = []) {
   const words = [...linePaths(c), ...more];
+  // The same paths from the same folders are judged once a call (T-1981: 200 removers fed by one pipe).
+  const key = `${statesOf(ctx).map((s) => `${s.cwd}\0${s.pcwd}`).join('\u0001')}\u0002${words.join('\0')}`;
+  if (FED_DONE.has(key)) return;
   checkRemove('rm', ['-r', ...(words.length > 0 ? words : ['.'])], ctx);
+  FED_DONE.add(key);
 }
+const FED_DONE = new Set();
 
 /** The paths written on a command's line outside it, and the input it reads: what a pipe, xargs or a loop can hand it. */
 const linePaths = (c) => [...pathWords((c.line ?? []).filter((o) => o !== c)), ...pathWords([c], true)];
@@ -1062,7 +1260,7 @@ const ARGS = ' args';
 /** A context whose shell's positional parameters are `words` (`[$0, $1, ...]`), and fed by the line of `c` when `fed`. */
 function withArgs(ctx, words, c, fed) {
   const binds = [...(words.length > 0 ? [{ words, subs: c.subs }] : []), ...(fed ? [{ fed: true, paths: linePaths(c) }] : [])];
-  return { ...ctx, loops: new Map(ctx.loops ?? []).set(ARGS, binds) };
+  return { ...ctx, cmdExe: false, loops: new Map(ctx.loops ?? []).set(ARGS, binds) };
 }
 
 /** `$N` may be any later word once `shift` has run, so it stands for words N and after; `$0` for the first. */
@@ -1076,104 +1274,372 @@ function positionalBinds(name, ctx) {
   });
 }
 
+/** A plain assignment word: `NAME=value`, `NAME+=value`. */
+const ASSIGN = /^([A-Za-z_]\w*)(\+?)=([\s\S]*)$/;
+/** A PowerShell value that is a command's output, not a literal: a cmdlet or one of its common aliases. */
+const PS_COMMAND = /^([A-Za-z]+-[A-Za-z]+|gci|ls|dir|gi|gc|cat|type|rvpa|gl|pwd)$/i;
+
 /**
- * The variables a loop fills, read before the line is judged (T-1980). `for f in docs/*.md` and
- * `select f in ...` bind `f` to their words, with the texts of the command substitutions among
- * them; `for f` with no `in` binds it to "$@". `read f`, `mapfile a` and PowerShell's
- * `foreach ($f in ...)` bind theirs to the line's input (`fed`), as `$_` and `$PSItem` always are.
- * A name maps to its bindings: the last one, or (`every`) all that the commands make, each judged.
+ * A word as the shell fills it when a loop or an assignment binds it (T-1981): `$PWD` is the
+ * folder the shell stands in then (each it may stand in; an unknown one is `$()`), not the one
+ * where the word is used later (`for f in "$PWD"/docs/*.md; do cd /tmp; rm "$f"; done`).
  */
-function bindLoops(cmds, ps, loops, every = false) {
-  const bind = (name, value) => loops.set(name, every ? [...(loops.get(name) ?? []), value] : [value]);
-  for (const cmd of cmds) {
-    let k = 0;
-    while (k < cmd.words.length && (KEYWORDS.has(cmd.words[k]) || (!ps && /^[A-Za-z_]\w*\+?=/.test(cmd.words[k])))) k++;
-    const w = cmd.words.slice(k);
-    if (ps) {
-      if (/^\$[A-Za-z_]\w*$/.test(w[0] ?? '') && /^in$/i.test(w[1] ?? '')) bind(w[0].slice(1).toLowerCase(), { fed: true });
-    } else if ((w[0] === 'for' || w[0] === 'select') && /^[A-Za-z_]\w*$/.test(w[1] ?? '')) {
-      bind(w[1], w[2] === 'in' ? { words: w.slice(3), subs: cmd.subs } : { words: ['$@'], subs: [] });
-    } else if (w[0] === 'read' || w[0] === 'mapfile' || w[0] === 'readarray') {
-      // An option's value is no name: read's -d -i -n -N -p -t -u, mapfile's -d -n -O -s -u -C -c.
-      const valued = w[0] === 'read' ? /^-[a-zA-Z]*[dinNptu]$/ : /^-[a-zA-Z]*[dnOsuCc]$/;
-      for (let i = 1; i < w.length; i++) {
-        if (valued.test(w[i])) i++;
-        else if (/^[A-Za-z_]\w*$/.test(w[i])) bind(w[i], { fed: true });
-      }
-      if (w[0] !== 'read') bind('MAPFILE', { fed: true });
-    } else if (w[0] === 'set' && w.length > 1) {
-      // `set -- a b` (or `set a b`): the positional parameters; `set -e`, `set -o x` leave them.
-      const at = w.indexOf('--');
-      const words = at >= 0 ? w.slice(at + 1) : /^[-+]/.test(w[1]) ? null : w.slice(1);
-      if (words !== null) loops.set(ARGS, [{ words: ['$0', ...words], subs: cmd.subs }]);
+function atBind(word, ctx) {
+  if (ctx === null || !/\$\{PWD\}|\$PWD\b/i.test(word)) return [word];
+  return [...new Set(statesOf(ctx).map((s) => word.replace(/\$\{PWD\}|\$PWD\b/gi, s.cwd ?? '$()')))];
+}
+
+/**
+ * The variables a command binds, read just before it is judged (T-1980, T-1981); the last
+ * binding of a name wins.
+ *   - `for f in docs/*.md` and `select f in ...` bind `f` to their words, with the texts of the
+ *     command substitutions among them; `for f` with no `in` binds it to "$@".
+ *   - A plain assignment (`f=docs/a.md`, `D=$(pwd)/x`, a prefix `F=x cmd`, after `export`,
+ *     `declare`, `local`, `readonly` or `typeset`; PowerShell's `$f = 'x'`) binds its value.
+ *     `+=`, an array (`a=(...)`) and PowerShell's `$f = Get-ChildItem ...` bind the line's input.
+ *   - `read f`, `mapfile a` and PowerShell's `foreach ($f in ...)` bind the line's input
+ *     (`fed`), as `$_`, `$PSItem` and `$args` always are.
+ *   - `set -- a b`: the positional parameters.
+ *   - cmd's `for %f in (a b) do ...` binds `%f` to the words in its brackets (`next`, the
+ *     command they make); `for /r <root>` adds the root, `for /f` reads a command or a file (fed).
+ */
+function bindLoops(cmd, ps, loops, ctx = null, next = null) {
+  const bind = (name, value) => loops.set(name, [value]);
+  const now = (words) => words.flatMap((w) => atBind(w, ctx));
+  const assign = (word, last) => {
+    const m = ASSIGN.exec(word);
+    if (m[2] === '+' || (m[3] === '' && last && cmd.sep === '(')) bind(m[1], { fed: true });
+    else bind(m[1], { words: now([m[3]]), subs: cmd.subs });
+  };
+  let k = 0;
+  for (; k < cmd.words.length; k++) {
+    if (KEYWORDS.has(cmd.words[k])) continue;
+    if (ps || !ASSIGN.test(cmd.words[k])) break;
+    assign(cmd.words[k], k === cmd.words.length - 1);
+  }
+  const w = cmd.words.slice(k);
+  if (ctx?.cmdExe) {
+    if (!/^for$/i.test(w[0] ?? '')) return loops;
+    let i = 1;
+    let root = null;
+    let reads = false;
+    for (; i < w.length && /^\//.test(w[i]); i++) {
+      if (/^\/r$/i.test(w[i]) && w[i + 1] !== undefined && !/^%/.test(w[i + 1])) root = w[++i];
+      if (/^\/f$/i.test(w[i])) reads = true;
+      if (/^\/f$/i.test(w[i]) && w[i + 1] !== undefined && !/^%/.test(w[i + 1])) i++; // its "tokens=..." options
     }
+    const v = /^%%?([A-Za-z])$/.exec(w[i] ?? '');
+    if (v === null || !/^in$/i.test(w[i + 1] ?? '')) return loops;
+    const list = cmd.sep === '(' && next !== null ? next.words : [];
+    bind(`%${v[1]}`, reads ? { fed: true } : { words: [...(root === null ? [] : [root]), ...list.map((x) => (root === null ? x : `${root}\\${x}`))], subs: next?.subs ?? [] });
+  } else if (ps) {
+    if (/^\$[A-Za-z_]\w*$/.test(w[0] ?? '') && /^in$/i.test(w[1] ?? '')) bind(w[0].slice(1).toLowerCase(), { fed: true });
+    const m = /^\$([A-Za-z_]\w*)(?:=([\s\S]+))?$/.exec(w[0] ?? '');
+    if (m && m[2] !== undefined && w.length === 1) bind(m[1].toLowerCase(), { words: now([m[2]]), subs: cmd.subs });
+    else if (m && w[1] === '=') {
+      const joined = /^join-path$/i.test(w[2] ?? '') ? joinPathOf(w.slice(3)) : null; // `$p = Join-Path $env:TEMP 'x'`
+      if (joined !== null) bind(m[1].toLowerCase(), { words: now([joined]), subs: cmd.subs });
+      else bind(m[1].toLowerCase(), w.length === 3 && !PS_COMMAND.test(w[2]) ? { words: now([w[2]]), subs: cmd.subs } : { fed: true });
+    }
+  } else if ((w[0] === 'for' || w[0] === 'select') && /^[A-Za-z_]\w*$/.test(w[1] ?? '')) {
+    bind(w[1], w[2] === 'in' ? { words: now(w.slice(3)), subs: cmd.subs } : { words: ['$@'], subs: [] });
+  } else if (w[0] === 'read' || w[0] === 'mapfile' || w[0] === 'readarray') {
+    // An option's value is no name: read's -d -i -n -N -p -t -u, mapfile's -d -n -O -s -u -C -c.
+    const valued = w[0] === 'read' ? /^-[a-zA-Z]*[dinNptu]$/ : /^-[a-zA-Z]*[dnOsuCc]$/;
+    for (let i = 1; i < w.length; i++) {
+      if (valued.test(w[i])) i++;
+      else if (/^[A-Za-z_]\w*$/.test(w[i])) bind(w[i], { fed: true });
+    }
+    if (w[0] !== 'read') bind('MAPFILE', { fed: true });
+  } else if (w[0] === 'set' && w.length > 1) {
+    // `set -- a b` (or `set a b`): the positional parameters; `set -e`, `set -o x` leave them.
+    const at = w.indexOf('--');
+    const words = at >= 0 ? w.slice(at + 1) : /^[-+]/.test(w[1]) ? null : w.slice(1);
+    if (words !== null) loops.set(ARGS, [{ words: ['$0', ...words], subs: cmd.subs }]);
+  } else if (/^(export|declare|typeset|local|readonly)$/.test(w[0] ?? '')) {
+    for (let i = 1; i < w.length; i++) if (ASSIGN.test(w[i])) assign(w[i], i === w.length - 1);
   }
   return loops;
 }
 
-/**
- * `$f`, `${f}`, `${f%.md}` (and in PowerShell `$f.FullName`): a variable put into a word. In bash
- * also the positional and special parameters `$1`, `${2}`, `$@`, `$*`, `$0` (T-1980).
- */
-const VAR_REF = /\$\{([A-Za-z_]\w*|[@*]|\d+)[^}]*\}|\$([A-Za-z_]\w*|[@*\d])/g;
+/** `Join-Path <a> <b>` (or -Path / -ChildPath) as the path it makes, `a\b`; null for any other form. */
+function joinPathOf(args) {
+  const pos = [];
+  let path = null;
+  let child = null;
+  for (let i = 0; i < args.length; i++) {
+    if (/^-p(a(th?)?)?$/i.test(args[i])) path = args[++i] ?? null;
+    else if (/^-c(h(i(l(d(p(a(th?)?)?)?)?)?)?)?$/i.test(args[i])) child = args[++i] ?? null;
+    else if (args[i].startsWith('-')) return null;
+    else pos.push(args[i]);
+  }
+  path ??= pos.shift() ?? null;
+  child ??= pos.shift() ?? null;
+  return path === null || child === null || pos.length > 0 ? null : `${path}\\${child}`;
+}
 
 /**
- * The first variable in a word that a loop fills: where it stands and what fills it. A bash
- * positional parameter is always filled (positionalBinds), and so is `$_`, the previous command's
- * last word (judged as fed); PowerShell's `$_` and `$PSItem` are the pipeline's.
+ * A bash loop's body runs again after its last command, so each of its commands also sees what
+ * the body binds later (T-1981: `for i in 1 2; do rm "$f"; for f in docs/*.md; do :; done; done`).
+ * `at` is the body's `do`: every binding up to the matching `done` is added to the ones in force.
  */
-function boundRef(word, ctx) {
-  for (const m of word.matchAll(VAR_REF)) {
-    const name = ctx.ps ? (m[1] ?? m[2]).toLowerCase() : (m[1] ?? m[2]);
-    let binds;
-    if (/^([@*]|\d+)$/.test(name)) binds = ctx.ps ? undefined : positionalBinds(name, ctx);
-    else if (ctx.ps && (name === '_' || name === 'psitem')) binds = [{ fed: true }];
-    else if (!ctx.ps && name === '_') binds = ctx.loops?.get('_') ?? [{ fed: true }];
-    else binds = ctx.loops?.get(name);
-    if (binds) return { at: m.index, text: m[0], binds };
+function bindBody(cmds, at, ps, loops, ctx) {
+  const found = new Map();
+  for (let j = at, depth = 0; j < cmds.length; j++) {
+    const first = cmds[j].words[0];
+    if (first === 'do') depth++;
+    else if (first === 'done' && --depth === 0) break;
+    bindLoops(cmds[j], ps, found, ctx, cmds[j + 1] ?? null);
   }
+  for (const [name, binds] of found) loops.set(name, [...(loops.get(name) ?? []), ...binds]);
+}
+
+/**
+ * The variables put into a word, in order: `$f`, `${f}`, `${f<op>...}` with bash's operator
+ * (T-1981), the positional and special parameters (`$1`, `${2}`, `$@`, `$*`, `$0`, `$_`), an
+ * indirect `${!f}`; in PowerShell `$f` (`$f.FullName`) and `${f}`; in cmd a bound `%f` (`%~nxf`).
+ * A length (`${#f}`) names no path.
+ */
+function* refsIn(word, ctx) {
+  for (let i = 0; i < word.length; i++) {
+    const at = i;
+    if (ctx.cmdExe && word[i] === '%') {
+      const m = /^%%?(?:~[a-zA-Z$:]*)?([A-Za-z])/.exec(word.slice(i));
+      if (m && ctx.loops?.has(`%${m[1]}`)) {
+        i += m[0].length - 1;
+        yield { at, text: m[0], name: `%${m[1]}`, op: '' };
+      }
+      continue;
+    }
+    if (word[i] !== '$') continue;
+    if (word[i + 1] === '{') {
+      let depth = 1;
+      let j = i + 2;
+      for (; j < word.length && depth > 0; j++) {
+        if (word[j] === '{') depth++;
+        else if (word[j] === '}') depth--;
+      }
+      if (depth > 0) return;
+      const body = word.slice(i + 2, j - 1);
+      const text = word.slice(i, j);
+      i = j - 1;
+      if (ctx.ps) {
+        yield { at, text, name: body.toLowerCase(), op: '' };
+        continue;
+      }
+      if (/^#/.test(body)) continue; // a length or the count
+      const m = /^(!?)([A-Za-z_]\w*|[@*?$!-]|\d+)(\[[^\]]*\])?([\s\S]*)$/.exec(body);
+      yield m === null ? { at, text, name: '', op: body, unknown: true } : { at, text, name: m[2], op: m[4], indirect: m[1] === '!' };
+    } else {
+      const m = /^\$([A-Za-z_]\w*|[@*\d])/.exec(word.slice(i));
+      if (m === null) continue;
+      i += m[0].length - 1;
+      yield { at, text: m[0], name: ctx.ps ? m[1].toLowerCase() : m[1], op: '' };
+    }
+  }
+}
+
+/** What fills a variable: its bindings, or null when nothing on the line binds it. */
+function refBinds(ref, ctx) {
+  if (ref.unknown || ref.indirect) return [{ fed: true }];
+  const n = ref.name;
+  if (ctx.ps) return n === '_' || n === 'psitem' || n === 'args' ? [{ fed: true }] : (ctx.loops?.get(n) ?? null);
+  if (n.startsWith('%')) return ctx.loops?.get(n) ?? null;
+  if (/^([@*]|\d+)$/.test(n)) return positionalBinds(n, ctx);
+  if (n === '_') return ctx.loops?.get('_') ?? [{ fed: true }];
+  if (/^[?$!-]$/.test(n)) return null; // a status, a process id, the shell's flags: no path
+  return ctx.loops?.get(n) ?? null;
+}
+
+const escRe = (ch) => ch.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+/** A bash glob pattern (`*.md`, `/tmp/`, `[ab]?`) as a regular expression's source. */
+function globRe(p) {
+  let s = '';
+  for (let i = 0; i < p.length; i++) {
+    const ch = p[i];
+    if (ch === '\\' && i + 1 < p.length) s += escRe(p[++i]);
+    else if (ch === '*') s += '[\\s\\S]*';
+    else if (ch === '?') s += '[\\s\\S]';
+    else if (ch === '[' && p.indexOf(']', i + 2) > 0) {
+      const k = p.indexOf(']', i + 2);
+      s += `[${p.slice(i + 1, k).replace(/^[!^]/, '^').replace(/\\/g, '\\\\')}]`;
+      i = k;
+    } else s += escRe(ch);
+  }
+  return s;
+}
+
+/**
+ * A bound value through a bash operator (T-1981): `#`/`##` and `%`/`%%` take off a prefix or a
+ * suffix, `/`, `//`, `/#`, `/%` replace, `^`, `,`, `~` change the case. Null where what it gives
+ * cannot be known: a pattern with a variable or a command in it, a substring (`:1:3`), `@E`.
+ */
+function applyOp(v, op) {
+  if (op === '') return v;
+  if (v.length > 4096) return null;
+  let m = /^(##?|%%?)([\s\S]*)$/.exec(op);
+  if (m) {
+    if (/[$`(]/.test(m[2])) return null;
+    const whole = new RegExp(`^(?:${globRe(m[2])})$`);
+    const ks = [...Array(v.length + 1).keys()];
+    if (m[1][0] === '#') {
+      for (const k of m[1] === '#' ? ks : ks.reverse()) if (whole.test(v.slice(0, k))) return v.slice(k);
+    } else {
+      for (const k of m[1] === '%' ? ks : ks.reverse()) if (whole.test(v.slice(v.length - k))) return v.slice(0, v.length - k);
+    }
+    return v;
+  }
+  m = /^\/([/#%]?)((?:\\[\s\S]|[^/])*)(?:\/([\s\S]*))?$/.exec(op);
+  if (m) {
+    const [, kind, p, r = ''] = m;
+    if (/[$`(]/.test(p)) return null;
+    const whole = new RegExp(`^(?:${globRe(p)})$`);
+    const longestFrom = (s) => {
+      for (let e = v.length; e > s; e--) if (whole.test(v.slice(s, e))) return e;
+      return -1;
+    };
+    if (kind === '#') {
+      const e = longestFrom(0);
+      return e < 0 ? v : `${r}${v.slice(e)}`;
+    }
+    if (kind === '%') {
+      for (let s = 0; s < v.length; s++) if (whole.test(v.slice(s))) return `${v.slice(0, s)}${r}`;
+      return v;
+    }
+    let out = '';
+    let once = false;
+    for (let s = 0; s < v.length; ) {
+      const e = once ? -1 : longestFrom(s);
+      if (e > s) {
+        out += r;
+        s = e;
+        once = kind !== '/';
+      } else out += v[s++];
+    }
+    return out;
+  }
+  if (/^(\^\^?|,,?|~~?)/.test(op)) return v;
   return null;
 }
 
 /**
- * What the shell puts in a remover's or a move's operand from a loop or a command's output (T-1980). Each
- * word of a `for` loop is put in for its variable (`for f in docs/*.md; do rm "$f"` removes
- * docs/*.md): those spellings are returned, to be judged as the operand itself is. What the
- * guard cannot place, a command's output (`rm $(ls)`, a `$(...)` among a loop's words), a loop
- * word that is a variable ("$@"), a `while read` or PowerShell loop's variable, makes the remover
- * a fed one (checkFedRemove), judged by the paths in those commands and elsewhere on its line.
+ * The strings a variable may stand for in a word: each bound value through its operator, and an
+ * operator's own word (`${f:-docs/a.md}`, `${f:+...}`, also for a variable nothing binds); and the
+ * fed sources (a loop's input, a value whose operator gives what cannot be known). Null when the
+ * variable plays no part (nothing binds it and no operator supplies a word).
  */
-function filledForms(t, c, ctx) {
-  const out = [];
-  const fed = new Set();
-  let budget = 256;
-  const feed = (subs, paths = []) => {
-    const key = `${subs.join('\0')}\u0001${paths.join('\0')}`;
-    if (fed.has(key)) return;
-    fed.add(key);
-    try {
-      checkFedRemove(c, ctx, [...substitutionPaths(subs, ctx.ps), ...paths]);
-    } catch (error) {
-      if (error instanceof Deny) deny(`${error.message}; ${t} is filled by a loop or a command's output the guard cannot place, so it is judged by the paths on its line, as rm -r of each (the current folder when none is): name the files outright, or cd into the scratchpad first`);
-      throw error;
+function refValues(ref, ctx, subs) {
+  const binds = refBinds(ref, ctx);
+  const dflt = /^:?[-=]/.exec(ref.op);
+  const alt = /^:?\+/.exec(ref.op);
+  const check = /^:?\?/.exec(ref.op);
+  if (binds === null) return dflt ? { values: [{ word: ref.op.slice(dflt[0].length), subs }], feeds: [] } : null;
+  const out = { values: [], feeds: [] };
+  for (const b of binds) {
+    if (b.fed) {
+      out.feeds.push({ subs: [], paths: b.paths ?? [] });
+      continue;
     }
-  };
-  const fill = (word, subs, derived, depth) => {
-    if (--budget < 0) deny(`fills a remover's operand (${t}) from more loop words than the guard reads`);
-    const ref = depth < 8 ? boundRef(word, ctx) : null;
-    if (ref) {
-      for (const bind of ref.binds) {
-        if (bind.fed) feed([], bind.paths);
-        else for (const w of bind.words) fill(`${word.slice(0, ref.at)}${w}${word.slice(ref.at + ref.text.length)}`, bind.subs, true, depth + 1);
+    for (const v of b.words) {
+      if (dflt) out.values.push({ word: v, subs: b.subs }, { word: ref.op.slice(dflt[0].length), subs });
+      else if (alt) out.values.push({ word: ref.op.slice(alt[0].length), subs });
+      else {
+        const r = applyOp(v, check ? '' : ref.op);
+        if (r === null) out.feeds.push({ subs: b.subs, paths: [] });
+        else out.values.push({ word: r, subs: b.subs });
       }
-      return undefined;
     }
-    if (unexpanded(word) && (derived || word.startsWith('$()'))) return feed(subs);
-    if (derived) out.push(word);
+  }
+  return out;
+}
+
+/**
+ * Where `$(mktemp ...)` puts its file (T-1981): `$TMPDIR/tmp.XXXXXXXXXX`, or under `-p DIR` /
+ * `--tmpdir=DIR` / `-t`, or a template as written (relative to the current folder). Null for any
+ * other command, or a form the guard does not know.
+ */
+function mktempPlace(text, ps) {
+  if (ps) return null;
+  const { cmds } = lex(String(text), false);
+  const w = cmds.length === 1 ? cmds[0].words : [];
+  if (baseName(w[0] ?? '') !== 'mktemp') return null;
+  let dir = null;
+  let template = null;
+  for (let i = 1; i < w.length; i++) {
+    const a = w[i];
+    if (a === '-p') dir = w[++i] ?? '';
+    else if (a.startsWith('--tmpdir=')) dir = a.slice(9);
+    else if (a === '-t' || a === '--tmpdir') dir ??= '$TMPDIR';
+    else if (/^-[dqu]+$/.test(a) || /^--(directory|dry-run|quiet|suffix=.*)$/.test(a)) continue;
+    else if (a.startsWith('-')) return null;
+    else template = a;
+  }
+  if (template === null) return `${dir ?? '$TMPDIR'}/tmp.XXXXXXXXXX`;
+  return dir === null ? template : `${dir}/${template.slice(template.lastIndexOf('/') + 1)}`;
+}
+
+/**
+ * What the shell puts in an operand from a loop, an assignment or a command's output (T-1980,
+ * T-1981): `forms`, the spellings with each value put in (`for f in docs/*.md; do rm "$f"` is
+ * `rm docs/*.md`), to be judged as the operand itself is; `feeds`, the sources the guard cannot
+ * place (a command's output `$(ls)`, a `$(...)` among a loop's words or in an assignment, "$@", a
+ * `while read` or PowerShell loop's variable, an operator whose result is not known), each judged
+ * by checkFedRemove. `$(mktemp)` is placed where mktemp makes its file.
+ */
+function expandWord(t, c, ctx) {
+  const forms = [];
+  const feeds = [];
+  const fill = (word, subs, derived, depth) => {
+    work();
+    const temp = word.startsWith('$()') && subs.length === 1 ? mktempPlace(subs[0], ctx.ps) : null;
+    if (temp !== null) return fill(`${temp}${word.slice(3)}`, [], true, depth + 1);
+    if (depth < 8) {
+      for (const ref of refsIn(word, ctx)) {
+        const vals = refValues(ref, ctx, subs);
+        if (vals === null) continue;
+        feeds.push(...vals.feeds);
+        for (const v of vals.values) fill(`${word.slice(0, ref.at)}${v.word}${word.slice(ref.at + ref.text.length)}`, v.subs, true, depth + 1);
+        return undefined;
+      }
+    }
+    if (unexpanded(word) && (derived || word.startsWith('$()'))) feeds.push({ subs, paths: [] });
+    else if (derived) forms.push(word);
     return undefined;
   };
-  fill(t, c.subs, false, 0);
-  return out;
+  fill(String(t), c?.subs ?? [], false, 0);
+  return { forms, feeds };
+}
+
+/**
+ * Judges an operand as written (`one`), then each spelling the shell may give it and each source
+ * of it the guard cannot place (expandWord): a remover's, a move's, a write's (a redirect, tee,
+ * touch, truncate, sed -i, cp's destination) alike (T-1980, T-1981). `c`: the command it is in.
+ */
+function judgeFilled(value, c, ctx, one) {
+  one(value);
+  if (c === null) return;
+  const { forms, feeds } = expandWord(value, c, ctx);
+  const fed = new Set();
+  for (const f of feeds) {
+    const words = [...substitutionPaths(f.subs, ctx.ps), ...f.paths];
+    const key = words.join('\0');
+    if (fed.has(key)) continue;
+    fed.add(key);
+    try {
+      checkFedRemove(c, ctx, words);
+    } catch (error) {
+      if (error instanceof Deny) deny(`${error.message}; ${value} is filled by a loop, an assignment or a command's output the guard cannot place, so it is judged by the paths on its line, as rm -r of each (the current folder when none is): name the files outright, or cd into the scratchpad first`);
+      throw error;
+    }
+  }
+  for (const form of forms) {
+    try {
+      one(form);
+    } catch (error) {
+      if (error instanceof Deny) deny(`${error.message}; the shell puts ${form} in ${value}`);
+      throw error;
+    }
+  }
 }
 
 /** awk's program, without its file arguments (reading another agent's memory with awk is free). */
@@ -1226,7 +1692,7 @@ function checkScriptFile(file) {
 }
 
 function checkSimple(allWords, cmd, ctx) {
-  for (const r of cmd?.redirects ?? []) if (r.op === '>' || r.op === '>>') checkShellTarget(r.target, ctx);
+  for (const r of cmd?.redirects ?? []) if (r.op === '>' || r.op === '>>') judgeFilled(r.target, cmd ?? null, ctx, (x) => checkShellTarget(x, ctx));
   let w = allWords.slice();
   let viaXargs = false;
   for (let turns = 0; ; turns++) {
@@ -1297,10 +1763,7 @@ function checkSimple(allWords, cmd, ctx) {
     deny('has no reason to reach the server (the command names it)');
   }
 
-  if (CD_NAMES.has(name)) {
-    Object.assign(ctx, moveTo(ctx, args.find((a) => !a.startsWith('-')))); // both are judged, `cd -P` or not
-    return;
-  }
+  if (CD_NAMES.has(name)) return cdTo(name, args, c, ctx);
   if (name === 'git') return checkGit(args, ctx);
   if (name === 'gh') return checkGh(args);
   if (name === 'ssh') return checkSsh(args);
@@ -1312,7 +1775,7 @@ function checkSimple(allWords, cmd, ctx) {
     const plain = args.filter((a) => !a.startsWith('-'));
     if (plain.length > 1) {
       checkAnchor(plain.at(-1), ctx, true);
-      checkShellTarget(plain.at(-1), ctx, 'copy');
+      judgeFilled(plain.at(-1), c, ctx, (x) => checkShellTarget(x, ctx, 'copy'));
     }
     if (args.some((a) => /^--(delete|remove-source-files)/.test(a))) {
       for (const t of args.some((a) => a.startsWith('--remove-source-files')) ? plain : plain.slice(-1)) checkRemove('rm', ['-r', t], ctx);
@@ -1332,7 +1795,7 @@ function checkSimple(allWords, cmd, ctx) {
     // cmd keeps backslashes, as PowerShell does: its line is read by those rules. In Git Bash the
     // switch that runs is `//c` (MSYS would turn `/c` into the drive C:/), so both are read.
     const at = args.findIndex((a) => /^\/{1,2}[ck]$/i.test(a));
-    if (at >= 0) checkText(args.slice(at + 1).join(' '), true, ctx);
+    if (at >= 0) checkText(args.slice(at + 1).join(' '), true, { ...ctx, cmdExe: true });
     return;
   }
   if (name === 'start-process' || name === 'saps') {
@@ -1347,7 +1810,14 @@ function checkSimple(allWords, cmd, ctx) {
     // Fed by xargs, or in PowerShell when it names no path of its own: by the pipeline (`Get-Item x
     // | Remove-Item`) or a bracket's output (`Remove-Item (Get-ChildItem docs)`, T-1980).
     const own = args.filter((a) => !a.startsWith('-') && !SWITCH.test(a) && a !== '{}');
-    if (viaXargs || (ctx.ps && own.length === 0)) checkFedRemove(c, ctx);
+    try {
+      if (viaXargs || (ctx.ps && own.length === 0)) checkFedRemove(c, ctx);
+    } catch (error) {
+      if (error instanceof Deny && !viaXargs) {
+        deny(`${error.message}; this remover names no path of its own, so it is judged by the paths on its line (a pipeline's or a bracket's), as rm -r of each: give it -LiteralPath with the full path, or bind the path first ($p = Join-Path ...)`);
+      }
+      throw error;
+    }
     return checkRemove(name, args, ctx, c);
   }
   if (AWKS.has(name)) return rawScan(args.join(' '), 'runs an awk program', awkProgram(args));
@@ -1356,17 +1826,17 @@ function checkSimple(allWords, cmd, ctx) {
       // The script (`s/a/b/`) is no file in the repository; the files after it are changed in place.
       const { script, files } = inPlaceOperands(name, args);
       for (const a of script) checkShellTarget(a, ctx, 'maybe');
-      for (const a of files) checkShellTarget(a, ctx);
+      for (const a of files) judgeFilled(a, c, ctx, (x) => checkShellTarget(x, ctx));
     }
     if (name === 'sed') return;
   }
   if (name === 'sort') {
     const at = args.findIndex((a) => a === '-o' || a === '--output');
-    if (at >= 0) checkShellTarget(args[at + 1], ctx);
+    if (at >= 0) judgeFilled(args[at + 1], c, ctx, (x) => checkShellTarget(x, ctx));
     return;
   }
   if (name === 'dd') {
-    for (const a of args) if (a.startsWith('of=')) checkShellTarget(a.slice(3), ctx);
+    for (const a of args) if (a.startsWith('of=')) judgeFilled(a.slice(3), c, ctx, (x) => checkShellTarget(x, ctx));
     return;
   }
   if (name === 'ln' || name === 'mklink' || name === 'junction' || name === 'junction64') {
@@ -1374,6 +1844,8 @@ function checkSimple(allWords, cmd, ctx) {
   }
   if (name === 'fsutil' && /^(hardlink|reparsepoint)$/i.test(args[0] ?? '')) return checkLink(args.slice(2), ctx);
   if (name === 'tar' || name === 'bsdtar') return checkTar(args, ctx);
+  // A move fed by xargs (`xargs mv -t <scratch>`) takes away the paths the line names, like `xargs rm` (T-1981).
+  if (viaXargs && WRITERS[name] === 'move') checkFedRemove(c, ctx);
   if (Object.hasOwn(WRITERS, name)) return checkWriter(name, args, ctx, c);
   if (READERS.has(name)) return;
   if (INTERPRETERS.has(name)) return checkInterpreter(name, w, c, ctx);
@@ -1488,21 +1960,16 @@ function checkWriter(name, args, ctx, c = null) {
   const { paths, destination } = pathArguments(args);
   if (kind === 'write') {
     const { files, others } = writeOperands(name, args, paths);
-    for (const t of files) checkShellTarget(t, ctx);
+    for (const t of files) judgeFilled(t, c, ctx, (x) => checkShellTarget(x, ctx));
     for (const t of others) checkShellTarget(t, ctx, 'maybe');
   }
   if (kind === 'move') {
     for (const t of [...paths, ...(destination === null ? [] : [destination])]) {
       // A move takes its source away: a loop's word in it is judged as the path itself (T-1980).
-      for (const form of [t, ...(c === null ? [] : filledForms(t, c, ctx))]) {
-        try {
-          checkAnchor(form, ctx);
-          checkShellTarget(form, ctx, 'copy');
-        } catch (error) {
-          if (error instanceof Deny && form !== t) deny(`${error.message}; the loop puts ${form} in ${t}`);
-          throw error;
-        }
-      }
+      judgeFilled(t, c, ctx, (x) => {
+        checkAnchor(x, ctx);
+        checkShellTarget(x, ctx, 'copy');
+      });
     }
   }
   if (kind === 'copy') {
@@ -1513,8 +1980,10 @@ function checkWriter(name, args, ctx, c = null) {
     const to = destination ?? (robocopy ? (paths.filter((a) => !/^\/[a-z]+(:[^/\\]*)?$/i.test(a))[1] ?? null) : paths.length > 1 ? paths.at(-1) : null);
     if (robocopy && to !== null && args.some((a) => /^\/(mir|purge)$/i.test(a))) checkRemove('rmdir', ['/s', to], ctx);
     if (to !== null) {
-      checkAnchor(to, ctx, true);
-      checkShellTarget(to, ctx, 'copy');
+      judgeFilled(to, c, ctx, (x) => {
+        checkAnchor(x, ctx, true);
+        checkShellTarget(x, ctx, 'copy');
+      });
     }
   }
 }
@@ -1528,8 +1997,7 @@ function checkWriter(name, args, ctx, c = null) {
  */
 function checkLink(paths, ctx) {
   for (const raw of paths) {
-    const p = normPath(raw, ctx.cwd, true);
-    if (p === null || /[$`*?]/.test(p)) deny(`makes a link with an end the guard cannot place (${raw})`);
+    if (!placedEverywhere(raw, ctx, /[$`*?]/)) deny(`makes a link with an end the guard cannot place (${raw})`);
     for (const q of shellPlaces(raw, ctx)) {
       if (within(S.repo, q) || within(S.memoryAny, q) || inFindings(q)) deny(`makes a link or junction that touches the repository or the findings folder (${raw})`);
     }
@@ -1548,8 +2016,7 @@ function checkTar(args, ctx) {
     if (/^(-[a-zA-Z]*C|--directory|--cd)$/.test(args[i])) into = args[i + 1] ?? '';
     else if (/^--directory=/.test(args[i])) into = args[i].slice(12);
   }
-  const p = normPath(into, ctx.cwd, true);
-  if (p === null || /[$`*?]/.test(p)) deny(`unpacks an archive at a path the guard cannot place (${into})`);
+  if (!placedEverywhere(into, ctx, /[$`*?]/)) deny(`unpacks an archive at a path the guard cannot place (${into})`);
   checkAnchor(into, ctx); // an entry named like a root could replace its junction
   checkShellTarget(into, ctx, 'copy');
 }
@@ -1596,7 +2063,10 @@ function checkGit(args, outer) {
   let i = 0;
   for (; i < args.length && args[i].startsWith('-'); i++) {
     if (/^(--version|--help|-h|-v)$/.test(args[i])) return;
-    if (args[i] === '-C') ctx = { ...ctx, ...moveTo(ctx, args[i + 1] ?? '') }; // relative paths start there
+    if (args[i] === '-C') {
+      ctx = { ...ctx }; // relative paths start there
+      setStates(ctx, movedTo(ctx, [args[i + 1] ?? '']));
+    }
     if (GIT_VALUE_OPTIONS.has(args[i])) i++;
   }
   const sub = args[i];
@@ -1614,8 +2084,8 @@ function checkGit(args, outer) {
     const paths = rest.filter((a, k) => !a.startsWith('-') && !/^(--depth|-b|--branch)$/.test(rest[k - 1] ?? ''));
     const source = String(paths[0] ?? '').replace(/^file:\/\//i, '');
     const elsewhere = /^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+@|^[\w.-]{2,}:/i.test(source); // a URL, or host:path
-    const from = elsewhere ? null : normPath(source, ctx.cwd, true);
-    if (paths.length !== 2 || from === null || !within(S.repo, from)) no('clones anything but this repository, or names no place for the copy');
+    const froms = elsewhere ? [null] : statesOf(ctx).map((st) => normPath(source, st.cwd, true));
+    if (paths.length !== 2 || froms.some((from) => from === null || !within(S.repo, from))) no('clones anything but this repository, or names no place for the copy');
     return checkTempTarget(paths[1], ctx, 'clones the repository');
   }
   if (sub === 'worktree' && plain[0] === 'add') {
@@ -1739,6 +2209,12 @@ function checkShell(args, c, ctx, fed = false) {
   const script = withArgs(ctx, ['$0', ...args.slice(i)], c, fed);
   for (const body of c.heredocs) checkText(body, false, script);
   for (const r of c.redirects) if (r.op === '<<<') checkText(r.target, false, script);
+  // `echo 'rm x' | bash`: what echo or printf hands it is its script (T-1981).
+  if (c.pipedIn) {
+    for (const o of c.line ?? []) {
+      if (o !== c && /^(echo|printf)$/.test(baseName(o.words[0] ?? ''))) checkText(o.words.slice(1).filter((x) => !/^-[neE]+$/.test(x)).join(' '), false, script);
+    }
+  }
   if (c.pipedIn || c.redirects.some((r) => r.op === '<')) rawScan(ctx.full, 'feeds a shell a script');
 }
 
@@ -1749,11 +2225,11 @@ function checkPowerShell(args, c, ctx) {
     if (/^[-/]c(o|om|omm|omma|omman|ommand)?$/.test(a)) {
       const text = args.slice(i + 1).join(' ');
       if (text.trim() === '-') break;
-      return checkText(text, true, ctx);
+      return checkText(text, true, { ...ctx, cmdExe: false });
     }
     if (/^[-/]f(i|il|ile)?$/.test(a)) return checkScriptFile(args[i + 1]);
     if (/^[-/](executionpolicy|ex|ep|windowstyle|w|workingdirectory|wd|configurationname|outputformat|of|inputformat|if|version|settingsfile)$/.test(a)) i++;
-    else if (!/^[-/]/.test(a)) return checkText(args.slice(i).join(' '), true, ctx);
+    else if (!/^[-/]/.test(a)) return checkText(args.slice(i).join(' '), true, { ...ctx, cmdExe: false });
   }
   for (const body of c.heredocs) checkText(body, true, ctx);
   if (c.pipedIn || c.redirects.some((r) => r.op === '<' || r.op === '<<<')) rawScan(ctx.full, 'feeds PowerShell a script');
@@ -1803,7 +2279,7 @@ function checkFind(args, ctx) {
 
 /**
  * A remover's operands. `c`, the command they are written in: an operand a loop or a command's
- * output fills is also judged as each spelling it takes, or as a fed remover (filledForms).
+ * output fills is also judged as each spelling it takes, or as a fed remover (judgeFilled).
  */
 function checkRemove(name, args, ctx, c = null) {
   const windows = ctx.ps || name !== 'rm';
@@ -1811,18 +2287,7 @@ function checkRemove(name, args, ctx, c = null) {
     ? args.some((a) => /^-r(e(c(u(r(s(e)?)?)?)?)?)?$/i.test(a) || /^\/{1,2}s$/i.test(a))
     : args.some((a) => /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a) || a === '--recursive');
   const targets = args.filter((a) => !a.startsWith('-') && !SWITCH.test(a));
-  for (const t of targets) {
-    removeTarget(t, recursive, ctx);
-    if (c === null) continue;
-    for (const form of filledForms(t, c, ctx)) {
-      try {
-        removeTarget(form, recursive, ctx);
-      } catch (error) {
-        if (error instanceof Deny) deny(`${error.message}; the loop puts ${form} in ${t}`);
-        throw error;
-      }
-    }
-  }
+  for (const t of targets) judgeFilled(t, c, ctx, (x) => removeTarget(x, recursive, ctx));
 }
 
 /** One spelling of a remover operand: the anchors, the closed places and, for `-r`, the tree it empties. */
@@ -1830,8 +2295,7 @@ function removeTarget(t, recursive, ctx) {
   checkAnchor(t, ctx); // `rmdir E:/FMIP/ops` takes the junction away; the next `mklink /J` re-points it
   checkShellTarget(t, ctx, 'remove');
   if (!recursive) return;
-  const p = normPath(t, ctx.cwd, true);
-  if (p === null || /[$`]/.test(p)) deny(`removes a folder tree the guard cannot place (${t})`);
+  if (!placedEverywhere(t, ctx)) deny(`removes a folder tree the guard cannot place (${t})`);
   for (const q of shellPlaces(t, ctx)) {
     const fixed = q.split('/');
     const wild = fixed.findIndex((seg) => /[*?[\]{}]/.test(seg));
@@ -1887,6 +2351,7 @@ function judge(input) {
   }
   if (tool === 'Bash' || tool === 'PowerShell') {
     const command = String(a.command ?? '');
+    if (Buffer.byteLength(command) > BUDGET.bytes) deny(`is a command line longer than the guard reads in one call (${BUDGET.bytes / 1024} KB): split it, or write the script to the scratchpad and say what it does`);
     return checkText(command, tool === 'PowerShell', { cwd, full: command, depth: 0 });
   }
   if (/__(navigate|preview_start)$/.test(tool)) return checkUrl(a.url);
@@ -1950,6 +2415,7 @@ process.stdin.on('end', () => {
     S.temps = [...(scratch === null ? [] : [scratch]), ...both([scratch, `${tmp}/claude`]).filter((p) => p !== scratch)];
     S.shellTemps = both([...S.temps, tmp]);
     S.pool = both([`${tmp}/claude`]);
+    SPENT.since = Date.now(); // the budget's clock starts with the judging (T-1981)
     judge(input);
   } catch (error) {
     if (error instanceof Deny) return refuse(agent, error.message);
