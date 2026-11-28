@@ -238,12 +238,90 @@ describe('the member’s own page', () => {
     expect(html).toContain('گام‌های نخست شما');
     expect(html).toContain('۰ از ۳۰');
     expect(html).toContain('هنوز نیست');
-    expect(html).toMatch(/<h1[^>]*data-testid="profile-name"><bdi>/);
-    // The handle is its own left-to-right isolate too (T-1975).
-    expect(html).toContain(
-      '<bdi><span class="text-muted"><bdi dir="ltr">@new_member</bdi></span></bdi>',
+    // The name is isolated by MemberName itself, with no outer isolate (T-1977).
+    expect(html).toMatch(
+      /<h1[^>]*data-testid="profile-name"><span><bdi dir="ltr">@new_member<\/bdi><\/span><\/h1>/,
     );
+    // The handle is its own left-to-right isolate too (T-1975), inside a line
+    // that keeps the page's direction, so it sits at the start of it (T-1977).
+    expect(html).toContain(
+      '<span class="text-muted break-words hyphens-manual" data-testid="profile-handle"><bdi dir="ltr">@new_member</bdi></span>',
+    );
+    expect(html).not.toMatch(/<bdi>\s*<span[^>]*data-testid="profile-handle"/);
   });
+});
+
+describe('a long name or handle in the profile header (T-1977)', () => {
+  // Nowhere to break: a username of 30 letters (more than the API takes, 20)
+  // and a display name of 50 (the most it takes).
+  const LONG = 'abcdefghijklmnopqrstuvwxyz_123';
+  const LONGEST_NAME = 'Abcdefghijklmnopqrstuvwxyz0123456789Abcdefghijklmn';
+
+  const header = (html: string): string => /<header[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
+  /** The opening tag of the element with this test id. */
+  const tag = (html: string, testId: string): string =>
+    new RegExp(`<[a-z0-9]+[^>]*data-testid="${testId}"[^>]*>`).exec(html)?.[0] ?? '';
+  /** Names wrap as every name does (D-395): between words, never `anywhere`. */
+  const wrapsAsAName = (opening: string) => {
+    expect(opening).toMatch(/class="[^"]*\bbreak-words hyphens-manual\b/);
+    expect(opening).not.toMatch(/anywhere/);
+  };
+  const own = (over: { username: string; display_name: string | null }) => {
+    const view = profile({ is_self: true }) as Extract<ProfileView, { kind: 'visible' }>;
+    return ok({ ...view, profile: { ...view.profile, ...over } });
+  };
+
+  for (const [locale, edit] of [
+    ['en', 'Edit profile'],
+    ['fa', 'ویرایش نمایه'],
+  ] as const) {
+    it(`lets a 30-letter username wrap and keeps "${edit}" whole on /${locale}`, async () => {
+      expect(LONG).toHaveLength(30);
+      api.fetchProfile.mockResolvedValue(own({ username: LONG, display_name: null }));
+      const html = header(await render(locale));
+      // The column may shrink below its longest word; the link keeps its size.
+      expect(html).toMatch(/<div class="flex min-w-0 flex-1 flex-col gap-1">/);
+      wrapsAsAName(tag(html, 'profile-name'));
+      wrapsAsAName(tag(html, 'profile-handle'));
+      expect(tag(html, 'profile-edit')).toMatch(/class="[^"]*\bshrink-0\b/);
+      expect(html).toContain(`>${edit}</a>`);
+      // `@name`, left to right, in a line of the page's direction.
+      expect(html).toContain(
+        `<span class="text-muted break-words hyphens-manual" data-testid="profile-handle"><bdi dir="ltr">@${LONG}</bdi></span>`,
+      );
+      expect(html).not.toMatch(/<bdi>\s*<span[^>]*data-testid="profile-handle"/);
+    });
+
+    it(`holds a 50-letter display name the same way on /${locale}`, async () => {
+      expect(LONGEST_NAME).toHaveLength(50);
+      api.fetchProfile.mockResolvedValue(own({ username: NAME, display_name: LONGEST_NAME }));
+      const html = header(await render(locale));
+      wrapsAsAName(tag(html, 'profile-name'));
+      expect(html).toContain(`<bdi>${LONGEST_NAME}</bdi>`);
+      expect(html).toContain(`>${edit}</a>`);
+    });
+
+    it(`wraps a private profile’s name and handle the same way on /${locale}`, async () => {
+      api.fetchProfile.mockResolvedValue(
+        ok({
+          kind: 'restricted',
+          username: LONG,
+          display_name: LONGEST_NAME,
+          visibility: 'private',
+        }),
+      );
+      api.fetchFriendStatus.mockResolvedValue(null);
+      const html = await render(locale);
+      expect(html).toContain('data-testid="profile-restricted"');
+      wrapsAsAName(tag(html, 'profile-name'));
+      wrapsAsAName(tag(html, 'profile-handle'));
+      expect(html).toContain(`<bdi>${LONGEST_NAME}</bdi>`);
+      expect(html).toContain(
+        `<span class="text-muted break-words hyphens-manual" data-testid="profile-handle"><bdi dir="ltr">@${LONG}</bdi></span>`,
+      );
+      expect(html).not.toMatch(/<bdi>\s*<span[^>]*data-testid="profile-handle"/);
+    });
+  }
 });
 
 describe('a visitor', () => {
