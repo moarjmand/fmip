@@ -419,6 +419,46 @@ export function notFootballPageOf(url: string | null, headline: string): NotFoot
 }
 
 /**
+ * The publishers whose site is a bookmaker's or a betting service's (T-1979,
+ * D-469), by the article's host (`www.` and any subdomain aside), never by
+ * the source's name: Racing Post's football pages are previews with odds and
+ * bet builders, new-customer offers and the betting industry's news.
+ */
+export const BETTING_PUBLISHER_HOSTS: readonly string[] = ['racingpost.com'];
+
+/**
+ * A publisher's betting section (T-1979, D-469), as a whole directory of the
+ * article's URL path: "telegraph.co.uk/betting/football/...",
+ * "talksport.com/betting/4689135/...", "standard.co.uk/sport/betting/...",
+ * "nypost.com/2026/11/23/betting/...". Never the page or the host: a slug
+ * that says "odds" or "bet" is not a section.
+ */
+export const BETTING_SECTIONS: readonly string[] = ['betting'];
+
+const BETTING_SECTION = new Set(BETTING_SECTIONS);
+
+/** Why a page is a bookmaker's rather than news, or `null`. */
+export type BettingPage = 'betting_publisher' | 'betting_section';
+
+/**
+ * Whether an article's address says it is betting content (T-1979, D-469): a
+ * betting publisher's page (`BETTING_PUBLISHER_HOSTS`) or a page in a
+ * publisher's betting section (`BETTING_SECTIONS`). Tips, odds and
+ * new-customer offers are a bookmaker's advertising, not news; the site has
+ * no age check; and a bookmaker's "prediction" is none of the site's three
+ * prediction products (rule 6). Filed or not -- such pages are filed to our
+ * fixtures and teams -- and on read only: the GNews job still writes them.
+ */
+export function bettingPageOf(url: string | null): BettingPage | null {
+  const page = directoriesOf(url);
+  if (page === null) return null;
+  if (BETTING_PUBLISHER_HOSTS.some((h) => page.host === h || page.host.endsWith(`.${h}`))) {
+    return 'betting_publisher';
+  }
+  return page.dirs.some((d) => BETTING_SECTION.has(d)) ? 'betting_section' : null;
+}
+
+/**
  * The publisher's football sections (T-1978, D-468), as a whole directory of
  * the article's URL path: "yardbarker.com/soccer/articles/...",
  * "straitstimes.com/sport/football/...". The publisher's own word that the
@@ -699,6 +739,7 @@ export function searchFootballEvidence(item: {
 export type NotFootball =
   | OtherCode
   | NotFootballPage
+  | BettingPage
   | 'other_sport_event'
   | 'other_sport_section'
   | 'not_football_section'
@@ -726,7 +767,9 @@ export interface NewsItemSignals {
  * D-429). In order:
  *   0. the publisher's television, showbiz, culture, lifestyle or school
  *      sport section in the article's URL path, or a TV show's name in the
- *      headline (`notFootballPageOf`, T-1874, D-449), filed or not;
+ *      headline (`notFootballPageOf`, T-1874, D-449), filed or not; and a
+ *      betting publisher's page or a publisher's betting section
+ *      (`bettingPageOf`, T-1979, D-469), filed or not;
  *   1. another sport's own event in the headline (`otherSportEventOf`, D-426),
  *      or another sport named in a Persian headline, filed or not;
  *   2. a category that is another sport's section or tag, filed or not;
@@ -746,7 +789,7 @@ export interface NewsItemSignals {
  *      relacionadas: ... ATP Finals") under a football report.
  */
 export function notFootballOf(item: NewsItemSignals): NotFootball | null {
-  const page = notFootballPageOf(item.url, item.headline);
+  const page = notFootballPageOf(item.url, item.headline) ?? bettingPageOf(item.url);
   if (page !== null) return page;
   if (otherSportEventOf(item.headline) || persianOtherSportHeadline(item.headline)) {
     return 'other_sport_event';

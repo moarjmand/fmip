@@ -22,6 +22,10 @@ import { NO_FILTERS, PostgresNewsReadStore } from './internal/news-read-store';
  * one passing football word (TechBullion's data-centre interview) is left out
  * of the lists and story search beside a searched MLS report filed to none;
  * the Following feed lists filed stories only.
+ *
+ * T-1979 (D-469): a Racing Post preview and a page in a publisher's betting
+ * section, both filed to the club, are left out of the lists, the club's news,
+ * the Following feed and story search beside the club's football report.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
@@ -90,6 +94,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
   let searched: string;
   let dataCentres: string;
   let playoffs: string;
+  let racingPost: string;
+  let bettingSection: string;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: DATABASE_URL });
@@ -201,6 +207,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
       9,
       `https://fo.test/news/top-seeded-whitecaps-${RUN}/`,
     );
+    racingPost = await story(
+      english,
+      'en',
+      `Footballford vs Otherton predictions, team news, odds and betting tips ${RUN}`,
+      null,
+      [],
+      true,
+      10,
+      `https://www.racingpost.com/sport/football-tips/premier-league/footballford-vs-otherton-predictions-${RUN}/`,
+    );
+    bettingSection = await story(
+      searched,
+      'en',
+      `Footballford vs Otherton prediction and tips: get £50 in free bets ${RUN}`,
+      null,
+      [],
+      true,
+      11,
+      `https://www.fo.test/betting/football/footballford-vs-otherton-prediction-tips-${RUN}/`,
+    );
   }, 60_000);
 
   afterAll(async () => {
@@ -295,11 +321,46 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
     expect(await found(`Dave Sabey ${RUN}`)).not.toContain(dataCentres);
   });
 
+  it('leaves a betting page filed to the club out of the lists, its news, the feed and search (T-1979)', async () => {
+    const reader = new PostgresNewsReadStore(pool);
+    const latest = (await reader.latest(NO_FILTERS, 'en', null, 50)).cards.map((c) => c.story_id);
+    const club = (await reader.latest({ ...NO_FILTERS, team: TEAM }, 'en', null, 40)).cards.map(
+      (c) => c.story_id,
+    );
+    for (const ids of [latest, club]) {
+      expect(ids).toContain(englishReport);
+      expect(ids).not.toContain(racingPost);
+      expect(ids).not.toContain(bettingSection);
+    }
+
+    const fed = (
+      await new PostgresFollowingFeedStore(pool).stories(
+        [TEAM],
+        [],
+        {
+          since: new Date(Date.now() - 3_600_000).toISOString(),
+          until: new Date(Date.now() + 60_000).toISOString(),
+        },
+        randomUUID(),
+        'en',
+      )
+    ).map((r) => r.story_id);
+    expect(fed).toContain(englishReport);
+    expect(fed).not.toContain(racingPost);
+    expect(fed).not.toContain(bettingSection);
+
+    const found = (
+      await new PostgresCommunitySearchStore(pool).stories(`Footballford Otherton ${RUN}`, 10, 'en')
+    ).map((r) => r.story_id);
+    expect(found).not.toContain(racingPost);
+    expect(found).not.toContain(bettingSection);
+  });
+
   it('deletes nothing', async () => {
     const { rows } = await pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM article WHERE story_id = ANY($1::uuid[])`,
-      [[chess, noSport, volleyball, showbiz, dataCentres]],
+      [[chess, noSport, volleyball, showbiz, dataCentres, racingPost, bettingSection]],
     );
-    expect(rows[0]!.n).toBe(5);
+    expect(rows[0]!.n).toBe(7);
   });
 });

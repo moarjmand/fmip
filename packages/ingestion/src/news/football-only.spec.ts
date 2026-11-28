@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BETTING_PUBLISHER_HOSTS,
+  bettingPageOf,
   footballEvidence,
   GENERAL_SPORTS_FEEDS,
   isGeneralSportsFeed,
@@ -980,5 +982,90 @@ describe('searchFootballEvidence', () => {
         url: null,
       }),
     ).toBe(false);
+  });
+});
+
+/**
+ * T-1979 (D-469). Every address below is one production stored in the 30 days
+ * to 2026-11-28 (the New York Post's cut where the brief cut it), except the
+ * ones marked as written for the spec.
+ */
+describe('bettingPageOf', () => {
+  it.each([
+    'https://www.racingpost.com/sport/football-tips/premier-league/everton-vs-liverpool-predictions-team-news-odds-betting-tips-bet-builder-aFVRT7t402qo/',
+    'https://www.racingpost.com/news/betting-offers/manchester-united-aston-villa-offer-get-50-1-for-a-goal-to-be-scored-with-sky-bet-today-aek0b1I2tLhy/',
+    // Written for the spec: any page of the host, and a subdomain.
+    'https://www.racingpost.com/news/features/a-day-at-the-races/',
+    'https://m.racingpost.com/sport/football-tips/',
+  ])('takes a betting publisher’s page by its host: %s', (url) => {
+    expect(bettingPageOf(url)).toBe('betting_publisher');
+  });
+
+  it.each([
+    'https://www.telegraph.co.uk/betting/football/manchester-city-vs-napoli-prediction-tips-23-11-2026/',
+    'https://www.telegraph.co.uk/betting/football/manchester-united-vs-aston-villa-offer/',
+    'https://talksport.com/betting/4689135/midnite-welcome-offer-nottingham-forest-man-city/',
+    'https://talksport.com/betting/4683463/betfred-bonus-code-offer-man-united-roma/',
+    'https://www.thesun.co.uk/betting/40895845/arsenal-vs-hull-bet365-bonus-code/',
+    'https://www.standard.co.uk/sport/betting/american-football-betting-odds-explained-b1304156.html',
+    'https://nypost.com/2026/11/23/betting/everton-vs-brentford-prediction-premier-league-pick',
+  ])('takes a publisher’s betting section, anywhere in the path: %s', (url) => {
+    expect(bettingPageOf(url)).toBe('betting_section');
+  });
+
+  it.each([
+    'https://www.straitstimes.com/sport/football/arsenal-sack-womens-coach-slegers-after-poor-start-to-wsl-season',
+    // Written for the spec: "odds" and "bet" in the page's own name, "betting"
+    // as the page itself, a host that only contains the publisher's name.
+    'https://www.example.co.uk/sport/football/against-the-odds-how-a-non-league-club-reached-the-third-round/',
+    'https://www.example.co.uk/sport/football/bet-you-did-not-see-that-coming-34822252',
+    'https://www.example.co.uk/news/betting',
+    'https://notracingpost.com/sport/football-tips/',
+  ])('leaves ordinary football addresses alone: %s', (url) => {
+    expect(bettingPageOf(url)).toBeNull();
+  });
+
+  it('reads no address as no betting page', () => {
+    expect(bettingPageOf(null)).toBeNull();
+    expect(bettingPageOf('not a url')).toBeNull();
+    expect(BETTING_PUBLISHER_HOSTS).toEqual(['racingpost.com']);
+  });
+});
+
+describe('notFootballOf, betting pages (T-1979)', () => {
+  it('leaves a betting page out filed or not, from a feed or a search', () => {
+    const preview = {
+      headline: 'Everton vs Liverpool predictions, team news, odds and betting tips',
+      url: 'https://www.racingpost.com/sport/football-tips/premier-league/everton-vs-liverpool-predictions-team-news-odds-betting-tips-bet-builder-aFVRT7t402qo/',
+    };
+    expect(notFootballOf(item({ ...preview, filedTo: ['fixture', 'team'] }))).toBe(
+      'betting_publisher',
+    );
+    expect(notFootballOf(item({ ...preview, searched: true }))).toBe('betting_publisher');
+    expect(
+      notFootballOf(
+        item({
+          headline: 'Midnite welcome offer: Bet £10 and get £30 on Forest vs Man City',
+          summary:
+            'The Premier League weekend continues as Nottingham Forest host Manchester City at the City Ground on Saturday evening.',
+          url: 'https://talksport.com/betting/4689135/midnite-welcome-offer-nottingham-forest-man-city/',
+          searched: true,
+          filedTo: ['team'],
+        }),
+      ),
+    ).toBe('betting_section');
+  });
+
+  it('keeps a football report filed to ours at an ordinary address', () => {
+    expect(
+      notFootballOf(
+        item({
+          headline: 'Arsenal sack women’s coach Slegers after poor start to WSL season',
+          url: 'https://www.straitstimes.com/sport/football/arsenal-sack-womens-coach-slegers-after-poor-start-to-wsl-season',
+          searched: true,
+          filedTo: ['team'],
+        }),
+      ),
+    ).toBeNull();
   });
 });
