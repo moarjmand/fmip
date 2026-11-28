@@ -378,6 +378,10 @@ describe('notFootballOf', () => {
     expect(
       notFootballOf(item({ headline: 'Arsenal beat Bayern', searched: true, filedTo: ['team'] })),
     ).toBeNull();
+    // Filed to none, it names no football the rule knows: D-468's accepted cost.
+    expect(notFootballOf(item({ headline: 'Arsenal beat Bayern', searched: true }))).toBe(
+      'search_without_football',
+    );
     // Another sport's own event, filed or not (D-426).
     expect(
       notFootballOf(
@@ -774,6 +778,12 @@ describe('notFootballOf, a search’s item filed to none of ours (T-1978)', () =
       'The national university football final is set for 12:15 p.m. on Saturday.',
       'https://lfpress.com/sports/western-mustangs/vanier-cup-preview-can-young-western-mustangs-topple-mighty-montreal-carabins/',
     ],
+    // Fans in a summary are a crowd in passing, not the story's subject.
+    [
+      "A Team of Dan Sheehans- Ireland entering its 'Total Rugby' era",
+      "'We all dream of a team of Dan Sheehans, a team of Dan Sheehans, a team of Dan Sheehans'. If rugby fans were more inclined to sing like Irish soccer fans, there's no doubt Dan Sheehan would get his own Gary Breen tribute song after Saturday's performance.",
+      'https://extra.ie/2026/11/22/the-lineout/a-team-of-dan-sheehans-ireland',
+    ],
   ])('leaves out one passing football word: %s', (headline, summary, url) => {
     expect(notFootballOf(searched(headline, summary, url))).toBe('search_without_football');
   });
@@ -841,7 +851,7 @@ describe('notFootballOf, a search’s item filed to none of ours (T-1978)', () =
     ],
     [
       'Officially: Raul Gonzalez takes on his first professional coaching experience',
-      'Next Saturday the first test awaits. Real Oviedo have appointed Spaniard Raul Gonzalez Blanco as the new head coach of ...',
+      'Next Saturday the first test awaits. Real Oviedo have appointed Spaniard Raul Gonzalez Blanco as the new head coach of their first team. He succeeds Julian Calero, sacked despite guiding the side to a 2-1 win over Cadiz in the last round of La Liga.',
       'https://www.yardbarker.com/general_sports/articles/officially_raul_gonzalez_takes_on_his_first_professional_coaching_experience/s1_17790_44536845',
     ],
     [
@@ -893,6 +903,12 @@ describe('notFootballOf, a search’s item filed to none of ours (T-1978)', () =
       "RingConn and Borussia Dortmund Join Forces in a BVB Women's Premium Partnership",
       "/PRNewswire/ -- RingConn, a health technology company specializing in smart rings, announced a partnership with Borussia Dortmund's women's football team,...",
       'https://www.prnewswire.co.uk/news-releases/ringconn-and-borussia-dortmund-join-forces-in-a-bvb-womens-premium-partnership-302929467.html',
+    ],
+    // A fan and the rivals in the publisher's own title: a club's inquiry.
+    [
+      "Bradley Lowery's mum speaks out on 'cruel' image of fan allegedly mocking his death",
+      'Bradley Lowery captured the hearts of the football world when he was diagnosed with neuroblastoma, a rare form of childhood cancer. He died aged six in 2017. | ITV News Tyne Tees',
+      'https://www.itv.com/news/tyne-tees/2026-11-01/coventry-investigate-allegations-fan-taunted-rivals-with-bradley-lowery-photo',
     ],
   ])('keeps football’s own story: %s', (headline, summary, url) => {
     expect(notFootballOf(searched(headline, summary, url))).toBeNull();
@@ -971,12 +987,55 @@ describe('searchFootballEvidence', () => {
     ).toBe(false);
   });
 
-  it('reads the United States, Real Estate and MLS® as no club and no league', () => {
+  it('counts a name once: a term’s acronym and a club’s suffix are that name’s', () => {
     // Written for the spec.
+    expect(
+      searchFootballEvidence({
+        headline: 'Whitecaps advance',
+        summary: 'The top seed won its MLS Cup playoff series.',
+        url: null,
+      }),
+    ).toBe(false);
+    expect(
+      searchFootballEvidence({
+        headline: 'Miami celebrates',
+        summary: 'Inter Miami CF held a parade.',
+        url: null,
+      }),
+    ).toBe(false);
+  });
+
+  it('counts a word once in any of its forms', () => {
+    // Written for the spec: "coach" and "coaching" are one team-sport word.
+    expect(
+      searchFootballEvidence({
+        headline: 'Studio opens',
+        summary: 'The football coach began coaching yoga.',
+        url: null,
+      }),
+    ).toBe(false);
+  });
+
+  it('reads "The <Town> United" as a club, and the United States as none', () => {
+    // Written for the spec.
+    expect(
+      searchFootballEvidence({
+        headline: "Hojlund: 'I am ready'",
+        summary: 'The Manchester United striker said he is ready.',
+        url: null,
+      }),
+    ).toBe(true);
     expect(
       searchFootballEvidence({
         headline: 'The United States tightens visa rules',
         summary: 'Real Estate agents say soccer fans face MLS® listings at record prices.',
+        url: null,
+      }),
+    ).toBe(false);
+    expect(
+      searchFootballEvidence({
+        headline: 'Visa rules',
+        summary: 'THE UNITED STATES and the United Nations disagree on soccer visas.',
         url: null,
       }),
     ).toBe(false);

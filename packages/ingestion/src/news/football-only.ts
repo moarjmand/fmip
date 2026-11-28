@@ -551,8 +551,9 @@ export const FOOTBALL_TERMS: readonly string[] = [
 
 /**
  * Football's words read in capitals only: acronyms, and the shapes of a
- * club's name -- "FC", "LAFC", "<Town> United" (not the United States,
- * Nations or Kingdom), The Sun's capitals ("MANCHESTER UNITED fans"),
+ * club's name -- "FC", "LAFC", "<Town> United" ("The Manchester United
+ * striker", but not the United States, Nations or Kingdom, and "The" is no
+ * town), The Sun's capitals ("MANCHESTER UNITED fans"),
  * "Sporting CP", "Inter Miami", "Borussia Dortmund" (not Real Estate or
  * Sporting News). The catalogue's own names are the linker's to read
  * (`news_named_entities`): an item this rule judges is one it filed to none.
@@ -568,8 +569,8 @@ const FOOTBALL_CAPITALS: readonly string[] = [
   'AFC',
   'CF',
   '[A-Z]{2,4}FC',
-  '(?<!The |the )[A-Z][a-z]+ (United|Utd|Albion|Rovers|Wanderers|Hotspur|Argyle)(?! (States|Nations|Kingdom|Arab|Airlines|Way|Methodist|Church|Steelworkers|Auto|Parcel|Health))',
-  '(?<!THE )[A-Z]{3,} (UNITED|UTD|ALBION|ROVERS|WANDERERS|HOTSPUR)(?! (STATES|NATIONS|KINGDOM|ARAB))',
+  '(?!The )[A-Z][a-z]+ (United|Utd|Albion|Rovers|Wanderers|Hotspur|Argyle)(?! (States|Nations|Kingdom|Arab|Airlines|Way|Methodist|Church|Steelworkers|Auto|Parcel|Health))',
+  '(?!THE )[A-Z]{3,} (UNITED|UTD|ALBION|ROVERS|WANDERERS|HOTSPUR)(?! (STATES|NATIONS|KINGDOM|ARAB))',
   'Man (City|U)',
   'MAN CITY',
   'Sporting CP',
@@ -615,26 +616,62 @@ const SLUG_NAME = new RegExp(
 const TERM = new RegExp(`${B}(${FOOTBALL_TERMS.join('|')})${A}`, 'giu');
 const CAPITAL = new RegExp(`${B}(${FOOTBALL_CAPITALS.join('|')})${A}`, 'gu');
 const SPORT_WORD = new RegExp(`${B}(${TEAM_SPORT_WORDS.join('|')})${A}`, 'giu');
+/** Team-sport words that count only in the publisher's title (headline or slug). */
+const TITLE_SPORT_WORD = new RegExp(`${B}(fans?|rivals?)${A}`, 'giu');
 const FOOTBALL_SECTION = new Set(FOOTBALL_SECTIONS);
 
 /**
- * One key per word, whatever its case or number: "Footballer" and "football",
- * "penalties" and "penalty", "coaches" and "coach" are one signal each.
+ * One key per word, whatever its case, number or form: "Footballer" and
+ * "football", "penalties" and "penalty", "goalies" and "goalie", "coaching"
+ * and "coach", "relegated" and "relegation", "teammates" and "team" are one
+ * signal each.
  */
 function signalKey(match: string): string {
   const k = match.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ');
-  if (k.startsWith('football')) return 'football';
+  for (const stem of ['football', 'coach', 'relegat']) if (k.startsWith(stem)) return stem;
+  if (k.startsWith('teammate')) return 'team';
   if (k.length < 4) return k;
   if (/(ch|sh|ss)es$/.test(k)) return k.slice(0, -2);
   if (k.endsWith('ies')) return `${k.slice(0, -3)}y`;
-  if (k.endsWith('s') && !k.endsWith('ss')) return k.slice(0, -1);
-  return k;
+  if (k.endsWith('s') && !k.endsWith('ss')) return k.slice(0, -1).replace(/ie$/, 'y');
+  return k.replace(/ie$/, 'y');
 }
 
-/** The distinct signals a pattern finds in a text. */
-function signals(pattern: RegExp, text: string): Set<string> {
+/** The distinct signals a pattern finds in a text, up to `enough`. */
+function signals(pattern: RegExp, text: string, enough = Infinity): Set<string> {
   const out = new Set<string>();
-  for (const m of text.matchAll(pattern)) out.add(signalKey(m[1]!));
+  for (const m of text.matchAll(pattern)) {
+    out.add(signalKey(m[1]!));
+    if (out.size >= enough) break;
+  }
+  return out;
+}
+
+/**
+ * The distinct football signals of a text, up to `enough`: its terms, then
+ * the words in capitals that are not part of one -- "MLS" in "MLS Cup" is
+ * that term's -- nor the end of the name just before ("CF" in "Inter Miami
+ * CF"). Each name counts once (D-468).
+ */
+function footballSignals(text: string, enough: number): Set<string> {
+  const out = new Set<string>();
+  const terms: [number, number][] = [];
+  for (const m of text.matchAll(TERM)) {
+    out.add(signalKey(m[1]!));
+    if (out.size >= enough) return out;
+    terms.push([m.index, m.index + m[0].length]);
+  }
+  let previous = -2;
+  for (const m of text.matchAll(CAPITAL)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    const within = terms.some(([a, b]) => start >= a && end <= b);
+    const continues = start === previous + 1;
+    previous = end;
+    if (within || continues) continue;
+    out.add(signalKey(m[1]!));
+    if (out.size >= enough) return out;
+  }
   return out;
 }
 
@@ -674,7 +711,10 @@ function slugOf(url: string | null): string {
  *   - two distinct football terms across headline, slug and summary
  *     (`FOOTBALL_TERMS`, and in capitals the acronyms and club shapes);
  *   - or one, with two distinct words of team sport in headline and summary
- *     (`TEAM_SPORT_WORDS`).
+ *     (`TEAM_SPORT_WORDS`), a fan or a rival counting only in the
+ *     publisher's own title, headline or slug: a summary's fans are often a
+ *     crowd in passing ("if rugby fans were more inclined to sing like Irish
+ *     soccer fans").
  * GNews' search matches the whole article, so "From clearing a path for
  * teammates on the football field to ... data centres" came in; such an item
  * has one football word and no other evidence.
@@ -690,9 +730,14 @@ export function searchFootballEvidence(item: {
   if (NAME.test(item.headline) || ACRONYM.test(item.headline) || SLUG_NAME.test(slug)) return true;
   const own = `${item.headline}\n${item.summary ?? ''}`;
   const text = `${own}\n${slug}`;
-  const football = new Set([...signals(TERM, text), ...signals(CAPITAL, text)]);
+  const football = footballSignals(text, 2);
   if (football.size >= 2) return true;
-  return football.size === 1 && signals(SPORT_WORD, own).size >= 2;
+  if (football.size === 0) return false;
+  const sport = signals(SPORT_WORD, own, 2);
+  if (sport.size >= 2) return true;
+  const title = `${item.headline}\n${slug}`;
+  for (const w of signals(TITLE_SPORT_WORD, title)) sport.add(w);
+  return sport.size >= 2;
 }
 
 /** Why an item is not listed as football, or `null` when it is. */
