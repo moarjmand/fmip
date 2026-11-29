@@ -154,6 +154,10 @@ const USAGE = `Usage (one verb per call):
               --by <address of an editor or administrator> --reason "<source and why>"
               (the feed never moves it until --release-venue; the venue must be held)
   --release-venue --fixture <fixture uuid> --by <address> --reason "<why>"
+              (hands back the owner only: the ground stays, now the feed's, until an
+              answer names one, and a match outside the fixtures window gets none unless
+              re-asked (D-110). To undo a wrong correction: --set-venue the right ground,
+              then --release-venue once the feed names it too.)
   --alias-training [--file <csv>] [--by <address>]
   --ignore --type <${IGNORABLE.join('|')}> --file <csv, or - for standard input>
            --by <address> --reason "<why>" [--dry-run]
@@ -1424,7 +1428,8 @@ async function setVenue(client, options) {
     if (actor === null) {
       await client.query('ROLLBACK');
       console.error(
-        `${options.by} is not an active editor or administrator; the correction is recorded as theirs.`,
+        `${options.by} is not an active editor or administrator, so the correction is refused ` +
+          '(it is recorded under the person who decides it). Nothing was written.',
       );
       return 1;
     }
@@ -1474,6 +1479,9 @@ async function setVenue(client, options) {
  * no neutral flag, and a neutral mark left on a ground the feed then moves
  * would be said of the wrong ground). The ground itself stays until an answer
  * inside the fixtures window names one (D-471). Audited like the setting.
+ * It hands back the owner, not the ground before: for a match outside the
+ * window the editor's ground stays, labelled the feed's, so undoing a wrong
+ * correction is `--set-venue` with the right ground, then this.
  */
 async function releaseVenue(client, options) {
   await client.query('BEGIN');
@@ -1482,7 +1490,8 @@ async function releaseVenue(client, options) {
     if (actor === null) {
       await client.query('ROLLBACK');
       console.error(
-        `${options.by} is not an active editor or administrator; the release is recorded as theirs.`,
+        `${options.by} is not an active editor or administrator, so the release is refused ` +
+          '(it is recorded under the person who decides it). Nothing was written.',
       );
       return 1;
     }
@@ -1509,7 +1518,14 @@ async function releaseVenue(client, options) {
     );
     await client.query('COMMIT');
     console.log(`${options.fixture}: ${sayGround(before)} -> ${sayGround(after)}.`);
-    console.log('  The next answer inside the fixtures window that names a ground decides it.');
+    console.log(
+      [
+        '  The ground stays as it is, now the feed’s: the next answer that names a ground decides it.',
+        '  A match outside the fixtures window (2 days back, 7 ahead) gets no answer unless it is',
+        '  re-asked (POST /admin/data-quality/refetch, D-110). Releasing does not restore the ground',
+        '  before the correction: set the right one with --set-venue first, then release.',
+      ].join('\n'),
+    );
     return 0;
   } catch (error) {
     await client.query('ROLLBACK');

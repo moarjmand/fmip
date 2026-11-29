@@ -311,7 +311,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         const out = await setVenue(batumi, '--neutral', readerEmail);
         expect(out.code).toBe(1);
         expect(out.stderr).toContain('not an active editor or administrator');
+        expect(out.stderr).toContain('Nothing was written');
         expect((await groundOf(fixture))?.venue_source).toBe('provider');
+        // Nor an address no account has.
+        const nobody = await setVenue(batumi, '--neutral', `nobody-${reader}@example.test`);
+        expect(nobody.code).toBe(1);
+        expect(nobody.stderr).toContain('not an active editor or administrator');
+        expect((await groundOf(fixture))?.venue_source).toBe('provider');
+        expect(await audits()).toEqual([]);
       });
 
       it('refuses a match that is not held', async () => {
@@ -378,6 +385,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           'UEFA corrected its feed',
         ]);
         expect(out.code).toBe(0);
+        // It says that the ground stays and how a wrong one is undone.
+        expect(out.stdout).toContain('Releasing does not restore the ground');
         expect(await groundOf(fixture)).toEqual({
           venue_id: batumi,
           is_neutral_venue: false,
