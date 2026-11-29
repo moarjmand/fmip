@@ -231,6 +231,19 @@ for (const width of [375, 320]) {
         const source = notes.first().getByTestId('match-note-source');
         await expect(source).toHaveAttribute('href', /^https:\/\//);
         expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+        // "Source: UEFA ↗" is one line: the link never stands alone on the next
+        // (the 2026-11-30 screenshots of #992 at 375px, en).
+        const pieces = await page.evaluate(() =>
+          [...document.querySelectorAll('[data-testid="match-note-cite"]')].map((cite) => {
+            const link = cite.querySelector('a')!.getBoundingClientRect();
+            const label = document.createRange();
+            label.selectNodeContents(cite.firstChild!);
+            const words = label.getBoundingClientRect();
+            return Math.abs(words.top + words.height / 2 - (link.top + link.height / 2));
+          }),
+        );
+        expect(pieces).toHaveLength(2);
+        for (const apart of pieces) expect(apart).toBeLessThan(8);
         // The notes take the band's width, not the sides' (T-1947's floor at 375px).
         if (width === 375)
           for (const w of await columns(page)) expect(w).toBeGreaterThanOrEqual(100);

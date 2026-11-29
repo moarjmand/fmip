@@ -114,7 +114,7 @@ describe('the editor’s note on the match page (T-1987)', () => {
     expect(words(html('en', [closed], 'live'))).toContain('is being played behind closed doors');
     expect(words(html('en', [closed], 'finished'))).toContain('was played behind closed doors');
     expect(words(html('fa', [closed], 'finished'))).toContain(
-      'این بازی به دلایل امنیتی بدون تماشاگر برگزار شد.',
+      'این بازی به دلایل امنیتی پشت درهای بسته برگزار شد.',
     );
     // Begun, then called off: it was played, behind closed doors.
     expect(words(html('en', [closed], 'abandoned'))).toContain('was played behind closed doors');
@@ -123,7 +123,7 @@ describe('the editor’s note on the match page (T-1987)', () => {
       'This match is being played behind closed doors for security reasons.',
     );
     expect(words(html('fa', [closed], 'suspended'))).toContain(
-      'این بازی به دلایل امنیتی بدون تماشاگر در حال برگزاری است.',
+      'این بازی به دلایل امنیتی پشت درهای بسته در حال برگزاری است.',
     );
     // Put off, called off, or awarded at a desk: it may never have been
     // played, so only what was arranged is said -- never "will be", never "was".
@@ -134,8 +134,39 @@ describe('the editor’s note on the match page (T-1987)', () => {
       );
       expect(said).not.toMatch(/is to be played|was played/);
       const farsi = words(html('fa', [closed], status));
-      expect(farsi, status).toContain('قرار بود این بازی به دلایل امنیتی بدون تماشاگر برگزار شود.');
+      expect(farsi, status).toContain(
+        'قرار بود این بازی به دلایل امنیتی پشت درهای بسته برگزار شود.',
+      );
       expect(farsi).not.toMatch(/برگزار می\u200Cشود|برگزار شد\./);
+    }
+  });
+
+  it('never says spectators twice: an empty stand after crowd trouble is "behind closed doors"', () => {
+    const crowd = {
+      ...STOP,
+      kind: 'behind_closed_doors',
+      minute: null,
+      duration_minutes: null,
+    } as const;
+    for (const status of ['scheduled', 'live', 'finished', 'cancelled'] as const) {
+      const farsi = words(html('fa', [crowd], status));
+      expect(farsi.match(/تماشاگر/g), status).toHaveLength(1);
+      expect(farsi).toContain('به\u200Cخاطر درگیری تماشاگران پشت درهای بسته');
+      expect(words(html('en', [crowd], status))).toContain(
+        'behind closed doors after crowd trouble. Source: UEFA',
+      );
+    }
+    expect(words(html('fa', [crowd], 'scheduled'))).toContain(
+      'این بازی به\u200Cخاطر درگیری تماشاگران پشت درهای بسته برگزار می\u200Cشود.',
+    );
+  });
+
+  it('keeps "Source: UEFA ↗" one piece, so the link never stands alone on a line', () => {
+    for (const locale of ['en', 'fa']) {
+      const markup = html(locale, [STOP]);
+      expect(markup).toContain('<span class="inline-block" data-testid="match-note-cite">');
+      const cite = markup.slice(markup.indexOf('data-testid="match-note-cite">'));
+      expect(cite).toMatch(/^data-testid="match-note-cite">(Source|منبع): <a /);
     }
   });
 

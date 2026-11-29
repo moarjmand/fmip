@@ -19194,25 +19194,25 @@
   },
   "matchNote.behindClosedDoors.coming": {
     "source": "This match is to be played behind closed doors {cause}.",
-    "text": "این بازی {cause} بدون تماشاگر برگزار می‌شود.",
+    "text": "این بازی {cause} پشت درهای بسته برگزار می‌شود.",
     "status": "translated",
     "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
   },
   "matchNote.behindClosedDoors.live": {
     "source": "This match is being played behind closed doors {cause}.",
-    "text": "این بازی {cause} بدون تماشاگر در حال برگزاری است.",
+    "text": "این بازی {cause} پشت درهای بسته در حال برگزاری است.",
     "status": "translated",
     "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
   },
   "matchNote.behindClosedDoors": {
     "source": "This match was played behind closed doors {cause}.",
-    "text": "این بازی {cause} بدون تماشاگر برگزار شد.",
+    "text": "این بازی {cause} پشت درهای بسته برگزار شد.",
     "status": "translated",
     "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
   },
   "matchNote.behindClosedDoors.arranged": {
     "source": "This match was set to be played behind closed doors {cause}.",
-    "text": "قرار بود این بازی {cause} بدون تماشاگر برگزار شود.",
+    "text": "قرار بود این بازی {cause} پشت درهای بسته برگزار شود.",
     "status": "translated",
     "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
   },

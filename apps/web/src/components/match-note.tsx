@@ -82,14 +82,19 @@ function NoteLine({
           cause: message(locale, CAUSE_KEY[note.cause]).text,
         }}
       />{' '}
-      <FilledMessage
-        message={message(locale, 'matchNote.source')}
-        params={{
-          source: (
-            <LinkOut href={note.source.url} host={note.source.name} testId="match-note-source" />
-          ),
-        }}
-      />
+      {/* "Source: UEFA ↗" moves to the next line as one piece rather than
+          leaving the link alone there; a name too long for a line still wraps
+          inside it, so nothing is pushed past a phone's edge. */}
+      <span className="inline-block" data-testid="match-note-cite">
+        <FilledMessage
+          message={message(locale, 'matchNote.source')}
+          params={{
+            source: (
+              <LinkOut href={note.source.url} host={note.source.name} testId="match-note-source" />
+            ),
+          }}
+        />
+      </span>
     </p>
   );
 }
