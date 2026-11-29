@@ -15797,6 +15797,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchNote.behindClosedDoors.arranged": {
+    "source": "This match was set to be played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchNote.cause.crowdTrouble": {
     "source": "after crowd trouble",
     "text": "",

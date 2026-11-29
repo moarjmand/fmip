@@ -25,15 +25,24 @@ export async function generateMetadata({
 /**
  * An editor's sourced notes on match pages (T-1987, D-473), over the audited
  * API. The role is the API's to check; a 403 is said rather than shown as an
- * empty list.
+ * empty list. The notes shown on match pages by default; `?withdrawn=1` the
+ * withdrawn ones, a list of their own.
  */
-export default async function MatchNotesPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function MatchNotesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ withdrawn?: string | string[] }>;
+}) {
   const { locale } = await params;
+  const { withdrawn } = await searchParams;
+  const showing = withdrawn === '1' ? 'withdrawn' : 'shown';
   const cookie = await sessionCookieHeader();
   const me = await fetchMe(cookie);
   if (me === null) redirect(`/${locale}/login?next=/${locale}/admin/match-notes`);
 
-  const result = await fetchFixtureNotes(cookie);
+  const result = await fetchFixtureNotes(cookie, showing);
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
@@ -47,7 +56,9 @@ export default async function MatchNotesPage({ params }: { params: Promise<{ loc
       {result.ok || result.status !== 403 ? (
         <MatchNotesAdmin
           locale={locale}
+          showing={showing}
           notes={result.ok ? result.data.notes : []}
+          more={result.ok && result.data.more}
           reachable={result.ok}
         />
       ) : (

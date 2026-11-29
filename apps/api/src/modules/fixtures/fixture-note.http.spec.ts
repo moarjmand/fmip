@@ -264,6 +264,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match notes'
       [{ ...STOP, duration_minutes: '30' }, /minutes/],
       [{ ...STOP, kind: 'venue_moved', cause: 'security' }, /Only a stop/],
       [{ ...STOP, reason: '  ' }, /why/i],
+      // Nothing hidden that changes how a name or a reason is drawn: a
+      // right-to-left override, a zero-width space, a control character.
+      [{ ...STOP, source_name: '‮AFEU' }, /hidden or direction/],
+      [{ ...STOP, source_name: 'UE​FA' }, /hidden or direction/],
+      [{ ...STOP, source_name: 'UEFA⁦' }, /hidden or direction/],
+      [{ ...STOP, source_name: 'UE\nFA' }, /hidden or direction/],
+      [{ ...STOP, reason: 'from UEFA‮' }, /plain text/],
     ];
     for (const [body, said] of cases) {
       const response = await write(played, editor, body);
@@ -348,6 +355,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match notes'
     const again = await send('PUT', url, admin, edited);
     expect(again.statusCode).toBe(400);
     expect(again.json<{ message: string }>().message).toContain('Nothing differs');
+    // Another kind of fact is another note: withdraw this one, write that one.
+    const otherKind = await send('PUT', url, admin, {
+      ...edited,
+      kind: 'behind_closed_doors',
+      minute: null,
+      duration_minutes: null,
+    });
+    expect(otherKind.statusCode).toBe(400);
+    expect(otherKind.json<{ message: string }>().message).toMatch(
+      /play_stopped.*Withdraw it and write a new note/,
+    );
     // A note is edited only on its own match.
     const moved = { ...edited, kind: 'venue_moved', minute: null, duration_minutes: null };
     expect(
@@ -361,9 +379,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match notes'
       const response = await write(upcoming, editor, {
         kind,
         cause: 'security',
-        source_name: 'UEFA',
+        // A Persian name keeps its zero-width non-joiner; a reason may break lines.
+        source_name: kind === 'venue_moved' ? 'UEFA' : 'ورزش‌سه',
         source_url: 'https://www.uefa.com/news/moved',
-        reason: 'UEFA notice',
+        reason: 'UEFA notice\nread on 2026-11-29',
       });
       expect(response.statusCode, response.body).toBe(201);
     }
@@ -423,26 +442,43 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match notes'
     expect(rows[0]).toEqual({ withdrawn_by: ids.get(editor), withdraw_reason: 'Wrong match' });
   });
 
-  it('lists every note for an editor, shown and withdrawn, newest first', async () => {
-    const response = await app.inject({
-      method: 'GET',
-      url: '/admin/fixture-notes?limit=200',
-      headers: as(editor),
-    });
-    expect(response.statusCode).toBe(200);
-    const ours = response
-      .json<FixtureNoteListResponse>()
-      .notes.filter((n) => fixtures.includes(n.fixture_id));
-    expect(ours).toHaveLength(FIXTURE_NOTE_LIMIT + 1);
-    const stop = ours.find((n) => n.fixture_id === played)!;
-    expect(stop).toMatchObject({
-      state: 'withdrawn',
+  it('lists the notes shown for an editor, and the withdrawn ones apart, newest first', async () => {
+    const list = async (query: string) => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/admin/fixture-notes${query}`,
+        headers: as(editor),
+      });
+      expect(response.statusCode).toBe(200);
+      const body = response.json<FixtureNoteListResponse>();
+      return { ...body, ours: body.notes.filter((n) => fixtures.includes(n.fixture_id)) };
+    };
+
+    // By default the notes in force only: a withdrawn one never takes their room.
+    const shown = await list('?limit=200');
+    expect(shown.state).toBe('shown');
+    expect(shown.notes.every((n) => n.state === 'shown')).toBe(true);
+    expect(shown.ours).toHaveLength(FIXTURE_NOTE_LIMIT);
+    expect(shown.ours.every((n) => n.fixture_id === upcoming)).toBe(true);
+    const times = shown.notes.map((n) => Date.parse(n.noted_at));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+
+    const withdrawn = await list('?state=withdrawn&limit=200');
+    expect(withdrawn.state).toBe('withdrawn');
+    expect(withdrawn.notes.every((n) => n.state === 'withdrawn')).toBe(true);
+    expect(withdrawn.ours).toHaveLength(1);
+    expect(withdrawn.ours[0]).toMatchObject({
+      fixture_id: played,
       noted_by: editor,
       edited_by: admin,
       withdrawn_by: editor,
       withdraw_reason: 'Wrong match',
       home: `Note 0${RUN}`,
     });
-    expect(ours.filter((n) => n.state === 'shown')).toHaveLength(FIXTURE_NOTE_LIMIT);
+
+    // A cut list says so.
+    const one = await list('?limit=1');
+    expect(one.notes).toHaveLength(1);
+    expect(one.more).toBe(true);
   });
 });

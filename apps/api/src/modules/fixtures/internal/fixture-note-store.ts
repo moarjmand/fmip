@@ -41,7 +41,8 @@ export type NoteWriteOutcome =
   | { kind: 'no_note' }
   | { kind: 'not_started'; status: string }
   | { kind: 'full' }
-  | { kind: 'unchanged' };
+  | { kind: 'unchanged' }
+  | { kind: 'kind_changed'; was: FixtureNoteKind };
 
 interface StoredNote extends NoteFields {
   id: string;
@@ -170,15 +171,17 @@ export class PostgresFixtureNoteStore {
       );
       const previous = before.rows[0];
       if (previous === undefined) return { kind: 'no_note' };
+      // An edit corrects the details of the same statement; another kind of
+      // fact is another note (withdraw this one, write that one).
+      if (previous.kind !== fields.kind) return { kind: 'kind_changed', was: previous.kind };
       if (same(previous, fields)) return { kind: 'unchanged' };
       await client.query(
         `UPDATE fixture_note
-            SET kind = $2, cause = $3, minute = $4, duration_minutes = $5,
-                source_name = $6, source_url = $7, updated_by = $8, updated_at = now()
+            SET cause = $2, minute = $3, duration_minutes = $4,
+                source_name = $5, source_url = $6, updated_by = $7, updated_at = now()
           WHERE id = $1`,
         [
           noteId,
-          fields.kind,
           fields.cause,
           fields.minute,
           fields.duration_minutes,
@@ -228,8 +231,12 @@ export class PostgresFixtureNoteStore {
     });
   }
 
-  /** Every note, in force or withdrawn, newest first: the editors' list. */
-  async list(limit: number): Promise<NoteListRow[]> {
+  /**
+   * The editors' list: the notes in force, or the withdrawn ones, newest
+   * first, up to `limit`. Apart, so withdrawn notes never push a note still
+   * shown out of the list.
+   */
+  async list(state: 'shown' | 'withdrawn', limit: number): Promise<NoteListRow[]> {
     const { rows } = await this.pool.query<NoteListRow>(
       `SELECT n.id, n.fixture_id,
               COALESCE(home.name, 'unknown') AS home,
@@ -247,9 +254,10 @@ export class PostgresFixtureNoteStore {
          LEFT JOIN team home ON home.id = hp.team_id
          LEFT JOIN fixture_participant ap ON ap.fixture_id = f.id AND ap.side = 'away'
          LEFT JOIN team away ON away.id = ap.team_id
+        WHERE (n.withdrawn_at IS NULL) = ($2 = 'shown')
         ORDER BY n.created_at DESC, n.id
         LIMIT $1`,
-      [limit],
+      [limit, state],
     );
     return rows;
   }
@@ -270,14 +278,18 @@ export class PostgresFixtureNoteStore {
   }
 }
 
-/** Locks the match's row; a refusal when there is none or a stop is told of a match not begun. */
+/**
+ * Locks the match's row; a refusal when there is none or a stop is told of a
+ * match not begun. `FOR NO KEY UPDATE` serialises two editors on one match
+ * without holding up the foreign-key checks of rows written under it.
+ */
 async function lockFixture(
   client: PoolClient,
   fixtureId: string,
   kind: FixtureNoteKind,
 ): Promise<NoteWriteOutcome | null> {
   const fixture = await client.query<{ status: string }>(
-    `SELECT status FROM fixture WHERE id = $1 FOR UPDATE`,
+    `SELECT status FROM fixture WHERE id = $1 FOR NO KEY UPDATE`,
     [fixtureId],
   );
   const status = fixture.rows[0]?.status;

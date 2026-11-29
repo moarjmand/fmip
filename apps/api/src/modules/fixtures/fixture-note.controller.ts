@@ -50,6 +50,22 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 const MAX_REASON = 500;
 
+/**
+ * Characters that change how text is drawn without being seen: format
+ * characters (a right-to-left override, an isolate, a zero-width space) and
+ * control characters. `hides` lets the zero-width non-joiner through, which
+ * Persian words need; a reason may also break lines, a name may not.
+ */
+const FORMAT = /\p{Cf}/u;
+const CONTROL = /\p{Cc}/u;
+function hides(text: string, lineBreaks: boolean): boolean {
+  return [...text].some(
+    (ch) =>
+      (FORMAT.test(ch) && ch !== '‌') ||
+      (CONTROL.test(ch) && !(lineBreaks && '\t\n\r'.includes(ch))),
+  );
+}
+
 function validation(message: string): BadRequestException {
   return new BadRequestException({ error: 'validation', message } satisfies ApiError);
 }
@@ -96,9 +112,9 @@ export function noteFields(body: Partial<FixtureNoteRequest> | undefined): NoteF
   if (kind !== 'play_stopped' && (minute !== null || duration !== null))
     throw validation('Only a stop has a minute or a duration; leave them out for this note.');
   const name = typeof body?.source_name === 'string' ? body.source_name.trim() : '';
-  if (name === '' || name.length > FIXTURE_NOTE_SOURCE_NAME_MAX || /[\p{Cc}]/u.test(name)) {
+  if (name === '' || name.length > FIXTURE_NOTE_SOURCE_NAME_MAX || hides(name, false)) {
     throw validation(
-      `Name the source readers will see beside its link (for example "UEFA"), at most ${FIXTURE_NOTE_SOURCE_NAME_MAX} characters.`,
+      `Name the source readers will see beside its link (for example "UEFA"), at most ${FIXTURE_NOTE_SOURCE_NAME_MAX} characters, with no hidden or direction characters.`,
     );
   }
   const url = typeof body?.source_url === 'string' ? body.source_url.trim() : '';
@@ -119,13 +135,17 @@ export function noteFields(body: Partial<FixtureNoteRequest> | undefined): NoteF
 function reasonOf(given: unknown): string {
   const text = typeof given === 'string' ? given.trim() : '';
   if (text === '') throw validation('Say why. The reason is recorded against the match.');
+  if (hides(text, true))
+    throw validation('Say why in plain text: the reason has a hidden or direction character.');
   return text.slice(0, MAX_REASON);
 }
 
 /**
  * An editor's sourced note on a match page (T-1987, D-473): the console side.
- * `GET /admin/fixture-notes` lists every note; `POST /admin/fixtures/:id/notes`
- * writes one, `PUT .../notes/:noteId` edits it (every field given again) and
+ * `GET /admin/fixture-notes` lists the notes in force (`?state=withdrawn`, the
+ * withdrawn ones); `POST /admin/fixtures/:id/notes` writes one,
+ * `PUT .../notes/:noteId` edits it (every field given again, the kind as it
+ * was: another kind of fact is another note) and
  * `POST .../notes/:noteId/withdraw` takes it off the page. Editors and
  * administrators, as for the homepage's features (D-153); each write is an
  * `audit_log` row with the reason and the note before and after (rule 10).
@@ -155,14 +175,19 @@ export class FixtureNoteController {
   async list(
     @Req() request: FastifyRequest,
     @Query('limit') limit?: string,
+    @Query('state') state?: string,
   ): Promise<FixtureNoteListResponse> {
     await this.editor(request);
     const n = Number.parseInt(limit ?? '', 10);
     const capped = Number.isInteger(n) && n > 0 ? Math.min(n, MAX_LIMIT) : DEFAULT_LIMIT;
-    const rows = await this.store.list(capped);
+    const showing = state === 'withdrawn' ? 'withdrawn' : 'shown';
+    // One more than asked, to say whether the list is cut.
+    const rows = await this.store.list(showing, capped + 1);
     return {
       generated_at: new Date().toISOString(),
-      notes: rows.map((row): FixtureNoteRecord => ({
+      state: showing,
+      more: rows.length > capped,
+      notes: rows.slice(0, capped).map((row): FixtureNoteRecord => ({
         id: row.id,
         fixture_id: row.fixture_id,
         home: row.home,
@@ -257,5 +282,9 @@ function written(outcome: NoteWriteOutcome): string {
       );
     case 'unchanged':
       throw validation('Nothing differs from the note as it stands.');
+    case 'kind_changed':
+      throw validation(
+        `This note says ${outcome.was}; an edit cannot make it another kind of fact. Withdraw it and write a new note instead.`,
+      );
   }
 }

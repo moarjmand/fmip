@@ -116,6 +116,21 @@ describe('the editor’s note on the match page (T-1987)', () => {
     expect(words(html('fa', [closed], 'finished'))).toContain(
       'این بازی به دلایل امنیتی بدون تماشاگر برگزار شد.',
     );
+    // Begun, then stopped or called off: it was played, behind closed doors.
+    for (const status of ['abandoned', 'suspended'] as const)
+      expect(words(html('en', [closed], status))).toContain('was played behind closed doors');
+    // Put off, called off, or awarded at a desk: it may never have been
+    // played, so only what was arranged is said -- never "will be", never "was".
+    for (const status of ['postponed', 'cancelled', 'awarded'] as const) {
+      const said = words(html('en', [closed], status));
+      expect(said, status).toContain(
+        'This match was set to be played behind closed doors for security reasons.',
+      );
+      expect(said).not.toMatch(/is to be played|was played/);
+      const farsi = words(html('fa', [closed], status));
+      expect(farsi, status).toContain('قرار بود این بازی به دلایل امنیتی بدون تماشاگر برگزار شود.');
+      expect(farsi).not.toMatch(/برگزار می‌شود|برگزار شد\./);
+    }
   });
 
   it('draws several notes in their order, each its own note', () => {
@@ -135,7 +150,16 @@ describe('the editor’s note on the match page (T-1987)', () => {
   });
 
   it('has words for every kind and cause in every locale, no placeholder left', () => {
-    const statuses: FixtureStatus[] = ['scheduled', 'live', 'finished'];
+    const statuses: FixtureStatus[] = [
+      'scheduled',
+      'live',
+      'finished',
+      'postponed',
+      'suspended',
+      'cancelled',
+      'abandoned',
+      'awarded',
+    ];
     for (const locale of LOCALES)
       for (const kind of FIXTURE_NOTE_KINDS)
         for (const cause of FIXTURE_NOTE_CAUSES)

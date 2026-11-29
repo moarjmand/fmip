@@ -788,12 +788,17 @@ export function fetchHomepageFeatures(
   );
 }
 
-/** `GET /admin/fixture-notes` (T-1987, D-473): every editor's note on a match, newest first. Editors and administrators. */
+/**
+ * `GET /admin/fixture-notes` (T-1987, D-473): the editors' notes on matches in
+ * force, or the withdrawn ones, newest first, each list apart so withdrawn
+ * notes never push a shown one out. Editors and administrators.
+ */
 export function fetchFixtureNotes(
   cookie: string | undefined,
+  state: 'shown' | 'withdrawn' = 'shown',
 ): Promise<ApiResult<FixtureNoteListResponse>> {
   return apiRequest<FixtureNoteListResponse>(
-    '/admin/fixture-notes?limit=200',
+    `/admin/fixture-notes?state=${state}&limit=200`,
     cookie === undefined ? {} : { cookie },
   );
 }

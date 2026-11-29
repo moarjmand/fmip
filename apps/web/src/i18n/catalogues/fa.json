@@ -19210,6 +19210,12 @@
     "status": "translated",
     "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
   },
+  "matchNote.behindClosedDoors.arranged": {
+    "source": "This match was set to be played behind closed doors {cause}.",
+    "text": "قرار بود این بازی {cause} بدون تماشاگر برگزار شود.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
   "matchNote.cause.crowdTrouble": {
     "source": "after crowd trouble",
     "text": "به‌خاطر درگیری تماشاگران",

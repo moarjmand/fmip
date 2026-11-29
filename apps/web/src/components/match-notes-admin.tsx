@@ -45,16 +45,28 @@ type Fields = Partial<
   Pick<FixtureNoteRecord, 'kind' | 'cause' | 'minute' | 'duration_minutes' | 'source'>
 >;
 
+/**
+ * The note's fields. Editing, the kind is fixed (said, and sent as it was):
+ * another kind of fact is another note, written after this one is withdrawn.
+ */
 function NoteFields({ note = {} }: { note?: Fields }) {
   return (
     <>
-      <Select label="What happened" name="kind" required defaultValue={note.kind ?? 'play_stopped'}>
-        {Object.entries(KINDS).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
+      {note.kind === undefined ? (
+        <Select label="What happened" name="kind" required defaultValue="play_stopped">
+          {Object.entries(KINDS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      ) : (
+        <p className="text-muted">
+          <input type="hidden" name="kind" value={note.kind} />
+          What happened: {KINDS[note.kind]}. To say another kind of fact, withdraw this note and
+          write a new one.
+        </p>
+      )}
       <Select
         label="Why, as the source says"
         name="cause"
@@ -223,13 +235,27 @@ function MatchLink({ locale, note }: { locale: string; note: FixtureNoteRecord }
   );
 }
 
+/** The list cut at the API's limit says so, rather than looking whole. */
+function Cut({ more }: { more: boolean }) {
+  return more ? (
+    <p className="text-sm text-muted" data-testid="match-notes-more">
+      Only the newest 200 are listed.
+    </p>
+  ) : null;
+}
+
 export function MatchNotesAdmin({
   locale,
+  showing,
   notes,
+  more,
   reachable,
 }: {
   locale: string;
+  /** Which list this is: the notes shown on match pages, or the withdrawn ones. */
+  showing: 'shown' | 'withdrawn';
   notes: FixtureNoteRecord[];
+  more: boolean;
   reachable: boolean;
 }) {
   if (!reachable) {
@@ -239,8 +265,7 @@ export function MatchNotesAdmin({
       </Notice>
     );
   }
-  const shown = notes.filter((note) => note.state === 'shown');
-  const withdrawn = notes.filter((note) => note.state === 'withdrawn');
+  const here = `/${locale}/admin/match-notes`;
 
   return (
     <div className="flex flex-col gap-8">
@@ -254,56 +279,70 @@ export function MatchNotesAdmin({
         <WriteForm locale={locale} />
       </section>
 
-      <section className="flex flex-col gap-2" data-testid="match-notes-shown">
-        <h2 className="text-lg font-semibold">Shown now</h2>
-        {shown.length === 0 ? (
-          <p className="text-sm text-muted">No match carries a note.</p>
-        ) : (
-          <ul className="flex flex-col gap-4">
-            {shown.map((note) => (
-              <Card as="li" key={note.id} className="flex flex-col gap-2 text-sm">
-                <p>
-                  <MatchLink locale={locale} note={note} />
+      {showing === 'shown' ? (
+        <section className="flex flex-col gap-2" data-testid="match-notes-shown">
+          <h2 className="text-lg font-semibold">Shown now</h2>
+          <p className="text-sm">
+            <Link href={`${here}?withdrawn=1`} className="underline">
+              Withdrawn notes
+            </Link>
+          </p>
+          {notes.length === 0 ? (
+            <p className="text-sm text-muted">No match carries a note.</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {notes.map((note) => (
+                <Card as="li" key={note.id} className="flex flex-col gap-2 text-sm">
+                  <p>
+                    <MatchLink locale={locale} note={note} />
+                    <span className="ms-2 text-muted">
+                      kick-off <When iso={note.kickoff_at} />
+                    </span>
+                  </p>
+                  <p>
+                    <Stated note={note} />
+                  </p>
+                  <p className="text-muted">
+                    Noted by {note.noted_by}, <When iso={note.noted_at} />
+                    {note.edited_at !== null && (
+                      <>
+                        ; edited by {note.edited_by ?? 'unknown'}, <When iso={note.edited_at} />
+                      </>
+                    )}
+                  </p>
+                  <EditForm locale={locale} note={note} />
+                  <WithdrawForm locale={locale} note={note} />
+                </Card>
+              ))}
+            </ul>
+          )}
+          <Cut more={more} />
+        </section>
+      ) : (
+        <section className="flex flex-col gap-2" data-testid="match-notes-withdrawn">
+          <h2 className="text-lg font-semibold">Withdrawn</h2>
+          <p className="text-sm">
+            <Link href={here} className="underline">
+              Notes shown now
+            </Link>
+          </p>
+          {notes.length === 0 ? (
+            <p className="text-sm text-muted">None yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {notes.map((note) => (
+                <li key={note.id}>
+                  <MatchLink locale={locale} note={note} /> <Stated note={note} />
                   <span className="ms-2 text-muted">
-                    kick-off <When iso={note.kickoff_at} />
+                    withdrawn by {note.withdrawn_by ?? 'unknown'}: {note.withdraw_reason}
                   </span>
-                </p>
-                <p>
-                  <Stated note={note} />
-                </p>
-                <p className="text-muted">
-                  Noted by {note.noted_by}, <When iso={note.noted_at} />
-                  {note.edited_at !== null && (
-                    <>
-                      ; edited by {note.edited_by ?? 'unknown'}, <When iso={note.edited_at} />
-                    </>
-                  )}
-                </p>
-                <EditForm locale={locale} note={note} />
-                <WithdrawForm locale={locale} note={note} />
-              </Card>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2" data-testid="match-notes-withdrawn">
-        <h2 className="text-lg font-semibold">Withdrawn</h2>
-        {withdrawn.length === 0 ? (
-          <p className="text-sm text-muted">None yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2 text-sm">
-            {withdrawn.map((note) => (
-              <li key={note.id}>
-                <MatchLink locale={locale} note={note} /> <Stated note={note} />
-                <span className="ms-2 text-muted">
-                  withdrawn by {note.withdrawn_by ?? 'unknown'}: {note.withdraw_reason}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Cut more={more} />
+        </section>
+      )}
     </div>
   );
 }

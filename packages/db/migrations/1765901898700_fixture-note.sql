@@ -17,9 +17,11 @@
 -- (rule 3: never an unsourced claim).
 --
 -- A note is edited in place and withdrawn rather than deleted; each write,
--- edit and withdrawal has its `audit_log` row (`fixture.note.*`, target
--- `fixture`) with the actor, the reason and the note before and after, in the
--- same transaction (rule 10). A withdrawn note keeps its row and is never
+-- edit and withdrawal has its `audit_log` row (`fixture_note.write`,
+-- `fixture_note.edit`, `fixture_note.withdraw`; target `fixture`) with the
+-- actor, the reason and the note before and after, in the same transaction
+-- (rule 10). An edit keeps the note's kind: another kind of fact is another
+-- note. A withdrawn note keeps its row and is never
 -- shown. A new table: nothing to backfill.
 -- ---------------------------------------------------------------------------
 CREATE TABLE fixture_note (

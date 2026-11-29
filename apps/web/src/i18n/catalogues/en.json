@@ -3456,6 +3456,7 @@
   "matchNote.behindClosedDoors.coming": "This match is to be played behind closed doors {cause}.",
   "matchNote.behindClosedDoors.live": "This match is being played behind closed doors {cause}.",
   "matchNote.behindClosedDoors": "This match was played behind closed doors {cause}.",
+  "matchNote.behindClosedDoors.arranged": "This match was set to be played behind closed doors {cause}.",
   "matchNote.cause.crowdTrouble": "after crowd trouble",
   "matchNote.cause.security": "for security reasons",
   "matchNote.cause.weather": "because of the weather",

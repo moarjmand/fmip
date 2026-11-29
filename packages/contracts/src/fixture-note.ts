@@ -55,8 +55,9 @@ export interface FixtureNote {
 /**
  * `POST /admin/fixtures/:id/notes` (a new note) and
  * `PUT /admin/fixtures/:id/notes/:noteId` (the same note, edited; every field
- * is given again). Editors and administrators; `reason` is audited with the
- * note before and after (rule 10).
+ * is given again, and `kind` as it was: another kind of fact is another note,
+ * written after this one is withdrawn). Editors and administrators; `reason`
+ * is audited with the note before and after (rule 10).
  */
 export interface FixtureNoteRequest {
   kind: FixtureNoteKind;
@@ -92,9 +93,16 @@ export interface FixtureNoteRecord extends FixtureNote {
   state: 'shown' | 'withdrawn';
 }
 
-/** `GET /admin/fixture-notes`: newest note first. Editors and administrators. */
+/**
+ * `GET /admin/fixture-notes?state=shown|withdrawn&limit=`: the notes in force
+ * (the default) or the withdrawn ones, newest first. Apart, so withdrawn
+ * notes never push one still shown out of the list. Editors and administrators.
+ */
 export interface FixtureNoteListResponse {
   generated_at: string;
+  state: 'shown' | 'withdrawn';
+  /** True when more notes of this state exist than the list carries. */
+  more: boolean;
   notes: FixtureNoteRecord[];
 }
 

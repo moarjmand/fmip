@@ -15,8 +15,23 @@ const CAUSE_KEY: Record<FixtureNoteCause, MessageKey> = {
   not_stated: 'matchNote.cause.notStated',
 };
 
-/** A match not yet begun is told in the future; one in play, as it happens. */
-const COMING: readonly FixtureStatus[] = ['scheduled', 'postponed', 'cancelled'];
+/**
+ * An empty stand in the tense the match's state makes true (review of #992):
+ * still to be played, in play, played -- begun, even if stopped or called off
+ * after kick-off -- or, where it may never have been played at all (put off,
+ * called off, or awarded at a desk), only what was arranged. Every status has
+ * its sentence; a status added to the contract fails the type check here.
+ */
+const CLOSED_DOORS: Record<FixtureStatus, MessageKey> = {
+  scheduled: 'matchNote.behindClosedDoors.coming',
+  live: 'matchNote.behindClosedDoors.live',
+  finished: 'matchNote.behindClosedDoors',
+  suspended: 'matchNote.behindClosedDoors',
+  abandoned: 'matchNote.behindClosedDoors',
+  postponed: 'matchNote.behindClosedDoors.arranged',
+  cancelled: 'matchNote.behindClosedDoors.arranged',
+  awarded: 'matchNote.behindClosedDoors.arranged',
+};
 
 /** The catalogue's sentence for a note, by its kind and what it states. */
 export function noteSentenceKey(note: FixtureNote, status: FixtureStatus): MessageKey {
@@ -30,9 +45,7 @@ export function noteSentenceKey(note: FixtureNote, status: FixtureStatus): Messa
     case 'venue_moved':
       return 'matchNote.venueMoved';
     case 'behind_closed_doors':
-      if (COMING.includes(status)) return 'matchNote.behindClosedDoors.coming';
-      if (status === 'live') return 'matchNote.behindClosedDoors.live';
-      return 'matchNote.behindClosedDoors';
+      return CLOSED_DOORS[status];
   }
 }
 
