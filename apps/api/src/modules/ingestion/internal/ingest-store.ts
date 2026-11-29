@@ -695,6 +695,14 @@ export class IngestStore implements SquadStore {
       fixture.venue?.externalId ?? null,
       fixture.venue,
     );
+    // The ground (T-1983, D-471): an answer that names none keeps the stored
+    // one -- a list that leaves the venue out does not move the match. An
+    // answer that names one replaces it: a ground we hold by its id is
+    // written (the provider may correct a venue), and one we cannot identify
+    // -- queued for review, set aside, or a name without an id -- leaves no
+    // ground until a reviewer links it, because nothing says it is the stored
+    // one (a name is not a key) and the stored one may be what was corrected.
+    const venueNamed = fixture.venue !== null;
     // The referee is plain name text (T-1438, D-229): never resolved to a
     // person, never a key. An answer that names nobody keeps the stored name
     // (an appointment is not withdrawn by a list that leaves it out).
@@ -747,12 +755,14 @@ export class IngestStore implements SquadStore {
         const { rowCount } = await client.query(
           `UPDATE fixture
               SET stage_id = $2, round = $3, kickoff_at = $4, status = $5, minute = $6,
-                  venue_id = $7, referee_name = COALESCE($8, referee_name),
+                  venue_id = CASE WHEN $10::boolean THEN $7::uuid ELSE venue_id END,
+                  referee_name = COALESCE($8, referee_name),
                   at_half_time = COALESCE($9::boolean, at_half_time)
             WHERE id = $1
               AND (stage_id, round, kickoff_at, status, minute, venue_id, referee_name,
                    at_half_time)
-                  IS DISTINCT FROM ($2, $3, $4::timestamptz, $5, $6::smallint, $7,
+                  IS DISTINCT FROM ($2, $3, $4::timestamptz, $5, $6::smallint,
+                                    CASE WHEN $10::boolean THEN $7::uuid ELSE venue_id END,
                                     COALESCE($8, referee_name),
                                     COALESCE($9::boolean, at_half_time))`,
           [
@@ -765,6 +775,7 @@ export class IngestStore implements SquadStore {
             venueId,
             refereeName,
             atHalfTime,
+            venueNamed,
           ],
         );
         changed += rowCount ?? 0;
