@@ -288,8 +288,16 @@ active account with the `admin` or `editor` role; the address is his and is not 
      --reason "UEFA, 2026-10-30: Change of venue for Beşiktaş vs Hapoel Beer-Sheva, https://www.uefa.com/uefaeuropaleague/news/02aa-21f3c412413d-15f310f161f8-1000--change-of-venue-for-besiktas-vs-hapoel-beer-sheva/"
    ```
 
-   Good result: `Batumi Stadium, Batumi -> <uuid>`. If it prints `already held: <uuid>`, nothing
-   was written: use that UUID.
+   Good result: `Batumi Stadium, Batumi -> <uuid>`. Two other answers write nothing:
+
+   - `already held: <uuid>`: a ground with this name and city (any case or spacing) exists. A name
+     is not a key, so before using that UUID check that it is this ground: its country and
+     whether a provider id points at it (`--list --type venue` shows only what waits; ask the
+     engineering session for a read of the row).
+   - `No country has the FIFA code GEO`: production lacks Georgia's row (FIFA's members arrive
+     with the migrations, D-078, so this is not expected). Add it with
+     `--add-country --code GEO --name "Georgia" --iso2 GE --by <maintainer's address>`, then
+     run step 1 again.
 2. Set it on the match, neutral:
 
    ```bash
@@ -304,9 +312,12 @@ active account with the `admin` or `editor` role; the address is his and is not 
    (neutral)" under the score, and `/fa/…` reads «Batumi Stadium, Batumi (زمین بی‌طرف)».
 
 **Afterwards.** The feed never moves this ground until it is released. If the feed one day
-names Batumi's own id, it waits in `--list --type venue`. Place it on this row with
-`--map --type venue --external-id <id> --to <uuid>`, never with `--adopt-venues`, which would make
-a second Batumi Stadium.
+names Batumi's own id, the id waits in the queue. `--adopt-venues` does not adopt it, whether an
+operator runs it or the scheduled follow-up does: its name and city are those of the ground added
+by hand, so it prints `= Batumi Stadium, Batumi (api_football <id>) is not adopted ...` and the
+exact `--map --type venue --external-id <id> --to <uuid>`. Check that it is the same ground, then
+run that line. The ground's card says "not supplied" until then, since nobody can ask the
+provider about a ground it has no id for.
 
 **Undo.**
 

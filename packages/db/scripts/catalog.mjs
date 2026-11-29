@@ -328,8 +328,10 @@ export function parseArgs(argv) {
   if (verb === 'add-venue') {
     // T-1986 (D-472): a ground the feed has not named, added by a person from
     // an official source, audited. Never matched to anything by its name.
-    const name = text('name');
-    const city = text('city');
+    // Tidied as an adopted name is (T-1711), so the comparisons below see
+    // one spelling of the spaces.
+    const name = tidyName(flags.get('name') ?? '') ?? '';
+    const city = tidyName(flags.get('city') ?? '') ?? '';
     const country = text('country').toUpperCase();
     const reason = text('reason');
     if (name === '')
@@ -744,10 +746,28 @@ async function adopt(client, options, entityType) {
   const queued = await waiting(client, options.provider, entityType);
   // National teams wait for --adopt-national: a national team needs its
   // country, which the queue does not know (`team_national_has_country`).
-  const rows =
+  let rows =
     entityType === 'team'
       ? queued.filter((row) => adoptedTeamKind(row.seen_scope) === 'club')
       : queued;
+  // A ground added by hand (T-1986, D-472) has no provider id, so the feed's
+  // id for it arrives here as a stranger: adopting it would make the same
+  // ground twice. One whose name and city are those of a ground with no
+  // provider id is held back, with the --map line for a person to judge.
+  let heldBack = 0;
+  if (entityType === 'venue') {
+    const adoptable = [];
+    for (const row of rows) {
+      const grounds = await groundsNamed(client, row.name, tidyName(row.city), true);
+      if (grounds.length === 0) {
+        adoptable.push(row);
+      } else {
+        heldBack += 1;
+        console.log(heldBackNote(options.provider, row, grounds));
+      }
+    }
+    rows = adoptable;
+  }
   const national = queued.length - rows.length;
   if (national > 0) {
     console.log(
@@ -756,7 +776,11 @@ async function adopt(client, options, entityType) {
     );
   }
   if (rows.length === 0) {
-    console.log(`No ${entityType} is waiting to be adopted.`);
+    console.log(
+      heldBack > 0
+        ? `No other ${entityType} is waiting to be adopted.`
+        : `No ${entityType} is waiting to be adopted.`,
+    );
     return 0;
   }
   if (options.dryRun) {
@@ -1421,7 +1445,41 @@ export function venueNotHeldNote(venue) {
     '`--map --type venue --external-id <id> --to <uuid>` places it on a ground already held), and',
     'its UUID can then be given here. Re-asking one match is `POST /admin/data-quality/refetch`',
     '(D-110). A ground the feed does not name is added by hand from an official source:',
-    '`--add-venue --name "<name>" --city "<city>" [--country <FIFA code>] --by --reason "<source>"`.',
+    '`--add-venue --name "<name>" --city "<city>" [--country <FIFA code>] --by <address>',
+    '--reason "<official source>"`.',
+  ].join('\n');
+}
+
+/**
+ * The grounds held under this name and city (T-1986, D-472): spaces tidied,
+ * case folded by the database, on both sides. Only ever a reason to refuse
+ * or to hold back -- never a link (rule 1). `unmapped` keeps those no
+ * provider id points at, which is how `--add-venue` leaves a ground.
+ */
+export const SAME_GROUND_SQL = `SELECT v.id FROM venue v
+  WHERE lower(regexp_replace(btrim(v.name), '\\s+', ' ', 'g')) = lower($1)
+    AND lower(regexp_replace(btrim(v.city), '\\s+', ' ', 'g')) = lower($2)
+    AND (NOT $3::boolean OR NOT EXISTS (
+          SELECT 1 FROM provider_mapping m WHERE m.entity_type = 'venue' AND m.internal_id = v.id))
+  ORDER BY v.created_at, v.id`;
+
+async function groundsNamed(client, name, city, unmapped) {
+  if (name === null || city === null) return [];
+  const { rows } = await client.query(SAME_GROUND_SQL, [name, city, unmapped]);
+  return rows.map((row) => row.id);
+}
+
+/** What `--adopt-venues` says of a queued ground it holds back. */
+export function heldBackNote(provider, row, grounds) {
+  const flag = provider === 'api_football' ? '' : ` --provider ${provider}`;
+  return [
+    `  = ${row.name}, ${tidyName(row.city)} (${provider} ${row.external_id}) is not adopted: a ground ` +
+      'with this name and city was added by hand and has no provider id. A name is not a key, so',
+    '    a person checks it is the same ground (city, country, the source in its audit row), then',
+    '    places the id on it; until then it stays in the queue:',
+    ...grounds.map(
+      (id) => `      --map --type venue --external-id ${row.external_id} --to ${id}${flag}`,
+    ),
   ].join('\n');
 }
 
@@ -1461,10 +1519,9 @@ async function addVenue(client, options) {
       }
       countryId = rows[0].id;
     }
-    const { rows: held } = await client.query(
-      `SELECT id FROM venue WHERE name = $1 AND city = $2 ORDER BY created_at, id`,
-      [options.name, options.city],
-    );
+    const held = (await groundsNamed(client, options.name, options.city, false)).map((id) => ({
+      id,
+    }));
     if (held.length > 0) {
       await client.query('ROLLBACK');
       console.error(

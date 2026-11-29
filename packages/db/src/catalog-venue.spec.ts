@@ -11,6 +11,11 @@ const parseArgs = script.parseArgs as (argv: string[]) => Record<string, unknown
   error?: string;
 };
 const venueNotHeldNote = script.venueNotHeldNote as (venue: string) => string;
+const heldBackNote = script.heldBackNote as (
+  provider: string,
+  row: { name: string; city: string | null; external_id: string },
+  grounds: string[],
+) => string;
 
 /**
  * An editor's ground for one match (T-1986, D-472; aud-2026-11-27-01, UEFA's
@@ -146,6 +151,18 @@ describe('--set-venue and --release-venue, parsed', () => {
     expect(note).toContain('--adopt-venues');
     expect(note).toContain('--list --type venue');
     expect(note).toContain('--add-venue');
+    expect(note).toContain('--by <address>');
+  });
+
+  it('says of a queued ground held back the exact --map line, never a link of its own', () => {
+    const row = { name: 'Batumi Stadium', city: ' Batumi ', external_id: '20999' };
+    const note = heldBackNote('api_football', row, [VENUE]);
+    expect(note).toContain('Batumi Stadium, Batumi (api_football 20999) is not adopted');
+    expect(note).toContain(`--map --type venue --external-id 20999 --to ${VENUE}`);
+    expect(note).not.toContain('--provider');
+    expect(heldBackNote('highlightly', row, [VENUE])).toContain(
+      `--to ${VENUE} --provider highlightly`,
+    );
   });
 });
 
@@ -164,6 +181,10 @@ describe('--add-venue, parsed', () => {
       reason: 'UEFA, 2026-10-30: the match moves to Batumi',
     });
     expect(parseArgs(['--add-venue', ...ground, ...by, ...why])).toMatchObject({ country: null });
+    // Inner runs of spaces are tidied as an adopted name is (T-1711).
+    expect(
+      parseArgs(['--add-venue', '--name', 'Batumi   Stadium', '--city', ' Batumi', ...by, ...why]),
+    ).toMatchObject({ name: 'Batumi Stadium', city: 'Batumi' });
   });
 
   it('refuses an empty name or city, a country that is not a FIFA code, and no actor or source', () => {
@@ -549,8 +570,132 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(again.code).toBe(1);
         expect(again.stderr).toContain(`already held: ${first?.id}`);
         expect(again.stderr).toContain('Nothing was written');
+        // The same name and city in other case and spacing is the same answer.
+        const spelled = await catalog([
+          '--add-venue',
+          '--name',
+          added.toLowerCase().replace(' ', '   '),
+          '--city',
+          ' BATUMI ',
+          '--by',
+          email,
+          '--reason',
+          'UEFA announcement, 2026-10-30',
+        ]);
+        expect(spelled.code).toBe(1);
+        expect(spelled.stderr).toContain(`already held: ${first?.id}`);
         expect(await heldAs()).toHaveLength(1);
         expect(await venueAudits()).toHaveLength(1);
+      });
+
+      // The review's blocker (rev-2026-11-29-12): the feed names the ground
+      // added by hand, its id is queued, and --adopt-venues (run unattended
+      // every 6 hours) would make it twice. football_data_org, because no
+      // other spec queues a ground for it and no spec keeps its detail asks.
+      describe('when the feed names it later', () => {
+        const provider = 'football_data_org';
+        const twin = `t1986-twin-${editor.slice(0, 8)}`;
+        const other = `t1986-other-${editor.slice(0, 8)}`;
+        const otherName = `T-1986 Other Ground ${editor.slice(0, 8)}`;
+        const queueOf = async (externalId: string) =>
+          (
+            await pool.query<{ status: string; resolved_internal_id: string | null }>(
+              `SELECT status, resolved_internal_id FROM unresolved_entity
+                WHERE provider = $1 AND entity_type = 'venue' AND external_id = $2`,
+              [provider, externalId],
+            )
+          ).rows[0];
+
+        beforeAll(async () => {
+          await pool.query(
+            `INSERT INTO unresolved_entity (provider, entity_type, external_id, payload)
+             VALUES ($1, 'venue', $2, $3), ($1, 'venue', $4, $5)`,
+            [
+              provider,
+              twin,
+              // The provider's spelling: other case, padded, a doubled space.
+              JSON.stringify({
+                name: ` ${added.toUpperCase().replace(' ', '  ')} `,
+                city: 'batumi',
+              }),
+              other,
+              JSON.stringify({ name: otherName, city: 'Batumi' }),
+            ],
+          );
+        });
+
+        afterAll(async () => {
+          await pool.query(
+            `DELETE FROM provider_mapping WHERE provider = $1 AND entity_type = 'venue'
+                AND external_id = ANY($2::text[])`,
+            [provider, [twin, other]],
+          );
+          await pool.query(
+            `DELETE FROM unresolved_entity WHERE provider = $1 AND entity_type = 'venue'
+                AND external_id = ANY($2::text[])`,
+            [provider, [twin, other]],
+          );
+          await pool.query(`DELETE FROM venue WHERE name = $1`, [otherName]);
+        });
+
+        it('holds back the ground added by hand, says the --map line, and adopts the rest as before', async () => {
+          const [hand] = await heldAs();
+          const out = await catalog(['--adopt-venues', '--provider', provider, '--by', email]);
+          expect(out.code).toBe(0);
+          expect(out.stdout).toContain(`(${provider} ${twin}) is not adopted`);
+          expect(out.stdout).toContain(
+            `--map --type venue --external-id ${twin} --to ${hand?.id} --provider ${provider}`,
+          );
+
+          // No second row for the ground added by hand, and its id still waits.
+          expect(await heldAs()).toHaveLength(1);
+          expect(await queueOf(twin)).toEqual({ status: 'pending', resolved_internal_id: null });
+          const { rows: mapped } = await pool.query(
+            `SELECT 1 FROM provider_mapping WHERE provider = $1 AND entity_type = 'venue'
+                AND external_id = $2`,
+            [provider, twin],
+          );
+          expect(mapped).toEqual([]);
+
+          // A ground under another name is adopted as before: a row, its mapping, the queue resolved.
+          const { rows: adopted } = await pool.query<{ id: string }>(
+            `SELECT v.id FROM venue v
+               JOIN provider_mapping m ON m.internal_id = v.id AND m.entity_type = 'venue'
+              WHERE v.name = $1 AND m.provider = $2 AND m.external_id = $3`,
+            [otherName, provider, other],
+          );
+          expect(adopted).toHaveLength(1);
+          expect(await queueOf(other)).toMatchObject({
+            status: 'resolved',
+            resolved_internal_id: adopted[0]?.id,
+          });
+
+          // Run again: the held-back ground is still held back, and nothing else waits.
+          const again = await catalog(['--adopt-venues', '--provider', provider, '--by', email]);
+          expect(again.stdout).toContain(`(${provider} ${twin}) is not adopted`);
+          expect(again.stdout).toContain('No other venue is waiting to be adopted.');
+          expect(await heldAs()).toHaveLength(1);
+
+          // Once a person places the id on it, the queue no longer lists it.
+          const map = await catalog([
+            '--map',
+            '--type',
+            'venue',
+            '--external-id',
+            twin,
+            '--to',
+            hand?.id ?? '',
+            '--provider',
+            provider,
+            '--by',
+            email,
+          ]);
+          expect(map.code).toBe(0);
+          const after = await catalog(['--adopt-venues', '--provider', provider, '--by', email]);
+          expect(after.stdout).not.toContain('is not adopted');
+          expect(await heldAs()).toHaveLength(1);
+          // Five runs of the script, each its own process.
+        }, 60_000);
       });
     });
   },
