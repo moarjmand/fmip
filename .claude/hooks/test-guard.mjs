@@ -77,6 +77,7 @@ function place(value) {
 /** One run of a guard on one hook input: its verdict and what it said. */
 function verdict(guard, input, env = {}) {
   return new Promise((resolve) => {
+    const started = Date.now();
     const child = spawn(process.execPath, [join(here, guard)], { stdio: ['pipe', 'ignore', 'pipe'], env: { ...process.env, ...env } });
     let said = '';
     // The settings give each hook 60 s (T-1949: a cold start from the external drive took 7 s); a
@@ -86,7 +87,7 @@ function verdict(guard, input, env = {}) {
     child.on('error', (error) => resolve({ got: `did not start (${error.message})`, said }));
     child.on('close', (code) => {
       clearTimeout(late);
-      resolve({ got: code === 2 ? 'block' : code === 0 ? 'pass' : code === null ? 'no answer in 10 s' : `exit ${code}`, said });
+      resolve({ got: code === 2 ? 'block' : code === 0 ? 'pass' : code === null ? 'no answer in 10 s' : `exit ${code}`, said, ms: Date.now() - started });
     });
     child.stdin.on('error', () => {});
     child.stdin.end(typeof input === 'string' ? input : JSON.stringify(input));
@@ -94,7 +95,7 @@ function verdict(guard, input, env = {}) {
 }
 
 const checks = [];
-const expect = (expected, guard, input, label, env = {}) => checks.push({ expected, guard, input, label, env });
+const expect = (expected, guard, input, label, env = {}, maxMs = 0) => checks.push({ expected, guard, input, label, env, maxMs });
 
 // guard.mjs: the same for every caller.
 for (const [expected, tool, value] of JSON.parse(readFileSync(join(here, 'guard.cases.json'), 'utf8'))) {
@@ -136,6 +137,13 @@ expect('pass', 'team-guard.mjs', { agent_type: 'qa-engineer', tool_name: 'Read',
   expect('pass', 'team-guard.mjs', bash(`for f in ${words(200)}; do rm -f "$f"; done`), 'a 200-word loop over the scratchpad stays allowed');
   expect('pass', 'team-guard.mjs', bash(`ls ${words(1000)} | while read -r f; do rm -f ${Array.from({ length: 200 }, () => '"$f"').join(' ')}; done`), 'a 1000-path fed loop over the scratchpad is judged once and allowed');
   expect('block', 'team-guard.mjs', bash(`for f in ${words(200)}; do rm -f "$f"; done`), 'past the clock budget (lowered to 1 ms for the test) a call is refused', { TEAM_GUARD_BUDGET_MS: '1' });
+  // review rev-2026-11-29-03: a glob operator built to backtrack (it took 47 s, and over 75 s with 60
+  // characters) is matched without a regular expression, or is unknown, and refused well inside 3 s.
+  for (const n of [48, 60]) {
+    const star = `*${'a*'.repeat(7)}b`;
+    expect('block', 'team-guard.mjs', bash(`f=${'a'.repeat(n)}; echo x > "\${f//${star}/y}"; rm -f docs/a.md`), `a ${n}-character value through a backtracking \${f//${star}/y} is refused within 3 s`, {}, 3000);
+  }
+  expect('block', 'team-guard.mjs', bash(`f=${'a'.repeat(500)}; rm -f "\${f##*a*a*a*b}"; rm -f docs/a.md`), 'a 500-character value through ${f##*a*a*a*b} is refused within 3 s', {}, 3000);
 }
 
 // A link on the way: a Write is judged where it lands.
@@ -153,10 +161,11 @@ let next = 0;
 async function worker() {
   while (next < checks.length) {
     const at = next++;
-    const { expected, guard, input, label, env } = checks[at];
-    const { got, said } = await verdict(guard, input, env);
+    const { expected, guard, input, label, env, maxMs } = checks[at];
+    const { got, said, ms } = await verdict(guard, input, env);
     // A refusal must name its guard and its reason on stderr: that text is what the agent is shown.
-    if (got !== expected) wrong[at] = `WRONG  ${guard}: expected ${expected}, got ${got}: ${label}`;
+    if (maxMs > 0 && ms > maxMs) wrong[at] = `WRONG  ${guard}: answered in ${ms} ms, more than ${maxMs} ms: ${label}`;
+    else if (got !== expected) wrong[at] = `WRONG  ${guard}: expected ${expected}, got ${got}: ${label}`;
     else if (got === 'block' && !said.includes(guard)) wrong[at] = `WRONG  ${guard}: blocked without saying why: ${label}`;
   }
 }
