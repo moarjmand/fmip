@@ -58,9 +58,6 @@ const BLOCKED = [
   [/\bdocker\s+(volume\s+(rm|prune)\b|system\s+prune\b[^|;&]*--volumes)/, 'deletes Docker volumes (the database lives in one)'],
   [/\bgit(\s+-[Cc]\s+\S+)*\s+push\b[^|;&]*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f[a-zA-Z]*\b|\s\+\S)/, 'force-pushes'],
   [/\bgit(\s+-[Cc]\s+\S+)*\s+push\b[^|;&]*\s(\S+:)?(refs\/heads\/)?main(\s|$|['"])/, 'pushes to main directly (changes reach main through a merged PR)'],
-  // A push whose arguments xargs supplies (`echo main | xargs -I M git push origin M`, `echo --force
-  // | xargs git push`) may force or name main where the two rules above cannot see it (T-1981).
-  [/\bxargs\b[^|;&\n]*?\sgit(\s+-[Cc]\s+\S+)*\s+push\b/, 'pushes with arguments xargs supplies, which may force or name main (write the push out)'],
   [/\s--no-verify\b|\bgit(\s+-[Cc]\s+\S+)*\s+commit\b[^|;&]*\s-[a-zA-Z]*n[a-zA-Z]*\b|core\.hooksPath/, 'skips the git hooks'],
   [/\b(dropdb|dropuser)\b/, 'drops a database or a role'],
   // Only where SQL runs: a commit message or a grep naming DROP TABLE passes.
@@ -68,6 +65,10 @@ const BLOCKED = [
   // A shipped migration changed in place through the shell rather than the Edit tool.
   [/\b(sed|perl)\b[^|;&]*\s-[a-zA-Z]*i[a-zA-Z.]*\b[^|;&]*packages\/+db\/+migrations\//i, 'edits a migration in place (a shipped one is never edited; use the Edit tool, which checks)'],
 ];
+
+const XARGS_PUSH = /\bxargs\b[^|;&\n]*?\sgit(\s+-[Cc]\s+\S+)*\s+push\b/;
+/** The command with the values of message options (`-m`, `--message`, `--body`, `--title`, `--notes`) taken out. */
+const withoutMessages = (command) => command.replace(/(\s(?:-m|--message|--body|--title|--notes)(?:=|\s+))("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g, '$1MSG');
 
 function migrationPath(filePath) {
   const norm = filePath.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
@@ -108,6 +109,11 @@ process.stdin.on('end', () => {
     const compose = blockedCompose(command);
     if (compose) block(`command ${compose}`);
     for (const [re, why] of BLOCKED) if (re.test(command)) block(`command ${why}`);
+    // A push whose arguments xargs supplies (`echo main | xargs -I M git push origin M`, `echo --force
+    // | xargs git push`) may force or name main where the two rules above cannot see it (T-1981).
+    // A message or PR text that only names such a command (`git commit -m "..."`, `gh pr create
+    // --body "..."`) is left out first (review note 7).
+    if (XARGS_PUSH.test(withoutMessages(command))) block('command pushes with arguments xargs supplies, which may force or name main (write the push out)');
   }
   if (tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit') {
     const filePath = String(args.file_path ?? '');

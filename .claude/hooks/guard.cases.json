@@ -408,5 +408,15 @@
     "pass",
     "Bash",
     "echo t-1 | xargs -I B git log --oneline -1 B"
+  ],
+  [
+    "pass",
+    "Bash",
+    "git commit -q -m \"fix: refuse echo main | xargs -I M git push origin M\""
+  ],
+  [
+    "pass",
+    "Bash",
+    "gh pr create --title x --body \"guard.mjs now refuses xargs git push with supplied arguments\""
   ]
 ]

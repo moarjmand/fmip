@@ -49,6 +49,7 @@ const spell = (name, path) => Object.assign(PLACES, { [name]: path, [`${name}_BA
 spell('OPS_REAL', realOr('E:/FMIP/ops'));
 spell('MEMORY_REAL', realOr(`${repo}/.claude/agent-memory`));
 spell('HOME_DIR', slash(homedir())); // not ${HOME}: a shell's own $HOME is for the guard to expand
+spell('REPO_GLOB', `${repo.slice(0, -1)}?`); // the checkout's path with its last letter a `?` (T-1981, rev-2026-11-29-09)
 
 // Real junctions, made here under <temp>/claude/ (a folder a team agent may write in) and taken
 // away again one by one, never by a recursive delete, which would follow them.
@@ -144,6 +145,10 @@ expect('pass', 'team-guard.mjs', { agent_type: 'qa-engineer', tool_name: 'Read',
     expect('block', 'team-guard.mjs', bash(`f=${'a'.repeat(n)}; echo x > "\${f//${star}/y}"; rm -f docs/a.md`), `a ${n}-character value through a backtracking \${f//${star}/y} is refused within 3 s`, {}, 3000);
   }
   expect('block', 'team-guard.mjs', bash(`f=${'a'.repeat(500)}; rm -f "\${f##*a*a*a*b}"; rm -f docs/a.md`), 'a 500-character value through ${f##*a*a*a*b} is refused within 3 s', {}, 3000);
+  // Round 2 of the same: long bracket classes (one was a single token; 58.7 s, 99 s three at once).
+  const cls = `[${'b'.repeat(4000)}a]`.repeat(60);
+  expect('block', 'team-guard.mjs', bash(`f=${'a'.repeat(512)}; rm -f "\${f##*${cls}b}"; rm -f docs/a.md`), 'a 235 KB bracket-class pattern through ${f##...} is refused within 3 s', {}, 3000);
+  expect('block', 'team-guard.mjs', bash(`f=${'a'.repeat(512)}; echo x > "\${f//*${cls}b/y}"; rm -f docs/a.md`), 'a 235 KB bracket-class pattern through ${f//...} is refused within 3 s', {}, 3000);
 }
 
 // A link on the way: a Write is judged where it lands.
