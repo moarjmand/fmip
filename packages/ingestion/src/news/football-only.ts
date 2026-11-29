@@ -31,7 +31,12 @@
  * centre's founder "on the football field" and US politics' "global soccer"
  * came in.
  */
-import { otherCodeOf, otherSportEventOf, type OtherCode } from './other-code';
+import {
+  otherCodeOf,
+  otherSportEventOf,
+  unfiledSearchOtherCodeOf,
+  type OtherCode,
+} from './other-code';
 
 /**
  * The publishers' general sports feeds we read, by address (scheme, `www.`
@@ -826,7 +831,9 @@ export interface NewsItemSignals {
  *      the headline says football or the item is filed to a club or person of
  *      ours, and its own words name no other sport;
  *   4. another sport in the item's own words (`otherCodeOf`), for an item a
- *      search brought or one filed to none of ours (D-290); and an item a
+ *      search brought or one filed to none of ours (D-290), with the markers
+ *      a football story can also carry for a search's item filed to none of
+ *      ours (`unfiledSearchOtherCodeOf`, T-1982, D-470); and an item a
  *      search brought and filed to none of ours that carries no real football
  *      evidence (`searchFootballEvidence`, T-1978, D-468);
  *   5. a general sports feed's item (`GENERAL_SPORTS_FEEDS`): another sport in
@@ -854,12 +861,17 @@ export function notFootballOf(item: NewsItemSignals): NotFootball | null {
   }
   const general = !item.searched && isGeneralSportsFeed(item.feedUrl);
   if (!general) {
+    if (item.searched && item.filedTo.length === 0) {
+      // T-1982 (D-470): with the markers a football story can also carry,
+      // which only this unfiled search item is judged by; another sport's
+      // words name their own reason before the want of football's.
+      const code = unfiledSearchOtherCodeOf(item.headline, item.summary);
+      if (code !== null) return code;
+      return searchFootballEvidence(item) ? null : 'search_without_football';
+    }
     if (item.searched || item.filedTo.length === 0) {
       const code = otherCodeOf(item.headline, item.summary);
       if (code !== null) return code;
-    }
-    if (item.searched && item.filedTo.length === 0 && !searchFootballEvidence(item)) {
-      return 'search_without_football';
     }
     return null;
   }

@@ -22,8 +22,11 @@ const DATABASE_URL = process.env.DATABASE_URL;
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
 // Starts with a fixed letter: a token starting with "q" (about 28 minutes in
 // every 17 hours, by the clock) gave "qokka" a fourth trigram in common with
-// the headline and the near-miss score 0.667 instead of 0.5 (T-1883).
-const RUN = `r${`${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-7)}`;
+// the headline and the near-miss score 0.667 instead of 0.5 (T-1883). Digits
+// after it (T-1985): every trigram of the token then holds an "r" or a digit,
+// and "qokka" has neither, so no token can move that score. Eight characters
+// in all keep `cs_<run>blocker` inside the 20 a username allows.
+const RUN = `r${`${Date.now()}${process.pid}`.slice(-7)}`;
 const TERM = `quokka ${RUN}`;
 
 const options: IdentityOptions = {
