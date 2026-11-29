@@ -15,7 +15,12 @@ import { SearchModule } from './search.module';
 const DATABASE_URL = process.env.DATABASE_URL;
 
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
-const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
+// Digits only (T-1985). pg_trgm keeps a digit inside its word, so every
+// trigram the suffix touches holds a digit, and a query written without the
+// suffix (all of them here are letters) shares none with it: the scores below
+// are the name's alone. In base 36, a suffix starting "te" gave "tesrovic"
+// 0.556 against "Testović" instead of 0.5.
+const RUN = `${String(Date.now()).slice(-8)}${process.pid}`;
 const TEAM = randomUUID();
 const OTHER_TEAM = randomUUID();
 const COMPETITION = randomUUID();
