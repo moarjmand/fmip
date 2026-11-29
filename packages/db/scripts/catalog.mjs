@@ -73,7 +73,9 @@ const VERBS = [
   'set-training',
   'set-order',
   'set-colour',
-  // T-1986 (D-472): an editor's ground for one match, and handing it back.
+  // T-1986 (D-472): a ground added by hand from an official source, an
+  // editor's ground for one match, and handing it back.
+  'add-venue',
   'set-venue',
   'release-venue',
   'alias-training',
@@ -119,6 +121,7 @@ const VALUED = [
   'colour',
   'fixture',
   'venue',
+  'city',
   'training',
   'from',
   'into',
@@ -150,6 +153,10 @@ const USAGE = `Usage (one verb per call):
               [--locale <language, e.g. en: that language's own order>] [--by <address>]
   --set-colour --team <external id> --colour <#rrggbb, or none to return to the shirts>
                --reason "<why>" [--by <address>]
+  --add-venue --name "<name>" --city "<city>" [--country <FIFA trigram, e.g. GEO>]
+              --by <address of an editor or administrator> --reason "<official source>"
+              (one ground with no provider id; refused if one with this exact name and
+              city is held. The provider's id is placed on it later with --map.)
   --set-venue --fixture <fixture uuid> --venue <venue uuid> --neutral|--not-neutral
               --by <address of an editor or administrator> --reason "<source and why>"
               (the feed never moves it until --release-venue; the venue must be held)
@@ -315,6 +322,36 @@ export function parseArgs(argv) {
       by,
       team,
       colour: colour === 'none' ? null : colour,
+      reason,
+    };
+  }
+  if (verb === 'add-venue') {
+    // T-1986 (D-472): a ground the feed has not named, added by a person from
+    // an official source, audited. Never matched to anything by its name.
+    const name = text('name');
+    const city = text('city');
+    const country = text('country').toUpperCase();
+    const reason = text('reason');
+    if (name === '')
+      return { error: '--name is required: the ground as its official source names it.' };
+    if (city === '') return { error: '--city is required: the town the ground is in.' };
+    if (country !== '' && !/^[A-Z]{3}$/.test(country)) {
+      return { error: '--country is the FIFA trigram, three letters: GEO, TUR, ENG.' };
+    }
+    if (by === undefined || by.trim() === '') {
+      return { error: '--by is required: the editor or administrator who adds it is audited.' };
+    }
+    if (reason === '') {
+      return {
+        error: '--reason is required: name the official source; it is kept in the audit log.',
+      };
+    }
+    return {
+      command: 'add-venue',
+      name,
+      city,
+      country: country === '' ? null : country,
+      by: by.trim(),
       reason,
     };
   }
@@ -1371,9 +1408,10 @@ async function setColour(client, options) {
 export const VENUE_ROLES = ['editor', 'admin'];
 
 /**
- * What to do when the ground is not held. A ground enters the catalogue only
- * through the review queue -- never typed in, never matched by name (rule 1)
- * -- so the message says how it gets there instead of making one.
+ * What to do when the ground is not held. A ground enters the catalogue
+ * through the review queue, or by hand from an official source with
+ * `--add-venue` -- never made here, never matched by name (rule 1) -- so the
+ * message says how it gets there instead of making one.
  */
 export function venueNotHeldNote(venue) {
   return [
@@ -1382,8 +1420,91 @@ export function venueNotHeldNote(venue) {
     'match we follow, its id waits in `--list --type venue`, `--adopt-venues` makes the row (or',
     '`--map --type venue --external-id <id> --to <uuid>` places it on a ground already held), and',
     'its UUID can then be given here. Re-asking one match is `POST /admin/data-quality/refetch`',
-    '(D-110).',
+    '(D-110). A ground the feed does not name is added by hand from an official source:',
+    '`--add-venue --name "<name>" --city "<city>" [--country <FIFA code>] --by --reason "<source>"`.',
   ].join('\n');
+}
+
+/**
+ * A ground added by hand (T-1986, D-472): one `venue` row with no provider
+ * mapping, from an official source named in `--reason`, with an `audit_log`
+ * row `catalog.venue_added` (the action `--adopt-venues` writes) in one
+ * transaction. It never links anything by name (rule 1): the one comparison
+ * of names is a refusal, so a ground already held under exactly this name and
+ * city is not made twice by mistake. The provider's id, if it ever names the
+ * ground, waits in the review queue and is placed on this row with `--map`.
+ */
+async function addVenue(client, options) {
+  await client.query('BEGIN');
+  try {
+    const actor = await venueEditor(client, options.by);
+    if (actor === null) {
+      await client.query('ROLLBACK');
+      console.error(
+        `${options.by} is not an active editor or administrator, so the ground is refused ` +
+          '(it is recorded under the person who adds it). Nothing was written.',
+      );
+      return 1;
+    }
+    let countryId = null;
+    if (options.country !== null) {
+      const { rows } = await client.query(`SELECT id FROM country WHERE code = $1`, [
+        options.country,
+      ]);
+      if (rows[0] === undefined) {
+        await client.query('ROLLBACK');
+        console.error(
+          `No country has the FIFA code ${options.country}; add it with --add-country first. ` +
+            'Nothing was written.',
+        );
+        return 1;
+      }
+      countryId = rows[0].id;
+    }
+    const { rows: held } = await client.query(
+      `SELECT id FROM venue WHERE name = $1 AND city = $2 ORDER BY created_at, id`,
+      [options.name, options.city],
+    );
+    if (held.length > 0) {
+      await client.query('ROLLBACK');
+      console.error(
+        [
+          `A ground named "${options.name}" in ${options.city} is already held: ` +
+            held.map((r) => r.id).join(', ') +
+            '. Nothing was written.',
+          'Use its UUID with --set-venue; if it is a different ground, say so in its name.',
+        ].join('\n'),
+      );
+      return 1;
+    }
+    const { rows: created } = await client.query(
+      `INSERT INTO venue (name, city, country_id) VALUES ($1, $2, $3) RETURNING id`,
+      [options.name, options.city, countryId],
+    );
+    const id = created[0].id;
+    await client.query(
+      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+       VALUES ($1, 'catalog.venue_added', 'venue', $2, $3, NULL, $4)`,
+      [
+        actor,
+        id,
+        options.reason,
+        JSON.stringify({
+          name: options.name,
+          city: options.city,
+          country: options.country,
+          provider: null,
+        }),
+      ],
+    );
+    await client.query('COMMIT');
+    console.log(`${options.name}, ${options.city} -> ${id}`);
+    console.log('  No provider id: when the feed names this ground, --map places its id here.');
+    return 0;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
 }
 
 /** The editor or administrator `--by` names: an active account holding one of the roles. */
@@ -1878,6 +1999,8 @@ async function main() {
         return await setOrder(client, parsed);
       case 'set-colour':
         return await setColour(client, parsed);
+      case 'add-venue':
+        return await addVenue(client, parsed);
       case 'set-venue':
         return await setVenue(client, parsed);
       case 'release-venue':

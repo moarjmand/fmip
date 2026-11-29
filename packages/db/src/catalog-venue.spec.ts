@@ -145,6 +145,42 @@ describe('--set-venue and --release-venue, parsed', () => {
     expect(note).toContain('never makes one');
     expect(note).toContain('--adopt-venues');
     expect(note).toContain('--list --type venue');
+    expect(note).toContain('--add-venue');
+  });
+});
+
+describe('--add-venue, parsed', () => {
+  const by = ['--by', 'editor@example.test'];
+  const why = ['--reason', 'UEFA, 2026-10-30: the match moves to Batumi'];
+  const ground = ['--name', ' Batumi Stadium ', '--city', 'Batumi'];
+
+  it('reads the name, the city, a FIFA country code, the actor and the source', () => {
+    expect(parseArgs(['--add-venue', ...ground, '--country', 'geo', ...by, ...why])).toEqual({
+      command: 'add-venue',
+      name: 'Batumi Stadium',
+      city: 'Batumi',
+      country: 'GEO',
+      by: 'editor@example.test',
+      reason: 'UEFA, 2026-10-30: the match moves to Batumi',
+    });
+    expect(parseArgs(['--add-venue', ...ground, ...by, ...why])).toMatchObject({ country: null });
+  });
+
+  it('refuses an empty name or city, a country that is not a FIFA code, and no actor or source', () => {
+    expect(parseArgs(['--add-venue', '--city', 'Batumi', ...by, ...why]).error).toContain('--name');
+    expect(
+      parseArgs(['--add-venue', '--name', '  ', '--city', 'Batumi', ...by, ...why]).error,
+    ).toContain('--name');
+    expect(parseArgs(['--add-venue', '--name', 'Batumi Stadium', ...by, ...why]).error).toContain(
+      '--city',
+    );
+    for (const country of ['GE', 'Georgia', 'G3O']) {
+      expect(
+        parseArgs(['--add-venue', ...ground, '--country', country, ...by, ...why]).error,
+      ).toContain('--country');
+    }
+    expect(parseArgs(['--add-venue', ...ground, ...why]).error).toContain('--by');
+    expect(parseArgs(['--add-venue', ...ground, ...by]).error).toContain('--reason');
   });
 });
 
@@ -163,6 +199,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     const istanbul = randomUUID();
     const batumi = randomUUID();
     const missing = randomUUID();
+    const added = `T-1986 Added Ground ${editor.slice(0, 8)}`;
 
     type Ground = {
       venue_id: string | null;
@@ -249,7 +286,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [
         [fixture, schemaFixture],
       ]);
-      await pool.query(`DELETE FROM venue WHERE id = ANY($1::uuid[])`, [[istanbul, batumi]]);
+      await pool.query(`DELETE FROM venue WHERE id = ANY($1::uuid[]) OR name = $2`, [
+        [istanbul, batumi],
+        added,
+      ]);
       await pool.query(`DELETE FROM season WHERE id = $1`, [season]);
       await pool.query(`DELETE FROM competition WHERE id = $1`, [competition]);
       await pool.query(`DELETE FROM user_account WHERE id = ANY($1::uuid[])`, [[editor, reader]]);
@@ -414,6 +454,103 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(again.code).toBe(0);
         expect(again.stdout).toContain('already the feed');
         expect(await audits()).toHaveLength(2);
+      });
+    });
+
+    describe('a ground added by hand', () => {
+      const addVenue = (country: string | null, by = email) =>
+        catalog([
+          '--add-venue',
+          '--name',
+          added,
+          '--city',
+          'Batumi',
+          ...(country === null ? [] : ['--country', country]),
+          '--by',
+          by,
+          '--reason',
+          'UEFA announcement, 2026-10-30',
+        ]);
+      const heldAs = async () =>
+        (
+          await pool.query<{ id: string; city: string | null; code: string | null }>(
+            `SELECT v.id, v.city, c.code FROM venue v LEFT JOIN country c ON c.id = v.country_id
+              WHERE v.name = $1`,
+            [added],
+          )
+        ).rows;
+      const venueAudits = async () =>
+        (await audits()).filter((row) => row.action === 'catalog.venue_added');
+
+      it('refuses a country no row has, and an actor without the role, writing nothing', async () => {
+        const unknown = await addVenue('ZZZ');
+        expect(unknown.code).toBe(1);
+        expect(unknown.stderr).toContain('No country has the FIFA code ZZZ');
+        const byReader = await addVenue('GEO', readerEmail);
+        expect(byReader.code).toBe(1);
+        expect(byReader.stderr).toContain('not an active editor or administrator');
+        expect(await heldAs()).toEqual([]);
+        expect(await venueAudits()).toEqual([]);
+      });
+
+      it('adds one ground with no provider id, audited, and prints its UUID', async () => {
+        const out = await addVenue('geo');
+        expect(out.code).toBe(0);
+        const rows = await heldAs();
+        expect(rows).toHaveLength(1);
+        const id = rows[0]?.id ?? '';
+        expect(rows[0]).toMatchObject({ city: 'Batumi', code: 'GEO' });
+        expect(out.stdout).toContain(`${added}, Batumi -> ${id}`);
+
+        const { rows: mapped } = await pool.query(
+          `SELECT 1 FROM provider_mapping WHERE entity_type = 'venue' AND internal_id = $1`,
+          [id],
+        );
+        expect(mapped).toEqual([]);
+
+        expect(await venueAudits()).toEqual([
+          {
+            action: 'catalog.venue_added',
+            target_type: 'venue',
+            target_id: id,
+            reason: 'UEFA announcement, 2026-10-30',
+            previous: null,
+            next: { name: added, city: 'Batumi', country: 'GEO', provider: null },
+          },
+        ]);
+
+        // The ground it made is one --set-venue takes.
+        const set = await catalog([
+          '--set-venue',
+          '--fixture',
+          fixture,
+          '--venue',
+          id,
+          '--neutral',
+          '--by',
+          email,
+          '--reason',
+          'UEFA announcement, 2026-10-30',
+        ]);
+        expect(set.code).toBe(0);
+        expect(await groundOf(fixture)).toEqual({
+          venue_id: id,
+          is_neutral_venue: true,
+          venue_source: 'editor',
+        });
+        // Released and moved off, so the spec's rows can be removed.
+        await catalog(['--release-venue', '--fixture', fixture, '--by', email, '--reason', 'done']);
+        await pool.query(`UPDATE fixture SET venue_id = $2 WHERE id = $1`, [fixture, istanbul]);
+      });
+
+      it('refuses a second ground with exactly that name and city, and names the one held', async () => {
+        const [first] = await heldAs();
+        const again = await addVenue('GEO');
+        expect(again.code).toBe(1);
+        expect(again.stderr).toContain(`already held: ${first?.id}`);
+        expect(again.stderr).toContain('Nothing was written');
+        expect(await heldAs()).toHaveLength(1);
+        expect(await venueAudits()).toHaveLength(1);
       });
     });
   },
