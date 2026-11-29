@@ -43,13 +43,15 @@
  * still showed. A league whose initials or name are also association
  * football's (South Africa's PSL, Australia's NPL, the Canadian Premier
  * League's CPL, Bangladesh's football BPL) counts only with cricket's own
- * words beside it (`alongside`). And two kinds of marker: the ones no football
- * story uses count everywhere, the GNews job's write included, where a wrong
- * call is final (the item is never stored); the ones a football story can
- * also carry (an NFL team in a stadium's line, the shared initials) are
- * `unfiledOnly`: `otherCodeOf` leaves them out, and only the lists read them
- * (`unfiledSearchOtherCodeOf`), for a search's item filed to none of ours,
- * where a wrong call is undone by changing the rule.
+ * words beside it (`alongside`). And two kinds of marker. A few count
+ * everywhere, the GNews job's write included, where a wrong call is final
+ * (the item is never stored): forms that reached us in the 30 days and that
+ * no football story we know of names, though one that names them in passing
+ * is lost at write, as with D-215's "rugby league". The rest are
+ * `unfiledOnly` (a football story's stadium, ground-share or owner's line can
+ * carry them, or they never reached us): `otherCodeOf` leaves them out, and
+ * only the lists read them (`unfiledSearchOtherCodeOf`), for a search's item
+ * filed to none of ours, where a wrong call is undone by changing the rule.
  */
 export type OtherCode =
   | 'american_football'
@@ -99,9 +101,11 @@ const words = (alternatives: string): string => `${START}(${alternatives})${END}
  * football story does not use; not "batter" (Bournemouth batter Milan),
  * "runs" alone (a run of wins, runs in behind), "sixes" (at sixes and
  * sevens), "batting" (without batting an eyelid) or "bowled over"; an innings
- * only with its runs (a coach's "second innings" at a club is football's), an
- * over only as cricket counts them, "in 19.2 overs" (the betting "2.5 overs"
- * is goals), and not "all-rounder" (said of footballers too; review of #986).
+ * only with its runs (a coach's "second innings" at a club is football's),
+ * runs only as scored, "102 runs off 48 balls" (a winger's "14 runs in
+ * behind" is football's), an over only as cricket counts them, "in 19.2
+ * overs", never at a half (the betting "value in 2.5 overs" is goals), and
+ * not "all-rounder" (said of footballers too; review of #986).
  */
 const CRICKET_WORDS = words(
   [
@@ -112,10 +116,10 @@ const CRICKET_WORDS = words(
     'batsm[ae]n',
     'spinners?',
     'pacers?',
-    '[0-9]+ runs',
+    '[0-9]+ runs (off|from)',
     'run[- ]chases?',
     'off [0-9]+ balls',
-    'in [0-9]+(\\.[1-5])? overs',
+    'in [0-9]+(\\.[1-4])? overs',
   ].join('|'),
 );
 
@@ -347,20 +351,33 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     pattern: words('brownlow|aussie rules|australian rules'),
     caseSensitive: false,
   },
+  { code: 'rugby_league', pattern: words('NRL'), caseSensitive: true },
+  {
+    code: 'rugby_league',
+    pattern: words('rugby league|super league grand final'),
+    caseSensitive: false,
+  },
   // T-1982 (D-470): and its governing body, by name and in capitals ("London
   // Broncos' promotion to Super League ... following an agreement between the
   // top-flight clubs and the Rugby Football League"), the women's NRL and
-  // "Super League rugby". Not "Super League" alone (the Women's, Chinese and
-  // Indian Super Leagues are football's), "Challenge Cup" (Scotland's is
-  // football's, and Kilmarnock play at Rugby Park) or "State of Origin"
-  // (Australian football measures its crowds against it).
-  { code: 'rugby_league', pattern: words('NRL|NRLW|RFL'), caseSensitive: true },
+  // "Super League rugby" -- on read only, for an unfiled search item: a
+  // football club's ground-share names them in passing ("shared with Super
+  // League rugby side Hull FC", "the RFL approved the move" to Plough Lane;
+  // review of #986). Not "Super League" alone (the Women's, Chinese and Indian
+  // Super Leagues are football's), "Challenge Cup" (Scotland's is football's,
+  // and Kilmarnock play at Rugby Park) or "State of Origin" (Australian
+  // football measures its crowds against it).
   {
     code: 'rugby_league',
-    pattern: words(
-      'rugby league|super league grand final|rugby football league|super league rugby',
-    ),
+    pattern: words('NRLW|RFL'),
+    caseSensitive: true,
+    unfiledOnly: true,
+  },
+  {
+    code: 'rugby_league',
+    pattern: words('rugby football league|super league rugby'),
     caseSensitive: false,
+    unfiledOnly: true,
   },
   // Its Broncos only beside "rugby" or the NRL or RFL, and on read only for an
   // unfiled search item: London Broncos have shared a football club's ground,
@@ -394,8 +411,6 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
         'rugby world cup',
         'rugby football union',
         'gallagher prem',
-        // T-1982: "as they eye a Prem Rugby return" (Wasps).
-        'prem rugby',
         'fly-halfs?',
         'fly-halves',
         'scrum-halfs?',
@@ -407,6 +422,11 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     ),
     caseSensitive: false,
   },
+  // T-1982 (D-470): its league by its new name ("as they eye a Prem Rugby
+  // return", Wasps), on read only for an unfiled search item: a football
+  // ground's story names its rugby tenants ("Brentford's stadium once hosted
+  // Prem Rugby side London Irish"; review of #986).
+  { code: 'rugby_union', pattern: words('prem rugby'), caseSensitive: false, unfiledOnly: true },
   // The competition names the query uses are also cricket's, handball's and
   // volleyball's: "Indian Premier League", "EHF Champions League". Not
   // "handball": association football's own word for the foul.
@@ -441,16 +461,18 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
   { code: 'other_sport', pattern: words('ISPL'), caseSensitive: true },
   {
     code: 'other_sport',
-    pattern: words(
-      [
-        'indian street premier league',
-        'nepal premier league',
-        'lanka premier league',
-        'pakistan super league',
-        'caribbean premier league',
-      ].join('|'),
-    ),
+    pattern: words('indian street premier league|nepal premier league'),
     caseSensitive: false,
+  },
+  // The others of the kind, which did not reach us in the 30 days, on read
+  // only for an unfiled search item: a football story names one in an
+  // owner's line ("Pakistan Super League franchise owner buys stake in a
+  // Portuguese club"; review of #986).
+  {
+    code: 'other_sport',
+    pattern: words('lanka premier league|pakistan super league|caribbean premier league'),
+    caseSensitive: false,
+    unfiledOnly: true,
   },
   // The ones football shares, only beside cricket's own words and on read
   // only, for an unfiled search item: "Former Pakistan fast bowler Mohammad

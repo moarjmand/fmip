@@ -412,25 +412,6 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
       'Canadian cricketer Yuvraj Samra scored the maiden hundred of Nepal Premier League 2026 season. ... Samra scored 102 off 48 balls.',
       'other_sport',
     ],
-    // Written for the spec: the other leagues of the same kind.
-    ['Jaffna Kings sign two overseas players for the Lanka Premier League', null, 'other_sport'],
-    ['Pakistan Super League adds two franchises for next season', null, 'other_sport'],
-    ['Caribbean Premier League final moves to Guyana', null, 'other_sport'],
-    // Rugby league's governing body, and rugby union's league by its new name.
-    [
-      'London Broncos’ promotion and 15-team Super League confirmed for 2027 season',
-      'London Broncos’ promotion to Super League for the 2027 season has been confirmed following an agreement between the top-flight clubs and the Rugby Football League',
-      'rugby_league',
-    ],
-    [
-      'Wasps partner with Uefa marketing firm Team in Prem bid',
-      'Wasps are set to announce a partnership with Team, the firm behind the Champions League’s commercial rise, as they eye a Prem Rugby return.',
-      'rugby_union',
-    ],
-    // Written for the spec.
-    ['RFL confirms the dates of next season’s Magic Weekend', null, 'rugby_league'],
-    ['Knights win a second NRLW premiership', null, 'rugby_league'],
-    ['A new era for Super League rugby in the capital', null, 'rugby_league'],
     // American and Canadian football.
     [
       'Vanier Cup preview: Can young Western Mustangs topple mighty Montreal Carabins?',
@@ -463,6 +444,25 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
     ['Tamim’s 86-run innings lifts Fortune Barishal into the BPL final', null, 'other_sport'],
     ['Shaheen leads Lahore’s bowlers to a PSL win over Karachi', null, 'other_sport'],
     ['Trinbago chase down 180 in 19.2 overs to reach the CPL final', null, 'other_sport'],
+    ['Jaffna Kings sign two overseas players for the Lanka Premier League', null, 'other_sport'],
+    ['Pakistan Super League adds two franchises for next season', null, 'other_sport'],
+    ['Caribbean Premier League final moves to Guyana', null, 'other_sport'],
+    // Rugby league's governing body and rugby union's league by its new name,
+    // as production stored them.
+    [
+      'London Broncos’ promotion and 15-team Super League confirmed for 2027 season',
+      'London Broncos’ promotion to Super League for the 2027 season has been confirmed following an agreement between the top-flight clubs and the Rugby Football League',
+      'rugby_league',
+    ],
+    [
+      'Wasps partner with Uefa marketing firm Team in Prem bid',
+      'Wasps are set to announce a partnership with Team, the firm behind the Champions League’s commercial rise, as they eye a Prem Rugby return.',
+      'rugby_union',
+    ],
+    // Written for the spec.
+    ['RFL confirms the dates of next season’s Magic Weekend', null, 'rugby_league'],
+    ['Knights win a second NRLW premiership', null, 'rugby_league'],
+    ['A new era for Super League rugby in the capital', null, 'rugby_league'],
     ['Brisbane Broncos sign a Kiwi rugby star for three seasons', null, 'rugby_league'],
     // The NFL's teams and a college's nickname, as production stored them.
     [
@@ -504,6 +504,25 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
       'american_football',
     ],
     ['Ghana appoint new head football coach for the Black Stars', null, 'american_football'],
+    // And a football club's ground-share or an owner's line (review of
+    // #986): filed to the club, such a story is stored and listed; only an
+    // unfiled search item is left out, until the rule changes.
+    [
+      'Hull City agree new MKM Stadium lease',
+      'The ground, shared with Super League rugby side Hull FC, ...',
+      'rugby_league',
+    ],
+    [
+      'AFC Wimbledon confirm London Broncos groundshare at Plough Lane',
+      'The RFL approved the move ...',
+      'rugby_league',
+    ],
+    [
+      'Brentford’s Gtech Community Stadium',
+      '... which once hosted Prem Rugby side London Irish ...',
+      'rugby_union',
+    ],
+    ['Pakistan Super League franchise owner buys stake in Portuguese club', null, 'other_sport'],
   ])('on read only, for an unfiled search item: %s -> %s', (headline, summary, code) => {
     expect(otherCodeOf(headline, summary)).toBeNull();
     expect(unfiledSearchOtherCodeOf(headline, summary)).toBe(code);
@@ -552,6 +571,8 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
     ['Mosimane begins second innings at Sundowns as PSL title race heats up', null],
     ['Kaizer Chiefs sign PSL all-rounder from Cape Town City', null],
     ['PSL predictions: why 2.5 overs is the bet in the Soweto derby', null],
+    ['Value in 2.5 overs as Sundowns host Pirates in the PSL', null],
+    ['Mokoena made 14 runs in behind in Sundowns’ PSL win', null],
     ['NPL Victoria: Melbourne Knights crowned champions after 3-1 win', null],
     ['Former Socceroo begins his first innings as an NPL Victoria coach', null],
     ['Guardiola’s final innings in the BPL', null],

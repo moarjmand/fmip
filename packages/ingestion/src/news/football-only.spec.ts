@@ -12,6 +12,7 @@ import {
   searchFootballEvidence,
   sectionOf,
 } from './football-only';
+import { otherCodeOf } from './other-code';
 
 /**
  * T-1841 (D-429). Every headline, summary and category below is one production
@@ -965,6 +966,17 @@ describe('notFootballOf, a search’s item filed to none of ours (T-1978)', () =
     expect(notFootballOf(item({ ...stadium, searched: true, filedTo: ['team'] }))).toBeNull();
     // A publisher's own feed, filed to none of ours: D-290's markers only.
     expect(notFootballOf(item({ ...stadium, feedUrl: YAHOO }))).toBeNull();
+    // A football club's ground-share names its rugby tenant in passing
+    // (review of #986): the GNews job writes it (`otherCodeOf` is silent),
+    // and filed to the club it is listed.
+    const groundShare = {
+      headline: 'Hull City agree new MKM Stadium lease',
+      summary: 'The ground, shared with Super League rugby side Hull FC, ...',
+      url: 'https://example.com/sport/football/hull-city-mkm-stadium-lease',
+    };
+    expect(otherCodeOf(groundShare.headline, groundShare.summary)).toBeNull();
+    expect(notFootballOf(item({ ...groundShare, searched: true, filedTo: ['team'] }))).toBeNull();
+    expect(notFootballOf(item({ ...groundShare, searched: true }))).toBe('rugby_league');
   });
 });
 
