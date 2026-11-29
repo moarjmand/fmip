@@ -12,6 +12,7 @@ import {
   searchFootballEvidence,
   sectionOf,
 } from './football-only';
+import { otherCodeOf } from './other-code';
 
 /**
  * T-1841 (D-429). Every headline, summary and category below is one production
@@ -775,11 +776,6 @@ describe('notFootballOf, a search’s item filed to none of ours (T-1978)', () =
       'Ben Roethlisberger and Rob Gronkowski are among the first-time eligible players who have advanced in the voting process ...',
       'https://www.itv.com/news/2026-11-24/roethlisberger-gronkowski-are-among-first-time-eligibles-advancing-in-hall-of-fame-voting-process',
     ],
-    [
-      'Vanier Cup preview: Can young Western Mustangs topple mighty Montreal Carabins?',
-      'The national university football final is set for 12:15 p.m. on Saturday.',
-      'https://lfpress.com/sports/western-mustangs/vanier-cup-preview-can-young-western-mustangs-topple-mighty-montreal-carabins/',
-    ],
     // Fans in a summary are a crowd in passing, not the story's subject.
     [
       "A Team of Dan Sheehans- Ireland entering its 'Total Rugby' era",
@@ -932,6 +928,55 @@ describe('notFootballOf, a search’s item filed to none of ours (T-1978)', () =
     expect(
       notFootballOf(item({ headline: 'Uma Kashvi Becomes Youngest WPL Player', searched: true })),
     ).toBe('other_sport');
+  });
+
+  // T-1982 (D-470): the more specific reason wins. Canada's university final
+  // passed football's word alone (D-468's reason) until "Vanier Cup" named
+  // its code; and the NFL's teams and the shared cricket initials, which a
+  // football story can also carry, are read for this item only.
+  it('names another code before the want of football evidence', () => {
+    expect(
+      notFootballOf(
+        searched(
+          'Vanier Cup preview: Can young Western Mustangs topple mighty Montreal Carabins?',
+          'The national university football final is set for 12:15 p.m. on Saturday.',
+          'https://lfpress.com/sports/western-mustangs/vanier-cup-preview-can-young-western-mustangs-topple-mighty-montreal-carabins/',
+        ),
+      ),
+    ).toBe('american_football');
+    expect(
+      notFootballOf(
+        searched(
+          'Tom Brady issues response after his new screaming habit on Fox commentary turns heads',
+          'Tom Brady was just like all other football fans when watching the action unfold between the San Francisco 49ers and Dallas Cowboys on Sunday.',
+          'https://talksport.com/nfl/4710054/tom-brady-responds-fox-commentary-screaming-49ers-cowboys/',
+        ),
+      ),
+    ).toBe('american_football');
+  });
+
+  it('reads the markers a football story can also carry only for a search’s unfiled item', () => {
+    const stadium = {
+      headline: 'FC Dallas open new training centre',
+      summary: 'The MLS club’s new base sits beside the Dallas Cowboys headquarters ...',
+      url: 'https://example.com/sports/fc-dallas-training-centre',
+    };
+    expect(notFootballOf(item({ ...stadium, searched: true }))).toBe('american_football');
+    // Filed to one of ours: stored by the GNews job and listed.
+    expect(notFootballOf(item({ ...stadium, searched: true, filedTo: ['team'] }))).toBeNull();
+    // A publisher's own feed, filed to none of ours: D-290's markers only.
+    expect(notFootballOf(item({ ...stadium, feedUrl: YAHOO }))).toBeNull();
+    // A football club's ground-share names its rugby tenant in passing
+    // (review of #986): the GNews job writes it (`otherCodeOf` is silent),
+    // and filed to the club it is listed.
+    const groundShare = {
+      headline: 'Hull City agree new MKM Stadium lease',
+      summary: 'The ground, shared with Super League rugby side Hull FC, ...',
+      url: 'https://example.com/sport/football/hull-city-mkm-stadium-lease',
+    };
+    expect(otherCodeOf(groundShare.headline, groundShare.summary)).toBeNull();
+    expect(notFootballOf(item({ ...groundShare, searched: true, filedTo: ['team'] }))).toBeNull();
+    expect(notFootballOf(item({ ...groundShare, searched: true }))).toBe('rugby_league');
   });
 });
 
