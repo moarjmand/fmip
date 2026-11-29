@@ -94,10 +94,18 @@ const view = (c: MatchCentre, locale: string) => {
 };
 /** The phone's facts line and the desktop's facts row, as text. */
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'");
+const tidy = (html: string) => html.replace(/<!-- -->/g, '');
 const phoneLine = (html: string) =>
   text(/data-testid="match-facts-phone"[^>]*>([^]*?)<\/p>/.exec(html)?.[1] ?? '');
-const groundItems = (html: string) =>
-  [...html.matchAll(/<li><bdi>([^]*?)<\/bdi><\/li>/g)].map((m) => text(m[1] ?? ''));
+/** The desktop row's ground item, as markup: the `<li>` that opens with the isolated name. */
+const groundMarkup = (html: string) =>
+  [...tidy(html).matchAll(/<li>(<bdi>(?:(?!<\/li>)[^])*)<\/li>/g)].map((m) => m[1] ?? '');
+const groundItems = (html: string) => groundMarkup(html).map(text);
+/** The phone line's ground, as markup: what follows its "· ". */
+const phoneGround = (html: string) =>
+  /data-testid="match-facts-phone"[^>]*>[^]*?<span>· ((?:(?!<\/span>)[^])*)<\/span>/.exec(
+    tidy(html),
+  )?.[1] ?? '';
 
 describe('a ground an editor set as neutral (T-1986)', () => {
   const neutral = centre({ venue: BATUMI as never, is_neutral_venue: true });
@@ -113,6 +121,31 @@ describe('a ground an editor set as neutral (T-1986)', () => {
     expect(phoneLine(html)).toContain('Batumi Stadium, Batumi (زمین بی‌طرف)');
     expect(groundItems(html)).toContain('Batumi Stadium, Batumi (زمین بی‌طرف)');
     expect(text(html)).not.toContain('(neutral)');
+  });
+
+  // The screenshots of 2026-11-30 (fa, 375 px): the whole line was one
+  // isolate, which a Latin name made left to right, so a Persian reader met
+  // «(زمین بی‌طرف)» before the ground. Only the name is isolated now: the
+  // label is outside it and after it, in the page's direction.
+  it('isolates only the name, so in Persian the label follows the ground in reading order', () => {
+    const html = view(neutral, 'fa');
+    for (const ground of [phoneGround(html), ...groundMarkup(html)]) {
+      expect(ground).toBe('<bdi>Batumi Stadium, Batumi</bdi> (زمین بی‌طرف)');
+      // No direction of its own: the sentence takes the page's, right to left.
+      expect(ground).not.toMatch(/dir=|lang=/);
+    }
+    expect(groundMarkup(html)).toHaveLength(1);
+  });
+
+  it('keeps the label after the isolated name in English, and the fallback left to right', () => {
+    for (const ground of [phoneGround(view(neutral, 'en')), ...groundMarkup(view(neutral, 'en'))]) {
+      expect(ground).toBe('<bdi>Batumi Stadium, Batumi</bdi> (neutral)');
+    }
+    // A language without this line yet shows the English one, marked and left to right.
+    expect(tidy(view(neutral, 'tr'))).toContain(
+      '<span>· <span lang="en" dir="ltr" data-translation="untranslated">' +
+        '<bdi>Batumi Stadium, Batumi</bdi> (neutral)</span></span>',
+    );
   });
 });
 

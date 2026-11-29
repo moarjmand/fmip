@@ -524,12 +524,20 @@ function Hero({
     f.venue === null ? null : `${f.venue.name}${f.venue.city !== null ? `, ${f.venue.city}` : ''}`;
   // The facts, said once and placed twice: in a row under the band from
   // 768px, and on a phone on the ground's line or behind "Details" (T-1743).
+  // The ground is isolated on its own, never with the words around it
+  // (T-1986, D-472): a Latin name opening an isolate made the whole
+  // "{venue} (neutral)" left to right, so in Persian the label was read
+  // before the ground. Now the sentence keeps the page's direction and the
+  // name sits in it where the catalogue puts it.
   const facts = {
     venue:
       venue === null ? null : f.is_neutral_venue ? (
-        <MessageText message={filled(m['matchCentre.neutralVenue'], { venue })} />
+        <FilledMessage
+          message={m['matchCentre.neutralVenue']}
+          params={{ venue: <bdi>{venue}</bdi> }}
+        />
       ) : (
-        venue
+        <bdi>{venue}</bdi>
       ),
     referee: (
       <MessageText
@@ -858,11 +866,7 @@ function Hero({
       <div className="flex flex-col md:hidden" data-testid="match-facts-phone">
         <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-sm text-muted">
           {kickoffDay}
-          {facts.venue !== null && (
-            <span>
-              · <bdi>{facts.venue}</bdi>
-            </span>
-          )}
+          {facts.venue !== null && <span>· {facts.venue}</span>}
           {facts.aggregate !== null && <span>· {facts.aggregate}</span>}
         </p>
         <FreshnessLine
@@ -899,11 +903,7 @@ function Hero({
         <li>
           <FilledMessage message={m['scores.card.kickoff']} params={{ time: kickoffFull }} />
         </li>
-        {facts.venue !== null && (
-          <li>
-            <bdi>{facts.venue}</bdi>
-          </li>
-        )}
+        {facts.venue !== null && <li>{facts.venue}</li>}
         <li>{facts.referee}</li>
         {facts.attendance !== null && <li>{facts.attendance}</li>}
         {facts.aggregate !== null && <li>{facts.aggregate}</li>}
