@@ -53,8 +53,13 @@
 //     positional parameters (`$1`, `${2}`, `$@`, `$*`; `$N` stands for word N and every later one,
 //     for `shift`) are the words after its `-c` script or `-s` (`bash -c 'rm "$@"' _ docs/*.md`),
 //     or a `set --` line's, and, when xargs runs the shell, also the line's input (`xargs sh -c 'rm
-//     "$@"' _`; with `-I {}`, {} is `./$1`); where nothing binds them, and for bash's `$_`, they are
-//     a fed source. find -exec already puts each start before `{}`. Since T-1981 the same holds for
+//     "$@"' _`); where nothing binds them, and for bash's `$_`, they are a fed source. find -exec
+//     already puts each start before `{}`. A command run by xargs with a replace string (`-I R`,
+//     `-i`, `--replace`, BSD `-J`) is judged as written, with every check, and then once more with
+//     R in the program's arguments (never its name) as `./$1`, a fed operand in the current folder;
+//     a program named by its input (`$1`, `"$@"`, xargs' `./$1`) is refused (review rev-2026-11-29-01).
+//     The words as written are always judged first, with every check, so what a loop or xargs puts
+//     in can only add refusals. Since T-1981 the same holds for
 //     writes (a redirect `>`/`>>`, tee, touch, truncate, sed -i, cp's destination, sort -o, dd of=)
 //     and for a variable set by an assignment on the line (`f=docs/a.md`, `export F=...`, a
 //     PowerShell `$f = '...'` or `Join-Path`; from a command's output or `+=`, a fed source);
@@ -1055,20 +1060,9 @@ const WRAPPERS = {
   sudo: (args) => skipOptions(args, ['-u', '-g', '-h', '-p', '-C', '-D', '-r', '-t', '-T', '-U']),
   doas: (args) => skipOptions(args, ['-u', '-C']),
   xargs(args) {
-    // xargs adds arguments this file never sees: `echo push | xargs git` is a push.
-    let rest = skipOptions(args, ['-n', '-I', '-P', '-d', '-L', '-s', '-a', '-E']);
-    // `-I {}`: each input line takes the place of {} (T-1980), so {} is the shell's `$1`, fed by
-    // xargs, and still a path in the current folder as before (`./$1`: nothing newly allowed).
-    let replace = null;
-    for (let k = 0; k < args.length - rest.length; k++) {
-      const a = args[k];
-      if (a === '-I') replace = args[++k] ?? null;
-      else if (/^-I./.test(a)) replace = a.slice(2);
-      else if (a === '-i' || a === '--replace') replace = '{}';
-      else if (/^(-i|--replace=)./.test(a)) replace = a.slice(a.startsWith('-i') ? 2 : 10);
-      else if (['-n', '-P', '-d', '-L', '-s', '-a', '-E'].includes(a)) k++;
-    }
-    if (replace) rest = rest.map((x) => x.split(replace).join('./$1'));
+    // xargs adds arguments this file never sees: `echo push | xargs git` is a push. Its words are
+    // judged as written; with `-I R` they are judged once more by xargsReplaced (checkSimple).
+    const rest = skipOptions(args, XARGS_VALUES);
     const program = baseName(rest[0] ?? '');
     if (SENSITIVE.has(program)) deny(`runs ${program} through xargs, which hands it arguments the guard cannot see`);
     if (rest.some((a) => FINDING_DOOR.test(a.replace(/\\/g, '/')))) deny('runs finding.mjs through xargs, which hands it arguments the guard cannot see');
@@ -1091,6 +1085,36 @@ const WRAPPERS = {
   toybox: (args) => args,
   call: (args) => args,
 };
+
+/** xargs' options that take a value (`-J` is BSD's `-I`). */
+const XARGS_VALUES = ['-n', '-I', '-J', '-P', '-d', '-L', '-s', '-a', '-E'];
+
+/**
+ * A command line with xargs' replace string (`-I R`, `-IR`, `-i[R]`, `--replace[=R]`, BSD `-J R`)
+ * put in as xargs puts each input line (T-1980; review rev-2026-11-29-01): only in the program's
+ * arguments, never in its name, and as `./$1`, a fed operand that is still a path in the current
+ * folder. Null when there is no xargs with a replace string. checkSimple judges this form after
+ * the words as written, so it can only add refusals.
+ */
+function xargsReplaced(words) {
+  const k = words.findIndex((x) => baseName(x) === 'xargs');
+  if (k < 0) return null;
+  const opts = words.slice(k + 1);
+  let replace = null;
+  for (let i = 0; i < opts.length && opts[i].startsWith('-') && opts[i] !== '--'; i++) {
+    const a = opts[i];
+    if (a === '-I' || a === '-J') replace = opts[++i] ?? null;
+    else if (/^-[IJ]./.test(a)) replace = a.slice(2);
+    else if (a === '-i' || a === '--replace') replace = '{}';
+    else if (/^-i./.test(a)) replace = a.slice(2);
+    else if (/^--replace=./.test(a)) replace = a.slice(10);
+    else if (XARGS_VALUES.includes(a)) i++;
+  }
+  if (!replace) return null;
+  const program = k + 1 + opts.length - skipOptions(opts, XARGS_VALUES).length;
+  if (program >= words.length) return null;
+  return [...words.slice(0, program + 1), ...words.slice(program + 1).map((x) => x.split(replace).join('./$1'))];
+}
 
 function skipOptions(args, withValue) {
   let i = 0;
@@ -1691,7 +1715,17 @@ function checkScriptFile(file) {
   if (SERVER_SCRIPT.test(p) && NO_SERVER.has(S.agent)) deny(`has no reason to reach the server (${p})`);
 }
 
+/** One simple command: as written, and once more as xargs fills it when it has a replace string. */
 function checkSimple(allWords, cmd, ctx) {
+  checkSimpleWords(allWords, cmd, ctx);
+  const replaced = xargsReplaced(allWords);
+  if (replaced !== null) checkSimpleWords(replaced, cmd, ctx);
+}
+
+/** A program named by what the command is handed (`$1`, `"$@"`, xargs' `./$1`): what it runs cannot be read. */
+const PROGRAM_FROM_INPUT = /\$(\{?[@*1-9]|\{\d)/;
+
+function checkSimpleWords(allWords, cmd, ctx) {
   for (const r of cmd?.redirects ?? []) if (r.op === '>' || r.op === '>>') judgeFilled(r.target, cmd ?? null, ctx, (x) => checkShellTarget(x, ctx));
   let w = allWords.slice();
   let viaXargs = false;
@@ -1708,6 +1742,8 @@ function checkSimple(allWords, cmd, ctx) {
       w = WRAPPERS[baseName(w[0])](w.slice(1), ctx);
     } else break;
   }
+  // `xargs -I X env Xt push`, `xargs -I{} sh -c '{}'`, `bash -c '"$@"' _ git push`: the program itself comes from the input.
+  if (PROGRAM_FROM_INPUT.test(w[0])) deny(`runs a program named by its input (${w[0]}: xargs' replace string or a positional parameter), so what runs cannot be read`);
   const name = baseName(w[0]);
   const args = w.slice(1);
   const c = cmd ?? newCommand();
