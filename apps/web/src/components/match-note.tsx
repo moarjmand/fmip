@@ -16,7 +16,7 @@ const CAUSE_KEY: Record<FixtureNoteCause, MessageKey> = {
 };
 
 /**
- * An empty stand in the tense the match's state makes true (review of #992):
+ * An empty stand in the tense the match's state makes true (T-1987's review):
  * still to be played, in play, played -- begun, even if stopped or called off
  * after kick-off -- or, where it may never have been played at all (put off,
  * called off, or awarded at a desk), only what was arranged. Every status has
