@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DatabaseModule } from '../../database/database.module';
+import { RelinkCliModule } from '../../cli/relink-news';
+import { MediaSchedulerService } from '../media/media-scheduler.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { BreakingAlertsService } from './breaking-alerts.service';
+import { GNewsIngestionService } from './gnews-ingestion.service';
 import { PostgresNewsStore, type EntityLink, type LinkRule } from './internal/news-store';
 import { FIXTURE_WINDOW, MINIMUM_NAME_LENGTH } from './news-clustering.service';
-import { NewsRelinkModule } from './news-relink.module';
+import { NewsIngestionService } from './news-ingestion.service';
 import { NewsRelinkService, type RelinkPlan } from './news-relink.service';
 import { NewsSchedulerService } from './news-scheduler.service';
 import { StoryTypeAlertsService } from './story-type-alerts.service';
@@ -16,16 +18,21 @@ import { StoryTypeAlertsService } from './story-type-alerts.service';
  * Re-linking stored news with today's rule (T-1988, D-474) against the real
  * schema. Items are written and linked as the news job does; then the
  * catalogue learns an alias, as T-1843's did. The dry run lists exactly the
- * links the rule now makes and writes nothing; the real run adds only the
- * plan's rows the rule still makes, records one audit row naming each link,
- * removes nothing, touches no article or story and makes no notification; a
- * second run adds nothing.
+ * links the rule now makes and writes nothing, and skips an item the lists
+ * leave out for what it is; the real run adds only the plan's rows the rule
+ * still makes, not a match that rested on a struck team, records one audit
+ * row naming each link, removes nothing, touches no article or story and
+ * makes no notification; a second run adds nothing.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
 const UNITED = randomUUID();
 const OLDHAM = randomUUID();
+const COMPETITION = randomUUID();
+const SEASON = randomUUID();
+const STAGE = randomUUID();
+const MATCH = randomUUID();
 const UNITED_NAME = `Relinkford United ${RUN}`;
 const OLDHAM_NAME = `Oldlinkham ${RUN}`;
 /** The alias the catalogue learns after the items were written. */
@@ -52,12 +59,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     let firstPlan: RelinkPlan;
 
     /** An item written and linked as the news job writes and links it. */
-    async function item(label: string, headline: string, publishedAt: string): Promise<void> {
-      const { id } = await store.upsertArticle(
-        source,
-        randomUUID(),
-        `https://relink.test/${label}`,
-      );
+    async function item(
+      label: string,
+      headline: string,
+      publishedAt: string,
+      url = `https://relink.test/news/${label}`,
+      categories: string[] = [],
+    ): Promise<void> {
+      const { id } = await store.upsertArticle(source, randomUUID(), url);
+      await store.replaceCategories(id, categories);
       await store.addVersion(id, 'en', 1, {
         headline,
         summary: null,
@@ -104,6 +114,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         .filter((l) => l.article_id === ids[label])
         .map((l) => `${l.entity_type}:${l.entity_id}`);
 
+    const row = (label: string, type: EntityLink['entity_type'], entity: string): EntityLink => ({
+      article_id: ids[label]!,
+      entity_type: type,
+      entity_id: entity,
+    });
+
     beforeAll(async () => {
       pool = new Pool({ connectionString: DATABASE_URL });
       store = new PostgresNewsStore(pool);
@@ -112,6 +128,32 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         `INSERT INTO team (id, country_id, name, kind, gender)
          VALUES ($1, $3, $4, 'club', 'men'), ($2, $3, $5, 'club', 'men')`,
         [UNITED, OLDHAM, ENGLAND, UNITED_NAME, OLDHAM_NAME],
+      );
+      // A match of the two on the day, in a competition of this spec's own.
+      await pool.query(
+        `INSERT INTO competition (id, country_id, name, kind, scope, gender)
+         VALUES ($1, $2, $3, 'league', 'domestic', 'men')`,
+        [COMPETITION, ENGLAND, `Relinkshire League ${RUN}`],
+      );
+      await pool.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2010/11', DATE '2010-08-01', DATE '2011-05-31', false)`,
+        [SEASON, COMPETITION],
+      );
+      await pool.query(
+        `INSERT INTO stage (id, season_id, name, kind, sort_order)
+         VALUES ($1, $2, 'Regular season', 'league', 1)`,
+        [STAGE, SEASON],
+      );
+      await pool.query(
+        `INSERT INTO fixture (id, season_id, stage_id, round, kickoff_at, status)
+         VALUES ($1, $2, $3, 'Matchday 38', '2011-05-17T15:00:00Z', 'finished')`,
+        [MATCH, SEASON, STAGE],
+      );
+      await pool.query(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side)
+         VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
+        [MATCH, UNITED, OLDHAM],
       );
       const src = await pool.query<{ id: string }>(
         `INSERT INTO news_source (name, homepage_url, feed_url, kind, rights, language)
@@ -156,6 +198,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         `INSERT INTO article_entity (article_id, entity_type, entity_id) VALUES ($1, 'team', $2)`,
         [ids.stale, OLDHAM],
       );
+      // About the match: with the short name known, both sides and the match.
+      await item(
+        'match',
+        `${SHORT} v ${OLDHAM_NAME}: team news and predicted line-ups`,
+        '2011-05-17T13:00:00Z',
+      );
+      // Left out of the lists for what they are: a betting section's page
+      // (D-469) and another sport's section; the relink must not file them.
+      await item(
+        'betting',
+        `${SHORT} target a new striker`,
+        '2011-05-17T14:00:00Z',
+        `https://relink.test/betting/football/${RUN}-tips`,
+      );
+      await item(
+        'cricket',
+        `${SHORT} complete a signing`,
+        '2011-05-17T14:30:00Z',
+        `https://relink.test/news/${RUN}-signing`,
+        ['Cricket'],
+      );
       // Outside the window.
       await item('later', `${SHORT} eye a new striker`, '2011-05-19T09:00:00Z');
 
@@ -181,6 +244,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.query(`DELETE FROM entity_alias WHERE entity_type = 'team' AND entity_id = $1`, [
         UNITED,
       ]);
+      await pool.query(`DELETE FROM fixture WHERE id = $1`, [MATCH]);
+      await pool.query(`DELETE FROM stage WHERE id = $1`, [STAGE]);
+      await pool.query(`DELETE FROM season WHERE id = $1`, [SEASON]);
+      await pool.query(`DELETE FROM competition WHERE id = $1`, [COMPETITION]);
       await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[UNITED, OLDHAM]]);
       // The administrator stays: the audit rows are immutable and name them.
       await pool.end();
@@ -191,6 +258,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await linksOf('full')).toEqual([`team:${UNITED}`]);
       expect(await linksOf('both')).toEqual([`team:${OLDHAM}`]);
       expect(await linksOf('stale')).toEqual([`team:${OLDHAM}`]);
+      // One side alone is no match.
+      expect(await linksOf('match')).toEqual([`team:${OLDHAM}`]);
+      expect(await linksOf('betting')).toEqual([]);
+      expect(await linksOf('cricket')).toEqual([]);
     });
 
     it("the dry run lists exactly the links today's rule adds, by article time, and writes nothing", async () => {
@@ -198,7 +269,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       firstPlan = await relink.plan(WINDOW, QUICK);
       expect(await state()).toEqual(before);
 
-      expect(firstPlan.articles).toBe(4);
+      expect(firstPlan.articles).toBe(7);
       expect(firstPlan.persons).toBe(false);
       expect(
         firstPlan.proposed.map((p) => [
@@ -217,31 +288,57 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           `${SHORT} in for £40m leader who ticks a lot of boxes`,
         ],
         [ids.both, 'team', UNITED, UNITED_NAME, `${SHORT} and ${OLDHAM_NAME} agree a swap deal`],
+        [
+          ids.match,
+          'fixture',
+          MATCH,
+          `${UNITED_NAME} v ${OLDHAM_NAME}, 2011-05-17`,
+          `${SHORT} v ${OLDHAM_NAME}: team news and predicted line-ups`,
+        ],
+        [
+          ids.match,
+          'team',
+          UNITED,
+          UNITED_NAME,
+          `${SHORT} v ${OLDHAM_NAME}: team news and predicted line-ups`,
+        ],
       ]);
-      expect(firstPlan.proposed[0]!.at).toBe('2011-05-17T09:00:00.000Z');
+      expect(firstPlan.proposed[0]).toMatchObject({
+        at: '2011-05-17T09:00:00.000Z',
+        translation: null,
+      });
       // The stale link is counted, not proposed for removal.
       expect(firstPlan.kept).toEqual({ team: 1, competition: 0, fixture: 0, person: 0 });
+      // The betting page and the cricket item are skipped, not filed.
+      expect(firstPlan.skippedHidden).toEqual({ betting_section: 1, other_sport_section: 1 });
     });
 
     it('the real run adds only the plan rows the rule still makes, audited, and removes nothing', async () => {
       const before = await state();
-      // A reader struck the swap story's row; a row already stored and one
-      // the rule does not make were left in.
+      // A reader struck the swap story's row and the match story's team but
+      // kept its match; a row already stored, one the rule does not make and
+      // one for the betting page were left in.
       const plan: EntityLink[] = [
-        { article_id: ids.short!, entity_type: 'team', entity_id: UNITED },
-        { article_id: ids.full!, entity_type: 'team', entity_id: UNITED },
-        { article_id: ids.stale!, entity_type: 'team', entity_id: UNITED },
+        row('short', 'team', UNITED),
+        row('full', 'team', UNITED),
+        row('stale', 'team', UNITED),
+        row('match', 'fixture', MATCH),
+        row('betting', 'team', UNITED),
       ];
       const outcome = await relink.apply(admin, 'aliases of T-1843 for older items', plan, {
         batch: 1,
         pauseMs: 0,
       });
       expect(outcome).toMatchObject({
-        planned: 3,
+        planned: 5,
         added: [{ article_id: ids.short, entity_type: 'team', entity_id: UNITED }],
         alreadyLinked: 1,
         noLongerProposed: 1,
-        notInPlan: 0,
+        // The match rested on the struck team: not added.
+        dependentOnStruck: 1,
+        skippedHidden: 1,
+        // The struck team itself.
+        notInPlan: 1,
         persons: false,
       });
 
@@ -252,6 +349,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await linksOf('short')).toEqual([`team:${UNITED}`]);
       expect(await linksOf('both')).toEqual([`team:${OLDHAM}`]);
       expect(await linksOf('stale')).toEqual([`team:${OLDHAM}`]);
+      expect(await linksOf('match')).toEqual([`team:${OLDHAM}`]);
+      expect(await linksOf('betting')).toEqual([]);
       // No article, version or story moved, and nobody was notified.
       expect(after.items).toEqual(before.items);
       expect(after.notifications).toBe(before.notifications);
@@ -273,15 +372,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         id: outcome.auditId,
         target_type: 'news',
         reason: 'aliases of T-1843 for older items',
-        // The articles the run added to, and their links before and after.
+        // How many articles the run added to, and their links before and after.
         previous: { articles: 1, links: 0 },
         next: {
           task: 'T-1988',
-          planned: 3,
+          planned: 5,
           confirmed: 1,
           already_linked: 1,
           no_longer_proposed: 1,
-          not_in_plan: 0,
+          dependent_on_struck: 1,
+          skipped_hidden: 1,
+          not_in_plan: 1,
           persons: false,
           articles: 1,
           links: 1,
@@ -289,6 +390,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           added_links: [[ids.short, 'team', UNITED]],
         },
       });
+    });
+
+    it('a match is added with the team it rests on', async () => {
+      const outcome = await relink.apply(
+        admin,
+        'the match story, team and match',
+        [row('match', 'team', UNITED), row('match', 'fixture', MATCH)],
+        QUICK,
+      );
+      expect(outcome).toMatchObject({ dependentOnStruck: 0, notInPlan: 0 });
+      expect(outcome.added.map((l) => l.entity_type).sort()).toEqual(['fixture', 'team']);
+      expect((await linksOf('match')).sort()).toEqual(
+        [`fixture:${MATCH}`, `team:${OLDHAM}`, `team:${UNITED}`].sort(),
+      );
     });
 
     it('a second run adds nothing, and the dry run then lists only the struck row', async () => {
@@ -309,10 +424,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(after.notifications).toBe(0);
     });
 
-    it('runs in a module that holds no notifications, alerts, queue or schedule', async () => {
-      const mod = await Test.createTestingModule({
-        imports: [DatabaseModule, NewsRelinkModule],
-      }).compile();
+    it('runs in the module the command boots, which holds no notifications, alerts, queue or schedule', async () => {
+      const mod = await Test.createTestingModule({ imports: [RelinkCliModule] }).compile();
       try {
         expect(mod.get(NewsRelinkService)).toBeInstanceOf(NewsRelinkService);
         for (const service of [
@@ -320,6 +433,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           BreakingAlertsService,
           StoryTypeAlertsService,
           NewsSchedulerService,
+          NewsIngestionService,
+          GNewsIngestionService,
+          MediaSchedulerService,
         ]) {
           expect(() => mod.get(service, { strict: false }), service.name).toThrow();
         }

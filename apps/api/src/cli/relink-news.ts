@@ -12,7 +12,7 @@ import {
   NewsRelinkService,
   RELINK_BATCH,
   RELINK_PAUSE_MS,
-  type LinkCounts,
+  RELINK_SETTLE_MS,
   type PlanLink,
   type RelinkOutcome,
   type RelinkPace,
@@ -33,11 +33,15 @@ import { leaveWhenWritten } from './leave';
  *
  * The dry run writes nothing and prints, one tab-separated row per link,
  * every link the news job's rule makes that a stored article in the window
- * lacks: the article, the entity's type, id and name, the article's time and
- * headline. A person reads it, and may strike rows. The real run adds only
- * the plan's rows that the rule still makes, records one `audit_log` row
- * `news.relink` naming each link it added, and removes nothing. Running it
- * again adds nothing. It asks no provider anything and sends no notification.
+ * lacks: the article, the entity's type, id and name, the article's time,
+ * the publisher's headline and its translation. A person reads it, and may
+ * strike rows; striking a team strikes the match and the persons the rule
+ * linked through it. The real run adds only the plan's rows that the rule
+ * still makes, records one `audit_log` row `news.relink` naming each link it
+ * added, and removes nothing. Running it again adds nothing. It asks no
+ * provider anything and sends no notification. The window ends an hour ago at
+ * the latest (`RELINK_SETTLE_MS`): newer items are the live news job's, which
+ * links them with today's rule as it writes them.
  */
 
 export const MAX_REASON = 300;
@@ -119,9 +123,19 @@ export function parseRelinkArgs(argv: string[], now: Date = new Date()): RelinkA
     const since = instantOf(given['--since']);
     if (since === null)
       return { error: `--since takes a day such as 2026-10-29, not "${given['--since']}".` };
-    const until = given['--until'] === undefined ? now.toISOString() : instantOf(given['--until']);
+    // The newest items are the live news job's: it may be writing or placing
+    // them again right now, with today's rule, so the window stops short.
+    const settled = new Date(now.getTime() - RELINK_SETTLE_MS).toISOString();
+    const until = given['--until'] === undefined ? settled : instantOf(given['--until']);
     if (until === null)
       return { error: `--until takes a day such as 2026-11-30, not "${given['--until']}".` };
+    if (until > settled) {
+      return {
+        error:
+          `--until is at most an hour ago (${settled}): the news job is still writing newer ` +
+          "items, and links them with today's rule as it does.",
+      };
+    }
     if (since >= until) return { error: '--since must come before --until.' };
     return { mode, window: { since, until }, pace };
   }
@@ -153,9 +167,10 @@ export const PLAN_HEADER = sheetRow([
   'entity',
   'published',
   'headline',
+  'translation',
 ]);
 
-const counted = (c: LinkCounts): string =>
+const counted = (c: Record<string, number>): string =>
   Object.entries(c)
     .filter(([, n]) => n > 0)
     .map(([t, n]) => `${t} ${n}`)
@@ -171,10 +186,21 @@ export function planSheet(plan: RelinkPlan): string {
     `# ${plan.proposed.length} link(s) to add: ${counted(countByType(plan.proposed))}.`,
     `# ${Object.values(plan.kept).reduce((a, b) => a + b, 0)} stored link(s) the rule would not make ` +
       `now: kept (${counted(plan.kept)}); this job never removes a link.`,
+    `# ${Object.values(plan.skippedHidden).reduce((a, b) => a + b, 0)} article(s) skipped, ` +
+      `left out of the lists for what they are (${counted(plan.skippedHidden)}): not linked.`,
     '# Strike any row that is wrong; --apply adds only the rows left here that the rule still makes.',
+    '# Striking a team strikes the match and the persons of that article the rule linked through it.',
     PLAN_HEADER,
     ...plan.proposed.map((p) =>
-      sheetRow([p.article_id, p.entity_type, p.entity_id, p.label, p.at, p.headline]),
+      sheetRow([
+        p.article_id,
+        p.entity_type,
+        p.entity_id,
+        p.label,
+        p.at,
+        p.headline,
+        p.translation,
+      ]),
     ),
   ];
   return `${lines.join('\n')}\n`;
@@ -230,7 +256,9 @@ export function outcomeSheet(outcome: RelinkOutcome): string {
       `# relink-news applied (T-1988, D-474): ${outcome.added.length} link(s) added ` +
         `(${counted(countByType(outcome.added))}); audit_log ${outcome.auditId}.`,
       `# of ${outcome.planned} plan row(s): ${outcome.alreadyLinked} already linked, ` +
-        `${outcome.noLongerProposed} no longer made by the rule (not added); ` +
+        `${outcome.noLongerProposed} no longer made by the rule, ` +
+        `${outcome.dependentOnStruck} made only through a row struck from the plan, ` +
+        `${outcome.skippedHidden} of an article the lists leave out for what it is (none of these added); ` +
         `${outcome.notInPlan} link(s) the rule makes now are not in the plan (not added).`,
       sheetRow(['article', 'entity_type', 'entity_id']),
       ...outcome.added.map((l) => sheetRow([l.article_id, l.entity_type, l.entity_id])),
@@ -238,8 +266,9 @@ export function outcomeSheet(outcome: RelinkOutcome): string {
   );
 }
 
+/** What the command boots: the database, identity for the administrator, and the job. */
 @Module({ imports: [DatabaseModule, IdentityModule, NewsRelinkModule] })
-class RelinkCliModule {}
+export class RelinkCliModule {}
 
 const USAGE =
   'Usage: node dist/cli/relink-news.js --dry-run --since <YYYY-MM-DD> [--until <YYYY-MM-DD>]\n' +
@@ -289,11 +318,14 @@ async function main(): Promise<number> {
     const identity = app.get(IdentityService);
     const user = await identity.userByEmail(parsed.by);
     if (user === null) {
-      console.error(`No active account with the e-mail ${parsed.by}.`);
+      console.error(`No active account with the e-mail ${parsed.by}; nothing was written.`);
       return 1;
     }
     if (!(await identity.hasRole(user.id, 'admin'))) {
-      console.error(`${parsed.by} is not an administrator; the run is recorded as theirs.`);
+      console.error(
+        `${parsed.by} is not an administrator. A run is recorded under the administrator who ` +
+          'decides it, so this one is refused; nothing was written.',
+      );
       return 1;
     }
     const rows = plan !== null && 'rows' in plan ? plan.rows : [];

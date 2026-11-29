@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { NewsItemSignals } from '@fmip/ingestion';
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 
@@ -67,11 +68,14 @@ export interface LinkProbe {
   dropped: EntityLink[];
 }
 
-/** An article's newest headline and its time (first publication, else first fetch). */
+/** An article's time (first publication, else first fetch) and its headlines. */
 export interface ArticleHead {
   id: string;
   at: string;
+  /** The publisher's own newest headline: the words the rule linked from. */
   headline: string;
+  /** The newest translation's headline, when there is one. */
+  translation: string | null;
 }
 
 /** How long a re-link probe waits for a lock the news job holds on the same article. */
@@ -469,12 +473,17 @@ export class PostgresNewsStore {
    * persons of `PERSON_CANDIDATES`. Returns how many links the article has
    * afterwards. `db` is the pool for the news job, or the re-link job's own
    * connection inside a transaction it always rolls back (`probeLinks`,
-   * T-1988), so both run these very statements.
+   * T-1988), so both run these very statements. `strike` is the re-link's
+   * only: team and competition links a person struck from its plan, taken
+   * out after the names are linked, so the match and the persons are judged
+   * without them exactly as the rule would judge them; the news job never
+   * passes it.
    */
   async linkEntities(
     articleId: string,
     rule: LinkRule,
     db: Pick<Pool, 'query'> = this.pool,
+    strike: readonly Pick<EntityLink, 'entity_type' | 'entity_id'>[] = [],
   ): Promise<number> {
     await db.query(
       `WITH named AS (SELECT * FROM news_named_entities($1::uuid, $2::int, false)),
@@ -489,6 +498,14 @@ export class PostgresNewsStore {
        ON CONFLICT DO NOTHING`,
       [articleId, rule.minimumKeyLength],
     );
+    if (strike.length > 0) {
+      await db.query(
+        `DELETE FROM article_entity e
+          USING unnest($2::text[], $3::uuid[]) AS s(entity_type, entity_id)
+          WHERE e.article_id = $1 AND e.entity_type = s.entity_type AND e.entity_id = s.entity_id`,
+        [articleId, strike.map((l) => l.entity_type), strike.map((l) => l.entity_id)],
+      );
+    }
     await db.query(
       `WITH moment AS (
          SELECT COALESCE(
@@ -742,9 +759,16 @@ export class PostgresNewsStore {
    * after. Nothing is committed, so no reader and no notification ever sees
    * the trial; there is no second copy of the rule to drift from the first.
    * It waits at most `PROBE_LOCK_TIMEOUT` behind the news job writing the
-   * same article, and holds that article's links only while it runs.
+   * same article, and holds that article's links only while it runs. With
+   * `strike` (rows a person struck from a plan), what the rule makes once
+   * those are taken out: a match or a person that rested on a struck team is
+   * then not among the links added.
    */
-  async probeLinks(articleId: string, rule: LinkRule): Promise<LinkProbe> {
+  async probeLinks(
+    articleId: string,
+    rule: LinkRule,
+    strike: readonly Pick<EntityLink, 'entity_type' | 'entity_id'>[] = [],
+  ): Promise<LinkProbe> {
     const client: PoolClient = await this.pool.connect();
     let broken = false;
     try {
@@ -752,7 +776,7 @@ export class PostgresNewsStore {
       try {
         await client.query(`SET LOCAL lock_timeout = '${PROBE_LOCK_TIMEOUT}'`);
         const before = (await client.query<EntityLink>(LINKS_OF, [[articleId]])).rows;
-        await this.linkEntities(articleId, rule, client);
+        await this.linkEntities(articleId, rule, client, strike);
         const after = (await client.query<EntityLink>(LINKS_OF, [[articleId]])).rows;
         return { before, added: minus(after, before), dropped: minus(before, after) };
       } finally {
@@ -766,19 +790,88 @@ export class PostgresNewsStore {
     }
   }
 
-  /** Each article's newest headline and its time, for a person to read the plan. Read-only. */
+  /**
+   * Each article's time and headlines, for a person to read the plan: the
+   * publisher's own newest headline, the words the rule linked from, and the
+   * newest translation's beside it (T-1988). Read-only.
+   */
   async articleHeads(ids: string[]): Promise<ArticleHead[]> {
-    const { rows } = await this.pool.query<{ id: string; at: Date; headline: string }>(
-      `SELECT a.id, ${FIRST_AT('a')} AS at, v.headline
+    const { rows } = await this.pool.query<{
+      id: string;
+      at: Date;
+      headline: string;
+      translation: string | null;
+    }>(
+      `SELECT a.id, ${FIRST_AT('a')} AS at, v.headline,
+              (SELECT t.headline FROM article_version t
+                WHERE t.article_id = a.id AND t.origin = 'translation'
+                ORDER BY t.created_at DESC, t.version_number DESC LIMIT 1) AS translation
          FROM article a
          JOIN LATERAL (
            SELECT headline FROM article_version
-            WHERE article_id = a.id ORDER BY created_at DESC, version_number DESC LIMIT 1
+            WHERE article_id = a.id
+            ORDER BY (origin = 'publisher') DESC, created_at DESC, version_number DESC LIMIT 1
          ) v ON TRUE
         WHERE a.id = ANY($1::uuid[])`,
       [ids],
     );
-    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), headline: r.headline }));
+    return rows.map((r) => ({
+      id: r.id,
+      at: r.at.toISOString(),
+      headline: r.headline,
+      translation: r.translation,
+    }));
+  }
+
+  /**
+   * What the lists' football-only judgement (`notFootballOf`, D-429) reads of
+   * each article, as they read it (T-1988): the publisher's own newest
+   * headline and summary, the feed's categories, the source's feed and
+   * whether a search brought it, the article's address, and the kinds of
+   * ours its story is filed to now. Read-only.
+   */
+  async footballSignals(ids: string[]): Promise<Map<string, NewsItemSignals>> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      headline: string;
+      summary: string | null;
+      categories: string[] | null;
+      feed_url: string | null;
+      url: string | null;
+      searched: boolean;
+      filed_to: NewsItemSignals['filedTo'][number][] | null;
+    }>(
+      `SELECT a.id, v.headline, v.summary, a.url, src.feed_url,
+              src.via_source_id IS NOT NULL AS searched,
+              (SELECT array_agg(ac.category ORDER BY ac.position, ac.category)
+                 FROM article_category ac WHERE ac.article_id = a.id) AS categories,
+              (SELECT array_agg(DISTINCT e.entity_type)
+                 FROM article m JOIN article_entity e ON e.article_id = m.id
+                WHERE m.story_id = a.story_id) AS filed_to
+         FROM article a
+         JOIN news_source src ON src.id = a.source_id
+         JOIN LATERAL (
+           SELECT headline, summary FROM article_version
+            WHERE article_id = a.id
+            ORDER BY (origin = 'publisher') DESC, created_at DESC, version_number DESC LIMIT 1
+         ) v ON TRUE
+        WHERE a.id = ANY($1::uuid[])`,
+      [ids],
+    );
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        {
+          headline: r.headline,
+          summary: r.summary,
+          categories: r.categories ?? [],
+          feedUrl: r.feed_url,
+          url: r.url,
+          searched: r.searched,
+          filedTo: r.filed_to ?? [],
+        },
+      ]),
+    );
   }
 
   /**
