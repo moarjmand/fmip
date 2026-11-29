@@ -58,6 +58,9 @@ const BLOCKED = [
   [/\bdocker\s+(volume\s+(rm|prune)\b|system\s+prune\b[^|;&]*--volumes)/, 'deletes Docker volumes (the database lives in one)'],
   [/\bgit(\s+-[Cc]\s+\S+)*\s+push\b[^|;&]*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f[a-zA-Z]*\b|\s\+\S)/, 'force-pushes'],
   [/\bgit(\s+-[Cc]\s+\S+)*\s+push\b[^|;&]*\s(\S+:)?(refs\/heads\/)?main(\s|$|['"])/, 'pushes to main directly (changes reach main through a merged PR)'],
+  // A push whose arguments xargs supplies (`echo main | xargs -I M git push origin M`, `echo --force
+  // | xargs git push`) may force or name main where the two rules above cannot see it (T-1981).
+  [/\bxargs\b[^|;&\n]*?\sgit(\s+-[Cc]\s+\S+)*\s+push\b/, 'pushes with arguments xargs supplies, which may force or name main (write the push out)'],
   [/\s--no-verify\b|\bgit(\s+-[Cc]\s+\S+)*\s+commit\b[^|;&]*\s-[a-zA-Z]*n[a-zA-Z]*\b|core\.hooksPath/, 'skips the git hooks'],
   [/\b(dropdb|dropuser)\b/, 'drops a database or a role'],
   // Only where SQL runs: a commit message or a grep naming DROP TABLE passes.

@@ -69,7 +69,12 @@
 //     fed source; `$(mktemp)` is where mktemp puts it; cmd's `for %f in (...) do` binds `%f`. A
 //     loop's body also sees what it binds later (the next pass). shred and busybox are removers, a
 //     move fed by xargs is a fed remover, a script echoed into a shell is read, and PowerShell's
-//     `ForEach-Object Delete` and `$args` are judged like `.Delete()` and `$_`.
+//     `ForEach-Object Delete` and `$args` are judged like `.Delete()` and `$_`. A shell's options
+//     are read as bash reads them, wherever `-c` stands among them (`bash -c -e '...'`, `bash -c
+//     -o pipefail '...'`, `sh -c +x '...'`, `bash -c -- '...'`); the bodies of `for name do ...`
+//     and `function name { ... }` are judged; `coproc` is a wrapper; a function body's positional
+//     parameters are its call's (fed); `${!x}` and `${!#}` are fed; and after `eval` or `source`
+//     the positional parameters may be anything (fed) (review rev-2026-11-29-02).
 //   - The folder a relative path is placed in (T-1981): every folder the shell may stand in at that
 //     point is judged. A cd holds for the rest of its `&&` chain; after `;`, `||`, a newline or `&`
 //     the folders it passed through all stay possible (a cd may fail). A bash `( ... )` is a
@@ -1082,6 +1087,7 @@ const WRAPPERS = {
   builtin: (args) => args,
   unbuffer: (args) => args,
   busybox: (args) => args, // `busybox rm x` is `rm x` (T-1981)
+  coproc: (args) => (args[1] === '{' ? args.slice(1) : args), // `coproc rm x`, `coproc NAME { rm x; }`
   toybox: (args) => args,
   call: (args) => args,
 };
@@ -1175,6 +1181,10 @@ function checkText(text, ps, ctx) {
   const close = (kind) => {
     if (frames.at(-1)?.kind !== kind) return chainEnd(); // unmatched: every folder seen stays possible
     const frame = frames.pop();
+    if (frame.fn) {
+      if (frame.args === undefined) inner.loops.delete(ARGS);
+      else inner.loops.set(ARGS, frame.args);
+    }
     if (kind === 'sub') {
       setStates(inner, frame.states);
       seen = frame.seen;
@@ -1192,26 +1202,40 @@ function checkText(text, ps, ctx) {
     else if (ps && ev === '}') close('block');
     else chainEnd(); // `;`, newline, `||`, `|`, `&`
   };
-  /** A bash command's leading keywords: the compounds it opens and closes. */
+  /**
+   * A bash command's leading keywords: the compounds it opens and closes, and whether it opens a
+   * function's body (`function d {`, or the `{` after `d()`), whose positional parameters are the
+   * call's, so fed (T-1981, review rev-2026-11-29-02).
+   */
   const compound = (cmd) => {
     let opens = 0;
     let closes = 0;
-    for (const w of cmd.words) {
-      if (/^(done|fi|esac|\})$/.test(w)) closes++;
-      else if (/^(if|while|until|\{)$/.test(w)) opens++;
-      else if (/^(for|select|case)$/.test(w)) {
+    let fn = false;
+    const w = cmd.words;
+    for (let k = 0; k < w.length; k++) {
+      if (/^(done|fi|esac|\})$/.test(w[k])) closes++;
+      else if (w[k] === 'function') {
+        fn = true;
+        k++; // the name
+      } else if (/^(if|while|until|\{)$/.test(w[k])) opens++;
+      else if (/^(for|select|case)$/.test(w[k])) {
         opens++;
         break;
-      } else if (!KEYWORDS.has(w)) break;
+      } else if (!KEYWORDS.has(w[k])) break;
     }
-    return { opens, closes };
+    if (w[0] === '{' && /\( \)/.test(cmd.before.join(' '))) fn = true;
+    return { opens, closes, fn: fn && opens > 0 };
   };
   for (const [at, cmd] of cmds.entries()) {
     for (const ev of cmd.before) event(ev);
     if (!ps) {
-      const { opens, closes } = compound(cmd);
+      const { opens, closes, fn } = compound(cmd);
       for (let k = 0; k < closes; k++) close('compound');
       for (let k = 0; k < opens; k++) open('compound');
+      if (fn) {
+        Object.assign(frames.at(-1), { fn: true, args: inner.loops.get(ARGS) });
+        inner.loops.set(ARGS, [{ fed: true }]);
+      }
       if (opens + closes > 0) pipeStart = statesOf(inner);
     }
     work();
@@ -1452,6 +1476,10 @@ function* refsIn(word, ctx) {
         continue;
       }
       if (/^#/.test(body)) continue; // a length or the count
+      if (body.startsWith('!')) {
+        yield { at, text, name: '', op: body, indirect: true }; // `${!x}`, `${!#}` (the last parameter): what it names is not known
+        continue;
+      }
       const m = /^(!?)([A-Za-z_]\w*|[@*?$!-]|\d+)(\[[^\]]*\])?([\s\S]*)$/.exec(body);
       yield m === null ? { at, text, name: '', op: body, unknown: true } : { at, text, name: m[2], op: m[4], indirect: m[1] === '!' };
     } else {
@@ -1736,6 +1764,8 @@ function checkSimpleWords(allWords, cmd, ctx) {
       if (/\bfmip-prod\b|\bssh:\/\//i.test(w[0])) deny('points a command at the server through its environment');
       w = w.slice(1);
     } else if (ctx.ps && /^\$[\w:{}.]+$/.test(w[0]) && /^[+-]?=$/.test(w[1] ?? '')) w = w.slice(2); // $x = <a command or a value>
+    else if (!ctx.ps && w[0] === 'function') w = w.slice(2); // `function d { rm x; }`: the body after the name (T-1981)
+    else if (!ctx.ps && (w[0] === 'for' || w[0] === 'select') && /^[A-Za-z_]\w*$/.test(w[1] ?? '') && w[2] === 'do') w = w.slice(3); // `for f do rm x; done`
     else if (KEYWORDS.has(w[0])) w = w.slice(1);
     else if (Object.hasOwn(WRAPPERS, baseName(w[0]))) {
       viaXargs ||= baseName(w[0]) === 'xargs';
@@ -1820,12 +1850,19 @@ function checkSimpleWords(allWords, cmd, ctx) {
   if (name === 'psql') return checkPsql(args, c, ctx);
   if (DB_WRITERS.has(name)) deny(`changes a database (${name})`);
   if (SHELLS.has(name)) return checkShell(args, c, ctx, viaXargs);
-  if (name === 'eval' || name === 'invoke-expression' || name === 'iex') return checkText(args.join(' '), ctx.ps, ctx);
+  if (name === 'eval' || name === 'invoke-expression' || name === 'iex') {
+    // `eval 'set -- docs/a.md'` sets the positional parameters out of the guard's sight (T-1981).
+    if (!ctx.ps && ctx.loops?.has(ARGS)) ctx.loops.set(ARGS, [...ctx.loops.get(ARGS), { fed: true }]);
+    return checkText(args.join(' '), ctx.ps, ctx);
+  }
   if (name === 'alias' || name === 'set-alias' || name === 'sal' || name === 'new-alias') {
     for (const a of args) checkText(a.includes('=') ? a.slice(a.indexOf('=') + 1) : a, ctx.ps, ctx);
     return;
   }
-  if (name === 'source' || name === '.') return checkScriptFile(args[0]);
+  if (name === 'source' || name === '.') {
+    if (!ctx.ps && ctx.loops?.has(ARGS)) ctx.loops.set(ARGS, [...ctx.loops.get(ARGS), { fed: true }]);
+    return checkScriptFile(args[0]);
+  }
   if (name === 'powershell' || name === 'pwsh') return checkPowerShell(args, c, ctx);
   if (name === 'cmd') {
     // cmd keeps backslashes, as PowerShell does: its line is read by those rules. In Git Bash the
@@ -2228,19 +2265,29 @@ function checkPsql(args, c, ctx) {
  * as well when xargs runs it (`fed`; T-1980).
  */
 function checkShell(args, c, ctx, fed = false) {
+  // As bash reads them (T-1981, review rev-2026-11-29-02): every option first, wherever `-c` stands
+  // among them (`bash -c -e '...'`, `bash -c -o pipefail '...'`, `sh -c +x '...'`, `bash -lc`,
+  // `--noprofile -c`), `--` or `-` ends them, and the first other word is the script (with `-c`) or
+  // the script file; `-o`/`+o`/`-O`/`+O` and `--rcfile`/`--init-file` take a value.
   let i = 0;
   let fromStdin = false;
+  let command = false;
   for (; i < args.length; i++) {
     const a = args[i];
-    if (a === '--') {
+    if (a === '--' || a === '-') {
       i++;
       break;
     }
-    if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(a)) return checkText(args[i + 1] ?? '', false, withArgs(ctx, args.slice(i + 2), c, fed));
-    if (/^-[a-zA-Z]*s[a-zA-Z]*$/.test(a)) fromStdin = true;
-    if (a === '-o' || a === '-O' || a === '--rcfile' || a === '--init-file') i++;
-    else if (!a.startsWith('-') && !a.startsWith('+')) break;
+    if (a.startsWith('--')) {
+      if (a === '--rcfile' || a === '--init-file') i++;
+      continue;
+    }
+    if (!/^[-+][a-zA-Z]+$/.test(a)) break;
+    if (a[0] === '-' && a.includes('c')) command = true;
+    if (a[0] === '-' && a.includes('s')) fromStdin = true;
+    i += (a.match(/[oO]/g) ?? []).length; // `-o pipefail`, `-eo pipefail`, `+O extglob`
   }
+  if (command) return checkText(args[i] ?? '', false, withArgs(ctx, args.slice(i + 1), c, fed));
   if (!fromStdin && args[i] !== undefined) return checkScriptFile(args[i]);
   const script = withArgs(ctx, ['$0', ...args.slice(i)], c, fed);
   for (const body of c.heredocs) checkText(body, false, script);

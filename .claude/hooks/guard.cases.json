@@ -338,5 +338,75 @@
     "pass",
     "PowerShell",
     { "command": "Add-Content -Path E:\\FMIP\\ops\\findings\\2026-11-20.jsonl -Value '{}'" }
+  ],
+  [
+    "block",
+    "Bash",
+    "bash -c -- 'git push origin main'"
+  ],
+  [
+    "block",
+    "Bash",
+    "for f do git push --force origin t-1; done"
+  ],
+  [
+    "block",
+    "Bash",
+    "function d { dropdb fmip; }; d"
+  ],
+  [
+    "block",
+    "Bash",
+    "bash -c -e 'cat /opt/fmip/.env'"
+  ],
+  [
+    "block",
+    "Bash",
+    "sh -c +x 'git push -f origin t-1'"
+  ],
+  [
+    "block",
+    "Bash",
+    "coproc git push origin main"
+  ],
+  [
+    "block",
+    "Bash",
+    "bash -c -o pipefail 'git commit --no-verify -m x'"
+  ],
+  [
+    "block",
+    "Bash",
+    "d() { psql -c 'DROP TABLE x'; }; d"
+  ],
+  [
+    "block",
+    "Bash",
+    "echo g | xargs -I g git push origin main"
+  ],
+  [
+    "block",
+    "Bash",
+    "echo main | xargs -I M git push origin M"
+  ],
+  [
+    "block",
+    "Bash",
+    "echo --force | xargs git push origin t-1"
+  ],
+  [
+    "block",
+    "Bash",
+    "echo main | xargs -I{} git push origin {}"
+  ],
+  [
+    "pass",
+    "Bash",
+    "git ls-files | xargs grep -c x"
+  ],
+  [
+    "pass",
+    "Bash",
+    "echo t-1 | xargs -I B git log --oneline -1 B"
   ]
 ]
