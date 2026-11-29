@@ -64,7 +64,7 @@ describe('the editor’s note on the match page (T-1987)', () => {
   it('tells the same stop in Persian, in Persian digits', () => {
     const markup = html('fa', [STOP]);
     expect(words(markup)).toBe(
-      'یادداشت Stadiomind: بازی در دقیقه‌ی ۲۶ حدود ۳۰ دقیقه به‌خاطر درگیری تماشاگران متوقف شد. منبع: UEFA',
+      'یادداشت Stadiomind: بازی در دقیقه\u200Cی ۲۶ حدود ۳۰ دقیقه به\u200Cخاطر درگیری تماشاگران متوقف شد. منبع: UEFA',
     );
     expect(markup).not.toContain('data-translation="untranslated"');
   });
@@ -105,7 +105,7 @@ describe('the editor’s note on the match page (T-1987)', () => {
       'This match was moved from its original ground for security reasons.',
     );
     expect(words(html('fa', [moved]))).toContain(
-      'این بازی به دلایل امنیتی از ورزشگاه اصلی‌اش به ورزشگاه دیگری منتقل شد.',
+      'این بازی به دلایل امنیتی از ورزشگاه اصلی\u200Cاش به ورزشگاه دیگری منتقل شد.',
     );
     const closed = { ...moved, kind: 'behind_closed_doors' } as const;
     expect(words(html('en', [closed], 'scheduled'))).toContain(
@@ -116,9 +116,15 @@ describe('the editor’s note on the match page (T-1987)', () => {
     expect(words(html('fa', [closed], 'finished'))).toContain(
       'این بازی به دلایل امنیتی بدون تماشاگر برگزار شد.',
     );
-    // Begun, then stopped or called off: it was played, behind closed doors.
-    for (const status of ['abandoned', 'suspended'] as const)
-      expect(words(html('en', [closed], status))).toContain('was played behind closed doors');
+    // Begun, then called off: it was played, behind closed doors.
+    expect(words(html('en', [closed], 'abandoned'))).toContain('was played behind closed doors');
+    // Suspended is still to be played on (`stillToPlay`): it is being played.
+    expect(words(html('en', [closed], 'suspended'))).toContain(
+      'This match is being played behind closed doors for security reasons.',
+    );
+    expect(words(html('fa', [closed], 'suspended'))).toContain(
+      'این بازی به دلایل امنیتی بدون تماشاگر در حال برگزاری است.',
+    );
     // Put off, called off, or awarded at a desk: it may never have been
     // played, so only what was arranged is said -- never "will be", never "was".
     for (const status of ['postponed', 'cancelled', 'awarded'] as const) {
@@ -129,7 +135,7 @@ describe('the editor’s note on the match page (T-1987)', () => {
       expect(said).not.toMatch(/is to be played|was played/);
       const farsi = words(html('fa', [closed], status));
       expect(farsi, status).toContain('قرار بود این بازی به دلایل امنیتی بدون تماشاگر برگزار شود.');
-      expect(farsi).not.toMatch(/برگزار می‌شود|برگزار شد\./);
+      expect(farsi).not.toMatch(/برگزار می\u200Cشود|برگزار شد\./);
     }
   });
 

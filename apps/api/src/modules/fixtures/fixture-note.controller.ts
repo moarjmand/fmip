@@ -52,17 +52,18 @@ const MAX_REASON = 500;
 
 /**
  * Characters that change how text is drawn without being seen: format
- * characters (a right-to-left override, an isolate, a zero-width space) and
- * control characters. `hides` lets the zero-width non-joiner through, which
- * Persian words need; a reason may also break lines, a name may not.
+ * characters (a right-to-left override, an isolate, a zero-width space),
+ * control characters, and the line and paragraph separators (U+2028,
+ * U+2029). `hides` lets the zero-width non-joiner through, which Persian
+ * words need; a reason may also break lines with \n (and nothing else), a
+ * name may not break at all.
  */
+const ZWNJ = '\u200C';
 const FORMAT = /\p{Cf}/u;
-const CONTROL = /\p{Cc}/u;
+const BREAKING = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 function hides(text: string, lineBreaks: boolean): boolean {
   return [...text].some(
-    (ch) =>
-      (FORMAT.test(ch) && ch !== '‌') ||
-      (CONTROL.test(ch) && !(lineBreaks && '\t\n\r'.includes(ch))),
+    (ch) => (FORMAT.test(ch) && ch !== ZWNJ) || (BREAKING.test(ch) && !(lineBreaks && ch === '\n')),
   );
 }
 
@@ -111,8 +112,10 @@ export function noteFields(body: Partial<FixtureNoteRequest> | undefined): NoteF
   );
   if (kind !== 'play_stopped' && (minute !== null || duration !== null))
     throw validation('Only a stop has a minute or a duration; leave them out for this note.');
-  const name = typeof body?.source_name === 'string' ? body.source_name.trim() : '';
-  if (name === '' || name.length > FIXTURE_NOTE_SOURCE_NAME_MAX || hides(name, false)) {
+  // Checked before trimming, which would quietly drop a separator at an edge.
+  const given = typeof body?.source_name === 'string' ? body.source_name : '';
+  const name = given.trim();
+  if (name === '' || name.length > FIXTURE_NOTE_SOURCE_NAME_MAX || hides(given, false)) {
     throw validation(
       `Name the source readers will see beside its link (for example "UEFA"), at most ${FIXTURE_NOTE_SOURCE_NAME_MAX} characters, with no hidden or direction characters.`,
     );
@@ -133,9 +136,12 @@ export function noteFields(body: Partial<FixtureNoteRequest> | undefined): NoteF
 }
 
 function reasonOf(given: unknown): string {
-  const text = typeof given === 'string' ? given.trim() : '';
+  // A form's textarea sends its line breaks as \r\n; they are kept as \n.
+  // Checked before trimming, which would quietly drop a separator at an edge.
+  const lines = typeof given === 'string' ? given.replace(/\r\n?/g, '\n') : '';
+  const text = lines.trim();
   if (text === '') throw validation('Say why. The reason is recorded against the match.');
-  if (hides(text, true))
+  if (hides(lines, true))
     throw validation('Say why in plain text: the reason has a hidden or direction character.');
   return text.slice(0, MAX_REASON);
 }

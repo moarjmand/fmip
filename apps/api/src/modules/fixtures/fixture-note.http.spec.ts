@@ -266,11 +266,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match notes'
       [{ ...STOP, reason: '  ' }, /why/i],
       // Nothing hidden that changes how a name or a reason is drawn: a
       // right-to-left override, a zero-width space, a control character.
-      [{ ...STOP, source_name: '‮AFEU' }, /hidden or direction/],
-      [{ ...STOP, source_name: 'UE​FA' }, /hidden or direction/],
-      [{ ...STOP, source_name: 'UEFA⁦' }, /hidden or direction/],
+      [{ ...STOP, source_name: '\u202EAFEU' }, /hidden or direction/],
+      [{ ...STOP, source_name: 'UE\u200BFA' }, /hidden or direction/],
+      [{ ...STOP, source_name: 'UEFA\u2066' }, /hidden or direction/],
       [{ ...STOP, source_name: 'UE\nFA' }, /hidden or direction/],
-      [{ ...STOP, reason: 'from UEFA‮' }, /plain text/],
+      // The line and paragraph separators break a line as surely as \n does.
+      [{ ...STOP, source_name: 'UE\u2028FA' }, /hidden or direction/],
+      [{ ...STOP, source_name: 'UEFA\u2029' }, /hidden or direction/],
+      [{ ...STOP, reason: 'from UEFA\u2028read today' }, /plain text/],
+      [{ ...STOP, reason: 'from UEFA\u2029read today' }, /plain text/],
+      // A reason keeps \n alone: no tab, no other control character.
+      [{ ...STOP, reason: 'from\tUEFA' }, /plain text/],
+      [{ ...STOP, reason: 'from UEFA\u202E' }, /plain text/],
     ];
     for (const [body, said] of cases) {
       const response = await write(played, editor, body);
@@ -380,12 +387,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match notes'
         kind,
         cause: 'security',
         // A Persian name keeps its zero-width non-joiner; a reason may break lines.
-        source_name: kind === 'venue_moved' ? 'UEFA' : 'ورزش‌سه',
+        source_name: kind === 'venue_moved' ? 'UEFA' : 'ورزش\u200Cسه',
         source_url: 'https://www.uefa.com/news/moved',
-        reason: 'UEFA notice\nread on 2026-11-29',
+        // A form's textarea sends \r\n: kept as \n.
+        reason:
+          kind === 'venue_moved'
+            ? 'UEFA notice\r\nread on 2026-11-29'
+            : 'UEFA notice\nread on 2026-11-29',
       });
       expect(response.statusCode, response.body).toBe(201);
     }
+    const noticed = (await audits()).filter((row) => row.reason.startsWith('UEFA notice'));
+    expect(noticed.map((row) => row.reason)).toEqual([
+      'UEFA notice\nread on 2026-11-29',
+      'UEFA notice\nread on 2026-11-29',
+    ]);
     expect((await centre(upcoming)).notes?.map((n) => n.kind)).toEqual([
       'venue_moved',
       'behind_closed_doors',

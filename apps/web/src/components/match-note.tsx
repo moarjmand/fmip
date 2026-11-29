@@ -17,16 +17,18 @@ const CAUSE_KEY: Record<FixtureNoteCause, MessageKey> = {
 
 /**
  * An empty stand in the tense the match's state makes true (T-1987's review):
- * still to be played, in play, played -- begun, even if stopped or called off
- * after kick-off -- or, where it may never have been played at all (put off,
- * called off, or awarded at a desk), only what was arranged. Every status has
- * its sentence; a status added to the contract fails the type check here.
+ * still to be played; in play, or suspended to be played on (still to play,
+ * as `stillToPlay` in `@fmip/contracts` counts it); played -- finished, or
+ * begun and called off -- or, where it may never have been played at all
+ * (put off, called off, or awarded at a desk), only what was arranged. Every
+ * status has its sentence; a status added to the contract fails the type
+ * check here.
  */
 const CLOSED_DOORS: Record<FixtureStatus, MessageKey> = {
   scheduled: 'matchNote.behindClosedDoors.coming',
   live: 'matchNote.behindClosedDoors.live',
+  suspended: 'matchNote.behindClosedDoors.live',
   finished: 'matchNote.behindClosedDoors',
-  suspended: 'matchNote.behindClosedDoors',
   abandoned: 'matchNote.behindClosedDoors',
   postponed: 'matchNote.behindClosedDoors.arranged',
   cancelled: 'matchNote.behindClosedDoors.arranged',
