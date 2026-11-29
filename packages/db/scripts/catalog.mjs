@@ -56,6 +56,7 @@ const SEASON_LABEL = /^\d{4}(\/\d{2,4})?$/;
 /** The bridge from the provider's clubs to the training data's names (D-080). */
 const DEFAULT_ALIASES = new URL('./data/training-aliases.csv', import.meta.url);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const VERBS = [
   'list',
@@ -72,13 +73,23 @@ const VERBS = [
   'set-training',
   'set-order',
   'set-colour',
+  // T-1986 (D-472): an editor's ground for one match, and handing it back.
+  'set-venue',
+  'release-venue',
   'alias-training',
   'ignore',
   'unignore',
   // T-1864 (D-446): duplicate persons, in `person-merge.mjs`.
   ...PERSON_VERBS,
 ];
-const SWITCHES = [...VERBS, 'dry-run', 'current', 'waiting-international'];
+const SWITCHES = [
+  ...VERBS,
+  'dry-run',
+  'current',
+  'waiting-international',
+  'neutral',
+  'not-neutral',
+];
 /** The queued kinds an operator may set aside as not ours to model (T-1338). */
 export const IGNORABLE = ['team', 'person', 'venue'];
 const VALUED = [
@@ -106,6 +117,8 @@ const VALUED = [
   'locale',
   'team',
   'colour',
+  'fixture',
+  'venue',
   'training',
   'from',
   'into',
@@ -137,6 +150,10 @@ const USAGE = `Usage (one verb per call):
               [--locale <language, e.g. en: that language's own order>] [--by <address>]
   --set-colour --team <external id> --colour <#rrggbb, or none to return to the shirts>
                --reason "<why>" [--by <address>]
+  --set-venue --fixture <fixture uuid> --venue <venue uuid> --neutral|--not-neutral
+              --by <address of an editor or administrator> --reason "<source and why>"
+              (the feed never moves it until --release-venue; the venue must be held)
+  --release-venue --fixture <fixture uuid> --by <address> --reason "<why>"
   --alias-training [--file <csv>] [--by <address>]
   --ignore --type <${IGNORABLE.join('|')}> --file <csv, or - for standard input>
            --by <address> --reason "<why>" [--dry-run]
@@ -294,6 +311,46 @@ export function parseArgs(argv) {
       by,
       team,
       colour: colour === 'none' ? null : colour,
+      reason,
+    };
+  }
+  if (verb === 'set-venue' || verb === 'release-venue') {
+    // T-1986 (D-472): one match's ground, named by UUID only (rule 1), as a
+    // person's sourced correction the feed never overwrites. A decision
+    // somebody owns, so `--by` and `--reason` are required (rule 10).
+    const fixture = text('fixture');
+    const reason = text('reason');
+    if (!UUID.test(fixture)) {
+      return { error: '--fixture is the match’s internal id (a UUID), never team names.' };
+    }
+    if (by === undefined || by.trim() === '') {
+      return { error: '--by is required: the editor or administrator who decides is audited.' };
+    }
+    if (reason === '') {
+      return { error: '--reason is required: name the source; it is kept in the audit log.' };
+    }
+    if (verb === 'release-venue') {
+      if (flags.has('venue') || flags.has('neutral') || flags.has('not-neutral')) {
+        return { error: '--release-venue takes only --fixture, --by and --reason.' };
+      }
+      return { command: 'release-venue', fixture: fixture.toLowerCase(), by: by.trim(), reason };
+    }
+    const venue = text('venue');
+    if (!UUID.test(venue)) {
+      return { error: '--venue is the ground’s internal id (a UUID) from the catalogue.' };
+    }
+    const neutral = flags.get('neutral') === true;
+    if (neutral === (flags.get('not-neutral') === true)) {
+      return {
+        error: 'Say whether the ground is neutral: --neutral or --not-neutral, one of the two.',
+      };
+    }
+    return {
+      command: 'set-venue',
+      fixture: fixture.toLowerCase(),
+      venue: venue.toLowerCase(),
+      neutral,
+      by: by.trim(),
       reason,
     };
   }
@@ -1306,6 +1363,160 @@ async function setColour(client, options) {
   return 0;
 }
 
+/** Who may correct a match's ground (T-1986, D-472): an editor or an administrator. */
+export const VENUE_ROLES = ['editor', 'admin'];
+
+/**
+ * What to do when the ground is not held. A ground enters the catalogue only
+ * through the review queue -- never typed in, never matched by name (rule 1)
+ * -- so the message says how it gets there instead of making one.
+ */
+export function venueNotHeldNote(venue) {
+  return [
+    `No venue ${venue} is held, and this command never makes one.`,
+    'A ground enters the catalogue through the review queue: once the provider names it in any',
+    'match we follow, its id waits in `--list --type venue`, `--adopt-venues` makes the row (or',
+    '`--map --type venue --external-id <id> --to <uuid>` places it on a ground already held), and',
+    'its UUID can then be given here. Re-asking one match is `POST /admin/data-quality/refetch`',
+    '(D-110).',
+  ].join('\n');
+}
+
+/** The editor or administrator `--by` names: an active account holding one of the roles. */
+async function venueEditor(client, by) {
+  const { rows } = await client.query(
+    `SELECT a.id
+       FROM user_account a
+      WHERE lower(a.email) = lower($1) AND a.status = 'active'
+        AND EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = a.id AND r.role = ANY($2::text[]))`,
+    [by, VENUE_ROLES],
+  );
+  return rows[0]?.id ?? null;
+}
+
+/** A match's ground as the audit row holds it, the row locked for the change. */
+async function groundOf(client, fixtureId) {
+  const { rows } = await client.query(
+    `SELECT f.venue_id, v.name AS venue_name, f.is_neutral_venue, f.venue_source
+       FROM fixture f
+       LEFT JOIN venue v ON v.id = f.venue_id
+      WHERE f.id = $1
+        FOR UPDATE OF f`,
+    [fixtureId],
+  );
+  return rows[0] ?? null;
+}
+
+const sayGround = (g) =>
+  `${g.venue_name ?? 'no ground'}${g.is_neutral_venue ? ' (neutral)' : ''}, ${g.venue_source}'s`;
+
+/**
+ * One match's ground, set by an editor (T-1986, D-472): `venue_id`,
+ * `is_neutral_venue` and `venue_source = 'editor'`, which
+ * `IngestStore.saveFixture` never overwrites, with an `audit_log` row
+ * `fixture.venue` holding the ground before and after (rule 10), all in one
+ * transaction. The venue must already be held: none is invented.
+ */
+async function setVenue(client, options) {
+  await client.query('BEGIN');
+  try {
+    const actor = await venueEditor(client, options.by);
+    if (actor === null) {
+      await client.query('ROLLBACK');
+      console.error(
+        `${options.by} is not an active editor or administrator; the correction is recorded as theirs.`,
+      );
+      return 1;
+    }
+    const before = await groundOf(client, options.fixture);
+    if (before === null) {
+      await client.query('ROLLBACK');
+      console.error(`No match ${options.fixture} is held.`);
+      return 1;
+    }
+    const { rows: venues } = await client.query(`SELECT name FROM venue WHERE id = $1`, [
+      options.venue,
+    ]);
+    if (venues[0] === undefined) {
+      await client.query('ROLLBACK');
+      console.error(venueNotHeldNote(options.venue));
+      return 1;
+    }
+    await client.query(
+      `UPDATE fixture SET venue_id = $2, is_neutral_venue = $3, venue_source = 'editor'
+        WHERE id = $1`,
+      [options.fixture, options.venue, options.neutral],
+    );
+    const after = {
+      venue_id: options.venue,
+      venue_name: venues[0].name,
+      is_neutral_venue: options.neutral,
+      venue_source: 'editor',
+    };
+    await client.query(
+      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+       VALUES ($1, 'fixture.venue', 'fixture', $2, $3, $4, $5)`,
+      [actor, options.fixture, options.reason, JSON.stringify(before), JSON.stringify(after)],
+    );
+    await client.query('COMMIT');
+    console.log(`${options.fixture}: ${sayGround(before)} -> ${sayGround(after)}.`);
+    console.log('  The feed no longer moves this ground; --release-venue hands it back.');
+    return 0;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
+/**
+ * Hands a match's ground back to the feed (T-1986, D-472): `venue_source =
+ * 'provider'` and `is_neutral_venue = false`, the feed's own value (it sends
+ * no neutral flag, and a neutral mark left on a ground the feed then moves
+ * would be said of the wrong ground). The ground itself stays until an answer
+ * inside the fixtures window names one (D-471). Audited like the setting.
+ */
+async function releaseVenue(client, options) {
+  await client.query('BEGIN');
+  try {
+    const actor = await venueEditor(client, options.by);
+    if (actor === null) {
+      await client.query('ROLLBACK');
+      console.error(
+        `${options.by} is not an active editor or administrator; the release is recorded as theirs.`,
+      );
+      return 1;
+    }
+    const before = await groundOf(client, options.fixture);
+    if (before === null) {
+      await client.query('ROLLBACK');
+      console.error(`No match ${options.fixture} is held.`);
+      return 1;
+    }
+    if (before.venue_source !== 'editor') {
+      await client.query('ROLLBACK');
+      console.log(`${options.fixture}: the ground is already the feed's; nothing to release.`);
+      return 0;
+    }
+    await client.query(
+      `UPDATE fixture SET venue_source = 'provider', is_neutral_venue = false WHERE id = $1`,
+      [options.fixture],
+    );
+    const after = { ...before, is_neutral_venue: false, venue_source: 'provider' };
+    await client.query(
+      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+       VALUES ($1, 'fixture.venue', 'fixture', $2, $3, $4, $5)`,
+      [actor, options.fixture, options.reason, JSON.stringify(before), JSON.stringify(after)],
+    );
+    await client.query('COMMIT');
+    console.log(`${options.fixture}: ${sayGround(before)} -> ${sayGround(after)}.`);
+    console.log('  The next answer inside the fixtures window that names a ground decides it.');
+    return 0;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
 /**
  * A language's own place for a competition (T-1391, D-207): a row in
  * `competition_display_order`, or none when `--order 0` clears it. A reader
@@ -1651,6 +1862,10 @@ async function main() {
         return await setOrder(client, parsed);
       case 'set-colour':
         return await setColour(client, parsed);
+      case 'set-venue':
+        return await setVenue(client, parsed);
+      case 'release-venue':
+        return await releaseVenue(client, parsed);
       case 'alias-training':
         return await aliasTraining(client, parsed);
       case 'ignore':
