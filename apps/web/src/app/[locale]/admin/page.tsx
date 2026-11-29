@@ -174,6 +174,9 @@ export default async function AdminPage({
         <Link href={`/${locale}/admin/homepage`} className="underline">
           Homepage features
         </Link>
+        <Link href={`/${locale}/admin/match-notes`} className="underline">
+          Match notes
+        </Link>
         <Link href={`/${locale}/admin/data-quality`} className="underline">
           Data quality
         </Link>

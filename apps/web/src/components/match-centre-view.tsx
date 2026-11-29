@@ -108,6 +108,12 @@ export interface MatchHero {
    * beside the winner, drawn by the server (`shootoutHero`).
    */
   penalties?: { line: React.ReactNode; home?: React.ReactNode; away?: React.ReactNode };
+  /**
+   * An editor's sourced notes on the match (T-1987, D-473): play stopped, the
+   * ground moved, no spectators, drawn by the server (`matchNotesHero`) under
+   * the band's state lines. Undefined when the match has none.
+   */
+  note?: React.ReactNode;
 }
 
 type Key = keyof MatchWords['m'];
@@ -848,6 +854,7 @@ function Hero({
         )}
         {awaiting && hero.awaiting}
         {disputed?.note}
+        {hero.note}
 
         {hero.highlights}
       </div>

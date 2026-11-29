@@ -89,6 +89,7 @@ import type {
   BreakingNewsResponse,
   FeaturedMatchesResponse,
   HomepageFeatureListResponse,
+  FixtureNoteListResponse,
   MatchPanelPage,
   NewsCoverageReport,
   CandidateRecordsResponse,
@@ -783,6 +784,16 @@ export function fetchHomepageFeatures(
 ): Promise<ApiResult<HomepageFeatureListResponse>> {
   return apiRequest<HomepageFeatureListResponse>(
     '/admin/homepage-features',
+    cookie === undefined ? {} : { cookie },
+  );
+}
+
+/** `GET /admin/fixture-notes` (T-1987, D-473): every editor's note on a match, newest first. Editors and administrators. */
+export function fetchFixtureNotes(
+  cookie: string | undefined,
+): Promise<ApiResult<FixtureNoteListResponse>> {
+  return apiRequest<FixtureNoteListResponse>(
+    '/admin/fixture-notes?limit=200',
     cookie === undefined ? {} : { cookie },
   );
 }

@@ -192,6 +192,53 @@ test.describe('the match band at 375px, what stays as it was (T-1947)', () => {
   }
 });
 
+/**
+ * An editor's sourced notes under the score (T-1987, D-473): the stop and the
+ * moved ground of Beşiktaş v Hapoel Be'er Sheva, in the reader's language.
+ * On a phone they wrap inside the band, read in the page's direction, and
+ * leave the sides their room; the source stays a link a thumb can reach.
+ */
+for (const width of [375, 320]) {
+  test.describe(`an editor's note in the match band on a ${width}px phone (T-1987)`, () => {
+    test.use({ viewport: { width, height: 812 } });
+
+    for (const locale of ['fa', 'en'] as const) {
+      test(`${locale}: the notes stay inside the band and the page does not scroll sideways`, async ({
+        page,
+      }) => {
+        await draw(page, 'noted', locale);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        const notes = page.getByTestId('match-header').getByTestId('match-note');
+        await expect(notes).toHaveCount(2);
+        await expect(notes.first()).toBeVisible();
+        const fits = await page.evaluate(() => {
+          const band = document.querySelector('[data-testid="match-header"]')!;
+          const edge = band.getBoundingClientRect();
+          return [...band.querySelectorAll('[data-testid="match-note"]')].map((note) => {
+            const box = note.getBoundingClientRect();
+            return {
+              inside: box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5,
+              direction: getComputedStyle(note).direction,
+              clipped: note.scrollWidth > note.clientWidth + 1,
+            };
+          });
+        });
+        for (const fit of fits) {
+          expect(fit.inside).toBe(true);
+          expect(fit.clipped).toBe(false);
+          expect(fit.direction).toBe(locale === 'fa' ? 'rtl' : 'ltr');
+        }
+        const source = notes.first().getByTestId('match-note-source');
+        await expect(source).toHaveAttribute('href', /^https:\/\//);
+        expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+        // The notes take the band's width, not the sides' (T-1947's floor at 375px).
+        if (width === 375)
+          for (const w of await columns(page)) expect(w).toBeGreaterThanOrEqual(100);
+      });
+    }
+  });
+}
+
 test.describe('the line under the score on a desktop (T-1947)', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
