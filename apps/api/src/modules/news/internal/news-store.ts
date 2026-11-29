@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 
 export type NewsRights = 'headline' | 'summary' | 'full_text';
@@ -42,6 +42,51 @@ export interface PersonCandidate {
   name: string;
   key: string;
 }
+
+/** What an article may be linked to (the `article_entity_type_check` of the schema). */
+export const LINK_TYPES = ['team', 'competition', 'fixture', 'person'] as const;
+export type LinkType = (typeof LINK_TYPES)[number];
+
+/** One link of an article to our football: by id on both sides, never by name (rule 1). */
+export interface EntityLink {
+  article_id: string;
+  entity_type: LinkType;
+  entity_id: string;
+}
+
+/**
+ * What today's rule would change on one stored article (T-1988, D-474),
+ * measured by running the linker and undoing it.
+ */
+export interface LinkProbe {
+  /** The article's links as stored. */
+  before: EntityLink[];
+  /** Links the rule makes that the article lacks. */
+  added: EntityLink[];
+  /** Stored links the rule would not make now; the re-link job keeps them. */
+  dropped: EntityLink[];
+}
+
+/** An article's newest headline and its time (first publication, else first fetch). */
+export interface ArticleHead {
+  id: string;
+  at: string;
+  headline: string;
+}
+
+/** How long a re-link probe waits for a lock the news job holds on the same article. */
+export const PROBE_LOCK_TIMEOUT = '5s';
+
+export const linkKey = (l: EntityLink): string => `${l.article_id}/${l.entity_type}/${l.entity_id}`;
+
+const minus = (a: EntityLink[], b: EntityLink[]): EntityLink[] => {
+  const known = new Set(b.map(linkKey));
+  return a.filter((l) => !known.has(linkKey(l)));
+};
+
+const LINKS_OF = `SELECT article_id, entity_type, entity_id FROM article_entity
+                   WHERE article_id = ANY($1::uuid[])
+                   ORDER BY article_id, entity_type, entity_id`;
 
 export interface DuplicateRule {
   /** How far apart in time two reports of one event may be. */
@@ -422,10 +467,16 @@ export class PostgresNewsStore {
    * transfer story naming both clubs keeps its team links, not the match.
    * Then, when `rule.persons` is on, the
    * persons of `PERSON_CANDIDATES`. Returns how many links the article has
-   * afterwards.
+   * afterwards. `db` is the pool for the news job, or the re-link job's own
+   * connection inside a transaction it always rolls back (`probeLinks`,
+   * T-1988), so both run these very statements.
    */
-  async linkEntities(articleId: string, rule: LinkRule): Promise<number> {
-    await this.pool.query(
+  async linkEntities(
+    articleId: string,
+    rule: LinkRule,
+    db: Pick<Pool, 'query'> = this.pool,
+  ): Promise<number> {
+    await db.query(
       `WITH named AS (SELECT * FROM news_named_entities($1::uuid, $2::int, false)),
        gone AS (
          DELETE FROM article_entity e
@@ -438,7 +489,7 @@ export class PostgresNewsStore {
        ON CONFLICT DO NOTHING`,
       [articleId, rule.minimumKeyLength],
     );
-    await this.pool.query(
+    await db.query(
       `WITH moment AS (
          SELECT COALESCE(
                   (SELECT min(published_at) FROM article_version WHERE article_id = a.id),
@@ -472,7 +523,7 @@ export class PostgresNewsStore {
       [articleId, rule.fixtureWindow],
     );
     if (rule.persons) {
-      await this.pool.query(
+      await db.query(
         `${PERSON_CANDIDATES}
          INSERT INTO article_entity (article_id, entity_type, entity_id)
          SELECT DISTINCT $1::uuid, 'person', person_id FROM hit
@@ -480,7 +531,7 @@ export class PostgresNewsStore {
         [articleId, rule.minimumKeyLength],
       );
     }
-    const { rows } = await this.pool.query<{ n: string }>(
+    const { rows } = await db.query<{ n: string }>(
       `SELECT count(*)::text AS n FROM article_entity WHERE article_id = $1`,
       [articleId],
     );
@@ -664,6 +715,165 @@ export class PostgresNewsStore {
   /** Sets the story's original: the earliest published report, then the earliest fetched. */
   async promoteOriginal(storyId: string): Promise<void> {
     await this.pool.query(PROMOTE, [storyId]);
+  }
+
+  /**
+   * The stored articles whose time -- first publication, else first fetch,
+   * as the lists and the Following feed order them -- is in `[since, until)`,
+   * by id: the re-link job's input (T-1988, D-474), keyed by UUID, never by
+   * headline (rule 1). Read-only.
+   */
+  async articlesBetween(since: string, until: string): Promise<string[]> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT a.id
+         FROM article a
+        WHERE ${FIRST_AT('a')} >= $1::timestamptz AND ${FIRST_AT('a')} < $2::timestamptz
+        ORDER BY a.id`,
+      [since, until],
+    );
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * What today's rule would change on one article, written nowhere (T-1988,
+   * D-474): `linkEntities` itself -- the statements the news job runs, with
+   * the rule it runs them with -- inside a transaction on a connection of its
+   * own that is always rolled back, comparing the article's links before and
+   * after. Nothing is committed, so no reader and no notification ever sees
+   * the trial; there is no second copy of the rule to drift from the first.
+   * It waits at most `PROBE_LOCK_TIMEOUT` behind the news job writing the
+   * same article, and holds that article's links only while it runs.
+   */
+  async probeLinks(articleId: string, rule: LinkRule): Promise<LinkProbe> {
+    const client: PoolClient = await this.pool.connect();
+    let broken = false;
+    try {
+      await client.query('BEGIN');
+      try {
+        await client.query(`SET LOCAL lock_timeout = '${PROBE_LOCK_TIMEOUT}'`);
+        const before = (await client.query<EntityLink>(LINKS_OF, [[articleId]])).rows;
+        await this.linkEntities(articleId, rule, client);
+        const after = (await client.query<EntityLink>(LINKS_OF, [[articleId]])).rows;
+        return { before, added: minus(after, before), dropped: minus(before, after) };
+      } finally {
+        await client.query('ROLLBACK').catch((error: unknown) => {
+          broken = true;
+          throw error;
+        });
+      }
+    } finally {
+      client.release(broken);
+    }
+  }
+
+  /** Each article's newest headline and its time, for a person to read the plan. Read-only. */
+  async articleHeads(ids: string[]): Promise<ArticleHead[]> {
+    const { rows } = await this.pool.query<{ id: string; at: Date; headline: string }>(
+      `SELECT a.id, ${FIRST_AT('a')} AS at, v.headline
+         FROM article a
+         JOIN LATERAL (
+           SELECT headline FROM article_version
+            WHERE article_id = a.id ORDER BY created_at DESC, version_number DESC LIMIT 1
+         ) v ON TRUE
+        WHERE a.id = ANY($1::uuid[])`,
+      [ids],
+    );
+    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), headline: r.headline }));
+  }
+
+  /**
+   * The name each linked entity is shown by -- a team's, a competition's, a
+   * person's, a match's sides and day -- keyed `type/id`, for a person to
+   * read; the link itself is the id (rule 1). Read-only.
+   */
+  async entityLabels(
+    links: Pick<EntityLink, 'entity_type' | 'entity_id'>[],
+  ): Promise<Map<string, string>> {
+    const { rows } = await this.pool.query<{
+      entity_type: string;
+      entity_id: string;
+      label: string | null;
+    }>(
+      `SELECT DISTINCT l.entity_type, l.entity_id,
+              CASE l.entity_type
+                WHEN 'team' THEN (SELECT name FROM team WHERE id = l.entity_id)
+                WHEN 'competition' THEN (SELECT name FROM competition WHERE id = l.entity_id)
+                WHEN 'person' THEN (SELECT full_name FROM person WHERE id = l.entity_id)
+                WHEN 'fixture' THEN (
+                  SELECT string_agg(t.name, ' v ' ORDER BY p.side DESC) || ', ' ||
+                         to_char(min(f.kickoff_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD')
+                    FROM fixture f
+                    JOIN fixture_participant p ON p.fixture_id = f.id
+                    JOIN team t ON t.id = p.team_id
+                   WHERE f.id = l.entity_id)
+              END AS label
+         FROM unnest($1::text[], $2::uuid[]) AS l(entity_type, entity_id)`,
+      [links.map((l) => l.entity_type), links.map((l) => l.entity_id)],
+    );
+    return new Map(rows.map((r) => [`${r.entity_type}/${r.entity_id}`, r.label ?? '']));
+  }
+
+  /**
+   * Adds links and records the run, in one transaction (T-1988, D-474, rule
+   * 10): one `audit_log` row `news.relink` with the actor, the reason, the
+   * counts of links on the articles before and after, and every link this
+   * run added, by id, so each is traceable to the run. Links are only added
+   * (`ON CONFLICT DO NOTHING`; one already there is not counted): nothing is
+   * removed, and no article, version or story is touched, so every
+   * publication time and story stays as it was. Returns the links added.
+   */
+  async addLinksAudited(
+    actorId: string,
+    reason: string,
+    links: EntityLink[],
+    details: Record<string, unknown>,
+  ): Promise<{ added: EntityLink[]; auditId: string }> {
+    const articles = [...new Set(links.map((l) => l.article_id))].sort();
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const before = await client.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM article_entity WHERE article_id = ANY($1::uuid[])`,
+        [articles],
+      );
+      const { rows } = await client.query<EntityLink>(
+        `INSERT INTO article_entity (article_id, entity_type, entity_id)
+         SELECT * FROM unnest($1::uuid[], $2::text[], $3::uuid[])
+         ON CONFLICT DO NOTHING
+         RETURNING article_id, entity_type, entity_id`,
+        [
+          links.map((l) => l.article_id),
+          links.map((l) => l.entity_type),
+          links.map((l) => l.entity_id),
+        ],
+      );
+      const added = [...rows].sort((a, b) => linkKey(a).localeCompare(linkKey(b)));
+      const linksBefore = Number(before.rows[0]!.n);
+      const audit = await client.query<{ id: string }>(
+        `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+         VALUES ($1, 'news.relink', 'news', 'article_entity', $2, $3::jsonb, $4::jsonb)
+         RETURNING id`,
+        [
+          actorId,
+          reason,
+          JSON.stringify({ articles: articles.length, links: linksBefore }),
+          JSON.stringify({
+            ...details,
+            articles: articles.length,
+            links: linksBefore + added.length,
+            added: added.length,
+            added_links: added.map((l) => [l.article_id, l.entity_type, l.entity_id]),
+          }),
+        ],
+      );
+      await client.query('COMMIT');
+      return { added, auditId: audit.rows[0]!.id };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }
 
