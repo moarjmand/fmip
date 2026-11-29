@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { OTHER_CODE_RULES, otherCodeOf, otherSportEventOf } from './other-code';
+import {
+  OTHER_CODE_RULES,
+  otherCodeOf,
+  otherSportEventOf,
+  unfiledSearchOtherCodeOf,
+} from './other-code';
 
 /**
  * Items about another code of football (T-1400, D-215). Every title and
@@ -382,8 +387,12 @@ describe('otherCodeOf, the general feeds’ other sports (T-1841)', () => {
 /**
  * T-1982 (D-470): the other sports production's English news still listed,
  * GNews items of the 30 days to 2026-11-28 filed to nothing of ours, and the
- * football that shares their leagues' names. Descriptions abridged with
- * "..."; the cases written for the spec say so.
+ * football that shares their leagues' and teams' names. Descriptions
+ * abridged with "..."; the cases written for the spec say so. Two paths: the
+ * markers no football story uses count before the GNews job writes
+ * (`otherCodeOf`, where a wrong call is final); the ones a football story
+ * can also carry count only on read, for a search's item filed to none of
+ * ours (`unfiledSearchOtherCodeOf`).
  */
 describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T-1982)', () => {
   it.each([
@@ -403,16 +412,7 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
       'Canadian cricketer Yuvraj Samra scored the maiden hundred of Nepal Premier League 2026 season. ... Samra scored 102 off 48 balls.',
       'other_sport',
     ],
-    // The initials football shares, beside cricket's own words.
-    [
-      'Irfan Pathan breaks silence on Mohammad Amir joining his APL team',
-      'Former Pakistan fast bowler Mohammad Amir joins the Afghanistan Premier League (APL) team Kandahar Warriors, ...',
-      'other_sport',
-    ],
     // Written for the spec: the other leagues of the same kind.
-    ['Tamim’s innings lifts Fortune Barishal into the BPL final', null, 'other_sport'],
-    ['Shaheen leads Lahore’s bowlers to a PSL win over Karachi', null, 'other_sport'],
-    ['Trinbago chase down 180 in 19.2 overs to reach the CPL final', null, 'other_sport'],
     ['Jaffna Kings sign two overseas players for the Lanka Premier League', null, 'other_sport'],
     ['Pakistan Super League adds two franchises for next season', null, 'other_sport'],
     ['Caribbean Premier League final moves to Guyana', null, 'other_sport'],
@@ -429,7 +429,6 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
     ],
     // Written for the spec.
     ['RFL confirms the dates of next season’s Magic Weekend', null, 'rugby_league'],
-    ['Brisbane Broncos re-sign their halfback for three more NRL seasons', null, 'rugby_league'],
     ['Knights win a second NRLW premiership', null, 'rugby_league'],
     ['A new era for Super League rugby in the capital', null, 'rugby_league'],
     // American and Canadian football.
@@ -444,20 +443,28 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
       'american_football',
     ],
     [
-      'Florida State taking $50 million buyout to fire head coach Mike Norvell after disaster 3-5 start to season',
-      'FLORIDA STATE UNIVERSITY has fired head football coach Mike Norvell following a disappointing start to the season. ...',
-      'american_football',
-    ],
-    [
       'College footbal star rushed to the hospital after bizarre referee collision caused horror injury',
       'EAST Carolina football star David Coleman fell victim to an unfortunate collision that might have ended his season. ...',
       'american_football',
     ],
+  ])('before writing: %s -> %s', (headline, summary, code) => {
+    expect(otherCodeOf(headline, summary)).toBe(code);
+    expect(unfiledSearchOtherCodeOf(headline, summary)).toBe(code);
+  });
+
+  it.each([
+    // The initials and names football shares, beside cricket's own words.
     [
-      'USC stripped of unique advantage for Rose Bowl rivalry clash against UCLA after campus vandalism',
-      'Actions have consequences and for the USC Trojans football team, through no fault of their own, ...',
-      'american_football',
+      'Irfan Pathan breaks silence on Mohammad Amir joining his APL team',
+      'Former Pakistan fast bowler Mohammad Amir joins the Afghanistan Premier League (APL) team Kandahar Warriors, ...',
+      'other_sport',
     ],
+    // Written for the spec.
+    ['Tamim’s 86-run innings lifts Fortune Barishal into the BPL final', null, 'other_sport'],
+    ['Shaheen leads Lahore’s bowlers to a PSL win over Karachi', null, 'other_sport'],
+    ['Trinbago chase down 180 in 19.2 overs to reach the CPL final', null, 'other_sport'],
+    ['Brisbane Broncos sign a Kiwi rugby star for three seasons', null, 'rugby_league'],
+    // The NFL's teams and a college's nickname, as production stored them.
     [
       'Chaos during Monday Night Football as Bengals-Commanders goes DARK after sudden power outage',
       'MONDAY Night Football has come to a screeching halt. ...',
@@ -478,8 +485,28 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
       "JACK Campbell's injury is forcing some Detroit Lions players to rethink the risks of football. ...",
       'american_football',
     ],
-  ])('%s -> %s', (headline, summary, code) => {
-    expect(otherCodeOf(headline, summary)).toBe(code);
+    [
+      'USC stripped of unique advantage for Rose Bowl rivalry clash against UCLA after campus vandalism',
+      'Actions have consequences and for the USC Trojans football team, through no fault of their own, ...',
+      'american_football',
+    ],
+    [
+      'Florida State taking $50 million buyout to fire head coach Mike Norvell after disaster 3-5 start to season',
+      'FLORIDA STATE UNIVERSITY has fired head football coach Mike Norvell following a disappointing start to the season. ...',
+      'american_football',
+    ],
+    // The price, accepted because it is undone by changing the rule (written
+    // for the spec): a stadium's NFL tenant, and a national team's "head
+    // football coach", in an unfiled search item.
+    [
+      'Dallas to host a World Cup semi-final',
+      'AT&T Stadium, home of the Dallas Cowboys, will stage ...',
+      'american_football',
+    ],
+    ['Ghana appoint new head football coach for the Black Stars', null, 'american_football'],
+  ])('on read only, for an unfiled search item: %s -> %s', (headline, summary, code) => {
+    expect(otherCodeOf(headline, summary)).toBeNull();
+    expect(unfiledSearchOtherCodeOf(headline, summary)).toBe(code);
   });
 
   it.each([
@@ -508,23 +535,48 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
       'Man United head coach Michael Carrick addresses fresh speculation surrounding his future ahead of fascinating Roma showdown',
       null,
     ],
-    // Written for the spec: the football leagues that share cricket's
-    // initials and names, with football's words that look like cricket's
-    // ("batter", a run), and rugby league's look-alikes.
+    // Written for the spec (review of #986): the owners of Leeds United and a
+    // partner in Rangers, who are not an NFL story.
+    [
+      'Leeds United chairman Paraag Marathe sets out Elland Road expansion plan',
+      'The 49ers Enterprises president said ...',
+    ],
+    ["Leeds United's owners 49ers Enterprises in talks over new investment", null],
+    ['Rangers board: 49ers Enterprises executive joins as director', null],
+    ['Farke backed by Leeds owners', 'The San Francisco 49ers-linked consortium ...'],
+    // The football leagues that share cricket's initials and names, with
+    // football's words that look like cricket's: "batter", a run, a coach's
+    // innings, an all-rounder, the betting "overs".
     ['Mamelodi Sundowns batter Orlando Pirates to go top of the PSL', null],
     ['Sundowns extend their unbeaten run to 12 PSL matches', null],
+    ['Mosimane begins second innings at Sundowns as PSL title race heats up', null],
+    ['Kaizer Chiefs sign PSL all-rounder from Cape Town City', null],
+    ['PSL predictions: why 2.5 overs is the bet in the Soweto derby', null],
     ['NPL Victoria: Melbourne Knights crowned champions after 3-1 win', null],
+    ['Former Socceroo begins his first innings as an NPL Victoria coach', null],
+    ['Guardiola’s final innings in the BPL', null],
     ['Bashundhara Kings clinch the Bangladesh Premier League title', null],
     ['BPL: Abahani beat Mohammedan in the Dhaka derby', null],
     ['Afghan Premier League final ends in penalties', null],
     ['ISL: Mohun Bagan beat East Bengal in the Kolkata derby', null],
     ['Chinese Super League: Shanghai Port retain the title', null],
+    // Rugby league's look-alikes: Scotland's Challenge Cup at Rugby Park,
+    // State of Origin's crowds, the Broncos beside a football Super League.
     ['Kilmarnock host Challenge Cup tie at Rugby Park', null],
     ['Matildas’ semi-final outdrew State of Origin on Australian television', null],
     ['AFC Wimbledon’s Plough Lane pitch recovers after London Broncos fixture', null],
+    [
+      'London City Lionesses to share ground with London Broncos',
+      "The Women's Super League side ...",
+    ],
+    [
+      'Brisbane Roar and Brisbane Broncos share Suncorp Stadium',
+      '... a Chinese Super League striker',
+    ],
     ['Millwall: the Lions roar back to beat Leeds at The Den', null],
     ['Crystal Palace Eagles soar into the Conference League last 16', null],
   ])('%s is association football', (headline, summary) => {
     expect(otherCodeOf(headline, summary)).toBeNull();
+    expect(unfiledSearchOtherCodeOf(headline, summary)).toBeNull();
   });
 });

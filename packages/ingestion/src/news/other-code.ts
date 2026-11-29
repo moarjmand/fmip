@@ -43,7 +43,13 @@
  * still showed. A league whose initials or name are also association
  * football's (South Africa's PSL, Australia's NPL, the Canadian Premier
  * League's CPL, Bangladesh's football BPL) counts only with cricket's own
- * words beside it (`alongside`).
+ * words beside it (`alongside`). And two kinds of marker: the ones no football
+ * story uses count everywhere, the GNews job's write included, where a wrong
+ * call is final (the item is never stored); the ones a football story can
+ * also carry (an NFL team in a stadium's line, the shared initials) are
+ * `unfiledOnly`: `otherCodeOf` leaves them out, and only the lists read them
+ * (`unfiledSearchOtherCodeOf`), for a search's item filed to none of ours,
+ * where a wrong call is undone by changing the rule.
  */
 export type OtherCode =
   | 'american_football'
@@ -71,6 +77,13 @@ export interface OtherCodeRule {
    * such as the "PSL" of South Africa's Premier Soccer League.
    */
   alongside?: string;
+  /**
+   * Whether the marker counts only on read, for an item a search brought and
+   * filed to none of ours (T-1982, D-470): a marker a football story can also
+   * carry. `otherCodeOf`, which the GNews job asks before writing, leaves it
+   * out; `unfiledSearchOtherCodeOf` reads it.
+   */
+  unfiledOnly?: boolean;
 }
 
 const START = '(^|[^A-Za-z0-9])';
@@ -85,21 +98,24 @@ const words = (alternatives: string): string => `${START}(${alternatives})${END}
  * League", Afghanistan's the "Afghan Premier League" (APL). Nouns and scores a
  * football story does not use; not "batter" (Bournemouth batter Milan),
  * "runs" alone (a run of wins, runs in behind), "sixes" (at sixes and
- * sevens), "batting" (without batting an eyelid) or "bowled over".
+ * sevens), "batting" (without batting an eyelid) or "bowled over"; an innings
+ * only with its runs (a coach's "second innings" at a club is football's), an
+ * over only as cricket counts them, "in 19.2 overs" (the betting "2.5 overs"
+ * is goals), and not "all-rounder" (said of footballers too; review of #986).
  */
 const CRICKET_WORDS = words(
   [
     'cricketers?',
-    'innings',
+    '[0-9]+-run innings',
+    'innings of [0-9]+',
     'bowlers?',
     'batsm[ae]n',
-    'all-rounders?',
     'spinners?',
     'pacers?',
     '[0-9]+ runs',
     'run[- ]chases?',
     'off [0-9]+ balls',
-    '[0-9]+(\\.[0-9])? overs',
+    'in [0-9]+(\\.[1-5])? overs',
   ].join('|'),
 );
 
@@ -207,8 +223,6 @@ const US_COLLEGE_NICKNAMES = [
   'Wolverines',
   'Utes',
   'Vols',
-  // T-1982: "the USC Trojans football team".
-  'Trojans',
 ].join('|');
 
 export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
@@ -278,23 +292,34 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
   // T-1982 (D-470): the American and Canadian football the lists still showed
   // in the 30 days to 2026-11-28 -- "Vanier Cup preview: Can young Western
   // Mustangs topple mighty Montreal Carabins?" (Canada's university final),
-  // "the Pro Football Hall of Fame Class", "has fired head football coach
-  // Mike Norvell".
+  // "the Pro Football Hall of Fame Class".
   {
     code: 'american_football',
-    pattern: words('vanier cup|pro football hall of fame|head football coach(es)?'),
+    pattern: words('vanier cup|pro football hall of fame'),
     caseSensitive: false,
   },
-  // And the NFL's teams named in them, as written: "the San Francisco 49ers
-  // and Dallas Cowboys", "Bengals-Commanders goes DARK", "some Detroit Lions
-  // players". A nickname alone only where no football club carries it; the
-  // others with their city, since the Lions are also Millwall, the Eagles
-  // Crystal Palace, the Saints Southampton and the Jets Newcastle's A-League
-  // club.
+  // On read only, for a search's item filed to none of ours (`unfiledOnly`):
+  // the forms a football story can also carry. The NFL's teams the items named
+  // ("the San Francisco 49ers and Dallas Cowboys", "Bengals-Commanders goes
+  // DARK", "some Detroit Lions players") -- an MLS or World Cup story names
+  // "AT&T Stadium, home of the Dallas Cowboys", and the Lions are also
+  // Millwall, the Eagles Crystal Palace, the Saints Southampton, the Jets
+  // Newcastle's A-League club, so a shared nickname counts only with its city;
+  // "has fired head football coach Mike Norvell" (a national team's "head
+  // football coach" in some English); a college's nickname, "the USC Trojans
+  // football team" (also malware's plural). Not "49ers" at all: 49ers
+  // Enterprises owns Leeds United and is a partner in Rangers (review of #986).
   {
     code: 'american_football',
-    pattern: words('49ers|Bengals|Dallas Cowboys|Detroit Lions'),
+    pattern: words('Bengals|Dallas Cowboys|Detroit Lions|Trojans'),
     caseSensitive: true,
+    unfiledOnly: true,
+  },
+  {
+    code: 'american_football',
+    pattern: words('head football coach(es)?'),
+    caseSensitive: false,
+    unfiledOnly: true,
   },
   // "Nemo Rangers v Carrigaline ... Cork Senior Football Championship semi".
   { code: 'gaelic_games', pattern: words('GAA|LGFA'), caseSensitive: true },
@@ -337,14 +362,16 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     ),
     caseSensitive: false,
   },
-  // Its Broncos only beside Super League or the NRL: London Broncos have
-  // shared a football club's ground, and Brisbane Broncos' has been the
-  // A-League's too.
+  // Its Broncos only beside "rugby" or the NRL or RFL, and on read only for an
+  // unfiled search item: London Broncos have shared a football club's ground,
+  // Brisbane Broncos' has been the A-League's too, and "Super League" beside
+  // them can be the Women's or the Chinese (review of #986).
   {
     code: 'rugby_league',
     pattern: words('(london|brisbane) broncos'),
     caseSensitive: false,
-    alongside: words('super league|nrl'),
+    alongside: words('rugby|nrl|rfl'),
+    unfiledOnly: true,
   },
   // T-1619 (D-290): rugby union, which a publisher's football feed carried
   // ("Ireland prop Furlong cited ... in Leinster's United Rugby Championship
@@ -425,22 +452,24 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     ),
     caseSensitive: false,
   },
-  // The ones football shares, only beside cricket's own words: "Former
-  // Pakistan fast bowler Mohammad Amir joins the Afghanistan Premier League
-  // (APL) team Kandahar Warriors". Alone, the Canadian Premier League's CPL
-  // final, the PSL of Mamelodi Sundowns and the NPL of Australia's state
-  // leagues stay.
+  // The ones football shares, only beside cricket's own words and on read
+  // only, for an unfiled search item: "Former Pakistan fast bowler Mohammad
+  // Amir joins the Afghanistan Premier League (APL) team Kandahar Warriors".
+  // Alone, the Canadian Premier League's CPL final, the PSL of Mamelodi
+  // Sundowns and the NPL of Australia's state leagues stay.
   {
     code: 'other_sport',
     pattern: words('NPL|APL|LPL|BPL|PSL|CPL'),
     caseSensitive: true,
     alongside: CRICKET_WORDS,
+    unfiledOnly: true,
   },
   {
     code: 'other_sport',
     pattern: words('bangladesh premier league|afghanistan premier league|afghan premier league'),
     caseSensitive: false,
     alongside: CRICKET_WORDS,
+    unfiledOnly: true,
   },
   {
     code: 'other_sport',
@@ -643,19 +672,15 @@ const COMPILED = OTHER_CODE_RULES.map((rule) => ({
   despiteSoccer: rule.despiteSoccer === true,
   re: new RegExp(rule.pattern, rule.caseSensitive ? '' : 'i'),
   alongside: rule.alongside === undefined ? null : new RegExp(rule.alongside, 'i'),
+  unfiledOnly: rule.unfiledOnly === true,
 }));
 
-/**
- * The other sport an item's own title and description name, or `null` when
- * they name none or say "soccer" (association football) -- except school and
- * college sport, which counts either way (T-1669, D-321). A rule with a
- * second pattern counts only where the text carries both (T-1982, D-470).
- */
-export function otherCodeOf(headline: string, summary: string | null): OtherCode | null {
+function codeOf(headline: string, summary: string | null, unfiled: boolean): OtherCode | null {
   const text = `${headline}\n${summary ?? ''}`;
   const soccer = SOCCER.test(text);
   for (const rule of COMPILED) {
     if (
+      (unfiled || !rule.unfiledOnly) &&
       (rule.despiteSoccer || !soccer) &&
       rule.re.test(text) &&
       (rule.alongside === null || rule.alongside.test(text))
@@ -664,6 +689,31 @@ export function otherCodeOf(headline: string, summary: string | null): OtherCode
     }
   }
   return null;
+}
+
+/**
+ * The other sport an item's own title and description name, or `null` when
+ * they name none or say "soccer" (association football) -- except school and
+ * college sport, which counts either way (T-1669, D-321). A rule with a
+ * second pattern counts only where the text carries both (T-1982, D-470).
+ * The GNews job asks this before it writes an item, filed or not, so it reads
+ * only the markers no football story uses, never the `unfiledOnly` ones.
+ */
+export function otherCodeOf(headline: string, summary: string | null): OtherCode | null {
+  return codeOf(headline, summary, false);
+}
+
+/**
+ * The same judgement with the `unfiledOnly` markers too (T-1982, D-470), for
+ * a stored item a search brought and filed to none of ours, read by the
+ * lists (`notFootballOf`): there a wrong call hides an item until the rule
+ * changes, never loses it.
+ */
+export function unfiledSearchOtherCodeOf(
+  headline: string,
+  summary: string | null,
+): OtherCode | null {
+  return codeOf(headline, summary, true);
 }
 
 /**
