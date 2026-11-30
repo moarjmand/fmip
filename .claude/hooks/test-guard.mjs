@@ -149,6 +149,29 @@ expect('pass', 'team-guard.mjs', { agent_type: 'qa-engineer', tool_name: 'Read',
   const cls = `[${'b'.repeat(4000)}a]`.repeat(60);
   expect('block', 'team-guard.mjs', bash(`f=${'a'.repeat(512)}; rm -f "\${f##*${cls}b}"; rm -f docs/a.md`), 'a 235 KB bracket-class pattern through ${f##...} is refused within 3 s', {}, 3000);
   expect('block', 'team-guard.mjs', bash(`f=${'a'.repeat(512)}; echo x > "\${f//*${cls}b/y}"; rm -f docs/a.md`), 'a 235 KB bracket-class pattern through ${f//...} is refused within 3 s', {}, 3000);
+  // review rev-2026-11-30-01 (T-1984): inline programs built to be slow to read (main answered in
+  // 0.3 s, the first T-1984 head not in 180 s); the shell's own refusal never waits on the program.
+  const fsw = `require('fs').writeFileSync('${sp}/o', '')`;
+  for (const [label, command] of [
+    ['node x=x=... (98 KB) before rm -rf docs', `node -e "${'x='.repeat(50000)}1"; rm -rf docs`],
+    ['python p=p=... (98 KB) before rm -rf docs', `python -c "${'p='.repeat(50000)}1"; rm -rf docs`],
+    ['perl $a=$a=... (73 KB) before rm -rf docs', `perl -e '${'$a='.repeat(25000)}1'; rm -rf docs`],
+    ['ruby a=a=... (98 KB) before rm -rf docs', `ruby -e "${'a='.repeat(50000)}1"; rm -rf docs`],
+    ['php [[[... (49 KB) before rm -rf docs', `php -r '${'['.repeat(50000)}'; rm -rf docs`],
+  ]) {
+    expect('block', 'team-guard.mjs', bash(command), `${label} is refused within 3 s`, {}, 3000);
+  }
+  for (const [label, command] of [
+    ['node x=x=... (62 KB) and a write, read to the end', `node -e "${'x='.repeat(31000)}1;${fsw}"`],
+    ['node const{...} x 5800 and a write', `node -e "${'const{a}=b;'.repeat(5800)}${fsw}"`],
+    ['node try{}catch(e){} x 4300 and a write', `node -e "${'try{}catch(e){}'.repeat(4300)}${fsw}"`],
+    ['php [[[... (60 KB) and an unlink', `php -r '${'['.repeat(60000)}; unlink("${sp}/o");'`],
+    ['node 30000 open brackets around a write', `node -e "${'('.repeat(30000)}${fsw}${')'.repeat(30000)}"`],
+  ]) {
+    expect('pass', 'team-guard.mjs', bash(command), `${label} into the scratchpad is read and allowed within 3 s`, {}, 3000);
+  }
+  expect('block', 'team-guard.mjs', bash(`node -e "${'x='.repeat(40000)};require('fs').rmSync('docs')"`), 'an inline program over 64 KB with a file call in it is refused', {}, 3000);
+  expect('pass', 'team-guard.mjs', bash(`node -e "${'x='.repeat(40000)}1"`), 'an inline program over 64 KB with no file or command call is allowed', {}, 3000);
 }
 
 // A link on the way: a Write is judged where it lands.
