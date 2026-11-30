@@ -1083,30 +1083,39 @@ export function scorerFit(unit: string): string {
 }
 
 /**
- * How many letters of a side's name fit its cell in the band on a phone
- * (T-1989), measured at 375 in Archivo's 16px extra-bold: beside a score the
- * cell is 118px, about ten letters; beside the kick-off clock, the band's
- * widest figure, 96px, where "Manchester" (96px as drawn) broke inside the
+ * How many letters of a Latin name fit its side's cell in the band on a
+ * phone (T-1989), measured at 375 in Archivo's 16px extra-bold. Beside a
+ * score the cell is 100 to 119px (118.8 in English and 111.8 in Persian after
+ * an ordinary result, 100 with a shoot-out's line stacked under the score,
+ * T-1947): about ten letters. Beside the kick-off clock, the band's widest
+ * figure, it is 96px, where "Manchester" (96px as drawn) broke inside the
  * word in the 2026-11-30 screenshots: nine and a half.
  */
 export const SIDE_FITS = { score: 10, clock: 9.5 } as const;
 
+const LATIN_LETTER = /\p{Script=Latin}/u;
+const ARABIC_LETTER = /\p{Script=Arabic}/u;
+/** A format character (a ZWNJ, a direction mark) is not a letter. */
+const FORMAT_CHARACTER = /\p{Cf}/gu;
+
 /**
  * A side's name in the band (T-1796, D-395; T-1989): it wraps between words
- * only, and on a phone a word longer than its cell holds is set narrower --
- * 87.5%, then 75% -- and, longer still, smaller as well: 14px, then 12px
- * (87.5% and 75% of the 16px name again). So "Manchester" beside the clock
- * is 87.5% wide, "Wolverhampton" 75% at 14px, "Mönchengladbach" 75% at 12px.
- * Vazirmatn has no width axis, but a Persian word is narrower than its
- * letters say ("ولورهمپتون" is 75px at 16px), so it is untouched until it is
- * long enough to be set smaller.
+ * only. On a phone a word of a Latin name longer than its cell holds is set
+ * narrower -- 87.5%, then 75% -- and, longer still, smaller as well: 14px,
+ * then 12px (87.5% and 75% of the 16px name again). So beside the clock
+ * "Manchester" is 87.5% wide, "Wolverhampton" 75% at 14px, "Mönchengladbach"
+ * 75% at 12px. A Persian name is drawn as it always was, at 16px: Vazirmatn
+ * has no width axis, and its letters are narrower than a Latin count says
+ * ("منچستریونایتد", thirteen letters, is 92.8px in the clock's 96.7px cell).
  */
 export function sideNameFit(team: string, beside: keyof typeof SIDE_FITS): string {
+  if (!LATIN_LETTER.test(team) || ARABIC_LETTER.test(team)) return NAME_WRAP;
+  const letters = team.replace(FORMAT_CHARACTER, '');
   const fits = SIDE_FITS[beside];
   return cx(
     NAME_WRAP,
-    nameFit(team, fits, NARROW_STEPS),
-    nameFit(team, fits / 0.75, ['', 'max-md:text-sm', 'max-md:text-xs']),
+    nameFit(letters, fits, NARROW_STEPS),
+    nameFit(letters, fits / 0.75, ['', 'max-md:text-sm', 'max-md:text-xs']),
   );
 }
 

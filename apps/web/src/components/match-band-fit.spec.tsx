@@ -218,6 +218,15 @@ const SCHEDULED: Record<string, (locale: Locale) => MatchCentre> = {
         ? { home: 'منچستر یونایتد', away: 'ولورهمپتون واندررز' }
         : { home: 'Manchester United', away: 'Wolverhampton Wanderers' },
     ),
+  // The Persian names as production stores them (`persian-club-names.sql`):
+  // one word of thirteen letters, and one of twelve with a ZWNJ inside. Both
+  // fit at 16px and are drawn as they always were (review of #994).
+  'scheduled-stored': (locale) =>
+    scheduled(
+      locale === 'fa'
+        ? { home: 'منچستریونایتد', away: 'ترابزون‌اسپور' }
+        : { home: 'Manchester United', away: 'Trabzonspor' },
+    ),
   // The longest word a side has (15 letters), two sizes smaller.
   'scheduled-long': (locale) =>
     scheduled(
@@ -305,6 +314,30 @@ describe('a side’s name in the band breaks between words only (T-1989)', () =>
     );
   });
 
+  it('leaves a Persian name as it always was: no width or size step, ZWNJ or not', () => {
+    // Thirteen letters in one word: 92.8px at 16px in the clock's 96.7px cell.
+    for (const name of [
+      'منچستریونایتد',
+      'ترابزون‌اسپور',
+      'بوروسیا مونشن‌گلادباخ',
+      'کوجائلی‌اسپور',
+      'اینترناسیونال',
+      'اونیورسیتاریو',
+    ])
+      for (const beside of ['clock', 'score'] as const)
+        expect(sideNameFit(name, beside)).toBe(NAME_WRAP);
+  });
+
+  it('never counts a format character as a letter', () => {
+    // "Manchester" with a ZWNJ and a direction mark inside is still ten letters.
+    expect(sideNameFit('Manches‌ter‎ United', 'clock')).toBe(
+      sideNameFit('Manchester United', 'clock'),
+    );
+    expect(sideNameFit('Wolverhampt‌on', 'score')).toBe(
+      `${NAME_WRAP} max-md:font-stretch-condensed`,
+    );
+  });
+
   it('beside a score, as it was up to thirteen letters; longer, a size smaller as well', () => {
     expect(sideNameFit('Manchester United', 'score')).toBe(NAME_WRAP);
     expect(sideNameFit('Galatasaray', 'score')).toBe(
@@ -330,6 +363,15 @@ describe('a side’s name in the band breaks between words only (T-1989)', () =>
       expect(nameClass(before, side)).toMatch(/^block max-w-full text-base .*md:text-3xl /);
     const after = band(CASES.reported!('en'), 'en');
     expect(nameClass(after, 'home')).toMatch(new RegExp(`md:leading-none ${NAME_WRAP}$`));
+  });
+
+  it('the Persian band before kick-off draws the stored names as main did: 16px, no step', () => {
+    const fa = band(SCHEDULED['scheduled-stored']!('fa'), 'fa', NOW);
+    expect(fa).toContain('>منچستریونایتد</bdi>');
+    for (const side of ['home', 'away'] as const)
+      expect(nameClass(fa, side)).toBe(
+        `block max-w-full text-base leading-tight font-extrabold md:text-3xl md:leading-none ${NAME_WRAP}`,
+      );
   });
 
   it('nothing in any band may break a word anywhere or hyphenate it', () => {

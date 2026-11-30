@@ -283,7 +283,7 @@ for (const width of [375, 1440]) {
   test.describe(`a match before kick-off at ${width}px (T-1989)`, () => {
     test.use({ viewport: { width, height: 812 } });
 
-    for (const name of ['scheduled', 'scheduled-long'])
+    for (const name of ['scheduled', 'scheduled-stored', 'scheduled-long'])
       for (const locale of ['fa', 'en'] as const) {
         test(`${locale}, ${name}: each side's name breaks between words only, and the page does not scroll sideways`, async ({
           page,
@@ -291,6 +291,15 @@ for (const width of [375, 1440]) {
           await draw(page, name, locale);
           expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
           expect(await brokenWords(page)).toEqual([]);
+          // A Persian name is drawn as it always was: the band's 16px, 30px
+          // from 768px (the review of #994).
+          if (locale === 'fa')
+            for (const side of ['home', 'away'])
+              expect(
+                await page
+                  .locator(`[data-testid="${side}-team"] a bdi`)
+                  .evaluate((n) => getComputedStyle(n).fontSize),
+              ).toBe(width === 375 ? '16px' : '30px');
           // The clock is the band's figure, as drawn before.
           await expect(page.getByTestId('match-header').getByTestId('match-status')).toHaveText(
             locale === 'fa' ? '۱۵:۰۰' : '15:00',
@@ -299,6 +308,19 @@ for (const width of [375, 1440]) {
       }
   });
 }
+
+// At 320px the clock leaves each side about 68px: the page still never
+// scrolls sideways (a whole name there needs a smaller clock, not built here).
+test.describe('a match before kick-off at 320px (T-1989)', () => {
+  test.use({ viewport: { width: 320, height: 812 } });
+
+  for (const name of ['scheduled', 'scheduled-stored', 'scheduled-long'])
+    for (const locale of ['fa', 'en'] as const)
+      test(`${locale}, ${name}: the page does not scroll sideways`, async ({ page }) => {
+        await draw(page, name, locale);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      });
+});
 
 test.describe('the freshness line before kick-off on a 375px phone (T-1989)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
