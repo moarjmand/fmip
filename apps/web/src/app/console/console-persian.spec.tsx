@@ -963,6 +963,15 @@ describe('the Persian-only scan', () => {
         ),
     ],
     [
+      'the pre-launch checklist, the agents’ team’s review (T-1994)',
+      async () =>
+        render(
+          (await import('./(app)/checklist/page')).default({
+            searchParams: params({ tab: 'readiness' }),
+          }),
+        ),
+    ],
+    [
       'the business model canvas',
       async () =>
         render((await import('./(app)/canvas/page')).default({ searchParams: params({}) })),
@@ -1183,6 +1192,25 @@ describe('the Persian-only scan', () => {
     }
     expect(auditReasonWords('invitation made for Mohammad')).toBe(
       'دعوت‌نامه برای Mohammad ساخته شد',
+    );
+  });
+
+  it('words every pre-launch checklist action in the audit trail, the agents’ new section too (T-1994)', async () => {
+    const { auditActionWords } = await import('./words');
+    for (const action of [
+      'checklist.section_created',
+      'checklist.item_created',
+      'checklist.item_changed',
+      'checklist.item_moved',
+      'checklist.item_removed',
+      'checklist.note_added',
+    ]) {
+      const { words, known } = auditActionWords(action);
+      expect(known, action).toBe(true);
+      expect(words).toMatch(/[؀-ۿ]/);
+    }
+    expect(auditActionWords('checklist.section_created').words).toBe(
+      'بخش تازه در فهرست راه‌اندازی',
     );
   });
 

@@ -5,11 +5,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECKLIST, SECTION } from './checklist.fixture';
 import { ItemDetail } from './checklist-item';
-import { assigneeWords, historyWords, progressOf, whoKey } from './checklist-words';
+import { assigneeWords, byWords, historyWords, progressOf, whoKey } from './checklist-words';
 
 /**
- * The pre-launch checklist's page (T-1840, D-428): both lists as tabs with
- * their progress, a section's progress, each item's status and who must do
+ * The pre-launch checklist's page (T-1840, D-428): the three lists as tabs
+ * with their progress (the third, T-1994 / D-475, the agents' team's own
+ * review, with the team named as the author of what it wrote), a section's progress, each item's status and who must do
  * it in front of it, the filters by who and by status kept in the links,
  * the notes and history behind the toggle, every history row in Persian,
  * and logical CSS only (rule 7).
@@ -94,19 +95,35 @@ describe('words', () => {
     ]);
     expect(
       historyWords(
-        { kind: 'removed', actor: 'م', previous: 'x', next: 'تکراری', created_at: '' },
+        {
+          kind: 'removed',
+          actor_kind: 'person',
+          actor: 'م',
+          previous: 'x',
+          next: 'تکراری',
+          created_at: '',
+        },
         people,
         title,
       ),
     ).toBe('مورد را حذف کرد؛ دلیل: تکراری');
   });
+
+  it('names the agents’ team, never the API’s word for it, as an author (D-475)', () => {
+    expect(byWords('agents', 'agents')).toBe('تیم عامل‌ها (Claude)');
+    expect(byWords('person', 'محمد')).toBe('محمد');
+  });
 });
 
 describe('the page', () => {
-  it('shows both lists as tabs with their progress, the first open by default', async () => {
+  it('shows the three lists as tabs with their progress, the first open by default', async () => {
     const html = await page();
     expect(html).toContain('فهرست بررسی پیش از راه‌اندازی برای خانواده و دوستان');
     expect(html).toContain('فهرست نهایی بررسی پیش از راه‌اندازی عمومی');
+    expect(html).toContain('بازبینی تیم پیش از راه‌اندازی');
+    expect(html.match(/data-testid="checklist-tab"/g)).toHaveLength(3);
+    expect(html).toContain('md:grid-cols-3');
+    expect(html).not.toContain('data-testid="readiness-intro"');
     expect(html).toMatch(/aria-current="page"[^>]*data-testid="checklist-tab"/);
     // Friends: 5 items, 1 not needed, 1 done of 4 counted.
     expect(html).toContain('۱ از ۴ انجام شد (۲۵٪)');
@@ -122,6 +139,35 @@ describe('the page', () => {
     expect(items(html)).toBe(1);
     expect(html).toContain('این بخش هنوز موردی ندارد.');
     expect(html).toContain('href="/checklist?tab=public&amp;status=done"');
+  });
+
+  it('opens the agents’ review (T-1994), its progress, and the team as who changed an item', async () => {
+    const html = await page({ tab: 'readiness' });
+    expect(html).toMatch(/aria-current="page"[^>]*data-testid="checklist-tab"/);
+    expect(html).toContain('data-testid="readiness-intro"');
+    expect(html).toContain('پیشرفت و فیلترها — بازبینی تیم');
+    expect(html).toContain('داده‌ها و پوشش رقابت‌ها');
+    expect(items(html)).toBe(2);
+    // One done of two.
+    expect(html).toContain('۱ از ۲ انجام شد (۵۰٪)');
+    expect(html).toContain('آخرین تغییر: <span dir="auto">تیم عامل‌ها (Claude)</span>');
+    // The API's word for the team is never shown as a name.
+    expect(html).not.toMatch(/>agents</);
+    expect(html).toContain('href="/checklist?tab=readiness&amp;status=done"');
+    expect(html).not.toContain('نهایی‌سازی و اضافه‌کردن لوگوی رسمی');
+  });
+
+  it('says the agents’ review has no section yet rather than show an empty page', async () => {
+    state.answer = {
+      ok: true,
+      status: 200,
+      data: { ...CHECKLIST, sections: CHECKLIST.sections.filter((s) => s.list !== 'readiness') },
+      setCookie: null,
+    };
+    const html = await page({ tab: 'readiness' });
+    expect(items(html)).toBe(0);
+    expect(html).toContain('هنوز بخشی در این فهرست نیست؛ تیم عامل‌ها');
+    expect(html).toContain('موردی برای شمردن نیست');
   });
 
   it('puts each item’s status and who must do it in front of it', async () => {
@@ -182,6 +228,27 @@ describe('the item’s detail', () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*بالاتر/);
     expect(html).toContain('حذف مورد');
     expect(html).toContain('دلیل را بنویسید');
+  });
+
+  it('names the agents’ team as the author of its note and its changes (D-475)', () => {
+    const review = CHECKLIST.sections.find((s) => s.list === 'readiness')!;
+    const html = renderToStaticMarkup(
+      <ItemDetail
+        id="r"
+        item={review.items[0]!}
+        people={people}
+        sections={[{ id: SECTION.review, label: 'بازبینی تیم — داده‌ها' }]}
+        sectionTitle={{ [SECTION.review]: 'داده‌ها' }}
+        first
+        last
+        pending={false}
+        run={async () => true}
+      />,
+    );
+    expect(html).toContain('نوزده رقابت بررسی شد');
+    expect(html.match(/>تیم عامل‌ها \(Claude\)</g)?.length).toBeGreaterThanOrEqual(3);
+    expect(html).toContain('مورد را اضافه کرد');
+    expect(html).not.toMatch(/>agents</);
   });
 });
 

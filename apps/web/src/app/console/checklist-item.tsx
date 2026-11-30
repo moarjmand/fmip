@@ -25,6 +25,7 @@ import {
   NOBODY_WORDS,
   STATUS_TONE,
   STATUS_WORDS,
+  byWords,
   historyWords,
 } from './checklist-words';
 import { fa, inputClass, when } from './ui';
@@ -188,7 +189,9 @@ export function ChecklistItemRow({
       )}
       {!open && item.updated_by !== null && (
         <p className="px-3 pb-2 text-xs text-caption">
-          آخرین تغییر: <span dir="auto">{item.updated_by}</span>، {when(item.updated_at)}
+          آخرین تغییر:{' '}
+          <span dir="auto">{byWords(item.updated_by_kind ?? 'person', item.updated_by)}</span>،{' '}
+          {when(item.updated_at)}
         </p>
       )}
     </li>
@@ -255,7 +258,7 @@ function Notes({ item, pending, run }: { item: ConsoleChecklistItem; pending: bo
             <li key={note.id} className="rounded-tile bg-surface-raised p-3">
               <p className="mb-1 flex flex-wrap gap-x-2 text-xs text-muted">
                 <span className="font-bold text-fg" dir="auto">
-                  {note.author}
+                  {byWords(note.author_kind, note.author)}
                 </span>
                 <span>{when(note.created_at)}</span>
               </p>
@@ -322,7 +325,7 @@ function History({
           {[...item.history].reverse().map((event, i) => (
             <li key={`${event.created_at}-${i}`} className="text-sm leading-6">
               <span className="font-bold" dir="auto">
-                {event.actor}
+                {byWords(event.actor_kind, event.actor)}
               </span>{' '}
               <span className="text-muted">{historyWords(event, people, title)}</span>
               <span className="block text-xs text-caption">{when(event.created_at)}</span>

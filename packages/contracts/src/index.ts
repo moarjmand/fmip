@@ -368,6 +368,7 @@ export type { ConsoleHeartbeat, ConsoleHeartbeatState, ConsolePcState } from './
 export type {
   ConsoleChecklist,
   ConsoleChecklistAssignee,
+  ConsoleChecklistAuthorKind,
   ConsoleChecklistEvent,
   ConsoleChecklistEventKind,
   ConsoleChecklistItem,
