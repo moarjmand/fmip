@@ -1,6 +1,6 @@
 # 19 — Launch-day safety runbook (the three invitation weeks)
 
-> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار، و کندی یا خوابیدن سایت، فرمان دقیق و نتیجهٔ درست را می‌گوید.
+> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار، کندی یا خوابیدن سایت، و اصلاح ورزشگاه یک بازی، فرمان دقیق و نتیجهٔ درست را می‌گوید.
 > هر خطی که **writes** دارد سرور را تغییر می‌دهد و فقط با «بله»ی تو اجرا می‌شود؛ ایمیل سایت تا T-1952 کار نمی‌کند و هم‌تیمی هنوز نقش `moderator` ندارد (بخش ۴).
 
 T-1971, launch phase (D-459). Every read-only command here was run once against production on
@@ -18,6 +18,7 @@ the engineering session's with his yes. No agent runs one.
 | Data lost or wrong; the monthly drill | 5 |
 | The last deploy broke something | 6 |
 | The site is slow or down | 7 |
+| A match's ground is wrong (the organiser moved it) | 8 |
 
 ## 1. The weekly measure (every Monday)
 
@@ -263,3 +264,67 @@ Never `docker compose down`, never restart Postgres, never remove a volume.
 `.github/workflows/uptime.yml` is scheduled every 10 minutes, and GitHub e-mails the owner when a
 run fails. But GitHub ran it only three times in the 24 hours to 2026-11-27 (10:54, 19:53 and
 02:29 UTC).
+
+## 8. Correct one match's ground (T-1986, D-472)
+
+When the organiser moves a match and the feed keeps naming the old ground, an `editor` or
+`admin` corrects it from the official source. The fixtures job asks only from 2 days back to 7
+ahead, so a match outside that window is never corrected by the feed. The tool is
+`catalog.mjs`, run in the `migrate` image. Every step below **writes**, and none has been run
+on production: they were run only against a test database on 2026-11-30.
+
+**The case on file (aud-2026-11-27-01).** UEFA moved Beşiktaş v Hapoel Be'er Sheva (Europa
+League, 2026-11-26) to Batumi Stadium, Georgia ([UEFA, 2026-10-30](https://www.uefa.com/uefaeuropaleague/news/02aa-21f3c412413d-15f310f161f8-1000--change-of-venue-for-besiktas-vs-hapoel-beer-sheva/)). The match page
+still says "Tüpraş Stadium, İstanbul". **Run this only after the T-1986 deploy, after the
+maintainer has approved the real-data screenshots, and with his yes for each step.** `--by` is an
+active account with the `admin` or `editor` role; the address is his and is not written here.
+
+1. Add the ground, once. The feed has never named it, so it is not in the catalogue:
+
+   ```bash
+   docker compose run --rm --no-deps migrate node scripts/catalog.mjs --add-venue \
+     --name "Batumi Stadium" --city "Batumi" --country GEO \
+     --by <maintainer's address> \
+     --reason "UEFA, 2026-10-30: Change of venue for Beşiktaş vs Hapoel Beer-Sheva, https://www.uefa.com/uefaeuropaleague/news/02aa-21f3c412413d-15f310f161f8-1000--change-of-venue-for-besiktas-vs-hapoel-beer-sheva/"
+   ```
+
+   Good result: `Batumi Stadium, Batumi -> <uuid>`. Two other answers write nothing:
+
+   - `already held: <uuid>`: a ground with this name and city (any case or spacing) exists. A name
+     is not a key, so before using that UUID check that it is this ground: its country and
+     whether a provider id points at it (`--list --type venue` shows only what waits; ask the
+     engineering session for a read of the row).
+   - `No country has the FIFA code GEO`: production lacks Georgia's row (FIFA's members arrive
+     with the migrations, D-078, so this is not expected). Add it with
+     `--add-country --code GEO --name "Georgia" --iso2 GE --by <maintainer's address>`, then
+     run step 1 again.
+2. Set it on the match, neutral:
+
+   ```bash
+   docker compose run --rm --no-deps migrate node scripts/catalog.mjs --set-venue \
+     --fixture e80ce516-1523-4930-835c-9c64e5eac500 --venue <uuid from step 1> --neutral \
+     --by <maintainer's address> \
+     --reason "UEFA, 2026-10-30: moved to Batumi Stadium, Batumi (neutral), https://www.uefa.com/uefaeuropaleague/news/02aa-21f3c412413d-15f310f161f8-1000--change-of-venue-for-besiktas-vs-hapoel-beer-sheva/"
+   ```
+
+   Good result: `e80ce516-…: Tüpraş Stadium, provider's -> Batumi Stadium (neutral), editor's.`
+   Then `/en/match/e80ce516-1523-4930-835c-9c64e5eac500` reads "Batumi Stadium, Batumi
+   (neutral)" under the score, and `/fa/…` reads «Batumi Stadium, Batumi (زمین بی‌طرف)».
+
+**Afterwards.** The feed never moves this ground until it is released. If the feed one day
+names Batumi's own id, the id waits in the queue. `--adopt-venues` does not adopt it, whether an
+operator runs it or the scheduled follow-up does: its name and city are those of the ground added
+by hand, so it prints `= Batumi Stadium, Batumi (api_football <id>) is not adopted ...` and the
+exact `--map --type venue --external-id <id> --to <uuid>`. Check that it is the same ground, then
+run that line. The ground's card says "not supplied" until then, since nobody can ask the
+provider about a ground it has no id for.
+
+**Undo.**
+
+- A wrong ground: `--set-venue` with the right one (`--not-neutral` if it is the home club's).
+- Handing a ground back: `--release-venue --fixture <uuid> --by <address> --reason "<why>"`.
+  This returns the owner, not the old ground. Outside the fixtures window the ground stays,
+  labelled the feed's, unless the match is re-asked (`POST /admin/data-quality/refetch`, D-110).
+
+Each step writes an `audit_log` row (`catalog.venue_added`, `fixture.venue`) with the actor, the
+reason, the time and the value before.

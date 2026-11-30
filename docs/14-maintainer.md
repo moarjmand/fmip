@@ -243,6 +243,15 @@ catalog --adopt-venues --by you@your-domain
 Run the pair again whenever `catalog --list` shows people waiting: new
 signings and substitutes keep arriving all season.
 
+`--adopt-venues` holds one kind of ground back (T-1986, D-472): a queued ground
+whose name and city (spaces tidied, any case) are those of a ground added by
+hand with `--add-venue`, which has no provider id. Adopting it would make the
+same ground twice, so it stays in the queue and the command prints a line
+`= <name>, <city> (<provider> <id>) is not adopted ...` with the exact
+`--map --type venue --external-id <id> --to <uuid>` to run. A name is not a key:
+check it is the same ground (city, country, the source in its `catalog.venue_added`
+audit row) before running that line. The rest of the queue is adopted as before.
+
 **Then the model's side (D-080).** The forecast model and the Power Index are
 fitted on football-data.co.uk's results and Club Elo (D-016), which a fresh
 deployment does not hold, and they know clubs by those sources' names. Load the
