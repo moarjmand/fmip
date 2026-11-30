@@ -57,9 +57,12 @@ export function FreshnessLine({
   return (
     <details className="group" data-testid="freshness-details">
       {/* A 44px target whose upper 12px lie over the line above, which holds
-          no control: the row itself reads as 32px (the board's height). */}
+          no control: the row itself reads as 32px (the board's height). The
+          same 12px back as padding (T-1989), so a line long enough to wrap
+          grows the row downwards and never rises into the line above; one
+          line sits where it did. */}
       <summary
-        className="-mt-3 flex min-h-touch cursor-pointer list-none items-end pb-1.5 [&::-webkit-details-marker]:hidden"
+        className="-mt-3 flex min-h-touch cursor-pointer list-none items-end pt-3 pb-1.5 [&::-webkit-details-marker]:hidden"
         data-freshness={stale ? 'behind' : 'current'}
         data-testid="freshness-line"
       >
