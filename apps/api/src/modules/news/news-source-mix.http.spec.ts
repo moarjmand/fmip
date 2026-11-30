@@ -19,6 +19,14 @@ import { NO_FILTERS, PostgresNewsReadStore } from './internal/news-read-store';
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
+/**
+ * The run in digits (T-1990), for what the list judges a story by: its
+ * headline and the directories of its address carry no random letters. The
+ * story's id in the headline once did, and an id with an "-acca-" part read
+ * as a tipster's betting page (T-1862), so the list rightly left that story
+ * out and a case lost it at random (CI, 2026-11-17 and 11-19).
+ */
+const TAG = `${Date.now()}${process.pid}`;
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
@@ -58,6 +66,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           `INSERT INTO story DEFAULT VALUES RETURNING id`,
         );
         const storyId = rows[0]!.id;
+        // The story's place in the run: unique, so no story reads as a copy of another.
+        const place = stories.length;
         const article = await pool.query<{ id: string }>(
           `INSERT INTO article (source_id, story_id, external_id, url, fetched_at)
            VALUES ($1, $2, $3, $4, COALESCE($6::timestamptz, now() - make_interval(mins => $5)))
@@ -66,20 +76,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             source,
             storyId,
             `mix-${storyId}`,
-            `https://mix.test/${RUN}/${storyId}`,
+            `https://mix.test/${TAG}/${storyId}`,
             minutesAgo,
             instant,
           ],
         );
         const articleId = article.rows[0]!.id;
-        // Headlines unlike one another, so no story reads as a copy of another.
+        // Headlines unlike one another, and only "Club", "report" and digits.
         await pool.query(
           `INSERT INTO article_version (article_id, language, version_number, headline, summary, published_at)
            VALUES ($1, 'fa', 1, $2, $3, COALESCE($5::timestamptz, now() - make_interval(mins => $4)))`,
           [
             articleId,
-            `Club ${teams.length} report ${n} ${storyId}`,
-            `Summary ${storyId} of run ${RUN}.`,
+            `Club ${teams.length} report ${n} ${TAG}-${place}`,
+            `Summary of report ${place}, run ${TAG}.`,
             minutesAgo,
             instant,
           ],
@@ -198,8 +208,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     }, 120_000);
 
     it('pages through 45 stories that share one instant, each exactly once (R2-1)', async () => {
-      // To the microsecond, as a feed that dates every item alike writes them.
-      const c = await scene(30, 15, new Date(Date.now() - 3_600_000).toISOString());
+      // To the microsecond, as a feed that dates every item alike writes them,
+      // and an hour back by the database's own clock (T-1990), the one the
+      // list's "not dated ahead" rule reads: the compose Postgres's clock
+      // drifts from the host's.
+      const { rows } = await pool.query<{ at: string }>(
+        `SELECT to_char((now() - interval '1 hour') AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at`,
+      );
+      const c = await scene(30, 15, rows[0]!.at);
       const seen = await pageAll(c, 10);
       expect(new Set(seen).size).toBe(seen.length);
       expect([...seen].sort()).toEqual([...c.ids].sort());
