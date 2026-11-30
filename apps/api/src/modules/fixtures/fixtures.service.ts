@@ -10,6 +10,7 @@ import { MediaService } from '../media/media.service';
 import { ProfileService } from '../profile/profile.service';
 import { arrange, onlyFollowed } from './internal/arrange';
 import { absencesCovered, covered, derived, expectedGoalsCovered } from './internal/covered';
+import { PostgresFixtureNoteStore } from './internal/fixture-note-store';
 import { availabilityOf, keyPlayersSide, pickKeyPlayers } from './internal/key-players';
 import { PostgresKeyPlayersStore, type TeamSeason } from './internal/key-players-store';
 import { FORM_WINDOW, PostgresMatchCentreStore } from './internal/match-centre-store';
@@ -46,6 +47,7 @@ export class FixturesService {
     private readonly profiles: ProfileService,
     private readonly keyPlayers_: PostgresKeyPlayersStore,
     private readonly media: MediaService,
+    private readonly notes: PostgresFixtureNoteStore,
   ) {}
 
   /** Each card's crests and competition logo from our own origin (T-1320), in one query. */
@@ -141,6 +143,7 @@ export class FixturesService {
       homeForm,
       awayForm,
       meetings,
+      notes,
     ] = await Promise.all([
       this.centre.coverage(header.season.id),
       this.centre.incidents(fixtureId, homeParticipantId),
@@ -152,6 +155,7 @@ export class FixturesService {
       this.centre.form(header.home.id, header.kickoff_at, fixtureId),
       this.centre.form(header.away.id, header.kickoff_at, fixtureId),
       this.centre.headToHead(header.home.id, header.away.id, header.kickoff_at, fixtureId),
+      this.notes.shown(fixtureId),
     ]);
 
     // Crests, the logo and the line-up photos from our own origin (T-1320).
@@ -239,6 +243,9 @@ export class FixturesService {
       head_to_head: derived(meetings, FORM_WINDOW, meetings[0]?.kickoff_at ?? null),
       // This match's score is limited whatever the season declares (D-414).
       coverage: conflict === null ? coverage : { ...coverage, scores: conflict.coverage },
+      // An editor's sourced statements (T-1987, D-473): beside the feed's
+      // facts, never merged into them; the score and the status are as above.
+      notes,
     };
   }
 

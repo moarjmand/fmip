@@ -11,6 +11,7 @@
 
 import type { CoverageState, Covered } from './coverage';
 import type { EntityMedia } from './media';
+import type { FixtureNote } from './fixture-note';
 import type {
   FixtureStatus,
   Freshness,
@@ -478,4 +479,11 @@ export interface MatchCentre {
   head_to_head: Covered<HeadToHeadEntry[]>;
   /** The season's declared coverage per module (blueprint 4.3); `not_supplied` where none is recorded. */
   coverage: Record<CoverageModule, CoverageState>;
+  /**
+   * An editor's sourced notes in force on this match (T-1987, D-473), oldest
+   * first: play stopped, the ground moved, no spectators. A statement with its
+   * source, never derived from the feed; an empty list is "no note", not "no
+   * stop". The API always sends it; absent only in an answer from before it.
+   */
+  notes?: FixtureNote[];
 }

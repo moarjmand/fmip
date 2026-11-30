@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  type LinkRule,
   type PersonCandidate,
   PostgresNewsStore,
   type SameHeadlineRule,
@@ -52,6 +53,18 @@ export const SAME_HEADLINE: SameHeadlineRule = { window: DUPLICATE_WINDOW, summa
  */
 export function personLinksOn(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.NEWS_PERSON_LINKS?.trim().toLowerCase() === 'on';
+}
+
+/**
+ * The rule the linker runs with today: the news job's, and the re-link job's
+ * (T-1988, D-474), which must apply exactly what the news job would.
+ */
+export function linkRule(env: NodeJS.ProcessEnv = process.env): LinkRule {
+  return {
+    minimumKeyLength: MINIMUM_NAME_LENGTH,
+    fixtureWindow: FIXTURE_WINDOW,
+    persons: personLinksOn(env),
+  };
 }
 
 /** The share of sampled links a person must judge right before the rule may write (D-126). */
@@ -109,11 +122,7 @@ export class NewsClusteringService {
    * version of the same report, not a new report.
    */
   async place(articleId: string, firstSeen: boolean): Promise<Placement> {
-    const linked = await this.store.linkEntities(articleId, {
-      minimumKeyLength: MINIMUM_NAME_LENGTH,
-      fixtureWindow: FIXTURE_WINDOW,
-      persons: personLinksOn(),
-    });
+    const linked = await this.store.linkEntities(articleId, linkRule());
     if (!firstSeen) {
       return { linked, story: 'kept', storyId: await this.store.storyOf(articleId) };
     }

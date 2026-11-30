@@ -15728,6 +15728,110 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchNote.lead": {
+    "source": "Stadiomind note:",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.source": {
+    "source": "Source: {source}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.minute": {
+    "source": {
+      "type": "ordinal",
+      "one": "the {count}st minute",
+      "two": "the {count}nd minute",
+      "few": "the {count}rd minute",
+      "other": "the {count}th minute"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "matchNote.duration": {
+    "source": {
+      "one": "about {count} minute",
+      "other": "about {count} minutes"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "matchNote.playStopped.minuteDuration": {
+    "source": "Play was stopped in {minute} for {duration} {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.playStopped.minute": {
+    "source": "Play was stopped in {minute} {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.playStopped.duration": {
+    "source": "Play was stopped for {duration} {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.playStopped": {
+    "source": "Play was stopped during the match {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.venueMoved": {
+    "source": "This match was moved from its original ground {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.behindClosedDoors.coming": {
+    "source": "This match is to be played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.behindClosedDoors.live": {
+    "source": "This match is being played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.behindClosedDoors": {
+    "source": "This match was played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.behindClosedDoors.arranged": {
+    "source": "This match was set to be played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.crowdTrouble": {
+    "source": "after crowd trouble",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.security": {
+    "source": "for security reasons",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.weather": {
+    "source": "because of the weather",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.floodlightFailure": {
+    "source": "after a floodlight failure",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.medicalEmergency": {
+    "source": "after a medical emergency",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.notStated": {
+    "source": "for a reason the source does not give",
+    "text": "",
+    "status": "untranslated"
+  },
   "competitionPage.zone.leaguePhaseRoundOf16": {
     "source": "Round of 16",
     "text": "",

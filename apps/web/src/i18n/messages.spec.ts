@@ -266,9 +266,12 @@ describe('plurals (T-301)', () => {
     // T-1807: two added (the coach record's age, in the band and the career).
     // T-1751: four added (the calibration's sample, a step in its sentence,
     // its too-thin note, a version under the sample rule).
-    expect(pluralKeys).toHaveLength(124);
+    // T-1987: two added (an editor's match note: the minute play stopped, an
+    // ordinal, and about how long).
+    expect(pluralKeys).toHaveLength(126);
     expect(pluralKeys.filter((key) => (EN[key] as PluralForms).type === 'ordinal')).toEqual([
       'team.position',
+      'matchNote.minute',
     ]);
   });
 
