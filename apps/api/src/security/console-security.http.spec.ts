@@ -74,6 +74,14 @@ interface ConsoleRoute {
 }
 
 const UUID_A = '00000000-0000-4000-8000-00000000dead';
+/** A match note complete but for its reason (T-1987). */
+const NOTE_PROBE = {
+  kind: 'play_stopped',
+  cause: 'crowd_trouble',
+  minute: 26,
+  source_name: 'UEFA',
+  source_url: 'https://www.uefa.com/',
+};
 
 /**
  * Every `/admin` route, by the method and path the router registers.
@@ -268,6 +276,14 @@ const CONSOLE: Record<string, ConsoleRoute> = {
   'GET /admin/homepage-features': { roles: EDITORIAL },
   'POST /admin/fixtures/:id/feature': { roles: EDITORIAL, reason: { without: { hours: 24 } } },
   'POST /admin/fixtures/:id/feature/clear': { roles: EDITORIAL, reason: { without: {} } },
+  // An editor's sourced note on a match page (T-1987, D-473).
+  'GET /admin/fixture-notes': { roles: EDITORIAL },
+  'POST /admin/fixtures/:id/notes': { roles: EDITORIAL, reason: { without: NOTE_PROBE } },
+  'PUT /admin/fixtures/:id/notes/:noteId': { roles: EDITORIAL, reason: { without: NOTE_PROBE } },
+  'POST /admin/fixtures/:id/notes/:noteId/withdraw': {
+    roles: EDITORIAL,
+    reason: { without: {} },
+  },
   'POST /admin/stories/:id/type': {
     roles: EDITORIAL,
     reason: { without: { type: 'transfer' } },

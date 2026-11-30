@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module';
 import { MediaModule } from '../media/media.module';
 import { ProfileModule } from '../profile/profile.module';
+import { FixtureNoteController } from './fixture-note.controller';
 import { FixturesService } from './fixtures.service';
 import { FixtureChangeFeed } from './internal/change-feed';
+import { PostgresFixtureNoteStore } from './internal/fixture-note-store';
 import { PostgresKeyPlayersStore } from './internal/key-players-store';
 import { PostgresMatchCentreStore } from './internal/match-centre-store';
 import { PostgresScoresStore } from './internal/scores-store';
@@ -15,16 +17,19 @@ import { DEFAULT_STREAM_OPTIONS, STREAM_OPTIONS, StreamController } from './stre
 /**
  * The fixtures boundary (02-architecture.md): matches, incidents, lineups,
  * statistics and coverage. Its read side: the scores list (T-030), the match
- * centre (T-033) and the SSE gateway that pushes both (T-032).
+ * centre (T-033) and the SSE gateway that pushes both (T-032); and an
+ * editor's sourced notes on a match (T-1987, D-473), written in the console
+ * and carried by the match centre.
  */
 @Module({
   imports: [IdentityModule, ProfileModule, LocalisedNamesModule, MediaModule],
-  controllers: [ScoresController, MatchCentreController, StreamController],
+  controllers: [ScoresController, MatchCentreController, StreamController, FixtureNoteController],
   providers: [
     FixturesService,
     PostgresScoresStore,
     PostgresMatchCentreStore,
     PostgresKeyPlayersStore,
+    PostgresFixtureNoteStore,
     FixtureChangeFeed,
     // Provided here so a test can override the timings.
     { provide: STREAM_OPTIONS, useValue: DEFAULT_STREAM_OPTIONS },

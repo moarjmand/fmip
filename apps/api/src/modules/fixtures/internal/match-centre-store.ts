@@ -123,6 +123,9 @@ const ref = (id: string | null, name: string | null): { id: string; name: string
  * attached by `FixturesService` from the media index; here it is not
  * supplied. Coverage is over the three facts: all, some, none -- and none
  * from a ground never asked about is `delayed`, not the provider declining.
+ * A ground no provider id points at (one added by hand, T-1986, D-472) can
+ * never be asked, so the store reads it as asked: `not_supplied`, since
+ * `delayed` would promise a fetch nobody makes (rule 3).
  */
 export function venueDetails(seen: {
   address: string | null;
@@ -162,8 +165,11 @@ export class PostgresMatchCentreStore {
               f.stage_id, st.name AS stage_name, st.kind AS stage_kind,
               f.venue_id, v.name AS venue_name, v.city AS venue_city,
               v.address AS venue_address, v.capacity AS venue_capacity, v.surface AS venue_surface,
-              EXISTS (SELECT 1 FROM venue_detail_fetch vd
-                       WHERE vd.venue_id = f.venue_id AND vd.answered_at IS NOT NULL) AS venue_asked,
+              (EXISTS (SELECT 1 FROM venue_detail_fetch vd
+                        WHERE vd.venue_id = f.venue_id AND vd.answered_at IS NOT NULL)
+               OR NOT EXISTS (SELECT 1 FROM provider_mapping vm
+                               WHERE vm.entity_type = 'venue' AND vm.internal_id = f.venue_id))
+                AS venue_asked,
               f.referee_name,
               h.id AS home_pid, th.id AS home_id, th.name AS home_name,
               th.short_name AS home_short_name, ${teamCodeSql('th')} AS home_code, h.formation AS home_formation,

@@ -24,7 +24,7 @@ import { leaveWhenWritten } from './leave';
 
 /**
  * Re-link stored news with today's headline rule (T-1988, D-474), from a
- * terminal on the server (`docs/19-launch-runbook.md`, section 8):
+ * terminal on the server (`docs/19-launch-runbook.md`, section 9):
  *
  *     docker compose exec -T api node dist/cli/relink-news.js --dry-run \
  *       --since 2026-10-29 [--until 2026-11-30] > relink-plan.tsv
