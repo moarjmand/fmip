@@ -130,7 +130,9 @@
 //     for the script, but `node --experimental-*` options are taken as flags), through npx, pnpm
 //     exec/dlx, yarn, bunx, uv run and the like; `data:` URLs on node's own command line are refused.
 //     -03 an escape that codes a character (`\x45`, `\u0045`, `\105`) makes a string unreadable, and
-//     a JavaScript line that goes on (`.slice(...)`) is read on. -04 a list changed in place by a
+//     a JavaScript, Ruby or Lua line that goes on (`.slice(...)`), after any run of white space,
+//     is read on (a run longer than the guard looks at counts as going on, so the value is
+//     unreadable). -04 a list changed in place by a
 //     method or an index on its own name (`L.push(x)`, `L[0] = x`, `push @L, x`), a name set by a
 //     pattern (`a, b = ...`, `[p] = ...`) and argv after the interpreter's own options or a shift
 //     are unreadable. -05 a module loaded by a built name, an alias (`m = os`, `F = FileUtils`),
@@ -3537,6 +3539,9 @@ function statementEnds(m, at, lang) {
   if (lang === 'py') return m[b] !== '\\';
   let f = at + 1;
   while (f < m.length && f - at < 256 && /\s/.test(m[f])) f++; // (a bounded look: rev-2026-11-30-01)
+  // Still in white space at the end of the look: the statement may go on past it, so it has not ended
+  // (its value is then unreadable, never a shorter one: rev-2026-11-30-03, round 3).
+  if (f < m.length && /\s/.test(m[f])) return false;
   return !(/[-+*/%=&|^<>?:,.([{!~]/.test(m[b] ?? '') || /[.)\]}([+\-*/%?:,=&|^<>`]/.test(m[f] ?? ''));
 }
 
