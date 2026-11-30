@@ -1,6 +1,6 @@
 # 19 — Launch-day safety runbook (the three invitation weeks)
 
-> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار، کندی یا خوابیدن سایت، و اصلاح ورزشگاه یک بازی، فرمان دقیق و نتیجهٔ درست را می‌گوید.
+> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار، کندی یا خوابیدن سایت، اصلاح ورزشگاه یک بازی، و بازپیوند اخبار ذخیره‌شده با قاعدهٔ امروز، فرمان دقیق و نتیجهٔ درست را می‌گوید.
 > هر خطی که **writes** دارد سرور را تغییر می‌دهد و فقط با «بله»ی تو اجرا می‌شود؛ ایمیل سایت تا T-1952 کار نمی‌کند و هم‌تیمی هنوز نقش `moderator` ندارد (بخش ۴).
 
 T-1971, launch phase (D-459). Every read-only command here was run once against production on
@@ -19,6 +19,7 @@ the engineering session's with his yes. No agent runs one.
 | The last deploy broke something | 6 |
 | The site is slow or down | 7 |
 | A match's ground is wrong (the organiser moved it) | 8 |
+| Stored news misses a link the linker now makes (after an alias or a rule change) | 9 |
 
 ## 1. The weekly measure (every Monday)
 
@@ -328,3 +329,88 @@ provider about a ground it has no id for.
 
 Each step writes an `audit_log` row (`catalog.venue_added`, `fixture.venue`) with the actor, the
 reason, the time and the value before.
+
+## 9. Re-link stored news with today's rule
+
+T-1988, D-474. The linker files a news item when it is written and never again, so a name the
+catalogue learns later reaches only newer items: T-1843's "Man Utd", "Man City" and "Spurs"
+(2026-11-16) left about 150 older headlines filed to nothing (the architect's paper of
+2026-11-29). `relink-news` runs the news job's own link step over stored items and adds only
+what it now finds. It never removes a link, touches no publication time or story, sends no
+alert or push, and asks no provider anything. Persons follow `NEWS_PERSON_LINKS`, as the news
+job does; a summary's team and competition names are not read. **Not yet run in production**:
+the first dry run gives the time a week takes there. Run it after any alias migration or linker
+change, with the maintainer's yes for step 3.
+
+What it leaves alone:
+
+- **The last hour.** The window ends an hour ago at the latest (the default `--until`; a later
+  one is refused). The newest items are the live news job's: it may be writing or placing them
+  again at that moment, and it links them with today's rule as it does.
+- **An item the lists leave out for what it is.** Another sport, a betting page (D-469), a page
+  that is not football's, a headline that is no article or one on the hidden list are skipped
+  and counted, never linked: filed, part of the football-only judgement no longer applies and
+  such an item could reach a team's page. An item hidden only for want of a filing (a search's
+  item with no football evidence, D-468) is re-linked; that is the point.
+
+On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s relink`):
+
+1. **A one-week dry run** (read-only; writes nothing to the database). The week before
+   T-1843's aliases:
+
+   ```bash
+   mkdir -p ~/relink
+   docker compose exec -T api node dist/cli/relink-news.js --dry-run \
+     --since 2026-11-09 --until 2026-11-16 > ~/relink/week.tsv
+   head -8 ~/relink/week.tsv
+   ```
+
+   Good result: the last line on the terminal is `relink dry run: N article(s) read in S s,
+   M link(s) proposed; nothing written.`. The file's comment lines say the window, whether
+   persons were linked, the links to add by type, the stored links the rule would not make now
+   (kept, never removed) and the items skipped by reason. Then one tab-separated row per link:
+   article, type, entity id, entity name, the article's time, the publisher's own headline (the
+   words the rule linked from) and the newest translation's headline, if any. Read the rows from
+   the PC: `ssh fmip-prod 'cat relink/week.tsv' > E:/FMIP/ops/reports/relink-week.tsv`.
+2. **The 30-day dry run** (read-only), once the week reads right. Take `S` from step 1 times
+   about four for the time it needs. The window is the 30 days before the deploy, ending at the
+   deploy day's 00:00 UTC; move both dates to that day:
+
+   ```bash
+   docker compose exec -T api node dist/cli/relink-news.js --dry-run \
+     --since 2026-10-31 --until 2026-11-30 > ~/relink/plan.tsv
+   ```
+
+   Read it as in step 1. Delete any row that is wrong; the real run adds only the rows left.
+   **Deleting a team's row also strikes the match and the persons of that article that the rule
+   linked through that team**: the real run does not add them, and counts them. At most 5000 rows
+   per real run: a larger plan is cut by `--until` into windows.
+3. **The real run** (**writes**: adds links, and one `audit_log` row), with the maintainer's yes
+   and an administrator's e-mail:
+
+   ```bash
+   docker compose exec -T api node dist/cli/relink-news.js --apply --plan - \
+     --as <admin e-mail> --reason "T-1988: older items named by T-1843's aliases" \
+     < ~/relink/plan.tsv > ~/relink/applied.tsv
+   head -3 ~/relink/applied.tsv
+   ```
+
+   It probes each article of the plan again and adds a row only when today's rule still makes it
+   and the article still lacks it. Good result: `# relink-news applied (T-1988, D-474): N link(s)
+   added (team ...); audit_log <id>.`. The next line says what it left: plan rows already linked,
+   rows the rule no longer makes, rows made only through a struck row, rows of an item the lists
+   now leave out, and links the rule makes that the plan does not list. None of these is added.
+   The audit row `news.relink` names every link it added (`next->'added_links'`).
+4. **Check** (read-only): the same dry run as step 2, same dates, to another file. It lists the
+   rows that were deleted from the plan and the ones they struck. With `NEWS_PERSON_LINKS=on` it
+   may also list persons that the newly linked teams now make possible: a person is linked
+   through a team of the story, which the real run may just have added. These are a second
+   round, read as in step 2. (Step 3 run again would add nothing new from the same plan, but it
+   writes one more audit row, so it is no check.) The stories appear on the clubs' pages and in
+   their followers' Following feeds at their own dates, and nobody is notified by the run. A
+   breaking mark or a new transfer or availability type on such a story later reaches the
+   members following the club it was re-linked to, as it would had the story been filed when
+   written.
+
+`--batch 50 --pause-ms 250` are the defaults (articles per batch, pause between batches); a
+smaller batch or a longer pause makes a long run gentler on the database.
