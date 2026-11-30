@@ -106,12 +106,14 @@ export {
   SOCIAL_TEMPLATE_VERSIONS,
   SOCIAL_TIME_ZONE,
 } from './social-publishing';
-// The pre-launch checklist (T-1840, D-428).
+// The pre-launch checklist (T-1840, D-428; the third list and the agents' writes, T-1994, D-475).
 export {
   CONSOLE_CHECKLIST_AGENTS,
+  CONSOLE_CHECKLIST_AGENTS_LIST,
   CONSOLE_CHECKLIST_LISTS,
   CONSOLE_CHECKLIST_NOTE_MAX,
   CONSOLE_CHECKLIST_REASON_MAX,
+  CONSOLE_CHECKLIST_SECTION_TITLE_MAX,
   CONSOLE_CHECKLIST_STATUSES,
   CONSOLE_CHECKLIST_TITLE_MAX,
 } from './console-checklist';

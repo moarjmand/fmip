@@ -1,13 +1,20 @@
 /**
- * The agents console's pre-launch checklist (T-1840, D-428): two lists (the
- * family-and-friends launch and the public launch), each in sections, every
- * item with its status, who must do it, notes and history. Runtime values
- * live on the console's own entry point (`@fmip/contracts/console`); the
- * barrel exports the types only.
+ * The agents console's pre-launch checklist (T-1840, D-428): three lists (the
+ * family-and-friends launch, the public launch and, T-1994 / D-475, the
+ * agents' team's own pre-launch review), each in sections, every item with
+ * its status, who must do it, notes and history. Runtime values live on the
+ * console's own entry point (`@fmip/contracts/console`); the barrel exports
+ * the types only.
  */
 
-/** The two lists, in the order the page shows them. */
-export const CONSOLE_CHECKLIST_LISTS = ['friends', 'public'] as const;
+/** The three lists, in the order the page shows them. */
+export const CONSOLE_CHECKLIST_LISTS = ['friends', 'public', 'readiness'] as const;
+/**
+ * The one list the agents' team adds sections and items to, from the
+ * server's command line (T-1994, D-475); `friends` and `public` stay the
+ * maintainer's seeded text.
+ */
+export const CONSOLE_CHECKLIST_AGENTS_LIST = 'readiness';
 export const CONSOLE_CHECKLIST_STATUSES = [
   'not_started',
   'in_progress',
@@ -18,6 +25,8 @@ export const CONSOLE_CHECKLIST_STATUSES = [
 /** The assignee that is not a console account: the agents' team (Claude). */
 export const CONSOLE_CHECKLIST_AGENTS = 'agents';
 export const CONSOLE_CHECKLIST_TITLE_MAX = 500;
+/** A section's heading (the column's CHECK). */
+export const CONSOLE_CHECKLIST_SECTION_TITLE_MAX = 200;
 export const CONSOLE_CHECKLIST_NOTE_MAX = 2000;
 export const CONSOLE_CHECKLIST_REASON_MAX = 300;
 
@@ -32,9 +41,18 @@ export type ConsoleChecklistEventKind =
  */
 export type ConsoleChecklistAssignee = string | null;
 
+/**
+ * Who wrote a note or made a change (T-1994, D-475): a console account, or the
+ * agents' team from the server's command line. With `agents` the name beside
+ * it is `'agents'`, never a person's.
+ */
+export type ConsoleChecklistAuthorKind = 'person' | 'agents';
+
 /** One note on an item; immutable. */
 export interface ConsoleChecklistNote {
   id: string;
+  author_kind: ConsoleChecklistAuthorKind;
+  /** The account's display name, or `'agents'`. */
   author: string;
   body: string;
   created_at: string;
@@ -47,6 +65,8 @@ export interface ConsoleChecklistNote {
  */
 export interface ConsoleChecklistEvent {
   kind: ConsoleChecklistEventKind;
+  actor_kind: ConsoleChecklistAuthorKind;
+  /** The account's display name, or `'agents'`. */
   actor: string;
   previous: string | null;
   next: string | null;
@@ -61,8 +81,10 @@ export interface ConsoleChecklistItem {
   status: ConsoleChecklistStatus;
   assignee: ConsoleChecklistAssignee;
   updated_at: string;
-  /** Display name of who changed it last; null for the seed. */
+  /** Display name of who changed it last, `'agents'` for the agents' team; null for the seed. */
   updated_by: string | null;
+  /** Who changed it last; null for the seed. */
+  updated_by_kind: ConsoleChecklistAuthorKind | null;
   notes: ConsoleChecklistNote[];
   history: ConsoleChecklistEvent[];
 }
@@ -86,7 +108,7 @@ export interface ConsoleChecklistPerson {
   enabled: boolean;
 }
 
-/** `GET /console/checklist`: both lists, their sections and live items, and the people. */
+/** `GET /console/checklist`: the three lists, their sections and live items, and the people. */
 export interface ConsoleChecklist {
   sections: ConsoleChecklistSection[];
   people: ConsoleChecklistPerson[];

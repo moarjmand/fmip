@@ -32,8 +32,10 @@ const CHIP_ON = 'border-accent bg-surface-raised font-bold text-fg';
 const CHIP_OFF = 'border-default bg-surface text-muted hover:text-fg';
 
 /**
- * The pre-launch checklist (T-1840, D-428): two tabs, the family-and-friends
- * launch and the public launch, each in its sections; in front of every
+ * The pre-launch checklist (T-1840, D-428): three tabs, the family-and-friends
+ * launch, the public launch and (T-1994, D-475) the agents' team's own
+ * pre-launch review, which the agents write from the server's command line
+ * and whose changes show the team as their author; each in its sections; in front of every
  * item its status, who must do it, and its notes and history behind a
  * toggle. Progress per tab and per section; filters by who (`?who=`: a
  * username, `agents`, `none`) and by status (`?status=`), kept in the
@@ -109,7 +111,7 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
       </div>
 
       <nav aria-label="فهرست‌ها">
-        <ul className="grid gap-2 md:grid-cols-2">
+        <ul className="grid gap-2 md:grid-cols-3">
           {CONSOLE_CHECKLIST_LISTS.map((list) => {
             const p = progressOf(sections.filter((s) => s.list === list).flatMap((s) => s.items));
             const active = list === tab;
@@ -138,6 +140,14 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
           })}
         </ul>
       </nav>
+
+      {tab === 'readiness' && (
+        <p className="max-w-measure text-sm text-muted" data-testid="readiness-intro">
+          این فهرست بازبینی خودِ {AGENTS_WORDS} پیش از راه‌اندازی است: بخش‌ها و موردهایش را تیم
+          عامل‌ها از خط فرمان سرور می‌نویسد و هر تغییرش با همین نام در تاریخچه‌ی مورد و کارنامه‌ی
+          کنسول می‌ماند. وضعیت، مسئول و یادداشت را شما هم مثل دو فهرست دیگر همین‌جا تغییر می‌دهید.
+        </p>
+      )}
 
       <Card title={`پیشرفت و فیلترها — ${LIST_WORDS[tab].short}`}>
         <div className="flex flex-col gap-3">
@@ -212,7 +222,15 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
         </div>
       </Card>
 
-      {filtered && shownCount === 0 ? (
+      {listSections.length === 0 ? (
+        <Card>
+          <p className="text-sm text-muted" role="status">
+            {tab === 'readiness'
+              ? 'هنوز بخشی در این فهرست نیست؛ تیم عامل‌ها بخش‌ها و موردهای بازبینی را از خط فرمان سرور اضافه می‌کند.'
+              : 'هنوز بخشی در این فهرست نیست.'}
+          </p>
+        </Card>
+      ) : filtered && shownCount === 0 ? (
         <Card>
           <p className="text-sm text-muted">موردی با این فیلتر در این فهرست نیست.</p>
         </Card>

@@ -963,6 +963,15 @@ describe('the Persian-only scan', () => {
         ),
     ],
     [
+      'the pre-launch checklist, the agents’ team’s review (T-1994)',
+      async () =>
+        render(
+          (await import('./(app)/checklist/page')).default({
+            searchParams: params({ tab: 'readiness' }),
+          }),
+        ),
+    ],
+    [
       'the business model canvas',
       async () =>
         render((await import('./(app)/canvas/page')).default({ searchParams: params({}) })),
