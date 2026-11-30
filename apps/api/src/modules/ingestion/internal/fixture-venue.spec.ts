@@ -9,6 +9,11 @@ import { IngestStore, type PollTarget, type RefResolver } from './ingest-store';
  * answer that names no ground used to clear the one we knew, unlike the
  * referee. Now it keeps it; an answer naming another ground we hold still
  * replaces it, and one naming a ground we cannot identify leaves none.
+ *
+ * T-1986 (D-472): a ground an editor set (`venue_source = 'editor'`, written
+ * by `catalog.mjs --set-venue`, whose own spec is
+ * `packages/db/src/catalog-venue.spec.ts`) is moved by no answer, and its
+ * neutral mark with it, until it is released.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 
@@ -89,6 +94,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [fixtureId],
       );
       return rows[0]?.venue_id ?? null;
+    }
+
+    type Ground = { venue_id: string | null; is_neutral_venue: boolean; venue_source: string };
+    async function groundOf(fixtureId: string): Promise<Ground | undefined> {
+      const { rows } = await pool.query<Ground>(
+        `SELECT venue_id, is_neutral_venue, venue_source FROM fixture WHERE id = $1`,
+        [fixtureId],
+      );
+      return rows[0];
     }
 
     /** The first poll of a match: its row, and the mapping `link` would write. */
@@ -177,6 +191,58 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const nameOnlyId = await created(nameOnly, groundA);
       await poll(nameOnly, { externalId: null, name: 'Ground A', city: 'Town' });
       expect(await venueOf(nameOnlyId)).toBeNull();
+    });
+
+    it('never moves a ground an editor set, nor its neutral mark, until it is released (T-1986)', async () => {
+      const externalId = `t1986-editor-${RUN}`;
+      const fixtureId = await created(externalId, groundA);
+      expect((await groundOf(fixtureId))?.venue_source).toBe('provider');
+      // What `catalog.mjs --set-venue --neutral` writes, with its audit row.
+      await pool.query(
+        `UPDATE fixture SET venue_id = $2, is_neutral_venue = true, venue_source = 'editor'
+          WHERE id = $1`,
+        [fixtureId, GROUND_B],
+      );
+      const editors: Ground = {
+        venue_id: GROUND_B,
+        is_neutral_venue: true,
+        venue_source: 'editor',
+      };
+
+      // An answer naming another ground we hold: kept, and nothing written.
+      expect((await poll(externalId, groundA)).changed).toBe(0);
+      expect(await groundOf(fixtureId)).toEqual(editors);
+      // An answer naming none (D-471 point 1 keeps it anyway).
+      expect((await poll(externalId, null)).changed).toBe(0);
+      expect(await groundOf(fixtureId)).toEqual(editors);
+      // An answer naming a ground we cannot identify, which would otherwise leave none.
+      await poll(externalId, {
+        externalId: 't1986-unknown-ground',
+        name: 'Ground C',
+        city: 'Away',
+      });
+      expect(await groundOf(fixtureId)).toEqual(editors);
+      // The rest of the answer is still the feed's: a moved kick-off is written.
+      const moved = await store.saveFixture(
+        'api_football',
+        TARGET,
+        { ...match(externalId, groundA), kickoffAt: '2026-03-13T21:00:00Z' },
+        'fixtures',
+      );
+      expect(moved.changed).toBeGreaterThan(0);
+      expect(await groundOf(fixtureId)).toEqual(editors);
+
+      // Released (`--release-venue`): the next answer naming a ground decides.
+      await pool.query(
+        `UPDATE fixture SET venue_source = 'provider', is_neutral_venue = false WHERE id = $1`,
+        [fixtureId],
+      );
+      expect((await poll(externalId, groundA)).changed).toBeGreaterThan(0);
+      expect(await groundOf(fixtureId)).toEqual({
+        venue_id: GROUND_A,
+        is_neutral_venue: false,
+        venue_source: 'provider',
+      });
     });
   },
 );
