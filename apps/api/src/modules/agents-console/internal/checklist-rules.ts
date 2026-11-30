@@ -236,6 +236,30 @@ export function checkSectionTitle(value: unknown): Checked<string> {
   return { ok: true, value: title };
 }
 
+/** The Arabic letters a Persian text is often typed with, as Persian writes them. */
+const PERSIAN_LETTERS: Readonly<Record<string, string>> = { ي: 'ی', ى: 'ی', ك: 'ک' };
+
+/**
+ * What a re-run of an agents' plan compares a heading, an item's text or a
+ * note on (D-475 point 3); the stored text is never rewritten. Two texts a
+ * reader cannot tell apart are one: Unicode NFC; the Arabic ي ى ك as the
+ * Persian ی ک; the zero-width non-joiner (نیم‌فاصله) as a space, since
+ * «می‌شود» and «می شود» are the same words written by two hands; the
+ * invisible marks (zero-width space and joiner, the direction marks and
+ * isolates, the byte-order mark, the tatweel) dropped; and every run of
+ * spaces, no-break spaces, tabs and line ends (CRLF or LF) as one space,
+ * trimmed. Letter case, digits and punctuation still count. Pure.
+ */
+export function textKey(value: string): string {
+  return value
+    .normalize('NFC')
+    .replace(/[\u064A\u0649\u0643]/g, (letter) => PERSIAN_LETTERS[letter]!)
+    .replace(/[\u200B\u200D-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u061C\u0640]/g, '')
+    .replace(/\u200C/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** A status as the command line gives it; absent is no change. */
 export function checkStatus(value: unknown): Checked<ConsoleChecklistStatus | null> {
   if (value === undefined || value === null) return { ok: true, value: null };

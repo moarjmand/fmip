@@ -5,7 +5,8 @@
  * T-1994 (D-475): the agents' team writes through the same steps from the
  * server's command line (`applyAgentsPlan`), as `agents (server)` with the
  * operator's reason, a whole plan in one transaction; a row whose section,
- * item or note is already there is skipped, so a plan run twice writes once.
+ * item or note is already there (or was, for an item a person removed) is
+ * skipped and named, so a plan run again writes only what is new.
  */
 import { Inject, Injectable } from '@nestjs/common';
 import type {
@@ -36,6 +37,7 @@ import {
   type ItemState,
   type PlanTarget,
   changesOf,
+  textKey,
 } from './checklist-rules';
 import { writeConsoleAudit } from './console-store';
 
@@ -68,12 +70,24 @@ export interface PlanStep {
   id: string;
   ref: string | null;
   /**
-   * `section`, `created`, `status`, `assigned`, `note`; `already` when the
-   * row's section or item was there already (nothing written, `id` is the
-   * one there), `note_already` when the note is the item's latest from the
-   * agents; empty when nothing changed.
+   * `section`, `created`, `status`, `assigned`, `note` for what it wrote;
+   * `already` when the row's section or item is there (nothing written, `id`
+   * is the one there), `already_removed` when a person removed that item,
+   * `item_removed` for a `set` on a removed item, `note_already` when a note
+   * from the agents on the item already says it; empty when nothing changed.
    */
   wrote: string[];
+  /** A skipped row: what it carried (`status`, `assignee`, `note`) that the item does not show. */
+  not_applied?: string[];
+}
+
+/** The item an `add-item` row finds already in its section. */
+interface ThereItem {
+  id: string;
+  removed: boolean;
+  status: ConsoleChecklistStatus;
+  assignee_id: string | null;
+  assigned_agents: boolean;
 }
 
 export type PlanOutcome =
@@ -284,14 +298,19 @@ export class PostgresChecklistStore {
    * `readiness` and items only into a `readiness` section. One row refused
    * refuses the whole plan and nothing is written; `dryRun` runs every row
    * and rolls back, so the database's own checks are part of the dry run.
-   * A re-run is safe (D-475 point 3): under the plan's lock, an `add-section`
-   * whose heading a `readiness` section already has, and an `add-item` whose
-   * text a live item of that section already has, are skipped and reported
-   * `already` with the id that is there (later rows' refs point at it); a
-   * note the same as the item's latest note from the agents is not written
-   * again. `by` names the session or agent in the audit's actor. Not held to
-   * the `console_checklist` ceiling, which counts a console account's writes
-   * through the routes (D-475 point 4).
+   *
+   * A re-run is safe (D-475 point 3), compared on `textKey` (spacing, line
+   * ends, NFC, Arabic letters, zero-width marks): under the plan's lock an
+   * `add-section` whose heading a `readiness` section has is skipped
+   * (`already`); an `add-item` whose text an item of that section has or had
+   * when it was created is skipped (`already`, or `already_removed` when a
+   * person removed it: a re-run never brings it back), and what the row
+   * carried that the item does not show is named in `not_applied`; a `set`
+   * on a removed item is skipped (`item_removed`); a note any note from the
+   * agents on that item already says is not written again (`note_already`).
+   * Later rows' refs point at the id that is there. `by` names the session or
+   * agent in the audit's actor. Not held to the `console_checklist` ceiling,
+   * which counts a console account's writes through the routes (D-475 point 4).
    */
   async applyAgentsPlan(
     rows: readonly ChecklistPlanRow[],
@@ -301,7 +320,8 @@ export class PostgresChecklistStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      // One plan at a time: a section's place is the list's last plus one.
+      // One plan at a time: a section's place is the list's last plus one,
+      // and what a row finds already there cannot change under it.
       await client.query(`SELECT pg_advisory_xact_lock(hashtext('console_checklist_agents'))`);
       const refs = new Map<string, string>();
       const steps: PlanStep[] = [];
@@ -334,16 +354,14 @@ export class PostgresChecklistStore {
     const target = (t: PlanTarget): string | null => ('id' in t ? t.id : (refs.get(t.ref) ?? null));
 
     if (row.op === 'add-section') {
-      const there = await client.query<{ id: string }>(
-        `SELECT id FROM console_checklist_section WHERE list = $1 AND title = $2
-          ORDER BY position LIMIT 1`,
-        [CONSOLE_CHECKLIST_AGENTS_LIST, row.title],
+      const key = textKey(row.title);
+      const { rows: sections } = await client.query<{ id: string; title: string }>(
+        `SELECT id, title FROM console_checklist_section WHERE list = $1 ORDER BY position`,
+        [CONSOLE_CHECKLIST_AGENTS_LIST],
       );
-      if (there.rows[0] !== undefined)
-        return {
-          kind: 'ok',
-          step: { op: row.op, id: there.rows[0].id, ref: row.ref, wrote: ['already'] },
-        };
+      const there = sections.find((s) => textKey(s.title) === key);
+      if (there !== undefined)
+        return { kind: 'ok', step: { op: row.op, id: there.id, ref: row.ref, wrote: ['already'] } };
       const id = await this.insertSection(client, row.title, actor);
       return { kind: 'ok', step: { op: row.op, id, ref: row.ref, wrote: ['section'] } };
     }
@@ -358,30 +376,30 @@ export class PostgresChecklistStore {
           kind: 'refused',
           reason: `The agents add items only to a ${CONSOLE_CHECKLIST_AGENTS_LIST} section; this one is in ${list}.`,
         };
-      const there = await client.query<{ id: string }>(
-        `SELECT id FROM console_checklist_item
-          WHERE section_id = $1 AND title = $2 AND deleted_at IS NULL
-          ORDER BY position, created_at, id LIMIT 1`,
-        [sectionId, row.title],
-      );
-      if (there.rows[0] !== undefined)
+      const there = await this.itemThere(client, sectionId, row.title);
+      if (there !== null) {
+        const notApplied = await this.notApplied(client, row, there);
         return {
           kind: 'ok',
-          step: { op: row.op, id: there.rows[0].id, ref: row.ref, wrote: ['already'] },
+          step: {
+            op: row.op,
+            id: there.id,
+            ref: row.ref,
+            wrote: [there.removed ? 'already_removed' : 'already'],
+            ...(notApplied.length > 0 ? { not_applied: notApplied } : {}),
+          },
         };
+      }
       let assignee: ConsoleChecklistAssignee | undefined;
       if (row.assignee.kind === 'agents') assignee = CONSOLE_CHECKLIST_AGENTS;
       if (row.assignee.kind === 'person') {
-        const { rows } = await client.query<{ id: string }>(
-          `SELECT id FROM console_user WHERE username = $1 AND disabled_at IS NULL`,
-          [row.assignee.username],
-        );
-        if (rows[0] === undefined)
+        const id = await this.enabledUser(client, row.assignee.username);
+        if (id === null)
           return {
             kind: 'refused',
             reason: `No enabled console account ${row.assignee.username}.`,
           };
-        assignee = rows[0].id;
+        assignee = id;
       }
       const id = await this.insertItem(client, { section_id: sectionId, title: row.title }, actor);
       const wrote = ['created'];
@@ -402,7 +420,28 @@ export class PostgresChecklistStore {
     }
 
     const id = target(row.item);
-    if (id === null) return { kind: 'refused', reason: 'No such checklist item.' };
+    const found =
+      id === null
+        ? undefined
+        : (
+            await client.query<{ removed: boolean }>(
+              `SELECT deleted_at IS NOT NULL AS removed FROM console_checklist_item WHERE id = $1`,
+              [id],
+            )
+          ).rows[0];
+    if (id === null || found === undefined)
+      return { kind: 'refused', reason: 'No such checklist item.' };
+    if (found.removed) {
+      // A person removed it since: what the row carried is named, never written.
+      const carried = [
+        ...(row.status !== null ? ['status'] : []),
+        ...(row.note !== null ? ['note'] : []),
+      ];
+      return {
+        kind: 'ok',
+        step: { op: row.op, id, ref: null, wrote: ['item_removed'], not_applied: carried },
+      };
+    }
     const wrote: string[] = [];
     if (row.status !== null) {
       const patched = await this.applyPatch(client, id, { status: row.status }, actor);
@@ -412,17 +451,88 @@ export class PostgresChecklistStore {
       wrote.push(...patched.changes.map((c) => c.kind));
     }
     if (row.note !== null) {
-      const latest = await client.query<{ body: string }>(
-        `SELECT body FROM console_checklist_note WHERE item_id = $1 AND author_agents
-          ORDER BY created_at DESC, id DESC LIMIT 1`,
-        [id],
-      );
-      if (latest.rows[0]?.body === row.note) wrote.push('note_already');
+      if (await this.agentsNoteThere(client, id, row.note)) wrote.push('note_already');
       else if (!(await this.insertNote(client, id, row.note, actor)))
         return { kind: 'refused', reason: `No live checklist item ${id}.` };
       else wrote.push('note');
     }
     return { kind: 'ok', step: { op: row.op, id, ref: null, wrote } };
+  }
+
+  /**
+   * The item of a section an `add-item` row names, live or removed: by its
+   * text now or the text it was created with (a person's retitle does not
+   * make a re-run add the old text again), compared on `textKey`. A live one
+   * wins over a removed one.
+   */
+  private async itemThere(
+    client: PoolClient,
+    sectionId: string,
+    title: string,
+  ): Promise<ThereItem | null> {
+    const key = textKey(title);
+    const { rows } = await client.query<ThereItem & { title: string; created: string | null }>(
+      `SELECT i.id, i.title, i.deleted_at IS NOT NULL AS removed, i.status, i.assignee_id,
+              i.assigned_agents,
+              (SELECT e.next FROM console_checklist_event e
+                WHERE e.item_id = i.id AND e.kind = 'created'
+                ORDER BY e.created_at, e.id LIMIT 1) AS created
+         FROM console_checklist_item i
+        WHERE i.section_id = $1
+        ORDER BY i.deleted_at IS NOT NULL, i.position, i.created_at, i.id`,
+      [sectionId],
+    );
+    return (
+      rows.find(
+        (r) => textKey(r.title) === key || (r.created !== null && textKey(r.created) === key),
+      ) ?? null
+    );
+  }
+
+  /** What a skipped `add-item` row carried that the item there does not show. */
+  private async notApplied(
+    client: PoolClient,
+    row: Extract<ChecklistPlanRow, { op: 'add-item' }>,
+    there: ThereItem,
+  ): Promise<string[]> {
+    const fields: string[] = [];
+    if (row.status !== null && (there.removed || there.status !== row.status))
+      fields.push('status');
+    if (row.assignee.kind !== 'nobody') {
+      const wanted =
+        row.assignee.kind === 'agents'
+          ? CONSOLE_CHECKLIST_AGENTS
+          : await this.enabledUser(client, row.assignee.username);
+      if (there.removed || wanted === null || wanted !== assigneeOf(there)) fields.push('assignee');
+    }
+    if (
+      row.note !== null &&
+      (there.removed || !(await this.agentsNoteThere(client, there.id, row.note)))
+    )
+      fields.push('note');
+    return fields;
+  }
+
+  /** Whether any note from the agents on the item already says this, compared on `textKey`. */
+  private async agentsNoteThere(
+    client: PoolClient,
+    itemId: string,
+    body: string,
+  ): Promise<boolean> {
+    const key = textKey(body);
+    const { rows } = await client.query<{ body: string }>(
+      `SELECT body FROM console_checklist_note WHERE item_id = $1 AND author_agents`,
+      [itemId],
+    );
+    return rows.some((r) => textKey(r.body) === key);
+  }
+
+  private async enabledUser(client: PoolClient, username: string): Promise<string | null> {
+    const { rows } = await client.query<{ id: string }>(
+      `SELECT id FROM console_user WHERE username = $1 AND disabled_at IS NULL`,
+      [username],
+    );
+    return rows[0]?.id ?? null;
   }
 
   // --- Reading ---------------------------------------------------------------

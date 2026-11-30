@@ -17,6 +17,7 @@ import {
   checkPlan,
   checkRemoval,
   checklistExport,
+  textKey,
 } from './checklist-rules';
 
 /** T-1840 (D-428): what a person may write to the pre-launch checklist. */
@@ -231,6 +232,42 @@ describe('an agents’ plan', () => {
         'چرا',
       ).ok,
     ).toBe(false);
+  });
+});
+
+describe('textKey: what a re-run compares (review round 2)', () => {
+  // Written by their code points: an invisible character in a literal is unreadable in review.
+  const ch = (code: number) => String.fromCharCode(code);
+  const ZWNJ = ch(0x200c);
+  const NBSP = ch(0xa0);
+  const ARABIC_YEH = ch(0x64a);
+  const ARABIC_KAF = ch(0x643);
+  const ALEF_MAKSURA = ch(0x649);
+
+  it('reads spacing, line ends and invisible marks as a reader does', () => {
+    expect(textKey('  بررسی   کیفیت \t داده‌ها  ')).toBe(textKey('بررسی کیفیت داده‌ها'));
+    expect(textKey(`بررسی${NBSP}کیفیت`)).toBe('بررسی کیفیت');
+    expect(textKey('خط اول\r\nخط دوم')).toBe(textKey('خط اول\nخط دوم'));
+    expect(textKey('خط اول\nخط دوم')).toBe('خط اول خط دوم');
+    // The half-space counts as a space (D-475): «می‌شود» and «می شود» are one.
+    expect(textKey(`می${ZWNJ}شود`)).toBe(textKey('می شود'));
+    // Direction marks, zero-width joiners, the byte-order mark and the tatweel are dropped.
+    expect(textKey(`${ch(0x200f)}کتاب${ch(0x200d)}${ch(0xfeff)}`)).toBe('کتاب');
+    expect(textKey(`ک${ch(0x640)}تاب`)).toBe('کتاب');
+  });
+
+  it('reads the Arabic letters as Persian and composed and decomposed forms as one', () => {
+    expect(textKey(`بازبين${ARABIC_YEH} ${ARABIC_KAF}امل`)).toBe('بازبینی کامل');
+    expect(textKey(`مصطف${ALEF_MAKSURA}`)).toBe('مصطفی');
+    expect(textKey('آزمون'.normalize('NFD'))).toBe(textKey('آزمون'.normalize('NFC')));
+    expect(textKey('café'.normalize('NFD'))).toBe('café'.normalize('NFC'));
+  });
+
+  it('still tells different words, letter case and digits apart', () => {
+    expect(textKey('بررسی کیفیت دادها')).not.toBe(textKey('بررسی کیفیت داده‌ها'));
+    expect(textKey('میشود')).not.toBe(textKey(`می${ZWNJ}شود`));
+    expect(textKey('Check TLS')).not.toBe(textKey('check TLS'));
+    expect(textKey('۱۹ رقابت')).not.toBe(textKey('19 رقابت'));
   });
 });
 
@@ -529,13 +566,35 @@ describe('the checklist commands', () => {
         { row: 3, op: 'set', id: ITEM, ref: null, wrote: [] },
         { row: 4, op: 'add-item', id: SECTION, ref: null, wrote: ['already'] },
         { row: 5, op: 'set', id: ITEM, ref: null, wrote: ['note_already'] },
+        {
+          row: 6,
+          op: 'add-item',
+          id: ITEM,
+          ref: 'k',
+          wrote: ['already'],
+          not_applied: ['status', 'note'],
+        },
+        {
+          row: 7,
+          op: 'add-item',
+          id: SECTION,
+          ref: null,
+          wrote: ['already_removed'],
+          not_applied: ['assignee'],
+        },
+        { row: 8, op: 'set', id: SECTION, ref: null, wrote: ['item_removed'], not_applied: [] },
       ],
     });
     expect(ok.code).toBe(0);
     expect(JSON.parse(ok.out)).toMatchObject({
       dry_run: false,
       written: { sections: 1, items: 1, changes: 1, notes: 1 },
-      already: { rows: 1, notes: 1 },
+      // What a session reading the answer must see: the rows not applied, and what of them.
+      already: { rows: 2, removed: 2, notes: 1, not_applied: 2 },
+      not_applied: [
+        { row: 6, item: ITEM, fields: ['status', 'note'] },
+        { row: 7, item: SECTION, fields: ['assignee'] },
+      ],
     });
     const dry = planOutcomeText({ kind: 'ok', dryRun: true, steps: [] });
     expect(JSON.parse(dry.out)).toMatchObject({ dry_run: true, written: null });

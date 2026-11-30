@@ -349,15 +349,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // new note, or a new item, in the same plan is still written.
       const moved = await store.patchItem(a!, { status: 'done' }, me);
       expect(moved.kind).toBe('ok');
-      const third = await store.applyAgentsPlan(
-        plan([
-          ...rows,
-          { op: 'set', item: 'a', note: 'یادداشت تازه' },
-          { op: 'add-item', section: 's', title: `مورد سوم ${RUN}` },
-        ]),
-        false,
-        BY,
-      );
+      const thirdRows = [
+        ...rows,
+        { op: 'set', item: 'a', note: 'یادداشت تازه' },
+        { op: 'add-item', section: 's', title: `مورد سوم ${RUN}` },
+      ];
+      const third = await store.applyAgentsPlan(plan(thirdRows), false, BY);
       if (third.kind !== 'ok') throw new Error(third.reason);
       keep(third);
       expect(third.steps.map((s) => s.wrote)).toEqual([
@@ -368,6 +365,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ['note'],
         ['created'],
       ]);
+      // The skipped row asked for `in_progress`; a person has made it `done` since.
+      expect(third.steps[1]!.not_applied).toEqual(['status']);
       const item = (await store.checklist()).sections
         .find((s) => s.id === section)!
         .items.find((i) => i.id === a)!;
@@ -377,12 +376,106 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         'یادداشت پیگیری',
         'یادداشت تازه',
       ]);
+
+      // The third plan a fourth time (review round 2): two notes from it on
+      // one item, and neither is the latest when its row comes; none written.
+      const fourth = await store.applyAgentsPlan(plan(thirdRows), false, BY);
+      if (fourth.kind !== 'ok') throw new Error(fourth.reason);
+      expect(fourth.steps.map((s) => s.wrote)).toEqual([
+        ['already'],
+        ['already'],
+        ['already'],
+        ['note_already'],
+        ['note_already'],
+        ['already'],
+      ]);
+      expect(await count(`console_checklist_note WHERE item_id = $1`, [a])).toBe(3);
+      expect(await count(`console_checklist_item WHERE section_id = $1`, [section])).toBe(3);
       // `--by` names the session in the audit's actor.
       const { rows: names } = await pool.query<{ actor_name: string }>(
         `SELECT DISTINCT actor_name FROM console_audit WHERE target_id = $1 AND actor_id IS NULL`,
         [a],
       );
       expect(names.map((r) => r.actor_name)).toEqual([`agents/${BY} (server)`]);
+    });
+
+    it('knows a row already there however it is typed, removed or retitled since, and names what it did not apply', async () => {
+      const first = await apply([
+        { op: 'add-section', ref: 's', title: `نوشتار یکسان ${RUN}` },
+        {
+          op: 'add-item',
+          ref: 'k',
+          section: 's',
+          title: `بررسی کیفیت داده‌ها ${RUN}`,
+          agents: true,
+          status: 'in_progress',
+          note: 'خط اول\nخط دوم',
+        },
+        { op: 'add-item', ref: 'gone', section: 's', title: `مورد حذفی ${RUN}`, agents: true },
+        { op: 'add-item', ref: 'old', section: 's', title: `متن نخست ${RUN}` },
+      ]);
+      if (first.kind !== 'ok') throw new Error(first.reason);
+      const [section, k, gone, old] = first.steps.map((s) => s.id);
+
+      // A person removes one item and retitles another.
+      expect((await store.removeItem(gone!, 'تکراری بود', me)).kind).toBe('ok');
+      expect((await store.patchItem(old!, { title: `متن اصلاح‌شده ${RUN}` }, me)).kind).toBe('ok');
+
+      // The same plan typed by another hand: Arabic ي and ك, a no-break space
+      // and doubled spaces, a space for the half-space, CRLF in the note, NFD.
+      const typed = (text: string) =>
+        text.replace(/ی/g, 'ي').replace(/ک/g, 'ك').replace('\u200c', ' ').normalize('NFD');
+      const again = await apply([
+        { op: 'add-section', ref: 's', title: `نوشتار\u00A0 یکسان ${RUN}`.replace(/ی/g, 'ي') },
+        {
+          op: 'add-item',
+          ref: 'k',
+          section: 's',
+          title: typed(`بررسی  کیفیت داده‌ها ${RUN}`),
+          agents: true,
+          status: 'in_progress',
+          note: 'خط اول\r\nخط دوم ',
+        },
+        {
+          op: 'add-item',
+          ref: 'gone',
+          section: 's',
+          title: `مورد حذفی ${RUN}`,
+          agents: true,
+          status: 'done',
+          note: 'یادداشتی که نباید نوشته شود',
+        },
+        { op: 'add-item', ref: 'old', section: 's', title: `متن نخست ${RUN}` },
+        { op: 'set', item: 'gone', status: 'done', note: 'این هم نه' },
+        { op: 'set', item: 'k', note: 'خط اول خط دوم' },
+      ]);
+      if (again.kind !== 'ok') throw new Error(again.reason);
+      expect(again.steps.map((s) => [s.id, s.wrote, s.not_applied])).toEqual([
+        [section, ['already'], undefined],
+        [k, ['already'], undefined],
+        // Removed by a person: never brought back, and what it carried is named.
+        [gone, ['already_removed'], ['status', 'assignee', 'note']],
+        // Found by the text it was created with, not added again with the old text.
+        [old, ['already'], undefined],
+        [gone, ['item_removed'], ['status', 'note']],
+        // The same words as the first note, its line break as a space.
+        [k, ['note_already'], undefined],
+      ]);
+      expect(await count(`console_checklist_section WHERE title LIKE $1`, [`%یکسان ${RUN}`])).toBe(
+        1,
+      );
+      expect(await count(`console_checklist_item WHERE section_id = $1`, [section])).toBe(3);
+      expect(
+        await count(`console_checklist_item WHERE id = $1 AND deleted_at IS NOT NULL`, [gone]),
+      ).toBe(1);
+      expect(
+        await count(`console_checklist_note WHERE item_id = ANY($1::uuid[])`, [[k, gone]]),
+      ).toBe(1);
+      // A different word is a different item.
+      const other = await apply([
+        { op: 'add-item', section: section!, title: `بررسی کیفیت دادها ${RUN}` },
+      ]);
+      expect(other).toMatchObject({ kind: 'ok', steps: [{ wrote: ['created'] }] });
     });
 
     it('runs a dry run to the end and writes nothing', async () => {

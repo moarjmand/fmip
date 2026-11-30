@@ -170,20 +170,24 @@ import { leaveWhenWritten } from './leave';
  * or agent ran it (e.g. `--by engineering-session`) -- with the item before
  * and after and the reason. One row refused writes nothing (exit 1,
  * `row N: why`); `--dry-run` runs everything and rolls back. Running a plan
- * again is safe (after an ssh drop, say): an `add-section` whose heading a
- * `readiness` section already has, and an `add-item` whose text a live item
- * of that section already has, are skipped and reported `already` with the id
- * that is there (an item skipped keeps its status, assignee and notes as they
- * are now: `checklist-set` changes them), and a note the same as the item's
- * latest note from the agents is not written again (`note_already`). A flag
+ * again is safe (after an ssh drop, say), compared on `textKey` (spacing, line
+ * ends, the half-space as a space, Arabic ي/ك, NFC): an `add-section` whose
+ * heading a `readiness` section has, and an `add-item` whose text an item of
+ * that section has or was created with, are skipped (`already`, or
+ * `already_removed` for an item a person removed, which is never brought
+ * back); a `set` on a removed item is skipped (`item_removed`); a note any
+ * note from the agents on the item already says is not written again
+ * (`note_already`). What a skipped row carried that the item does not show is
+ * listed in `not_applied` (`checklist-set` applies it if still wanted). A flag
  * a command does not take, or a flag's value that is itself a flag
  * (`--reason --dry-run`), is refused before anything runs. Notes and plans are
  * read from a file in the container or from standard input (`-`), never from
  * the arguments. These writes are not held to the `console_checklist`
  * ceiling, which counts a console account's writes through the routes. Each
- * prints what it wrote as JSON: the counts, the rows already there, and per
- * row its id and `section`, `created`, `status`, `assigned`, `note`,
- * `already`, `note_already`.
+ * prints what it wrote as JSON: the counts, the rows already there or
+ * removed, `not_applied`, and per row its id and `section`, `created`,
+ * `status`, `assigned`, `note`, `already`, `already_removed`,
+ * `item_removed`, `note_already`.
  */
 
 export type ConsoleCliArgs =
@@ -553,8 +557,18 @@ export function planOutcomeText(outcome: PlanOutcome): { code: number; out: stri
           changes: count('status') + count('assigned'),
           notes: count('note'),
         },
-    // Rows whose section or item was there already, and notes the item's latest already said.
-    already: { rows: count('already'), notes: count('note_already') },
+    // Rows whose section or item was there already (or an item a person removed),
+    // notes the agents had already written on the item, and the skipped rows
+    // that carried something the item does not show.
+    already: {
+      rows: count('already'),
+      removed: count('already_removed') + count('item_removed'),
+      notes: count('note_already'),
+      not_applied: outcome.steps.filter((s) => (s.not_applied ?? []).length > 0).length,
+    },
+    not_applied: outcome.steps
+      .filter((s) => (s.not_applied ?? []).length > 0)
+      .map((s) => ({ row: s.row, item: s.id, fields: s.not_applied })),
     rows: outcome.steps,
   };
   return { code: 0, out: `${JSON.stringify(summary)}\n` };
