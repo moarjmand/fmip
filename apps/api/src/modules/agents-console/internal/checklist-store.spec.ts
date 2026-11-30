@@ -286,8 +286,103 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ),
       ).toEqual({ kind: 'refused', row: 1, reason: 'No such section.' });
 
-      expect(await count(`console_checklist_section WHERE title LIKE $1`, [`%${RUN}`])).toBe(1);
+      // By its own heading, so the case holds run alone (`-t`) or after the others.
+      expect(
+        await count(`console_checklist_section WHERE title = $1`, [`نباید بماند ${RUN}`]),
+      ).toBe(0);
       expect(await audits()).toBe(audited);
+    });
+
+    it('writes a plan run twice once: rows already there are skipped and named (review rev-2026-11-30-10)', async () => {
+      const BY = `engineering-session-${RUN}`;
+      const rows = [
+        { op: 'add-section', ref: 's', title: `دوباره ${RUN}` },
+        {
+          op: 'add-item',
+          ref: 'a',
+          section: 's',
+          title: `مورد دوباره ${RUN}`,
+          agents: true,
+          status: 'in_progress',
+          note: 'یادداشت اول',
+        },
+        { op: 'add-item', section: 's', title: `مورد دوم ${RUN}` },
+        { op: 'set', item: 'a', note: 'یادداشت پیگیری' },
+      ];
+      const first = await store.applyAgentsPlan(plan(rows), false, BY);
+      if (first.kind !== 'ok') throw new Error(first.reason);
+      keep(first);
+      const [section, a, b] = first.steps.map((s) => s.id);
+      expect(first.steps.map((s) => s.wrote)).toEqual([
+        ['section'],
+        ['created', 'status', 'assigned', 'note'],
+        ['created'],
+        ['note'],
+      ]);
+      const audited = await count(`console_audit WHERE actor_name = $1`, [`agents/${BY} (server)`]);
+      expect(audited).toBeGreaterThan(0);
+
+      // The same plan again, as after an ssh drop that came after the commit.
+      const again = await store.applyAgentsPlan(plan(rows), false, BY);
+      expect(again).toEqual({
+        kind: 'ok',
+        dryRun: false,
+        steps: [
+          { row: 1, op: 'add-section', id: section, ref: 's', wrote: ['already'] },
+          { row: 2, op: 'add-item', id: a, ref: 'a', wrote: ['already'] },
+          { row: 3, op: 'add-item', id: b, ref: null, wrote: ['already'] },
+          { row: 4, op: 'set', id: a, ref: null, wrote: ['note_already'] },
+        ],
+      });
+      expect(await count(`console_checklist_section WHERE title = $1`, [`دوباره ${RUN}`])).toBe(1);
+      expect(await count(`console_checklist_item WHERE section_id = $1`, [section])).toBe(2);
+      expect(await count(`console_checklist_note WHERE item_id = $1`, [a])).toBe(2);
+      expect(await count(`console_checklist_event WHERE item_id = ANY($1::uuid[])`, [[a, b]])).toBe(
+        4,
+      );
+      // Nothing was written, so nothing was audited either.
+      expect(await count(`console_audit WHERE actor_name = $1`, [`agents/${BY} (server)`])).toBe(
+        audited,
+      );
+
+      // An item someone changed since is skipped as it is, not put back; a
+      // new note, or a new item, in the same plan is still written.
+      const moved = await store.patchItem(a!, { status: 'done' }, me);
+      expect(moved.kind).toBe('ok');
+      const third = await store.applyAgentsPlan(
+        plan([
+          ...rows,
+          { op: 'set', item: 'a', note: 'یادداشت تازه' },
+          { op: 'add-item', section: 's', title: `مورد سوم ${RUN}` },
+        ]),
+        false,
+        BY,
+      );
+      if (third.kind !== 'ok') throw new Error(third.reason);
+      keep(third);
+      expect(third.steps.map((s) => s.wrote)).toEqual([
+        ['already'],
+        ['already'],
+        ['already'],
+        ['note_already'],
+        ['note'],
+        ['created'],
+      ]);
+      const item = (await store.checklist()).sections
+        .find((s) => s.id === section)!
+        .items.find((i) => i.id === a)!;
+      expect(item.status).toBe('done');
+      expect(item.notes.map((n) => n.body)).toEqual([
+        'یادداشت اول',
+        'یادداشت پیگیری',
+        'یادداشت تازه',
+      ]);
+      // `--by` names the session in the audit's actor.
+      const { rows: names } = await pool.query<{ actor_name: string }>(
+        `SELECT DISTINCT actor_name FROM console_audit WHERE target_id = $1 AND actor_id IS NULL`,
+        [a],
+      );
+      expect(names.map((r) => r.actor_name)).toEqual([`agents/${BY} (server)`]);
     });
 
     it('runs a dry run to the end and writes nothing', async () => {

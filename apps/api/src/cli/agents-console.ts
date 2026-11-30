@@ -78,11 +78,13 @@ import { leaveWhenWritten } from './leave';
  *     ... enable-user --name <username> --by <operator> --reason "why"
  *     ... end-sessions --name <username> --by <operator> --reason "why"
  *     ... checklist-export
- *     ... checklist-set --item <uuid> [--status <status>] [--note-file <path>|-] --reason "why" [--dry-run]
- *     ... checklist-add-section --list readiness --title "<heading>" --reason "why" [--dry-run]
+ *     ... checklist-set --item <uuid> [--status <status>] [--note-file <path>|-] --reason "why"
+ *           [--by <label>] [--dry-run]
+ *     ... checklist-add-section --list readiness --title "<heading>" --reason "why" [--by <label>]
+ *           [--dry-run]
  *     ... checklist-add-item --section <uuid> --title "<text>" [--agents | --assignee <username>]
- *           [--status <status>] [--note-file <path>|-] --reason "why" [--dry-run]
- *     ... checklist-apply --plan <path>|- [--reason "why"] [--dry-run]
+ *           [--status <status>] [--note-file <path>|-] --reason "why" [--by <label>] [--dry-run]
+ *     ... checklist-apply --plan <path>|- [--reason "why"] [--by <label>] [--dry-run]
  *
  * `invite` prints a one-time link to `$CONSOLE_URL/invite/<token>` (D-341), or
  * `https://$CONSOLE_HOST/invite/<token>` when that is unset,
@@ -164,13 +166,24 @@ import { leaveWhenWritten } from './leave';
  * through the store's own steps and the routes' rules (titles 500 characters,
  * a section's heading 200, notes 2000, a reason 300): each change with its
  * `console_checklist_event` row and a `console_audit` row as
- * `agents (server)` with the item before and after and the reason. One row
- * refused writes nothing (exit 1, `row N: why`); `--dry-run` runs everything
- * and rolls back. Notes and plans are read from a file in the container or
- * from standard input (`-`), never from the arguments. These writes are not
- * held to the `console_checklist` ceiling, which counts a console account's
- * writes through the routes. Each prints what it wrote as JSON: the rows, the
- * new ids, and per row `section`, `created`, `status`, `assigned`, `note`.
+ * `agents (server)` -- `agents/<label> (server)` with `--by`, which session
+ * or agent ran it (e.g. `--by engineering-session`) -- with the item before
+ * and after and the reason. One row refused writes nothing (exit 1,
+ * `row N: why`); `--dry-run` runs everything and rolls back. Running a plan
+ * again is safe (after an ssh drop, say): an `add-section` whose heading a
+ * `readiness` section already has, and an `add-item` whose text a live item
+ * of that section already has, are skipped and reported `already` with the id
+ * that is there (an item skipped keeps its status, assignee and notes as they
+ * are now: `checklist-set` changes them), and a note the same as the item's
+ * latest note from the agents is not written again (`note_already`). A flag
+ * a command does not take, or a flag's value that is itself a flag
+ * (`--reason --dry-run`), is refused before anything runs. Notes and plans are
+ * read from a file in the container or from standard input (`-`), never from
+ * the arguments. These writes are not held to the `console_checklist`
+ * ceiling, which counts a console account's writes through the routes. Each
+ * prints what it wrote as JSON: the counts, the rows already there, and per
+ * row its id and `section`, `created`, `status`, `assigned`, `note`,
+ * `already`, `note_already`.
  */
 
 export type ConsoleCliArgs =
@@ -202,9 +215,16 @@ export type ConsoleCliArgs =
       /** A path in the container, or `-` for standard input. */
       noteFile: string | null;
       reason: string;
+      by: string | null;
       dryRun: boolean;
     }
-  | { kind: 'checklist-add-section'; title: string; reason: string; dryRun: boolean }
+  | {
+      kind: 'checklist-add-section';
+      title: string;
+      reason: string;
+      by: string | null;
+      dryRun: boolean;
+    }
   | {
       kind: 'checklist-add-item';
       section: string;
@@ -214,9 +234,16 @@ export type ConsoleCliArgs =
       status: ConsoleChecklistStatus | null;
       noteFile: string | null;
       reason: string;
+      by: string | null;
       dryRun: boolean;
     }
-  | { kind: 'checklist-apply'; plan: string; reason: string | null; dryRun: boolean }
+  | {
+      kind: 'checklist-apply';
+      plan: string;
+      reason: string | null;
+      by: string | null;
+      dryRun: boolean;
+    }
   | { kind: 'error'; message: string };
 
 type AccountCommand = 'disable-user' | 'enable-user' | 'end-sessions';
@@ -229,6 +256,27 @@ const SWITCHES: Readonly<Record<string, readonly string[]>> = {
   'checklist-add-item': ['--agents', '--dry-run'],
   'checklist-apply': ['--dry-run'],
 };
+/**
+ * The flags with a value each checklist command takes (T-1994): any other is
+ * refused, so a misspelt one (`--asignee`) is never silently dropped (D-475).
+ */
+const CHECKLIST_FLAGS: Readonly<Record<string, readonly string[]>> = {
+  'checklist-export': [],
+  'checklist-set': ['--item', '--status', '--note-file', '--reason', '--by'],
+  'checklist-add-section': ['--list', '--title', '--reason', '--by'],
+  'checklist-add-item': [
+    '--section',
+    '--title',
+    '--assignee',
+    '--status',
+    '--note-file',
+    '--reason',
+    '--by',
+  ],
+  'checklist-apply': ['--plan', '--reason', '--by'],
+};
+/** `--by`: which session or agent ran a checklist command, as the audit names it. */
+const BY_LABEL = /^[a-z0-9][a-z0-9._-]{0,59}$/i;
 /** The operator's name as the audit keeps it. */
 const OPERATOR_MAX = 60;
 
@@ -248,14 +296,26 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
       i += 1;
       continue;
     }
+    const known = CHECKLIST_FLAGS[command ?? ''];
+    if (known !== undefined && !known.includes(flag))
+      return { kind: 'error', message: `${flag} is not a flag of ${command}.` };
     const value = given[i + 1];
-    if (!flag.startsWith('--') || value === undefined)
+    // A value that is itself a flag (`--reason --dry-run`) means the value was forgotten.
+    if (!flag.startsWith('--') || value === undefined || value.startsWith('--'))
       return { kind: 'error', message: `${flag} needs a value.` };
     flags.set(flag.slice(2), value);
     i += 2;
   }
   const thumb = switches.has('thumb');
   const dryRun = switches.has('dry-run');
+  // A checklist command's `--by` is a short label; the account commands' is the operator's name.
+  const rawBy = flags.get('by')?.trim();
+  if (CHECKLIST_FLAGS[command ?? ''] !== undefined && rawBy !== undefined && !BY_LABEL.test(rawBy))
+    return {
+      kind: 'error',
+      message: '--by: who runs it, a short label (letters, digits, . _ -), up to 60 characters.',
+    };
+  const by = rawBy ?? null;
   switch (command) {
     case 'invite': {
       const name = flags.get('name')?.trim() ?? '';
@@ -373,6 +433,7 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
         status: status.value,
         noteFile,
         reason: reason.value,
+        by,
         dryRun,
       };
     }
@@ -386,7 +447,13 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
       if (!title.ok) return { kind: 'error', message: `--title: ${title.reason}` };
       const reason = checkReason(flags.get('reason'));
       if (!reason.ok) return { kind: 'error', message: `--reason: ${reason.reason}` };
-      return { kind: 'checklist-add-section', title: title.value, reason: reason.value, dryRun };
+      return {
+        kind: 'checklist-add-section',
+        title: title.value,
+        reason: reason.value,
+        by,
+        dryRun,
+      };
     }
     case 'checklist-add-item': {
       const section = flags.get('section') ?? '';
@@ -413,6 +480,7 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
         status: status.value,
         noteFile: flags.get('note-file') ?? null,
         reason: reason.value,
+        by,
         dryRun,
       };
     }
@@ -426,7 +494,7 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
         if (!checked.ok) return { kind: 'error', message: `--reason: ${checked.reason}` };
         reason = checked.value;
       }
-      return { kind: 'checklist-apply', plan, reason, dryRun };
+      return { kind: 'checklist-apply', plan, reason, by, dryRun };
     }
     default:
       return {
@@ -485,6 +553,8 @@ export function planOutcomeText(outcome: PlanOutcome): { code: number; out: stri
           changes: count('status') + count('assigned'),
           notes: count('note'),
         },
+    // Rows whose section or item was there already, and notes the item's latest already said.
+    already: { rows: count('already'), notes: count('note_already') },
     rows: outcome.steps,
   };
   return { code: 0, out: `${JSON.stringify(summary)}\n` };
@@ -808,7 +878,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         }
         const outcome = await app
           .get(PostgresChecklistStore)
-          .applyAgentsPlan(plan.value, args.dryRun);
+          .applyAgentsPlan(plan.value, args.dryRun, args.by);
         const { code, out } = planOutcomeText(outcome);
         (code === 0 ? process.stdout : process.stderr).write(out);
         return code;

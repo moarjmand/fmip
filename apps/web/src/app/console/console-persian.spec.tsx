@@ -1195,6 +1195,25 @@ describe('the Persian-only scan', () => {
     );
   });
 
+  it('words every pre-launch checklist action in the audit trail, the agents’ new section too (T-1994)', async () => {
+    const { auditActionWords } = await import('./words');
+    for (const action of [
+      'checklist.section_created',
+      'checklist.item_created',
+      'checklist.item_changed',
+      'checklist.item_moved',
+      'checklist.item_removed',
+      'checklist.note_added',
+    ]) {
+      const { words, known } = auditActionWords(action);
+      expect(known, action).toBe(true);
+      expect(words).toMatch(/[؀-ۿ]/);
+    }
+    expect(auditActionWords('checklist.section_created').words).toBe(
+      'بخش تازه در فهرست راه‌اندازی',
+    );
+  });
+
   it('gives every page a Persian title', async () => {
     for (const path of [
       './(app)/audit/page',

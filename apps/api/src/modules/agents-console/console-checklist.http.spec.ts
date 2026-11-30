@@ -303,6 +303,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console chec
     expect(kept[0].deleted_at).not.toBeNull();
   });
 
+  // 30 s: its plan may wait on the agents' lock behind a parallel suite's 120-item import.
   it('serves the agents’ readiness list last, with the team as the author of what it wrote (T-1994)', async () => {
     const plan = checkPlan(
       [
@@ -369,7 +370,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console chec
       body: 'دیدم.',
     });
     expect(noted.body.notes.map((n) => n.author_kind)).toEqual(['agents', 'person']);
-    // A plan waits for another (a parallel suite's import) on the agents' lock.
   }, 30_000);
 
   it('refuses an assignee that is no enabled console account, a section that is none, and bad input', async () => {

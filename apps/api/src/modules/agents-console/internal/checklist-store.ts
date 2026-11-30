@@ -4,7 +4,8 @@
  * `console_audit` row and previous value in the same transaction (rule 10).
  * T-1994 (D-475): the agents' team writes through the same steps from the
  * server's command line (`applyAgentsPlan`), as `agents (server)` with the
- * operator's reason, a whole plan in one transaction.
+ * operator's reason, a whole plan in one transaction; a row whose section,
+ * item or note is already there is skipped, so a plan run twice writes once.
  */
 import { Inject, Injectable } from '@nestjs/common';
 import type {
@@ -50,10 +51,15 @@ type RemoveOutcome = { kind: 'ok' } | Exclude<ChecklistOutcome, { kind: 'ok' }>;
  * Who writes: a console account through the routes, or the agents' team from
  * the server's command line with the operator's reason (D-475).
  */
-type ChecklistActor = { kind: 'person'; me: ConsoleMe } | { kind: 'agents'; reason: string };
+type ChecklistActor =
+  { kind: 'person'; me: ConsoleMe } | { kind: 'agents'; reason: string; by: string | null };
 
 /** The audit trail's name for the agents' team at the server's command line (cf. `set-owner (server)`). */
 export const AGENTS_AUDIT_NAME = 'agents (server)';
+
+/** With `--by`, which session or agent ran the command: `agents/<by> (server)`. */
+export const agentsAuditName = (by: string | null): string =>
+  by === null ? AGENTS_AUDIT_NAME : `agents/${by} (server)`;
 
 /** What one row of an agents' plan did: the section or item, and what it wrote. */
 export interface PlanStep {
@@ -61,7 +67,12 @@ export interface PlanStep {
   op: ChecklistPlanRow['op'];
   id: string;
   ref: string | null;
-  /** `section`, `created`, `status`, `assigned`, `note`; empty when nothing changed. */
+  /**
+   * `section`, `created`, `status`, `assigned`, `note`; `already` when the
+   * row's section or item was there already (nothing written, `id` is the
+   * one there), `note_already` when the note is the item's latest from the
+   * agents; empty when nothing changed.
+   */
   wrote: string[];
 }
 
@@ -119,7 +130,7 @@ const actorIdOf = (actor: ChecklistActor): string | null =>
 const auditBy = (actor: ChecklistActor, reason: string) =>
   actor.kind === 'person'
     ? { actorId: actor.me.id, actorName: actor.me.username, reason }
-    : { actorId: null, actorName: AGENTS_AUDIT_NAME, reason: actor.reason };
+    : { actorId: null, actorName: agentsAuditName(actor.by), reason: actor.reason };
 
 @Injectable()
 export class PostgresChecklistStore {
@@ -273,10 +284,20 @@ export class PostgresChecklistStore {
    * `readiness` and items only into a `readiness` section. One row refused
    * refuses the whole plan and nothing is written; `dryRun` runs every row
    * and rolls back, so the database's own checks are part of the dry run.
-   * Not held to the `console_checklist` ceiling, which counts a console
-   * account's writes through the routes (D-475 point 4).
+   * A re-run is safe (D-475 point 3): under the plan's lock, an `add-section`
+   * whose heading a `readiness` section already has, and an `add-item` whose
+   * text a live item of that section already has, are skipped and reported
+   * `already` with the id that is there (later rows' refs point at it); a
+   * note the same as the item's latest note from the agents is not written
+   * again. `by` names the session or agent in the audit's actor. Not held to
+   * the `console_checklist` ceiling, which counts a console account's writes
+   * through the routes (D-475 point 4).
    */
-  async applyAgentsPlan(rows: readonly ChecklistPlanRow[], dryRun: boolean): Promise<PlanOutcome> {
+  async applyAgentsPlan(
+    rows: readonly ChecklistPlanRow[],
+    dryRun: boolean,
+    by: string | null = null,
+  ): Promise<PlanOutcome> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -285,7 +306,7 @@ export class PostgresChecklistStore {
       const refs = new Map<string, string>();
       const steps: PlanStep[] = [];
       for (const [index, row] of rows.entries()) {
-        const outcome = await this.agentsRow(client, row, refs);
+        const outcome = await this.agentsRow(client, row, refs, by);
         if (outcome.kind === 'refused') {
           await client.query('ROLLBACK');
           return { kind: 'refused', row: index + 1, reason: outcome.reason };
@@ -307,11 +328,22 @@ export class PostgresChecklistStore {
     client: PoolClient,
     row: ChecklistPlanRow,
     refs: ReadonlyMap<string, string>,
+    by: string | null,
   ): Promise<StepOutcome> {
-    const actor: ChecklistActor = { kind: 'agents', reason: row.reason };
+    const actor: ChecklistActor = { kind: 'agents', reason: row.reason, by };
     const target = (t: PlanTarget): string | null => ('id' in t ? t.id : (refs.get(t.ref) ?? null));
 
     if (row.op === 'add-section') {
+      const there = await client.query<{ id: string }>(
+        `SELECT id FROM console_checklist_section WHERE list = $1 AND title = $2
+          ORDER BY position LIMIT 1`,
+        [CONSOLE_CHECKLIST_AGENTS_LIST, row.title],
+      );
+      if (there.rows[0] !== undefined)
+        return {
+          kind: 'ok',
+          step: { op: row.op, id: there.rows[0].id, ref: row.ref, wrote: ['already'] },
+        };
       const id = await this.insertSection(client, row.title, actor);
       return { kind: 'ok', step: { op: row.op, id, ref: row.ref, wrote: ['section'] } };
     }
@@ -325,6 +357,17 @@ export class PostgresChecklistStore {
         return {
           kind: 'refused',
           reason: `The agents add items only to a ${CONSOLE_CHECKLIST_AGENTS_LIST} section; this one is in ${list}.`,
+        };
+      const there = await client.query<{ id: string }>(
+        `SELECT id FROM console_checklist_item
+          WHERE section_id = $1 AND title = $2 AND deleted_at IS NULL
+          ORDER BY position, created_at, id LIMIT 1`,
+        [sectionId, row.title],
+      );
+      if (there.rows[0] !== undefined)
+        return {
+          kind: 'ok',
+          step: { op: row.op, id: there.rows[0].id, ref: row.ref, wrote: ['already'] },
         };
       let assignee: ConsoleChecklistAssignee | undefined;
       if (row.assignee.kind === 'agents') assignee = CONSOLE_CHECKLIST_AGENTS;
@@ -369,9 +412,15 @@ export class PostgresChecklistStore {
       wrote.push(...patched.changes.map((c) => c.kind));
     }
     if (row.note !== null) {
-      if (!(await this.insertNote(client, id, row.note, actor)))
+      const latest = await client.query<{ body: string }>(
+        `SELECT body FROM console_checklist_note WHERE item_id = $1 AND author_agents
+          ORDER BY created_at DESC, id DESC LIMIT 1`,
+        [id],
+      );
+      if (latest.rows[0]?.body === row.note) wrote.push('note_already');
+      else if (!(await this.insertNote(client, id, row.note, actor)))
         return { kind: 'refused', reason: `No live checklist item ${id}.` };
-      wrote.push('note');
+      else wrote.push('note');
     }
     return { kind: 'ok', step: { op: row.op, id, ref: null, wrote } };
   }

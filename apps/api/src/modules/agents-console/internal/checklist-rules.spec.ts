@@ -316,6 +316,8 @@ describe('the checklist commands', () => {
         '-',
         '--reason',
         ' بازبینی ',
+        '--by',
+        'engineering-session',
         '--dry-run',
       ]),
     ).toEqual({
@@ -324,6 +326,7 @@ describe('the checklist commands', () => {
       status: 'done',
       noteFile: '-',
       reason: 'بازبینی',
+      by: 'engineering-session',
       dryRun: true,
     });
     expect(
@@ -336,7 +339,13 @@ describe('the checklist commands', () => {
         '--reason',
         'چرا',
       ]),
-    ).toEqual({ kind: 'checklist-add-section', title: 'داده‌ها', reason: 'چرا', dryRun: false });
+    ).toEqual({
+      kind: 'checklist-add-section',
+      title: 'داده‌ها',
+      reason: 'چرا',
+      by: null,
+      dryRun: false,
+    });
     expect(
       parseConsoleArgs([
         'checklist-add-item',
@@ -359,12 +368,14 @@ describe('the checklist commands', () => {
       status: 'in_progress',
       noteFile: null,
       reason: 'چرا',
+      by: null,
       dryRun: false,
     });
     expect(parseConsoleArgs(['checklist-apply', '--plan', '-', '--dry-run'])).toEqual({
       kind: 'checklist-apply',
       plan: '-',
       reason: null,
+      by: null,
       dryRun: true,
     });
     // A switch belongs to its command: `--thumb` still works where it did.
@@ -419,6 +430,60 @@ describe('the checklist commands', () => {
     expect(error(['checklist-apply'])).toBe(true);
   });
 
+  it('refuses a flag the command does not take, and a value that is itself a flag (review rev-2026-11-30-10)', () => {
+    // A misspelt flag is never dropped: the item would be made with nobody's name on it.
+    expect(
+      parseConsoleArgs([
+        'checklist-add-item',
+        '--section',
+        SECTION,
+        '--title',
+        'x',
+        '--asignee',
+        'mohammad',
+        '--reason',
+        'چرا',
+      ]),
+    ).toEqual({ kind: 'error', message: '--asignee is not a flag of checklist-add-item.' });
+    expect(
+      parseConsoleArgs([
+        'checklist-set',
+        '--item',
+        ITEM,
+        '--stauts',
+        'done',
+        '--note-file',
+        '-',
+        '--reason',
+        'چرا',
+      ]).kind,
+    ).toBe('error');
+    expect(parseConsoleArgs(['checklist-export', '--all', 'yes']).kind).toBe('error');
+    expect(parseConsoleArgs(['checklist-apply', 'plan.json']).kind).toBe('error');
+    // `--reason --dry-run` forgot the reason: refused, never a real write with "--dry-run" as its reason.
+    expect(
+      parseConsoleArgs([
+        'checklist-set',
+        '--item',
+        ITEM,
+        '--status',
+        'done',
+        '--reason',
+        '--dry-run',
+      ]),
+    ).toEqual({ kind: 'error', message: '--reason needs a value.' });
+    expect(
+      parseConsoleArgs(['checklist-apply', '--plan', '--dry-run', '--reason', 'چرا']).kind,
+    ).toBe('error');
+    // `--by` is a short label.
+    expect(parseConsoleArgs(['checklist-apply', '--plan', '-', '--by', 'جلسه (مهندسی)']).kind).toBe(
+      'error',
+    );
+    expect(
+      parseConsoleArgs(['checklist-apply', '--plan', '-', '--by', 'qa-engineer']),
+    ).toMatchObject({ by: 'qa-engineer' });
+  });
+
   it('makes each single command a plan of one row, through the same check', () => {
     const set = parseConsoleArgs([
       'checklist-set',
@@ -462,12 +527,15 @@ describe('the checklist commands', () => {
         { row: 1, op: 'add-section', id: SECTION, ref: 's', wrote: ['section'] },
         { row: 2, op: 'add-item', id: ITEM, ref: null, wrote: ['created', 'status', 'note'] },
         { row: 3, op: 'set', id: ITEM, ref: null, wrote: [] },
+        { row: 4, op: 'add-item', id: SECTION, ref: null, wrote: ['already'] },
+        { row: 5, op: 'set', id: ITEM, ref: null, wrote: ['note_already'] },
       ],
     });
     expect(ok.code).toBe(0);
     expect(JSON.parse(ok.out)).toMatchObject({
       dry_run: false,
       written: { sections: 1, items: 1, changes: 1, notes: 1 },
+      already: { rows: 1, notes: 1 },
     });
     const dry = planOutcomeText({ kind: 'ok', dryRun: true, steps: [] });
     expect(JSON.parse(dry.out)).toMatchObject({ dry_run: true, written: null });
