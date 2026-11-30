@@ -65,6 +65,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     });
 
     afterAll(async () => {
+      // By their text too: a plan that outlived its test's time is still this run's.
+      const { rows: late } = await pool.query<{ id: string }>(
+        `SELECT id FROM console_checklist_section WHERE list = 'readiness' AND title LIKE $1`,
+        [`%${RUN}`],
+      );
+      sections.push(...late.map((r) => r.id));
       await withTriggersOff(pool, async (client) => {
         const { rows } = await client.query<{ id: string }>(
           `SELECT id FROM console_checklist_item WHERE id = ANY($1::uuid[]) OR section_id = ANY($2::uuid[])`,
