@@ -271,13 +271,14 @@ run fails. But GitHub ran it only three times in the 24 hours to 2026-11-27 (10:
 When the organiser moves a match and the feed keeps naming the old ground, an `editor` or
 `admin` corrects it from the official source. The fixtures job asks only from 2 days back to 7
 ahead, so a match outside that window is never corrected by the feed. The tool is
-`catalog.mjs`, run in the `migrate` image. Every step below **writes**, and none has been run
-on production: they were run only against a test database on 2026-11-30.
+`catalog.mjs`, run in the `migrate` image. Every step below **writes**. The case on file was corrected on production on 2026-11-30
+(steps 1 and 2, 05:37 UTC, audited); a new case follows the same steps.
 
 **The case on file (aud-2026-11-27-01).** UEFA moved Beşiktaş v Hapoel Be'er Sheva (Europa
 League, 2026-11-26) to Batumi Stadium, Georgia ([UEFA, 2026-10-30](https://www.uefa.com/uefaeuropaleague/news/02aa-21f3c412413d-15f310f161f8-1000--change-of-venue-for-besiktas-vs-hapoel-beer-sheva/)). The match page
-still says "Tüpraş Stadium, İstanbul". **Run this only after the T-1986 deploy, after the
-maintainer has approved the real-data screenshots, and with his yes for each step.** `--by` is an
+said "Tüpraş Stadium, İstanbul" until steps 1 and 2 were run on 2026-11-30 with the maintainer's
+yes (Batumi Stadium is `f1b428af-dd24-4c93-98d7-253a36789c00`). **For another case, run the steps
+only with the maintainer's yes for each.** `--by` is an
 active account with the `admin` or `editor` role; the address is his and is not written here.
 
 1. Add the ground, once. The feed has never named it, so it is not in the catalogue:
@@ -338,8 +339,10 @@ catalogue learns later reaches only newer items: T-1843's "Man Utd", "Man City" 
 2026-11-29). `relink-news` runs the news job's own link step over stored items and adds only
 what it now finds. It never removes a link, touches no publication time or story, sends no
 alert or push, and asks no provider anything. Persons follow `NEWS_PERSON_LINKS`, as the news
-job does; a summary's team and competition names are not read. **Not yet run in production**:
-the first dry run gives the time a week takes there. Run it after any alias migration or linker
+job does; a summary's team and competition names are not read. **First run in production on
+2026-11-30:** a week (about 4700 items) took 8 minutes, 30 days (about 23000) 40 minutes, the
+real run of 657 links 79 seconds; read the rows: women's-team stories are filed to the men's club
+and are struck by hand. Run it after any alias migration or linker
 change, with the maintainer's yes for step 3.
 
 What it leaves alone:
