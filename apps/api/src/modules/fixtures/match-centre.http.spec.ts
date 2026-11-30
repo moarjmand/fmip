@@ -179,6 +179,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
         ground,
         'Anthony Taylor',
       ]);
+      // No provider id, as a ground added by hand (T-1986, D-472): nobody can
+      // ask about it, so its facts are not supplied, never "delayed".
+      expect((await header()).venue?.details?.coverage).toBe('not_supplied');
+      await pool.query(
+        `INSERT INTO provider_mapping (provider, entity_type, external_id, internal_id)
+         VALUES ('api_football', 'venue', $1, $2)`,
+        [`t1986-${ground}`, ground],
+      );
       // Never asked about, nothing known: delayed, not the provider declining.
       expect(await header()).toMatchObject({
         venue: {
@@ -219,6 +227,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
         MATCH,
         BERNABEU,
       ]);
+      await pool.query(
+        `DELETE FROM provider_mapping WHERE entity_type = 'venue' AND internal_id = $1`,
+        [ground],
+      );
       await pool.query(`DELETE FROM venue WHERE id = $1`, [ground]);
     }
   });

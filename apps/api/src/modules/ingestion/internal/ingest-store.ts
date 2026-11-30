@@ -702,6 +702,10 @@ export class IngestStore implements SquadStore {
     // -- queued for review, set aside, or a name without an id -- leaves no
     // ground until a reviewer links it, because nothing says it is the stored
     // one (a name is not a key) and the stored one may be what was corrected.
+    // A ground an editor set (T-1986, D-472: `venue_source = 'editor'`) is
+    // never moved by an answer, whatever it names, until it is released; the
+    // statement's guard says so beside `$10`. `is_neutral_venue` has no
+    // writer here but the insert's false.
     const venueNamed = fixture.venue !== null;
     // The referee is plain name text (T-1438, D-229): never resolved to a
     // person, never a key. An answer that names nobody keeps the stored name
@@ -755,14 +759,16 @@ export class IngestStore implements SquadStore {
         const { rowCount } = await client.query(
           `UPDATE fixture
               SET stage_id = $2, round = $3, kickoff_at = $4, status = $5, minute = $6,
-                  venue_id = CASE WHEN $10::boolean THEN $7::uuid ELSE venue_id END,
+                  venue_id = CASE WHEN $10::boolean AND venue_source <> 'editor'
+                                  THEN $7::uuid ELSE venue_id END,
                   referee_name = COALESCE($8, referee_name),
                   at_half_time = COALESCE($9::boolean, at_half_time)
             WHERE id = $1
               AND (stage_id, round, kickoff_at, status, minute, venue_id, referee_name,
                    at_half_time)
                   IS DISTINCT FROM ($2, $3, $4::timestamptz, $5, $6::smallint,
-                                    CASE WHEN $10::boolean THEN $7::uuid ELSE venue_id END,
+                                    CASE WHEN $10::boolean AND venue_source <> 'editor'
+                                         THEN $7::uuid ELSE venue_id END,
                                     COALESCE($8, referee_name),
                                     COALESCE($9::boolean, at_half_time))`,
           [

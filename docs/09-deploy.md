@@ -294,6 +294,16 @@ is still serving, so each release's migrations must work with the previous
 release: add columns and tables freely, remove or rename only in a later
 release after nothing reads the old name.
 
+**A migration that gives up on a lock (T-1986, D-472).** A migration that
+alters a table the jobs are reading (`fixture`) starts with
+`SET LOCAL lock_timeout = '5s'`, so it waits at most five seconds for its
+lock instead of queueing every query behind it. If `rollout.sh` stops at
+"migrating the database" with `canceling statement due to lock timeout`,
+nothing changed: all pending migrations ran in one transaction and rolled
+back, and no service was rolled. Run `bash deploy/rollout.sh` again a minute
+later, in a quieter minute (between live matches if one is being polled);
+the old release keeps serving meanwhile.
+
 **Rolling back a release that deployed cleanly and is wrong:** `19-launch-runbook.md`
 §6 (check out the previous deploy's commit from `git reflog`, roll out, then revert on
 `main`; the migrations stay).
