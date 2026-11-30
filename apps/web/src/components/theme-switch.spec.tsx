@@ -145,9 +145,11 @@ describe('the header at every width (T-1479)', () => {
     expect(HEADER).toContain("me === null ? 'xl:[&_.nav-entry]:px-1.5' : ''");
     expect(HEADER).not.toContain('lg:flex-wrap');
     expect(HEADER).not.toContain('lg:max-xl:order-last');
-    // The field shrinks to its icon rather than pushing the tools on; below
-    // 1280px it is the search link, and the mark stands without its name.
-    expect(HEADER).toContain('xl:ms-auto xl:flex xl:max-w-64 xl:min-w-11 xl:grow xl:basis-64');
+    // The field gives way rather than pushing the tools on, down to 7.5rem,
+    // where its word is still whole, and then a member's handle is cut
+    // (T-1991, `site-header-fit.spec.ts`); below 1280px it is the search
+    // link, and the mark stands without its name.
+    expect(HEADER).toContain('xl:ms-auto xl:flex xl:max-w-64 xl:min-w-30 xl:grow xl:basis-30');
     expect(HEADER).toContain('`${tool} lg:ms-auto lg:shrink-0 xl:hidden`');
     expect(HEADER).toContain('lg:text-lg lg:max-xl:sr-only');
   });

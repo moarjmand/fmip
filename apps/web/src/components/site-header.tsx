@@ -96,13 +96,14 @@ function Icon({ children }: { children: React.ReactNode }) {
  * the founder's analysis and Watch; D-281), then at the end the search
  * field, the language picker (a globe and the page's language, D-281), the
  * theme (Auto, Day, Night) and Sign in or the member's menu. The search
- * field is what gives way: it shrinks first, and below 1280px it is a search
- * link, the mark stands without its name and the row's gaps and the nav's
- * padding are tighter. On a phone or a tablet it is the wordmark, search
- * and the Menu (`<details>`, no script), which holds the nav, the language,
- * the theme and the account; on a phone the five main sections are also in
- * the bottom tab bar. What Stadiomind is and its rules are in the site
- * footer (`site-footer.tsx`).
+ * field is what gives way: it shrinks first, down to 7.5rem, where its word
+ * is still whole, and then a member's handle is cut short (T-1991); below
+ * 1280px it is a search link, the mark stands without its name and the
+ * row's gaps and the nav's padding are tighter. On a phone or a tablet it
+ * is the wordmark, search and the Menu (`<details>`, no script), which holds
+ * the nav, the language, the theme and the account; on a phone the five main
+ * sections are also in the bottom tab bar. What Stadiomind is and its rules
+ * are in the site footer (`site-footer.tsx`).
  *
  * One copy of every link: from 1024px `.site-menu` in globals.css makes the
  * disclosure `display: contents` (where `::details-content` can be styled),
@@ -238,12 +239,15 @@ export async function SiteHeader({
               {/* The Design System's search field: a plain GET form, so it
                   works before any script, landing on the search page. It is
                   what gives way (T-1534): it takes the room the rest leave,
-                  up to 16rem, and shrinks to its icon before the row could
-                  wrap; below 1280px it folds into the search link. */}
+                  up to 16rem. It starts from 7.5rem and never goes below it
+                  (T-1991): its icon, its word whole ("Search", «جستجو») and
+                  the room Chrome keeps for a search field's clear button.
+                  Where the row is tighter, a member's handle is cut instead;
+                  below 1280px the field folds into the search link. */}
               <form
                 action={href('/search')}
                 role="search"
-                className="site-search relative hidden xl:ms-auto xl:flex xl:max-w-64 xl:min-w-11 xl:grow xl:basis-64"
+                className="site-search relative hidden xl:ms-auto xl:flex xl:max-w-64 xl:min-w-30 xl:grow xl:basis-30"
                 data-testid="nav-search-form"
               >
                 <label className="flex h-11 w-full min-w-0 items-center overflow-hidden gap-2 rounded-control border border-strong bg-surface px-3 text-caption focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
@@ -317,9 +321,16 @@ export async function SiteHeader({
                   </div>
                 </div>
               ) : (
-                <details className="account-menu relative" data-testid="account-menu">
-                  <summary className="flex min-h-touch cursor-pointer list-none items-center gap-1 rounded-control px-3 text-sm font-semibold lg:max-w-32 lg:border xl:max-w-44 lg:border-default lg:bg-surface [&::-webkit-details-marker]:hidden">
-                    {/* A long name is cut short in the bar rather than pushing the row wider (T-1534). */}
+                // From 1024px it may be narrower than its handle (T-1991): the
+                // row cuts the handle rather than the search field's word.
+                <details className="account-menu relative lg:min-w-0" data-testid="account-menu">
+                  <summary
+                    title={`@${me.username}`}
+                    className="flex min-h-touch cursor-pointer list-none items-center gap-1 rounded-control px-3 text-sm font-semibold lg:max-w-32 lg:border xl:max-w-44 lg:border-default lg:bg-surface [&::-webkit-details-marker]:hidden"
+                  >
+                    {/* A long name is cut short in the bar rather than pushing
+                        the row wider (T-1534), with an ellipsis; the title
+                        holds the whole of it (T-1991). */}
                     <bdi dir="ltr" className="truncate">
                       @{me.username}
                     </bdi>
