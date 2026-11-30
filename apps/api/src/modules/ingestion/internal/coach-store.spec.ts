@@ -18,13 +18,15 @@ const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
 const PROVIDER = 'api_football' as const;
 const LATER = '2999-01-01T00:00:00Z';
 const EARLIER = '2000-01-01T00:00:00Z';
-/** A trigram no seeded country has: Q, then two letters from the run. */
-const CODE = `Q${[...RUN]
-  .map((c) => String.fromCharCode(65 + (c.charCodeAt(0) % 26)))
-  .join('')
-  .slice(-2)}`;
+const NO_DATABASE = DATABASE_URL === undefined || DATABASE_URL === '';
+/*
+ * T-1990: cases of many round trips. Under a loaded runner or the Windows
+ * host's Docker one ran past the 5-second default, and its writes, still
+ * running, then broke the next case's assertions.
+ */
+const SLOW_DATABASE = { timeout: 30_000 };
 
-describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the coaches store', () => {
+describe.skipIf(NO_DATABASE)('the coaches store', SLOW_DATABASE, () => {
   let pool: Pool;
   let store: CoachStore;
   const queued: string[] = [];
@@ -98,11 +100,29 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the coaches 
   beforeAll(async () => {
     pool = new Pool({ connectionString: DATABASE_URL });
     store = new CoachStore(pool, resolver, media);
-    await pool.query(`INSERT INTO country (id, name, code) VALUES ($1, $2, $3)`, [
-      id.country,
-      `T-1439 Land ${RUN}`,
-      CODE,
-    ]);
+    // T-1990: the first code no row holds in a block no country of the
+    // migrations or the seed has (X, then two letters; club-facts-store.spec.ts
+    // takes Z.., the localised names spec QQ.), found and written in one
+    // statement. The code made from the run's pid before was the same for
+    // every run whose pid ended alike, so a row a killed run left behind
+    // failed them all. Should a run beside this one on the same database take
+    // that code first, this insert writes nothing and the next try takes the
+    // next free one.
+    let placed = 0;
+    for (let tries = 0; placed === 0 && tries < 5; tries += 1) {
+      const insert = await pool.query(
+        `INSERT INTO country (id, name, code)
+         SELECT $1, $2, x.code
+           FROM (SELECT 'X' || chr(65 + a) || chr(65 + b) AS code
+                   FROM generate_series(0, 25) a, generate_series(0, 25) b) x
+          WHERE NOT EXISTS (SELECT 1 FROM country c WHERE c.code = x.code)
+          ORDER BY x.code LIMIT 1
+         ON CONFLICT (code) DO NOTHING`,
+        [id.country, `T-1439 Land ${RUN}`],
+      );
+      placed = insert.rowCount ?? 0;
+    }
+    if (placed !== 1) throw new Error('no free country code in the X block');
     await pool.query(
       `INSERT INTO competition (id, name, kind, scope, gender)
        VALUES ($1, 'T-1439 League', 'league', 'international', 'men')`,
