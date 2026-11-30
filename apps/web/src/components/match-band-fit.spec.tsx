@@ -1,4 +1,4 @@
-import type { MatchCentre, MatchIncident } from '@fmip/contracts';
+import type { FixtureNote, MatchCentre, MatchIncident } from '@fmip/contracts';
 import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { matchWords } from '@/lib/words-server';
 import { LiveClockProvider } from './live-age';
 import { MatchCentreView } from './match-centre-view';
 import { liveSlots } from './match-live-slots';
+import { matchNotesHero } from './match-note';
 
 vi.mock('./use-hydrated', () => ({ useHydrated: () => true }));
 
@@ -55,6 +56,7 @@ const centre = (
   teams: Sides,
   scores: Partial<MatchCentre['fixture']['scores']>,
   goals: MatchIncident[],
+  notes: FixtureNote[] = [],
 ) =>
   ({
     fixture: {
@@ -104,6 +106,7 @@ const centre = (
       availability: 'available',
       advanced_statistics: 'not_supplied',
     },
+    notes,
   }) as MatchCentre;
 
 type Locale = 'en' | 'fa';
@@ -139,6 +142,42 @@ const CASES: Record<string, (locale: Locale) => MatchCentre> = {
       {},
       [goal(36, 'home', 'Nicolas Jackson'), goal(63, 'away', 'Morgan Guilavogui')],
     ),
+  // An editor's two notes under the score (T-1987, D-473): the stop with its
+  // minute, duration and cause, and the moved ground, each with its source.
+  noted: (locale) =>
+    centre(
+      locale === 'fa'
+        ? { home: 'بشیکتاش', away: 'هاپوئل بئرشبع' }
+        : { home: 'Beşiktaş', away: "Hapoel Be'er Sheva" },
+      { current: { home: 2, away: 1 }, full_time: { home: 2, away: 1 } },
+      [
+        goal(13, 'home', 'Tammy Abraham'),
+        goal(40, 'away', 'Kenny Saief'),
+        goal(71, 'home', 'Rafa Silva'),
+      ],
+      [
+        {
+          id: 'note-stop',
+          kind: 'play_stopped',
+          cause: 'crowd_trouble',
+          minute: 26,
+          duration_minutes: 30,
+          source: { name: 'UEFA', url: 'https://www.uefa.com/uefaeuropaleague/' },
+          noted_at: '2026-11-29T10:00:00.000Z',
+          edited_at: null,
+        },
+        {
+          id: 'note-moved',
+          kind: 'venue_moved',
+          cause: 'security',
+          minute: null,
+          duration_minutes: null,
+          source: { name: 'UEFA', url: 'https://www.uefa.com/uefaeuropaleague/news/' },
+          noted_at: '2026-11-29T10:00:00.000Z',
+          edited_at: null,
+        },
+      ],
+    ),
 };
 
 const band = (c: MatchCentre, locale: Locale): string => {
@@ -153,6 +192,7 @@ const band = (c: MatchCentre, locale: Locale): string => {
         timeZone="Europe/London"
         locale={locale}
         now={undefined}
+        hero={{ note: matchNotesHero(locale, c.fixture, c.notes) }}
         slots={liveSlots({ centre: c, locale, timeZone: 'Europe/London', words })}
       />
     </LiveClockProvider>,

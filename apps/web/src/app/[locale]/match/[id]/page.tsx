@@ -75,6 +75,7 @@ import { readTerritoryQuery } from '@/lib/viewing';
 import { matchWords } from '@/lib/words-server';
 import { stageAndRoundLabels } from '@/lib/stage-label';
 import { Translated } from '@/components/translated';
+import { matchNotesHero } from '@/components/match-note';
 import { scoreDisputeHero } from '@/components/score-dispute';
 import { Notice } from '@/components/ui';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
@@ -383,6 +384,9 @@ export default async function MatchPage({
                 disputed: scoreDisputeHero(locale, result.data.fixture),
                 // Who won on penalties (T-1798, D-396): said here, off the client.
                 penalties: shootoutHero(locale, result.data.fixture),
+                // An editor's sourced notes (T-1987, D-473): their words are the
+                // catalogue's, said here so they stay off the client.
+                note: matchNotesHero(locale, result.data.fixture, result.data.notes),
               }}
               slots={{
                 // The moving modules (D-409), drawn here in every state so none

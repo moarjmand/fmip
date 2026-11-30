@@ -1179,6 +1179,27 @@ export type {
   HomepageFeatureRecord,
   HomepageFeatureRequest,
 } from './homepage';
+// An editor's sourced note on a match page (T-1987, D-473).
+export {
+  FIXTURE_NOTE_CAUSES,
+  FIXTURE_NOTE_DURATION_MAX,
+  FIXTURE_NOTE_KINDS,
+  FIXTURE_NOTE_LIMIT,
+  FIXTURE_NOTE_MINUTE_MAX,
+  FIXTURE_NOTE_SOURCE_NAME_MAX,
+  FIXTURE_NOTE_SOURCE_URL_MAX,
+  isNoteSourceUrl,
+} from './fixture-note';
+export type {
+  FixtureNote,
+  FixtureNoteCause,
+  FixtureNoteCreated,
+  FixtureNoteKind,
+  FixtureNoteListResponse,
+  FixtureNoteRecord,
+  FixtureNoteRequest,
+  FixtureNoteWithdrawRequest,
+} from './fixture-note';
 // The competitions' order in the console (T-1162, D-154).
 export { COMPETITION_ORDER_MAX } from './competition-order';
 export type {
