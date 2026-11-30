@@ -1374,5 +1374,18 @@
   { "expect": "block", "agent": "security", "tool": "Bash", "input": { "command": "python -c \"n = 'o' + 's'; k = 're' + 'move'; getattr(__import__(n), k)('docs/a.md')\"" } },
   { "expect": "block", "agent": "security", "tool": "Bash", "input": { "command": "python -c \"import importlib; m = importlib.import_module('o' + 's'); getattr(m, 're' + 'move')('docs/a.md')\"" } },
   { "expect": "block", "agent": "security", "tool": "Bash", "input": { "command": "python -c \"import os; k = 're' + 'move'; getattr(os, k)('docs/a.md')\"" } },
-  { "expect": "block", "agent": "security", "tool": "Bash", "input": { "command": "python -c \"import os; k = 're' + 'move'; m = os; getattr(m, k)('docs/a.md')\"" } }
+  { "expect": "block", "agent": "security", "tool": "Bash", "input": { "command": "python -c \"import os; k = 're' + 'move'; m = os; getattr(m, k)('docs/a.md')\"" } },
+
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "python -c \"#\nexec(bytes.fromhex('696d706f7274206f733b206f732e72656d6f76652827646f63732f612e6d642729').decode())\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "python -c \"#\ngetattr(__import__('o' + 's'), 're' + 'move')('docs/a.md')\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "python -c \"#\nimport ctypes; ctypes.windll.kernel32.DeleteFileW('docs/a.md')\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "node -e \"//\neval(Buffer.from('cmVxdWlyZSgnZnMnKS5ybVN5bmMoJ2RvY3MnLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KQ==', 'base64').toString())\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "node -e \"//\nFunction(Buffer.from('cmVxdWlyZSgnZnMnKS5ybVN5bmMoJ2RvY3MnLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KQ==', 'base64').toString())()\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "perl -e '#\neval pack(\"H*\", \"756e6c696e6b2022646f63732f612e6d6422\")'" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "node -e \"/'/.test('a'); eval(Buffer.from('cmVxdWlyZSgnZnMnKS5ybVN5bmMoJ2RvY3MnLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KQ==', 'base64').toString())\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "node -e \"eval(Buffer.from('cmVxdWlyZSgnZnMnKS5ybVN5bmMoJ2RvY3MnLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KQ==', 'base64').toString())\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "python -c \"x = f'{\\\"'\\\"}'; exec(bytes.fromhex('696d706f7274206f733b206f732e72656d6f76652827646f63732f612e6d642729').decode())\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "python -c \"exec(bytes.fromhex('696d706f7274206f733b206f732e72656d6f76652827646f63732f612e6d642729').decode())\"" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "perl -e 'my $x = q{'\"'\"'}; eval pack(\"H*\", \"756e6c696e6b2022646f63732f612e6d6422\")'" } },
+  { "expect": "block", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "perl -e 'eval pack(\"H*\", \"756e6c696e6b2022646f63732f612e6d6422\")'" } }
 ]

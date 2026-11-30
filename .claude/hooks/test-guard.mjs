@@ -172,6 +172,34 @@ expect('pass', 'team-guard.mjs', { agent_type: 'qa-engineer', tool_name: 'Read',
   }
   expect('block', 'team-guard.mjs', bash(`node -e "${'x='.repeat(40000)};require('fs').rmSync('docs')"`), 'an inline program over 64 KB with a file call in it is refused', {}, 3000);
   expect('pass', 'team-guard.mjs', bash(`node -e "${'x='.repeat(40000)}1"`), 'an inline program over 64 KB with no file or command call is allowed', {}, 3000);
+  // Round 2 of the review (rev-2026-11-30-01 reopened): one long identifier (22.6 s on the second
+  // head, main 0.3 s), and a long run of spaces in a path's word (`/[. ]+$/`, 3.6 s on main).
+  for (const [expected, label, command] of [
+    ['pass', 'a 60 KB identifier and a scratchpad write', `node -e "${'a'.repeat(60000)};${fsw}"`],
+    ['pass', 'a 60 KB identifier = 1 and a scratchpad write', `node -e "${'a'.repeat(60000)}=1;${fsw}"`],
+    ['block', 'a 65 KB identifier and rmSync(docs)', `node -e "${'a'.repeat(65000)}=1;require('fs').rmSync('docs')"`],
+    ['pass', 'x, 60 KB of spaces, =1 and a scratchpad write', `node -e "x${' '.repeat(60000)}=1;${fsw}"`],
+    ['pass', 'three programs of 60 KB of spaces', Array.from({ length: 3 }, () => `node -e "x${' '.repeat(58000)}=1"`).join('; ')],
+    ['pass', 'a 30000-long assignment chain and a scratchpad write', `node -e "${'a='.repeat(30000)}1;${fsw}"`],
+  ]) {
+    expect(expected, 'team-guard.mjs', bash(command), `${label} answers within 3 s`, {}, 3000);
+  }
+  // rev-2026-11-30-06: code the guard does not read (past 64 KB) that runs a string as code, calls
+  // the system directly or loads a module by a built name is refused, as it is when read.
+  const pad = (lead) => `${lead}${'x'.repeat(66000)}\n`;
+  for (const [label, command] of [
+    ['python exec of hex', `python -c "${pad('#')}exec(bytes.fromhex('696d706f7274206f733b206f732e72656d6f76652827646f63732f612e6d642729').decode())"`],
+    ['python getattr of a built module', `python -c "${pad('#')}getattr(__import__('o' + 's'), 're' + 'move')('docs/a.md')"`],
+    ['python ctypes DeleteFileW', `python -c "${pad('#')}import ctypes; ctypes.windll.kernel32.DeleteFileW('docs/a.md')"`],
+    ['node eval of base64', `node -e "${pad('//')}eval(Buffer.from('cmVxdWlyZSgnZnMnKS5ybVN5bmMoJ2RvY3MnLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KQ==', 'base64').toString())"`],
+    ['node Function of base64', `node -e "${pad('//')}Function(Buffer.from('cmVxdWlyZSgnZnMnKS5ybVN5bmMoJ2RvY3MnLCB7IHJlY3Vyc2l2ZTogdHJ1ZSB9KQ==', 'base64').toString())()"`],
+    ['perl eval pack', `perl -e '${pad('#')}eval pack("H*", "756e6c696e6b2022646f63732f612e6d6422")'`],
+    ['node require of a built name', `node -e "${pad('//')}require('child_' + 'process')"`],
+    ['perl readpipe', `perl -e '${pad('#')}readpipe("rm -rf docs")'`],
+  ]) {
+    expect('block', 'team-guard.mjs', bash(command), `past 64 KB: ${label} is refused (rev-2026-11-30-06)`, {}, 3000);
+  }
+  expect('pass', 'team-guard.mjs', bash(`node -e "${pad('//')}console.log(1)"`), 'past 64 KB: code that runs, loads and changes nothing is allowed', {}, 3000);
 }
 
 // A link on the way: a Write is judged where it lands.

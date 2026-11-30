@@ -124,18 +124,31 @@
 //     string, getattr, send, `fs['rmSync']`, a function handed on) are refused. Code that only
 //     reads is as free as before; a script run by its path (or its text eval'd from the file, or a
 //     module required by a name) is judged as before; `make -f <makefile from elsewhere>` in the
-//     checkout is refused. Review of #993: the options are read as each interpreter reads them
-//     (`python -c"..."`, `perl -le'...'`, every `-e`, an unknown option's value never taken for the
-//     script), through npx, pnpm exec/dlx, yarn, bunx, uv run and the like, and `data:` URLs are
-//     refused (-02); an escape that codes a character (`\x45`, `E`, `\105`) makes a string
-//     unreadable, and a JavaScript line that goes on (`.slice(...)`) is read on (-03); a list changed
-//     in place, a name set by a pattern (`a, b = ...`, `[p] = ...`) and argv after the
-//     interpreter's own options or a shift are unreadable (-04); a module loaded by a built name,
-//     an alias (`m = os`, `F = FileUtils`), `sys.modules`, `include FileUtils`, `system { } LIST`
-//     and foreign-function calls (ctypes) are refused where the code could change or run (-05).
-//     Inline code is judged after the rest of the call, its reading is counted in the budget and
-//     bounded (64 KB, 4096 assignments), so a refusal the shell words give never waits on it (-01).
-//     A program piped in from `echo`, `printf`, `cat <<EOF` or a PowerShell string is read too.
+//     checkout is refused. Review of #993, what is covered and what is not:
+//     -02 the options are read as each interpreter reads them (`python -c"..."`, `perl -le'...'`,
+//     every `-e`; an option the guard does not know may take the next word, which is then not taken
+//     for the script, but `node --experimental-*` options are taken as flags), through npx, pnpm
+//     exec/dlx, yarn, bunx, uv run and the like; `data:` URLs on node's own command line are refused.
+//     -03 an escape that codes a character (`\x45`, `\u0045`, `\105`) makes a string unreadable, and
+//     a JavaScript line that goes on (`.slice(...)`) is read on. -04 a list changed in place by a
+//     method or an index on its own name (`L.push(x)`, `L[0] = x`, `push @L, x`), a name set by a
+//     pattern (`a, b = ...`, `[p] = ...`) and argv after the interpreter's own options or a shift
+//     are unreadable. -05 a module loaded by a built name, an alias (`m = os`, `F = FileUtils`),
+//     `sys.modules`, `include FileUtils`, `system { } LIST` and foreign-function calls (ctypes) are
+//     refused where the code could change or run. -01 inline code is judged after the rest of the
+//     call, its reading is counted in the budget and bounded (64 KB, 4096 assignments, every
+//     pattern of the reader capped or anchored), so a refusal the shell words give never waits on
+//     it. -06 code the guard does not read (past 64 KB, or with a quote it sees left open) is
+//     refused when it names a file or command call, runs a string as code, loads a module or calls
+//     the system directly. A program piped in from `echo`, `printf`, `cat <<EOF` or a PowerShell
+//     string is read too. Not covered yet (T-1993): code reached through NODE_OPTIONS or PERL5OPT,
+//     `perl "-M...;code"`, `python -m timeit`, `pnpm node -e`, pipenv, corepack, Start-Process,
+//     node's `--experimental-config-file`; a list changed by a call it is handed to
+//     (`list.append(L, x)`, `Array.prototype.push.call(L, x)`) or by Perl's `$_ for @L`; a module
+//     reached through an expression (`[os][0]`, `globals().get('os')`, a lambda), a module name set
+//     again (`os = __import__('shutil')`), strings run by a library (timeit, cProfile,
+//     code.InteractiveInterpreter, ERB), Perl's `readpipe`, `import("data:...")`, Ruby's
+//     `[File][0]` and `File.tap`, Lua's `({os})[1]`.
 //   - The maintainer's own files, by name and in every spelling (~, $HOME, %USERPROFILE%,
 //     C:\Users\..., where they really land): everything under ~/.claude/ (CLAUDE.md,
 //     settings*.json, projects/<key>/memory/, commands, transcripts), ~/.claude.json, any
@@ -436,6 +449,13 @@ function normPath(value, cwd, shell = false) {
  * `physical`: a `..` is applied to the real path of what comes before it, as Git Bash (MSYS)
  * does, so `/e/FMIP/ops/..` is E:/FMIP/fmip-ops when E:/FMIP/ops is a junction (T-1951).
  */
+/** A path part without its trailing dots and spaces, in one pass (`/[. ]+$/` is quadratic on a long run of spaces: rev-2026-11-30-01). */
+function trimDotsSpaces(part) {
+  let end = part.length;
+  while (end > 0 && (part[end - 1] === '.' || part[end - 1] === ' ')) end--;
+  return end === part.length ? part : part.slice(0, end);
+}
+
 function canonPath(value, cwd, shell = false, physical = false) {
   let s = String(value ?? '').trim().replace(/\\/g, '/');
   if (s === '') return null;
@@ -458,7 +478,7 @@ function canonPath(value, cwd, shell = false, physical = false) {
   const lead = unc ? '//' : s.startsWith('/') ? '/' : '';
   const out = [];
   for (const part of s.split('/')) {
-    const seg = part === '.' || part === '..' ? part : part.replace(/[. ]+$/, ''); // Windows drops trailing dots and spaces
+    const seg = part === '.' || part === '..' ? part : trimDotsSpaces(part); // Windows drops trailing dots and spaces
     if (seg === '' || seg === '.') continue;
     if (seg === '..') {
       const head = `${lead}${out.join('/')}`;
@@ -3267,6 +3287,25 @@ const INLINE_NATIVE = {
   php: /\bFFI\s*::/,
   lua: /\bffi\s*\.\s*(?:load|C)\b/,
 };
+/** Module loaders and string runners, for code the guard does not read (rev-2026-11-30-06). */
+const INLINE_LOADERS = {
+  py: /__import__|\bimport_module\b|\bimportlib\b|\bsys\s*\.\s*modules\b|\b(?:timeit|cProfile|profile|pdb|runpy|code)\b/,
+  js: /\brequire\b|\bimport\s*\(|getBuiltinModule|\bprocess\s*\.\s*binding\b|\bdata:/,
+  pl: /\breadpipe\b|\brequire\b|\bdo\s+\S|\bsystem\b|\bexec\b|\bqx\b|`/,
+  rb: /\brequire\b|\bload\b|\bERB\b|\bKernel\b|%x|`/,
+  php: /\b(?:include|require)(?:_once)?\b|\bcall_user_func/,
+  lua: /\b(?:load|loadstring|dofile|loadfile|require)\b/,
+};
+
+/**
+ * Whether code the guard does not read (over INLINE_MAX_BYTES, or with a quote it sees left open)
+ * may change a file or run something (rev-2026-11-30-06): a file or command call's name, a string
+ * run as code or a call by another name (INLINE_DYNAMIC), a foreign-function call, a module loader.
+ */
+function unreadRisk(lang, text) {
+  return INLINE_ANY[lang].test(text) || new RegExp(INLINE_DYNAMIC[lang].source).test(text) || (INLINE_NATIVE[lang]?.test(text) ?? false) || (INLINE_LOADERS[lang]?.test(text) ?? false);
+}
+
 /** The most inline code the guard reads in one program (rev-2026-11-30-01). */
 const INLINE_MAX_BYTES = 64 * 1024;
 /** Code that moves the words after it (`sys.argv.pop(0)`, `shift @ARGV`, `ARGV.shift`): an index names any of them. */
@@ -3480,7 +3519,7 @@ function callArgs(code, m, from, bracket = true, stops = false, first = false, l
       args.push(code.slice(start, j).trim());
       start = j + 1;
       if (first) return [...args, null];
-    } else if (!bracket && depth === 0 && (ch === ';' || (ch === '\n' && statementEnds(m, j, lang)) || (stops && testAt(ARG_STOP, m, j)))) break;
+    } else if (!bracket && depth === 0 && (ch === ';' || (ch === '\n' && statementEnds(m, j, lang)) || (stops && !/\s/.test(m[j - 1] ?? '') && testAt(ARG_STOP, m, j)))) break; // (once a run of spaces: rev-2026-11-30-01)
   }
   args.push(code.slice(start, j).trim());
   return args.length === 1 && args[0] === '' ? [] : args;
@@ -3497,7 +3536,7 @@ function statementEnds(m, at, lang) {
   while (b >= 0 && (m[b] === ' ' || m[b] === '\t' || m[b] === '\r')) b--;
   if (lang === 'py') return m[b] !== '\\';
   let f = at + 1;
-  while (f < m.length && /\s/.test(m[f])) f++;
+  while (f < m.length && f - at < 256 && /\s/.test(m[f])) f++; // (a bounded look: rev-2026-11-30-01)
   return !(/[-+*/%=&|^<>?:,.([{!~]/.test(m[b] ?? '') || /[.)\]}([+\-*/%?:,=&|^<>`]/.test(m[f] ?? ''));
 }
 
@@ -3543,7 +3582,7 @@ const INLINE_ASSIGN = {
 };
 /** Names set some other way: a loop's, a parameter, `with ... as`, a destructuring, an import, a mutation. (Every class bounded: rev-2026-11-30-01.) */
 const INLINE_REBINDS = {
-  js: [/\bfor\s*\(\s*(?:const|let|var)?\s*([^;]{1,200}?)\s+(?:of|in)\b/g, /\bfunction\b[^(]{0,200}\(([^)]{0,300})\)/g, /\(([^()]{0,300})\)\s*=>/g, /([A-Za-z_$][\w$]*)\s*=>/g, /\bcatch\s*\(\s*([^)]{0,300})\)/g, /[{[]([^}\]]{0,300})[}\]]\s*=(?![=>])/g, /(?:const|let|var)\s*[{[]([^}\]]{0,300})[}\]]/g, /\b(?:function|class)\s+([\w$]+)/g, /\bimport\s+([^'"]{1,200}?)\s+from\b/g],
+  js: [/\bfor\s*\(\s*(?:const|let|var)?\s*([^;]{1,200}?)\s+(?:of|in)\b/g, /\bfunction\b[^(]{0,200}\(([^)]{0,300})\)/g, /\(([^()]{0,300})\)\s*=>/g, /(?<![\w$])([A-Za-z_$][\w$]{0,200})\s*=>/g, /\bcatch\s*\(\s*([^)]{0,300})\)/g, /[{[]([^}\]]{0,300})[}\]]\s*=(?![=>])/g, /(?:const|let|var)\s*[{[]([^}\]]{0,300})[}\]]/g, /\b(?:function|class)\s+([\w$]+)/g, /\bimport\s+([^'"]{1,200}?)\s+from\b/g],
   py: [/\bfor\s+([^\n:]{1,200}?)\s+in\b/g, /\bas\s+(\w+)/g, /\blambda\b([^:\n]{0,300}):/g, /\bdef\s+(\w+)\s*\(([^)]{0,300})\)/g, /\bclass\s+(\w+)/g, /\b(?:global|nonlocal)\s+([\w, ]{1,300})/g, /\bimport\s+([\w, .]{1,300})/g, /\bfrom\s+[\w.]+\s+import\s+(?:\(([^)]{0,300})\)|([\w, *]{1,300}))/g, /\bdel\s+([\w, ]{1,300})/g],
   pl: [/\bfor(?:each)?\s+(?:my\s+|our\s+)?(\$\w+)/g, /\b(?:my|our|local)\s*\(([^)]{0,300})\)/g, /\(([^()]{0,300})\)\s*=(?![=~>])/g, /\bsub\s+(\w+)/g, /\b(?:chomp|chop|s|tr|y|undef)\b\s*\(?\s*(\$\w+)/g, /(\$\w+)\s*=~/g],
   rb: [/\|([^|]{0,300})\|/g, /\bfor\s+([\w, ]{1,300}?)\s+in\b/g, /\bdef\s+(?:self\.)?\w+[!?]?\s*\(?([^)\n]{0,300})/g, /\b([a-z_]\w*)\s*\.\s*(?:concat|replace|insert|prepend|clear|\w+!)/g, /\b([a-z_]\w*)\s*\[[^\]]{0,200}\]\s*=/g],
@@ -3588,7 +3627,13 @@ function inlineBindings(code, m, lang) {
     const name = a[1];
     let b = a.index;
     while (b > 0 && /\s/.test(m[b - 1])) b--;
-    if (a[2] !== '=' || depthAt[a.index] > 0 || m[b - 1] === ',' || m[b - 1] === '*') {
+    // (A name over 200 characters is past what the rebinding patterns read: never bound.)
+    if (a[2] !== '=' || name.length > 200 || depthAt[a.index] > 0 || m[b - 1] === ',' || m[b - 1] === '*') {
+      unbound.add(name);
+      continue;
+    }
+    // `x = y = 'a'`: the value is another assignment; not read (and a chain of 30000 is not read 30000 times).
+    if (/^\s*[$@]?[A-Za-z_][\w$]{0,200}\s*=(?![=~>])/.test(m.slice(a.index + a[0].length, a.index + a[0].length + 256))) {
       unbound.add(name);
       continue;
     }
@@ -3598,11 +3643,13 @@ function inlineBindings(code, m, lang) {
   }
   // `a, b = 'x', 1`, `[p] = [...]`, `(a, b) = ...`: every name on the left is set some other way.
   if (lang === 'py' || lang === 'rb' || lang === 'lua' || lang === 'js') {
+    let seen = 0;
     for (const e of m.matchAll(/(?<![=!<>+\-*/%&|^~:.?])=(?![=>~])/g)) {
-      work();
+      if ((++seen & 63) === 0) work();
       if (depthAt[e.index] > 0) continue;
+      // The left side: back to the statement's start or the `=` before (`x = y = 1`), 300 characters at most.
       let k = e.index;
-      while (k > 0 && e.index - k < 300 && !/[;\n{}]/.test(m[k - 1])) k--;
+      while (k > 0 && e.index - k < 300 && !/[;\n{}=]/.test(m[k - 1])) k--;
       const left = m.slice(k, e.index);
       let top = 0;
       let comma = false;
@@ -3764,7 +3811,7 @@ function inlineLoops(code, m, lang) {
       else if (')]}'.includes(ch)) {
         if (depth === 0) return j;
         depth--;
-      } else if (depth === 0 && (stops.includes(ch) || ch === '\n' || testAt(/\s+if\b/y, m, j))) return j;
+      } else if (depth === 0 && (stops.includes(ch) || ch === '\n' || (/\s/.test(ch) && !/\s/.test(m[j - 1] ?? '') && testAt(/\s+if\b/y, m, j)))) return j;
     }
     return m.length;
   };
@@ -3777,7 +3824,7 @@ function inlineLoops(code, m, lang) {
   }
   if (lang === 'js') {
     for (const f of m.matchAll(/\bfor\s*\(\s*(?:const|let|var)?\s*([A-Za-z_$][\w$]*)\s+of\s+/g)) add(f[1], code.slice(f.index + f[0].length, until(f.index + f[0].length, '')));
-    for (const f of m.matchAll(/([A-Za-z_$][\w$]*|\])\s*\.\s*(?:forEach|map)\s*\(\s*(?:\(\s*([A-Za-z_$][\w$]*)\s*\)|([A-Za-z_$][\w$]*))\s*=>/g)) {
+    for (const f of m.matchAll(/(?<![\w$])([A-Za-z_$][\w$]{0,200}|\])\s*\.\s*(?:forEach|map)\s*\(\s*(?:\(\s*([A-Za-z_$][\w$]{0,200})\s*\)|([A-Za-z_$][\w$]{0,200}))\s*=>/g)) {
       const end = f.index + f[1].length;
       const open = f[1] === ']' ? openingOf(m, f.index) : f.index;
       if (open >= 0) add(f[2] ?? f[3], code.slice(open, end));
@@ -4083,14 +4130,14 @@ function judgeInline(name, code, trailing, ctx, depth = 0, c = null, filled = fa
   work();
   // Past the size the guard reads a program in, code with a file or command call in it is refused (rev-2026-11-30-01).
   if (text.length > INLINE_MAX_BYTES) {
-    if (INLINE_ANY[lang].test(text)) deny(`runs ${name} code longer than the guard reads (${INLINE_MAX_BYTES / 1024} KB) that may change a file or run a command: write it to a script in the scratchpad and run that (T-1984)`);
+    if (unreadRisk(lang, text)) deny(`runs ${name} code longer than the guard reads (${INLINE_MAX_BYTES / 1024} KB) that may change a file or run a command: write it to a script in the scratchpad and run that (T-1984)`);
     return;
   }
   const strs = codeStrings(text, lang);
   const m = maskStrings(text, lang, strs);
   if (m === null) {
     // A quote left open: the guard cannot tell the code from its text, so any file or command call in it counts.
-    if (INLINE_ANY[lang].test(text)) deny(`runs ${name} code the guard cannot read (a quote left open) that may change a file or run a command (T-1984)`);
+    if (unreadRisk(lang, text)) deny(`runs ${name} code the guard cannot read (a quote left open) that may change a file or run a command (T-1984)`);
     return;
   }
   // Code the shell fills in: a command's output (`$()`), the whole code from a variable, or (JavaScript
