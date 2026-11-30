@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { matchWords } from '@/lib/words-server';
 import { LiveClockProvider } from './live-age';
-import { MatchCentreView } from './match-centre-view';
+import { NAME_WRAP } from '@/lib/word-fit';
+import { MatchCentreView, sideNameFit } from './match-centre-view';
 import { liveSlots } from './match-live-slots';
 import { matchNotesHero } from './match-note';
 
@@ -180,7 +181,53 @@ const CASES: Record<string, (locale: Locale) => MatchCentre> = {
     ),
 };
 
-const band = (c: MatchCentre, locale: Locale): string => {
+/**
+ * Before kick-off (T-1989): the clock "15:00" is the band's widest figure and
+ * leaves each side 96px at 375, where "Manchester" broke inside the word in
+ * the 2026-11-30 screenshots. The freshness line says its day, "Data checked
+ * yesterday (29 Nov 2026, 23:11)", two lines at 375 in English.
+ */
+const NOW = Date.parse('2026-11-30T09:00:00.000Z');
+const scheduled = (teams: Sides): MatchCentre => {
+  const c = centre(teams, {}, []);
+  return {
+    ...c,
+    fixture: {
+      ...c.fixture,
+      status: 'scheduled',
+      kickoff_at: '2026-12-01T15:00:00.000Z',
+      scores: {
+        current: null,
+        half_time: null,
+        full_time: null,
+        extra_time: null,
+        penalties: null,
+        aggregate: null,
+      },
+      venue: { id: 'v', name: 'Old Trafford', city: 'Manchester' },
+      last_updated_at: '2026-11-29T23:11:00.000Z',
+    },
+    timeline: empty,
+  } as MatchCentre;
+};
+const SCHEDULED: Record<string, (locale: Locale) => MatchCentre> = {
+  // The reported side, and one a size smaller (13 letters).
+  scheduled: (locale) =>
+    scheduled(
+      locale === 'fa'
+        ? { home: 'منچستر یونایتد', away: 'ولورهمپتون واندررز' }
+        : { home: 'Manchester United', away: 'Wolverhampton Wanderers' },
+    ),
+  // The longest word a side has (15 letters), two sizes smaller.
+  'scheduled-long': (locale) =>
+    scheduled(
+      locale === 'fa'
+        ? { home: 'بوروسیا مونشن‌گلادباخ', away: 'بایر لورکوزن' }
+        : { home: 'Borussia Mönchengladbach', away: 'Bayer Leverkusen' },
+    ),
+};
+
+const band = (c: MatchCentre, locale: Locale, now?: number): string => {
   const words = matchWords(locale);
   const html = renderToStaticMarkup(
     <LiveClockProvider
@@ -191,7 +238,7 @@ const band = (c: MatchCentre, locale: Locale): string => {
         centre={c}
         timeZone="Europe/London"
         locale={locale}
-        now={undefined}
+        now={now}
         hero={{ note: matchNotesHero(locale, c.fixture, c.notes) }}
         slots={liveSlots({ centre: c, locale, timeZone: 'Europe/London', words })}
       />
@@ -215,10 +262,83 @@ describe('the match band a browser measures (T-1947)', () => {
         );
       });
 
+  for (const [name, build] of Object.entries(SCHEDULED))
+    for (const locale of ['en', 'fa'] as const)
+      it(`${name}, ${locale}: the kept band is the band as drawn`, async () => {
+        const html = band(build(locale), locale, NOW);
+        expect(html).toContain('data-testid="match-header"');
+        expect(html).toContain('data-testid="freshness-line"');
+        await expect(html).toMatchFileSnapshot(
+          fileURLToPath(
+            new URL(`../../tests/e2e/fixtures/match-band/${name}-${locale}.txt`, import.meta.url),
+          ),
+        );
+      });
+
   it('the reported case carries the long line under the score, in Persian digits', () => {
     const html = band(CASES.reported!('fa'), 'fa');
     expect(html).toContain('M. Guilavogui');
     expect(html).toContain('۶۳′');
     expect(html).toContain('data-testid="ninety"');
+  });
+});
+
+/** The class of a side's name in a band. */
+const nameClass = (html: string, side: 'home' | 'away') => {
+  const cell = html.slice(html.indexOf(`data-testid="${side}-team"`));
+  return /<bdi class="([^"]*)"/.exec(cell)![1]!;
+};
+
+describe('a side’s name in the band breaks between words only (T-1989)', () => {
+  it('beside the kick-off clock, fits the 96px the clock leaves: narrower, then smaller', () => {
+    expect(sideNameFit('Liverpool', 'clock')).toBe(NAME_WRAP);
+    // The reported name: 96px as drawn, in a 96px cell.
+    expect(sideNameFit('Manchester United', 'clock')).toBe(
+      `${NAME_WRAP} max-md:font-stretch-semi-condensed`,
+    );
+    expect(sideNameFit('Galatasaray', 'clock')).toBe(`${NAME_WRAP} max-md:font-stretch-condensed`);
+    expect(sideNameFit('Wolverhampton Wanderers', 'clock')).toBe(
+      `${NAME_WRAP} max-md:font-stretch-condensed max-md:text-sm`,
+    );
+    expect(sideNameFit('Borussia Mönchengladbach', 'clock')).toBe(
+      `${NAME_WRAP} max-md:font-stretch-condensed max-md:text-xs`,
+    );
+  });
+
+  it('beside a score, as it was up to thirteen letters; longer, a size smaller as well', () => {
+    expect(sideNameFit('Manchester United', 'score')).toBe(NAME_WRAP);
+    expect(sideNameFit('Galatasaray', 'score')).toBe(
+      `${NAME_WRAP} max-md:font-stretch-semi-condensed`,
+    );
+    expect(sideNameFit('Wolverhampton Wanderers', 'score')).toBe(
+      `${NAME_WRAP} max-md:font-stretch-condensed`,
+    );
+    expect(sideNameFit('Borussia Mönchengladbach', 'score')).toBe(
+      `${NAME_WRAP} max-md:font-stretch-condensed max-md:text-sm`,
+    );
+  });
+
+  it('the band fits each name to its centre: the clock before kick-off, the score after', () => {
+    const before = band(SCHEDULED.scheduled!('en'), 'en', NOW);
+    expect(before).toMatch(/data-testid="match-status">15:00</);
+    expect(nameClass(before, 'home')).toMatch(
+      new RegExp(`${NAME_WRAP} max-md:font-stretch-semi-condensed$`),
+    );
+    expect(nameClass(before, 'away')).toMatch(/max-md:font-stretch-condensed max-md:text-sm$/);
+    // From 768px every name is as it was: each step is a phone's.
+    for (const side of ['home', 'away'] as const)
+      expect(nameClass(before, side)).toMatch(/^block max-w-full text-base .*md:text-3xl /);
+    const after = band(CASES.reported!('en'), 'en');
+    expect(nameClass(after, 'home')).toMatch(new RegExp(`md:leading-none ${NAME_WRAP}$`));
+  });
+
+  it('nothing in any band may break a word anywhere or hyphenate it', () => {
+    for (const build of [...Object.values(SCHEDULED), ...Object.values(CASES)])
+      for (const locale of ['en', 'fa'] as const) {
+        const html = band(build(locale), locale, NOW);
+        expect(html).not.toMatch(/break-all|wrap-anywhere|overflow-wrap:anywhere|hyphens-auto/);
+        for (const side of ['home', 'away'] as const)
+          expect(nameClass(html, side)).toContain(NAME_WRAP);
+      }
   });
 });

@@ -252,6 +252,83 @@ for (const width of [375, 320]) {
   });
 }
 
+/**
+ * Before kick-off (T-1989; the 2026-11-30 screenshots of #992). The clock
+ * "15:00" is the band's widest figure and leaves each side 96px at 375, where
+ * "Manchester United" broke as "Mancheste / r United". A side's name breaks
+ * between its words only: a long word is set narrower, then smaller. And the
+ * freshness line, two lines when it says its day, starts below the line for
+ * the day and the ground instead of rising 6px into it.
+ */
+const brokenWords = (page: Page) =>
+  page.evaluate(() =>
+    ['home', 'away'].flatMap((side) => {
+      const name = document.querySelector(`[data-testid="${side}-team"] a bdi`)!.firstChild!;
+      const broken: string[] = [];
+      // A word, as `longestWord` splits them: a hyphen is a place to break.
+      for (const word of name.textContent!.matchAll(/[^\s\-‐‑–—/]+/gu)) {
+        const range = document.createRange();
+        range.setStart(name, word.index);
+        range.setEnd(name, word.index + word[0].length);
+        const lines = new Set(
+          [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)),
+        );
+        if (lines.size > 1) broken.push(word[0]);
+      }
+      return broken;
+    }),
+  );
+
+for (const width of [375, 1440]) {
+  test.describe(`a match before kick-off at ${width}px (T-1989)`, () => {
+    test.use({ viewport: { width, height: 812 } });
+
+    for (const name of ['scheduled', 'scheduled-long'])
+      for (const locale of ['fa', 'en'] as const) {
+        test(`${locale}, ${name}: each side's name breaks between words only, and the page does not scroll sideways`, async ({
+          page,
+        }) => {
+          await draw(page, name, locale);
+          expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+          expect(await brokenWords(page)).toEqual([]);
+          // The clock is the band's figure, as drawn before.
+          await expect(page.getByTestId('match-header').getByTestId('match-status')).toHaveText(
+            locale === 'fa' ? '۱۵:۰۰' : '15:00',
+          );
+        });
+      }
+  });
+}
+
+test.describe('the freshness line before kick-off on a 375px phone (T-1989)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  for (const locale of ['fa', 'en'] as const) {
+    test(`${locale}: it starts below the day and the ground, however many lines it takes`, async ({
+      page,
+    }) => {
+      await draw(page, 'scheduled', locale);
+      const fit = await page.evaluate(() => {
+        const facts = document.querySelector('[data-testid="match-facts-phone"]')!;
+        const above = facts.querySelector('p')!.getBoundingClientRect();
+        const words = facts.querySelector('[data-testid="freshness-line"] > span > span')!;
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+        const top = Math.min(...rects.map((r) => r.top));
+        const bottom = Math.max(...rects.map((r) => r.bottom));
+        return {
+          gap: top - above.bottom,
+          lines: Math.round((bottom - top) / parseFloat(getComputedStyle(words).lineHeight)),
+        };
+      });
+      expect(fit.gap).toBeGreaterThanOrEqual(-0.5);
+      // "Data checked yesterday (29 Nov 2026, 23:11)": the reported case.
+      if (locale === 'en') expect(fit.lines).toBe(2);
+    });
+  }
+});
+
 test.describe('the line under the score on a desktop (T-1947)', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

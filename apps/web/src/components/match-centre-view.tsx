@@ -595,13 +595,13 @@ function Hero({
       })}
     </time>
   );
-  // Whole words only (T-1796, D-395): a single long word steps its width
-  // down on a phone, where the cell holds about ten letters (96px at 375).
+  // Whole words only (T-1796, D-395; T-1989): fitted to the room the centre
+  // leaves each side on a phone, less beside the kick-off clock.
+  const beside = f.status === 'scheduled' && !awaiting ? 'clock' : 'score';
   const name = (team: string) =>
     cx(
       'block max-w-full text-base leading-tight font-extrabold md:text-3xl md:leading-none',
-      NAME_WRAP,
-      nameFit(team, 10, NARROW_STEPS),
+      sideNameFit(team, beside),
     );
   const figure = cx(
     'font-sans font-extrabold tabular-nums whitespace-nowrap',
@@ -1080,6 +1080,34 @@ export function scorerFit(unit: string): string {
   if (letters <= 22) return '';
   if (letters <= 26) return 'max-md:text-[11px] max-md:font-stretch-semi-condensed';
   return 'max-md:text-[10px] max-md:font-stretch-condensed';
+}
+
+/**
+ * How many letters of a side's name fit its cell in the band on a phone
+ * (T-1989), measured at 375 in Archivo's 16px extra-bold: beside a score the
+ * cell is 118px, about ten letters; beside the kick-off clock, the band's
+ * widest figure, 96px, where "Manchester" (96px as drawn) broke inside the
+ * word in the 2026-11-30 screenshots: nine and a half.
+ */
+export const SIDE_FITS = { score: 10, clock: 9.5 } as const;
+
+/**
+ * A side's name in the band (T-1796, D-395; T-1989): it wraps between words
+ * only, and on a phone a word longer than its cell holds is set narrower --
+ * 87.5%, then 75% -- and, longer still, smaller as well: 14px, then 12px
+ * (87.5% and 75% of the 16px name again). So "Manchester" beside the clock
+ * is 87.5% wide, "Wolverhampton" 75% at 14px, "Mönchengladbach" 75% at 12px.
+ * Vazirmatn has no width axis, but a Persian word is narrower than its
+ * letters say ("ولورهمپتون" is 75px at 16px), so it is untouched until it is
+ * long enough to be set smaller.
+ */
+export function sideNameFit(team: string, beside: keyof typeof SIDE_FITS): string {
+  const fits = SIDE_FITS[beside];
+  return cx(
+    NAME_WRAP,
+    nameFit(team, fits, NARROW_STEPS),
+    nameFit(team, fits / 0.75, ['', 'max-md:text-sm', 'max-md:text-xs']),
+  );
 }
 
 /** A side's crest on a white tile, so a dark crest reads on the Night ground. */
