@@ -6,11 +6,13 @@ import { describe, expect, it } from 'vitest';
  * The search field keeps its word whole beside a long handle (T-1991). In
  * the console at 1440px, `@shots_editor` in the member's menu took the room
  * the field needed and its placeholder read "Searc": the field was what gave
- * way, down to its icon, while the handle kept its full width. Now the field
- * never goes below 7.5rem: its icon, its word whole ("Search", «جستجو») and
- * the room Chrome keeps for a search field's clear button. The handle gives
- * way instead, cut with an ellipsis, the whole of it in the menu button's
- * title. Held to the source, since it is CSS alone (as
+ * way, down to its icon, while the handle kept its full width. Now, beside
+ * a member's menu, the field never goes below 7.5rem: its icon, its word
+ * whole ("Search", «جستجو») and the room Chrome keeps for a search field's
+ * clear button. The handle gives way instead, cut with an ellipsis, the whole
+ * of it in the title of its own left-to-right isolate. A guest's row, where
+ * nothing else gives way, keeps the field that shrinks to its icon
+ * (rev-2026-11-30-08). Held to the source, since it is CSS alone (as
  * `site-header-sticky.spec.ts` is); the widths themselves were measured on
  * the built site (docs/04-tasks-launch.md, T-1991).
  */
@@ -58,6 +60,23 @@ const ACCOUNT = tagWith('details', MENU);
 const SUMMARY = tagAfter('summary', MENU);
 const HANDLE = tagAfter('bdi', MENU);
 
+/** The search form's classes for a guest and for a member: one shared list and one ternary on `me`. */
+function searchClasses(): { shared: string[]; guest: string[]; member: string[] } {
+  const found = /className=\{`([^`$]*)\$\{\s*me === null \? '([^']*)' : '([^']*)'\s*\}`\}/.exec(
+    SEARCH,
+  );
+  expect(found, SEARCH).not.toBeNull();
+  const words = (text: string | undefined) => (text ?? '').split(/\s+/).filter(Boolean);
+  const shared = words(found?.[1]);
+  return {
+    shared,
+    guest: [...shared, ...words(found?.[2])],
+    member: [...shared, ...words(found?.[3])],
+  };
+}
+
+const floorAndBasis = (list: string[]) => list.filter((c) => /^xl:(min-w|basis)-/.test(c)).sort();
+
 describe("the header's search field beside a long handle (T-1991)", () => {
   it('reads the member menu button and the handle in it', () => {
     const at = HEADER.indexOf(HANDLE);
@@ -66,18 +85,26 @@ describe("the header's search field beside a long handle (T-1991)", () => {
     expect(HEADER.indexOf('</summary>', HEADER.indexOf(SUMMARY))).toBeGreaterThan(at);
   });
 
-  it('keeps the search field at least 7.5rem wide from 1280px: its basis is that minimum', () => {
-    const field = classes(SEARCH);
-    expect(field).toEqual(
+  it("keeps a member's field at least 7.5rem wide from 1280px: its basis is that minimum", () => {
+    const { shared, member } = searchClasses();
+    expect(member).toEqual(
       expect.arrayContaining(['xl:min-w-30', 'xl:basis-30', 'xl:grow', 'xl:max-w-64']),
     );
     // No other floor or basis beside it: the field no longer shrinks to its icon.
-    expect(field.filter((c) => /^xl:(min-w|basis)-/.test(c)).sort()).toEqual([
-      'xl:basis-30',
-      'xl:min-w-30',
-    ]);
+    expect(floorAndBasis(member)).toEqual(['xl:basis-30', 'xl:min-w-30']);
+    // The floor and basis are only in the branches, never in the shared list.
+    expect(floorAndBasis(shared)).toEqual([]);
     // A field only from 1280px; below it search is the link (`nav-search`).
-    expect(field).toEqual(expect.arrayContaining(['hidden', 'xl:flex']));
+    expect(shared).toEqual(expect.arrayContaining(['hidden', 'xl:flex']));
+  });
+
+  it("leaves a guest's field as it was: it still shrinks to its icon (rev-2026-11-30-08)", () => {
+    const { guest } = searchClasses();
+    expect(floorAndBasis(guest)).toEqual(['xl:basis-64', 'xl:min-w-11']);
+    expect(guest).toEqual(
+      expect.arrayContaining(['site-search', 'hidden', 'xl:ms-auto', 'xl:flex', 'xl:max-w-64']),
+    );
+    expect(guest).toContain('xl:grow');
   });
 
   it('lets the handle give way in the bar: the menu may shrink below its content from 1024px', () => {
@@ -87,10 +114,13 @@ describe("the header's search field beside a long handle (T-1991)", () => {
     expect(menu.filter((c) => /^min-w-/.test(c))).toEqual([]);
   });
 
-  it('cuts the handle with an ellipsis, on one line, left to right, the whole of it in the title', () => {
+  it('cuts the handle with an ellipsis, on one line, left to right, the whole of it in its title', () => {
     expect(classes(HANDLE)).toContain('truncate');
+    // The title is on the left-to-right isolate, so a tooltip on a Persian
+    // page reads "@name": on the summary it would take the page's direction.
     expect(HANDLE).toContain('dir="ltr"');
-    expect(SUMMARY).toContain('title={`@${me.username}`}');
+    expect(HANDLE).toContain('title={`@${me.username}`}');
+    expect(SUMMARY).not.toContain('title=');
     // Still capped, so a short handle leaves the field its room as before.
     expect(classes(SUMMARY)).toEqual(expect.arrayContaining(['lg:max-w-32', 'xl:max-w-44']));
   });

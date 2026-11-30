@@ -239,15 +239,22 @@ export async function SiteHeader({
               {/* The Design System's search field: a plain GET form, so it
                   works before any script, landing on the search page. It is
                   what gives way (T-1534): it takes the room the rest leave,
-                  up to 16rem. It starts from 7.5rem and never goes below it
-                  (T-1991): its icon, its word whole ("Search", «جستجو») and
-                  the room Chrome keeps for a search field's clear button.
-                  Where the row is tighter, a member's handle is cut instead;
-                  below 1280px the field folds into the search link. */}
+                  up to 16rem; below 1280px it folds into the search link.
+                  Beside a member's menu it starts from 7.5rem and never goes
+                  below it (T-1991): its icon, its word whole ("Search",
+                  «جستجو») and the room Chrome keeps for a search field's
+                  clear button; where the row is tighter, the handle is cut
+                  instead. A guest's row has nothing else that gives way, so
+                  there the field still shrinks to its icon: a floor pushed
+                  the English row 7.3px into the gutter at a 1280px window
+                  with a scrollbar, where the field is 112.7px and its word
+                  still whole (rev-2026-11-30-08). */}
               <form
                 action={href('/search')}
                 role="search"
-                className="site-search relative hidden xl:ms-auto xl:flex xl:max-w-64 xl:min-w-30 xl:grow xl:basis-30"
+                className={`site-search relative hidden xl:ms-auto xl:flex xl:max-w-64 xl:grow ${
+                  me === null ? 'xl:min-w-11 xl:basis-64' : 'xl:min-w-30 xl:basis-30'
+                }`}
                 data-testid="nav-search-form"
               >
                 <label className="flex h-11 w-full min-w-0 items-center overflow-hidden gap-2 rounded-control border border-strong bg-surface px-3 text-caption focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
@@ -324,14 +331,13 @@ export async function SiteHeader({
                 // From 1024px it may be narrower than its handle (T-1991): the
                 // row cuts the handle rather than the search field's word.
                 <details className="account-menu relative lg:min-w-0" data-testid="account-menu">
-                  <summary
-                    title={`@${me.username}`}
-                    className="flex min-h-touch cursor-pointer list-none items-center gap-1 rounded-control px-3 text-sm font-semibold lg:max-w-32 lg:border xl:max-w-44 lg:border-default lg:bg-surface [&::-webkit-details-marker]:hidden"
-                  >
+                  <summary className="flex min-h-touch cursor-pointer list-none items-center gap-1 rounded-control px-3 text-sm font-semibold lg:max-w-32 lg:border xl:max-w-44 lg:border-default lg:bg-surface [&::-webkit-details-marker]:hidden">
                     {/* A long name is cut short in the bar rather than pushing
                         the row wider (T-1534), with an ellipsis; the title
-                        holds the whole of it (T-1991). */}
-                    <bdi dir="ltr" className="truncate">
+                        holds the whole of it (T-1991), on the left-to-right
+                        isolate itself, so a Persian page's tooltip reads
+                        "@name" and not "name@". */}
+                    <bdi dir="ltr" title={`@${me.username}`} className="truncate">
                       @{me.username}
                     </bdi>
                     <span aria-hidden="true">▾</span>
