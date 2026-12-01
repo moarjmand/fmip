@@ -7,8 +7,10 @@ import {
   notFootballOf,
 } from '@fmip/ingestion';
 import {
+  type EntityClass,
   type EntityLink,
   LINK_TYPES,
+  type LinkEvidence,
   type LinkProbe,
   type LinkRule,
   type LinkType,
@@ -44,13 +46,29 @@ export type PlanLink = EntityLink;
  * general feed's item with no football evidence, D-468) is re-linked, which is
  * the point: the rule's names are that evidence.
  *
- * It only adds: a stored link the rule would not make now is kept and
- * counted. It touches no article, version or story -- publication times,
- * stories and the Following feed's order stay as they were -- and calls
- * nothing that notifies (`NewsRelinkModule` holds no notifications, queue or
- * scheduler). Persons follow `NEWS_PERSON_LINKS` exactly as the news job
- * does; a summary's team and competition names are not read (D-474 point 6).
- * No provider is asked anything.
+ * `plan` and `apply` only add: a stored link the rule would not make now is
+ * kept and counted. It touches no article, version or story -- publication
+ * times, stories and the Following feed's order stay as they were -- and
+ * calls nothing that notifies (`NewsRelinkModule` holds no notifications,
+ * queue or scheduler). Persons follow `NEWS_PERSON_LINKS` exactly as the news
+ * job does; a summary's team and competition names are not read (D-474 point
+ * 6). No provider is asked anything.
+ *
+ * Removal (T-1996, D-476 point 5) is a mode of its own and is limited to the
+ * links the women's and youth evidence rules out:
+ *
+ * - `planDrops` writes nothing and lists every stored team, competition and
+ *   match link the rule would not make now on an article that carries women's
+ *   or youth evidence, where that evidence is what refuses it (`ruledOutBy`:
+ *   a men's team or competition, or a match, on women's football; a senior
+ *   national team, a senior competition, or a match, on youth football), with
+ *   the evidence, for a person to read and strike;
+ * - `applyDrops` removes only the plan's rows that are still stored and still
+ *   ruled out so, in one transaction with one `audit_log` row `news.unlink`
+ *   naming each removed link as the previous value. A match stays where a
+ *   person struck a ruled-out team of the same article. Nothing else is
+ *   removed, nothing notifies. A person link is never removed (the linker
+ *   never removes one); the dry run counts the ones on the articles it reads.
  */
 
 /** Articles probed between pauses. */
@@ -156,6 +174,69 @@ export interface RelinkProgress {
   done: number;
   of: number;
   proposed: number;
+}
+
+/** A stored link the women's or youth evidence rules out, for a person to read (T-1996). */
+export interface RuledOutLink extends ProposedLink {
+  /** What refuses it: "women: name Mary Fowler" or "youth: youth competition". */
+  evidence: string;
+}
+
+export interface RelinkDropPlan {
+  window: RelinkWindow;
+  /** Articles in the window. */
+  articles: number;
+  /** Articles with a team, competition or match link and women's or youth evidence: probed. */
+  examined: number;
+  /** The stored links the evidence rules out, by article time. */
+  ruledOut: RuledOutLink[];
+  /** Stored links on the examined articles the rule would not make now for another reason: kept. */
+  otherwise: LinkCounts;
+  /** Stored person links on the examined articles: never removed by this job. */
+  persons: number;
+}
+
+export interface RelinkDropOutcome {
+  /** Rows in the plan given. */
+  planned: number;
+  /** The links this run removed. */
+  removed: EntityLink[];
+  /** Plan rows no longer stored when the run came to them. */
+  notStored: number;
+  /** Plan rows the rule makes now: kept. */
+  madeByRule: number;
+  /** Plan rows the rule would not make, but not for women's or youth evidence: kept. */
+  notRuledOut: number;
+  /** Match rows of an article whose ruled-out team a person struck from the plan: kept. */
+  keptWithStruck: number;
+  auditId: string;
+}
+
+/**
+ * Why the women's or youth evidence refuses a stored link the rule would not
+ * make now, or `null` when it does not (T-1996, D-476): on women's football a
+ * men's team or competition, or a match (only men's matches are held); on
+ * youth football a senior national team or a senior competition, or a match.
+ * A club stays with youth evidence: its academy is the club's. A person link
+ * is never ruled out here. Pure.
+ */
+export function ruledOutBy(
+  link: Pick<EntityLink, 'entity_type'>,
+  cls: EntityClass | undefined,
+  evidence: LinkEvidence | undefined,
+): string | null {
+  if (evidence === undefined || link.entity_type === 'person') return null;
+  const match = link.entity_type === 'fixture';
+  const women = evidence.women.length > 0 && (match || cls?.gender === 'men');
+  const youth =
+    evidence.youth.length > 0 &&
+    (match ||
+      (cls?.age_group === 'senior' &&
+        (link.entity_type === 'competition' || cls.kind === 'national')));
+  const why: string[] = [];
+  if (women) why.push(`women: ${evidence.women.join('; ')}`);
+  if (youth) why.push(`youth: ${evidence.youth.join('; ')}`);
+  return why.length === 0 ? null : why.join(' | ');
 }
 
 export function countByType(links: Pick<EntityLink, 'entity_type'>[]): LinkCounts {
@@ -302,6 +383,156 @@ export class NewsRelinkService {
       skippedHidden,
       notInPlan,
       persons: rule.persons,
+      auditId,
+    };
+  }
+
+  /**
+   * The removal's dry run (T-1996, D-476): every stored link over the window
+   * that today's rule would not make and that the article's women's or youth
+   * evidence rules out (`ruledOutBy`), with that evidence. Only articles with
+   * a team, competition or match link and such evidence are probed. Every
+   * article is read, those the lists leave out included: removing a wrong
+   * link shows nothing new anywhere. Writes nothing.
+   */
+  async planDrops(
+    window: RelinkWindow,
+    pace: RelinkPace = { batch: RELINK_BATCH, pauseMs: RELINK_PAUSE_MS },
+    progress?: (p: RelinkProgress) => void,
+  ): Promise<RelinkDropPlan> {
+    const rule = linkRule();
+    const ids = await this.store.articlesBetween(window.since, window.until);
+    const ruled: EntityLink[] = [];
+    const why = new Map<string, string>();
+    const otherwise: EntityLink[] = [];
+    let examined = 0;
+    let persons = 0;
+    for (let i = 0; i < ids.length; i += pace.batch) {
+      if (i > 0) await pause(pace.pauseMs);
+      const batch = ids.slice(i, i + pace.batch);
+      const evidence = await this.store.linkEvidence(batch);
+      for (const id of batch) {
+        const ev = evidence.get(id);
+        if (ev === undefined) continue;
+        examined += 1;
+        const probe = await this.probe(id, rule);
+        persons += probe.before.filter((l) => l.entity_type === 'person').length;
+        if (probe.dropped.length === 0) continue;
+        const classes = await this.store.entityClasses(probe.dropped);
+        for (const link of probe.dropped) {
+          const reason = ruledOutBy(link, classes.get(`${link.entity_type}/${link.entity_id}`), ev);
+          if (reason === null) {
+            otherwise.push(link);
+          } else {
+            ruled.push(link);
+            why.set(linkKey(link), reason);
+          }
+        }
+      }
+      progress?.({
+        done: Math.min(i + pace.batch, ids.length),
+        of: ids.length,
+        proposed: ruled.length,
+      });
+    }
+    return {
+      window,
+      articles: ids.length,
+      examined,
+      ruledOut: (await this.describe(ruled)).map((l) => ({
+        ...l,
+        evidence: why.get(linkKey(l)) ?? '',
+      })),
+      otherwise: countByType(otherwise),
+      persons,
+    };
+  }
+
+  /**
+   * The removal's real run (T-1996, D-476): removes the plan's rows that are
+   * still stored, that today's rule still would not make and that the
+   * article's women's or youth evidence still rules out, and nothing else,
+   * recording the run (rule 10). A match row stays where a person struck a
+   * ruled-out team of the same article from the plan: the match rests on its
+   * teams.
+   */
+  async applyDrops(
+    actorId: string,
+    reason: string,
+    plan: EntityLink[],
+    pace: RelinkPace = { batch: RELINK_BATCH, pauseMs: RELINK_PAUSE_MS },
+    progress?: (p: RelinkProgress) => void,
+  ): Promise<RelinkDropOutcome> {
+    if (plan.length > MAX_RELINK_LINKS) {
+      throw new Error(`a plan holds at most ${MAX_RELINK_LINKS} links; split the window`);
+    }
+    const rule = linkRule();
+    const byArticle = new Map<string, EntityLink[]>();
+    for (const row of plan) {
+      const rows = byArticle.get(row.article_id) ?? [];
+      if (!rows.some((r) => linkKey(r) === linkKey(row))) rows.push(row);
+      byArticle.set(row.article_id, rows);
+    }
+    const articles = [...byArticle.keys()].sort();
+    const confirmed: EntityLink[] = [];
+    let notStored = 0;
+    let madeByRule = 0;
+    let notRuledOut = 0;
+    let keptWithStruck = 0;
+    for (let i = 0; i < articles.length; i += pace.batch) {
+      if (i > 0) await pause(pace.pauseMs);
+      const batch = articles.slice(i, i + pace.batch);
+      const evidence = await this.store.linkEvidence(batch);
+      for (const id of batch) {
+        const rows = byArticle.get(id)!;
+        const probe = await this.probe(id, rule);
+        const stored = new Set(probe.before.map(linkKey));
+        const dropped = new Set(probe.dropped.map(linkKey));
+        const classes = await this.store.entityClasses(probe.dropped);
+        const ev = evidence.get(id);
+        const ruled = new Set(
+          probe.dropped
+            .filter(
+              (l) => ruledOutBy(l, classes.get(`${l.entity_type}/${l.entity_id}`), ev) !== null,
+            )
+            .map(linkKey),
+        );
+        const wanted = new Set(rows.map(linkKey));
+        const struckTeam = [...ruled].some(
+          (key) => !wanted.has(key) && key.split('/')[1] === 'team',
+        );
+        for (const row of rows) {
+          const key = linkKey(row);
+          if (!stored.has(key)) notStored += 1;
+          else if (!dropped.has(key)) madeByRule += 1;
+          else if (!ruled.has(key)) notRuledOut += 1;
+          else if (row.entity_type === 'fixture' && struckTeam) keptWithStruck += 1;
+          else confirmed.push(row);
+        }
+      }
+      progress?.({
+        done: Math.min(i + pace.batch, articles.length),
+        of: articles.length,
+        proposed: confirmed.length,
+      });
+    }
+    const { removed, auditId } = await this.store.removeLinksAudited(actorId, reason, confirmed, {
+      task: 'T-1996',
+      planned: plan.length,
+      confirmed: confirmed.length,
+      not_stored: notStored,
+      made_by_rule: madeByRule,
+      not_ruled_out: notRuledOut,
+      kept_with_struck: keptWithStruck,
+      by_type: countByType(confirmed),
+    });
+    return {
+      planned: plan.length,
+      removed,
+      notStored: notStored + (confirmed.length - removed.length),
+      madeByRule,
+      notRuledOut,
+      keptWithStruck,
       auditId,
     };
   }

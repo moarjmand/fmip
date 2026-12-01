@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RELINK_LINKS, type RelinkPlan, leftOutAs } from '../modules/news/news-relink.service';
 import {
+  MAX_RELINK_LINKS,
+  type RelinkDropPlan,
+  type RelinkPlan,
+  leftOutAs,
+  ruledOutBy,
+} from '../modules/news/news-relink.service';
+import {
+  DROP_HEADER,
   MAX_REASON,
   PLAN_HEADER,
+  dropOutcomeSheet,
+  dropSheet,
   instantOf,
   outcomeSheet,
   parsePlan,
   parseRelinkArgs,
+  planKindRefusal,
   planSheet,
 } from './relink-news';
 
@@ -24,6 +34,7 @@ describe('the relink command', () => {
   it('reads a dry run over a window of days, until an hour ago by default', () => {
     expect(parseRelinkArgs(['--dry-run', '--since', '2026-10-29'], NOW)).toEqual({
       mode: 'dry-run',
+      drops: false,
       window: { since: '2026-10-29T00:00:00.000Z', until: '2026-11-30T11:00:00.000Z' },
       pace: PACE,
     });
@@ -44,6 +55,7 @@ describe('the relink command', () => {
       ),
     ).toEqual({
       mode: 'dry-run',
+      drops: false,
       window: { since: '2026-11-01T00:00:00.000Z', until: '2026-11-08T00:00:00.000Z' },
       pace: { batch: 20, pauseMs: 0 },
     });
@@ -89,7 +101,14 @@ describe('the relink command', () => {
         ['--apply', '--plan', '-', '--as', ' Admin@Example.org ', '--reason', ' aliases '],
         NOW,
       ),
-    ).toEqual({ mode: 'apply', plan: '-', by: 'admin@example.org', reason: 'aliases', pace: PACE });
+    ).toEqual({
+      mode: 'apply',
+      drops: false,
+      plan: '-',
+      by: 'admin@example.org',
+      reason: 'aliases',
+      pace: PACE,
+    });
     // `--by`, as the other commands name the administrator, is the same flag.
     expect(
       parseRelinkArgs(['--apply', '--plan', 'p.tsv', '--by', 'a@b.c', '--reason', 'x'], NOW),
@@ -175,6 +194,7 @@ describe('the plan', () => {
     );
     expect(parsePlan(sheet)).toEqual({
       rows: [{ article_id: A, entity_type: 'team', entity_id: T }],
+      kind: 'add',
     });
   });
 
@@ -182,6 +202,7 @@ describe('the plan', () => {
     const row = `${A}\tteam\t${T}`;
     expect(parsePlan(`${row}\n\n${row.toUpperCase()}\r\n`)).toEqual({
       rows: [{ article_id: A, entity_type: 'team', entity_id: T }],
+      kind: null,
     });
     expect(parsePlan(`${row}\nMan Utd in for £40m leader`)).toMatchObject({
       error: expect.stringContaining('line 2'),
@@ -189,7 +210,7 @@ describe('the plan', () => {
     expect(parsePlan(`${A}\tvenue\t${T}`)).toMatchObject({
       error: expect.stringContaining('"venue"'),
     });
-    expect(parsePlan('# nothing left\n')).toEqual({ rows: [] });
+    expect(parsePlan('# nothing left\n')).toEqual({ rows: [], kind: null });
   });
 
   it('refuses a plan larger than one run adds', () => {
@@ -221,6 +242,159 @@ describe('the plan', () => {
     );
     expect(sheet).toContain('2 link(s) the rule makes now are not in the plan (not added)');
     expect(sheet).toContain(`${A}\tteam\t${T}`);
+  });
+});
+
+describe('the removal mode (T-1996, D-476)', () => {
+  const F = '33333333-3333-4333-8333-333333333333';
+
+  it('reads --drops with either step, and nothing else changes', () => {
+    expect(parseRelinkArgs(['--dry-run', '--drops', '--since', '2026-09-01'], NOW)).toEqual({
+      mode: 'dry-run',
+      drops: true,
+      window: { since: '2026-09-01T00:00:00.000Z', until: '2026-11-30T11:00:00.000Z' },
+      pace: PACE,
+    });
+    expect(
+      parseRelinkArgs(
+        ['--drops', '--apply', '--plan', '-', '--as', 'a@b.c', '--reason', 'D-476'],
+        NOW,
+      ),
+    ).toEqual({ mode: 'apply', drops: true, plan: '-', by: 'a@b.c', reason: 'D-476', pace: PACE });
+    // The same requirements as the re-link's own steps.
+    expect(parseRelinkArgs(['--dry-run', '--drops'], NOW)).toMatchObject({
+      error: expect.stringContaining('--since'),
+    });
+    expect(
+      parseRelinkArgs(['--apply', '--drops', '--plan', '-', '--as', 'a@b.c'], NOW),
+    ).toMatchObject({
+      error: expect.stringContaining('--reason'),
+    });
+    expect(parseRelinkArgs(['--drops'], NOW)).toMatchObject({
+      error: expect.stringContaining('--dry-run'),
+    });
+  });
+
+  const plan: RelinkDropPlan = {
+    window: { since: '2026-09-01T00:00:00.000Z', until: '2026-11-30T00:00:00.000Z' },
+    articles: 900,
+    examined: 12,
+    ruledOut: [
+      {
+        article_id: A,
+        entity_type: 'competition',
+        entity_id: T,
+        label: 'UEFA Champions League',
+        at: '2026-11-10T08:00:00.000Z',
+        headline: 'Fowler helps Man City fly to Champions League win',
+        translation: null,
+        evidence: 'women: name Mary Fowler',
+      },
+      {
+        article_id: F,
+        entity_type: 'fixture',
+        entity_id: T,
+        label: 'France v Italy, 2026-11-12',
+        at: '2026-11-13T08:00:00.000Z',
+        headline: 'U21 | France 1-2 Italy:\tCamarda and Lipani secure another victory',
+        translation: null,
+        evidence: 'youth: age-group label',
+      },
+    ],
+    otherwise: { team: 1, competition: 0, fixture: 0, person: 0 },
+    persons: 0,
+  };
+
+  it("prints the removal plan with each link's evidence, and reads it back as a removal plan", () => {
+    const sheet = dropSheet(plan);
+    expect(sheet).toContain('--drops dry run (T-1996, D-476): nothing was written');
+    expect(sheet).toContain('900 article(s) read, 12 with a team, competition or match link');
+    expect(sheet).toContain(
+      "2 stored link(s) the women's or youth evidence rules out, to remove: competition 1, fixture 1.",
+    );
+    expect(sheet).toContain('1 other stored link(s) on those articles');
+    expect(sheet).toContain('kept (team 1)');
+    expect(sheet).toContain('0 stored person link(s) on those articles: never removed');
+    expect(sheet).toContain(DROP_HEADER);
+    expect(DROP_HEADER.split('\t').at(-1)).toBe('evidence');
+    expect(sheet).toContain(
+      `${A}\tcompetition\t${T}\tUEFA Champions League\t2026-11-10T08:00:00.000Z\t` +
+        'Fowler helps Man City fly to Champions League win\twomen: name Mary Fowler\n',
+    );
+    // A tab inside the headline is a space: the evidence stays the seventh field.
+    expect(sheet).toContain(
+      'U21 | France 1-2 Italy: Camarda and Lipani secure another victory\tyouth: age-group label\n',
+    );
+    expect(parsePlan(sheet)).toEqual({
+      rows: [
+        { article_id: A, entity_type: 'competition', entity_id: T },
+        { article_id: F, entity_type: 'fixture', entity_id: T },
+      ],
+      kind: 'drops',
+    });
+  });
+
+  it('refuses to add a removal plan or to remove by an adding plan', () => {
+    expect(planKindRefusal(true, 'add')).toContain('--dry-run --drops');
+    expect(planKindRefusal(false, 'drops')).toContain('--apply --drops');
+    expect(planKindRefusal(true, 'drops')).toBeNull();
+    expect(planKindRefusal(false, 'add')).toBeNull();
+    // A plan whose header was cut off is read by the mode the operator named.
+    expect(planKindRefusal(true, null)).toBeNull();
+  });
+
+  it('says what the removal removed and what it kept', () => {
+    const sheet = dropOutcomeSheet({
+      planned: 6,
+      removed: [{ article_id: A, entity_type: 'competition', entity_id: T }],
+      notStored: 1,
+      madeByRule: 1,
+      notRuledOut: 2,
+      keptWithStruck: 1,
+      auditId: 'audit-id',
+    });
+    expect(sheet).toContain('1 link(s) removed (competition 1); audit_log audit-id');
+    expect(sheet).toContain(
+      "of 6 plan row(s): 1 no longer stored, 1 made by the rule now, 2 not ruled out by women's or " +
+        'youth evidence, 1 match(es) kept with a struck team (none of these removed)',
+    );
+    expect(sheet).toContain(`${A}\tcompetition\t${T}`);
+  });
+
+  it("rules out what the evidence refuses: men's on women's football, senior national and competition on youth", () => {
+    const men = { gender: 'men', kind: 'club', age_group: 'senior' } as const;
+    const nation = { gender: 'men', kind: 'national', age_group: 'senior' } as const;
+    const competition = { gender: 'men', kind: null, age_group: 'senior' } as const;
+    const women = { women: ['name Mary Fowler'], youth: [] };
+    const youth = { women: [], youth: ['youth competition'] };
+    expect(ruledOutBy({ entity_type: 'team' }, men, women)).toBe('women: name Mary Fowler');
+    expect(ruledOutBy({ entity_type: 'competition' }, competition, women)).toBe(
+      'women: name Mary Fowler',
+    );
+    expect(ruledOutBy({ entity_type: 'fixture' }, undefined, women)).toBe(
+      'women: name Mary Fowler',
+    );
+    // A club stays with youth evidence; a senior national team, a senior
+    // competition and a match do not.
+    expect(ruledOutBy({ entity_type: 'team' }, men, youth)).toBeNull();
+    expect(ruledOutBy({ entity_type: 'team' }, nation, youth)).toBe('youth: youth competition');
+    expect(ruledOutBy({ entity_type: 'competition' }, competition, youth)).toBe(
+      'youth: youth competition',
+    );
+    expect(ruledOutBy({ entity_type: 'fixture' }, undefined, youth)).toBe(
+      'youth: youth competition',
+    );
+    // No evidence, a women's entity, or a person: never.
+    expect(ruledOutBy({ entity_type: 'team' }, men, undefined)).toBeNull();
+    expect(ruledOutBy({ entity_type: 'team' }, { ...men, gender: 'women' }, women)).toBeNull();
+    expect(ruledOutBy({ entity_type: 'person' }, undefined, women)).toBeNull();
+    // Both at once say both.
+    expect(
+      ruledOutBy({ entity_type: 'fixture' }, undefined, {
+        women: ['words'],
+        youth: ['age-group label'],
+      }),
+    ).toBe('women: words | youth: age-group label');
   });
 });
 
