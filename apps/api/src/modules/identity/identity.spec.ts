@@ -4,6 +4,7 @@ import { clearSessionCookie, parseCookies, serializeSessionCookie } from './inte
 import { hashPassword, verifyPassword } from './internal/password';
 import { hashToken, isWellFormedToken, newToken, sessionSecretFromEnv } from './internal/tokens';
 import {
+  accountPasswordProblem,
   passwordProblem,
   validateForgotPassword,
   validateLogin,
@@ -38,6 +39,14 @@ describe('passwords', () => {
     expect(passwordProblem('x'.repeat(129))).toMatch(/at most 128/);
     expect(passwordProblem('mostafa-arjmand-2026', ['mostafa'])).toMatch(/must not contain/);
     expect(passwordProblem('a perfectly fine one', ['mostafa'])).toBeUndefined();
+  });
+
+  it('holds a reset or a change to the rule for the account behind it (T-2003)', () => {
+    const account = { username: 'it_reset', email: 'someone.else@example.test' };
+    expect(accountPasswordProblem('my it_reset passphrase', account)).toMatch(/must not contain/);
+    expect(accountPasswordProblem('SOMEONE.ELSE forever', account)).toMatch(/must not contain/);
+    expect(accountPasswordProblem('short', account)).toMatch(/at least 10/);
+    expect(accountPasswordProblem('a perfectly fine one', account)).toBeUndefined();
   });
 });
 

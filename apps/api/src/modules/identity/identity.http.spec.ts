@@ -409,6 +409,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('/auth', () =
     expect(weak.statusCode).toBe(400);
     expect(weak.json().fields).toEqual({ password: 'at least 10 characters' });
 
+    // T-2003: the registration rule for the account behind the link, and a
+    // refused password does not spend the link.
+    const own = await post('/auth/password/reset', {
+      token: resetToken,
+      password: `my ${registration.username} passphrase`,
+    });
+    expect(own.statusCode).toBe(400);
+    expect(own.json()).toMatchObject({
+      error: 'validation',
+      fields: { password: 'must not contain your username or e-mail' },
+    });
+    expect((await me(firstSession)).statusCode).toBe(200);
+
     const reset = await post('/auth/password/reset', {
       token: resetToken,
       password: 'a brand new passphrase',
