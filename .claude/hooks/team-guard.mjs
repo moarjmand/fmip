@@ -3343,7 +3343,13 @@ function checkInterpreter(name, w, c, ctx) {
     const last = p.script >= 0 && name !== 'deno' && name !== 'bun' ? p.script : args.length - p.trailing.length;
     for (let i = 0; i < last; i++) {
       const m = /^(--env-file(?:-if-exists)?)(?:=([\s\S]*))?$/.exec(args[i]);
-      if (m) checkTempTarget(m[2] ?? args[++i], ctx, `loads environment variables from a file (${m[1]}), which may set NODE_OPTIONS,`);
+      if (!m) continue;
+      const file = m[2] ?? args[++i];
+      // The checkout's own `.env*` files (`--env-file=../../.env` in a test run): a team agent cannot
+      // write them (its memory folder aside), so they hold what the maintainer put there.
+      const places = placedEverywhere(file, ctx, /[$`*?]/) ? shellPlaces(file, ctx) : [];
+      const own = places.length > 0 && places.every((q) => inside(S.repo, q) && !within(`${S.repo}/.claude/agent-memory`, q) && /^\.env[^/]*$/i.test(q.slice(q.lastIndexOf('/') + 1)));
+      if (!own) checkTempTarget(file, ctx, `loads environment variables from a file (${m[1]}), which may set NODE_OPTIONS, other than the checkout's own .env files,`);
     }
   }
   const elsewhere = (k) => (p.moves ? { ...k, cwd: null, pcwd: null, alts: [] } : k);
