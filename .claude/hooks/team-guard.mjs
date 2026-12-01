@@ -144,26 +144,39 @@
 //     refused when it names a file or command call, runs a string as code, loads a module or calls
 //     the system directly. A program piped in from `echo`, `printf`, `cat <<EOF` or a PowerShell
 //     string is read too. T-1993 (review of #993 -02, -04, -05, -11), "only what is known safe":
-//     NODE_OPTIONS (a data: URL), PERL5OPT and PERL5DB (code after -M or -d), LUA_INIT (code, not
-//     `@file`) set on the line are refused, and refused too when set in a way the guard does not
-//     read (SetEnvironmentVariable, Set-Item env:); Perl's `-M`/`-d:` text that is more than a
-//     module's name is inline code; `python -m timeit` reads its statements as inline code, and
-//     cProfile, profile and pdb are read through (`-m`, `-o` as a write, pdb's `-c` refused); pnpm
-//     and yarn run an unknown command as `exec`, and pipenv run, corepack and Start-Process of an
-//     interpreter, shell or runner (plain words only) are entered; node's `--experimental-*`
-//     options other than the known flags may take a value. A list is bound only where its name
-//     appears in nothing but its assignments and one use (so a call it is handed to cannot change
-//     it unseen), in Ruby every name; Perl code that changes `$_`, `@_`, a loop's variable or takes
-//     a reference binds no name. A loop's list is read past a newline that does not end the
-//     statement. A module name set again (`os = ...`) is unknown, and where the code hands a module
-//     on as a value (`[os][0]`, `(lambda: os)()`, `globals()`, `File.tap`, `({os})[1]`) a file
-//     call's name on a receiver that is not a plain name, or on a name the code sets, is refused;
-//     Python's string runners (timeit, cProfile, profile, pdb, code, runpy, doctest...) are refused
-//     except `timeit.timeit/repeat/Timer` and cProfile's `run`/`runctx` with written-out code (judged;
-//     the stats file as a write) and `runpy.run_path`;
-//     Perl's readpipe is a command line; ERB is a string run as code; a data: or blob: URL in
-//     JavaScript code, or `import(x)` of a name the guard does not read, is refused. Not covered:
-//     node's `--env-file` (a file that may set NODE_OPTIONS), trace's `-f`/`-C` output files.
+//     only setting an environment variable is judged (naming one only reads it): NODE_OPTIONS (a
+//     data: URL), PERL5OPT and PERL5DB (code after -M or -d), LUA_INIT (code, not `@file`) set on
+//     the line are refused, BROWSER, PAGER, GIT_PAGER, EDITOR and the like are judged as the command
+//     line they hold, and any of them set where the guard cannot read the name or the value (a name
+//     the shell builds, SetEnvironmentVariable, Set-Item or New-Item on env:, read, printf -v) is
+//     refused; Perl's `-M`/`-d:` text that is more than a module's name is inline code; `python -m
+//     timeit` reads its statements as inline code, `-m runpy <module>` is that module, cProfile,
+//     profile, pdb and trace are read through (`-m`, `-o`, `-C`, `-f` as writes, pdb's `-c` refused),
+//     and code fed on the input of `-m code`, `-m asyncio` or `python -i` is inline code (pdb's
+//     input is refused); pnpm and yarn run an unknown command as `exec` (from the first interpreter
+//     among its words), a package manager named with its version (`pnpm@9`) is that manager,
+//     pipenv run and corepack are entered (any other program after corepack is refused), and
+//     Start-Process is read as PowerShell binds it (`-ArgumentList` before the program, a
+//     program in a variable or a splat refused; an interpreter's, shell's, runner's, remover's or
+//     writer's arguments plain words only, so `-ArgumentList '--version'` is refused too: run the
+//     program directly); node's `--experimental-*` options other than the known flags may take a
+//     value. A list is bound only where its name appears in nothing but its assignments and one
+//     use (a call that only reads it, `print(files)`, `len(L)`, `L.length`, is no use), in Ruby
+//     every name; Perl code that changes `$_`, `@_`, a loop's variable or takes a reference binds
+//     no name. A loop's list is read past a newline that does not end the statement, 4096
+//     characters at most. A module name set again (`os = ...`, `m, = (os,)`) is unknown, and where
+//     the code hands a module on as a value (`[os][0]`, `(lambda: os)()`, `globals()`, `File.tap`,
+//     `({os})[1]`) a file call's name on a receiver that is not a plain name, or on a name the code
+//     sets, is refused; a Python module loaded by a name is read as the code builds it, and one the
+//     guard cannot read is refused; Python's string runners (timeit, cProfile, profile, pdb, code,
+//     runpy, doctest...) are refused except `timeit.timeit/repeat/Timer` and cProfile's
+//     `run`/`runctx` with written-out code (judged; the stats file as a write) and `runpy.run_path`;
+//     `builtins.exec`, `x.exec(...)`, pickle's and marshal's loads, Ruby's `Kernel.eval`,
+//     `.instance_eval`, TOPLEVEL_BINDING and ObjectSpace, and Lua's `package.loaded` are strings or
+//     modules reached another way; Perl's readpipe is a command line; ERB is a string run as code;
+//     a JavaScript data: URL of code, or any data: or blob: string in code that loads a module or a
+//     worker, or `import(x)` of a name the guard does not read, is refused; `rimraf` is `rm -r`.
+//     Not covered: node's `--env-file` (a file that may set NODE_OPTIONS).
 //   - The maintainer's own files, by name and in every spelling (~, $HOME, %USERPROFILE%,
 //     C:\Users\..., where they really land): everything under ~/.claude/ (CLAUDE.md,
 //     settings*.json, projects/<key>/memory/, commands, transcripts), ~/.claude.json, any
@@ -1327,7 +1340,15 @@ const WRAPPERS = {
   builtin: (args) => args,
   unbuffer: (args) => args,
   busybox: (args) => args, // `busybox rm x` is `rm x` (T-1981)
-  corepack: (args) => skipOptions(args, []), // `corepack pnpm exec node -e ...` is `pnpm exec node -e ...` (T-1993)
+  // `corepack pnpm exec node -e ...` is `pnpm exec node -e ...`, `corepack pnpm@9 node ...` too (T-1993,
+  // rev-2026-12-01-11); its own commands run nothing; any other program after it is refused.
+  corepack(args) {
+    const rest = skipOptions(args, []);
+    const pm = /^(pnpm|pnpx|yarn|yarnpkg|npm|npx)(?:@[^\s/]*)?$/i.exec(rest[0] ?? '');
+    if (pm) return [pm[1].toLowerCase() === 'yarnpkg' ? 'yarn' : pm[1].toLowerCase(), ...rest.slice(1)];
+    if (rest.length === 0 || /^(enable|disable|prepare|install|use|up|pack|cache|hydrate|help)$/.test(rest[0])) return [];
+    deny(`runs ${rest[0]} through corepack, which the guard does not read (T-1993)`);
+  },
   coproc: (args) => (args[1] === '{' ? args.slice(1) : args), // `coproc rm x`, `coproc NAME { rm x; }`
   toybox: (args) => args,
   call: (args) => args,
@@ -2205,19 +2226,35 @@ function checkSimple(allWords, cmd, ctx) {
 }
 
 /**
- * Environment variables that carry code into every interpreter started under them (review
- * rev-2026-11-30-02, T-1993): NODE_OPTIONS (`--import=data:...`), PERL5OPT (`-MPOSIX;unlink ...`),
- * PERL5DB, LUA_INIT. Set by a `NAME=value` word (a prefix, `env`, `export`, `declare`, cmd's `set`)
- * or `$env:NAME = value`, the value is read: NODE_OPTIONS without a data: URL or a value the shell
- * fills in, PERL5OPT with plain module names, LUA_INIT naming a file (`@x.lua`). Named any other way
- * (SetEnvironmentVariable, Set-Item env:, `read`, `printf -v`), by a command that is not a reader, it is refused.
+ * Environment variables that carry code into what runs under them (review rev-2026-11-30-02,
+ * T-1993): NODE_OPTIONS (`--import=data:...`), PERL5OPT (`-MPOSIX;unlink ...`), PERL5DB, LUA_INIT;
+ * and those whose value a program runs as a command line (COMMAND_ENV: `GIT_PAGER='rm -rf docs'
+ * git log`, BROWSER for python's webbrowser), which is judged as that command line. Only setting
+ * one is judged (rev-2026-12-01-14: `printenv NODE_OPTIONS`, `sed -n '/NODE_OPTIONS/p'` only read):
+ * a `NAME=value` word (a prefix, `env`, `export`, `declare`, cmd's `set`) and `$env:NAME = value`
+ * have the value read: NODE_OPTIONS without a data: URL or a value the shell fills in, PERL5OPT
+ * with plain module names, LUA_INIT naming a file (`@x.lua`). One set where the guard cannot read
+ * the name or the value (a name the shell builds, `declare -x "${N}IONS=..."`, SetEnvironmentVariable,
+ * Set-Item or New-Item on env:, `read`, `printf -v`, a nameref) is refused (rev-2026-12-01-13).
  */
 const CODE_ENV = /^(NODE_OPTIONS|PERL5OPT|PERL5DB|LUA_INIT(?:_5_\d)?)$/i;
-const CODE_ENV_TEXT = /(?<![$\w%])(?:NODE_OPTIONS|PERL5OPT|PERL5DB|LUA_INIT(?:_5_\d)?)\b/i;
-function codeEnvValue(name, value) {
+const COMMAND_ENV = /^(BROWSER|PAGER|GIT_PAGER|MANPAGER|EDITOR|VISUAL|GIT_EDITOR|GIT_SEQUENCE_EDITOR|GIT_EXTERNAL_DIFF|LESSOPEN|LESSCLOSE)$/i;
+const WATCHED_ENV = (n) => CODE_ENV.test(n) || COMMAND_ENV.test(n);
+const ENV_TEXT = /(?:NODE_OPTIONS|PERL5OPT|PERL5DB|LUA_INIT|BROWSER|PAGER|EDITOR|VISUAL|GIT_EXTERNAL_DIFF|LESSOPEN|LESSCLOSE|env:|setenvironmentvariable|\$|`)/i;
+function codeEnvValue(name, value, ctx) {
   const n = name.toUpperCase();
-  const bad = (why) => deny(`sets ${n} to ${why}, which runs code in every interpreter started under it that the guard does not read (T-1993)`);
+  const bad = (why) => deny(`sets ${n} to ${why}, which runs code in what is started under it that the guard does not read (T-1993)`);
   const v = String(value ?? '').replace(/^(['"])([\s\S]*)\1$/, '$2');
+  if (COMMAND_ENV.test(n)) {
+    if (/[`]|\$\(/.test(v)) bad(`a value the shell fills in (${v.slice(0, 80)})`);
+    try {
+      checkText(v.replace(/%s/g, 'x'), false, ctx);
+    } catch (error) {
+      if (error instanceof Deny) deny(`${error.message}; ${n} is run as a command line by what is started under it (T-1993)`);
+      throw error;
+    }
+    return;
+  }
   if (/[$`%]/.test(v)) bad(`a value the shell fills in (${v.slice(0, 80)})`);
   if (n === 'NODE_OPTIONS') {
     if (/data:|blob:/i.test(v)) bad('a data: URL');
@@ -2234,30 +2271,54 @@ function codeEnvValue(name, value) {
   if (n === 'PERL5DB' && v !== '') bad('debugger code');
 }
 function checkCodeEnv(words, ctx) {
-  if (!words.some((x) => CODE_ENV_TEXT.test(x))) return;
+  if (!words.some((x) => ENV_TEXT.test(x))) return;
   const program = baseName(words.find((x) => !/^[A-Za-z_]\w*\+?=/.test(x) && !/^\$/.test(x)) ?? '');
+  const unread = (what) => deny(`sets an environment variable in a way the guard cannot read (${String(what).slice(0, 80)}): NODE_OPTIONS, PERL5OPT, LUA_INIT, BROWSER and the pagers and editors run code; set it as NAME=value with the name written out (T-1993)`);
+  const assigns = /^(export|declare|typeset|local|readonly|env)$/.test(program);
   for (let i = 0; i < words.length; i++) {
     const x = words[i];
-    const set = /^(?:\$?env:)?([A-Za-z_]\w*)\s*\+?=([\s\S]*)$/i.exec(x);
-    if (set && CODE_ENV.test(set[1])) {
-      codeEnvValue(set[1], set[2]);
+    const set = /^(?:\$?env:|\$\{env:)?([A-Za-z_]\w*)\}?\s*\+?=([\s\S]*)$/i.exec(x);
+    if (set) {
+      if (WATCHED_ENV(set[1])) codeEnvValue(set[1], set[2], ctx);
+      if (/^(declare|typeset|local)$/.test(program) && words.some((y) => /^-[a-zA-Z]*n/.test(y)) && WATCHED_ENV(set[2].replace(/^(['"])([\s\S]*)\1$/, '$2'))) unread(x); // a nameref
       continue;
     }
-    const ps = /^\$env:([A-Za-z_]\w*)$/i.exec(x);
-    if (ps && CODE_ENV.test(ps[1])) {
-      if (/^\+?=$/.test(words[i + 1] ?? '')) {
-        codeEnvValue(ps[1], words[i + 2] ?? '');
+    // `declare -x "${N}IONS=..."`, `export "$n=..."`, `env "$n=..." node`: a name the shell builds.
+    if (!ctx.ps && assigns && /^[^=]*[$`][^=]*=/.test(x) && !x.startsWith('-')) unread(x);
+    const ps = /^\$(?:env:([A-Za-z_]\w*)|\{env:([A-Za-z_]\w*)\})$/i.exec(x);
+    if (ps) {
+      const name = ps[1] ?? ps[2];
+      if (WATCHED_ENV(name) && /^\+?=$/.test(words[i + 1] ?? '')) {
+        codeEnvValue(name, words[i + 2] ?? '', ctx);
         i += 2;
       }
       continue; // `$env:NODE_OPTIONS` read
     }
-    if (!CODE_ENV_TEXT.test(x)) continue;
-    // `export NODE_OPTIONS` (its value set above on the line, or inherited), `unset NODE_OPTIONS`.
-    if (/^(export|declare|typeset|readonly|local|unset)$/.test(program) && CODE_ENV.test(x)) continue;
-    // A reader naming it (`rg NODE_OPTIONS docs`, `echo ...`) only reads.
-    if (READERS.has(program) && !/^(read|printf|export|declare|typeset|local|readonly|set)$/.test(program)) continue;
-    if (/^(rg|grep|egrep|fgrep|findstr|select-string|sls|git)$/.test(program)) continue;
-    deny(`sets ${CODE_ENV_TEXT.exec(x)[0]} in a way the guard cannot read (${x.slice(0, 80)}), which runs code in every interpreter started under it (T-1993)`);
+    if (/^\$\{?env:/i.test(x) && /^\+?=$/.test(words[i + 1] ?? '')) unread(x); // `${env:$n} = ...`
+    // `read NODE_OPTIONS`, `printf -v NODE_OPTIONS ...`, `mapfile`: set from input the guard does not see.
+    if (/^(read|mapfile|readarray|getopts)$/.test(program) && (WATCHED_ENV(x) || (i > 0 && /[$`]/.test(x) && !x.startsWith('-')))) unread(x);
+    if (program === 'printf' && /^-v/.test(words[i - 1] ?? '') && (WATCHED_ENV(x) || /[$`]/.test(x))) unread(x);
+    if (program === 'printf' && /^-v.+/.test(x) && (WATCHED_ENV(x.slice(2)) || /[$`]/.test(x))) unread(x);
+  }
+  // PowerShell: SetEnvironmentVariable with a name written out that is not one of them.
+  const line = words.join(' ');
+  if (/setenvironmentvariable/i.test(line)) {
+    const named = [...line.matchAll(/setenvironmentvariable\s*\(?\s*(['"])([A-Za-z_]\w*)\1\s*,/gi)];
+    const calls = line.match(/setenvironmentvariable/gi).length;
+    if (named.length < calls || named.some((m) => WATCHED_ENV(m[2]))) unread(line);
+  }
+  // Set-Item env:X, New-Item -Path Env: -Name X, and the like.
+  if (ctx.ps && /^(set-item|si|new-item|ni|set-content|sc|add-content|ac|copy-item|copy|cpi|move-item|mi|move|rename-item|ren|rni|clear-item|cli)$/.test(program) && /\benv:/i.test(line)) {
+    for (const x of words) {
+      const e = /^(?:-\w+:)?env:[\\/]?(.*)$/i.exec(x.replace(/^(['"])([\s\S]*)\1$/, '$2'));
+      if (!e) continue;
+      const name = e[1].replace(/['"]$/, '');
+      if (name === '') {
+        const at = words.findIndex((y) => /^-n(a(me?)?)?$/i.test(y));
+        const value = at >= 0 ? String(words[at + 1] ?? '').replace(/^(['"])([\s\S]*)\1$/, '$2') : '';
+        if (!/^[A-Za-z_]\w*$/.test(value) || WATCHED_ENV(value)) unread(line);
+      } else if (!/^[A-Za-z_]\w*$/.test(name) || WATCHED_ENV(name)) unread(x);
+    }
   }
 }
 
@@ -2310,7 +2371,8 @@ function checkSimpleWords(allWords, cmd, ctx) {
     setStates(ctx, unionStates(statesOf(ctx), [{ cwd: null, pcwd: null }]));
     return undefined;
   }
-  const name = baseName(w[0]);
+  // `pnpm@9 node -e ...`, `npx pnpm@latest exec ...`: a package manager named with its version is that manager (rev-2026-12-01-11).
+  const name = baseName(w[0]).replace(/^(pnpm|pnpx|yarn|npm|npx|bunx|corepack)@[^/]*$/, '$1');
   const args = w.slice(1);
   const c = cmd ?? newCommand();
 
@@ -2430,40 +2492,10 @@ function checkSimpleWords(allWords, cmd, ctx) {
     if (at >= 0) checkText(args.slice(at + 1).join(' '), true, { ...ctx, cmdExe: true });
     return;
   }
-  if (name === 'start-process' || name === 'saps') {
-    // Its program's arguments are a list the shell builds (-ArgumentList 'push origin main').
-    const named = args.findIndex((a) => /^-filepath$/i.test(a));
-    const program = baseName(named >= 0 ? (args[named + 1] ?? '') : (args.find((a) => !a.startsWith('-')) ?? ''));
-    if (SENSITIVE.has(program)) deny(`starts ${program} through Start-Process, whose arguments the guard does not resolve`);
-    // An interpreter, a shell or a package runner (T-1993): its argument list is read only when it is
-    // plain words (`Start-Process node -ArgumentList x.js`), and judged as that command; an option,
-    // a quote or code in it (`-ArgumentList '-c', "..."`) is refused.
-    if (CARRIER.test(program) || INTERPRETERS.has(program) || SHELLS.has(program)) {
-      const own = /^-(wait|nonewwindow|passthru|usenewenvironment|loaduserprofile)$/i;
-      const valued = /^-(windowstyle|workingdirectory|redirectstandard\w*|verb|credential|environment)$/i;
-      const carried = [];
-      let moves = false;
-      let seenProgram = false;
-      for (let i = 0; i < args.length; i++) {
-        const a = args[i];
-        if (/^-f(i(l(e(p(a(th?)?)?)?)?)?)?$|^-path$/i.test(a)) {
-          i++;
-          seenProgram = true;
-        } else if (/^-a(r(g(u(m(e(n(t(l(i(st?)?)?)?)?)?)?)?)?)?)?$|^-args$/i.test(a)) continue;
-        else if (own.test(a)) continue;
-        else if (valued.test(a)) {
-          if (/^-workingdirectory$/i.test(a)) moves = true;
-          i++;
-        } else if (!seenProgram && named < 0) seenProgram = true;
-        else carried.push(...a.split(/[\s,]+/).filter(Boolean));
-      }
-      const odd = carried.find((x) => /^[-/]|['"`$;&|(){}@]/.test(x));
-      if (odd !== undefined) deny(`starts ${program} through Start-Process with an argument the guard does not read there (${odd}); run it directly (T-1993)`);
-      if (carried.length > 0) checkSimpleWords([program, ...carried], newCommand(), moves ? { ...ctx, cwd: null, pcwd: null, alts: [] } : ctx);
-    }
-    return checkGeneric(w, c, ctx);
-  }
+  if (name === 'start-process' || name === 'saps') return checkStartProcess(w, args, c, ctx);
   if (name === 'find') return checkFind(args, ctx);
+  // `rimraf docs`, `yarn rimraf docs`: a recursive removal, as rm -r (review note on #1008).
+  if (name === 'rimraf' || name === 'del-cli') return checkRemove('rm', ['-r', ...args.filter((a) => !a.startsWith('-'))], ctx, c);
   if (REMOVERS.has(name)) {
     // Fed by xargs, or in PowerShell when it names no path of its own: by the pipeline (`Get-Item x
     // | Remove-Item`) or a bracket's output (`Remove-Item (Get-ChildItem docs)`, T-1980).
@@ -2515,6 +2547,74 @@ function checkSimpleWords(allWords, cmd, ctx) {
     if (!runner.alsoGeneric) return undefined;
   }
   if (name === 'make' || name === 'gmake' || name === 'mingw32-make') checkMake(args, ctx, allWords);
+  return checkGeneric(w, c, ctx);
+}
+
+/**
+ * PowerShell's Start-Process, its parameters bound as PowerShell binds them (T-1993, review
+ * rev-2026-12-01-10): `-FilePath` (any prefix) or the first positional word is the program, the
+ * next positional word or `-ArgumentList`/`-Args` (in any order, a comma list running on) its
+ * arguments. A program the guard cannot read (a variable, an expression, a splat `@a`) is refused.
+ * git, gh, ssh, scp, sftp and psql are refused, as their arguments are a list the shell builds. An
+ * interpreter, a shell, a package runner, a remover or a writer has its arguments read only when
+ * they are plain words (`Start-Process node -ArgumentList x.js`) and judged as that command; an
+ * option, a quote or code in them (`-ArgumentList '-c', "..."`, `-ArgumentList '--version'`) is
+ * refused: run the program directly.
+ */
+function checkStartProcess(w, args, c, ctx) {
+  const FILE = /^-f(i(l(e(p(a(th?)?)?)?)?)?)?$|^-path$/i;
+  const ARGS = /^-a(r(g(u(m(e(n(t(l(i(st?)?)?)?)?)?)?)?)?)?)?$|^-args$/i;
+  const OWN = /^-(wait|nonewwindow|passthru|usenewenvironment|loaduserprofile|whatif|confirm)(:\$?\w+)?$/i;
+  const VALUED = /^-(windowstyle|workingdirectory|redirectstandard(input|output|error)|verb|credential|environment)$/i;
+  const param = (a) => FILE.test(a) || ARGS.test(a) || OWN.test(a) || VALUED.test(a);
+  if (args.some((a) => a.startsWith('@'))) deny('starts a program through Start-Process with a splatted list (@...), whose program and arguments the guard does not read (T-1993)');
+  let program = null;
+  let hasArgs = false;
+  let moves = false;
+  let unknown = null;
+  const carried = [];
+  const takeList = (i) => {
+    // A comma list runs on: `'-c', "code"`, `a,b`, `a , b`.
+    let k = i;
+    do {
+      k++;
+      if (k >= args.length) break;
+      carried.push(args[k]);
+    } while (/,$/.test(args[k]) || /^,/.test(args[k + 1] ?? ''));
+    return k;
+  };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (FILE.test(a)) program = args[++i] ?? '';
+    else if (ARGS.test(a)) {
+      hasArgs = true;
+      i = takeList(i);
+    } else if (OWN.test(a)) continue;
+    else if (VALUED.test(a)) {
+      if (/^-workingdirectory$/i.test(a)) moves = true;
+      i++;
+    } else if (/^-/.test(a)) unknown ??= a;
+    else if (program === null) program = a;
+    else {
+      hasArgs = true;
+      i = takeList(i - 1);
+    }
+  }
+  if (program === null) {
+    if (hasArgs) deny('starts a program through Start-Process that the guard does not find among its words (T-1993)');
+    return checkGeneric(w, c, ctx);
+  }
+  const literal = String(program).replace(/^(['"])([\s\S]*)\1$/, '$2');
+  if (/[$@(`+]/.test(literal) || literal.trim() === '') deny(`starts a program through Start-Process that the guard cannot read (${String(program).slice(0, 80)}): name it as a plain word (T-1993)`);
+  const prog = baseName(literal);
+  if (SENSITIVE.has(prog)) deny(`starts ${prog} through Start-Process, whose arguments the guard does not resolve`);
+  const risky = CARRIER.test(prog) || INTERPRETERS.has(prog) || SHELLS.has(prog) || REMOVERS.has(prog) || Object.hasOwn(WRITERS, prog) || REMOTE_TOOLS.has(prog) || /^(start-process|saps|start|invoke-expression|iex|invoke-item|ii|ln|mklink|tar|bsdtar|robocopy|rsync|git|ssh)$/.test(prog);
+  if (risky) {
+    const words = carried.flatMap((x) => x.replace(/^(['"])([\s\S]*)\1$/, '$2').split(/[\s,]+/)).filter(Boolean);
+    const odd = unknown ?? words.find((x) => /^[-/]|['"`$;&|(){}@]/.test(x));
+    if (odd !== undefined) deny(`starts ${prog} through Start-Process with an argument the guard does not read there (${odd}); run it directly (T-1993)`);
+    if (words.length > 0) checkSimpleWords([prog, ...words], newCommand(), moves ? { ...ctx, cwd: null, pcwd: null, alts: [] } : ctx);
+  }
   return checkGeneric(w, c, ctx);
 }
 
@@ -2962,6 +3062,13 @@ function checkInterpreter(name, w, c, ctx) {
   }
   // `python -m timeit "<code>"`, `-m cProfile -m timeit`, `-m pdb -c ...` (T-1993).
   if (p.module !== null) checkPyModule(name, p.module, p.moduleArgs, c, ctx, elsewhere);
+  // A program fed on the input to an interactive python (`echo '<code>' | python -m code`, `-m asyncio`,
+  // `python -i x.py`) is inline code; pdb's input is debugger commands, refused (rev-2026-12-01-12).
+  const fed = c.pipedIn || c.heredocs.length > 0 || c.redirects.some((r) => r.op === '<<<');
+  if (fed && lang === 'py' && (p.interactive || /^(code|asyncio|pdb|IPython|ipython|idlelib|runpy)$/.test(p.module ?? ''))) {
+    if (p.module === 'pdb' || (p.module === 'runpy' && p.moduleArgs[0] === 'pdb')) deny(`feeds python's pdb commands on its input, which the guard does not read (T-1993)`);
+    checkFedCode(name, c, [], at, ctx);
+  }
   if (p.code.length > 0) {
     const code = p.code.join('\n');
     rawScan(code, `runs ${name} code`);
@@ -3017,6 +3124,8 @@ function checkPyModule(name, module, args, c, ctx, elsewhere) {
     rawScan(text, `runs ${name} code`);
     later((k) => judgeCode(name, text, [], elsewhere(k), c), ctx);
   };
+  // `python -m runpy <module> ...` runs that module as `-m` would (rev-2026-12-01-12).
+  if (module === 'runpy') return args[0] !== undefined && !args[0].startsWith('-') ? checkPyModule(name, args[0], args.slice(1), c, ctx, elsewhere) : undefined;
   if (module === 'timeit') {
     const statements = [];
     for (let i = 0; i < args.length; i++) {
@@ -3038,14 +3147,15 @@ function checkPyModule(name, module, args, c, ctx, elsewhere) {
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (module === 'pdb' && /^(-c|--command|-p|--pid)(=|$)/.test(a)) deny(`runs python's pdb with ${a}, whose commands (or the process it attaches to) the guard does not read (T-1993)`);
-      const out = /^(?:-o|--outfile)(?:=([\s\S]*))?$/.exec(a);
-      if (out && module !== 'trace') {
+      // cProfile's and profile's `-o`, trace's `-C`/`--coverdir` and `-f`/`--file`: a file or folder written.
+      const out = (module === 'trace' ? /^(?:-C|--coverdir|-f|--file)(?:=([\s\S]*))?$/ : /^(?:-o|--outfile)(?:=([\s\S]*))?$/).exec(a);
+      if (out) {
         const file = out[1] ?? args[++i] ?? '';
         judgeFilled(file, c, ctx, (x) => checkShellTarget(x, ctx));
         continue;
       }
       if (a === '-m' || a === '--module') return checkPyModule(name, args[i + 1] ?? '', args.slice(i + 2), c, ctx, elsewhere);
-      if (/^-s$|^--sort$/.test(a) && module !== 'trace') i++;
+      if ((/^-s$|^--sort$/.test(a) && module !== 'trace') || (module === 'trace' && /^--(ignore-module|ignore-dir)$/.test(a))) i++;
       else if (!a.startsWith('-')) return;
     }
     return;
@@ -3160,6 +3270,7 @@ function interpreterArgs(name, lang, args) {
         out.preCode.push(`use Devel::${rest.replace(/^t?:?/, '')};`);
         break;
       }
+      if (lang === 'py' && ch === 'i') out.interactive = true; // reads its input as a program after the script
       if (spec.attached?.includes(ch)) break; // its value is the rest of the word, if any
       const digits = spec.digits?.[ch];
       if (digits) {
@@ -3248,8 +3359,12 @@ function runnerWords(name, args) {
     // pnpm and yarn run a command they do not know as `exec` (`pnpm node -e ...`, `yarn python -c
     // ...`; review rev-2026-11-30-02, T-1993); a script of package.json by that name runs instead,
     // which is the checkout's own and judged as before.
-    else if (name === 'pnpm' && sub !== '' && !PNPM_OWN.has(sub)) r = { words: args.slice(head.i), moves: false, alsoGeneric: true };
-    else if (name === 'yarn' && sub !== '' && !YARN_OWN.has(sub)) r = { words: args.slice(head.i), moves: false, alsoGeneric: true };
+    else if ((name === 'pnpm' && sub !== '' && !PNPM_OWN.has(sub)) || (name === 'yarn' && sub !== '' && !YARN_OWN.has(sub))) {
+      // (An option of pnpm's the guard does not know may take a value, `--workspace-concurrency 1 node -e ...`:
+      // the command is read from the first interpreter, shell or runner among the words, if there is one: rev-2026-12-01-11.)
+      const at = args.findIndex((a, k) => k >= head.i && (INTERPRETERS.has(baseName(a)) || SHELLS.has(baseName(a)) || CARRIER.test(baseName(a))));
+      r = { words: args.slice(at >= 0 ? at : head.i), moves: head.moves, alsoGeneric: true };
+    }
     if (r) r.moves ||= head.moves;
     return r;
   }
@@ -3438,11 +3553,11 @@ const INLINE_ANY = {
 /** Code that reaches the calls by another name, or runs a string as code. */
 const INLINE_DYNAMIC = {
   js: /(?<![\w$.])eval\s*\(|(?<![\w$.])Function\s*\(|\bnew\s+Function\b|\bvm\s*\.\s*\w+|runIn(?:New|This)?Context|compileFunction|\bReflect\s*\.\s*(?:apply|get|construct)\b|(?<![\w$.])with\s*\(|process\s*\.\s*binding|internalBinding|\b_compile\b|\beval\s*:\s*true/g,
-  py: /(?<![\w.])(?:exec|eval|compile|getattr|setattr|delattr|globals|locals|vars|breakpoint)\s*\(|\b(?:methodcaller|attrgetter)\b|__builtins__|__dict__|__getattribute__|__getattr__/g,
+  py: /(?<![\w.])(?:exec|eval|compile|getattr|setattr|delattr|globals|locals|vars|breakpoint)\s*\(|\b(?:methodcaller|attrgetter)\b|__builtins__|__dict__|__getattribute__|__getattr__|\bbuiltins\s*\.\s*(?:exec|eval|compile|__import__|getattr|setattr|vars|globals|locals)\b|\.\s*exec\s*\(|\b(?:pickle|cPickle|_pickle|marshal|dill|cloudpickle|jsonpickle|shelve)\s*\.\s*(?:loads?|Unpickler|open)\b|\bUnpickler\b/g,
   pl: /\beval\b\s*(?!\{)\S|\bdo\s+['"$]|\brequire\s+\$|(?<!&)&(?!&)\s*[{$]|\bCORE::GLOBAL\b|->\s*can\b|\*\s*\{/g,
-  rb: /(?<![\w.:])(?:eval|instance_eval|class_eval|module_eval|instance_exec|class_exec|send|public_send|__send__|define_method|const_get|binding)\b|(?<![\w:])(?:method|instance_method)\s*\(?\s*:|\.\s*(?:send|public_send|__send__|const_get)\b|%x|`|\b(?:ERB|Erubis|Erubi)\b/g,
+  rb: /(?<![\w.:])(?:eval|instance_eval|class_eval|module_eval|instance_exec|class_exec|send|public_send|__send__|define_method|const_get|binding)\b|(?<![\w:])(?:method|instance_method)\s*\(?\s*:|\.\s*(?:send|public_send|__send__|const_get|eval|instance_eval|class_eval|module_eval|instance_exec|class_exec)\b|%x|`|\b(?:ERB|Erubis|Erubi|TOPLEVEL_BINDING|ObjectSpace)\b/g,
   php: /\b(?:eval|assert|create_function|call_user_func|call_user_func_array|forward_static_call)\s*\(|\$\w+\s*\(|`|\bnew\s+\$/g,
-  lua: /\b(?:load|loadstring|dofile|loadfile|setfenv|getfenv|rawget)\s*\(|\brequire\s*\(?\s*[^\s'"(]|\b_G\b|\b_ENV\b|\b(?:os|io)\s*\[/g,
+  lua: /\b(?:load|loadstring|dofile|loadfile|setfenv|getfenv|rawget)\s*\(|\brequire\s*\(?\s*[^\s'"(]|\b_G\b|\b_ENV\b|\b(?:os|io)\s*\[|\bpackage\s*\.\s*(?:loaded|preload|searchers|loaders|loadlib)\b/g,
 };
 /** A string the code runs as code, which is judged in its turn: `eval('...')`, `exec("...")`. */
 const INLINE_EVAL = { js: /^eval$/, py: /^(exec|eval)$/, pl: /^eval$/, rb: /^(eval|instance_eval)$/, php: /^eval$/, lua: /^(load|loadstring)$/ };
@@ -3821,6 +3936,7 @@ function inlineBindings(code, m, lang) {
   }
   let count = 0;
   const sites = new Map(); // name → how many times it is assigned
+  const unpacked = new Set(); // names set by a pattern (`m, = (os,)`, `[a, b] = ...`)
   for (const a of m.matchAll(INLINE_ASSIGN[lang])) {
     work();
     if (++count > INLINE_MAX_ASSIGNMENTS) return new Map();
@@ -3859,7 +3975,12 @@ function inlineBindings(code, m, lang) {
         else if (')]}'.includes(ch)) top--;
         else if (ch === ',' && top <= 0) comma = true;
       }
-      if (comma || /^\s*[([{*]/.test(left)) for (const n of left.matchAll(/[$@]?[A-Za-z_][\w$]*/g)) unbound.add(n[0]);
+      if (comma || /^\s*[([{*]/.test(left)) {
+        for (const n of left.matchAll(/[$@]?[A-Za-z_][\w$]*/g)) {
+          unbound.add(n[0]);
+          unpacked.add(n[0]);
+        }
+      }
     }
   }
   // A list changed in place (`L.push(x)`, `L[0] = x`, `push @L, x`), and every name that is the same
@@ -3886,7 +4007,12 @@ function inlineBindings(code, m, lang) {
       if ((++seen & 255) === 0) work();
       let k = t[0];
       if (lang === 'pl') k = /^\$#|\[$/.test(k) ? `@${k.replace(/^\$#?/, '').replace(/\s*\[$/, '')}` : k.replace(/\s*\[$/, '');
-      if (watch.has(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
+      if (!watch.has(k)) continue;
+      // (Handed alone to a call that only reads it, `print(files)`, `len(L)`, `console.log(L)`, `puts s`, it is no use that may change it.)
+      if (READ_ONLY_CALL.test(m.slice(Math.max(0, t.index - 40), t.index)) && /^\s*\)/.test(m.slice(t.index + t[0].length, t.index + t[0].length + 8))) continue;
+      if (/^\s*\.\s*(?:length|size)\b(?!\s*[(=])/.test(m.slice(t.index + t[0].length, t.index + t[0].length + 16))) continue; // `L.length`
+      if (lang === 'rb' && /(?:^|[;\n{]\s*)(?:puts|p|print)\s+$/.test(m.slice(Math.max(0, t.index - 20), t.index)) && /^\s*(?:$|[;\n}])/.test(m.slice(t.index + t[0].length, t.index + t[0].length + 4))) continue;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
     }
     for (const name of watch) if ((counts.get(name) ?? 0) > (sites.get(name) ?? 0) + 1) changed.add(name);
   }
@@ -3963,10 +4089,12 @@ function inlineBindings(code, m, lang) {
     if (!changed.has(name)) binds.set(name, values);
   }
   binds.modules = modules;
-  binds.assigned = new Set([...sites.keys(), ...rebound, ...loops.keys(), ...params.keys()]);
+  binds.assigned = new Set([...sites.keys(), ...unpacked, ...rebound, ...loops.keys(), ...params.keys()]);
   return binds;
 }
 
+/** Calls that only read what they are handed (a list used there is not a use that may change it). */
+const READ_ONLY_CALL = /(?:(?<![\w.$])(?:print|len|str|repr|sorted|puts|p|say|count|scalar|json\s*\.\s*dumps|console\s*\.\s*(?:log|error|info)|JSON\s*\.\s*stringify|String))\s*\(\s*$/;
 /** A value that is a list, a tuple, a dict or an object: one that a call can change in place. */
 const LISTISH = /^\s*(?:[[({]|(?:list|tuple|set|dict|bytearray|deque|Array(?:\s*\.\s*(?:from|of))?|new\s+(?:Array|Set|Map)|array)\s*\()/;
 /** Every name as the code writes it (Perl: `$L[`, `$#L` are @L). */
@@ -4064,7 +4192,9 @@ function inlineLoops(code, m, lang) {
   // comprehension's brackets, and in Python not after a `\`; rev-2026-11-30-11, T-1993.)
   const until = (from, stops, lineEnds = true) => {
     let depth = 0;
+    // (At most 4096 characters: a longer list is cut there, so it cannot be read and its name stays unbound.)
     for (let j = from; j < m.length; j++) {
+      if (j - from >= 4096) return j;
       const ch = m[j];
       if ('([{'.includes(ch) && !(depth === 0 && stops.includes(ch))) depth++;
       else if (')]}'.includes(ch)) {
@@ -4496,9 +4626,22 @@ function judgeInline(name, code, trailing, ctx, depth = 0, c = null, filled = fa
   if (lang === 'js') {
     // A data: or blob: URL in the code is code the guard does not read (`import("data:...")`), and a
     // module imported by a name it does not read may be one (review rev-2026-11-30-05, T-1993).
-    const url = strs.find((s) => !s.comment && /^\s*(?:data|blob):/i.test(s.v));
+    // (`'data: none'` or a picture's `data:image/png;...` in code that loads nothing stays allowed: rev-2026-12-01-15.)
+    const loads = /\bimport\b|\brequire\b|\bWorker\b|\bURL\b|\bvm\b|\beval\b|\bFunction\b|\bfetch\b/.test(m);
+    const url = strs.find((s) => !s.comment && (/^\s*data:\s*(?:text|application)\/(?:javascript|ecmascript|x-javascript|typescript|wasm)/i.test(s.v) || (loads && /^\s*(?:data|blob):/i.test(s.v))));
     if (url) deny(`runs ${name} code with a ${url.v.trim().slice(0, 5)} URL in it, which is code the guard does not read (T-1993)`);
     if (indirect === 'import(...)') deny(`runs ${name} code that imports a module by a name the guard cannot read (import(...)), which may be a data: URL (T-1993)`);
+  }
+  // Python: a module loaded by a name the guard does not read may be one that runs strings (`__import__('time'+'it')`: rev-2026-12-01-12).
+  // (Each name is read as the code builds it: `for m in ['scipy', 'numpy']: import_module(m)` loads those two.)
+  if (lang === 'py' && /^(?:__import__|import_module)$/.test(indirect ?? '')) {
+    const env0 = { lang, binds: inlineBindings(text, m, lang) };
+    for (const x of m.matchAll(/\b(?:__import__|import_module)\b/g)) {
+      const open = /^\s*\(/.exec(m.slice(x.index + x[0].length, x.index + x[0].length + 8));
+      const arg = open ? callArgs(text, m, x.index + x[0].length + open[0].length, true, false, false, lang, 4096)[0] : undefined;
+      const names = arg === undefined ? null : inlineValues(arg, env0);
+      if (names === null || names.some((v) => PY_STRING_RUNNERS.test(v.split('.')[0]) || !/^[\w.]+$/.test(v))) deny(`runs ${name} code that loads a module by a name the guard cannot read (${indirect}), which may run strings as code (T-1993)`);
+    }
   }
   // Python's libraries that run a string as code (timeit, cProfile, code, pdb, runpy...): T-1993.
   if (lang === 'py') pyStringRunners(name, text, m, strs, trailing, ctx, depth, c);
