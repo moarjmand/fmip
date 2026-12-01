@@ -2034,6 +2034,72 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "account.password.heading": {
+    "source": "Change password",
+    "text": "تغییر گذرواژه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.lead": {
+    "source": "Changing your password signs out every other session of your account. This one stays signed in.",
+    "text": "با تغییر گذرواژه، همه‌ی نشست‌های دیگر حساب شما بسته می‌شوند. این نشست باز می‌ماند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.current": {
+    "source": "Current password",
+    "text": "گذرواژه‌ی فعلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.new": {
+    "source": "New password",
+    "text": "گذرواژه‌ی جدید",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.repeat": {
+    "source": "New password again",
+    "text": "تکرار گذرواژه‌ی جدید",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.submit": {
+    "source": "Change password",
+    "text": "تغییر گذرواژه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.changed": {
+    "source": "Your password is changed, and every other session is signed out.",
+    "text": "گذرواژه‌ی شما تغییر کرد و همه‌ی نشست‌های دیگر بسته شدند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.mismatch": {
+    "source": "The two new passwords are not the same.",
+    "text": "دو گذرواژه‌ی جدید یکی نیستند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.wrong": {
+    "source": "That is not your current password.",
+    "text": "این گذرواژه‌ی فعلی شما نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.rules": {
+    "source": "At least 10 characters, not your current password, and without your username or e-mail.",
+    "text": "دست‌کم ۱۰ نویسه، نه همان گذرواژه‌ی فعلی، و بدون نام کاربری یا ایمیل شما.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.notChanged": {
+    "source": "Your password was not changed.",
+    "text": "گذرواژه‌ی شما تغییر نکرد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "auth.form.done": {
     "source": "Done.",
     "text": "انجام شد.",

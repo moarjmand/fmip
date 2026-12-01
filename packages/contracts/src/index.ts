@@ -101,6 +101,7 @@ export type {
   AcceptPlatformRulesRequest,
   ApiError,
   AuthUser,
+  ChangePasswordRequest,
   DataExport,
   DataExportRequest,
   DeleteAccountRequest,
