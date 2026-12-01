@@ -398,10 +398,18 @@ describe('deploy/rollout.sh: the release before (T-1998)', { timeout: 120_000 },
     expect(r.out).toContain(
       'WARNING: api: the image it serves, api1, has no name left (it was rebuilt before this run)',
     );
-    expect(r.out).toContain('api: no serving image pinned; fmip-api:previous left as it is');
-    expect(named(w, 'fmip-api:previous')).toBe(ID('api0'));
+    // api0 would be two releases back: gone, so a rollback of api refuses rather than overshoot.
+    expect(r.out).toContain(
+      'api: no serving image pinned, so fmip-api:previous is removed: a rollback of api takes the slow way this time',
+    );
+    expect(named(w, 'fmip-api:previous')).toBeUndefined();
     expect(named(w, 'fmip-web:previous')).toBe(ID('web1'));
     expect(serving(w, 'api')).toEqual([ID('api2')]);
+
+    const back = await rollout(w, ['--rollback']);
+    expect(back.code).toBe(1);
+    expect(back.err).toContain('no previous image: fmip-api:previous');
+    expect(changes(w).filter((c) => c.startsWith('compose up'))).toHaveLength(3); // the rollout's only
   });
 
   it('never removes an image another name still holds', async () => {

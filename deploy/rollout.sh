@@ -385,12 +385,14 @@ drop_if_nameless() {
   fi
 }
 
+# Takes one name off an image. A failure is a warning: a name left behind holds
+# one image on disk, nothing worse.
 untag() {
   if [ -n "$DRY_RUN" ]; then
     log "dry run, would run: docker image rm $1"
     return 0
   fi
-  docker image rm "$1" >/dev/null
+  docker image rm "$1" >/dev/null 2>&1 || log "WARNING: could not remove the name $1; docker image rm $1 does it later"
 }
 
 # Names <repo>:<pin> the image a service runs, through a name that already
@@ -474,7 +476,14 @@ keep_previous_set() {
     pinned="$(pinned_of "$service")"
     old=''
     if [ -z "$pinned" ]; then
-      log "$service: no serving image pinned; $repo:previous left as it is"
+      # Its :previous would now be older than the release before: a rollback
+      # of it must take the slow way rather than go two releases back.
+      if [ -n "$changed" ] && [ -n "$(image_id "$repo:previous")" ]; then
+        untag "$repo:previous"
+        log "$service: no serving image pinned, so $repo:previous is removed: a rollback of $service takes the slow way this time"
+      else
+        log "$service: no serving image pinned; $repo:previous left as it is"
+      fi
       continue
     fi
     if [ -n "$changed" ]; then

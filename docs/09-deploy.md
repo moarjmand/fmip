@@ -321,8 +321,9 @@ changed an image, the pins become `fmip-<service>:previous`, and the image that
 name held before is removed once nothing names it: one previous set on disk,
 never more. An identical redeploy, and a roll of one service whose image did
 not change, leave the set as it is. A serving image that had already lost its
-name (rebuilt by hand before the rollout) cannot be kept; the rollout says so
-and goes on. The build-cache prune at the end is unchanged
+name (rebuilt by hand before the rollout) cannot be kept; the rollout says so,
+removes that service's older `:previous` (a rollback of it then refuses rather
+than go two releases back) and goes on. The build-cache prune at the end is unchanged
 (`ROLLOUT_BUILD_CACHE_HOURS`).
 
 **A rollback without a build:** `bash deploy/rollout.sh --rollback` gives each

@@ -216,7 +216,7 @@ tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh --during-match '
 grep -E 'match guard|MATCH GUARD|ROLLOUT_EXIT=' ~/rollout.log
 ```
 
-- **Refused (good, between deploys):** `match guard: 1 match(es) members predicted are live or
+- **Refused (as meant, during a match):** `match guard: 1 match(es) members predicted are live or
   kick off within 30 minutes:`, then one line per match
   (`<kick-off> UTC  live  <home> v <away>  (<n> member(s) predicted)  fixture <id>`), the
   `ERROR: refusing to roll out during a match members predicted` line, and `ROLLOUT_EXIT=3`.
@@ -260,8 +260,9 @@ bash deploy/check-setup.sh                       # ends PASS
   with tiny images, 88 s, of which the three rolls took 30 s and the rest was that Windows shell's
   docker calls (`09-deploy.md`, record). On the server the first rollback is the measure: write
   its `rollback complete in <n>s` here.
-- **No previous image** (before the first full rollout of the T-1998 version, or a service whose
-  serving image had already lost its name, which the rollout warns about):
+- **No previous image** (before the first full rollout of the T-1998 version, or after a rollout
+  that warned a serving image had no name left, rebuilt by hand before it: that service's
+  `:previous` is then removed rather than left two releases back):
   `ERROR: no previous image: fmip-web:previous ...`, exit 1, nothing changed. Use the slow way.
 - **Twice:** `--rollback` again returns to the release just left (the names are swapped, not
   thrown away). A full rollout afterwards keeps what is serving as the new `:previous`.
