@@ -35,6 +35,7 @@ import type {
   FixtureQuery,
   LiveQuery,
   ProviderAdapter,
+  QuotaSignal,
   StandingsQuery,
   Transport,
   TransportResponse,
@@ -152,6 +153,45 @@ function envelope(
       response: list,
       errors: Object.fromEntries(keys.map((k) => [k, String(errors[k])])),
     },
+  };
+}
+
+/** The daily allowance API-Football reports on every answer (its documentation's "Rate limit"). */
+const DAILY_LIMIT_HEADER = 'x-ratelimit-requests-limit';
+const DAILY_REMAINING_HEADER = 'x-ratelimit-requests-remaining';
+
+/**
+ * What one API-Football answer says about the plan's day (T-1997). The day's
+ * refusal is a 200 answer whose envelope carries a `requests` error -- "You
+ * have reached the request limit for the day" -- which it answered to every
+ * request on 2026-11-21 from about 10:30 to 20:27 UTC (finding
+ * ops-2026-11-22-02). A clean envelope is a request served. A per-minute
+ * `rateLimit`, any other error, a status other than 200 (our own budget's 429
+ * among them) or a body that is not an envelope says nothing about the day.
+ * The allowance is the pair of headers the provider documents for the day
+ * (`x-ratelimit-requests-limit`, `-remaining`; the per-minute pair is
+ * `x-ratelimit-limit` and `x-ratelimit-remaining`).
+ */
+export function apiFootballQuotaSignal(response: TransportResponse): QuotaSignal {
+  const count = (name: string): number | null => {
+    const raw = response.headers?.[name];
+    if (raw === undefined || raw.trim() === '') return null;
+    const value = Number(raw.trim());
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  };
+  let refusedForDay: boolean | null = null;
+  if (response.status === 200) {
+    const body = response.body;
+    if (isRecord(body) && isRecord(body.errors) && 'requests' in body.errors) {
+      refusedForDay = true;
+    } else if (envelope(response).ok) {
+      refusedForDay = false;
+    }
+  }
+  return {
+    refusedForDay,
+    dailyLimit: count(DAILY_LIMIT_HEADER),
+    remainingToday: count(DAILY_REMAINING_HEADER),
   };
 }
 

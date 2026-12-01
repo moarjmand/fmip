@@ -68,6 +68,28 @@ export interface TransportResponse {
   body: unknown;
   /** ISO 8601, when the response arrived. */
   receivedAt: string;
+  /**
+   * The headers a provider states its allowance in, names lower-cased
+   * (T-1997): the `x-ratelimit-` and `ratelimit` families and `retry-after`.
+   * Absent from a replayed recording and from a transport that does not read
+   * them; only an adapter interprets them.
+   */
+  headers?: Readonly<Record<string, string>>;
+}
+
+/**
+ * What one provider answer says about the provider's own daily allowance
+ * (T-1997), read by that provider's adapter so no provider field leaves this
+ * package. `refusedForDay` is true when the provider refused the request
+ * because the day's allowance is spent, false when it served it, and null
+ * when the answer says neither (a per-minute refusal, an error).
+ * `dailyLimit` and `remainingToday` are what it reported with the answer, or
+ * null when it reported nothing.
+ */
+export interface QuotaSignal {
+  refusedForDay: boolean | null;
+  dailyLimit: number | null;
+  remainingToday: number | null;
 }
 
 export type AdapterErrorKind = 'http' | 'malformed' | 'quota' | 'unsupported' | 'transport';

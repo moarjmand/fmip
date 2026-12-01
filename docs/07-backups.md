@@ -164,7 +164,15 @@ watchdog reads the table every minute (T-801, D-095, D-101):
 | Condition | Measured | `degraded` | `failing` |
 | --- | --- | --- | --- |
 | `backup` | since the newest successful backup | 26 h, **or the newest run failed** | 50 h, or no success on record |
+| `backup_size` (T-1997) | the off-provider remote's whole size, against its 10 GB cap (B2's free tier) | 80 % | 90 % (the next dump no longer fits) |
 | `restore_drill` | since the newest drill that passed | 35 days | 70 days, **or the newest drill failed** |
+
+`backup_size` reads `backup_run.remote_bytes`: a successful `backup.sh` lists
+the remote once more at the end of its run (after the media and the base
+backup) and records its whole size there. It is `unknown` when no backup has
+recorded one (a local-only run, a script from before T-1997) or the newest is
+older than 50 hours. A database without the column (the migration not yet
+applied) gets the row without the size, with a warning in the run's output.
 
 Both are `unknown` while nothing has been recorded on the deployment (a
 laptop, or a server whose timers are not installed), never `ok`. Leaving `ok`
