@@ -16609,6 +16609,24 @@ The GNews job asks `otherCodeOf` before it writes an item, filed or not (`gnews-
 
 The "Odisha Talent Academy" items stay under the club Odisha (a club stays). The catalogue's youth, reserve and women's sides labelled `men`/`senior` by `catalog.mjs` (`Newcastle United U21`, the `II` sides) are a separate cleanup before any rule relies on `age_group`.
 
+**Amended 2026-12-01 (T-2001): the words count only in a headline or a summary's first sentence, and not beside a men's word.**
+
+*What went wrong.* The production removal dry run after the deploy listed 360 links (runbook section 10). Point 1's words, read anywhere in a summary, refused men's links on men's stories that mention the women's game further down. Agência Brasil's summaries are nearly the whole text, 1,600 to 5,400 characters, and end with "Notícias relacionadas: … Copa Feminina …". Its men's Brasileirão, Libertadores and Copa do Brasil items lost their clubs and matches, as did a Yahoo interview ("Steinar Pedersen On Dortmund, Norway, And The Champions League") and Milan's youth schedule (Coppa Italia). A read-only query of the plan's 59 articles marked by words alone (82 rows) settled the cut:
+- each of the 25 men's articles carries the word after its summary's first sentence (Agência Brasil at character 470 or later);
+- each of the 34 women's articles carries it in a headline or in that first sentence. These include "… the third round of the Women's FA Cup.", "… Matchday 5 of the UEFA Women's Champions League league phase." (the line-ups for Real Madrid v Inter were the women's), "Barcelona beat Real Madrid 7-0 in Liga F …" and "… Copa São Paulo de Futebol Júnior Feminino, a Copinha F …".
+
+A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 200 characters long and name the women's side within them.
+
+*The rule now* (migration `1765901900100_news-women-words-lead.sql`; `news_womens_evidence` replaced, same signature):
+- **Where the words count.** A version's words count only in its headline, or in its summary's lead (`news_summary_lead`). The lead is the first sentence: it ends at ".", "!", "?" or "…" before a space, at the 20th character or later, and never after a number, a single letter or a short abbreviation ("1. FC Köln", "U.S.", "St.", "vs."). Where no sentence ends within 400 characters, the lead is the first 400 characters.
+- **A men's word cancels them in the same text** (`news_mens_words`: "men's", "masculino/a", "masculin(e)", "Herren", "maschile"). A headline's women's word counts unless the headline names the men's side too. A lead's women's word counts unless the lead or the headline names the men's side ("… técnico do time masculino, enquanto o time feminino …", "Brasileirão Feminino e Masculino").
+- **"Liga F" is read with its capital F.** "La Liga f…" is Yahoo's 200-character cut of "La Liga football". The Brazilian women's competitions' own short names are words too: "Copinha F", "Paulista F", "Paulistão F", "Brasileirão F", "Carioca F". "Grupo F" is not.
+- **Unchanged:** names, the address path and the publisher's categories.
+
+*What the plan becomes.* Simulated with these functions over the production headlines and leads, 25 articles and 46 links leave the plan: team 36, competition 3, fixture 7. So the next dry run should list 314 links (team 195, competition 115, fixture 4), and the struck Mitre row is no longer listed.
+
+*What it costs.* A women's story whose headline names neither the women's game nor a listed woman, and whose summary mentions it only after the first sentence, is filed to the men's side again. None of the plan's 34 women's words-only articles is such a story. Items the live news job wrote between T-1996's deploy and this one's, men's stories marked by a late women's word, lack their links. A section 9 dry run over that window, after this deploy, proposes them.
+
 ## D-477 — CI refuses a high or critical advisory in the production dependencies and an unsafe new migration; an accepted advisory is keyed by its exact versions, reviewed and expiring
 
 **Status:** Accepted · 2026-12-01 (the launch-readiness reviews of 2026-11-30, security item 14 and architect item 11, built at the coordinating session's request; corrected the same day after the security review of #1001, findings sec-2026-12-01-02 to -08) · **Task:** T-1999 (follow-up T-2002) · **Follows:** D-472, CLAUDE.md section 5 (migrations), `docs/09-deploy.md` section 6

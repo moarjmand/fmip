@@ -464,13 +464,21 @@ On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s drops`):
    ...0204	FA Cup	2026-11-06T08:00:00.000Z	Mitre has unveiled the ball for the FA Cup	women: words
    ```
 
-   Expect `M` near the paper's count (about 221 women's items, some with a team and a
-   competition, and about 30 youth items in the last month alone); far more means the rule reads
-   something it should not, and the run stops there. Copy it to the PC:
+   **First run on production, 2026-12-01, after T-1996's deploy:** 48137 articles read, 306
+   probed, 360 links (team 231, competition 118, fixture 11; 320 women's, 40 youth). Of these, 46
+   came from a women's word deep in a men's story's summary (Agência Brasil's related news,
+   Milan's youth schedule, Mitre's ball). T-2001 (D-476 amended) reads the words only in a
+   headline or a summary's first sentence. **After T-2001's deploy, expect about 314 links**
+   (team 195, competition 115, fixture 4; the simulation of D-476's amendment), plus whatever
+   newer items add. Far more means the rule reads something it should not, and the run stops
+   there. The third example above is from the first run and is no longer listed. Copy the plan
+   to the PC:
    `ssh fmip-prod 'cat relink/drops-plan.tsv' > E:/FMIP/ops/reports/relink-drops-plan.tsv`.
-2. **Read it and strike the men's rows.** Delete every row that is men's football: a mixed story
-   whose summary names a women's cup (the third example above, Mitre's FA Cup ball, is men's:
-   delete it), a men's line-up the words caught. The paper counted about 3 such rows in 30 days.
+2. **Read it and strike the men's rows.** Delete every row that is men's football:
+   - a mixed story whose first sentence names a women's cup and no men's side;
+   - a men's line-up the words caught.
+
+   The paper counted about 3 such rows in 30 days.
    **Deleting a team's row also keeps the match of that article**: the real run removes a match
    only with its teams. At most 5000 rows per real run; a larger plan is cut by `--until` into
    windows.
@@ -497,7 +505,10 @@ On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s drops`):
    A run that removes nothing (every row struck, or the same plan run again) still writes its
    `news.unlink` row, with `removed: 0`: the run is recorded either way.
 4. **Check** (read-only): the dry run of step 1 again, to another file. It lists only the rows
-   struck in step 2. The stories leave the clubs', competitions' and matches' news lists and their
+   struck in step 2. **Once, after T-2001's deploy**, also run section 9's dry run (the adding
+   one) from T-1996's deploy, `--since 2026-12-01T06:18Z`. Between the two deploys the live news
+   job filed men's stories that carry a women's word deep in their summary without their men's
+   links, and this run proposes them again. Read it and apply it as section 9 says. The stories leave the clubs', competitions' and matches' news lists and their
    followers' Following feeds, and nobody is notified. **They may leave `/news` too**: a story
    left filed to nothing is listed there only as its source allows unfiled items. A publisher's
    football feed's item stays (D-290). An item a search brought, or a general sports feed's,
