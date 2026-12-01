@@ -1694,6 +1694,61 @@
     "text": "",
     "status": "untranslated"
   },
+  "account.password.heading": {
+    "source": "Change password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.lead": {
+    "source": "Changing your password signs out every other session of your account. This one stays signed in.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.current": {
+    "source": "Current password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.new": {
+    "source": "New password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.repeat": {
+    "source": "New password again",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.submit": {
+    "source": "Change password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.changed": {
+    "source": "Your password is changed, and every other session is signed out.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.mismatch": {
+    "source": "The two new passwords are not the same.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.wrong": {
+    "source": "That is not your current password.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.rules": {
+    "source": "At least 10 characters, and not your current password.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.notChanged": {
+    "source": "Your password was not changed.",
+    "text": "",
+    "status": "untranslated"
+  },
   "auth.form.done": {
     "source": "Done.",
     "text": "",

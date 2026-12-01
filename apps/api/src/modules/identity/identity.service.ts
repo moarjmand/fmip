@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   AuthUser,
+  ChangePasswordRequest,
   DataExport,
   DataExportRequest,
   DeleteAccountRequest,
@@ -104,6 +105,15 @@ export type DataExportOutcome =
   /** A copy was made less than a day ago (D-158): when the next one is possible. */
   | { kind: 'too_soon'; retryAfterSeconds: number }
   /** No active account behind the id. */
+  | { kind: 'unknown' }
+  /** Too many wrong passwords: the sign-in ceilings, as deletion (T-811). */
+  | Limited;
+
+export type ChangePasswordOutcome =
+  /** Set; how many other sessions of the account were signed out. */
+  | { kind: 'changed'; signedOut: number }
+  | { kind: 'wrong_password' }
+  /** No active account behind the session. */
   | { kind: 'unknown' }
   /** Too many wrong passwords: the sign-in ceilings, as deletion (T-811). */
   | Limited;
@@ -477,6 +487,42 @@ export class IdentityService {
     await this.limits.giveBack(checks);
 
     return this.exports.export(userId, SELF_SERVICE_EXPORT);
+  }
+
+  /**
+   * Changes the signed-in member's password (T-2000): the current one is
+   * checked exactly as deleting the account checks it -- the sign-in
+   * ceilings, counted before the check and given back when it is right -- so
+   * an open session is never an unlimited way to guess it. Then the new one is
+   * set and every other session of the account is signed out; the session
+   * that asked stays, so the member is not sent to sign in again.
+   */
+  async changePassword(
+    userId: string,
+    sessionToken: string,
+    input: ChangePasswordRequest,
+    clientIp: string | null = null,
+  ): Promise<ChangePasswordOutcome> {
+    const found = await this.deletion.credentialsOf(userId);
+    const checks =
+      found === null
+        ? []
+        : this.checks(clientIp, 'login_failure_ip', found.username, 'login_failure_account');
+    const taken = await this.limits.take(checks);
+    if (!taken.ok) return limited(taken);
+    const storedHash = found?.passwordHash ?? (await decoyHash());
+    const matches = await verifyPassword(input.current_password, storedHash);
+    if (found === null) return { kind: 'unknown' };
+    if (found.passwordHash === null || !matches) return { kind: 'wrong_password' };
+    await this.limits.giveBack(checks);
+
+    await this.store.setPassword(userId, await hashPassword(input.new_password));
+    const signedOut = await this.store.revokeOtherSessions(userId, this.hash(sessionToken));
+    this.log.log(`password changed; ${signedOut} other session(s) signed out`, {
+      event: 'identity.password_changed',
+      signed_out: signedOut,
+    });
+    return { kind: 'changed', signedOut };
   }
 
   /** For other boundaries that hold a user id and need the account as the API describes it. */

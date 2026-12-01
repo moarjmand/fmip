@@ -225,6 +225,17 @@ export interface ResetPasswordRequest {
 }
 
 /**
+ * `POST /auth/password/change` (T-2000), signed in. The current password,
+ * checked under the sign-in ceilings, and the new one under the same rules as
+ * a reset. Answers 204; every other session of the account is signed out and
+ * the one that asked stays signed in.
+ */
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+/**
  * `POST /auth/account/delete` (T-812, D-094). The member's password, and their
  * username typed again as the confirmation. Answers 204 and clears the session
  * cookie; every session of the account is gone with it.

@@ -267,6 +267,16 @@ export class PostgresIdentityStore {
     return rowCount ?? 0;
   }
 
+  /** Every live session of the user but the one named (T-2000). Returns how many were ended. */
+  async revokeOtherSessions(userId: string, keepTokenHash: string): Promise<number> {
+    const { rowCount } = await this.pool.query(
+      `UPDATE session SET revoked_at = now()
+        WHERE user_id = $1 AND token_hash <> $2 AND revoked_at IS NULL`,
+      [userId, keepTokenHash],
+    );
+    return rowCount ?? 0;
+  }
+
   async createEmailToken(
     userId: string,
     kind: EmailTokenKind,
