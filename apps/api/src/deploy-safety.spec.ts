@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -97,6 +97,7 @@ if [ "$1" = compose ]; then
       echo "$id" >> "$S/ps.$svc"
       cp "$S/tag.$(key "fmip-$svc:latest")" "$S/container.$id"
       exit 0 ;;
+    run) exit "$(cat "$S/migrate.status" 2>/dev/null || echo 0)" ;;
     *) exit 0 ;;
   esac
 fi
@@ -114,12 +115,20 @@ case "$1" in
       if [ -z "$id" ]; then echo "Error: No such image: $5" >&2; exit 1; fi
       case "$4" in *RepoTags*) names_of "$id" ;; *) echo "$id" ;; esac
     elif [ "$2" = rm ]; then
-      case "$3" in
-        sha256:*) echo "$3" >> "$S/removed" ;;
-        *) id="$(resolve "$3")"; rm -f "$S/tag.$(key "$3")"; lost_name "$id" ;;
-      esac
+      shift 2
+      for ref in "$@"; do
+        case "$ref" in
+          sha256:*) echo "$ref" >> "$S/removed" ;;
+          *) id="$(resolve "$ref")"; rm -f "$S/tag.$(key "$ref")"; lost_name "$id" ;;
+        esac
+      done
     fi ;;
   tag)
+    # failtag.<name>: the next tag onto that name fails, once.
+    if [ -f "$S/failtag.$(key "$3")" ]; then
+      rm -f "$S/failtag.$(key "$3")"
+      echo "Error response from daemon: tag failed: $3" >&2; exit 1
+    fi
     id="$(resolve "$2")"
     if [ -z "$id" ]; then echo "Error response from daemon: No such image: $2" >&2; exit 1; fi
     name_to "$3" "$id" ;;
@@ -247,6 +256,44 @@ async function rollout(
   }
 }
 
+/**
+ * Holds rollout.sh's lock the way a second run on the server would meet it: a
+ * bash that took flock on `$HOME/.fmip-rollout.lock` and waits; on a host
+ * without flock (a developer's Git Bash), the script's mkdir lock instead.
+ * The returned function lets it go.
+ */
+async function holdLock(w: World): Promise<() => Promise<void>> {
+  const file = join(w.root, '.fmip-rollout.lock');
+  const flock = await run('bash', ['-c', 'command -v flock']).then(
+    () => true,
+    () => false,
+  );
+  if (!flock) {
+    mkdirSync(`${file}.d`);
+    return () => {
+      rmSync(`${file}.d`, { recursive: true, force: true });
+      return Promise.resolve();
+    };
+  }
+  const holder = spawn('bash', ['-c', 'exec 9>>"$0"; flock 9 && echo held && read -r _', file], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  await new Promise<void>((resolve, reject) => {
+    holder.stdout.once('data', () => {
+      resolve();
+    });
+    holder.once('error', reject);
+    holder.once('exit', (code) => {
+      reject(new Error(`the lock holder exited with ${String(code)}`));
+    });
+  });
+  return async () => {
+    const gone = new Promise((resolve) => holder.once('exit', resolve));
+    holder.stdin.end('\n');
+    await gone;
+  };
+}
+
 afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -296,6 +343,32 @@ describe('deploy/rollout.sh: the match guard (T-1998)', { timeout: 120_000 }, ()
     expect(r.out).toContain('rollout complete in ');
     expect(indexOf(w, /^compose --profile tools build/)).toBeGreaterThan(-1);
     expect(serving(w, 'api')).toEqual([ID('api2')]);
+    // A record the next deploy does not overwrite (~/rollout.log is rewritten every time).
+    const record = readFileSync(join(w.root, 'rollout-overrides.log'), 'utf8');
+    expect(record).toMatch(
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ rollout model api web of \S+ by \S+: the score feed is down for every match \| 1 match\(es\): 2026-12-01 19:45 UTC Arsenal v Chelsea 5d1f0c6e-0000-4000-8000-000000000001\n$/,
+    );
+  });
+
+  it('never takes a service, an option or a word for the reason (rev-2026-12-01-07)', async () => {
+    for (const args of [
+      ['--during-match', 'api'],
+      ['--during-match', 'web', 'api'],
+      ['--during-match', '--dry-run'],
+      ['--during-match', '--rollback'],
+      ['--during-match=api'],
+      ['--during-match=--dry-run'],
+      ['--during-match', 'too short'],
+    ]) {
+      const w = world();
+      guard(w, LIVE);
+      const r = await rollout(w, args);
+      expect(r.code, JSON.stringify(args)).toBe(2);
+      expect(r.err, JSON.stringify(args)).toContain('Nothing was run');
+      expect(r.err).toContain('--during-match="the live score is frozen for every match"');
+      expect(calls(w), JSON.stringify(args)).toEqual([]);
+      expect(existsSync(join(w.root, 'rollout-overrides.log'))).toBe(false);
+    }
   });
 
   it('takes --during-match=<reason> too, and records a reason it did not need', async () => {
@@ -334,6 +407,19 @@ describe('deploy/rollout.sh: the match guard (T-1998)', { timeout: 120_000 }, ()
     expect(again.code, again.err).toBe(0);
     expect(again.out).toContain('could not read the database (psql: error: connection');
     expect(again.out).toContain('MATCH GUARD OVERRIDDEN by ');
+    expect(readFileSync(join(w.root, 'rollout-overrides.log'), 'utf8')).toContain(
+      'rollout web of ',
+    );
+  });
+
+  it('refuses a guard that does not answer within its outer time limit', async () => {
+    const w = world();
+    guard(w, '', 124); // what `timeout 30` returns
+    const r = await rollout(w, []);
+    expect(r.code).toBe(3);
+    expect(r.err).toContain('the match guard could not read the database: no answer in 30 seconds');
+    expect(calls(w)[0]).toMatch(/^compose exec -T postgres /);
+    expect(changes(w)).toEqual([]);
   });
 
   it('knows no other option', async () => {
@@ -452,7 +538,11 @@ describe('deploy/rollout.sh: the release before (T-1998)', { timeout: 120_000 },
       expect(r.code, r.err).toBe(0);
       expect(r.out).toContain('rolling back during 1 match(es) members predicted');
       expect(r.out).toContain('model: already serves model1, its previous image; not rolled');
-      expect(r.out).toMatch(/rollback complete in \d+s: web api model serve the images/);
+      // Only what it rolled is named: the model was not.
+      expect(r.out).toMatch(
+        /rollback complete in \d+s: web api serve the images of the release before\n/,
+      );
+      expect(r.out).toContain('they run with the current compose file and .env; migrations stay');
 
       expect(serving(w, 'web')).toEqual([ID('web0')]);
       expect(serving(w, 'api')).toEqual([ID('api0')]);
@@ -473,10 +563,83 @@ describe('deploy/rollout.sh: the release before (T-1998)', { timeout: 120_000 },
       expect(serving(w, 'api')).toEqual([ID('api1')]);
       expect(named(w, 'fmip-api:previous')).toBe(ID('api0'));
       expect(named(w, 'fmip-api:leaving')).toBeUndefined();
+      expect(named(w, 'fmip-api:returning')).toBeUndefined();
       expect(removed(w)).toEqual([]);
       expect(calls(w).filter((c) => c.startsWith('tag sha256:'))).toEqual([]);
     },
   );
+
+  it('says when there is nothing to roll back', async () => {
+    const w = world();
+    for (const s of SERVICES) name(w.state, `fmip-${s}:previous`, ID(`${s}1`));
+    const r = await rollout(w, ['--rollback']);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toMatch(
+      /rollback: nothing to roll in \d+s; web api model already serve their previous images\n/,
+    );
+    expect(r.out).not.toContain('rollback complete');
+    expect(changes(w)).toEqual([]);
+  });
+
+  it('puts the names back when a rename fails half-way through the swap', async () => {
+    const w = world('containerd');
+    // :latest has moved to api0; moving :previous to api1 fails.
+    writeFileSync(join(w.state, `failtag.${keyOf('fmip-api:previous')}`), '');
+    const r = await rollout(w, ['--rollback', 'api']);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain('its image names are as they were');
+    expect(named(w, 'fmip-api:latest')).toBe(ID('api1'));
+    expect(named(w, 'fmip-api:previous')).toBe(ID('api0'));
+    expect(named(w, 'fmip-api:leaving')).toBeUndefined();
+    expect(named(w, 'fmip-api:returning')).toBeUndefined();
+    expect(serving(w, 'api')).toEqual([ID('api1')]);
+    expect(removed(w)).toEqual([]);
+    expect(indexOf(w, /^compose up/)).toBe(-1);
+  });
+
+  it('stops before the build when the serving image cannot be pinned', async () => {
+    const w = world();
+    guard(w, '');
+    writeFileSync(join(w.state, `failtag.${keyOf('fmip-web:serving')}`), '');
+    writeFileSync(join(w.state, 'build.web'), ID('web2'));
+    const r = await rollout(w, []);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain('web: could not tag fmip-web:latest as fmip-web:serving');
+    expect(indexOf(w, BUILD_OR_MIGRATE)).toBe(-1);
+    expect(indexOf(w, /^compose up/)).toBe(-1);
+  });
+
+  it('exits 1, never a child code, when a step fails (3 means only the guard)', async () => {
+    const w = world();
+    guard(w, '');
+    writeFileSync(join(w.state, 'migrate.status'), '3');
+    const r = await rollout(w, []);
+    expect(r.code).toBe(1);
+    expect(indexOf(w, /^compose up/)).toBe(-1);
+  });
+
+  it('runs one rollout or rollback at a time (rev-2026-12-01-08), exit 4; a dry run takes no lock', async () => {
+    const w = world();
+    guard(w, '');
+    const release = await holdLock(w);
+    try {
+      for (const args of [[], ['--rollback'], ['api']]) {
+        const r = await rollout(w, args);
+        expect(r.code, JSON.stringify(args)).toBe(4);
+        expect(r.err).toContain('another rollout or rollback is running');
+        expect(calls(w), JSON.stringify(args)).toEqual([]);
+      }
+      const dry = await rollout(w, ['--dry-run', 'api']);
+      expect(dry.code, dry.err).toBe(0);
+    } finally {
+      await release();
+    }
+    const after = await rollout(w, ['api']);
+    expect(after.code, after.err).toBe(0);
+    // The lock is let go at the end of a run, so the next one starts.
+    const again = await rollout(w, ['api']);
+    expect(again.code, again.err).toBe(0);
+  });
 
   it('refuses a rollback with no previous image, changing nothing', async () => {
     const w = world();

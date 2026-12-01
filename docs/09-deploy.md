@@ -297,20 +297,44 @@ prediction on that is live, kicks off within 30 minutes, or kicked off less
 than four hours ago and is not marked ended. If there is one, it changes
 nothing, prints the matches, and exits **3**: a build holds the server's two
 vCPUs for minutes and a roll restarts the jobs and the live streams, just when
-members are predicting and watching. A database the guard cannot read refuses
-too. Roll out after the last one ends. If it cannot wait (a fix for the match
-page itself, closing sign-ups in an incident), say why:
+members are predicting and watching. A database the guard cannot read, or a
+call that has not answered in 30 seconds (`timeout 30` around the whole
+`docker compose exec`), refuses too. Roll out after the last one ends. If it
+cannot wait (a fix for the match page itself, closing sign-ups in an
+incident), say why, with an equals sign:
 
 ```bash
-bash deploy/rollout.sh --during-match "the live score is frozen for every match (PR #1234)"
-bash deploy/rollout.sh --during-match "security incident: closing sign-ups" api
+bash deploy/rollout.sh --during-match="the live score is frozen for every match (PR #1234)"
+bash deploy/rollout.sh --during-match="security incident: closing sign-ups" api
 ```
 
 The log then carries the matches and one line,
-`MATCH GUARD OVERRIDDEN by <account>: <reason>`. A blank reason is refused
-(exit 2). Single-service rolls (`rollout.sh api` after an `.env` edit) are
-guarded the same way; `--rollback` (below) never is, and prints the matches
-it rolls under.
+`MATCH GUARD OVERRIDDEN by <account>: <reason>`, and the same line, with the
+matches, is appended to `~/rollout-overrides.log` (and the system journal,
+`journalctl -t fmip-rollout`), which no later run overwrites; `~/rollout.log`
+is rewritten by every deploy. The reason must say something: one that is
+empty, shorter than 10 characters, starts with `-`, or is a service's name is
+refused with exit 2 before anything runs, so a forgotten reason never turns
+`--during-match api` into a full rollout, nor `--during-match --dry-run` into a
+real one (review rev-2026-12-01-07). Single-service rolls (`rollout.sh api`
+after an `.env` edit) are guarded the same way. `--rollback` (below) is never
+refused: the guard still reads, and the rollback prints the matches it rolls
+under.
+
+The guard runs before the migration, so on the schema the release before
+left. It reads only `fixture(id, kickoff_at, status)`,
+`fixture_participant(fixture_id, side, team_id)`, `team(id, name)` and
+`user_prediction(fixture_id)`, all there since the first migrations; a release
+that renames one of them must keep the query working on both schemas, or every
+rollout of it is refused (CI runs the query only on the fully migrated schema).
+
+**One at a time (D-478).** A rollout and a rollback take the same lock,
+`~/.fmip-rollout.lock` (`flock`; a host without it, a developer's Git Bash,
+uses a `.d` directory beside it), for their whole run: they share the image
+names, and a rollback in one tmux session while a rollout builds in another
+would be undone by that rollout. A second run exits **4** at once and names
+the one holding the lock; `tmux ls` and `tail ~/rollout.log ~/rollback.log`
+show it. A dry run takes no lock.
 
 **The release before (T-1998).** Before the build, the image each of `model`,
 `api` and `web` serves is pinned by name as `fmip-<service>:serving`: the
@@ -331,21 +355,33 @@ service whose `:previous` differs from what it serves that image back under
 `:latest` and rolls it the same zero-downtime way, `web` first, then `api`, then
 `model` (the old web on the new API is the pair every forward rollout already
 passes through; the new web on the old API is not). No build, no migration,
-no Caddy change, no guard; it ends with
-`rollback complete in <n>s` and the line to put the checkout on the matching
-commit (`19-launch-runbook.md` §6). The image it leaves becomes `:previous`,
-so `--rollback` again returns to it. If a rolled-back container never turns
-healthy, its names are put back and the old one keeps serving (exit 1).
-Before the first full rollout of this version there is no `:previous`, and
-`--rollback` refuses and names the slow way.
+no Caddy change, and the guard never refuses it; it ends with
+`rollback complete in <n>s: <the services it rolled> serve the images of the
+release before` (or `rollback: nothing to roll` when each already serves its
+previous image) and the line to put the checkout on the matching commit
+(`19-launch-runbook.md` §6). The previous images run with the checkout's
+**current** compose file and `.env`: if the bad release changed
+`deploy/docker-compose.prod.yml`, read `git diff --stat <the commit before> HEAD -- deploy/`
+first. Migrations stay applied (never a down migration; every release's
+migrations work with the code before it). The image it leaves becomes
+`:previous`, so `--rollback` again returns to it. Before moving a name, both
+images are pinned (`:returning`, `:leaving`), so if a rolled-back container
+never turns healthy, a rename fails or the run is stopped, the names are put
+back and the old container keeps serving (exit 1). Before the first full
+rollout of this version there is no `:previous`, and `--rollback` refuses and
+names the slow way.
 
 **A dry run:** `bash deploy/rollout.sh --dry-run` (with any of the arguments
 above) reads what it needs (the guard's query, the containers, the image
 names) and prints every step it would take, changing nothing; the guard
 refuses a dry run as it would the real one.
 
-Exit status: 0 done, 1 failed (the old containers keep serving), 2 a wrong
-argument, 3 refused by the match guard.
+**Exit status (D-478), and no other:** 0 done; 1 failed (the old containers
+keep serving); 2 a wrong argument (nothing ran); 3 refused by the match guard
+(nothing changed: roll out after the match); 4 another rollout or rollback
+holds the lock (nothing changed). A step's own code (a failed migration's,
+say) is reported as 1, so `ROLLOUT_EXIT=3` always means "refused, try after
+the match".
 
 **Rule for migrations:** they run before the new code and while the old code
 is still serving, so each release's migrations must work with the previous
@@ -390,7 +426,7 @@ criterion of T-074.
 | What is on and what is off | `bash deploy/check-setup.sh` |
 | What a rollout would do, without doing it (T-1998) | `bash deploy/rollout.sh --dry-run` |
 | Back to the previous release's images, no build (T-1998) | `bash deploy/rollout.sh --rollback`, then `19-launch-runbook.md` §6 |
-| Close or reopen sign-ups (T-1970, D-462) | `SIGNUPS_CLOSED=on` (or `off`) in `.env`, then `bash deploy/rollout.sh api` (during a match: `--during-match "<why>"`) |
+| Close or reopen sign-ups (T-1970, D-462) | `SIGNUPS_CLOSED=on` (or `off`) in `.env`, then `bash deploy/rollout.sh api` (during a match: `--during-match="<why>"`) |
 
 **Change `SIGNUPS_CLOSED` only with `bash deploy/rollout.sh api`**, never with
 a bare `docker compose up -d`: any value other than `on` or `off` stops the API

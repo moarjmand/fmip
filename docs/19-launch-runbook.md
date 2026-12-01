@@ -71,7 +71,7 @@ Reopen them the same way with `off`, then `bash deploy/rollout.sh api`.
 
 While a match members predicted is on, `rollout.sh` refuses (section 6, the match guard). Closing
 sign-ups cannot wait for the final whistle, so say why:
-`bash deploy/rollout.sh --during-match "closing sign-ups: <one line>" api`.
+`bash deploy/rollout.sh --during-match="closing sign-ups: <one line>" api`.
 
 - **What it does:** `POST /auth/register` answers 403 `registration_closed`, and the sign-up
   form (`/en/register`, `/fa/register`) says, after Submit, "Sign-ups are closed for now. If you
@@ -209,25 +209,45 @@ rollout that succeeded and is wrong.
 off less than four hours ago and is not marked ended: a build holds both vCPUs for minutes, and a
 roll restarts the jobs and the live streams. Deploy between matches. When it cannot wait (the
 fix is for the live match's own page, or sign-ups must close in an incident), the maintainer
-decides, and the reason goes into the log:
+decides, and the reason goes into the logs. Write it with an equals sign:
 
 ```bash
 bash deploy/rollout.sh --dry-run     # read-only: the guard's answer and every step a rollout would take
-tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh --during-match '<why it cannot wait>'; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"
+tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh --during-match='<why it cannot wait>'; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"
 grep -E 'match guard|MATCH GUARD|ROLLOUT_EXIT=' ~/rollout.log
 ```
+
+From the maintainer's PC the same deploy is one line; the `\$` stay escaped, so `$?` is read in
+tmux on the server, after the rollout, not by the shell that starts it:
+
+```bash
+ssh fmip-prod 'cd /opt/fmip && tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"'
+ssh fmip-prod 'grep ROLLOUT_EXIT= ~/rollout.log'    # repeat until it prints one
+```
+
+**What `ROLLOUT_EXIT` says (D-478), and nothing else:** `0` done; `1` failed, the old containers
+keep serving, read the log; `2` a wrong argument, nothing ran; `3` refused by the match guard,
+nothing changed: **try again after the match** (or override, above); `4` another rollout or
+rollback is running, nothing changed: `tmux ls`, let it finish. Anything a step returns itself is
+reported as `1`.
 
 - **Refused (as meant, during a match):** `match guard: 1 match(es) members predicted are live or
   kick off within 30 minutes:`, then one line per match
   (`<kick-off> UTC  live  <home> v <away>  (<n> member(s) predicted)  fixture <id>`), the
   `ERROR: refusing to roll out during a match members predicted` line, and `ROLLOUT_EXIT=3`.
-  Nothing was built or rolled. A database the guard cannot read refuses the same way.
-- **Overridden:** the same lines, then `MATCH GUARD OVERRIDDEN by fmip: <reason>`, and the
-  rollout as usual. A blank reason is refused (exit 2).
+  Nothing was built or rolled. A database the guard cannot read, or that does not answer in 30
+  seconds, refuses the same way.
+- **Overridden:** the match lines (no `ERROR` line), then `MATCH GUARD OVERRIDDEN by fmip: <reason>`,
+  and the rollout as usual. The same line, with the matches, is appended to
+  `~/rollout-overrides.log` (and `journalctl -t fmip-rollout`), which later deploys do not
+  overwrite. A reason that is empty, shorter than 10 characters, an option or a service's name
+  (`--during-match api`, a forgotten reason) is refused with exit 2 before anything runs.
 - **Clear:** `match guard: no match members predicted is live or kicks off within 30 minutes`.
-- The guard is `deploy/match-guard.sql`, run read-only through the compose `postgres` service.
-  Not yet run on production (2026-12-01); its query is proved on the migrated schema by
-  `apps/api/src/deploy-safety.spec.ts`, and its refusal and override by the same spec.
+- The guard is `deploy/match-guard.sql`, run read-only through the compose `postgres` service,
+  before the migration (on the schema the live release left; it reads only columns there since
+  the first migrations). Not yet run on production (2026-12-01); its query is proved on the
+  migrated schema by `apps/api/src/deploy-safety.spec.ts`, and its refusal and override by the
+  same spec.
 
 ```bash
 git reflog -3 --date=iso     # line 1 is live, line 2 is the deploy before it
@@ -238,10 +258,14 @@ git log --oneline -3         # the merge commits on top
 **The fast way: the previous release's images** (**writes**; no build, no migration; T-1998).
 Every full rollout from T-1998 on keeps the images that were serving before it as
 `fmip-model:previous`, `fmip-api:previous` and `fmip-web:previous`. A rollback is never refused by
-the match guard (it prints the matches it rolls under).
+the match guard (it prints the matches it rolls under). It runs those images with the checkout's
+**current** compose file and `.env`, and migrations stay applied (never a down migration). A
+rollout and a rollback never run together: the second exits 4 (D-478).
 
 ```bash
 cd /opt/fmip
+tmux ls                                          # no `deploy` session still running
+git diff --stat <line-2 sha> HEAD -- deploy/     # did the bad release change the compose file?
 bash deploy/rollout.sh --rollback --dry-run      # which services differ, and the names it would swap
 tmux new -d -s rollback "cd /opt/fmip && { bash deploy/rollout.sh --rollback; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollback.log 2>&1"
 grep -E 'back to|not rolled|rollback complete|ROLLOUT_EXIT=' ~/rollback.log   # repeat until ROLLOUT_EXIT= appears
@@ -252,9 +276,14 @@ bash deploy/check-setup.sh                       # ends PASS
 - **Good result:** `web: back to <id>; <id>, the image it leaves, is now fmip-web:previous`, the
   same for `api` and `model` (a service the release did not change says
   `already serves <id>, its previous image; not rolled`), then
-  `rollback complete in <n>s: web api model serve the images of the release before` and
+  `rollback complete in <n>s: <the services rolled> serve the images of the release before` and
   `ROLLOUT_EXIT=0`. Web goes first: the old web on the new API is the pair every rollout already
-  passes through.
+  passes through. `rollback: nothing to roll` means every service already served its previous
+  image.
+- **If the compose file changed** in the bad release (the `git diff --stat` above lists
+  `deploy/docker-compose.prod.yml`), the previous images start under the new file's settings. A
+  container that then never turns healthy is removed, the names are put back and the release
+  keeps serving (`ROLLOUT_EXIT=1`): use the slow way, which checks out the older compose file too.
 - **How long:** one zero-downtime roll per changed service, each about the time the new container
   takes to report healthy (api and web are first checked 10 s after start) plus the old one's
   graceful stop; no build, which was most of the 4 minutes. On the laptop rehearsal of 2026-12-01
@@ -273,13 +302,14 @@ bash deploy/check-setup.sh                       # ends PASS
 
 The slow way, when there is no previous image (**writes**: a deploy that rebuilds the images from
 the older tree; the deploy of 2026-11-27 took about 4 minutes). It is a full rollout, so the match
-guard applies: during a match, add `--during-match '<why>'` as above.
+guard applies: during a match, add `--during-match='<why>'` as above.
 
 ```bash
 cd /opt/fmip
 git checkout --detach <line-2 sha>
 tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"
-grep ROLLOUT_EXIT= ~/rollout.log     # repeat until it prints ROLLOUT_EXIT=0
+grep ROLLOUT_EXIT= ~/rollout.log     # repeat until it prints one: 0 done; 3 refused by the match
+                                     # guard, try after the match; 4 another run holds the lock; 1 failed
 bash deploy/check-setup.sh           # ends PASS
 ```
 
@@ -695,7 +725,7 @@ mkdir -p E:/FMIP/ops/incidents && ssh fmip-prod 'tar -C ~ -czf - incident-<stamp
 
 The switch and its command are in section 2; during a match the guard (section 6) needs the
 reason:
-`bash deploy/rollout.sh --during-match "security incident <yyyy-mm-dd>: closing sign-ups" api`.
+`bash deploy/rollout.sh --during-match="security incident <yyyy-mm-dd>: closing sign-ups" api`.
 
 - **Good result:** as in section 2: the rollout ends without an error, and
   `docker compose logs --since 5m api | grep -c identity.signups_closed` prints `1` or more.

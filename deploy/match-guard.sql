@@ -10,8 +10,15 @@
 --   <kick-off, UTC>|<status>|<home> v <away>|<members with a prediction>|<fixture id>
 --
 -- One SELECT, nothing written. rollout.sh sends it through the compose
--- postgres service in a read-only session with a 10-second statement timeout;
--- apps/api/src/deploy-safety.spec.ts runs it on the migrated schema.
+-- postgres service in a read-only session with a 10-second statement timeout
+-- (and 30 seconds for the whole call); apps/api/src/deploy-safety.spec.ts runs
+-- it on the migrated schema.
+--
+-- It runs BEFORE the migration, so on the schema the live release left, and
+-- reads only columns there since the first migrations: fixture(id, kickoff_at,
+-- status), fixture_participant(fixture_id, side, team_id), team(id, name),
+-- user_prediction(fixture_id). A release that renames one of them must keep
+-- this query working on both schemas, or every rollout of it is refused.
 WITH near AS (
   SELECT f.id, f.kickoff_at, f.status
     FROM fixture f
