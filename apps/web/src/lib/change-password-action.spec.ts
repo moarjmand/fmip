@@ -88,6 +88,29 @@ describe('changing the password', () => {
     });
   });
 
+  it('names every rule the API holds a new password to, in en and fa', async () => {
+    // Length, not the current one, and not the username or the address (the
+    // registration rule, which the API now applies to a change too).
+    apiRequest.mockResolvedValue({
+      ok: false,
+      status: 400,
+      error: {
+        error: 'validation',
+        message: 'The password was not changed.',
+        fields: { new_password: 'must not contain your username or e-mail' },
+      },
+      setCookie: null,
+    });
+    const en = await changePasswordAction('en', null, form(ENTRIES));
+    expect(en).toMatchObject({ fields: { new_password: t('en', 'account.password.rules') } });
+    expect(t('en', 'account.password.rules')).toMatch(/10 characters/);
+    expect(t('en', 'account.password.rules')).toMatch(/current password/);
+    expect(t('en', 'account.password.rules')).toMatch(/username or e-mail/);
+    expect(t('fa', 'account.password.rules')).toContain('۱۰');
+    expect(t('fa', 'account.password.rules')).toContain('نام کاربری');
+    expect(t('fa', 'account.password.rules')).toContain('ایمیل');
+  });
+
   it('passes a rate-limit refusal through as the sign-in form does', async () => {
     apiRequest.mockResolvedValue({
       ok: false,

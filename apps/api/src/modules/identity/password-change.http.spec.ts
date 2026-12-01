@@ -4,6 +4,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
+import { withTriggersOff } from '../../testing/cleanup';
 import { IdentityModule } from './identity.module';
 import {
   DEFAULT_IDENTITY_OPTIONS,
@@ -75,12 +76,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     };
 
     /** A fresh member, signed in twice: two sessions of one account. */
-    async function member(tag: string): Promise<{ username: string; a: string; b: string }> {
+    async function member(
+      tag: string,
+      mailbox = `pc_${RUN}_${tag}`,
+    ): Promise<{ username: string; a: string; b: string }> {
       const username = `pc_${RUN}_${tag}`;
       const created = await post('/auth/register', {
         username,
         display_name: 'Password Changer',
-        email: `${username}@example.test`,
+        email: `${mailbox}@example.test`,
         password: PASSWORD,
         country_id: ENGLAND,
         preferred_language: 'en',
@@ -92,6 +96,31 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(b).not.toBeNull();
       return { username, a: cookieValue(created.headers['set-cookie']), b: b! };
     }
+
+    const idOf = async (username: string): Promise<string> =>
+      (
+        await pool.query<{ id: string }>(`SELECT id FROM user_account WHERE username = $1`, [
+          username,
+        ])
+      ).rows[0]!.id;
+
+    /** The account's password-change audit rows. */
+    const audits = async (username: string) =>
+      (
+        await pool.query<{
+          actor_id: string;
+          action: string;
+          target_type: string;
+          target_id: string;
+          reason: string;
+          previous: unknown;
+          next: unknown;
+        }>(
+          `SELECT actor_id, action, target_type, target_id, reason, previous, next
+             FROM audit_log WHERE action = 'identity.password_changed' AND target_id = $1`,
+          [await idOf(username)],
+        )
+      ).rows;
 
     beforeAll(async () => {
       const moduleRef = await Test.createTestingModule({
@@ -116,6 +145,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     });
 
     afterAll(async () => {
+      // The audit rows hold the accounts (ON DELETE RESTRICT) and refuse a
+      // delete by trigger: they go first, with the triggers off.
+      await withTriggersOff(pool, async (c) => {
+        await c.query(
+          `DELETE FROM audit_log WHERE actor_id IN
+             (SELECT id FROM user_account WHERE username LIKE $1)`,
+          [`pc_${RUN}%`],
+        );
+      });
       await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`pc_${RUN}%`]);
       await pool.end();
       await app.close();
@@ -136,6 +174,41 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect((await me(b)).statusCode).toBe(401);
       expect(await login(username, PASSWORD)).toBeNull();
       expect(await login(username, NEW_PASSWORD)).not.toBeNull();
+
+      // Rule 10: one audit row, the member as actor and target, how many
+      // sessions ended, and nothing of either password.
+      const rows = await audits(username);
+      expect(rows).toHaveLength(1);
+      const [row] = rows;
+      expect(row).toMatchObject({
+        action: 'identity.password_changed',
+        target_type: 'user_account',
+        reason: 'self-service password change',
+        previous: null,
+        next: { sessions_signed_out: 1 },
+      });
+      expect(row!.actor_id).toBe(row!.target_id);
+      expect(row!.target_id).toBe(await idOf(username));
+      expect(JSON.stringify(row)).not.toMatch(/scrypt|passphrase|secret_hash/i);
+    });
+
+    it("refuses a new password built from the account's username or address, and changes nothing", async () => {
+      for (const [tag, mailbox, word] of [
+        ['user', undefined, `pc_${RUN}_user`],
+        ['mail', `box${RUN}`, `box${RUN}`],
+      ] as const) {
+        const { username, a, b } = await member(tag, mailbox);
+        const response = await change(a, PASSWORD, `my ${word} rocks`, freshIp());
+        expect(response.statusCode, response.body).toBe(400);
+        expect(response.json()).toEqual({
+          error: 'validation',
+          message: 'The password was not changed.',
+          fields: { new_password: 'must not contain your username or e-mail' },
+        });
+        expect((await me(b)).statusCode).toBe(200);
+        expect(await login(username, PASSWORD)).not.toBeNull();
+        expect(await audits(username)).toHaveLength(0);
+      }
     });
 
     it('refuses a wrong current password as a field error, and changes nothing', async () => {
@@ -150,6 +223,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       });
       expect((await me(b)).statusCode).toBe(200);
       expect(await login(username, PASSWORD)).not.toBeNull();
+      expect(await audits(username)).toHaveLength(0);
     });
 
     it('refuses a new password that is too short or is the current one', async () => {

@@ -2089,8 +2089,8 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "account.password.rules": {
-    "source": "At least 10 characters, and not your current password.",
-    "text": "دست‌کم ۱۰ نویسه، و نه همان گذرواژه‌ی فعلی.",
+    "source": "At least 10 characters, not your current password, and without your username or e-mail.",
+    "text": "دست‌کم ۱۰ نویسه، نه همان گذرواژه‌ی فعلی، و بدون نام کاربری یا ایمیل شما.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

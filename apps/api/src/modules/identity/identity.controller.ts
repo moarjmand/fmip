@@ -383,6 +383,14 @@ export class IdentityController {
       };
       throw new BadRequestException(error);
     }
+    if (outcome.kind === 'weak_password') {
+      const error: ApiError = {
+        error: 'validation',
+        message: 'The password was not changed.',
+        fields: { new_password: outcome.problem },
+      };
+      throw new BadRequestException(error);
+    }
   }
 }
 

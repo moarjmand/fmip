@@ -383,7 +383,7 @@
   "account.password.changed": "Your password is changed, and every other session is signed out.",
   "account.password.mismatch": "The two new passwords are not the same.",
   "account.password.wrong": "That is not your current password.",
-  "account.password.rules": "At least 10 characters, and not your current password.",
+  "account.password.rules": "At least 10 characters, not your current password, and without your username or e-mail.",
   "account.password.notChanged": "Your password was not changed.",
   "auth.form.done": "Done.",
   "auth.form.working": "Working…",

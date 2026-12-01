@@ -1740,7 +1740,7 @@
     "status": "untranslated"
   },
   "account.password.rules": {
-    "source": "At least 10 characters, and not your current password.",
+    "source": "At least 10 characters, not your current password, and without your username or e-mail.",
     "text": "",
     "status": "untranslated"
   },
