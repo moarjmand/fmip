@@ -39,8 +39,10 @@ function sitePolicy(): { name: string; value: string } {
 }
 
 /** Every document this context opens answers with the site's policy, unless it already has one. */
-async function underSitePolicy(context: BrowserContext): Promise<void> {
-  const policy = sitePolicy();
+async function underSitePolicy(
+  context: BrowserContext,
+  policy: { name: string; value: string } = sitePolicy(),
+): Promise<void> {
   await context.route('**/*', async (route) => {
     if (!route.request().isNavigationRequest()) return route.fallback();
     // A redirect goes back to the browser as a redirect: its next document is routed here too.
@@ -77,6 +79,21 @@ test.describe('the site under its content policy', () => {
     expect(name).toMatch(/^content-security-policy(-report-only)?$/);
     expect(value).toContain("object-src 'none'");
     expect(value).toContain('frame-ancestors');
+  });
+
+  test('the watch hears a refusal: a policy without inline script refuses the page', async ({
+    context,
+    page,
+  }) => {
+    // Proof the header reaches the page and the watch reports what it refuses,
+    // so the two walks below cannot pass by hearing nothing.
+    const { name, value } = sitePolicy();
+    const stricter = value.replace("script-src 'self' 'unsafe-inline'", "script-src 'self'");
+    expect(stricter, 'the site policy allows inline script today').not.toBe(value);
+    await underSitePolicy(context, { name, value: stricter });
+    const refused = await watchPolicy(page);
+    await walk(page, ['/en']);
+    expect((await refused()).some((line) => /script-src/.test(line))).toBe(true);
   });
 
   test('a guest is refused nothing, in English and Persian', async ({ context, page }) => {
