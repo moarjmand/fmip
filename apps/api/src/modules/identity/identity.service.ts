@@ -27,7 +27,7 @@ import {
 import { MAILER, type Mailer, type OutboundMail } from './internal/mailer';
 import { type AcceptOutcome, PostgresPlatformRulesStore } from './internal/platform-rules-store';
 import { decoyHash, hashPassword, verifyPassword } from './internal/password';
-import { passwordProblem } from './internal/validation';
+import { accountPasswordProblem } from './internal/validation';
 import { hashToken, newToken } from './internal/tokens';
 
 // The module's public surface. Other modules import from this file only.
@@ -124,6 +124,13 @@ export type ChangePasswordOutcome =
   | { kind: 'unknown' }
   /** Too many wrong passwords: the sign-in ceilings, as deletion (T-811). */
   | Limited;
+
+/**
+ * A reset: `true` set, `false` a dead link, or the new password breaks the
+ * registration rule for the account behind the link (T-2003; the link stays
+ * usable).
+ */
+export type ResetPasswordOutcome = Checked | { kind: 'weak_password'; problem: string };
 
 /** The audit reason of a member changing their own password (T-2000). */
 export const SELF_SERVICE_PASSWORD_CHANGE = 'self-service password change';
@@ -406,11 +413,22 @@ export class IdentityService {
     token: string,
     password: string,
     clientIp: string | null = null,
-  ): Promise<Checked> {
+  ): Promise<ResetPasswordOutcome> {
     const taken = await this.limits.take(this.checks(clientIp, 'email_token_ip'));
     if (!taken.ok) return limited(taken);
 
-    const userId = await this.store.consumeEmailToken(this.hash(token), 'reset_password');
+    // The registration rule first, against the account behind the link,
+    // which is read without spending it (T-2003): a refused password leaves
+    // the link usable for a better one.
+    const tokenHash = this.hash(token);
+    const holder = await this.store.peekEmailToken(tokenHash, 'reset_password');
+    if (holder === null) return false;
+    const account = await this.store.findById(holder);
+    if (account === null) return false;
+    const problem = accountPasswordProblem(password, account);
+    if (problem !== undefined) return { kind: 'weak_password', problem };
+
+    const userId = await this.store.consumeEmailToken(tokenHash, 'reset_password');
     if (userId === null) return false;
 
     await this.store.setPassword(userId, await hashPassword(password));
@@ -530,10 +548,7 @@ export class IdentityService {
     // account's own username or the local part of its address.
     const account = await this.store.findById(userId);
     if (account === null) return { kind: 'unknown' };
-    const problem = passwordProblem(input.new_password, [
-      account.username,
-      account.email.split('@')[0] ?? '',
-    ]);
+    const problem = accountPasswordProblem(input.new_password, account);
     if (problem !== undefined) return { kind: 'weak_password', problem };
 
     const signedOut = await this.store.changePassword(

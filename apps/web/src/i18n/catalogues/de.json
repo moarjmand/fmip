@@ -2019,6 +2019,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "auth.reset.rules": {
+    "source": "At least 10 characters, and without your username or e-mail.",
+    "text": "",
+    "status": "untranslated"
+  },
   "gate.following": {
     "source": "Follow teams and competitions; their matches come first.",
     "text": "",
