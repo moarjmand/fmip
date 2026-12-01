@@ -434,8 +434,9 @@ never removes a person link, touches no article, version, story or category, sen
 push, and asks no provider anything. Every item in the window is read, those the lists leave out
 included (removing a wrong link shows nothing new anywhere); the window ends an hour ago at the
 latest, as in section 9. **Run by the coordinator with the maintainer's yes, after T-1996's
-deploy.** The good results below were printed on a local, freshly migrated database
-(`fmip_t1996`, four items written for the check), not production.
+deploy.** The good results below were printed on local, freshly migrated databases
+(`fmip_t1996`, and `fmip_t1996_clean` again after review round 1, four items written for the
+check), not production.
 
 On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s drops`):
 
@@ -493,8 +494,24 @@ On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s drops`):
    (`previous->'removed_links'`). Given without `--drops`, the same plan is refused before
    anything is opened: `relink not run: this is a removal plan (--dry-run --drops); give --apply
    --drops to run it.` (exit 2), and an adding plan of section 9 is refused by `--apply --drops`.
+   A run that removes nothing (every row struck, or the same plan run again) still writes its
+   `news.unlink` row, with `removed: 0`: the run is recorded either way.
 4. **Check** (read-only): the dry run of step 1 again, to another file. It lists only the rows
    struck in step 2. The stories leave the clubs', competitions' and matches' news lists and their
-   followers' Following feeds; they stay in the general news lists (D-290, D-468), and nobody is
-   notified. To undo a removal: the migration's down first (the rule would refuse the link
-   otherwise), then an add plan of section 9 built from the audit row's `removed_links`.
+   followers' Following feeds, and nobody is notified. **They may leave `/news` too**: a story
+   left filed to nothing is listed there only as its source allows unfiled items. A publisher's
+   football feed's item stays (D-290). An item a search brought, or a general sports feed's,
+   needs D-468's football evidence, so a women's story with none leaves the lists altogether.
+   A row struck in step 2 is not kept for good either: the live news job applies today's rule,
+   so it removes that link the next time the item gets a new version.
+
+**To undo a removal, never run a down migration** (section 6). The down migration drops
+`news_youth_article`, which the live news job's `linkEntities` calls for every item it files,
+so filing would stop. Instead:
+
+1. Ship a migration that narrows the rule so it makes the link again: remove a name's row from
+   `news_womens_name`, or a word. Deploy it as usual.
+2. Run section 9's dry run over the item's days. It proposes the link again, because the rule
+   now makes it. Check each row against the audit row's `previous->'removed_links'`, which names
+   every removed link by id.
+3. Run section 9's real run with the maintainer's yes.

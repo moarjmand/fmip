@@ -48,6 +48,7 @@ const ids = {
   championship: randomUUID(),
 };
 const seeded = [PREMIER_LEAGUE, CHAMPIONS_LEAGUE, MAN_UTD, LIVERPOOL, REAL_MADRID, ENGLAND];
+const REECE_JAMES = randomUUID();
 const fixtures: Record<string, string> = {};
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
@@ -159,6 +160,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await fixture('franceItaly', '2012-03-13T19:45:00Z', ids.france, ids.italy);
       await fixture('cityWestHam', '2012-03-15T15:00:00Z', ids.manCity, ids.westHam);
       await fixture('barcelonaAlaves', '2012-03-14T20:00:00Z', ids.barcelona, ids.alaves);
+      await fixture('arsenalChelsea', '2012-03-14T17:30:00Z', ids.arsenal, ids.chelsea);
+      // A men's player whose sister is on the list (review rev-2026-12-01).
+      await pool.query(`INSERT INTO person (id, full_name) VALUES ($1, 'Reece James')`, [
+        REECE_JAMES,
+      ]);
       const src = await pool.query<{ id: string }>(
         `INSERT INTO news_source (name, homepage_url, feed_url, kind, rights, language)
          VALUES ($1, 'https://women-youth.test', NULL, 'licensed', 'summary', 'en') RETURNING id`,
@@ -181,6 +187,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.query(`DELETE FROM entity_alias WHERE entity_id = ANY($1::uuid[])`, [all]);
       await pool.query(`DELETE FROM competition WHERE id = $1`, [ids.championship]);
       await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [all]);
+      await pool.query(`DELETE FROM person WHERE id = $1`, [REECE_JAMES]);
       await pool.end();
     });
 
@@ -259,6 +266,47 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           'https://www.yahoo.com/womens-college-basketball/articles/arsenal-head-coach-slegers-leaves-153538516.html',
         ),
       ).toEqual([ids.arsenalWomen]);
+      // "frauen" after a catalogued team's name (Sportschau, 2026-11-01), and in
+      // a directory (Sportschau, 2026-11-03; written for the spec with the
+      // club of this spec).
+      expect(
+        await links(
+          'Eintracht Frankfurt nach Elfmeterschießen in Nürnberg weiter',
+          null,
+          'https://www.sportschau.de/regional/hr/hr-eintracht-frankfurt-frauen-nach-elfmeterschiessen-in-nuernberg-weiter-100.html',
+        ),
+      ).toEqual([]);
+      expect(
+        await links(
+          'RB Leipzig gegen Eintracht Frankfurt',
+          null,
+          'https://www.sportschau.de/video/kurzfassungen/uefa-champions-league-der-frauen-highlights-100/rb-leipzig-eintracht.html',
+        ),
+      ).toEqual([]);
+      // Review rev-2026-12-01: other stories' slugs carry "women" and "frauen"
+      // (written for the spec after the reviewer's examples): a crime story,
+      // a board's quota, a racecourse's Ladies Day.
+      expect(
+        await links(
+          'Arsenal star charged after an incident in north London',
+          null,
+          'https://www.dailymail.co.uk/sport/football/article-1/Arsenal-star-charged-two-women.html',
+        ),
+      ).toEqual([ids.arsenal]);
+      expect(
+        await links(
+          'Eintracht Frankfurt: Frauenquote im Präsidium beschlossen',
+          null,
+          'https://www.sportschau.de/fussball/frauen-quote-im-praesidium-eintracht-100.html',
+        ),
+      ).toEqual([ids.frankfurt]);
+      expect(
+        await links(
+          'Chelsea squad enjoy a day at the races',
+          'The players were guests at Ladies Day at Aintree.',
+          'https://men.test/football/chelsea-squad-at-aintree-ladies-day',
+        ),
+      ).toEqual([ids.chelsea]);
       // A host is never read; "woman" in the singular is no marker.
       const { rows } = await pool.query<{ host: boolean; woman: boolean; query: boolean }>(
         `SELECT news_womens_address('https://womens.example.com/football/arsenal-win') AS host,
@@ -343,6 +391,54 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(
         await links('Arsenal 14yo Munoz shines in 2-goal comeback win over Dortmund u19s'),
       ).toEqual([ids.arsenal]);
+      // Written for the spec: Premier League 2 as the competition's name; the
+      // clubs stay, the senior league and the senior match do not.
+      const pl2 = await filed('Arsenal beat Chelsea in Premier League 2');
+      expect(pl2.links).toEqual(sorted(ids.arsenal, ids.chelsea));
+      expect((await evidence(pl2.id)).youth).toEqual(['youth competition']);
+      // Written for the spec: a label with the match's kind.
+      expect(await links('U21 Friendly | France 2-2 Italy: a late equaliser')).toEqual([]);
+    });
+
+    it('keeps a senior story whose age group is a count, a ranking or a record (review rev-2026-12-01-01)', async () => {
+      // The reviewer's examples: each is the senior league's, and the ones
+      // about Arsenal v Chelsea are the senior match's.
+      expect(await links('Haaland hits 20 goals in under 20 Premier League games')).toEqual([
+        PREMIER_LEAGUE,
+      ]);
+      expect(await links('Arsenal eight points clear with under 20 league games to go')).toEqual([
+        ids.arsenal,
+      ]);
+      expect(await links('Premier League: 2 things we learned from Arsenal v Chelsea')).toEqual(
+        sorted(PREMIER_LEAGUE, ids.arsenal, ids.chelsea, fixtures.arsenalChelsea!),
+      );
+      expect(await links('Ranking the best under-21 Premier League stars this season')).toEqual([
+        PREMIER_LEAGUE,
+      ]);
+      expect(
+        await links('Under-23 Premier League record for Saka as Arsenal beat Chelsea'),
+      ).toEqual(sorted(PREMIER_LEAGUE, ids.arsenal, ids.chelsea, fixtures.arsenalChelsea!));
+      expect(await links('Under 20 seconds: the fastest goals in Premier League history')).toEqual([
+        PREMIER_LEAGUE,
+      ]);
+      expect(await links('Arsenal go Premier League 2 points clear')).toEqual(
+        sorted(PREMIER_LEAGUE, ids.arsenal),
+      );
+      const { rows } = await pool.query<{ kind: string | null; side: boolean }>(
+        `SELECT news_youth_kind(h) AS kind, news_youth_side(h) AS side
+           FROM unnest($1::text[]) AS h`,
+        [
+          [
+            'Haaland hits 20 goals in under 20 Premier League games',
+            'Premier League: 2 things we learned from Arsenal v Chelsea',
+            'Ranking the best under-21 Premier League stars this season',
+            'Under-23 Premier League record for Saka as Arsenal beat Chelsea',
+            'Under 20 seconds: the fastest goals in Premier League history',
+            'Arsenal go Premier League 2 points clear',
+          ],
+        ],
+      );
+      expect(rows.every((r) => r.kind === null && r.side === false)).toBe(true);
     });
 
     it("keeps a club's academy with the club, and an age group that is no youth side or competition", async () => {
@@ -397,6 +493,34 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           'West Ham head coach Graham Potter says his side must be at their best against Chelsea.',
         ),
       ).toEqual(sorted(ids.westHam, ids.chelsea));
+      // Review rev-2026-12-01: a listed name in a summary counts only where
+      // she is the subject. Her brother's story is the men's (the catalogue
+      // holds Reece James), and so is a story she only watched (written for
+      // the spec).
+      const brother = await filed(
+        'Reece James back for Chelsea against Arsenal',
+        'The defender, whose sister Lauren James also plays for the club, returns from injury.',
+      );
+      expect(brother.links).toEqual(sorted(ids.arsenal, ids.chelsea, fixtures.arsenalChelsea!));
+      expect((await evidence(brother.id)).women).toEqual([]);
+      expect(
+        await links(
+          'Arsenal beat Chelsea in a thriller',
+          'Emma Hayes was among the crowd as Arsenal came from behind.',
+        ),
+      ).toEqual(sorted(ids.arsenal, ids.chelsea, fixtures.arsenalChelsea!));
+      // Her own story is women's football: no men's club (the women's Arsenal
+      // this spec holds is filed).
+      expect(
+        await links(
+          'Lauren James inspires Chelsea against Arsenal',
+          'Lauren James scored twice for Chelsea.',
+        ),
+      ).toEqual([ids.arsenalWomen]);
+      // And by the summary where the headline writes only her surname.
+      expect(
+        await links('James inspires Chelsea against Arsenal', 'Lauren James scored twice.'),
+      ).toEqual([ids.arsenalWomen]);
     });
 
     it('holds the list to full names with a role and a source', async () => {
@@ -410,6 +534,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await expect(
         pool.query(
           `INSERT INTO news_womens_name (name, role, source) VALUES ('Shaw', 'player', 'spec')`,
+        ),
+      ).rejects.toThrow(/news_womens_name_full/);
+      // A double-barrelled surname alone is a surname too (review nit).
+      await expect(
+        pool.query(
+          `INSERT INTO news_womens_name (name, role, source) VALUES ('Beever-Jones', 'player', 'spec')`,
         ),
       ).rejects.toThrow(/news_womens_name_full/);
       await expect(

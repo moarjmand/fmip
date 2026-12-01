@@ -11,23 +11,25 @@
 -- and `news_named_entities` applied it to teams only.
 --
 -- This migration:
---   1. `news_womens_words`: D-215's words and the measured ones (ladies, WFC,
---      "Liga F", Arkema, "Première Ligue", Matildas, femenino/a, feminino/a,
---      femminile, féminine, Frauenfußball), and "WCL" in capitals.
---   2. `news_womens_address`: the same words in the article's address PATH
---      (never the host, never "woman" in the singular, never "girls", which
---      showbiz slugs carry).
+--   1. `news_womens_words`: D-215's words and the measured ones (ladies, but
+--      not "Ladies Day"; WFC, "Liga F", Arkema, "Première Ligue", Matildas,
+--      femenino/a, feminino/a, femminile, féminine, Frauenfußball), and "WCL"
+--      in capitals.
+--   2. `news_womens_address`: women's football in the article's address PATH
+--      (never the host, never "woman", never "girls"); "women", "frauen" and
+--      "ladies" only in a directory, before a football word or after a
+--      catalogued team's name.
 --   3. `news_womens_name`, a closed list of full names of women's players and
 --      coaches. A marker only: never joined to `person`, never shown, never
 --      files anything; it only keeps a story off the men's side.
 --   4. `news_womens_evidence(article)`: every piece of evidence an article
 --      carries (any version's words, the address, a publisher's category of
---      D-123, a listed name in a headline or summary); `news_womens_article`
---      is its boolean.
---   5. `news_youth_kind` (an age-group label opening the headline, "U21 |
---      France 1-2 Italy"; a youth competition, an age group right before
---      "World Cup", "Championship", "Euro", "Asian Cup", "Premier League",
---      ..., or "Youth League", "Youth Cup", "Premier League 2"),
+--      D-123, a listed name in a headline, or in a summary where she is the
+--      subject); `news_womens_article` is its boolean.
+--   5. `news_youth_kind` (a tight age-group label opening the headline, "U21 |
+--      France 1-2 Italy"; a youth competition by name, "U17 World Cup",
+--      "UEFA U21 Championship", "u18 Premier League", "Youth League", "FA
+--      Youth Cup", "Premier League 2" as a name),
 --      `news_youth_side` (a match one of whose sides is a catalogued team
 --      right before an age group: "England Under-21s beat France", "win over
 --      Dortmund u19s"; not "England U21 star"), and
@@ -46,21 +48,24 @@
 -- point 5). No backfill.
 
 -- 1. Whether a text names women's football. Whole words, any case; "WCL" only
--- in capitals.
+-- in capitals; "ladies" not before "day" or "night" (a racecourse's "Ladies
+-- Day" is no women's football).
 CREATE FUNCTION news_womens_words(input text) RETURNS boolean
   LANGUAGE sql IMMUTABLE PARALLEL SAFE
   AS $$
     SELECT COALESCE(
              public.unaccent('public.unaccent', input)
                ~* ('(^|[^[:alpha:]])(women|womens|lionesses|wnt|uswnt|nwsl|wsl|uwcl|frauen|girls'
-                   || '|ladies|wfc|liga f|arkema|premiere ligue|matildas|femenino|femenina|feminino'
+                   || '|wfc|liga f|arkema|premiere ligue|matildas|femenino|femenina|feminino'
                    || '|feminina|femminile|feminine|frauenfussball)([^[:alpha:]]|$)')
+             OR public.unaccent('public.unaccent', input)
+                  ~* '(^|[^[:alpha:]])ladies(?![^[:alpha:]]*(s[^[:alpha:]]+)?(day|days|night|nights)([^[:alpha:]]|$))([^[:alpha:]]|$)'
              OR input ~ '(^|[^[:alpha:]])WCL([^[:alpha:]]|$)',
            false)
   $$;
 
 COMMENT ON FUNCTION news_womens_words(text) IS
-  'Whether a headline, summary or category names women''s football: D-215''s words and the measured ones (T-1996, D-476).';
+  'Whether a headline, summary or category names women''s football: D-215''s words and the measured ones, "ladies" not before "day" or "night" (T-1996, D-476).';
 
 -- 2. The address path of an article, without the scheme, host, query and
 -- fragment, lower case.
@@ -74,25 +79,68 @@ CREATE FUNCTION news_address_path(url text) RETURNS text
 COMMENT ON FUNCTION news_address_path(text) IS
   'An article address''s path, lower case, without scheme, host, query or fragment (T-1996).';
 
--- Whether the path carries a women's word ("/deutschland-bundesliga-frauen/",
--- "-wsl-results-", "-womens-champions-league-"). Not "woman": a referee's
--- story ("first woman to referee") is about a men's match.
+-- Whether the path carries women's football. Never the host, never "woman": a
+-- referee's story ("first woman to referee") is about a men's match.
+--   * A word only women's football uses, anywhere in the path: "-wsl-results-",
+--     "-womens-champions-league-", "futebol-feminino", "/womens-college-...".
+--   * "women", "frauen", "ladies", "feminine", which other stories' slugs carry
+--     too ("...-star-charged-two-women", "/frauen-quote-im-praesidium-..."),
+--     only (a) in a directory of the path, every part but the page itself
+--     ("/deutschland-bundesliga-frauen/", "/uefa-champions-league-der-frauen-
+--     highlights-100/"), (b) right before a football word ("frauen-bundesliga",
+--     "women-s-europa-cup", "womens-football"), or (c) right after the last
+--     word of a catalogued team's name or alias ("arsenal-women",
+--     "eintracht-frankfurt-frauen", "man-city-women", "wolfsburg-frauen").
 CREATE FUNCTION news_womens_address(url text) RETURNS boolean
-  LANGUAGE sql IMMUTABLE PARALLEL SAFE
+  LANGUAGE plpgsql STABLE PARALLEL SAFE
   AS $$
-    SELECT COALESCE(
-             public.news_address_path(url)
-               ~ ('(^|[^a-z])(women|womens|lionesses|wnt|uswnt|nwsl|wsl|uwcl|frauen|ladies|wfc'
-                  || '|liga[-_]f|arkema|matildas|femenino|femenina|feminino|feminina|femminile'
-                  || '|feminine|frauenfussball)([^a-z]|$)'),
-           false)
-  $$;
+DECLARE
+  path text := public.news_address_path(url);
+  page text;
+  directories text;
+  ambiguous text := '(women|frauen|ladies|feminine)';
+  football text := '(s[-_])?(football|soccer|fussball|futbol|super|league|liga|bundesliga|champions'
+                   || '|europa|cup|pokal|world|euro|euros|national|team|side|squad|fa|wsl)';
+  before text;
+BEGIN
+  IF path IS NULL THEN
+    RETURN false;
+  END IF;
+  IF path ~ ('(^|[^a-z])(womens|lionesses|wnt|uswnt|nwsl|wsl|uwcl|wfc|liga[-_]f|premiere[-_]ligue'
+             || '|arkema|matildas|femenino|femenina|feminino|feminina|femminile|frauenfussball)([^a-z]|$)') THEN
+    RETURN true;
+  END IF;
+  page := regexp_replace(path, '^.*/', '');
+  directories := left(path, length(path) - length(page));
+  IF directories ~ ('(^|[^a-z])' || ambiguous || '([^a-z]|$)') THEN
+    RETURN true;
+  END IF;
+  IF page ~ ('(^|[^a-z])' || ambiguous || '[-_]' || football || '([^a-z]|$)') THEN
+    RETURN true;
+  END IF;
+  FOR before IN
+    SELECT m[1] FROM regexp_matches(page, '([a-z0-9]+)[-_,]+' || ambiguous || '([^a-z]|$)', 'g') AS m
+  LOOP
+    CONTINUE WHEN length(before) < 3;
+    IF EXISTS (SELECT 1 FROM public.team t
+                WHERE public.search_key(t.name) LIKE '%' || before
+                  AND public.news_text_key(t.name) ~ ('(^| )' || before || '$'))
+       OR EXISTS (SELECT 1 FROM public.entity_alias a
+                   WHERE a.entity_type = 'team' AND public.search_key(a.alias) LIKE '%' || before
+                     AND public.news_text_key(a.alias) ~ ('(^| )' || before || '$')) THEN
+      RETURN true;
+    END IF;
+  END LOOP;
+  RETURN false;
+END
+$$;
 
 COMMENT ON FUNCTION news_womens_address(text) IS
-  'Whether an article''s address path (never the host) carries a women''s football word (T-1996, D-476).';
+  'Whether an article''s address path (never the host) carries women''s football: a word only it uses anywhere; "women", "frauen", "ladies" in a directory, before a football word, or after a catalogued team''s name (T-1996, D-476).';
 
--- 3. The closed list. Full names only (two words at least, folded); one row
--- per name as publishers write it, with its role and source.
+-- 3. The closed list. Full names only: two words at least as written, so a
+-- double-barrelled surname alone ("Beever-Jones") is refused too; one row per
+-- name as publishers write it, with its role and source.
 CREATE TABLE news_womens_name (
   name text PRIMARY KEY,
   key text GENERATED ALWAYS AS (news_text_key(name)) STORED,
@@ -100,7 +148,7 @@ CREATE TABLE news_womens_name (
   source text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT news_womens_name_role CHECK (role IN ('player', 'coach')),
-  CONSTRAINT news_womens_name_full CHECK (news_text_key(name) ~ '^[^ ]+( [^ ]+)+$'),
+  CONSTRAINT news_womens_name_full CHECK (btrim(name) ~ '^[^[:space:]]+([[:space:]]+[^[:space:]]+)+$'),
   CONSTRAINT news_womens_name_source CHECK (btrim(source) <> ''),
   CONSTRAINT news_womens_name_key UNIQUE (key)
 );
@@ -224,6 +272,13 @@ INSERT INTO news_womens_name (name, role, source) VALUES
 -- 4. Every piece of women's evidence an article carries, for the linker and
 -- for a person reading a removal plan: 'words', 'address <path>',
 -- 'category <the publisher''s category>', 'name <full name>'.
+--
+-- A listed name counts where a headline writes it in full. In a summary only
+-- where the person is the story's subject -- a headline writes her first name
+-- or her surname ("Fowler helps Man City fly ...", "... says Ho") -- and no
+-- headline or summary writes a catalogued person of the same surname by
+-- another full name: a Chelsea story about Reece James whose summary names
+-- his sister Lauren James is the men's.
 CREATE FUNCTION news_womens_evidence(p_article uuid) RETURNS text[]
   LANGUAGE sql STABLE
   AS $$
@@ -233,6 +288,32 @@ CREATE FUNCTION news_womens_evidence(p_article uuid) RETURNS text[]
              ' ' || COALESCE(news_text_key(v.summary), '') || ' ' AS s
         FROM article_version v
        WHERE v.article_id = p_article
+    ),
+    listed AS (
+      SELECT n.name, n.key, split_part(n.key, ' ', 1) AS first_name,
+             regexp_replace(n.key, '^.* ', '') AS surname
+        FROM news_womens_name n
+       WHERE EXISTS (SELECT 1 FROM version v
+                      WHERE position(' ' || n.key || ' ' IN v.h) > 0
+                         OR position(' ' || n.key || ' ' IN v.s) > 0)
+    ),
+    named AS (
+      SELECT l.name FROM listed l
+       WHERE EXISTS (SELECT 1 FROM version v WHERE position(' ' || l.key || ' ' IN v.h) > 0)
+          OR (EXISTS (SELECT 1 FROM version v
+                       WHERE position(' ' || l.first_name || ' ' IN v.h) > 0
+                          OR position(' ' || l.surname || ' ' IN v.h) > 0)
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM person p
+                  CROSS JOIN LATERAL (VALUES (p.full_name), (p.known_as)) AS k(written)
+                  CROSS JOIN version v
+                 WHERE k.written IS NOT NULL
+                   AND search_key(k.written) LIKE '%' || l.surname || '%'
+                   AND news_text_key(k.written) <> l.key
+                   AND news_text_key(k.written) ~ (' ' || l.surname || '$')
+                   AND (position(' ' || news_text_key(k.written) || ' ' IN v.h) > 0
+                        OR position(' ' || news_text_key(k.written) || ' ' IN v.s) > 0)))
     ),
     evidence AS (
       SELECT 1 AS o, 'words' AS e
@@ -249,11 +330,7 @@ CREATE FUNCTION news_womens_evidence(p_article uuid) RETURNS text[]
         ORDER BY c.position, c.category
         LIMIT 1)
       UNION ALL
-      SELECT 4, 'name ' || n.name
-        FROM news_womens_name n
-       WHERE EXISTS (SELECT 1 FROM version v
-                      WHERE position(' ' || n.key || ' ' IN v.h) > 0
-                         OR position(' ' || n.key || ' ' IN v.s) > 0)
+      SELECT 4, 'name ' || named.name FROM named
     )
     SELECT COALESCE(array_agg(e ORDER BY o, e), '{}') FROM evidence
   $$;
@@ -268,39 +345,66 @@ CREATE FUNCTION news_womens_article(p_article uuid) RETURNS boolean
 COMMENT ON FUNCTION news_womens_article(uuid) IS
   'Whether an article is women''s football by any evidence of news_womens_evidence (T-1996, D-476).';
 
--- 5. Youth. An age group: "U21", "U-21", "u21s", "Under-21s", "Sub-17".
---   * 'age-group label': the headline opens with an age group before a
---     separator ("U21 | France 1-2 Italy", "U21 Friendly | Italy 2-2
---     Belgium"; not "U20 USA international an option for Roma").
---   * 'youth competition': an age group right before a competition's word
---     ("U17 World Cup", "UEFA U21 Championship", "AFC U17 Asian Cup",
---     "u18 Premier League Cup", "Premier League under-16 tournament",
---     "U21-EM"), or "Youth League", "Youth Cup", "PL2", "Premier League 2"
---     (not "Premier League 2 points clear"). Not "under-20 scoring record",
---     "1 in u21 squad", "U21 star".
+-- 5. Youth. An age group as a youth side's label is written tight: "U21",
+-- "U-21", "u21s", "Under-21s", "Sub-17" -- never "under 20" with a space,
+-- which is a count ("under 20 seconds", "under 20 league games").
+--   * 'age-group label': the headline opens with a tight age group, at most a
+--     match's kind after it, then a separator: "U21 | France 1-2 Italy", "U21:
+--     ...", "U21 Friendly | Italy 2-2 Belgium". Not "Under 20 seconds: the
+--     fastest goals", not "U20 USA international an option for Roma".
+--   * 'youth competition': a closed list of names. A tight age group right
+--     before "World Cup", "Euro(s)", "European Championship", "Championship",
+--     "EM"/"WM", "Asian Cup", "Africa Cup (of Nations)", "AFCON" or "Premier
+--     League" ("U17 World Cup", "UEFA U21 Championship", "AFC U17 Asian Cup",
+--     "u18 Premier League Cup", "U21-EM"), unless the word before it ranks or
+--     counts ("best", "most", "than", ...) or the word after the name does
+--     ("record", "games", "goals", "stars", ...): "the best under-21 Premier
+--     League stars", "Under-23 Premier League record for Saka" are senior
+--     stories. "Mundial Sub-17". "UEFA Youth League", "Youth League", "FA Youth
+--     Cup", "Youth Cup", "PL2". "Premier League 2" only as the competition's
+--     name: written with spaces, at the headline's end or before a match's
+--     word -- not "Premier League: 2 things we learned", "Premier League 2
+--     points clear".
+--   Not "under-20 scoring record", "1 in u21 squad", "U21 star".
 CREATE FUNCTION news_youth_kind(headline text) RETURNS text
   LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
   AS $$
 DECLARE
-  t text := ' ' || COALESCE(public.news_text_key(headline), '') || ' ';
-  age text := '(u|under|sub) ?(1[3-9]|2[0-3])s?';
-  competition text := '(world cup|worldcup|championship|championships|european championship'
-                      || '|euro|euros|em|wm|asian cup|africa cup|afcon|gold cup|copa|mundial'
-                      || '|premier league|league|cup|tournament|qualifier|qualifiers|qualifying'
-                      || '|qualification|friendly|friendlies|elite round|olympic|olympics)';
+  written text;
+  t text;
+  tight text := '(u-?|under-|sub-?)(1[3-9]|2[0-3])s?';
+  label_kind text := '(friendly|friendlies|international|internationals|qualifier|qualifiers'
+                     || '|highlights|report|preview|reaction)';
+  names text := '(world cup|euros?|european championships?|championships?|em|wm|asian cup'
+                || '|africa cup of nations|africa cup|afcon|premier league)';
+  counting_before text := '(than|most|best|fewest|top|youngest|oldest|highest|lowest|worst|greatest|leading)';
+  counting_after text := '(records?|games|matches|goals|appearances|apps|caps|minutes|seconds|years'
+                         || '|stars?|players|starts|points|assists)';
+  pl2_after text := '(zzend|clash|match|game|fixture|win|victory|defeat|draw|title|final|semi|opener'
+                    || '|action|debut|round|tie|side|squad|leaders|table|season|campaign|play|playoff'
+                    || '|playoffs|winners|champions|cup|report|highlights|preview)';
+  m text[];
 BEGIN
   IF headline IS NULL THEN
     RETURN NULL;
   END IF;
-  IF headline ~* '^[^[:alnum:]]*(u|under|sub)[- ]?(1[3-9]|2[0-3])s?([^[:alnum:]|:–—][^|:–—]{0,20})?[|:–—]' THEN
+  written := public.unaccent('public.unaccent', headline);
+  IF written ~* ('^[^[:alnum:]]*' || tight || '([[:space:]]+' || label_kind || ')?[[:space:]]*[|:–—]') THEN
     RETURN 'age-group label';
   END IF;
-  IF t ~ (' ' || age || ' ' || competition || ' ')
-     OR t ~ (' mundial ' || age || ' ')
+  -- The tight age groups become one word, so the folded text tells them from
+  -- a count ("under 20").
+  t := ' zzstart ' || COALESCE(public.news_text_key(
+         regexp_replace(written, '(^|[^[:alnum:]])' || tight || '(?=[^[:alnum:]]|$)', '\1 zzage ', 'gi')),
+         '') || ' zzend ';
+  FOR m IN SELECT regexp_matches(t, ' (\S+) zzage ' || names || ' (\S+)', 'g') LOOP
+    CONTINUE WHEN m[1] ~ ('^' || counting_before || '$') OR m[array_length(m, 1)] ~ ('^' || counting_after || '$');
+    RETURN 'youth competition';
+  END LOOP;
+  IF t ~ ' mundial zzage '
      OR t ~ ' (youth league|youth cup|pl2) '
-     OR (t ~ ' premier league 2 '
-         AND t !~ (' premier league 2 (points?|pts|clear|ahead|behind|places?|goals?|wins?|games?'
-                   || '|matches|seasons?|years?|weeks?|days?|months?|teams?|clubs?|sides?|players?) ')) THEN
+     OR (written ~* '(^|[^[:alnum:]])premier[[:space:]]+league[[:space:]]+2([^[:alnum:]]|$)'
+         AND t ~ (' premier league 2 ' || pl2_after || ' ')) THEN
     RETURN 'youth competition';
   END IF;
   RETURN NULL;
@@ -308,11 +412,12 @@ END
 $$;
 
 COMMENT ON FUNCTION news_youth_kind(text) IS
-  'Whether a headline is youth football by its own words: an age-group label opening it, or a youth competition (T-1996, D-476).';
+  'Whether a headline is youth football by its own words: a tight age-group label opening it, or a youth competition by name (T-1996, D-476).';
 
 -- Whether a headline names a match one of whose sides carries an age group:
--- a catalogued team (name or alias, club or national) right before an age
--- group, possessive allowed, AND a match's word right after the age group
+-- a catalogued team (name or alias, club or national) right before a tight
+-- age group ("U21", "Under-21s", as news_youth_kind reads it; never "under
+-- 20"), possessive allowed, AND a match's word right after the age group
 -- ("England Under-21s beat France", "Scotland U21s thump Ukraine", "Italy U21
 -- starting XI against France", "England U21 2-1 France") or a match's word
 -- right before the team ("win over Dortmund u19s"). A youth side alone is a
@@ -341,20 +446,19 @@ DECLARE
                       || '|[0-9]{1,2} [0-9]{1,2}) ';
   match_before text[] := ARRAY['v', 'vs', 'versus', 'against', 'over', 'beat', 'beats', 'past',
                                'face', 'faces', 'facing', 'host', 'hosts', 'hosting', 'meet', 'meets'];
+  tight text := '(u-?|under-|sub-?)(1[3-9]|2[0-3])s?';
 BEGIN
-  IF headline IS NULL OR headline !~* '(u|under|sub)[^[:alnum:]]?(1[3-9]|2[0-3])' THEN
+  IF headline IS NULL OR headline !~* ('(^|[^[:alnum:]])' || tight || '([^[:alnum:]]|$)') THEN
     RETURN false;
   END IF;
-  w := public.news_folded_words(headline);
+  -- The tight age groups (news_youth_kind) as one word; "under 20" stays a count.
+  w := public.news_folded_words(
+         regexp_replace(public.unaccent('public.unaccent', headline),
+                        '(^|[^[:alnum:]])' || tight || '(?=[^[:alnum:]]|$)', '\1 zzage ', 'gi'));
   n := cardinality(w);
   FOR i IN 2..n LOOP
-    IF w[i] ~ '^(u|sub)(1[3-9]|2[0-3])s?$' THEN
-      next_word := i + 1;
-    ELSIF w[i] IN ('u', 'under', 'sub') AND COALESCE(w[i + 1], '') ~ '^(1[3-9]|2[0-3])s?$' THEN
-      next_word := i + 2;
-    ELSE
-      CONTINUE;
-    END IF;
+    CONTINUE WHEN w[i] <> 'zzage';
+    next_word := i + 1;
     e := i - 1;
     IF w[e] = 's' THEN
       e := e - 1;
