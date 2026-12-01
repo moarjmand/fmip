@@ -8,7 +8,15 @@ import type {
 } from '@fmip/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
-import type { LiveMatchSeen, Reading, RunRecord, WalArchiveRecord } from './conditions';
+import type {
+  BackupSizeRecord,
+  ForecastGapSeen,
+  LiveMatchSeen,
+  ModerationQueueSeen,
+  Reading,
+  RunRecord,
+  WalArchiveRecord,
+} from './conditions';
 import { type StoredCondition, isAlert } from './transition';
 
 /**
@@ -398,6 +406,93 @@ export class WatchdogStore {
           };
     };
     return { backup: of('backup'), drill: of('restore_drill') };
+  }
+
+  /**
+   * The newest off-provider size a backup recorded (T-1997), or null when
+   * none has: `backup.sh` measures the remote at the end of a successful run.
+   */
+  async backupRemoteSize(): Promise<BackupSizeRecord | null> {
+    const { rows } = await this.pool.query<{ remote_bytes: string; finished_at: Date }>(
+      `SELECT remote_bytes, finished_at FROM backup_run
+        WHERE kind = 'backup' AND remote_bytes IS NOT NULL
+        ORDER BY finished_at DESC, id DESC LIMIT 1`,
+    );
+    const row = rows[0];
+    return row === undefined ? null : { bytes: Number(row.remote_bytes), at: row.finished_at };
+  }
+
+  /**
+   * Covered matches kicking off in `(now, horizon]` with no forecast the model
+   * made, the soonest of them, and those from `horizon` to `windowEnd`
+   * (T-1997); only matches stored before `knownBefore`, which the forecast
+   * tick has had time to reach. "Covered" is what `ForecastService.compute`
+   * puts to the model -- `fixtureForModel` in the forecast store: a division,
+   * or a match between clubs of different leagues (not national teams), with
+   * both sides known -- written out here because the watchdog reads the
+   * tables, not another module's internals. A published version counts unless
+   * our side wrote it for the model (`model_unreachable`,
+   * `contract_violation`) or it was never asked (`competition_not_mapped`).
+   */
+  async forecastGap(
+    now: Date,
+    horizon: Date,
+    windowEnd: Date,
+    knownBefore: Date,
+  ): Promise<ForecastGapSeen> {
+    const { rows } = await this.pool.query<{
+      gap: number;
+      first_kickoff: Date | null;
+      later: number;
+    }>(
+      `SELECT count(*) FILTER (WHERE f.kickoff_at <= $2)::int AS gap,
+              min(f.kickoff_at) FILTER (WHERE f.kickoff_at <= $2) AS first_kickoff,
+              count(*) FILTER (WHERE f.kickoff_at > $2)::int AS later
+         FROM fixture f
+         JOIN season se ON se.id = f.season_id
+         JOIN competition c ON c.id = se.competition_id
+        WHERE f.status = 'scheduled'
+          AND f.kickoff_at > $1
+          AND f.kickoff_at <= greatest($2::timestamptz, $3::timestamptz)
+          AND f.created_at <= $4
+          AND (c.football_data_division IS NOT NULL
+               OR ((c.kind <> 'league' OR c.scope <> 'domestic') AND c.scope <> 'international'))
+          AND EXISTS (SELECT 1 FROM fixture_participant p
+                       WHERE p.fixture_id = f.id AND p.side = 'home')
+          AND EXISTS (SELECT 1 FROM fixture_participant p
+                       WHERE p.fixture_id = f.id AND p.side = 'away')
+          AND NOT EXISTS (
+            SELECT 1 FROM forecast fc
+             WHERE fc.fixture_id = f.id AND fc.role = 'published'
+               AND fc.unavailable_reason IS DISTINCT FROM 'model_unreachable'
+               AND fc.unavailable_reason IS DISTINCT FROM 'contract_violation'
+               AND fc.unavailable_reason IS DISTINCT FROM 'competition_not_mapped')`,
+      [now, horizon, windowEnd, knownBefore],
+    );
+    const row = rows[0];
+    return {
+      gap: row?.gap ?? 0,
+      firstKickoff: row?.first_kickoff ?? null,
+      later: row?.later ?? 0,
+    };
+  }
+
+  /**
+   * The open member reports (T-1997): how many, how many were filed before
+   * `waitingSince`, and the oldest. Open is `decision_id IS NULL`, the queue's
+   * own rule (T-210), and `report_open_idx` serves it.
+   */
+  async moderationQueue(waitingSince: Date): Promise<ModerationQueueSeen> {
+    const { rows } = await this.pool.query<{ open: number; waiting: number; oldest: Date | null }>(
+      `SELECT count(*)::int AS open,
+              count(*) FILTER (WHERE created_at <= $1)::int AS waiting,
+              min(created_at) AS oldest
+         FROM report
+        WHERE decision_id IS NULL`,
+      [waitingSince],
+    );
+    const row = rows[0];
+    return { open: row?.open ?? 0, waiting: row?.waiting ?? 0, oldestAt: row?.oldest ?? null };
   }
 
   /**

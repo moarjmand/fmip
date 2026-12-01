@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type {
@@ -226,6 +227,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
     expect(observed.dataQuality).not.toHaveProperty('unreadable');
     expect(observed.backups).not.toHaveProperty('unreadable');
     expect(observed.queues.map((q) => q.queue)).toEqual(WATCHED_QUEUES);
+    // T-1997: the paid provider is not the test profile's source; the three new reads are SQL.
+    expect(observed.apiFootball).toEqual({ configured: false });
+    expect(observed.forecastGap).not.toHaveProperty('unreadable');
+    expect(observed.moderation).not.toHaveProperty('unreadable');
+    if ('unreadable' in observed.backups) throw new Error(observed.backups.unreadable);
+    expect(observed.backups.size).not.toBeUndefined();
   });
 
   it('the delivery probe counts sign-up, verification and reset mail beside notifications (T-1967)', async () => {
@@ -577,5 +584,188 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
       'raised',
     ]);
     await clearWatchdog(pool);
+  });
+
+  it('reads the remote size the backup recorded, the newest one, never a drill’s (T-1997)', async () => {
+    const base = Date.now() + 3 * 3600_000;
+    const ahead = (hours: number): Date => new Date(base + hours * 3600_000);
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO backup_run (kind, started_at, finished_at, ok, subject, detail, remote_bytes) VALUES
+         ('backup', $1, $1, true, 'fmip-c.dump', 'remote 7000000000 bytes', 7000000000),
+         ('backup', $2, $2, true, 'fmip-d.dump', 'remote 8600000000 bytes', 8600000000),
+         ('backup', $3, $3, false, 'fmip-e.dump', 'backup.sh stopped with status 1 during: media copy', NULL),
+         ('restore_drill', $3, $3, true, 'fmip-d.dump', 'offsite', NULL)
+       RETURNING id`,
+      [ahead(1), ahead(2), ahead(3)],
+    );
+    try {
+      expect(await app.get(WatchdogStore).backupRemoteSize()).toEqual({
+        bytes: 8_600_000_000,
+        at: ahead(2),
+      });
+      await expect(
+        pool.query(
+          `INSERT INTO backup_run (kind, started_at, finished_at, ok, remote_bytes)
+           VALUES ('restore_drill', now(), now(), true, 1)`,
+        ),
+      ).rejects.toThrow(/backup_run_remote_bytes_check/);
+    } finally {
+      await pool.query('DELETE FROM backup_run WHERE id = ANY($1::bigint[])', [
+        rows.map((r) => r.id),
+      ]);
+    }
+  });
+
+  it('counts covered matches ahead without a forecast the model made, as the model is asked (T-1997)', async () => {
+    // A year ahead, so no other suite's fixture falls in its window.
+    const base = Date.now() + 400 * 24 * 3600_000;
+    const at = (hours: number): Date => new Date(base + hours * 3600_000);
+    const id = () => randomUUID();
+    const [league, cup, national, plain] = [id(), id(), id(), id()];
+    const seasons = [id(), id(), id(), id()];
+    const [home, away] = [id(), id()];
+    const model = `watchdog-t${RUN}@0.0.1`.replace(/[^a-z0-9@.-]/g, '');
+    const fixtures: string[] = [];
+    async function match(
+      competition: number,
+      hours: number,
+      options: { status?: string; createdAt?: Date; sides?: 1 | 2; reason?: string | null } = {},
+    ): Promise<string> {
+      const fixture = id();
+      fixtures.push(fixture);
+      await pool.query(
+        `INSERT INTO fixture (id, season_id, kickoff_at, status, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [
+          fixture,
+          seasons[competition],
+          at(hours),
+          options.status ?? 'scheduled',
+          options.createdAt ?? new Date(),
+        ],
+      );
+      await pool.query(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, 'home')`,
+        [fixture, home],
+      );
+      if (options.sides !== 1) {
+        await pool.query(
+          `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, 'away')`,
+          [fixture, away],
+        );
+      }
+      if (options.reason !== undefined && options.reason !== null) {
+        await pool.query(
+          `WITH m AS (SELECT id FROM model_version WHERE model_id = $3),
+                s AS (INSERT INTO input_snapshot (fixture_id, model_version_id, kind, request)
+                      SELECT $1, m.id, 'early', '{}'::jsonb FROM m RETURNING id, model_version_id)
+           INSERT INTO forecast (fixture_id, input_snapshot_id, model_version_id, version_number,
+                                 computed_at, status, unavailable_reason, role)
+           SELECT $1, s.id, s.model_version_id, 1, now(), 'unavailable', $2, 'published' FROM s`,
+          [fixture, options.reason, model],
+        );
+      }
+      return fixture;
+    }
+    try {
+      await pool.query(
+        `INSERT INTO competition (id, country_id, name, kind, scope, gender, football_data_division) VALUES
+           ($1, $5, 'Gap Test League', 'league', 'domestic', 'men', 'Z9'),
+           ($2, NULL, 'Gap Test Cup', 'cup', 'continental', 'men', NULL),
+           ($3, NULL, 'Gap Test Nations', 'cup', 'international', 'men', NULL),
+           ($4, $5, 'Gap Test Unmapped', 'league', 'domestic', 'men', NULL)`,
+        [league, cup, national, plain, ENGLAND],
+      );
+      for (const [i, competition] of [league, cup, national, plain].entries()) {
+        await pool.query(
+          `INSERT INTO season (id, competition_id, label, start_date, end_date)
+           VALUES ($1, $2, '2027/28', '2027-07-01', '2028-06-30')`,
+          [seasons[i], competition],
+        );
+      }
+      await pool.query(
+        `INSERT INTO team (id, name, kind, gender) VALUES ($1, 'Gap Home', 'club', 'men'), ($2, 'Gap Away', 'club', 'men')`,
+        [home, away],
+      );
+      await pool.query(`INSERT INTO model_version (model_id) VALUES ($1) ON CONFLICT DO NOTHING`, [
+        model,
+      ]);
+
+      await match(0, 2); // no forecast at all: a gap
+      await match(0, 3, { reason: 'no_history' }); // the model's own answer: not a gap
+      await match(0, 4, { reason: 'model_unreachable' }); // ours, never asked again: a gap
+      await match(1, 5); // a cup between leagues is put to the model: a gap
+      await match(2, 6); // national teams: not covered
+      await match(3, 7); // no division: not covered
+      await match(0, 8, { status: 'postponed' });
+      await match(0, 9, { sides: 1 }); // a side not known yet: the model cannot be asked
+      await match(0, 10, { createdAt: at(-0.1) }); // stored six minutes ago: the tick has not had its turn
+      await match(0, 60); // beyond 48 hours, inside the early window
+      await match(0, 24 * 8); // beyond the early window
+
+      const gap = await app
+        .get(WatchdogStore)
+        .forecastGap(at(0), at(48), at(7 * 24 - 0.5), at(-0.5));
+      expect(gap).toEqual({ gap: 3, firstKickoff: at(2), later: 1 });
+
+      seen = { ...quiet(at(0)), model: { configured: true, ok: true }, forecastGap: gap };
+      await clearWatchdog(pool);
+      await watchdog.tick(at(0));
+      const report = await watchdog.report(at(0));
+      expect(report.conditions.find((c) => c.key === 'forecast_gap')).toMatchObject({
+        level: 'failing',
+        observed: 3,
+        threshold: { unit: 'count', degraded: 1, failing: 3 },
+      });
+    } finally {
+      await withTriggersOff(pool, async (client) => {
+        await client.query(`DELETE FROM forecast WHERE fixture_id = ANY($1::uuid[])`, [fixtures]);
+        await client.query(`DELETE FROM input_snapshot WHERE fixture_id = ANY($1::uuid[])`, [
+          fixtures,
+        ]);
+        await client.query(`DELETE FROM model_version WHERE model_id = $1`, [model]);
+      });
+      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+      await pool.query(`DELETE FROM season WHERE id = ANY($1::uuid[])`, [seasons]);
+      await pool.query(`DELETE FROM competition WHERE id = ANY($1::uuid[])`, [
+        [league, cup, national, plain],
+      ]);
+      await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[home, away]]);
+      await clearWatchdog(pool);
+    }
+  }, 30_000);
+
+  it('a member report waiting past twelve hours is raised and reaches the administrator (T-1997)', async () => {
+    // Filed in 2001: older than any report another suite files while this runs.
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO report (reporter_id, subject_type, subject_id, reason, created_at) VALUES
+         ($1::uuid, 'member', $2::text, 'spam', '2001-01-01T00:00:00Z'),
+         ($2::uuid, 'member', $1::text, 'abuse', '2001-01-02T00:00:00Z')
+       RETURNING id`,
+      [memberId, adminId],
+    );
+    try {
+      const queue = await app.get(WatchdogStore).moderationQueue(new Date('2001-01-01T12:00:00Z'));
+      expect(queue.waiting).toBe(1);
+      expect(queue.open).toBeGreaterThanOrEqual(2);
+      expect(queue.oldestAt?.toISOString()).toBe('2001-01-01T00:00:00.000Z');
+
+      const now = new Date();
+      seen = { ...quiet(now), moderation: queue };
+      await clearWatchdog(pool);
+      const tick = await watchdog.tick(now);
+      const raised = tick?.events.find((e) => e.condition === 'moderation_waiting');
+      expect(raised).toMatchObject({ kind: 'raised', to: 'failing', alert: true });
+      await app.get(AdminAlertsService).deliver();
+      const { rows: alerts } = await pool.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM notification
+          WHERE user_id = $1 AND kind = 'system_alert' AND subject_id = $2`,
+        [adminId, String(raised?.id)],
+      );
+      expect(alerts[0]?.n).toBe('1');
+    } finally {
+      await pool.query('DELETE FROM report WHERE id = ANY($1::uuid[])', [rows.map((r) => r.id)]);
+      await clearWatchdog(pool);
+    }
   });
 });

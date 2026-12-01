@@ -25,7 +25,8 @@
 #                            recovery (pitr.sh base --if-due; T-845, D-157)
 #
 # Every run, pass or fail, ends with a row in the `backup_run` table (T-805),
-# which the API's watchdog reads for its `backup` condition. BACKUP_RECORD=off
+# which the API's watchdog reads for its `backup` condition, and a successful
+# one with the remote's whole size for `backup_size` (T-1997). BACKUP_RECORD=off
 # skips that (a rehearsal against a database without the table).
 
 set -euo pipefail
@@ -263,6 +264,24 @@ if [ "${PG_ARCHIVE_MODE:-off}" = 'on' ]; then
   rm -f "$BASE_LOG"
 fi
 
+# --- the remote's whole size, for the watchdog's `backup_size` (T-1997) -------
+# Measured last, after the media and the base backup, so it is what the remote
+# holds until tomorrow's run: the API reads it from backup_run.remote_bytes
+# against the remote's 10 GB cap. A listing, like prune_to_budget's; failing to
+# measure is not the backup failing, it only leaves the size unrecorded.
+REMOTE_BYTES=''
+if [ -n "${BACKUP_RCLONE_REMOTE:-}" ]; then
+  STEP='remote size'
+  if REMOTE_BYTES="$(rclone size --json "$BACKUP_RCLONE_REMOTE/" | sed -E 's/.*"bytes":([0-9]+).*/\1/')" &&
+     [[ "$REMOTE_BYTES" =~ ^[0-9]+$ ]]; then
+    echo "==> the remote holds $REMOTE_BYTES bytes"
+    COPIES="$COPIES; remote $REMOTE_BYTES bytes"
+  else
+    echo "WARNING: the remote's size could not be read; the watchdog keeps the last one it has" >&2
+    REMOTE_BYTES=''
+  fi
+fi
+
 STEP='local prune'
 echo "==> prune local copies older than $BACKUP_KEEP_LOCAL_DAYS days"
 find "$BACKUP_DIR" -maxdepth 1 -name 'fmip-*.dump' -mtime "+$BACKUP_KEEP_LOCAL_DAYS" -print -delete
@@ -270,6 +289,6 @@ find "$BACKUP_DIR" -maxdepth 1 -name 'fmip-*.manifest' -mtime "+$BACKUP_KEEP_LOC
 
 STEP='record'
 echo "==> record"
-record_run backup true "$NAME.dump" "$TABLES tables, $ROWS rows; $COPIES" "$STARTED"
+record_run backup true "$NAME.dump" "$TABLES tables, $ROWS rows; $COPIES" "$STARTED" "$REMOTE_BYTES"
 
 echo "OK $NAME"

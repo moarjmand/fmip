@@ -24,6 +24,7 @@
 import {
   REPLAY_QUERY,
   TimedTransport,
+  apiFootballQuotaSignal,
   createApiFootballAdapter,
   createFootballDataOrgAdapter,
   createHighlightlyAdapter,
@@ -42,6 +43,7 @@ import {
   tierCeiling,
   type TierShares,
 } from './budget-tier';
+import { ProviderQuotaTransport, type ProviderQuotaReading } from './provider-quota';
 import { CountingTransport, noteBudgetRefusal } from './request-meter';
 
 /** Re-exported so the jobs ask the replay source for exactly what was recorded. */
@@ -98,6 +100,12 @@ export interface IngestionSources {
    * Absent when no budget of our own is held.
    */
   seedBudget?: (spentToday: number) => void;
+  /**
+   * What the paid provider's own answers said about its day (T-1997): since
+   * when it has refused, and the allowance it reports. Present only for the
+   * `api_football` profile.
+   */
+  providerQuota?: () => ProviderQuotaReading;
 }
 
 /** The provider whose recordings the replay profile uses: the only rich set. */
@@ -249,7 +257,9 @@ export function resolveSources(
       return off('INGESTION_SOURCE=api_football, but API_FOOTBALL_KEY is not set');
     }
     const ceiling = (env.API_FOOTBALL_DAILY_BUDGET ?? '').trim();
-    let transport = make();
+    // Inside the budget, so only what reached the provider is read (T-1997).
+    const quota = new ProviderQuotaTransport(make(), apiFootballQuotaSignal);
+    let transport: Transport = quota;
     let perDay: number | undefined;
     let budget: BudgetedTransport | undefined;
     if (ceiling !== '') {
@@ -270,6 +280,7 @@ export function resolveSources(
       kind: 'api_football',
       reason: null,
       forJob: () => source,
+      providerQuota: () => quota.reading(),
       ...(perDay === undefined || budget === undefined
         ? {}
         : { dailyBudget: perDay, seedBudget: (spent: number) => budget.seed(spent) }),

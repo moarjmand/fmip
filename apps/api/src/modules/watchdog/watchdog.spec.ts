@@ -1,8 +1,17 @@
 import type { CandidateShadowHealth } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  API_FOOTBALL_REFUSED_THRESHOLD,
+  BACKUP_REMOTE_CAP_BYTES,
+  BACKUP_SIZE_THRESHOLD,
   BACKUP_THRESHOLD,
   CANDIDATE_SHADOW_THRESHOLD,
+  FORECAST_GAP_THRESHOLD,
+  MODERATION_WAITING_THRESHOLD,
+  apiFootballRefused,
+  backupSize,
+  forecastGap,
+  moderationWaiting,
   DATA_QUALITY_STALE_SECONDS,
   DATA_QUALITY_THRESHOLD,
   DELIVERY_RECENT_KEPT,
@@ -382,6 +391,236 @@ function observationsForBudget(): Observations {
     backups: { backup: NONE, drill: NONE },
   };
 }
+
+describe('api_football_refused (T-1997)', () => {
+  // 2026-11-21, finding ops-2026-11-22-02: every request refused from 10:30 UTC.
+  const NOW_R = new Date('2026-11-21T20:00:00Z');
+  const since = (minutes: number) => new Date(NOW_R.getTime() - minutes * 60_000);
+  const serving = { configured: true as const, heard: true, refusedSince: null, budget: 70000 };
+
+  it('is degraded from the first refusal and failing after fifteen minutes, the live job’s own', () => {
+    expect(API_FOOTBALL_REFUSED_THRESHOLD).toEqual({ unit: 'seconds', degraded: 1, failing: 900 });
+    expect(apiFootballRefused(serving, NOW_R)).toMatchObject({
+      key: 'api_football_refused',
+      level: 'ok',
+      observed: 0,
+    });
+    expect(apiFootballRefused({ ...serving, refusedSince: NOW_R }, NOW_R)).toMatchObject({
+      level: 'degraded',
+      observed: 1,
+    });
+    expect(apiFootballRefused({ ...serving, refusedSince: since(14) }, NOW_R).level).toBe(
+      'degraded',
+    );
+    const day = apiFootballRefused({ ...serving, refusedSince: since(570) }, NOW_R);
+    expect(day).toMatchObject({ level: 'failing', observed: 570 * 60 });
+    expect(day.note).toContain('since 2026-11-21T10:30:00.000Z');
+  });
+
+  it('says how the allowance the provider reports compares with our ceiling', () => {
+    const above = apiFootballRefused(
+      {
+        ...serving,
+        dailyLimit: 10_400,
+        remainingToday: 0,
+        reportedAt: new Date('2026-11-21T10:29:00Z'),
+      },
+      NOW_R,
+    );
+    expect(above.note).toContain('daily allowance of 10400, 0 left at 2026-11-21T10:29:00.000Z');
+    expect(above.note).toContain(
+      "our ceiling API_FOOTBALL_DAILY_BUDGET is 70000, ABOVE the provider's allowance: the provider refuses first, by 59600 requests",
+    );
+    // The comparison is said, not scored: the level stays the refusal's.
+    expect(above.level).toBe('ok');
+    expect(apiFootballRefused({ ...serving, dailyLimit: 75_000 }, NOW_R).note).toContain(
+      'our ceiling API_FOOTBALL_DAILY_BUDGET is 70000, within it',
+    );
+    expect(
+      apiFootballRefused({ ...serving, budget: null, dailyLimit: 75_000 }, NOW_R).note,
+    ).toContain(
+      'no ceiling of our own is set (API_FOOTBALL_DAILY_BUDGET), so its allowance is the only limit',
+    );
+    expect(apiFootballRefused(serving, NOW_R).note).toContain(
+      'API-Football has not reported its daily allowance since the api started',
+    );
+  });
+
+  it('is ok where API-Football is not the source, and unknown when the reading failed', () => {
+    expect(apiFootballRefused({ configured: false }, NOW_R)).toMatchObject({
+      level: 'ok',
+      observed: null,
+      note: expect.stringContaining('INGESTION_SOURCE') as string,
+    });
+    const reading = readingsOf(
+      { ...observationsForBudget(), apiFootball: { unreadable: 'boom' } },
+      new Map(),
+      NOW_R,
+      [],
+    ).find((r) => r.key === 'api_football_refused');
+    expect(reading).toMatchObject({ level: 'unknown', note: 'boom', observed: null });
+  });
+
+  it('keeps the last reading through a restart, and dates a renewed refusal from the stored one', () => {
+    const stored: StoredCondition = {
+      key: 'api_football_refused',
+      level: 'failing',
+      since: since(60),
+      observed: 75 * 60,
+      incidentId: 9,
+    };
+    const held = readingsOf(
+      { ...observationsForBudget(), apiFootball: { ...serving, heard: false } },
+      new Map([['api_football_refused', stored]]),
+      NOW_R,
+      [],
+    ).find((r) => r.key === 'api_football_refused');
+    expect(held).toMatchObject({ level: 'failing', observed: 75 * 60 });
+    expect(step(stored, held!, NOW_R).event).toBeNull();
+    // failing since 60 minutes ago implies a refusal from 75 minutes ago
+    expect(apiFootballRefused({ ...serving, refusedSince: since(1) }, NOW_R, stored).observed).toBe(
+      75 * 60,
+    );
+  });
+});
+
+describe('forecast_gap (T-1997)', () => {
+  const healthy = { configured: true as const, ok: true as const };
+
+  it('counts covered matches in the next 48 hours without a forecast: one degraded, three failing', () => {
+    expect(FORECAST_GAP_THRESHOLD).toEqual({ unit: 'count', degraded: 1, failing: 3 });
+    expect(forecastGap({ gap: 0, firstKickoff: null, later: 0 }, healthy)).toMatchObject({
+      key: 'forecast_gap',
+      level: 'ok',
+      observed: 0,
+    });
+    const one = forecastGap(
+      { gap: 1, firstKickoff: new Date('2026-12-01T19:45:00Z'), later: 4 },
+      healthy,
+    );
+    expect(one).toMatchObject({ level: 'degraded', observed: 1 });
+    expect(one.note).toContain('the first at 2026-12-01T19:45:00.000Z');
+    expect(one.note).toContain('4 more from 48 hours to 7 days ahead');
+    expect(forecastGap({ gap: 3, firstKickoff: NOW, later: 0 }, healthy).level).toBe('failing');
+  });
+
+  it('is unknown, not a second alert, while the model service is down or absent', () => {
+    expect(
+      forecastGap(
+        { gap: 12, firstKickoff: NOW, later: 0 },
+        { configured: true, ok: false, reason: 'timeout' },
+      ),
+    ).toMatchObject({
+      level: 'unknown',
+      observed: null,
+      note: expect.stringContaining('model_service') as string,
+    });
+    expect(forecastGap({ gap: 12, firstKickoff: NOW, later: 0 }, { configured: false }).level).toBe(
+      'unknown',
+    );
+  });
+
+  it('reads through readingsOf beside the model service, and unknown when unread', () => {
+    const base = { ...observationsForBudget(), model: healthy };
+    const read = (over: Partial<Observations>) =>
+      readingsOf({ ...base, ...over }, new Map(), NOW, []).find((r) => r.key === 'forecast_gap');
+    expect(read({ forecastGap: { gap: 2, firstKickoff: NOW, later: 0 } })).toMatchObject({
+      level: 'degraded',
+      observed: 2,
+    });
+    expect(read({})).toMatchObject({ level: 'unknown', note: 'the forecast gap was not read' });
+    expect(
+      read({ forecastGap: { unreadable: 'relation "forecast" does not exist' } }),
+    ).toMatchObject({ level: 'unknown', note: 'relation "forecast" does not exist' });
+  });
+});
+
+describe('moderation_waiting (T-1997)', () => {
+  it('ages the oldest open report: degraded at 12 hours, failing at 48', () => {
+    expect(MODERATION_WAITING_THRESHOLD).toEqual({
+      unit: 'seconds',
+      degraded: 12 * 3600,
+      failing: 48 * 3600,
+    });
+    expect(moderationWaiting({ open: 0, waiting: 0, oldestAt: null }, NOW)).toMatchObject({
+      key: 'moderation_waiting',
+      level: 'ok',
+      observed: 0,
+      note: 'no member report is waiting',
+    });
+    expect(moderationWaiting({ open: 2, waiting: 0, oldestAt: ago(3600) }, NOW)).toMatchObject({
+      level: 'ok',
+      observed: 3600,
+    });
+    const half = moderationWaiting({ open: 3, waiting: 1, oldestAt: ago(12 * 3600) }, NOW);
+    expect(half).toMatchObject({ level: 'degraded', observed: 12 * 3600 });
+    expect(half.note).toBe(
+      '3 open member reports, 1 waiting more than 12 hours; the oldest was filed 2026-09-28T00:00:00.000Z (/admin/moderation)',
+    );
+    expect(moderationWaiting({ open: 1, waiting: 1, oldestAt: ago(48 * 3600) }, NOW).level).toBe(
+      'failing',
+    );
+  });
+
+  it('a raised wait is an alert, so it reaches an administrator like every other condition', () => {
+    const reading = moderationWaiting({ open: 1, waiting: 1, oldestAt: ago(13 * 3600) }, NOW);
+    const first = step(null, reading, NOW);
+    expect(first.event).toMatchObject({ kind: 'raised' });
+    expect(isAlert(first.event!.kind)).toBe(true);
+  });
+
+  it('is unknown with the reason when the queue cannot be read', () => {
+    const reading = readingsOf(
+      { ...observationsForBudget(), moderation: { unreadable: 'permission denied' } },
+      new Map(),
+      NOW,
+      [],
+    ).find((r) => r.key === 'moderation_waiting');
+    expect(reading).toMatchObject({ level: 'unknown', observed: null, note: 'permission denied' });
+  });
+});
+
+describe('backup_size (T-1997)', () => {
+  const size = (gb: number, hoursAgo = 6) => ({ bytes: gb * 1e9, at: ago(hoursAgo * 3600) });
+
+  it('measures the remote against its 10 GB cap: degraded at 80 %, failing at 90 %', () => {
+    expect(BACKUP_REMOTE_CAP_BYTES).toBe(10_000_000_000);
+    expect(BACKUP_SIZE_THRESHOLD).toEqual({ unit: 'percent', degraded: 80, failing: 90 });
+    const today = backupSize(size(7.52), NOW);
+    expect(today).toMatchObject({ key: 'backup_size', level: 'ok', observed: 75.2 });
+    expect(today.note).toBe(
+      "7.52 GB of the off-provider remote's 10 GB cap, measured by the backup of 2026-09-28T06:00:00.000Z",
+    );
+    expect(backupSize(size(8), NOW).level).toBe('degraded');
+    expect(backupSize(size(9.2), NOW)).toMatchObject({ level: 'failing', observed: 92 });
+  });
+
+  it('is unknown with nothing recorded, an unreadable record, or a size older than a late backup', () => {
+    expect(backupSize(null, NOW)).toMatchObject({
+      level: 'unknown',
+      note: expect.stringContaining('no backup has recorded the off-provider size') as string,
+    });
+    expect(backupSize(undefined, NOW).level).toBe('unknown');
+    const stale = backupSize(size(9.5, BACKUP_THRESHOLD.failing / 3600 + 1), NOW);
+    expect(stale).toMatchObject({ level: 'unknown', observed: null });
+    expect(stale.note).toContain('9.50 GB, was measured 51 hours ago');
+  });
+
+  it('reads the size the backup record carries, and the backup view’s reason when unreadable', () => {
+    const readings = (backups: Observations['backups']) =>
+      readingsOf({ ...observationsForBudget(), backups }, new Map(), NOW, []).find(
+        (r) => r.key === 'backup_size',
+      );
+    expect(readings({ backup: NONE, drill: NONE, size: size(8.5) })).toMatchObject({
+      level: 'degraded',
+      observed: 85,
+    });
+    expect(readings({ unreadable: 'connection refused' })).toMatchObject({
+      level: 'unknown',
+      note: 'connection refused',
+    });
+  });
+});
 
 describe('jobs:<queue>', () => {
   it('counts failed jobs in the last hour: one degraded, three failing', () => {
@@ -1084,15 +1323,19 @@ describe('readingsOf', () => {
       'ingest:live',
       'live_feed',
       'request_budget',
+      'api_football_refused',
       'highlightly_budget',
       'highlightly_refused',
       'jobs:ingestion',
       'model_service',
       'elo_source',
+      'forecast_gap',
       'delivery:email',
       'delivery:push',
       'data_quality',
+      'moderation_waiting',
       'backup',
+      'backup_size',
       'restore_drill',
       'cloudflare_ranges',
     ]);

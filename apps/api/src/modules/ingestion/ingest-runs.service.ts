@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { IngestRun, IngestRunStatus, IngestionHealth } from '@fmip/contracts';
 import { PostgresRunStore } from './internal/run-store';
+import type { ProviderQuotaReading } from './internal/provider-quota';
 import { withRequestTally, type RequestTally } from './internal/request-meter';
 import { tierOfRun, withBudgetTier } from './internal/budget-tier';
 import {
@@ -29,6 +30,13 @@ export interface JobCompletion {
   /** When the newest run of any outcome started; `null` when none has. */
   lastStartedAt: Date | null;
 }
+
+/**
+ * The paid provider's own word on its day (T-1997), with our own ceiling
+ * beside it for the comparison: what the watchdog's `api_football_refused`
+ * reads.
+ */
+export type ProviderQuota = ProviderQuotaReading & { budget: number | null };
 
 /** How far back "recent failures" looks. */
 export const FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -351,6 +359,17 @@ export class IngestRunsService implements OnModuleInit, BeforeApplicationShutdow
         lastStartedAt: row?.started ?? null,
       };
     });
+  }
+
+  /**
+   * Since when API-Football has refused every request for the day, and the
+   * allowance it reports, as this process heard it (T-1997); `budget` is
+   * `API_FOOTBALL_DAILY_BUDGET`. Null when it is not this deployment's source.
+   */
+  providerQuota(): ProviderQuota | null {
+    const read = this.sources.providerQuota;
+    if (read === undefined) return null;
+    return { ...read(), budget: this.sources.dailyBudget ?? null };
   }
 
   /** The provider requests recorded by runs since 00:00 UTC of `now`'s day (T-501). */
