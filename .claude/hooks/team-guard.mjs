@@ -192,7 +192,11 @@
 //     guard cannot read, run a command; python -m json.tool, zipfile, tarfile, venv, sqlite3, gzip,
 //     compileall, py_compile, pydoc -w, zipapp, pickletools, lib2to3 and ensurepip are judged by
 //     what they write; shx is a wrapper and trash-cli a removal; node's (deno's, bun's) `--env-file`
-//     is refused outside the scratchpad and the temp folder.
+//     is refused but for the checkout's own .env files, the scratchpad and the temp folder. Review
+//     of #1011: every value set twice is judged; ext:: is refused; COM, a type built from strings,
+//     Add-Type, .NET's registry and a WMI method call are refused outside readers; `start` is
+//     Start-Process; Tee-Object, iwr -OutFile, Export-Csv, Expand-Archive and certutil are judged by
+//     what they write; `pkg@version` is pkg; Python code is read NFKC-normalised.
 //   - The maintainer's own files, by name and in every spelling (~, $HOME, %USERPROFILE%,
 //     C:\Users\..., where they really land): everything under ~/.claude/ (CLAUDE.md,
 //     settings*.json, projects/<key>/memory/, commands, transcripts), ~/.claude.json, any
@@ -2270,7 +2274,7 @@ const COMMAND_ENV = /^(BROWSER|PAGER|GIT_PAGER|MANPAGER|EDITOR|VISUAL|GIT_EDITOR
  * from elsewhere (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_CONFIG`, `GIT_EXEC_PATH`) refused
  * but for the null device. A prompt the shell expands (`PS4`, `PS0`, `PS1`) may not run a command.
  */
-const GIT_ENV = /^(GIT_CONFIG_KEY_\d+|GIT_CONFIG_PARAMETERS|GIT_CONFIG_GLOBAL|GIT_CONFIG_SYSTEM|GIT_CONFIG|GIT_EXEC_PATH|PS0|PS1|PS4)$/i;
+const GIT_ENV = /^(GIT_CONFIG_KEY_\d+|GIT_CONFIG_PARAMETERS|GIT_CONFIG_GLOBAL|GIT_CONFIG_SYSTEM|GIT_CONFIG|GIT_EXEC_PATH|GIT_ALLOW_PROTOCOL|GIT_TRACE\w*|PS0|PS1|PS4)$/i;
 const WATCHED_ENV = (n) => CODE_ENV.test(n) || COMMAND_ENV.test(n) || GIT_ENV.test(n);
 const ENV_TEXT = /(?:NODE_OPTIONS|PERL5OPT|PERL5DB|LUA_INIT|BROWSER|PAGER|EDITOR|VISUAL|GIT_|ASKPASS|PROMPT_COMMAND|PS[014]|LESSOPEN|LESSCLOSE|env:|setenvironmentvariable|\$|`)/i;
 function codeEnvValue(name, value, ctx, words = []) {
@@ -2286,9 +2290,21 @@ function codeEnvValue(name, value, ctx, words = []) {
     if (key) {
       if (!gitKeyRuns(v)) return;
       const re = new RegExp(`^(?:\\$?env:)?GIT_CONFIG_VALUE_${key[1]}\\s*=([\\s\\S]*)$`, 'i');
-      const set = words.map((x) => re.exec(x)).find(Boolean);
-      if (!set) bad(`git's ${v} (GIT_CONFIG_KEY_${key[1]}) with its value set where the guard does not read it; set both on the command (T-2006)`);
-      return checkGitConfig(v, set[1], ctx, `GIT_CONFIG_KEY_${key[1]}`);
+      // Every value set for it is judged: the shell exports the last one (review of #1011, blocker 1).
+      const sets = words.map((x) => re.exec(x)).filter(Boolean);
+      if (sets.length === 0) bad(`git's ${v} (GIT_CONFIG_KEY_${key[1]}) with its value set where the guard does not read it; set both on the command (T-2006)`);
+      for (const set of sets) checkGitConfig(v, set[1], ctx, `GIT_CONFIG_KEY_${key[1]}`);
+      return undefined;
+    }
+    // `GIT_ALLOW_PROTOCOL=ext`: git's ext:: transport runs a command line (review of #1011, blocker 2).
+    if (n === 'GIT_ALLOW_PROTOCOL') {
+      if (/(^|:)\s*ext\s*(:|$)|[$`]/i.test(v)) bad(`a list of protocols that allows ext::, whose URL is a command line (${v.slice(0, 80)}) (T-2006)`);
+      return;
+    }
+    // `GIT_TRACE=<file>`, GIT_TRACE_PACKET, GIT_TRACE2_EVENT...: a path is a file git writes, as `> p` (review N3).
+    if (/^GIT_TRACE/.test(n)) {
+      if (/^(?:[a-zA-Z]:)?[\\/~.]|[$`]/.test(v.trim())) checkShellTarget(v.trim(), ctx);
+      return;
     }
     if (n === 'GIT_CONFIG_PARAMETERS') {
       const pairs = gitConfigParameters(value);
@@ -2330,6 +2346,13 @@ function checkCodeEnv(words, ctx) {
   const unread = (what) => deny(`sets an environment variable in a way the guard cannot read (${String(what).slice(0, 80)}): NODE_OPTIONS, PERL5OPT, LUA_INIT, BROWSER and the pagers and editors run code; set it as NAME=value with the name written out (T-1993)`);
   // (Set-Item's path may be built where its words do not show it: `-Path ('Env:' + ...)`, T-2006.)
   if (ctx.ps && ENV_ITEMS.test(program)) checkEnvItems(program, words, ctx, unread);
+  // `Set-Variable -Name env:NODE_OPTIONS`: a name on the env drive, or one the guard cannot read (review of #1011).
+  if (ctx.ps && /^(set-variable|sv|new-variable|nv|set)$/.test(program)) {
+    const ws = words.flatMap(colonBound);
+    const at = ws.findIndex((x) => /^-n(a(me?)?)?$/i.test(x));
+    const nm = at >= 0 ? ws[at + 1] : ws.slice(ws.findIndex((x) => baseName(x) === program) + 1).find((x) => !x.startsWith('-'));
+    if (nm === undefined || /^['"]?env:/i.test(nm) || /[$(+`]/.test(nm)) unread(words.join(' '));
+  }
   if (!words.some((x) => ENV_TEXT.test(x))) return;
   const assigns = /^(export|declare|typeset|local|readonly|env)$/.test(program);
   for (let i = 0; i < words.length; i++) {
@@ -2388,7 +2411,9 @@ function lineFacts(full) {
     f = {
       envish: /env/i.test(full.replace(/\$\{?env:\w+\}?/gi, '')),
       moved: /(?:^|[;&|{(\s])(?:set-location|sl|cd|chdir|push-location|pushd)\s/i.test(full),
-      registry: REGISTRY_TEXT.test(full),
+      // (Only a move into the registry counts for the line: `Get-ItemProperty HKCU:\Environment; Remove-Item <scratchpad>/x` reads it.)
+      registry: /(?:set-location|\bsl|\bcd|chdir|pushd|push-location)\s+(?:-(?:literal)?path:?\s*)?['"(]*(?:hk(?:cu|lm|cr|u|cc)\s*:|hkey_|registry::)/i.test(full),
+      doors: /win32_|\bwmi|\bcim|comobject|\bnew-object\b|wscript|shell\.application|activator|gettypefrom|getactiveobject|marshal/i.test(full),
     };
     LINE_FACTS.set(full, f);
   }
@@ -2435,11 +2460,13 @@ function checkEnvItems(program, rawWords, ctx, unread) {
   const paths = [];
   const positional = [];
   let second;
+  let nameParam;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (/^-(p(a(th?)?)?|literalpath|lp|pspath)$/i.test(a)) paths.push(args[++i]);
     else if (/^-(destination|newname)$/i.test(a)) second = args[++i];
-    else if (/^-(n(a(me?)?)?|v(a(l(ue?)?)?)?|itemtype|type|encoding|filter|include|exclude|credential|stream|delimiter)$/i.test(a)) i++;
+    else if (/^-n(a(me?)?)?$/i.test(a)) nameParam = args[++i] ?? '';
+    else if (/^-(v(a(l(ue?)?)?)?|itemtype|type|encoding|filter|include|exclude|credential|stream|delimiter)$/i.test(a)) i++;
     else if (!a.startsWith('-')) positional.push(a);
   }
   if (paths.length === 0 && positional.length > 0) paths.push(positional.shift());
@@ -2460,6 +2487,16 @@ function checkEnvItems(program, rawWords, ctx, unread) {
       } else if (!/^[A-Za-z][\w.]*:|^[\\/~.]/.test(v) && moved && envish && WATCHED_ENV(v)) unread(p);
     }
   }
+  // `Set-Location Env:; New-Item -Name NODE_OPTIONS ...`: the name is a variable's where the line stands in env: (review of #1011, blocker 5).
+  const relative = (x) => {
+    const vs = values(x);
+    return vs !== null && vs.every((v) => !/^[A-Za-z][\w.]*:/.test(v) || ENV.test(v));
+  };
+  if (nameParam !== undefined && /^(new-item|ni)$/.test(program) && (fromEnv || (moved && envish && paths.every(relative)))) {
+    const vs = values(nameParam);
+    if (vs === null) unread(nameParam);
+    for (const v of vs) judgeName(v, nameParam);
+  }
   if (fromEnv && second !== undefined) {
     const vs = values(second);
     if (vs === null) unread(second);
@@ -2478,6 +2515,8 @@ function checkSimpleWords(allWords, cmd, ctx) {
     // `NODE_OPTIONS=...` alone (an exported variable keeps it; `env -S'NODE_OPTIONS=...;...'`) is judged too (T-2006).
     if (w.length === 0) return checkCodeEnv(allWords, ctx);
     if (turns > 24) deny('wraps a command deeper than the guard reads');
+    // A package named with its version (`npx shx@0.3.4 rm`, `trash-cli@5`, `pnpm@9`) is that package (review of #1011, blocker 7).
+    if (/^[^@\s=$]+@[^/@\\\s]*$/.test(baseName(w[0]))) w = [String(w[0]).replace(/@[^/@\\\s]*$/, ''), ...w.slice(1)];
     if (!ctx.ps && /^[A-Za-z_]\w*\+?=/.test(w[0])) {
       if (/\bfmip-prod\b|\bssh:\/\//i.test(w[0])) deny('points a command at the server through its environment');
       w = w.slice(1);
@@ -2640,7 +2679,7 @@ function checkSimpleWords(allWords, cmd, ctx) {
     if (at >= 0) checkText(args.slice(at + 1).join(' '), true, { ...ctx, cmdExe: true });
     return;
   }
-  if (name === 'start-process' || name === 'saps') return checkStartProcess(w, args, c, ctx);
+  if (name === 'start-process' || name === 'saps' || (ctx.ps && name === 'start')) return checkStartProcess(w, args, c, ctx);
   checkWindowsRunners(name, w, args, c, ctx);
   if (name === 'forfiles') return undefined;
   if (name === 'find') return checkFind(args, ctx);
@@ -2702,7 +2741,7 @@ function checkSimpleWords(allWords, cmd, ctx) {
 }
 
 /** PowerShell's cmdlets (an approved verb, a dash, a noun) and the aliases the guard reads. */
-const PS_CMDLET = /^(?:(?:add|clear|close|copy|enter|exit|find|format|get|hide|join|lock|move|new|open|pop|push|redo|remove|rename|reset|resize|search|select|set|show|skip|split|step|switch|undo|unlock|watch|compare|convert|convertfrom|convertto|expand|export|group|import|initialize|limit|merge|mount|out|publish|restore|save|sync|update|approve|assert|build|complete|confirm|deny|deploy|disable|enable|install|invoke|register|request|restart|resume|start|stop|submit|suspend|uninstall|unregister|wait|debug|measure|ping|repair|resolve|test|trace|connect|disconnect|read|receive|send|write|block|grant|protect|revoke|unblock|unprotect|use|tee|where|foreach|sort)-[a-z]+|saps|ri|rm|del|erase|rd|rmdir|sc|ac|ni|si|sp|rp|cpi|copy|cp|mi|move|mv|ren|rni|cli|clc|clp|iex|icim|iwmi|gc|cat|type|gci|ls|dir|sl|cd)$/;
+const PS_CMDLET = /^(?:(?:add|clear|close|copy|enter|exit|find|format|get|hide|join|lock|move|new|open|pop|push|redo|remove|rename|reset|resize|search|select|set|show|skip|split|step|switch|undo|unlock|watch|compare|convert|convertfrom|convertto|expand|export|group|import|initialize|limit|merge|mount|out|publish|restore|save|sync|update|approve|assert|build|complete|confirm|deny|deploy|disable|enable|install|invoke|register|request|restart|resume|start|stop|submit|suspend|uninstall|unregister|wait|debug|measure|ping|repair|resolve|test|trace|connect|disconnect|read|receive|send|write|block|grant|protect|revoke|unblock|unprotect|use|tee|where|foreach|sort)-[a-z]+|saps|start|ri|rm|del|erase|rd|rmdir|sc|ac|ni|si|sp|rp|rnp|cpp|mp|cpi|copy|cp|mi|move|mv|ren|rni|cli|clc|clp|iex|icim|iwmi|gc|cat|type|gci|ls|dir|sl|cd|tee|iwr|irm|curl|wget|epcsv|epcli|md|mkdir|icm|ii|sv|nv|set|gwmi|ndr|spps|kill)$/;
 /** `-Name:value` as PowerShell binds it: `-Name value`; a switch's `:$true` is the switch, `:$false` none. */
 function colonBound(a) {
   const m = /^(-[A-Za-z][\w]*):([\s\S]*)$/.exec(a);
@@ -2716,8 +2755,50 @@ function colonBound(a) {
 const REGISTRY_TEXT = /\bhk(?:cu|lm|cr|u|cc)\s*:|\bhkey_[a-z_]+\b|registry::|-psprovider\s+['"]?registry\b/i;
 const PS_ITEM_WRITERS = /^(?:set-itemproperty|sp|new-itemproperty|remove-itemproperty|rp|rename-itemproperty|rnp|copy-itemproperty|cpp|move-itemproperty|mp|clear-itemproperty|clp|new-item|ni|set-item|si|remove-item|ri|rm|del|erase|rd|rmdir|copy-item|cpi|copy|cp|move-item|mi|move|mv|rename-item|ren|rni|clear-item|cli|new-psdrive|ndr)$/;
 /** Windows programs that run code or a command line they are handed, which the guard does not read. */
-const WINDOWS_RUNNERS = /^(?:mshta|rundll32|regsvr32|pcalua|syncappvpublishingserver|cmstp|installutil|regasm|regsvcs|msxsl|presentationhost|infdefaultinstall|odbcconf|scriptrunner|regedit|regini|setx|invoke-cimmethod|icim|invoke-wmimethod|iwmi|set-ciminstance|new-ciminstance|set-wmiinstance|swmi|register-wmievent|register-cimindicationevent|register-scheduledtask|set-scheduledtask|start-scheduledtask|new-scheduledtaskaction|register-scheduledjob|register-objectevent|register-engineevent)$/;
-/** .NET and COM doors to a new process, in a PowerShell line. */
+const WINDOWS_RUNNERS = /^(?:add-type|bitsadmin|mshta|rundll32|regsvr32|pcalua|syncappvpublishingserver|cmstp|installutil|regasm|regsvcs|msxsl|presentationhost|infdefaultinstall|odbcconf|scriptrunner|regedit|regini|setx|invoke-cimmethod|icim|invoke-wmimethod|iwmi|set-ciminstance|new-ciminstance|set-wmiinstance|swmi|register-wmievent|register-cimindicationevent|register-scheduledtask|set-scheduledtask|start-scheduledtask|new-scheduledtaskaction|register-scheduledjob|register-objectevent|register-engineevent)$/;
+/**
+ * .NET, COM and WMI doors to a new process or the registry, in a PowerShell command that is not a
+ * reader (a pattern given to Select-String or rg is data: review of #1011, N1). A type or a COM
+ * name built from strings is refused with them (blockers 3 and 4).
+ */
+const PS_DOOR_TEXT = /\[wmi(?:class|searcher)?\]|\bstdregprov\b|\bgettypefrom(?:progid|clsid)\b|\bactivator\b|\[type\]|\btype\s*\]\s*::\s*gettype\b|\bmicrosoft\s*\.\s*win32\b|\bregistrykey\b|\bmanagementclass\b|\bsystem\s*\.\s*management\b(?!\s*\.\s*automation)/i;
+/** A method that starts something, called where the line reaches WMI, CIM or COM (`$c = Get-WmiObject -List Win32_Process; $c.Create(...)`). */
+const PS_START_METHOD = /\.\s*(?:create|exec|run|shellexecute|invokemethod|start|createinstance|invoke)\b\s*(?:\(|$)/im;
+/** PowerShell's aliases the guard reads by the cmdlet's name. */
+const PS_ALIAS = { start: 'start-process', saps: 'start-process', tee: 'tee-object', iwr: 'invoke-webrequest', irm: 'invoke-restmethod', curl: 'invoke-webrequest', wget: 'invoke-webrequest', epcsv: 'export-csv', epcli: 'export-clixml', sp: 'set-itemproperty', rp: 'remove-itemproperty', rnp: 'rename-itemproperty', cpp: 'copy-itemproperty', mp: 'move-itemproperty', clp: 'clear-itemproperty', sv: 'set-variable', nv: 'new-variable', set: 'set-variable', gwmi: 'get-wmiobject' };
+/** PowerShell cmdlets that write a file their parameters name: [parameters, the positional index of the target or -1, switches]. */
+const PS_OUT = {
+  'tee-object': [['filepath', 'literalpath', 'pspath', 'lp'], 0],
+  'invoke-webrequest': [['outfile'], -1],
+  'invoke-restmethod': [['outfile'], -1],
+  'export-csv': [['path', 'literalpath', 'pspath', 'lp'], 0],
+  'export-clixml': [['path', 'literalpath', 'pspath', 'lp'], 0],
+  'expand-archive': [['destinationpath'], 1],
+  'compress-archive': [['destinationpath'], 1],
+  'start-transcript': [['path', 'literalpath', 'outputdirectory'], 0],
+};
+const PS_SWITCHES = /^-(append|force|noclobber|notypeinformation|includetypeinformation|usebasicparsing|passthru|confirm|whatif|update|noprofile|useculture|includeinvocationheader|disablekeepalive|skipcertificatecheck|resume)$/i;
+/** `Tee-Object -FilePath docs/x`, `iwr -OutFile:docs/x`, `Expand-Archive a.zip docs`: the file written, judged as `> p` (review of #1011, N3). */
+function checkPsOut(cmdlet, args, c, ctx) {
+  const [names, pos] = PS_OUT[cmdlet];
+  const targets = [];
+  const positional = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('-') && a.length > 1) {
+      const q = a.slice(1).toLowerCase();
+      if (names.some((n) => n === q || (q.length >= 2 && n.startsWith(q)))) {
+        const v = args[i + 1];
+        if (v === undefined || v.startsWith('-')) deny(`writes a file through ${cmdlet} at a path the guard cannot read (${a} with no plain word after it) (T-2006)`);
+        targets.push(v);
+        i++;
+      } else if (!PS_SWITCHES.test(a)) i++;
+    } else positional.push(a);
+  }
+  if (targets.length === 0 && pos >= 0 && positional[pos] !== undefined) targets.push(positional[pos]);
+  for (const t of targets) judgeFilled(t, c, ctx, (x) => checkShellTarget(x, ctx));
+}
+/** .NET and COM doors to a new process (kept for the line-level check). */
 const PS_PROCESS_TEXT = /\[wmi(?:class)?\]|\bwin32_process\b[^;|\n]{0,400}?\bcreate\b|\bstdregprov\b|\bdiagnostics\s*\.\s*process\b|\bprocessstartinfo\b|-comobject\s+['"]?(?:wscript\.shell|shell\.application|mmc20\.application|schedule\.service)|\bgettypefromprogid\b|\bgettypefromclsid\b/i;
 
 /**
@@ -2730,11 +2811,38 @@ const PS_PROCESS_TEXT = /\[wmi(?:class)?\]|\bwin32_process\b[^;|\n]{0,400}?\bcre
  */
 function checkWindowsRunners(name, w, args, c, ctx) {
   if (WINDOWS_RUNNERS.test(name)) deny(`runs ${name}, which runs code or a command line, or changes what later processes start with, in a way the guard does not read (T-2006)`);
+  // (`/format:<file>.xsl` runs the stylesheet's script; only wmic's own formats are read.)
+  if (name === 'wmic' && args.some((a) => /^[-/]format:/i.test(a) && !/^[-/]format:['"]?(list|table|csv|htable|hform|value|rawxml|xml|textvaluelist|mof)['"]?$/i.test(a))) deny('runs wmic with a stylesheet of its own (/format:<file>), whose script the guard does not read (T-2006)');
   if (name === 'wmic' && args.some((a) => /^(call|create|set|delete)$/i.test(a))) deny('changes or starts something through wmic (call, create, set or delete), which the guard does not read (T-2006)');
   if (name === 'reg' && !/^(query|compare)$/i.test(args[0] ?? '')) deny(`changes the registry with reg ${args[0] ?? ''} (only reg query and reg compare read) (T-2006)`);
   if (name === 'schtasks' && args.some((a) => /^[-/]{1,2}(create|change|run|delete|end)$/i.test(a))) deny('makes, changes or runs a scheduled task (schtasks), whose command the guard does not read (T-2006)');
-  if (ctx.ps && PS_PROCESS_TEXT.test(w.join(' '))) deny('starts a process through WMI, COM or .NET from PowerShell, a command line the guard does not read (T-2006)');
+  const reader = READERS.has(name) || /^(rg|findstr|git|gh)$/.test(name);
+  if (ctx.ps && !reader) {
+    const text = w.join(' ');
+    if (PS_PROCESS_TEXT.test(text) || PS_DOOR_TEXT.test(text)) deny('starts a process or writes the registry through WMI, COM or .NET from PowerShell (or names a type the line builds), which the guard does not read (T-2006)');
+    // New-Object -ComObject in any spelling (`-com`, `-C`), or a type the guard cannot read.
+    if (name === 'new-object') {
+      if (args.some((a) => /^-c/i.test(a))) deny('makes a COM object (New-Object -ComObject), whose methods run commands the guard does not read (T-2006)');
+      const at = args.findIndex((a) => /^-t/i.test(a));
+      const type = at >= 0 ? args[at + 1] : args.find((a) => !a.startsWith('-'));
+      if (type === undefined || /[$(+`@[]/.test(type) || /diagnostics\s*\.\s*process|processstartinfo|win32|management/i.test(type)) deny(`makes an object of a type the guard cannot read or that starts processes (${type ?? 'none given'}) (T-2006)`);
+    }
+    if (PS_START_METHOD.test(text) && lineFacts(String(ctx.full ?? '')).doors) deny('calls a method that starts something on an object the line takes from WMI, CIM or COM, which the guard does not read (T-2006)');
+    // *-ItemProperty writes: a path the guard cannot read, or the registry, is refused (blocker 4).
+    const cmdlet = PS_ALIAS[name] ?? name;
+    if (/^(set|new|remove|rename|copy|move|clear)-itemproperty$/.test(cmdlet)) {
+      const at = args.findIndex((a) => /^-(p(a(th?)?)?|literalpath|lp|pspath)$/i.test(a));
+      const path = at >= 0 ? args[at + 1] : args.find((a) => !a.startsWith('-'));
+      if (path === undefined || path.startsWith('-') || /[$(+`@[]/.test(path) || REGISTRY_TEXT.test(path)) deny(`changes an item's properties at a path the guard cannot read or in the registry (${path ?? 'none given'}) (T-2006)`);
+    }
+  }
   if (ctx.ps && PS_ITEM_WRITERS.test(name) && (REGISTRY_TEXT.test(w.join(' ')) || lineFacts(String(ctx.full ?? '')).registry)) deny('writes in the registry from PowerShell, which changes what later processes start with (T-2006)');
+  if (ctx.ps && Object.hasOwn(PS_OUT, PS_ALIAS[name] ?? name)) checkPsOut(PS_ALIAS[name] ?? name, args, c, ctx);
+  // certutil's -decode, -encode and -urlcache write their last word (review of #1011, N3).
+  if (name === 'certutil' && args.some((a) => /^[-/](decode|encode|decodehex|encodehex|urlcache)$/i.test(a))) {
+    const out = args.filter((a) => !/^[-/]/.test(a)).at(-1);
+    if (out !== undefined) judgeFilled(out, c, ctx, (x) => checkShellTarget(x, ctx));
+  }
   if (name === 'forfiles') {
     let line = 'cmd /c echo @file';
     let moves = false;
@@ -3078,6 +3186,7 @@ function checkGitConfig(key, value, ctx, how) {
   const k = String(key).toLowerCase();
   const v = value === null ? 'true' : String(value).replace(/^(['"])([\s\S]*)\1$/, '$2');
   const no = (why) => deny(`sets git's ${key} (${how}) to ${why}, and git runs it even in a read-only command such as status or log (T-2006)`);
+  if (/ext::/i.test(`${key}=${v}`)) no('an ext:: URL, which git runs as a command line');
   if (GIT_CODE_PATH_KEYS.test(k)) {
     if (/^protocol\./.test(k) && /^never$/i.test(v.trim())) return;
     no(`a value that loads hooks, configuration or a program by a path (${v.slice(0, 80)})`);
@@ -3136,6 +3245,8 @@ function checkGit(args, outer) {
   if (sub === undefined) return;
   if (ctx.embedded && !/^[a-z][a-z-]*$/.test(sub)) return; // a word that only looks like git among another program's arguments
   if (args.some((a) => /\bfmip-prod\b|\bssh:\/\//i.test(a))) deny('reaches the server through git');
+  // git's ext:: transport runs its URL as a command line (review of #1011, blocker 2), also through url.*.insteadOf.
+  if (args.some((a) => /ext::/i.test(a))) deny('names a git ext:: URL or rewrite, which git runs as a command line (T-2006)');
   const flags = rest.filter((a) => a.startsWith('-'));
   const plain = rest.filter((a) => !a.startsWith('-'));
   const no = (what) => deny(`runs "git ${sub}" in a form that ${what}`);
@@ -3942,7 +4053,7 @@ const INLINE_ANY = {
 /** Code that reaches the calls by another name, or runs a string as code. */
 const INLINE_DYNAMIC = {
   js: /(?<![\w$.])eval\s*\(|(?<![\w$.])Function\s*\(|\bnew\s+Function\b|\bvm\s*\.\s*\w+|runIn(?:New|This)?Context|compileFunction|\bReflect\s*\.\s*(?:apply|get|construct)\b|(?<![\w$.])with\s*\(|process\s*\.\s*binding|internalBinding|\b_compile\b|\beval\s*:\s*true/g,
-  py: /(?<![\w.])(?:exec|eval|compile|getattr|setattr|delattr|globals|locals|vars|breakpoint)\s*\(|\b(?:methodcaller|attrgetter)\b|__builtins__|__dict__|__getattribute__|__getattr__|\bbuiltins\s*\.\s*(?:exec|eval|compile|__import__|getattr|setattr|vars|globals|locals)\b|\.\s*exec\s*\(|\b(?:pickle|cPickle|_pickle|marshal|dill|cloudpickle|jsonpickle|shelve)\s*\.\s*(?:loads?|Unpickler|open)\b|\bUnpickler\b|\bfrom\s+(?:builtins|__builtin__)\s+import\b[^\n;]{0,300}?\b(?:exec|eval|compile|__import__|getattr|setattr|delattr|vars|globals|locals|breakpoint)\b/g,
+  py: /(?<![\w.])(?:exec|eval|compile|getattr|setattr|delattr|globals|locals|vars|breakpoint)\s*\(|\b(?:methodcaller|attrgetter)\b|__builtins__|__dict__|__getattribute__|__getattr__|\bbuiltins\s*\.\s*(?:exec|eval|compile|__import__|getattr|setattr|vars|globals|locals)\b|\.\s*exec\s*\(|\b(?:pickle|cPickle|_pickle|marshal|dill|cloudpickle|jsonpickle|shelve)\s*\.\s*(?:loads?|Unpickler|open)\b|\bUnpickler\b|\bfrom[\s\\]+(?:builtins|__builtin__)[\s\\]+import\b[\s\S]{0,300}?\b(?:exec|eval|compile|__import__|getattr|setattr|delattr|vars|globals|locals|breakpoint)\b/g,
   pl: /\beval\b\s*(?!\{)\S|\bdo\s+['"$]|\brequire\s+\$|(?<!&)&(?!&)\s*[{$]|\bCORE::GLOBAL\b|->\s*can\b|\*\s*\{/g,
   rb: /(?<![\w.:])(?:eval|instance_eval|class_eval|module_eval|instance_exec|class_exec|send|public_send|__send__|define_method|const_get|binding)\b|(?<![\w:])(?:method|instance_method)\s*\(?\s*:|\.\s*(?:send|public_send|__send__|const_get|eval|instance_eval|class_eval|module_eval|instance_exec|class_exec)\b|%x|`|\b(?:ERB|Erubis|Erubi|TOPLEVEL_BINDING|ObjectSpace)\b/g,
   php: /\b(?:eval|assert|create_function|call_user_func|call_user_func_array|forward_static_call)\s*\(|\$\w+\s*\(|`|\bnew\s+\$/g,
@@ -4980,7 +5091,9 @@ function pyStringRunners(name, text, m, strs, trailing, ctx, depth, c) {
 
 function judgeInline(name, code, trailing, ctx, depth = 0, c = null, filled = false, expanded = false) {
   const lang = INLINE_LANGS[name];
-  const text = String(code ?? '');
+  // Python reads its names NFKC-normalised: `ｅｘｅｃ(...)` is exec, `os.ｒｅｍｏｖｅ` os.remove (review of #1011, N2).
+  const raw = String(code ?? '');
+  const text = lang === 'py' && /[^\x00-\x7f]/.test(raw) ? raw.normalize('NFKC') : raw;
   if (lang === undefined || text.trim() === '') return;
   if (depth > 3) deny(`runs ${name} code that runs code inside code deeper than the guard reads (T-1984)`);
   work();
@@ -5379,6 +5492,11 @@ function inlineCalls(code, m, env) {
         what = RB_PATH_METHODS[fn];
         extra.self = recv;
       } else if (!dotted && Object.hasOwn(RB_BUILTINS, fn)) what = RB_BUILTINS[fn];
+      // open-uri's `URI.open(x)` hands a string that is no URI to Kernel's open (review of #1011).
+      else if (dotted && fn === 'open' && /^URI$/.test(recv.trim())) {
+        what = ['open', 99];
+        extra.pipeable = true;
+      }
       // Kernel's open and IO's readers and writers run a command for a path that starts with `|` (T-2006, rev-2026-12-01-15).
       if ((fn === 'open' && (!dotted || mod === 'Kernel')) || (mod === 'IO' && /^(read|readlines|foreach|binread|write|binwrite)$/.test(fn))) extra.pipeable = true;
     } else if (lang === 'pl') {
