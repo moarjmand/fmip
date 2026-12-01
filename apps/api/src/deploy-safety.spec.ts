@@ -308,7 +308,8 @@ describe('deploy/rollout.sh: the match guard (T-1998)', { timeout: 120_000 }, ()
       '2026-12-01 19:45 UTC  live  Arsenal v Chelsea  (4 member(s) predicted)  fixture 5d1f0c6e-',
     );
     expect(r.err).toContain('refusing to roll out during a match members predicted');
-    expect(r.err).toContain('--during-match "<why it cannot wait>"');
+    expect(r.err).toContain('(exit 3: try again after the match)');
+    expect(r.err).toContain('--during-match="<why it cannot wait>"');
     expect(changes(w)).toEqual([]);
     // The query is the file, sent in a read-only session with a time limit.
     expect(readFileSync(join(w.state, 'guard.sql'), 'utf8')).toBe(
