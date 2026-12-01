@@ -28,6 +28,26 @@ describe('TimedTransport', () => {
     expect(response).toMatchObject({ status: 200, body: { response: [] } });
   });
 
+  it('carries the rate-limit headers, lower-cased, and no other (T-1997)', async () => {
+    const answer: typeof fetch = async () =>
+      new Response('{"response":[]}', {
+        status: 200,
+        headers: {
+          'X-RateLimit-Requests-Limit': '75000',
+          'x-ratelimit-requests-remaining': '61234',
+          'Retry-After': '30',
+          'Set-Cookie': 'session=secret',
+          'Content-Type': 'application/json',
+        },
+      });
+    const response = await new TimedTransport(answer).request('https://provider.test/status');
+    expect(response.headers).toEqual({
+      'x-ratelimit-requests-limit': '75000',
+      'x-ratelimit-requests-remaining': '61234',
+      'retry-after': '30',
+    });
+  });
+
   it('allows a provider thirty seconds by default', () => {
     expect(REQUEST_TIMEOUT_MS).toBe(30_000);
   });

@@ -171,6 +171,66 @@ describe('the paid single-provider profile (T-028)', () => {
     expect(tally.requests).toBe(2);
   });
 
+  it('hears the provider’s own day refusal, and never its own ceiling’s (T-1997)', async () => {
+    let answer: TransportResponse = {
+      status: 200,
+      body: { errors: [], response: [] },
+      receivedAt: new Date().toISOString(),
+      headers: { 'x-ratelimit-requests-limit': '75000', 'x-ratelimit-requests-remaining': '9' },
+    };
+    let sent = 0;
+    const network: Transport = {
+      request: () => {
+        sent += 1;
+        return Promise.resolve(answer);
+      },
+    };
+    const sources = resolveSources(
+      {
+        INGESTION_SOURCE: 'api_football',
+        API_FOOTBALL_KEY: 'paid',
+        API_FOOTBALL_DAILY_BUDGET: '2',
+      },
+      { transport: () => network },
+    );
+    const quota = sources.providerQuota!;
+    expect(quota()).toMatchObject({ heard: false, refusedSince: null, dailyLimit: null });
+
+    const adapter = sources.forJob('lineups')!.adapter;
+    await withBudgetTier('critical', () => adapter.getLineup('1'));
+    expect(quota()).toMatchObject({
+      heard: true,
+      refusedSince: null,
+      dailyLimit: 75000,
+      remainingToday: 9,
+    });
+
+    answer = {
+      status: 200,
+      body: {
+        errors: { requests: 'You have reached the request limit for the day' },
+        response: [],
+      },
+      receivedAt: new Date().toISOString(),
+    };
+    await withBudgetTier('critical', () => adapter.getLineup('2'));
+    const refused = quota().refusedSince;
+    expect(refused).toBeInstanceOf(Date);
+    // The allowance last reported stays; an answer without it says nothing new.
+    expect(quota().dailyLimit).toBe(75000);
+
+    // Our own ceiling's 429 is answered before the provider is asked: neither
+    // its refusal nor the end of one.
+    const ours = await withBudgetTier('critical', () => adapter.getLineup('3'));
+    expect(ours).toMatchObject({ ok: false, error: { kind: 'quota', message: 'HTTP 429' } });
+    expect(sent).toBe(2);
+    expect(quota().refusedSince).toBe(refused);
+  });
+
+  it('reads no provider quota outside the paid profile', () => {
+    expect(resolveSources({}, { recordingsRoot: RECORDINGS }).providerQuota).toBeUndefined();
+  });
+
   it('refuses a ceiling that is not a positive whole number', () => {
     for (const ceiling of ['0', '-5', '7.5', 'many']) {
       const sources = resolveSources({

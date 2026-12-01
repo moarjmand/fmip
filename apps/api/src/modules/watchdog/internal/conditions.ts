@@ -334,6 +334,28 @@ export function highlightlyRefused(
       note: 'Highlightly answered the last request',
     };
   }
+  const since = refusedFrom(own, previous, threshold);
+  const observed = Math.max(1, Math.round((now.getTime() - since.getTime()) / 1000));
+  return {
+    key,
+    level: levelOf(observed, threshold),
+    observed,
+    threshold,
+    note: `Highlightly has refused every request since ${since.toISOString()} (its daily limit; the highlights feed and the box scores stop at the first refusal)`,
+  };
+}
+
+/**
+ * When a provider's refusal began, across a restart (T-1855): the earlier of
+ * the process's own first refusal and the start the stored condition implies
+ * -- its `since` when `degraded`, `failing` seconds before it when `failing`.
+ * An `ok` or `unknown` one in between started nothing.
+ */
+function refusedFrom(
+  own: Date,
+  previous: { level: WatchdogLevel; since: Date } | null,
+  threshold: WatchdogThreshold,
+): Date {
   const carried =
     previous === null
       ? null
@@ -342,14 +364,127 @@ export function highlightlyRefused(
         : previous.level === 'failing'
           ? new Date(previous.since.getTime() - threshold.failing * 1000)
           : null;
-  const since = carried !== null && carried < own ? carried : own;
+  return carried !== null && carried < own ? carried : own;
+}
+
+/**
+ * How long API-Football itself has refused us for the day (T-1997), the shape
+ * of `highlightly_refused` (T-1855, D-440) for the provider behind every
+ * ingestion job. On 2026-11-21 it refused every request from about 10:30 to
+ * 20:27 UTC (finding ops-2026-11-22-02): live scores, line-ups and results
+ * stood still for ten hours, every run still finished `partial` -- so every
+ * `ingest:<job>` saw movement -- and `request_budget`, measured against our
+ * own ceiling of 70,000 rather than the provider's, read about 15 %. Nothing
+ * said so.
+ *
+ * `degraded` at the first refusal: the day's refusal does not lift before the
+ * provider's reset, so one is enough to know (a per-minute `rateLimit` is not
+ * one; the adapter tells them apart). `failing` after fifteen minutes, the
+ * `live` job's own `failing`: a match's worth of goals not shown. `ok` while
+ * it serves us, and where it is not the source. After a restart, until the
+ * provider is heard again (the live job asks every minute), it is `unknown`
+ * (rule 3: not heard is not `ok`) -- unless a refusal is on record, whose
+ * level and age are kept as `highlightly_refused` keeps them, so a rollout
+ * reads no recovery; a renewed refusal is dated from the stored condition.
+ *
+ * The note compares the daily allowance the provider reports with its answers
+ * with our ceiling (`API_FOOTBALL_DAILY_BUDGET`, 70,000 in production): a
+ * ceiling above the allowance is one the provider reaches first, which is
+ * what 2026-11-21 looked like (refused near 10.4k requests). The comparison
+ * is the note's, not the level's.
+ */
+export const API_FOOTBALL_REFUSED_THRESHOLD: WatchdogThreshold = {
+  unit: 'seconds',
+  degraded: 1,
+  failing: 15 * MINUTE,
+};
+
+/** What the ingestion boundary heard from API-Football about its day (T-1997). */
+export type ApiFootballQuotaSeen =
+  | { configured: false }
+  | {
+      configured: true;
+      heard?: boolean;
+      refusedSince?: Date | null;
+      dailyLimit?: number | null;
+      remainingToday?: number | null;
+      reportedAt?: Date | null;
+      /** Our own ceiling, `API_FOOTBALL_DAILY_BUDGET`; null when none is set. */
+      budget?: number | null;
+    };
+
+/** The provider's reported allowance against our ceiling, in words. */
+function allowanceNote(seen: Extract<ApiFootballQuotaSeen, { configured: true }>): string {
+  const budget = seen.budget ?? null;
+  const ours =
+    budget === null
+      ? 'no ceiling of our own is set (API_FOOTBALL_DAILY_BUDGET)'
+      : `our ceiling API_FOOTBALL_DAILY_BUDGET is ${String(budget)}`;
+  const limit = seen.dailyLimit ?? null;
+  if (limit === null) {
+    return `API-Football has not reported its daily allowance since the api started; ${ours}`;
+  }
+  const left =
+    seen.remainingToday === null || seen.remainingToday === undefined
+      ? ''
+      : `, ${String(seen.remainingToday)} left`;
+  const at = seen.reportedAt == null ? '' : ` at ${seen.reportedAt.toISOString()}`;
+  const verdict =
+    budget === null
+      ? 'so its allowance is the only limit'
+      : budget > limit
+        ? `ABOVE the provider's allowance: the provider refuses first, by ${String(budget - limit)} requests`
+        : 'within it';
+  return `API-Football reports a daily allowance of ${String(limit)}${left}${at}; ${ours}, ${verdict}`;
+}
+
+export function apiFootballRefused(
+  seen: ApiFootballQuotaSeen,
+  now: Date,
+  previous: { level: WatchdogLevel; since: Date; observed: number | null } | null = null,
+): Reading {
+  const key = 'api_football_refused';
+  const threshold = API_FOOTBALL_REFUSED_THRESHOLD;
+  if (!seen.configured) {
+    return {
+      key,
+      level: 'ok',
+      observed: null,
+      threshold,
+      note: 'API-Football is not this deployment’s source (INGESTION_SOURCE)',
+    };
+  }
+  if (seen.heard === false) {
+    // An open refusal keeps its level and age, so a restart reads no recovery
+    // and the clock to `failing` carries; anything else is not known yet.
+    const bad =
+      previous !== null && (previous.level === 'degraded' || previous.level === 'failing');
+    return {
+      key,
+      level: bad ? previous.level : 'unknown',
+      observed: bad ? previous.observed : null,
+      threshold,
+      note: `API-Football not heard from since the api started (the live job asks every minute)${bad ? '; the refusal on record is kept' : ''}. ${allowanceNote(seen)}`,
+    };
+  }
+  const own = seen.refusedSince ?? null;
+  if (own === null) {
+    return {
+      key,
+      level: 'ok',
+      observed: 0,
+      threshold,
+      note: `API-Football answered the last request. ${allowanceNote(seen)}`,
+    };
+  }
+  const since = refusedFrom(own, previous, threshold);
   const observed = Math.max(1, Math.round((now.getTime() - since.getTime()) / 1000));
   return {
     key,
     level: levelOf(observed, threshold),
     observed,
     threshold,
-    note: `Highlightly has refused every request since ${since.toISOString()} (its daily limit; the highlights feed and the box scores stop at the first refusal)`,
+    note: `API-Football has refused every request since ${since.toISOString()} (its daily limit: live scores, line-ups and results stand still until it lifts). ${allowanceNote(seen)}`,
   };
 }
 
@@ -849,6 +984,148 @@ export function dataQuality(seen: { open: number; sweptAt: Date | null }, now: D
 }
 
 /**
+ * Covered matches kicking off in the next 48 hours with no forecast the model
+ * made (T-1997; the model scientist's launch review of 2026-11-30, item 12:
+ * forecasts can stop silently, and the pages then say "not computed yet").
+ * Covered is what `ForecastService.compute` puts to the model: a competition
+ * with a football-data division, or a match between clubs of different
+ * leagues (D-085), with both sides known. A version the model declined in its
+ * own words is its answer, not a gap; our side's `model_unreachable` or
+ * `contract_violation` is one, because nothing asks again on its own. A match
+ * is counted once the forecast tick has had half an hour for it (six of its
+ * five-minute runs) since it was stored or last changed -- a reschedule into
+ * the window starts the half hour again: the tick once "succeeded" for weeks
+ * while writing nothing (`ingestion-scheduler.service.ts`, `dispatch`).
+ *
+ * One is worth a look (`degraded`); three is the tick or the model failing
+ * widely (`failing`) -- on 2026-11-30 every one of 84 matches in the next 72
+ * hours had one. Read only while the model service answers its health check:
+ * when it does not, `model_service` says so and this is `unknown`, so the
+ * outage itself raises one alert, not two. It can raise a later one: a match
+ * whose early version was written `model_unreachable` during the outage is
+ * not asked again on its own (`dueKind`, `forecast-triggers.ts`), so it is
+ * counted when it comes within 48 hours, possibly days after the outage. That
+ * alert is true -- the page has no forecast -- and its note says how many of
+ * the gap are such leftovers, which an administrator asks again
+ * (docs/19-launch-runbook.md, section 7). The note adds the gaps from 48 hours
+ * to the end of the early window (7 days), where a stopped tick shows first.
+ */
+export const FORECAST_GAP_THRESHOLD: WatchdogThreshold = {
+  unit: 'count',
+  degraded: 1,
+  failing: 3,
+};
+export const FORECAST_GAP_HORIZON_SECONDS = 48 * HOUR;
+export const FORECAST_GAP_GRACE_SECONDS = 30 * MINUTE;
+
+/** Covered matches without a forecast the model made (T-1997). */
+export interface ForecastGapSeen {
+  /** Kicking off in the next 48 hours. */
+  gap: number;
+  /** The soonest of those. */
+  firstKickoff: Date | null;
+  /**
+   * Of the gap, those holding only our side's failed ask (`model_unreachable`,
+   * `contract_violation`): an outage's leftovers. Absent reads as none.
+   */
+  unreachable?: number;
+  /** From 48 hours to the end of the early window. */
+  later: number;
+}
+
+export function forecastGap(
+  seen: ForecastGapSeen,
+  model:
+    | { configured: false }
+    | { configured: true; ok: true }
+    | { configured: true; ok: false; reason: string },
+): Reading {
+  const key = 'forecast_gap';
+  const threshold = FORECAST_GAP_THRESHOLD;
+  if (!model.configured) {
+    return {
+      key,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note: 'no model service is configured for this deployment',
+    };
+  }
+  if (!model.ok) {
+    return {
+      key,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note: 'the model service does not answer its health check (model_service); the gap is read while it does',
+    };
+  }
+  const later = seen.later > 0 ? `; ${String(seen.later)} more from 48 hours to 7 days ahead` : '';
+  const unreachable = seen.unreachable ?? 0;
+  const leftovers =
+    unreachable > 0
+      ? `; ${String(unreachable)} of them asked while the model could not answer, and not asked again since (re-ask: docs/19-launch-runbook.md, section 7)`
+      : '';
+  return {
+    key,
+    level: levelOf(seen.gap, threshold),
+    observed: seen.gap,
+    threshold,
+    note:
+      seen.gap === 0
+        ? `every covered match in the next 48 hours has a forecast the model made${later}`
+        : `covered matches kicking off in the next 48 hours with no forecast the model made, the first at ${seen.firstKickoff?.toISOString() ?? '?'}${leftovers}${later}`,
+  };
+}
+
+/**
+ * Seconds the oldest open report -- about a member or a group, the two queues
+ * `/admin/moderation` shows -- has waited (T-1997; the content-community
+ * launch review of 2026-11-30, item 2). Nothing tells a moderator that a
+ * report arrived: the queue is seen only when someone opens /admin/moderation,
+ * and a report could wait more than 48 hours. This condition is how it
+ * reaches an administrator: its `raised` event is a `system_alert` like every
+ * other (T-802: the inbox, Web Push, and e-mail where this deployment has it).
+ *
+ * `degraded` at 12 hours: a report filed at any hour reaches an administrator
+ * within half a day. `failing` at 48 hours, the wait the review found
+ * possible, when "a person reads every report" (docs/13-policy.md) is plainly
+ * not being kept. `ok`, 0, with nothing open.
+ */
+export const MODERATION_WAITING_THRESHOLD: WatchdogThreshold = {
+  unit: 'seconds',
+  degraded: 12 * HOUR,
+  failing: 48 * HOUR,
+};
+
+/** The open reports about members and groups (T-1997). */
+export interface ModerationQueueSeen {
+  open: number;
+  /** Open longer than `MODERATION_WAITING_THRESHOLD.degraded`. */
+  waiting: number;
+  oldestAt: Date | null;
+}
+
+export function moderationWaiting(seen: ModerationQueueSeen, now: Date): Reading {
+  const key = 'moderation_waiting';
+  const threshold = MODERATION_WAITING_THRESHOLD;
+  if (seen.open === 0 || seen.oldestAt === null) {
+    return { key, level: 'ok', observed: 0, threshold, note: 'no report is waiting' };
+  }
+  const observed = Math.max(0, Math.round((now.getTime() - seen.oldestAt.getTime()) / 1000));
+  return {
+    key,
+    level: levelOf(observed, threshold),
+    observed,
+    threshold,
+    note:
+      `${String(seen.open)} open report${seen.open === 1 ? '' : 's'} about members or groups, ` +
+      `${String(seen.waiting)} waiting more than ${String(threshold.degraded / HOUR)} hours; ` +
+      `the oldest was filed ${seen.oldestAt.toISOString()} (/admin/moderation)`,
+  };
+}
+
+/**
  * What `backup_run` says about one kind of run (T-805): the newest successful
  * one, and the newest of any outcome. `newest: null` means nothing was ever
  * recorded on this deployment.
@@ -1021,6 +1298,79 @@ function dumpBackup(seen: RunRecord | undefined, now: Date): Reading {
     observed,
     threshold,
     note: 'seconds since the newest successful backup',
+  };
+}
+
+/**
+ * The off-provider remote's size against its cap (T-1997). The remote is
+ * Backblaze B2's free tier: 10 GB of storage (decimal), for the dumps,
+ * `media/` and the point-in-time base together. On 2026-11-02 it filled and
+ * the day's upload failed (T-1724). `BACKUP_REMOTE_BUDGET_GB` (7 GiB, D-259)
+ * prunes dumps to fit, but the media and the weekly base are added after the
+ * prune and three dumps are kept whatever their size, so the cap can still be
+ * reached. The size is what `backup.sh` measured on the remote at the end of
+ * its run (`backup_run.remote_bytes`).
+ *
+ * `degraded` at 80 %: under 2 GB left, less than two of 2026-11-30's dumps
+ * (1,198,253,126 bytes). `failing` at 90 %: under 1 GB left, so the next
+ * dump does not fit and its upload fails as on 2026-11-02. `unknown` when no
+ * backup recorded the size (a local-only run, or a script from before
+ * T-1997), or when the newest size is older than `backup`'s own `failing`
+ * (50 hours): yesterday's size is not today's (rule 4).
+ */
+export const BACKUP_REMOTE_CAP_BYTES = 10_000_000_000;
+export const BACKUP_SIZE_THRESHOLD: WatchdogThreshold = {
+  unit: 'percent',
+  degraded: 80,
+  failing: 90,
+};
+
+/** The newest remote size a backup recorded (T-1997). */
+export interface BackupSizeRecord {
+  bytes: number;
+  at: Date;
+}
+
+const gigabytes = (bytes: number): string => `${(bytes / 1e9).toFixed(2)} GB`;
+
+export function backupSize(seen: BackupSizeRecord | null | undefined, now: Date): Reading {
+  const key = 'backup_size';
+  const threshold = BACKUP_SIZE_THRESHOLD;
+  if (seen === undefined) {
+    return {
+      key,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note: 'the size the backup recorded could not be read',
+    };
+  }
+  if (seen === null) {
+    return {
+      key,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note: 'no backup has recorded the off-provider size (a local-only backup, or backup.sh from before T-1997)',
+    };
+  }
+  const age = Math.round((now.getTime() - seen.at.getTime()) / 1000);
+  if (age > BACKUP_THRESHOLD.failing) {
+    return {
+      key,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note: `the newest size, ${gigabytes(seen.bytes)}, was measured ${String(Math.floor(age / HOUR))} hours ago; the backup is late (see backup)`,
+    };
+  }
+  const observed = Math.round((1000 * seen.bytes) / BACKUP_REMOTE_CAP_BYTES) / 10;
+  return {
+    key,
+    level: levelOf(observed, threshold),
+    observed,
+    threshold,
+    note: `${gigabytes(seen.bytes)} of the off-provider remote's 10 GB cap, measured by the backup of ${seen.at.toISOString()}`,
   };
 }
 

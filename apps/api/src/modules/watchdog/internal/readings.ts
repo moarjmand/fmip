@@ -1,7 +1,13 @@
 import type { CandidateShadowHealth } from '@fmip/contracts';
 import {
+  type ApiFootballQuotaSeen,
+  type BackupSizeRecord,
+  type ForecastGapSeen,
+  type ModerationQueueSeen,
   type Reading,
+  apiFootballRefused,
   backup,
+  backupSize,
   candidateShadow,
   cloudflareRanges,
   type CloudflareRangesSeen,
@@ -11,10 +17,12 @@ import {
   eloSource,
   eloSourceRetired,
   type EloSourceSeen,
+  forecastGap,
   ingestJob,
   liveFeed,
   type LiveMatchSeen,
   modelService,
+  moderationWaiting,
   highlightlyBudget,
   highlightlyRefused,
   queueFailures,
@@ -67,9 +75,18 @@ export interface Observations {
   /**
    * What the backup and the restore drill recorded in `backup_run` (T-805),
    * and the WAL archiver's state for point-in-time recovery (T-845); `wal`
-   * absent when it could not be read.
+   * absent when it could not be read. `size` is the newest off-provider size
+   * a backup recorded (T-1997): null when none did, absent when it could not
+   * be read.
    */
-  backups: { backup: RunRecord; drill: RunRecord; wal?: WalArchiveRecord } | Unreadable;
+  backups:
+    | {
+        backup: RunRecord;
+        drill: RunRecord;
+        wal?: WalArchiveRecord;
+        size?: BackupSizeRecord | null;
+      }
+    | Unreadable;
   /** Open findings about live matches and the newest complete sweep (T-821). */
   dataQuality: { open: number; sweptAt: Date | null } | Unreadable;
   /**
@@ -104,6 +121,15 @@ export interface Observations {
         refusedSince?: Date | null;
       }
     | Unreadable;
+  /**
+   * What API-Football's own answers said about its day, and our ceiling
+   * (T-1997). Optional like `elo`; absent reads as not this deployment's source.
+   */
+  apiFootball?: ApiFootballQuotaSeen | Unreadable;
+  /** Covered matches ahead with no forecast the model made (T-1997). Optional; absent is unknown. */
+  forecastGap?: ForecastGapSeen | Unreadable;
+  /** The open member reports (T-1997). Optional; absent is unknown. */
+  moderation?: ModerationQueueSeen | Unreadable;
 }
 
 /**
@@ -145,6 +171,17 @@ export function readingsOf(
       : requestBudget(seen.budget),
   );
 
+  const apiFootball = seen.apiFootball ?? { configured: false };
+  out.push(
+    unreadable(apiFootball)
+      ? {
+          ...apiFootballRefused({ configured: false }, now),
+          level: 'unknown',
+          note: apiFootball.unreadable,
+        }
+      : apiFootballRefused(apiFootball, now, previous.get('api_football_refused') ?? null),
+  );
+
   const highlightly = seen.highlightly ?? { configured: false };
   out.push(
     unreadable(highlightly)
@@ -182,6 +219,16 @@ export function readingsOf(
   if (!clubEloRetired(seen)) out.push(eloSource(seen.elo ?? { source: null }, now));
   else if (previous.get('elo_source')?.incidentId != null) out.push(eloSourceRetired());
 
+  const gap = seen.forecastGap ?? { unreadable: 'the forecast gap was not read' };
+  out.push(
+    unreadable(gap)
+      ? {
+          ...forecastGap({ gap: 0, firstKickoff: null, later: 0 }, { configured: false }),
+          note: gap.unreadable,
+        }
+      : forecastGap(gap, seen.model),
+  );
+
   if (unreadable(seen.delivery)) {
     const why = seen.delivery.unreadable;
     for (const channel of ['email', 'push'] as const) {
@@ -202,12 +249,26 @@ export function readingsOf(
       : dataQuality(seen.dataQuality, now),
   );
 
+  const moderation = seen.moderation ?? { unreadable: 'the moderation queue was not read' };
+  out.push(
+    unreadable(moderation)
+      ? {
+          ...moderationWaiting({ open: 0, waiting: 0, oldestAt: null }, now),
+          level: 'unknown',
+          observed: null,
+          note: moderation.unreadable,
+        }
+      : moderationWaiting(moderation, now),
+  );
+
   if (unreadable(seen.backups)) {
     const why = seen.backups.unreadable;
     out.push({ ...backup(undefined, now), note: why });
+    out.push({ ...backupSize(undefined, now), note: why });
     out.push({ ...restoreDrill(undefined, now), note: why });
   } else {
     out.push(backup(seen.backups.backup, now, seen.backups.wal));
+    out.push(backupSize(seen.backups.size, now));
     out.push(restoreDrill(seen.backups.drill, now));
   }
 
