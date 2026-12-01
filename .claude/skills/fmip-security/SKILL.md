@@ -28,8 +28,9 @@ open), then for each change ask:
   `Dependency audit` step (T-1999, D-477) runs `node scripts/dependency-audit.mjs`; run the same
   command here when the registry is reachable (it may not be from this machine: say so rather than
   skip silently). Every entry a PR adds to or extends in `.github/audit-allowlist.json` is yours to
-  review: the advisory really cannot be reached on the paths it lists, the reason says why, and the
-  expiry is no later than the fix can land.
+  review, through a finding of yours that the entry's `review` names: that version cannot be
+  reached from anywhere it is installed (not only the one path pnpm prints: `pnpm why
+  <name>@<version> -r`), the reason says why, and the expiry is no later than the fix can land.
 - **The AI surfaces:** outside text sent to a language model is wrapped as data (prompt injection).
 Each issue is a finding (prefix `sec`) with file and line, the attack in one sentence, and the fix.
 
