@@ -58,6 +58,47 @@ const PERSON_IDS: [string, string][] = [
   ['629', DE_BRUYNE],
 ];
 
+/**
+ * Every provider id the recordings carry (T-1995): each `id` in every recorded
+ * answer -- clubs, players, grounds, matches, leagues -- and the `coach:` form
+ * the adapter gives a coach's. The jobs here are driven by these answers
+ * alone, so no other api_football row can be one they write, queue or resolve:
+ * besides the rows it writes itself, this spec takes over, counts and clears
+ * only rows under these ids. Every other api_football row belongs to a suite
+ * running beside it: CI runs every package's tests at once against one
+ * database, and `packages/db`'s catalogue specs map and queue their own clubs
+ * under ids in the 900 millions. Taking every api_football team mapping over
+ * is how `catalog-colour.spec.ts` lost its club between two `catalog.mjs`
+ * commands ("No team is mapped") and `catalog-national.spec.ts` the national
+ * team it had just adopted, and deleting every queue row first seen during
+ * the run is how `catalog-ignore.spec.ts` lost its queue. The list is wider
+ * than what the jobs can write, and that is safe: an id here that no job
+ * writes matches no row of this run's.
+ */
+function recordedIds(): string[] {
+  const ids = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+      return;
+    }
+    if (value === null || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'id' && (typeof child === 'number' || typeof child === 'string')) {
+        ids.add(String(child));
+        ids.add(`coach:${child}`);
+      } else {
+        walk(child);
+      }
+    }
+  };
+  for (const scenario of loadScenarios(recordingsDir('api_football'))) {
+    for (const request of scenario.requests) walk(request.body);
+  }
+  return [...ids].sort();
+}
+const RECORDED_IDS = recordedIds();
+
 interface PollRow {
   window_from: string | null;
   window_to: string | null;
@@ -81,8 +122,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
    * provider's real ids, and a development database that has had a real
    * catalogue built in it (T-029) already holds them -- pointing at real clubs
    * rather than this spec's fixtures. Borrowing them and putting them back is
-   * the only way both can live in one database; CI meets an empty table and
-   * borrows nothing.
+   * the only way both can live in one database. CI holds none of them but the
+   * seed's, which stay, so it borrows nothing; and an id no recording carries
+   * is never borrowed (T-1995).
    */
   const borrowed: { entity_type: string; external_id: string; internal_id: string }[] = [];
   const startedAt = new Date();
@@ -156,26 +198,33 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     for (const [externalId, internalId] of PERSON_IDS) await map('person', externalId, internalId);
     await map('person', '18957', OBAFEMI);
 
-    // And take over every other api_football team mapping for the length of
-    // the run. What this spec asserts is a world where exactly the clubs above
-    // are known: one fixture written and the other nine queued, a table that
-    // names the clubs it cannot place, coverage computed from that much and no
-    // more. A database where a real catalogue has been built (T-029) knows all
-    // twenty, and every one of those assertions reads differently -- not
-    // because the code changed, but because the world did. CI meets an empty
-    // table and takes over nothing; a developer's machine keeps its catalogue
-    // and gets it back below.
+    // And take over every other api_football team mapping the recordings
+    // carry, for the length of the run. What this spec asserts is a world where
+    // exactly the clubs above are known: one fixture written and the other
+    // nine queued, a table that names the clubs it cannot place, coverage
+    // computed from that much and no more. A database where a real catalogue
+    // has been built (T-029) knows all twenty, and every one of those
+    // assertions reads differently -- not because the code changed, but
+    // because the world did. A developer's machine keeps its catalogue and
+    // gets it back below.
+    // Only ids the recordings carry (T-1995, `RECORDED_IDS`): a mapping under
+    // any other id cannot change a job here, and in CI it is another suite's,
+    // written a moment ago and read again a moment later.
     // The seed's own mappings stay: `ingestion.spec.ts` runs in another worker
     // against this database and resolves one of them, and a row taken from
     // under it would flake a suite that has nothing to do with this one. The
     // seed's ids are the fixed range; everything else here was adopted.
+    expect(RECORDED_IDS).toEqual(
+      expect.arrayContaining([...TEAM_IDS, ...PERSON_IDS].map(([externalId]) => externalId)),
+    );
     const others = await pool.query<{ external_id: string; internal_id: string }>(
       `DELETE FROM provider_mapping
         WHERE provider = 'api_football' AND entity_type = 'team'
-          AND NOT (external_id = ANY($1::text[]))
+          AND external_id = ANY($1::text[])
+          AND NOT (external_id = ANY($2::text[]))
           AND internal_id::text NOT LIKE '00000000-0000-4000-8000-%'
         RETURNING external_id, internal_id`,
-      [TEAM_IDS.map(([externalId]) => externalId)],
+      [RECORDED_IDS, TEAM_IDS.map(([externalId]) => externalId)],
     );
     for (const row of others.rows) {
       borrowed.push({
@@ -226,11 +275,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
       );
     }
     // Everything this run queued, and nothing else: `ingestion.spec.ts` runs in
-    // another worker against the same database and owns the id 9999.
+    // another worker against the same database and owns the id 9999, and the
+    // catalogue specs of `packages/db` queue ids no recording carries (T-1995).
     await pool.query(
       `DELETE FROM unresolved_entity
-        WHERE provider = 'api_football' AND external_id <> '9999' AND first_seen_at >= $1`,
-      [startedAt],
+        WHERE provider = 'api_football' AND external_id <> '9999' AND first_seen_at >= $1
+          AND external_id = ANY($2::text[])`,
+      [startedAt, RECORDED_IDS],
     );
     await pool.query(`DELETE FROM ingest_run WHERE provider = 'api_football'`);
     await pool.query(`DELETE FROM stage WHERE id = $1`, [STAGE]);
@@ -262,8 +313,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     const queued = await pool.query<{ seen_in: string | null }>(
       `SELECT DISTINCT payload->>'seenIn' AS seen_in FROM unresolved_entity
         WHERE provider = 'api_football' AND entity_type = 'team' AND external_id <> '9999'
-          AND last_seen_at >= $1`,
-      [startedAt],
+          AND last_seen_at >= $1 AND external_id = ANY($2::text[])`,
+      [startedAt, RECORDED_IDS],
     );
     expect(queued.rows).toEqual([{ seen_in: competitionId }]);
 
@@ -335,9 +386,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
           SET status = 'ignored', resolved_by = 'spec', resolved_at = now(),
               resolution_note = 'T-1338 spec'
         WHERE provider = 'api_football' AND entity_type = 'team' AND status = 'pending'
-          AND external_id <> '9999' AND last_seen_at >= $1
+          AND external_id <> '9999' AND last_seen_at >= $1 AND external_id = ANY($2::text[])
         RETURNING id`,
-      [startedAt],
+      [startedAt, RECORDED_IDS],
     );
     expect(queued.length).toBeGreaterThan(0);
     try {

@@ -22,15 +22,21 @@ const DATABASE_URL = process.env.DATABASE_URL;
 const SCRIPT = join(__dirname, '..', 'scripts', 'catalog.mjs');
 const run = promisify(execFile);
 
-async function catalog(args: string[]): Promise<{ code: number; stdout: string }> {
+/**
+ * The command's exit code and output. Its stderr is the message of every
+ * code assertion below, so a failure says why the command refused (T-1995:
+ * "No team is mapped" was a club's mapping taken by a suite running beside
+ * this one, which a bare "expected 1 to be 0" did not say).
+ */
+async function catalog(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   try {
-    const { stdout } = await run(process.execPath, [SCRIPT, ...args], {
+    const { stdout, stderr } = await run(process.execPath, [SCRIPT, ...args], {
       env: { ...process.env, DATABASE_URL },
     });
-    return { code: 0, stdout };
+    return { code: 0, stdout, stderr };
   } catch (error) {
-    const e = error as { code: number; stdout: string };
-    return { code: e.code, stdout: e.stdout };
+    const e = error as { code: number; stdout: string; stderr: string };
+    return { code: e.code, stdout: e.stdout, stderr: e.stderr };
   }
 }
 
@@ -129,10 +135,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           email,
         ]);
 
-      expect((await set('#DA291C')).code).toBe(0);
+      const editors = await set('#DA291C');
+      expect(editors.code, editors.stderr).toBe(0);
       expect(await colourOf()).toEqual({ colour: '#da291c', colour_source: 'editor' });
       // No match has a stored shirt, so the shirts know nothing.
-      expect((await set('none')).code).toBe(0);
+      const none = await set('none');
+      expect(none.code, none.stderr).toBe(0);
       expect(await colourOf()).toEqual({ colour: null, colour_source: null });
 
       const { rows } = await pool.query<{ reason: string; previous: unknown; next: unknown }>(
@@ -165,7 +173,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         '--reason',
         'T-1416 spec',
       ]);
-      expect(out.code).toBe(1);
+      expect(out.code, out.stderr).toBe(1);
+      expect(out.stderr).toContain('No team is mapped to api_football no-such-team.');
     });
   },
 );
