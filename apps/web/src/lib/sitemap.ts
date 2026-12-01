@@ -9,7 +9,8 @@ import { INDEXABLE_LOCALES, canonicalUrl, siteUrl } from './seo';
  * The sitemap's contents (T-039, T-2004): the static pages, every competition
  * and team, the matches from the last fortnight to a week ahead, and the news
  * stories of the last fortnight, under each indexable locale with the same
- * language alternates the pages carry (`pageMetadata`). Split into files of
+ * language alternates the pages carry (`pageMetadata`) -- a story only under
+ * the locales whose reader is shown it. Split into files of
  * at most `SITEMAP_LIMIT` URLs behind an index at `/sitemap.xml`.
  *
  * Read only through our own API (rule 2) and held in this process for
@@ -31,7 +32,7 @@ export const NEWS_DAYS = 14;
 /** Pages of `NEWS_PAGE_SIZE` stories read at most, newest first. */
 export const NEWS_PAGES = 25;
 
-/** How long one reading is kept; a reading with a source missing is kept less. */
+/** How long one reading is kept; a reading with any read failed is kept less. */
 export const HOLD_MS = 60 * 60 * 1000;
 export const HOLD_PARTIAL_MS = 5 * 60 * 1000;
 
@@ -56,7 +57,15 @@ export interface SitemapSources {
   competitions: { id: string }[] | null;
   teams: { id: string }[] | null;
   fixtures: Pick<ScoreCard, 'id' | 'last_updated_at'>[] | null;
-  stories: Pick<NewsStoryCard, 'story_id' | 'published_at' | 'fetched_at'>[] | null;
+  /**
+   * The latest stories as each indexable locale's reader is shown them, by
+   * locale (rev-2026-12-01-17): an English reader sees English sources only
+   * (D-207), a Persian one Persian sources only (D-348), and a story with
+   * nothing for the reader is a 404 there. `null` for a locale not read.
+   */
+  stories: Record<string, Pick<NewsStoryCard, 'story_id' | 'published_at' | 'fetched_at'>[] | null>;
+  /** True when any read failed, a later page or one window included. */
+  partial?: boolean;
 }
 
 /** The later of two moments, either of which may be missing. */
@@ -74,17 +83,23 @@ export function sitemapEntries(sources: SitemapSources, origin: string): Sitemap
     priority: number,
     changeFrequency: Sitemap[number]['changeFrequency'],
     lastModified?: string,
+    locales: readonly string[] = INDEXABLE_LOCALES,
   ): void => {
+    // Alternates name only the languages the page exists in; a page in one
+    // language has no pair to announce (and `x-default` only when English
+    // has it).
     const languages: Record<string, string> = {};
-    for (const locale of INDEXABLE_LOCALES) languages[locale] = canonicalUrl(locale, path, origin);
-    languages['x-default'] = canonicalUrl(DEFAULT_LOCALE, path, origin);
-    for (const locale of INDEXABLE_LOCALES) {
+    for (const locale of locales) languages[locale] = canonicalUrl(locale, path, origin);
+    if (locales.includes(DEFAULT_LOCALE)) {
+      languages['x-default'] = canonicalUrl(DEFAULT_LOCALE, path, origin);
+    }
+    for (const locale of locales) {
       entries.push({
         url: canonicalUrl(locale, path, origin),
         ...(lastModified !== undefined ? { lastModified } : {}),
         changeFrequency,
         priority,
-        alternates: { languages },
+        ...(locales.length > 1 ? { alternates: { languages } } : {}),
       });
     }
   };
@@ -100,11 +115,22 @@ export function sitemapEntries(sources: SitemapSources, origin: string): Sitemap
     seenFixtures.add(f.id);
     add(`/match/${f.id}`, 0.6, 'hourly', later(f.last_updated_at, null));
   }
-  const seenStories = new Set<string>();
-  for (const s of sources.stories ?? []) {
-    if (seenStories.has(s.story_id)) continue;
-    seenStories.add(s.story_id);
-    add(`/news/story/${s.story_id}`, 0.5, 'weekly', later(s.published_at, s.fetched_at));
+  // A story under the locales whose reader is shown it, and nowhere else.
+  const stories = new Map<string, { locales: string[]; lastModified: string | undefined }>();
+  for (const locale of INDEXABLE_LOCALES) {
+    for (const s of sources.stories[locale] ?? []) {
+      const at = later(s.published_at, s.fetched_at);
+      const known = stories.get(s.story_id);
+      if (known === undefined) {
+        stories.set(s.story_id, { locales: [locale], lastModified: at });
+      } else if (!known.locales.includes(locale)) {
+        known.locales.push(locale);
+        known.lastModified = later(known.lastModified ?? null, at ?? null);
+      }
+    }
+  }
+  for (const [id, story] of stories) {
+    add(`/news/story/${id}`, 0.5, 'weekly', story.lastModified, story.locales);
   }
   return entries;
 }
@@ -142,49 +168,61 @@ function scoreFixtures(r: { ok: true; data: ScoresResponse } | { ok: false }): S
   return [...r.data.pinned, ...r.data.groups.flatMap((g) => g.fixtures)];
 }
 
-/** Read every source once, through the API. A source that fails is `null`, never a thrown page. */
+/**
+ * Read every source once, through the API. A source that fails is `null`,
+ * never a thrown page, and any failure -- a later news page, one window of
+ * the scores -- marks the reading `partial`. Every read that depends on the
+ * locale names it, so a request header cannot shape the held reading.
+ */
 export async function readSitemapSources(now = new Date()): Promise<SitemapSources> {
-  const scores = (from: string, to: string) =>
-    fetchScores(`from=${from}&to=${to}&tz=UTC`, undefined).then(scoreFixtures);
-  const stories = async (): Promise<SitemapSources['stories']> => {
-    const found: NonNullable<SitemapSources['stories']> = [];
+  let partial = false;
+  const scores = async (from: string, to: string): Promise<ScoreCard[] | null> => {
+    const r = await fetchScores(`from=${from}&to=${to}&tz=UTC&locale=${DEFAULT_LOCALE}`, undefined);
+    const found = scoreFixtures(r);
+    if (found === null) partial = true;
+    return found;
+  };
+  type Story = Pick<NewsStoryCard, 'story_id' | 'published_at' | 'fetched_at'>;
+  const stories = async (locale: string): Promise<Story[] | null> => {
+    const found: Story[] = [];
     let before: string | null = null;
     for (let page = 0; page < NEWS_PAGES; page += 1) {
       const query =
         `?section=latest&from=${utcDay(now, -NEWS_DAYS)}&tz=UTC` +
         (before === null ? '' : `&before=${encodeURIComponent(before)}`);
-      const r = await fetchNewsSection(query, undefined, undefined);
-      if (!r.ok) return page === 0 ? null : found;
+      const r = await fetchNewsSection(query, locale, undefined);
+      if (!r.ok) {
+        partial = true;
+        return page === 0 ? null : found;
+      }
       found.push(...(r.data.stories.data ?? []));
       before = r.data.next_before;
       if (before === null) break;
     }
     return found;
   };
-  const [competitions, teams, past, ahead, news] = await Promise.all([
+  const [competitions, teams, past, ahead, ...news] = await Promise.all([
     fetchCompetitions(),
     fetchTeams(),
     scores(utcDay(now, -PAST_DAYS), utcDay(now, -1)),
     scores(utcDay(now, 0), utcDay(now, AHEAD_DAYS)),
-    stories(),
+    ...INDEXABLE_LOCALES.map((locale) => stories(locale)),
   ]);
+  if (competitions === null || teams === null) partial = true;
   return {
     competitions,
     teams,
     fixtures: past === null && ahead === null ? null : [...(past ?? []), ...(ahead ?? [])],
-    stories: news,
+    stories: Object.fromEntries(INDEXABLE_LOCALES.map((locale, i) => [locale, news[i] ?? null])),
+    partial,
   };
-}
-
-function complete(s: SitemapSources): boolean {
-  return s.competitions !== null && s.teams !== null && s.fixtures !== null && s.stories !== null;
 }
 
 let held: { until: number; chunks: Promise<Sitemap[]> } | null = null;
 
 /**
  * The sitemap's files, read at most once per `HOLD_MS` in this process (a
- * reading with a source missing, `HOLD_PARTIAL_MS`). A demonstration
+ * reading with any read failed, `HOLD_PARTIAL_MS`). A demonstration
  * deployment lists nothing (T-087): one empty file, still an honest answer.
  */
 export function sitemapFiles(now = Date.now()): Promise<Sitemap[]> {
@@ -194,7 +232,7 @@ export function sitemapFiles(now = Date.now()): Promise<Sitemap[]> {
   const entry: { until: number; chunks: Promise<Sitemap[]> } = {
     until: now + HOLD_MS,
     chunks: readSitemapSources(new Date(now)).then((sources) => {
-      if (!complete(sources)) entry.until = now + HOLD_PARTIAL_MS;
+      if (sources.partial === true) entry.until = now + HOLD_PARTIAL_MS;
       return sitemapChunks(sitemapEntries(sources, origin));
     }),
   };

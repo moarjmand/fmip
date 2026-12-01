@@ -32,7 +32,7 @@ for kind in team competition match news/story; do echo "$kind: $(printf "%s" "$s
 team="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/team/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
 comp="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/competition/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
 match="$(curl -s -m 25 "$S/en/scores" | grep -oE '/en/match/[0-9a-f-]{36}' | head -1)"
-story="$(curl -s -m 25 "$S/en/news" | grep -oE '/en/news/[a-z0-9-]{8,}[^"]*' | head -1)"
+story="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/news/story/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
 for path in /en /fa /en/scores /en/news /fa/news /en/model-accuracy /en/competitions /en/leaderboard /en/about "$team" "$comp" "$match" "$story"; do
   [ -z "$path" ] && continue
   h="$(curl -s -m 25 -w '\n%{http_code} %{time_total}' "$S$path")"

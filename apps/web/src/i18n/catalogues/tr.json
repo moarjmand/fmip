@@ -7905,7 +7905,12 @@
     "status": "untranslated"
   },
   "matchCentre.metaDescription": {
-    "source": "{match}, {competition}: {status}. Line-ups, timeline, statistics, form, forecast and predictions.",
+    "source": "{match}, {competition}: {status}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaMore": {
+    "source": "Line-ups, statistics, form, forecast and predictions.",
     "text": "",
     "status": "untranslated"
   },
@@ -7916,11 +7921,6 @@
   },
   "matchCentre.metaUpcoming": {
     "source": "kick-off {kickoff}",
-    "text": "",
-    "status": "untranslated"
-  },
-  "matchCentre.metaLive": {
-    "source": "live now, kicked off {kickoff}",
     "text": "",
     "status": "untranslated"
   },

@@ -9561,8 +9561,14 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "matchCentre.metaDescription": {
-    "source": "{match}, {competition}: {status}. Line-ups, timeline, statistics, form, forecast and predictions.",
-    "text": "{match}، {competition}: {status}. ترکیب‌ها، رویدادها، آمار، فرم، پیش‌بینی مدل آماری و پیش‌بینی‌ها.",
+    "source": "{match}, {competition}: {status}.",
+    "text": "{match}، {competition}: {status}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaMore": {
+    "source": "Line-ups, statistics, form, forecast and predictions.",
+    "text": "ترکیب‌ها، آمار، فرم، پیش‌بینی مدل آماری و پیش‌بینی‌ها.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -9575,12 +9581,6 @@
   "matchCentre.metaUpcoming": {
     "source": "kick-off {kickoff}",
     "text": "شروع بازی {kickoff}",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "matchCentre.metaLive": {
-    "source": "live now, kicked off {kickoff}",
-    "text": "در حال برگزاری، شروع بازی {kickoff}",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

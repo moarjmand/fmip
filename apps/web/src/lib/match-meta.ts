@@ -18,19 +18,26 @@ export type MetaFixture = Pick<
  * day and kick-off in words in the site's zone for the locale (UK time on
  * `/en`, Tehran time on `/fa`, D-207, D-337), never the raw ISO stamp.
  *
- * - **Upcoming**: the kick-off, day and clock, with the zone named.
- * - **Live**: that it is live and when it kicked off, *never the score*: a
- *   snippet or a card outlives the minute it was read in, and a live score
- *   in it would be stale data shown as current (rule 4).
+ * - **Upcoming and live**: the kick-off, day and clock, with the zone
+ *   named -- and nothing more for a live match: a snippet or a card outlives
+ *   the minute it was read in, so neither its score nor "live now" is said
+ *   (rule 4). The kick-off stays true after the final whistle.
  * - **Finished**: the result (after extra time when there was some, and the
  *   shoot-out's winner), and the day. No score when there is none, or when
  *   the stored lines contradict each other (`scoreConflictOf`): the sentence
  *   then says the match is over without inventing a number (rule 3).
  * - **Postponed, suspended, cancelled, abandoned, awarded**: said in words.
  *
+ * The usual pitch of the page ("Line-ups, statistics, ...") follows only
+ * while the whole stays within `DESCRIPTION_LIMIT`, the length a search
+ * snippet shows; the facts are never cut for it.
+ *
  * Metadata is copied, not laid out, so the text carries no bidi isolates;
  * numbers are in the locale's digits as everywhere else on `/fa`.
  */
+/** The length a search snippet shows (the team's SEO check holds 50 to 160). */
+export const DESCRIPTION_LIMIT = 160;
+
 export function matchMetaDescription(locale: string, f: MetaFixture): string {
   const l: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const zone = defaultTimeZone(l);
@@ -74,9 +81,8 @@ export function matchMetaDescription(locale: string, f: MetaFixture): string {
   const status = ((): string => {
     switch (f.status) {
       case 'scheduled':
-        return say('matchCentre.metaUpcoming', { kickoff });
       case 'live':
-        return say('matchCentre.metaLive', { kickoff });
+        return say('matchCentre.metaUpcoming', { kickoff });
       case 'finished': {
         const ended = say(
           f.scores.extra_time !== null ? 'matchCentre.metaExtraTime' : 'matchCentre.metaFinal',
@@ -109,5 +115,7 @@ export function matchMetaDescription(locale: string, f: MetaFixture): string {
   const season = f.season.label.trim();
   const competition =
     season === '' ? f.competition.name : `${f.competition.name} ${localDigits(l, season)}`;
-  return withoutIsolates(say('matchCentre.metaDescription', { match, competition, status }));
+  const facts = withoutIsolates(say('matchCentre.metaDescription', { match, competition, status }));
+  const whole = `${facts} ${say('matchCentre.metaMore')}`;
+  return whole.length <= DESCRIPTION_LIMIT ? whole : facts;
 }

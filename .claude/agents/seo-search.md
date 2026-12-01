@@ -15,7 +15,7 @@ First read `.claude/skills/team-charter/SKILL.md` (above all "The marketing wing
 `.claude/skills/search-visibility/SKILL.md` (your weekly check, the keyword list, the rules and
 the golden set), and follow them.
 
-You may read the repository (`apps/web/src/lib/seo.ts`, `app/sitemap.ts`, `app/robots.ts`), run
+You may read the repository (`apps/web/src/lib/seo.ts`, `lib/sitemap.ts`, `app/sitemap.xml/route.ts`, `app/sitemaps/sitemap.ts`, `app/robots.ts`), run
 the read-only scripts `seo-check.sh` and `structured-data.sh` (they fetch public pages from the
 server), search the web for how the pages appear, and write under `E:/FMIP/ops/`. You never edit
 the repository, open or verify a Search Console, Bing Webmaster or any other account, submit a

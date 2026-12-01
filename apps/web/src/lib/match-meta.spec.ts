@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type MetaFixture, matchMetaDescription } from './match-meta';
+import { DESCRIPTION_LIMIT, type MetaFixture, matchMetaDescription } from './match-meta';
 
 function fixture(over: Partial<MetaFixture> = {}): MetaFixture {
   return {
@@ -31,7 +31,7 @@ describe('matchMetaDescription (T-2004)', () => {
     const text = matchMetaDescription('en', fixture());
     expect(text).toBe(
       'Arsenal v Chelsea, Premier League 2026/27: kick-off Sun, 6 Dec 2026, 17:30 UK time. ' +
-        'Line-ups, timeline, statistics, form, forecast and predictions.',
+        'Line-ups, statistics, form, forecast and predictions.',
     );
     expect(text).not.toMatch(ISO);
   });
@@ -52,9 +52,38 @@ describe('matchMetaDescription (T-2004)', () => {
       'en',
       fixture({ status: 'live', scores: { ...fixture().scores, current: { home: 1, away: 0 } } }),
     );
-    expect(text).toContain('Arsenal v Chelsea');
-    expect(text).toContain('live now, kicked off Sun, 6 Dec 2026, 17:30 UK time');
+    expect(text).toContain(
+      'Arsenal v Chelsea, Premier League 2026/27: kick-off Sun, 6 Dec 2026, 17:30',
+    );
     expect(text).not.toContain('1–0');
+    // Nor that it is live: the sentence must still be true after the whistle.
+    expect(text.toLowerCase()).not.toContain('live');
+  });
+
+  it('keeps to the snippet length, dropping the pitch before any fact', () => {
+    const long = finished({
+      current: { home: 2, away: 2 },
+      full_time: { home: 2, away: 2 },
+      extra_time: { home: 0, away: 0 },
+      penalties: { home: 3, away: 2 },
+    });
+    const named = {
+      ...long,
+      home: { id: 'h', name: 'Rosario Central' } as MetaFixture['home'],
+      away: { id: 'a', name: 'Barracas Central' } as MetaFixture['away'],
+      competition: { ...long.competition, name: 'Liga Profesional Argentina' },
+      season: { id: 's', label: '2026' },
+    };
+    for (const locale of ['en', 'fa']) {
+      const text = matchMetaDescription(locale, named);
+      expect(text.length, locale).toBeLessThanOrEqual(DESCRIPTION_LIMIT);
+      expect(text, locale).not.toMatch(/Line-ups|ترکیب‌ها/);
+    }
+    expect(matchMetaDescription('en', named)).toBe(
+      'Rosario Central 2–2 Barracas Central, Liga Profesional Argentina 2026: after extra time, ' +
+        'Sun, 6 Dec 2026; Rosario Central won 3–2 on penalties.',
+    );
+    expect(matchMetaDescription('en', fixture()).length).toBeLessThanOrEqual(DESCRIPTION_LIMIT);
   });
 
   it('gives a finished match its result and its day', () => {
@@ -64,7 +93,7 @@ describe('matchMetaDescription (T-2004)', () => {
     );
     expect(text).toBe(
       'Arsenal 2–1 Chelsea, Premier League 2026/27: full time, Sun, 6 Dec 2026. ' +
-        'Line-ups, timeline, statistics, form, forecast and predictions.',
+        'Line-ups, statistics, form, forecast and predictions.',
     );
   });
 
