@@ -31,7 +31,7 @@ The method of the `ops-release` agent. Read `.claude/skills/team-charter/SKILL.m
 | site probes | any above 2.5 s, or `/en` above 1.5 s | any non-200 |
 | watchdog | any condition `degraded`; `data_quality` failing (unreviewed findings of the platform's own checks: a triage task for the data auditor, not an outage) | any other condition `failing` |
 | site e-mail | `notification` `FAILING` or `NOT SENT` (T-1967); `refused for the recipient only` (a mailbox the provider calls unknown: one member's address, not the channel; logged as `delivery.email_recipient_refused`) growing | `sign-up/verify` or `reset` `FAILING` or `NOT SENT (absent: no channel)`: a new member cannot verify or reset, and `delivery:email` stays failing while a failure lasts; the cause is the api log's `delivery.email_failed` line (code, reply code, command, reply) |
-| request budget | above 80% before 18:00 UTC | above 95% |
+| request budget | above 80% before 18:00 UTC; `api_football_refused`'s note says our ceiling is ABOVE the provider's allowance (T-1997) | above 95%; `api_football_refused` not ok (the provider itself refuses: live scores stand still) |
 | backups | last ok `backup` older than 30 h | older than 54 h, or the last run not ok |
 | restore drill | older than 35 days | the last drill not ok |
 | ingest runs | a failed run that was not interrupted (the snapshot lists them with their error) | a job with every run failed, or `live` failing |

@@ -30,8 +30,11 @@ psql_ro <<'SQL'
 \echo == watchdog conditions not ok (key | level | since | observed unit | note)
 SELECT key, level, to_char(since, 'MM-DD HH24:MI'), coalesce(observed::text, '') || ' ' || unit, note
   FROM watchdog_condition WHERE level <> 'ok' ORDER BY level DESC, key;
-\echo == watchdog: request budget and live feed
-SELECT key, level, note FROM watchdog_condition WHERE key IN ('request_budget', 'live_feed', 'model_service');
+\echo == watchdog: request budget, the provider's own allowance and refusal, live feed, model, forecasts, moderation, backup size
+SELECT key, level, note FROM watchdog_condition
+ WHERE key IN ('request_budget', 'api_football_refused', 'live_feed', 'model_service', 'forecast_gap',
+               'moderation_waiting', 'backup_size')
+ ORDER BY key;
 \echo == site e-mail, last 7 days (mail | sent | failed | refused for the recipient only | absent | last sent | last failed | state; FAILING = failed and nothing sent after it)
 SELECT m.what, coalesce(o.sent, 0), coalesce(o.failed, 0), coalesce(o.refused, 0), coalesce(o.absent, 0),
        coalesce(to_char(o.last_sent, 'MM-DD HH24:MI'), '-'), coalesce(to_char(o.last_failed, 'MM-DD HH24:MI'), '-'),

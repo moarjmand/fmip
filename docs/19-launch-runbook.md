@@ -266,6 +266,66 @@ Never `docker compose down`, never restart Postgres, never remove a volume.
 run fails. But GitHub ran it only three times in the 24 hours to 2026-11-27 (10:54, 19:53 and
 02:29 UTC).
 
+### The watchdog's four launch conditions (T-1997)
+
+Added after the team's launch review of 2026-11-30, so these weeks do not depend on someone
+noticing. Each one, when it leaves `ok`, is an alert to every administrator (the inbox and Web
+Push, as for every condition), and each is on the System page (`/en/admin/system`) and in the
+ops snapshot's watchdog lines with its level, since when, the measured value and a note. The
+thresholds and their evidence are in `apps/api/src/modules/watchdog/internal/conditions.ts`.
+
+**`api_football_refused`: the data provider itself refuses us.** API-Football has answered
+"request limit for the day" to every request since the time in the note: live scores,
+line-ups and results stand still until its daily reset. `degraded` at the first refusal,
+`failing` after 15 minutes. On 2026-11-21 this lasted about ten hours and nothing said so
+(finding ops-2026-11-22-02). Its note also says the daily allowance the provider reports with
+its answers against our ceiling `API_FOOTBALL_DAILY_BUDGET` (70,000): **"ABOVE the provider's
+allowance"** means the provider will refuse before our ceiling stops anything.
+
+- Read the note and `request_budget` (requests so far today). Nothing on our side can make the
+  provider answer again before its reset; the site shows the last scores with their age (rule 4).
+- The plan and its limit are the maintainer's: he looks at the provider's dashboard.
+- If the note says our ceiling is ABOVE the allowance, the engineering session proposes, and with
+  the maintainer's yes sets, `API_FOOTBALL_DAILY_BUDGET` to about 93 % of the allowance in the
+  server's `.env` (D-183's rule), applied with `bash deploy/rollout.sh api` as in section 2. A
+  lower ceiling makes the bulk jobs stop first and keeps live scores and line-ups for longer.
+
+**`forecast_gap`: matches about to be played without a forecast.** The number of covered
+matches (a mapped league, or a cup match between clubs of different leagues) kicking off in the
+next 48 hours with no forecast the model made, while the model service answers. One is
+`degraded`, three `failing`; the note names the first kick-off and how many more lack one up
+to 7 days ahead. A match the model declined in its own words is not counted; one that only has
+"model unreachable" is, because nothing asks again on its own. While the model service is
+down this condition is `unknown` and `model_service` carries the alert.
+
+- Check the forecast tick ran: `ssh fmip-prod 'cd /opt/fmip && docker compose logs --since 30m api | grep -c forecast.tick'`
+  (about six in 30 minutes). None: the scheduler is stuck; a `docker compose restart api` with
+  the maintainer's yes (section 7 above).
+- Ticks run but a match stays without one: an administrator asks for it with
+  `POST /fixtures/<id>/forecasts` and the body `{"kind":"early"}` (an admin session), which
+  writes a new version (rule 5).
+
+**`moderation_waiting`: a member's report is waiting.** Seconds the oldest open report has
+waited in the moderation queue. `degraded` at 12 hours, `failing` at 48. Until now nothing told
+a moderator that a report had arrived. The alert goes to administrators only, never by e-mail
+of its own (the site's e-mail is down, T-1952).
+
+- Open `/en/admin/moderation`, read the report and record a decision (no action is a decision
+  too, section 3). The condition recovers on the next minute's tick once nothing is waiting
+  past 12 hours.
+
+**`backup_size`: the off-provider backup is near its 10 GB cap.** The remote's whole size
+(dumps, media and the point-in-time base), as the nightly backup measured it, against B2's free
+10 GB. `degraded` at 80 %, `failing` at 90 %: with under 1 GB left the next dump (about 1.2 GB
+on 2026-11-30) does not fit and the upload fails, as on 2026-11-02. `unknown` until the first
+backup after this release records the size, and when the newest size is over 50 hours old.
+
+- Read section 5 and `docs/07-backups.md` ("A full storage cap with no way out"). Never delete
+  the newest dumps by hand.
+- With the maintainer's yes, lower `BACKUP_REMOTE_BUDGET_GB` (7 now) in the server's `.env` so
+  the next nightly prunes more; it needs no restart (the script reads `.env` each run). A bigger
+  storage plan is the maintainer's purchase.
+
 ## 8. Correct one match's ground (T-1986, D-472)
 
 When the organiser moves a match and the feed keeps naming the old ground, an `editor` or
