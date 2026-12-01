@@ -2284,7 +2284,8 @@ function checkCodeEnv(words, ctx) {
       continue;
     }
     // `declare -x "${N}IONS=..."`, `export "$n=..."`, `env "$n=..." node`: a name the shell builds.
-    if (!ctx.ps && assigns && /^[^=]*[$`][^=]*=/.test(x) && !x.startsWith('-')) unread(x);
+    // (Only a word whose part before `=` is a name with an expansion in it: a URL's `?x=$id` is no name.)
+    if (!ctx.ps && assigns && /^[\w${}`"'()]*[$`][\w${}`"'()]*\+?=/.test(x) && !x.startsWith('-')) unread(x);
     const ps = /^\$(?:env:([A-Za-z_]\w*)|\{env:([A-Za-z_]\w*)\})$/i.exec(x);
     if (ps) {
       const name = ps[1] ?? ps[2];

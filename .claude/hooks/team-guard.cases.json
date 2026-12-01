@@ -1832,5 +1832,13 @@
   { "expect": "block", "agent": "security", "tool": "Bash", "input": { "command": "python -c \"import importlib,sys; importlib.import_module(sys.argv[1])\" timeit" } },
   { "expect": "pass", "agent": "qa-engineer", "tool": "PowerShell", "input": { "command": "Copy-Item E:\\FMIP\\fmip\\docs\\07-backups.md \"$env:TEMP\\backups.md\"" } },
   { "expect": "block", "agent": "data-auditor", "tool": "PowerShell", "input": { "command": "Set-Item env:NODE_OPTIONS '--import=data:text/javascript,1'; node -v" } },
-  { "expect": "pass", "agent": "security", "tool": "PowerShell", "input": { "command": "Set-Item env:FOO 'bar'" } }
+  { "expect": "pass", "agent": "security", "tool": "PowerShell", "input": { "command": "Set-Item env:FOO 'bar'" } },
+  { "expect": "pass", "agent": "security", "tool": "Bash", "input": { "command": "N=\"env -u HTTP_PROXY -u HTTPS_PROXY curl -s --max-time 30\"; for id in a b; do $N \"http://127.0.0.1:3001/teams/$id?locale=en\" | head -c 200; done" } },
+  { "expect": "pass", "agent": "qa-engineer", "tool": "Bash", "input": { "command": "env \"URL=http://x/?a=$id\" node ${SCRATCH}/x.js" } },
+  { "expect": "block", "agent": "data-auditor", "tool": "Bash", "input": { "command": "N=NODE_OPT; declare -x \"${N}IONS=--import=data:text/javascript,1\"; node -v" } },
+  { "expect": "block", "agent": "security", "tool": "Bash", "input": { "command": "N=NODE_OPT; export \"${N}IONS=--import=data:text/javascript,1\"; node -v" } },
+  { "expect": "block", "agent": "qa-engineer", "tool": "Bash", "input": { "command": "n=NODE_OPTIONS; env \"$n=--import=data:text/javascript,1\" node -v" } },
+  { "expect": "pass", "agent": "data-auditor", "tool": "Bash", "input": { "command": "printenv NODE_OPTIONS; node -p \"process.env.NODE_OPTIONS ?? 'unset'\"" } },
+  { "expect": "block", "agent": "security", "tool": "Bash", "input": { "command": "GIT_PAGER='rm -rf docs' git log -1" } },
+  { "expect": "pass", "agent": "qa-engineer", "tool": "Bash", "input": { "command": "GIT_PAGER=cat git log -1" } }
 ]
