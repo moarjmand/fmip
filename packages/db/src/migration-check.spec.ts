@@ -7,8 +7,10 @@ import {
   BIG_TABLES,
   checkAll,
   checkChanges,
+  fromFiles,
   lockTimeoutMs,
   parseArgs,
+  tablesOf,
   // @ts-expect-error -- a plain script, deliberately not part of the TypeScript build.
 } from '../scripts/migration-check.mjs';
 
@@ -233,6 +235,68 @@ describe('destructive', () => {
   });
 });
 
+describe('a table the base already has is never new (sec-2026-12-01-07)', () => {
+  const BASE = [
+    { sql: migration('CREATE TABLE fixture (id uuid PRIMARY KEY, kickoff_at timestamptz);') },
+    { sql: migration('CREATE TABLE scratch (id int);') },
+    { sql: migration('DROP TABLE scratch;\nCREATE TEMP TABLE zero_entity AS SELECT 1;') },
+  ];
+  const onBase = (...files: string[]) =>
+    rules(
+      checkAll({
+        added: files.map((sql, i) => ({ file: `176590200000${i}_fixture-${i}.sql`, sql })),
+        baseTables: tablesOf(BASE),
+      }) as Problem[],
+    );
+
+  it("reads the base's tables in order, without the dropped and the temporary ones", () => {
+    expect([...tablesOf(BASE)]).toEqual(['fixture']);
+  });
+
+  it('keeps every rule on a base table re-declared IF NOT EXISTS, in the same file or another', () => {
+    const declare = 'CREATE TABLE IF NOT EXISTS fixture (id uuid);';
+    const index = 'CREATE INDEX fixture_kickoff_idx ON fixture (kickoff_at);';
+
+    expect(onBase(migration(`${declare}\n${index}`))).toEqual(['lock-timeout', 'big-index']);
+    expect(onBase(migration(declare), migration(index))).toEqual(['lock-timeout', 'big-index']);
+  });
+
+  it('reads a drop and a create of a base table as a drop', () => {
+    expect(onBase(migration('DROP TABLE fixture;\nCREATE TABLE fixture (id uuid);'))).toEqual([
+      'lock-timeout',
+      'destructive',
+    ]);
+  });
+
+  it('still exempts a table that is new, or that the base dropped', () => {
+    expect(
+      onBase(
+        migration(
+          'CREATE TABLE scratch (id int);\nALTER TABLE scratch DROP COLUMN id;\nCREATE TABLE zero_entity (id int);\nCREATE INDEX zero_entity_id ON zero_entity (id);',
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('--files reads as the base the migrations that sort before the named ones', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'migration-files-'));
+    try {
+      writeFileSync(join(dir, '1765901898600_base.sql'), BASE[0]!.sql);
+      writeFileSync(
+        join(dir, '1765901899900_later.sql'),
+        migration('CREATE TABLE later (id int);'),
+      );
+      const file = join(dir, '1765901899000_new.sql');
+      writeFileSync(file, migration('CREATE TABLE IF NOT EXISTS fixture (id uuid);'));
+
+      const run = fromFiles([file], dir);
+      expect([...run.baseTables]).toEqual(['fixture']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('markers', () => {
   it('refuses a marker without a task, a short reason, an unknown rule or one that has no exception', () => {
     for (const marker of [
@@ -346,6 +410,11 @@ describe('the command against a git repository', () => {
   it('fails a branch that edits a shipped migration and adds an unsafe one, from any folder', () => {
     write('1765901898600_fixture-venue-source.sql', migration('CREATE TABLE a (id int, c int);'));
     write('1765901899100_bad.sql', migration('ALTER TABLE a DROP COLUMN id;'));
+    // `a` is on the base, so declaring it again does not make it new.
+    write(
+      '1765901899200_redeclared.sql',
+      migration('CREATE TABLE IF NOT EXISTS a (id int);\nALTER TABLE a ADD COLUMN z int;'),
+    );
     git('add', '.');
     git('commit', '--quiet', '-m', 'bad');
 
@@ -355,6 +424,7 @@ describe('the command against a git repository', () => {
     );
     expect(out).toContain('packages/db/migrations/1765901899100_bad.sql:3: [lock-timeout]');
     expect(out).toContain('packages/db/migrations/1765901899100_bad.sql:3: [destructive]');
+    expect(out).toContain('packages/db/migrations/1765901899200_redeclared.sql:4: [lock-timeout]');
     expect(code).toBe(1);
   });
 

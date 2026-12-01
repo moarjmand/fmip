@@ -9,8 +9,11 @@
  *
  * With `--base` (default `origin/main`; CI passes `HEAD^1`, the base side of a
  * pull request's merge commit) the files under `packages/db/migrations/` are
- * compared between the merge base and HEAD's commit. With `--files` only the
- * named files' contents are read, as if they were new together.
+ * compared between the merge base and HEAD's commit. With `--files` the named
+ * files are read as new together, against this package's migrations that sort
+ * before them. A table is "new" (exempt from the content rules) only when no
+ * migration on the base leaves one by that name, whatever the change says
+ * (`CREATE TABLE IF NOT EXISTS`, a drop then a create).
  *
  * The rules (the ids are what a finding and a marker name):
  *
@@ -37,14 +40,23 @@
  *     -- migration-check: allow destructive: <why nothing reads it any more, T-nnnn>
  *     -- migration-check: allow big-index: <the table's size and the build's time, T-nnnn>
  *
+ * Not seen yet (T-2002): DDL run through `EXECUTE` or inside a function the
+ * same migration then calls (the `pg_temp.widen_check` shape); and the
+ * statements that hold a lock for a whole scan or rewrite once they have it
+ * (a unique constraint, `SET NOT NULL`, a type change, a CHECK or foreign key
+ * without NOT VALID, a volatile default), since `lock_timeout` bounds the
+ * wait for a lock, not how long it is held.
+ *
  * Exit 0 clean, 1 with findings, 2 when the check could not run (an unknown
  * argument, a ref git does not know): never a silent pass.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const MIGRATIONS_PATH = 'packages/db/migrations';
+const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 
 /** `docs/09-deploy.md` section 6 and D-472: a lock is waited for briefly, never forever. */
 export const MAX_LOCK_TIMEOUT_MS = 10_000;
@@ -235,10 +247,14 @@ export function classify(s) {
   if (re(String.raw`^SET\s+LOCAL\s+lock_timeout\b`).test(s)) return { kind: 'set-lock-timeout' };
   if (
     (m = re(
-      String.raw`^CREATE\s+(?:(?:GLOBAL|LOCAL)\s+)?(?:(?:TEMP|TEMPORARY|UNLOGGED)\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(${NAME})`,
+      String.raw`^CREATE\s+(?:(?:GLOBAL|LOCAL)\s+)?((?:TEMP|TEMPORARY|UNLOGGED)\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(${NAME})`,
     ).exec(s))
   )
-    return { kind: 'create-table', table: normaliseName(m[1]) };
+    return {
+      kind: 'create-table',
+      table: normaliseName(m[2]),
+      temporary: /^TEMP/i.test(m[1] ?? ''),
+    };
   if (
     (m = re(
       String.raw`^CREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:(${IDENT})\s+)?ON\s+(?:ONLY\s+)?(${NAME})`,
@@ -393,13 +409,33 @@ function short(source) {
   return flat.length > 70 ? `${flat.slice(0, 69)}…` : flat;
 }
 
-/** What a set of new files creates, so statements on those tables are not "existing". */
-export function createdBy(files) {
+/**
+ * The tables the base's migrations leave behind, read in order (a table one of
+ * them drops is gone). Temporary tables end with their transaction.
+ */
+export function tablesOf(files) {
+  const tables = new Set();
+  for (const { sql } of files)
+    for (const s of statements(upSection(sql).up)) {
+      if (s.kind === 'create-table' && !s.temporary) tables.add(s.table);
+      if (s.kind === 'drop-table') for (const table of s.tables) tables.delete(table);
+    }
+  return tables;
+}
+
+/**
+ * What a set of new files creates, so statements on those tables are not
+ * "existing". A table the base already has is never new, whatever the change
+ * says about it (`CREATE TABLE IF NOT EXISTS`, or a drop and a create):
+ * sec-2026-12-01-07.
+ */
+export function createdBy(files, baseTables = new Set()) {
   const tables = new Set();
   const indexes = new Set();
   for (const { sql } of files) {
     for (const s of statements(upSection(sql).up)) {
-      if (s.kind === 'create-table') tables.add(s.table);
+      if (s.kind === 'create-table' && (s.temporary || !baseTables.has(s.table)))
+        tables.add(s.table);
       if (s.kind === 'create-index' && s.index !== undefined) indexes.add(s.index);
     }
   }
@@ -621,7 +657,8 @@ function gitIn(cwd) {
 export function fromGit(base, cwd = process.cwd()) {
   // Paths in a pathspec and in `<rev>:<path>` are read from the top of the
   // work tree, wherever the command was started.
-  const git = gitIn(gitIn(cwd)('rev-parse', '--show-toplevel').trim());
+  const top = gitIn(cwd)('rev-parse', '--show-toplevel').trim();
+  const git = gitIn(top);
   git('rev-parse', '--verify', '--quiet', `${base}^{commit}`);
   const mergeBase = git('merge-base', base, 'HEAD').trim();
   const changes = git(
@@ -642,16 +679,66 @@ export function fromGit(base, cwd = process.cwd()) {
     .filter(({ path }) => path.endsWith('.sql'));
   const baseFiles = git('ls-tree', '--name-only', `${base}:${MIGRATIONS_PATH}`)
     .split('\n')
-    .filter((file) => file.endsWith('.sql'));
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
+  const baseTables = tablesOf(
+    readBlobs(
+      top,
+      baseFiles.map((file) => `${base}:${MIGRATIONS_PATH}/${file}`),
+    ).map((sql) => ({ sql })),
+  );
   const added = changes
     .filter(({ status }) => status === 'A')
     .map(({ path }) => ({ file: path, sql: git('show', `HEAD:${path}`) }));
-  return { changes, baseFiles, added, mergeBase };
+  return { changes, baseFiles, baseTables, added, mergeBase };
+}
+
+/** Many blobs in one `git cat-file --batch` (sizes are bytes, so read as a buffer). */
+function readBlobs(cwd, specs) {
+  if (specs.length === 0) return [];
+  const out = execFileSync('git', ['cat-file', '--batch'], {
+    cwd,
+    input: `${specs.join('\n')}\n`,
+    maxBuffer: 512 * 1024 * 1024,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const blobs = [];
+  let at = 0;
+  for (const spec of specs) {
+    const eol = out.indexOf(0x0a, at);
+    const header = out.subarray(at, eol).toString('utf8');
+    const m = /^[0-9a-f]+ blob (\d+)$/.exec(header);
+    if (m === null) throw new Error(`git cat-file could not read ${spec}: ${header}`);
+    const size = Number(m[1]);
+    blobs.push(out.subarray(eol + 1, eol + 1 + size).toString('utf8'));
+    at = eol + 1 + size + 1;
+  }
+  return blobs;
+}
+
+/**
+ * `--files`: the named files as new, and as the base every migration of this
+ * package that sorts before the earliest of them (all the others when no name
+ * carries a timestamp).
+ */
+export function fromFiles(files, dir = MIGRATIONS_DIR) {
+  const added = files.map((file) => ({ file, sql: readFileSync(file, 'utf8') }));
+  const given = new Set(files.map((file) => basename(file)));
+  const first = files
+    .map((file) => FILENAME.exec(basename(file))?.[1])
+    .filter((stamp) => stamp !== undefined)
+    .sort()[0];
+  const before = readdirSync(dir)
+    .filter((file) => file.endsWith('.sql') && !given.has(file))
+    .filter((file) => first === undefined || (FILENAME.exec(file)?.[1] ?? '') < first)
+    .sort()
+    .map((file) => ({ sql: readFileSync(join(dir, file), 'utf8') }));
+  return { added, baseTables: tablesOf(before) };
 }
 
 /** Every finding for a run: the comparison's (if any) and each file's. */
-export function checkAll({ added, changes = [], baseFiles = [] }) {
-  const created = createdBy(added);
+export function checkAll({ added, changes = [], baseFiles = [], baseTables = new Set() }) {
+  const created = createdBy(added, baseTables);
   return [
     ...checkChanges({ changes, baseFiles }),
     ...added.flatMap((migration) => checkMigration(migration, created)),
@@ -680,10 +767,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   let run;
   try {
-    run =
-      args.files.length > 0
-        ? { added: args.files.map((file) => ({ file, sql: readFileSync(file, 'utf8') })) }
-        : fromGit(args.base);
+    run = args.files.length > 0 ? fromFiles(args.files) : fromGit(args.base);
   } catch (error) {
     console.error(
       `migration-check: not checked, could not read the migrations (${String(error.stderr || error.message).trim()})`,
