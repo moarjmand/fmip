@@ -80,14 +80,39 @@ const ENTITIES: Record<string, string> = {
   times: '×',
 };
 
+/**
+ * Whether a character reference may become its character (T-2000): not a
+ * C0 or C1 control other than tab, line feed and carriage return, not half
+ * of a surrogate pair, and not past the last code point (which would throw
+ * and lose the whole feed). Anything else stays as the reference's text.
+ */
+function referable(code: number): boolean {
+  if (!Number.isSafeInteger(code) || code > 0x10ffff) return false;
+  if (code >= 0xd800 && code <= 0xdfff) return false;
+  if (code === 0x09 || code === 0x0a || code === 0x0d) return true;
+  return !(code < 0x20 || (code >= 0x7f && code <= 0x9f));
+}
+
 /** XML character references and the handful of named entities feeds actually use. */
 export function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (whole, ref: string) => {
-    if (ref.startsWith('#x')) return String.fromCodePoint(parseInt(ref.slice(2), 16));
-    if (ref.startsWith('#')) return String.fromCodePoint(parseInt(ref.slice(1), 10));
+    if (ref.startsWith('#')) {
+      const code = ref.startsWith('#x') ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
+      return referable(code) ? String.fromCodePoint(code) : whole;
+    }
     return ENTITIES[ref] ?? whole;
   });
 }
+
+/**
+ * What a headline, a summary or a byline never keeps (T-2000), from the
+ * feed's own bytes or a reference: a control character becomes a space,
+ * a direction embedding, override or isolate is dropped. The zero-width
+ * non-joiner and the direction marks stay; Persian is written with them.
+ * Built from strings, so no bundler can write a line break into a pattern.
+ */
+const CONTROL = new RegExp(String.raw`[\p{Cc}\u2028\u2029]`, 'gu');
+const DIRECTION_FORMAT = new RegExp(String.raw`[\u202A-\u202E\u2066-\u2069]`, 'gu');
 
 /**
  * CDATA unwrapped, entities decoded, tags removed, whitespace collapsed.
@@ -105,7 +130,11 @@ export function textOf(raw: string | null): string | null {
   const stripped = decodeEntities(unwrapped)
     .replace(/<\/?(?:p|div|br|li|ul|ol|h[1-6]|blockquote|tr|td|th|section|article)\b[^>]*>/gi, ' ')
     .replace(/<[^>]+>/g, '');
-  const text = decodeEntities(stripped).replace(/\s+/g, ' ').trim();
+  const text = decodeEntities(stripped)
+    .replace(CONTROL, ' ')
+    .replace(DIRECTION_FORMAT, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return text === '' ? null : text;
 }
 
