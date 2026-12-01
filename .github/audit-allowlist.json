@@ -1,0 +1,41 @@
+{
+  "about": "Advisories the dependency audit gate accepts (scripts/dependency-audit.mjs, T-1999, D-477). Only an advisory that cannot be reached belongs here: id (GHSA), package, the dependency paths it was judged on as pnpm prints them (prefixes; the same advisory by another path still fails), a reason of at least 40 characters, the day it was added and an expiry at most 90 days later. The security agent reviews every entry in the pull request that adds or extends it. Fixing the dependency is always the better answer; an expired entry accepts nothing.",
+  "entries": [
+    {
+      "id": "GHSA-ghv9-86vm-4v8m",
+      "package": "cross-spawn",
+      "severity": "critical",
+      "paths": ["packages__config>"],
+      "reason": "Command injection when a batch file is spawned on Windows with arguments an attacker chooses. cross-spawn 7.0.6 arrives only through ESLint, which @fmip/config carries as lint tooling; @fmip/config is a devDependency of every workspace, so no service starts ESLint (the migrate image installs it but runs only node-pg-migrate and the database scripts). ESLint runs on developers' machines and CI over this repository's own files, and nothing outside chooses what it spawns. Fix: a lockfile refresh to cross-spawn >= 7.1.0 (within eslint's ^7.0.6).",
+      "added": "2026-12-01",
+      "expires": "2026-12-31"
+    },
+    {
+      "id": "GHSA-qhr7-859c-m2p7",
+      "package": "brace-expansion",
+      "severity": "high",
+      "paths": ["packages__config>"],
+      "reason": "Stack exhaustion on a crafted pattern of nested brace groups. brace-expansion 1.1.18 and 5.0.9 arrive only through minimatch in ESLint and typescript-eslint, carried by @fmip/config as lint tooling and never started by a service; the patterns it expands are this repository's ESLint configuration and command lines. Fix: a lockfile refresh to 1.1.20 and 5.0.11 (within minimatch's ranges).",
+      "added": "2026-12-01",
+      "expires": "2026-12-31"
+    },
+    {
+      "id": "GHSA-6j4f-fj2g-mc7p",
+      "package": "brace-expansion",
+      "severity": "high",
+      "paths": ["packages__config>"],
+      "reason": "Stack exhaustion in parseCommaParts on a crafted pattern. Same two copies and the same reach as GHSA-qhr7-859c-m2p7: only minimatch inside ESLint and typescript-eslint, lint tooling of @fmip/config, expanding this repository's own globs. Fix: a lockfile refresh to 1.1.19 and 5.0.10 or later.",
+      "added": "2026-12-01",
+      "expires": "2026-12-31"
+    },
+    {
+      "id": "GHSA-68fv-2mgg-jv7q",
+      "package": "source-map-js",
+      "severity": "high",
+      "paths": ["apps__web>next>postcss>"],
+      "reason": "Event-loop denial of service when an indexed source map with crafted section offsets is parsed. source-map-js 1.2.1 is reached only through the postcss that Next uses to compile stylesheets; it parses the source maps of the CSS being compiled, which is this repository's own CSS at build time. No request reaches postcss and the site never parses a source map from outside. Fix: a lockfile refresh to source-map-js >= 1.2.2 (within postcss's ^1.0.2) or a Next release that brings it.",
+      "added": "2026-12-01",
+      "expires": "2026-12-31"
+    }
+  ]
+}
