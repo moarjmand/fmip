@@ -21,6 +21,7 @@ the engineering session's with his yes. No agent runs one.
 | A match's ground is wrong (the organiser moved it) | 8 |
 | Stored news misses a link the linker now makes (after an alias or a rule change) | 9 |
 | Women's or youth stories stored under a men's club, competition or match | 10 |
+| Before the invitation: the hardening steps that are the maintainer's | 11 |
 
 ## 1. The weekly measure (every Monday)
 
@@ -526,3 +527,115 @@ so filing would stop. Instead:
    now makes it. Check each row against the audit row's `previous->'removed_links'`, which names
    every removed link by id.
 3. Run section 9's real run with the maintainer's yes.
+
+## 11. Before the invitation: the hardening steps that are the maintainer's (T-2000)
+
+T-2000 shipped the code half of the security agent's retest of 2026-12-01. What is left needs a
+DNS record, the server's `.env` or the maintainer's yes, and is listed here in the order to do it.
+No agent runs a line marked **writes**. The findings are named by id only; their detail is in
+the security agent's report, not in this public file.
+
+### 11.1 The agents console on its own host (`sec-2026-11-19-04`)
+
+The code has been ready since D-341: the compose file names `CONSOLE_HOST` `agents.<SITE_HOST>`,
+Caddy has that host's block, the origin certificate names `*.traveltohormuz.ir`, and the web
+answers 404 under the site's `/agents` as soon as `CONSOLE_PATH` is empty.
+
+1. **DNS** (whoever holds the site's Cloudflare zone; the teammate, in the T-1974 move): one
+   record, `agents` CNAME `traveltohormuz.ir`, **proxied** (orange cloud). Nothing else changes in
+   Cloudflare.
+2. **Check the new host before anything else changes** (read-only, from the PC):
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://agents.traveltohormuz.ir/login      # 200
+   curl -sI https://agents.traveltohormuz.ir/login | grep -i -E '^(x-frame-options|content-security-policy):'
+   ```
+
+   Good result: `200`, then `x-frame-options: DENY` and an enforced policy carrying `'nonce-`.
+   Then each console person signs in once at `https://agents.traveltohormuz.ir/login`, in his
+   own browser (the cookie is host-only, so the path's sign-in does not carry over).
+3. **Turn the path off** (**writes**; the maintainer's yes; about a minute, no build, no
+   migration, no Postgres restart). In `/opt/fmip/.env`, the line `CONSOLE_PATH=` with nothing
+   after the `=` (add it if there is none; an empty value turns the path off, an absent one
+   keeps the default `/agents`), then:
+
+   ```bash
+   cd /opt/fmip
+   bash deploy/rollout.sh web
+   ```
+
+   Only `web` reads it. Caddy is not restarted: its `/agents` matcher is written out, not read
+   from the environment (the comment above it in `deploy/Caddyfile`), and only adds headers.
+   Never `docker compose restart web`: it does not read a changed file.
+4. **Check** (read-only):
+
+   ```bash
+   for path in /agents /agents/login /en; do
+     printf '%s ' "$path"; curl -s -o /dev/null -w '%{http_code}\n' "https://traveltohormuz.ir$path"
+   done
+   curl -s -o /dev/null -w '%{http_code}\n' https://agents.traveltohormuz.ir/login
+   ```
+
+   Good result: `/agents 404`, `/agents/login 404`, `/en 200`, then `200` for the console host.
+5. **Point everything that opens the console at the new address** (the maintainer's PC, his
+   session): every scheduled task text and the bridge that name `traveltohormuz.ir/agents` get
+   `agents.traveltohormuz.ir` instead; in the repository, a PR changes the same address where a
+   skill names it (`grep -rn 'traveltohormuz.ir/agents' .claude/`).
+
+**Way back:** the line back to `CONSOLE_PATH=/agents`, then `bash deploy/rollout.sh web`. The DNS
+record can stay.
+
+### 11.2 The site's content policy, enforced (`sec-2026-11-02-01`, D-332)
+
+Since T-2000, CI's journeys run `apps/web/tests/e2e/journeys/site-policy.spec.ts`: the pages a
+guest and a member walk, in English and Persian, under the exact header `deploy/Caddyfile`
+sends, with nothing refused by the browser. Enforcing the same policy:
+
+1. **When:** that spec green on `main`, and a week of the QA agent's daily walk of production
+   with no console error that names `Content Security Policy` (read-only; its report says so).
+2. **The maintainer's yes**, as a D-332 step. Then the engineering session opens a PR that
+   changes one thing in `deploy/Caddyfile`, the site block's `header {`: the name
+   `Content-Security-Policy-Report-Only` becomes `Content-Security-Policy`, the value unchanged.
+   After merge the coordinator deploys as usual; `rollout.sh` recreates Caddy because the
+   Caddyfile changed.
+3. **Check** (read-only):
+
+   ```bash
+   curl -sI https://traveltohormuz.ir/en | grep -i '^content-security-policy'
+   ```
+
+   Good result: one line, `content-security-policy: default-src 'self'; ...` with the same value
+   as before and no `-report-only`; the QA walk that day reads no policy error, and the home
+   page, a match page and sign-in work as before.
+
+**Way back:** revert that PR and deploy it the same way. Later, for the public launch and not the
+invitation: the per-request policy the console already has (`consoleContentPolicy` in
+`apps/web/src/proxy.ts`) for the site's pages, report-only first.
+
+### 11.3 The language model stays off until T-2000 is deployed (`sec-2026-11-30-01`)
+
+T-2000 changes what the briefing and the moderation assistant give the model and what a briefing
+may say. Until that release is deployed, the model stays off during the invitation weeks. The
+read-only check first:
+
+```bash
+cd /opt/fmip
+bash deploy/check-setup.sh | grep 'Language model'
+```
+
+Good result: `Language model ... off`. If it says `ON` (**writes**; his yes): in `/opt/fmip/.env`
+the line `INTELLIGENCE_PROVIDER=off`, then `bash deploy/rollout.sh api`, and the check again
+prints `off`. After T-2000's deploy, switching it on is his choice as before
+(`docs/14-maintainer.md` §9).
+
+### 11.4 T-2000's own deploy
+
+- **It is visible:** Settings gains a section, **Change password** («تغییر گذرواژه»), above
+  Download my data. Real-data screenshots (en and fa, desktop and phone, light and dark) and the
+  maintainer's yes come before the deploy.
+- **A full rollout** (`bash deploy/rollout.sh`): the API's dependencies changed, so its image is
+  rebuilt; no migration.
+- **After it:** T-1957 M6 can be run as written (change the password signed in on one device:
+  the other device's session ends, the old password stops working, the new one works). The
+  data auditor runs the one read-only count `sec-2026-12-01-01` asks for, and a clean-up is
+  proposed only if it is above zero.

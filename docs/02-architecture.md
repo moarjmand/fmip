@@ -203,8 +203,8 @@ address never leaves a reader without a search.
 
 | Ceiling | Per hour (as shipped) | Counted per | Enforced by | Writes it holds |
 | --- | --- | --- | --- | --- |
-| `login_failure_account` | 10 | identifier | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export` |
-| `login_failure_ip` | 50 | address | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export` |
+| `login_failure_account` | 10 | identifier | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export`, `POST /auth/password/change` |
+| `login_failure_ip` | 50 | address | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export`, `POST /auth/password/change` |
 | `register_account` | 5 | identifier | API | `POST /auth/register` |
 | `register_ip` | 20 | address | API | `POST /auth/register` |
 | `password_forgot_account` | 3 | identifier | API | `POST /auth/password/forgot` |
