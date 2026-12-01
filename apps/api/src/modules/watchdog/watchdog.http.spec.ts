@@ -17,6 +17,7 @@ import {
   IDENTITY_OPTIONS,
   IdentityService,
 } from '../identity/identity.service';
+import { ForecastService } from '../forecast/forecast.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AdminAlertsService, alertDedupeKey } from './admin-alerts.service';
 import { PostgresAlertCursor } from './internal/alert-cursor';
@@ -629,19 +630,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
     async function match(
       competition: number,
       hours: number,
-      options: { status?: string; createdAt?: Date; sides?: 1 | 2; reason?: string | null } = {},
+      options: {
+        status?: string;
+        createdAt?: Date;
+        updatedAt?: Date;
+        sides?: 1 | 2;
+        reason?: string | null;
+      } = {},
     ): Promise<string> {
       const fixture = id();
       fixtures.push(fixture);
+      const created = options.createdAt ?? new Date();
       await pool.query(
-        `INSERT INTO fixture (id, season_id, kickoff_at, status, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
+        `INSERT INTO fixture (id, season_id, kickoff_at, status, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
         [
           fixture,
           seasons[competition],
           at(hours),
           options.status ?? 'scheduled',
-          options.createdAt ?? new Date(),
+          created,
+          options.updatedAt ?? created,
         ],
       );
       await pool.query(
@@ -700,13 +709,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
       await match(0, 8, { status: 'postponed' });
       await match(0, 9, { sides: 1 }); // a side not known yet: the model cannot be asked
       await match(0, 10, { createdAt: at(-0.1) }); // stored six minutes ago: the tick has not had its turn
+      // Rescheduled into the window six minutes ago (stored long before): not yet either.
+      await match(0, 11, { createdAt: at(-30 * 24), updatedAt: at(-0.1) });
       await match(0, 60); // beyond 48 hours, inside the early window
       await match(0, 24 * 8); // beyond the early window
 
       const gap = await app
         .get(WatchdogStore)
         .forecastGap(at(0), at(48), at(7 * 24 - 0.5), at(-0.5));
-      expect(gap).toEqual({ gap: 3, firstKickoff: at(2), later: 1 });
+      // One of the three is an outage's leftover: only our side's `model_unreachable`.
+      expect(gap).toEqual({ gap: 3, firstKickoff: at(2), unreachable: 1, later: 1 });
 
       seen = { ...quiet(at(0)), model: { configured: true, ok: true }, forecastGap: gap };
       await clearWatchdog(pool);
@@ -735,14 +747,120 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
     }
   }, 30_000);
 
-  it('a member report waiting past twelve hours is raised and reaches the administrator (T-1997)', async () => {
+  it('counts exactly the matches the forecast boundary puts to the model (T-1997)', async () => {
+    // The watchdog writes "covered" out in its own SQL; this ties it to
+    // `ForecastService.compute`, which asks the model only what
+    // `fixtureForModel` covers and records `competition_not_mapped` (or
+    // nothing, with a side unknown) for the rest. Each match has its own hour,
+    // so the gap is read for one match at a time.
+    const base = Date.now() + 420 * 24 * 3600_000;
+    const at = (hours: number): Date => new Date(base + hours * 3600_000);
+    const shapes: { kind: string; scope: string; division: string | null }[] = [
+      { kind: 'league', scope: 'domestic', division: 'Z8' },
+      { kind: 'league', scope: 'domestic', division: null },
+      { kind: 'cup', scope: 'domestic', division: null },
+      { kind: 'super_cup', scope: 'domestic', division: null },
+      { kind: 'friendly', scope: 'domestic', division: null },
+      { kind: 'league', scope: 'continental', division: null },
+      { kind: 'cup', scope: 'continental', division: null },
+      { kind: 'qualifying', scope: 'international', division: null },
+      { kind: 'cup', scope: 'international', division: null },
+    ];
+    const competitions = shapes.map(() => randomUUID());
+    const seasons = shapes.map(() => randomUUID());
+    const [home, away] = [randomUUID(), randomUUID()];
+    const fixtures: string[] = [];
+    try {
+      await pool.query(
+        `INSERT INTO team (id, name, kind, gender) VALUES ($1, 'Tie Home', 'club', 'men'), ($2, 'Tie Away', 'club', 'men')`,
+        [home, away],
+      );
+      for (const [i, shape] of shapes.entries()) {
+        await pool.query(
+          `INSERT INTO competition (id, country_id, name, kind, scope, gender, football_data_division)
+           VALUES ($1, $2, $3, $4, $5, 'men', $6)`,
+          [
+            competitions[i],
+            shape.scope === 'domestic' ? ENGLAND : null,
+            `Tie Test ${String(i)}`,
+            shape.kind,
+            shape.scope,
+            shape.division,
+          ],
+        );
+        await pool.query(
+          `INSERT INTO season (id, competition_id, label, start_date, end_date)
+           VALUES ($1, $2, '2027/28', '2027-07-01', '2028-06-30')`,
+          [seasons[i], competitions[i]],
+        );
+      }
+      // One match per competition, and one more in the mapped league with a side unknown.
+      const plan = [...shapes.map((_, i) => ({ season: i, sides: 2 })), { season: 0, sides: 1 }];
+      const old = new Date(base - 30 * 24 * 3600_000);
+      for (const [i, one] of plan.entries()) {
+        const fixture = randomUUID();
+        fixtures.push(fixture);
+        await pool.query(
+          `INSERT INTO fixture (id, season_id, kickoff_at, status, created_at, updated_at)
+           VALUES ($1, $2, $3, 'scheduled', $4, $4)`,
+          [fixture, seasons[one.season], at(i + 1), old],
+        );
+        await pool.query(
+          `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, 'home')`,
+          [fixture, home],
+        );
+        if (one.sides === 2) {
+          await pool.query(
+            `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, 'away')`,
+            [fixture, away],
+          );
+        }
+      }
+
+      const store = app.get(WatchdogStore);
+      const counted: boolean[] = [];
+      for (const i of fixtures.keys()) {
+        const one = await store.forecastGap(at(i + 0.5), at(i + 1.5), at(i + 1.5), at(-1));
+        counted.push(one.gap === 1);
+      }
+      const asked: boolean[] = [];
+      for (const fixture of fixtures) {
+        await app.get(ForecastService).compute(fixture, 'early');
+        const { rows } = await pool.query<{ reason: string | null }>(
+          `SELECT unavailable_reason AS reason FROM forecast
+            WHERE fixture_id = $1 AND role = 'published'`,
+          [fixture],
+        );
+        asked.push(rows.length > 0 && rows[0]?.reason !== 'competition_not_mapped');
+      }
+      expect(counted).toEqual(asked);
+      // Both answers occur, so the comparison says something.
+      expect(asked).toContain(true);
+      expect(asked).toContain(false);
+    } finally {
+      await withTriggersOff(pool, async (client) => {
+        await client.query(`DELETE FROM forecast WHERE fixture_id = ANY($1::uuid[])`, [fixtures]);
+        await client.query(`DELETE FROM input_snapshot WHERE fixture_id = ANY($1::uuid[])`, [
+          fixtures,
+        ]);
+      });
+      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+      await pool.query(`DELETE FROM season WHERE id = ANY($1::uuid[])`, [seasons]);
+      await pool.query(`DELETE FROM competition WHERE id = ANY($1::uuid[])`, [competitions]);
+      await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[home, away]]);
+    }
+  }, 60_000);
+
+  it('a report waiting past twelve hours is raised and reaches the administrator (T-1997)', async () => {
     // Filed in 2001: older than any report another suite files while this runs.
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO report (reporter_id, subject_type, subject_id, reason, created_at) VALUES
          ($1::uuid, 'member', $2::text, 'spam', '2001-01-01T00:00:00Z'),
-         ($2::uuid, 'member', $1::text, 'abuse', '2001-01-02T00:00:00Z')
+         ($2::uuid, 'member', $1::text, 'abuse', '2001-01-02T00:00:00Z'),
+         -- A kind of report no queue on /admin/moderation shows: not counted.
+         ($1::uuid, 'message', $3::text, 'spam', '2000-06-01T00:00:00Z')
        RETURNING id`,
-      [memberId, adminId],
+      [memberId, adminId, randomUUID()],
     );
     try {
       const queue = await app.get(WatchdogStore).moderationQueue(new Date('2001-01-01T12:00:00Z'));

@@ -70,7 +70,7 @@ record_run() {
       -v started="$started" -v finished="$finished" > /dev/null; then
     echo "    recorded: $kind ok=$ok"
     [ -z "$remote_bytes" ] ||
-      echo "WARNING: the remote's size ($remote_bytes bytes) was not recorded (is migration 1765901899800 applied?)" >&2
+      echo "WARNING: the remote's size ($remote_bytes bytes) was not recorded (is migration 1765901900300 applied?)" >&2
   else
     echo "WARNING: could not write this $kind to backup_run (is the migration applied and postgres up?)." >&2
     echo "         The API's watchdog will not see it (docs/07-backups.md)." >&2

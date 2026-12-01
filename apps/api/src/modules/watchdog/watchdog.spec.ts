@@ -482,6 +482,26 @@ describe('api_football_refused (T-1997)', () => {
       75 * 60,
     );
   });
+
+  it('is unknown, not ok, until the provider is first heard, unless a refusal is on record', () => {
+    const unheard = { ...serving, heard: false };
+    // The first deploy: nothing stored yet.
+    expect(apiFootballRefused(unheard, NOW_R)).toMatchObject({ level: 'unknown', observed: null });
+    // A restart after a quiet day: not heard is not ok either, and it raises nothing.
+    const ok: StoredCondition = {
+      key: 'api_football_refused',
+      level: 'ok',
+      since: since(600),
+      observed: 0,
+      incidentId: null,
+    };
+    const after = apiFootballRefused(unheard, NOW_R, ok);
+    expect(after).toMatchObject({ level: 'unknown', observed: null });
+    expect(isAlert(step(ok, after, NOW_R).event!.kind)).toBe(false);
+    // Heard again and serving: ok, and still no alert.
+    const heard = apiFootballRefused(serving, NOW_R);
+    expect(step({ ...ok, level: 'unknown' }, heard, NOW_R).event?.kind).toBe('observable');
+  });
 });
 
 describe('forecast_gap (T-1997)', () => {
@@ -501,6 +521,13 @@ describe('forecast_gap (T-1997)', () => {
     expect(one).toMatchObject({ level: 'degraded', observed: 1 });
     expect(one.note).toContain('the first at 2026-12-01T19:45:00.000Z');
     expect(one.note).toContain('4 more from 48 hours to 7 days ahead');
+    expect(one.note).not.toContain('could not answer');
+    // An outage's leftovers are named, so the alert days later is traced to it.
+    expect(
+      forecastGap({ gap: 2, firstKickoff: NOW, unreachable: 2, later: 0 }, healthy).note,
+    ).toContain(
+      '2 of them asked while the model could not answer, and not asked again since (re-ask: docs/19-launch-runbook.md, section 7)',
+    );
     expect(forecastGap({ gap: 3, firstKickoff: NOW, later: 0 }, healthy).level).toBe('failing');
   });
 
@@ -546,7 +573,7 @@ describe('moderation_waiting (T-1997)', () => {
       key: 'moderation_waiting',
       level: 'ok',
       observed: 0,
-      note: 'no member report is waiting',
+      note: 'no report is waiting',
     });
     expect(moderationWaiting({ open: 2, waiting: 0, oldestAt: ago(3600) }, NOW)).toMatchObject({
       level: 'ok',
@@ -555,7 +582,7 @@ describe('moderation_waiting (T-1997)', () => {
     const half = moderationWaiting({ open: 3, waiting: 1, oldestAt: ago(12 * 3600) }, NOW);
     expect(half).toMatchObject({ level: 'degraded', observed: 12 * 3600 });
     expect(half.note).toBe(
-      '3 open member reports, 1 waiting more than 12 hours; the oldest was filed 2026-09-28T00:00:00.000Z (/admin/moderation)',
+      '3 open reports about members or groups, 1 waiting more than 12 hours; the oldest was filed 2026-09-28T00:00:00.000Z (/admin/moderation)',
     );
     expect(moderationWaiting({ open: 1, waiting: 1, oldestAt: ago(48 * 3600) }, NOW).level).toBe(
       'failing',

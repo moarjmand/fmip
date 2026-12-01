@@ -270,8 +270,10 @@ run fails. But GitHub ran it only three times in the 24 hours to 2026-11-27 (10:
 ### The watchdog's four launch conditions (T-1997)
 
 Added after the team's launch review of 2026-11-30, so these weeks do not depend on someone
-noticing. Each one, when it leaves `ok`, is an alert to every administrator (the inbox and Web
-Push, as for every condition), and each is on the System page (`/en/admin/system`) and in the
+noticing. Each one, when it leaves `ok`, is an alert to every administrator by the path every
+condition uses: the inbox, Web Push, and e-mail where this deployment has e-mail (none while the
+site's e-mail is down, T-1952; nothing here adds an e-mail of its own). Each is on the System
+page (`/en/admin/system`) and in the
 ops snapshot's watchdog lines with its level, since when, the measured value and a note. The
 thresholds and their evidence are in `apps/api/src/modules/watchdog/internal/conditions.ts`.
 
@@ -281,7 +283,9 @@ line-ups and results stand still until its daily reset. `degraded` at the first 
 `failing` after 15 minutes. On 2026-11-21 this lasted about ten hours and nothing said so
 (finding ops-2026-11-22-02). Its note also says the daily allowance the provider reports with
 its answers against our ceiling `API_FOOTBALL_DAILY_BUDGET` (70,000): **"ABOVE the provider's
-allowance"** means the provider will refuse before our ceiling stops anything.
+allowance"** means the provider will refuse before our ceiling stops anything. After a deploy
+or a restart it is `unknown` until the provider's first answer (the live job asks every
+minute), unless a refusal was on record, which is kept.
 
 - Read the note and `request_budget` (requests so far today). Nothing on our side can make the
   provider answer again before its reset; the site shows the last scores with their age (rule 4).
@@ -296,8 +300,28 @@ matches (a mapped league, or a cup match between clubs of different leagues) kic
 next 48 hours with no forecast the model made, while the model service answers. One is
 `degraded`, three `failing`; the note names the first kick-off and how many more lack one up
 to 7 days ahead. A match the model declined in its own words is not counted; one that only has
-"model unreachable" is, because nothing asks again on its own. While the model service is
-down this condition is `unknown` and `model_service` carries the alert.
+"model unreachable" is, because nothing asks again on its own. A match is counted only once the
+forecast tick has had half an hour since it was stored or last changed, so a match rescheduled
+into the window is not an alert. While the model service is down this condition is `unknown`
+and `model_service` carries the alert.
+
+**After a model outage it can alert again, days later.** A match whose early forecast was
+asked during the outage holds "model unreachable" and is not asked again on its own; it is
+counted when it comes within 48 hours. The note then says how many of the gap are such
+leftovers ("asked while the model could not answer"). So once `model_service` is `ok` again,
+list them and ask each again rather than wait for the alert (read-only list first):
+
+```bash
+ssh fmip-prod 'cd /opt/fmip && docker compose exec -T postgres psql -U fmip -d fmip -Atc "
+  SELECT f.id, f.kickoff_at FROM fixture f
+   WHERE f.status = '\''scheduled'\'' AND f.kickoff_at BETWEEN now() AND now() + interval '\''7 days'\''
+     AND EXISTS (SELECT 1 FROM forecast fc WHERE fc.fixture_id = f.id AND fc.role = '\''published'\''
+                   AND fc.unavailable_reason IN ('\''model_unreachable'\'', '\''contract_violation'\''))
+     AND NOT EXISTS (SELECT 1 FROM forecast fc WHERE fc.fixture_id = f.id AND fc.role = '\''published'\''
+                   AND fc.unavailable_reason IS DISTINCT FROM '\''model_unreachable'\''
+                   AND fc.unavailable_reason IS DISTINCT FROM '\''contract_violation'\'')
+   ORDER BY f.kickoff_at"'
+```
 
 - Check the forecast tick ran: `ssh fmip-prod 'cd /opt/fmip && docker compose logs --since 30m api | grep -c forecast.tick'`
   (about six in 30 minutes). None: the scheduler is stuck; a `docker compose restart api` with
@@ -306,10 +330,11 @@ down this condition is `unknown` and `model_service` carries the alert.
   `POST /fixtures/<id>/forecasts` and the body `{"kind":"early"}` (an admin session), which
   writes a new version (rule 5).
 
-**`moderation_waiting`: a member's report is waiting.** Seconds the oldest open report has
-waited in the moderation queue. `degraded` at 12 hours, `failing` at 48. Until now nothing told
-a moderator that a report had arrived. The alert goes to administrators only, never by e-mail
-of its own (the site's e-mail is down, T-1952).
+**`moderation_waiting`: a report is waiting.** Seconds the oldest open report about a member
+or a group -- the two queues `/en/admin/moderation` shows -- has waited. `degraded` at 12 hours,
+`failing` at 48. Until now nothing told a moderator that a report had arrived. The alert goes to
+administrators only (not to moderators without the role), by the path above: the inbox, Web
+Push, and e-mail only where this deployment has it.
 
 - Open `/en/admin/moderation`, read the report and record a decision (no action is a decision
   too, section 3). The condition recovers on the next minute's tick once nothing is waiting

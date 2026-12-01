@@ -381,10 +381,11 @@ function refusedFrom(
  * provider's reset, so one is enough to know (a per-minute `rateLimit` is not
  * one; the adapter tells them apart). `failing` after fifteen minutes, the
  * `live` job's own `failing`: a match's worth of goals not shown. `ok` while
- * it serves us, and where it is not the source. Across a restart it behaves as
- * `highlightly_refused` does: the last reading is kept until the provider is
- * heard again (the live job asks every minute), and a renewed refusal is
- * dated from the stored condition.
+ * it serves us, and where it is not the source. After a restart, until the
+ * provider is heard again (the live job asks every minute), it is `unknown`
+ * (rule 3: not heard is not `ok`) -- unless a refusal is on record, whose
+ * level and age are kept as `highlightly_refused` keeps them, so a rollout
+ * reads no recovery; a renewed refusal is dated from the stored condition.
  *
  * The note compares the daily allowance the provider reports with its answers
  * with our ceiling (`API_FOOTBALL_DAILY_BUDGET`, 70,000 in production): a
@@ -454,12 +455,16 @@ export function apiFootballRefused(
     };
   }
   if (seen.heard === false) {
+    // An open refusal keeps its level and age, so a restart reads no recovery
+    // and the clock to `failing` carries; anything else is not known yet.
+    const bad =
+      previous !== null && (previous.level === 'degraded' || previous.level === 'failing');
     return {
       key,
-      level: previous?.level ?? 'ok',
-      observed: previous?.observed ?? null,
+      level: bad ? previous.level : 'unknown',
+      observed: bad ? previous.observed : null,
       threshold,
-      note: `API-Football not heard from since the api started (the live job asks every minute); the last reading is kept. ${allowanceNote(seen)}`,
+      note: `API-Football not heard from since the api started (the live job asks every minute)${bad ? '; the refusal on record is kept' : ''}. ${allowanceNote(seen)}`,
     };
   }
   const own = seen.refusedSince ?? null;
@@ -988,15 +993,22 @@ export function dataQuality(seen: { open: number; sweptAt: Date | null }, now: D
  * own words is its answer, not a gap; our side's `model_unreachable` or
  * `contract_violation` is one, because nothing asks again on its own. A match
  * is counted once the forecast tick has had half an hour for it (six of its
- * five-minute runs): the tick once "succeeded" for weeks while writing
- * nothing (`ingestion-scheduler.service.ts`, `dispatch`).
+ * five-minute runs) since it was stored or last changed -- a reschedule into
+ * the window starts the half hour again: the tick once "succeeded" for weeks
+ * while writing nothing (`ingestion-scheduler.service.ts`, `dispatch`).
  *
  * One is worth a look (`degraded`); three is the tick or the model failing
  * widely (`failing`) -- on 2026-11-30 every one of 84 matches in the next 72
  * hours had one. Read only while the model service answers its health check:
- * when it does not, `model_service` says so and this is `unknown`, so one
- * outage is one alert. The note adds the gaps from 48 hours to the end of the
- * early window (7 days), where a stopped tick shows first.
+ * when it does not, `model_service` says so and this is `unknown`, so the
+ * outage itself raises one alert, not two. It can raise a later one: a match
+ * whose early version was written `model_unreachable` during the outage is
+ * not asked again on its own (`dueKind`, `forecast-triggers.ts`), so it is
+ * counted when it comes within 48 hours, possibly days after the outage. That
+ * alert is true -- the page has no forecast -- and its note says how many of
+ * the gap are such leftovers, which an administrator asks again
+ * (docs/19-launch-runbook.md, section 7). The note adds the gaps from 48 hours
+ * to the end of the early window (7 days), where a stopped tick shows first.
  */
 export const FORECAST_GAP_THRESHOLD: WatchdogThreshold = {
   unit: 'count',
@@ -1012,6 +1024,11 @@ export interface ForecastGapSeen {
   gap: number;
   /** The soonest of those. */
   firstKickoff: Date | null;
+  /**
+   * Of the gap, those holding only our side's failed ask (`model_unreachable`,
+   * `contract_violation`): an outage's leftovers. Absent reads as none.
+   */
+  unreachable?: number;
   /** From 48 hours to the end of the early window. */
   later: number;
 }
@@ -1044,6 +1061,11 @@ export function forecastGap(
     };
   }
   const later = seen.later > 0 ? `; ${String(seen.later)} more from 48 hours to 7 days ahead` : '';
+  const unreachable = seen.unreachable ?? 0;
+  const leftovers =
+    unreachable > 0
+      ? `; ${String(unreachable)} of them asked while the model could not answer, and not asked again since (re-ask: docs/19-launch-runbook.md, section 7)`
+      : '';
   return {
     key,
     level: levelOf(seen.gap, threshold),
@@ -1052,17 +1074,18 @@ export function forecastGap(
     note:
       seen.gap === 0
         ? `every covered match in the next 48 hours has a forecast the model made${later}`
-        : `covered matches kicking off in the next 48 hours with no forecast the model made, the first at ${seen.firstKickoff?.toISOString() ?? '?'}${later}`,
+        : `covered matches kicking off in the next 48 hours with no forecast the model made, the first at ${seen.firstKickoff?.toISOString() ?? '?'}${leftovers}${later}`,
   };
 }
 
 /**
- * Seconds the oldest open member report has waited in the moderation queue
- * (T-1997; the content-community launch review of 2026-11-30, item 2).
- * Nothing tells a moderator that a report arrived: the queue is seen only when
- * someone opens /admin/moderation, and a report could wait more than 48
- * hours. This condition is how it reaches an administrator: its `raised`
- * event is a `system_alert` like every other (T-802: the inbox and Web Push).
+ * Seconds the oldest open report -- about a member or a group, the two queues
+ * `/admin/moderation` shows -- has waited (T-1997; the content-community
+ * launch review of 2026-11-30, item 2). Nothing tells a moderator that a
+ * report arrived: the queue is seen only when someone opens /admin/moderation,
+ * and a report could wait more than 48 hours. This condition is how it
+ * reaches an administrator: its `raised` event is a `system_alert` like every
+ * other (T-802: the inbox, Web Push, and e-mail where this deployment has it).
  *
  * `degraded` at 12 hours: a report filed at any hour reaches an administrator
  * within half a day. `failing` at 48 hours, the wait the review found
@@ -1075,7 +1098,7 @@ export const MODERATION_WAITING_THRESHOLD: WatchdogThreshold = {
   failing: 48 * HOUR,
 };
 
-/** The open member reports (T-1997). */
+/** The open reports about members and groups (T-1997). */
 export interface ModerationQueueSeen {
   open: number;
   /** Open longer than `MODERATION_WAITING_THRESHOLD.degraded`. */
@@ -1087,7 +1110,7 @@ export function moderationWaiting(seen: ModerationQueueSeen, now: Date): Reading
   const key = 'moderation_waiting';
   const threshold = MODERATION_WAITING_THRESHOLD;
   if (seen.open === 0 || seen.oldestAt === null) {
-    return { key, level: 'ok', observed: 0, threshold, note: 'no member report is waiting' };
+    return { key, level: 'ok', observed: 0, threshold, note: 'no report is waiting' };
   }
   const observed = Math.max(0, Math.round((now.getTime() - seen.oldestAt.getTime()) / 1000));
   return {
@@ -1096,7 +1119,7 @@ export function moderationWaiting(seen: ModerationQueueSeen, now: Date): Reading
     observed,
     threshold,
     note:
-      `${String(seen.open)} open member report${seen.open === 1 ? '' : 's'}, ` +
+      `${String(seen.open)} open report${seen.open === 1 ? '' : 's'} about members or groups, ` +
       `${String(seen.waiting)} waiting more than ${String(threshold.degraded / HOUR)} hours; ` +
       `the oldest was filed ${seen.oldestAt.toISOString()} (/admin/moderation)`,
   };

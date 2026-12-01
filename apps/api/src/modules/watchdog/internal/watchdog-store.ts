@@ -424,9 +424,13 @@ export class WatchdogStore {
 
   /**
    * Covered matches kicking off in `(now, horizon]` with no forecast the model
-   * made, the soonest of them, and those from `horizon` to `windowEnd`
-   * (T-1997); only matches stored before `knownBefore`, which the forecast
-   * tick has had time to reach. "Covered" is what `ForecastService.compute`
+   * made, the soonest of them, how many of those hold only our side's failed
+   * ask, and those from `horizon` to `windowEnd` (T-1997). Only matches the
+   * forecast tick has had time to reach: stored, and last changed, before
+   * `knownBefore`. A reschedule -- back from `postponed`, or a kick-off moved
+   * into the window -- changes the row, and the ingestion store writes a
+   * fixture only when something differs, so `updated_at` dates it.
+   * "Covered" is what `ForecastService.compute`
    * puts to the model -- `fixtureForModel` in the forecast store: a division,
    * or a match between clubs of different leagues (not national teams), with
    * both sides known -- written out here because the watchdog reads the
@@ -443,10 +447,17 @@ export class WatchdogStore {
     const { rows } = await this.pool.query<{
       gap: number;
       first_kickoff: Date | null;
+      unreachable: number;
       later: number;
     }>(
       `SELECT count(*) FILTER (WHERE f.kickoff_at <= $2)::int AS gap,
               min(f.kickoff_at) FILTER (WHERE f.kickoff_at <= $2) AS first_kickoff,
+              count(*) FILTER (
+                WHERE f.kickoff_at <= $2
+                  AND EXISTS (SELECT 1 FROM forecast fc
+                               WHERE fc.fixture_id = f.id AND fc.role = 'published'
+                                 AND fc.unavailable_reason IN ('model_unreachable', 'contract_violation'))
+              )::int AS unreachable,
               count(*) FILTER (WHERE f.kickoff_at > $2)::int AS later
          FROM fixture f
          JOIN season se ON se.id = f.season_id
@@ -454,7 +465,7 @@ export class WatchdogStore {
         WHERE f.status = 'scheduled'
           AND f.kickoff_at > $1
           AND f.kickoff_at <= greatest($2::timestamptz, $3::timestamptz)
-          AND f.created_at <= $4
+          AND greatest(f.created_at, f.updated_at) <= $4
           AND (c.football_data_division IS NOT NULL
                OR ((c.kind <> 'league' OR c.scope <> 'domestic') AND c.scope <> 'international'))
           AND EXISTS (SELECT 1 FROM fixture_participant p
@@ -473,13 +484,15 @@ export class WatchdogStore {
     return {
       gap: row?.gap ?? 0,
       firstKickoff: row?.first_kickoff ?? null,
+      unreachable: row?.unreachable ?? 0,
       later: row?.later ?? 0,
     };
   }
 
   /**
-   * The open member reports (T-1997): how many, how many were filed before
-   * `waitingSince`, and the oldest. Open is `decision_id IS NULL`, the queue's
+   * The open reports of the two queues `/admin/moderation` shows, members'
+   * and groups' (T-1997): how many, how many were filed before
+   * `waitingSince`, and the oldest. Open is `decision_id IS NULL`, the queues'
    * own rule (T-210), and `report_open_idx` serves it.
    */
   async moderationQueue(waitingSince: Date): Promise<ModerationQueueSeen> {
@@ -488,7 +501,7 @@ export class WatchdogStore {
               count(*) FILTER (WHERE created_at <= $1)::int AS waiting,
               min(created_at) AS oldest
          FROM report
-        WHERE decision_id IS NULL`,
+        WHERE decision_id IS NULL AND subject_type IN ('member', 'group')`,
       [waitingSince],
     );
     const row = rows[0];
