@@ -1,6 +1,6 @@
 # 19 — Launch-day safety runbook (the three invitation weeks)
 
-> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار، کندی یا خوابیدن سایت، اصلاح ورزشگاه یک بازی، بازپیوند اخبار ذخیره‌شده با قاعدهٔ امروز، و برداشتن پیوندهای ذخیره‌شدهٔ خبرهای فوتبال زنان و ردهٔ پایه از باشگاه‌ها و رقابت‌های مردان، فرمان دقیق و نتیجهٔ درست را می‌گوید.
+> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار (اکنون بی build و حدود یک دقیقه، و استقرار هنگام بازیِ پیش‌بینی‌شده فقط با دلیل)، کندی یا خوابیدن سایت، اصلاح ورزشگاه یک بازی، بازپیوند اخبار ذخیره‌شده با قاعدهٔ امروز، برداشتن پیوندهای ذخیره‌شدهٔ خبرهای فوتبال زنان و ردهٔ پایه از باشگاه‌ها و رقابت‌های مردان، گام‌های سخت‌سازی پیش از دعوت (بخش ۱۱)، و رخداد امنیتی (بخش ۱۲)، فرمان دقیق و نتیجهٔ درست را می‌گوید.
 > هر خطی که **writes** دارد سرور را تغییر می‌دهد و فقط با «بله»ی تو اجرا می‌شود؛ ایمیل سایت تا T-1952 کار نمی‌کند و هم‌تیمی هنوز نقش `moderator` ندارد (بخش ۴).
 
 T-1971, launch phase (D-459). Every read-only command here was run once against production on
@@ -22,6 +22,7 @@ the engineering session's with his yes. No agent runs one.
 | Stored news misses a link the linker now makes (after an alias or a rule change) | 9 |
 | Women's or youth stories stored under a men's club, competition or match | 10 |
 | Before the invitation: the hardening steps that are the maintainer's | 11 |
+| An account, the server, a secret or members' data may be in someone else's hands | 12 |
 
 ## 1. The weekly measure (every Monday)
 
@@ -68,6 +69,10 @@ bash deploy/rollout.sh api
 ```
 
 Reopen them the same way with `off`, then `bash deploy/rollout.sh api`.
+
+While a match members predicted is on, `rollout.sh` refuses (section 6, the match guard). Closing
+sign-ups cannot wait for the final whistle, so say why:
+`bash deploy/rollout.sh --during-match="closing sign-ups: <one line>" api`.
 
 - **What it does:** `POST /auth/register` answers 403 `registration_closed`, and the sign-up
   form (`/en/register`, `/fa/register`) says, after Submit, "Sign-ups are closed for now. If you
@@ -200,26 +205,119 @@ A deploy is `git pull --ff-only` on the server, then `bash deploy/rollout.sh` (`
 removed, the old one keeps serving, and `ROLLOUT_EXIT` is non-zero. This section is for a
 rollout that succeeded and is wrong.
 
+**Deploys in these weeks: the match guard (T-1998).** `rollout.sh` changes nothing and exits
+**3** while a match at least one member predicted is live, kicks off within 30 minutes, or kicked
+off less than four hours ago and is not marked ended: a build holds both vCPUs for minutes, and a
+roll restarts the jobs and the live streams. Deploy between matches. When it cannot wait (the
+fix is for the live match's own page, or sign-ups must close in an incident), the maintainer
+decides, and the reason goes into the logs. Write it with an equals sign:
+
+```bash
+bash deploy/rollout.sh --dry-run     # read-only: the guard's answer and every step a rollout would take
+tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh --during-match='<why it cannot wait>'; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"
+grep -E 'match guard|MATCH GUARD|ROLLOUT_EXIT=' ~/rollout.log
+```
+
+From the maintainer's PC the same deploy is one line; the `\$` stay escaped, so `$?` is read in
+tmux on the server, after the rollout, not by the shell that starts it:
+
+```bash
+ssh fmip-prod 'cd /opt/fmip && tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"'
+ssh fmip-prod 'grep ROLLOUT_EXIT= ~/rollout.log'    # repeat until it prints one
+```
+
+**What `ROLLOUT_EXIT` says (D-478), and nothing else:** `0` done; `1` failed, the old containers
+keep serving, read the log; `2` a wrong argument, nothing ran; `3` refused by the match guard,
+nothing changed: **try again after the match** (or override, above); `4` another rollout or
+rollback is running, nothing changed: `tmux ls`, let it finish. Anything a step returns itself is
+reported as `1`.
+
+- **Refused (as meant, during a match):** `match guard: 1 match(es) members predicted are live or
+  kick off within 30 minutes:`, then one line per match
+  (`<kick-off> UTC  live  <home> v <away>  (<n> member(s) predicted)  fixture <id>`), the
+  `ERROR: refusing to roll out during a match members predicted` line, and `ROLLOUT_EXIT=3`.
+  Nothing was built or rolled. A database the guard cannot read, or that does not answer in 30
+  seconds, refuses the same way.
+- **Overridden:** the match lines (no `ERROR` line), then `MATCH GUARD OVERRIDDEN by fmip: <reason>`,
+  and the rollout as usual. The same line, with the matches, is appended to
+  `~/rollout-overrides.log` (and `journalctl -t fmip-rollout`), which later deploys do not
+  overwrite. A reason that is empty, shorter than 10 characters, an option or a service's name
+  (`--during-match api`, a forgotten reason) is refused with exit 2 before anything runs.
+- **Clear:** `match guard: no match members predicted is live or kicks off within 30 minutes`.
+- The guard is `deploy/match-guard.sql`, run read-only through the compose `postgres` service,
+  before the migration (on the schema the live release left; it reads only columns there since
+  the first migrations). Not yet run on production (2026-12-01); its query is proved on the
+  migrated schema by `apps/api/src/deploy-safety.spec.ts`, and its refusal and override by the
+  same spec.
+
 ```bash
 git reflog -3 --date=iso     # line 1 is live, line 2 is the deploy before it
                              # 2026-11-27: 51c9bb11 (07:47 UTC, #963), then 4938749b (2026-11-22)
 git log --oneline -3         # the merge commits on top
 ```
 
-The fast way (**writes**: a deploy that rebuilds the images from the older tree; the deploy of
-2026-11-27 took about 4 minutes):
+**The fast way: the previous release's images** (**writes**; no build, no migration; T-1998).
+Every full rollout from T-1998 on keeps the images that were serving before it as
+`fmip-model:previous`, `fmip-api:previous` and `fmip-web:previous`. A rollback is never refused by
+the match guard (it prints the matches it rolls under). It runs those images with the checkout's
+**current** compose file and `.env`, and migrations stay applied (never a down migration). A
+rollout and a rollback never run together: the second exits 4 (D-478).
+
+```bash
+cd /opt/fmip
+tmux ls                                          # no `deploy` session still running
+git diff --stat <line-2 sha> HEAD -- deploy/     # did the bad release change the compose file?
+bash deploy/rollout.sh --rollback --dry-run      # which services differ, and the names it would swap
+tmux new -d -s rollback "cd /opt/fmip && { bash deploy/rollout.sh --rollback; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollback.log 2>&1"
+grep -E 'back to|not rolled|rollback complete|ROLLOUT_EXIT=' ~/rollback.log   # repeat until ROLLOUT_EXIT= appears
+git checkout --detach <line-2 sha>               # the tree now matches what runs (seconds)
+bash deploy/check-setup.sh                       # ends PASS
+```
+
+- **Good result:** `web: back to <id>; <id>, the image it leaves, is now fmip-web:previous`, the
+  same for `api` and `model` (a service the release did not change says
+  `already serves <id>, its previous image; not rolled`), then
+  `rollback complete in <n>s: <the services rolled> serve the images of the release before` and
+  `ROLLOUT_EXIT=0`. Web goes first: the old web on the new API is the pair every rollout already
+  passes through. `rollback: nothing to roll` means every service already served its previous
+  image.
+- **If the compose file changed** in the bad release (the `git diff --stat` above lists
+  `deploy/docker-compose.prod.yml`), the previous images start under the new file's settings. A
+  container that then never turns healthy is removed, the names are put back and the release
+  keeps serving (`ROLLOUT_EXIT=1`): use the slow way, which checks out the older compose file too.
+- **How long:** one zero-downtime roll per changed service, each about the time the new container
+  takes to report healthy (api and web are first checked 10 s after start) plus the old one's
+  graceful stop; no build, which was most of the 4 minutes. On the laptop rehearsal of 2026-12-01
+  with tiny images, 88 s, of which the three rolls took 30 s and the rest was that Windows shell's
+  docker calls (`09-deploy.md`, record). On the server the first rollback is the measure: write
+  its `rollback complete in <n>s` here.
+- **No previous image** (before the first full rollout of the T-1998 version, or after a rollout
+  that warned a serving image had no name left, rebuilt by hand before it: that service's
+  `:previous` is then removed rather than left two releases back):
+  `ERROR: no previous image: fmip-web:previous ...`, exit 1, nothing changed. Use the slow way.
+- **Twice:** `--rollback` again returns to the release just left (the names are swapped, not
+  thrown away). A full rollout afterwards keeps what is serving as the new `:previous`.
+- **Not undone:** migrations (below), Caddy (if the bad release changed `deploy/Caddyfile`, after
+  the checkout step: `docker compose up -d --no-deps --force-recreate --wait caddy`, a few seconds
+  without the proxy), and `.env` (below).
+
+The slow way, when there is no previous image (**writes**: a deploy that rebuilds the images from
+the older tree; the deploy of 2026-11-27 took about 4 minutes). It is a full rollout, so the match
+guard applies: during a match, add `--during-match='<why>'` as above.
 
 ```bash
 cd /opt/fmip
 git checkout --detach <line-2 sha>
 tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"
-grep ROLLOUT_EXIT= ~/rollout.log     # repeat until it prints ROLLOUT_EXIT=0
+grep ROLLOUT_EXIT= ~/rollout.log     # repeat until it prints one: 0 done; 3 refused by the match
+                                     # guard, try after the match; 4 another run holds the lock; 1 failed
 bash deploy/check-setup.sh           # ends PASS
 ```
 
-Then the lasting fix, the same day. Revert the bad PR's merge commit on `main` in its own PR
-(`git revert -m 1 <merge sha>`) and merge it when CI is green. Then, on the server:
-`git checkout main && git pull --ff-only`, and `bash deploy/rollout.sh` in tmux as above.
+Then the lasting fix, the same day, after either way. Revert the bad PR's merge commit on `main`
+in its own PR (`git revert -m 1 <merge sha>`) and merge it when CI is green. Then, on the server:
+`git checkout main && git pull --ff-only`, and `bash deploy/rollout.sh` in tmux as above (between
+matches; it keeps what is serving as the new `:previous`).
 
 - **While the checkout is detached,** the usual deploy line (`git pull --ff-only`) refuses
   ("not currently on a branch"), so nobody redeploys the bad release by accident.
@@ -724,3 +822,163 @@ prints `off`. After T-2000's deploy, switching it on is his choice as before
   the other device's session ends, the old password stops working, the new one works). The
   data auditor runs the one read-only count `sec-2026-12-01-01` asks for, and a clean-up is
   proposed only if it is above zero.
+
+## 12. A security incident
+
+Section 11 is what the maintainer does beforehand (T-2000's hardening steps); this section is
+what to do when something has happened anyway.
+
+**When:** an account, the server, a secret or members' data may be in someone else's hands. A
+member reports their account acting on its own; the audit list on `/en/admin` or the console's
+audit page shows a change nobody made; a key turns up where it should not be; the agents' console
+does what nobody asked; or the security agent says so. Not for a slow site (7) or a bad release (6).
+
+**Who:** the maintainer decides and runs every line marked **writes** below; he alone has the
+server, Cloudflare and the hosting account. The engineering session prepares commands with his
+yes; agents read and propose and never run these. The teammate is the controller of members' data
+for the invitation weeks (T-1953): the maintainer tells him at once (step 6).
+
+**First, a timeline.** From the first minute, keep a private file outside every git tree, on the
+maintainer's PC: `E:/FMIP/ops/incidents/<yyyy-mm-dd>/timeline.md`. Write when it was noticed
+(UTC) and by whom, what was seen, and each step below with its time and result. The 72 hours of
+step 6 run from "noticed".
+
+**Order:** contain (1 and 2: seconds, nothing restarts), keep the evidence (3) before anything
+that replaces a container, then close sign-ups (4), rotate (5), decide and tell (6). Server lines
+run as `fmip` in `/opt/fmip`.
+
+### 1. End members' sessions (writes; seconds)
+
+Every member, administrators too (the maintainer then signs in again):
+
+```bash
+docker compose exec -T -e BY=<your admin username> -e MEMBER='*' -e REASON='security incident <yyyy-mm-dd>: <one line>' postgres \
+  sh -c 'exec psql -X -q -v ON_ERROR_STOP=1 -t -A -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v by="$BY" -v member="$MEMBER" -v reason="$REASON"' \
+  < deploy/end-sessions.sql
+```
+
+One member only: `-e MEMBER=<their username>`.
+
+- **Good result:** `ENDED <n> session(s) of <m> member(s); audit_log <id>`. Each signed-in
+  browser is signed out at its next request, and an open chat closes within 30 seconds
+  (`session ended`). The `session.revoked` row is on the audit list of `/en/admin` (one member's,
+  also on `/en/admin/members/<username>`), with the reason and how many sessions were open.
+- **Nothing done:** `NOTHING CHANGED: <you> is not an active administrator; ...` (a mistyped
+  username) or `NOTHING CHANGED: no member is named <name>; ...`. An `ERROR:` line (a blank
+  reason, say) also changed nothing. Correct it and run it again.
+- **What it does not do:** sign-in still works. For a member whose password may be known, also
+  suspend the account (section 3): a suspension refuses the account while it lasts, and because its
+  sessions are ended, a reinstatement does not bring a stolen cookie back. To stop new accounts,
+  step 4.
+
+### 2. Close the agents' console (writes; seconds)
+
+For each console account, the owner's too:
+
+```bash
+docker compose exec -T api node dist/cli/agents-console.js disable-user --name <username> --by <your name> --reason "security incident <yyyy-mm-dd>"
+```
+
+- **Good result:** `<username> is disabled: it cannot sign in, <n> session(s) ended, <n> queued
+  command(s), <n> unanswered message(s) and <n> run mark(s) on teammate requests called off.` For
+  the owner a warning follows (the console has no usable owner): expected here. Each run writes a
+  `console.user_disabled` row on the console's audit page. An unknown name prints
+  `No console account <name>.` and exits 1.
+- A command the maintainer's computer has already taken, or an agent run already started, is not
+  stopped by this. If the server key may be out, also pause the agents' scheduled runs on the
+  maintainer's computer (they reach the server over `ssh fmip-prod`), and see step 5.
+- Only the sessions, keeping the account open: `end-sessions --name <username> --by <your name>
+  --reason "..."` (`<n> session(s) of <username> ended.`).
+
+### 3. Keep the evidence (reads; before any rollout, rollback or restart)
+
+A rollout, a rollback or `docker compose up -d` removes the old containers and their logs with
+them: no log driver keeps them yet (the security review's readiness item 12). Save them first:
+
+```bash
+D=$HOME/incident-$(date -u +%Y%m%dT%H%MZ); mkdir -m 700 "$D"
+cd /opt/fmip
+for s in api web caddy model postgres; do docker compose logs --no-color --timestamps "$s" > "$D/$s.log" 2>&1; done
+sudo -n journalctl -u ssh -u sshd --since '14 days ago' --no-pager > "$D/ssh.log"
+last -Fw > "$D/logins.txt"
+{ git log -1 --format='%H %ci'; docker compose ps; ls -la backups | tail -n 4; } > "$D/state.txt"
+sha256sum "$D"/* > "$D/SHA256SUMS" && ls -la "$D"
+```
+
+Then, from the maintainer's PC (Git Bash), with the folder name `ls -la` printed:
+
+```bash
+mkdir -p E:/FMIP/ops/incidents && ssh fmip-prod 'tar -C ~ -czf - incident-<stamp>' > E:/FMIP/ops/incidents/incident-<stamp>.tgz
+```
+
+- **Good result:** every `.log` has lines (`caddy.log` and `api.log` are JSON lines),
+  `SHA256SUMS` lists each file, and the `.tgz` on the PC is not empty.
+- **The database keeps its own record:** `audit_log` and the console's audit rows cannot be
+  changed or deleted, and the nightly dump holds them. Local dumps are deleted after 7 days: if
+  the incident may be older, copy the last dump from before it into the folder too
+  (`cp backups/fmip-<stamp>.dump backups/fmip-<stamp>.manifest "$D"/`, about 1.2 GB; the
+  off-site copies stay 90 days).
+- **This is personal data** (addresses in Caddy's request headers, usernames, browsers). Never in
+  git, a chat, a finding or a report. The controller decides how long it is kept; delete both
+  copies when he closes the incident.
+
+### 4. Close sign-ups (writes; about a minute)
+
+The switch and its command are in section 2; during a match the guard (section 6) needs the
+reason:
+`bash deploy/rollout.sh --during-match="security incident <yyyy-mm-dd>: closing sign-ups" api`.
+
+- **Good result:** as in section 2: the rollout ends without an error, and
+  `docker compose logs --since 5m api | grep -c identity.signups_closed` prints `1` or more.
+- The switch was deployed by 2026-11-30 (the security review read it in `f4414761`), but a first
+  test on production is not recorded yet (the security review's item 5, ops item 14). Until it
+  is, check the good result above every time, and try a sign-up from a private window.
+
+### 5. Rotate what may have been read (writes; names here, never values)
+
+Only what may have been read. Each new value goes into the server's `.env` and into the copy in
+the maintainer's password manager (`.env` is not backed up, section 5), then
+`bash deploy/rollout.sh api` (with `--during-match` if needed). The names are in `.env.example`.
+
+| If this may be out | Rotate | Note |
+|---|---|---|
+| A member's session cookie | nothing more: step 1 | |
+| `.env`, or the server itself | `SESSION_SECRET`, then every key below the file holds | A new `SESSION_SECRET` signs everyone out again and voids every e-mail verification and reset link (`.env.example`) |
+| A data provider's key | `API_FOOTBALL_KEY`, `HIGHLIGHTLY_KEY`, `SPORTMONKS_API_TOKEN`, `GNEWS_API_KEY`, `YOUTUBE_API_KEY`: a new key at each provider | That feed pauses until the new key is in |
+| A language model's key | `ANTHROPIC_API_KEY`, `MISTRAL_API_KEY`, `INTELLIGENCE_API_KEY`: at the provider | |
+| The Telegram bot | `TELEGRAM_BOT_TOKEN`: a new token from BotFather (`/revoke`) | The daily post waits for it |
+| The mail service | the password inside `SMTP_URL`, at the mail service | |
+| The push key | `VAPID_PRIVATE_KEY` with `VAPID_PUBLIC_KEY`, only if it was read | A new pair ends every push subscription; members subscribe again |
+| The database password | `POSTGRES_PASSWORD`, only if the file or the database was reached | Needs `ALTER ROLE` inside Postgres as well as `.env`, and every service that connects: plan it with the engineering session, never in a hurry |
+| The off-site backup | the storage company's application key in the rclone config (`BACKUP_RCLONE_CONFIG`, by default `~/.config/rclone/rclone.conf`), then `rclone config` on the server (`07-backups.md`) | |
+| The server's SSH key | a new key pair, the old one out of `~/.ssh/authorized_keys`; keep the hosting company's web console as the way back in | The agents' runs stop until their key is replaced |
+| Cloudflare, the hosting account, the domain | password and 2FA at each, by the person who holds it | |
+
+Never paste a value into a chat, a finding, a report or this file.
+
+### 6. Who decides, and who tells members
+
+- **Containment (1 to 5):** the maintainer, at once, without waiting for anyone.
+- **The controller:** for the invitation weeks, the teammate (T-1953, decided 2026-11-27); the
+  maintainer is his processor and tells him without delay, with the timeline.
+- **The regulator:** whether this is a personal data breach to report to the ICO, within 72 hours
+  of becoming aware of it (UK GDPR Article 33), is the controller's decision. The business
+  adviser lays out the options; a lawyer gives the answer. This runbook is not legal advice.
+- **Members:** whether to tell them (Article 34: when they are likely to be at high risk) and in
+  what words is the controller's call. The maintainer sends it on the channel each invitation went
+  through (T-1956): the site's e-mail does not work until T-1952, and the site has no message to
+  every member. Say what happened, which data, what was done (sessions ended, so everyone signs in
+  again), and what they should do (change that password wherever else they use it).
+- **The record:** the timeline, the evidence and the decisions with their times stay outside
+  git. A finding for the team says what was fixed, never the data.
+
+**Afterwards:** reopen in reverse, each only when the cause is closed: the console (`enable-user
+--name <username> --by <your name> --reason "..."`; ended sessions stay ended), then sign-ups
+(`SIGNUPS_CLOSED=off` as in section 2). The fix ships as a normal pull request, reviewed by the
+security agent. Delete the evidence when the controller closes the incident.
+
+**Status (2026-12-01, T-1998):** written; none of these commands has been run on production.
+`deploy/end-sessions.sql` is proved on the migrated schema by
+`apps/api/src/deploy-safety.spec.ts`, the console's account commands by T-1880's specs
+(`agents-console.http.spec.ts`), and the sign-up switch by T-1970's. The good results are what
+each prints by design.
