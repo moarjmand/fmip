@@ -1,6 +1,6 @@
 # 19 — Launch-day safety runbook (the three invitation weeks)
 
-> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار، کندی یا خوابیدن سایت، اصلاح ورزشگاه یک بازی، و بازپیوند اخبار ذخیره‌شده با قاعدهٔ امروز، فرمان دقیق و نتیجهٔ درست را می‌گوید.
+> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار، کندی یا خوابیدن سایت، اصلاح ورزشگاه یک بازی، بازپیوند اخبار ذخیره‌شده با قاعدهٔ امروز، و برداشتن پیوندهای ذخیره‌شدهٔ خبرهای فوتبال زنان و ردهٔ پایه از باشگاه‌ها و رقابت‌های مردان، فرمان دقیق و نتیجهٔ درست را می‌گوید.
 > هر خطی که **writes** دارد سرور را تغییر می‌دهد و فقط با «بله»ی تو اجرا می‌شود؛ ایمیل سایت تا T-1952 کار نمی‌کند و هم‌تیمی هنوز نقش `moderator` ندارد (بخش ۴).
 
 T-1971, launch phase (D-459). Every read-only command here was run once against production on
@@ -20,6 +20,7 @@ the engineering session's with his yes. No agent runs one.
 | The site is slow or down | 7 |
 | A match's ground is wrong (the organiser moved it) | 8 |
 | Stored news misses a link the linker now makes (after an alias or a rule change) | 9 |
+| Women's or youth stories stored under a men's club, competition or match | 10 |
 
 ## 1. The weekly measure (every Monday)
 
@@ -417,3 +418,83 @@ On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s relink`)
 
 `--batch 50 --pause-ms 250` are the defaults (articles per batch, pause between batches); a
 smaller batch or a longer pause makes a long run gentler on the database.
+
+## 10. Remove stored women's and youth links (T-1996, D-476)
+
+Since T-1996's deploy the linker files no men's team or competition from women's football (its
+words, the address path, the publisher's category, or a listed full name such as Mary Fowler or
+Martin Ho) and no senior national team, senior competition or match from youth football ("U21 |
+France 1-2 Italy", "England Under-21s beat France", "u18 Premier League Cup"); a club keeps its
+academy's stories. Links stored before stay until this runs: about 221 women's items since the
+start and about 30 youth items in the 30 days to 2026-11-29 (the architect's paper of
+2026-11-30). `relink-news --drops` is the re-link of section 9 in its removal mode: it removes
+**only** stored team, competition and match links that today's rule would not make **and** that
+the article's women's or youth evidence rules out, by a plan a person reads first. It never adds,
+never removes a person link, touches no article, version, story or category, sends no alert or
+push, and asks no provider anything. Every item in the window is read, those the lists leave out
+included (removing a wrong link shows nothing new anywhere); the window ends an hour ago at the
+latest, as in section 9. **Run by the coordinator with the maintainer's yes, after T-1996's
+deploy.** The good results below were printed on a local, freshly migrated database
+(`fmip_t1996`, four items written for the check), not production.
+
+On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s drops`):
+
+1. **The dry run over all stored news** (read-only; writes nothing). `--since 2026-01-01` is
+   before the first stored item (the paper's first such item is of September 2026):
+
+   ```bash
+   mkdir -p ~/relink
+   docker compose exec -T api node dist/cli/relink-news.js --dry-run --drops \
+     --since 2026-01-01 > ~/relink/drops-plan.tsv
+   head -8 ~/relink/drops-plan.tsv
+   ```
+
+   Good result: the last terminal line is `relink --drops dry run: N article(s) read, P probed in
+   S s, M link(s) to remove; nothing written.` Only items with a team, competition or match link
+   and women's or youth evidence are probed (`P` is a few hundred, not `N`). The comment lines say
+   the window, the links to remove by type, the other stored links the rule would not make now
+   for another reason (kept) and the stored person links on those items (never removed). Then one
+   tab-separated row per link: article, type, entity id, entity name, the article's time, the
+   publisher's headline and the **evidence**, for example:
+
+   ```
+   ...0205	UEFA Champions League	2026-11-10T08:00:00.000Z	Fowler helps Man City fly to Champions League win	women: name Mary Fowler
+   ...0606	England	2026-11-13T08:00:00.000Z	U21 | England 1-2 Iran: late winner seals it	youth: age-group label
+   ...0204	FA Cup	2026-11-06T08:00:00.000Z	Mitre has unveiled the ball for the FA Cup	women: words
+   ```
+
+   Expect `M` near the paper's count (about 221 women's items, some with a team and a
+   competition, and about 30 youth items in the last month alone); far more means the rule reads
+   something it should not, and the run stops there. Copy it to the PC:
+   `ssh fmip-prod 'cat relink/drops-plan.tsv' > E:/FMIP/ops/reports/relink-drops-plan.tsv`.
+2. **Read it and strike the men's rows.** Delete every row that is men's football: a mixed story
+   whose summary names a women's cup (the third example above, Mitre's FA Cup ball, is men's:
+   delete it), a men's line-up the words caught. The paper counted about 3 such rows in 30 days.
+   **Deleting a team's row also keeps the match of that article**: the real run removes a match
+   only with its teams. At most 5000 rows per real run; a larger plan is cut by `--until` into
+   windows.
+3. **The real run** (**writes**: removes links, and one `audit_log` row), with the maintainer's
+   yes and an administrator's e-mail:
+
+   ```bash
+   docker compose exec -T api node dist/cli/relink-news.js --apply --drops --plan - \
+     --as <admin e-mail> --reason "T-1996: women's and youth stories off men's pages" \
+     < ~/relink/drops-plan.tsv > ~/relink/drops-applied.tsv
+   head -3 ~/relink/drops-applied.tsv
+   ```
+
+   It probes each article of the plan again and removes a row only when it is still stored, the
+   rule still does not make it and the evidence still rules it out. Good result (the local check,
+   the Mitre row struck):
+   `# relink-news --drops applied (T-1996, D-476): 3 link(s) removed (team 2, competition 1); audit_log <id>.`
+   and `# of 3 plan row(s): 0 no longer stored, 0 made by the rule now, 0 not ruled out by women's
+   or youth evidence, 0 match(es) kept with a struck team (none of these removed).` The audit row
+   `news.unlink` names every removed link as the previous value
+   (`previous->'removed_links'`). Given without `--drops`, the same plan is refused before
+   anything is opened: `relink not run: this is a removal plan (--dry-run --drops); give --apply
+   --drops to run it.` (exit 2), and an adding plan of section 9 is refused by `--apply --drops`.
+4. **Check** (read-only): the dry run of step 1 again, to another file. It lists only the rows
+   struck in step 2. The stories leave the clubs', competitions' and matches' news lists and their
+   followers' Following feeds; they stay in the general news lists (D-290, D-468), and nobody is
+   notified. To undo a removal: the migration's down first (the rule would refuse the link
+   otherwise), then an add plan of section 9 built from the audit row's `removed_links`.
