@@ -10,6 +10,7 @@ import {
   cardVersion,
   hasForecast,
   isUpcoming,
+  modelResult,
 } from './forecast-reality';
 import { MatchPickCard, PickBar } from './match-pick';
 import { CommunityAnalysisPanel } from '@/components/community-analysis-panel';
@@ -252,6 +253,10 @@ export default async function MatchPage({
     fixture !== null && fixture.status === 'finished'
       ? (fixture.scores.full_time ?? fixture.scores.current)
       : null;
+  // What the model is set against (T-2005, D-479): it forecasts the ninety
+  // minutes, so a match decided in extra time or on penalties is set against
+  // the score after ninety, or against none when that is not stored.
+  const ninety = fixture === null ? null : modelResult(fixture);
   // The model's versions and their evaluations, and the version the Summary's
   // card is about (T-1744): the lower section explains that same version.
   const forecastData = forecasts !== null && forecasts.ok ? forecasts.data : null;
@@ -405,7 +410,8 @@ export default async function MatchPage({
                     forecasts={forecastData}
                     evaluations={evaluationData}
                     fixture={result.data.fixture}
-                    final={final}
+                    final={ninety?.final ?? null}
+                    beyond={ninety?.beyond ?? null}
                     matchXg={matchXg}
                     timeZone={timeZone}
                     locale={locale}

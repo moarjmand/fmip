@@ -18494,6 +18494,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "matchCentre.reality.goalsNinety": {
+    "source": "Goals after 90 minutes",
+    "text": "گل‌ها پس از ۹۰ دقیقه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "matchCentre.reality.likeliest": {
     "source": "Likeliest scores before kick-off",
     "text": "محتمل‌ترین نتیجه‌ها پیش از شروع بازی",
@@ -18737,6 +18743,36 @@
   "forecast.verdict.result": {
     "source": "Result: {outcome}. The model gave it {probability}.",
     "text": "نتیجه: {outcome}. مدل به آن {probability} داده بود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.verdict.resultNinety": {
+    "source": "Result after 90 minutes: {outcome}. The model gave it {probability}.",
+    "text": "نتیجه پس از ۹۰ دقیقه: {outcome}. مدل به آن {probability} داده بود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.ninety.score": {
+    "source": "The model forecasts the result after 90 minutes. After 90 minutes it was {score}; the match was decided {how}.",
+    "text": "پیش‌بینی مدل برای نتیجه‌ی ۹۰ دقیقه است. نتیجه پس از ۹۰ دقیقه {score} بود و بازی {how} تعیین شد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.ninety.noScore": {
+    "source": "The model forecasts the result after 90 minutes; this match was decided {how}. The score after 90 minutes is not supplied, so the forecast is not set against a result here.",
+    "text": "پیش‌بینی مدل برای نتیجه‌ی ۹۰ دقیقه است و این بازی {how} تعیین شد. نتیجه‌ی ۹۰ دقیقه در دسترس نیست، پس پیش‌بینی اینجا با نتیجه‌ای سنجیده نمی‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.ninety.extraTime": {
+    "source": "in extra time",
+    "text": "در وقت اضافه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.ninety.penalties": {
+    "source": "on penalties",
+    "text": "در ضربات پنالتی",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

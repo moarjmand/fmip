@@ -16678,3 +16678,23 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *Tagging the serving image by id after the build:* the containerd image store (Docker Engine 29's default for a new install, and Docker Desktop's) drops an image when its last name moves, even while a container runs it. The rehearsal of 2026-12-01 found this.
 
 **Consequences.** `deploy/rollout.sh`, `deploy/match-guard.sql`, `apps/api/src/deploy-safety.spec.ts`, `docs/09-deploy.md` §6, and `docs/19-launch-runbook.md` §2, §6 and §12. No environment variable, migration, contract or dependency. The cost: a deploy during a match needs a written reason, and one that cannot read the database needs one too. A release that renames the guard's columns must keep the query working on both schemas. The first full rollout on production creates the first previous set; until then a rollback is the slow way.
+
+## D-479 — The model's card on a match decided in extra time or on penalties says it forecast the 90 minutes
+
+**Status:** Accepted · 2026-12-01 (coordinator, launch readiness item 13; the data auditor's P1 of 2026-11-30, Boca Juniors v Gimnasia) · **Task:** T-2005 · **Follows:** D-317, D-365, D-414, rules 3 and 6
+
+**Context.** The statistical model forecasts the result after 90 minutes. On a cup tie that was 0–0 after 90 and 1–0 after extra time, the match page's model card read "Result: a draw" and "Goals 0–0" under a score band reading 1–0 AET: right for the 90 minutes, but nothing on the card said so, and a reader set the model's "draw" against the 1–0. Where extra time was played and the 90-minute line is not stored, the page set the model against the score after play (`full_time ?? current`), which is the score after extra time.
+
+**Decision.**
+1. **What the model is set against** (`modelResult`, `apps/web/src/app/[locale]/match/[id]/forecast-reality.tsx`): a finished match with an extra-time line is set against `full_time` (the 90 minutes) alone, never `current`; a shoot-out with no extra-time line is set against the score after play, which is the 90 minutes (as `resultLine` reads it, D-317); otherwise as before. Derived at read time; no contract, column or migration.
+2. **The card says it.** When the match went past 90 minutes the card says, in the model's own words and before anything is set against a result: "The model forecasts the result after 90 minutes. After 90 minutes it was {score}; the match was decided in extra time / on penalties." The result sentence reads "Result after 90 minutes: …" and the goals row "Goals after 90 minutes". English and Persian written; the other locales show the English, marked untranslated.
+3. **No 90-minute score, no invented one** (rule 3): the card says the forecast is for the 90 minutes and that the score after them is not supplied, marks no outcome, and shows no result sentence or goals row.
+4. **The model's card only** (rule 6): the founder's analysis and the community's picks are not touched, and nothing of theirs is drawn in this card.
+
+**Not changed: the news source mix.** The same readiness round asked for a read-side cap on consecutive stories from one source in the Latest list (finding cnt-2026-11-01-01). That rule is already live: D-411 (T-1816: three in a row at most, no source above 30% of any top of a page, nothing dropped, paged by a cursor that carries the waiting stories) and D-426 (T-1833: a reach of 150). A local run on 2026-12-01 with one source writing 40 of 55 English stories showed it at most once in a row at the top of `/en/news`. The finding's open measure, the busy source's share of what the feeds *write* (31% on 2026-11-30), is intake, which D-411 deliberately does not change; the content agent should judge the page by what readers see. `/fa` reads Persian sources only (D-348) and keeps T-1704's per-page interleave.
+
+**Rejected.**
+- *Setting the model against the score after extra time:* the model does not forecast extra time; that would score it on what it never claimed.
+- *A note only, keeping "Result: a draw":* the sentence alone is what a reader quotes; it names the 90 minutes itself.
+
+**Consequences.** Six catalogue keys (`forecast.verdict.resultNinety`, `forecast.ninety.*`, `matchCentre.reality.goalsNinety`). The share card, the scores card's model line and the social posts are not changed by this decision.
