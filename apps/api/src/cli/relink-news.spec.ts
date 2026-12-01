@@ -10,6 +10,7 @@ import {
   DROP_HEADER,
   MAX_REASON,
   PLAN_HEADER,
+  UNPRINTABLE_CLASS,
   dropOutcomeSheet,
   dropSheet,
   instantOf,
@@ -191,6 +192,31 @@ describe('the plan', () => {
     // publisher's words first, the translation beside them.
     expect(sheet).toContain(
       `${A}\tteam\t${T}\tManchester United\t2026-11-03T09:00:00.000Z\tMan Utd in for £40m leader who "ticks a lot of boxes" for INEOS\tمنچستریونایتد در پی رهبری ۴۰ میلیون پوندی\n`,
+    );
+    expect(parsePlan(sheet)).toEqual({
+      rows: [{ article_id: A, entity_type: 'team', entity_id: T }],
+      kind: 'add',
+    });
+  });
+
+  it('prints no control or direction character a headline carried (T-2000)', () => {
+    const hostile: RelinkPlan = {
+      ...plan,
+      proposed: [
+        {
+          ...plan.proposed[0]!,
+          headline:
+            'Late\u001b]52;c;aGk=\u0007winner\u001b[2K\u202Eroc\u2066s\u2069\u2028at home\u0085',
+          translation: 'گل\u200Cزن \u200Fدیرهنگام\u009B',
+        },
+      ],
+    };
+    const sheet = planSheet(hostile);
+
+    // The sheet's own tabs and line ends are the only control characters left.
+    expect(sheet.replace(/[\t\n]/g, '')).not.toMatch(new RegExp(UNPRINTABLE_CLASS, 'u'));
+    expect(sheet).toContain(
+      `\tLate ]52;c;aGk= winner [2K roc s at home\tگل\u200Cزن \u200Fدیرهنگام\n`,
     );
     expect(parsePlan(sheet)).toEqual({
       rows: [{ article_id: A, entity_type: 'team', entity_id: T }],

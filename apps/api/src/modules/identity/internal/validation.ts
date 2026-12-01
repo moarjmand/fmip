@@ -1,5 +1,6 @@
 import type {
   AcceptPlatformRulesRequest,
+  ChangePasswordRequest,
   DataExportRequest,
   DeleteAccountRequest,
   ForgotPasswordRequest,
@@ -21,7 +22,12 @@ import { isWellFormedToken } from './tokens';
 export type Validated<T> = { ok: true; value: T } | { ok: false; fields: Record<string, string> };
 
 export const USERNAME = /^[a-z0-9_]{3,20}$/;
-export const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/**
+ * An ordinary address: one `@`, a dotted domain, and none of the characters
+ * that only a quoted, commented or grouped address needs (`"` `(` `)` `,` `:`
+ * `;` `<` `>` `[` `]` `\`) in either part (T-2000). An apostrophe stays allowed.
+ */
+export const EMAIL = /^[^@\s"(),:;<>[\]\\]+@[^@\s"(),:;<>[\]\\]+\.[^@\s"(),:;<>[\]\\]+$/;
 export const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -167,6 +173,31 @@ export function validateResetPassword(body: unknown): Validated<ResetPasswordReq
 
   if (Object.keys(fields).length > 0) return { ok: false, fields };
   return { ok: true, value: { token: body.token as string, password: password as string } };
+}
+
+/**
+ * `POST /auth/password/change` (T-2000). The new password by the rules a
+ * reset uses, and not the current one again; whether the current one is right
+ * is the service's question, asked under the sign-in ceilings.
+ */
+export function validateChangePassword(body: unknown): Validated<ChangePasswordRequest> {
+  const fields: Record<string, string> = {};
+  if (!isRecord(body)) return { ok: false, fields: { body: 'must be a JSON object' } };
+
+  const current = str(body.current_password);
+  if (current === undefined || current === '' || current.length > PASSWORD_MAX_LENGTH) {
+    fields.current_password = 'required';
+  }
+  const next = str(body.new_password);
+  const problem = passwordProblem(next);
+  if (problem !== undefined) fields.new_password = problem;
+  else if (next === current) fields.new_password = 'must differ from the current password';
+
+  if (Object.keys(fields).length > 0) return { ok: false, fields };
+  return {
+    ok: true,
+    value: { current_password: current as string, new_password: next as string },
+  };
 }
 
 /**

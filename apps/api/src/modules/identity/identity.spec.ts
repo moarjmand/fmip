@@ -3,7 +3,12 @@ import { clientIpOf, refusalMessage, subjectOf } from './internal/auth-rate-limi
 import { clearSessionCookie, parseCookies, serializeSessionCookie } from './internal/cookies';
 import { hashPassword, verifyPassword } from './internal/password';
 import { hashToken, isWellFormedToken, newToken, sessionSecretFromEnv } from './internal/tokens';
-import { passwordProblem, validateLogin, validateRegister } from './internal/validation';
+import {
+  passwordProblem,
+  validateForgotPassword,
+  validateLogin,
+  validateRegister,
+} from './internal/validation';
 
 describe('passwords', () => {
   it('hashes with scrypt and verifies only the right password', async () => {
@@ -127,6 +132,27 @@ describe('validateRegister', () => {
         'username',
       ]);
     }
+  });
+
+  it.each(['"', '(', ')', ',', ':', ';', '<', '>', '[', ']', '\\'])(
+    'refuses an address holding %s in either part (T-2000)',
+    (char) => {
+      for (const email of [`a${char}b@example.com`, `ab@exa${char}mple.com`]) {
+        const register = validateRegister({ ...valid, email });
+        expect(register.ok).toBe(false);
+        if (!register.ok) expect(Object.keys(register.fields)).toEqual(['email']);
+        expect(validateForgotPassword({ email }).ok).toBe(false);
+      }
+    },
+  );
+
+  it('keeps an apostrophe in the local part (T-2000)', () => {
+    const result = validateRegister({ ...valid, email: "O'Brien@Example.com" });
+    expect(result.ok && result.value.email).toBe("o'brien@example.com");
+    expect(validateForgotPassword({ email: "o'brien@example.com" })).toEqual({
+      ok: true,
+      value: { email: "o'brien@example.com" },
+    });
   });
 
   it('rejects a password containing the username or the e-mail local part', () => {
