@@ -159,7 +159,8 @@
 //     on as a value (`[os][0]`, `(lambda: os)()`, `globals()`, `File.tap`, `({os})[1]`) a file
 //     call's name on a receiver that is not a plain name, or on a name the code sets, is refused;
 //     Python's string runners (timeit, cProfile, profile, pdb, code, runpy, doctest...) are refused
-//     except `timeit.timeit/repeat/Timer` with written-out code (judged) and `runpy.run_path`;
+//     except `timeit.timeit/repeat/Timer` and cProfile's `run`/`runctx` with written-out code (judged;
+//     the stats file as a write) and `runpy.run_path`;
 //     Perl's readpipe is a command line; ERB is a string run as code; a data: or blob: URL in
 //     JavaScript code, or `import(x)` of a name the guard does not read, is refused. Not covered:
 //     node's `--env-file` (a file that may set NODE_OPTIONS), trace's `-f`/`-C` output files.
@@ -4413,12 +4414,38 @@ function pyStringRunners(name, text, m, strs, trailing, ctx, depth, c) {
   if (byString && /\b(?:__import__|import_module|modules)\b/.test(m)) deny(`runs ${name} code that loads ${byString.v} by a string, which runs strings as code the guard does not read (T-1993)`);
   for (const mod of loaded) {
     if (!PY_STRING_RUNNERS.test(mod)) continue;
-    const uses = [...m.matchAll(new RegExp(`(?<![\\w.])${mod}\\b`, 'g'))].filter((u) => !/\bimport\s+[\w.,\s]*$/.test(m.slice(Math.max(0, u.index - 300), u.index)));
+    const uses = [...m.matchAll(new RegExp(`(?<![\\w.])${mod}\\b`, 'g'))].filter((u) => !/\bimport[ \t]+[\w., \t]*$/.test(m.slice(Math.max(0, u.index - 300), u.index)));
     for (const u of uses) {
       work();
       const after = m.slice(u.index + mod.length, u.index + mod.length + 40);
       if (mod === 'timeit' && /^\s*\.\s*default_timer\b/.test(after)) continue;
       if (mod === 'runpy' && /^\s*\.\s*run_(?:path|module)\s*\(/.test(after)) continue;
+      // `cProfile.run('<code>', '<stats file>')`: the code is judged, the file written as `> p` would be.
+      const prof = /^(?:cProfile|profile)$/.test(mod) ? /^\s*\.\s*(run|runctx|Profile)\s*\(/.exec(after) : null;
+      if (prof && prof[1] === 'Profile') {
+        if (/\.\s*run(?:ctx)?\s*\(/.test(m.replace(/\b(?:cProfile|profile)\s*\.\s*run(?:ctx)?\s*\(/g, ''))) deny(`runs ${name} code that runs a string through a profiler object (.run), which the guard does not read (T-1993)`);
+        continue;
+      }
+      if (prof) {
+        const args = callArgs(text, m, u.index + mod.length + prof[0].length, true, false, false, 'py', 16384);
+        const kw = (k) => args.map((a) => new RegExp(`^${k}\\s*=(?!=)([\\s\\S]*)$`).exec(a)?.[1]).find((x) => x !== undefined);
+        const positional = args.filter((a) => !/^\w+\s*=(?!=)/.test(a));
+        const stmt = literalValue(kw('statement') ?? kw('cmd') ?? positional[0] ?? '', 'py');
+        if (stmt === null) deny(`runs ${name} code that hands ${mod} code the guard cannot read (${String(positional[0] ?? '').slice(0, 80)}) (T-1993)`);
+        judgeInline(name, stmt, trailing, ctx, depth + 1, c);
+        const file = kw('filename') ?? positional[prof[1] === 'run' ? 1 : 3];
+        if (file !== undefined && file.trim() !== 'None') {
+          const path = literalValue(file, 'py');
+          if (path === null) deny(`runs ${name} code that writes ${mod}'s statistics to a path the guard cannot read (${file.slice(0, 80)}) (T-1993)`);
+          try {
+            checkShellTarget(path, ctx, 'write');
+          } catch (error) {
+            if (error instanceof Deny) deny(`${error.message}; ${name}'s inline code writes ${path} through ${mod}.${prof[1]} (T-1993)`);
+            throw error;
+          }
+        }
+        continue;
+      }
       const call = mod === 'timeit' ? /^\s*\.\s*(?:timeit|repeat|Timer)\s*\(/.exec(after) : null;
       if (call === null) deny(`runs ${name} code that uses ${mod} (${(mod + after).split('(')[0].replace(/\s+/g, '')}), which runs strings as code the guard does not read (T-1993)`);
       for (const a of callArgs(text, m, u.index + mod.length + call[0].length, true, false, false, 'py', 16384)) {

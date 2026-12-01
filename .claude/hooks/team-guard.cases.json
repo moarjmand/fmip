@@ -1560,5 +1560,10 @@
   { "expect": "pass", "agent": "qa-engineer", "tool": "Bash", "input": { "command": "python -m cProfile -o ${SCRATCH}/prof.out ${SCRATCH}/x.py" } },
   { "expect": "pass", "agent": "architect", "tool": "Bash", "input": { "command": "NODE_OPTIONS=--max-old-space-size=4096; export NODE_OPTIONS; pnpm build" } },
   { "expect": "pass", "agent": "data-auditor", "tool": "Bash", "input": { "command": "python -c \"import runpy; runpy.run_path('${SCRATCH}/x.py')\"" } },
-  { "expect": "pass", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "python -c \"import timeit; print(timeit.timeit('sum(range(9))', setup='pass', number=5))\"" } }
+  { "expect": "pass", "agent": "code-reviewer", "tool": "Bash", "input": { "command": "python -c \"import timeit; print(timeit.timeit('sum(range(9))', setup='pass', number=5))\"" } },
+  { "expect": "pass", "agent": "security", "tool": "Bash", "input": { "command": "python -c \"import cProfile, pstats\ncProfile.run('sum(range(9))', '${SCRATCH}/p.out')\npstats.Stats('${SCRATCH}/p.out').print_stats(5)\"" } },
+  { "expect": "block", "agent": "qa-engineer", "tool": "Bash", "input": { "command": "python -c \"import cProfile\ncProfile.run('sum(range(9))', 'docs/p.out')\"" } },
+  { "expect": "block", "agent": "data-auditor", "tool": "Bash", "input": { "command": "python -c \"import cProfile\ncProfile.run(\\\"__import__('os').remove('docs/a.md')\\\")\"" } },
+  { "expect": "pass", "agent": "security", "tool": "Bash", "input": { "command": "python -c \"import cProfile\np = cProfile.Profile(); p.enable(); sum(range(9)); p.disable(); p.print_stats()\"" } },
+  { "expect": "block", "agent": "qa-engineer", "tool": "Bash", "input": { "command": "python -c \"import cProfile\np = cProfile.Profile(); p.run(\\\"__import__('os').remove('docs/a.md')\\\")\"" } }
 ]
