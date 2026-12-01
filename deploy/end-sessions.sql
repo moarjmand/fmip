@@ -1,5 +1,5 @@
 -- End members' open sessions at once (T-1998): the first step of
--- docs/19-launch-runbook.md §10, a security incident. It WRITES: the
+-- docs/19-launch-runbook.md §11, a security incident. It WRITES: the
 -- maintainer runs it on the server (the runbook has the command), never an agent.
 --
 --   :'by'      the username of an active administrator: the audit row's actor (rule 10)

@@ -78,6 +78,25 @@ export interface ArticleHead {
   translation: string | null;
 }
 
+/**
+ * The women's and youth evidence an article carries (T-1996, D-476), as the
+ * linker reads it (`news_womens_evidence`, `news_youth_evidence`): "words",
+ * "address <path>", "category <the publisher's>", "name <full name>";
+ * "age-group label", "youth competition", "side with an age group".
+ */
+export interface LinkEvidence {
+  women: string[];
+  youth: string[];
+}
+
+/** What the women's and youth rules read of a linked team or competition. */
+export interface EntityClass {
+  gender: 'men' | 'women';
+  /** A team's kind; null for a competition. */
+  kind: 'club' | 'national' | null;
+  age_group: string;
+}
+
 /** How long a re-link probe waits for a lock the news job holds on the same article. */
 export const PROBE_LOCK_TIMEOUT = '5s';
 
@@ -468,7 +487,12 @@ export class PostgresNewsStore {
    * kicks off within the window of the article's time, the article is about
    * it; two candidates link none; and only when a version's headline and
    * summary are about a match (`news_about_match`, T-1411, D-217): a
-   * transfer story naming both clubs keeps its team links, not the match.
+   * transfer story naming both clubs keeps its team links, not the match;
+   * and never for youth football (`news_youth_article`, T-1996, D-476): a
+   * "U21 | France 1-2 Italy" report is not the senior match's, and a youth
+   * competition's report naming two clubs files the clubs, not their match.
+   * Women's football files no men's team or competition at all
+   * (`news_named_entities`), so it has no match to make.
    * Then, when `rule.persons` is on, the
    * persons of `PERSON_CANDIDATES`. Returns how many links the article has
    * afterwards. `db` is the pool for the news job, or the re-link job's own
@@ -528,6 +552,7 @@ export class PostgresNewsStore {
        chosen AS (
          SELECT id FROM candidate
           WHERE (SELECT count(*) FROM candidate) = 1 AND news_about_match($1)
+            AND NOT news_youth_article($1)
        ),
        gone AS (
          DELETE FROM article_entity e
@@ -961,6 +986,125 @@ export class PostgresNewsStore {
       );
       await client.query('COMMIT');
       return { added, auditId: audit.rows[0]!.id };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * The women's and youth evidence of each article that has a team,
+   * competition or match link (T-1996, D-476), keyed by id; an article with
+   * neither evidence, or with no such link, is absent. The linker's own
+   * functions, so the plan says what the rule reads. Read-only.
+   */
+  async linkEvidence(ids: string[]): Promise<Map<string, LinkEvidence>> {
+    const { rows } = await this.pool.query<{ id: string; women: string[]; youth: string[] }>(
+      `SELECT a.id, news_womens_evidence(a.id) AS women, news_youth_evidence(a.id) AS youth
+         FROM article a
+        WHERE a.id = ANY($1::uuid[])
+          AND EXISTS (SELECT 1 FROM article_entity e
+                       WHERE e.article_id = a.id AND e.entity_type IN ('team', 'competition', 'fixture'))`,
+      [ids],
+    );
+    return new Map(
+      rows
+        .filter((r) => r.women.length > 0 || r.youth.length > 0)
+        .map((r) => [r.id, { women: r.women, youth: r.youth }]),
+    );
+  }
+
+  /**
+   * The gender, kind and age group of each linked team and competition,
+   * keyed `type/id` (T-1996): what the women's and youth rules refuse.
+   * Read-only.
+   */
+  async entityClasses(
+    links: Pick<EntityLink, 'entity_type' | 'entity_id'>[],
+  ): Promise<Map<string, EntityClass>> {
+    const wanted = links.filter((l) => l.entity_type === 'team' || l.entity_type === 'competition');
+    if (wanted.length === 0) return new Map();
+    const { rows } = await this.pool.query<
+      EntityClass & { entity_type: string; entity_id: string }
+    >(
+      `SELECT l.entity_type, l.entity_id,
+              COALESCE(t.gender, c.gender) AS gender, t.kind,
+              COALESCE(t.age_group, c.age_group) AS age_group
+         FROM (SELECT DISTINCT * FROM unnest($1::text[], $2::uuid[]) AS u(entity_type, entity_id)) l
+         LEFT JOIN team t ON l.entity_type = 'team' AND t.id = l.entity_id
+         LEFT JOIN competition c ON l.entity_type = 'competition' AND c.id = l.entity_id
+        WHERE COALESCE(t.id, c.id) IS NOT NULL`,
+      [wanted.map((l) => l.entity_type), wanted.map((l) => l.entity_id)],
+    );
+    return new Map(
+      rows.map((r) => [
+        `${r.entity_type}/${r.entity_id}`,
+        { gender: r.gender, kind: r.kind, age_group: r.age_group },
+      ]),
+    );
+  }
+
+  /**
+   * Removes links and records the run, in one transaction (T-1996, D-476,
+   * rule 10): one `audit_log` row `news.unlink` with the actor, the reason,
+   * and every link this run removed, by id, as the previous value
+   * (`previous.removed_links`), with the counts of links on the articles
+   * before and after. Only the rows given are deleted; no article, version,
+   * story, category or other link is touched, and nothing is sent. Returns
+   * the links removed (a row already gone is not counted).
+   */
+  async removeLinksAudited(
+    actorId: string,
+    reason: string,
+    links: EntityLink[],
+    details: Record<string, unknown>,
+  ): Promise<{ removed: EntityLink[]; auditId: string }> {
+    const articles = [...new Set(links.map((l) => l.article_id))].sort();
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const before = await client.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM article_entity WHERE article_id = ANY($1::uuid[])`,
+        [articles],
+      );
+      const { rows } = await client.query<EntityLink>(
+        `DELETE FROM article_entity e
+          USING unnest($1::uuid[], $2::text[], $3::uuid[]) AS r(article_id, entity_type, entity_id)
+          WHERE e.article_id = r.article_id AND e.entity_type = r.entity_type
+            AND e.entity_id = r.entity_id
+         RETURNING e.article_id, e.entity_type, e.entity_id`,
+        [
+          links.map((l) => l.article_id),
+          links.map((l) => l.entity_type),
+          links.map((l) => l.entity_id),
+        ],
+      );
+      const removed = [...rows].sort((a, b) => linkKey(a).localeCompare(linkKey(b)));
+      const linksBefore = Number(before.rows[0]!.n);
+      const audit = await client.query<{ id: string }>(
+        `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+         VALUES ($1, 'news.unlink', 'news', 'article_entity', $2, $3::jsonb, $4::jsonb)
+         RETURNING id`,
+        [
+          actorId,
+          reason,
+          JSON.stringify({
+            articles: articles.length,
+            links: linksBefore,
+            removed_links: removed.map((l) => [l.article_id, l.entity_type, l.entity_id]),
+          }),
+          JSON.stringify({
+            ...details,
+            articles: articles.length,
+            links: linksBefore - removed.length,
+            removed: removed.length,
+          }),
+        ],
+      );
+      await client.query('COMMIT');
+      return { removed, auditId: audit.rows[0]!.id };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
