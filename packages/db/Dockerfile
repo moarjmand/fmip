@@ -11,8 +11,9 @@
 # Built from the repository root so the lockfile is in context:
 #     docker build -f packages/db/Dockerfile .
 #
-# Dev dependencies are installed on purpose (the seed's build needs them);
-# node-pg-migrate is a production dependency since T-2002, so the audit sees it. The seed
+# Dev dependencies are installed on purpose: the `ingestion` stage compiles
+# `@fmip/ingestion` with TypeScript, a dev dependency. node-pg-migrate is a
+# production dependency since T-2002, so `pnpm audit --prod` sees it. The seed
 # is deliberately not part of the command — `assertSeedAllowed` refuses to seed
 # a production database anyway; the catalog comes from ingestion.
 FROM node:22-alpine AS base

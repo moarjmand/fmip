@@ -425,7 +425,8 @@ reported at the call; and an `EXECUTE` of a literal or `format()` string, read
 as the statement it runs. A placeholder there (`%I`, `%s`) is a table named at
 run time: `lock-timeout` as for any existing table, and `big-table` when a big
 table is among the literal arguments. A function that is created and never
-called is text. The review must still read an `EXECUTE` of a variable built
+called is text, and so is a trigger's function: `CREATE TRIGGER ... EXECUTE
+FUNCTION f()` is a trigger on its table, and `f` runs when it fires. The review must still read an `EXECUTE` of a variable built
 elsewhere, and `set_config('lock_timeout', ...)`, which the check does not.
 
 `NOT VALID` and `VALIDATE CONSTRAINT` in the same release do not help: every

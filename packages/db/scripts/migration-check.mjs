@@ -470,6 +470,8 @@ const STATEMENT_START = /\b(?:ALTER|CREATE|DROP|TRUNCATE|SET|RESET|LOCK)\b/gi;
 /** The name `EXECUTE format('ALTER TABLE %I ...', t)` gives the table it cannot know. */
 export const DYNAMIC = '%dynamic%';
 const DDL_VERB = /^(?:ALTER|CREATE|DROP|TRUNCATE|LOCK)\b/i;
+/** PL/pgSQL's `EXECUTE` of a string; not the `EXECUTE FUNCTION` that ends a `CREATE TRIGGER`. */
+const EXECUTE_STRING = /\bEXECUTE\b(?!\s+(?:FUNCTION|PROCEDURE)\b)/i;
 /** How deep a function the migration creates and calls is followed into the functions it calls. */
 const MAX_CALL_DEPTH = 4;
 
@@ -485,7 +487,9 @@ function literalsOf(text) {
  * call that ran the function it sits in) say which tables it may be.
  */
 function executed(source, callArgs) {
-  const m = /^EXECUTE\s+(?:format\s*\(\s*)?[eE]?'((?:[^']|'')*)'/i.exec(source);
+  const m = /^EXECUTE\s+(?:(?:pg_catalog\s*\.\s*)?format\s*\(\s*)?[eE]?'((?:[^']|'')*)'/i.exec(
+    source,
+  );
   if (m === null) return null;
   const text = m[1]
     .replace(/''/g, "'")
@@ -500,6 +504,29 @@ function executed(source, callArgs) {
   // A string cut short (`'ALTER TABLE ' || quote_ident(t) || ...`) classifies as nothing.
   const what = classify(text) ?? { kind: 'dynamic' };
   return { ...what, dynamic: true, bigArgs };
+}
+
+/**
+ * An `ALTER TABLE`'s actions as written, literals and all, for messages: the
+ * masked text has the original's length, so its top-level commas cut both.
+ */
+function actionSources(masked, original) {
+  const head = re(
+    String.raw`^\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?${NAME}\s*\*?\s+`,
+  ).exec(masked);
+  if (head === null) return [];
+  const parts = [];
+  let depth = 0;
+  let from = head[0].length;
+  for (let i = from; i <= masked.length; i += 1) {
+    if (masked[i] === '(') depth += 1;
+    else if (masked[i] === ')') depth -= 1;
+    else if (i === masked.length || (masked[i] === ',' && depth === 0)) {
+      if (masked.slice(from, i).trim() !== '') parts.push(original.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  return parts;
 }
 
 /** Whether a statement acts on a table named only at run time. */
@@ -545,11 +572,16 @@ export function statements(sql, offset = 0, nested = false, context = undefined)
       } else {
         let what = null;
         let at = from + lead;
-        const execute = nested ? /\bEXECUTE\b/i.exec(text) : null;
+        // `EXECUTE FUNCTION`/`PROCEDURE` ends a `CREATE TRIGGER` and runs nothing
+        // now (rev-2026-12-01-09); an EXECUTE that is not a DDL string falls
+        // back to the verb search.
+        const execute = nested ? EXECUTE_STRING.exec(text) : null;
         if (execute !== null) {
-          at = from + execute.index;
-          what = executed(sql.slice(at, i), ctx.args);
-        } else if (nested) {
+          what = executed(sql.slice(from + execute.index, i), ctx.args);
+          if (what !== null) at = from + execute.index;
+        }
+        if (!nested) what = classify(flat);
+        else if (what === null)
           for (const verb of text.matchAll(STATEMENT_START)) {
             what = classify(text.slice(verb.index).replace(/\s+/g, ' ').trim());
             if (what !== null) {
@@ -557,7 +589,8 @@ export function statements(sql, offset = 0, nested = false, context = undefined)
               break;
             }
           }
-        } else what = classify(flat);
+        if (what?.kind === 'alter-table')
+          what.actionSources = actionSources(masked.slice(at, i), sql.slice(at, i));
         if (what !== null)
           found.push({ ...what, offset: offset + at, source: sql.slice(at, i).trim() });
         if (what?.kind === 'create-function') {
@@ -578,6 +611,8 @@ export function statements(sql, offset = 0, nested = false, context = undefined)
   function callsIn(text, from, to) {
     const out = [];
     for (const call of text.matchAll(new RegExp(String.raw`(${NAME})\s*\(`, 'g'))) {
+      // A trigger's function runs when the trigger fires, not when it is created.
+      if (/\bEXECUTE\s+(?:FUNCTION|PROCEDURE)\s+$/i.test(text.slice(0, call.index))) continue;
       const name = normaliseName(call[1]);
       const fn = ctx.functions.get(name);
       if (fn === undefined || ctx.stack.includes(name) || ctx.stack.length >= MAX_CALL_DEPTH)
@@ -803,17 +838,17 @@ export function checkMigration({ file, sql }, created = createdBy([{ sql }])) {
         }
         locking.push(s);
         if (BIG_TABLES.has(s.table))
-          for (const action of s.actions) {
+          s.actions.forEach((action, k) => {
             const why = longHold(action);
             if (why !== null)
               bigTable.push({
                 ...s,
-                what: `\`ALTER TABLE ${s.table} ${short(action)}\`${via(s)} ${why}; it`,
+                what: `\`ALTER TABLE ${s.table} ${short(written(s, k))}\`${via(s)} ${why}; it`,
               });
-          }
-        for (const action of s.actions) {
+          });
+        s.actions.forEach((action, k) => {
           if (/^RENAME\b/i.test(action) || /^SET\s+SCHEMA\b/i.test(action))
-            destructive.push({ ...s, what: `\`ALTER TABLE ${s.table} ${short(action)}\`` });
+            destructive.push({ ...s, what: `\`ALTER TABLE ${s.table} ${short(written(s, k))}\`` });
           else if (/^DROP\b/i.test(action) && !/^DROP\s+CONSTRAINT\b/i.test(action)) {
             const column = action
               .replace(/^DROP\s+(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?/i, '')
@@ -823,7 +858,7 @@ export function checkMigration({ file, sql }, created = createdBy([{ sql }])) {
               what: `dropping column \`${s.table}.${normaliseName(column)}\``,
             });
           }
-        }
+        });
         break;
       }
       case 'create-index':
@@ -863,7 +898,7 @@ export function checkMigration({ file, sql }, created = createdBy([{ sql }])) {
           });
         break;
       case 'rename':
-        destructive.push({ ...s, what: `\`ALTER ${s.object.toUpperCase()} ${short(s.what)}\`` });
+        destructive.push({ ...s, what: `\`${short(s.source)}\`` });
         break;
       default:
         break;
@@ -901,6 +936,11 @@ export function checkMigration({ file, sql }, created = createdBy([{ sql }])) {
         `${s.what}${via(s)} in the up section: the release still serving during the rollout reads the old name. Do it in a later release once nothing reads it, with \`-- migration-check: allow destructive: <why, T-nnnn>\``,
       );
   return problems;
+}
+
+/** An `ALTER TABLE` action as written (literals kept), or as read when that is not known. */
+function written(s, k) {
+  return s.actionSources?.length === s.actions.length ? s.actionSources[k] : s.actions[k];
 }
 
 /** Where a statement read from a function body came from. */

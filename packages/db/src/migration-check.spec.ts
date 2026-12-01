@@ -376,6 +376,52 @@ describe('DDL run through EXECUTE or a function the migration calls (sec-2026-12
     expect(check(migration("DO $$ BEGIN EXECUTE 'SELECT count(*) FROM fixture'; END $$;"))).toEqual(
       [],
     );
+    expect(
+      rules(
+        check(
+          migration(
+            `${LOCK}\nDO $$ BEGIN EXECUTE pg_catalog.format('ALTER TABLE %I DROP COLUMN x', 'fixture'); END $$;`,
+          ),
+        ),
+      ),
+    ).toEqual(['big-table', 'destructive']);
+  });
+
+  it('reads CREATE TRIGGER ... EXECUTE FUNCTION as a trigger, in a DO body and at the top (rev-2026-12-01-09)', () => {
+    for (const trigger of [
+      'CREATE TRIGGER t1 BEFORE UPDATE ON fixture FOR EACH ROW EXECUTE FUNCTION f();',
+      'CREATE TRIGGER t1 BEFORE UPDATE ON fixture FOR EACH ROW EXECUTE PROCEDURE f();',
+    ]) {
+      const inDo = `DO $$ BEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 't1') THEN\n    ${trigger}\n  END IF;\nEND $$;`;
+      for (const up of [trigger, inDo]) {
+        expect(rules(check(migration(up))), up).toEqual(['lock-timeout']);
+        expect(check(migration(`${LOCK}\n${up}`)), up).toEqual([]);
+      }
+    }
+  });
+
+  it("does not run a trigger's function at CREATE TRIGGER: it runs when the trigger fires", () => {
+    expect(
+      check(
+        migration(
+          [
+            'CREATE TABLE scratch (id int);',
+            'CREATE FUNCTION trg_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN TRUNCATE console_user; RETURN NEW; END $$;',
+            'CREATE TRIGGER t BEFORE INSERT ON scratch FOR EACH ROW EXECUTE FUNCTION trg_fn();',
+          ].join('\n'),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('prints the statement as written, literals included', () => {
+    const problems = check(
+      migration(
+        `${LOCK}\nALTER TABLE fixture ADD CONSTRAINT k CHECK (source IN ('feed', 'editor'));`,
+      ),
+    );
+
+    expect(problems[0]?.message).toContain("CHECK (source IN ('feed', 'editor'))");
   });
 });
 
@@ -574,7 +620,8 @@ describe('the comparison with the base branch', () => {
   });
 });
 
-describe('the command against a git repository', () => {
+// Each case spawns git and node several times: well inside 5 s on CI, not on every host.
+describe('the command against a git repository', { timeout: 30_000 }, () => {
   let repo: string;
   const git = (...args: string[]) =>
     execFileSync(
