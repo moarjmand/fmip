@@ -124,6 +124,20 @@ jobs:
         id: model
         run: python -m pip install --quiet -e 'apps/model[dev]'
 
+      # T-2002 (D-477): the model service's runtime packages, resolved as its
+      # image resolves them (pyproject's `dependencies`, latest that fit), are
+      # asked of PyPI's advisory data with no token. Any known advisory fails
+      # the step, and so does an answer pip-audit cannot get or a requirement
+      # it cannot resolve (`--strict`): never a silent pass. pip-audit lives in
+      # its own venv, so it neither sees nor changes the model's packages.
+      - name: Model service dependency audit
+        if: ${{ !cancelled() && steps.model.outcome == 'success' }}
+        run: |
+          python -m venv "$RUNNER_TEMP/pip-audit"
+          "$RUNNER_TEMP/pip-audit/bin/python" -m pip install --quiet pip-audit==2.10.1
+          python -c "import tomllib; print('\n'.join(tomllib.load(open('apps/model/pyproject.toml', 'rb'))['project']['dependencies']))" > "$RUNNER_TEMP/model-requirements.txt"
+          "$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict --progress-spinner off -r "$RUNNER_TEMP/model-requirements.txt"
+
       # Every check below runs even when an earlier one failed, so a single run
       # reports everything that needs fixing rather than one thing at a time.
       # They are skipped only if the install itself failed, where every result

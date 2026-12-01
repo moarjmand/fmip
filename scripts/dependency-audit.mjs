@@ -21,7 +21,10 @@
  * do not add up to the counts in `metadata`, or when a setting that filters
  * advisories before they are printed (`auditConfig` in package.json or
  * pnpm-workspace.yaml, an `audit` key in .npmrc) is present. The call forces
- * `--audit-level low` for the same reason (sec-2026-12-01-03). Exit 1 with an
+ * `--audit-level low` for the same reason (sec-2026-12-01-03). Also exit 2
+ * when a tool a production image runs (`RUNTIME_TOOLS`: node-pg-migrate in the
+ * `migrate` image) is not a production dependency, since `--prod` would not
+ * see its tree (sec-2026-12-01-05, T-2002). Exit 1 with an
  * advisory not accepted or a malformed entry; 0 clean. The registry is the
  * public one; no token is read.
  */
@@ -118,6 +121,38 @@ export function settingsProblems({ packageJson = '', workspaceYaml = '', npmrc =
   return problems;
 }
 
+/**
+ * Packages a production image installs and runs although no request reaches
+ * them: `--prod` audits only `dependencies`, so each must be one there, or its
+ * tree goes unaudited (sec-2026-12-01-05, T-2002).
+ */
+export const RUNTIME_TOOLS = [
+  {
+    manifest: 'packages/db/package.json',
+    name: 'node-pg-migrate',
+    why: 'the `migrate` image runs it on every deploy',
+  },
+];
+
+/** The runtime tools of `RUNTIME_TOOLS` that `--prod` would not see, from each manifest's text. */
+export function scopeProblems(read, tools = RUNTIME_TOOLS) {
+  const problems = [];
+  for (const tool of tools) {
+    let manifest;
+    try {
+      manifest = JSON.parse(read(tool.manifest));
+    } catch {
+      problems.push(`${tool.manifest} could not be read as JSON`);
+      continue;
+    }
+    if (manifest?.dependencies?.[tool.name] === undefined)
+      problems.push(
+        `${tool.name} is not in ${tool.manifest}'s \`dependencies\`, so \`pnpm audit --prod\` does not see its tree, though ${tool.why}`,
+      );
+  }
+  return problems;
+}
+
 /** What in a `pnpm audit --json` answer this script does not know or cannot trust. */
 export function shapeProblems(report) {
   if (!isObject(report)) return ['the answer is not a JSON object'];
@@ -135,7 +170,12 @@ export function shapeProblems(report) {
       continue;
     }
     if (!GATED.includes(advisory.severity)) continue;
-    seen[advisory.severity] += 1;
+    // pnpm's `metadata` counts each advisory once per installed version it
+    // finds (GHSA-37g9-w4hg-h9qr: ws 8.21.3 and 8.21.0 count 2), so the list
+    // is counted the same way, by distinct versions among the findings.
+    seen[advisory.severity] += Array.isArray(advisory.findings)
+      ? new Set(advisory.findings.map((finding) => finding?.version)).size
+      : 0;
     if (typeof advisory.github_advisory_id !== 'string' || !GHSA.test(advisory.github_advisory_id))
       problems.push(`advisory ${key} has no GHSA id`);
     if (typeof advisory.module_name !== 'string' || advisory.module_name === '')
@@ -150,7 +190,7 @@ export function shapeProblems(report) {
   for (const level of GATED)
     if (seen[level] !== counts[level])
       problems.push(
-        `the answer lists ${seen[level]} ${level} advisories but counts ${counts[level]}: something filtered them`,
+        `the answer lists ${seen[level]} ${level} advisory-version pairs but counts ${counts[level]}: something filtered them`,
       );
   return problems;
 }
@@ -261,6 +301,8 @@ export function main(argv = process.argv.slice(2), today = new Date().toISOStrin
     npmrc: readIfThere(join(ROOT, '.npmrc')),
   });
   if (settings.length > 0) return notChecked(settings);
+  const scope = scopeProblems((path) => readFileSync(join(ROOT, path), 'utf8'));
+  if (scope.length > 0) return notChecked(scope);
   if (audit.report === null)
     return notChecked([
       `\`pnpm ${AUDIT_ARGS.join(' ')}\` gave no audit (is the registry reachable?):`,
