@@ -263,6 +263,9 @@ importers:
       '@fmip/ingestion':
         specifier: workspace:*
         version: link:../ingestion
+      node-pg-migrate:
+        specifier: ^9.0.0
+        version: 9.0.0(@types/pg@8.23.1)(pg@8.23.0)
       pg:
         specifier: ^8.23.0
         version: 8.23.0
@@ -279,9 +282,6 @@ importers:
       eslint:
         specifier: ^9.39.5
         version: 9.39.5(jiti@2.7.0)
-      node-pg-migrate:
-        specifier: ^9.0.0
-        version: 9.0.0(@types/pg@8.23.1)(pg@8.23.0)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

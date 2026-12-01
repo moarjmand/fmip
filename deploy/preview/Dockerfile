@@ -45,13 +45,12 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter @fmip/api --prod deploy --legacy /tmp/api
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter @fmip/db --prod deploy --legacy /tmp/db
-# `pnpm deploy` installs production dependencies only, and the migrations need
-# node-pg-migrate, which is a dev dependency — `packages/db/Dockerfile` keeps dev
-# dependencies for exactly this reason. Rather than carry the whole workspace
-# tree here, the migration tool is installed flat at the version the package
-# asks for, and kept beside the migrations rather than merged into them, so
-# nothing in the runtime depends on pnpm's layout.
-RUN MIGRATOR="node-pg-migrate@$(node -p "require('/app/packages/db/package.json').devDependencies['node-pg-migrate']")" \
+# The migrations need node-pg-migrate, a production dependency of `@fmip/db`
+# since T-2002 (so `pnpm audit --prod` sees its tree, D-477). Rather than rely
+# on pnpm's layout in /tmp/db, the migration tool is installed flat at the
+# version the package asks for, and kept beside the migrations rather than
+# merged into them, so nothing in the runtime depends on pnpm's layout.
+RUN MIGRATOR="node-pg-migrate@$(node -p "require('/app/packages/db/package.json').dependencies['node-pg-migrate']")" \
  && npm install --no-save --no-audit --no-fund --prefix /tmp/migrator "$MIGRATOR" \
  && test -f /tmp/migrator/node_modules/node-pg-migrate/bin/node-pg-migrate.js
 

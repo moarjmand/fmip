@@ -17,6 +17,7 @@ import {
   parseAudit,
   readAllowlist,
   runAudit,
+  scopeProblems,
   settingsProblems,
   shapeProblems,
 } from './dependency-audit.mjs';
@@ -181,6 +182,33 @@ test("the repository's allow-list is well formed", () => {
   const today = new Date().toISOString().slice(0, 10);
   const { problems } = readAllowlist(readFileSync(ALLOWLIST, 'utf8'), today);
   assert.deepEqual(problems, []);
+});
+
+test("node-pg-migrate's tree is audited: a production dependency of @fmip/db, and its advisories gated (T-2002)", () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  assert.deepEqual(
+    scopeProblems((path) => readFileSync(join(root, path), 'utf8')),
+    [],
+  );
+  const glob = advisory('GHSA-aaaa-bbbb-cccc', 'glob', 'high', [
+    { version: '13.0.6', paths: ['packages__db>node-pg-migrate>glob'] },
+  ]);
+  const { blocking } = judge(findingsOf(report(glob)), [], TODAY);
+  assert.deepEqual(
+    blocking.map((r) => [r.package, r.version]),
+    [['glob', '13.0.6']],
+  );
+});
+
+test('a runtime tool moved back to devDependencies stops the check as "not checked"', () => {
+  const manifest = JSON.stringify({ devDependencies: { 'node-pg-migrate': '^9.0.0' } });
+  const problems = scopeProblems(() => manifest);
+  assert.equal(problems.length, 1);
+  assert.match(
+    problems[0],
+    /node-pg-migrate is not in packages\/db\/package\.json's `dependencies`/,
+  );
+  assert.match(scopeProblems(() => 'not json')[0], /could not be read/);
 });
 
 test('a setting that filters advisories before they are printed stops the check', () => {

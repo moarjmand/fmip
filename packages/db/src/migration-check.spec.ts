@@ -150,12 +150,12 @@ describe('lock-timeout', () => {
   });
 });
 
-describe('big-index', () => {
+describe('big-table: an index', () => {
   it('refuses an index on a big table without a reasoned marker, even with the lock timeout', () => {
     const problems = check(migration(`${LOCK}\nCREATE INDEX incident_x ON incident (minute);`));
 
-    expect(rules(problems)).toEqual(['big-index']);
-    expect(problems[0]?.message).toContain('allow big-index');
+    expect(rules(problems)).toEqual(['big-table']);
+    expect(problems[0]?.message).toContain('allow big-table');
   });
 
   it('passes it with the marker, and a small table needs none', () => {
@@ -257,8 +257,8 @@ describe('a table the base already has is never new (sec-2026-12-01-07)', () => 
     const declare = 'CREATE TABLE IF NOT EXISTS fixture (id uuid);';
     const index = 'CREATE INDEX fixture_kickoff_idx ON fixture (kickoff_at);';
 
-    expect(onBase(migration(`${declare}\n${index}`))).toEqual(['lock-timeout', 'big-index']);
-    expect(onBase(migration(declare), migration(index))).toEqual(['lock-timeout', 'big-index']);
+    expect(onBase(migration(`${declare}\n${index}`))).toEqual(['lock-timeout', 'big-table']);
+    expect(onBase(migration(declare), migration(index))).toEqual(['lock-timeout', 'big-table']);
   });
 
   it('reads a drop and a create of a base table as a drop', () => {
@@ -294,6 +294,220 @@ describe('a table the base already has is never new (sec-2026-12-01-07)', () => 
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+const MARK_TABLE =
+  '-- migration-check: allow big-table: about 60k rows, the scan took 0.3 s on a copy (T-1234)';
+
+describe('DDL run through EXECUTE or a function the migration calls (sec-2026-12-01-06)', () => {
+  // The shape of `pg_temp.widen_check` in 1764760000000_match-alerts.sql.
+  const WIDEN = [
+    'CREATE FUNCTION pg_temp.widen_check(p_table text, p_constraint text, p_values text[])',
+    '  RETURNS void LANGUAGE plpgsql AS $$',
+    'DECLARE',
+    '  def text;',
+    'BEGIN',
+    '  SELECT pg_get_constraintdef(c.oid) INTO STRICT def FROM pg_constraint c',
+    '   WHERE c.conrelid = p_table::regclass AND c.conname = p_constraint;',
+    "  def := regexp_replace(def, '(ARRAY\\[[^\\]]*)\\]', '\\1, ''x''::text]');",
+    "  EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', p_table, p_constraint);",
+    "  EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I %s', p_table, p_constraint, def);",
+    'END $$;',
+  ].join('\n');
+  const CALL_BIG =
+    "SELECT pg_temp.widen_check('notification', 'notification_kind_check', ARRAY['match_goal']);";
+  const CALL_SMALL =
+    "SELECT pg_temp.widen_check('console_user', 'console_user_role_check', ARRAY['viewer']);";
+
+  it('reads the match-alerts helper at its call: locking, and big with a big table among the arguments', () => {
+    const problems = check(migration(`${WIDEN}\n\n${CALL_BIG}`));
+
+    expect([...new Set(rules(problems))]).toEqual(['lock-timeout', 'big-table']);
+    expect(problems.every((p) => p.line === 15)).toBe(true);
+    expect(problems[0]?.message).toContain('in `pg_temp.widen_check`, called here');
+    expect(rules(check(migration(`${LOCK}\n${WIDEN}\n${CALL_BIG}`)))).toEqual([
+      'big-table',
+      'big-table',
+    ]);
+    expect(check(migration(`${MARK_TABLE}\n${LOCK}\n${WIDEN}\n${CALL_BIG}`))).toEqual([]);
+    expect(check(migration(`${LOCK}\n${WIDEN}\n${CALL_SMALL}`))).toEqual([]);
+  });
+
+  it('leaves a function that is created and never called, and reads PERFORM and CALL', () => {
+    expect(check(migration(WIDEN))).toEqual([]);
+    expect(
+      rules(
+        check(
+          migration(
+            `${WIDEN}\nDO $$ BEGIN PERFORM pg_temp.widen_check('rate_window', 'k', '{}'); END $$;`,
+          ),
+        ),
+      ),
+    ).toContain('lock-timeout');
+    const procedure =
+      'CREATE PROCEDURE drop_round() LANGUAGE plpgsql AS $$ BEGIN ALTER TABLE fixture DROP COLUMN round; END $$;\nCALL drop_round();';
+    expect(rules(check(migration(`${LOCK}\n${procedure}`)))).toEqual(['destructive']);
+  });
+
+  it("reads `DO $$ BEGIN EXECUTE 'ALTER TABLE fixture DROP COLUMN round'; END $$` as that statement", () => {
+    const up = "DO $$ BEGIN EXECUTE 'ALTER TABLE fixture DROP COLUMN round'; END $$;";
+
+    expect(rules(check(migration(up)))).toEqual(['lock-timeout', 'destructive']);
+    expect(rules(check(migration(`${LOCK}\n${up}`)))).toEqual(['destructive']);
+    expect(check(migration(`${MARK_DESTRUCTIVE}\n${LOCK}\n${up}`))).toEqual([]);
+  });
+
+  it('reads a format() string with its literal arguments, and leaves an EXECUTE that is not DDL', () => {
+    expect(
+      rules(
+        check(
+          migration(
+            `${LOCK}\nDO $$ BEGIN EXECUTE format('ALTER TABLE %I ADD COLUMN x text', 'fixture'); END $$;`,
+          ),
+        ),
+      ),
+    ).toEqual(['big-table']);
+    expect(
+      rules(
+        check(migration("DO $$ BEGIN EXECUTE 'TRUNCATE ' || quote_ident('rate_window'); END $$;")),
+      ),
+    ).toEqual(['lock-timeout', 'big-table']);
+    expect(check(migration("DO $$ BEGIN EXECUTE 'SELECT count(*) FROM fixture'; END $$;"))).toEqual(
+      [],
+    );
+  });
+});
+
+describe('big-table: holds for a whole scan or rewrite (sec-2026-12-01-08)', () => {
+  const longHolds = [
+    'ALTER TABLE fixture ADD CONSTRAINT fixture_ref_key UNIQUE (provider_ref);',
+    'ALTER TABLE fixture ADD PRIMARY KEY (id);',
+    'ALTER TABLE fixture ADD CONSTRAINT fixture_no_overlap EXCLUDE USING gist (period WITH &&);',
+    'ALTER TABLE fixture ADD CONSTRAINT fixture_score_check CHECK (home_score >= 0);',
+    'ALTER TABLE fixture ADD CONSTRAINT fixture_venue_fk FOREIGN KEY (venue_id) REFERENCES venue (id);',
+    'ALTER TABLE fixture ALTER COLUMN note TYPE varchar(200);',
+    'ALTER TABLE fixture ALTER note SET DATA TYPE text;',
+    'ALTER TABLE fixture ALTER COLUMN note SET NOT NULL;',
+    'ALTER TABLE fixture ADD COLUMN token uuid DEFAULT gen_random_uuid();',
+    'ALTER TABLE fixture ADD COLUMN r float8 NOT NULL DEFAULT random();',
+    'ALTER TABLE fixture ADD COLUMN total int GENERATED ALWAYS AS (home + away) STORED;',
+    'ALTER TABLE fixture ADD COLUMN seq bigserial;',
+    'ALTER TABLE fixture ADD COLUMN n int GENERATED BY DEFAULT AS IDENTITY;',
+    'ALTER TABLE fixture ADD COLUMN venue_id uuid REFERENCES venue (id);',
+  ];
+
+  it.each(longHolds)(
+    'refuses %s on a big table without the marker, even with the lock timeout',
+    (up) => {
+      const problems = check(migration(`${LOCK}\n${up}`));
+
+      expect(rules(problems)).toEqual(['big-table']);
+      expect(problems[0]?.message).toContain('allow big-table');
+    },
+  );
+
+  it.each(longHolds)('passes %s with the marker, or its T-1999 name', (up) => {
+    expect(check(migration(`${MARK_TABLE}\n${LOCK}\n${up}`))).toEqual([]);
+    expect(check(migration(`${MARK_INDEX}\n${LOCK}\n${up}`))).toEqual([]);
+  });
+
+  it('leaves the short forms, and the long ones on a small table', () => {
+    expect(
+      check(
+        migration(
+          [
+            LOCK,
+            'ALTER TABLE fixture ADD CONSTRAINT fixture_ref_key UNIQUE USING INDEX fixture_ref_idx;',
+            'ALTER TABLE fixture ADD CONSTRAINT fixture_score_check CHECK (home_score >= 0) NOT VALID;',
+            'ALTER TABLE fixture ADD CONSTRAINT fixture_venue_fk FOREIGN KEY (venue_id) REFERENCES venue (id) NOT VALID;',
+            'ALTER TABLE fixture ADD COLUMN seen_at timestamptz NOT NULL DEFAULT now();',
+            "ALTER TABLE fixture ADD COLUMN source text NOT NULL DEFAULT 'feed';",
+            'ALTER TABLE fixture ADD COLUMN serial_no text;',
+            'ALTER TABLE fixture ALTER COLUMN note DROP NOT NULL, ALTER COLUMN note SET DEFAULT random();',
+            ...longHolds.map((up) => up.replace('fixture', 'console_user')),
+          ].join('\n'),
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('smaller lock and drop forms (sec-2026-12-01-08)', () => {
+  it('reads REFERENCES to an existing table, in CREATE TABLE or ADD COLUMN, and LOCK TABLE as locking', () => {
+    for (const up of [
+      'CREATE TABLE match_alert (key text PRIMARY KEY, fixture_id uuid REFERENCES fixture (id));',
+      'CREATE TABLE note (id int);\nALTER TABLE note ADD COLUMN fixture_id uuid REFERENCES fixture (id);',
+      'LOCK TABLE fixture IN SHARE ROW EXCLUSIVE MODE;',
+      'LOCK console_user;',
+    ]) {
+      expect(rules(check(migration(up))), up).toEqual(['lock-timeout']);
+      expect(check(migration(`${LOCK}\n${up}`)), up).toEqual([]);
+    }
+    expect(
+      check(
+        migration(
+          'CREATE TABLE thread (id int PRIMARY KEY, parent int REFERENCES thread (id));\nCREATE TABLE post (thread_id int REFERENCES thread (id));',
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses RESET lock_timeout and a later session-wide SET', () => {
+    for (const later of [
+      'RESET lock_timeout;',
+      'RESET ALL;',
+      "SET lock_timeout = '0';",
+      "SET SESSION lock_timeout TO '1min';",
+    ])
+      expect(
+        rules(check(migration(`${LOCK}\nALTER TABLE console_user ADD x text;\n${later}`))),
+        later,
+      ).toEqual(['lock-timeout']);
+  });
+
+  it.each([
+    'DROP SCHEMA archive CASCADE;',
+    'DROP TYPE match_state CASCADE;',
+    'DROP FUNCTION merge_person(uuid, uuid);',
+    'DROP PROCEDURE IF EXISTS rebuild_table();',
+  ])('refuses %s as destructive', (up) => {
+    expect(rules(check(migration(`${LOCK}\n${up}`)))).toEqual(['destructive']);
+    expect(check(migration(`${MARK_DESTRUCTIVE}\n${LOCK}\n${up}`))).toEqual([]);
+  });
+
+  it("leaves a pg_temp helper's or this file's own function dropped, and a type without CASCADE", () => {
+    expect(
+      check(
+        migration(
+          [
+            'CREATE FUNCTION pg_temp.f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
+            'DROP FUNCTION pg_temp.f();',
+            'CREATE OR REPLACE FUNCTION scratch_fn() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
+            'DROP FUNCTION scratch_fn();',
+            'DROP TYPE IF EXISTS scratch_kind;',
+          ].join('\n'),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses a view created again before its drop, not after', () => {
+    expect(
+      rules(
+        check(
+          migration(
+            'CREATE OR REPLACE VIEW fixture_view AS SELECT id FROM fixture;\nDROP VIEW fixture_view;',
+          ),
+        ),
+      ),
+    ).toEqual(['destructive']);
+  });
+
+  it('counts a marker only outside the down section', () => {
+    expect(
+      rules(check(migration(`${LOCK}\nDROP TABLE news_fetch;`, `${MARK_DESTRUCTIVE}\nSELECT 1;`))),
+    ).toEqual(['marker', 'destructive']);
   });
 });
 
