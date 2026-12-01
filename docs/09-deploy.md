@@ -398,6 +398,40 @@ back, and no service was rolled. Run `bash deploy/rollout.sh` again a minute
 later, in a quieter minute (between live matches if one is being polled);
 the old release keeps serving meanwhile.
 
+**CI holds both rules (T-1999, D-477).** `Verify`'s "Migration safety check"
+runs `packages/db/scripts/migration-check.mjs --base HEAD^1` on every
+migration the pull request adds, and fails the run with file, line and rule:
+
+| Rule | Refused | Way through |
+|---|---|---|
+| `shipped` | a migration on the base branch changed, deleted or renamed | none: write a new migration |
+| `order` | a timestamp not after the base branch's newest migration (node-pg-migrate refuses one older than an applied one) | a later timestamp |
+| `lock-timeout` | `ALTER TABLE`, `CREATE`/`DROP INDEX`, `CREATE`/`DROP TRIGGER`, `TRUNCATE` or `DROP TABLE` on an existing table, with no `SET LOCAL lock_timeout` (above zero, at most 10 s) earlier in the up section | `SET LOCAL lock_timeout = '5s';` at the top of the up section |
+| `big-index` | an index built on a big table (`BIG_TABLES` in the script: the tables that grow with every match, event, story or member action), which holds off the table's writes for the whole build | `-- migration-check: allow big-index: <rows, build time, T-nnnn>` |
+| `concurrently` | `CREATE`/`DROP INDEX CONCURRENTLY`: it cannot run inside a transaction, and node-pg-migrate runs every pending migration in one | none: build it plainly, with the marker above if the table is big |
+| `destructive` | in the up section: `DROP TABLE`, `DROP VIEW` not created again, a dropped column, any `RENAME` (table, column, constraint, view, function, type value) or `SET SCHEMA` | in a later release, once nothing reads the old name: `-- migration-check: allow destructive: <why nothing reads it, T-nnnn>` |
+
+A marker's reason is at least 20 characters and names the task. A table is
+"existing" unless no migration on the base leaves one by that name: only a
+table the pull request really adds is exempt from `lock-timeout`, `big-index`
+and `destructive`, and `CREATE TABLE IF NOT EXISTS` or a drop and a create of
+a base table does not make it new.
+
+What the check does not see yet (T-2002), so the review must:
+
+- **`lock_timeout` bounds the wait for a lock, not how long the statement then
+  holds it.** A unique constraint, `SET NOT NULL`, a type change, a CHECK or
+  foreign key without `NOT VALID`, or a volatile default on a big table holds
+  ACCESS EXCLUSIVE (reads wait too) for a whole scan or rewrite once it has the
+  lock; the check passes them once the lock timeout is set.
+- **DDL it cannot read.** Comments, string literals and function bodies are not
+  read; a `DO` block's body is. So DDL run through `EXECUTE`, or inside a
+  function the same migration then calls (the `pg_temp.widen_check` helper of
+  `1764760000000_match-alerts.sql`), runs now and is not seen.
+
+Before pushing, run it yourself:
+`node packages/db/scripts/migration-check.mjs` (compares with `origin/main`).
+
 **Rolling back a release that deployed cleanly and is wrong:** `19-launch-runbook.md`
 §6 (`rollout.sh --rollback`, then the checkout on the previous deploy's commit from
 `git reflog`, then revert on `main`; the migrations stay).
