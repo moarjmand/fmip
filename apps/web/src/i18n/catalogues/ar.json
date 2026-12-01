@@ -7905,7 +7905,62 @@
     "status": "untranslated"
   },
   "matchCentre.metaDescription": {
-    "source": "{home} v {away}: {competition} {season}, kick-off {kickoff}. Line-ups, timeline, statistics, form, forecast and predictions.",
+    "source": "{match}, {competition}: {status}. Line-ups, timeline, statistics, form, forecast and predictions.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaResult": {
+    "source": "{home} {score} {away}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaUpcoming": {
+    "source": "kick-off {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaLive": {
+    "source": "live now, kicked off {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaFinal": {
+    "source": "full time, {day}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaExtraTime": {
+    "source": "after extra time, {day}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaShootout": {
+    "source": "{status}; {team} won {score} on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaPostponed": {
+    "source": "postponed, was due {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaSuspended": {
+    "source": "suspended, kicked off {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaCancelled": {
+    "source": "cancelled, was due {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaAbandoned": {
+    "source": "abandoned, kicked off {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaAwarded": {
+    "source": "result awarded, {day}",
     "text": "",
     "status": "untranslated"
   },
