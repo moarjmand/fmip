@@ -2242,7 +2242,8 @@ machine, `docs/18-handover.md`.
 | `perf-budgets.spec.ts` | The first-load JavaScript budget's reading of the build (T-808), against a miniature `.next` laid out the way Next 16 writes one. |
 | `raw-colours.spec.ts` | Every colour in the web app comes from a token (T-602, D-090). |
 | `robots.ts` | `/robots.txt` (T-039). Everything public is crawlable; the pseudo-locale, the web app's own API routes and a member's own pages are not. **Unless the football here is demonstration data** (T-087), in which case nothing… |
-| `sitemap.ts` | `/sitemap.xml` (T-039): the static pages, every active competition and team, under each indexable locale. |
+| `sitemap.xml/route.ts` | `/sitemap.xml` (T-2004): the index of the sitemap's files, from `lib/sitemap.ts`. |
+| `sitemaps/sitemap.ts` | `/sitemap-<id>.xml` (rewritten in `next.config.ts` to `/sitemaps/sitemap/<id>.xml`; T-039, T-2004, `generateSitemaps`): the sitemap's files, at most 50,000 URLs each -- static pages, competitions, teams, the matches of the window and the news stories under the locales that show them. |
 | `tokens.css` | Design tokens (colours, spacing, type) as CSS variables. |
 | `tokens.spec.ts` | The colour tokens (T-602, D-089) keep their promises. |
 

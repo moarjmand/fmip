@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import robots from '../app/robots';
-import sitemap from '../app/sitemap';
+import sitemap from '../app/sitemaps/sitemap';
 import { isDemonstrationData, rootTitle } from './demonstration';
 import { pageMetadata } from './seo';
 
@@ -137,7 +137,7 @@ describe('sitemap.xml', () => {
     // Sitemaps are fetched even where robots.txt forbids crawling, so this is
     // not covered by the rule above.
     process.env['DEMONSTRATION_DATA'] = 'on';
-    await expect(sitemap()).resolves.toEqual([]);
+    await expect(sitemap({ id: Promise.resolve('0') })).resolves.toEqual([]);
   });
 });
 

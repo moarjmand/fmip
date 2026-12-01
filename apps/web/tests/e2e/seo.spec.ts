@@ -102,7 +102,15 @@ test.describe('SEO surface without JavaScript', () => {
     const sitemap = await request.get('/sitemap.xml');
     expect(sitemap.status()).toBe(200);
     expect(sitemap.headers()['content-type']).toContain('xml');
-    const xml = await sitemap.text();
+    // An index of files since T-2004; the first holds the static pages.
+    const index = await sitemap.text();
+    expect(index).toContain('<sitemapindex');
+    // At the site root: a sitemap counts only for URLs under its own directory.
+    expect(index).toMatch(/<loc>https?:\/\/[^/<]+\/sitemap-0\.xml<\/loc>/);
+    const file = await request.get('/sitemap-0.xml');
+    expect(file.status()).toBe(200);
+    expect(file.headers()['content-type']).toContain('xml');
+    const xml = await file.text();
     expect(xml).toContain('/en/scores</loc>');
     expect(xml).toContain('/en/leaderboard</loc>');
     expect(xml).not.toContain('/x-rtl/');

@@ -71,6 +71,7 @@ import { retryUnreachable } from '@/lib/live-modules';
 import { canonicalZone, serverInstance } from '@/lib/live-modules-server';
 import { isTimeZone } from '@/lib/scores';
 import { canonicalUrl, matchJsonLd, pageMetadata } from '@/lib/seo';
+import { matchMetaDescription } from '@/lib/match-meta';
 import { sessionCookieHeader } from '@/lib/session';
 import { readTerritoryQuery } from '@/lib/viewing';
 import { matchWords } from '@/lib/words-server';
@@ -117,12 +118,8 @@ export async function generateMetadata({
     card: 'own',
     path: `/match/${f.id}`,
     title: `${interpolate(t(resolved, 'matchCentre.fixtureTitle'), teams)} · Stadiomind`,
-    description: interpolate(t(resolved, 'matchCentre.metaDescription'), {
-      ...teams,
-      competition: f.competition.name,
-      season: f.season.label,
-      kickoff: f.kickoff_at,
-    }),
+    // A sentence, not the raw ISO stamp (T-2004); Open Graph and X carry the same.
+    description: matchMetaDescription(resolved, f),
   });
 }
 

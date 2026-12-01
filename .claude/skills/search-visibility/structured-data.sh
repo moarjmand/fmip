@@ -19,6 +19,8 @@ fi
 raw="$(ssh -o ConnectTimeout=20 fmip-prod 'bash -s' <<'REMOTE'
 S=https://traveltohormuz.ir
 sm="$(curl -s -m 30 "$S/sitemap.xml")"
+# An index since T-2004: read every file it names.
+case "$sm" in *"<sitemapindex"*) sm="$(for u in $(printf "%s" "$sm" | grep -o "<loc>[^<]*" | sed 's/<loc>//'); do curl -s -m 30 "$u"; done)";; esac
 team="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/team/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
 comp="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/competition/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
 match="$(curl -s -m 25 "$S/en/scores" | grep -oE '/en/match/[0-9a-f-]{36}' | head -1)"

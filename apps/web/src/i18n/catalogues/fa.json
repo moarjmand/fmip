@@ -9561,8 +9561,74 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "matchCentre.metaDescription": {
-    "source": "{home} v {away}: {competition} {season}, kick-off {kickoff}. Line-ups, timeline, statistics, form, forecast and predictions.",
-    "text": "{home} مقابل {away}: {competition} {season}، شروع بازی {kickoff}. ترکیب‌ها، رویدادها، آمار، فرم، پیش‌بینی مدل آماری و پیش‌بینی‌ها.",
+    "source": "{match}, {competition}: {status}.",
+    "text": "{match}، {competition}: {status}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaMore": {
+    "source": "Line-ups, statistics, form, forecast and predictions.",
+    "text": "ترکیب‌ها، آمار، فرم، پیش‌بینی مدل آماری و پیش‌بینی‌ها.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaResult": {
+    "source": "{home} {score} {away}",
+    "text": "{home} {score} {away}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaUpcoming": {
+    "source": "kick-off {kickoff}",
+    "text": "شروع بازی {kickoff}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaFinal": {
+    "source": "full time, {day}",
+    "text": "پایان بازی، {day}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaExtraTime": {
+    "source": "after extra time, {day}",
+    "text": "پایان وقت‌های اضافه، {day}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaShootout": {
+    "source": "{status}; {team} won {score} on penalties",
+    "text": "{status}؛ {team} در ضربات پنالتی {score} پیروز شد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaPostponed": {
+    "source": "postponed, was due {kickoff}",
+    "text": "به تعویق افتاده؛ قرار بود {kickoff} شروع شود",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaSuspended": {
+    "source": "suspended, kicked off {kickoff}",
+    "text": "متوقف‌شده؛ شروع بازی {kickoff}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaCancelled": {
+    "source": "cancelled, was due {kickoff}",
+    "text": "لغوشده؛ قرار بود {kickoff} شروع شود",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaAbandoned": {
+    "source": "abandoned, kicked off {kickoff}",
+    "text": "ناتمام؛ شروع بازی {kickoff}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaAwarded": {
+    "source": "result awarded, {day}",
+    "text": "نتیجه با رأی، {day}",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
