@@ -102,11 +102,12 @@ export function checkBriefing(text: string, digest: BriefingDigest): Grounding {
     .filter((p) => p !== '');
   if (paragraphs.length === 0) return { ok: false, reason: 'the briefing is empty' };
   // T-2000: the prose is mailed and pushed, so it never carries anything a
-  // reader's client could turn into a link. Club and competition names are
-  // taken out first so "1.FC" is not mistaken for one; nothing else is.
-  const clubs = [...fixtureNames];
+  // reader's client could turn into a link. A club or competition whose own
+  // name is shaped like one ("1.FC Köln") is set aside first, and only where
+  // it stands alone; nothing else is.
+  const dotted = [...fixtureNames].filter((name) => looksLikeAddress(name));
   for (const paragraph of paragraphs) {
-    if (looksLikeAddress(clubs.reduce((rest, name) => stripName(rest, name), paragraph))) {
+    if (looksLikeAddress(dotted.reduce((rest, name) => stripStandalone(rest, name), paragraph))) {
       return { ok: false, reason: 'a paragraph carries a web or e-mail address' };
     }
   }
@@ -143,6 +144,34 @@ export function looksLikeAddress(text: string): boolean {
     /@\s*[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+/u.test(text) ||
     /(?<![\p{L}\p{N}_-])(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}(?![\p{L}\p{N}_-])/u.test(text)
   );
+}
+
+/** A character that joins a name to an address before it: a label's, or `.`, `@`, `/`. */
+const JOINED_BEFORE = /[\p{L}\p{N}_\-.@/]/u;
+/** What joins it after: a label's character, or `.`, `@`, `/` with a label's character next. */
+const JOINED_AFTER = /^(?:[\p{L}\p{N}_-]|[.@/][\p{L}\p{N}_-])/u;
+
+/**
+ * Like `stripName`, but only where the name stands alone (T-2000): an
+ * occurrence with a label's character, `.`, `@` or `/` before it, or a
+ * label's character or `.`, `@`, `/` and a label's character after it, is
+ * part of something longer and is left where it is.
+ */
+function stripStandalone(text: string, name: string): string {
+  const lower = text.toLowerCase();
+  const needle = name.toLowerCase();
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const at = lower.indexOf(needle, from);
+    if (at === -1) return out + text.slice(from);
+    const end = at + needle.length;
+    const before = at === 0 ? '' : text.slice(at - 1, at);
+    const joined =
+      (before !== '' && JOINED_BEFORE.test(before)) || JOINED_AFTER.test(text.slice(end, end + 2));
+    out += joined ? text.slice(from, end) : `${text.slice(from, at)} `;
+    from = end;
+  }
 }
 
 /** Every occurrence of a name, case-insensitively, replaced by a space -- without a regular expression, so a name is never a pattern. */

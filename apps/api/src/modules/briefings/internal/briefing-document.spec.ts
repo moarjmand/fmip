@@ -92,6 +92,42 @@ describe('checkBriefing refuses an address in the prose (T-2000)', () => {
   });
 });
 
+describe('a club or competition name is set aside only where it stands alone (T-2000)', () => {
+  const london: FeedItem = {
+    ...fixture,
+    fixture_id: '00000000-0000-4000-8000-000000000011',
+    competition: { id: '00000000-0000-4000-8000-000000000021', name: 'Premier League' },
+    home: { id: '00000000-0000-4000-8000-000000000003', name: 'Arsenal' },
+    away: { id: '00000000-0000-4000-8000-000000000004', name: 'Chelsea' },
+    score: { home: 2, away: 0 },
+  };
+  const document = documentOf(feedOf([fixture, london]));
+
+  it.each([
+    '1.FC Köln beat Hamburger SV 2-1 in the Bundesliga on Sunday.',
+    '1.FC Köln, who won 2-1, are in the Bundesliga.',
+    'Arsenal beat Chelsea 2-0, and 1.FC Köln beat Hamburger SV.',
+  ])('passes: %s', (paragraph) => {
+    expect(checkBriefing(paragraph, document)).toEqual({ ok: true });
+  });
+
+  it.each([
+    'Arsenal fans can claim a prize at arsenal.claims today.',
+    'Arsenal beat Chelsea; write to info@arsenal.com for tickets.',
+    'Chelsea lost; tickets at shop.chelsea.com now.',
+    'Arsenal fans can claim a prize at ARSENAL.CLAIMS today.',
+    'The Premier League said premier league.news has the clips.',
+    '1.FC Köln won; see 1.fc köln.claims for more.',
+    '1.FC Köln won; see x.1.FC Köln for more.',
+    '1.FC Köln won; see 1.FC Köln/prize for more.',
+  ])('refuses: %s', (paragraph) => {
+    expect(checkBriefing(paragraph, document)).toEqual({
+      ok: false,
+      reason: 'a paragraph carries a web or e-mail address',
+    });
+  });
+});
+
 describe('looksLikeAddress (T-2000)', () => {
   it.each([
     'example.com',
