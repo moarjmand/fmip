@@ -21,7 +21,12 @@ import { isWellFormedToken } from './tokens';
 export type Validated<T> = { ok: true; value: T } | { ok: false; fields: Record<string, string> };
 
 export const USERNAME = /^[a-z0-9_]{3,20}$/;
-export const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/**
+ * An ordinary address: one `@`, a dotted domain, and none of the characters
+ * that only a quoted, commented or grouped address needs (`"` `(` `)` `,` `:`
+ * `;` `<` `>` `[` `]` `\`) in either part (T-2000). An apostrophe stays allowed.
+ */
+export const EMAIL = /^[^@\s"(),:;<>[\]\\]+@[^@\s"(),:;<>[\]\\]+\.[^@\s"(),:;<>[\]\\]+$/;
 export const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
