@@ -15211,6 +15211,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchCentre.reality.goalsNinety": {
+    "source": "Goals after 90 minutes",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchCentre.reality.likeliest": {
     "source": "Likeliest scores before kick-off",
     "text": "",
@@ -15413,6 +15418,31 @@
   },
   "forecast.verdict.result": {
     "source": "Result: {outcome}. The model gave it {probability}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.verdict.resultNinety": {
+    "source": "Result after 90 minutes: {outcome}. The model gave it {probability}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.ninety.score": {
+    "source": "The model forecasts the result after 90 minutes. After 90 minutes it was {score}; the match was decided {how}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.ninety.noScore": {
+    "source": "The model forecasts the result after 90 minutes; this match was decided {how}. The score after 90 minutes is not supplied, so the forecast is not set against a result here.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.ninety.extraTime": {
+    "source": "in extra time",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.ninety.penalties": {
+    "source": "on penalties",
     "text": "",
     "status": "untranslated"
   },
