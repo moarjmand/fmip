@@ -183,8 +183,8 @@ describe('the sitemap (T-2004)', () => {
     expect(chunks.map((c) => c.length)).toEqual([2, 2, 1]);
     const xml = sitemapIndexXml(chunks, ORIGIN);
     expect(xml).toContain('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
-    const first = `${ORIGIN}/sitemaps/sitemap/0.xml`;
-    const last = `${ORIGIN}/sitemaps/sitemap/2.xml`;
+    const first = `${ORIGIN}/sitemap-0.xml`;
+    const last = `${ORIGIN}/sitemap-2.xml`;
     expect(xml).toContain(
       `<sitemap><loc>${first}</loc><lastmod>2026-11-21T00:00:00.000Z</lastmod></sitemap>`,
     );
@@ -195,7 +195,7 @@ describe('the sitemap (T-2004)', () => {
   it('keeps one file when there is nothing, so the index is never empty', () => {
     expect(sitemapChunks([])).toEqual([[]]);
     const xml = sitemapIndexXml([[]], ORIGIN);
-    expect(xml).toContain(`<loc>${ORIGIN}/sitemaps/sitemap/0.xml</loc></sitemap>`);
+    expect(xml).toContain(`<loc>${ORIGIN}/sitemap-0.xml</loc></sitemap>`);
   });
 
   it('reads the API once an hour, however often it is asked', async () => {

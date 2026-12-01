@@ -153,7 +153,7 @@ export function sitemapIndexXml(chunks: Sitemap[], origin: string): string {
       .reduce((a, b) => Math.max(a, b), -Infinity);
     const lastmod =
       newest === -Infinity ? '' : `<lastmod>${new Date(newest).toISOString()}</lastmod>`;
-    return `<sitemap><loc>${escape(`${origin}/sitemaps/sitemap/${id}.xml`)}</loc>${lastmod}</sitemap>`;
+    return `<sitemap><loc>${escape(`${origin}/sitemap-${id}.xml`)}</loc>${lastmod}</sitemap>`;
   });
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

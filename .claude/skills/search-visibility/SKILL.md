@@ -20,7 +20,7 @@ strategist monthly; the strategist reads this agent's reports instead of running
   `breadcrumbJsonLd`; `components/json-ld.tsx` writes them into the page.
 - `apps/web/src/lib/sitemap.ts` (T-2004: static pages, every competition and team, the matches
   from 14 days back to 7 ahead, the news stories of 14 days under the locales whose reader is shown
-  them; `/sitemap.xml` is an index of `/sitemaps/sitemap/<id>.xml`; one empty file on demonstration
+  them; `/sitemap.xml` is an index of `/sitemap-<id>.xml` at the root; one empty file on demonstration
   data by design, T-087) and `app/robots.ts` (the pseudo-locale,
   API routes and members' pages closed; ClaudeBot, CCBot and Reflectionbot throttled with a
   10 s `Crawl-delay`, never refused, D-240).

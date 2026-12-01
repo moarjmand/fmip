@@ -25,9 +25,14 @@ out="$(ssh -o ConnectTimeout=20 fmip-prod 'bash -s' <<'REMOTE'
 S=https://traveltohormuz.ir
 echo "== robots.txt"; curl -s -m 20 "$S/robots.txt" | head -14
 sm="$(curl -s -m 30 "$S/sitemap.xml")"
-# An index since T-2004: read every file it names.
-case "$sm" in *"<sitemapindex"*) sm="$(for u in $(printf "%s" "$sm" | grep -o "<loc>[^<]*" | sed 's/<loc>//'); do curl -s -m 30 "$u"; done)";; esac
-echo "== sitemap"; echo "urls: $(printf "%s" "$sm" | grep -o "<loc>" | wc -l)"
+# An index since T-2004: read every file it names. The files belong at the site root
+# (/sitemap-<id>.xml): a sitemap counts only for URLs under its own directory.
+files=""
+case "$sm" in *"<sitemapindex"*)
+  files="$(printf "%s" "$sm" | grep -o "<loc>[^<]*" | sed 's/<loc>//')"
+  sm="$(for u in $files; do curl -s -m 30 "$u"; done)";; esac
+echo "== sitemap"; [ -n "$files" ] && echo "files: $(printf "%s\n" "$files" | sed "s#$S##" | tr '\n' ' ')"
+echo "urls: $(printf "%s" "$sm" | grep -o "<loc>" | wc -l)"
 for kind in team competition match news/story; do echo "$kind: $(printf "%s" "$sm" | grep -o "<loc>[^<]*/$kind/[^<]*" | wc -l)"; done
 team="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/team/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
 comp="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/competition/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
