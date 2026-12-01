@@ -289,6 +289,63 @@ streams reconnect and get a fresh snapshot (D-034). A new container that
 never becomes healthy is removed and the old one keeps serving; the script
 exits non-zero and prints the new container's log.
 
+**The match guard (T-1998, the launch weeks of D-459).** Before it builds or
+rolls anything, `rollout.sh` asks the database, read-only, through the compose
+`postgres` service (`deploy/match-guard.sql`, in a read-only session with a
+10-second statement limit), for every match at least one member has a
+prediction on that is live, kicks off within 30 minutes, or kicked off less
+than four hours ago and is not marked ended. If there is one, it changes
+nothing, prints the matches, and exits **3**: a build holds the server's two
+vCPUs for minutes and a roll restarts the jobs and the live streams, just when
+members are predicting and watching. A database the guard cannot read refuses
+too. Roll out after the last one ends. If it cannot wait (a fix for the match
+page itself, closing sign-ups in an incident), say why:
+
+```bash
+bash deploy/rollout.sh --during-match "the live score is frozen for every match (PR #1234)"
+bash deploy/rollout.sh --during-match "security incident: closing sign-ups" api
+```
+
+The log then carries the matches and one line,
+`MATCH GUARD OVERRIDDEN by <account>: <reason>`. A blank reason is refused
+(exit 2). Single-service rolls (`rollout.sh api` after an `.env` edit) are
+guarded the same way; `--rollback` (below) never is, and prints the matches
+it rolls under.
+
+**The release before (T-1998).** Before the build, the image each of `model`,
+`api` and `web` serves is pinned by name as `fmip-<service>:serving`: the
+containerd image store (Docker Engine 29's default for a new install, and
+Docker Desktop's) drops an image the moment its last name moves, even while a
+container runs it, and the build moves `:latest`. After the build, if it
+changed an image, the pins become `fmip-<service>:previous`, and the image that
+name held before is removed once nothing names it: one previous set on disk,
+never more. An identical redeploy, and a roll of one service whose image did
+not change, leave the set as it is. A serving image that had already lost its
+name (rebuilt by hand before the rollout) cannot be kept; the rollout says so
+and goes on. The build-cache prune at the end is unchanged
+(`ROLLOUT_BUILD_CACHE_HOURS`).
+
+**A rollback without a build:** `bash deploy/rollout.sh --rollback` gives each
+service whose `:previous` differs from what it serves that image back under
+`:latest` and rolls it the same zero-downtime way, `web` first, then `api`, then
+`model` (the old web on the new API is the pair every forward rollout already
+passes through; the new web on the old API is not). No build, no migration,
+no Caddy change, no guard; it ends with
+`rollback complete in <n>s` and the line to put the checkout on the matching
+commit (`19-launch-runbook.md` §6). The image it leaves becomes `:previous`,
+so `--rollback` again returns to it. If a rolled-back container never turns
+healthy, its names are put back and the old one keeps serving (exit 1).
+Before the first full rollout of this version there is no `:previous`, and
+`--rollback` refuses and names the slow way.
+
+**A dry run:** `bash deploy/rollout.sh --dry-run` (with any of the arguments
+above) reads what it needs (the guard's query, the containers, the image
+names) and prints every step it would take, changing nothing; the guard
+refuses a dry run as it would the real one.
+
+Exit status: 0 done, 1 failed (the old containers keep serving), 2 a wrong
+argument, 3 refused by the match guard.
+
 **Rule for migrations:** they run before the new code and while the old code
 is still serving, so each release's migrations must work with the previous
 release: add columns and tables freely, remove or rename only in a later
@@ -305,8 +362,8 @@ later, in a quieter minute (between live matches if one is being polled);
 the old release keeps serving meanwhile.
 
 **Rolling back a release that deployed cleanly and is wrong:** `19-launch-runbook.md`
-§6 (check out the previous deploy's commit from `git reflog`, roll out, then revert on
-`main`; the migrations stay).
+§6 (`rollout.sh --rollback`, then the checkout on the previous deploy's commit from
+`git reflog`, then revert on `main`; the migrations stay).
 
 To prove a rollout dropped nothing — do this once after the first deploy and
 whenever the edge or the rollout script changes:
@@ -330,7 +387,9 @@ criterion of T-074.
 | Free disk after many builds | `docker image prune -f` |
 | Renewed origin certificate | paste, then `docker compose restart caddy` |
 | What is on and what is off | `bash deploy/check-setup.sh` |
-| Close or reopen sign-ups (T-1970, D-462) | `SIGNUPS_CLOSED=on` (or `off`) in `.env`, then `bash deploy/rollout.sh api` |
+| What a rollout would do, without doing it (T-1998) | `bash deploy/rollout.sh --dry-run` |
+| Back to the previous release's images, no build (T-1998) | `bash deploy/rollout.sh --rollback`, then `19-launch-runbook.md` §6 |
+| Close or reopen sign-ups (T-1970, D-462) | `SIGNUPS_CLOSED=on` (or `off`) in `.env`, then `bash deploy/rollout.sh api` (during a match: `--during-match "<why>"`) |
 
 **Change `SIGNUPS_CLOSED` only with `bash deploy/rollout.sh api`**, never with
 a bare `docker compose up -d`: any value other than `on` or `off` stops the API
@@ -658,3 +717,4 @@ development one and `up` then starts it without building.
 | 2026-09-22 | Maintainer's laptop, rehearsal as above on the tree after PR #242, with `INGESTION_SCHEDULE=on` and the offline `replay` profile — a fresh production database an hour after the switch is thrown | **Passed, and the point of the run was the report rather than the stack.** 58 migrations onto an empty database, six healthy services, `/en`, `/en/scores` and `/robots.txt` 200 through Caddy, `/en/admin` redirecting an anonymous visitor. `check-setup.sh` said `Match data ... IDLE` and `Backups ... off` where it would have said `ON` and nothing a day earlier, and `catalog.mjs --list` from inside the `migrate` image printed the two flags that create a competition rather than a bare "Nothing is waiting to be placed." Earlier the same night, on the tree after PR #238: `verify-rollout.sh` 47 of 47 probes 200; a successful `api` roll probed on `/en` **and** `/en/scores` gave 258 of 258; and **a deliberately broken deploy** -- `POSTGRES_PASSWORD` mistyped in `.env`, the state an operator reaches by editing that file -- had the new container die on Postgres `28P01`, `rollout.sh` remove it and leave the old one serving, exit 1, and **386 of 386 probes answer 200 while it happened**. The run also caught its own fix: `Match data` named a blank provider, because `INGESTION_SOURCE=replay` resolves to nothing in an image carrying no recordings and the resolver's reason was reaching nobody (PR #243). |
 | 2026-09-25 | **Production**: Hetzner CPX22 (2 shared vCPUs, 4 GB, Nuremberg), Ubuntu 24.04, `traveltohormuz.ir` behind Cloudflare (proxied, SSL Full (strict), origin certificate), on the tree after PR #248 and redeployed to PR #250 the same evening | **Live.** Steps 1-5 of this runbook on the real server; `check-setup.sh` PASS with every required check `ok`. The first real registration found what no seeded environment could: an empty country list (nobody could register, PR #250, D-078) and blank primary buttons (PR #249); both fixed, redeployed with `rollout.sh` in about a minute, and checked on the live site. Then the first administrator, the catalogue (six competitions and their 2026/27 seasons, 155 adopted clubs) and two backfills: 358 real fixtures and a real Premier League table; `Match data ... ON`, 6 of 6 in season. Backups: first dump verified on B2, the nightly `fmip-backup.service` run once through systemd as `fmip`, `restore-drill.sh` PASSED; `Backups ... ON`. **`verify-rollout.sh` on the real host: 47 probes, 47 answered 200**, slowest 0.390 s, longest gap 603 ms. The load test on this machine is recorded in `08-load-test.md`. The server's first five hours also logged 1,675 failed SSH password guesses -- none could succeed, no account has a password -- and step 1 now turns password logins off. |
 | 2026-09-30 | Maintainer's laptop, T-930's rule alone (§8): the real `Caddyfile` and `cloudflare-ranges.caddy` in `caddy:2-alpine` 2.11.4, `SITE_HOST=fmip.test`, a stand-in `web` answering on :3000, one Docker network numbered `173.245.48.0/24` (inside Cloudflare's `173.245.48.0/20`) and one `10.99.0.0/24` | **Passed.** With `ORIGIN_EXTRA_RANGES` empty (the server's setting): a client at `173.245.48.4` got the page (Caddy logged status 200); a client at `10.99.0.3` got no answer (connection closed, logged status 0); the laptop's own request to the published port, which Docker Desktop delivers from the bridge gateway `10.99.0.1`, got no answer (curl exit 52); a probe from inside the Caddy container over loopback got the page. With `ORIGIN_EXTRA_RANGES=private_ranges` (the laptop rehearsal's setting) all four got the page. `caddy adapt` shows the refusal as the first route of the site, before the chat socket and `web`, and the Cloudflare lines, loopback and the extra ranges merged into one `remote_ip` matcher under `not`. |
+| 2026-12-01 | Maintainer's PC (Docker Desktop, engine 29.8, the containerd image store), T-1998's `rollout.sh` on a stand-in stack: a compose project `fmip-t1998` with the same service names, tiny Alpine images whose healthcheck passes within about 2 s, a Postgres holding the four tables the guard reads, and a plain container as `caddy` with the two Caddy files mounted | **Passed, on the script's second version.** The first version tagged the serving image by its id after the build, and Docker answered `No such image`: the containerd store had dropped the image the moment the build moved `:latest`, though a container was running it. The script now pins it by name (`:serving`) before the build, and the spec's stand-in docker behaves both ways. Then: the first rollout met serving images that were already nameless (an earlier `up --build` had rebuilt them without recreating the containers), warned for each and rolled on; the rollouts to releases 3, 5 and 6 each kept the serving set as `:previous` and removed the set before (`docker image ls` showed one `:latest` and one `:previous` per service). With a live match and one prediction in the database, a rollout and a dry run were refused (`ROLLOUT_EXIT=3`, no image name changed), and `--during-match` went ahead with `MATCH GUARD OVERRIDDEN by <account>: <reason>` in the log. `--rollback`, during that match, put web, api and model back on release 5 (`cat /release` in each) in **88 s**: the three rolls took 30 s, start to old container gone, and the rest was this Windows shell's docker calls at 1 to 2 s each (about a tenth of that on Linux). `--rollback api` then returned api to release 6 in 32 s. On the server the healthchecks set the pace (api and web are first checked 10 s after start) with the old API's graceful stop; the first rollback there is the measure. The run also found the script's own `RELEASE` variable reaching the compose build through the environment (renamed `CHECKOUT_AT`). Caddy was recreated on every run here only because this shell rewrites `/etc/caddy/...` in `docker compose exec` arguments (the `/CN=localhost` mangling above). |
