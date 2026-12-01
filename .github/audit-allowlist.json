@@ -1,0 +1,4 @@
+{
+  "about": "Advisories the dependency audit gate accepts (scripts/dependency-audit.mjs, T-1999, D-477). Empty is the normal state: a high or critical advisory is fixed by updating the dependency. Only one that has no fix yet and cannot be reached by any path may be listed, keyed by GHSA id, package and the exact versions judged (never by dependency path: pnpm prints each version once, at the first path it meets), with \"reachable\": false, a reason of at least 40 characters, the security finding that reviewed it (\"review\": \"sec-YYYY-MM-DD-NN\"), the day it was added (not after today) and an expiry at most 90 days after both that day and today. An expired entry accepts nothing.",
+  "entries": []
+}
