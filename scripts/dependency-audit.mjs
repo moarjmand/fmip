@@ -170,7 +170,12 @@ export function shapeProblems(report) {
       continue;
     }
     if (!GATED.includes(advisory.severity)) continue;
-    seen[advisory.severity] += 1;
+    // pnpm's `metadata` counts each advisory once per installed version it
+    // finds (GHSA-37g9-w4hg-h9qr: ws 8.21.3 and 8.21.0 count 2), so the list
+    // is counted the same way, by distinct versions among the findings.
+    seen[advisory.severity] += Array.isArray(advisory.findings)
+      ? new Set(advisory.findings.map((finding) => finding?.version)).size
+      : 0;
     if (typeof advisory.github_advisory_id !== 'string' || !GHSA.test(advisory.github_advisory_id))
       problems.push(`advisory ${key} has no GHSA id`);
     if (typeof advisory.module_name !== 'string' || advisory.module_name === '')
@@ -185,7 +190,7 @@ export function shapeProblems(report) {
   for (const level of GATED)
     if (seen[level] !== counts[level])
       problems.push(
-        `the answer lists ${seen[level]} ${level} advisories but counts ${counts[level]}: something filtered them`,
+        `the answer lists ${seen[level]} ${level} advisory-version pairs but counts ${counts[level]}: something filtered them`,
       );
   return problems;
 }

@@ -36,9 +36,15 @@ function advisory(id, module_name, severity, findings) {
   };
 }
 
-/** A `pnpm audit --prod --json` answer whose counts match its advisories. */
+/**
+ * A `pnpm audit --prod --json` answer whose counts match its advisories, as
+ * pnpm counts them: once per advisory and installed version.
+ */
 function report(...advisories) {
-  const count = (level) => advisories.filter((a) => a.severity === level).length;
+  const count = (level) =>
+    advisories
+      .filter((a) => a.severity === level)
+      .reduce((sum, a) => sum + new Set(a.findings.map((f) => f.version)).size, 0);
   return {
     actions: [],
     advisories: Object.fromEntries(advisories.map((a, i) => [String(1000 + i), a])),
@@ -239,7 +245,10 @@ test('an answer whose shape is not known, or whose list does not add up to its c
   // the counts (sec-2026-12-01-03).
   const filtered = report(CROSS_SPAWN);
   filtered.metadata.vulnerabilities.high = 5;
-  assert.match(shapeProblems(filtered).join('\n'), /lists 0 high advisories but counts 5/);
+  assert.match(
+    shapeProblems(filtered).join('\n'),
+    /lists 0 high advisory-version pairs but counts 5/,
+  );
 
   assert.match(
     shapeProblems({ advisories: null, metadata: { vulnerabilities: { high: 0, critical: 0 } } })[0],
@@ -269,6 +278,58 @@ test('an answer that is not JSON is "not checked", never a pass', () => {
   );
   assert.equal(parseAudit('{"error":{"code":"ECONNREFUSED"}}').report, null);
   assert.notEqual(parseAudit(JSON.stringify(report())).report, null);
+});
+
+/**
+ * The answer of 2026-12-02 (main's Verify, run 46734014529), trimmed to the
+ * fields the script reads: one advisory found at two installed versions, which
+ * pnpm's `metadata` counts as two.
+ */
+const WS_2026_12_02 = {
+  actions: [],
+  advisories: {
+    1251030: {
+      github_advisory_id: 'GHSA-37g9-w4hg-h9qr',
+      module_name: 'ws',
+      severity: 'high',
+      title: 'ws: Memory exhaustion DoS via unbounded automatic pong responses',
+      url: 'https://github.com/advisories/GHSA-37g9-w4hg-h9qr',
+      vulnerable_versions: '>=8.0.0 <8.23.0',
+      findings: [
+        { version: '8.21.3', paths: ['apps__api>ws'] },
+        { version: '8.21.0', paths: ['packages__social-video>@remotion/renderer>ws'] },
+      ],
+    },
+  },
+  muted: [],
+  metadata: {
+    vulnerabilities: { info: 0, low: 0, moderate: 0, high: 2, critical: 0 },
+    dependencies: 539,
+  },
+};
+
+test('one advisory at two installed versions counts two, as pnpm counts it, and blocks at both', () => {
+  assert.deepEqual(shapeProblems(WS_2026_12_02), []);
+  const dir = mkdtempSync(join(tmpdir(), 'dependency-audit-ws-'));
+  try {
+    const file = join(dir, 'audit.json');
+    writeFileSync(file, JSON.stringify(WS_2026_12_02));
+    const result = spawnSync(process.execPath, [SCRIPT, '--report', file], { encoding: 'utf8' });
+    const out = `${result.stdout}${result.stderr}`;
+    assert.equal(result.status, 1, out);
+    assert.doesNotMatch(out, /NOT CHECKED/);
+    assert.match(out, /BLOCKING: high ws@8\.21\.3 GHSA-37g9-w4hg-h9qr/);
+    assert.match(out, /BLOCKING: high ws@8\.21\.0 GHSA-37g9-w4hg-h9qr/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // A version pnpm counted but the list dropped is still "not checked".
+  const dropped = structuredClone(WS_2026_12_02);
+  dropped.advisories[1251030].findings.pop();
+  assert.match(
+    shapeProblems(dropped).join('\n'),
+    /lists 1 high advisory-version pairs but counts 2/,
+  );
 });
 
 test('the command: exit 1 on a blocking advisory, 0 when clean, 2 when nothing was checked', () => {
