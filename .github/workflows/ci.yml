@@ -65,8 +65,13 @@ jobs:
       SESSION_SECRET: verify-only-session-secret-0123456789abcdef
 
     steps:
+      # Two commits deep, so the migration safety check below can compare
+      # with HEAD^1: the base side of a pull request's merge commit, or the
+      # previous commit on main.
       - name: Check out
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
       # Corepack takes the pnpm version from the `packageManager` field in
       # package.json, so CI and a developer machine cannot drift apart.
@@ -82,6 +87,28 @@ jobs:
       - name: Install
         id: install
         run: pnpm install --frozen-lockfile
+
+      # T-1999 (D-477): a high or critical advisory in the production
+      # dependencies fails the run unless .github/audit-allowlist.json accepts
+      # it on its paths, with a reason and an expiry the security agent has
+      # reviewed. `pnpm audit` asks the public registry with no token; when it
+      # does not answer the step fails as "not checked", never a silent pass.
+      # A new advisory against a dependency already on main turns every run
+      # red until it is fixed or accepted: that is the moment to look.
+      - name: Dependency audit
+        if: ${{ !cancelled() }}
+        run: |
+          node --test scripts/dependency-audit.test.mjs
+          node scripts/dependency-audit.mjs
+
+      # T-1999 (D-477): every migration this change adds, read against the
+      # rules of docs/09-deploy.md section 6 (lock_timeout, no drop or rename
+      # in the up section without a reasoned marker, shipped files unchanged,
+      # timestamps after the base's) before the step below applies it. Its
+      # spec runs with the package's tests.
+      - name: Migration safety check
+        if: ${{ !cancelled() }}
+        run: node packages/db/scripts/migration-check.mjs --base HEAD^1
 
       # The model service is Python (D-009). Its Turbo scripts run `python`
       # from PATH when there is no venv, so installing the package into the
