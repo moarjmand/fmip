@@ -306,6 +306,16 @@ export async function resetPasswordAction(
     body: { token: text(formData, 'token'), password: text(formData, 'password') },
     clientIp: await readerAddress(),
   });
+  // A refused new password, in the reader's language (T-2003): the API holds
+  // it to the registration rule for the account behind the link, and the
+  // link stays usable for a better one.
+  if (!result.ok && result.error?.error === 'validation' && result.error.fields?.password) {
+    return {
+      ok: false,
+      message: say(locale, 'account.password.notChanged'),
+      fields: { password: say(locale, 'auth.reset.rules') },
+    };
+  }
   if (!result.ok) return failure(locale, result);
 
   redirect(`/${locale}/login?reset=1`);

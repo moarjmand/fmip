@@ -2424,6 +2424,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "auth.reset.rules": {
+    "source": "At least 10 characters, and without your username or e-mail.",
+    "text": "دست‌کم ۱۰ نویسه، و بدون نام کاربری یا ایمیل شما.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "gate.following": {
     "source": "Follow teams and competitions; their matches come first.",
     "text": "تیم‌ها و رقابت‌ها را دنبال کنید؛ بازی‌هایشان اول می‌آیند.",

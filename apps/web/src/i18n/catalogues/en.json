@@ -439,6 +439,7 @@
   "auth.reset.lead": "Every other session of your account will be signed out.",
   "auth.reset.newPassword": "New password",
   "auth.reset.submit": "Change password",
+  "auth.reset.rules": "At least 10 characters, and without your username or e-mail.",
   "gate.following": "Follow teams and competitions; their matches come first.",
   "gate.saved": "Keep stories to read later.",
   "gate.friends": "Add friends and compare your picks.",

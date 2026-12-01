@@ -341,6 +341,20 @@ export class PostgresIdentityStore {
   }
 
   /**
+   * The user behind a live token, without spending it (T-2003): a reset reads
+   * the account to check the new password against it before it consumes the
+   * link, so a refused password never uses the link up.
+   */
+  async peekEmailToken(tokenHash: string, kind: EmailTokenKind): Promise<string | null> {
+    const { rows } = await this.pool.query<{ user_id: string }>(
+      `SELECT user_id FROM email_token
+        WHERE token_hash = $1 AND kind = $2 AND used_at IS NULL AND expires_at > now()`,
+      [tokenHash, kind],
+    );
+    return rows[0]?.user_id ?? null;
+  }
+
+  /**
    * Marks the token used and returns its user, or `null` if it is unknown,
    * expired, of another kind, or already used. Single-use is decided by this
    * one UPDATE, so two concurrent submissions cannot both succeed.

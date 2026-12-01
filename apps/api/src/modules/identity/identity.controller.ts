@@ -343,6 +343,14 @@ export class IdentityController {
     const { token, password } = unwrap(validateResetPassword(body));
     const reset = await this.identity.resetPassword(token, password, clientIpOf(request.headers));
     if (isLimited(reset)) refuse(reply, reset);
+    if (typeof reset === 'object' && reset.kind === 'weak_password') {
+      const error: ApiError = {
+        error: 'validation',
+        message: 'The password was not changed.',
+        fields: { password: reset.problem },
+      };
+      throw new BadRequestException(error);
+    }
     if (!reset) throw new BadRequestException(INVALID_TOKEN);
     return { reset: true };
   }

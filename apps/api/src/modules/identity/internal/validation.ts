@@ -65,6 +65,18 @@ export function passwordProblem(
   return undefined;
 }
 
+/**
+ * The registration rule held against an existing account (T-2000, T-2003):
+ * not built from its username or the local part of its address. The
+ * signed-in change and the e-mailed reset both ask this.
+ */
+export function accountPasswordProblem(
+  password: string,
+  account: { username: string; email: string },
+): string | undefined {
+  return passwordProblem(password, [account.username, account.email.split('@')[0] ?? '']);
+}
+
 export function validateRegister(body: unknown): Validated<RegisterRequest> {
   const fields: Record<string, string> = {};
   if (!isRecord(body)) return { ok: false, fields: { body: 'must be a JSON object' } };
