@@ -1,6 +1,7 @@
 'use server';
 
 import type {
+  ChangePasswordRequest,
   DeleteAccountRequest,
   FollowRequest,
   FollowingResponse,
@@ -234,6 +235,47 @@ export async function deleteAccountAction(
 
   await applyApiSetCookie(result.setCookie ?? 'fmip_session=; Max-Age=0');
   redirect(`/${locale}/account-deleted`);
+}
+
+/**
+ * Settings -> Change password (T-2000). The two new entries must match here,
+ * before anything is sent; the current password and the new one's rules are
+ * the API's, which signs every other session out and keeps this one. A wrong
+ * current password or a refused new one is said in the reader's language.
+ */
+export async function changePasswordAction(
+  locale: string,
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const body: ChangePasswordRequest = {
+    current_password: text(formData, 'current_password'),
+    new_password: text(formData, 'new_password'),
+  };
+  if (body.new_password !== text(formData, 'new_password_repeat')) {
+    const mismatch = say(locale, 'account.password.mismatch');
+    return { ok: false, message: mismatch, fields: { new_password_repeat: mismatch } };
+  }
+  const result = await apiRequest<null>('/auth/password/change', {
+    method: 'POST',
+    body,
+    cookie: await sessionCookieHeader(),
+    // The current password is held to the sign-in ceilings, per address too.
+    clientIp: await readerAddress(),
+  });
+  if (!result.ok && result.status === 400 && result.error?.fields !== undefined) {
+    const fields: Record<string, string> = {};
+    if ('current_password' in result.error.fields) {
+      fields.current_password = say(locale, 'account.password.wrong');
+    }
+    if ('new_password' in result.error.fields) {
+      fields.new_password = say(locale, 'account.password.rules');
+    }
+    return { ok: false, message: say(locale, 'account.password.notChanged'), fields };
+  }
+  if (!result.ok) return failure(locale, result);
+
+  return { ok: true, message: say(locale, 'account.password.changed') };
 }
 
 export async function forgotPasswordAction(

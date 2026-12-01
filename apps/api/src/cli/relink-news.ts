@@ -178,9 +178,21 @@ export function parseRelinkArgs(argv: string[], now: Date = new Date()): RelinkA
   return { mode, drops, plan, by, reason: reason.slice(0, MAX_REASON), pace };
 }
 
-/** One line of the sheet: tabs and line breaks inside a field become spaces. */
+/**
+ * What a field may not carry onto the operator's terminal (T-2000): every
+ * control character (tabs and line breaks among them), the line and
+ * paragraph separators, and the direction embeddings, overrides and
+ * isolates. The zero-width non-joiner and the direction marks stay: Persian
+ * is written with them.
+ */
+export const UNPRINTABLE_CLASS = String.raw`[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]`;
+// Built from a string: a bundler that writes U+2028 back into a regular
+// expression literal leaves a line break inside it.
+const UNPRINTABLE = new RegExp(`${UNPRINTABLE_CLASS}+`, 'gu');
+
+/** One line of the sheet: each run of what may not be printed inside a field becomes one space. */
 export function sheetRow(fields: (string | null)[]): string {
-  return fields.map((f) => (f ?? '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t');
+  return fields.map((f) => (f ?? '').replace(UNPRINTABLE, ' ').trim()).join('\t');
 }
 
 export const PLAN_HEADER = sheetRow([

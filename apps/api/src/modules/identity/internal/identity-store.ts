@@ -4,6 +4,9 @@ import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { LOCKED_CURRENT_RULES_VERSION_SQL } from './platform-rules-store';
 
+/** The audit action of a member changing their own password (T-2000). */
+export const PASSWORD_CHANGE_ACTION = 'identity.password_changed';
+
 /** A `user_account` row as the queries below return it. */
 export interface UserRow {
   id: string;
@@ -265,6 +268,53 @@ export class PostgresIdentityStore {
       [userId],
     );
     return rowCount ?? 0;
+  }
+
+  /**
+   * A member's own password change (T-2000), in one transaction: the new
+   * hash, every live session of the account but the one named ended, and
+   * the audit row (rule 10) with the member as actor and target and the
+   * number of sessions ended -- never a hash. Returns that number.
+   */
+  async changePassword(
+    userId: string,
+    passwordHash: string,
+    keepTokenHash: string,
+    reason: string,
+  ): Promise<number> {
+    const client: PoolClient = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `INSERT INTO credential (user_id, kind, secret_hash) VALUES ($1, 'password', $2)
+           ON CONFLICT (user_id, kind) DO UPDATE SET secret_hash = EXCLUDED.secret_hash`,
+        [userId, passwordHash],
+      );
+      const { rowCount } = await client.query(
+        `UPDATE session SET revoked_at = now()
+          WHERE user_id = $1 AND token_hash <> $2 AND revoked_at IS NULL`,
+        [userId, keepTokenHash],
+      );
+      const signedOut = rowCount ?? 0;
+      await client.query(
+        `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+         VALUES ($1, $2, 'user_account', $3, $4, NULL, $5::jsonb)`,
+        [
+          userId,
+          PASSWORD_CHANGE_ACTION,
+          userId,
+          reason,
+          JSON.stringify({ sessions_signed_out: signedOut }),
+        ],
+      );
+      await client.query('COMMIT');
+      return signedOut;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async createEmailToken(

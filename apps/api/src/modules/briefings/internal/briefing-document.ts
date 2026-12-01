@@ -5,10 +5,15 @@ import type { BriefingDay, BriefingDigest, FeedItem, FollowingFeed } from '@fmip
  * grouped by the day they are about, each by id. It is what a briefing is
  * written from and what the page shows under the prose -- and on a
  * deployment with no model it is the briefing, honest as it is.
+ *
+ * A member's post goes in as its author and match only (T-2000): its words
+ * are another member's, and the briefing has no need of them to say that
+ * somebody posted about a match.
  */
 export function documentOf(feed: FollowingFeed): BriefingDigest {
   const byDay = new Map<string, FeedItem[]>();
-  for (const item of feed.items) {
+  for (const fed of feed.items) {
+    const item: FeedItem = fed.kind === 'panel_post' ? { ...fed, excerpt: '' } : fed;
     const date = item.at.slice(0, 10);
     const day = byDay.get(date);
     if (day === undefined) byDay.set(date, [item]);
@@ -37,6 +42,11 @@ export type Grounding = { ok: true } | { ok: false; reason: string };
 export function checkBriefing(text: string, digest: BriefingDigest): Grounding {
   const anchors = new Set<string>();
   const numbers = new Set<string>();
+  /** Names from the licensed match data only: never a headline, a publisher or a member. */
+  const fixtureNames = new Set<string>();
+  const addFixtureName = (value: string) => {
+    if (value.trim() !== '') fixtureNames.add(value.trim().toLowerCase());
+  };
   const add = (value: string | null | undefined) => {
     if (value !== null && value !== undefined && value.trim().length >= 3) {
       anchors.add(value.trim().toLowerCase());
@@ -55,6 +65,9 @@ export function checkBriefing(text: string, digest: BriefingDigest): Grounding {
           add(item.home.name);
           add(item.away.name);
           add(item.competition.name);
+          addFixtureName(item.home.name);
+          addFixtureName(item.away.name);
+          addFixtureName(item.competition.name);
           if (item.score !== null) {
             addNumber(item.score.home);
             addNumber(item.score.away);
@@ -88,6 +101,16 @@ export function checkBriefing(text: string, digest: BriefingDigest): Grounding {
     .map((p) => p.trim())
     .filter((p) => p !== '');
   if (paragraphs.length === 0) return { ok: false, reason: 'the briefing is empty' };
+  // T-2000: the prose is mailed and pushed, so it never carries anything a
+  // reader's client could turn into a link. A club or competition whose own
+  // name is shaped like one ("1.FC Köln") is set aside first, and only where
+  // it stands alone; nothing else is.
+  const dotted = [...fixtureNames].filter((name) => looksLikeAddress(name));
+  for (const paragraph of paragraphs) {
+    if (looksLikeAddress(dotted.reduce((rest, name) => stripStandalone(rest, name), paragraph))) {
+      return { ok: false, reason: 'a paragraph carries a web or e-mail address' };
+    }
+  }
   const names = [...anchors];
   for (const paragraph of paragraphs) {
     const lower = paragraph.toLowerCase();
@@ -106,6 +129,49 @@ export function checkBriefing(text: string, digest: BriefingDigest): Grounding {
     }
   }
   return { ok: true };
+}
+
+/**
+ * The shapes of an address (T-2000): a scheme (`://`), `www.`, an `@` before
+ * a dotted name, or a bare dotted name ending in a suffix of two or more
+ * letters (`example.com`, `bit.ly`). Decimals (`2.5`) and initials (`A.C.`)
+ * are not addresses.
+ */
+export function looksLikeAddress(text: string): boolean {
+  return (
+    text.includes('://') ||
+    /\bwww\./iu.test(text) ||
+    /@\s*[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+/u.test(text) ||
+    /(?<![\p{L}\p{N}_-])(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}(?![\p{L}\p{N}_-])/u.test(text)
+  );
+}
+
+/** A character that joins a name to an address before it: a label's, or `.`, `@`, `/`. */
+const JOINED_BEFORE = /[\p{L}\p{N}_\-.@/]/u;
+/** What joins it after: a label's character, or `.`, `@`, `/` with a label's character next. */
+const JOINED_AFTER = /^(?:[\p{L}\p{N}_-]|[.@/][\p{L}\p{N}_-])/u;
+
+/**
+ * Like `stripName`, but only where the name stands alone (T-2000): an
+ * occurrence with a label's character, `.`, `@` or `/` before it, or a
+ * label's character or `.`, `@`, `/` and a label's character after it, is
+ * part of something longer and is left where it is.
+ */
+function stripStandalone(text: string, name: string): string {
+  const lower = text.toLowerCase();
+  const needle = name.toLowerCase();
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const at = lower.indexOf(needle, from);
+    if (at === -1) return out + text.slice(from);
+    const end = at + needle.length;
+    const before = at === 0 ? '' : text.slice(at - 1, at);
+    const joined =
+      (before !== '' && JOINED_BEFORE.test(before)) || JOINED_AFTER.test(text.slice(end, end + 2));
+    out += joined ? text.slice(from, end) : `${text.slice(from, at)} `;
+    from = end;
+  }
 }
 
 /** Every occurrence of a name, case-insensitively, replaced by a space -- without a regular expression, so a name is never a pattern. */

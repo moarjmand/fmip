@@ -169,6 +169,29 @@ describe('the small parts', () => {
     expect(textOf('   ')).toBeNull();
     expect(textOf(null)).toBeNull();
   });
+  it('keeps a reference to a control, a surrogate or no character at all as text (T-2000)', () => {
+    expect(
+      decodeEntities('a&#27;b &#x1B;c &#x9B;d &#0;e &#xD800;f &#x110000;g &#99999999999;h'),
+    ).toBe('a&#27;b &#x1B;c &#x9B;d &#0;e &#xD800;f &#x110000;g &#99999999999;h');
+    // Tab, line feed and carriage return are text; so is everything printable.
+    expect(decodeEntities('&#9;&#x0A;&#13;&#x200C;&#x1F600;')).toBe('\t\n\r\u200C\u{1F600}');
+  });
+  it('leaves no control or direction-override character in what it reads (T-2000)', () => {
+    const fromBytes = 'Late\u001b]52;c;aGk=\u0007winner \u202Ecorc\u202C\u2066s\u2069\u0085';
+    expect(textOf(fromBytes)).toBe('Late ]52;c;aGk= winner corcs');
+    expect(textOf('Late&amp;#x1B;[2Kwinner &#x202E;corc')).toBe('Late&#x1B;[2Kwinner corc');
+    // Persian keeps its zero-width non-joiner and its direction marks.
+    expect(textOf('گل\u200Cزن \u200Fدیرهنگام')).toBe('گل\u200Cزن \u200Fدیرهنگام');
+  });
+  it('reads the rest of a feed whose headline refers past the last code point (T-2000)', () => {
+    const feed = parseFeed(
+      RSS.replace('Testville win the derby &amp; go top', 'Testville &#x110000; win'),
+    );
+    expect('items' in feed && feed.items.map((i) => i.headline)).toEqual([
+      'Testville &#x110000; win',
+      'Injury update',
+    ]);
+  });
   it('finds a namespaced element by its local name', () => {
     expect(firstElement('<a><dc:creator>Me</dc:creator></a>', 'creator')).toBe('Me');
     expect(firstElement('<a><title>x</title></a>', 'link')).toBeNull();

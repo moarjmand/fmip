@@ -1,3 +1,14 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+# Transitive versions raised past published advisories (T-2000). Remove an
+# entry once every package that pulls it in requires a fixed version itself.
+overrides:
+  'fastify@<5.12.6': '5.12.8'
+  'fast-uri@>=3 <4': '^3.1.9'
+  'fast-uri@>=4 <5': '^4.2.3'
+  'brace-expansion@<2': '^1.1.21'
+  'brace-expansion@>=4 <6': '~5.0.12'
+  'source-map-js@<1.2.2': '~1.2.2'
+  'cross-spawn@>=7 <8': '^7.1.0'
