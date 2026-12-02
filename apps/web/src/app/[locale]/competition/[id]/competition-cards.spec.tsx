@@ -1191,27 +1191,71 @@ describe('SeasonOutlookLine (T-2009)', () => {
   });
 
   it('says no match is scheduled, or that the season is finished, in words', () => {
-    const none = html({ state: 'none', postponed: 0 });
+    const none = html({ state: 'none', postponed: 0, suspended: 0, awaiting: 0 });
     expect(none).toContain('No match scheduled.');
     expect(none).not.toContain('postponed');
     expect(html({ state: 'finished' })).toContain('Season finished.');
-    expect(html({ state: 'none', postponed: 0 }, 'fa')).toContain(
+    expect(html({ state: 'none', postponed: 0, suspended: 0, awaiting: 0 }, 'fa')).toContain(
       'هیچ بازی‌ای برنامه‌ریزی نشده است.',
     );
     expect(html({ state: 'finished' }, 'fa')).toContain('فصل به پایان رسیده است.');
   });
 
   it('counts the postponed matches beside "No match scheduled", never a date (Hazfi)', () => {
-    const one = html({ state: 'none', postponed: 1 });
+    const one = html({ state: 'none', postponed: 1, suspended: 0, awaiting: 0 });
     expect(one).toContain('No match scheduled.');
     expect(one).toContain('1 postponed match without a new date.');
     expect(one).not.toContain('Season finished.');
-    expect(html({ state: 'none', postponed: 2 })).toContain(
+    expect(html({ state: 'none', postponed: 2, suspended: 0, awaiting: 0 })).toContain(
       '2 postponed matches without a new date.',
     );
-    const fa = html({ state: 'none', postponed: 1 }, 'fa');
+    const fa = html({ state: 'none', postponed: 1, suspended: 0, awaiting: 0 }, 'fa');
     expect(fa).toContain('هیچ بازی‌ای برنامه‌ریزی نشده است.');
-    expect(fa).toContain('۱ بازی به تعویق افتاده، بدون تاریخ تازه.');
+    expect(fa).toContain('یک بازی به تعویق افتاده، بدون تاریخ تازه.');
+    expect(fa).not.toContain('۱ بازی');
+    expect(html({ state: 'none', postponed: 2, suspended: 0, awaiting: 0 }, 'fa')).toContain(
+      '۲ بازی به تعویق افتاده، بدون تاریخ تازه.',
+    );
+  });
+
+  it('says why when the only pending match is suspended or awaiting its result', () => {
+    const suspended = html({ state: 'none', postponed: 0, suspended: 1, awaiting: 0 });
+    expect(suspended).toContain('No match scheduled. ');
+    expect(suspended).toContain('1 suspended match not yet resumed.');
+    const awaiting = html({ state: 'none', postponed: 0, suspended: 0, awaiting: 2 });
+    expect(awaiting).toContain('2 matches awaiting their result.');
+    expect(awaiting).not.toContain('postponed');
+    const fa = html({ state: 'none', postponed: 0, suspended: 1, awaiting: 1 }, 'fa');
+    expect(fa).toContain('یک بازی متوقف‌شده که هنوز از سر گرفته نشده است.');
+    expect(fa).toContain('یک بازی در انتظار نتیجه.');
+  });
+
+  it('says the date once: none in the line when the round shown already heads that day', () => {
+    const at = '2027-01-16T15:00:00Z';
+    const shown = renderToStaticMarkup(
+      <SeasonOutlookLine
+        outlook={{ state: 'next', at }}
+        locale="en"
+        timeZone="Europe/London"
+        dateShown
+      />,
+    );
+    expect(shown).toContain('data-state="next"');
+    expect(shown).toContain('No match in the next 14 days.');
+    expect(shown).not.toContain('January');
+    const fa = renderToStaticMarkup(
+      <SeasonOutlookLine
+        outlook={{ state: 'next', at }}
+        locale="fa"
+        timeZone="Asia/Tehran"
+        dateShown
+      />,
+    );
+    expect(fa).toContain('در ۱۴ روز آینده بازی‌ای نیست.');
+    expect(fa).not.toContain('دی');
+    // The page sets it from the round it opens on.
+    const source = readFileSync(join(__dirname, 'page.tsx'), 'utf8');
+    expect(source).toContain('round.fixtures.some((f) => f.kickoff_at === outlook.at)');
   });
 
   it('draws nothing while a match is near or the season has none', () => {

@@ -854,7 +854,7 @@ describe('seasonOutlook (T-2009, readiness 846499ba)', () => {
     const postponed = fx({ status: 'postponed', kickoff_at: '2026-01-13T15:00:00Z' });
     expect(
       seasonOutlook({ season: season(), results: [played], fixtures: [postponed] }, NOW),
-    ).toEqual({ state: 'none', postponed: 1 });
+    ).toEqual({ state: 'none', postponed: 1, suspended: 0, awaiting: 0 });
     // A season with no result yet is never called finished.
     expect(
       seasonOutlook(
@@ -865,7 +865,7 @@ describe('seasonOutlook (T-2009, readiness 846499ba)', () => {
         },
         NOW,
       ),
-    ).toEqual({ state: 'none', postponed: 0 });
+    ).toEqual({ state: 'none', postponed: 0, suspended: 0, awaiting: 0 });
   });
 
   it('never calls a season over while a match of it is pending: the Hazfi case', () => {
@@ -874,7 +874,7 @@ describe('seasonOutlook (T-2009, readiness 846499ba)', () => {
     const hazfi = { ...season({ end_date: '2026-06-30' }), label: '2025/26' };
     const postponed = fx({ status: 'postponed', kickoff_at: '2026-01-13T15:00:00Z' });
     expect(seasonOutlook({ season: hazfi, results: [played], fixtures: [postponed] }, NOW)).toEqual(
-      { state: 'none', postponed: 1 },
+      { state: 'none', postponed: 1, suspended: 0, awaiting: 0 },
     );
     // A past season too, and a suspended match or one awaiting an update
     // blocks it the same way, counted as postponed only when it is one.
@@ -887,13 +887,16 @@ describe('seasonOutlook (T-2009, readiness 846499ba)', () => {
         },
         NOW,
       ),
-    ).toEqual({ state: 'none', postponed: 2 });
+    ).toEqual({ state: 'none', postponed: 2, suspended: 0, awaiting: 0 });
     const suspended = fx({ status: 'suspended', kickoff_at: '2026-05-01T15:00:00Z' });
     const awaiting = fx({ kickoff_at: '2026-05-20T15:00:00Z', freshness: 'awaiting_update' });
-    for (const pending of [suspended, awaiting])
-      expect(seasonOutlook({ season: hazfi, results: [played], fixtures: [pending] }, NOW)).toEqual(
-        { state: 'none', postponed: 0 },
-      );
+    // Each counted by its own kind, the reason said beside "No match scheduled".
+    expect(seasonOutlook({ season: hazfi, results: [played], fixtures: [suspended] }, NOW)).toEqual(
+      { state: 'none', postponed: 0, suspended: 1, awaiting: 0 },
+    );
+    expect(
+      seasonOutlook({ season: hazfi, results: [played], fixtures: [awaiting, postponed] }, NOW),
+    ).toEqual({ state: 'none', postponed: 1, suspended: 0, awaiting: 1 });
     // Cancelled, abandoned and awarded matches are settled: the season is over.
     for (const status of ['cancelled', 'abandoned', 'awarded'] as const)
       expect(
@@ -914,7 +917,7 @@ describe('seasonOutlook (T-2009, readiness 846499ba)', () => {
         { season: season({ end_date: '2026-12-02' }), results: [played], fixtures: [] },
         NOW,
       ),
-    ).toEqual({ state: 'none', postponed: 0 });
+    ).toEqual({ state: 'none', postponed: 0, suspended: 0, awaiting: 0 });
     expect(
       seasonOutlook(
         { season: season({ is_current: false }), results: [played], fixtures: [] },

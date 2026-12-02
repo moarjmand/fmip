@@ -476,14 +476,15 @@ export const OUTLOOK_HORIZON_DAYS = 14;
  * between rounds before a draw) or a match of it is pending (postponed or
  * suspended with no new date, or awaiting an update): no match is scheduled,
  * and the season is never called over while a match is pending (rule 3);
- * `postponed` counts its postponed matches, said beside it. Null for a
+ * `postponed`, `suspended` and `awaiting` count the pending matches by
+ * kind, each said beside it as the reason. Null for a
  * season with no match stored, whose card already says so. Only stored
  * kick-offs are read; a date is never made up.
  */
 export type SeasonOutlook =
   | { state: 'soon' }
   | { state: 'next'; at: string }
-  | { state: 'none'; postponed: number }
+  | { state: 'none'; postponed: number; suspended: number; awaiting: number }
   | { state: 'finished' };
 
 export function seasonOutlook(
@@ -506,12 +507,19 @@ export function seasonOutlook(
   const pending = page.fixtures.filter(
     (f) => f.status === 'postponed' || f.status === 'suspended' || f.status === 'scheduled',
   );
-  const postponed = pending.filter((f) => f.status === 'postponed').length;
+  const count = (status: SeasonFixture['status']) =>
+    pending.filter((f) => f.status === status).length;
   // The season's last day is over in every zone once its UTC day has ended.
   const over = Date.parse(`${page.season.end_date.slice(0, 10)}T23:59:59.999Z`) < now;
   return played && pending.length === 0 && (over || !page.season.is_current)
     ? { state: 'finished' }
-    : { state: 'none', postponed };
+    : {
+        state: 'none',
+        postponed: count('postponed'),
+        suspended: count('suspended'),
+        // Still scheduled, past its kick-off with no word from the feed.
+        awaiting: count('scheduled'),
+      };
 }
 
 /** `?round=`: a round's number in this season; anything else (or nothing) is the page's own. */

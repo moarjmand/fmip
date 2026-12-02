@@ -1,5 +1,5 @@
 import Link from '@/components/ui/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { CompetitionPage, CoverageState, Covered, SeasonFixture } from '@fmip/contracts';
 import { ACCURACY_MINIMUM_MATCHES } from '@fmip/contracts';
 import { Coverage, LiveFreshness, ZoneLegend, zoneWords } from '@/components/competition-page';
@@ -465,18 +465,24 @@ function dayName(locale: string, day: string, timeZone: string): string {
 
 /**
  * The Overview's line on what comes next when no match is near (T-2009):
- * "Next match on 16 January 2027." from a stored kick-off, or "No
- * match scheduled." / "Season finished." Nothing while a match is near: the
- * round card already shows it. The state is on `data-state` for the checks.
+ * "Next match on 16 January 2027." from a stored kick-off, or "No match in
+ * the next 14 days." when the round shown already heads that day (`dateShown`:
+ * the date is said once, by the day's heading); "No match scheduled." with
+ * the pending matches counted by kind as the reason (postponed, suspended,
+ * awaiting a result), or "Season finished." Nothing while a match is near:
+ * the round card already shows it. The state is on `data-state` for the checks.
  */
 export function SeasonOutlookLine({
   outlook,
   locale,
   timeZone,
+  dateShown = false,
 }: {
   outlook: SeasonOutlook | null;
   locale: string;
   timeZone: string;
+  /** The round shown lists the next match under its own day's heading. */
+  dateShown?: boolean;
 }) {
   if (outlook === null || outlook.state === 'soon') return null;
   return (
@@ -486,37 +492,50 @@ export function SeasonOutlookLine({
       data-state={outlook.state}
     >
       {outlook.state === 'next' ? (
-        say(locale, 'competitionPage.outlook.next', {
-          // Day, month and year: a weekday beside the year reads badly in
-          // Persian ("۱۴۰۵ دی ۱۹, شنبه"), and the year matters this far ahead.
-          date: formatDate(locale, outlook.at, timeZone, {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          }),
-        })
+        dateShown ? (
+          <Translated locale={locale} message="competitionPage.outlook.noneNear" />
+        ) : (
+          say(locale, 'competitionPage.outlook.next', {
+            // Day, month and year: a weekday beside the year reads badly in
+            // Persian ("۱۴۰۵ دی ۱۹, شنبه"), and the year matters this far ahead.
+            date: formatDate(locale, outlook.at, timeZone, {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            }),
+          })
+        )
       ) : outlook.state === 'finished' ? (
         <Translated locale={locale} message="competitionPage.outlook.finished" />
       ) : (
         <>
           <Translated locale={locale} message="competitionPage.outlook.none" />
-          {/* The postponed matches the season still owes, counted, never dated. */}
-          {outlook.postponed > 0 && (
-            <>
-              {' '}
-              <Translated
-                locale={locale}
-                message="competitionPage.outlook.postponed"
-                count={outlook.postponed}
-                className="font-normal text-muted"
-              />
-            </>
+          {/* Why the season is not called over: its pending matches, counted, never dated. */}
+          {PENDING_REASONS.map(([kind, key]) =>
+            outlook[kind] > 0 ? (
+              <Fragment key={kind}>
+                {' '}
+                <Translated
+                  locale={locale}
+                  message={key}
+                  count={outlook[kind]}
+                  className="font-normal text-muted"
+                />
+              </Fragment>
+            ) : null,
           )}
         </>
       )}
     </p>
   );
 }
+
+/** The reasons a season with nothing to come is not over, in the order they are said. */
+const PENDING_REASONS = [
+  ['postponed', 'competitionPage.outlook.postponed'],
+  ['suspended', 'competitionPage.outlook.suspended'],
+  ['awaiting', 'competitionPage.outlook.awaiting'],
+] as const;
 
 /** A round's name, or its dates when we cannot name it: "31 Oct – 2 Nov", one day in full. */
 export function roundTitle(locale: string, round: SeasonRound, timeZone: string): string {

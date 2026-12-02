@@ -293,7 +293,18 @@ export default async function CompetitionPage({
                   forecasts={forecasts}
                   intro={
                     outlook === null || outlook.state === 'soon' ? undefined : (
-                      <SeasonOutlookLine outlook={outlook} locale={locale} timeZone={timeZone} />
+                      <SeasonOutlookLine
+                        outlook={outlook}
+                        locale={locale}
+                        timeZone={timeZone}
+                        // The round shown already heads the next match's day:
+                        // the date is said once, there (review of #1015).
+                        dateShown={
+                          outlook.state === 'next' &&
+                          round !== null &&
+                          round.fixtures.some((f) => f.kickoff_at === outlook.at)
+                        }
+                      />
                     )
                   }
                 />

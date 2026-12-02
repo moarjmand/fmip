@@ -14955,9 +14955,39 @@
       "other": "{count} postponed matches without a new date."
     },
     "forms": {
-      "one": "{count} بازی به تعویق افتاده، بدون تاریخ تازه.",
+      "one": "یک بازی به تعویق افتاده، بدون تاریخ تازه.",
       "other": "{count} بازی به تعویق افتاده، بدون تاریخ تازه."
     },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.suspended": {
+    "source": {
+      "one": "{count} suspended match not yet resumed.",
+      "other": "{count} suspended matches not yet resumed."
+    },
+    "forms": {
+      "one": "یک بازی متوقف‌شده که هنوز از سر گرفته نشده است.",
+      "other": "{count} بازی متوقف‌شده که هنوز از سر گرفته نشده‌اند."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.awaiting": {
+    "source": {
+      "one": "{count} match awaiting its result.",
+      "other": "{count} matches awaiting their result."
+    },
+    "forms": {
+      "one": "یک بازی در انتظار نتیجه.",
+      "other": "{count} بازی در انتظار نتیجه."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.noneNear": {
+    "source": "No match in the next 14 days.",
+    "text": "در ۱۴ روز آینده بازی‌ای نیست.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175). T-2009."
   },
