@@ -144,6 +144,31 @@ WITH x AS (
 SELECT 'R8 postponed_long_ago', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- R9 (rev-2026-12-02-01, T-2010, D-480): a stage an administrator linked by hand
+-- (`stage_source = 'editor'`, `catalog --link-stage`) that the provider's round no longer agrees
+-- with: the round now reaches a different existing stage of the season (the round rule of
+-- `IngestStore.stageId` and `catalog.mjs`'s `roundStageOf`: the stage named as the round or as
+-- its first words, the longest first), or the linked stage is gone or in another season. A round
+-- that reaches no stage is the reason links exist and is not a violation. Every season, since no
+-- poll moves a past one. The fix is `catalog --release-stage`, which sets the derived stage.
+-- The sample is `competition season "round" linked -> derived fixture-uuid`.
+WITH x AS (
+  SELECT f.id, c.name || ' ' || s.label || ' "' || coalesce(f.round, '') || '" '
+         || coalesce(st.name, 'missing stage') || ' -> ' || coalesce(d.name, 'none') || ' ' || f.id AS label
+    FROM fixture f JOIN season s ON s.id = f.season_id
+    JOIN competition c ON c.id = s.competition_id
+    LEFT JOIN stage st ON st.id = f.stage_id AND st.season_id = f.season_id
+    LEFT JOIN LATERAL (
+      SELECT d.id, d.name FROM stage d
+       WHERE d.season_id = f.season_id
+         AND (f.round = d.name OR left(f.round, length(d.name) + 3) = d.name || ' - ')
+       ORDER BY length(d.name) DESC
+       LIMIT 1) d ON true
+   WHERE f.stage_source = 'editor'
+     AND (st.id IS NULL OR (d.id IS NOT NULL AND d.id <> st.id)))
+SELECT 'R9 editor_stage_drift', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
 -- S1 (rule 4): a match still live four hours after kick-off.
 WITH x AS (
   SELECT f.id, c.name || ' ' || f.kickoff_at || ' minute ' || coalesce(f.minute::text, '?') AS label

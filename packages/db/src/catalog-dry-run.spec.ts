@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -720,6 +720,31 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(await stageAudits()).toHaveLength(2);
       });
 
+      /**
+       * Data-audit invariant R9 (T-2010) as `invariants.sql` holds it, scoped
+       * to this run's season: the linked matches whose round now reaches
+       * another stage.
+       */
+      const drift = async () => {
+        const file = readFileSync(
+          join(__dirname, '../../../.claude/skills/data-audit/invariants.sql'),
+          'utf8',
+        );
+        const r9 = /-- R9 [\s\S]*?\n\n/.exec(file)?.[0];
+        expect(r9).toContain("WHERE f.stage_source = 'editor'");
+        const sql = r9!.replace(
+          "WHERE f.stage_source = 'editor'",
+          "WHERE f.season_id = $1 AND f.stage_source = 'editor'",
+        );
+        const row = (await pool.query<{ count: string; string_agg: string | null }>(sql, [season]))
+          .rows[0]!;
+        return { count: Number(row.count), sample: row.string_agg ?? '' };
+      };
+
+      it('R9 holds while the linked round reaches no stage', async () => {
+        expect(await drift()).toEqual({ count: 0, sample: '' });
+      });
+
       it('is not undone by --add-stage under the round’s own name', async () => {
         const out = await catalog([
           '--add-stage',
@@ -742,18 +767,38 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(out.stdout).toContain('0 match(es) attached');
         expect(await stageOf(semi1)).toEqual({ stage_id: stage, stage_source: 'editor' });
         expect(await stageOf(linked)).toEqual({ stage_id: stage, stage_source: 'editor' });
+        // ...but R9 now names each: the round reaches the new stage, the link another.
+        const found = await drift();
+        expect(found.count).toBe(3);
+        for (const id of [semi1, semi2, linked]) {
+          expect(found.sample).toContain(
+            `"Semi-finals" Clausura - Semi-finals -> Semi-finals ${id}`,
+          );
+        }
       });
 
-      it('is handed back by --release-stage, audited, the stage kept until a poll', async () => {
+      it('is handed back by --release-stage at once to the stage the round reaches, audited (T-2010)', async () => {
+        const semiFinals = (
+          await pool.query<{ id: string }>(
+            `SELECT id FROM stage WHERE season_id = $1 AND name = 'Semi-finals'`,
+            [season],
+          )
+        ).rows[0]!.id;
+        const dry = await catalog(['--release-stage', '--fixture', semi2, ...write, '--dry-run']);
+        expect(dry.stdout).toContain('-> Semi-finals (provider');
+        expect(await stageOf(semi2)).toEqual({ stage_id: stage, stage_source: 'editor' });
+
         const out = await catalog(['--release-stage', '--fixture', semi2, ...write]);
         expect(out.code).toBe(0);
-        expect(await stageOf(semi2)).toEqual({ stage_id: stage, stage_source: 'provider' });
+        // No poll needed: the stage the provider's round reaches is written now.
+        expect(await stageOf(semi2)).toEqual({ stage_id: semiFinals, stage_source: 'provider' });
         const last = (await stageAudits()).at(-1);
         expect(last).toMatchObject({
           target_id: semi2,
-          previous: { stage_source: 'editor' },
-          next: { stage_source: 'provider', stage_id: stage },
+          previous: { stage_source: 'editor', stage_id: stage },
+          next: { stage_source: 'provider', stage_id: semiFinals, stage_name: 'Semi-finals' },
         });
+        expect((await drift()).count).toBe(2);
         const twice = await catalog(['--release-stage', '--fixture', semi2, ...write]);
         expect(twice.stdout).toContain('already the feed');
       });

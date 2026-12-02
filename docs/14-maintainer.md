@@ -226,7 +226,9 @@ misplaced flag stops the command before it touches anything. Until T-2008
 attaches nothing and the polls derive no stage): link it by hand, by UUID
 only, as an administrator, with the source as the reason. The polls and
 `--add-stage` never move a stage linked this way; `--release-stage` hands it
-back, and the next poll derives it from the round again.
+back and sets at once the stage the round reaches (none if no stage name
+reaches it), audited. The data audit's R9 lists linked matches whose round
+now reaches another stage: release those (T-2010).
 
 ```sh
 catalog --link-stage --stage <stage uuid> --fixture <fixture uuid>,<fixture uuid> \

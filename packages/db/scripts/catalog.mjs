@@ -214,7 +214,7 @@ const USAGE = `Usage (one verb per call):
                (for matches whose round no stage name reaches; the feed never moves
                the stage until --release-stage)
   --release-stage --fixture <fixture uuid>[,...] --by <address> --reason "<why>"
-               (hands the stage back to the feed: the next poll derives it again)
+               (hands the stage back to the feed, set at once to the stage its round reaches)
   --map --type <kind> --external-id <id> --to <internal uuid> [--by <address>]
   --set-division --competition <external id> --division <E0|SP1|...> [--by <address>]
   --set-training --competition <external id> --training on|off --reason "<why>"
@@ -1472,10 +1472,31 @@ async function linkStage(client, options) {
 }
 
 /**
- * Hands matches' stages back to the feed (T-2008, D-480): `stage_source =
- * 'provider'`, audited like the link. The stage stays until the next poll
- * derives it again from the provider's stage or round -- for a round no
- * stage's name reaches, that is no stage.
+ * The stage a poll derives from a match's stored round (T-2010): the
+ * season's stage named as the round or as its first words ("League A" owns
+ * "League A" and "League A - 3"), the longest such name first, or none --
+ * `IngestStore.stageId`'s round rule and `--add-stage`'s stamp. For
+ * API-Football, whose stage name is the round's first words, its name rule
+ * reaches the same stage. Data-audit invariant R9 holds the same SQL.
+ */
+async function roundStageOf(client, row) {
+  if (row.round === null || row.round === '') return null;
+  const { rows } = await client.query(
+    `SELECT id, name FROM stage
+      WHERE season_id = $1 AND ($2 = name OR left($2, length(name) + 3) = name || ' - ')
+      ORDER BY length(name) DESC
+      LIMIT 1`,
+    [row.season_id, row.round],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Hands matches' stages back to the feed (T-2008, D-480; T-2010):
+ * `stage_source = 'provider'` and the stage the provider's round now
+ * reaches (`roundStageOf`, none when no stage's name reaches it), written at
+ * once rather than left to a poll that never comes for a past season, and
+ * audited like the link with the stage before and after.
  */
 async function releaseStage(client, options) {
   await client.query('BEGIN');
@@ -1503,8 +1524,17 @@ async function releaseStage(client, options) {
         continue;
       }
       const before = stageRecord(row);
-      const after = { ...before, stage_source: 'provider' };
-      await client.query(`UPDATE fixture SET stage_source = 'provider' WHERE id = $1`, [row.id]);
+      const derived = await roundStageOf(client, row);
+      const after = {
+        stage_id: derived?.id ?? null,
+        stage_name: derived?.name ?? null,
+        stage_source: 'provider',
+        round: row.round,
+      };
+      await client.query(
+        `UPDATE fixture SET stage_id = $2, stage_source = 'provider' WHERE id = $1`,
+        [row.id, after.stage_id],
+      );
       await client.query(
         `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
          VALUES ($1, 'fixture.stage', 'fixture', $2, $3, $4, $5)`,
@@ -1515,8 +1545,8 @@ async function releaseStage(client, options) {
     }
     await client.query('COMMIT');
     console.log(
-      `${released} match(es) released. The stage stays until the next poll derives it from the ` +
-        'provider’s stage or round; for a round no stage’s name reaches, that is no stage.',
+      `${released} match(es) released, each to the stage the provider’s round reaches ` +
+        '(none when no stage’s name reaches it); the feed moves it from now on.',
     );
     return 0;
   } catch (error) {

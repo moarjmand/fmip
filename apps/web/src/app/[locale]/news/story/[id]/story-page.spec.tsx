@@ -37,7 +37,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { default: StoryPage } = await import('./page');
+const { default: StoryPage, generateMetadata } = await import('./page');
 
 const ID = '00000000-0000-4000-8000-00000000a001';
 const PHYSICAL = /\b(?:m|p|border|rounded)-?[lr]-|\b(?:left|right)-\d|text-(?:left|right)\b/;
@@ -322,5 +322,37 @@ describe('the story page’s targets (T-1621, D-291)', () => {
     expect(out).toMatch(
       /<a[^>]*href="\/en\/team\/00000000-0000-4000-8000-000000000601"[^>]*min-h-touch|<a[^>]*min-h-touch[^>]*href="\/en\/team\//,
     );
+  });
+});
+
+describe("the story page's alternates (T-2010)", () => {
+  const meta = (locale: string) =>
+    generateMetadata({
+      params: Promise.resolve({ locale, id: ID }),
+      searchParams: Promise.resolve({}),
+    });
+  const shownIn = (shown: string[]) =>
+    api.fetchStory.mockImplementation(async (_id: string, _l: string | null, locale: string) =>
+      shown.includes(locale) ? { ok: true, data: page('summary') } : { ok: false, status: 404 },
+    );
+
+  it('names only the locales whose reader is shown the story', async () => {
+    shownIn(['en']);
+    const en = await meta('en');
+    expect(en.alternates?.canonical).toMatch(/\/en\/news\/story\//);
+    // English sources only (D-207): no Persian alternate, no pair to announce.
+    expect(en.alternates).not.toHaveProperty('languages');
+
+    shownIn(['en', 'fa']);
+    const both = (await meta('fa')).alternates?.languages as Record<string, string>;
+    expect(Object.keys(both)).toEqual(['en', 'fa', 'x-default']);
+  });
+
+  it('gives a Persian-only story no English or x-default alternate', async () => {
+    shownIn(['fa']);
+    const fa = await meta('fa');
+    expect(fa.alternates).not.toHaveProperty('languages');
+    // And the English page it 404s on announces nothing either.
+    expect((await meta('en')).alternates).not.toHaveProperty('languages');
   });
 });
