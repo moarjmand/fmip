@@ -211,6 +211,35 @@ table is short: every team of the provider's table named in its `partial`
 message is a table we do not hold. Found on the server on 2026-09-26, when the
 first matchday of the league stage had been played and our table was empty.
 
+**Every catalogue write takes `--dry-run`** (T-2008, D-480). The adoptions,
+`--ignore` and the person verbs say what they would do in their own words;
+every other write runs the same code and prints exactly what it would do,
+between a first line
+`DRY RUN: what follows runs in a transaction that is then rolled back.` and a
+last `DRY RUN: rolled back; nothing was written.`; nothing is kept. An option
+the verb does not read is refused rather than ignored, so a mistyped or
+misplaced flag stops the command before it touches anything. Until T-2008
+`--add-stage --dry-run` wrote (aud-2026-12-02-02).
+
+**A match whose round no stage name reaches** (the provider says
+"Semi-finals" beside our stage "Clausura - Semi-finals", so `--add-stage`
+attaches nothing and the polls derive no stage): link it by hand, by UUID
+only, as an administrator, with the source as the reason. The polls and
+`--add-stage` never move a stage linked this way; `--release-stage` hands it
+back, and the next poll derives it from the round again.
+
+```sh
+catalog --link-stage --stage <stage uuid> --fixture <fixture uuid>,<fixture uuid> \
+        --by you@your-domain --reason "<official source and why>" --dry-run
+catalog --link-stage --stage <stage uuid> --fixture <fixture uuid>,<fixture uuid> \
+        --by you@your-domain --reason "<official source and why>"
+catalog --release-stage --fixture <fixture uuid> --by you@your-domain --reason "<why>"
+```
+
+Each linked or released match gets an `audit_log` row `fixture.stage` with the
+stage, owner and round before and after. One match not held, or in another
+season than the stage, refuses the whole command.
+
 Every one of these is safe to repeat: a country, competition or season that
 already exists is reported and left alone. The whole sequence was run on an
 empty, freshly migrated database on 2026-09-24 before it was written here; an

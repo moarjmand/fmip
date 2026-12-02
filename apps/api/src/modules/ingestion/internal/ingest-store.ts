@@ -719,6 +719,9 @@ export class IngestStore implements SquadStore {
       unresolved.push(`season:${target.competitionExternalId}/${fixture.season.label}`);
       return { changed: 0, unresolved };
     }
+    // A stage an administrator linked by hand (T-2008, D-480: `stage_source =
+    // 'editor'`, `catalog.mjs --link-stage`) is never moved by an answer until
+    // it is released; the update's guard says so beside `$2`.
     const stageId = await this.stageId(seasonId, fixture.stage?.name ?? null, fixture.round);
     const minute = fixture.status === 'live' ? fixture.minute : null;
     // The half-time interval (T-1551): what the live list says while the
@@ -758,7 +761,8 @@ export class IngestStore implements SquadStore {
       } else {
         const { rowCount } = await client.query(
           `UPDATE fixture
-              SET stage_id = $2, round = $3, kickoff_at = $4, status = $5, minute = $6,
+              SET stage_id = CASE WHEN stage_source = 'editor' THEN stage_id ELSE $2::uuid END,
+                  round = $3, kickoff_at = $4, status = $5, minute = $6,
                   venue_id = CASE WHEN $10::boolean AND venue_source <> 'editor'
                                   THEN $7::uuid ELSE venue_id END,
                   referee_name = COALESCE($8, referee_name),
@@ -766,7 +770,8 @@ export class IngestStore implements SquadStore {
             WHERE id = $1
               AND (stage_id, round, kickoff_at, status, minute, venue_id, referee_name,
                    at_half_time)
-                  IS DISTINCT FROM ($2, $3, $4::timestamptz, $5, $6::smallint,
+                  IS DISTINCT FROM (CASE WHEN stage_source = 'editor' THEN stage_id ELSE $2::uuid END,
+                                    $3, $4::timestamptz, $5, $6::smallint,
                                     CASE WHEN $10::boolean AND venue_source <> 'editor'
                                          THEN $7::uuid ELSE venue_id END,
                                     COALESCE($8, referee_name),

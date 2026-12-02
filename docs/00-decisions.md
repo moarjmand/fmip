@@ -16698,3 +16698,22 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *A note only, keeping "Result: a draw":* the sentence alone is what a reader quotes; it names the 90 minutes itself.
 
 **Consequences.** Six catalogue keys (`forecast.verdict.resultNinety`, `forecast.ninety.*`, `matchCentre.reality.goalsNinety`). The share card, the scores card's model line and the social posts are not changed by this decision.
+
+## D-480 — A match's stage can be linked by hand, owned by the administrator until released; every catalogue write takes --dry-run
+
+**Status:** Accepted · 2026-12-02 (builder, launch readiness; the data auditor's report `E:/FMIP/data-audit/reports/2026-12-02-launch-readiness-data.md`, findings aud-2026-12-02-02 and the Argentina semi-finals) · **Task:** T-2008 · **Follows:** D-077, D-214, D-472, rules 1, 2 and 10
+
+**Context.** Liga Profesional Argentina 2026/27 holds a stage "Clausura - Semi-finals" (added 2026-10-11), and the provider names its two semi-finals with the bare round "Semi-finals". `IngestStore.stageId` derives a match's stage on every poll from the provider's stage name or round ("<stage>" or "<stage> - ..."), and `catalog --add-stage` attaches by the same rule, so nothing reaches these two matches; an operator's `UPDATE` would have been cleared by the next poll, which writes `stage_id` with the rest of the answer. Separately, `catalog --add-stage ... --dry-run` parsed (the flag was a global switch), dropped the flag, and wrote: only the adoptions, `--ignore` and the person verbs read it.
+
+**Decision.**
+1. **An owner column, as for the ground (D-472).** `fixture.stage_source` (`provider` | `editor`, default `provider`; additive migration `1765901900500_fixture-stage-source`, no backfill), with a check that an editor's link names a stage. `IngestStore.saveFixture` keeps `stage_id` when the owner is `editor` (the rest of the answer is still written); `catalog --add-stage` attaches only matches the feed owns.
+2. **`catalog --link-stage --stage <uuid> --fixture <uuid>[,...] --by <admin> --reason "<source>"`** writes `stage_id` and `stage_source = 'editor'` with one `audit_log` row `fixture.stage` per match (actor, time, reason, the stage, owner and round before and after), in one transaction. By UUID only (rule 1), never by name. Refused, with nothing written, to anyone but an active `admin`, for a stage or match not held, and when any match is in another season than the stage. **`--release-stage`** hands the stage back (`provider`, audited likewise); the next poll derives it again, which for a round no stage name reaches is no stage.
+3. **`--dry-run` on every catalogue write.** A verb with a dry run of its own keeps it; every other write runs its own code in one transaction `rolledBack` always rolls back (the verb's `BEGIN`/`COMMIT`/`ROLLBACK` become a savepoint's), between two `DRY RUN:` lines, so the output is exactly what the write would do. The readers (`--list`, `--person-candidates`) refuse `--dry-run`.
+4. **An option a verb does not read is refused**, never dropped (`VERB_OPTIONS`).
+
+**Rejected.**
+- *A provider-round alias per season ("Semi-finals" -> "Clausura - Semi-finals")*: it would also catch a later round the provider names the same way in another phase (Apertura's semi-finals next year), silently; a decision about two named matches should touch those two matches.
+- *Mapping a bare knockout round to the season's only open play-off stage in `stageId`*: a rule that guesses from the season's shape; worth its own decision if the provider keeps doing this (the auditor's option 2), not a launch fix.
+- *A raw `UPDATE fixture SET stage_id` on the server*: undone by the next poll, and unaudited (rule 10).
+
+**Consequences.** The matches keep the provider's round text; only the stage is ours. Provider isolation holds: nothing provider-specific is added. A stage linked by hand that the provider later names properly stays the administrator's until released, which is harmless (the same stage).

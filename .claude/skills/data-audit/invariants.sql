@@ -132,6 +132,18 @@ WITH x AS (
 SELECT 'R5 impossible_score', 'critical', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- R8 (aud-2026-12-02-04, T-2008): a postponed match of a current season whose kick-off was more than
+-- 14 days ago: a rescheduled match the feed never moved, a cancelled one nobody closed, or the
+-- postponed shell beside its own replay (Rangers v Aberdeen). The sample is
+-- `competition season date fixture-uuid`.
+WITH x AS (
+  SELECT f.id, c.name || ' ' || s.label || ' ' || f.kickoff_at::date || ' ' || f.id AS label
+    FROM fixture f JOIN season s ON s.id = f.season_id AND s.is_current
+    JOIN competition c ON c.id = s.competition_id
+   WHERE f.status = 'postponed' AND f.kickoff_at < now() - interval '14 days')
+SELECT 'R8 postponed_long_ago', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
 -- S1 (rule 4): a match still live four hours after kick-off.
 WITH x AS (
   SELECT f.id, c.name || ' ' || f.kickoff_at || ' minute ' || coalesce(f.minute::text, '?') AS label
