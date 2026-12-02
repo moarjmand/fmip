@@ -70,6 +70,7 @@ import {
   readViewParam,
   resultsBefore,
   roundHref,
+  seasonOutlook,
   seasonRounds,
   stageHref,
   stillToCome,
@@ -89,6 +90,7 @@ import {
   ModelCard,
   ModelMonths,
   ResultsCard,
+  SeasonOutlookLine,
   TableCard,
   TableMissingCard,
 } from './competition-cards';
@@ -251,6 +253,9 @@ export default async function CompetitionPage({
   const ctx = { page, locale, timeZone, now, freshnessWords };
   // A cup with no table has nothing at the top of its Overview (D-378's D12).
   const tables = tab === 'overview' ? TableModules({ page, locale, timeZone }) : null;
+  // What comes next when no match is near (T-2009): a stored kick-off further
+  // away, that none is scheduled, or that the season is over; nothing when one is.
+  const outlook = tab === 'overview' ? seasonOutlook(page, now) : null;
 
   return (
     <main data-mode="data" className="pb-16" data-testid="competition-page" data-tab={tab}>
@@ -286,6 +291,11 @@ export default async function CompetitionPage({
                   round={round}
                   href={(n) => roundHref(locale, page.competition.id, page.season, n)}
                   forecasts={forecasts}
+                  intro={
+                    outlook === null || outlook.state === 'soon' ? undefined : (
+                      <SeasonOutlookLine outlook={outlook} locale={locale} timeZone={timeZone} />
+                    )
+                  }
                 />
                 <ResultsCard
                   day={lastResultDay(page, timeZone, resultsBefore(opening, page, timeZone))}

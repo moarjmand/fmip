@@ -24,6 +24,7 @@ import {
   type MatchDay,
   type MatchList,
   type MatchView,
+  type SeasonOutlook,
   type SeasonRound,
   dayKey,
   matchesHref,
@@ -460,6 +461,52 @@ function dayName(locale: string, day: string, timeZone: string): string {
     day: 'numeric',
     month: 'long',
   });
+}
+
+/**
+ * The Overview's line on what comes next when no match is near (T-2009):
+ * "Next match on 16 January 2027." from a stored kick-off, or "No
+ * match scheduled." / "Season finished." Nothing while a match is near: the
+ * round card already shows it. The state is on `data-state` for the checks.
+ */
+export function SeasonOutlookLine({
+  outlook,
+  locale,
+  timeZone,
+}: {
+  outlook: SeasonOutlook | null;
+  locale: string;
+  timeZone: string;
+}) {
+  if (outlook === null || outlook.state === 'soon') return null;
+  return (
+    <p
+      className="text-sm font-semibold text-fg"
+      data-testid="season-outlook"
+      data-state={outlook.state}
+    >
+      {outlook.state === 'next' ? (
+        say(locale, 'competitionPage.outlook.next', {
+          // Day, month and year: a weekday beside the year reads badly in
+          // Persian ("۱۴۰۵ دی ۱۹, شنبه"), and the year matters this far ahead.
+          date: formatDate(locale, outlook.at, timeZone, {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          }),
+        })
+      ) : (
+        <Translated
+          locale={locale}
+          message={
+            outlook.state === 'finished'
+              ? 'competitionPage.outlook.finished'
+              : 'competitionPage.outlook.none'
+          }
+        />
+      )}
+    </p>
+  );
 }
 
 /** A round's name, or its dates when we cannot name it: "31 Oct – 2 Nov", one day in full. */

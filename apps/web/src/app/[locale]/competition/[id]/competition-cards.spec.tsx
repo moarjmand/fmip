@@ -28,6 +28,7 @@ import {
   ModelCard,
   ModelMonths,
   ResultsCard,
+  SeasonOutlookLine,
   TableCard,
   TableMissingCard,
   roundTitle,
@@ -1170,5 +1171,40 @@ describe('the page’s own files', () => {
     const source = read('page.tsx');
     expect(source).toContain('fetchForecastSummaries(ids)');
     expect(source.match(/fetchForecastSummaries\(/g)).toHaveLength(1);
+  });
+});
+
+describe('SeasonOutlookLine (T-2009)', () => {
+  const html = (outlook: Parameters<typeof SeasonOutlookLine>[0]['outlook'], locale = 'en') =>
+    renderToStaticMarkup(
+      <SeasonOutlookLine outlook={outlook} locale={locale} timeZone="Europe/London" />,
+    );
+
+  it('names the next stored kick-off with its year, in English and Persian', () => {
+    const at = '2027-01-16T15:00:00Z';
+    const en = html({ state: 'next', at });
+    expect(en).toContain('data-state="next"');
+    expect(en).toContain('Next match on 16 January 2027.');
+    const fa = html({ state: 'next', at }, 'fa');
+    expect(fa).toContain('بازی بعدی: ۲۶ دی ۱۴۰۵.');
+    expect(fa).not.toContain('{date}');
+  });
+
+  it('says no match is scheduled, or that the season is finished, in words', () => {
+    expect(html({ state: 'none' })).toContain('No match scheduled.');
+    expect(html({ state: 'finished' })).toContain('Season finished.');
+    expect(html({ state: 'none' }, 'fa')).toContain('هیچ بازی‌ای برنامه‌ریزی نشده است.');
+    expect(html({ state: 'finished' }, 'fa')).toContain('فصل به پایان رسیده است.');
+  });
+
+  it('draws nothing while a match is near or the season has none', () => {
+    expect(html({ state: 'soon' })).toBe('');
+    expect(html(null)).toBe('');
+  });
+
+  it('is given to the Overview round card only when it has something to say', () => {
+    const source = readFileSync(join(__dirname, 'page.tsx'), 'utf8');
+    expect(source).toContain('seasonOutlook(page, now)');
+    expect(source).toContain("outlook.state === 'soon' ? undefined");
   });
 });

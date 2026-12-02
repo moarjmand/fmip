@@ -12281,6 +12281,21 @@
     "text": "",
     "status": "untranslated"
   },
+  "competitionPage.outlook.next": {
+    "source": "Next match on {date}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.none": {
+    "source": "No match scheduled.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.finished": {
+    "source": "Season finished.",
+    "text": "",
+    "status": "untranslated"
+  },
   "competitionPage.day.receipt": {
     "source": "The model’s percentages, home · draw · away: its latest forecast before kick-off ({versions}); every version and when it was computed are on the match page. {zone}.",
     "text": "",
