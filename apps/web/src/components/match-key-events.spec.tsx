@@ -476,3 +476,26 @@ describe('a finished match’s key events, from the server (T-1798, T-1799; D-39
     }
   });
 });
+
+describe('a player’s name in a key event, isolated (T-2007, des-2026-10-31-04)', () => {
+  const goal: MatchIncident = {
+    ...incident(60, 'goal', 'home', 'Serhou Guirassy'),
+    related_player: { id: 'p-Carney Chukwuemeka', name: 'Carney Chukwuemeka' },
+  };
+  const finished = centre({ scores: { ...scores, penalties: null } }, [goal]);
+
+  it('wraps the scorer and the assist in bdi inside their links, in Persian', () => {
+    const list = keyEvents(page(finished, 'fa'));
+    expect(list).toMatch(/<a [^>]*><bdi>Serhou Guirassy<\/bdi><\/a>/);
+    // The parentheses stay outside the isolated name, so they take the
+    // Persian line's direction and are mirrored with it.
+    expect(list).toMatch(/\(پاس گل: <a [^>]*><bdi>Carney Chukwuemeka<\/bdi><\/a>\)/);
+  });
+
+  it('isolates the name in English too, and in a substitution', () => {
+    expect(keyEvents(page(finished))).toMatch(
+      /\(assist <a [^>]*><bdi>[^<]*Chukwuemeka<\/bdi><\/a>\)/,
+    );
+    expect(keyEvents(page(cup(), 'fa'))).toMatch(/<a [^>]*><bdi>L\. Colwill<\/bdi><\/a> وارد شد/);
+  });
+});

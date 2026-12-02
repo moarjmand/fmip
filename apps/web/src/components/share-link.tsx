@@ -42,11 +42,11 @@ export function ShareLink({
 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      {/* A 44px target on a phone (T-1553), the line's own height from 768px. */}
+      {/* A 44px target on a phone (T-1553), 24px from 768px (WCAG 2.5.8, T-2007). */}
       <button
         type="button"
         onClick={onShare}
-        className="inline-flex min-h-touch items-center underline md:min-h-0"
+        className="inline-flex min-h-touch items-center underline md:min-h-6"
         data-testid="share"
       >
         {label}

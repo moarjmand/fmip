@@ -6,6 +6,7 @@ import type {
   TableRow,
 } from '@fmip/contracts';
 import { leagueZonesFor } from '@fmip/contracts';
+import { t } from '@/i18n/messages';
 import LIST from '@fmip/contracts/zones/league-zones.json';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -735,5 +736,26 @@ describe("the Champions League's league phase, from the committed list (T-1761, 
     expect(html).toContain('href="https://documents.uefa.com/');
     // A cup has no Europa or Conference League places for cup winners to reassign.
     expect(html).not.toContain('Cup winners');
+  });
+});
+
+describe('the Persian form letters and the heads they stand for (T-2007, des-2026-10-31-05)', () => {
+  it('each form letter is the first letter of its column head, in the table and on the match page', () => {
+    for (const [result, col] of [
+      ['won', 'won'],
+      ['drawn', 'drawn'],
+      ['lost', 'lost'],
+    ] as const) {
+      const head = t('fa', `competitionPage.col.${col}`);
+      expect(head.length).toBeGreaterThan(1);
+      expect(t('fa', `competitionPage.form.${result}`)).toBe(head[0]);
+      expect(t('fa', `matchCentre.form.${result}`)).toBe(head[0]);
+      expect(t('fa', `competitionPage.col.${col}Title`)).toBe(head);
+    }
+    // Three different letters: no head shares its first letter with another.
+    const letters = ['won', 'drawn', 'lost'].map((r) =>
+      t('fa', `competitionPage.form.${r as 'won' | 'drawn' | 'lost'}`),
+    );
+    expect(new Set(letters).size).toBe(3);
   });
 });

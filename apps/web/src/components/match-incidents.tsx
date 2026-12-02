@@ -33,8 +33,11 @@ export function IncidentText({
   const m = words.m;
   const f = centre.fixture;
   const player = (p: { id: string; name: string }) => (
+    // Isolated (T-2007, des-2026-10-31-04): a Latin name inside a Persian
+    // line keeps its own order, and the parentheses around "(assist ...)"
+    // take the line's direction, not the name's.
     <Link href={`/${locale}/player/${p.id}`} className="underline">
-      {listName(locale, p.name)}
+      <bdi>{listName(locale, p.name)}</bdi>
     </Link>
   );
   return (

@@ -14464,27 +14464,27 @@
   },
   "competitionPage.col.drawn": {
     "source": "D",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.drawnTitle": {
     "source": "Drawn",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.lost": {
     "source": "L",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.lostTitle": {
     "source": "Lost",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.goalDifference": {
     "source": "GD",
