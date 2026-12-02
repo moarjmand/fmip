@@ -284,6 +284,37 @@ describe('the match band a browser measures (T-1947)', () => {
         );
       });
 
+  // T-2009 (des-2026-10-31-01's remainder): the scorers under each side's
+  // name are text, not targets -- no link, button or focusable element in
+  // either list -- so WCAG 2.5.8's 24px minimum has nothing there to apply
+  // to. Measured at 1440 and 375 px on local data: 0 links, units 20 and
+  // 16 px tall. A scorer made a link must also be made 24px tall.
+  it('the scorers under the names hold no target, in every kept band', () => {
+    for (const build of Object.values(CASES))
+      for (const locale of ['en', 'fa'] as const) {
+        const html = band(build(locale), locale);
+        for (const side of ['home', 'away'] as const) {
+          const from = html.lastIndexOf('<span', html.indexOf(`data-testid="scorers-${side}"`));
+          expect(from).toBeGreaterThan(-1);
+          // The list's own span, to its matching close.
+          const tags = /<span\b|<\/span>/g;
+          tags.lastIndex = from;
+          let depth = 0;
+          let end = from;
+          for (let m = tags.exec(html); m !== null; m = tags.exec(html)) {
+            depth += m[0] === '</span>' ? -1 : 1;
+            if (depth === 0) {
+              end = tags.lastIndex;
+              break;
+            }
+          }
+          const list = html.slice(from, end);
+          expect(list).toContain('′');
+          expect(list).not.toMatch(/<a |<button|tabindex=/);
+        }
+      }
+  });
+
   it('the reported case carries the long line under the score, in Persian digits', () => {
     const html = band(CASES.reported!('fa'), 'fa');
     expect(html).toContain('M. Guilavogui');

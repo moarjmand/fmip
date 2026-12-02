@@ -458,6 +458,70 @@ export function resultsBefore(
   return nextMatchDay(page, timeZone)?.day ?? null;
 }
 
+// ---------------------------------------------------------------------------
+// What comes next when nothing is near (T-2009, readiness 846499ba)
+// ---------------------------------------------------------------------------
+
+/** How far ahead the Overview's round counts as "soon": two weeks. */
+export const OUTLOOK_HORIZON_DAYS = 14;
+
+/**
+ * What the Overview says of the season's next match when none is near
+ * (T-2009). `soon`: a match is live or one is to come within
+ * `OUTLOOK_HORIZON_DAYS`, and the round card already shows it, so nothing is
+ * added. `next`: the first match still to come is further away, at `at`.
+ * `finished`: nothing is left to come, the season has a result, no match of
+ * it is pending, and its dates are over (or it is not the current season).
+ * `none`: nothing is to come, but the season is not over by its dates (a cup
+ * between rounds before a draw) or a match of it is pending (postponed or
+ * suspended with no new date, or awaiting an update): no match is scheduled,
+ * and the season is never called over while a match is pending (rule 3);
+ * `postponed`, `suspended` and `awaiting` count the pending matches by
+ * kind, each said beside it as the reason. Null for a
+ * season with no match stored, whose card already says so. Only stored
+ * kick-offs are read; a date is never made up.
+ */
+export type SeasonOutlook =
+  | { state: 'soon' }
+  | { state: 'next'; at: string }
+  | { state: 'none'; postponed: number; suspended: number; awaiting: number }
+  | { state: 'finished' };
+
+export function seasonOutlook(
+  page: Pick<CompetitionPage, 'season' | 'results' | 'fixtures'>,
+  now: number,
+): SeasonOutlook | null {
+  if (page.results.length === 0 && page.fixtures.length === 0) return null;
+  if (page.fixtures.some((f) => f.status === 'live')) return { state: 'soon' };
+  const first = page.fixtures.filter(toCome).sort(byKickoff)[0];
+  if (first !== undefined) {
+    const horizon = now + OUTLOOK_HORIZON_DAYS * 24 * 60 * 60 * 1000;
+    return Date.parse(first.kickoff_at) <= horizon
+      ? { state: 'soon' }
+      : { state: 'next', at: first.kickoff_at };
+  }
+  const played = page.results.some((f) => f.status === 'finished');
+  // Not settled yet: postponed or suspended, or still scheduled past its
+  // kick-off with no word (awaiting an update). Cancelled, abandoned and
+  // awarded matches are settled.
+  const pending = page.fixtures.filter(
+    (f) => f.status === 'postponed' || f.status === 'suspended' || f.status === 'scheduled',
+  );
+  const count = (status: SeasonFixture['status']) =>
+    pending.filter((f) => f.status === status).length;
+  // The season's last day is over in every zone once its UTC day has ended.
+  const over = Date.parse(`${page.season.end_date.slice(0, 10)}T23:59:59.999Z`) < now;
+  return played && pending.length === 0 && (over || !page.season.is_current)
+    ? { state: 'finished' }
+    : {
+        state: 'none',
+        postponed: count('postponed'),
+        suspended: count('suspended'),
+        // Still scheduled, past its kick-off with no word from the feed.
+        awaiting: count('scheduled'),
+      };
+}
+
 /** `?round=`: a round's number in this season; anything else (or nothing) is the page's own. */
 export function readRoundParam(params: SearchParams, count: number): number | null {
   const raw = (Array.isArray(params.round) ? params.round[0] : params.round) ?? '';

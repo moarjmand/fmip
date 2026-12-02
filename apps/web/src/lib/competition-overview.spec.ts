@@ -29,6 +29,7 @@ import {
   roundDays,
   roundHref,
   seasonDigits,
+  seasonOutlook,
   seasonRounds,
   sharePercent,
   stageHref,
@@ -798,5 +799,134 @@ describe('the Matches tab, one round at a time (T-1762, D-378)', () => {
     expect(tableMissing(cup({ group_tables: covered([]) }))).toBe(false);
     // A domestic cup has no bracket: no table, and nothing missing.
     expect(tableMissing(cup({ bracket: null }))).toBe(false);
+  });
+});
+
+describe('seasonOutlook (T-2009, readiness 846499ba)', () => {
+  const NOW = Date.parse('2026-12-02T12:00:00Z');
+  const season = (over: { end_date?: string; is_current?: boolean } = {}) => ({
+    id: SEASON,
+    label: '2026/27',
+    start_date: '2026-07-01',
+    end_date: '2027-05-31',
+    is_current: true,
+    stages: [],
+    ...over,
+  });
+  const played = fx({
+    status: 'finished',
+    kickoff_at: '2026-11-28T15:00:00Z',
+    score: { home: 1, away: 0 },
+  });
+
+  it('adds nothing while a match is live or one is to come within 14 days', () => {
+    const live = fx({ status: 'live', kickoff_at: '2026-12-02T11:00:00Z' });
+    expect(seasonOutlook({ season: season(), results: [played], fixtures: [live] }, NOW)).toEqual({
+      state: 'soon',
+    });
+    const near = fx({ kickoff_at: '2026-12-16T11:59:00Z' });
+    expect(seasonOutlook({ season: season(), results: [], fixtures: [near] }, NOW)).toEqual({
+      state: 'soon',
+    });
+  });
+
+  it('names the stored kick-off of the next match when it is further than 14 days away', () => {
+    const later = fx({ kickoff_at: '2027-01-16T15:00:00Z' });
+    const evenLater = fx({ kickoff_at: '2027-02-06T15:00:00Z' });
+    expect(
+      seasonOutlook({ season: season(), results: [played], fixtures: [evenLater, later] }, NOW),
+    ).toEqual({ state: 'next', at: '2027-01-16T15:00:00Z' });
+  });
+
+  it('never takes a postponed match or one awaiting an update as the next one', () => {
+    const postponed = fx({ status: 'postponed', kickoff_at: '2026-12-05T15:00:00Z' });
+    const awaiting = fx({ kickoff_at: '2026-12-01T15:00:00Z', freshness: 'awaiting_update' });
+    const later = fx({ kickoff_at: '2027-03-24T15:00:00Z' });
+    expect(
+      seasonOutlook(
+        { season: season(), results: [played], fixtures: [postponed, awaiting, later] },
+        NOW,
+      ),
+    ).toEqual({ state: 'next', at: '2027-03-24T15:00:00Z' });
+  });
+
+  it('says no match is scheduled while the season is still running by its dates', () => {
+    const postponed = fx({ status: 'postponed', kickoff_at: '2026-01-13T15:00:00Z' });
+    expect(
+      seasonOutlook({ season: season(), results: [played], fixtures: [postponed] }, NOW),
+    ).toEqual({ state: 'none', postponed: 1, suspended: 0, awaiting: 0 });
+    // A season with no result yet is never called finished.
+    expect(
+      seasonOutlook(
+        {
+          season: season({ end_date: '2026-06-30' }),
+          results: [],
+          fixtures: [fx({ status: 'cancelled' })],
+        },
+        NOW,
+      ),
+    ).toEqual({ state: 'none', postponed: 0, suspended: 0, awaiting: 0 });
+  });
+
+  it('never calls a season over while a match of it is pending: the Hazfi case', () => {
+    // Hazfi Cup 2025/26 as stored: current, its dates over, the Round of 16
+    // played but one match postponed in January with no new date.
+    const hazfi = { ...season({ end_date: '2026-06-30' }), label: '2025/26' };
+    const postponed = fx({ status: 'postponed', kickoff_at: '2026-01-13T15:00:00Z' });
+    expect(seasonOutlook({ season: hazfi, results: [played], fixtures: [postponed] }, NOW)).toEqual(
+      { state: 'none', postponed: 1, suspended: 0, awaiting: 0 },
+    );
+    // A past season too, and a suspended match or one awaiting an update
+    // blocks it the same way, counted as postponed only when it is one.
+    expect(
+      seasonOutlook(
+        {
+          season: season({ is_current: false }),
+          results: [played],
+          fixtures: [postponed, fx({ status: 'postponed' })],
+        },
+        NOW,
+      ),
+    ).toEqual({ state: 'none', postponed: 2, suspended: 0, awaiting: 0 });
+    const suspended = fx({ status: 'suspended', kickoff_at: '2026-05-01T15:00:00Z' });
+    const awaiting = fx({ kickoff_at: '2026-05-20T15:00:00Z', freshness: 'awaiting_update' });
+    // Each counted by its own kind, the reason said beside "No match scheduled".
+    expect(seasonOutlook({ season: hazfi, results: [played], fixtures: [suspended] }, NOW)).toEqual(
+      { state: 'none', postponed: 0, suspended: 1, awaiting: 0 },
+    );
+    expect(
+      seasonOutlook({ season: hazfi, results: [played], fixtures: [awaiting, postponed] }, NOW),
+    ).toEqual({ state: 'none', postponed: 1, suspended: 0, awaiting: 1 });
+    // Cancelled, abandoned and awarded matches are settled: the season is over.
+    for (const status of ['cancelled', 'abandoned', 'awarded'] as const)
+      expect(
+        seasonOutlook({ season: hazfi, results: [played], fixtures: [fx({ status })] }, NOW),
+      ).toEqual({ state: 'finished' });
+  });
+
+  it('says the season is finished once nothing is left and its dates are over, or it is a past one', () => {
+    expect(
+      seasonOutlook(
+        { season: season({ end_date: '2026-11-30' }), results: [played], fixtures: [] },
+        NOW,
+      ),
+    ).toEqual({ state: 'finished' });
+    // The last day itself still counts as the season.
+    expect(
+      seasonOutlook(
+        { season: season({ end_date: '2026-12-02' }), results: [played], fixtures: [] },
+        NOW,
+      ),
+    ).toEqual({ state: 'none', postponed: 0, suspended: 0, awaiting: 0 });
+    expect(
+      seasonOutlook(
+        { season: season({ is_current: false }), results: [played], fixtures: [] },
+        NOW,
+      ),
+    ).toEqual({ state: 'finished' });
+  });
+
+  it('says nothing for a season with no match stored', () => {
+    expect(seasonOutlook({ season: season(), results: [], fixtures: [] }, NOW)).toBeNull();
   });
 });

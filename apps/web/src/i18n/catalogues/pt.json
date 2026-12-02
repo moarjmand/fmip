@@ -12281,6 +12281,50 @@
     "text": "",
     "status": "untranslated"
   },
+  "competitionPage.outlook.next": {
+    "source": "Next match on {date}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.none": {
+    "source": "No match scheduled.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.finished": {
+    "source": "Season finished.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.postponed": {
+    "source": {
+      "one": "{count} postponed match without a new date.",
+      "other": "{count} postponed matches without a new date."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.suspended": {
+    "source": {
+      "one": "{count} suspended match not yet resumed.",
+      "other": "{count} suspended matches not yet resumed."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.awaiting": {
+    "source": {
+      "one": "{count} match awaiting its result.",
+      "other": "{count} matches awaiting their result."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.noneNear": {
+    "source": "No match in the next 14 days.",
+    "text": "",
+    "status": "untranslated"
+  },
   "competitionPage.day.receipt": {
     "source": "The model’s percentages, home · draw · away: its latest forecast before kick-off ({versions}); every version and when it was computed are on the match page. {zone}.",
     "text": "",

@@ -34,8 +34,10 @@ const {
   ComingUp,
   CompetitionChips,
   RecentResults,
+  RECORD_TILES,
   RecordPanel,
   SquadCard,
+  TILE_LABEL,
   TopScorerCard,
 } = await import('./club-overview');
 const { CardFollow, EntityFollow } = await import('./competition-page');
@@ -652,6 +654,23 @@ describe('the home and away record', () => {
     expect(html).toContain('data-testid="record-total"');
     expect(html).toMatch(/data-testid="record-tiles".*?>5-2-1</);
     expect(html).toContain('Better away (7 pts from 4) than at home (4 pts from 4).');
+  });
+
+  it('sizes the phone tiles to their words, so the Persian record keeps one line (T-2009)', () => {
+    const html = show(
+      page({ splits: [splits({ total: { ...recordOf(3), won: 1, drawn: 1, lost: 1 } })] }),
+      'fa',
+    );
+    expect(html).toContain(`class="${RECORD_TILES}" data-testid="record-tiles"`);
+    expect(html).toContain('برد · مساوی · شکست');
+    // Each column as wide as its content, spread across the card; never equal thirds.
+    expect(RECORD_TILES).toContain('grid-cols-[repeat(3,auto)]');
+    expect(RECORD_TILES).toContain('justify-between');
+    expect(RECORD_TILES).not.toContain('grid-cols-3');
+    // A column that must still wrap on a narrower phone wraps evenly.
+    expect(TILE_LABEL).toContain('text-balance');
+    expect(html.split(`class="${TILE_LABEL}"`)).toHaveLength(4);
+    expect(`${RECORD_TILES} ${TILE_LABEL}`).not.toMatch(PHYSICAL);
   });
 
   it('says what is missing instead of a row of noughts', () => {

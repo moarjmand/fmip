@@ -268,7 +268,8 @@ describe('plurals (T-301)', () => {
     // its too-thin note, a version under the sample rule).
     // T-1987: two added (an editor's match note: the minute play stopped, an
     // ordinal, and about how long).
-    expect(pluralKeys).toHaveLength(126);
+    // T-2009: three added (a season's postponed, suspended and awaiting matches).
+    expect(pluralKeys).toHaveLength(129);
     expect(pluralKeys.filter((key) => (EN[key] as PluralForms).type === 'ordinal')).toEqual([
       'team.position',
       'matchNote.minute',

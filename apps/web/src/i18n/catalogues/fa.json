@@ -14931,6 +14931,66 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "competitionPage.outlook.next": {
+    "source": "Next match on {date}.",
+    "text": "بازی بعدی: {date}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.none": {
+    "source": "No match scheduled.",
+    "text": "هیچ بازی‌ای برنامه‌ریزی نشده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.finished": {
+    "source": "Season finished.",
+    "text": "فصل به پایان رسیده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.postponed": {
+    "source": {
+      "one": "{count} postponed match without a new date.",
+      "other": "{count} postponed matches without a new date."
+    },
+    "forms": {
+      "one": "یک بازی به تعویق افتاده، بدون تاریخ تازه.",
+      "other": "{count} بازی به تعویق افتاده، بدون تاریخ تازه."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.suspended": {
+    "source": {
+      "one": "{count} suspended match not yet resumed.",
+      "other": "{count} suspended matches not yet resumed."
+    },
+    "forms": {
+      "one": "یک بازی متوقف‌شده که هنوز از سر گرفته نشده است.",
+      "other": "{count} بازی متوقف‌شده که هنوز از سر گرفته نشده‌اند."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.awaiting": {
+    "source": {
+      "one": "{count} match awaiting its result.",
+      "other": "{count} matches awaiting their result."
+    },
+    "forms": {
+      "one": "یک بازی در انتظار نتیجه.",
+      "other": "{count} بازی در انتظار نتیجه."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.noneNear": {
+    "source": "No match in the next 14 days.",
+    "text": "در ۱۴ روز آینده بازی‌ای نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
   "competitionPage.day.receipt": {
     "source": "The model’s percentages, home · draw · away: its latest forecast before kick-off ({versions}); every version and when it was computed are on the match page. {zone}.",
     "text": "درصدهای مدل آماری، میزبان · مساوی · مهمان: آخرین پیش‌بینی آن پیش از شروع بازی ({versions})؛ همه‌ی نسخه‌ها و زمان محاسبه‌شان در صفحه‌ی بازی آمده است. {zone}.",

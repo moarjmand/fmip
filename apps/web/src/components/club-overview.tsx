@@ -347,6 +347,16 @@ export function RecentResults({
 // ---------------------------------------------------------------------------
 
 /**
+ * The record tiles on a phone (T-2009): each column as wide as its figure
+ * and words, spread across the card, so "برد · مساوی · شکست" keeps one line
+ * at 375px where equal thirds left "شکست" alone on a second one. Logical
+ * only: the columns follow the page's direction.
+ */
+export const RECORD_TILES = 'grid grid-cols-[repeat(3,auto)] justify-between gap-x-3 md:hidden';
+/** A tile's words: when a column must still wrap (a narrower phone), its lines are even. */
+export const TILE_LABEL = 'text-xs text-balance text-caption';
+
+/**
  * "Premier League so far" (T-1499): the home and away record of one
  * competition, a row per split and a column per figure on a desktop (the
  * Club board's table, scrolling in its own box when narrow), tiles and the
@@ -390,14 +400,14 @@ export function RecordPanel({
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-3 md:hidden" data-testid="record-tiles">
+          <div className={RECORD_TILES} data-testid="record-tiles">
             <span className="flex flex-col">
               <b className="font-sans text-display-1 leading-none font-black font-stretch-condensed tabular-nums">
                 <ScorePair locale={locale}>
                   {n(splits.total.won)}-{n(splits.total.drawn)}-{n(splits.total.lost)}
                 </ScorePair>
               </b>
-              <span className="text-xs text-caption">
+              <span className={TILE_LABEL}>
                 <Translated locale={locale} message="teamPage.tile.record" />
               </span>
             </span>
@@ -407,7 +417,7 @@ export function RecordPanel({
                   {n(splits.total.goals_for)}:{n(splits.total.goals_against)}
                 </ScorePair>
               </b>
-              <span className="text-xs text-caption">
+              <span className={TILE_LABEL}>
                 <Translated locale={locale} message="teamPage.tile.goals" />
               </span>
             </span>
@@ -415,7 +425,7 @@ export function RecordPanel({
               <b className="font-sans text-display-1 leading-none font-black font-stretch-condensed tabular-nums">
                 {n(splits.total.clean_sheets)}
               </b>
-              <span className="text-xs text-caption">
+              <span className={TILE_LABEL}>
                 <Translated locale={locale} message="teamPage.row.cleanSheets" />
               </span>
             </span>
