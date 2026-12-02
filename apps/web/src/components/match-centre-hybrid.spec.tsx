@@ -1188,7 +1188,8 @@ describe('the match centre says what happened in words (T-1478)', () => {
       timeline: { coverage: 'available', last_updated_at: null, data: [sub] },
     });
     expect(html).not.toContain('↔');
-    expect(html).toMatch(/Arrascaeta<\/a> on · <a[^>]*>[^<]*Carrascal<\/a> off/);
+    // Each name isolated inside its link (T-2007).
+    expect(html).toMatch(/Arrascaeta<\/bdi><\/a> on · <a[^>]*><bdi>[^<]*Carrascal<\/bdi><\/a> off/);
     const fa = full(
       { ...centre({}), timeline: { coverage: 'available', last_updated_at: null, data: [sub] } },
       'fa',

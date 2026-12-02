@@ -630,10 +630,11 @@ function Hero({
     >
       <p className="flex flex-wrap items-center gap-x-2 text-sm text-caption max-md:min-h-7">
         {/* A 44px target on a phone whose lower 16px lie over the band's top,
-            which holds no control there: the line itself reads as 28px. */}
+            which holds no control there: the line itself reads as 28px. From
+            768px a 24px target (WCAG 2.5.8, T-2007). */}
         <Link
           href={`/${locale}/competition/${f.competition.id}?season=${f.season.id}`}
-          className="inline-flex min-h-touch items-center gap-2 font-semibold text-muted underline max-md:-mb-4 max-md:items-start max-md:pt-1 md:min-h-0"
+          className="inline-flex min-h-touch items-center gap-2 font-semibold text-muted underline max-md:-mb-4 max-md:items-start max-md:pt-1 md:min-h-6"
           data-testid="competition-link"
         >
           <EntityImage

@@ -724,8 +724,9 @@
   },
   "home.upset.gaveDraw": {
     "source": "The model gave the draw {pct}.",
-    "text": "مدل به تساوی {pct} شانس داده بود.",
-    "status": "translated"
+    "text": "مدل به مساوی {pct} شانس داده بود.",
+    "status": "translated",
+    "note": "T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "home.upset.among": {
     "source": {
@@ -6160,15 +6161,15 @@
   },
   "achievements.kind.streak5": {
     "source": "5 correct outcomes in a row",
-    "text": "۵ پیش‌بینی درست پیاپی از برنده یا تساوی",
+    "text": "۵ پیش‌بینی درست پیاپی از برنده یا مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "achievements.kind.streak10": {
     "source": "10 correct outcomes in a row",
-    "text": "۱۰ پیش‌بینی درست پیاپی از برنده یا تساوی",
+    "text": "۱۰ پیش‌بینی درست پیاپی از برنده یا مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "achievements.kind.fullMatchday": {
     "source": "A whole matchday predicted",
@@ -11524,15 +11525,15 @@
   },
   "modelAccuracy.explain.correct": {
     "source": "Correct: how often the outcome the model thought most likely (a home win, a draw or an away win) happened. Picking at random gets about {guess} right.",
-    "text": "درست: چند بار نتیجه‌ای که مدل محتمل‌ترین می‌دانست (برد میزبان، تساوی یا برد میهمان) رخ داد. انتخاب تصادفی حدود {guess} درست درمی‌آید.",
+    "text": "درست: چند بار نتیجه‌ای که مدل محتمل‌ترین می‌دانست (برد میزبان، مساوی یا برد میهمان) رخ داد. انتخاب تصادفی حدود {guess} درست درمی‌آید.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "modelAccuracy.explain.rps": {
     "source": "RPS (ranked probability score): how far the forecast’s probabilities were from the result, with part credit when the result was next to the outcome the model favoured, since a draw is closer to a home win than an away win is. 0 is perfect. “RPS if guessing” is what a forecast of one third each would have scored on the same matches.",
-    "text": "RPS (امتیاز احتمال رتبه‌ای): فاصله‌ی احتمال‌های پیش‌بینی از نتیجه، با امتیاز نسبی وقتی نتیجه کنار نتیجه‌ی مورد انتظار مدل بود؛ چون تساوی به برد میزبان نزدیک‌تر است تا برد میهمان. صفر یعنی بی‌نقص. «RPS با حدس تصادفی» امتیازی است که پیش‌بینی یک‌سوم برای هر نتیجه روی همین بازی‌ها می‌گرفت.",
+    "text": "RPS (امتیاز احتمال رتبه‌ای): فاصله‌ی احتمال‌های پیش‌بینی از نتیجه، با امتیاز نسبی وقتی نتیجه کنار نتیجه‌ی مورد انتظار مدل بود؛ چون مساوی به برد میزبان نزدیک‌تر است تا برد میهمان. صفر یعنی بی‌نقص. «RPS با حدس تصادفی» امتیازی است که پیش‌بینی یک‌سوم برای هر نتیجه روی همین بازی‌ها می‌گرفت.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "modelAccuracy.explain.brier": {
     "source": "Brier score: the squared distance between the probabilities and what happened. Lower is better; a forecast of one third each scores {guess}.",
@@ -12112,9 +12113,9 @@
   },
   "forecast.aDraw": {
     "source": "a draw",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "forecast.kind.early": {
     "source": "Early pre-match",
@@ -14464,27 +14465,27 @@
   },
   "competitionPage.col.drawn": {
     "source": "D",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.drawnTitle": {
     "source": "Drawn",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.lost": {
     "source": "L",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.lostTitle": {
     "source": "Lost",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.goalDifference": {
     "source": "GD",
@@ -15148,9 +15149,9 @@
   },
   "competitionPage.numbers.goalless": {
     "source": "goalless draws",
-    "text": "تساوی بدون گل",
+    "text": "مساوی بدون گل",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "competitionPage.numbers.none": {
     "source": "No result with a score is stored for this season yet, so there are no figures.",
@@ -15430,9 +15431,9 @@
   },
   "teamPage.splitsFootnote": {
     "source": "From the finished matches we hold. A match decided on penalties counts as a draw; goals include extra time, never the shoot-out.",
-    "text": "بر پایه‌ی بازی‌های پایان‌یافته‌ای که در اختیار داریم. بازی‌ای که در ضربات پنالتی تعیین تکلیف شده، تساوی حساب می‌شود؛ گل‌ها وقت اضافه را در بر می‌گیرند، اما هرگز ضربات پنالتی را نه.",
+    "text": "بر پایه‌ی بازی‌های پایان‌یافته‌ای که در اختیار داریم. بازی‌ای که در ضربات پنالتی تعیین تکلیف شده، مساوی حساب می‌شود؛ گل‌ها وقت اضافه را در بر می‌گیرند، اما هرگز ضربات پنالتی را نه.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.splitsEmpty": {
     "source": "No finished match on record yet.",
@@ -15478,15 +15479,15 @@
   },
   "teamPage.row.drawn": {
     "source": "Drawn",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.row.lost": {
     "source": "Lost",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.row.goalsFor": {
     "source": "Goals for",
@@ -15584,11 +15585,11 @@
       "other": "{count} matches went to penalties, counted as draws."
     },
     "forms": {
-      "one": "{count} بازی به ضربات پنالتی کشید و تساوی حساب شده است.",
-      "other": "{count} بازی به ضربات پنالتی کشید و تساوی حساب شده است."
+      "one": "{count} بازی به ضربات پنالتی کشید و مساوی حساب شده است.",
+      "other": "{count} بازی به ضربات پنالتی کشید و مساوی حساب شده است."
     },
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.unscoredNote": {
     "source": {
@@ -15694,9 +15695,9 @@
   },
   "teamPage.penaltiesLost": {
     "source": "lost {score} on penalties",
-    "text": "باخت {score} در ضربات پنالتی",
+    "text": "شکست {score} در ضربات پنالتی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.follow.following": {
     "source": "You follow this team",
@@ -15712,9 +15713,9 @@
   },
   "teamPage.tile.record": {
     "source": "Won · drawn · lost",
-    "text": "برد · مساوی · باخت",
+    "text": "برد · مساوی · شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.tile.goals": {
     "source": "Goals for · against",
@@ -15796,9 +15797,9 @@
   },
   "teamPage.seasonStats.losses": {
     "source": "Lost",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.seasonStats.goalsFor": {
     "source": "Goals for",
@@ -15916,9 +15917,9 @@
   },
   "teamPage.seasonStats.biggestDefeat": {
     "source": "Heaviest defeat",
-    "text": "سنگین‌ترین باخت",
+    "text": "سنگین‌ترین شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.seasonStats.atHome": {
     "source": "Home",
@@ -15958,9 +15959,9 @@
   },
   "teamPage.seasonStats.runLosses": {
     "source": "Defeats",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.seasonStats.formations": {
     "source": "Formations used",
@@ -19860,9 +19861,9 @@
   },
   "coachPage.recordNotSupplied": {
     "source": "Played, won, drawn and lost under him are not shown: no list of a coach’s matches with their results is kept yet.",
-    "text": "بازی، برد، مساوی و باخت با او نشان داده نمی‌شود: هنوز فهرستی از بازی‌های یک مربی با نتیجه‌هایشان نگه داشته نمی‌شود.",
+    "text": "بازی، برد، مساوی و شکست با او نشان داده نمی‌شود: هنوز فهرستی از بازی‌های یک مربی با نتیجه‌هایشان نگه داشته نمی‌شود.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175), from the package 9 boards (D-405, D-406)."
+    "note": "Written by the agent at the maintainer's request (D-175), from the package 9 boards (D-405, D-406). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "search.none": {
     "source": "No {kinds} match.",
