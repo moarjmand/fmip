@@ -48,6 +48,7 @@ edit the file mid-audit.
 | R5 impossible_score | A negative score or above 20 a side. |
 | R6 level_shootout_score | A level shoot-out score (usually 0-0): zeros the feed sent for a period not played; the match page shows "Pens 0-0". |
 | R7 ninety_exceeds_final | The 90-minute score above the score after play: the scores are mixed up (often with a first leg's). |
+| R8 postponed_long_ago | A postponed match of a current season whose kick-off was more than 14 days ago (aud-2026-12-02-04, T-2008): a rescheduled match the feed never moved, a cancelled one nobody closed, or a postponed shell beside its own replay (same clubs, same round, `finished`). The sample is `competition season date fixture-uuid`. |
 | S1 to S3 | A match live for 4 hours, scheduled 6 hours after kick-off, or finished before kick-off. |
 | S4 job_failing_or_stopped | A scheduled job whose latest run failed or that has not run for 26 hours. |
 | T1 uneven_league_season | An ended league season whose clubs played different numbers of regular-season matches. |

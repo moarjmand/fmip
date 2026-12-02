@@ -27,6 +27,13 @@
  * `grant-role.mjs`, so without it the write still happens and the output says
  * no audit row could be written.
  *
+ * Every write takes `--dry-run` (T-2008, aud-2026-12-02-02): the adoptions,
+ * `--ignore` and the person verbs say what they would do in their own words;
+ * every other write runs its own code inside one transaction `rolledBack`
+ * always rolls back. An option a verb does not read is refused, never
+ * dropped (`VERB_OPTIONS`): `--add-stage --dry-run` once parsed, lost the
+ * flag and wrote.
+ *
  * The duplicate-person verbs (T-1864, D-446) live in `person-merge.mjs`: there
  * `--by` is required and must name an active administrator, since a merge is
  * a judgement somebody owns.
@@ -68,6 +75,9 @@ const VERBS = [
   'add-competition',
   'add-season',
   'add-stage',
+  // T-2008 (D-480): matches linked to a stage by hand, and handing them back.
+  'link-stage',
+  'release-stage',
   'map',
   'set-division',
   'set-training',
@@ -128,6 +138,59 @@ const VALUED = [
   'merge',
   'a',
   'b',
+  'stage',
+];
+
+/**
+ * The options each verb reads (T-2008, aud-2026-12-02-02). An option a verb
+ * does not read is refused rather than ignored: `--add-stage --dry-run` used
+ * to parse, be dropped, and write. Every write verb takes `--dry-run`; the two
+ * read-only verbs do not, since there is nothing for it to hold back.
+ */
+const WRITE = ['by', 'dry-run'];
+export const VERB_OPTIONS = {
+  list: ['type', 'limit', 'provider'],
+  'adopt-teams': ['provider', ...WRITE],
+  'adopt-national': ['provider', 'file', ...WRITE],
+  'adopt-people': ['provider', ...WRITE],
+  'adopt-venues': ['provider', ...WRITE],
+  'add-country': ['code', 'name', 'iso2', ...WRITE],
+  'add-competition': ['provider', 'external-id', 'name', 'kind', 'scope', 'country', ...WRITE],
+  'add-season': ['provider', 'competition', 'label', 'start', 'end', 'current', ...WRITE],
+  'add-stage': ['provider', 'competition', 'name', 'kind', 'order', 'legs', 'label', ...WRITE],
+  'link-stage': ['stage', 'fixture', 'reason', ...WRITE],
+  'release-stage': ['fixture', 'reason', ...WRITE],
+  map: ['provider', 'type', 'external-id', 'to', ...WRITE],
+  'set-division': ['provider', 'competition', 'division', ...WRITE],
+  'set-training': ['provider', 'competition', 'training', 'reason', ...WRITE],
+  'set-order': ['provider', 'competition', 'order', 'locale', ...WRITE],
+  'set-colour': ['provider', 'team', 'colour', 'reason', ...WRITE],
+  'add-venue': ['name', 'city', 'country', 'reason', ...WRITE],
+  'set-venue': ['fixture', 'venue', 'neutral', 'not-neutral', 'reason', ...WRITE],
+  'release-venue': ['fixture', 'venue', 'neutral', 'not-neutral', 'reason', ...WRITE],
+  'alias-training': ['file', ...WRITE],
+  ignore: ['provider', 'type', 'file', 'waiting-international', 'reason', ...WRITE],
+  // Read only to refuse it in its own words ("--unignore takes --file").
+  unignore: ['provider', 'type', 'file', 'waiting-international', 'reason', ...WRITE],
+  'person-candidates': ['limit'],
+  'merge-people': ['from', 'into', 'file', 'reason', ...WRITE],
+  unmerge: ['merge', 'reason', ...WRITE],
+  'not-duplicate': ['a', 'b', 'reason', ...WRITE],
+};
+
+/**
+ * The verbs whose own code reads `--dry-run` and says what it would do in its
+ * own words. Every other write runs under `rolledBack` instead: the same code,
+ * in one transaction that is always rolled back (T-2008).
+ */
+export const OWN_DRY_RUN = [
+  'adopt-teams',
+  'adopt-national',
+  'adopt-people',
+  'adopt-venues',
+  'ignore',
+  'unignore',
+  ...PERSON_VERBS,
 ];
 
 const USAGE = `Usage (one verb per call):
@@ -145,6 +208,13 @@ const USAGE = `Usage (one verb per call):
   --add-stage --competition <external id> --name "<the provider’s stage name>"
               --kind <${STAGE_KINDS.join('|')}> --order <N> [--legs 1|2]
               [--label <season, default the current one>] [--by <address>]
+              (attaches the matches whose round is the name or starts "<name> - ")
+  --link-stage --stage <stage uuid> --fixture <fixture uuid>[,<fixture uuid>...]
+               --by <address of an administrator> --reason "<source and why>"
+               (for matches whose round no stage name reaches; the feed never moves
+               the stage until --release-stage)
+  --release-stage --fixture <fixture uuid>[,...] --by <address> --reason "<why>"
+               (hands the stage back to the feed: the next poll derives it again)
   --map --type <kind> --external-id <id> --to <internal uuid> [--by <address>]
   --set-division --competition <external id> --division <E0|SP1|...> [--by <address>]
   --set-training --competition <external id> --training on|off --reason "<why>"
@@ -175,7 +245,8 @@ const USAGE = `Usage (one verb per call):
 
 ${PERSON_USAGE}
 
-  --provider defaults to api_football.`;
+  --provider defaults to api_football. Every write takes --dry-run: it prints what it
+  would do and keeps nothing. An option the verb does not read is refused.`;
 
 /**
  * The command in these arguments, or the reason there is none. Pure, so every
@@ -204,7 +275,28 @@ export function parseArgs(argv) {
   if (chosen.length === 0) return { error: 'Name one verb.' };
   if (chosen.length > 1) return { error: `One verb at a time; got ${chosen.join(' and ')}.` };
   const verb = chosen[0];
+  for (const name of flags.keys()) {
+    if (name !== verb && !VERB_OPTIONS[verb].includes(name)) {
+      return {
+        error:
+          name === 'dry-run'
+            ? `--${verb} writes nothing, so --dry-run has nothing to hold back.`
+            : `--${verb} does not take --${name}.`,
+      };
+    }
+  }
+  const parsed = parseVerb(verb, flags);
+  // A write without its own dry run is run, under --dry-run, in a transaction
+  // that is rolled back (`rolledBack`); the key is there only when asked, so
+  // a plain parse reads as it always has.
+  if (parsed.error === undefined && flags.get('dry-run') === true && !OWN_DRY_RUN.includes(verb)) {
+    return { ...parsed, dryRun: true };
+  }
+  return parsed;
+}
 
+/** The command for one verb whose options `parseArgs` has already checked. */
+function parseVerb(verb, flags) {
   const provider = flags.get('provider') ?? 'api_football';
   if (!PROVIDERS.includes(provider)) {
     return { error: `--provider must be one of ${PROVIDERS.join(', ')}.` };
@@ -280,6 +372,38 @@ export function parseArgs(argv) {
       label: label === '' ? null : label,
       by,
     };
+  }
+  if (verb === 'link-stage' || verb === 'release-stage') {
+    // T-2008 (D-480): matches put in a stage by hand, named by UUID only
+    // (rule 1), as an administrator's decision the feed never overwrites.
+    const fixtures = [
+      ...new Set(
+        text('fixture')
+          .split(',')
+          .map((id) => id.trim().toLowerCase())
+          .filter((id) => id !== ''),
+      ),
+    ];
+    const reason = text('reason');
+    if (fixtures.length === 0 || !fixtures.every((id) => UUID.test(id))) {
+      return {
+        error: '--fixture is the match’s internal id (a UUID), or several joined by commas.',
+      };
+    }
+    if (by === undefined || by.trim() === '') {
+      return { error: '--by is required: the administrator who decides is audited.' };
+    }
+    if (reason === '') {
+      return { error: '--reason is required: name the source; it is kept in the audit log.' };
+    }
+    if (verb === 'release-stage') {
+      return { command: verb, fixtures, by: by.trim(), reason };
+    }
+    const stage = text('stage');
+    if (!UUID.test(stage)) {
+      return { error: '--stage is the stage’s internal id (a UUID), never its name.' };
+    }
+    return { command: verb, stage: stage.toLowerCase(), fixtures, by: by.trim(), reason };
   }
   if (verb === 'set-order') {
     const competition = text('competition');
@@ -1181,7 +1305,9 @@ async function addStage(client, options) {
       `UPDATE fixture SET stage_id = $1
         WHERE season_id = $2
           AND (round = $3 OR round LIKE $4 ESCAPE '\\')
-          AND stage_id IS DISTINCT FROM $1`,
+          AND stage_id IS DISTINCT FROM $1
+          -- A stage an administrator linked by hand is theirs (T-2008, D-480).
+          AND stage_source = 'provider'`,
       [stageId, season.id, options.name, `${options.name.replace(/[\\%_]/g, '\\$&')} - %`],
     );
     const audited = await audit(client, options.by, 'catalog.stage_added', 'stage', stageId, {
@@ -1207,6 +1333,196 @@ async function addStage(client, options) {
     throw error;
   }
   return 0;
+}
+
+/** An active account holding `admin`, as `--link-stage` and `--release-stage` need. */
+async function stageAdmin(client, by) {
+  const { rows } = await client.query(
+    `SELECT a.id
+       FROM user_account a
+      WHERE lower(a.email) = lower($1) AND a.status = 'active'
+        AND EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = a.id AND r.role = 'admin')`,
+    [by],
+  );
+  return rows[0]?.id ?? null;
+}
+
+/** The matches' stages as the audit rows hold them, the rows locked for the change. */
+async function stagesOf(client, fixtures) {
+  const { rows } = await client.query(
+    `SELECT f.id, f.season_id, f.round, f.stage_id, st.name AS stage_name, f.stage_source
+       FROM fixture f
+       LEFT JOIN stage st ON st.id = f.stage_id
+      WHERE f.id = ANY($1::uuid[])
+      ORDER BY f.kickoff_at, f.id
+        FOR UPDATE OF f`,
+    [fixtures],
+  );
+  return rows;
+}
+
+const stageRecord = (row) => ({
+  stage_id: row.stage_id,
+  stage_name: row.stage_name,
+  stage_source: row.stage_source,
+  round: row.round,
+});
+const sayStage = (row) => `${row.stage_name ?? 'no stage'} (${row.stage_source}'s)`;
+
+/** The refusal for a list of matches with one not held, or null. */
+function notHeld(fixtures, rows) {
+  const held = new Set(rows.map((row) => row.id));
+  const missing = fixtures.filter((id) => !held.has(id));
+  return missing.length === 0
+    ? null
+    : `No match ${missing.join(', ')} is held. Nothing was written.`;
+}
+
+/**
+ * Matches put in a stage by hand (T-2008, D-480): for a round the provider
+ * names so that no stage's name reaches it (Argentina's "Semi-finals" beside
+ * the stage "Clausura - Semi-finals"), which `--add-stage` and the
+ * ingestion's round rule cannot attach. `stage_id` and `stage_source =
+ * 'editor'`, which `IngestStore.saveFixture` and `--add-stage` never
+ * overwrite, with one `audit_log` row `fixture.stage` per match holding the
+ * stage before and after (rule 10), all in one transaction. All or nothing:
+ * a match not held, or in another season than the stage, refuses the lot.
+ */
+async function linkStage(client, options) {
+  await client.query('BEGIN');
+  try {
+    const actor = await stageAdmin(client, options.by);
+    if (actor === null) {
+      await client.query('ROLLBACK');
+      console.error(
+        `${options.by} is not an active administrator, so the link is refused ` +
+          '(it is recorded under the person who decides it). Nothing was written.',
+      );
+      return 1;
+    }
+    const { rows: stages } = await client.query(
+      `SELECT st.id, st.name, st.season_id, s.label, c.name AS competition
+         FROM stage st
+         JOIN season s ON s.id = st.season_id
+         JOIN competition c ON c.id = s.competition_id
+        WHERE st.id = $1`,
+      [options.stage],
+    );
+    const stage = stages[0];
+    if (stage === undefined) {
+      await client.query('ROLLBACK');
+      console.error(
+        `No stage ${options.stage} is held; a stage is added with --add-stage. Nothing was written.`,
+      );
+      return 1;
+    }
+    const rows = await stagesOf(client, options.fixtures);
+    const missing = notHeld(options.fixtures, rows);
+    if (missing !== null) {
+      await client.query('ROLLBACK');
+      console.error(missing);
+      return 1;
+    }
+    const elsewhere = rows.filter((row) => row.season_id !== stage.season_id);
+    if (elsewhere.length > 0) {
+      await client.query('ROLLBACK');
+      console.error(
+        `${elsewhere.map((row) => row.id).join(', ')}: not in ${stage.competition} ` +
+          `${stage.label}, the season of stage "${stage.name}". Nothing was written.`,
+      );
+      return 1;
+    }
+    let linked = 0;
+    for (const row of rows) {
+      if (row.stage_id === stage.id && row.stage_source === 'editor') {
+        console.log(`${row.id}: already linked to ${stage.name} by hand; nothing to do.`);
+        continue;
+      }
+      const before = stageRecord(row);
+      const after = {
+        stage_id: stage.id,
+        stage_name: stage.name,
+        stage_source: 'editor',
+        round: row.round,
+      };
+      await client.query(
+        `UPDATE fixture SET stage_id = $2, stage_source = 'editor' WHERE id = $1`,
+        [row.id, stage.id],
+      );
+      await client.query(
+        `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+         VALUES ($1, 'fixture.stage', 'fixture', $2, $3, $4, $5)`,
+        [actor, row.id, options.reason, JSON.stringify(before), JSON.stringify(after)],
+      );
+      linked += 1;
+      console.log(
+        `${row.id} (round "${row.round ?? ''}"): ${sayStage(before)} -> ${sayStage(after)}.`,
+      );
+    }
+    await client.query('COMMIT');
+    console.log(
+      `${linked} match(es) linked to ${stage.competition} ${stage.label} "${stage.name}".` +
+        (linked > 0 ? ' The feed no longer moves their stage; --release-stage hands it back.' : ''),
+    );
+    return 0;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
+/**
+ * Hands matches' stages back to the feed (T-2008, D-480): `stage_source =
+ * 'provider'`, audited like the link. The stage stays until the next poll
+ * derives it again from the provider's stage or round -- for a round no
+ * stage's name reaches, that is no stage.
+ */
+async function releaseStage(client, options) {
+  await client.query('BEGIN');
+  try {
+    const actor = await stageAdmin(client, options.by);
+    if (actor === null) {
+      await client.query('ROLLBACK');
+      console.error(
+        `${options.by} is not an active administrator, so the release is refused ` +
+          '(it is recorded under the person who decides it). Nothing was written.',
+      );
+      return 1;
+    }
+    const rows = await stagesOf(client, options.fixtures);
+    const missing = notHeld(options.fixtures, rows);
+    if (missing !== null) {
+      await client.query('ROLLBACK');
+      console.error(missing);
+      return 1;
+    }
+    let released = 0;
+    for (const row of rows) {
+      if (row.stage_source !== 'editor') {
+        console.log(`${row.id}: the stage is already the feed's; nothing to release.`);
+        continue;
+      }
+      const before = stageRecord(row);
+      const after = { ...before, stage_source: 'provider' };
+      await client.query(`UPDATE fixture SET stage_source = 'provider' WHERE id = $1`, [row.id]);
+      await client.query(
+        `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+         VALUES ($1, 'fixture.stage', 'fixture', $2, $3, $4, $5)`,
+        [actor, row.id, options.reason, JSON.stringify(before), JSON.stringify(after)],
+      );
+      released += 1;
+      console.log(`${row.id}: ${sayStage(before)} -> ${sayStage(after)}.`);
+    }
+    await client.query('COMMIT');
+    console.log(
+      `${released} match(es) released. The stage stays until the next poll derives it from the ` +
+        'provider’s stage or round; for a round no stage’s name reaches, that is no stage.',
+    );
+    return 0;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
 }
 
 /**
@@ -2019,6 +2335,46 @@ async function ignore(client, options) {
   return 0;
 }
 
+const DRY_RUN_SAVEPOINT = 'catalog_dry_run';
+
+/**
+ * A client whose transaction statements become a savepoint's (T-2008): a
+ * verb's own `BEGIN`, `COMMIT` and `ROLLBACK` then work as they always do,
+ * inside the one transaction `rolledBack` holds and always rolls back.
+ */
+export function dryRunClient(client) {
+  const control = {
+    BEGIN: `SAVEPOINT ${DRY_RUN_SAVEPOINT}`,
+    COMMIT: `RELEASE SAVEPOINT ${DRY_RUN_SAVEPOINT}`,
+    ROLLBACK: `ROLLBACK TO SAVEPOINT ${DRY_RUN_SAVEPOINT}`,
+  };
+  return {
+    query(text, values) {
+      const swap = typeof text === 'string' ? control[text.trim().toUpperCase()] : undefined;
+      return swap === undefined ? client.query(text, values) : client.query(swap);
+    },
+  };
+}
+
+/**
+ * `--dry-run` for a verb with none of its own (T-2008, aud-2026-12-02-02):
+ * the verb's own code, so what it prints is exactly what it would do --
+ * every refusal, every row it would write, every count -- inside one
+ * transaction that is rolled back whatever happens. Nothing is kept.
+ */
+export async function rolledBack(client, run) {
+  await client.query('BEGIN');
+  console.log('DRY RUN: what follows runs in a transaction that is then rolled back.');
+  try {
+    return await run(dryRunClient(client));
+  } finally {
+    await client.query('ROLLBACK');
+    console.log(
+      'DRY RUN: rolled back; nothing was written. Run again without --dry-run to write it.',
+    );
+  }
+}
+
 async function main() {
   const parsed = parseArgs(process.argv.slice(2));
   if (parsed.error !== undefined) {
@@ -2029,59 +2385,70 @@ async function main() {
   const client = new pg.Client({ connectionString: connectionString() });
   await client.connect();
   try {
-    switch (parsed.command) {
-      case 'list':
-        return await list(client, parsed);
-      case 'adopt-teams':
-        return await adopt(client, parsed, 'team');
-      case 'adopt-national':
-        return await adoptNational(client, parsed);
-      case 'adopt-people':
-        return await adopt(client, parsed, 'person');
-      case 'adopt-venues':
-        return await adopt(client, parsed, 'venue');
-      case 'add-country':
-        return await addCountry(client, parsed);
-      case 'add-competition':
-        return await addCompetition(client, parsed);
-      case 'add-season':
-        return await addSeason(client, parsed);
-      case 'add-stage':
-        return await addStage(client, parsed);
-      case 'set-division':
-        return await setDivision(client, parsed);
-      case 'set-training':
-        return await setTraining(client, parsed);
-      case 'set-order':
-        return await setOrder(client, parsed);
-      case 'set-colour':
-        return await setColour(client, parsed);
-      case 'add-venue':
-        return await addVenue(client, parsed);
-      case 'set-venue':
-        return await setVenue(client, parsed);
-      case 'release-venue':
-        return await releaseVenue(client, parsed);
-      case 'alias-training':
-        return await aliasTraining(client, parsed);
-      case 'ignore':
-      case 'unignore':
-        return await ignore(client, parsed);
-      case 'person-candidates':
-        return await personCandidates(client, parsed);
-      case 'merge-people':
-        return await mergePeople(client, parsed, (file) =>
-          readFileSync(file === '-' ? 0 : file, 'utf8'),
-        );
-      case 'unmerge':
-        return await unmerge(client, parsed);
-      case 'not-duplicate':
-        return await notDuplicate(client, parsed);
-      default:
-        return await map(client, parsed);
-    }
+    return parsed.dryRun === true && !OWN_DRY_RUN.includes(parsed.command)
+      ? await rolledBack(client, (dry) => dispatch(dry, parsed))
+      : await dispatch(client, parsed);
   } finally {
     await client.end();
+  }
+}
+
+/** The verb `parseArgs` chose, run on this client. */
+async function dispatch(client, parsed) {
+  switch (parsed.command) {
+    case 'list':
+      return await list(client, parsed);
+    case 'adopt-teams':
+      return await adopt(client, parsed, 'team');
+    case 'adopt-national':
+      return await adoptNational(client, parsed);
+    case 'adopt-people':
+      return await adopt(client, parsed, 'person');
+    case 'adopt-venues':
+      return await adopt(client, parsed, 'venue');
+    case 'add-country':
+      return await addCountry(client, parsed);
+    case 'add-competition':
+      return await addCompetition(client, parsed);
+    case 'add-season':
+      return await addSeason(client, parsed);
+    case 'add-stage':
+      return await addStage(client, parsed);
+    case 'link-stage':
+      return await linkStage(client, parsed);
+    case 'release-stage':
+      return await releaseStage(client, parsed);
+    case 'set-division':
+      return await setDivision(client, parsed);
+    case 'set-training':
+      return await setTraining(client, parsed);
+    case 'set-order':
+      return await setOrder(client, parsed);
+    case 'set-colour':
+      return await setColour(client, parsed);
+    case 'add-venue':
+      return await addVenue(client, parsed);
+    case 'set-venue':
+      return await setVenue(client, parsed);
+    case 'release-venue':
+      return await releaseVenue(client, parsed);
+    case 'alias-training':
+      return await aliasTraining(client, parsed);
+    case 'ignore':
+    case 'unignore':
+      return await ignore(client, parsed);
+    case 'person-candidates':
+      return await personCandidates(client, parsed);
+    case 'merge-people':
+      return await mergePeople(client, parsed, (file) =>
+        readFileSync(file === '-' ? 0 : file, 'utf8'),
+      );
+    case 'unmerge':
+      return await unmerge(client, parsed);
+    case 'not-duplicate':
+      return await notDuplicate(client, parsed);
+    default:
+      return await map(client, parsed);
   }
 }
 
