@@ -815,6 +815,41 @@ export function fetchStory(
   );
 }
 
+/** How long `storyShownTo` keeps an answer, and how many it keeps (T-2010). */
+export const STORY_SHOWN_HOLD_MS = 10 * 60 * 1000;
+export const STORY_SHOWN_MAX = 2000;
+const storyShown = new Map<string, { shown: boolean; until: number }>();
+
+/**
+ * Whether a reader of `locale` is shown the story (T-2010): its page answers
+ * rather than 404s (English sources only to English readers, D-207; Persian
+ * to Persian, D-348). For the story page's language alternates, so held in
+ * this process for `STORY_SHOWN_HOLD_MS` (the oldest dropped past
+ * `STORY_SHOWN_MAX`): a page render costs the API no second read of the same
+ * story. Only a definite answer is held -- the story read, or a 404; any
+ * other failure is `false` this once and asked again next time.
+ */
+export async function storyShownTo(id: string, locale: string, now = Date.now()): Promise<boolean> {
+  const key = `${id}:${locale}`;
+  const held = storyShown.get(key);
+  if (held !== undefined && held.until > now) return held.shown;
+  const result = await fetchStory(id, null, locale);
+  if (!result.ok && result.status !== 404) return false;
+  storyShown.delete(key);
+  storyShown.set(key, { shown: result.ok, until: now + STORY_SHOWN_HOLD_MS });
+  while (storyShown.size > STORY_SHOWN_MAX) {
+    const oldest = storyShown.keys().next().value;
+    if (oldest === undefined) break;
+    storyShown.delete(oldest);
+  }
+  return result.ok;
+}
+
+/** Forget every held `storyShownTo` answer (tests). */
+export function forgetStoryShown(): void {
+  storyShown.clear();
+}
+
 /** `GET /scores?${query}`; the session (if any) pins favourites and enables the filter. */
 export function fetchScores(
   query: string,

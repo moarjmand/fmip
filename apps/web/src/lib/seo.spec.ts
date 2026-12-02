@@ -1,12 +1,15 @@
 import type { MatchHeader } from '@fmip/contracts';
+import { notFound } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
 import {
   brandCardUrl,
   breadcrumbJsonLd,
   canonicalUrl,
+  languageAlternates,
   matchJsonLd,
   pageMetadata,
   playerJsonLd,
+  shownLocales,
   siteUrl,
   teamJsonLd,
   websiteJsonLd,
@@ -131,6 +134,64 @@ describe('pageMetadata', () => {
     const languages = pageMetadata({ locale: 'x-rtl', path: '', title: 'x' }, ORIGIN).alternates
       ?.languages as Record<string, string>;
     expect(Object.keys(languages)).toEqual(['en', 'fa', 'x-default']);
+  });
+});
+
+describe('alternates for a page shown in some locales only (T-2010)', () => {
+  it('names only the locales given, x-default only with English, none for one locale', () => {
+    expect(languageAlternates('/news/story/s', ['en', 'fa'], ORIGIN)).toEqual({
+      en: 'https://fmip.example/en/news/story/s',
+      fa: 'https://fmip.example/fa/news/story/s',
+      'x-default': 'https://fmip.example/en/news/story/s',
+    });
+    expect(languageAlternates('/news/story/s', ['en'], ORIGIN)).toBeUndefined();
+    expect(languageAlternates('/news/story/s', ['fa'], ORIGIN)).toBeUndefined();
+    expect(languageAlternates('/news/story/s', [], ORIGIN)).toBeUndefined();
+  });
+
+  it('gives a page in one locale its canonical and no alternates', () => {
+    const meta = pageMetadata(
+      { locale: 'fa', path: '/news/story/s', title: 'x', locales: ['fa'] },
+      ORIGIN,
+    );
+    expect(meta.alternates).toEqual({ canonical: 'https://fmip.example/fa/news/story/s' });
+  });
+
+  it('counts the current read and each probe; a failed probe is not shown', async () => {
+    const probed: string[] = [];
+    expect(
+      await shownLocales('en', true, async (l) => {
+        probed.push(l);
+        return true;
+      }),
+    ).toEqual(['en', 'fa']);
+    expect(probed).toEqual(['fa']);
+    expect(await shownLocales('en', Promise.resolve(true), async () => false)).toEqual(['en']);
+    expect(
+      await shownLocales('en', true, async () => {
+        throw new Error('down');
+      }),
+    ).toEqual(['en']);
+    expect(await shownLocales('fa', Promise.resolve(false), async () => true)).toEqual(['en']);
+  });
+
+  it('probes nothing for a locale that is not indexable', async () => {
+    const probed: string[] = [];
+    const probe = async (l: string) => {
+      probed.push(l);
+      return true;
+    };
+    expect(await shownLocales('de', true, probe)).toEqual([]);
+    expect(await shownLocales('x-rtl', true, probe)).toEqual([]);
+    expect(probed).toEqual([]);
+  });
+
+  it('passes on a Next.js signal a probe throws instead of swallowing it', async () => {
+    await expect(
+      shownLocales('en', true, async () => {
+        notFound();
+      }),
+    ).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_HTTP_ERROR_FALLBACK') });
   });
 });
 

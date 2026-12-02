@@ -19,6 +19,7 @@ import {
   fetchMe,
   fetchSavedArticles,
   fetchStory,
+  storyShownTo,
 } from '@/lib/api';
 import { ModelExpected } from '@/components/forecast-panel';
 import { NewsImageCredit, NewsPhoto, NewsThumb, drawableNewsImage } from '@/components/news-image';
@@ -35,7 +36,7 @@ import {
   storyHref,
   versionStatus,
 } from '@/lib/news';
-import { canonicalUrl, pageMetadata } from '@/lib/seo';
+import { canonicalUrl, pageMetadata, shownLocales } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { LinkOut, Notice } from '@/components/ui';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
@@ -56,12 +57,30 @@ export async function generateMetadata({
   const resolved: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const storyTitle = `${t(resolved, 'storyPage.title')} · Stadiomind`;
   if (!UUID.test(id)) return { title: storyTitle, robots: { index: false, follow: false } };
-  const result = await fetchStory(id, readStoryQuery(query).language, locale);
-  if (!result.ok) return pageMetadata({ locale, path: `/news/story/${id}`, title: storyTitle });
+  const read = fetchStory(id, readStoryQuery(query).language, locale);
+  // Alternates only for the locales whose reader is shown the story (T-2010):
+  // an English reader sees English sources (D-207), a Persian one Persian
+  // sources (D-348), and the page 404s for the rest -- the sitemap's rule.
+  // The other locales are asked in parallel with this page's own read, and
+  // their answers held (`storyShownTo`); a page that is not indexable asks none.
+  const [result, locales] = await Promise.all([
+    read,
+    shownLocales(
+      locale,
+      read.then((r) => r.ok),
+      (other) => storyShownTo(id, other),
+    ),
+  ]);
+  // A story this reader is not shown (a 404) or could not be read announces
+  // no alternates at all.
+  if (!result.ok) {
+    return pageMetadata({ locale, path: `/news/story/${id}`, title: storyTitle, locales: [] });
+  }
   const { story } = result.data;
   return pageMetadata({
     locale,
     path: `/news/story/${id}`,
+    locales,
     title: `${story.headline} · Stadiomind`,
     // The publisher's own summary, or their headline again: nothing is written for them.
     description:

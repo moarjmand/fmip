@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { unstable_rethrow } from 'next/navigation';
 import type { CompetitionPage, MatchHeader, PlayerPage, TeamPage } from '@fmip/contracts';
 import { DEFAULT_LOCALE, LOCALES, isPseudoLocale, isUnfinishedLocale } from '../i18n/locales';
 import { demonstrationTitle, isDemonstrationData } from './demonstration';
@@ -49,6 +50,63 @@ export interface PageMeta {
    * brand card (T-1825, D-419).
    */
   card?: 'brand' | 'own';
+  /**
+   * The locales the page is shown in (T-2010), every indexable one unless
+   * said: a news story exists only for the readers shown its sources (D-207,
+   * D-348), so its alternates name only those.
+   */
+  locales?: readonly string[];
+}
+
+/**
+ * The language alternates of a page shown in `locales` (T-2004, T-2010), the
+ * one rule the sitemap and the pages' `<head>` share: each of those locales,
+ * and `x-default` only when the default locale is among them. `undefined`
+ * when there are fewer than two -- a page in one language has no pair to
+ * announce, and a locale it 404s in is never named.
+ */
+export function languageAlternates(
+  path: string,
+  locales: readonly string[] = INDEXABLE_LOCALES,
+  origin = siteUrl(),
+): Record<string, string> | undefined {
+  if (locales.length < 2) return undefined;
+  const languages: Record<string, string> = {};
+  for (const locale of locales) languages[locale] = canonicalUrl(locale, path, origin);
+  if (locales.includes(DEFAULT_LOCALE)) {
+    languages['x-default'] = canonicalUrl(DEFAULT_LOCALE, path, origin);
+  }
+  return languages;
+}
+
+/**
+ * The indexable locales a page is shown in (T-2010): `current` when its own
+ * read answers (`currentShown`, awaited alongside the probes so they run in
+ * parallel with it), and each other one whose `shown` probe says so. A
+ * locale that is not indexable (an unfinished one such as `de`, or the
+ * pseudo-locale) is never indexed, so it probes nothing and gets none. A
+ * probe that fails counts as not shown -- an alternate missing for a while
+ * costs less than one announcing a 404 -- but Next.js's own signals
+ * (`notFound`, `redirect`, dynamic usage) are passed on, never swallowed.
+ */
+export async function shownLocales(
+  current: string,
+  currentShown: boolean | Promise<boolean>,
+  shown: (locale: string) => Promise<boolean>,
+): Promise<string[]> {
+  if (!INDEXABLE_LOCALES.includes(current)) return [];
+  const found = await Promise.all(
+    INDEXABLE_LOCALES.map(async (locale) => {
+      if (locale === current) return currentShown;
+      try {
+        return await shown(locale);
+      } catch (error) {
+        unstable_rethrow(error);
+        return false;
+      }
+    }),
+  );
+  return INDEXABLE_LOCALES.filter((_, i) => found[i]);
 }
 
 /**
@@ -81,10 +139,7 @@ export function pageMetadata(
   demonstration = isDemonstrationData(),
 ): Metadata {
   const canonical = canonicalUrl(meta.locale, meta.path, origin);
-  const languages: Record<string, string> = {};
-  for (const locale of INDEXABLE_LOCALES)
-    languages[locale] = canonicalUrl(locale, meta.path, origin);
-  languages['x-default'] = canonicalUrl(DEFAULT_LOCALE, meta.path, origin);
+  const languages = languageAlternates(meta.path, meta.locales ?? INDEXABLE_LOCALES, origin);
   const index =
     !demonstration &&
     meta.index !== false &&
@@ -94,7 +149,7 @@ export function pageMetadata(
   return {
     title: meta.title,
     ...(meta.description !== undefined ? { description: meta.description } : {}),
-    alternates: { canonical, languages },
+    alternates: languages === undefined ? { canonical } : { canonical, languages },
     robots: index ? { index: true, follow: true } : { index: false, follow: false },
     openGraph: {
       title: shared,

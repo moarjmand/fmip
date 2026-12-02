@@ -18,6 +18,9 @@ const {
   fetchNewsSection,
   fetchScores,
   fetchStory,
+  forgetStoryShown,
+  STORY_SHOWN_HOLD_MS,
+  storyShownTo,
 } = await import('./api');
 
 describe('the API client asks for names in the reader language (T-1312)', () => {
@@ -90,5 +93,47 @@ describe('the API client asks for names in the reader language (T-1312)', () => 
     expect(urls[4]).toMatch(/\/teams\/t1\/news\?locale=fa$/);
     expect(urls[5]).toMatch(/\/competitions\/c1\/news\?locale=fa$/);
     expect(urls[6]).toMatch(/\/players\/p1\/news\?locale=fa$/);
+  });
+});
+
+describe('storyShownTo holds the answer per story and locale (T-2010)', () => {
+  const urls: string[] = [];
+  let status = 200;
+
+  beforeEach(() => {
+    urls.length = 0;
+    status = 200;
+    forgetStoryShown();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        return new Response(status === 200 ? '{}' : '{"message":"x"}', { status });
+      }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks once with the locale named, then answers from memory until the hold ends', async () => {
+    const t0 = 1_000_000;
+    expect(await storyShownTo('s1', 'fa', t0)).toBe(true);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toMatch(/\/news\/stories\/s1\?locale=fa$/);
+    expect(await storyShownTo('s1', 'fa', t0 + 1000)).toBe(true);
+    expect(urls).toHaveLength(1);
+    status = 404;
+    expect(await storyShownTo('s1', 'fa', t0 + STORY_SHOWN_HOLD_MS + 1)).toBe(false);
+    expect(urls).toHaveLength(2);
+    // A 404 is a definite answer and is held too.
+    expect(await storyShownTo('s1', 'fa', t0 + STORY_SHOWN_HOLD_MS + 2)).toBe(false);
+    expect(urls).toHaveLength(2);
+  });
+
+  it('holds no failure other than a 404', async () => {
+    status = 503;
+    expect(await storyShownTo('s2', 'en', 1)).toBe(false);
+    status = 200;
+    expect(await storyShownTo('s2', 'en', 2)).toBe(true);
+    expect(urls).toHaveLength(2);
   });
 });

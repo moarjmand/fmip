@@ -3,7 +3,7 @@ import type { NewsStoryCard, ScoreCard, ScoresResponse } from '@fmip/contracts';
 import { DEFAULT_LOCALE } from '@/i18n/locales';
 import { fetchCompetitions, fetchNewsSection, fetchScores, fetchTeams } from './api';
 import { isDemonstrationData } from './demonstration';
-import { INDEXABLE_LOCALES, canonicalUrl, siteUrl } from './seo';
+import { INDEXABLE_LOCALES, canonicalUrl, languageAlternates, siteUrl } from './seo';
 
 /**
  * The sitemap's contents (T-039, T-2004): the static pages, every competition
@@ -85,21 +85,15 @@ export function sitemapEntries(sources: SitemapSources, origin: string): Sitemap
     lastModified?: string,
     locales: readonly string[] = INDEXABLE_LOCALES,
   ): void => {
-    // Alternates name only the languages the page exists in; a page in one
-    // language has no pair to announce (and `x-default` only when English
-    // has it).
-    const languages: Record<string, string> = {};
-    for (const locale of locales) languages[locale] = canonicalUrl(locale, path, origin);
-    if (locales.includes(DEFAULT_LOCALE)) {
-      languages['x-default'] = canonicalUrl(DEFAULT_LOCALE, path, origin);
-    }
+    // The same alternates the page's own `<head>` carries (`languageAlternates`).
+    const languages = languageAlternates(path, locales, origin);
     for (const locale of locales) {
       entries.push({
         url: canonicalUrl(locale, path, origin),
         ...(lastModified !== undefined ? { lastModified } : {}),
         changeFrequency,
         priority,
-        ...(locales.length > 1 ? { alternates: { languages } } : {}),
+        ...(languages !== undefined ? { alternates: { languages } } : {}),
       });
     }
   };
