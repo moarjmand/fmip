@@ -151,6 +151,10 @@ SELECT 'R8 postponed_long_ago', 'minor', count(*), string_agg(label, '; ') FILTE
 -- its first words, the longest first), or the linked stage is gone or in another season. A round
 -- that reaches no stage is the reason links exist and is not a violation. Every season, since no
 -- poll moves a past one. The fix is `catalog --release-stage`, which sets the derived stage.
+-- A football-data.org match is left out: its stage name is not the round's words and is not
+-- stored, so the round rule cannot say what a poll would derive.
+-- The LATERAL below is the round rule of IngestStore.stageId (apps/api/.../ingest-store.ts)
+-- and of catalog.mjs's roundStageOf; packages/db/src/round-stage-twins.spec.ts pins all three.
 -- The sample is `competition season "round" linked -> derived fixture-uuid`.
 WITH x AS (
   SELECT f.id, c.name || ' ' || s.label || ' "' || coalesce(f.round, '') || '" '
@@ -159,12 +163,16 @@ WITH x AS (
     JOIN competition c ON c.id = s.competition_id
     LEFT JOIN stage st ON st.id = f.stage_id AND st.season_id = f.season_id
     LEFT JOIN LATERAL (
+      -- round-stage-rule (twins: IngestStore.stageId, catalog.mjs roundStageOf).
       SELECT d.id, d.name FROM stage d
        WHERE d.season_id = f.season_id
          AND (f.round = d.name OR left(f.round, length(d.name) + 3) = d.name || ' - ')
        ORDER BY length(d.name) DESC
        LIMIT 1) d ON true
    WHERE f.stage_source = 'editor'
+     AND NOT EXISTS (SELECT 1 FROM provider_mapping pm
+                      WHERE pm.entity_type = 'fixture' AND pm.internal_id = f.id
+                        AND pm.provider = 'football_data_org')
      AND (st.id IS NULL OR (d.id IS NOT NULL AND d.id <> st.id)))
 SELECT 'R9 editor_stage_drift', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;

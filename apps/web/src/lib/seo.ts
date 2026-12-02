@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { unstable_rethrow } from 'next/navigation';
 import type { CompetitionPage, MatchHeader, PlayerPage, TeamPage } from '@fmip/contracts';
 import { DEFAULT_LOCALE, LOCALES, isPseudoLocale, isUnfinishedLocale } from '../i18n/locales';
 import { demonstrationTitle, isDemonstrationData } from './demonstration';
@@ -80,21 +81,27 @@ export function languageAlternates(
 
 /**
  * The indexable locales a page is shown in (T-2010): `current` when its own
- * read succeeded, and each other one whose `shown` probe says so. A probe
- * that fails for any reason counts as not shown -- an alternate missing for
- * a while costs less than one announcing a 404.
+ * read answers (`currentShown`, awaited alongside the probes so they run in
+ * parallel with it), and each other one whose `shown` probe says so. A
+ * locale that is not indexable (an unfinished one such as `de`, or the
+ * pseudo-locale) is never indexed, so it probes nothing and gets none. A
+ * probe that fails counts as not shown -- an alternate missing for a while
+ * costs less than one announcing a 404 -- but Next.js's own signals
+ * (`notFound`, `redirect`, dynamic usage) are passed on, never swallowed.
  */
 export async function shownLocales(
   current: string,
-  currentShown: boolean,
+  currentShown: boolean | Promise<boolean>,
   shown: (locale: string) => Promise<boolean>,
 ): Promise<string[]> {
+  if (!INDEXABLE_LOCALES.includes(current)) return [];
   const found = await Promise.all(
     INDEXABLE_LOCALES.map(async (locale) => {
       if (locale === current) return currentShown;
       try {
         return await shown(locale);
-      } catch {
+      } catch (error) {
+        unstable_rethrow(error);
         return false;
       }
     }),

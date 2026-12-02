@@ -803,6 +803,33 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(twice.stdout).toContain('already the feed');
       });
 
+      it('keeps a football-data.org match’s stage on release, and R9 leaves it out (T-2010)', async () => {
+        // Its stage name is not the round's words and is not stored, so the
+        // round rule cannot say what the next poll derives.
+        const external = `t2010-${RUN}`;
+        await pool.query(
+          `INSERT INTO provider_mapping (provider, entity_type, external_id, internal_id)
+           VALUES ('football_data_org', 'fixture', $1, $2)`,
+          [external, semi1],
+        );
+        try {
+          expect((await drift()).count).toBe(1);
+          const out = await catalog(['--release-stage', '--fixture', semi1, ...write]);
+          expect(out.code).toBe(0);
+          expect(out.stdout).toContain('football-data.org match');
+          expect(await stageOf(semi1)).toEqual({ stage_id: stage, stage_source: 'provider' });
+          expect((await stageAudits()).at(-1)).toMatchObject({
+            target_id: semi1,
+            next: { stage_source: 'provider', stage_id: stage },
+          });
+        } finally {
+          await pool.query(
+            `DELETE FROM provider_mapping WHERE provider = 'football_data_org' AND external_id = $1`,
+            [external],
+          );
+        }
+      });
+
       it('has a schema that knows two owners, and an editor’s link always names a stage', async () => {
         await expect(
           pool.query(`UPDATE fixture SET stage_source = 'admin' WHERE id = $1`, [linked]),

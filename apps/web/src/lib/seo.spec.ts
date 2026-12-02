@@ -1,4 +1,5 @@
 import type { MatchHeader } from '@fmip/contracts';
+import { notFound } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
 import {
   brandCardUrl,
@@ -165,13 +166,32 @@ describe('alternates for a page shown in some locales only (T-2010)', () => {
       }),
     ).toEqual(['en', 'fa']);
     expect(probed).toEqual(['fa']);
-    expect(await shownLocales('en', true, async () => false)).toEqual(['en']);
+    expect(await shownLocales('en', Promise.resolve(true), async () => false)).toEqual(['en']);
     expect(
       await shownLocales('en', true, async () => {
         throw new Error('down');
       }),
     ).toEqual(['en']);
-    expect(await shownLocales('fa', false, async () => true)).toEqual(['en']);
+    expect(await shownLocales('fa', Promise.resolve(false), async () => true)).toEqual(['en']);
+  });
+
+  it('probes nothing for a locale that is not indexable', async () => {
+    const probed: string[] = [];
+    const probe = async (l: string) => {
+      probed.push(l);
+      return true;
+    };
+    expect(await shownLocales('de', true, probe)).toEqual([]);
+    expect(await shownLocales('x-rtl', true, probe)).toEqual([]);
+    expect(probed).toEqual([]);
+  });
+
+  it('passes on a Next.js signal a probe throws instead of swallowing it', async () => {
+    await expect(
+      shownLocales('en', true, async () => {
+        notFound();
+      }),
+    ).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_HTTP_ERROR_FALLBACK') });
   });
 });
 

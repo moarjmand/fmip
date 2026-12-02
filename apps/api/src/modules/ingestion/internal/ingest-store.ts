@@ -1086,6 +1086,10 @@ export class IngestStore implements SquadStore {
       return rows[0]?.id ?? null;
     }
     if (round === null) return null;
+    // round-stage-rule: the round rule has two twins that must stay this text
+    // (T-2010): `roundStageOf` in packages/db/scripts/catalog.mjs (`--release-stage`)
+    // and R9 in .claude/skills/data-audit/invariants.sql;
+    // packages/db/src/round-stage-twins.spec.ts pins all three.
     const { rows } = await this.pool.query<{ id: string }>(
       `SELECT id FROM stage
         WHERE season_id = $1 AND ($2 = name OR left($2, length(name) + 3) = name || ' - ')

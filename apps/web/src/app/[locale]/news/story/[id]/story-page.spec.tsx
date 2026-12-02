@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   fetchMatchCentre: vi.fn(),
   fetchFounderAnalysis: vi.fn(),
   fetchConsensus: vi.fn(),
+  storyShownTo: vi.fn(),
 }));
 vi.mock('@/lib/api', () => api);
 vi.mock('@/lib/session', () => ({ sessionCookieHeader: async () => undefined }));
@@ -35,6 +36,7 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('not found');
   },
+  unstable_rethrow: () => undefined,
 }));
 
 const { default: StoryPage, generateMetadata } = await import('./page');
@@ -331,10 +333,15 @@ describe("the story page's alternates (T-2010)", () => {
       params: Promise.resolve({ locale, id: ID }),
       searchParams: Promise.resolve({}),
     });
-  const shownIn = (shown: string[]) =>
+  const shownIn = (shown: string[]) => {
     api.fetchStory.mockImplementation(async (_id: string, _l: string | null, locale: string) =>
       shown.includes(locale) ? { ok: true, data: page('summary') } : { ok: false, status: 404 },
     );
+    api.storyShownTo.mockReset();
+    api.storyShownTo.mockImplementation(async (_id: string, locale: string) =>
+      shown.includes(locale),
+    );
+  };
 
   it('names only the locales whose reader is shown the story', async () => {
     shownIn(['en']);
@@ -354,5 +361,25 @@ describe("the story page's alternates (T-2010)", () => {
     expect(fa.alternates).not.toHaveProperty('languages');
     // And the English page it 404s on announces nothing either.
     expect((await meta('en')).alternates).not.toHaveProperty('languages');
+  });
+
+  it('asks the other locales alongside its own read, through the held answer', async () => {
+    shownIn(['en', 'fa']);
+    let answer: (v: unknown) => void = () => undefined;
+    api.fetchStory.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const pending = meta('en');
+    // The probe has gone out before the page's own read has answered.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.storyShownTo).toHaveBeenCalledWith(ID, 'fa');
+    answer({ ok: true, data: page('summary') });
+    const languages = (await pending).alternates?.languages as Record<string, string>;
+    expect(Object.keys(languages)).toEqual(['en', 'fa', 'x-default']);
+  });
+
+  it('asks nothing more on a locale that is not indexable', async () => {
+    shownIn(['en', 'fa', 'de']);
+    const de = await meta('de');
+    expect(api.storyShownTo).not.toHaveBeenCalled();
+    expect(de.alternates).not.toHaveProperty('languages');
   });
 });
