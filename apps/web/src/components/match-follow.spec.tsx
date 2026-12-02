@@ -94,6 +94,9 @@ describe('following a match', () => {
     // A 44px target at the row's end on a phone.
     expect(guest).toMatch(/<p class="ms-auto [^"]*" data-testid="match-follow-guest">/);
     expect(guest).toMatch(/<a class="[^"]*min-h-touch[^"]*"/);
+    // From 768px still a 24px target, never the line's 20px (WCAG 2.5.8, T-2007).
+    expect(guest).toMatch(/<a class="[^"]*md:min-h-6[^"]*"/);
+    expect(guest).not.toContain('md:min-h-0');
     // Persian, and the way back under its own locale.
     const fa = render({ signedIn: false, following: null }, 'fa');
     expect(fa).toContain('>دنبال کردن</span>');

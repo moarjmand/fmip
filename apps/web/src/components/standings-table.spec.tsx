@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type {
   ConferenceTable,
   GroupTable,
@@ -6,6 +8,7 @@ import type {
   TableRow,
 } from '@fmip/contracts';
 import { leagueZonesFor } from '@fmip/contracts';
+import { t } from '@/i18n/messages';
 import LIST from '@fmip/contracts/zones/league-zones.json';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -735,5 +738,42 @@ describe("the Champions League's league phase, from the committed list (T-1761, 
     expect(html).toContain('href="https://documents.uefa.com/');
     // A cup has no Europa or Conference League places for cup winners to reassign.
     expect(html).not.toContain('Cup winners');
+  });
+});
+
+describe('the Persian form letters and the heads they stand for (T-2007, des-2026-10-31-05)', () => {
+  it('each form letter is the first letter of its column head, in the table and on the match page', () => {
+    for (const [result, col] of [
+      ['won', 'won'],
+      ['drawn', 'drawn'],
+      ['lost', 'lost'],
+    ] as const) {
+      const head = t('fa', `competitionPage.col.${col}`);
+      expect(head.length).toBeGreaterThan(1);
+      expect(t('fa', `competitionPage.form.${result}`)).toBe(head[0]);
+      expect(t('fa', `matchCentre.form.${result}`)).toBe(head[0]);
+      expect(t('fa', `competitionPage.col.${col}Title`)).toBe(head);
+    }
+    // Three different letters: no head shares its first letter with another.
+    const letters = ['won', 'drawn', 'lost'].map((r) =>
+      t('fa', `competitionPage.form.${r as 'won' | 'drawn' | 'lost'}`),
+    );
+    expect(new Set(letters).size).toBe(3);
+  });
+
+  it('the site says a result in one set of words: برد / مساوی / شکست, never تساوی or باخت', () => {
+    const catalogue = readFileSync(
+      fileURLToPath(new URL('../i18n/catalogues/fa.json', import.meta.url)),
+      'utf8',
+    );
+    const entries = Object.entries(JSON.parse(catalogue) as Record<string, unknown>);
+    const offending = entries
+      .filter(([, v]) => /باخت|تساوی/.test(JSON.stringify(v)))
+      .map(([k]) => k);
+    // "در تساوی دقیقه" there is a tie on minutes between two players, not a result.
+    expect(offending).toEqual(['matchCentre.keyPlayers.rule']);
+    expect(t('fa', 'teamPage.tile.record')).toBe('برد · مساوی · شکست');
+    expect(t('fa', 'teamPage.row.drawn')).toBe(t('fa', 'competitionPage.col.drawn'));
+    expect(t('fa', 'teamPage.row.lost')).toBe(t('fa', 'competitionPage.col.lost'));
   });
 });

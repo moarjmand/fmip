@@ -439,7 +439,7 @@ describe('the model forecast the ninety minutes (T-2005)', () => {
     });
     expect(html).toContain('پیش‌بینی مدل برای نتیجه‌ی ۹۰ دقیقه است.');
     expect(html).toContain('و بازی در وقت اضافه تعیین شد.');
-    expect(html).toContain('نتیجه پس از ۹۰ دقیقه: تساوی.');
+    expect(html).toContain('نتیجه پس از ۹۰ دقیقه: مساوی.');
     expect(html).toContain('گل‌ها پس از ۹۰ دقیقه');
   });
 
