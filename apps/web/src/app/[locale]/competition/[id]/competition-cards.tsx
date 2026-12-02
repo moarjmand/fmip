@@ -495,15 +495,24 @@ export function SeasonOutlookLine({
             year: 'numeric',
           }),
         })
+      ) : outlook.state === 'finished' ? (
+        <Translated locale={locale} message="competitionPage.outlook.finished" />
       ) : (
-        <Translated
-          locale={locale}
-          message={
-            outlook.state === 'finished'
-              ? 'competitionPage.outlook.finished'
-              : 'competitionPage.outlook.none'
-          }
-        />
+        <>
+          <Translated locale={locale} message="competitionPage.outlook.none" />
+          {/* The postponed matches the season still owes, counted, never dated. */}
+          {outlook.postponed > 0 && (
+            <>
+              {' '}
+              <Translated
+                locale={locale}
+                message="competitionPage.outlook.postponed"
+                count={outlook.postponed}
+                className="font-normal text-muted"
+              />
+            </>
+          )}
+        </>
       )}
     </p>
   );

@@ -12296,6 +12296,14 @@
     "text": "",
     "status": "untranslated"
   },
+  "competitionPage.outlook.postponed": {
+    "source": {
+      "one": "{count} postponed match without a new date.",
+      "other": "{count} postponed matches without a new date."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "competitionPage.day.receipt": {
     "source": "The model’s percentages, home · draw · away: its latest forecast before kick-off ({versions}); every version and when it was computed are on the match page. {zone}.",
     "text": "",

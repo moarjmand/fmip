@@ -1191,10 +1191,27 @@ describe('SeasonOutlookLine (T-2009)', () => {
   });
 
   it('says no match is scheduled, or that the season is finished, in words', () => {
-    expect(html({ state: 'none' })).toContain('No match scheduled.');
+    const none = html({ state: 'none', postponed: 0 });
+    expect(none).toContain('No match scheduled.');
+    expect(none).not.toContain('postponed');
     expect(html({ state: 'finished' })).toContain('Season finished.');
-    expect(html({ state: 'none' }, 'fa')).toContain('هیچ بازی‌ای برنامه‌ریزی نشده است.');
+    expect(html({ state: 'none', postponed: 0 }, 'fa')).toContain(
+      'هیچ بازی‌ای برنامه‌ریزی نشده است.',
+    );
     expect(html({ state: 'finished' }, 'fa')).toContain('فصل به پایان رسیده است.');
+  });
+
+  it('counts the postponed matches beside "No match scheduled", never a date (Hazfi)', () => {
+    const one = html({ state: 'none', postponed: 1 });
+    expect(one).toContain('No match scheduled.');
+    expect(one).toContain('1 postponed match without a new date.');
+    expect(one).not.toContain('Season finished.');
+    expect(html({ state: 'none', postponed: 2 })).toContain(
+      '2 postponed matches without a new date.',
+    );
+    const fa = html({ state: 'none', postponed: 1 }, 'fa');
+    expect(fa).toContain('هیچ بازی‌ای برنامه‌ریزی نشده است.');
+    expect(fa).toContain('۱ بازی به تعویق افتاده، بدون تاریخ تازه.');
   });
 
   it('draws nothing while a match is near or the season has none', () => {
