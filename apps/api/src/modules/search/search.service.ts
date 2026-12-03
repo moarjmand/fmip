@@ -3,13 +3,15 @@ import {
   SEARCH_ENTITY_TYPES,
   type SearchEntityType,
   type SearchResponse,
+  type SearchResult,
   type SearchType,
 } from '@fmip/contracts';
+import { LocalisedNamesService } from '../localised-names/localised-names.service';
 import { MediaService } from '../media/media.service';
 import { PostgresCommunitySearchStore } from './internal/community-search-store';
 import { imageRequest, withImages } from './internal/result-images';
 import { type SearchQuery } from './internal/search-query';
-import { PostgresSearchStore } from './internal/search-store';
+import { PostgresSearchStore, type StoredSearchResult } from './internal/search-store';
 import { teamIds, withTeamContexts } from './internal/team-context';
 
 // The module's public surface. Other modules import from this file only.
@@ -43,6 +45,7 @@ export class SearchService {
     private readonly store: PostgresSearchStore,
     private readonly community: PostgresCommunitySearchStore,
     private readonly media: MediaService,
+    private readonly names: LocalisedNamesService,
   ) {}
 
   /** `locale` is the reader's: stories they are not shown are not found (D-178). */
@@ -58,6 +61,7 @@ export class SearchService {
         ? Promise.resolve([])
         : this.store
             .search(query.q, entityTypes, query.limit)
+            .then((found) => this.countriesIn(found, locale))
             // Each entity's crest, logo or photo, in one read (T-1617), and
             // each team's league and ground, in one more (T-1803).
             .then(async (found) => {
@@ -73,5 +77,33 @@ export class SearchService {
       wants('member') ? this.community.members(query.q, viewerId, query.limit) : null,
     ]);
     return { query: query.q, types: query.types, results, stories, groups, members };
+  }
+
+  /**
+   * The country a result's `secondary` names, in the reader's language
+   * (T-2014): «ایران» on a Persian page, not "Iran". The global interceptor
+   * localises only an `{ id, name }` entity, and `secondary` is a plain
+   * string, so its country is localised here by id through the same service
+   * (one query for the page). A person's secondary (their club) is left to
+   * the store's reading; without a name in that language the English stays.
+   */
+  private async countriesIn(
+    found: StoredSearchResult[],
+    locale: string | null,
+  ): Promise<SearchResult[]> {
+    const countries = found.flatMap((r) =>
+      r.secondary_country_id !== null && r.secondary !== null
+        ? [{ id: r.secondary_country_id, name: r.secondary }]
+        : [],
+    );
+    const named =
+      countries.length === 0 || locale === null
+        ? countries
+        : await this.names.localise(countries, locale);
+    const byId = new Map(named.map((c) => [c.id, c.name]));
+    return found.map(({ secondary_country_id: countryId, ...result }) => ({
+      ...result,
+      secondary: countryId === null ? result.secondary : (byId.get(countryId) ?? result.secondary),
+    }));
   }
 }

@@ -60,12 +60,18 @@ export class AskService {
    * `beforeModel` runs only when the model is about to be asked -- never for
    * a known name or without a model -- so a name searched costs no ceiling.
    */
-  async ask(question: string, beforeModel: BeforeModel = async () => {}): Promise<AskResponse> {
-    const plain = await this.search.search({
-      q: question,
-      types: [...SEARCH_ENTITY_TYPES],
-      limit: FALLBACK_LIMIT,
-    });
+  async ask(
+    question: string,
+    locale: string | null = null,
+    beforeModel: BeforeModel = async () => {},
+  ): Promise<AskResponse> {
+    // The reader's locale names each result's country in their language
+    // (T-2014); only entity types are asked, so it filters nothing here.
+    const plain = await this.search.search(
+      { q: question, types: [...SEARCH_ENTITY_TYPES], limit: FALLBACK_LIMIT },
+      null,
+      locale,
+    );
     const keywords = (reason: AskReason): AskResponse => ({
       question,
       interpretation: { coverage: 'not_supplied', last_updated_at: null, data: null },
@@ -95,7 +101,7 @@ export class AskService {
     const types = intent.types.length === 0 ? [...SEARCH_ENTITY_TYPES] : intent.types;
     const found = new Map<string, SearchResult>();
     for (const name of intent.names) {
-      const page = await this.search.search({ q: name, types, limit: PER_NAME });
+      const page = await this.search.search({ q: name, types, limit: PER_NAME }, null, locale);
       for (const hit of page.results) {
         const key = `${hit.type}:${hit.id}`;
         const known = found.get(key);
