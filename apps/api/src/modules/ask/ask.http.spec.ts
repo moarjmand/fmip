@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { AskResponse } from '@fmip/contracts';
+import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DatabaseModule } from '../../database/database.module';
+import { DatabaseModule, PG_POOL } from '../../database/database.module';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import {
   AbsentIntelligence,
@@ -137,6 +139,31 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ask', () => 
       expect(body.results[0]!.id, q).toBe(LIVERPOOL);
     }
     expect(asked.length).toBe(before);
+  });
+
+  it('names a result’s country in the reader’s language (T-2014)', async () => {
+    const pool = app.get<Pool>(PG_POOL);
+    const club = randomUUID();
+    const name = `Zagheh Ask ${club.slice(0, 8)}`;
+    await pool.query(
+      `INSERT INTO team (id, name, kind, gender, country_id)
+       VALUES ($1, $2, 'club', 'men', (SELECT id FROM country WHERE code = 'IRN'))`,
+      [club, name],
+    );
+    try {
+      const of = async (locale: string) => {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/ask?q=${encodeURIComponent(name)}&locale=${locale}`,
+        });
+        expect(response.statusCode).toBe(200);
+        return response.json<AskResponse>().results.find((r) => r.id === club);
+      };
+      expect((await of('en'))?.secondary).toBe('Iran');
+      expect((await of('fa'))?.secondary).toBe('ایران');
+    } finally {
+      await pool.query(`DELETE FROM team WHERE id = $1`, [club]);
+    }
   });
 
   it('asks the model without a second try when a word stands beside the name (T-1859)', async () => {

@@ -315,6 +315,32 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('entity searc
     }
   });
 
+  it('names a club’s country in the reader’s language, and never sends its id (T-2014)', async () => {
+    const club = randomUUID();
+    await pool.query(
+      `INSERT INTO team (id, name, kind, gender, country_id)
+       VALUES ($1, $2, 'club', 'men', (SELECT id FROM country WHERE code = 'IRN'))`,
+      [club, `Zagheh Sepid ${RUN}`],
+    );
+    try {
+      const of = async (locale: string) =>
+        (
+          await search(`q=${encodeURIComponent(`Zagheh Sepid ${RUN}`)}&locale=${locale}`)
+        ).results.find((r) => r.id === club);
+      const en = await of('en');
+      expect(en?.secondary).toBe('Iran');
+      expect(en).not.toHaveProperty('secondary_country_id');
+      const fa = await of('fa');
+      expect(fa?.secondary).toBe('ایران');
+      expect(fa).not.toHaveProperty('secondary_country_id');
+      // A person's secondary is their club, not a country: left as stored.
+      const person = ours(await search('q=testovic&locale=fa'))[0];
+      expect(person?.secondary).toBe(`Zebrafish Athletic ${RUN}`);
+    } finally {
+      await pool.query(`DELETE FROM team WHERE id = $1`, [club]);
+    }
+  });
+
   it('answers an empty list for nothing like it, and 400 for a bad request', async () => {
     expect(ours(await search('q=quokka'))).toEqual([]);
     const short = await app.inject({ method: 'GET', url: '/search?q=z' });

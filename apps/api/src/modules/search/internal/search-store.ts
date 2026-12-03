@@ -52,6 +52,14 @@ export async function queryAtMinSimilarity<R extends QueryResultRow>(
 }
 
 /**
+ * A result as the store reads it: the contract's, plus the country its
+ * `secondary` names (a team's or a competition's, else null), so the service
+ * can give the reader the country's name in their language (T-2014). Never
+ * sent: the service drops it.
+ */
+export type StoredSearchResult = SearchResult & { secondary_country_id: string | null };
+
+/**
  * SQL for entity search (D-039): names and aliases folded through
  * `search_key()` (lower-cased, accents removed), matched by trigram word
  * similarity or prefix, best match per entity kept, ranked by score, then a
@@ -79,12 +87,13 @@ export async function queryAtMinSimilarity<R extends QueryResultRow>(
 export class PostgresSearchStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  async search(q: string, types: SearchEntityType[], limit: number): Promise<SearchResult[]> {
+  async search(q: string, types: SearchEntityType[], limit: number): Promise<StoredSearchResult[]> {
     const rows = await queryAtMinSimilarity<{
       type: SearchEntityType;
       id: string;
       name: string;
       secondary: string | null;
+      secondary_country_id: string | null;
       matched_on: 'name' | 'alias';
       alias: string | null;
       score: string;
@@ -94,6 +103,7 @@ export class PostgresSearchStore {
       id: r.id,
       name: r.name,
       secondary: r.secondary,
+      secondary_country_id: r.secondary_country_id,
       matched_on: r.matched_on,
       alias: r.alias,
       score: Number(r.score),
@@ -295,6 +305,10 @@ const SEARCH_SQL = `
                   WHERE ps.person_id = page.id AND ps.end_date IS NULL
                   ORDER BY ps.start_date DESC LIMIT 1)
          END AS secondary,
+         CASE type
+           WHEN 'team' THEN (SELECT t.country_id FROM team t WHERE t.id = page.id)
+           WHEN 'competition' THEN (SELECT c.country_id FROM competition c WHERE c.id = page.id)
+         END AS secondary_country_id,
          matched_on, alias, round(score::numeric, 3)::text AS score
     FROM page
    ORDER BY round(page.score::numeric, 3) DESC, (page.exact AND page.type <> 'person') DESC, (page.type <> 'person') DESC, page.lineups DESC, page.exact DESC, page.name, page.type, page.id`;

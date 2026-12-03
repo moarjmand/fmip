@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import type { MatchViewing, TeamPageFixture } from '@fmip/contracts';
 import {
   AroundThem,
@@ -44,6 +44,7 @@ import {
 } from '@/lib/api';
 import { pageLocale, say } from '@/lib/competition';
 import { type CardForecast, cardForecast } from '@/lib/score-card-products';
+import { movedHref } from '@/lib/player';
 import { pageMetadata, teamJsonLd } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { type TeamTab, guestFollowHref, readTeamCompetition, readTeamTab } from '@/lib/team';
@@ -131,6 +132,10 @@ export default async function TeamPage({
     // The provider's arrivals and departures (T-1440): the Squad tab only.
     tab === 'squad' ? fetchTeamTransfers(id, locale) : null,
   ]);
+  // A club merged into another (T-2013, D-483): the survivor's page, for good (308).
+  if (result.ok && result.data.moved_to !== undefined) {
+    permanentRedirect(movedHref(`/${locale}/team/${result.data.moved_to}`, query));
+  }
   if (!result.ok) {
     if (result.status === 404) notFound();
     return (

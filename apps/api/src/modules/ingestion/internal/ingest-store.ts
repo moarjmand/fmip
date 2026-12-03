@@ -90,6 +90,7 @@ export function withoutRepeats(incidents: readonly NormalisedIncident[]): Normal
   });
 }
 import type { SquadMember, SquadStore, SquadTeam } from './squad-sweep';
+import { FIRST_TEAM_ID, holdsSeveralIds } from './team-ids';
 
 /** One competition/season pair a job polls, already resolved to our ids. */
 export interface PollTarget {
@@ -1778,7 +1779,7 @@ export class IngestStore implements SquadStore {
   ): Promise<SquadTeam[]> {
     if (seasonIds.length === 0 || limit <= 0) return [];
     const { rows } = await this.pool.query<{ team_id: string; external_id: string }>(
-      `SELECT pm.internal_id AS team_id, min(pm.external_id) AS external_id
+      `SELECT pm.internal_id AS team_id, ${FIRST_TEAM_ID} AS external_id
          FROM provider_mapping pm
          JOIN team t ON t.id = pm.internal_id AND t.kind = 'club'
          LEFT JOIN team_squad_fetch q ON q.provider = pm.provider AND q.team_id = pm.internal_id
@@ -1840,7 +1841,13 @@ export class IngestStore implements SquadStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`DELETE FROM team_squad_member WHERE team_id = $1`, [teamId]);
+      // An empty listing under one of a club's several ids (T-2013, D-483)
+      // says nothing about the squad the other id listed: it is kept.
+      await client.query(
+        `DELETE FROM team_squad_member
+          WHERE team_id = $1 AND ($3::int > 0 OR NOT ${holdsSeveralIds('$1', '$2')})`,
+        [teamId, provider, members.length],
+      );
       if (members.length > 0) {
         await client.query(
           `INSERT INTO team_squad_member (team_id, person_id, provider, shirt_number, position)
