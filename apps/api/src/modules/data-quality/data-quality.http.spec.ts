@@ -485,8 +485,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
         seasonLabel: '2030/31',
         competitionId: COMPETITION,
         lastSeenAt: expect.any(Date),
+        askedAt: null,
       },
     ]);
+    // Asked again just now: it waits a day; asked two days ago: it is due, with the time.
+    await store.markPastTableAsked(SEASON, new Date());
+    expect(await due()).toEqual([]);
+    const twoDaysAgo = new Date(Date.now() - 2 * day);
+    await store.markPastTableAsked(SEASON, twoDaysAgo);
+    expect((await due()).map((s) => s.askedAt)).toEqual([twoDaysAgo]);
     // The comparison asked again agrees: resolved by the same write, and no longer due.
     const again = await dataQuality.recordTable(
       SEASON,

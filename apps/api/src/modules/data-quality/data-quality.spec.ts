@@ -376,45 +376,59 @@ describe('table_disagrees', () => {
 describe('past seasons’ table findings (T-2012)', () => {
   const NOW_AT = new Date('2026-12-03T10:00:00Z');
   const hoursAgo = (h: number) => new Date(NOW_AT.getTime() - h * 3600 * 1000);
-  const season = (id: string, lastSeenHours: number): PastTableSeason => ({
-    seasonId: id,
-    seasonLabel: '2024',
-    competitionId: 'mls',
-    lastSeenAt: hoursAgo(lastSeenHours),
-  });
+  const season = (id: string, lastSeenHours: number, askedHours: number | null = null) =>
+    ({
+      seasonId: id,
+      seasonLabel: '2024',
+      competitionId: 'mls',
+      lastSeenAt: hoursAgo(lastSeenHours),
+      askedAt: askedHours === null ? null : hoursAgo(askedHours),
+    }) satisfies PastTableSeason;
 
   it('picks the season seen longest ago, and none seen within a day', () => {
-    expect(
-      pastTableSeasonDue([season('a', 800), season('b', 30)], new Map(), NOW_AT)?.seasonId,
-    ).toBe('a');
-    expect(
-      pastTableSeasonDue([season('c', PAST_TABLE_RECHECK_HOURS - 1)], new Map(), NOW_AT),
-    ).toBeNull();
-    expect(pastTableSeasonDue([], new Map(), NOW_AT)).toBeNull();
+    expect(pastTableSeasonDue([season('b', 30), season('a', 800)], NOW_AT)?.seasonId).toBe('a');
+    expect(pastTableSeasonDue([season('c', PAST_TABLE_RECHECK_HOURS - 1)], NOW_AT)).toBeNull();
+    expect(pastTableSeasonDue([], NOW_AT)).toBeNull();
   });
 
-  it('skips a season this process asked within a day (a refused ask moves no finding)', () => {
-    const asked = new Map([
-      ['a', hoursAgo(2)],
-      ['b', hoursAgo(PAST_TABLE_RECHECK_HOURS + 1)],
-    ]);
-    expect(pastTableSeasonDue([season('a', 800), season('b', 700)], asked, NOW_AT)?.seasonId).toBe(
-      'b',
-    );
-    expect(pastTableSeasonDue([season('a', 800)], asked, NOW_AT)).toBeNull();
+  it('skips a season asked within a day, and rotates on the ask: never asked first, then asked longest ago', () => {
+    const day = PAST_TABLE_RECHECK_HOURS;
+    expect(pastTableSeasonDue([season('a', 800, 2)], NOW_AT)).toBeNull();
+    // A dead season (its findings never move) asked yesterday waits behind one never asked.
+    expect(
+      pastTableSeasonDue([season('dead', 900, day + 1), season('fresh', 30)], NOW_AT)?.seasonId,
+    ).toBe('fresh');
+    expect(
+      pastTableSeasonDue([season('x', 900, day + 1), season('y', 800, day + 30)], NOW_AT)?.seasonId,
+    ).toBe('y');
   });
 
-  it('reads the candidates seen before a day ago, and picks from them', async () => {
-    const calls: [Date, number][] = [];
+  it('reads the candidates before a day ago, picks one and records the ask', async () => {
+    const calls: unknown[] = [];
     const store = {
       pastTableSeasons: (before: Date, limit: number) => {
-        calls.push([before, limit]);
+        calls.push(['read', before, limit]);
         return Promise.resolve([season('a', 800)]);
       },
+      markPastTableAsked: (seasonId: string, at: Date) => {
+        calls.push(['mark', seasonId, at]);
+        return Promise.resolve();
+      },
     };
-    const due = await new DataQualityService(store as never).pastTableSeasonDue(new Map(), NOW_AT);
+    const due = await new DataQualityService(store as never).claimPastTableSeason(NOW_AT);
     expect(due?.seasonId).toBe('a');
-    expect(calls).toEqual([[hoursAgo(PAST_TABLE_RECHECK_HOURS), PAST_TABLE_CANDIDATES]]);
+    expect(calls).toEqual([
+      ['read', hoursAgo(PAST_TABLE_RECHECK_HOURS), PAST_TABLE_CANDIDATES],
+      ['mark', 'a', NOW_AT],
+    ]);
+  });
+
+  it('records nothing when no season is due', async () => {
+    const store = {
+      pastTableSeasons: () => Promise.resolve([]),
+      markPastTableAsked: () => Promise.reject(new Error('must not be called')),
+    };
+    expect(await new DataQualityService(store as never).claimPastTableSeason(NOW_AT)).toBeNull();
   });
 });
 

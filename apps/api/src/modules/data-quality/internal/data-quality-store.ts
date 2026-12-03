@@ -194,23 +194,36 @@ export class DataQualityStore {
 
   /**
    * Past seasons (not current) with open `table_disagrees` findings, reviewed
-   * or not, whose newest sighting is before `seenBefore`, oldest first
-   * (T-2012). Only these are read: the hourly job compares current seasons.
+   * or not, whose newest sighting and last ask again (T-2012) are both before
+   * `before`: the ones never asked first, then asked longest ago, then seen
+   * longest ago. Only these are read: the hourly job compares current seasons.
    */
-  async pastTableSeasons(seenBefore: Date, limit: number): Promise<PastTableSeason[]> {
+  async pastTableSeasons(before: Date, limit: number): Promise<PastTableSeason[]> {
     const { rows } = await this.pool.query<PastTableSeason>(
       `SELECT d.season_id AS "seasonId", se.label AS "seasonLabel",
-              se.competition_id AS "competitionId", max(d.last_seen_at) AS "lastSeenAt"
+              se.competition_id AS "competitionId", max(d.last_seen_at) AS "lastSeenAt",
+              r.asked_at AS "askedAt"
          FROM data_quality_finding d
          JOIN season se ON se.id = d.season_id AND NOT se.is_current
+         LEFT JOIN data_quality_table_recheck r ON r.season_id = d.season_id
         WHERE d.check_kind = 'table_disagrees' AND d.resolved_at IS NULL
-        GROUP BY d.season_id, se.label, se.competition_id
+          AND (r.asked_at IS NULL OR r.asked_at < $1)
+        GROUP BY d.season_id, se.label, se.competition_id, r.asked_at
        HAVING max(d.last_seen_at) < $1
-        ORDER BY max(d.last_seen_at), d.season_id
+        ORDER BY r.asked_at NULLS FIRST, max(d.last_seen_at), d.season_id
         LIMIT $2`,
-      [seenBefore, limit],
+      [before, limit],
     );
     return rows;
+  }
+
+  /** Records that the standings job asks for a past season's table again now (T-2012). */
+  async markPastTableAsked(seasonId: string, at: Date): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO data_quality_table_recheck (season_id, asked_at) VALUES ($1, $2)
+       ON CONFLICT (season_id) DO UPDATE SET asked_at = EXCLUDED.asked_at`,
+      [seasonId, at],
+    );
   }
 
   async resolvedSince(since: Date): Promise<number> {

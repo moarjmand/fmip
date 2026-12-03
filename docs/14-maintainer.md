@@ -959,7 +959,9 @@ alone. A team last seen in a club competition with a current season
 (not an `international` one) is refused and left waiting, since its matches
 there would be dropped quietly (T-2012, D-482: Gangwon FC in the AFC Champions
 League Two); `--allow-covered` sets it aside anyway, and the audit row names
-the competition. The data audit's R10 lists any such team already set aside. For particular ids, list them in a file instead (first column, an
+the competition. The data audit's R10 lists any such team already set aside.
+The guard knows only a team's last sighting: a club last seen in a friendly is
+not caught, so read the dry run's list before writing. For particular ids, list them in a file instead (first column, an
 optional `provider_id` header, `#` comments; anything after the first comma is
 for you and is never read) and pass `--file - < it` in place of
 `--waiting-international`; `--type person` and `--type venue` work the same

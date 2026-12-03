@@ -2306,6 +2306,10 @@ export function parseExternalIds(text) {
  * matches). The international friendlies' youth, women's and club sides are
  * seen in an `international` competition and are not caught. The data
  * audit's R10 reads the same condition for teams already set aside.
+ *
+ * Only the LAST sighting is known (the queue keeps one `seenIn`): a club last
+ * seen in a friendly that also plays in a league we cover is not caught here.
+ * R10 catches it once a later match in that league is its last sighting.
  */
 export const COVERED_SIGHTING_SQL = `(
   SELECT c.name FROM competition c

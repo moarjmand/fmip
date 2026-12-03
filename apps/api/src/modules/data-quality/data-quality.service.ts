@@ -70,7 +70,7 @@ export function findingsOf(rows: CheckRows, now: Date): Finding[] {
  * - `recordTable()`: the standings job's comparison of the provider's table
  *   with ours, which is the one check that needs the provider's answer -- so
  *   it rides on the request that job already makes, never a new one.
- * - `pastTableSeasonDue()`: the one past season whose table findings no
+ * - `claimPastTableSeason()`: the one past season whose table findings no
  *   comparison has seen for a day, for the standings job to compare again
  *   (T-2012); the job's answer goes through `recordTable()` as any other.
  * - `report()` and `review()`: the admin page (T-821); `reviewBatch()`
@@ -142,17 +142,18 @@ export class DataQualityService {
   }
 
   /**
-   * The past season whose open table findings the standings job should
-   * compare again (T-2012), or null: not current, not seen by a comparison for
-   * a day, and not asked by this process within a day (`askedAt`).
+   * The past season whose open table findings the standings job compares
+   * again now (T-2012), recorded as asked so the next pick moves on; null when
+   * none is due (`pastTableSeasonDue`).
    */
-  async pastTableSeasonDue(
-    askedAt: ReadonlyMap<string, Date>,
-    now: Date = new Date(),
-  ): Promise<PastTableSeason | null> {
+  async claimPastTableSeason(now: Date = new Date()): Promise<PastTableSeason | null> {
     const cutoff = new Date(now.getTime() - PAST_TABLE_RECHECK_HOURS * 3600 * 1000);
-    const candidates = await this.store.pastTableSeasons(cutoff, PAST_TABLE_CANDIDATES);
-    return pastTableSeasonDue(candidates, askedAt, now);
+    const due = pastTableSeasonDue(
+      await this.store.pastTableSeasons(cutoff, PAST_TABLE_CANDIDATES),
+      now,
+    );
+    if (due !== null) await this.store.markPastTableAsked(due.seasonId, now);
+    return due;
   }
 
   /** `GET /admin/data-quality` (T-821): each check's last run, counts, and the open findings. */

@@ -7,11 +7,13 @@ import { PostgresTeamStore } from './internal/team-store';
 /**
  * T-2012 (aud-2026-12-02-04, D-482) against the real schema: a postponed
  * fixture whose meeting the same season holds under another fixture (same
- * round, same two clubs, either side at home; scheduled, live, finished or
+ * round, same home club, same away club; scheduled, live, finished or
  * awarded) is a shell, `fixture_is_postponed_shell()`, and the competition's
  * and the team's fixture lists leave it out. Nothing is deleted. A postponed
- * fixture with no such twin, one whose twin is in another round, and one with
- * no round stay listed.
+ * second leg of a two-legged tie (same round, sides swapped; `leg` is never
+ * stored) is a match of its own (rev-2026-12-03-01), and so are a postponed
+ * fixture with no twin, one whose twin is in another round, and one with no
+ * round: all stay listed.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 
@@ -77,16 +79,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // Rangers v Aberdeen: postponed in round 12, then played in round 12 under a new id.
       await fixture('shell', 'postponed', 'Regular Season - 12', '2088-10-31T15:00:00Z', a, b);
       await fixture('replay', 'finished', 'Regular Season - 12', '2088-11-24T19:45:00Z', a, b);
-      // Postponed with its twin listed with the sides the other way round, still to be played.
-      await fixture('swapped', 'postponed', 'Regular Season - 13', '2088-11-07T15:00:00Z', c, d);
-      await fixture(
-        'swappedTwin',
-        'scheduled',
-        'Regular Season - 13',
-        '2088-12-20T15:00:00Z',
-        d,
-        c,
-      );
+      // A two-legged tie: the first leg played, the second (sides swapped, same round) postponed.
+      await fixture('firstLeg', 'finished', 'Round of 16', '2088-11-07T19:00:00Z', d, c);
+      await fixture('secondLeg', 'postponed', 'Round of 16', '2088-11-14T19:00:00Z', c, d);
       // Postponed with no new date: no twin at all.
       await fixture('alone', 'postponed', 'Regular Season - 14', '2088-11-14T15:00:00Z', a, c);
       // The same clubs meet again in another round: not this meeting.
@@ -115,21 +110,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
     it('calls a postponed fixture a shell only when its meeting is held under another', async () => {
       expect(await shell('shell')).toBe(true);
-      expect(await shell('swapped')).toBe(true);
       expect(await shell('replay')).toBe(false);
-      expect(await shell('swappedTwin')).toBe(false);
+      expect(await shell('secondLeg')).toBe(false);
+      expect(await shell('firstLeg')).toBe(false);
       expect(await shell('alone')).toBe(false);
       expect(await shell('otherRound')).toBe(false);
       expect(await shell('noRound')).toBe(false);
     });
 
-    it('leaves the shells out of the competition’s and the team’s fixtures, and deletes nothing', async () => {
+    it('leaves the shell out of the competition’s and the team’s fixtures, and deletes nothing', async () => {
       const listed = (await new PostgresCompetitionStore(pool).fixtures(SEASON)).fixtures.map(
         (f) => f.id,
       );
       expect(listed).not.toContain(ids.shell);
-      expect(listed).not.toContain(ids.swapped);
-      for (const key of ['replay', 'swappedTwin', 'alone', 'otherRound', 'noRound']) {
+      for (const key of ['replay', 'firstLeg', 'secondLeg', 'alone', 'otherRound', 'noRound']) {
         expect(listed).toContain(ids[key]);
       }
 

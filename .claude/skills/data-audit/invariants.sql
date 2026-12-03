@@ -137,8 +137,9 @@ SELECT 'R5 impossible_score', 'critical', count(*), string_agg(label, '; ') FILT
 -- postponed shell beside its own replay (Rangers v Aberdeen). The sample is
 -- `competition season date fixture-uuid`.
 -- T-2012 (D-482): a postponed shell is not counted: the same season holds the same meeting (same
--- round, same two clubs, either side at home) scheduled, live, finished or awarded under another
--- fixture, and the lists leave the shell out. The NOT EXISTS is the database function
+-- round, same home club, same away club; never the sides swapped, which is a two-legged tie's
+-- other leg) scheduled, live, finished or awarded under another fixture, and the lists leave
+-- the shell out. The NOT EXISTS is the database function
 -- `fixture_is_postponed_shell()` (migration 1765901900700) written inline, so R8 runs on a
 -- database that does not have the function yet.
 WITH x AS (
@@ -155,8 +156,7 @@ WITH x AS (
          JOIN fixture_participant oh ON oh.fixture_id = o.id AND oh.side = 'home'
          JOIN fixture_participant oa ON oa.fixture_id = o.id AND oa.side = 'away'
         WHERE fh.fixture_id = f.id AND fh.side = 'home'
-          AND ((oh.team_id = fh.team_id AND oa.team_id = fa.team_id)
-            OR (oh.team_id = fa.team_id AND oa.team_id = fh.team_id)))))
+          AND oh.team_id = fh.team_id AND oa.team_id = fa.team_id)))
 SELECT 'R8 postponed_long_ago', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
@@ -240,10 +240,15 @@ SELECT 'S3 finished_in_the_future', 'critical', count(*), string_agg(label, '; '
 -- S4 (rule 4): a job of the last week whose latest run failed, or that has not run for 26 hours
 -- (the daily jobs' interval and two hours). `partial` is a run that worked and found disagreements.
 -- A job run fewer than three times in the week is an operator's command (absence_history), not a schedule.
+-- A scoped standings run (`standings <season> <competition>`: the operator's `backfill.js
+-- --standings`, or since T-2012 the daily recheck of one past season after the hourly run) is
+-- not the schedule's and is left out, so its failure does not hide the hourly run's success.
+-- (The fixtures job's daily `schedule` sweep is scoped too and is still read.)
 WITH latest AS (
   SELECT DISTINCT ON (job) job, status, started_at
     FROM ingest_run
    WHERE started_at > now() - interval '7 days'
+     AND (job <> 'standings' OR scope IS NULL OR btrim(scope) = '')
      AND job IN (SELECT job FROM ingest_run WHERE started_at > now() - interval '7 days'
                   GROUP BY job HAVING count(*) >= 3)
    ORDER BY job, started_at DESC),
