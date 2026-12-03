@@ -20062,5 +20062,59 @@
     "text": "بیشتر",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), from the package 9 mockups' proposal (D-401, D-402)."
+  },
+  "bracket.line.scoreUnclear": {
+    "source": "{home} v {away} (score unclear)",
+    "text": "{home} - {away} (نتیجه نامشخص)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "bracket.line.pensWinner": {
+    "source": "{line} ({team} win on pens)",
+    "text": "{line} (پیروزی {team} در پنالتی)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "bracket.outcome.scoreUnclear": {
+    "source": "Aggregate unclear: a match’s score is unclear in the source",
+    "text": "مجموع دو بازی نامشخص است: نتیجه‌ی یک بازی در منبع نامشخص است",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "scores.unclearShort": {
+    "source": "score unclear",
+    "text": "نتیجه نامشخص",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "scores.card.penaltiesWinner": {
+    "source": "{team} won on pens",
+    "text": "پیروزی {team} در پنالتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.shootoutWinOnly": {
+    "source": "{team} win on penalties",
+    "text": "{team} در ضربات پنالتی پیروز شد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.kicksIncomplete": {
+    "source": "Kick list incomplete",
+    "text": "فهرست ضربه‌ها ناقص است",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.goalsNotSupplied": {
+    "source": "Some goals not supplied.",
+    "text": "برخی از گل‌ها در داده‌های منبع نیامده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.goalsRecorded": {
+    "source": "Recorded: {recorded} of {total}.",
+    "text": "ثبت‌شده: {recorded} از {total}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
   }
 }

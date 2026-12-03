@@ -1,4 +1,9 @@
-import type { MatchIncident, MatchStatMetric } from '@fmip/contracts';
+import {
+  readShootout,
+  type MatchIncident,
+  type MatchStatMetric,
+  type ShootoutReading,
+} from '@fmip/contracts';
 import { formatNumber, intlLocale } from '@/i18n/format';
 import type { MessageKey } from '@/i18n/messages';
 import { formatFixed, formatMinute } from '@/lib/words';
@@ -144,6 +149,28 @@ export function shootoutStart(
   const short =
     afterPlay === null ? null : shortShootoutStart(incidents, start, penalties, afterPlay);
   return short ?? numberedShootoutStart(incidents, start, penalties);
+}
+
+/**
+ * The shoot-out as the page may say it (T-2011, D-481): `readShootout` over
+ * the kicks `shootoutStart` finds. A stored 1–0 the kicks do not prove is the
+ * winner alone; a list that does not add up is `incomplete`. `incidents`
+ * null (not loaded, or a surface that carries none) proves nothing.
+ */
+export function shootoutOf(
+  scores: {
+    penalties: { home: number; away: number } | null;
+    current: { home: number; away: number } | null;
+  },
+  incidents: readonly ShootoutIncident[] | null,
+): ShootoutReading | null {
+  if (scores.penalties === null) return null;
+  const from =
+    incidents === null ? null : shootoutStart(incidents, scores.penalties, scores.current);
+  return readShootout(
+    scores.penalties,
+    from === null || incidents === null ? null : incidents.slice(from),
+  );
 }
 
 /** What `shootoutStart` reads of an incident; the match centre's carry all of it. */

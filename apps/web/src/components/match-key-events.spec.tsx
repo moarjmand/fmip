@@ -6,6 +6,7 @@ import { MatchCentreView } from './match-centre-view';
 import {
   KeyEvents,
   extraTimePlayed,
+  goalsShort,
   kickName,
   kickNameFit,
   shootoutHero,
@@ -497,5 +498,98 @@ describe('a player’s name in a key event, isolated (T-2007, des-2026-10-31-04)
       /\(assist <a [^>]*><bdi>[^<]*Chukwuemeka<\/bdi><\/a>\)/,
     );
     expect(keyEvents(page(cup(), 'fa'))).toMatch(/<a [^>]*><bdi>L\. Colwill<\/bdi><\/a> وارد شد/);
+  });
+});
+
+describe('what the record cannot prove is said, never printed as fact (T-2011, D-481)', () => {
+  // A shoot-out stored as a bare 1-0: the provider's winner flag (356 past
+  // matches), with no kick list that adds up to it.
+  const flagged = (data: MatchIncident[] = play) => cup({ home: 1, away: 0 }, data);
+  const drawn = (c: MatchCentre, locale = 'en') => {
+    const w = matchWords(locale);
+    return renderToStaticMarkup(
+      <MatchCentreView
+        words={w}
+        centre={c}
+        timeZone="Europe/London"
+        locale={locale}
+        hero={{ penalties: shootoutHero(locale, c.fixture, c.timeline.data) }}
+        slots={{
+          keyEvents: <KeyEvents centre={c} locale={locale} timeZone="Europe/London" words={w} />,
+        }}
+      />,
+    );
+  };
+
+  it('names the winner of a winner flag with no shoot-out score, en and fa', () => {
+    const html = drawn(flagged());
+    expect(words(html)).toContain('Liverpool win on penalties');
+    expect(words(html)).not.toMatch(/1–0 on penalties|Pens 1–0/);
+    expect(shootoutHero('en', flagged().fixture, play)).toMatchObject({ winnerOnly: true });
+    const fa = words(drawn(flagged(), 'fa'));
+    expect(fa).toContain('Liverpool در ضربات پنالتی پیروز شد');
+    expect(fa).not.toContain('۱–۰');
+  });
+
+  it('keeps a 1–0 every kick proves', () => {
+    const proven = [
+      kick(1, 'home', 'A', true),
+      ...[2, 3, 4, 5].map((n) => kick(n, 'home', `H${n}`, false)),
+      ...[6, 7, 8, 9, 10].map((n) => kick(n, 'away', `A${n}`, false)),
+    ];
+    const c = flagged([...play, ...proven]);
+    expect(shootoutHero('en', c.fixture, c.timeline.data)).not.toHaveProperty('winnerOnly');
+    expect(words(drawn(c))).toContain('Liverpool win 1–0 on penalties');
+  });
+
+  it('labels a kick list that does not add up, and the result still names the winner', () => {
+    // Stafford Rangers v Grimsby: 2-3 on penalties, only Grimsby's kicks.
+    const short = [
+      kick(1, 'away', 'B1', true),
+      kick(2, 'away', 'B2', true),
+      kick(3, 'away', 'B3', true),
+      kick(4, 'away', 'B4', false),
+    ];
+    const html = drawn(cup({ home: 2, away: 3 }, [...play, ...short]));
+    expect(html).toContain('data-testid="kicks-incomplete"');
+    expect(words(html)).toContain('Kick list incomplete');
+    expect(words(html)).toContain('Chelsea win 3–2 on penalties');
+    expect(drawn(cup({ home: 2, away: 3 }, [...play, ...short]), 'fa')).toContain(
+      'فهرست ضربه‌ها ناقص است',
+    );
+    // A list that adds up carries no label.
+    expect(drawn(cup())).not.toContain('kicks-incomplete');
+  });
+
+  it('says some goals are not supplied when the record is short of the score', () => {
+    // FC Seoul 2-2 Melbourne Victory: one Seoul goal recorded of two.
+    const seoul = centre(
+      {
+        scores: {
+          ...scores,
+          current: { home: 2, away: 2 },
+          full_time: { home: 2, away: 2 },
+          penalties: null,
+        },
+      },
+      [
+        incident(21, 'goal', 'home', 'J. Lingard'),
+        incident(30, 'goal', 'away', 'N. Atkinson'),
+        incident(70, 'goal', 'away', 'Z. Machach'),
+      ],
+    );
+    const html = drawn(seoul);
+    expect(html).toContain('data-testid="goals-short"');
+    expect(words(html)).toContain('Some goals not supplied. Recorded: 3 of 4.');
+    expect(words(drawn(seoul, 'fa'))).toContain('برخی از گل‌ها در داده‌های منبع نیامده است.');
+    // A full record, a match in play, and a disputed or conflicting score say nothing.
+    expect(drawn(cup())).not.toContain('goals-short');
+    expect(goalsShort({ ...seoul.fixture, status: 'live' }, seoul.timeline.data!)).toBeNull();
+    expect(
+      goalsShort(
+        { ...seoul.fixture, score_conflict: { coverage: 'limited', reasons: ['extra_time_sum'] } },
+        [],
+      ),
+    ).toBeNull();
   });
 });

@@ -164,3 +164,35 @@ describe('the score primitives', () => {
     expect(nameIsolate('Leeds')).toBe('⁨Leeds⁩');
   });
 });
+
+describe('a row whose shoot-out is stored as a bare 1–0 (T-2011, D-481)', () => {
+  const flag = (locale: 'en' | 'fa', penalties: { home: number; away: number }): string =>
+    renderToStaticMarkup(
+      <ul>
+        <ScoreCard
+          words={scoresWords(locale)}
+          card={{
+            ...card,
+            scores: {
+              ...card.scores,
+              current: { home: 1, away: 1 },
+              full_time: { home: 1, away: 1 },
+              penalties,
+              aggregate: null,
+            },
+          }}
+          timeZone="UTC"
+          locale={locale}
+        />
+      </ul>,
+    );
+
+  it('names the winner and prints no shoot-out score', () => {
+    const text = flag('en', { home: 0, away: 1 }).replace(/<[^>]+>/g, '');
+    expect(text).toContain('Fajr Sepasi won on pens');
+    expect(text).not.toContain('Pens 0–1');
+    expect(flag('fa', { home: 1, away: 0 })).toContain('پیروزی سپاهان در پنالتی');
+    // A real shoot-out score is printed as before.
+    expect(flag('en', { home: 4, away: 3 }).replace(/<[^>]+>/g, '')).toMatch(/Pens .4–3/);
+  });
+});

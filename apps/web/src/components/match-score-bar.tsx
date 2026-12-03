@@ -99,7 +99,7 @@ export function ScoreBar({
   locale: string;
   words: MatchWords;
   /** The shoot-out winner's mark before its name (T-1798), drawn by the server. */
-  marks?: { home?: React.ReactNode; away?: React.ReactNode };
+  marks?: { home?: React.ReactNode; away?: React.ReactNode; winnerOnly?: boolean };
 }) {
   const m = words.m;
   const live = state.live && !stale;
@@ -201,16 +201,19 @@ export function ScoreBar({
               )}
             >
               {state.status}
-              {f.status === 'finished' && f.scores.penalties !== null && (
-                <>
-                  {' '}
-                  <Score
-                    home={f.scores.penalties.home}
-                    away={f.scores.penalties.away}
-                    locale={locale}
-                  />
-                </>
-              )}
+              {/* No number for a shoot-out winner flag (T-2011, D-481). */}
+              {f.status === 'finished' &&
+                f.scores.penalties !== null &&
+                marks?.winnerOnly !== true && (
+                  <>
+                    {' '}
+                    <Score
+                      home={f.scores.penalties.home}
+                      away={f.scores.penalties.away}
+                      locale={locale}
+                    />
+                  </>
+                )}
             </span>
           )}
         </>

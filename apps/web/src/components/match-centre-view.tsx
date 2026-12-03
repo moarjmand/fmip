@@ -107,7 +107,16 @@ export interface MatchHero {
    * the result ("Liverpool win 6–5 on penalties") and the compact bar's mark
    * beside the winner, drawn by the server (`shootoutHero`).
    */
-  penalties?: { line: React.ReactNode; home?: React.ReactNode; away?: React.ReactNode };
+  penalties?: {
+    line: React.ReactNode;
+    home?: React.ReactNode;
+    away?: React.ReactNode;
+    /**
+     * The stored shoot-out score is the provider's winner flag, not a score
+     * (T-2011, D-481): the band and the bar print no shoot-out number.
+     */
+    winnerOnly?: boolean;
+  };
   /**
    * An editor's sourced notes on the match (T-1987, D-473): play stopped, the
    * ground moved, no spectators, drawn by the server (`matchNotesHero`) under
@@ -564,7 +573,10 @@ function Hero({
         </>
       ),
     penalties:
-      f.scores.penalties === null ? null : (
+      f.scores.penalties === null ? null : hero.penalties?.winnerOnly === true ? (
+        // A winner flag (T-2011, D-481): "Pens", the winner's sentence says who.
+        <MessageText message={m['status.penalties']} />
+      ) : (
         <>
           <MessageText message={m['status.penalties']} />{' '}
           <Score home={f.scores.penalties.home} away={f.scores.penalties.away} locale={locale} />
@@ -750,7 +762,7 @@ function Hero({
               >
                 <span className={STATUS_ITEM} data-status-item="">
                   <span data-testid="match-status">{status}</span>
-                  {f.scores.penalties !== null && (
+                  {f.scores.penalties !== null && hero.penalties?.winnerOnly !== true && (
                     <>
                       {' '}
                       <Score

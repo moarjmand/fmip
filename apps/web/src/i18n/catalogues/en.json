@@ -3611,5 +3611,14 @@
   "searchSuggest.loading": "Searching…",
   "searchSuggest.count": "Suggestions: {count}",
   "compare.season": "Season",
-  "compare.higher": "higher"
+  "compare.higher": "higher",
+  "bracket.line.scoreUnclear": "{home} v {away} (score unclear)",
+  "bracket.line.pensWinner": "{line} ({team} win on pens)",
+  "bracket.outcome.scoreUnclear": "Aggregate unclear: a match’s score is unclear in the source",
+  "scores.unclearShort": "score unclear",
+  "scores.card.penaltiesWinner": "{team} won on pens",
+  "matchCentre.shootoutWinOnly": "{team} win on penalties",
+  "matchCentre.kicksIncomplete": "Kick list incomplete",
+  "matchCentre.goalsNotSupplied": "Some goals not supplied.",
+  "matchCentre.goalsRecorded": "Recorded: {recorded} of {total}."
 }

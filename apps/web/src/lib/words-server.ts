@@ -130,6 +130,7 @@ export const SCORES_KEYS = [
   'scores.card.leg',
   'scores.card.aggregate',
   'scores.card.penalties',
+  'scores.card.penaltiesWinner',
   'scores.card.kick',
   'scores.card.redCard',
   'scores.card.oneListing',

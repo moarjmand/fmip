@@ -205,6 +205,7 @@ describe('tieOf', () => {
       score: score === null ? null : { home: score[0], away: score[1] },
       after_extra_time: false,
       penalties: null,
+      score_unclear: false,
     };
   }
 

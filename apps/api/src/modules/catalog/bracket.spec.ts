@@ -29,6 +29,7 @@ function fixture(
     score: score === null ? null : { home: score[0], away: score[1] },
     after_extra_time: false,
     penalties: null,
+    score_unclear: false,
     ...over,
   };
 }
@@ -297,6 +298,21 @@ describe('buildBracket', () => {
       true,
     );
     expect(bracket.rounds.find((r) => r.key === 'round_of_16')!.ties[0]!.legs[0]!.leg).toBe(2);
+  });
+});
+
+describe('a leg whose stored scores contradict one another (T-2011, D-481)', () => {
+  it('sums no aggregate and names no winner from a withheld score', () => {
+    // Pafos v Hajduk: the second leg's score is withheld (`score_unclear`),
+    // so "2–2 on aggregate" is never derived from the wrong 2-0.
+    const first = fixture('Qualifying 3rd Round', '2026-07-23', 'h', 'p', [2, 0]);
+    const second = fixture('Qualifying 3rd Round', '2026-07-30', 'p', 'h', null, {
+      status: 'finished',
+      score_unclear: true,
+    });
+    const { tie } = tieOf([first, second], second.id, { continental: false, stageLegs: 2 })!;
+    expect(tie.legs[1]).toMatchObject({ score: null, score_unclear: true });
+    expect(tie).toMatchObject({ aggregate: null, winner: null, decided_by: null });
   });
 });
 

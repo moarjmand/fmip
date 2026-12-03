@@ -1,10 +1,10 @@
-import type { MatchCentre, MatchIncident } from '@fmip/contracts';
+import { readShootout, type MatchCentre, type MatchIncident } from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
 import { type MessageKey, message } from '@/i18n/messages';
-import { shootoutStart } from '@/lib/match';
+import { shootoutOf, shootoutStart } from '@/lib/match';
 import { shortName } from '@/lib/person-name';
-import { formatKickoff } from '@/lib/scores';
+import { formatKickoff, resultLine } from '@/lib/scores';
 import { fill, formatMinute } from '@/lib/words';
 import type { MatchWords } from '@/lib/words-server';
 import { FilledMessage } from '@/components/filled-message';
@@ -39,18 +39,30 @@ const say = (locale: string, key: MessageKey) =>
  * decided on penalties (D-396): the winner is the side with more shoot-out
  * goals, from `scores.penalties` alone; a level score names no winner and
  * the sentence says so (rule 3). `undefined` for any other match.
+ *
+ * A stored 1–0 the recorded kicks do not prove is the provider's winner
+ * flag (T-2011, D-481): the sentence names the winner with no shoot-out
+ * score ("Sporting win on penalties") and `winnerOnly` keeps the band and the
+ * bar from printing "1–0". `incidents`: the timeline's, null when not loaded.
  */
 export function shootoutHero(
   locale: string,
   f: Pick<MatchCentre['fixture'], 'status' | 'scores' | 'home' | 'away'>,
+  incidents: readonly MatchIncident[] | null = null,
 ): MatchHero['penalties'] {
   const p = f.scores.penalties;
   if (f.status !== 'finished' || p === null) return undefined;
   const won = p.home === p.away ? null : p.home > p.away ? 'home' : 'away';
+  const winnerOnly = shootoutOf(f.scores, incidents)?.score === null;
   const line = (
     <p className="text-center text-sm font-bold text-fg" data-testid="shootout-winner">
       {won === null ? (
         <MessageText message={say(locale, 'matchCentre.shootoutWinnerUnknown')} />
+      ) : winnerOnly ? (
+        <FilledMessage
+          message={say(locale, 'matchCentre.shootoutWinOnly')}
+          params={{ team: <bdi>{f[won].name}</bdi> }}
+        />
       ) : (
         <FilledMessage
           message={say(locale, 'matchCentre.shootoutWin')}
@@ -79,7 +91,8 @@ export function shootoutHero(
       ✓
     </span>
   );
-  return won === null ? { line } : { line, [won]: mark };
+  const marks = won === null ? { line } : { line, [won]: mark };
+  return winnerOnly ? { ...marks, winnerOnly } : marks;
 }
 
 /** Goals and cards on the axis; every other incident is in the list only. */
@@ -145,6 +158,9 @@ export function KeyEvents({
         const kicksFrom = shootoutStart(incidents, f.scores.penalties, f.scores.current);
         const play = kicksFrom === null ? incidents : incidents.slice(0, kicksFrom);
         const subs = play.filter((i) => i.kind === 'substitution');
+        // Fewer goals recorded than the score has (T-2011, D-481): said, never
+        // a silently short list under an "available" label (rule 3).
+        const short = goalsShort(f, play);
         const row = (i: MatchIncident) => (
           <li
             key={i.id}
@@ -175,6 +191,15 @@ export function KeyEvents({
             {incidents.length === 0 && (
               <p dir="auto" className="text-sm text-muted" data-testid="no-events">
                 <MessageText message={m['matchCentre.noEventsYet']} />
+              </p>
+            )}
+            {short !== null && incidents.length > 0 && (
+              <p dir="auto" className="text-sm text-muted" data-testid="goals-short">
+                <MessageText message={say(locale, 'matchCentre.goalsNotSupplied')} />{' '}
+                {fill(say(locale, 'matchCentre.goalsRecorded').text, {
+                  recorded: formatNumber(locale, short.recorded),
+                  total: formatNumber(locale, short.total),
+                })}
               </p>
             )}
             {play.length > 0 && (
@@ -219,6 +244,24 @@ export function KeyEvents({
 }
 
 /**
+ * The goals of play the timeline is short of (T-2011, D-481): a finished
+ * match whose result counts more goals than the recorded ones, or null. The
+ * totals are compared, so an own goal's side is never guessed; a disputed
+ * or conflicting score (D-347, D-414) is the band's to say, not this.
+ */
+export function goalsShort(
+  f: Pick<MatchCentre['fixture'], 'status' | 'scores' | 'score_dispute' | 'score_conflict'>,
+  play: readonly Pick<MatchIncident, 'kind'>[],
+): { recorded: number; total: number } | null {
+  if (f.status !== 'finished' || f.score_dispute != null || f.score_conflict != null) return null;
+  const result = resultLine(f.scores);
+  if (result === null) return null;
+  const total = result.home + result.away;
+  const recorded = play.filter((i) => GOAL_KINDS.has(i.kind)).length;
+  return recorded < total ? { recorded, total } : null;
+}
+
+/**
  * The taker's name under a circle (T-1798, D-395): his surname alone, the
  * short form's initial dropped ("Mac Allister", "Gravenberch"), on the
  * Persian page too, where a Latin name would otherwise be written whole.
@@ -259,7 +302,11 @@ function Shootout({
   locale: string;
 }) {
   const f = centre.fixture;
-  const p = f.scores.penalties;
+  // The kicks prove the score or they do not (T-2011, D-481): a winner flag
+  // prints no number, and a list that does not add up says so. The result
+  // alone names the winner; the kicks never do.
+  const reading = readShootout(f.scores.penalties, kicks);
+  const p = reading?.score ?? null;
   return (
     <section
       className="flex flex-col gap-2.5 rounded-control border border-default px-2 py-3"
@@ -269,6 +316,11 @@ function Shootout({
         <MessageText message={say(locale, 'matchCentre.shootout')} />
         {p !== null && <Score home={p.home} away={p.away} locale={locale} />}
       </h3>
+      {reading?.kicks === 'incomplete' && (
+        <p dir="auto" className="text-xs font-semibold text-warning" data-testid="kicks-incomplete">
+          <MessageText message={say(locale, 'matchCentre.kicksIncomplete')} />
+        </p>
+      )}
       {(['home', 'away'] as const).map((side) => (
         <div key={side} className="flex flex-col gap-1">
           <p className="flex justify-between gap-2 text-sm font-bold">

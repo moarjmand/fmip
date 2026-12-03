@@ -142,7 +142,17 @@ const REACHED_EXTRA_TIME = new Set(['ET', 'BT', 'P', 'AET', 'PEN']);
 /** The statuses of a match in or past a shoot-out. */
 const REACHED_SHOOTOUT = new Set(['P', 'PEN']);
 
-/** A shoot-out's score, or `null` for a finished one the feed says is level (it never is). */
+/**
+ * A shoot-out's score, or `null` for a finished one the feed says is level (it never is).
+ *
+ * A finished shoot-out the feed sends as a bare 1-0 or 0-1 is, for past
+ * seasons, the provider's winner flag rather than a score (T-2011, D-481;
+ * 356 stored matches). It is passed on unchanged: the winner is the one fact
+ * it does carry, the tie is decided on it, and our schema holds a shoot-out
+ * only as a score (a winner-only row is a schema change, D-481's open point).
+ * No surface prints it as a score: the readers take a 1-0 the recorded kicks
+ * do not add up to as the winner alone (`readShootout`, `@fmip/contracts`).
+ */
 function shootoutScore(
   value: { home: number; away: number } | null,
   short: string,
