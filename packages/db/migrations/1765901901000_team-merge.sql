@@ -16,7 +16,7 @@
 -- survivor; reads resolve it in one step through `team_merged_into(id)`,
 -- because merging B into C rewrites every live A -> B to A -> C.
 --
--- `team_merge_moved`: what each merge changed, so it can be undone exactly
+-- `team_merge_moved`: what each merge changed, so it can be undone
 -- (`repointed`: the primary key a moved row had; `collision` and
 -- `fetch_state`: whole rows the merge deleted). Immutable.
 --
@@ -45,6 +45,18 @@
 -- A re-pointed row keeps its `updated_at` through `set_updated_at()`'s
 -- transaction-scoped `fmip.keep_updated_at` (T-1863): a match stored years
 -- ago must not look freshly updated (rule 4).
+--
+-- `merge_team_again(merge, actor, reason)` moves whatever still names the
+-- loser of a live merge (a row an ingestion transaction wrote while the merge
+-- ran), under the same merge; this, not an undo, is the repair for a race.
+--
+-- `merge_team_undo` restores exactly what the merge recorded, and only that
+-- (rev-2026-12-03-05). Between the merge and the undo the loser's provider
+-- ids lead to the survivor, so what ingestion wrote in that time (a new
+-- fixture, season statistics, a squad or transfers asked again) stays with
+-- the survivor, and a row a job replaced since is not brought back. An undo
+-- is exact only before the next ingestion run touches either club; later it
+-- is a best effort that the operator checks.
 --
 -- Never touched: forecasts, input snapshots, predictions, settlements,
 -- ratings and the training tables but `training.team_alias` (rules 5 and 8;
@@ -267,6 +279,130 @@ BEGIN
 END;
 $$;
 
+-- Steps 2 to 4 of a merge: collisions kept aside, the loser's ask records
+-- removed, every remaining reference re-pointed, each recorded under the
+-- merge. Returns {repointed, kept_aside}. Internal to merge_team and
+-- merge_team_again (a second pass for rows an ingestion transaction wrote to
+-- the loser while the merge ran).
+CREATE FUNCTION team_merge__move(v_merge uuid, p_from uuid, p_into uuid) RETURNS jsonb
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_moved     jsonb := '{}';
+  v_removed   jsonb := '{}';
+  v_n         integer;
+  r           record;
+BEGIN
+  -- 2. Collisions: the survivor's row stays, the loser's is kept aside.
+  FOR r IN SELECT * FROM (VALUES
+    ('player_spell', 'team_id',
+     't.team_id = $2 AND t.end_date IS NULL AND EXISTS (SELECT 1 FROM player_spell s
+        WHERE s.team_id = $3 AND s.person_id = t.person_id AND s.end_date IS NULL)'),
+    ('player_spell', 'team_id',
+     't.team_id = $2 AND EXISTS (SELECT 1 FROM player_spell s
+        WHERE s.team_id = $3
+          AND to_jsonb(s) - ARRAY[''id'', ''team_id'', ''created_at'', ''updated_at'']
+            = to_jsonb(t) - ARRAY[''id'', ''team_id'', ''created_at'', ''updated_at''])'),
+    ('coach_spell', 'team_id',
+     't.team_id = $2 AND EXISTS (SELECT 1 FROM coach_spell s
+        WHERE s.team_id = $3
+          AND to_jsonb(s) - ARRAY[''id'', ''team_id'', ''fetched_at'']
+            = to_jsonb(t) - ARRAY[''id'', ''team_id'', ''fetched_at''])'),
+    ('transfer_listing', 'subject_team_id',
+     't.subject_team_id = $2 AND EXISTS (SELECT 1 FROM transfer_listing s
+        WHERE s.subject_team_id = $3
+          AND s.from_team_id IS NOT DISTINCT FROM (CASE WHEN t.from_team_id = $2 THEN $3 ELSE t.from_team_id END)
+          AND s.to_team_id IS NOT DISTINCT FROM (CASE WHEN t.to_team_id = $2 THEN $3 ELSE t.to_team_id END)
+          AND to_jsonb(s) - ARRAY[''id'', ''subject_team_id'', ''from_team_id'', ''to_team_id'', ''fetched_at'']
+            = to_jsonb(t) - ARRAY[''id'', ''subject_team_id'', ''from_team_id'', ''to_team_id'', ''fetched_at''])'),
+    ('player_career_season', 'team_id',
+     't.team_id = $2 AND EXISTS (SELECT 1 FROM player_career_season s
+        WHERE s.team_id = $3 AND s.source = t.source AND s.person_id = t.person_id
+          AND s.season_year = t.season_year)'),
+    ('player_season_stat', 'team_id',
+     't.team_id = $2 AND EXISTS (SELECT 1 FROM player_season_stat s
+        WHERE s.team_id = $3 AND s.source = t.source AND s.person_id = t.person_id
+          AND s.season_year = t.season_year AND s.competition_id = t.competition_id)'),
+    ('season_conference', 'team_id',
+     't.team_id = $2 AND EXISTS (SELECT 1 FROM season_conference s
+        WHERE s.team_id = $3 AND s.season_id = t.season_id)'),
+    ('team_season_stat', 'team_id',
+     't.team_id = $2 AND EXISTS (SELECT 1 FROM team_season_stat s
+        WHERE s.team_id = $3 AND s.source = t.source AND s.season_id = t.season_id)'),
+    ('team_squad_member', 'team_id',
+     't.team_id = $2 AND EXISTS (SELECT 1 FROM team_squad_member s
+        WHERE s.team_id = $3 AND s.person_id = t.person_id)'),
+    ('training.team_alias', 'team_id',
+     't.team_id = $2 AND EXISTS (SELECT 1 FROM training.team_alias s
+        WHERE s.team_id = $3 AND s.division = t.division)'),
+    ('followed_entity', 'entity_id',
+     't.entity_type = ''team'' AND t.entity_id = $2 AND EXISTS (SELECT 1 FROM followed_entity s
+        WHERE s.entity_type = ''team'' AND s.entity_id = $3 AND s.user_id = t.user_id)'),
+    ('notification_mute', 'target',
+     't.scope = ''team'' AND t.target = $2::text AND EXISTS (SELECT 1 FROM notification_mute s
+        WHERE s.scope = ''team'' AND s.target = $3::text AND s.user_id = t.user_id)'),
+    ('entity_alias', 'entity_id',
+     't.entity_type = ''team'' AND t.entity_id = $2 AND EXISTS (SELECT 1 FROM entity_alias s
+        WHERE s.entity_type = ''team'' AND s.entity_id = $3
+          AND (search_key(s.alias) = search_key(t.alias)
+               OR (s.kind = ''name'' AND t.kind = ''name'' AND s.language = t.language)))'),
+    ('entity_media', 'entity_id',
+     't.entity_type = ''team'' AND t.entity_id = $2 AND EXISTS (SELECT 1 FROM entity_media s
+        WHERE s.entity_type = ''team'' AND s.entity_id = $3 AND s.kind = t.kind)'),
+    ('article_entity', 'entity_id',
+     't.entity_type = ''team'' AND t.entity_id = $2 AND EXISTS (SELECT 1 FROM article_entity s
+        WHERE s.entity_type = ''team'' AND s.entity_id = $3 AND s.article_id = t.article_id)')
+  ) AS c (tbl, col, cond)
+  LOOP
+    v_n := team_merge__remove(v_merge, r.tbl, r.col, 'collision', r.cond, p_from, p_into);
+    IF v_n > 0 THEN v_removed := v_removed || jsonb_build_object(r.tbl, coalesce((v_removed ->> r.tbl)::integer, 0) + v_n); END IF;
+  END LOOP;
+
+  -- 3. The loser's provider-ask records go (the survivor's own stay, so the
+  --    survivor is asked about the loser's seasons at the jobs' next run
+  --    and about everything else at its usual refresh).
+  FOR r IN SELECT * FROM (VALUES
+    ('team_coach_fetch'), ('team_season_fetch'), ('team_squad_fetch'), ('team_transfer_fetch')
+  ) AS c (tbl)
+  LOOP
+    v_n := team_merge__remove(v_merge, r.tbl, 'team_id', 'fetch_state',
+                              't.team_id = $2', p_from, p_into);
+    IF v_n > 0 THEN v_removed := v_removed || jsonb_build_object(r.tbl, v_n); END IF;
+  END LOOP;
+
+  -- 4. Every remaining reference moves to the survivor.
+  FOR r IN SELECT * FROM (VALUES
+    ('fixture_participant', 'team_id', NULL),
+    ('player_spell', 'team_id', NULL),
+    ('coach_spell', 'team_id', NULL),
+    ('transfer_listing', 'subject_team_id', NULL),
+    ('transfer_listing', 'from_team_id', NULL),
+    ('transfer_listing', 'to_team_id', NULL),
+    ('player_career_season', 'team_id', NULL),
+    ('player_season_stat', 'team_id', NULL),
+    ('season_conference', 'team_id', NULL),
+    ('team_season_stat', 'team_id', NULL),
+    ('team_squad_member', 'team_id', NULL),
+    ('absence_history', 'team_id', NULL),
+    ('data_quality_finding', 'team_id', NULL),
+    ('user_group', 'favourite_team_id', NULL),
+    ('training.team_alias', 'team_id', NULL),
+    ('followed_entity', 'entity_id', 't.entity_type = ''team'''),
+    ('notification_mute', 'target', 't.scope = ''team'''),
+    ('entity_alias', 'entity_id', 't.entity_type = ''team'''),
+    ('entity_media', 'entity_id', 't.entity_type = ''team'''),
+    ('article_entity', 'entity_id', 't.entity_type = ''team'''),
+    ('provider_mapping', 'internal_id', 't.entity_type = ''team''')
+  ) AS c (tbl, col, filter)
+  LOOP
+    v_n := team_merge__repoint(v_merge, r.tbl, r.col, r.filter, p_from, p_into);
+    IF v_n > 0 THEN v_moved := v_moved || jsonb_build_object(r.tbl || '.' || r.col, v_n); END IF;
+  END LOOP;
+
+  RETURN jsonb_build_object('repointed', v_moved, 'kept_aside', v_removed);
+END;
+$$;
+
 CREATE FUNCTION merge_team(p_from uuid, p_into uuid, p_actor uuid, p_reason text)
 RETURNS uuid
 LANGUAGE plpgsql
@@ -279,9 +415,9 @@ DECLARE
   v_filled    jsonb;
   v_moved     jsonb := '{}';
   v_removed   jsonb := '{}';
+  v_moves     jsonb;
   v_n         integer;
   v_audit     uuid;
-  r           record;
 BEGIN
   IF p_actor IS NULL THEN
     RAISE EXCEPTION 'a merge names the administrator who confirmed it'
@@ -360,110 +496,9 @@ BEGIN
                              't.undone_at IS NULL', p_from, p_into);
   IF v_n > 0 THEN v_moved := v_moved || jsonb_build_object('team_merge.into_team_id', v_n); END IF;
 
-  -- 2. Collisions: the survivor's row stays, the loser's is kept aside.
-  FOR r IN SELECT * FROM (VALUES
-    ('player_spell', 'team_id',
-     't.team_id = $2 AND t.end_date IS NULL AND EXISTS (SELECT 1 FROM player_spell s
-        WHERE s.team_id = $3 AND s.person_id = t.person_id AND s.end_date IS NULL)'),
-    ('player_spell', 'team_id',
-     't.team_id = $2 AND EXISTS (SELECT 1 FROM player_spell s
-        WHERE s.team_id = $3
-          AND to_jsonb(s) - ARRAY[''id'', ''team_id'', ''created_at'', ''updated_at'']
-            = to_jsonb(t) - ARRAY[''id'', ''team_id'', ''created_at'', ''updated_at''])'),
-    ('coach_spell', 'team_id',
-     't.team_id = $2 AND EXISTS (SELECT 1 FROM coach_spell s
-        WHERE s.team_id = $3
-          AND to_jsonb(s) - ARRAY[''id'', ''team_id'', ''fetched_at'']
-            = to_jsonb(t) - ARRAY[''id'', ''team_id'', ''fetched_at''])'),
-    ('transfer_listing', 'subject_team_id',
-     't.subject_team_id = $2 AND EXISTS (SELECT 1 FROM transfer_listing s
-        WHERE s.subject_team_id = $3
-          AND s.from_team_id IS NOT DISTINCT FROM (CASE WHEN t.from_team_id = $2 THEN $3 ELSE t.from_team_id END)
-          AND s.to_team_id IS NOT DISTINCT FROM (CASE WHEN t.to_team_id = $2 THEN $3 ELSE t.to_team_id END)
-          AND to_jsonb(s) - ARRAY[''id'', ''subject_team_id'', ''from_team_id'', ''to_team_id'', ''fetched_at'']
-            = to_jsonb(t) - ARRAY[''id'', ''subject_team_id'', ''from_team_id'', ''to_team_id'', ''fetched_at''])'),
-    ('player_career_season', 'team_id',
-     't.team_id = $2 AND EXISTS (SELECT 1 FROM player_career_season s
-        WHERE s.team_id = $3 AND s.source = t.source AND s.person_id = t.person_id
-          AND s.season_year = t.season_year)'),
-    ('player_season_stat', 'team_id',
-     't.team_id = $2 AND EXISTS (SELECT 1 FROM player_season_stat s
-        WHERE s.team_id = $3 AND s.source = t.source AND s.person_id = t.person_id
-          AND s.season_year = t.season_year AND s.competition_id = t.competition_id)'),
-    ('season_conference', 'team_id',
-     't.team_id = $2 AND EXISTS (SELECT 1 FROM season_conference s
-        WHERE s.team_id = $3 AND s.season_id = t.season_id)'),
-    ('team_season_stat', 'team_id',
-     't.team_id = $2 AND EXISTS (SELECT 1 FROM team_season_stat s
-        WHERE s.team_id = $3 AND s.source = t.source AND s.season_id = t.season_id)'),
-    ('team_squad_member', 'team_id',
-     't.team_id = $2 AND EXISTS (SELECT 1 FROM team_squad_member s
-        WHERE s.team_id = $3 AND s.person_id = t.person_id)'),
-    ('training.team_alias', 'team_id',
-     't.team_id = $2 AND EXISTS (SELECT 1 FROM training.team_alias s
-        WHERE s.team_id = $3 AND s.division = t.division)'),
-    ('followed_entity', 'entity_id',
-     't.entity_type = ''team'' AND t.entity_id = $2 AND EXISTS (SELECT 1 FROM followed_entity s
-        WHERE s.entity_type = ''team'' AND s.entity_id = $3 AND s.user_id = t.user_id)'),
-    ('notification_mute', 'target',
-     't.scope = ''team'' AND t.target = $2::text AND EXISTS (SELECT 1 FROM notification_mute s
-        WHERE s.scope = ''team'' AND s.target = $3::text AND s.user_id = t.user_id)'),
-    ('entity_alias', 'entity_id',
-     't.entity_type = ''team'' AND t.entity_id = $2 AND EXISTS (SELECT 1 FROM entity_alias s
-        WHERE s.entity_type = ''team'' AND s.entity_id = $3
-          AND (search_key(s.alias) = search_key(t.alias)
-               OR (s.kind = ''name'' AND t.kind = ''name'' AND s.language = t.language)))'),
-    ('entity_media', 'entity_id',
-     't.entity_type = ''team'' AND t.entity_id = $2 AND EXISTS (SELECT 1 FROM entity_media s
-        WHERE s.entity_type = ''team'' AND s.entity_id = $3 AND s.kind = t.kind)'),
-    ('article_entity', 'entity_id',
-     't.entity_type = ''team'' AND t.entity_id = $2 AND EXISTS (SELECT 1 FROM article_entity s
-        WHERE s.entity_type = ''team'' AND s.entity_id = $3 AND s.article_id = t.article_id)')
-  ) AS c (tbl, col, cond)
-  LOOP
-    v_n := team_merge__remove(v_merge, r.tbl, r.col, 'collision', r.cond, p_from, p_into);
-    IF v_n > 0 THEN v_removed := v_removed || jsonb_build_object(r.tbl, coalesce((v_removed ->> r.tbl)::integer, 0) + v_n); END IF;
-  END LOOP;
-
-  -- 3. The loser's provider-ask records go, so the jobs ask about the
-  --    survivor afresh.
-  FOR r IN SELECT * FROM (VALUES
-    ('team_coach_fetch'), ('team_season_fetch'), ('team_squad_fetch'), ('team_transfer_fetch')
-  ) AS c (tbl)
-  LOOP
-    v_n := team_merge__remove(v_merge, r.tbl, 'team_id', 'fetch_state',
-                              't.team_id = $2', p_from, p_into);
-    IF v_n > 0 THEN v_removed := v_removed || jsonb_build_object(r.tbl, v_n); END IF;
-  END LOOP;
-
-  -- 4. Every remaining reference moves to the survivor.
-  FOR r IN SELECT * FROM (VALUES
-    ('fixture_participant', 'team_id', NULL),
-    ('player_spell', 'team_id', NULL),
-    ('coach_spell', 'team_id', NULL),
-    ('transfer_listing', 'subject_team_id', NULL),
-    ('transfer_listing', 'from_team_id', NULL),
-    ('transfer_listing', 'to_team_id', NULL),
-    ('player_career_season', 'team_id', NULL),
-    ('player_season_stat', 'team_id', NULL),
-    ('season_conference', 'team_id', NULL),
-    ('team_season_stat', 'team_id', NULL),
-    ('team_squad_member', 'team_id', NULL),
-    ('absence_history', 'team_id', NULL),
-    ('data_quality_finding', 'team_id', NULL),
-    ('user_group', 'favourite_team_id', NULL),
-    ('training.team_alias', 'team_id', NULL),
-    ('followed_entity', 'entity_id', 't.entity_type = ''team'''),
-    ('notification_mute', 'target', 't.scope = ''team'''),
-    ('entity_alias', 'entity_id', 't.entity_type = ''team'''),
-    ('entity_media', 'entity_id', 't.entity_type = ''team'''),
-    ('article_entity', 'entity_id', 't.entity_type = ''team'''),
-    ('provider_mapping', 'internal_id', 't.entity_type = ''team''')
-  ) AS c (tbl, col, filter)
-  LOOP
-    v_n := team_merge__repoint(v_merge, r.tbl, r.col, r.filter, p_from, p_into);
-    IF v_n > 0 THEN v_moved := v_moved || jsonb_build_object(r.tbl || '.' || r.col, v_n); END IF;
-  END LOOP;
+  v_moves := team_merge__move(v_merge, p_from, p_into);
+  v_moved := v_moved || (v_moves -> 'repointed');
+  v_removed := v_moves -> 'kept_aside';
 
   -- 5. The survivor's empty fields take the loser's; nothing it has is
   --    overwritten. The loser becomes an inactive tombstone.
@@ -506,6 +541,58 @@ $$;
 
 COMMENT ON FUNCTION merge_team(uuid, uuid, uuid, text) IS
   'T-2013, D-483: merges the loser (from) into the survivor (into) in one audited transaction and returns the merge id; refuses two sides of another kind or country, two teams on one fixture, and two teams in one season (PL025, hints different_kind, different_country, shared_fixture, shared_season).';
+
+-- A second pass over a live merge (T-2013, rev-2026-12-03-05): an ingestion
+-- transaction that read the loser's mapping before the merge committed can
+-- still write a row naming the loser. This moves whatever names it now, under
+-- the same merge (so its undo restores these too), and audits
+-- `team.merge_again`. Refused for a merge that is undone, or whose survivor
+-- has been merged further. Never runs the refusals again: the pair was judged
+-- when it was merged.
+CREATE FUNCTION merge_team_again(p_merge uuid, p_actor uuid, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  m        team_merge%ROWTYPE;
+  v_moves  jsonb;
+BEGIN
+  IF p_actor IS NULL THEN
+    RAISE EXCEPTION 'a merge names the administrator who confirmed it'
+      USING ERRCODE = 'PL025', HINT = 'actor';
+  END IF;
+  IF p_reason IS NULL OR btrim(p_reason) = '' THEN
+    RAISE EXCEPTION 'a merge carries its reason'
+      USING ERRCODE = 'PL025', HINT = 'reason';
+  END IF;
+  SELECT * INTO m FROM team_merge WHERE id = p_merge FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'no team merge %', p_merge USING ERRCODE = 'PL025', HINT = 'not_found';
+  END IF;
+  IF m.undone_at IS NOT NULL THEN
+    RAISE EXCEPTION 'team merge % was undone at %', p_merge, m.undone_at
+      USING ERRCODE = 'PL025', HINT = 'already_undone';
+  END IF;
+  PERFORM 1 FROM team WHERE id IN (m.from_team_id, m.into_team_id) ORDER BY id FOR UPDATE;
+  IF team_merged_into(m.into_team_id) IS NOT NULL THEN
+    RAISE EXCEPTION 'the survivor of team merge % has been merged since', p_merge
+      USING ERRCODE = 'PL025', HINT = 'survivor_merged';
+  END IF;
+
+  PERFORM set_config('fmip.keep_updated_at', pg_current_xact_id()::text, true);
+  v_moves := team_merge__move(p_merge, m.from_team_id, m.into_team_id);
+  INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+  VALUES (p_actor, 'team.merge_again', 'team', m.from_team_id::text, p_reason,
+          jsonb_build_object('merge_id', p_merge, 'merged_into', m.into_team_id),
+          jsonb_build_object('merge_id', p_merge, 'merged_into', m.into_team_id)
+            || v_moves);
+  PERFORM set_config('fmip.keep_updated_at', '', true);
+  RETURN v_moves;
+END;
+$$;
+
+COMMENT ON FUNCTION merge_team_again(uuid, uuid, text) IS
+  'T-2013, D-483: moves to the survivor of a live team merge whatever still names its loser (rows an ingestion transaction wrote during the merge), recorded under the same merge and audited as team.merge_again.';
 
 CREATE FUNCTION merge_team_undo(p_merge uuid, p_actor uuid, p_reason text)
 RETURNS void
@@ -652,7 +739,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION merge_team_undo(uuid, uuid, text) IS
-  'T-2013, D-483: reverses one team merge exactly (re-pointed keys back, deleted rows restored, filled fields emptied, the tombstone active again) and audits it as team.unmerge; refused once the survivor has been merged further (PL025, hint survivor_merged).';
+  'T-2013, D-483: reverses what one team merge recorded (re-pointed keys back, deleted rows restored, filled fields emptied, the tombstone active again) and audits it as team.unmerge; exact only before ingestion has written to either club since the merge; refused once the survivor has been merged further (PL025, hint survivor_merged).';
 
 COMMENT ON FUNCTION set_updated_at() IS
   'Trigger function: stamps NEW.updated_at with now(), except while the setting fmip.keep_updated_at holds the current transaction''s id (written only by the person and team merge functions, T-1863, T-2013). Attach BEFORE UPDATE on any table with an updated_at column.';
@@ -669,7 +756,9 @@ END
 $$;
 
 DROP FUNCTION IF EXISTS merge_team_undo(uuid, uuid, text);
+DROP FUNCTION IF EXISTS merge_team_again(uuid, uuid, text);
 DROP FUNCTION IF EXISTS merge_team(uuid, uuid, uuid, text);
+DROP FUNCTION IF EXISTS team_merge__move(uuid, uuid, uuid);
 DROP FUNCTION IF EXISTS team_merge__remove(uuid, text, text, text, text, uuid, uuid);
 DROP FUNCTION IF EXISTS team_merge__repoint(uuid, text, text, text, uuid, uuid);
 DROP FUNCTION IF EXISTS team_merge__type(text, text);

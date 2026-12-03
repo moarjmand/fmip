@@ -1345,10 +1345,28 @@ catalog --merge-teams --from 69bc67b3-25e8-471d-8d10-4a737050a7c9 \
         --reason "aud-2026-12-03-05: Al Shorta (Iraq) is api_football 5242 and 28571, one club (AFC: ACL Two group D)"
 ```
 
+Run it outside a live match of either club: the live score of a match in
+play is held in Redis under its fixture, and the merge does not touch it.
+
 The last lines say "Nothing references the loser any more". If they list a
-row instead, an ingestion write raced the merge: undo it with
-`--unmerge-team --merge <id> --by ... --reason ...` and merge again.
+row instead, an ingestion write raced the merge: **run the same command
+again** (step 3 as it is). For a pair already merged it moves only what still
+names the loser, under the same merge (audited `team.merge_again`), and checks
+again. Do not undo to repair a race.
+
 `/en/team/69bc67b3-25e8-471d-8d10-4a737050a7c9` then answers 308 to the
-survivor's page, and the hourly table comparison resolves the club's
-`table_disagrees` finding at its next run. The club jobs still ask the club
-by the lower id as text (28571, D-483's open point).
+survivor's page; Cloudflare may serve both team pages from its cache for a
+few minutes, so purge `/en/team/<both ids>` and `/fa/team/<both ids>` there
+if they must change at once. The hourly table comparison resolves the club's
+`table_disagrees` finding at its next run. The club jobs ask the club by its
+first mapping (5242), its transfers by both ids (D-483 point 7).
+
+**The undo is exact only right after the merge** (D-483 point 5).
+`catalog --unmerge-team --merge <id> --by you@your-domain --reason "<why>"`
+puts back what the merge moved, and says first how many rows ingestion has
+written for the survivor since (new matches, squad, statistics, transfers):
+those stay with the survivor. The next polls give the loser its current
+matches back under its own id, but past ones stay, and the pair then shares a
+season, so merging it again is refused (`shared_season`). Undo only a merge
+found wrong at once; if a merge is found wrong later, stop and decide the
+correction with the rows named, rather than undoing.

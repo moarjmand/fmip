@@ -203,6 +203,63 @@ async function seed(client: Client): Promise<Scenario> {
     `INSERT INTO training.team_alias (team_id, division, training_name) VALUES ($1, 'X9', $2)`,
     [loser, `T-2013 ${tag}`],
   );
+  // One loser row in every other table with a key to `team`, so the check
+  // that nothing names the loser after a merge covers each of them
+  // (review minor 3); `every foreign key is seeded` holds the seed to the list.
+  await q(
+    `INSERT INTO coach_spell (source, person_id, team_id, start_date, fetched_at)
+     VALUES ('api_football', $1, $2, '2024-07-01', now())`,
+    [person, loser],
+  );
+  await q(
+    `INSERT INTO transfer_listing (source, subject_team_id, person_name, transfer_date, kind,
+                                   from_team_id, from_name, to_team_id, to_name, fetched_at)
+     VALUES ('api_football', $1, 'T-2013 Player', '2025-07-01', 'free', $2, 'Opponent', $1, 'Al Shorta', now())`,
+    [loser, opponent],
+  );
+  await q(
+    `INSERT INTO transfer_listing (source, subject_team_id, person_name, transfer_date, kind,
+                                   from_team_id, from_name, to_name, fetched_at)
+     VALUES ('api_football', $1, 'T-2013 Other', '2025-01-01', 'free', $2, 'Al Shorta', 'Elsewhere', now())`,
+    [opponent, loser],
+  );
+  await q(
+    `INSERT INTO player_career_season (source, person_id, team_id, season_year, fetched_at)
+     VALUES ('api_football', $1, $2, 2026, now())`,
+    [person, loser],
+  );
+  await q(
+    `INSERT INTO player_season_stat (source, person_id, season_year, competition_id, team_id, appearances, fetched_at)
+     VALUES ('api_football', $1, 2026, $3, $2, 4, now())`,
+    [person, loser, two],
+  );
+  await q(`INSERT INTO season_conference (season_id, team_id, name) VALUES ($1, $2, 'West')`, [
+    seasonLoser,
+    loser,
+  ]);
+  await q(
+    `INSERT INTO team_season_stat (source, team_id, season_id, played_home, biggest, formations, fetched_at)
+     VALUES ('api_football', $1, $2, 3, '{}', '[]', now())`,
+    [loser, seasonLoser],
+  );
+  await q(
+    `INSERT INTO absence_history (provider, fixture_id, season_id, team_id, person_id, provider_person_id, status, fetched_at)
+     VALUES ('api_football', $1, $2, $3, $4, $5, 'out', now())`,
+    [l1.id, seasonLoser, loser, person, `t2013-${tag}-p`],
+  );
+  await q(
+    `INSERT INTO user_group (slug, name, visibility, favourite_team_id, created_by)
+     VALUES ($1, 'T-2013 fans', 'public', $2, $3)`,
+    [`t2013-${tag}`, loser, actor],
+  );
+  await q(
+    `INSERT INTO team_season_fetch (provider, team_id, season_id) VALUES ('api_football', $1, $2)`,
+    [loser, seasonLoser],
+  );
+  await q(`INSERT INTO team_squad_fetch (team_id, provider) VALUES ($1, 'api_football')`, [loser]);
+  await q(`INSERT INTO team_transfer_fetch (provider, team_id) VALUES ('api_football', $1)`, [
+    loser,
+  ]);
   const ids = { loser: `t2013-${tag}-28571`, survivor: `t2013-${tag}-5242` };
   await q(
     `INSERT INTO provider_mapping (provider, entity_type, external_id, internal_id)
@@ -369,6 +426,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     it('moves everything to the survivor, keeps the loser as an inactive tombstone, and audits it', async () => {
       await inTransaction(async (client) => {
         const s = await seed(client);
+        // Every foreign key to `team` has a loser row to move (the seed is
+        // held to the list, so the empty references check below covers each).
+        for (const column of HANDLED_FK_COLUMNS) {
+          const [schema, table, col] = column.split('.') as [string, string, string];
+          const { rows } = await client.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM "${schema}"."${table}" WHERE "${col}" = $1`,
+            [s.loser],
+          );
+          expect(rows[0]?.n, column).toBeGreaterThan(0);
+        }
         const { id: merge } = await one<{ id: string }>(
           client,
           `SELECT merge_team($1, $2, $3, 'one club, two provider ids') AS id`,
@@ -481,7 +548,96 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       });
     });
 
-    it('undoes a merge exactly', async () => {
+    it('moves a row that raced the merge with merge_team_again, which the undo then restores too', async () => {
+      await inTransaction(async (client) => {
+        const s = await seed(client);
+        const before = await snapshot(client, s);
+        const { id: merge } = await one<{ id: string }>(
+          client,
+          `SELECT merge_team($1, $2, $3, 'one club') AS id`,
+          [s.loser, s.survivor, s.actor],
+        );
+        // An ingestion transaction that read the loser's mapping before the
+        // merge committed writes one squad row to the loser.
+        const late = (
+          await one<{ id: string }>(
+            client,
+            `INSERT INTO person (full_name) VALUES ('T-2013 Late') RETURNING id`,
+          )
+        ).id;
+        await client.query(
+          `INSERT INTO team_squad_member (team_id, person_id, provider) VALUES ($1, $2, 'api_football')`,
+          [s.loser, late],
+        );
+        const moves = await one<{ moves: { repointed: Record<string, number> } }>(
+          client,
+          `SELECT merge_team_again($1, $2, 'the race') AS moves`,
+          [merge, s.actor],
+        );
+        expect(moves.moves.repointed).toEqual({ 'team_squad_member.team_id': 1 });
+        const refs = await (
+          teamMerge.teamReferencesTo as (c: Client, id: string) => Promise<unknown[]>
+        )(client, s.loser);
+        expect(refs).toEqual([]);
+        expect(
+          (
+            await one<{ n: number }>(
+              client,
+              `SELECT count(*)::int AS n FROM audit_log WHERE action = 'team.merge_again' AND target_id = $1`,
+              [s.loser],
+            )
+          ).n,
+        ).toBe(1);
+        // The undo restores the raced row to the loser as well.
+        await client.query(`SELECT merge_team_undo($1, $2, 'wrong pair')`, [merge, s.actor]);
+        await client.query(`DELETE FROM team_squad_member WHERE person_id = $1`, [late]);
+        expect(await snapshot(client, s)).toBe(before);
+      });
+    });
+
+    it('leaves with the survivor what ingestion wrote after the merge (an undo is exact only before)', async () => {
+      await inTransaction(async (client) => {
+        const s = await seed(client);
+        const { id: merge } = await one<{ id: string }>(
+          client,
+          `SELECT merge_team($1, $2, $3, 'one club') AS id`,
+          [s.loser, s.survivor, s.actor],
+        );
+        // The next poll, under the loser's provider id, writes a new match of
+        // the loser's season to the survivor.
+        const f = (
+          await one<{ id: string }>(
+            client,
+            `INSERT INTO fixture (season_id, kickoff_at) VALUES ($1, '2026-11-01T18:00Z') RETURNING id`,
+            [s.seasonLoser],
+          )
+        ).id;
+        await client.query(
+          `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
+          [f, s.survivor, s.opponent],
+        );
+        await client.query(`SELECT merge_team_undo($1, $2, 'wrong pair')`, [merge, s.actor]);
+        expect(
+          (
+            await one<{ team_id: string }>(
+              client,
+              `SELECT team_id FROM fixture_participant WHERE fixture_id = $1 AND side = 'home'`,
+              [f],
+            )
+          ).team_id,
+        ).toBe(s.survivor);
+        // So both now appear in the loser's season, and merging again is refused.
+        expect(
+          await refusalHint(client, `SELECT merge_team($1, $2, $3, 'again')`, [
+            s.loser,
+            s.survivor,
+            s.actor,
+          ]),
+        ).toBe('shared_season');
+      });
+    });
+
+    it('undoes a merge exactly before anything else is written', async () => {
       await inTransaction(async (client) => {
         const s = await seed(client);
         const before = await snapshot(client, s);

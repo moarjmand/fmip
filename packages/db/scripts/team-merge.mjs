@@ -15,7 +15,14 @@
  * rolls back, so it prints exactly what would move, or the refusal that would
  * stop it. After a merge it re-runs the check that nothing still references
  * the loser: an ingestion transaction that read the loser's mapping before
- * the merge committed can still write one row to it.
+ * the merge committed can still write one row to it. The same command run
+ * again for a pair already merged moves whatever still names the loser,
+ * under the same merge (`merge_team_again`, audited `team.merge_again`): the
+ * repair for that race, never an undo.
+ *
+ * An undo restores what the merge recorded, and only that (rev-2026-12-03-05):
+ * what ingestion wrote for the survivor since the merge stays with it, so
+ * `--unmerge-team` first says how many such rows there are.
  */
 
 const ident = (name) => `"${String(name).replaceAll('"', '""')}"`;
@@ -240,7 +247,7 @@ function sayReferences(loser, { left, error }) {
     return;
   }
   console.log(
-    '\nRows still naming the loser (an ingestion write that raced the merge; undo with --unmerge-team and merge again):',
+    '\nRows still naming the loser (an ingestion write that raced the merge): run the same --merge-teams command again; it moves them under this merge.',
   );
   for (const row of left) console.log(`  ${row.column}: ${row.rows} row(s)`);
 }
@@ -270,6 +277,12 @@ export async function mergeTeams(client, options) {
     console.error(teamRefusal('not_admin', { by: options.by }));
     return 1;
   }
+  // Already merged into this survivor: move what still names the loser.
+  const { rows: live } = await client.query(
+    `SELECT id FROM team_merge WHERE from_team_id = $1 AND into_team_id = $2 AND undone_at IS NULL`,
+    [options.from, options.into],
+  );
+  if (live[0] !== undefined) return await mergeAgain(client, options, actor, live[0].id);
   const before = [await teamLine(client, options.from), await teamLine(client, options.into)];
   let mergeId;
   let summary;
@@ -323,7 +336,73 @@ export async function mergeTeams(client, options) {
   return 0;
 }
 
-/** `--unmerge-team`: `merge_team_undo`, with what it restores. */
+/**
+ * `--merge-teams` for a pair already merged: `merge_team_again` moves what an
+ * ingestion transaction wrote to the loser while the merge ran.
+ */
+async function mergeAgain(client, options, actor, mergeId) {
+  let moves;
+  let references;
+  await client.query('BEGIN');
+  try {
+    const { rows } = await client.query('SELECT merge_team_again($1, $2, $3) AS moves', [
+      mergeId,
+      actor,
+      options.reason,
+    ]);
+    moves = rows[0].moves;
+    references = await referencesOrError(client, options.from);
+    await client.query(options.dryRun ? 'ROLLBACK' : 'COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    const hint = pl025(error);
+    if (hint === null) throw error;
+    console.error(`${teamRefusal(hint) ?? error.message}\n  (${error.message})`);
+    return 1;
+  }
+  const list = (object) =>
+    Object.entries(object ?? {})
+      .map(([key, n]) => `${key} ${n}`)
+      .join(', ') || 'nothing';
+  console.log(
+    `${options.from} is already merged into ${options.into} (merge ${mergeId}); ` +
+      `${options.dryRun ? 'would move' : 'moved'} what still named it:`,
+  );
+  console.log(`  re-pointed: ${list(moves.repointed)}`);
+  console.log(`  kept aside: ${list(moves.kept_aside)}`);
+  sayReferences(options.from, references);
+  console.log(
+    options.dryRun
+      ? '\nNothing was written. Run again without --dry-run.'
+      : '\nAudited (team.merge_again), under the same merge.',
+  );
+  return 0;
+}
+
+/**
+ * What ingestion wrote for the survivor since the merge, which an undo
+ * leaves with it (rev-2026-12-03-05): new fixtures, and squads, season
+ * statistics and transfers asked again.
+ */
+async function writtenSince(client, mergeId) {
+  const { rows } = await client.query(
+    `SELECT x.what, x.n FROM team_merge m CROSS JOIN LATERAL (VALUES
+       ('fixtures', (SELECT count(*)::int FROM fixture_participant fp
+                      WHERE fp.team_id = m.into_team_id AND fp.created_at > m.merged_at)),
+       ('squad rows', (SELECT count(*)::int FROM team_squad_member s
+                        WHERE s.team_id = m.into_team_id AND s.listed_at > m.merged_at)),
+       ('season statistics', (SELECT count(*)::int FROM team_season_stat s
+                               WHERE s.team_id = m.into_team_id AND s.fetched_at > m.merged_at)),
+       ('transfers', (SELECT count(*)::int FROM transfer_listing t
+                       WHERE t.subject_team_id = m.into_team_id AND t.fetched_at > m.merged_at))
+     ) AS x (what, n)
+     WHERE m.id = $1 AND x.n > 0`,
+    [mergeId],
+  );
+  return rows;
+}
+
+/** `--unmerge-team`: `merge_team_undo`, with what it restores and what it cannot. */
 export async function unmergeTeam(client, options) {
   const actor = await administrator(client, options.by);
   if (actor === null) {
@@ -346,6 +425,7 @@ export async function unmergeTeam(client, options) {
         WHERE merge_id = $1 GROUP BY 1, 2 ORDER BY 1, 2`,
       [options.merge],
     );
+    const since = await writtenSince(client, options.merge);
     await client.query('SELECT merge_team_undo($1, $2, $3)', [
       options.merge,
       actor,
@@ -358,6 +438,16 @@ export async function unmergeTeam(client, options) {
         `apart from ${await teamLine(client, merge.into_team_id)}.`,
     );
     for (const row of moved) console.log(`  ${row.table_name} (${row.action}): ${row.n} row(s)`);
+    if (since.length > 0) {
+      console.log(
+        '\nWritten for the survivor since the merge, and left with it (an undo restores only what the merge recorded):',
+      );
+      for (const row of since) console.log(`  ${row.what}: ${row.n}`);
+      console.log(
+        "  The next polls write the loser's current matches back to it under its own id; past ones and the\n" +
+          "  survivor's squad, statistics and transfers stay as they are until checked (docs/14-maintainer.md section 16).",
+      );
+    }
     console.log(
       options.dryRun
         ? '\nNothing was written. Run again without --dry-run.'
