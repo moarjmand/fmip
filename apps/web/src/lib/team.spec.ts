@@ -113,6 +113,17 @@ describe('labels', () => {
     expect(afterTimeNote('fa', pens, 'b')).toBe('پس از وقت اضافه، برد ⁧۴–۳\u2069 در ضربات پنالتی');
   });
 
+  it('names who won a shoot-out stored as a bare 1–0, with no score (T-2011, rev-2026-12-03-02)', () => {
+    const flag = fixture({ score: { home: 1, away: 1 }, penalties: { home: 1, away: 0 } });
+    expect(fromTeamSide(flag, 'a')).toMatchObject({ result: 'D', shootout: 'won' });
+    expect(afterTimeNote('en', flag, 'a')).toBe('won on penalties');
+    expect(afterTimeNote('en', flag, 'b')).toBe('lost on penalties');
+    expect(afterTimeNote('fa', flag, 'b')).toBe('شکست در ضربات پنالتی');
+    expect(afterTimeNote('en', { ...flag, after_extra_time: true }, 'a')).toBe(
+      'aet, won on penalties',
+    );
+  });
+
   it('spells the table position by the locale’s ordinal rules', () => {
     // The ordinal comes from the catalogue by CLDR rules now (T-301); the
     // teens, which the hand-rolled version had to special-case, are covered

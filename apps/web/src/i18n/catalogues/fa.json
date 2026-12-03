@@ -20116,5 +20116,23 @@
     "text": "ثبت‌شده: {recorded} از {total}.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "bracket.line.aetPensWinner": {
+    "source": "{line} (aet, {team} win on pens)",
+    "text": "{line} (پس از وقت‌های اضافه، پیروزی {team} در پنالتی)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "teamPage.penaltiesWonOnly": {
+    "source": "won on penalties",
+    "text": "برد در ضربات پنالتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "teamPage.penaltiesLostOnly": {
+    "source": "lost on penalties",
+    "text": "شکست در ضربات پنالتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
   }
 }

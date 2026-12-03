@@ -118,7 +118,7 @@ export interface ShootoutReading {
   kicks: 'none' | 'complete' | 'incomplete';
 }
 
-/** One recorded kick as the reading counts it: a `penalty_goal` is scored, any other kind missed. */
+/** One recorded event as the reading counts it: a `penalty_goal` is a scored kick, a `penalty_missed` a missed one, any other kind is no kick. */
 export interface ShootoutKick {
   kind: string;
   side: 'home' | 'away' | null;
@@ -132,7 +132,11 @@ export function readShootout(
   kicks: readonly ShootoutKick[] | null,
 ): ShootoutReading | null {
   if (penalties === null) return null;
-  const sided = (kicks ?? []).filter((k) => k.side !== null);
+  // Only kicks count: a card or any other event marked in the shoot-out is
+  // no kick, and never adds to the nine a 1-0 needs.
+  const sided = (kicks ?? []).filter(
+    (k) => k.side !== null && (k.kind === 'penalty_goal' || k.kind === 'penalty_missed'),
+  );
   const scored = (side: 'home' | 'away') =>
     sided.filter((k) => k.side === side && k.kind === 'penalty_goal').length;
   const adds =
@@ -149,7 +153,9 @@ export function readShootout(
   return {
     score: flag && !proven ? null : penalties,
     winner,
-    kicks: sided.length === 0 ? 'none' : adds ? 'complete' : 'incomplete',
+    // A winner flag the kicks do not prove is no complete list either: fewer
+    // than nine kicks cannot be the whole of a shoot-out that ended 1-0.
+    kicks: sided.length === 0 ? 'none' : adds && (!flag || proven) ? 'complete' : 'incomplete',
   };
 }
 

@@ -16537,5 +16537,20 @@
     "source": "Recorded: {recorded} of {total}.",
     "text": "",
     "status": "untranslated"
+  },
+  "bracket.line.aetPensWinner": {
+    "source": "{line} (aet, {team} win on pens)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "teamPage.penaltiesWonOnly": {
+    "source": "won on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "teamPage.penaltiesLostOnly": {
+    "source": "lost on penalties",
+    "text": "",
+    "status": "untranslated"
   }
 }

@@ -103,6 +103,9 @@ describe('legLine', () => {
     expect(legLine(flag)).toBe('ALP 1–1 Test Beta (Test Beta win on pens)');
     expect(legLine(flag)).not.toContain('0–1');
     expect(legPenalties(flag, 'a')).toBeNull();
+    expect(legLine({ ...flag, after_extra_time: true })).toBe(
+      'ALP 1–1 Test Beta (aet, Test Beta win on pens)',
+    );
     // A real score keeps its numbers.
     const real = leg({ score: { home: 1, away: 1 }, penalties: { home: 4, away: 3 } });
     expect(legPenalties(real, 'a')).toBe(4);

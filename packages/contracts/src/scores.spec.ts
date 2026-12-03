@@ -153,12 +153,27 @@ describe('readShootout', () => {
     expect(readShootout({ home: 3, away: 4 }, kicks)?.winner).toBe('away');
   });
 
-  it('takes no single trailing penalty as proof of a 1-0', () => {
+  it('takes no short list as proof of a 1-0, and calls it incomplete (review rev-2026-12-03-03)', () => {
     expect(readShootout({ home: 1, away: 0 }, [goal('home')])).toEqual({
       score: null,
       winner: 'home',
-      kicks: 'complete',
+      kicks: 'incomplete',
     });
+    expect(readShootout({ home: 1, away: 0 }, [goal('home'), miss('away')])?.kicks).toBe(
+      'incomplete',
+    );
+  });
+
+  it('counts only kicks: a card in the shoot-out neither proves nor fills a list', () => {
+    const card = { kind: 'yellow_card', side: 'away' as const };
+    const kicks = [goal('home'), ...Array.from({ length: 7 }, () => miss('away')), card, card];
+    // Eight kicks and two cards: not the nine a 1-0 needs.
+    expect(readShootout({ home: 1, away: 0 }, kicks)).toEqual({
+      score: null,
+      winner: 'home',
+      kicks: 'incomplete',
+    });
+    expect(readShootout({ home: 2, away: 0 }, [card])?.kicks).toBe('none');
   });
 
   it('calls a list that adds up complete', () => {

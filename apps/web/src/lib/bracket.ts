@@ -61,10 +61,11 @@ export function legLine(leg: KnockoutLeg, locale = 'en'): string {
   });
   const shootout = readShootout(leg.penalties, null);
   if (shootout !== null && shootout.score === null && shootout.winner !== null) {
-    return interpolate(t(l, 'bracket.line.pensWinner'), {
-      line,
-      team: teamName(leg[shootout.winner]),
-    });
+    // "aet" kept beside the winner (review, 2026-12-03).
+    return interpolate(
+      t(l, leg.after_extra_time ? 'bracket.line.aetPensWinner' : 'bracket.line.pensWinner'),
+      { line, team: teamName(leg[shootout.winner]) },
+    );
   }
   const pens = leg.penalties === null ? null : scoreOf(l, leg.penalties.home, leg.penalties.away);
   if (leg.after_extra_time && pens !== null) {

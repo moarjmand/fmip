@@ -531,6 +531,14 @@ describe('what the record cannot prove is said, never printed as fact (T-2011, D
     expect(fa).not.toContain('۱–۰');
   });
 
+  it('labels one or two kicks under a 1–0 flag incomplete (review rev-2026-12-03-03)', () => {
+    const two = [kick(1, 'home', 'A', true), kick(2, 'away', 'B', false)];
+    const html = drawn(flagged([...play, ...two]));
+    expect(html).toContain('data-testid="kicks-incomplete"');
+    expect(words(html)).toContain('Liverpool win on penalties');
+    expect(drawn(flagged([...play, two[0]!]))).toContain('data-testid="kicks-incomplete"');
+  });
+
   it('keeps a 1–0 every kick proves', () => {
     const proven = [
       kick(1, 'home', 'A', true),

@@ -1,15 +1,16 @@
-import type {
-  SquadPlayer,
-  SquadPosition,
-  TableContext,
-  TeamAverageMetric,
-  TeamCompetition,
-  TeamCompetitionSplits,
-  TeamPage,
-  TeamPageFixture,
-  TeamSplitRecord,
-  TeamStatAverage,
-  TeamTopScorers,
+import {
+  readShootout,
+  type SquadPlayer,
+  type SquadPosition,
+  type TableContext,
+  type TeamAverageMetric,
+  type TeamCompetition,
+  type TeamCompetitionSplits,
+  type TeamPage,
+  type TeamPageFixture,
+  type TeamSplitRecord,
+  type TeamStatAverage,
+  type TeamTopScorers,
 } from '@fmip/contracts';
 import { formatNumber, intlLocale } from '@/i18n/format';
 import { type MessageKey, plural } from '@/i18n/messages';
@@ -117,6 +118,17 @@ export function afterTimeNote(
     parts.push(say(locale, 'teamPage.aet'));
   }
   if (shootout !== null && fixture.penalties !== null) {
+    // A stored 1–0 is the provider's winner flag (T-2011, D-481): who won,
+    // with no shoot-out score (review rev-2026-12-03-02).
+    if (readShootout(fixture.penalties, null)?.score === null) {
+      parts.push(
+        say(
+          locale,
+          shootout === 'won' ? 'teamPage.penaltiesWonOnly' : 'teamPage.penaltiesLostOnly',
+        ),
+      );
+      return parts.join(say(locale, 'competitionPage.list.separator'));
+    }
     const home = fixture.home.id === teamId;
     const mine = home ? fixture.penalties.home : fixture.penalties.away;
     const theirs = home ? fixture.penalties.away : fixture.penalties.home;

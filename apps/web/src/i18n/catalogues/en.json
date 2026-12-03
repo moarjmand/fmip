@@ -3620,5 +3620,8 @@
   "matchCentre.shootoutWinOnly": "{team} win on penalties",
   "matchCentre.kicksIncomplete": "Kick list incomplete",
   "matchCentre.goalsNotSupplied": "Some goals not supplied.",
-  "matchCentre.goalsRecorded": "Recorded: {recorded} of {total}."
+  "matchCentre.goalsRecorded": "Recorded: {recorded} of {total}.",
+  "bracket.line.aetPensWinner": "{line} (aet, {team} win on pens)",
+  "teamPage.penaltiesWonOnly": "won on penalties",
+  "teamPage.penaltiesLostOnly": "lost on penalties"
 }
