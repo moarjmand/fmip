@@ -5,13 +5,13 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
- * Migration `1765901901000_persian-club-names-hazfi.sql` (T-2014,
+ * Migration `1765901901100_persian-club-names-hazfi.sql` (T-2014,
  * des-2026-12-03-01): the Hazfi Cup clubs' Persian names, found by the
  * provider's team id (rule 1), never over a Persian name a club already has.
  * Run here inside a transaction that is rolled back.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
-const MIGRATION = join(__dirname, '..', 'migrations', '1765901901000_persian-club-names-hazfi.sql');
+const MIGRATION = join(__dirname, '..', 'migrations', '1765901901100_persian-club-names-hazfi.sql');
 const text = readFileSync(MIGRATION, 'utf8');
 const [up = ''] = text.split(/^--\s*Down Migration\s*$/m);
 
