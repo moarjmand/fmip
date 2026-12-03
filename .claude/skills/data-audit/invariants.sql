@@ -440,7 +440,7 @@ SELECT 'P3 finished_without_lineup', CASE WHEN sum(without) * 10 > sum(played) *
        string_agg(name || ' ' || without || '/' || played, '; ' ORDER BY without DESC) FILTER (WHERE without > 0)
   FROM x;
 
--- A1 (T-2015, D-484, aud-2026-12-03-08): a stored "out" report for a player in the same match's
+-- A1 (T-2015, D-485, aud-2026-12-03-08): a stored "out" report for a player in the same match's
 -- line-up. Since T-2015 the match centre and the key players leave such a report out (the line-up
 -- overtakes it), so this counts the provider's contradictions, not what a page shows: info. A
 -- player in the sample still shown "Out" on his match page is a regression of the read rule.
@@ -455,7 +455,7 @@ WITH x AS (
 SELECT 'A1 absent_player_in_lineup', 'info', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
--- A2 (T-2015, D-484, aud-2026-12-03-11): names that look like doubled UTF-8 ("MartÃ­nez"). The
+-- A2 (T-2015, D-485, aud-2026-12-03-11): names that look like doubled UTF-8 ("MartÃ­nez"). The
 -- Highlightly adapter now puts such text right as it reads it; what was stored before is put right
 -- by `name-repair.mjs` (audited). Above zero after that repair is a new source of doubled text.
 WITH x AS (
@@ -468,7 +468,7 @@ SELECT 'A2 mojibake_name', CASE WHEN count(*) > 0 THEN 'minor' ELSE 'info' END, 
        string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
--- A3 (T-2015, D-484, aud-2026-12-03-07): line-up places the feed names that nobody has identified
+-- A3 (T-2015, D-485, aud-2026-12-03-07): line-up places the feed names that nobody has identified
 -- yet, on matches of the last 7 days, by competition. Each is listed on the match page by the
 -- source's name, unlinked; the cure is resolving the person (P2), after which the next line-up
 -- answer moves him into `lineup`.

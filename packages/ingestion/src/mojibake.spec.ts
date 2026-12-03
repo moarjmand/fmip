@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isMojibake, repairMojibake } from './mojibake';
 
 /**
- * Doubled UTF-8 put right, and nothing else touched (T-2015, D-484,
+ * Doubled UTF-8 put right, and nothing else touched (T-2015, D-485,
  * aud-2026-12-03-11). The garbled forms are built here from the right ones,
  * as the provider's doubling makes them, so the cases cannot drift.
  */

@@ -1,6 +1,6 @@
 /**
  * Text that was UTF-8, read once more as Windows-1252 or Latin-1 and written
- * back as UTF-8 ("mojibake"), put right (T-2015, D-484, aud-2026-12-03-11).
+ * back as UTF-8 ("mojibake"), put right (T-2015, D-485, aud-2026-12-03-11).
  *
  * Highlightly sends some names this way: "Dani MartÃ­nez" for "Dani
  * Martínez", "O. HÃ¸jlund" for "O. Højlund". Our own reading is not the

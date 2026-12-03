@@ -132,7 +132,7 @@ describe('the ingest store and ids set aside (T-1338)', () => {
 
     expect(write.unresolved).toEqual(['person:8']);
     expect(statements.some((sql) => /INSERT INTO lineup\b/.test(sql))).toBe(false);
-    // The unknown one keeps his place by name (T-2015, D-484); the one set aside does not.
+    // The unknown one keeps his place by name (T-2015, D-485); the one set aside does not.
     expect(
       statements.filter((sql) => sql.includes('INSERT INTO lineup_unidentified')),
     ).toHaveLength(1);

@@ -1315,7 +1315,7 @@ export class IngestStore implements SquadStore {
   }
 
   /**
-   * The side's unidentified places as this answer gives them (T-2015, D-484):
+   * The side's unidentified places as this answer gives them (T-2015, D-485):
    * the rows of every other id, or of another provider's answer, go -- the
    * feed is the whole side (T-539), and a player resolved since is in
    * `lineup` now -- and each place is written or refreshed. The provider's
@@ -1399,7 +1399,7 @@ export class IngestStore implements SquadStore {
 
     const listed: { player: NormalisedSideLineup['players'][number]; personId: string }[] = [];
     // Places the feed names whose player nobody has identified yet (T-2015,
-    // D-484): kept by the provider's name in `lineup_unidentified`, never as a
+    // D-485): kept by the provider's name in `lineup_unidentified`, never as a
     // person (rule 1), so the side says who is missing instead of showing ten.
     const unidentified: NormalisedSideLineup['players'] = [];
     for (const player of lineup.players) {

@@ -188,7 +188,7 @@ describe('the line-ups on a pitch', () => {
     expect(html).not.toContain('lineup-unidentified');
   });
 
-  // T-2015 (D-484): the eleventh is a place the source names that nobody has
+  // T-2015 (D-485): the eleventh is a place the source names that nobody has
   // identified: listed by its name, unlinked, and said, in English and Persian.
   it.each(['en', 'fa'] as const)(
     'lists a starter not yet identified by the source’s name, unlinked (%s)',

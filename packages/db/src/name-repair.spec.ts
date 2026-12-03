@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as script from '../scripts/name-repair.mjs';
 
 /**
- * `name-repair.mjs` (T-2015, D-484, aud-2026-12-03-11): the stored names the
+ * `name-repair.mjs` (T-2015, D-485, aud-2026-12-03-11): the stored names the
  * provider sent as doubled UTF-8, put right with an audit row each. Its rule
  * is a copy of the adapter's (`mojibake-twin`), pinned alike here; against
  * the database each run is in a transaction rolled back, since `audit_log`

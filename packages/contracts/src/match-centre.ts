@@ -418,7 +418,7 @@ export interface MatchLineupPlayer {
 
 /**
  * A line-up place the feed names whose player nobody has identified yet
- * (T-2015, D-484): the provider's name for him and nothing that identifies
+ * (T-2015, D-485): the provider's name for him and nothing that identifies
  * him -- no id, no profile, no photo (rule 1). Shown beside the side,
  * unlinked and marked "not yet identified", so a side of ten says who the
  * eleventh is instead of leaving the place out.

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IngestStore, type RefResolver } from './ingest-store';
 
 /**
- * A line-up place whose player nobody has identified (T-2015, D-484,
+ * A line-up place whose player nobody has identified (T-2015, D-485,
  * aud-2026-12-03-07). The store used to skip him, so the side showed ten
  * starters with no word why. Against the database: the place is kept in
  * `lineup_unidentified` by the provider's name, never as a person; a
@@ -166,6 +166,76 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       );
       expect(await listed()).toEqual([known, later]);
       expect(await places()).toEqual([]);
+    });
+
+    // A match whose line-ups were filed under each other's team is turned
+    // round by `align_lineup_sides` (T-1628, D-294); its places not yet
+    // identified are the same lists' and go with them (T-2015, D-485).
+    it('a turned match takes its places not yet identified with its line-ups', async () => {
+      const people = { a1: randomUUID(), a2: randomUUID(), b1: randomUUID(), b2: randomUUID() };
+      const matches = { earlier: randomUUID(), turned: randomUUID() };
+      try {
+        await pool.query(
+          `INSERT INTO person (id, full_name)
+           SELECT id, 'T-2015 turned ' || $2 FROM unnest($1::uuid[]) AS id`,
+          [Object.values(people), RUN],
+        );
+        const sides: Record<string, { home: string; away: string }> = {};
+        for (const [key, id] of Object.entries(matches)) {
+          await pool.query(
+            `INSERT INTO fixture (id, season_id, kickoff_at, status)
+               VALUES ($1, $2, timestamptz '2025-09-01T14:00:00Z' + make_interval(days => $3), 'finished')`,
+            [id, PL_2025, key === 'earlier' ? 0 : 7],
+          );
+          const { rows } = await pool.query<{ id: string; side: 'home' | 'away' }>(
+            `INSERT INTO fixture_participant (fixture_id, team_id, side)
+               VALUES ($1, $2, 'home'), ($1, $3, 'away') RETURNING id, side`,
+            [id, teams.home, teams.away],
+          );
+          const of = (side: string) => rows.find((r) => r.side === side)?.id ?? '';
+          sides[key] = { home: of('home'), away: of('away') };
+        }
+        const put = (participant: string, person: string, shirt: number) =>
+          pool.query(
+            `INSERT INTO lineup (participant_id, person_id, role, shirt_number)
+             VALUES ($1, $2, 'starter', $3)`,
+            [participant, person, shirt],
+          );
+        // Earlier: each club's own players.
+        await put(sides.earlier!.home, people.a1, 1);
+        await put(sides.earlier!.home, people.a2, 2);
+        await put(sides.earlier!.away, people.b1, 1);
+        await put(sides.earlier!.away, people.b2, 2);
+        // The turned match: each list under the other club, with one place
+        // not yet identified in the away club's list (filed under home).
+        await put(sides.turned!.home, people.b1, 1);
+        await put(sides.turned!.home, people.b2, 2);
+        await put(sides.turned!.away, people.a1, 1);
+        await put(sides.turned!.away, people.a2, 2);
+        await pool.query(
+          `INSERT INTO lineup_unidentified (participant_id, provider, external_id, name, role, shirt_number)
+           VALUES ($1, 'api_football', 'T2015-turn', 'Away Unknown', 'starter', 9)`,
+          [sides.turned!.home],
+        );
+
+        const { rows } = await pool.query<{ turned: number; lineup_rows: number }>(
+          `SELECT turned, lineup_rows FROM align_lineup_sides(ARRAY[$1::uuid])`,
+          [matches.turned],
+        );
+        // Four line-up rows and the one place.
+        expect(rows[0]).toEqual({ turned: 1, lineup_rows: 5 });
+        const { rows: moved } = await pool.query<{ participant_id: string; name: string }>(
+          `SELECT participant_id, name FROM lineup_unidentified
+            WHERE participant_id = ANY($1::uuid[])`,
+          [[sides.turned!.home, sides.turned!.away]],
+        );
+        expect(moved).toEqual([{ participant_id: sides.turned!.away, name: 'Away Unknown' }]);
+      } finally {
+        await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [
+          Object.values(matches),
+        ]);
+        await pool.query(`DELETE FROM person WHERE id = ANY($1::uuid[])`, [Object.values(people)]);
+      }
     });
   },
 );

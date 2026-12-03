@@ -221,7 +221,7 @@ export class FixturesService {
           unidentified: lineups.unidentified,
         },
         !bothSides,
-        // A place the feed names but nobody has identified (T-2015, D-484)
+        // A place the feed names but nobody has identified (T-2015, D-485)
         // leaves the line-up incomplete: never `available`.
         lineupsDeclared(owed(!bothSides, coverage.lineups), lineups.unidentified),
         lineups.lastUpdatedAt,

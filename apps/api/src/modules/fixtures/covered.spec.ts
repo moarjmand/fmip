@@ -8,7 +8,7 @@ import {
   lineupsDeclared,
 } from './internal/covered';
 
-describe('lineupsDeclared (T-2015, D-484)', () => {
+describe('lineupsDeclared (T-2015, D-485)', () => {
   const place = {
     name: 'Dani Martínez',
     role: 'starter',

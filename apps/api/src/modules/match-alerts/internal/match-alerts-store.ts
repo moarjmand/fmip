@@ -154,7 +154,7 @@ export class MatchAlertsStore {
          LEFT JOIN fixture_participant p ON p.id = a.participant_id
          LEFT JOIN person ON person.id = a.person_id
         WHERE a.fixture_id = $1 AND a.status = 'out'
-          -- In the line-up, so not out (T-2015, D-484): the match centre's rule.
+          -- In the line-up, so not out (T-2015, D-485): the match centre's rule.
           AND NOT EXISTS (SELECT 1 FROM lineup l
                             JOIN fixture_participant lp ON lp.id = l.participant_id
                            WHERE lp.fixture_id = a.fixture_id AND l.person_id = a.person_id)

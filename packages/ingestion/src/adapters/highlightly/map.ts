@@ -46,7 +46,7 @@ export function isRecord(value: unknown): value is Json {
 
 const rec = (value: unknown): Json => (isRecord(value) ? value : {});
 // Highlightly sends some text as doubled UTF-8 ("MartÃ­nez"); every string
-// read here is put right first (T-2015, D-484), a right one left as it is.
+// read here is put right first (T-2015, D-485), a right one left as it is.
 const str = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? repairMojibake(value) : null;
 const named = (value: unknown): string | null => {

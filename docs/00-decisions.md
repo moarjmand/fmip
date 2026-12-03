@@ -16760,7 +16760,7 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** The open-findings count falls to what is true; a past season with a real, lasting gap costs one request a day. A team merge has no audited path (`--merge-people` is persons only), so the Al Shorta pair (aud-2026-12-03-05) waits for its own decision. Forecasts already stored on a shell stay (rule 5); whether a shell should get new ones is not decided here. The Gangwon FC `--ignore` itself is undone by the operator (`--unignore`, then `--adopt-teams`), not by code.
 
-## D-484 — A line-up overtakes an absence report; a line-up place nobody has identified is kept by the source's name; doubled UTF-8 is put right on read and repaired once
+## D-485 — A line-up overtakes an absence report; a line-up place nobody has identified is kept by the source's name; doubled UTF-8 is put right on read and repaired once
 
 **Status:** Accepted · 2026-12-03 (builder, data honesty; the data auditor's `E:/FMIP/data-audit/reports/2026-12-03-remaining.md` items 1 and 3, findings aud-2026-12-03-07, -08 and -11) · **Task:** T-2015 · **Follows:** D-342, rules 1, 2, 3, 4 and 10
 
@@ -16778,4 +16778,4 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *Only a "1 starter not yet identified" count without the name*: the name is the source's data and is what a reader needs to know who is meant; it carries no identity.
 - *Repairing names inside a migration*: the rule is code, and an audited, rehearsable operator command is the project's path for data repairs (D-480).
 
-**Consequences.** A finished match no longer calls a starter "Out". A side of ten says who the eleventh is. `align_lineup_sides` does not move `lineup_unidentified` rows: a side swap by that function leaves an unidentified place on the side the feed gave (rare; noted). A finished match's places stay until its line-up is asked again; resolving the person does not by itself move him into `lineup`. The data-quality check `lineup_not_eleven` still counts identified starters only.
+**Consequences.** A finished match no longer calls a starter "Out". A side of ten says who the eleventh is. `align_lineup_sides` (T-1628, D-294), redefined in the same migration, moves a turned match's `lineup_unidentified` rows with its line-ups (counted in `lineup_rows`). The data-quality check `lineup_not_eleven` (and the watchdog's quiet rule for a short line-up) counts identified and not-yet-identified starters together, so a side complete with an unidentified player is not flagged. A finished match's places stay until its line-up is asked again; resolving the person does not by itself move him into `lineup`.

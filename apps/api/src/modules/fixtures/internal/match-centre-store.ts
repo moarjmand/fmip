@@ -418,7 +418,7 @@ export class PostgresMatchCentreStore {
    * Who the provider says will miss this match, and when it was last asked
    * (T-103). `askedAt` null means it never was.
    *
-   * A report the line-up has overtaken is not shown (T-2015, D-484): a
+   * A report the line-up has overtaken is not shown (T-2015, D-485): a
    * player in this match's line-up, on either side, starter or bench, was
    * not absent from it, whatever the last pre-match ask said ("H. Winks --
    * Out" beside Winks starting, aud-2026-12-03-08). The row stays stored as
@@ -633,7 +633,7 @@ export class PostgresMatchCentreStore {
         r.grid_row !== null && r.grid_col !== null ? { row: r.grid_row, col: r.grid_col } : null,
     });
     // The places the feed names that nobody has identified yet (T-2015,
-    // D-484): the provider's name, role, shirt and position only.
+    // D-485): the provider's name, role, shirt and position only.
     const pending = await this.pool.query<{
       participant_id: string;
       name: string;

@@ -42,7 +42,7 @@ export function covered<T>(
 
 /**
  * The line-ups' declared state once the places nobody has identified are
- * counted (T-2015, D-484): a side with one is incomplete, so `available`
+ * counted (T-2015, D-485): a side with one is incomplete, so `available`
  * becomes `limited`; any other state stands. Pure.
  */
 export function lineupsDeclared(

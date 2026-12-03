@@ -114,7 +114,7 @@ describe('box-score reading rules', () => {
     );
   });
 
-  // T-2015 (D-484, aud-2026-12-03-11): the provider's doubled UTF-8 is put
+  // T-2015 (D-485, aud-2026-12-03-11): the provider's doubled UTF-8 is put
   // right as it is read, before the name is queued or stored.
   it('puts right a name the provider sent as doubled UTF-8, and leaves a right one', () => {
     expect(mapBoxScorePlayer({ ...base, name: 'Dani MartÃ­nez' })?.name).toBe('Dani Martínez');

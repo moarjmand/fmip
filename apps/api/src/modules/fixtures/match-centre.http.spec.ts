@@ -483,7 +483,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
     await pool.query(
       `INSERT INTO fixture_absence (fixture_id, participant_id, person_id, status, kind, reason)
        VALUES ($1, $2, $3, 'doubtful', 'injury', 'Knock'),
-              -- T-2015 (D-484): Salah starts this match, so the pre-match "Out"
+              -- T-2015 (D-485): Salah starts this match, so the pre-match "Out"
               -- the line-up has overtaken is not shown; the row stays stored.
               ($1, $2, $4, 'out', 'injury', 'Back Injury')`,
       [MATCH, rows[0]?.id, VAN_DIJK, SALAH],
@@ -574,7 +574,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
     expect(body.lineups.data?.unidentified).toEqual({ home: [], away: [] });
   });
 
-  // T-2015 (D-484): a place the feed names but nobody has identified is
+  // T-2015 (D-485): a place the feed names but nobody has identified is
   // served by the provider's name alone, beside its side, never as a player.
   it('serves a place not yet identified by its name only, on its side', async () => {
     const { rows } = await pool.query<{ id: string }>(

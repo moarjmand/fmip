@@ -1,5 +1,5 @@
 /**
- * Names stored as doubled UTF-8, put right (T-2015, D-484, aud-2026-12-03-11):
+ * Names stored as doubled UTF-8, put right (T-2015, D-485, aud-2026-12-03-11):
  *
  *     node scripts/name-repair.mjs --reason "<why>" --by <admin e-mail> [--dry-run]
  *

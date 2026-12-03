@@ -51,7 +51,7 @@ import type { MatchWords } from '@/lib/words-server';
  * invented position). Brand and neutral tokens only: no club colour (D-202).
  *
  * A place the data source names but nobody has identified yet (T-2015,
- * D-484) is listed under its side by the source's name, with no link and
+ * D-485) is listed under its side by the source's name, with no link and
  * marked "not yet identified", and a note says how many starters that is;
  * it is never drawn on the pitch, where a side is placed only from players
  * we know. The "only N of eleven named" sentence is kept only while the
@@ -88,7 +88,7 @@ export function MatchLineupsView({
   words: MatchWords;
 }) {
   const m = words.m;
-  // The places nobody has identified yet (T-2015, D-484), by side.
+  // The places nobody has identified yet (T-2015, D-485), by side.
   const pending = lineups.unidentified ?? { home: [], away: [] };
   const teams: Record<Side, { team: MatchTeam; players: MatchLineupPlayer[]; shape: PitchLines }> =
     {
@@ -460,7 +460,7 @@ function PlayerDisc({
 }
 
 /**
- * A place the data source names but nobody has identified (T-2015, D-484):
+ * A place the data source names but nobody has identified (T-2015, D-485):
  * his shirt number in a dashed circle (an empty one without a number), the
  * source's name as plain text -- no link, no photo, he has no page -- and
  * "(not yet identified)".
