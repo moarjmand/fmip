@@ -465,6 +465,45 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
     expect(await open()).toEqual([]);
   });
 
+  it('lists a past season whose table findings no comparison saw for a day, until one agrees (T-2012)', async () => {
+    const store = new DataQualityStore(pool);
+    const day = 24 * 3600 * 1000;
+    const due = async () =>
+      (await store.pastTableSeasons(new Date(Date.now() - day), 1000)).filter(
+        (s) => s.seasonId === SEASON,
+      );
+    // Seen three days ago, in a season that is not current (MLS 2021-2025).
+    await dataQuality.recordTable(
+      SEASON,
+      [{ teamId: UNITED, providerPlayed: 34, ourPlayed: 35 }],
+      0,
+      new Date(Date.now() - 3 * day),
+    );
+    expect(await due()).toEqual([
+      {
+        seasonId: SEASON,
+        seasonLabel: '2030/31',
+        competitionId: COMPETITION,
+        lastSeenAt: expect.any(Date),
+        askedAt: null,
+      },
+    ]);
+    // Asked again just now: it waits a day; asked two days ago: it is due, with the time.
+    await store.markPastTableAsked(SEASON, new Date());
+    expect(await due()).toEqual([]);
+    const twoDaysAgo = new Date(Date.now() - 2 * day);
+    await store.markPastTableAsked(SEASON, twoDaysAgo);
+    expect((await due()).map((s) => s.askedAt)).toEqual([twoDaysAgo]);
+    // The comparison asked again agrees: resolved by the same write, and no longer due.
+    const again = await dataQuality.recordTable(
+      SEASON,
+      [{ teamId: UNITED, providerPlayed: 34, ourPlayed: 34 }],
+      0,
+    );
+    expect(again).toMatchObject({ resolved: 1 });
+    expect(await due()).toEqual([]);
+  });
+
   it('the page is closed to guests and to members without the admin role', async () => {
     expect((await get()).statusCode).toBe(401);
     expect((await get(member.cookie)).statusCode).toBe(403);

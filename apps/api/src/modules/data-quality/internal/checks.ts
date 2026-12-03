@@ -462,6 +462,66 @@ export function personDuplicateCandidate(row: PersonPairRow): Finding | null {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Past seasons' table findings (T-2012)
+// ---------------------------------------------------------------------------
+
+/**
+ * T-2012 (aud-2026-12-03-03, D-482): the hourly standings job compares current
+ * seasons only, and a season's `table_disagrees` findings are resolved only by
+ * a later comparison of that season -- so a past season's findings stayed open
+ * for good after the gap was fixed (82 rows of MLS 2021-2025 open since
+ * 2026-10-31, all of them no longer true). After each scheduled standings run
+ * one past season whose open table findings no comparison has seen for
+ * `PAST_TABLE_RECHECK_HOURS` is compared again, through the operator's own
+ * path (`standingsFor`, one provider request) and the same `recordTable`
+ * write: what no longer holds is resolved, what still holds is seen again and
+ * waits another day. The path also rewrites the season's groups and
+ * conferences from the provider's tables, as the operator's command always
+ * has (T-1677). When each season was last asked is kept in
+ * `data_quality_table_recheck`, so each such season costs at most one request
+ * a day, a run at most one, and the season asked longest ago goes first.
+ */
+export const PAST_TABLE_RECHECK_HOURS = 24;
+/** How many candidate seasons the store reads for one pick. */
+export const PAST_TABLE_CANDIDATES = 10;
+
+/** A past season with open table findings not seen since the cut-off. */
+export interface PastTableSeason {
+  seasonId: string;
+  seasonLabel: string;
+  competitionId: string;
+  lastSeenAt: Date;
+  /** When the standings job last asked for it again; null: never. */
+  askedAt: Date | null;
+}
+
+/**
+ * The past season to compare again: of those whose findings no comparison has
+ * seen, and which nobody asked again, within `PAST_TABLE_RECHECK_HOURS`, the
+ * one never asked first, then the one asked longest ago, then the oldest
+ * sighting. Rotating on the ask, not the sighting, keeps a season the
+ * provider has no table for (its findings never move) from starving the
+ * others. Null when none is due. Pure.
+ */
+export function pastTableSeasonDue(
+  candidates: readonly PastTableSeason[],
+  now: Date,
+): PastTableSeason | null {
+  const cutoff = now.getTime() - PAST_TABLE_RECHECK_HOURS * 3600 * 1000;
+  const due = candidates.filter(
+    (s) => s.lastSeenAt.getTime() < cutoff && (s.askedAt === null || s.askedAt.getTime() < cutoff),
+  );
+  const asked = (s: PastTableSeason) => (s.askedAt === null ? -Infinity : s.askedAt.getTime());
+  due.sort(
+    (a, b) =>
+      asked(a) - asked(b) ||
+      a.lastSeenAt.getTime() - b.lastSeenAt.getTime() ||
+      a.seasonId.localeCompare(b.seasonId),
+  );
+  return due[0] ?? null;
+}
+
 /** The checks one sweep runs over the stored data; `table_disagrees` comes from the standings job. */
 export const SWEPT_CHECKS: readonly DataQualityCheck[] = [
   'finished_without_score',

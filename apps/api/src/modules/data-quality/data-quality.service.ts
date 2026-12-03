@@ -10,6 +10,9 @@ import {
   type Finding,
   LIVE_HORIZON_MINUTES,
   LIVE_MIN_AGE_MINUTES,
+  PAST_TABLE_CANDIDATES,
+  PAST_TABLE_RECHECK_HOURS,
+  type PastTableSeason,
   SWEPT_CHECKS,
   checkFreshness,
   checksToSweep,
@@ -20,6 +23,7 @@ import {
   goalsDisagree,
   lineupNotEleven,
   liveOverrun,
+  pastTableSeasonDue,
   personDuplicateCandidate,
   tableDisagreements,
 } from './internal/checks';
@@ -35,7 +39,7 @@ import { coverageProposal } from './internal/coverage-proposals';
 
 export type { EndedClassRow } from './internal/data-quality-store';
 
-export type { TableComparison } from './internal/checks';
+export type { PastTableSeason, TableComparison } from './internal/checks';
 
 /** Rows to findings for every swept check. Pure; exported for the unit tests. */
 export function findingsOf(rows: CheckRows, now: Date): Finding[] {
@@ -66,6 +70,9 @@ export function findingsOf(rows: CheckRows, now: Date): Finding[] {
  * - `recordTable()`: the standings job's comparison of the provider's table
  *   with ours, which is the one check that needs the provider's answer -- so
  *   it rides on the request that job already makes, never a new one.
+ * - `claimPastTableSeason()`: the one past season whose table findings no
+ *   comparison has seen for a day, for the standings job to compare again
+ *   (T-2012); the job's answer goes through `recordTable()` as any other.
  * - `report()` and `review()`: the admin page (T-821); `reviewBatch()`
  *   (T-912), and `endedSeasonClasses()` for the command that reviews ended
  *   seasons' findings in batches (T-1662). The report proposes past seasons' `lineups` / `incidents`
@@ -132,6 +139,21 @@ export class DataQualityService {
     return this.store.locked((client) =>
       this.store.record(client, ['table_disagrees'], seasonId, findings, now),
     );
+  }
+
+  /**
+   * The past season whose open table findings the standings job compares
+   * again now (T-2012), recorded as asked so the next pick moves on; null when
+   * none is due (`pastTableSeasonDue`).
+   */
+  async claimPastTableSeason(now: Date = new Date()): Promise<PastTableSeason | null> {
+    const cutoff = new Date(now.getTime() - PAST_TABLE_RECHECK_HOURS * 3600 * 1000);
+    const due = pastTableSeasonDue(
+      await this.store.pastTableSeasons(cutoff, PAST_TABLE_CANDIDATES),
+      now,
+    );
+    if (due !== null) await this.store.markPastTableAsked(due.seasonId, now);
+    return due;
   }
 
   /** `GET /admin/data-quality` (T-821): each check's last run, counts, and the open findings. */

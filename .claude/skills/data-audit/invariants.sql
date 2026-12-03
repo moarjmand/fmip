@@ -136,11 +136,27 @@ SELECT 'R5 impossible_score', 'critical', count(*), string_agg(label, '; ') FILT
 -- 14 days ago: a rescheduled match the feed never moved, a cancelled one nobody closed, or the
 -- postponed shell beside its own replay (Rangers v Aberdeen). The sample is
 -- `competition season date fixture-uuid`.
+-- T-2012 (D-482): a postponed shell is not counted: the same season holds the same meeting (same
+-- round, same home club, same away club; never the sides swapped, which is a two-legged tie's
+-- other leg) scheduled, live, finished or awarded under another fixture, and the lists leave
+-- the shell out. The NOT EXISTS is the database function
+-- `fixture_is_postponed_shell()` (migration 1765901900700) written inline, so R8 runs on a
+-- database that does not have the function yet.
 WITH x AS (
   SELECT f.id, c.name || ' ' || s.label || ' ' || f.kickoff_at::date || ' ' || f.id AS label
     FROM fixture f JOIN season s ON s.id = f.season_id AND s.is_current
     JOIN competition c ON c.id = s.competition_id
-   WHERE f.status = 'postponed' AND f.kickoff_at < now() - interval '14 days')
+   WHERE f.status = 'postponed' AND f.kickoff_at < now() - interval '14 days'
+     AND NOT (f.round IS NOT NULL AND EXISTS (
+       SELECT 1
+         FROM fixture_participant fh
+         JOIN fixture_participant fa ON fa.fixture_id = f.id AND fa.side = 'away'
+         JOIN fixture o ON o.season_id = f.season_id AND o.id <> f.id AND o.round = f.round
+                       AND o.status IN ('scheduled', 'live', 'finished', 'awarded')
+         JOIN fixture_participant oh ON oh.fixture_id = o.id AND oh.side = 'home'
+         JOIN fixture_participant oa ON oa.fixture_id = o.id AND oa.side = 'away'
+        WHERE fh.fixture_id = f.id AND fh.side = 'home'
+          AND oh.team_id = fh.team_id AND oa.team_id = fa.team_id)))
 SELECT 'R8 postponed_long_ago', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
@@ -177,6 +193,26 @@ WITH x AS (
 SELECT 'R9 editor_stage_drift', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- R10 (aud-2026-12-03-02, T-2012, D-482): a team the reviewers set aside (`catalog --ignore`,
+-- T-1338) whose last sighting is a club competition (scope not 'international') with a current
+-- season: a real club whose matches the ingestion drops quietly. Gangwon FC, set aside on
+-- 2026-10-01 in the batch of the friendlies' youth, women's and club sides, left AFC Champions
+-- League Two group H with three clubs and six of its twelve matches. The condition is
+-- `catalog.mjs`'s `COVERED_SIGHTING_SQL`, which `--ignore` now refuses without `--allow-covered`;
+-- a team set aside that way on purpose is listed too, and judged by hand. The fix is the
+-- operator's `catalog --unignore` (audited), then `--adopt-teams` or `--map` on its next
+-- sighting. The sample is `provider-id "name" in competition (set aside date)`.
+WITH x AS (
+  SELECT u.external_id || ' "' || coalesce(u.payload->>'name', '?') || '" in ' || c.name
+         || ' (set aside ' || coalesce(u.resolved_at::date::text, '?') || ')' AS label
+    FROM unresolved_entity u
+    JOIN competition c ON c.id::text = u.payload->>'seenIn' AND c.scope <> 'international'
+   WHERE u.entity_type = 'team' AND u.status = 'ignored'
+     AND EXISTS (SELECT 1 FROM season s WHERE s.competition_id = c.id AND s.is_current))
+SELECT 'R10 ignored_team_in_covered_competition', 'major', count(*),
+       string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
 -- S1 (rule 4): a match still live four hours after kick-off.
 WITH x AS (
   SELECT f.id, c.name || ' ' || f.kickoff_at || ' minute ' || coalesce(f.minute::text, '?') AS label
@@ -204,10 +240,15 @@ SELECT 'S3 finished_in_the_future', 'critical', count(*), string_agg(label, '; '
 -- S4 (rule 4): a job of the last week whose latest run failed, or that has not run for 26 hours
 -- (the daily jobs' interval and two hours). `partial` is a run that worked and found disagreements.
 -- A job run fewer than three times in the week is an operator's command (absence_history), not a schedule.
+-- A scoped standings run (`standings <season> <competition>`: the operator's `backfill.js
+-- --standings`, or since T-2012 the daily recheck of one past season after the hourly run) is
+-- not the schedule's and is left out, so its failure does not hide the hourly run's success.
+-- (The fixtures job's daily `schedule` sweep is scoped too and is still read.)
 WITH latest AS (
   SELECT DISTINCT ON (job) job, status, started_at
     FROM ingest_run
    WHERE started_at > now() - interval '7 days'
+     AND (job <> 'standings' OR scope IS NULL OR btrim(scope) = '')
      AND job IN (SELECT job FROM ingest_run WHERE started_at > now() - interval '7 days'
                   GROUP BY job HAVING count(*) >= 3)
    ORDER BY job, started_at DESC),

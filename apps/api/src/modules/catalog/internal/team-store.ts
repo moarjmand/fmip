@@ -232,6 +232,8 @@ export class PostgresTeamStore {
          LEFT JOIN fixture_score et ON et.fixture_id = f.id AND et.kind = 'extra_time'
          LEFT JOIN fixture_score pen ON pen.fixture_id = f.id AND pen.kind = 'penalties'
         WHERE f.season_id = ANY($2::uuid[])
+          -- A postponed shell beside its replay is the same meeting (T-2012, D-482).
+          AND NOT (f.status = 'postponed' AND fixture_is_postponed_shell(f.id))
         ORDER BY f.kickoff_at, f.id`,
       [teamId, seasonIds],
     );

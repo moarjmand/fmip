@@ -204,6 +204,8 @@ export class PostgresScoresStore {
             AND ($7::uuid IS NULL OR f.stage_id = $7)
             AND ($8::text IS NULL OR c.gender = $8)
             AND ($9::text IS NULL OR ($9 = 'senior') = (c.age_group = 'senior'))
+            -- A postponed shell beside its replay is the same meeting (T-2012, D-482).
+            AND NOT (f.status = 'postponed' AND fixture_is_postponed_shell(f.id))
        )
        SELECT s.id, s.kickoff_at, s.status, s.minute, s.round, s.leg,
               s.season_id, s.season_label,
