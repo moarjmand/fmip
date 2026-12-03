@@ -19,9 +19,16 @@
  *   idempotent and an editor's country stays.
  *
  * Every write is one `team.country` row in `audit_log` (rule 10), with the
- * country before (none) and after, and where it came from. `--dry-run` runs
- * the same code in a transaction that is rolled back (`catalog.mjs`).
+ * country before (none) and after, where it came from, and the run's id.
+ * `--dry-run` runs the same code in a transaction that is rolled back
+ * (`catalog.mjs`) and lists every club it would set, with its country, so a
+ * mistake is seen before it is written. `--undo-club-country --run <id>`
+ * clears what one run set, audited, wherever the country is still the one it
+ * set. The exception list holds api_football ids only, so the verb is refused
+ * for any other provider (`catalog.mjs`).
  */
+
+import { randomUUID } from 'node:crypto';
 
 /** The `source` an audit row names for a country. */
 export const COUNTRY_SOURCES = { domestic: 'domestic_competition', exception: 'exception_list' };
@@ -176,6 +183,7 @@ export async function deriveClubCountries(client, options, readText) {
     const toSet = plans.filter(({ plan }) => plan.action === 'set');
     const of = (action) => plans.filter(({ plan }) => plan.action === action);
 
+    const run = randomUUID();
     let written = 0;
     if (toSet.length > 0) {
       const ids = toSet.map(({ club }) => club.id);
@@ -206,6 +214,7 @@ export async function deriveClubCountries(client, options, readText) {
                 country: plan.country,
                 source: plan.source,
                 domestic_countries: club.domestic,
+                run,
               }),
             ),
           ],
@@ -244,6 +253,25 @@ export async function deriveClubCountries(client, options, readText) {
         `${of('two_countries').length}, held by the exception list ${of('held').length}, ` +
         `no match stored ${of('no_matches').length}.`,
     );
+    if (options.dryRun === true) {
+      // Every club the run would set, by country then name: the operator's
+      // chance to see a cross-border club the list does not name yet.
+      const lines = [...toSet].sort(
+        (a, b) =>
+          a.plan.country.localeCompare(b.plan.country) || a.club.name.localeCompare(b.club.name),
+      );
+      console.log(`Every club it would set (${lines.length}):`);
+      for (const { club, plan } of lines) {
+        console.log(
+          `  ${plan.country}  ${club.name} (${club.external_ids.join(',') || 'no provider id'})` +
+            (plan.source === COUNTRY_SOURCES.exception ? '  [exception list]' : ''),
+        );
+      }
+    } else if (written > 0) {
+      console.log(
+        `Run ${run}. To undo it: --undo-club-country --run ${run} --by <admin> --reason "<why>"`,
+      );
+    }
     listed(
       'From the exception list',
       fromList,
@@ -258,6 +286,79 @@ export async function deriveClubCountries(client, options, readText) {
       "In two countries' domestic competitions (add them to the list)",
       of('two_countries'),
       ({ club }) => `${club.name} (${club.external_ids.join(',')}): ${club.domestic.join(', ')}`,
+    );
+    return 0;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
+/**
+ * `--undo-club-country --run <id>`: clears the countries one
+ * `--derive-club-country` run set, wherever the club still has the country it
+ * set (one changed since is left and counted), one `team.country` audit row
+ * each with the country before and the run undone. 0 on success, 1 on a
+ * refusal (nothing written).
+ */
+export async function undoClubCountries(client, options) {
+  await client.query('BEGIN');
+  try {
+    const actor = await activeAdmin(client, options.by);
+    if (actor === null) {
+      await client.query('ROLLBACK');
+      console.error(
+        `${options.by} is not an active administrator, so nothing is undone. Nothing was written.`,
+      );
+      return 1;
+    }
+    const { rows } = await client.query(
+      `SELECT a.target_id AS id, a.next->>'country' AS set_to, co.code AS now
+         FROM audit_log a
+         JOIN team t ON t.id = a.target_id::uuid
+         LEFT JOIN country co ON co.id = t.country_id
+        WHERE a.action = 'team.country' AND a.target_type = 'team' AND a.next->>'run' = $1`,
+      [options.run],
+    );
+    if (rows.length === 0) {
+      await client.query('ROLLBACK');
+      console.error(`No country was set by run ${options.run}. Nothing was written.`);
+      return 1;
+    }
+    const due = rows.filter((row) => row.now !== null && row.now === row.set_to);
+    let cleared = [];
+    if (due.length > 0) {
+      const { rows: done } = await client.query(
+        `UPDATE team t SET country_id = NULL
+           FROM unnest($1::uuid[], $2::text[]) AS x(id, code)
+           JOIN country co ON co.code = x.code
+          WHERE t.id = x.id AND t.country_id = co.id
+          RETURNING t.id::text AS id`,
+        [due.map((row) => row.id), due.map((row) => row.set_to)],
+      );
+      const ids = new Set(done.map((row) => row.id));
+      cleared = due.filter((row) => ids.has(row.id));
+      if (cleared.length > 0) {
+        await client.query(
+          `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+           SELECT $1, 'team.country', 'team', x.id, $2,
+                  jsonb_build_object('country', x.code),
+                  jsonb_build_object('country', NULL, 'undo_of_run', $3::text)
+             FROM unnest($4::text[], $5::text[]) AS x(id, code)`,
+          [
+            actor,
+            options.reason,
+            options.run,
+            cleared.map((row) => row.id),
+            cleared.map((row) => row.set_to),
+          ],
+        );
+      }
+    }
+    await client.query('COMMIT');
+    console.log(
+      `Run ${options.run}: ${cleared.length} of ${rows.length} countries cleared, each audited as ` +
+        `team.country; ${rows.length - cleared.length} left (their country changed since the run).`,
     );
     return 0;
   } catch (error) {

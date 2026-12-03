@@ -104,6 +104,13 @@ const WRITES: Record<string, string[]> = {
   'release-venue': ['--release-venue', '--fixture', A, ...by, ...why],
   'alias-training': ['--alias-training'],
   'derive-club-country': ['--derive-club-country', ...by, ...why],
+  'undo-club-country': [
+    '--undo-club-country',
+    '--run',
+    '0b7c2f9e-1d2a-4c3b-9e8f-7a6b5c4d3e2f',
+    ...by,
+    ...why,
+  ],
   ignore: ['--ignore', '--type', 'team', '--file', 'ids.csv', ...by, ...why],
   unignore: ['--unignore', '--type', 'team', '--file', 'ids.csv', ...by, ...why],
   'merge-people': ['--merge-people', '--from', A, '--into', B, ...by, ...why],

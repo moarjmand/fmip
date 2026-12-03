@@ -2,6 +2,11 @@ provider_team_id,country,note
 # T-2014 (D-484): clubs that play in another country's domestic competitions.
 # country is the FIFA trigram the club is set to; empty leaves the club with
 # no country (a person decides, or a provider that serves it). api_football ids.
+# Checked on production 2026-12-03 (read-only) and not listed: Colwyn Bay is not held;
+# Derry City and the Welsh and Northern Irish clubs held (Bala, Barry, Caernarfon,
+# Connah's Quay, Haverfordwest, Newtown, Penybont, The New Saints, Linfield, ...)
+# are seen only in UEFA cups, so they stay without a country by the rule; no
+# A-League or League of Ireland club is held ("Wellington" rows are English clubs).
 43,WAL,Cardiff City: Welsh club in the English league
 76,WAL,Swansea City: Welsh club in the English league
 1837,WAL,Wrexham: Welsh club in the English league
@@ -17,3 +22,4 @@ provider_team_id,country,note
 1601,CAN,Toronto FC: Canadian club in Major League Soccer
 1614,CAN,CF Montreal: Canadian club in Major League Soccer
 1603,CAN,Vancouver Whitecaps: Canadian club in Major League Soccer
+593,,Europa FC: one provider id seen in the UEFA cups (Gibraltar's Europa FC) and in the Copa del Rey (CE Europa?); ambiguous

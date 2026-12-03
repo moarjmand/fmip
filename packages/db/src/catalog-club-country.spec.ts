@@ -19,6 +19,10 @@ const deriveClubCountries = script.deriveClubCountries as (
   options: Record<string, unknown>,
   readText: (file: string) => string,
 ) => Promise<number>;
+const undoClubCountries = script.undoClubCountries as (
+  client: { query: (text: string, values?: unknown[]) => Promise<{ rows: unknown[] }> },
+  options: Record<string, unknown>,
+) => Promise<number>;
 const rolledBack = catalog.rolledBack as (
   client: pg.PoolClient,
   run: (dry: pg.PoolClient) => Promise<number>,
@@ -124,6 +128,32 @@ describe('--derive-club-country, parsed', () => {
       parseArgs(['--derive-club-country', '--by', 'a', '--reason', 'r', '--team', '9']).error,
     ).toBe('--derive-club-country does not take --team.');
   });
+
+  it('is refused for a provider the exception list holds no ids for', () => {
+    const other = parseArgs([
+      '--derive-club-country',
+      '--provider',
+      'highlightly',
+      '--by',
+      'a@example.test',
+      '--reason',
+      'r',
+    ]);
+    expect(other.error).toContain('api_football team ids only');
+  });
+
+  it('undoes a run named by its id, with an administrator and a reason', () => {
+    const run = '0b7c2f9e-1d2a-4c3b-9e8f-7a6b5c4d3e2f';
+    expect(
+      parseArgs(['--undo-club-country', '--run', run, '--by', 'a@example.test', '--reason', 'r']),
+    ).toMatchObject({ command: 'undo-club-country', run, by: 'a@example.test', reason: 'r' });
+    expect(
+      parseArgs(['--undo-club-country', '--run', 'last', '--by', 'a', '--reason', 'r']).error,
+    ).toContain('--run');
+    expect(parseArgs(['--undo-club-country', '--run', run, '--reason', 'r']).error).toContain(
+      '--by',
+    );
+  });
 });
 
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -153,6 +183,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     const list = `${welshId},WAL,a Welsh club\n${heldId},,no country\n`;
     const only = Object.values(team);
     const fixtures: string[] = [];
+    let runId = '';
     let codes: { first: { id: string; code: string }; second: { id: string; code: string } };
 
     const countryOf = async (id: string) =>
@@ -282,8 +313,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const client = await pool.connect();
       const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
       try {
-        expect(await rolledBack(client, (dry) => derive(dry))).toBe(0);
-        expect(log.mock.calls.flat().join('\n')).toContain('Country set: 3');
+        expect(await rolledBack(client, (dry) => derive(dry, { dryRun: true }))).toBe(0);
+        const out = log.mock.calls.flat().join('\n');
+        expect(out).toContain('Country set: 3');
+        // Every club it would set, with its country, before anything is written.
+        expect(out).toContain('Every club it would set (3):');
+        expect(out).toContain(`  ${codes.first.code}  T-2014 home (no provider id)`);
+        expect(out).toContain(`  WAL  T-2014 welsh (${welshId})  [exception list]`);
+        expect(out).not.toContain('To undo it');
       } finally {
         log.mockRestore();
         client.release();
@@ -318,7 +355,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const audit = await pool.query<{
         target_id: string;
         previous: unknown;
-        next: { country: string; source: string };
+        next: { country: string; source: string; run: string };
       }>(
         `SELECT target_id, previous, next FROM audit_log WHERE actor_id = $1 AND action = 'team.country' ORDER BY target_id`,
         [admin],
@@ -327,6 +364,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const welsh = audit.rows.find((row) => row.target_id === team.welsh);
       expect(welsh?.previous).toEqual({ country: null });
       expect(welsh?.next).toMatchObject({ country: 'WAL', source: 'exception_list' });
+      // One run id on every row, the one the undo takes.
+      expect(new Set(audit.rows.map((row) => row.next.run)).size).toBe(1);
+      runId = audit.rows[0]!.next.run;
     });
 
     it('writes nothing more on a second run, and never touches a club that has a country', async () => {
@@ -344,6 +384,43 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [admin],
       );
       expect(audit.rowCount).toBe(3);
+    });
+
+    it('undoes a run where the country is still its own, audited, and leaves one changed since', async () => {
+      // An editor's change after the run: the undo must leave it.
+      await pool.query(`UPDATE team SET country_id = $2 WHERE id = $1`, [
+        team.both,
+        codes.second.id,
+      ]);
+      const client = await pool.connect();
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        const undo = (run: string) =>
+          undoClubCountries(client, { by: email, reason: 'T-2014 spec undo', run });
+        expect(await undo(randomUUID())).toBe(1);
+        expect(await undo(runId)).toBe(0);
+        expect(log.mock.calls.flat().join('\n')).toContain(
+          `Run ${runId}: 2 of 3 countries cleared`,
+        );
+      } finally {
+        log.mockRestore();
+        error.mockRestore();
+        client.release();
+      }
+      expect(await countryOf(team.home)).toBeNull();
+      expect(await countryOf(team.welsh)).toBeNull();
+      expect(await countryOf(team.both)).toBe(codes.second.code);
+      const audit = await pool.query<{ previous: { country: string }; next: unknown }>(
+        `SELECT previous, next FROM audit_log
+          WHERE actor_id = $1 AND action = 'team.country' AND next ? 'undo_of_run'`,
+        [admin],
+      );
+      expect(audit.rows).toHaveLength(2);
+      expect(audit.rows.map((row) => row.previous.country).sort()).toEqual(
+        [codes.first.code, 'WAL'].sort(),
+      );
+      expect(audit.rows[0]!.next).toEqual({ country: null, undo_of_run: runId });
     });
   },
 );

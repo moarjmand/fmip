@@ -52,6 +52,14 @@ export async function queryAtMinSimilarity<R extends QueryResultRow>(
 }
 
 /**
+ * A result as the store reads it: the contract's, plus the country its
+ * `secondary` names (a team's or a competition's, else null), so the service
+ * can give the reader the country's name in their language (T-2014). Never
+ * sent: the service drops it.
+ */
+export type StoredSearchResult = SearchResult & { secondary_country_id: string | null };
+
+/**
  * SQL for entity search (D-039): names and aliases folded through
  * `search_key()` (lower-cased, accents removed), matched by trigram word
  * similarity or prefix, best match per entity kept, ranked by score, then a
@@ -75,14 +83,6 @@ export async function queryAtMinSimilarity<R extends QueryResultRow>(
  * and the secondary line (country, current club) is read for the page of
  * results only. Ties end on the id, so a page is the same on every plan.
  */
-/**
- * A result as the store reads it: the contract's, plus the country its
- * `secondary` names (a team's or a competition's, else null), so the service
- * can give the reader the country's name in their language (T-2014). Never
- * sent: the service drops it.
- */
-export type StoredSearchResult = SearchResult & { secondary_country_id: string | null };
-
 @Injectable()
 export class PostgresSearchStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
