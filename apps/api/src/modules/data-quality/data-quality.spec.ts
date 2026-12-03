@@ -11,11 +11,15 @@ import {
   goalsDisagree,
   lineupNotEleven,
   liveOverrun,
+  PAST_TABLE_CANDIDATES,
+  PAST_TABLE_RECHECK_HOURS,
   PERSON_CANDIDATE_INTERVAL_SECONDS,
+  type PastTableSeason,
   type PersonPairRow,
   SWEPT_CHECKS,
   checkFreshness,
   checksToSweep,
+  pastTableSeasonDue,
   personCheckDue,
   personDuplicateCandidate,
   tableDisagreements,
@@ -366,6 +370,51 @@ describe('table_disagrees', () => {
         0,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('past seasons’ table findings (T-2012)', () => {
+  const NOW_AT = new Date('2026-12-03T10:00:00Z');
+  const hoursAgo = (h: number) => new Date(NOW_AT.getTime() - h * 3600 * 1000);
+  const season = (id: string, lastSeenHours: number): PastTableSeason => ({
+    seasonId: id,
+    seasonLabel: '2024',
+    competitionId: 'mls',
+    lastSeenAt: hoursAgo(lastSeenHours),
+  });
+
+  it('picks the season seen longest ago, and none seen within a day', () => {
+    expect(
+      pastTableSeasonDue([season('a', 800), season('b', 30)], new Map(), NOW_AT)?.seasonId,
+    ).toBe('a');
+    expect(
+      pastTableSeasonDue([season('c', PAST_TABLE_RECHECK_HOURS - 1)], new Map(), NOW_AT),
+    ).toBeNull();
+    expect(pastTableSeasonDue([], new Map(), NOW_AT)).toBeNull();
+  });
+
+  it('skips a season this process asked within a day (a refused ask moves no finding)', () => {
+    const asked = new Map([
+      ['a', hoursAgo(2)],
+      ['b', hoursAgo(PAST_TABLE_RECHECK_HOURS + 1)],
+    ]);
+    expect(pastTableSeasonDue([season('a', 800), season('b', 700)], asked, NOW_AT)?.seasonId).toBe(
+      'b',
+    );
+    expect(pastTableSeasonDue([season('a', 800)], asked, NOW_AT)).toBeNull();
+  });
+
+  it('reads the candidates seen before a day ago, and picks from them', async () => {
+    const calls: [Date, number][] = [];
+    const store = {
+      pastTableSeasons: (before: Date, limit: number) => {
+        calls.push([before, limit]);
+        return Promise.resolve([season('a', 800)]);
+      },
+    };
+    const due = await new DataQualityService(store as never).pastTableSeasonDue(new Map(), NOW_AT);
+    expect(due?.seasonId).toBe('a');
+    expect(calls).toEqual([[hoursAgo(PAST_TABLE_RECHECK_HOURS), PAST_TABLE_CANDIDATES]]);
   });
 });
 

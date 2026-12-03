@@ -13,6 +13,7 @@ import {
   type LiveRow,
   type MappingRow,
   type PairRow,
+  type PastTableSeason,
   type PersonPairRow,
   type ScoreKindsRow,
   STARTERS,
@@ -187,6 +188,27 @@ export class DataQualityStore {
         GROUP BY d.check_kind, d.season_id, se.label, c.name
         ORDER BY c.name NULLS LAST, se.label, d.check_kind`,
       [today],
+    );
+    return rows;
+  }
+
+  /**
+   * Past seasons (not current) with open `table_disagrees` findings, reviewed
+   * or not, whose newest sighting is before `seenBefore`, oldest first
+   * (T-2012). Only these are read: the hourly job compares current seasons.
+   */
+  async pastTableSeasons(seenBefore: Date, limit: number): Promise<PastTableSeason[]> {
+    const { rows } = await this.pool.query<PastTableSeason>(
+      `SELECT d.season_id AS "seasonId", se.label AS "seasonLabel",
+              se.competition_id AS "competitionId", max(d.last_seen_at) AS "lastSeenAt"
+         FROM data_quality_finding d
+         JOIN season se ON se.id = d.season_id AND NOT se.is_current
+        WHERE d.check_kind = 'table_disagrees' AND d.resolved_at IS NULL
+        GROUP BY d.season_id, se.label, se.competition_id
+       HAVING max(d.last_seen_at) < $1
+        ORDER BY max(d.last_seen_at), d.season_id
+        LIMIT $2`,
+      [seenBefore, limit],
     );
     return rows;
   }

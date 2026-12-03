@@ -99,6 +99,9 @@ const SWITCHES = [
   'dry-run',
   'current',
   'waiting-international',
+  // T-2012 (D-482): set a team aside although it was seen in a club
+  // competition of a current season.
+  'allow-covered',
   'neutral',
   'not-neutral',
 ];
@@ -169,7 +172,15 @@ export const VERB_OPTIONS = {
   'set-venue': ['fixture', 'venue', 'neutral', 'not-neutral', 'reason', ...WRITE],
   'release-venue': ['fixture', 'venue', 'neutral', 'not-neutral', 'reason', ...WRITE],
   'alias-training': ['file', ...WRITE],
-  ignore: ['provider', 'type', 'file', 'waiting-international', 'reason', ...WRITE],
+  ignore: [
+    'provider',
+    'type',
+    'file',
+    'waiting-international',
+    'allow-covered',
+    'reason',
+    ...WRITE,
+  ],
   // Read only to refuse it in its own words ("--unignore takes --file").
   unignore: ['provider', 'type', 'file', 'waiting-international', 'reason', ...WRITE],
   'person-candidates': ['limit'],
@@ -240,6 +251,8 @@ const USAGE = `Usage (one verb per call):
            --by <address> --reason "<why>" [--dry-run]
   --ignore --type team --waiting-international --by <address> --reason "<why>" [--dry-run]
            (every team still waiting whose last sighting was an international competition)
+           A team last seen in a club competition with a current season is refused,
+           since its matches would be dropped (T-2012); --allow-covered sets it aside anyway.
   --unignore --type <${IGNORABLE.join('|')}> --file <csv, or -> --by <address> --reason "<why>"
              [--dry-run]
 
@@ -543,6 +556,7 @@ function parseVerb(verb, flags) {
     const type = text('type');
     const file = text('file');
     const international = flags.get('waiting-international') === true;
+    const allowCovered = flags.get('allow-covered') === true;
     const dryRun = flags.get('dry-run') === true;
     const reason = text('reason');
     if (!IGNORABLE.includes(type)) {
@@ -576,6 +590,7 @@ function parseVerb(verb, flags) {
       type,
       file: file === '' ? null : file,
       waitingInternational: international,
+      allowCovered,
       dryRun,
       by,
       reason,
@@ -2283,6 +2298,32 @@ export function parseExternalIds(text) {
 }
 
 /**
+ * The competition a queued team was last seen in (`payload.seenIn`) when it is
+ * a club competition (scope not `international`) with a current season, else
+ * NULL (T-2012, aud-2026-12-03-02). Such a team plays matches we cover:
+ * setting it aside drops them, as the T-1338 batch did for Gangwon FC in the
+ * AFC Champions League Two (its group showed three clubs and half its
+ * matches). The international friendlies' youth, women's and club sides are
+ * seen in an `international` competition and are not caught. The data
+ * audit's R10 reads the same condition for teams already set aside.
+ */
+export const COVERED_SIGHTING_SQL = `(
+  SELECT c.name FROM competition c
+   WHERE c.id::text = u.payload->>'seenIn' AND c.scope <> 'international'
+     AND EXISTS (SELECT 1 FROM season s WHERE s.competition_id = c.id AND s.is_current))`;
+
+/** Whether `--ignore` refuses this queued row (T-2012): a team seen where we cover clubs. */
+export function refusedAsCovered(options, row) {
+  return (
+    options.command === 'ignore' &&
+    options.type === 'team' &&
+    options.allowCovered !== true &&
+    row.covered_in !== null &&
+    row.covered_in !== undefined
+  );
+}
+
+/**
  * Sets queued ids aside as not ours to model (T-1338), or puts them back.
  *
  * An ignored id is out of coverage: the ingestion skips a match with such a
@@ -2316,9 +2357,10 @@ async function ignore(client, options) {
   }
 
   const { rows } = await client.query(
-    `SELECT id, external_id, status, payload->>'name' AS name, resolved_by, resolution_note
-       FROM unresolved_entity
-      WHERE provider = $1 AND entity_type = $2 AND external_id = ANY($3::text[])`,
+    `SELECT u.id, u.external_id, u.status, u.payload->>'name' AS name, u.resolved_by,
+            u.resolution_note, ${COVERED_SIGHTING_SQL} AS covered_in
+       FROM unresolved_entity u
+      WHERE u.provider = $1 AND u.entity_type = $2 AND u.external_id = ANY($3::text[])`,
     [options.provider, options.type, ids],
   );
   const byId = new Map(rows.map((row) => [row.external_id, row]));
@@ -2330,6 +2372,12 @@ async function ignore(client, options) {
     if (row === undefined) left.push(`${id}: not in the queue`);
     else if (row.status !== from) {
       left.push(`${id} (${row.name ?? 'no name'}): ${row.status}, left as it is`);
+    } else if (refusedAsCovered(options, row)) {
+      left.push(
+        `${id} (${row.name ?? 'no name'}): seen in ${row.covered_in}, a club competition ` +
+          'with a current season, so its matches there would be dropped; refused ' +
+          '(adopt it with --adopt-teams, or pass --allow-covered to set it aside anyway)',
+      );
     } else due.push(row);
   }
 
@@ -2371,6 +2419,8 @@ async function ignore(client, options) {
           entity_type: options.type,
           external_id: row.external_id,
           name: row.name,
+          // Set aside with --allow-covered although seen where we cover clubs (T-2012).
+          ...(setAside && row.covered_in !== null ? { covered_in: row.covered_in } : {}),
         },
         {
           reason: options.reason,

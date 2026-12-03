@@ -337,6 +337,8 @@ export function tableGap(
 export class IngestionJobsService {
   private readonly log = new Logger('Ingestion');
   private readonly store: IngestStore;
+  /** When this process last compared each past season's table again (T-2012). */
+  private readonly pastTableAskedAt = new Map<string, Date>();
   private readonly backlogBatch = backlogBatch(process.env.INGESTION_BACKLOG_BATCH);
   /** The recent asks one post-match run sends (T-1823, D-417): 30 unless set. */
   private readonly recentBatch = detailBatch(process.env.INGESTION_DETAIL_BATCH);
@@ -1627,6 +1629,28 @@ export class IngestionJobsService {
     now: Date = new Date(),
   ): Promise<JobReport> {
     return this.standingsCheck(now, seasonLabel, competitionId);
+  }
+
+  /**
+   * T-2012 (D-482): after a scheduled standings run, one past season whose
+   * open table findings no comparison has seen for a day is compared again
+   * through `standingsFor` (one request, the operator's own path), so a gap
+   * fixed since is resolved by the same `recordTable` write as a current
+   * season's and one that still holds is seen again. Null when none is due.
+   * The scheduler calls it after the run has closed: a standings run is one
+   * open run per provider, and this is a second.
+   */
+  async recheckPastTable(now: Date = new Date()): Promise<JobReport | null> {
+    const season = await this.dataQuality.pastTableSeasonDue(this.pastTableAskedAt, now);
+    if (season === null) return null;
+    this.pastTableAskedAt.set(season.seasonId, now);
+    this.log.log('past season table compared again', {
+      event: 'data_quality.past_table_recheck',
+      season: season.seasonId,
+      label: season.seasonLabel,
+      competition: season.competitionId,
+    });
+    return this.standingsFor(season.seasonLabel, season.competitionId, now);
   }
 
   /**
