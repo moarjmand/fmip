@@ -216,7 +216,12 @@ export class PostgresPlayerStore {
          ) opp ON TRUE
          LEFT JOIN team o ON o.id = opp.team_id
          LEFT JOIN fixture_availability_fetch ask ON ask.fixture_id = nx.id
+         -- A report the line-up has overtaken is not shown (T-2015, D-485):
+         -- once the line-up lists him, the match centre's rule applies here too.
          LEFT JOIN fixture_absence ab ON ab.fixture_id = nx.id AND ab.person_id = $1
+               AND NOT EXISTS (SELECT 1 FROM lineup l
+                                 JOIN fixture_participant lp ON lp.id = l.participant_id
+                                WHERE lp.fixture_id = nx.id AND l.person_id = $1)
         ORDER BY nx.kickoff_at ASC NULLS LAST, t.name, c.team_id
         LIMIT 1`,
       [personId],

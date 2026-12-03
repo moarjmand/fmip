@@ -193,5 +193,28 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(a.fixture?.id).toBe(next);
       expect(a.listing.data?.status).toBe('not_listed');
     });
+
+    // T-2015 (D-485): once the line-up lists him, the "out" report it has
+    // overtaken is not shown; the report stays stored.
+    it('a player the line-up lists is not shown out, whatever the report said', async () => {
+      await pool.query(
+        `INSERT INTO lineup (participant_id, person_id, role) VALUES ($1, $2, 'starter')`,
+        [nextHome, P.listed],
+      );
+      try {
+        const listed = await availability(P.listed);
+        expect(listed.listing.data?.status).toBe('not_listed');
+        const stored = await pool.query(
+          `SELECT 1 FROM fixture_absence WHERE fixture_id = $1 AND person_id = $2`,
+          [next, P.listed],
+        );
+        expect(stored.rowCount).toBe(1);
+      } finally {
+        await pool.query(`DELETE FROM lineup WHERE participant_id = $1 AND person_id = $2`, [
+          nextHome,
+          P.listed,
+        ]);
+      }
+    });
   },
 );

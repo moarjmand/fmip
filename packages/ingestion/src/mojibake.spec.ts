@@ -51,6 +51,11 @@ describe('repairMojibake', () => {
     'Ronaldo',
     '',
     'Ã©tienne Ł',
+    // Albanian names with Ç (review note 5); the rule acts only on Ç before a
+    // symbol such as ’ or ¿, which no name has: the dry run shows any case.
+    'Ç. Daku',
+    'Çaushi',
+    'Mërgim Ç’ka',
   ])('leaves %j as it is', (name) => {
     expect(repairMojibake(name)).toBe(name);
     expect(isMojibake(name)).toBe(false);

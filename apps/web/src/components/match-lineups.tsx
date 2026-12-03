@@ -218,6 +218,39 @@ export function MatchLineupsView({
           <p className="text-xs text-caption" data-testid="lineup-pitch-note">
             <MessageText message={note} />
           </p>
+          {/* A side on the pitch with a starter not yet identified besides
+              (a feed of twelve): said and listed, never drawn (T-2015). */}
+          {placed.map((side) => {
+            const waiting = pending[side].filter((p) => p.role === 'starter');
+            if (waiting.length === 0) return null;
+            return (
+              <div
+                key={side}
+                className="flex flex-col gap-1"
+                data-testid={`lineup-pitch-unidentified-${side}`}
+              >
+                <p
+                  dir="auto"
+                  className="text-xs text-caption"
+                  data-testid="lineup-unidentified-note"
+                >
+                  <bdi>{teams[side].team.name}</bdi>:{' '}
+                  <MessageText
+                    message={filled(m['matchCentre.lineups.unidentifiedNote'], {
+                      count: formatNumber(locale, waiting.length),
+                    })}
+                  />
+                </p>
+                <ul>
+                  {waiting.map((p, i) => (
+                    <li key={`unidentified-${i}`} className={LINEUP_ROW}>
+                      <UnidentifiedPlayer entry={p} side={side} locale={locale} words={words} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       )}
 

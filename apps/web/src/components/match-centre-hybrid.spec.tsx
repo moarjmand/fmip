@@ -232,6 +232,30 @@ describe('the line-ups on a pitch', () => {
     },
   );
 
+  it('says and lists a starter not yet identified beside a side drawn on the pitch (T-2015)', () => {
+    const html = renderToStaticMarkup(
+      <MatchLineupsView
+        home={team('h', 'Tractor', '4-3-3')}
+        away={team('a', 'Esteghlal', '4-4-2')}
+        lineups={{
+          home: eleven(4, 3, 3),
+          away: eleven(4, 4, 2),
+          unidentified: {
+            home: [{ name: 'Extra Unknown', role: 'starter', shirt_number: 30, position: null }],
+            away: [],
+          },
+        }}
+        locale="en"
+        words={words}
+      />,
+    );
+    expect(html).toContain('data-testid="lineup-pitch"');
+    const note = html.slice(html.indexOf('data-testid="lineup-pitch-unidentified-home"'));
+    expect(note).toContain('Not yet identified: 1 of the starters.');
+    expect(note).toMatch(/Unknown<\/bdi>/);
+    expect(html).not.toContain('lineup-pitch-unidentified-away');
+  });
+
   it('keeps the bench and the coach for each side, and says when a coach is not supplied', () => {
     const html = render('4-3-3', '4-5-1');
     const benches = html.slice(html.indexOf('data-testid="lineup-benches"'));
