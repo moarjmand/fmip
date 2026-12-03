@@ -1288,3 +1288,67 @@ people whose profile did not agree with the short form (the reason is in
 (slower) or `=0` (off), then `cd /opt/fmip && bash deploy/rollout.sh api`.
 More than 50 (at most 200) finishes sooner but holds the live job back a
 little longer each run.
+
+## 16. Two ids of one club: merging them (T-2013, D-483)
+
+The provider sometimes gives one club two ids, and each was adopted as its
+own team: the club's matches and history are then in two halves, and the
+hourly table comparison flags it. `catalog --merge-teams` merges the loser
+into the survivor in one audited transaction: every match (home and away),
+spell, squad row, transfer, statistic, follow, mute, name (Persian included),
+crest, news link and provider id moves to the survivor; where both hold the
+same thing (a crest, a name in one language, a squad row) the survivor's is
+kept and the loser's is set aside whole. The loser stays as an inactive
+tombstone, leaves search, and its page redirects permanently to the
+survivor's. It is refused, with nothing written, for two sides of another
+kind, two countries, two teams on one match, or two teams in one season.
+By UUID only, as an administrator, with the reason kept in the audit log.
+
+The first case is Al Shorta (aud-2026-12-03-05): survivor
+`d565a62b-23be-4d46-ad6b-d1ea94e14377` (api_football 5242, the Champions
+League Elite) and loser `69bc67b3-25e8-471d-8d10-4a737050a7c9`
+(api_football 28571, the Champions League Two group D). On the server, in
+`/opt/fmip`:
+
+```sh
+# 1. Read only: both rows, their ids, and their fixtures per season. Expect two
+#    teams named Al Shorta, one id each, and no season and no fixture in common
+#    ("shared" rows: none).
+docker compose exec -T postgres psql -U fmip -d fmip -c "
+SELECT t.id, t.name, t.kind, t.gender, t.is_active, co.code AS country,
+       (SELECT string_agg(pm.provider || ' ' || pm.external_id, ', ') FROM provider_mapping pm
+         WHERE pm.entity_type = 'team' AND pm.internal_id = t.id) AS ids,
+       (SELECT count(*) FROM fixture_participant fp WHERE fp.team_id = t.id) AS fixtures,
+       team_merged_into(t.id) AS merged_into
+  FROM team t LEFT JOIN country co ON co.id = t.country_id
+ WHERE t.id IN ('d565a62b-23be-4d46-ad6b-d1ea94e14377', '69bc67b3-25e8-471d-8d10-4a737050a7c9');
+SELECT c.name, se.label, fp.team_id, count(*) AS fixtures
+  FROM fixture_participant fp JOIN fixture f ON f.id = fp.fixture_id
+  JOIN season se ON se.id = f.season_id JOIN competition c ON c.id = se.competition_id
+ WHERE fp.team_id IN ('d565a62b-23be-4d46-ad6b-d1ea94e14377', '69bc67b3-25e8-471d-8d10-4a737050a7c9')
+ GROUP BY 1, 2, 3 ORDER BY 1, 2;
+SELECT 'shared fixture' AS shared, team_shared_fixture('69bc67b3-25e8-471d-8d10-4a737050a7c9', 'd565a62b-23be-4d46-ad6b-d1ea94e14377') AS id
+UNION ALL
+SELECT 'shared season', team_shared_season('69bc67b3-25e8-471d-8d10-4a737050a7c9', 'd565a62b-23be-4d46-ad6b-d1ea94e14377');"
+
+catalog() { docker compose run --rm -T migrate node scripts/catalog.mjs "$@"; }
+
+# 2. The dry run: what would move, or the refusal that would stop it. Nothing kept.
+catalog --merge-teams --from 69bc67b3-25e8-471d-8d10-4a737050a7c9 \
+        --into d565a62b-23be-4d46-ad6b-d1ea94e14377 --by you@your-domain \
+        --reason "aud-2026-12-03-05: Al Shorta (Iraq) is api_football 5242 and 28571, one club (AFC: ACL Two group D)" \
+        --dry-run
+
+# 3. The merge. It prints the merge id; keep it (--unmerge-team --merge <id> undoes it).
+catalog --merge-teams --from 69bc67b3-25e8-471d-8d10-4a737050a7c9 \
+        --into d565a62b-23be-4d46-ad6b-d1ea94e14377 --by you@your-domain \
+        --reason "aud-2026-12-03-05: Al Shorta (Iraq) is api_football 5242 and 28571, one club (AFC: ACL Two group D)"
+```
+
+The last lines say "Nothing references the loser any more". If they list a
+row instead, an ingestion write raced the merge: undo it with
+`--unmerge-team --merge <id> --by ... --reason ...` and merge again.
+`/en/team/69bc67b3-25e8-471d-8d10-4a737050a7c9` then answers 308 to the
+survivor's page, and the hourly table comparison resolves the club's
+`table_disagrees` finding at its next run. The club jobs still ask the club
+by the lower id as text (28571, D-483's open point).
