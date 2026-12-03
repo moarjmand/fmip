@@ -36,7 +36,9 @@
  *
  * The duplicate-person verbs (T-1864, D-446) live in `person-merge.mjs`: there
  * `--by` is required and must name an active administrator, since a merge is
- * a judgement somebody owns.
+ * a judgement somebody owns. So do the club verbs (T-2013, D-483), in
+ * `team-merge.mjs`: two ids of one club merged into one, the loser's page
+ * redirected.
  */
 
 import { readFileSync } from 'node:fs';
@@ -52,6 +54,7 @@ import {
   personCandidates,
   unmerge,
 } from './person-merge.mjs';
+import { TEAM_USAGE, TEAM_VERBS, mergeTeams, parseTeamArgs, unmergeTeam } from './team-merge.mjs';
 
 /** Mirrors `unresolved_entity_provider_check`. */
 export const PROVIDERS = ['api_football', 'football_data_org', 'highlightly'];
@@ -99,6 +102,8 @@ const VERBS = [
   'unignore',
   // T-1864 (D-446): duplicate persons, in `person-merge.mjs`.
   ...PERSON_VERBS,
+  // T-2013 (D-483): one club under two ids, in `team-merge.mjs`.
+  ...TEAM_VERBS,
 ];
 const SWITCHES = [
   ...VERBS,
@@ -197,6 +202,8 @@ export const VERB_OPTIONS = {
   'merge-people': ['from', 'into', 'file', 'reason', ...WRITE],
   unmerge: ['merge', 'reason', ...WRITE],
   'not-duplicate': ['a', 'b', 'reason', ...WRITE],
+  'merge-teams': ['from', 'into', 'reason', ...WRITE],
+  'unmerge-team': ['merge', 'reason', ...WRITE],
 };
 
 /**
@@ -212,6 +219,7 @@ export const OWN_DRY_RUN = [
   'ignore',
   'unignore',
   ...PERSON_VERBS,
+  ...TEAM_VERBS,
 ];
 
 const USAGE = `Usage (one verb per call):
@@ -275,6 +283,7 @@ const USAGE = `Usage (one verb per call):
              [--dry-run]
 
 ${PERSON_USAGE}
+${TEAM_USAGE}
 
   --provider defaults to api_football. Every write takes --dry-run: it prints what it
   would do and keeps nothing. An option the verb does not read is refused.`;
@@ -336,6 +345,7 @@ function parseVerb(verb, flags) {
   const text = (key) => (flags.get(key) ?? '').trim();
 
   if (PERSON_VERBS.includes(verb)) return parsePersonArgs(verb, flags);
+  if (TEAM_VERBS.includes(verb)) return parseTeamArgs(verb, flags);
 
   if (verb === 'list') {
     const limit = Number(flags.get('limit') ?? '50');
@@ -2609,6 +2619,10 @@ async function dispatch(client, parsed) {
       return await unmerge(client, parsed);
     case 'not-duplicate':
       return await notDuplicate(client, parsed);
+    case 'merge-teams':
+      return await mergeTeams(client, parsed);
+    case 'unmerge-team':
+      return await unmergeTeam(client, parsed);
     default:
       return await map(client, parsed);
   }

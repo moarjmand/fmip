@@ -116,6 +116,8 @@ const WRITES: Record<string, string[]> = {
   'merge-people': ['--merge-people', '--from', A, '--into', B, ...by, ...why],
   unmerge: ['--unmerge', '--merge', A, ...by, ...why],
   'not-duplicate': ['--not-duplicate', '--a', A, '--b', B, ...by, ...why],
+  'merge-teams': ['--merge-teams', '--from', A, '--into', B, ...by, ...why],
+  'unmerge-team': ['--unmerge-team', '--merge', A, ...by, ...why],
 };
 
 describe('every write takes --dry-run, and nothing else it does not read', () => {
@@ -142,7 +144,7 @@ describe('every write takes --dry-run, and nothing else it does not read', () =>
     expect(OWN_DRY_RUN).not.toContain('add-stage');
     expect(OWN_DRY_RUN).not.toContain('link-stage');
     expect(OWN_DRY_RUN).toEqual(
-      expect.arrayContaining(['adopt-teams', 'ignore', 'unignore', 'merge-people']),
+      expect.arrayContaining(['adopt-teams', 'ignore', 'unignore', 'merge-people', 'merge-teams']),
     );
   });
 
