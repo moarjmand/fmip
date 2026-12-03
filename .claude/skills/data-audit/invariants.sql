@@ -440,6 +440,50 @@ SELECT 'P3 finished_without_lineup', CASE WHEN sum(without) * 10 > sum(played) *
        string_agg(name || ' ' || without || '/' || played, '; ' ORDER BY without DESC) FILTER (WHERE without > 0)
   FROM x;
 
+-- A1 (T-2015, D-485, aud-2026-12-03-08): a stored "out" report for a player in the same match's
+-- line-up. Since T-2015 the match centre and the key players leave such a report out (the line-up
+-- overtakes it), so this counts the provider's contradictions, not what a page shows: info. A
+-- player in the sample still shown "Out" on his match page is a regression of the read rule.
+WITH x AS (
+  SELECT a.fixture_id || ' ' || coalesce(pe.known_as, pe.full_name) || ' (' || l.role || ')' AS label
+    FROM fixture_absence a
+    JOIN fixture f ON f.id = a.fixture_id AND f.status = 'finished'
+    JOIN fixture_participant lp ON lp.fixture_id = a.fixture_id
+    JOIN lineup l ON l.participant_id = lp.id AND l.person_id = a.person_id
+    JOIN person pe ON pe.id = a.person_id
+   WHERE a.status = 'out')
+SELECT 'A1 absent_player_in_lineup', 'info', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- A2 (T-2015, D-485, aud-2026-12-03-11): names that look like doubled UTF-8 ("MartÃ­nez"). The
+-- Highlightly adapter now puts such text right as it reads it; what was stored before is put right
+-- by `name-repair.mjs` (audited). Above zero after that repair is a new source of doubled text.
+WITH x AS (
+  SELECT 'person ' || full_name AS label FROM person WHERE full_name ~ 'Ã.|Â.|Ä.|Å.'
+  UNION ALL SELECT 'person ' || known_as FROM person WHERE known_as ~ 'Ã.|Â.|Ä.|Å.'
+  UNION ALL SELECT 'team ' || name FROM team WHERE name ~ 'Ã.|Â.|Ä.|Å.'
+  UNION ALL SELECT 'queued ' || (payload->>'name') FROM unresolved_entity
+             WHERE status = 'pending' AND payload->>'name' ~ 'Ã.|Â.|Ä.|Å.')
+SELECT 'A2 mojibake_name', CASE WHEN count(*) > 0 THEN 'minor' ELSE 'info' END, count(*),
+       string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- A3 (T-2015, D-485, aud-2026-12-03-07): line-up places the feed names that nobody has identified
+-- yet, on matches of the last 7 days, by competition. Each is listed on the match page by the
+-- source's name, unlinked; the cure is resolving the person (P2), after which the next line-up
+-- answer moves him into `lineup`.
+WITH x AS (
+  SELECT c.name, count(*) AS n
+    FROM lineup_unidentified u
+    JOIN fixture_participant fp ON fp.id = u.participant_id
+    JOIN fixture f ON f.id = fp.fixture_id AND f.kickoff_at > now() - interval '7 days'
+    JOIN season s ON s.id = f.season_id JOIN competition c ON c.id = s.competition_id
+   WHERE u.role = 'starter'
+   GROUP BY c.name)
+SELECT 'A3 lineup_unidentified_starters', 'info', coalesce(sum(n), 0)::int,
+       string_agg(name || ' ' || n, '; ' ORDER BY n DESC)
+  FROM x;
+
 -- Q1: the platform's own checks (T-820): open findings by kind, for the agent to triage.
 SELECT 'Q1 open_findings', 'info', coalesce(sum(n), 0),
        string_agg(check_kind || ' ' || n, '; ' ORDER BY n DESC)

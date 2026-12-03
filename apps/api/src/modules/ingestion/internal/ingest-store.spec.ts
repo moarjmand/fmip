@@ -131,7 +131,11 @@ describe('the ingest store and ids set aside (T-1338)', () => {
     const write = await store.saveLineup('api_football', 'fixture', lineup);
 
     expect(write.unresolved).toEqual(['person:8']);
-    expect(statements.some((sql) => sql.includes('INSERT INTO lineup'))).toBe(false);
+    expect(statements.some((sql) => /INSERT INTO lineup\b/.test(sql))).toBe(false);
+    // The unknown one keeps his place by name (T-2015, D-485); the one set aside does not.
+    expect(
+      statements.filter((sql) => sql.includes('INSERT INTO lineup_unidentified')),
+    ).toHaveLength(1);
   });
 
   it('moves a shirt the provider gave to another player, and drops a player it no longer lists', async () => {
@@ -214,10 +218,11 @@ describe('a line-up slot labelled "Trialist" (T-1707, D-342)', () => {
 
     expect(refs).toEqual([]);
     expect(write.unresolved).toEqual([]);
+    // No row for the label, in the line-up or as a place not yet identified (T-2015).
     expect(statements.some((sql) => sql.includes('INSERT INTO lineup'))).toBe(false);
     // The side's stored rows are still replaced by the feed's: a "Trialist"
     // row an earlier ask wrote goes, as any player no longer listed does.
-    expect(statements.filter((sql) => sql.includes('DELETE FROM lineup'))).toHaveLength(2);
+    expect(statements.filter((sql) => /DELETE FROM lineup\b/.test(sql))).toHaveLength(2);
   });
 
   it('still writes the real players listed beside it', async () => {

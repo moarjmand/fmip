@@ -392,6 +392,9 @@ export const MATCH_KEYS = [
   'matchCentre.lineups.noFormation',
   'matchCentre.lineups.noRoles',
   'matchCentre.lineups.short',
+  // T-2015 (D-485): a place the data source names but nobody has identified.
+  'matchCentre.lineups.unidentified',
+  'matchCentre.lineups.unidentifiedNote',
   'matchCentre.lineups.linesUnknown',
   'matchCentre.lineups.mismatch',
   // The Stadiomind match centre (T-1497): the axis, the live "Not in yet"

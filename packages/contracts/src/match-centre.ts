@@ -416,9 +416,25 @@ export interface MatchLineupPlayer {
   photo?: EntityMedia;
 }
 
+/**
+ * A line-up place the feed names whose player nobody has identified yet
+ * (T-2015, D-485): the provider's name for him and nothing that identifies
+ * him -- no id, no profile, no photo (rule 1). Shown beside the side,
+ * unlinked and marked "not yet identified", so a side of ten says who the
+ * eleventh is instead of leaving the place out.
+ */
+export interface UnidentifiedLineupEntry {
+  name: string;
+  role: 'starter' | 'bench';
+  shirt_number: number | null;
+  position: MatchLineupPlayer['position'];
+}
+
 export interface MatchLineups {
   home: MatchLineupPlayer[];
   away: MatchLineupPlayer[];
+  /** Each side's places not yet identified (T-2015); absent or empty when none. */
+  unidentified?: { home: UnidentifiedLineupEntry[]; away: UnidentifiedLineupEntry[] };
 }
 
 /** One of a team's last competitive matches before this one. */

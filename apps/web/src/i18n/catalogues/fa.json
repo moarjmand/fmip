@@ -18555,6 +18555,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "matchCentre.lineups.unidentified": {
+    "source": "(not yet identified)",
+    "text": "(هنوز شناسایی نشده)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.lineups.unidentifiedNote": {
+    "source": "Not yet identified: {count} of the starters. The data source names them, but we have not matched them to a player yet, so they are listed by the source’s name, without a player page.",
+    "text": "هنوز شناسایی نشده: {count} نفر از بازیکنان اصلی. منبع داده نامشان را آورده، اما هنوز آن‌ها را با بازیکنی در سایت تطبیق نداده‌ایم؛ برای همین با همان نامی که منبع داده و بدون صفحه‌ی بازیکن آمده‌اند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "matchCentre.lineups.linesUnknown": {
     "source": "The line-up does not say which midfielder played in which line of the {formation}, so it is shown as a list.",
     "text": "داده‌ها نمی‌گویند هر هافبک در کدام خطِ آرایش {formation} بازی کرد؛ برای همین این ترکیب به‌صورت فهرست آمده است.",

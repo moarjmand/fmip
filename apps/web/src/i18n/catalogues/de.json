@@ -15255,6 +15255,16 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchCentre.lineups.unidentified": {
+    "source": "(not yet identified)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.lineups.unidentifiedNote": {
+    "source": "Not yet identified: {count} of the starters. The data source names them, but we have not matched them to a player yet, so they are listed by the source’s name, without a player page.",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchCentre.lineups.linesUnknown": {
     "source": "The line-up does not say which midfielder played in which line of the {formation}, so it is shown as a list.",
     "text": "",

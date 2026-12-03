@@ -291,6 +291,54 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
     );
   });
 
+  // T-2015 (D-485): a place the feed names but nobody has identified yet is
+  // one of the side's starters; three named and eight such are eleven.
+  it('counts a starter not yet identified, so a complete side is not short', async () => {
+    const complete = await fixture(
+      'complete',
+      LIVERPOOL,
+      MADRID,
+      '2031-03-10T15:00:00Z',
+      'finished',
+    );
+    const short = await fixture('short', LIVERPOOL, MADRID, '2031-03-20T15:00:00Z', 'finished');
+    for (const [id, unidentified] of [
+      [complete, 8],
+      [short, 7],
+    ] as const) {
+      await pool.query(
+        `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES ($1, 'full_time', 0, 0)`,
+        [id],
+      );
+      await pool.query(
+        `INSERT INTO lineup (participant_id, person_id, role)
+         SELECT p.id, person, 'starter' FROM fixture_participant p, unnest($2::uuid[]) AS person
+          WHERE p.fixture_id = $1 AND p.side = 'home'`,
+        [id, PEOPLE],
+      );
+      await pool.query(
+        `INSERT INTO lineup_unidentified (participant_id, provider, external_id, name, role)
+         SELECT p.id, 'api_football', 'dq-' || n, 'Unidentified ' || n, 'starter'
+           FROM fixture_participant p, generate_series(1, $2::int) AS n
+          WHERE p.fixture_id = $1 AND p.side = 'home'`,
+        [id, unidentified],
+      );
+    }
+    await dataQuality.sweep(new Date(), SEASON);
+    const rows = (await mine()).filter(
+      (r) =>
+        r.check_kind === 'lineup_not_eleven' &&
+        (r.fixture_id === complete || r.fixture_id === short),
+    );
+    expect(rows.map((r) => [r.fixture_id, r.detail])).toEqual([
+      [short, 'the home line-up has 10 starters'],
+    ]);
+    // Gone again (their findings with them), so the later counts are as before.
+    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [[complete, short]]);
+    delete fixtures.complete;
+    delete fixtures.short;
+  });
+
   // T-1864 (D-446): the candidates are `person_duplicate_candidates()`'s
   // (its cases in `packages/db/src/person-candidates.spec.ts`); here, that the
   // store reads them only when asked to, names them on no fixture, and that

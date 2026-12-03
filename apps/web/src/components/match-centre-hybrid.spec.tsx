@@ -185,6 +185,75 @@ describe('the line-ups on a pitch', () => {
     expect(html).toContain('data-testid="lineup-list-away"');
     expect(html).toContain('data-reason="short"');
     expect(html).toContain('Only 10 of the eleven starters are named');
+    expect(html).not.toContain('lineup-unidentified');
+  });
+
+  // T-2015 (D-485): the eleventh is a place the source names that nobody has
+  // identified: listed by its name, unlinked, and said, in English and Persian.
+  it.each(['en', 'fa'] as const)(
+    'lists a starter not yet identified by the source’s name, unlinked (%s)',
+    (locale) => {
+      const html = renderToStaticMarkup(
+        <MatchLineupsView
+          home={team('h', 'Tractor', '4-3-3')}
+          away={team('a', 'Esteghlal', '4-4-2')}
+          lineups={{
+            home: eleven(4, 3, 3),
+            away: eleven(4, 4, 1),
+            unidentified: {
+              home: [],
+              away: [
+                { name: 'Dani Martínez', role: 'starter', shirt_number: 9, position: 'forward' },
+                { name: 'Bench Unknown', role: 'bench', shirt_number: null, position: null },
+              ],
+            },
+          }}
+          locale={locale}
+          words={locale === 'en' ? words : matchWords(locale)}
+        />,
+      );
+      const away = html.slice(html.indexOf('data-testid="lineup-list-away"'));
+      const listed = away.slice(0, away.indexOf('data-testid="lineup-benches"'));
+      expect(listed).toContain('data-testid="lineup-unidentified-note"');
+      // Ten named and one not yet identified are eleven: no "only 10" sentence.
+      expect(listed).not.toContain('data-reason="short"');
+      expect(listed).toMatch(/Martínez<\/bdi>/);
+      // No player page for him: the only links are the ten named starters'.
+      expect(listed.match(/href="\/[a-z]+\/player\//g)).toHaveLength(10);
+      expect(listed).toContain(
+        locale === 'en'
+          ? 'Not yet identified: 1 of the starters.'
+          : 'هنوز شناسایی نشده: ۱ نفر از بازیکنان اصلی.',
+      );
+      expect(listed).toContain(locale === 'en' ? '(not yet identified)' : '(هنوز شناسایی نشده)');
+      const benches = html.slice(html.indexOf('data-testid="lineup-benches"'));
+      expect(benches).toMatch(/Unknown<\/bdi>/);
+      expect(benches.match(/data-testid="lineup-unidentified"/g)).toHaveLength(1);
+    },
+  );
+
+  it('says and lists a starter not yet identified beside a side drawn on the pitch (T-2015)', () => {
+    const html = renderToStaticMarkup(
+      <MatchLineupsView
+        home={team('h', 'Tractor', '4-3-3')}
+        away={team('a', 'Esteghlal', '4-4-2')}
+        lineups={{
+          home: eleven(4, 3, 3),
+          away: eleven(4, 4, 2),
+          unidentified: {
+            home: [{ name: 'Extra Unknown', role: 'starter', shirt_number: 30, position: null }],
+            away: [],
+          },
+        }}
+        locale="en"
+        words={words}
+      />,
+    );
+    expect(html).toContain('data-testid="lineup-pitch"');
+    const note = html.slice(html.indexOf('data-testid="lineup-pitch-unidentified-home"'));
+    expect(note).toContain('Not yet identified: 1 of the starters.');
+    expect(note).toMatch(/Unknown<\/bdi>/);
+    expect(html).not.toContain('lineup-pitch-unidentified-away');
   });
 
   it('keeps the bench and the coach for each side, and says when a coach is not supplied', () => {

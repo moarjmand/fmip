@@ -358,5 +358,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await heard('on')).toHaveLength(2);
       expect(pushes.length).toBe(count);
     });
+
+    // T-2015 (D-485): a player the line-up lists is not ruled out, whatever
+    // the report says: no "will miss" news about him, though the report is stored.
+    it('a player in the line-up reported out is no team news', async () => {
+      absences = [absence('saka', 'Saka', 'home', 'out'), absence('rice', 'Rice', 'home', 'out')];
+      await pool.query(`DELETE FROM fixture_availability_fetch WHERE fixture_id = $1`, [FIXTURE]);
+      const count = pushes.length;
+      await jobs.lineups();
+      const stored = await pool.query(
+        `SELECT 1 FROM fixture_absence WHERE fixture_id = $1 AND person_id = $2`,
+        [FIXTURE, RICE],
+      );
+      expect(stored.rowCount).toBe(1);
+      const { rows } = await pool.query<{ event_key: string }>(
+        `SELECT event_key FROM match_alert WHERE fixture_id = $1 ORDER BY event_key`,
+        [FIXTURE],
+      );
+      expect(rows.map((r) => r.event_key)).not.toContain(`${FIXTURE}:out:${RICE}`);
+      expect(await heard('on')).toHaveLength(2);
+      expect(pushes.length).toBe(count);
+    });
   },
 );

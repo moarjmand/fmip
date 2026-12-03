@@ -19,6 +19,7 @@ const REAL_MADRID = '00000000-0000-4000-8000-000000000603';
 const LIVERPOOL = '00000000-0000-4000-8000-000000000602';
 const SALAH = '00000000-0000-4000-8000-000000000701';
 const BRUNO = '00000000-0000-4000-8000-000000000702';
+const VAN_DIJK = '00000000-0000-4000-8000-000000000703';
 const BERNABEU = '00000000-0000-4000-8000-000000000503';
 
 // A cluster in 2086 on two clubs no seed or other suite gives a finished
@@ -481,8 +482,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
     );
     await pool.query(
       `INSERT INTO fixture_absence (fixture_id, participant_id, person_id, status, kind, reason)
-       VALUES ($1, $2, $3, 'doubtful', 'injury', 'Knock')`,
-      [MATCH, rows[0]?.id, SALAH],
+       VALUES ($1, $2, $3, 'doubtful', 'injury', 'Knock'),
+              -- T-2015 (D-485): Salah starts this match, so the pre-match "Out"
+              -- the line-up has overtaken is not shown; the row stays stored.
+              ($1, $2, $4, 'out', 'injury', 'Back Injury')`,
+      [MATCH, rows[0]?.id, VAN_DIJK, SALAH],
     );
     await pool.query(
       `INSERT INTO fixture_availability_fetch (fixture_id, provider)
@@ -495,7 +499,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
     expect(asked.availability.data).toMatchObject([
       // The provider's words, and ours for a page in any language (T-1601).
       {
-        id: SALAH,
+        id: VAN_DIJK,
         side: 'home',
         status: 'doubtful',
         kind: 'injury',
@@ -503,6 +507,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
         reason_code: 'knock',
       },
     ]);
+    const stored = await pool.query(
+      `SELECT 1 FROM fixture_absence WHERE fixture_id = $1 AND person_id = $2`,
+      [MATCH, SALAH],
+    );
+    expect(stored.rowCount).toBe(1);
 
     const nobody = (await get(EARLIER[1])).json() as MatchCentre;
     expect(nobody.availability.coverage).toBe('available');
@@ -562,6 +571,35 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
       availability: 'not_supplied',
       advanced_statistics: 'not_supplied',
     });
+    expect(body.lineups.data?.unidentified).toEqual({ home: [], away: [] });
+  });
+
+  // T-2015 (D-485): a place the feed names but nobody has identified is
+  // served by the provider's name alone, beside its side, never as a player.
+  it('serves a place not yet identified by its name only, on its side', async () => {
+    const { rows } = await pool.query<{ id: string }>(
+      `SELECT id FROM fixture_participant WHERE fixture_id = $1 AND side = 'away'`,
+      [MATCH],
+    );
+    const away = rows[0]?.id;
+    await pool.query(
+      `INSERT INTO lineup_unidentified (participant_id, provider, external_id, name, role,
+                                        shirt_number, position)
+       VALUES ($1, 'api_football', 'T2015-9', 'Dani Martínez', 'starter', 9, 'forward')`,
+      [away],
+    );
+    try {
+      const body = (await get(MATCH)).json() as MatchCentre;
+      expect(body.lineups.data?.unidentified).toEqual({
+        home: [],
+        away: [{ name: 'Dani Martínez', role: 'starter', shirt_number: 9, position: 'forward' }],
+      });
+      // Nothing that identifies him reaches the page: no id, no provider id.
+      expect(JSON.stringify(body)).not.toContain('T2015-9');
+      expect(body.lineups.data?.away.map((p) => p.name)).toEqual(['Bruno Fernandes']);
+    } finally {
+      await pool.query(`DELETE FROM lineup_unidentified WHERE participant_id = $1`, [away]);
+    }
   });
 
   it('refuses a place that is not one: below 1, or half a place (T-1397)', async () => {

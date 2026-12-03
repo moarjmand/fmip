@@ -264,7 +264,11 @@ export class DataQualityStore {
           -- it is short. More than eleven starters is a fault, not a gap.
           AND NOT (
             d.check_kind = 'lineup_not_eleven'
-            AND (SELECT count(*) FROM lineup l
+            -- Identified and not-yet-identified starters alike (T-2015, D-485).
+            AND (SELECT count(*) FROM (
+                   SELECT participant_id, role FROM lineup
+                   UNION ALL
+                   SELECT participant_id, role FROM lineup_unidentified) l
                    JOIN fixture_participant p ON p.id = l.participant_id
                   WHERE p.fixture_id = d.fixture_id
                     AND p.team_id = d.team_id
@@ -620,10 +624,18 @@ export class DataQualityStore {
         [now, LIVE_OVERRUN_MINUTES, seasonId],
       ),
       this.pool.query<LineupRow>(
-        `SELECT ${REF}, p.side, p.team_id AS "teamId",
+        // A place the feed names but nobody has identified yet (T-2015,
+        // D-485) is a starter the side has: a side of ten named and one
+        // unidentified is eleven, not short.
+        `WITH places AS (
+           SELECT participant_id, role FROM lineup
+           UNION ALL
+           SELECT participant_id, role FROM lineup_unidentified
+         )
+         SELECT ${REF}, p.side, p.team_id AS "teamId",
                 (count(*) FILTER (WHERE l.role = 'starter'))::int AS starters,
                 (count(*) FILTER (WHERE l.role = 'bench'))::int AS bench
-           FROM lineup l
+           FROM places l
            JOIN fixture_participant p ON p.id = l.participant_id
            JOIN fixture f ON f.id = p.fixture_id
            JOIN season s ON s.id = f.season_id

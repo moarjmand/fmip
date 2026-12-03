@@ -5,7 +5,27 @@ import {
   covered,
   derived,
   expectedGoalsCovered,
+  lineupsDeclared,
 } from './internal/covered';
+
+describe('lineupsDeclared (T-2015, D-485)', () => {
+  const place = {
+    name: 'Dani Martínez',
+    role: 'starter',
+    shirt_number: 9,
+    position: null,
+  } as const;
+  it('makes an available line-up limited while a place is not yet identified', () => {
+    expect(lineupsDeclared('available', { home: [place], away: [] })).toBe('limited');
+    expect(lineupsDeclared('available', { home: [], away: [place] })).toBe('limited');
+  });
+  it('leaves every other state, and a complete line-up, as declared', () => {
+    expect(lineupsDeclared('available', { home: [], away: [] })).toBe('available');
+    expect(lineupsDeclared('delayed', { home: [place], away: [] })).toBe('delayed');
+    expect(lineupsDeclared('not_supplied', { home: [place], away: [] })).toBe('not_supplied');
+    expect(lineupsDeclared(null, { home: [place], away: [] })).toBeNull();
+  });
+});
 
 describe('covered', () => {
   it('labels present rows with the declared state, and limited when the profile denied them', () => {

@@ -13,6 +13,7 @@ import type {
   MatchHeader,
   MatchIncident,
   MatchLineupPlayer,
+  UnidentifiedLineupEntry,
   MatchPeriod,
   MatchPlayerExpected,
   MatchPlayerStats,
@@ -416,6 +417,14 @@ export class PostgresMatchCentreStore {
   /**
    * Who the provider says will miss this match, and when it was last asked
    * (T-103). `askedAt` null means it never was.
+   *
+   * A report the line-up has overtaken is not shown (T-2015, D-485): a
+   * player in this match's line-up, on either side, starter or bench, was
+   * not absent from it, whatever the last pre-match ask said ("H. Winks --
+   * Out" beside Winks starting, aud-2026-12-03-08). The row stays stored as
+   * the provider's pre-match word; only this read leaves it out, so the
+   * match centre and the key players (both read here) never call a player
+   * who played "Out". Before a line-up is in, every report shows as before.
    */
   async availability(fixtureId: string): Promise<StoredAbsences> {
     const [absences, ask, covered] = await Promise.all([
@@ -434,6 +443,9 @@ export class PostgresMatchCentreStore {
            JOIN fixture_participant fp ON fp.id = a.participant_id
            JOIN person pe ON pe.id = a.person_id
           WHERE a.fixture_id = $1
+            AND NOT EXISTS (SELECT 1 FROM lineup l
+                              JOIN fixture_participant lp ON lp.id = l.participant_id
+                             WHERE lp.fixture_id = a.fixture_id AND l.person_id = a.person_id)
           ORDER BY fp.side = 'away', a.status = 'doubtful', name`,
         [fixtureId],
       ),
@@ -586,6 +598,7 @@ export class PostgresMatchCentreStore {
   ): Promise<{
     home: MatchLineupPlayer[];
     away: MatchLineupPlayer[];
+    unidentified: { home: UnidentifiedLineupEntry[]; away: UnidentifiedLineupEntry[] };
     lastUpdatedAt: string | null;
   }> {
     const { rows } = await this.pool.query<{
@@ -619,10 +632,39 @@ export class PostgresMatchCentreStore {
       grid:
         r.grid_row !== null && r.grid_col !== null ? { row: r.grid_row, col: r.grid_col } : null,
     });
+    // The places the feed names that nobody has identified yet (T-2015,
+    // D-485): the provider's name, role, shirt and position only.
+    const pending = await this.pool.query<{
+      participant_id: string;
+      name: string;
+      role: UnidentifiedLineupEntry['role'];
+      shirt_number: number | null;
+      position: UnidentifiedLineupEntry['position'];
+      updated_at: Date;
+    }>(
+      `SELECT participant_id, name, role, shirt_number, position, updated_at
+         FROM lineup_unidentified
+        WHERE participant_id IN ($1, $2)
+        ORDER BY role DESC, shirt_number NULLS LAST, name`,
+      [homeParticipantId, awayParticipantId],
+    );
+    const entry = (r: (typeof pending.rows)[number]): UnidentifiedLineupEntry => ({
+      name: r.name,
+      role: r.role,
+      shirt_number: r.shirt_number,
+      position: r.position,
+    });
     return {
       home: rows.filter((r) => r.participant_id === homeParticipantId).map(player),
       away: rows.filter((r) => r.participant_id === awayParticipantId).map(player),
-      lastUpdatedAt: newest(rows.map((r) => r.updated_at)),
+      unidentified: {
+        home: pending.rows.filter((r) => r.participant_id === homeParticipantId).map(entry),
+        away: pending.rows.filter((r) => r.participant_id === awayParticipantId).map(entry),
+      },
+      lastUpdatedAt: newest([
+        ...rows.map((r) => r.updated_at),
+        ...pending.rows.map((r) => r.updated_at),
+      ]),
     };
   }
 

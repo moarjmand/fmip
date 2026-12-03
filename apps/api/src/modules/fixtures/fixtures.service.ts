@@ -9,7 +9,13 @@ import type {
 import { MediaService } from '../media/media.service';
 import { ProfileService } from '../profile/profile.service';
 import { arrange, onlyFollowed } from './internal/arrange';
-import { absencesCovered, covered, derived, expectedGoalsCovered } from './internal/covered';
+import {
+  absencesCovered,
+  covered,
+  derived,
+  expectedGoalsCovered,
+  lineupsDeclared,
+} from './internal/covered';
 import { PostgresFixtureNoteStore } from './internal/fixture-note-store';
 import { availabilityOf, keyPlayersSide, pickKeyPlayers } from './internal/key-players';
 import { PostgresKeyPlayersStore, type TeamSeason } from './internal/key-players-store';
@@ -209,9 +215,15 @@ export class FixturesService {
         statistics.lastUpdatedAt,
       ),
       lineups: covered(
-        { home: lineups.home.map(withPhoto), away: lineups.away.map(withPhoto) },
+        {
+          home: lineups.home.map(withPhoto),
+          away: lineups.away.map(withPhoto),
+          unidentified: lineups.unidentified,
+        },
         !bothSides,
-        owed(!bothSides, coverage.lineups),
+        // A place the feed names but nobody has identified (T-2015, D-485)
+        // leaves the line-up incomplete: never `available`.
+        lineupsDeclared(owed(!bothSides, coverage.lineups), lineups.unidentified),
         lineups.lastUpdatedAt,
       ),
       // Asked is answered, even when the answer is nobody (T-103), unless the
