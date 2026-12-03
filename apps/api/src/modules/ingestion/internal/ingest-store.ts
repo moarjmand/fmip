@@ -1314,6 +1314,57 @@ export class IngestStore implements SquadStore {
     return (moved.lineup_rows ?? 0) + (moved.stat_rows ?? 0) + (moved.substitutions ?? 0);
   }
 
+  /**
+   * The side's unidentified places as this answer gives them (T-2015, D-484):
+   * the rows of every other id, or of another provider's answer, go -- the
+   * feed is the whole side (T-539), and a player resolved since is in
+   * `lineup` now -- and each place is written or refreshed. The provider's
+   * name is the only thing shown of it; the id stays here.
+   */
+  private async saveUnidentified(
+    provider: Provider,
+    participantId: string,
+    players: NormalisedSideLineup['players'],
+  ): Promise<number> {
+    const ids = players.map((p) => p.externalId);
+    const { rowCount: removed } = await this.pool.query(
+      `DELETE FROM lineup_unidentified
+        WHERE participant_id = $1 AND (provider <> $2 OR NOT (external_id = ANY($3::text[])))`,
+      [participantId, provider, ids],
+    );
+    let changed = removed ?? 0;
+    for (const player of players) {
+      const name = player.name.trim();
+      if (player.externalId === '' || name === '') continue;
+      const { rowCount: written } = await this.pool.query(
+        `INSERT INTO lineup_unidentified
+                (participant_id, provider, external_id, name, role, shirt_number, position)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (participant_id, provider, external_id) DO UPDATE
+            SET name = EXCLUDED.name, role = EXCLUDED.role,
+                shirt_number = EXCLUDED.shirt_number, position = EXCLUDED.position,
+                updated_at = now()
+          WHERE (lineup_unidentified.name, lineup_unidentified.role,
+                 lineup_unidentified.shirt_number, lineup_unidentified.position)
+                IS DISTINCT FROM
+                (EXCLUDED.name, EXCLUDED.role, EXCLUDED.shirt_number, EXCLUDED.position)`,
+        [
+          participantId,
+          provider,
+          player.externalId,
+          name,
+          player.role,
+          player.shirtNumber !== null && player.shirtNumber >= 1 && player.shirtNumber <= 99
+            ? player.shirtNumber
+            : null,
+          player.position,
+        ],
+      );
+      changed += written ?? 0;
+    }
+    return changed;
+  }
+
   private async saveSideLineup(
     provider: Provider,
     fixtureId: string,
@@ -1347,6 +1398,10 @@ export class IngestStore implements SquadStore {
     }
 
     const listed: { player: NormalisedSideLineup['players'][number]; personId: string }[] = [];
+    // Places the feed names whose player nobody has identified yet (T-2015,
+    // D-484): kept by the provider's name in `lineup_unidentified`, never as a
+    // person (rule 1), so the side says who is missing instead of showing ten.
+    const unidentified: NormalisedSideLineup['players'] = [];
     for (const player of lineup.players) {
       // A slot the feed labels "Trialist", "Unknown", "TBA" (T-1707, D-342)
       // names nobody: it is never resolved, so it can neither reuse the one
@@ -1357,10 +1412,16 @@ export class IngestStore implements SquadStore {
       const personId = await this.resolveRef(provider, 'person', player.externalId, player);
       if (personId === null || personId === IGNORED) {
         // Set aside by a reviewer (T-1338): skipped, and no gap to report.
-        if (personId === null) unresolved.push(`person:${player.externalId}`);
+        if (personId === null) {
+          unresolved.push(`person:${player.externalId}`);
+          unidentified.push(player);
+        }
         continue;
       }
       listed.push({ player, personId });
+    }
+    if (lineup.players.length > 0) {
+      changed += await this.saveUnidentified(provider, participantId, unidentified);
     }
 
     // The feed is the whole side (T-539): a player it no longer lists was a

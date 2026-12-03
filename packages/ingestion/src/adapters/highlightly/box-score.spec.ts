@@ -114,6 +114,14 @@ describe('box-score reading rules', () => {
     );
   });
 
+  // T-2015 (D-484, aud-2026-12-03-11): the provider's doubled UTF-8 is put
+  // right as it is read, before the name is queued or stored.
+  it('puts right a name the provider sent as doubled UTF-8, and leaves a right one', () => {
+    expect(mapBoxScorePlayer({ ...base, name: 'Dani MartÃ­nez' })?.name).toBe('Dani Martínez');
+    expect(mapBoxScorePlayer({ ...base, name: 'O. HÃ¸jlund' })?.name).toBe('O. Højlund');
+    expect(mapBoxScorePlayer({ ...base, name: 'Thomas Müller' })?.name).toBe('Thomas Müller');
+  });
+
   it('drops a value it cannot trust: negative counts, strings, absurd sizes', () => {
     const read = mapBoxScorePlayer({
       ...base,

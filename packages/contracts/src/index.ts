@@ -553,6 +553,7 @@ export type {
   MatchIncidentKind,
   MatchLineupPlayer,
   MatchLineups,
+  UnidentifiedLineupEntry,
   MatchPeriod,
   MatchExpectedGoals,
   MatchPlayerExpected,

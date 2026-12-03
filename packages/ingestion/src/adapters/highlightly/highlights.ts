@@ -27,6 +27,7 @@
 import type { AdapterError, AdapterResult, Transport, TransportResponse } from '../_contract';
 import { HIGHLIGHTLY_BASE_URL, HIGHLIGHTLY_HOST } from './index';
 import { isRecord } from './map';
+import { repairMojibake } from '../../mojibake';
 
 /** The provider's page size ceiling. */
 export const HIGHLIGHTS_PAGE_SIZE = 40;
@@ -74,7 +75,7 @@ export type HighlightGeo =
   { state: 'known'; allowed: string[]; blocked: string[] } | { state: 'unknown' };
 
 const str = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+  typeof value === 'string' && value.trim() !== '' ? repairMojibake(value.trim()) : null;
 const idOf = (value: unknown): string | null =>
   typeof value === 'number' && Number.isInteger(value)
     ? String(value)

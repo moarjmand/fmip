@@ -3338,6 +3338,8 @@
   "matchCentre.lineups.noFormation": "No formation supplied, so this line-up is a list.",
   "matchCentre.lineups.noRoles": "Not every starter's role is supplied, so this line-up is a list.",
   "matchCentre.lineups.short": "Only {count} of the eleven starters are named, so this line-up is a list; an unnamed place is not filled in.",
+  "matchCentre.lineups.unidentified": "(not yet identified)",
+  "matchCentre.lineups.unidentifiedNote": "Not yet identified: {count} of the starters. The data source names them, but we have not matched them to a player yet, so they are listed by the source’s name, without a player page.",
   "matchCentre.lineups.linesUnknown": "The line-up does not say which midfielder played in which line of the {formation}, so it is shown as a list.",
   "matchCentre.lineups.mismatch": "The roles supplied do not fit the {formation}, so this line-up is a list.",
   "matchCentre.modelTag": "Model",

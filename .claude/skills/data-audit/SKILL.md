@@ -68,6 +68,9 @@ edit the file mid-audit.
 | P1 request_budget | Today's provider requests as a share of the plan (the watchdog's figure); 80% or more is major. |
 | P2 unresolved_pending | Provider players and clubs the ingestion could not tie to an identity yet (rule 1); a growing count means data that does not appear. |
 | P3 finished_without_lineup | Matches finished in the last day with no line-up stored, by competition: a coverage gap, or line-ups arriving late (the 2026-10-28 case). |
+| A1 absent_player_in_lineup | A stored "out" report for a player in the same finished match's line-up (aud-2026-12-03-08, T-2015, D-484). Since T-2015 the match centre, the key players and the team-news alert leave such a report out on read (the line-up overtakes it), so the count is the provider's contradictions (info), not what a page shows; a sampled player still shown "Out" on his match page is a regression. The sample is `fixture name (role)`. |
+| A2 mojibake_name | Person, team and queued names that look like doubled UTF-8 ("MartÃ­nez"; aud-2026-12-03-11, T-2015). The Highlightly adapter now puts such text right as it reads it; the stored ones are put right once by `node scripts/name-repair.mjs --reason ... --by ... [--dry-run]` (audited). Minor while above zero: after that repair, a new one means a new source of doubled text. |
+| A3 lineup_unidentified_starters | Line-up starters of the last 7 days the feed names but nobody has identified yet (`lineup_unidentified`, aud-2026-12-03-07, T-2015), by competition. The page lists each by the source's name, unlinked, "not yet identified"; the cure is resolving the person (P2), and the next line-up answer moves him into `lineup`. |
 | Q1 open_findings | The platform's own hourly checks (T-820) still open: triage the largest kind. |
 
 ### 2. Triage

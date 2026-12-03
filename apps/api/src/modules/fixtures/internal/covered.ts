@@ -6,6 +6,7 @@ import type {
   MatchCentre,
   MatchExpectedGoals,
   MatchPlayerExpected,
+  UnidentifiedLineupEntry,
 } from '@fmip/contracts';
 
 /**
@@ -37,6 +38,22 @@ export function covered<T>(
       ? declared
       : 'limited';
   return { coverage, last_updated_at: lastUpdatedAt, data };
+}
+
+/**
+ * The line-ups' declared state once the places nobody has identified are
+ * counted (T-2015, D-484): a side with one is incomplete, so `available`
+ * becomes `limited`; any other state stands. Pure.
+ */
+export function lineupsDeclared(
+  declared: CoverageState | null,
+  unidentified: {
+    home: readonly UnidentifiedLineupEntry[];
+    away: readonly UnidentifiedLineupEntry[];
+  },
+): CoverageState | null {
+  const pending = unidentified.home.length + unidentified.away.length;
+  return declared === 'available' && pending > 0 ? 'limited' : declared;
 }
 
 /**

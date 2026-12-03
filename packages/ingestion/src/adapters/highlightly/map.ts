@@ -36,6 +36,7 @@ import type {
 import { groupOfLabel } from '../_group';
 import { incidentDetail } from '../_incident-detail';
 import { entityName } from '../_name';
+import { repairMojibake } from '../../mojibake';
 
 export type Json = Record<string, unknown>;
 
@@ -44,8 +45,14 @@ export function isRecord(value: unknown): value is Json {
 }
 
 const rec = (value: unknown): Json => (isRecord(value) ? value : {});
+// Highlightly sends some text as doubled UTF-8 ("MartÃ­nez"); every string
+// read here is put right first (T-2015, D-484), a right one left as it is.
 const str = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() !== '' ? value : null;
+  typeof value === 'string' && value.trim() !== '' ? repairMojibake(value) : null;
+const named = (value: unknown): string | null => {
+  const name = entityName(value);
+  return name === null ? null : repairMojibake(name);
+};
 const int = (value: unknown): number | null =>
   typeof value === 'number' && Number.isInteger(value) ? value : null;
 const id = (value: unknown): string | null => {
@@ -58,7 +65,7 @@ const id = (value: unknown): string | null => {
 function ref(value: unknown): { externalId: string; name: string } | null {
   const r = rec(value);
   const externalId = id(r.id);
-  const name = entityName(r.name);
+  const name = named(r.name);
   return externalId === null || name === null ? null : { externalId, name };
 }
 
@@ -167,7 +174,7 @@ export function mapFixture(item: unknown, receivedAt: string): NormalisedFixture
   const penalties = parseScore(scoreRec.penalties);
   const clock = int(state.clock);
   const venue = rec(m.venue);
-  const venueName = entityName(venue.name) ?? entityName(m.venue);
+  const venueName = named(venue.name) ?? named(m.venue);
   const referee = str(rec(m.referee).name) ?? str(m.referee);
 
   return {
