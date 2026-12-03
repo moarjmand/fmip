@@ -373,6 +373,12 @@ export interface SeasonFixture {
   /** Full time when known, else the current score, else null. */
   score: { home: number; away: number } | null;
   /**
+   * True when the match's stored scores contradict one another (T-2011,
+   * D-481, the guard of D-414): `score` is then withheld (null) and the list
+   * says the score is unclear. Absent where a builder does not derive it.
+   */
+  score_unclear?: boolean;
+  /**
    * A qualifying match, before the season's main competition (T-1394,
    * D-209): in a `qualifying` stage, or kicked off before the first match of
    * the season's league or group stage. Set on the competition page's lists
@@ -426,6 +432,12 @@ export interface KnockoutLeg {
   after_extra_time: boolean;
   /** The shoot-out, when there was one. */
   penalties: { home: number; away: number } | null;
+  /**
+   * The match's stored scores contradict one another (T-2011, D-481, the
+   * guard of D-414): `score` is withheld (null) and `after_extra_time` is
+   * false, so no number of it is printed or summed into an aggregate.
+   */
+  score_unclear: boolean;
 }
 
 export interface KnockoutTie {

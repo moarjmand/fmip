@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { CompetitionContext } from '@fmip/contracts';
+import type { CompetitionContext, CompetitionPage, TeamPage } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
@@ -252,6 +252,45 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [ids.r16a, { home: 2, away: 1 }],
         [ids.r16b, null],
       ]);
+    });
+
+    it('withholds a leg whose stored lines contradict, and sums no aggregate (T-2011, D-481)', async () => {
+      // Pafos v Hajduk: current 2-0, ninety 4-0, extra time 2-0. Read before
+      // the guard as "2-0 (aet)" and "2-2 on aggregate".
+      const r16 = { season: CUP_SEASON, stage: ROUND_OF_16, round: 'Round of 16' };
+      await fixture('ua', r16, 'a', 'b', '2087-02-02', [2, 0]);
+      await fixture('ub', r16, 'b', 'a', '2087-02-09', null);
+      await pool.query(`UPDATE fixture SET status = 'finished' WHERE id = $1`, [ids.ub]);
+      await pool.query(
+        `INSERT INTO fixture_score (fixture_id, kind, home, away)
+         VALUES ($1, 'current', 2, 0), ($1, 'full_time', 4, 0), ($1, 'extra_time', 2, 0)`,
+        [ids.ub],
+      );
+      const context = (await get(ids.ub!)).json() as CompetitionContext;
+      expect(context.knockout?.tie).toMatchObject({ aggregate: null, winner: null });
+      expect(context.knockout?.tie.legs[1]).toMatchObject({
+        fixture_id: ids.ub,
+        score: null,
+        after_extra_time: false,
+        score_unclear: true,
+      });
+      expect(context.knockout?.tie.legs[0]).toMatchObject({ score_unclear: false });
+      // The competition page's results and the team page's lists, the same.
+      const page = (
+        await app.inject({ method: 'GET', url: `/competitions/${CUP}?season=${CUP_SEASON}` })
+      ).json() as CompetitionPage;
+      expect(page.results.find((f) => f.id === ids.ub)).toMatchObject({
+        score: null,
+        score_unclear: true,
+      });
+      const team = (
+        await app.inject({ method: 'GET', url: `/teams/${TEAMS.a}` })
+      ).json() as TeamPage;
+      expect([...team.results, ...team.fixtures].find((f) => f.id === ids.ub)).toMatchObject({
+        score: null,
+        after_extra_time: false,
+        score_unclear: true,
+      });
     });
 
     it('names a domestic cup round with no stage record and judges nothing it cannot', async () => {

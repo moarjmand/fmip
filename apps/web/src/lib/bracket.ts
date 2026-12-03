@@ -1,9 +1,10 @@
-import type {
-  KnockoutBracket,
-  KnockoutLeg,
-  KnockoutRound,
-  KnockoutRoundKey,
-  KnockoutTie,
+import {
+  readShootout,
+  type KnockoutBracket,
+  type KnockoutLeg,
+  type KnockoutRound,
+  type KnockoutRoundKey,
+  type KnockoutTie,
 } from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
@@ -40,17 +41,32 @@ const teamName = (team: { name: string; short_name: string | null }) =>
 const scoreOf = (l: Locale, home: number, away: number): string =>
   `${formatNumber(l, home)}–${formatNumber(l, away)}`;
 
-/** "ALP 2–1 BET", "ALP 1–1 BET (aet, 4–3 pens)", or "ALP v BET" before kick-off. */
+/**
+ * "ALP 2–1 BET", "ALP 1–1 BET (aet, 4–3 pens)", or "ALP v BET" before
+ * kick-off. A match whose stored scores contradict one another says its score
+ * is unclear and prints no number (T-2011, D-481); a shoot-out stored as a
+ * bare 1–0 is the winner flag and names the winner, never a "1–0" (the
+ * bracket carries no kicks to prove it).
+ */
 export function legLine(leg: KnockoutLeg, locale = 'en'): string {
   const l = asLocale(locale);
   const home = teamName(leg.home);
   const away = teamName(leg.away);
+  if (leg.score_unclear) return interpolate(t(l, 'bracket.line.scoreUnclear'), { home, away });
   if (leg.score === null) return interpolate(t(l, 'bracket.line.versus'), { home, away });
   const line = interpolate(t(l, 'bracket.line.score'), {
     home,
     score: scoreOf(l, leg.score.home, leg.score.away),
     away,
   });
+  const shootout = readShootout(leg.penalties, null);
+  if (shootout !== null && shootout.score === null && shootout.winner !== null) {
+    // "aet" kept beside the winner (review, 2026-12-03).
+    return interpolate(
+      t(l, leg.after_extra_time ? 'bracket.line.aetPensWinner' : 'bracket.line.pensWinner'),
+      { line, team: teamName(leg[shootout.winner]) },
+    );
+  }
   const pens = leg.penalties === null ? null : scoreOf(l, leg.penalties.home, leg.penalties.away);
   if (leg.after_extra_time && pens !== null) {
     return interpolate(t(l, 'bracket.line.aetPens'), { line, pens });
@@ -99,6 +115,9 @@ export function tieOutcome(tie: KnockoutTie, legs: 1 | 2, locale = 'en'): string
     const through = interpolate(t(l, key), { team: tie.winner.name });
     return aggregate === '' ? through : `${aggregate} · ${through}`;
   }
+  // A leg whose score is unclear (T-2011, D-481): the API sums no aggregate
+  // of it, and the line says why rather than "still to be decided".
+  if (tie.legs.some((leg) => leg.score_unclear)) return t(l, 'bracket.outcome.scoreUnclear');
   if (aggregate !== '') return `${aggregate} · ${t(l, 'bracket.outcome.notDecided')}`;
   return t(l, 'bracket.outcome.toBeDecided');
 }
@@ -158,9 +177,12 @@ export function legGoals(leg: KnockoutLeg, teamId: string): number | null {
   return leg.home.id === teamId ? leg.score.home : leg.score.away;
 }
 
-/** A team's shoot-out kicks in one leg, the same way; null without a shoot-out. */
+/**
+ * A team's shoot-out kicks in one leg, the same way; null without a
+ * shoot-out, and null for a bare 1–0 winner flag (T-2011, D-481).
+ */
 export function legPenalties(leg: KnockoutLeg, teamId: string): number | null {
-  if (leg.penalties === null) return null;
+  if (leg.penalties === null || readShootout(leg.penalties, null)?.score === null) return null;
   return leg.home.id === teamId ? leg.penalties.home : leg.penalties.away;
 }
 

@@ -422,6 +422,13 @@ export function MatchLine({
         <span className="row-span-2 flex min-w-0 flex-col gap-1" data-testid="fixture-teams">
           {team('home')}
           {team('away')}
+          {/* Stored scores that contradict each other (T-2011, D-481): the API
+              withheld the number, and the row says why there is none. */}
+          {done && fixture.score_unclear === true && (
+            <span className="text-xs font-normal text-muted" data-testid="score-unclear">
+              <Translated locale={locale} message="matchCentre.scoreUnclear" />
+            </span>
+          )}
         </span>
       </Link>
       {!done && forecast !== undefined && (

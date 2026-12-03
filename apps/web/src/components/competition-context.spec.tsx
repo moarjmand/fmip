@@ -50,6 +50,7 @@ const leg = (id: string, score: { home: number; away: number } | null, n: number
   score,
   after_extra_time: false,
   penalties: null,
+  score_unclear: false,
 });
 
 describe('the competition context words', () => {
@@ -275,6 +276,43 @@ describe('the competition context panel', () => {
     expect(html).toContain('href="/en/match/x"');
     expect(html).toContain('(this match)');
     expect(html).toContain('Still to be decided');
+  });
+
+  it('prints no score and no aggregate for a match whose stored scores contradict each other (T-2011, D-481)', () => {
+    // Pafos v Hajduk: the API withholds the second leg's score; the block once
+    // read "Pafos 2–0 Hajduk Split (aet)" and "Hajduk Split 2–2 Pafos on aggregate".
+    const unclear = { ...leg('y', null, 2), status: 'finished', score_unclear: true };
+    const draw = (locale: string) =>
+      renderToStaticMarkup(
+        <CompetitionContextPanel
+          locale={locale}
+          timeZone="UTC"
+          context={{
+            ...base,
+            fixture_id: 'y',
+            competition: { id: 'u', name: 'Test Cup', kind: 'cup' },
+            round: 'Qualifying 3rd Round',
+            knockout: {
+              round: 'Qualifying 3rd Round',
+              round_key: null,
+              legs_expected: 2,
+              tie: {
+                teams: [team('c', 'Gamma'), team('d', 'Delta')],
+                legs: [leg('x', { home: 0, away: 2 }, 1), unclear],
+                aggregate: null,
+                winner: null,
+                decided_by: null,
+              },
+            },
+          }}
+        />,
+      );
+    const html = draw('en');
+    expect(html).toContain('Delta v Gamma (score unclear)');
+    expect(html).toContain('Aggregate unclear: a match’s score is unclear in the source');
+    expect(html).not.toContain('on aggregate');
+    expect(html).not.toContain('(aet)');
+    expect(draw('fa')).toContain('مجموع دو بازی نامشخص است');
   });
 
   it('says so in a sentence when there is neither a table nor a tie', () => {

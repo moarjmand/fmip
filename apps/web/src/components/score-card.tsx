@@ -2,7 +2,7 @@ import type { CoverageState, ScoreCard as ScoreCardData, ScoreCardIncident } fro
 import Link from '@/components/ui/link';
 import { formatNumber } from '@/i18n/format';
 import { awaitingUpdate, isBehind } from '@/lib/live';
-import { shootoutStart } from '@/lib/match';
+import { shootoutOf, shootoutStart } from '@/lib/match';
 import { formatKickoff, formatStamp, scoreLine, statusLabel } from '@/lib/scores';
 import { isOpenForPick } from '@/lib/scores-filters';
 import type { CardCommunity, CardForecast, CardViewing } from '@/lib/score-card-products';
@@ -205,15 +205,22 @@ export function ScoreCard({
           ),
         });
   // The shoot-out decides a tie the full-time score leaves level (T-1477).
+  // A stored 1–0 the card's kicks do not prove is the winner flag (T-2011,
+  // D-481): the row names the winner and prints no shoot-out score.
+  const reading = shootoutOf(card.scores, card.incidents);
   const shootout =
     card.scores.penalties === null
       ? null
-      : fill(m['scores.card.penalties'].text, {
-          score: pairIsolate(
-            locale,
-            `${n(card.scores.penalties.home)}–${n(card.scores.penalties.away)}`,
-          ),
-        });
+      : reading !== null && reading.score === null && reading.winner !== null
+        ? fill(m['scores.card.penaltiesWinner'].text, {
+            team: card[reading.winner].short_name ?? card[reading.winner].name,
+          })
+        : fill(m['scores.card.penalties'].text, {
+            score: pairIsolate(
+              locale,
+              `${n(card.scores.penalties.home)}–${n(card.scores.penalties.away)}`,
+            ),
+          });
   // The recorded goals disagree with the result (T-1717, D-347): the numbers
   // stay quiet, no side is drawn as the winner, and the row says so. Stored
   // scores that contradict each other (T-1819, D-414) say the same, and the

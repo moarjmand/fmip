@@ -1269,3 +1269,30 @@ describe('SeasonOutlookLine (T-2009)', () => {
     expect(source).toContain("outlook.state === 'soon' ? undefined");
   });
 });
+
+describe('a row whose stored scores contradict each other (T-2011, D-481)', () => {
+  it('prints no number and says the score is unclear, en and fa', () => {
+    const unclear = fixture({ status: 'finished', score: null, score_unclear: true });
+    const html = (locale: string) =>
+      renderToStaticMarkup(
+        <ul>
+          <MatchLine fixture={unclear} locale={locale} timeZone="UTC" />
+        </ul>,
+      );
+    expect(html('en')).toContain('data-testid="score-unclear"');
+    expect(html('en')).toContain('Score unclear in the source');
+    expect(html('en')).not.toContain('data-testid="home-score"');
+    expect(html('fa')).toContain('نتیجه در منبع نامشخص است');
+    // An ordinary result says nothing of it.
+    const plain = renderToStaticMarkup(
+      <ul>
+        <MatchLine
+          fixture={fixture({ status: 'finished', score: { home: 2, away: 1 } })}
+          locale="en"
+          timeZone="UTC"
+        />
+      </ul>,
+    );
+    expect(plain).not.toContain('score-unclear');
+  });
+});

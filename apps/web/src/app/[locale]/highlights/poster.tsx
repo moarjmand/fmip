@@ -1,4 +1,4 @@
-import type { HighlightListItem, HighlightListTeam } from '@fmip/contracts';
+import { readShootout, type HighlightListItem, type HighlightListTeam } from '@fmip/contracts';
 import { EntityImage } from '@/components/entity-image';
 import { MessageText } from '@/components/message-text';
 import { Score } from '@/components/score';
@@ -117,8 +117,23 @@ export function HighlightPoster({
           )}
           {fixture.penalties !== null && (
             <span className="text-xs font-semibold text-muted" data-testid="highlight-penalties">
-              {say(locale, 'highlights.penalties')}{' '}
-              <Score locale={locale} home={fixture.penalties.home} away={fixture.penalties.away} />
+              {readShootout(fixture.penalties, null)?.score === null ? (
+                // The winner flag, not a score (T-2011, D-481): the winner named.
+                say(locale, 'scores.card.penaltiesWinner', {
+                  team: name(
+                    fixture.penalties.home > fixture.penalties.away ? fixture.home : fixture.away,
+                  ),
+                })
+              ) : (
+                <>
+                  {say(locale, 'highlights.penalties')}{' '}
+                  <Score
+                    locale={locale}
+                    home={fixture.penalties.home}
+                    away={fixture.penalties.away}
+                  />
+                </>
+              )}
             </span>
           )}
           <PlayBadge featured={featured} />

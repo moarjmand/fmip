@@ -30,6 +30,11 @@ export interface BracketFixture {
   score: { home: number; away: number } | null;
   after_extra_time: boolean;
   penalties: { home: number; away: number } | null;
+  /**
+   * The stored scores contradict one another (T-2011, D-481): `score` is
+   * null and `after_extra_time` false, and the tie is not judged on it.
+   */
+  score_unclear: boolean;
 }
 
 /** Ties each round has in the format, and matches per tie. */
@@ -149,6 +154,9 @@ function decide(
 ): Pick<KnockoutTie, 'aggregate' | 'winner' | 'decided_by'> {
   const undecided = { aggregate: null, winner: null, decided_by: null };
   if (legs.length !== expectedLegs) return undecided;
+  // A leg whose score is unclear (T-2011, D-481) is no number to sum: the
+  // aggregate and the winner are not judged on it (rule 3).
+  if (legs.some((l) => l.score_unclear)) return undecided;
   if (!legs.every((l) => FINISHED.has(l.status) && l.score !== null)) return undecided;
   const [a, b] = teams;
   const totalA = legs.reduce((sum, l) => sum + goalsFor(l, a.id), 0);
@@ -199,6 +207,7 @@ function tiesOf(fixtures: BracketFixture[], expectedLegs: 1 | 2): KnockoutTie[] 
       score: f.score,
       after_extra_time: f.after_extra_time,
       penalties: f.penalties,
+      score_unclear: f.score_unclear,
     }));
     const first = legs[0]!;
     const teams: [KnockoutTeam, KnockoutTeam] = [first.home, first.away];

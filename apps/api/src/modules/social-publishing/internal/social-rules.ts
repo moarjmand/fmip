@@ -27,6 +27,7 @@ import {
   wallClock,
   wallTimeToInstant,
 } from '@fmip/contracts/console';
+import { readShootout } from '@fmip/contracts';
 
 /**
  * Posts to X and Instagram, the pure part (T-1834, D-427): the gates, the
@@ -430,7 +431,12 @@ function lines(payload: SocialCardPayload, name: (team: SocialCardTeam) => strin
       if (pens !== null) {
         const winner = pens.home > pens.away ? home : away;
         const [w, l] = pens.home > pens.away ? [pens.home, pens.away] : [pens.away, pens.home];
-        out.push(`${winner} won ${w}–${l} on penalties`);
+        // A stored 1–0 is the winner flag, not a score (T-2011, D-481).
+        out.push(
+          readShootout(pens, null)?.score === null
+            ? `${winner} won on penalties`
+            : `${winner} won ${w}–${l} on penalties`,
+        );
       }
       out.push(competition);
       return out;

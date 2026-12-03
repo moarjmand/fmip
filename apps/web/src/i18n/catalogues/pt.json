@@ -16492,5 +16492,65 @@
     "source": "higher",
     "text": "",
     "status": "untranslated"
+  },
+  "bracket.line.scoreUnclear": {
+    "source": "{home} v {away} (score unclear)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "bracket.line.pensWinner": {
+    "source": "{line} ({team} win on pens)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "bracket.outcome.scoreUnclear": {
+    "source": "Aggregate unclear: a match’s score is unclear in the source",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.unclearShort": {
+    "source": "score unclear",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.penaltiesWinner": {
+    "source": "{team} won on pens",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.shootoutWinOnly": {
+    "source": "{team} win on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.kicksIncomplete": {
+    "source": "Kick list incomplete",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.goalsNotSupplied": {
+    "source": "Some goals not supplied.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.goalsRecorded": {
+    "source": "Recorded: {recorded} of {total}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "bracket.line.aetPensWinner": {
+    "source": "{line} (aet, {team} win on pens)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "teamPage.penaltiesWonOnly": {
+    "source": "won on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "teamPage.penaltiesLostOnly": {
+    "source": "lost on penalties",
+    "text": "",
+    "status": "untranslated"
   }
 }

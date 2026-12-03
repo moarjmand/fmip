@@ -324,6 +324,12 @@ describe('mapping rules', () => {
       home: 2,
       away: 2,
     });
+    // A bare 1-0 is the provider's winner flag (T-2011, D-481): passed on as
+    // sent, the winner it carries kept; the readers print no "1-0" of it.
+    expect(mapFixture(item('PEN', zeros, { home: 0, away: 1 }), at)?.scores.penalties).toEqual({
+      home: 0,
+      away: 1,
+    });
   });
 
   it('drops a match a day or more ahead that the provider calls live or finished (T-1350)', () => {

@@ -385,7 +385,7 @@ export default async function MatchPage({
                 // the API's derived word, said here so its words stay off the client.
                 disputed: scoreDisputeHero(locale, result.data.fixture),
                 // Who won on penalties (T-1798, D-396): said here, off the client.
-                penalties: shootoutHero(locale, result.data.fixture),
+                penalties: shootoutHero(locale, result.data.fixture, result.data.timeline.data),
                 // An editor's sourced notes (T-1987, D-473): their words are the
                 // catalogue's, said here so they stay off the client.
                 note: matchNotesHero(locale, result.data.fixture, result.data.notes),

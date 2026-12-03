@@ -513,6 +513,7 @@ export {
   STALE_LIVE_AFTER_MS,
   STOPPED_CLOCK_MINUTES,
   liveFreshnessFrom,
+  readShootout,
   scoreConflictOf,
   stillToPlay,
 } from './scores';
@@ -528,6 +529,8 @@ export type {
   ScoreConflictReason,
   ScoreDispute,
   ScoreLine,
+  ShootoutKick,
+  ShootoutReading,
   ScoresAgeFilter,
   ScoresFilters,
   ScoresGroup,
