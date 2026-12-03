@@ -1630,6 +1630,30 @@ export class IngestionJobsService {
   }
 
   /**
+   * T-2012 (D-482): after a scheduled standings run, one past season whose
+   * open table findings no comparison has seen for a day is compared again
+   * through `standingsFor` (one request, the operator's own path), so a gap
+   * fixed since is resolved by the same `recordTable` write as a current
+   * season's and one that still holds is seen again; the path also rewrites
+   * that season's groups and conferences, as the operator's command does.
+   * The ask is recorded first (`claimPastTableSeason`), so a refused one is not
+   * repeated within the day and the seasons take turns. Null when none is due.
+   * The scheduler calls it after the run has closed: a standings run is one
+   * open run per provider, and this is a second.
+   */
+  async recheckPastTable(now: Date = new Date()): Promise<JobReport | null> {
+    const season = await this.dataQuality.claimPastTableSeason(now);
+    if (season === null) return null;
+    this.log.log('past season table compared again', {
+      event: 'data_quality.past_table_recheck',
+      season: season.seasonId,
+      label: season.seasonLabel,
+      competition: season.competitionId,
+    });
+    return this.standingsFor(season.seasonLabel, season.competitionId, now);
+  }
+
+  /**
    * Hands one season's table comparison to the data-quality checks. A failure
    * there is logged and does not fail the standings run: the comparison is
    * still in the run's `partial` text.

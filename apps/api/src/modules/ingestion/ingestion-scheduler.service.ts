@@ -180,7 +180,20 @@ export class IngestionSchedulerService implements OnModuleInit, OnApplicationShu
     if (!(INGEST_JOBS as readonly string[]).includes(name)) {
       throw new Error(`unknown scheduled job: ${name}`);
     }
-    return this.jobs.run(name as IngestJob);
+    const report = await this.jobs.run(name as IngestJob);
+    if (name === 'standings') {
+      // T-2012: then one past season's open table findings, compared again.
+      // Its failure is logged and never fails the standings tick.
+      try {
+        await this.jobs.recheckPastTable();
+      } catch (error: unknown) {
+        this.log.warn('past season table recheck failed', {
+          event: 'data_quality.past_table_recheck_failed',
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return report;
   }
 
   async onApplicationShutdown(): Promise<void> {
