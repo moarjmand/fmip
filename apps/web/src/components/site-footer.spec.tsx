@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as NextServer from 'next/server';
 import type * as LanguageHold from '@/lib/language-hold';
 import { SiteFooter } from './site-footer';
 
@@ -19,15 +20,20 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+// `connection()` needs a request; the spec renders without one. Both the
+// privacy link (T-1969) and the feedback link (T-1965) ask for it before
+// their variables are read.
+vi.mock('next/server', async (original) => ({
+  ...(await original<typeof NextServer>()),
+  connection: async () => undefined,
+}));
+
 // The holds the API reports: none, so Persian is offered beside English.
 let holds: Map<string, string> | null = new Map();
 vi.mock('@/lib/language-hold', async (original) => ({
   ...(await original<typeof LanguageHold>()),
   currentHolds: async () => holds,
 }));
-
-// The feedback link's request scope (T-1965): asked for before the variable is read.
-vi.mock('next/server', () => ({ connection: async () => undefined }));
 
 const LAYOUT = readFileSync(join(__dirname, '..', 'app', '[locale]', 'layout.tsx'), 'utf8');
 
@@ -44,11 +50,12 @@ const tag = (html: string, testId: string): string =>
 beforeEach(() => {
   pathname = '/en/scores';
   holds = new Map();
+  // No privacy notice (T-1969, D-465) and no feedback link (T-1965, D-466)
+  // configured unless a test says so.
+  vi.stubEnv('PRIVACY_CONTROLLER_NAME', '');
   vi.stubEnv('SITE_CONTACT_EMAIL', '');
 });
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
+afterEach(() => vi.unstubAllEnvs());
 
 describe('the site footer', () => {
   it('is the page’s contentinfo: the name leading home, the line, the columns, the year', async () => {
@@ -116,7 +123,8 @@ describe('the site footer', () => {
     expect(tag(html, 'footer-data')).toContain('href="/en/about#data"');
     expect(html).toContain('>Platform rules<');
     expect(html).toContain('>Data sources<');
-    // No Privacy or Contact link until those pages exist (rule 3).
+    // No Privacy link while the server names no controller (D-465), and no
+    // Contact link until that page exists (rule 3).
     expect(html).not.toMatch(/privacy|contact/i);
     const strip = html.slice(html.indexOf('data-testid="footer-legal"'));
     expect(strip).toContain('footer-rules');
@@ -133,6 +141,37 @@ describe('the site footer', () => {
       const strip = html.slice(html.indexOf('data-testid="footer-legal"'));
       expect(tag(strip, 'footer-rules'), locale).toContain(`href="/${locale}/rules"`);
       expect(strip.slice(0, strip.indexOf('</ul>')), locale).toContain(words);
+    }
+  });
+
+  it('links the privacy notice after the rules only when the server names its controller and mailbox (T-1969, D-465)', async () => {
+    vi.stubEnv('PRIVACY_CONTROLLER_NAME', 'Test Controller');
+    expect(await draw('en')).not.toContain('footer-privacy');
+    vi.stubEnv('PRIVACY_CONTROLLER_NAME', '');
+    vi.stubEnv('SITE_CONTACT_EMAIL', 'privacy@example.test');
+    expect(await draw('en')).not.toContain('footer-privacy');
+    vi.stubEnv('PRIVACY_CONTROLLER_NAME', 'Test Controller');
+    for (const [locale, words] of [
+      ['en', '>Privacy<'],
+      ['fa', '>حریم خصوصی<'],
+    ] as const) {
+      pathname = `/${locale}/scores`;
+      const html = await draw(locale);
+      const strip = html.slice(html.indexOf('data-testid="footer-legal"'));
+      // The mailbox is the one "Send feedback" writes to (D-466), so its link
+      // ends the strip whenever the notice can be shown.
+      expect(ids(strip, 'footer'), locale).toEqual([
+        'legal',
+        'rules',
+        'privacy',
+        'data',
+        'feedback',
+      ]);
+      expect(tag(strip, 'footer-privacy'), locale).toContain(`href="/${locale}/privacy"`);
+      expect(tag(strip, 'footer-privacy'), locale).toContain('class="footer-link underline"');
+      expect(strip.slice(0, strip.indexOf('</ul>')), locale).toContain(words);
+      // The footer names nobody: who the notice names is the page's to say.
+      expect(html, locale).not.toContain('Test Controller');
     }
   });
 

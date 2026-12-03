@@ -133,8 +133,14 @@ services:
       # `scripts/public-preview.sh` that sets it, because the moment this stack
       # has a public address the reader is no longer that person.
       DEMONSTRATION_DATA: ${DEMONSTRATION_DATA:-}
-      # The contact mailbox the "Send feedback" link writes to (T-1965); empty = no link.
+      # The contact mailbox the "Send feedback" link writes to (T-1965) and the
+      # privacy notice names (T-1969); empty = no link.
       SITE_CONTACT_EMAIL: ${SITE_CONTACT_EMAIL:-}
+      # Who the privacy notice names (T-1969, D-465); unset here, so /privacy
+      # says the notice is being prepared unless .env names someone.
+      PRIVACY_CONTROLLER_NAME: ${PRIVACY_CONTROLLER_NAME:-}
+      PRIVACY_POSTAL_ADDRESS: ${PRIVACY_POSTAL_ADDRESS:-}
+      PRIVACY_ICO_NUMBER: ${PRIVACY_ICO_NUMBER:-}
     ports:
       - '127.0.0.1:${WEB_PORT:-3000}:3000'
     depends_on:
