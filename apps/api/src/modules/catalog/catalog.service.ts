@@ -174,7 +174,8 @@ export class CatalogService {
   async teamSeasonStats(id: string, season: string | null): Promise<TeamSeasonStats | null> {
     const { rowCount } = await this.pool.query(`SELECT 1 FROM team WHERE id = $1`, [id]);
     if (rowCount === 0) return null;
-    return readTeamSeasonStats(this.pool, id, season);
+    // A merged-away club's statistics are its survivor's (T-2013).
+    return readTeamSeasonStats(this.pool, (await this.teamMergedInto(id)) ?? id, season);
   }
 
   /** A player's transfers as the provider lists them (T-1440, D-231). `null` for no such player. */
@@ -189,7 +190,8 @@ export class CatalogService {
   async teamTransfers(id: string, locale: string | null): Promise<TeamTransfers | null> {
     const { rowCount } = await this.pool.query(`SELECT 1 FROM team WHERE id = $1`, [id]);
     if (rowCount === 0) return null;
-    return readTeamTransfers(this.pool, id, locale);
+    // A merged-away club's moves are its survivor's (T-2013).
+    return readTeamTransfers(this.pool, (await this.teamMergedInto(id)) ?? id, locale);
   }
 
   /** The player page (blueprint 5.3): identity, spells, the record our line-ups support, recent matches. */
@@ -844,6 +846,29 @@ export class CatalogService {
 
   /** The team page (blueprint 5.2): the team, where it stands, its matches, its squad. */
   async team(id: string, locale: string | null = null): Promise<TeamOutcome> {
+    // A club merged into another answers with the survivor's page and says
+    // so (T-2013, D-483, as D-453 for persons); the web redirects on it.
+    const movedTo = await this.teamMergedInto(id);
+    if (movedTo === null) return this.teamPage(id, locale);
+    const outcome = await this.teamPage(movedTo, locale);
+    return outcome.kind === 'ok'
+      ? { kind: 'ok', page: { ...outcome.page, moved_to: movedTo } }
+      : outcome;
+  }
+
+  /**
+   * The survivor a merged-away club (a tombstone) was merged into, or `null`
+   * for a team not merged (T-2013, D-483). One step: merges are flattened.
+   */
+  private async teamMergedInto(id: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ into: string | null }>(
+      `SELECT team_merged_into($1::uuid) AS into`,
+      [id],
+    );
+    return rows[0]?.into ?? null;
+  }
+
+  private async teamPage(id: string, locale: string | null): Promise<TeamOutcome> {
     const found = await this.teams_.team(id, locale);
     if (found === null) return { kind: 'unknown_team' };
     const seasons = await this.teams_.seasons(id);

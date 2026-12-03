@@ -856,6 +856,13 @@ export interface TeamPage {
    * season has none. `last_updated_at` stays the last change.
    */
   last_checked_at?: string | null;
+  /**
+   * Set only when the id asked for is a club merged into another (a
+   * tombstone, T-2013, D-483): the survivor's id. The rest of the page is
+   * then the survivor's, as D-453 has it for persons; the web redirects
+   * permanently to the survivor's page.
+   */
+  moved_to?: string;
 }
 
 /**
