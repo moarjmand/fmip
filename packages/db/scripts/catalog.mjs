@@ -42,6 +42,7 @@
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import pg from 'pg';
+import { deriveClubCountries } from './club-country.mjs';
 import {
   PERSON_USAGE,
   PERSON_VERBS,
@@ -62,6 +63,8 @@ export const STAGE_KINDS = ['league', 'group', 'knockout', 'playoff', 'qualifyin
 const SEASON_LABEL = /^\d{4}(\/\d{2,4})?$/;
 /** The bridge from the provider's clubs to the training data's names (D-080). */
 const DEFAULT_ALIASES = new URL('./data/training-aliases.csv', import.meta.url);
+/** Clubs in another country's domestic competitions (T-2014, D-484). */
+const DEFAULT_COUNTRY_EXCEPTIONS = new URL('./data/club-country-exceptions.csv', import.meta.url);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -89,6 +92,8 @@ const VERBS = [
   'set-venue',
   'release-venue',
   'alias-training',
+  // T-2014 (D-484): a club's country from its domestic competitions.
+  'derive-club-country',
   'ignore',
   'unignore',
   // T-1864 (D-446): duplicate persons, in `person-merge.mjs`.
@@ -172,6 +177,7 @@ export const VERB_OPTIONS = {
   'set-venue': ['fixture', 'venue', 'neutral', 'not-neutral', 'reason', ...WRITE],
   'release-venue': ['fixture', 'venue', 'neutral', 'not-neutral', 'reason', ...WRITE],
   'alias-training': ['file', ...WRITE],
+  'derive-club-country': ['provider', 'file', 'reason', ...WRITE],
   ignore: [
     'provider',
     'type',
@@ -247,6 +253,11 @@ const USAGE = `Usage (one verb per call):
               re-asked (D-110). To undo a wrong correction: --set-venue the right ground,
               then --release-venue once the feed names it too.)
   --alias-training [--file <csv>] [--by <address>]
+  --derive-club-country --by <address of an administrator> --reason "<why>" [--file <csv>]
+              (a club with no country takes the one country of the domestic competitions it
+              plays in; scripts/data/club-country-exceptions.csv names the cross-border clubs
+              by provider id; a club seen only in international competitions, or in two
+              countries' domestic ones, is left without one. Never touches a club that has one.)
   --ignore --type <${IGNORABLE.join('|')}> --file <csv, or - for standard input>
            --by <address> --reason "<why>" [--dry-run]
   --ignore --type team --waiting-international --by <address> --reason "<why>" [--dry-run]
@@ -532,6 +543,23 @@ function parseVerb(verb, flags) {
       neutral,
       by: by.trim(),
       reason,
+    };
+  }
+  if (verb === 'derive-club-country') {
+    // T-2014 (D-484): audited under the administrator who runs it.
+    const reason = text('reason');
+    if (by === undefined || by.trim() === '') {
+      return { error: '--by is required: each country set is audited under an administrator.' };
+    }
+    if (reason === '') {
+      return { error: '--reason is required: it is kept in the audit log.' };
+    }
+    return {
+      command: 'derive-club-country',
+      provider,
+      by,
+      reason,
+      file: text('file') === '' ? DEFAULT_COUNTRY_EXCEPTIONS : text('file'),
     };
   }
   if (verb === 'alias-training') {
@@ -2543,6 +2571,8 @@ async function dispatch(client, parsed) {
       return await releaseVenue(client, parsed);
     case 'alias-training':
       return await aliasTraining(client, parsed);
+    case 'derive-club-country':
+      return await deriveClubCountries(client, parsed, (file) => readFileSync(file, 'utf8'));
     case 'ignore':
     case 'unignore':
       return await ignore(client, parsed);
