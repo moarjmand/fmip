@@ -1206,6 +1206,7 @@ machine, `docs/18-handover.md`.
 | `detail-sweep.spec.ts` | Tests for `detail-sweep`. |
 | `detail-sweep.ts` | What the post-match run asks after the whistle, and in what order (T-1823, D-417). |
 | `match-window.ts` | Whether a covered match is in play or kicks off within 30 minutes, and the post-match backlog limit that follows (T-2018, D-486). |
+| `state-order.ts` | Inside the live window, no job but the live job moves a match's state backwards: what `saveFixture` holds against an older answer (T-2018, D-486). |
 | `group-assign.spec.ts` | T-1333 against the real schema: the standings job writes each group-stage fixture's group from the provider's group tables, and our group tables are then built from those fixtures. |
 | `groups.spec.ts` | Tests for `groups`. |
 | `groups.ts` | Which group each team is in, from the provider's group tables (T-1333). |

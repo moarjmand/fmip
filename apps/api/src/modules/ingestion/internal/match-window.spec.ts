@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LIVE_BACKLOG_CAP, MATCH_SOON_MINUTES, backlogLimit, matchOn } from './match-window';
+import {
+  LIVE_BACKLOG_CAP,
+  MATCH_SOON_MINUTES,
+  NOT_STARTED_GRACE_MINUTES,
+  backlogLimit,
+  matchOn,
+} from './match-window';
 
 const NOW = new Date('2026-12-05T18:00:00Z');
 const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60 * 1000).toISOString();
@@ -17,6 +23,13 @@ describe('a match is on', () => {
     expect(matchOn([{ status: 'scheduled', kickoffAt: at(5) }], NOW)).toBe(true);
     expect(matchOn([{ status: 'scheduled', kickoffAt: at(-3) }], NOW)).toBe(true);
     expect(matchOn([{ status: 'scheduled', kickoffAt: at(31) }], NOW)).toBe(false);
+  });
+
+  it('not for a match still scheduled more than 15 minutes after its kick-off', () => {
+    expect(NOT_STARTED_GRACE_MINUTES).toBe(15);
+    expect(matchOn([{ status: 'scheduled', kickoffAt: at(-15) }], NOW)).toBe(true);
+    expect(matchOn([{ status: 'scheduled', kickoffAt: at(-16) }], NOW)).toBe(false);
+    expect(matchOn([{ status: 'scheduled', kickoffAt: at(-180) }], NOW)).toBe(false);
   });
 
   it('not for matches that are over or will not be played', () => {

@@ -16,6 +16,15 @@
 export const MATCH_SOON_MINUTES = 30;
 
 /**
+ * How long past its kick-off a match still `scheduled` keeps the backlog
+ * capped: the live job asks every minute, so a match it has not seen start
+ * by then is one the provider never reported, and holding the cap for the
+ * live window's 210 minutes would slow the backlog for nothing (review of
+ * T-2018).
+ */
+export const NOT_STARTED_GRACE_MINUTES = 15;
+
+/**
  * The most backlog asks one post-match run sends while a covered match is on:
  * twenty spaced asks fit in about 30 seconds (`LINEUP_REASK_DEADLINE_MS`).
  */
@@ -29,17 +38,19 @@ export interface WindowFixture {
 
 /**
  * True when a fixture is in play or suspended, or is still `scheduled` with
- * its kick-off at most `MATCH_SOON_MINUTES` away (or already passed: the live
- * job has not yet seen it start). A finished, postponed, cancelled, abandoned
+ * its kick-off at most `MATCH_SOON_MINUTES` away or at most
+ * `NOT_STARTED_GRACE_MINUTES` past (the live job has not yet seen it start).
+ * A finished, postponed, cancelled, abandoned
  * or awarded match keeps nothing on.
  */
 export function matchOn(fixtures: readonly WindowFixture[], now: Date): boolean {
   const soon = now.getTime() + MATCH_SOON_MINUTES * 60 * 1000;
+  const late = now.getTime() - NOT_STARTED_GRACE_MINUTES * 60 * 1000;
   return fixtures.some((f) => {
     if (f.status === 'live' || f.status === 'suspended') return true;
     if (f.status !== 'scheduled') return false;
     const kickoff = Date.parse(f.kickoffAt);
-    return Number.isFinite(kickoff) && kickoff <= soon;
+    return Number.isFinite(kickoff) && kickoff <= soon && kickoff >= late;
   });
 }
 

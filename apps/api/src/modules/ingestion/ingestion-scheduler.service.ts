@@ -97,8 +97,9 @@ function connection(url: string): ConnectionOptions {
 }
 
 /**
- * The BullMQ queue and worker that run the ingestion jobs on a schedule
- * (T-026).
+ * The BullMQ queues and workers that run the ingestion jobs on a schedule
+ * (T-026): the live job on `ingestion-live`, everything else on `ingestion`,
+ * each one job at a time (T-2018, D-486).
  *
  * Off by default. `INGESTION_SCHEDULE=on` is what starts it, so a test, a CI
  * run, a migration container and a second API process do not all poll a
