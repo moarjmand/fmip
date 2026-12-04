@@ -59,8 +59,8 @@ export const LINEUP_REASK_DAYS = 14;
 export const LINEUP_REASK_BATCH = 20;
 /**
  * No line-up re-ask starts once the post-match run has gone this long (T-1823
- * review): the run shares the one ingestion worker with the live tick, and the
- * jobs on it are held to 30 seconds. The re-asks come right after the recent
+ * review): the run shares the ingestion worker with the other jobs (the live
+ * tick has its own since T-2018), and the jobs on it are held to 30 seconds. The re-asks come right after the recent
  * asks, so twenty spaced asks fit; those left are first on the next run.
  */
 export const LINEUP_REASK_DEADLINE_MS = 30_000;

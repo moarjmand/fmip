@@ -1167,7 +1167,7 @@ machine, `docs/18-handover.md`.
 | `ingestion-admin.controller.ts` | `POST /admin/ingestion/backfill` (T-030): the season's fixtures from its start, once. |
 | `ingestion-jobs.service.ts` | How far back and forward the fixtures job looks, in days. |
 | `ingestion-jobs.spec.ts` | The provider ids in the recordings, and the rows we map them to. |
-| `ingestion-scheduler.service.ts` | The BullMQ queue and worker that run the ingestion jobs on a schedule (T-026). |
+| `ingestion-scheduler.service.ts` | The BullMQ queues and workers that run the ingestion jobs on a schedule (T-026); the live job on its own (T-2018, D-486). |
 | `ingestion-scheduler.spec.ts` | Tests for `ingestion-scheduler`. |
 | `ingestion.controller.ts` | `GET /health/ingestion` (T-071): the newest ingest runs, the last failure and the failure count of the last day, read from `ingest_run` — so an ingest failure is visible without SSH. |
 | `ingestion.module.ts` | The ingestion boundary (02-architecture.md). |
@@ -1205,6 +1205,7 @@ machine, `docs/18-handover.md`.
 | `coverage-store.ts` | The SQL behind the coverage computation (T-027). |
 | `detail-sweep.spec.ts` | Tests for `detail-sweep`. |
 | `detail-sweep.ts` | What the post-match run asks after the whistle, and in what order (T-1823, D-417). |
+| `match-window.ts` | Whether a covered match is in play or kicks off within 30 minutes, and the post-match backlog limit that follows (T-2018, D-486). |
 | `group-assign.spec.ts` | T-1333 against the real schema: the standings job writes each group-stage fixture's group from the provider's group tables, and our group tables are then built from those fixtures. |
 | `groups.spec.ts` | Tests for `groups`. |
 | `groups.ts` | Which group each team is in, from the provider's group tables (T-1333). |

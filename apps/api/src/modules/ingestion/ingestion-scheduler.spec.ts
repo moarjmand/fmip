@@ -1,8 +1,42 @@
 import { describe, expect, it, vi } from 'vitest';
+
+// The queues and workers are BullMQ's; the start test only checks what is put where.
+const bull = vi.hoisted(() => ({
+  queues: [] as { name: string; upsertJobScheduler: unknown; removeJobScheduler: unknown }[],
+  workers: [] as { name: string; opts: { concurrency?: number } }[],
+}));
+vi.mock('bullmq', () => ({
+  Queue: class {
+    upsertJobScheduler = vi.fn().mockResolvedValue(undefined);
+    removeJobScheduler = vi.fn().mockResolvedValue(true);
+    close = vi.fn().mockResolvedValue(undefined);
+    constructor(public name: string) {
+      bull.queues.push(this);
+    }
+  },
+  Worker: class {
+    on = vi.fn();
+    close = vi.fn().mockResolvedValue(undefined);
+    constructor(
+      public name: string,
+      _processor: unknown,
+      public opts: { concurrency?: number },
+    ) {
+      bull.workers.push(this);
+    }
+  },
+}));
 import type { ForecastTriggersService } from '../forecast/forecast-triggers.service';
 import type { FailureCountsService } from '../failure-counts/failure-counts.service';
 import type { IngestionJobsService } from './ingestion-jobs.service';
-import { FORECAST_JOB, IngestionSchedulerService } from './ingestion-scheduler.service';
+import {
+  FORECAST_JOB,
+  INGESTION_LIVE_QUEUE,
+  INGESTION_QUEUE,
+  IngestionSchedulerService,
+  queueOf,
+} from './ingestion-scheduler.service';
+import { INGEST_JOBS } from './internal/sources';
 
 function scheduler() {
   const report = { considered: 3, computed: { early: 2 }, indexes: 4, skipped: {} };
@@ -60,5 +94,52 @@ describe('IngestionSchedulerService.dispatch', () => {
     await expect(service.dispatch('nothing-by-this-name')).rejects.toThrow(/unknown scheduled job/);
     expect(jobs.run).not.toHaveBeenCalled();
     expect(forecasts.runDue).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * T-2018 (D-486): with one worker, the live tick waited behind the post-match
+ * run, up to 298 s. It has a worker of its own; the rest share the other.
+ */
+describe('IngestionSchedulerService.start', () => {
+  it('puts the live job alone on its own queue and worker, one at a time', async () => {
+    bull.queues.length = 0;
+    bull.workers.length = 0;
+    const watch = vi.fn();
+    const service = new IngestionSchedulerService(
+      {} as IngestionJobsService,
+      {} as ForecastTriggersService,
+      { watch } as unknown as FailureCountsService,
+    );
+    await service.start('redis://localhost:6379');
+
+    expect(bull.workers.map((w) => [w.name, w.opts.concurrency])).toEqual([
+      [INGESTION_QUEUE, 1],
+      [INGESTION_LIVE_QUEUE, 1],
+    ]);
+    expect(watch.mock.calls.map((c) => c[1])).toEqual([INGESTION_QUEUE, INGESTION_LIVE_QUEUE]);
+
+    const scheduled = (name: string) => {
+      const queue = bull.queues.find((q) => q.name === name);
+      const upsert = queue?.upsertJobScheduler as ReturnType<typeof vi.fn>;
+      return upsert.mock.calls.map((c) => c[0] as string);
+    };
+    expect(scheduled(INGESTION_LIVE_QUEUE)).toEqual(['live']);
+    expect(scheduled(INGESTION_QUEUE)).toEqual([
+      ...INGEST_JOBS.filter((j) => j !== 'live'),
+      FORECAST_JOB,
+    ]);
+    // The live scheduler an older deploy left on the shared queue is removed.
+    const shared = bull.queues.find((q) => q.name === INGESTION_QUEUE);
+    expect(shared?.removeJobScheduler).toHaveBeenCalledWith('live');
+
+    await service.onApplicationShutdown();
+  });
+
+  it('names the queue of each job', () => {
+    expect(queueOf('live')).toBe(INGESTION_LIVE_QUEUE);
+    for (const job of INGEST_JOBS.filter((j) => j !== 'live')) {
+      expect(queueOf(job)).toBe(INGESTION_QUEUE);
+    }
   });
 });

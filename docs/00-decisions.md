@@ -16824,3 +16824,21 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *Generalising the person-merge functions to any entity*: their tables, checks and the undo's closed table list are the person's; a second, explicit set reads and reviews more plainly than one parameterised over entity types.
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
+
+## D-486 — The live tick has its own worker; the post-match backlog is held to twenty while a covered match is on
+
+**Status:** Accepted · 2026-12-05 (builder, ops; ops-release's `E:/FMIP/ops/reports/ops-release/2026-12-05-readiness.md` section 1, finding ops-2026-12-04-01) · **Task:** T-2018 · **Follows:** D-045, D-183, D-417, rule 4
+
+**Context.** Every ingestion job ran on one BullMQ worker (`concurrency: 1`). Each post-match run, at :00 and :30, spent about 200 backlog asks (`INGESTION_BACKLOG_BATCH=200`, about two minutes; ~65% of the day's API-Football requests), and the live tick queued behind it: in 24 hours to 2026-12-04 21:40Z, 48 gaps of more than 120 s between two live runs, all after the :29 and :59 ticks, the longest 298 s; 56 to 58 live runs an hour instead of 60. The watchdog's `live_feed` (20 minutes) does not see it; a goal could reach the page two minutes late.
+
+**Decision.**
+1. **The live job runs on its own queue and worker.** `ingestion-live` (`INGESTION_LIVE_QUEUE`) carries only `live`, with a worker of its own, still one at a time; every other ingestion job and the forecast tick stay on `ingestion`. On start the scheduler removes the `live` scheduler an older deploy left on `ingestion` (Redis keeps a scheduler until removed). The new queue's failed and stalled jobs are counted (T-803) and watched by the watchdog (`WATCHED_QUEUES`).
+2. **The post-match backlog is held to twenty while a covered match is on** (`internal/match-window.ts`): a fixture of the polled competitions in the live window that is `live` or `suspended`, or still `scheduled` with its kick-off 30 minutes away or less (or passed, not yet seen to start). Then a run asks at most `LIVE_BACKLOG_CAP` = 20 backlog matches (the deployment's batch if smaller; twenty spaced asks fit in about 30 s); in a quiet hour, `INGESTION_BACKLOG_BATCH` as before. The recent asks (critical), the line-up re-asks (standard) and the queued re-asks are unchanged, as are the budget tiers: the backlog stays bulk.
+
+**Rejected.**
+- *A BullMQ priority on the shared queue*: with one worker it orders only the jobs waiting; a post-match run already running still holds the live tick for its whole length.
+- *Concurrency 2 on the shared worker*: any two jobs could then overlap, two bulk jobs included; the per-job lock (`ingest_run`'s partial unique index) is per job, so only the live job is given its own lane.
+- *Skipping the backlog entirely while a match is on*: on a match day some covered match is on from noon to midnight UTC, so the backfill would stop for the day; twenty a run (960 a day at most) keeps it moving.
+- *Lowering `INGESTION_BACKLOG_BATCH` on the server* (the report's interim proposal): slows the backlog in quiet hours too, and leaves the live tick behind whatever else runs long.
+
+**Consequences.** The live tick can now run at the same time as another ingestion job. Their writes were already safe to overlap: every upsert is conditional (`IS DISTINCT FROM`), match alerts are recorded once by key (a second writer loses the race quietly), and while live statistics are on (D-382) the post-match recent asks take finished matches only. The day's request total falls by up to ~180 asks a half hour on match days; the backlog finishes later. A run that capped its backlog logs `ingest.backlog_capped`.

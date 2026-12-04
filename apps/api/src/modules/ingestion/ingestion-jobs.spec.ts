@@ -707,6 +707,46 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
   });
 
   /**
+   * T-2018 (D-486): each post-match run spent 200 backlog asks while matches
+   * were in play, and the live tick waited behind it. While a covered match is
+   * in play or kicks off within 30 minutes, the backlog is held to twenty; in
+   * a quiet hour it is the deployment's batch.
+   */
+  it('holds the backlog to twenty while a covered match is on, and not otherwise', async () => {
+    type Internals = {
+      backlogBatch: number;
+      store: IngestStore;
+      detailBacklog: (...args: unknown[]) => Promise<unknown[]>;
+    };
+    const internals = jobs as unknown as Internals;
+    const batch = internals.backlogBatch;
+    internals.backlogBatch = 200;
+    const backlog = vi.spyOn(internals, 'detailBacklog');
+    const windowRows = vi.spyOn(internals.store, 'fixtureExternalIds');
+    const quiet = new Date('2023-09-01T12:00:00Z');
+    try {
+      await jobs.postMatch(quiet);
+      expect(backlog.mock.calls.at(-1)?.[4], 'nothing in the window').toBe(200);
+
+      windowRows.mockImplementationOnce(async () => [
+        {
+          externalId: 'not-asked',
+          fixtureId: randomUUID(),
+          status: 'scheduled',
+          kickoffAt: new Date(quiet.getTime() + 10 * 60 * 1000).toISOString(),
+          detailFetchedAt: null,
+        },
+      ]);
+      await jobs.postMatch(quiet);
+      expect(backlog.mock.calls.at(-1)?.[4], 'a kick-off ten minutes away').toBe(20);
+    } finally {
+      backlog.mockRestore();
+      windowRows.mockRestore();
+      internals.backlogBatch = batch;
+    }
+  });
+
+  /**
    * A past season loaded for the model (T-512) starts before the polled
    * season, so a backlog bounded by the polled season's start never reached
    * it: 7,164 finished matches on production had no line-up (T-536).
