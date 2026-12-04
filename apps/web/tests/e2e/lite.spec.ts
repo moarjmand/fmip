@@ -123,7 +123,13 @@ test('a slow connection only a script sees leaves this page as drawn, and the ne
   baseURL,
 }) => {
   await page.addInitScript(() => {
-    const connection = Object.assign(new EventTarget(), { effectiveType: '3g', saveData: false });
+    // A 3G that is really slow (D-486): a 3G estimate alone no longer counts.
+    const connection = Object.assign(new EventTarget(), {
+      effectiveType: '3g',
+      downlink: 0.3,
+      rtt: 900,
+      saveData: false,
+    });
     Object.defineProperty(Navigator.prototype, 'connection', { get: () => connection });
   });
   const first = await page.goto('/en/scores');
