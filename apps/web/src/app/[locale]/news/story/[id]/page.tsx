@@ -36,7 +36,7 @@ import {
   storyHref,
   versionStatus,
 } from '@/lib/news';
-import { canonicalUrl, pageMetadata, shownLocales } from '@/lib/seo';
+import { canonicalUrl, notFoundMetadata, pageMetadata, shownLocales } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { LinkOut, Notice } from '@/components/ui';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
@@ -56,7 +56,8 @@ export async function generateMetadata({
   const [{ locale, id }, query] = await Promise.all([params, searchParams]);
   const resolved: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const storyTitle = `${t(resolved, 'storyPage.title')} · Stadiomind`;
-  if (!UUID.test(id)) return { title: storyTitle, robots: { index: false, follow: false } };
+  // The page 404s for these, so it is titled and kept out of the index as one (T-2019).
+  if (!UUID.test(id)) return notFoundMetadata(locale);
   const read = fetchStory(id, readStoryQuery(query).language, locale);
   // Alternates only for the locales whose reader is shown the story (T-2010):
   // an English reader sees English sources (D-207), a Persian one Persian
@@ -73,6 +74,7 @@ export async function generateMetadata({
   ]);
   // A story this reader is not shown (a 404) or could not be read announces
   // no alternates at all.
+  if (!result.ok && result.status === 404) return notFoundMetadata(locale);
   if (!result.ok) {
     return pageMetadata({ locale, path: `/news/story/${id}`, title: storyTitle, locales: [] });
   }

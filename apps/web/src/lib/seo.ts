@@ -1,7 +1,14 @@
 import type { Metadata } from 'next';
 import { unstable_rethrow } from 'next/navigation';
 import type { CompetitionPage, MatchHeader, PlayerPage, TeamPage } from '@fmip/contracts';
-import { DEFAULT_LOCALE, LOCALES, isPseudoLocale, isUnfinishedLocale } from '../i18n/locales';
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  isLocale,
+  isPseudoLocale,
+  isUnfinishedLocale,
+} from '../i18n/locales';
+import { t } from '../i18n/messages';
 import { demonstrationTitle, isDemonstrationData } from './demonstration';
 import { resultLine } from './scores';
 import { CARD_SIZE, cardAlt } from './share-card';
@@ -116,6 +123,20 @@ export async function shownLocales(
  */
 export function brandCardUrl(origin = siteUrl()): string {
   return `${origin}/brand-card.png`;
+}
+
+/**
+ * A page that answers 404 (T-2019, qa-2026-12-04-07): never indexed, and
+ * titled as the page the reader sees ("Page not found"), not as the page that
+ * was asked for. Next adds its own `noindex` on a 404 too, but beside the
+ * layout's `index, follow` the document said both.
+ */
+export function notFoundMetadata(locale: string): Metadata {
+  const l = isLocale(locale) ? locale : DEFAULT_LOCALE;
+  return {
+    title: `${t(l, 'error.notFound.title')} · Stadiomind`,
+    robots: { index: false, follow: false },
+  };
 }
 
 /**

@@ -1,5 +1,11 @@
-import type { PowerIndex, PowerIndexComponent, PowerIndexComponentValue } from '@fmip/contracts';
-import { intlLocale } from '@/i18n/format';
+import type {
+  PowerIndex,
+  PowerIndexComponent,
+  PowerIndexComponentValue,
+  PowerIndexNote,
+  PowerIndexNoteCode,
+} from '@fmip/contracts';
+import { formatNumber, intlLocale } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { interpolate, t, type MessageKey } from '@/i18n/messages';
 
@@ -87,6 +93,73 @@ export function listed(items: string[], locale = 'en'): string {
     items: items.slice(0, -1).join(t(l, 'powerIndex.listSeparator')),
     last: items[items.length - 1] as string,
   });
+}
+
+/**
+ * Each note code (T-1602) as a catalogue key (T-2019). `venue_record` and
+ * `no_venue_matches` name a side, so each side has its own sentence rather
+ * than an English word dropped into a Persian one.
+ */
+const NOTE_KEY = {
+  rest_days: 'powerIndex.note.restDays',
+  context_not_modelled: 'powerIndex.note.contextNotModelled',
+  form_window: 'powerIndex.note.formWindow',
+  no_recent_matches: 'powerIndex.note.noRecentMatches',
+  thin_history: 'powerIndex.note.thinHistory',
+  few_ranked_teams: 'powerIndex.note.fewRankedTeams',
+  no_recorded_matches: 'powerIndex.note.noRecordedMatches',
+  no_previous_fixture: 'powerIndex.note.noPreviousFixture',
+  announced_xi: 'powerIndex.note.announcedXi',
+  expected_xi: 'powerIndex.note.expectedXi',
+  expected_xi_less_out: 'powerIndex.note.expectedXiLessOut',
+  few_rated_starters: 'powerIndex.note.fewRatedStarters',
+  no_lineup: 'powerIndex.note.noLineup',
+  few_measurable_lineups: 'powerIndex.note.fewMeasurableLineups',
+  coach_and_xi: 'powerIndex.note.coachAndXi',
+  coach_only: 'powerIndex.note.coachOnly',
+  xi_only: 'powerIndex.note.xiOnly',
+  few_lineups: 'powerIndex.note.fewLineups',
+  no_ratings_feed: 'powerIndex.note.noRatingsFeed',
+  no_stability_feed: 'powerIndex.note.noStabilityFeed',
+} as const satisfies Record<
+  Exclude<PowerIndexNoteCode, 'venue_record' | 'no_venue_matches'>,
+  MessageKey
+>;
+
+function noteKey(note: PowerIndexNote): MessageKey {
+  const away = note.values['side'] === 'away';
+  if (note.code === 'venue_record') {
+    return away ? 'powerIndex.note.venueRecordAway' : 'powerIndex.note.venueRecordHome';
+  }
+  if (note.code === 'no_venue_matches') {
+    return away ? 'powerIndex.note.noAwayMatches' : 'powerIndex.note.noHomeMatches';
+  }
+  return NOTE_KEY[note.code];
+}
+
+/**
+ * A component's note in the reader's words (T-1602, T-2019), or `null`.
+ *
+ * The stored note is an English sentence; the API reads it back to a code and
+ * its numbers (`explanation`), and this says that in the reader's language,
+ * numbers in their digits. A note the API could not read is shown as it is
+ * only to an English reader: any other reader gets silence, never English.
+ */
+export function noteSentence(component: PowerIndexComponentValue, locale = 'en'): string | null {
+  const l = asLocale(locale);
+  const explanation = component.explanation ?? null;
+  if (explanation === null || !(explanation.code in NOTE_KEY || noteHasSide(explanation))) {
+    return l === 'en' ? component.note : null;
+  }
+  const params: Record<string, string> = {};
+  for (const [name, value] of Object.entries(explanation.values)) {
+    params[name] = typeof value === 'number' ? formatNumber(l, value) : value;
+  }
+  return interpolate(t(l, noteKey(explanation)), params);
+}
+
+function noteHasSide(note: PowerIndexNote): boolean {
+  return note.code === 'venue_record' || note.code === 'no_venue_matches';
 }
 
 /** Width of a component's bar, as a percentage string. Absent means no bar at all. */

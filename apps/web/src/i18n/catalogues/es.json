@@ -10303,6 +10303,126 @@
     "text": "",
     "status": "untranslated"
   },
+  "powerIndex.note.restDays": {
+    "source": "{days} days since the previous match, {matches} in the last {window}; travel not modelled",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.contextNotModelled": {
+    "source": "not modelled: needs the stakes of this stage and the team’s other commitments",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.formWindow": {
+    "source": "last {matches} matches, adjusted for opponent strength",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.venueRecordHome": {
+    "source": "home record over the last {matches} matches",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.venueRecordAway": {
+    "source": "away record over the last {matches} matches",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noHomeMatches": {
+    "source": "no home matches in the window",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noAwayMatches": {
+    "source": "no away matches in the window",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noRecentMatches": {
+    "source": "no matches in the recent window",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.thinHistory": {
+    "source": "only {matches} matches of history",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.fewRankedTeams": {
+    "source": "only {teams} teams in this division have enough history to rank against",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noRecordedMatches": {
+    "source": "no recorded matches for this team in this division",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noPreviousFixture": {
+    "source": "no previous fixture on record, so rest cannot be measured",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.announcedXi": {
+    "source": "the announced starting XI, by its players’ ratings this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.expectedXi": {
+    "source": "expected: the last starting XI, by its players’ ratings this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.expectedXiLessOut": {
+    "source": "expected: the last starting XI less {out} reported out, by their ratings this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.fewRatedStarters": {
+    "source": "fewer than {min} of the line-up have a rating this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noLineup": {
+    "source": "no line-up recorded for this team yet this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.fewMeasurableLineups": {
+    "source": "too few teams in this competition have a measurable line-up",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.coachAndXi": {
+    "source": "the coach’s run this season and how much of the XI carries over",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.coachOnly": {
+    "source": "the coach’s run this season only",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.xiOnly": {
+    "source": "how much of the XI carries over only",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.fewLineups": {
+    "source": "too few line-ups recorded this season to place the team",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noRatingsFeed": {
+    "source": "no player ratings in the data we hold",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noStabilityFeed": {
+    "source": "no manager or squad-stability feed in the data we hold",
+    "text": "",
+    "status": "untranslated"
+  },
   "share.label": {
     "source": "Share",
     "text": "",

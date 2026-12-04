@@ -9966,7 +9966,7 @@ is remembered.
    for a setting that should not follow the member between devices.
 3. **"Slow" is what the browser reports, never a guess.** The server sees
    `Save-Data: on`. A script sees the Network Information API: `saveData`,
-   or an `effectiveType` of `slow-2g`, `2g` or `3g`; where the API is
+   or an `effectiveType` of `slow-2g`, `2g` or `3g` (`3g` narrowed by D-486); where the API is
    missing (Safari, Firefox) nothing is assumed. Because the server cannot
    see the second on the first request, `LiteProvider` (in the layout)
    turns lite mode on after hydration when it finds one -- images not yet
@@ -16824,3 +16824,22 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *Generalising the person-merge functions to any entity*: their tables, checks and the undo's closed table list are the person's; a second, explicit set reads and reviews more plainly than one parameterised over entity types.
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
+
+## D-486 — Lite mode turns on by itself for `3g` only when the browser also reports a low downlink and a long round trip
+
+**Status:** Accepted · 2026-12-05 (builder, launch readiness; the QA engineer's `E:/FMIP/ops/reports/qa-engineer/2026-12-05-readiness.md` section 5, finding qa-2026-12-04-04) · **Task:** T-2019 · **Amends:** D-205 point 3
+
+**Context.** D-205 counts an `effectiveType` of `3g` as slow. Chromium reports `3g` from a round-trip time of about 270 ms, or a downlink under about 0.7 Mbps. From Iran the round trip to the nearest Cloudflare edge is high while the bandwidth is not: QA's device reported `3g`, rtt 300-400 ms and a "downlink" of 0.4 Mbps at the very moment an 805 kB HTML page arrived in 60-80 ms after its first byte (about 80 Mbps) with 75 images undelayed. Lite mode therefore turned itself on for well-connected readers and, through the week-long `fmip_slow` hint, stayed on: no crests, no Vazirmatn, for no reason. There is no "turn lite mode on?" suggestion banner to fall back to; the existing banner only reports that lite mode is on.
+
+**Decision.**
+1. `saveData` (and `Save-Data: on` on the server), `slow-2g` and `2g` turn lite mode on by themselves, as before.
+2. `3g` turns it on only when the browser reports **both** `downlink < 0.5` Mbps **and** `rtt > 600` ms (`SLOW_3G_DOWNLINK_MBPS`, `SLOW_3G_RTT_MS` in `apps/web/src/lib/lite.ts`). A `3g` without both figures is not slow.
+3. Why these lines: an ordinary Iranian connection's estimate sits around rtt 300-400 and is fast in fact, so the round-trip line is well above it; half a megabit with a 600 ms round trip is where an 800 kB page takes well over ten seconds, which is the reader lite mode exists for. Both together, because either alone is the estimate QA found wrong (a low "downlink" on a fast link, a high round trip on a wide one).
+4. The reader can still choose On in Settings or the banner's switch; `off` still wins.
+
+**Rejected.**
+- *Keeping `3g` as slow*: the finding; it misfires on the audience the site is built for.
+- *Dropping `3g` altogether*: a genuinely slow 3G link, which Chromium also calls `3g` before `2g`, would lose the automatic help.
+- *A "turn lite mode on?" suggestion banner*: a new visible element and words; not needed for the fix and left for a design pass if the maintainer wants one.
+
+**Consequences.** `slowConnection` reads `downlink` and `rtt`; `lite.spec.ts` holds QA's measured link as not slow. A reader whose old hint cookie says slow gets the next page lite once more; the page's script then clears the hint where the new rule says fast.

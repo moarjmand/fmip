@@ -7,6 +7,7 @@ import {
   canonicalUrl,
   languageAlternates,
   matchJsonLd,
+  notFoundMetadata,
   pageMetadata,
   playerJsonLd,
   shownLocales,
@@ -312,5 +313,24 @@ describe('structured data', () => {
       { '@type': 'ListItem', position: 1, name: 'FMIP', item: 'https://fmip.example/en' },
       { '@type': 'ListItem', position: 2, name: 'Scores', item: 'https://fmip.example/en/scores' },
     ]);
+  });
+});
+
+describe('a 404 page (T-2019, qa-2026-12-04-07)', () => {
+  it('is never indexed and is titled as the page the reader sees, in their language', () => {
+    expect(notFoundMetadata('en')).toEqual({
+      title: 'Page not found · Stadiomind',
+      robots: { index: false, follow: false },
+    });
+    expect(notFoundMetadata('fa').title).toBe('صفحه پیدا نشد · Stadiomind');
+    // Not a locale at all (`/xx/scores`): English, still never indexed.
+    expect(notFoundMetadata('xx')).toEqual(notFoundMetadata('en'));
+  });
+
+  it('is what the catch-all page answers with', async () => {
+    const { generateMetadata } = await import('@/app/[locale]/[...missing]/page');
+    expect(await generateMetadata({ params: Promise.resolve({ locale: 'fa' }) })).toEqual(
+      notFoundMetadata('fa'),
+    );
   });
 });

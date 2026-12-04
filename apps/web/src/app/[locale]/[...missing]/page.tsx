@@ -1,4 +1,15 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { notFoundMetadata } from '@/lib/seo';
+
+/** Never indexed, titled "Page not found" in the reader's language (T-2019). */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  return notFoundMetadata((await params).locale);
+}
 
 /**
  * Any path under a locale that no page answers (T-809). Without this, an
