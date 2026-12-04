@@ -12527,13 +12527,13 @@
   },
   "powerIndex.note.venueRecordHome": {
     "source": "home record over the last {matches} matches",
-    "text": "کارنامهٔ خانگی در {matches} بازی اخیر",
+    "text": "کارنامه‌ی خانگی در {matches} بازی اخیر",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "powerIndex.note.venueRecordAway": {
     "source": "away record over the last {matches} matches",
-    "text": "کارنامهٔ خارج از خانه در {matches} بازی اخیر",
+    "text": "کارنامه‌ی خارج از خانه در {matches} بازی اخیر",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -12551,7 +12551,7 @@
   },
   "powerIndex.note.noRecentMatches": {
     "source": "no matches in the recent window",
-    "text": "در بازهٔ اخیر بازی‌ای نیست",
+    "text": "در بازه‌ی اخیر بازی‌ای نیست",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -12563,7 +12563,7 @@
   },
   "powerIndex.note.fewRankedTeams": {
     "source": "only {teams} teams in this division have enough history to rank against",
-    "text": "فقط {teams} تیم در این لیگ سابقهٔ کافی برای مقایسه دارند",
+    "text": "فقط {teams} تیم در این لیگ سابقه‌ی کافی برای مقایسه دارند",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -12581,19 +12581,19 @@
   },
   "powerIndex.note.announcedXi": {
     "source": "the announced starting XI, by its players’ ratings this season",
-    "text": "ترکیب اصلی اعلام‌شده، بر پایهٔ نمرهٔ بازیکنانش در این فصل",
+    "text": "ترکیب اصلی اعلام‌شده، بر پایه‌ی نمره‌ی بازیکنانش در این فصل",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "powerIndex.note.expectedXi": {
     "source": "expected: the last starting XI, by its players’ ratings this season",
-    "text": "پیش‌بینی‌شده: آخرین ترکیب اصلی، بر پایهٔ نمرهٔ بازیکنانش در این فصل",
+    "text": "پیش‌بینی‌شده: آخرین ترکیب اصلی، بر پایه‌ی نمره‌ی بازیکنانش در این فصل",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "powerIndex.note.expectedXiLessOut": {
     "source": "expected: the last starting XI less {out} reported out, by their ratings this season",
-    "text": "پیش‌بینی‌شده: آخرین ترکیب اصلی بدون {out} بازیکن غایب گزارش‌شده، بر پایهٔ نمره‌هایشان در این فصل",
+    "text": "پیش‌بینی‌شده: آخرین ترکیب اصلی بدون {out} بازیکن غایب گزارش‌شده، بر پایه‌ی نمره‌هایشان در این فصل",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -12617,13 +12617,13 @@
   },
   "powerIndex.note.coachAndXi": {
     "source": "the coach’s run this season and how much of the XI carries over",
-    "text": "کارنامهٔ سرمربی در این فصل و میزان ماندگاری ترکیب اصلی",
+    "text": "کارنامه‌ی سرمربی در این فصل و میزان ماندگاری ترکیب اصلی",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "powerIndex.note.coachOnly": {
     "source": "the coach’s run this season only",
-    "text": "فقط کارنامهٔ سرمربی در این فصل",
+    "text": "فقط کارنامه‌ی سرمربی در این فصل",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -12635,19 +12635,19 @@
   },
   "powerIndex.note.fewLineups": {
     "source": "too few line-ups recorded this season to place the team",
-    "text": "ترکیب‌های ثبت‌شدهٔ این فصل برای سنجیدن تیم کافی نیست",
+    "text": "ترکیب‌های ثبت‌شده‌ی این فصل برای سنجیدن تیم کافی نیست",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "powerIndex.note.noRatingsFeed": {
     "source": "no player ratings in the data we hold",
-    "text": "نمرهٔ بازیکنان در داده‌های ما نیست",
+    "text": "نمره‌ی بازیکنان در داده‌های ما نیست",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "powerIndex.note.noStabilityFeed": {
     "source": "no manager or squad-stability feed in the data we hold",
-    "text": "دادهٔ ثبات کادر فنی و ترکیب در داده‌های ما نیست",
+    "text": "داده‌ی ثبات کادر فنی و ترکیب در داده‌های ما نیست",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

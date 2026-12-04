@@ -112,7 +112,7 @@ describe('the Power Index block in Persian (T-2019)', () => {
   it('says the rest note in Persian, with Persian digits', () => {
     const shown = text('fa');
     expect(shown).toContain('۷ روز از بازی قبلی، ۲ بازی در ۱۴ روز اخیر');
-    expect(shown).toContain('کارنامهٔ خارج از خانه در ۱۹ بازی اخیر');
+    expect(shown).toContain('کارنامه‌ی خارج از خانه در ۱۹ بازی اخیر');
     expect(shown).not.toContain('travel not modelled');
   });
 
