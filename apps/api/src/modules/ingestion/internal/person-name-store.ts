@@ -19,13 +19,17 @@ export const SHORT_FORM_SQL = '^([A-Za-zÀ-ÖØ-öø-ɏ]\\.\\s*)+[A-Za-zÀ-ÖØ-
  * The `people_names` job's SQL (T-1398, D-213): who is owed an ask, the ask
  * record, and the one write of a full name.
  *
- * A name a person chose is never overwritten. No path writes `person.full_name`
- * by hand today -- the catalogue tool inserts it once, from the feed, and
- * audits that as `catalog.person_added` with the name it used (D-079) -- so
- * the provenance is the audit log: a person with any other audited action, or
- * whose adoption recorded a different name than the one stored now, or with a
- * `known_as` set, is left out. The write itself is a compare-and-set on the
- * name the job read.
+ * A name a person chose is never overwritten. The catalogue tool inserts a
+ * name once, from the feed, and audits that as `catalog.person_added` with the
+ * name it used (D-079); an administrator's `--rename-person` audits
+ * `person.rename` (T-2020, D-487) -- so the provenance is the audit log. A
+ * person is left out when any other action is audited on him, when his latest
+ * name record names another name than the one stored now, when that record is
+ * a rename not marked as the provider's own name (`from_provider`), or with a
+ * `known_as` set. A rename marked so (a player named after a coach before
+ * D-230, put back to the provider's short form) may still have its short form
+ * replaced by the profile's full name. The write itself is a compare-and-set
+ * on the name the job read.
  */
 export class PersonNameStore implements PersonNamesStore {
   constructor(private readonly pool: Pool) {}
@@ -63,8 +67,17 @@ export class PersonNameStore implements PersonNamesStore {
           AND NOT EXISTS (
             SELECT 1 FROM audit_log a
              WHERE a.target_type = 'person' AND a.target_id = p.id::text
-               AND (a.action <> 'catalog.person_added'
-                    OR a.next->>'name' IS DISTINCT FROM p.full_name))
+               AND a.action NOT IN ('catalog.person_added', 'person.rename'))
+          AND NOT EXISTS (
+            SELECT 1 FROM (
+              SELECT a.action, a.next
+                FROM audit_log a
+               WHERE a.target_type = 'person' AND a.target_id = p.id::text
+               ORDER BY a.created_at DESC, a.id DESC
+               LIMIT 1) latest
+             WHERE latest.next->>'name' IS DISTINCT FROM p.full_name
+                OR (latest.action = 'person.rename'
+                    AND latest.next->>'from_provider' IS DISTINCT FROM 'true'))
         ORDER BY f.asked_at NULLS FIRST, p.id
         LIMIT $4`,
       [provider, askedBeforeIso, maxAttempts, limit, SHORT_FORM_SQL],

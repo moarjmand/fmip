@@ -319,6 +319,36 @@ WITH x AS (
 SELECT 'N2 league_round_without_stage', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- N3 person_named_as_coach (T-2020, D-487; aud-2026-12-04-01..03, D-230): a person with a bare
+-- api_football player number whose coach twin ("coach:<same number>", another person) has the
+-- same surname, and whose player profile answered as another man (`name_differs`, with another
+-- surname): a player
+-- adopted under the coach's name before coaches had their own ids ("Chris Wilder" for Leonardo
+-- Balerdi). Critical when any has a line-up. The fix is `catalog --rename-persons` from the
+-- list `packages/db/scripts/coach-named-persons.sql` prints. The sample is the three names with
+-- the most line-ups.
+WITH plain AS (
+  SELECT pm.internal_id AS pid, pm.external_id AS ext, p.full_name AS pname
+    FROM provider_mapping pm JOIN person p ON p.id = pm.internal_id
+   WHERE pm.entity_type = 'person' AND pm.provider = 'api_football'
+     AND pm.external_id NOT LIKE 'coach:%'),
+tw AS (
+  SELECT pl.pid, pl.pname, (SELECT count(*) FROM lineup l WHERE l.person_id = pl.pid) AS lu
+    FROM plain pl
+    JOIN provider_mapping c ON c.entity_type = 'person' AND c.provider = 'api_football'
+                           AND c.external_id = 'coach:' || pl.ext
+    JOIN person cp ON cp.id = c.internal_id AND cp.id <> pl.pid
+    JOIN person_bio_fetch b ON b.person_id = pl.pid AND b.outcome = 'name_differs'
+   WHERE split_part(reverse(search_key(pl.pname)), ' ', 1)
+           = split_part(reverse(search_key(cp.full_name)), ' ', 1)
+     -- ... and the profile's surname is not ours: "Álex Grimaldo" for "Alejandro Grimaldo" is one man.
+     AND split_part(reverse(search_key(coalesce(substring(b.detail FROM 'profile is of "([^"]+)"'), ''))), ' ', 1)
+           <> split_part(reverse(search_key(pl.pname)), ' ', 1))
+SELECT 'N3 person_named_as_coach',
+       CASE WHEN count(*) FILTER (WHERE lu > 0) > 0 THEN 'critical' ELSE 'minor' END,
+       count(*), (SELECT string_agg(pname, '; ') FROM (SELECT pname FROM tw ORDER BY lu DESC LIMIT 3) s)
+  FROM tw;
+
 -- I1 (rule 1): two club entities with one name that both played in one competition: a likely
 -- duplicate. (Clubs carry no country yet, I4, so a name shared across leagues -- Valencia of Spain
 -- and of the AFC Champions League Two -- is not a finding.)
