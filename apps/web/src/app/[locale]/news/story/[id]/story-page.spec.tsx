@@ -199,6 +199,26 @@ describe('the story page says whose words these are (T-2017)', () => {
     const fa = await render('summary', 'fa');
     expect(fa.replace(/<[^>]+>/g, '')).toContain('متن خبر سخن ناشر است، نه سخن ما');
   });
+
+  it("never calls a person's translation the publisher's words (rev-2026-12-04-01)", async () => {
+    const translated = (data: StoryPageData) => {
+      data.story.origin = 'translation';
+      data.story.review_state = 'translated';
+    };
+    for (const locale of ['en', 'fa'] as const) {
+      const out = await render('full_text', locale, false, translated);
+      const sources = out.slice(out.indexOf('data-testid="story-sources"'));
+      expect(sources).toContain('data-origin="translation"');
+      const text = sources.replace(/<[^>]+>/g, '');
+      expect(text).not.toContain('The story’s words are the publisher’s, not ours');
+      expect(text).not.toContain('متن خبر سخن ناشر است، نه سخن ما');
+      expect(text).toContain(
+        locale === 'en'
+          ? 'this wording is a person’s translation, not the publisher’s own'
+          : 'این جمله‌بندی ترجمهٔ یک نفر است، نه متن خود ناشر',
+      );
+    }
+  });
 });
 
 describe('the predictions card on the story page (T-1741, D-362)', () => {

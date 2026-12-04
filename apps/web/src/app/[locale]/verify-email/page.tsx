@@ -5,6 +5,7 @@ import { readerAddress } from '@/lib/session';
 import { Translated } from '@/components/translated';
 import { Notice } from '@/components/ui';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
+import { pageMetadata } from '@/lib/seo';
 import { t } from '@/i18n/messages';
 
 export async function generateMetadata({
@@ -14,7 +15,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
-  return { title: `${t(lang, 'auth.verify.metaTitle')} · Stadiomind` };
+  // A form, not content: never indexed, its canonical its own address (T-2017).
+  return pageMetadata({
+    locale,
+    path: '/verify-email',
+    title: `${t(lang, 'auth.verify.metaTitle')} · Stadiomind`,
+    index: false,
+  });
 }
 export const dynamic = 'force-dynamic';
 

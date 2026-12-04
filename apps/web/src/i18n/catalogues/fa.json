@@ -4642,8 +4642,8 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "newsPage.attribution": {
-    "source": "Stories here are short summaries that link to their source; what they report is the publisher’s word, not ours.",
-    "text": "خبرهای این صفحه خلاصه‌هایی کوتاه با پیوند به منبع‌شان‌اند؛ آنچه گزارش می‌کنند سخن ناشر است، نه سخن ما.",
+    "source": "Stories here are headlines or short summaries that link to their source; what they report is the publisher’s word, not ours.",
+    "text": "خبرهای این صفحه تیتر یا خلاصه‌ای کوتاه با پیوند به منبع‌شان‌اند؛ آنچه گزارش می‌کنند سخن ناشر است، نه سخن ما.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), T-2017."
   },
@@ -5478,6 +5478,12 @@
   "story.attribution": {
     "source": "The story’s words are the publisher’s, not ours; the original is at the source.",
     "text": "متن خبر سخن ناشر است، نه سخن ما؛ اصل آن در منبع آمده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2017."
+  },
+  "story.attribution.translation": {
+    "source": "The report is the publisher’s; this wording is a person’s translation, not the publisher’s own. The original is at the source.",
+    "text": "گزارش از ناشر است؛ این جمله‌بندی ترجمهٔ یک نفر است، نه متن خود ناشر. اصل آن در منبع آمده است.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), T-2017."
   },

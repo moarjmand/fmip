@@ -93,28 +93,42 @@ function route(file: string): string {
 }
 
 /**
- * Pages that set no metadata of their own and inherit the layout's, which
- * names the locale root as canonical and alternates. Each is a member's own,
- * a form or a utility page rather than content a search engine should pair;
- * a new page joins this list only on purpose.
+ * Pages that do not call `pageMetadata` and so name no alternates or
+ * canonical of their own: they inherit the layout's, which name the locale
+ * root. Most have a `generateMetadata` or `metadata` of their own (a title,
+ * `noindex`) without alternates. None is content a search engine should
+ * pair, and each says why below; a new page joins this list only on purpose.
  */
-const INHERITING = new Set([
-  '[...missing]',
-  'account-deleted',
-  'called-it/[token]',
-  'forgot-password',
-  'founder/[fixtureId]',
-  'group-invite/[token]',
-  'login',
-  'offline',
-  'predictions',
-  'predictions/[id]/share',
-  'register',
-  'reset-password',
-  'settings',
-  'verify-email',
-  'welcome',
-]);
+const INHERITING: Record<string, 'noindex' | 'robots.txt' | 'redirect' | 'not-found'> = {
+  '[...missing]': 'not-found',
+  'account-deleted': 'noindex',
+  admin: 'noindex',
+  'called-it/[token]': 'noindex',
+  'founder/[fixtureId]': 'noindex',
+  'group-invite/[token]': 'noindex',
+  login: 'robots.txt',
+  offline: 'noindex',
+  // A permanent redirect to the scores page: no HTML, so no `<head>`.
+  predictions: 'redirect',
+  'predictions/[id]/share': 'noindex',
+  register: 'robots.txt',
+  settings: 'noindex',
+  welcome: 'noindex',
+};
+
+/** Every `path:` a page gives `pageMetadata`, including each arm of a conditional. */
+function paths(source: string): string[] {
+  const found: string[] = [];
+  for (const [, value] of source.matchAll(/\bpath:\s*([^,\n]+)/g)) {
+    for (const [, literal] of (value ?? '').matchAll(/['`]([^'`]*)['`]/g)) {
+      // A template's `${...}` holes are ids or a query, never the first segment.
+      if (literal === undefined) continue;
+      // String operands of a condition (`'latest'`) are not paths.
+      if (literal === '' || literal.startsWith('/')) found.push(literal);
+    }
+  }
+  return found;
+}
 
 describe('the pages build their alternates through pageMetadata (T-2017)', () => {
   const pages = pageFiles(PAGES_DIR).map((file) => ({
@@ -126,7 +140,7 @@ describe('the pages build their alternates through pageMetadata (T-2017)', () =>
     expect(pages.length).toBeGreaterThan(40);
   });
 
-  it('writes no alternates by hand', () => {
+  it('writes no alternates by hand, in generateMetadata or in a metadata object', () => {
     const own = pages.filter((p) => /\balternates\s*:/.test(p.source)).map((p) => p.route);
     expect(own).toEqual([]);
   });
@@ -135,8 +149,10 @@ describe('the pages build their alternates through pageMetadata (T-2017)', () =>
     const wrong: string[] = [];
     for (const page of pages) {
       const first = page.route.split('/')[0] ?? '';
-      for (const [, path] of page.source.matchAll(/\bpath:\s*['`]([^'`]*)['`]/g)) {
-        const segment = (path ?? '').split(/[/?]/)[1] ?? '';
+      for (const path of paths(page.source)) {
+        // The page's own segments, or a query on them (the news sections).
+        if (path.startsWith('?')) continue;
+        const segment = path.split(/[/?]/)[1] ?? '';
         if (page.route === '' ? path !== '' : segment !== first) {
           wrong.push(`${page.route || '(root)'}: ${path}`);
         }
@@ -145,11 +161,42 @@ describe('the pages build their alternates through pageMetadata (T-2017)', () =>
     expect(wrong).toEqual([]);
   });
 
-  it('lets only the listed pages inherit the layout metadata', () => {
-    const inheriting = pages
-      .filter((p) => !p.source.includes('pageMetadata(') && !/\bmetadata\b/.test(p.source))
-      .map((p) => p.route)
-      .sort();
-    expect(inheriting).toEqual([...INHERITING].sort());
+  it('reads both arms of a conditional path (the news sections)', () => {
+    const news = pages.find((p) => p.route === 'news');
+    const found = news === undefined ? [] : paths(news.source);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toBe('/news');
+    expect(found[1]).toMatch(/^\/news\?section=/);
+  });
+
+  it('lets only the listed pages go without pageMetadata, each for its reason', () => {
+    const without = pages.filter((p) => !p.source.includes('pageMetadata('));
+    expect(without.map((p) => p.route).sort()).toEqual(Object.keys(INHERITING).sort());
+    for (const page of without) {
+      const reason = INHERITING[page.route];
+      if (reason === 'noindex') {
+        expect(page.source, page.route).toMatch(/robots:\s*\{\s*index:\s*false/);
+      } else if (reason === 'redirect') {
+        expect(page.source, page.route).toMatch(/\b(?:permanentRedirect|redirect)\(/);
+      } else if (reason === 'not-found') {
+        expect(page.source, page.route).toMatch(/\bnotFound\(\)/);
+      }
+    }
+  });
+
+  it('keeps the robots.txt pages disallowed there', () => {
+    const robots = readFileSync(join(__dirname, '..', 'app', 'robots.ts'), 'utf8');
+    for (const [page, reason] of Object.entries(INHERITING)) {
+      if (reason === 'robots.txt') expect(robots, page).toContain(`/\${l}/${page}\``);
+    }
+  });
+
+  it('never indexes the account forms, each under its own canonical', () => {
+    for (const route of ['forgot-password', 'reset-password', 'verify-email']) {
+      const page = pages.find((p) => p.route === route);
+      expect(page?.source, route).toContain('pageMetadata(');
+      expect(page?.source, route).toContain(`path: '/${route}'`);
+      expect(page?.source, route).toContain('index: false');
+    }
   });
 });
