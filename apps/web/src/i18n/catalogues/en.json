@@ -3261,6 +3261,7 @@
   "calledIt.alt": "A correct pick on Stadiomind: the score, the pick and when it was made",
   "calledIt.cta": "Make your own picks",
   "shared.action.refused": "You may not do this. {reason}",
+  "shared.postingPaused": "Posting is paused for now. Everything already written can still be read.",
   "freshness.checked": "Last checked {ago}",
   "freshness.behind": "may be behind",
   "freshness.matchesChecked": "Matches last checked {time}; unchanged since {changed}",

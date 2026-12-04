@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module';
+import { IncidentModule } from '../incident/incident.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProfileModule } from '../profile/profile.module';
 import { ReputationModule } from '../reputation/reputation.module';
@@ -34,7 +35,7 @@ import { PanelService } from './panel.service';
  * create.
  */
 @Module({
-  imports: [IdentityModule, ReputationModule, NotificationsModule, ProfileModule],
+  imports: [IdentityModule, ReputationModule, NotificationsModule, ProfileModule, IncidentModule],
   controllers: [
     PanelController,
     PanelLatestController,

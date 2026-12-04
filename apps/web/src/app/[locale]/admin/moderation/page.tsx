@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import Link from '@/components/ui/link';
 import { redirect } from 'next/navigation';
 import { GroupModerationQueue } from '@/components/group-moderation';
+import { IncidentSwitches } from '@/components/incident-switches';
 import { MemberAppeals } from '@/components/member-appeals';
 import { ModerationQueue } from '@/components/moderation-queue';
-import { fetchMe, fetchModerationQueue } from '@/lib/api';
+import { fetchAdminIncident, fetchMe, fetchModerationQueue } from '@/lib/api';
 import { pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { Notice } from '@/components/ui';
@@ -37,7 +38,11 @@ export default async function ModerationPage({ params }: { params: Promise<{ loc
   const me = await fetchMe(cookie);
   if (me === null) redirect(`/${locale}/login?next=/${locale}/admin/moderation`);
 
-  const result = await fetchModerationQueue(cookie);
+  const [result, incident] = await Promise.all([
+    fetchModerationQueue(cookie),
+    // Administrators only (T-2016, D-486); a moderator's 403 leaves it out.
+    fetchAdminIncident(cookie),
+  ]);
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
@@ -47,6 +52,8 @@ export default async function ModerationPage({ params }: { params: Promise<{ loc
         </Link>
       </p>
       <h1 className="text-2xl font-semibold">Reports waiting for a decision</h1>
+
+      {incident.ok && <IncidentSwitches pageLocale={locale} incident={incident.data} />}
 
       {result.ok || result.status !== 403 ? (
         <ModerationQueue

@@ -1214,6 +1214,16 @@ export type {
   SetCompetitionOrderRequest,
   SetCompetitionOrderResponse,
 } from './competition-order';
+// Incident switches without a deploy (T-2016, D-486).
+export { INCIDENT_SWITCHES, POSTING_PAUSED_MESSAGE } from './incident';
+export type {
+  AdminIncidentResponse,
+  HiddenStoryRecord,
+  IncidentChangeRequest,
+  IncidentSwitchName,
+  IncidentSwitchRecord,
+  IncidentSwitchesResponse,
+} from './incident';
 // Holding back a language that is ready (T-1163, D-155).
 export { HOLDABLE_LOCALES } from './locale-hold';
 export type {

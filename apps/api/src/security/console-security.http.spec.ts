@@ -107,6 +107,12 @@ const CONSOLE: Record<string, ConsoleRoute> = {
   'GET /admin/locale-holds': { roles: ADMIN },
   'POST /admin/locales/:locale/hold': { roles: ADMIN, reason: { without: {} } },
   'POST /admin/locales/:locale/release': { roles: ADMIN, reason: { without: {} } },
+  // Incident switches without a deploy (T-2016, D-486).
+  'GET /admin/incident': { roles: ADMIN },
+  'POST /admin/incident/:switch/pause': { roles: ADMIN, reason: { without: {} } },
+  'POST /admin/incident/:switch/resume': { roles: ADMIN, reason: { without: {} } },
+  'POST /admin/incident/stories/:id/hide': { roles: ADMIN, reason: { without: {} } },
+  'POST /admin/incident/stories/:id/show': { roles: ADMIN, reason: { without: {} } },
   // Rating thresholds as versioned rows (T-1160, D-152).
   'GET /admin/rating-thresholds': { roles: ADMIN },
   'POST /admin/rating-thresholds': {

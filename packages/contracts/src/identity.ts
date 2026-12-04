@@ -446,6 +446,10 @@ export interface ApiError {
     // beside `email_unverified`: nobody is signed in, nothing in the form is
     // wrong, and the answer differs (sign in instead). Only that route uses it.
     | 'registration_closed'
+    // T-2016 (D-486): an administrator paused posting on this surface (the
+    // chat or the match panels). A 503: the request is fine and so is the
+    // member; the service is not taking new posts for now. Reading still works.
+    | 'posting_paused'
     | 'internal';
   message: string;
   /** On an `internal` error: the request id to quote when reporting it (T-071). */

@@ -33,6 +33,7 @@ import type {
   RemoveMessageRequest,
 } from '@fmip/contracts';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
+import { IncidentSwitchesService } from '../incident/incident.service';
 import { type ConversationOutcome, ConversationsService } from './conversations.service';
 
 const UNAUTHENTICATED: ApiError = { error: 'unauthenticated', message: 'Sign in to continue.' };
@@ -56,6 +57,7 @@ export class ConversationsController {
   constructor(
     private readonly conversations: ConversationsService,
     private readonly identity: IdentityService,
+    private readonly incident: IncidentSwitchesService,
   ) {}
 
   private async requireViewer(request: FastifyRequest): Promise<AuthUser> {
@@ -123,6 +125,8 @@ export class ConversationsController {
     @Req() request: FastifyRequest,
   ): Promise<SendMessageResponse> {
     const viewer = await this.requireViewer(request);
+    // An administrator paused the chat (T-2016, D-486): a 503, nothing written.
+    await this.incident.assertOpen('chat');
     const outcome = await this.conversations.send(
       viewer.id,
       id,
@@ -389,6 +393,7 @@ export class GroupThreadsController {
   constructor(
     private readonly conversations: ConversationsService,
     private readonly identity: IdentityService,
+    private readonly incident: IncidentSwitchesService,
   ) {}
 
   private async requireViewer(request: FastifyRequest): Promise<AuthUser> {
@@ -417,6 +422,7 @@ export class GroupThreadsController {
     @Req() request: FastifyRequest,
   ): Promise<{ id: string }> {
     const viewer = await this.requireViewer(request);
+    await this.incident.assertOpen('chat');
     const fixtureId = typeof body?.fixture_id === 'string' ? body.fixture_id : '';
     if (!UUID.test(fixtureId)) {
       throw new BadRequestException({
