@@ -359,6 +359,10 @@ export default async function StoryPage({
                 <Translated locale={locale} message="story.sources" />
               </h2>
               <ul className="flex flex-col gap-1 text-muted">
+                {/* Whose words these are (T-2017), as on the news page. */}
+                <li data-testid="story-attribution">
+                  <Translated locale={locale} message="story.attribution" />
+                </li>
                 <li>
                   <FilledMessage
                     message={message(

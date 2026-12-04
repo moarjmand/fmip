@@ -125,6 +125,12 @@
     "status": "translated",
     "note": "The maintainer's answer on the decision desk, 2026-11-01 (T-1703)."
   },
+  "shell.manifest.description": {
+    "source": "Football match intelligence: live scores, match centre, forecasts and predictions.",
+    "text": "هوش مسابقه‌های فوتبال: نتایج زنده، مرکز مسابقه، پیش‌بینی‌های مدل و پیش‌بینی‌های کاربران.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2017."
+  },
   "shell.meta.description": {
     "source": "A forecast model that shows its record in public. Live football scores, match centres and the model’s published accuracy, match by match.",
     "text": "مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد. نتایج زنده فوتبال، مرکز مسابقه و دقت منتشرشده‌ی مدل، بازی به بازی.",
@@ -4635,6 +4641,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "newsPage.attribution": {
+    "source": "Stories here are short summaries that link to their source; what they report is the publisher’s word, not ours.",
+    "text": "خبرهای این صفحه خلاصه‌هایی کوتاه با پیوند به منبع‌شان‌اند؛ آنچه گزارش می‌کنند سخن ناشر است، نه سخن ما.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2017."
+  },
   "newsPage.rail.trending": {
     "source": "All trending stories",
     "text": "همهٔ خبرهای داغ",
@@ -5462,6 +5474,12 @@
     "text": "متن: {source} (ناشر)",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); reworded in T-1395 (D-210)."
+  },
+  "story.attribution": {
+    "source": "The story’s words are the publisher’s, not ours; the original is at the source.",
+    "text": "متن خبر سخن ناشر است، نه سخن ما؛ اصل آن در منبع آمده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2017."
   },
   "story.sources.forecast": {
     "source": "Forecast: Stadiomind’s statistical model, stored version {version}",

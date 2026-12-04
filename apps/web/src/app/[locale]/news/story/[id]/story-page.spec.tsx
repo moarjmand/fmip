@@ -186,6 +186,21 @@ describe('the story page (T-1621, D-291)', () => {
   });
 });
 
+describe('the story page says whose words these are (T-2017)', () => {
+  it('in the sources section, in English and in Persian, whatever the rights', async () => {
+    for (const rights of ['summary', 'full_text'] as const) {
+      const en = await render(rights);
+      const sources = en.slice(en.indexOf('data-testid="story-sources"'));
+      expect(sources).toContain('data-testid="story-attribution"');
+      expect(sources.replace(/<[^>]+>/g, '')).toContain(
+        'The story’s words are the publisher’s, not ours',
+      );
+    }
+    const fa = await render('summary', 'fa');
+    expect(fa.replace(/<[^>]+>/g, '')).toContain('متن خبر سخن ناشر است، نه سخن ما');
+  });
+});
+
 describe('the predictions card on the story page (T-1741, D-362)', () => {
   const centre = (status: string, kickoff: string) => ({
     ok: true,
