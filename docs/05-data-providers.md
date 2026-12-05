@@ -462,6 +462,14 @@ competitions (19 x 24 = 456), the live job held one request a tick, and the
 day used 55% of the Pro plan's 7,500. On the Ultra plan (D-197, 75,000 a day)
 the same day leaves ample room for the backlog at 200 a run.
 
+**The backlog while matches are on (T-2018, D-486, 2026-12-05).** At 200 a
+run, each post-match run took about two minutes and the live tick, on the
+same worker, waited behind it: 48 gaps of more than two minutes in a day, the
+longest 298 s (ops-2026-12-04-01). The live tick now has its own queue and
+worker (`ingestion-live`), and while a covered match is in play or kicks off
+within 30 minutes the backlog is held to 20 a run (`LIVE_BACKLOG_CAP`); the
+setting applies in the quiet hours only.
+
 **Past seasons, and what they cost (2026-09-26).** A past season is one
 request per competition for its whole fixture list (`backfill.js --season`),
 then one per finished match for its details through the post-match backlog

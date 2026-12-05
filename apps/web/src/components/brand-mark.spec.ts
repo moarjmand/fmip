@@ -113,6 +113,7 @@ describe('make-icons.mjs', () => {
       source: string;
       script: string;
       icons: Record<string, string>;
+      favicon: string;
     };
     const sha256 = (path: string) =>
       createHash('sha256')
@@ -130,5 +131,24 @@ describe('make-icons.mjs', () => {
     for (const [name, hash] of Object.entries(manifest.icons)) {
       expect(sha256(`public/icons/${name}`), name).toBe(hash);
     }
+    expect(sha256('public/favicon.ico')).toBe(manifest.favicon);
+  });
+
+  it('serves /favicon.ico as the 16 and 32 pixel marks, the 32 one the same as icon-32.png (T-2017)', () => {
+    const ico = readFileSync(`${WEB}public/favicon.ico`);
+    expect(ico.readUInt16LE(0)).toBe(0);
+    expect(ico.readUInt16LE(2)).toBe(1);
+    expect(ico.readUInt16LE(4)).toBe(2);
+    const images = [0, 1].map((i) => {
+      const entry = 6 + 16 * i;
+      const size = ico.readUInt32LE(entry + 8);
+      const offset = ico.readUInt32LE(entry + 12);
+      return { width: ico[entry], data: ico.subarray(offset, offset + size) };
+    });
+    expect(images.map((image) => image.width)).toEqual([16, 32]);
+    for (const image of images) {
+      expect(image.data.subarray(1, 4).toString('ascii')).toBe('PNG');
+    }
+    expect(images[1]?.data.equals(readFileSync(`${WEB}public/icons/icon-32.png`))).toBe(true);
   });
 });

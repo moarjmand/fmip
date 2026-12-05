@@ -361,6 +361,19 @@ export default async function StoryPage({
                 <Translated locale={locale} message="story.sources" />
               </h2>
               <ul className="flex flex-col gap-1 text-muted">
+                {/* Whose words these are (T-2017), as on the news page: the
+                    publisher's, or for a person's translation the report the
+                    publisher's and the wording the translator's (T-304). */}
+                <li data-testid="story-attribution" data-origin={story.origin}>
+                  <Translated
+                    locale={locale}
+                    message={
+                      story.origin === 'publisher'
+                        ? 'story.attribution'
+                        : 'story.attribution.translation'
+                    }
+                  />
+                </li>
                 <li>
                   <FilledMessage
                     message={message(

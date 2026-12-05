@@ -206,6 +206,11 @@ export default async function NewsPage({
             />
           )}
         </div>
+        {/* Whose words these are (T-2017): a fixed sentence, shown whatever the
+            read returned, because it describes the page, not the data. */}
+        <p className="max-w-measure text-sm text-muted" data-testid="news-attribution">
+          <Translated locale={locale} message="newsPage.attribution" />
+        </p>
 
         {/* The Design System's tabs, as on the competition, club and player pages (T-1570). */}
         <div className="border-b border-default">

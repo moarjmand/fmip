@@ -16,6 +16,7 @@ import {
 } from '@/lib/demonstration';
 import { BRAND_COLOURS, MARK_COLOURS } from '@/lib/brand-colours';
 import { notFoundMetadata, pageMetadata, siteUrl } from '@/lib/seo';
+import { manifestHref } from '@/lib/web-manifest';
 import { readAppearance, readLite, readTheme } from '@/lib/theme-cookie';
 import { LITE_BANNER_KEYS } from '@/lib/lite';
 import { LiteBanner, LiteFootnote } from '@/components/lite-banner';
@@ -81,7 +82,8 @@ export async function generateMetadata({
         }
       : {}),
     // Installability (T-082): the manifest, the icons and the iOS home-screen title.
-    manifest: '/manifest.webmanifest',
+    // The manifest in the page's language (T-2017).
+    manifest: manifestHref(locale),
     // The mark itself as the favicon where a browser draws SVG, the PNG drawn
     // from it where it does not (T-604).
     icons: {

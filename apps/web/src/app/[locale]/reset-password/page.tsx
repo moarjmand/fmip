@@ -3,6 +3,7 @@ import Link from '@/components/ui/link';
 import { ActionForm } from '@/components/action-form';
 import { Translated } from '@/components/translated';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
+import { pageMetadata } from '@/lib/seo';
 import { message, t } from '@/i18n/messages';
 import { resetPasswordAction } from '@/lib/auth-actions';
 import { Notice } from '@/components/ui';
@@ -14,7 +15,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
-  return { title: `${t(lang, 'auth.reset.title')} · Stadiomind` };
+  // A form, not content: never indexed, its canonical its own address (T-2017).
+  return pageMetadata({
+    locale,
+    path: '/reset-password',
+    title: `${t(lang, 'auth.reset.title')} · Stadiomind`,
+    index: false,
+  });
 }
 
 export default async function ResetPasswordPage({
