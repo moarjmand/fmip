@@ -164,6 +164,18 @@ const big = (over: Partial<Parameters<typeof BigMatch>[0]> = {}) =>
     />,
   );
 
+describe('the big match’s team names (T-2019, qa-2026-12-04-06)', () => {
+  it('give a Persian or Arabic name that wraps a readable line height, by logical CSS only', () => {
+    const html = big({ locale: 'fa' });
+    const names = html.match(/<b class="([^"]*)" data-testid="home-hero-team-name"/g) ?? [];
+    expect(names).toHaveLength(2);
+    for (const name of names) {
+      expect(name).toContain('[:root:is(:lang(fa),:lang(ar))_&amp;]:leading-snug');
+      expect(name).not.toMatch(/\b(text-left|text-right|ml-|mr-|pl-|pr-)/);
+    }
+  });
+});
+
 describe('the dateline', () => {
   it('is the page’s one h1, with the inline-start accent the RTL check measures', () => {
     const html = renderToStaticMarkup(

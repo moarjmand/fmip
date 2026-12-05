@@ -1,6 +1,6 @@
 # 19 — Launch-day safety runbook (the three invitation weeks)
 
-> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار (اکنون بی build و حدود یک دقیقه، و استقرار هنگام بازیِ پیش‌بینی‌شده فقط با دلیل)، کندی یا خوابیدن سایت، اصلاح ورزشگاه یک بازی، بازپیوند اخبار ذخیره‌شده با قاعدهٔ امروز، برداشتن پیوندهای ذخیره‌شدهٔ خبرهای فوتبال زنان و ردهٔ پایه از باشگاه‌ها و رقابت‌های مردان، گام‌های سخت‌سازی پیش از دعوت (بخش ۱۱)، و رخداد امنیتی (بخش ۱۲)، فرمان دقیق و نتیجهٔ درست را می‌گوید.
+> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار (اکنون بی build و حدود یک دقیقه، و استقرار هنگام بازیِ پیش‌بینی‌شده فقط با دلیل)، کندی یا خوابیدن سایت، اصلاح ورزشگاه یک بازی، بازپیوند اخبار ذخیره‌شده با قاعدهٔ امروز، برداشتن پیوندهای ذخیره‌شدهٔ خبرهای فوتبال زنان و ردهٔ پایه از باشگاه‌ها و رقابت‌های مردان، گام‌های سخت‌سازی پیش از دعوت (بخش ۱۱)، رخداد امنیتی (بخش ۱۲)، و وقتی PC نگهدارنده خاموش است (بخش ۱۳)، فرمان دقیق و نتیجهٔ درست را می‌گوید.
 > هر خطی که **writes** دارد سرور را تغییر می‌دهد و فقط با «بله»ی تو اجرا می‌شود؛ ایمیل سایت تا T-1952 کار نمی‌کند و هم‌تیمی هنوز نقش `moderator` ندارد (بخش ۴).
 
 T-1971, launch phase (D-459). Every read-only command here was run once against production on
@@ -23,6 +23,7 @@ the engineering session's with his yes. No agent runs one.
 | Women's or youth stories stored under a men's club, competition or match | 10 |
 | Before the invitation: the hardening steps that are the maintainer's | 11 |
 | An account, the server, a secret or members' data may be in someone else's hands | 12 |
+| The maintainer's PC is off (travel, a fault, a power cut) | 13 |
 
 ## 1. The weekly measure (every Monday)
 
@@ -1033,3 +1034,81 @@ security agent. Delete the evidence when the controller closes the incident.
 (`agents-console.http.spec.ts`), and the sign-up switch by T-1970's. The good results are what
 each prints by design. Step 2a (T-2016, 2026-12-05) is proved by `incident.http.spec.ts`; not
 deployed yet when written, so until its release is out `dist/cli/incident.js` does not exist.
+each prints by design.
+
+## 13. When the maintainer's PC is off
+
+T-2018, from ops-release's `E:/FMIP/ops/reports/ops-release/2026-12-05-readiness.md` section 4
+(finding ops-2026-12-04-04, request d75d5431). Estimates are that report's, with its evidence;
+nothing here was measured again. Times are Tehran time.
+
+**What runs on the PC.** Seven scheduled tasks in the Claude desktop app (Bypass mode; a run missed
+while the PC was off runs when the app opens again):
+
+| Task | When | What it does | Where it acts |
+|---|---|---|---|
+| `stadiomind-daily-team` | daily 09:00 | the agents, their reports and the brief | PC |
+| `stadiomind-console-sync` | 09:25 and 21:25 | the console's snapshot and its commands (pause, run, accept) | PC to server |
+| `stadiomind-console-chat` | on request (disabled) | the agents' chat answers | PC |
+| `fmip-server-followup` | every 6 hours | health, people and grounds adoption, the weekly training load, cup stages, PR checks | PC over ssh |
+| `fmip-iran-watch-channels` | daily 10:30 | the IRIB channel of each Persian Gulf Pro League match | PC over ssh |
+| `fmip-promotion-watch` | Monday 10:00 | the model candidate | PC |
+| `fmip-xg-forward-test-2027-01` | once, 2027-01-05 | the xg_form test (D-334) | PC, then tmux on the server |
+
+Besides them, by hand: deploys (`fmip-deploy-*`, the engineering session), `catalog.mjs`
+(adoption, alias training, `--add-stage`), the model ledger and lab, the teammate requests pull and
+`launch-measure.sh`. **The `fmip-prod` ssh key is on the PC, and it is the only known way into the
+server**; no second one was found.
+
+**What keeps running on the server without the PC:** all ingestion (`INGESTION_SCHEDULE=on`), the
+watchdog, the forecast tick every 5 minutes, settlement, news, media, notifications,
+`fmip-backup.timer` (daily, about 03:38 UTC), `fmip-restore-drill.timer`, WAL archiving, the site
+and its live scores, the model page, and the console's calendar and reminders (server side).
+
+**What stops**
+- No agent runs: no brief, no new finding, no daily report. Nobody reads the server; a fault is
+  seen only by the server's watchdog, and nobody is told.
+- The console's snapshot goes stale; its commands (run, pause, accepting a finding) wait in line.
+- The IRIB "Watch" list is not updated.
+- The Monday training load, adoption, and adding the cup knockout stages do not happen.
+- No deploy, hotfix, migration or emergency command is possible (the ssh key is on the PC).
+- The one-off xg test (2027-01-05) and the model lab stop.
+
+**What members notice**
+- The site, live scores, forecasts, picks, news and notifications are normal.
+- A Persian Gulf Pro League match shows only Telewebion, not channel 3 or Varzesh (less
+  information, not wrong).
+- A cup's new knockout match may be left without a stage and show incompletely or under "Other"
+  on the cup's page (after a few days).
+- Moderation reports wait for the maintainer or the teammate; `/en/admin` works, but nothing alerts.
+
+**How long it can stay off**
+- **Up to 2 to 3 days:** no noticeable cost to members: two days of IRIB Watch late, one or two cup
+  stages late.
+- **4 to 7 days:** a Monday training load is missed; forecasts go on with the previous week's data
+  (the server's `forecast_gap` still checks). An important match must not be left without a stage
+  or a channel.
+- **More than 7 days: a real risk**, because nobody sees a fault. Disk was 55% (about +0.5 to +1
+  point a day the week before, swinging ±5 with the build cache; more than 2 weeks to 80%), the
+  backup remote 7.39 of 10 GB (about +14 to 15 MB a day, about 170 days to the cap); the restore
+  drill runs on the server's own timer. The hard limit is "nobody is watching", not usage.
+- **Never more than 24 hours without ssh access** in a launch week or on a big match day; if the
+  PC is to stay off, someone else must have access.
+
+**What to move to the server first** (by value against cost; each is a proposal for the
+maintainer, none is decided)
+1. An alert channel for the watchdog that does not need the PC (e-mail from the site does not work
+   yet; Telegram or push need an account and the maintainer's decision). Without it, a PC off means
+   a silent fault.
+2. A second ssh access for the teammate with a key of their own (the maintainer's decision; the
+   current key is not restricted without his yes, as decided for the bridge).
+3. `fmip-iran-watch-channels`, the weekly training load and `--add-stage` as jobs or systemd timers
+   on the server (a separate branch; they write production data, so review and approval first).
+4. An "emergency deploy" script that works with one command and no agent, with the secret kept
+   only in a password manager.
+5. A staleness line on the console: "last sync N hours ago" after 12 hours.
+
+**When the PC is back:** `git pull -q --ff-only`, `publish.ts sync`,
+`bash .claude/skills/ops-check/ops-check.sh`, review the findings that went stale, run the IRIB
+Watch by hand and, if a Monday passed, the training load and `--add-stage` for the cups. The
+desktop app runs its missed tasks itself when it opens.

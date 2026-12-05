@@ -474,8 +474,12 @@ export function BigMatch({
     >
       <EntityImage media={team.crest} kind="crest" name={team.name} size={48} aboveFold />
       <span className="flex min-w-0 flex-col gap-1">
+        {/* Persian and Arabic names wrap to two or three lines here; at a line
+            height of 1 the lines touch (T-2019, qa-2026-12-04-06), so the
+            Arabic-script pages get a readable one, as the entity band does. */}
         <b
-          className={`text-lg leading-none font-extrabold md:text-display-1 ${NAME_WRAP} ${nameFit(team.name, 12, NARROW_STEPS)}`}
+          className={`text-lg leading-none font-extrabold md:text-display-1 [:root:is(:lang(fa),:lang(ar))_&]:leading-snug ${NAME_WRAP} ${nameFit(team.name, 12, NARROW_STEPS)}`}
+          data-testid="home-hero-team-name"
         >
           <bdi>{team.name}</bdi>
         </b>

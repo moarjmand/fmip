@@ -90,6 +90,7 @@ export function withoutRepeats(incidents: readonly NormalisedIncident[]): Normal
   });
 }
 import type { SquadMember, SquadStore, SquadTeam } from './squad-sweep';
+import { IN_PLAY_WINDOW_MINUTES, holdsInPlayState } from './state-order';
 import { FIRST_TEAM_ID, holdsSeveralIds } from './team-ids';
 
 /** One competition/season pair a job polls, already resolved to our ids. */
@@ -736,6 +737,8 @@ export class IngestStore implements SquadStore {
       let fixtureId = await this.findFixture(provider, fixture.externalId);
       const created = fixtureId === null;
       let changed = 0;
+      /** Whether this answer leaves the stored in-play state alone (T-2018). */
+      let hold = false;
 
       if (fixtureId === null) {
         const { rows } = await client.query<{ id: string }>(
@@ -760,23 +763,50 @@ export class IngestStore implements SquadStore {
         if (fixtureId === null) throw new Error('insert into fixture returned no id');
         changed += 1;
       } else {
+        // Inside the live job's window, another job's older answer never
+        // moves the match's state backwards (T-2018, D-486). Every write of a
+        // fixture holds the match's advisory lock to its commit, so a live
+        // tick's write lands either before this read or after this write,
+        // never between. An advisory lock, not `FOR UPDATE`: a row lock marks
+        // the row (`xmax`) even when nothing is written, and a replay must
+        // leave the rows as they are.
+        await client.query(
+          `SELECT pg_advisory_xact_lock(hashtext('fixture_write'), hashtext($1::text))`,
+          [fixtureId],
+        );
+        const { rows: storedRows } = await client.query<{ status: string; in_window: boolean }>(
+          `SELECT status,
+                  kickoff_at >= now() - make_interval(mins => $2::int) AS in_window
+             FROM fixture WHERE id = $1`,
+          [fixtureId, IN_PLAY_WINDOW_MINUTES],
+        );
+        const stored = storedRows[0];
+        hold =
+          stored !== undefined &&
+          holdsInPlayState(job, stored.status, fixture.status, stored.in_window);
         const { rowCount } = await client.query(
           `UPDATE fixture
               SET stage_id = CASE WHEN stage_source = 'editor' THEN stage_id ELSE $2::uuid END,
-                  round = $3, kickoff_at = $4, status = $5, minute = $6,
+                  round = $3, kickoff_at = $4,
+                  status = CASE WHEN $11::boolean THEN status ELSE $5 END,
+                  minute = CASE WHEN $11::boolean THEN minute ELSE $6::smallint END,
                   venue_id = CASE WHEN $10::boolean AND venue_source <> 'editor'
                                   THEN $7::uuid ELSE venue_id END,
                   referee_name = COALESCE($8, referee_name),
-                  at_half_time = COALESCE($9::boolean, at_half_time)
+                  at_half_time = CASE WHEN $11::boolean THEN at_half_time
+                                      ELSE COALESCE($9::boolean, at_half_time) END
             WHERE id = $1
               AND (stage_id, round, kickoff_at, status, minute, venue_id, referee_name,
                    at_half_time)
                   IS DISTINCT FROM (CASE WHEN stage_source = 'editor' THEN stage_id ELSE $2::uuid END,
-                                    $3, $4::timestamptz, $5, $6::smallint,
+                                    $3, $4::timestamptz,
+                                    CASE WHEN $11::boolean THEN status ELSE $5 END,
+                                    CASE WHEN $11::boolean THEN minute ELSE $6::smallint END,
                                     CASE WHEN $10::boolean AND venue_source <> 'editor'
                                          THEN $7::uuid ELSE venue_id END,
                                     COALESCE($8, referee_name),
-                                    COALESCE($9::boolean, at_half_time))`,
+                                    CASE WHEN $11::boolean THEN at_half_time
+                                         ELSE COALESCE($9::boolean, at_half_time) END)`,
           [
             fixtureId,
             stageId,
@@ -788,6 +818,7 @@ export class IngestStore implements SquadStore {
             refereeName,
             atHalfTime,
             venueNamed,
+            hold,
           ],
         );
         changed += rowCount ?? 0;
@@ -807,7 +838,8 @@ export class IngestStore implements SquadStore {
       changed += turned;
       changed += await this.upsertParticipant(client, fixtureId, homeId, 'home');
       changed += await this.upsertParticipant(client, fixtureId, awayId, 'away');
-      changed += await this.upsertScores(client, fixtureId, fixture);
+      // The scores are the live job's too while the state is held (T-2018).
+      if (!hold) changed += await this.upsertScores(client, fixtureId, fixture);
 
       await client.query('COMMIT');
 

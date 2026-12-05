@@ -42,7 +42,8 @@ COPY --from=build --chown=node:node /app/apps/web/public ./apps/web/public
 # Asserted here rather than covered by a test somewhere else: this is the only
 # place it can go wrong, and a 404 for `/sw.js` is not a failure anything else
 # is looking at.
-RUN test -s ./apps/web/public/sw.js && test -d ./apps/web/public/icons
+RUN test -s ./apps/web/public/sw.js && test -d ./apps/web/public/icons \
+ && test -s ./apps/web/public/favicon.ico
 # The share cards' faces (T-1723, `src/lib/card-fonts.ts`), read from `public`
 # at run time: without them every card draws in the renderer's default face.
 RUN test -s ./apps/web/public/fonts/card/Archivo-Regular.ttf \

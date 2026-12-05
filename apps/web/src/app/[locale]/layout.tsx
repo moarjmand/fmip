@@ -15,7 +15,8 @@ import {
   isDemonstrationData,
 } from '@/lib/demonstration';
 import { BRAND_COLOURS, MARK_COLOURS } from '@/lib/brand-colours';
-import { pageMetadata, siteUrl } from '@/lib/seo';
+import { notFoundMetadata, pageMetadata, siteUrl } from '@/lib/seo';
+import { manifestHref } from '@/lib/web-manifest';
 import { readAppearance, readLite, readTheme } from '@/lib/theme-cookie';
 import { LITE_BANNER_KEYS } from '@/lib/lite';
 import { LiteBanner, LiteFootnote } from '@/components/lite-banner';
@@ -53,6 +54,8 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  // Not a locale: the layout answers 404 below, and says so here (T-2019).
+  if (!isLocale(locale)) return { metadataBase: new URL(siteUrl()), ...notFoundMetadata(locale) };
 
   // A pseudo-locale is a QA surface, not content: `pageMetadata` never
   // indexes it, so duplicate English text never sits under a second URL on an
@@ -79,7 +82,8 @@ export async function generateMetadata({
         }
       : {}),
     // Installability (T-082): the manifest, the icons and the iOS home-screen title.
-    manifest: '/manifest.webmanifest',
+    // The manifest in the page's language (T-2017).
+    manifest: manifestHref(locale),
     // The mark itself as the favicon where a browser draws SVG, the PNG drawn
     // from it where it does not (T-604).
     icons: {

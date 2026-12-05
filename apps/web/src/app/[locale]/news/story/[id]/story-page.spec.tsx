@@ -186,6 +186,41 @@ describe('the story page (T-1621, D-291)', () => {
   });
 });
 
+describe('the story page says whose words these are (T-2017)', () => {
+  it('in the sources section, in English and in Persian, whatever the rights', async () => {
+    for (const rights of ['summary', 'full_text'] as const) {
+      const en = await render(rights);
+      const sources = en.slice(en.indexOf('data-testid="story-sources"'));
+      expect(sources).toContain('data-testid="story-attribution"');
+      expect(sources.replace(/<[^>]+>/g, '')).toContain(
+        'The story’s words are the publisher’s, not ours',
+      );
+    }
+    const fa = await render('summary', 'fa');
+    expect(fa.replace(/<[^>]+>/g, '')).toContain('متن خبر سخن ناشر است، نه سخن ما');
+  });
+
+  it("never calls a person's translation the publisher's words (rev-2026-12-04-01)", async () => {
+    const translated = (data: StoryPageData) => {
+      data.story.origin = 'translation';
+      data.story.review_state = 'translated';
+    };
+    for (const locale of ['en', 'fa'] as const) {
+      const out = await render('full_text', locale, false, translated);
+      const sources = out.slice(out.indexOf('data-testid="story-sources"'));
+      expect(sources).toContain('data-origin="translation"');
+      const text = sources.replace(/<[^>]+>/g, '');
+      expect(text).not.toContain('The story’s words are the publisher’s, not ours');
+      expect(text).not.toContain('متن خبر سخن ناشر است، نه سخن ما');
+      expect(text).toContain(
+        locale === 'en'
+          ? 'this wording is a person’s translation, not the publisher’s own'
+          : 'این جمله‌بندی ترجمهٔ یک نفر است، نه متن خود ناشر',
+      );
+    }
+  });
+});
+
 describe('the predictions card on the story page (T-1741, D-362)', () => {
   const centre = (status: string, kickoff: string) => ({
     ok: true,
@@ -359,8 +394,12 @@ describe("the story page's alternates (T-2010)", () => {
     shownIn(['fa']);
     const fa = await meta('fa');
     expect(fa.alternates).not.toHaveProperty('languages');
-    // And the English page it 404s on announces nothing either.
-    expect((await meta('en')).alternates).not.toHaveProperty('languages');
+    // And the English page it 404s on announces nothing either: it is titled
+    // as the 404 it is and kept out of the index (T-2019, qa-2026-12-04-07).
+    const missing = await meta('en');
+    expect(missing.alternates).toBeUndefined();
+    expect(missing.robots).toEqual({ index: false, follow: false });
+    expect(missing.title).toBe('Page not found · Stadiomind');
   });
 
   it('asks the other locales alongside its own read, through the held answer', async () => {

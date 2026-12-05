@@ -258,6 +258,24 @@ x AS (
 SELECT 'S4 job_failing_or_stopped', 'major', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- S5 (rule 4, T-2018, D-486): a gap of more than 75 seconds between two live runs of the last
+-- 24 hours, where the later run had a match to ask about (`items_seen > 0`): the live tick ran
+-- every minute, so a goal reached the pages late. Before T-2018 it waited behind the post-match
+-- run (48 such gaps a day, the longest 298 s). The sample is the longest five, `MM-DD HH:MI:SS gap`.
+WITH runs AS (
+  SELECT provider, started_at, items_seen,
+         lag(started_at) OVER (PARTITION BY provider ORDER BY started_at) AS prev
+    FROM ingest_run
+   WHERE job = 'live' AND started_at > now() - interval '24 hours'),
+x AS (
+  SELECT started_at - prev AS gap,
+         to_char(started_at, 'MM-DD HH24:MI:SS') || ' '
+           || round(extract(epoch FROM started_at - prev))::int || 's' AS label
+    FROM runs
+   WHERE prev IS NOT NULL AND items_seen > 0 AND started_at - prev > interval '75 seconds')
+SELECT 'S5 live_gap', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER (ORDER BY gap DESC) AS rn FROM x) y;
+
 -- T1 (D-325): in an ended league season, every club played as many regular-season matches.
 WITH played AS (
   SELECT f.season_id, fp.team_id, count(*) AS n
@@ -317,6 +335,61 @@ WITH x AS (
      AND f.status <> 'cancelled'
    GROUP BY c.name, s.label, f.season_id, f.round)
 SELECT 'N2 league_round_without_stage', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- N3 person_named_as_coach (T-2020, D-487; aud-2026-12-04-01..03, D-230): a person with a bare
+-- api_football player number whose coach twin ("coach:<same number>", another person) has the
+-- same surname, and whose player profile answered as another man (`name_differs`, with another
+-- surname): a player
+-- adopted under the coach's name before coaches had their own ids ("Chris Wilder" for Leonardo
+-- Balerdi). Critical when any has a line-up. The fix is `catalog --rename-persons` from the
+-- list `packages/db/scripts/coach-named-persons.sql` prints. The sample is the three names with
+-- the most line-ups.
+WITH plain AS (
+  SELECT pm.internal_id AS pid, pm.external_id AS ext, p.full_name AS pname
+    FROM provider_mapping pm JOIN person p ON p.id = pm.internal_id
+   WHERE pm.entity_type = 'person' AND pm.provider = 'api_football'
+     AND pm.external_id NOT LIKE 'coach:%'),
+tw AS (
+  SELECT pl.pid, pl.pname, (SELECT count(*) FROM lineup l WHERE l.person_id = pl.pid) AS lu
+    FROM plain pl
+    JOIN provider_mapping c ON c.entity_type = 'person' AND c.provider = 'api_football'
+                           AND c.external_id = 'coach:' || pl.ext
+    JOIN person cp ON cp.id = c.internal_id AND cp.id <> pl.pid
+    JOIN person_bio_fetch b ON b.person_id = pl.pid AND b.outcome = 'name_differs'
+   WHERE split_part(reverse(search_key(pl.pname)), ' ', 1)
+           = split_part(reverse(search_key(cp.full_name)), ' ', 1)
+     -- ... and the profile's surname is not ours: "Álex Grimaldo" for "Alejandro Grimaldo" is one man.
+     AND split_part(reverse(search_key(coalesce(substring(b.detail FROM 'profile is of "([^"]+)"'), ''))), ' ', 1)
+           <> split_part(reverse(search_key(pl.pname)), ' ', 1))
+SELECT 'N3 person_named_as_coach',
+       CASE WHEN count(*) FILTER (WHERE lu > 0) > 0 THEN 'critical' ELSE 'minor' END,
+       count(*), (SELECT string_agg(pname, '; ') FROM (SELECT pname FROM tw ORDER BY lu DESC LIMIT 3) s)
+  FROM tw;
+
+-- N3b person_fa_named_as_coach (T-2020, D-487; review of #1025): a person with a bare
+-- api_football player number whose Persian name is his coach twin's Persian name ("coach:<same
+-- number>", another person), or shares its last word: a translation made from the coach's name
+-- the player once carried. Persian pages show it first (`localised_name`), so it stays wrong after
+-- `catalog --rename-persons` puts the English name right, and N3 no longer sees it. The fix is
+-- the translators' (a new Persian name). The sample is `person-uuid «name»`.
+WITH x AS (
+  SELECT pm.internal_id AS pid, pa.alias
+    FROM provider_mapping pm
+    JOIN provider_mapping c ON c.entity_type = 'person' AND c.provider = 'api_football'
+                           AND c.external_id = 'coach:' || pm.external_id
+                           AND c.internal_id <> pm.internal_id
+    JOIN entity_alias pa ON pa.entity_type = 'person' AND pa.entity_id = pm.internal_id
+                        AND pa.kind = 'name' AND pa.language = 'fa'
+    JOIN entity_alias ca ON ca.entity_type = 'person' AND ca.entity_id = c.internal_id
+                        AND ca.kind = 'name' AND ca.language = 'fa'
+   WHERE pm.entity_type = 'person' AND pm.provider = 'api_football'
+     AND pm.external_id NOT LIKE 'coach:%'
+     AND (search_key(pa.alias) = search_key(ca.alias)
+          OR split_part(reverse(search_key(pa.alias)), ' ', 1)
+             = split_part(reverse(search_key(ca.alias)), ' ', 1)))
+SELECT 'N3b person_fa_named_as_coach', 'major', count(*),
+       string_agg(pid || ' «' || alias || '»', '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
 -- I1 (rule 1): two club entities with one name that both played in one competition: a likely

@@ -6,6 +6,7 @@ import {
   formatDateTime,
   formatNumber,
   formatTime,
+  formatVersionStamp,
   intlLocale,
   localDigits,
 } from './format';
@@ -121,5 +122,16 @@ describe('the two machine formats this module must not touch', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
     expect(code).not.toMatch(/en-CA|formatToParts|dateKey/);
+  });
+});
+
+// T-2019 (qa-2026-12-04-06): «آخرین تغییر نتایج ۰۸ آذر» -- the stamp's day had a
+// leading zero that no other Persian date on the site has.
+describe('a version stamp (T-2019)', () => {
+  it('writes the day without a leading zero, in Persian and in English', () => {
+    const fa = formatVersionStamp('fa', '2026-11-29T09:30:00Z', 'Asia/Tehran');
+    expect(fa).toContain('۸ آذر');
+    expect(fa).not.toMatch(/(^|\s)۰[۱-۹]\s/);
+    expect(formatVersionStamp('en', '2026-10-08T09:30:00Z', 'UTC')).toBe('8 Oct, 09:30');
   });
 });
