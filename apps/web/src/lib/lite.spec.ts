@@ -48,13 +48,34 @@ describe('a slow connection', () => {
     }
   });
 
-  it('is saveData, or a 3G or slower effective type, on the client', () => {
+  it('is saveData, or a 2G or slower effective type, on the client', () => {
     expect(slowConnection({ saveData: true, effectiveType: '4g' })).toBe(true);
-    for (const type of ['slow-2g', '2g', '3g']) {
+    for (const type of ['slow-2g', '2g']) {
       expect(slowConnection({ effectiveType: type }), type).toBe(true);
     }
     expect(slowConnection({ saveData: false, effectiveType: '4g' })).toBe(false);
     expect(slowConnection({ effectiveType: '4g' })).toBe(false);
+  });
+
+  // T-2019 (qa-2026-12-04-04, D-489): Chromium says `3g` from ~270 ms, which a
+  // fast Iranian connection has to the Cloudflare edge.
+  it('is not slow on 3G alone, nor on the high-latency fast link QA measured', () => {
+    expect(slowConnection({ effectiveType: '3g' })).toBe(false);
+    // The QA device: 805 kB in 60-80 ms, while the browser said this.
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.4, rtt: 350 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.4, rtt: 400 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 1.5, rtt: 900 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.5, rtt: 700 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.3, rtt: 600 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.3 })).toBe(false);
+  });
+
+  it('is slow on a 3G that is really slow: low downlink and a long round trip together', () => {
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.45, rtt: 650 })).toBe(true);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.1, rtt: 1500 })).toBe(true);
+    expect(slowConnection({ saveData: true, effectiveType: '3g', downlink: 10, rtt: 50 })).toBe(
+      true,
+    );
   });
 
   it('is unknown, not fast, where the browser cannot say', () => {

@@ -97,12 +97,13 @@ export function formatDate(
 /**
  * When a stored version was made -- a forecast's computation, a rating's
  * version -- in one format on every page (T-1395): "11 Oct, 09:30" in the
- * page's zone, never the UTC date beside a local clock. The caller names the
- * zone beside it (`zoneWords`), so the reader knows whose clock it is.
+ * page's zone (the day without a leading zero, «۸ آذر», T-2019), never the
+ * UTC date beside a local clock. The caller names the zone beside it
+ * (`zoneWords`), so the reader knows whose clock it is.
  */
 export function formatVersionStamp(locale: Locale | string, iso: string, timeZone: string): string {
   return formatDate(locale, iso, timeZone, {
-    day: '2-digit',
+    day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',

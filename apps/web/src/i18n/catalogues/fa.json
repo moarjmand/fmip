@@ -12531,6 +12531,150 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "powerIndex.note.restDays": {
+    "source": "{days} days since the previous match, {matches} in the last {window}; travel not modelled",
+    "text": "{days} روز از بازی قبلی، {matches} بازی در {window} روز اخیر؛ سفر در محاسبه نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.contextNotModelled": {
+    "source": "not modelled: needs the stakes of this stage and the team’s other commitments",
+    "text": "محاسبه نشده: به اهمیت این مرحله و دیگر بازی‌های پیش روی تیم نیاز دارد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.formWindow": {
+    "source": "last {matches} matches, adjusted for opponent strength",
+    "text": "{matches} بازی اخیر، با در نظر گرفتن قدرت حریف",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.venueRecordHome": {
+    "source": "home record over the last {matches} matches",
+    "text": "کارنامه‌ی خانگی در {matches} بازی اخیر",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.venueRecordAway": {
+    "source": "away record over the last {matches} matches",
+    "text": "کارنامه‌ی خارج از خانه در {matches} بازی اخیر",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noHomeMatches": {
+    "source": "no home matches in the window",
+    "text": "در این بازه بازی خانگی‌ای نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noAwayMatches": {
+    "source": "no away matches in the window",
+    "text": "در این بازه بازی خارج از خانه‌ای نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noRecentMatches": {
+    "source": "no matches in the recent window",
+    "text": "در بازه‌ی اخیر بازی‌ای نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.thinHistory": {
+    "source": "only {matches} matches of history",
+    "text": "فقط {matches} بازی سابقه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.fewRankedTeams": {
+    "source": "only {teams} teams in this division have enough history to rank against",
+    "text": "فقط {teams} تیم در این لیگ سابقه‌ی کافی برای مقایسه دارند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noRecordedMatches": {
+    "source": "no recorded matches for this team in this division",
+    "text": "برای این تیم در این لیگ بازی ثبت‌شده‌ای نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noPreviousFixture": {
+    "source": "no previous fixture on record, so rest cannot be measured",
+    "text": "بازی قبلی ثبت نشده، پس استراحت سنجیدنی نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.announcedXi": {
+    "source": "the announced starting XI, by its players’ ratings this season",
+    "text": "ترکیب اصلی اعلام‌شده، بر پایه‌ی نمره‌ی بازیکنانش در این فصل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.expectedXi": {
+    "source": "expected: the last starting XI, by its players’ ratings this season",
+    "text": "پیش‌بینی‌شده: آخرین ترکیب اصلی، بر پایه‌ی نمره‌ی بازیکنانش در این فصل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.expectedXiLessOut": {
+    "source": "expected: the last starting XI less {out} reported out, by their ratings this season",
+    "text": "پیش‌بینی‌شده: آخرین ترکیب اصلی بدون {out} بازیکن غایب گزارش‌شده، بر پایه‌ی نمره‌هایشان در این فصل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.fewRatedStarters": {
+    "source": "fewer than {min} of the line-up have a rating this season",
+    "text": "کمتر از {min} بازیکن ترکیب در این فصل نمره دارند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noLineup": {
+    "source": "no line-up recorded for this team yet this season",
+    "text": "هنوز ترکیبی از این تیم در این فصل ثبت نشده",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.fewMeasurableLineups": {
+    "source": "too few teams in this competition have a measurable line-up",
+    "text": "تیم‌های کمی در این رقابت ترکیب سنجیدنی دارند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.coachAndXi": {
+    "source": "the coach’s run this season and how much of the XI carries over",
+    "text": "کارنامه‌ی سرمربی در این فصل و میزان ماندگاری ترکیب اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.coachOnly": {
+    "source": "the coach’s run this season only",
+    "text": "فقط کارنامه‌ی سرمربی در این فصل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.xiOnly": {
+    "source": "how much of the XI carries over only",
+    "text": "فقط میزان ماندگاری ترکیب اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.fewLineups": {
+    "source": "too few line-ups recorded this season to place the team",
+    "text": "ترکیب‌های ثبت‌شده‌ی این فصل برای سنجیدن تیم کافی نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noRatingsFeed": {
+    "source": "no player ratings in the data we hold",
+    "text": "نمره‌ی بازیکنان در داده‌های ما نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noStabilityFeed": {
+    "source": "no manager or squad-stability feed in the data we hold",
+    "text": "داده‌ی ثبات کادر فنی و ترکیب در داده‌های ما نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "share.label": {
     "source": "Share",
     "text": "اشتراک‌گذاری",

@@ -71,10 +71,10 @@ function named(locale: string, name: string): string {
   return asLocale(locale) === DEFAULT_LOCALE ? name : nameIsolate(name);
 }
 
-/** Date and time in the viewer's zone, e.g. "05 Jan 2025, 16:28". */
+/** Date and time in the viewer's zone, e.g. "5 Jan 2025, 16:28" (no leading zero, T-2019). */
 export function formatSubmitted(locale: string, iso: string, timeZone: string): string {
   return formatDate(locale, iso, timeZone, {
-    day: '2-digit',
+    day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',

@@ -17,9 +17,14 @@
  * "Slow" is what the browser itself reports, never a guess from timing: the
  * `Save-Data: on` request header (the reader asked the browser to save data),
  * which the server sees on the first request, and the Network Information
- * API's `saveData` or an `effectiveType` of `slow-2g`, `2g` or `3g`, which only
- * a script sees. What a script sees is written to a second, short-lived
- * cookie (`fmip_slow`), so the next page is rendered lite by the server.
+ * API's `saveData` or an `effectiveType` of `slow-2g` or `2g`, which only a
+ * script sees. `3g` alone is not enough (T-2019, D-489): Chromium reports it
+ * from a round-trip time of about 270 ms, which an ordinary Iranian mobile or
+ * home connection has to the nearest Cloudflare edge while it fetches an
+ * 800 kB page in under 100 ms. A `3g` counts as slow only when the browser
+ * also reports a downlink under 0.5 Mbps and a round trip over 600 ms. What a
+ * script sees is written to a second, short-lived cookie (`fmip_slow`), so
+ * the next page is rendered lite by the server.
  *
  * Pure, so both sides share it and the rules are unit-tested.
  */
@@ -40,8 +45,20 @@ export const LITE_COOKIE = 'fmip_lite';
 export const SLOW_COOKIE = 'fmip_slow';
 export const SLOW_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 
-/** The `effectiveType` values the Network Information API calls slow enough. */
-export const SLOW_EFFECTIVE_TYPES: readonly string[] = ['slow-2g', '2g', '3g'];
+/** The `effectiveType` values that are slow enough on their own. */
+export const SLOW_EFFECTIVE_TYPES: readonly string[] = ['slow-2g', '2g'];
+
+/**
+ * `3g` is slow only below this downlink (Mbps) and above this round trip (ms)
+ * together (T-2019, D-489). Chromium buckets `3g` from about 270 ms or under
+ * about 0.7 Mbps, so a high-latency, high-bandwidth link -- the usual path
+ * from Iran to a Cloudflare edge, measured at rtt 300-400 and a "downlink"
+ * of 0.4 while 805 kB arrived in 60-80 ms -- lands in it. Half a megabit and
+ * 600 ms is where an 800 kB page really takes well over ten seconds; the
+ * reader can still turn lite mode on by hand.
+ */
+export const SLOW_3G_DOWNLINK_MBPS = 0.5;
+export const SLOW_3G_RTT_MS = 600;
 
 /**
  * In lite mode a live surface does not hold a stream open: it takes one
@@ -77,6 +94,10 @@ export function saveDataRequested(header: string | null | undefined): boolean {
 export interface ConnectionHints {
   saveData?: boolean;
   effectiveType?: string;
+  /** Estimated bandwidth, Mbps (rounded by the browser). */
+  downlink?: number;
+  /** Estimated round-trip time, ms (rounded by the browser). */
+  rtt?: number;
 }
 
 /**
@@ -91,9 +112,20 @@ export function slowConnection(
   if (connection === null || connection === undefined) return undefined;
   if (connection.saveData === true) return true;
   if (typeof connection.effectiveType === 'string') {
+    if (connection.effectiveType === '3g') return slow3g(connection);
     return SLOW_EFFECTIVE_TYPES.includes(connection.effectiveType);
   }
   return connection.saveData === false ? false : undefined;
+}
+
+/** A `3g` that is really slow: both figures reported, and both past the line. */
+function slow3g({ downlink, rtt }: ConnectionHints): boolean {
+  return (
+    typeof downlink === 'number' &&
+    typeof rtt === 'number' &&
+    downlink < SLOW_3G_DOWNLINK_MBPS &&
+    rtt > SLOW_3G_RTT_MS
+  );
 }
 
 /** The hint cookie's value read back: only `1` is slow. */

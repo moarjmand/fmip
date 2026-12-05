@@ -42,7 +42,7 @@ describe('ModelExpected in a match report', () => {
     expect(html).toContain('data-voice="model"');
     expect(html).toContain('What the model expected');
     expect(html).toContain('dixon-coles-elo<span>@</span>0.6.0');
-    expect(html).toContain('08 Oct, 09:30 UTC');
+    expect(html).toContain('8 Oct, 09:30 UTC');
     expect(html).toMatch(/Result: <bdi>Tractor<\/bdi> .*1.*–.*1.* <bdi>Esteghlal<\/bdi>\./);
     expect(html).toContain('Ranked probability score for this forecast: 0.126');
     expect(html).not.toMatch(/bg-(community|founder)/);
