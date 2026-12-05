@@ -126,6 +126,32 @@ test.describe('progressive web app', () => {
     }
   });
 
+  test('the Persian pages link a Persian, right-to-left manifest (T-2017)', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/fa');
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+      'href',
+      '/fa/manifest.webmanifest',
+    );
+    const response = await request.get('/fa/manifest.webmanifest');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('manifest');
+    const manifest = (await response.json()) as Record<string, unknown>;
+    expect(manifest).toMatchObject({ lang: 'fa', dir: 'rtl', start_url: '/fa/scores', id: '/en' });
+    expect((await request.get('/de/manifest.webmanifest')).status()).toBe(404);
+  });
+
+  test('/favicon.ico answers with the mark, with no redirect (T-2017)', async ({ request }) => {
+    const response = await request.get('/favicon.ico', { maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    const body = await response.body();
+    // An ICO directory: reserved 0, type 1 (icon).
+    expect(body.readUInt16LE(0)).toBe(0);
+    expect(body.readUInt16LE(2)).toBe(1);
+  });
+
   test('the page links the manifest, the theme colour and the apple icon', async ({ page }) => {
     await page.goto('/en');
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
