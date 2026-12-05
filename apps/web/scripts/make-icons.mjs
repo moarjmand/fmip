@@ -26,6 +26,14 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icons
 const SOURCE = join(OUT, 'mark.svg');
 const SCRIPT = fileURLToPath(import.meta.url);
 const MANIFEST = join(dirname(SCRIPT), 'make-icons.manifest.json');
+/**
+ * `/favicon.ico` (T-2017): browsers and crawlers ask for it whatever the
+ * page's `<link rel="icon">` says. It sits at the root of `public`, which the
+ * proxy's matcher leaves alone, and holds the 16 and 32 pixel marks as PNG
+ * images inside an ICO directory, which every current browser reads.
+ */
+const FAVICON = join(OUT, '..', 'favicon.ico');
+const FAVICON_SIZES = [16, 32];
 const SAMPLES = 4;
 /**
  * A maskable icon may be cropped to a circle of 40% of its size around the
@@ -191,6 +199,30 @@ function png(size, pixel) {
   ]);
 }
 
+/** An ICO file whose images are the given PNGs (`[size, bytes]`), in order. */
+function ico(images) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // type: icon
+  header.writeUInt16LE(images.length, 4);
+  const entries = [];
+  let offset = 6 + 16 * images.length;
+  for (const [size, data] of images) {
+    const entry = Buffer.alloc(16);
+    entry[0] = size >= 256 ? 0 : size; // width
+    entry[1] = size >= 256 ? 0 : size; // height
+    entry[2] = 0; // no palette
+    entry[3] = 0; // reserved
+    entry.writeUInt16LE(1, 4); // colour planes
+    entry.writeUInt16LE(32, 6); // bits per pixel
+    entry.writeUInt32LE(data.length, 8);
+    entry.writeUInt32LE(offset, 12);
+    offset += data.length;
+    entries.push(entry);
+  }
+  return Buffer.concat([header, ...entries, ...images.map(([, data]) => data)]);
+}
+
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
 
 const check = process.argv.includes('--check');
@@ -218,6 +250,25 @@ for (const [name, size, options] of ICONS) {
     writeFileSync(path, image);
     process.stdout.write(`wrote ${name}\n`);
   }
+}
+const favicon = ico(
+  FAVICON_SIZES.map((size) => [size, png(size, draw(mark, size, { maskable: false }))]),
+);
+manifest.favicon = sha256(favicon);
+if (check) {
+  let committed = null;
+  try {
+    committed = readFileSync(FAVICON);
+  } catch {
+    // Missing counts as stale.
+  }
+  if (committed === null || !committed.equals(favicon)) {
+    stale += 1;
+    process.stdout.write('stale favicon.ico: run node scripts/make-icons.mjs\n');
+  }
+} else {
+  writeFileSync(FAVICON, favicon);
+  process.stdout.write('wrote favicon.ico\n');
 }
 const recorded = `${JSON.stringify(manifest, null, 2)}\n`;
 if (check) {
