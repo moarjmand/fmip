@@ -40,7 +40,7 @@ export default async function ModerationPage({ params }: { params: Promise<{ loc
 
   const [result, incident] = await Promise.all([
     fetchModerationQueue(cookie),
-    // Administrators only (T-2016, D-486); a moderator's 403 leaves it out.
+    // Administrators only (T-2016, D-488); a moderator's 403 leaves it out.
     fetchAdminIncident(cookie),
   ]);
 

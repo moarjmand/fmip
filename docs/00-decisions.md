@@ -16760,7 +16760,7 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** The open-findings count falls to what is true; a past season with a real, lasting gap costs one request a day. A team merge has no audited path (`--merge-people` is persons only), so the Al Shorta pair (aud-2026-12-03-05) waits for its own decision. Forecasts already stored on a shell stay (rule 5); whether a shell should get new ones is not decided here. The Gangwon FC `--ignore` itself is undone by the operator (`--unignore`, then `--adopt-teams`), not by code.
 
-## D-486 — Incident switches without a deploy: the chat and the match panels can be paused, a news story hidden, by an audited database row
+## D-488 — Incident switches without a deploy: the chat and the match panels can be paused, a news story hidden, by an audited database row
 
 **Status:** Accepted · 2026-12-05 (builder, launch readiness item c06740bc, incident controls) · **Task:** T-2016 · **Follows:** D-462, D-061, D-178, rules 3, 4 and 10
 

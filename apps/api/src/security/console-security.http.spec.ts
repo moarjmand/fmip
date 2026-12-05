@@ -107,7 +107,7 @@ const CONSOLE: Record<string, ConsoleRoute> = {
   'GET /admin/locale-holds': { roles: ADMIN },
   'POST /admin/locales/:locale/hold': { roles: ADMIN, reason: { without: {} } },
   'POST /admin/locales/:locale/release': { roles: ADMIN, reason: { without: {} } },
-  // Incident switches without a deploy (T-2016, D-486).
+  // Incident switches without a deploy (T-2016, D-488).
   'GET /admin/incident': { roles: ADMIN },
   'POST /admin/incident/:switch/pause': { roles: ADMIN, reason: { without: {} } },
   'POST /admin/incident/:switch/resume': { roles: ADMIN, reason: { without: {} } },

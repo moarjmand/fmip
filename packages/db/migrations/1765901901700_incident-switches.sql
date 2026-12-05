@@ -1,7 +1,7 @@
 -- Up Migration
 
 -- ---------------------------------------------------------------------------
--- Incident switches without a deploy (T-2016, D-486, launch readiness
+-- Incident switches without a deploy (T-2016, D-488, launch readiness
 -- c06740bc).
 --
 -- `incident_switch`: one row per posting switch an administrator has ever
@@ -35,7 +35,7 @@ CREATE TABLE incident_switch (
 );
 
 COMMENT ON TABLE incident_switch IS
-  'T-2016 (D-486): posting switches an administrator flips without a deploy; no row = not paused. History is in audit_log.';
+  'T-2016 (D-488): posting switches an administrator flips without a deploy; no row = not paused. History is in audit_log.';
 
 CREATE TABLE story_hidden (
   story_id   uuid PRIMARY KEY REFERENCES story (id) ON DELETE CASCADE,
@@ -46,7 +46,7 @@ CREATE TABLE story_hidden (
 );
 
 COMMENT ON TABLE story_hidden IS
-  'T-2016 (D-486): news stories hidden from every reader by an administrator; story_shown_article() answers NULL for them. History is in audit_log.';
+  'T-2016 (D-488): news stories hidden from every reader by an administrator; story_shown_article() answers NULL for them. History is in audit_log.';
 
 -- The function as migration 1765820000000 defined it, with the hidden story
 -- first: NULL whatever the reader's locale.

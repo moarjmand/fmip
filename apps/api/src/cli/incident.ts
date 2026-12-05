@@ -9,7 +9,7 @@ import { PostgresIncidentStore } from '../modules/incident/internal/incident-sto
 import { leaveWhenWritten } from './leave';
 
 /**
- * Incident switches without a deploy (T-2016, D-486), from a terminal on the
+ * Incident switches without a deploy (T-2016, D-488), from a terminal on the
  * server -- no `.env` edit, no rollout:
  *
  *     docker compose exec -T api node dist/cli/incident.js status

@@ -54,7 +54,7 @@ bash .claude/skills/growth-funnel/launch-measure.sh <invitation date yyyy-mm-dd>
 ## 2. Close sign-ups, and reopen them
 
 **Not every switch needs a deploy.** Pausing the chat or the match panels, and hiding one news
-story, are database switches set in seconds with no `.env` edit and no rollout (T-2016, D-486):
+story, are database switches set in seconds with no `.env` edit and no rollout (T-2016, D-488):
 section 12, step 2a. Closing sign-ups is still the `.env` switch below.
 
 The switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
@@ -897,7 +897,7 @@ docker compose exec -T api node dist/cli/agents-console.js disable-user --name <
 ### 2a. Pause posting, or hide a story (writes; seconds, no deploy)
 
 When the incident is in what members write (a spam or abuse wave) or in one news story (a legal
-complaint, a harmful report). Database switches (T-2016, D-486): no `.env` edit, no rollout, no
+complaint, a harmful report). Database switches (T-2016, D-488): no `.env` edit, no rollout, no
 restart, so the evidence of step 3 is untouched. `--by` is an active administrator's username,
 the audit row's actor; the reason is recorded with the previous value (rule 10).
 

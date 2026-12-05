@@ -10,7 +10,7 @@ const LABELS: Record<string, string> = {
   panel: 'Match panels (public posts)',
 };
 
-/** One audited change with its reason (T-2016, D-486). */
+/** One audited change with its reason (T-2016, D-488). */
 function IncidentForm({
   pageLocale,
   verb,
@@ -68,7 +68,7 @@ function IncidentForm({
 }
 
 /**
- * Incident switches on the moderation page (T-2016, D-486), administrators
+ * Incident switches on the moderation page (T-2016, D-488), administrators
  * only: the API answers 403 to anyone else and the page then leaves this out.
  * The same changes are on the server's CLI (`dist/cli/incident.js`, runbook
  * section 12).

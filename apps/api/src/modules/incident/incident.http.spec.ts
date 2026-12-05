@@ -23,7 +23,7 @@ import { IncidentSwitchesService, SWITCH_CACHE_MS } from './incident.service';
 import { PostgresIncidentStore } from './internal/incident-store';
 
 /**
- * Incident switches without a deploy (T-2016, D-486), over Postgres and the
+ * Incident switches without a deploy (T-2016, D-488), over Postgres and the
  * real controllers: administrators only, each change with a reason and an
  * audit row carrying the value before (rule 10); a paused chat or panel
  * answers 503 `posting_paused` and keeps what was written readable; a hidden

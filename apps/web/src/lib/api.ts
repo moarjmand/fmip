@@ -170,7 +170,7 @@ export function fetchAdminCompetitions(
 }
 
 /**
- * `GET /incident-switches` (T-2016, D-486): whether the chat and the match
+ * `GET /incident-switches` (T-2016, D-488): whether the chat and the match
  * panels take posts now. Public; a composer says "posting is paused" before
  * Submit rather than after.
  */

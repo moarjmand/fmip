@@ -125,7 +125,7 @@ export class ConversationsController {
     @Req() request: FastifyRequest,
   ): Promise<SendMessageResponse> {
     const viewer = await this.requireViewer(request);
-    // An administrator paused the chat (T-2016, D-486): a 503, nothing written.
+    // An administrator paused the chat (T-2016, D-488): a 503, nothing written.
     await this.incident.assertOpen('chat');
     const outcome = await this.conversations.send(
       viewer.id,

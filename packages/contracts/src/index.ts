@@ -1214,7 +1214,7 @@ export type {
   SetCompetitionOrderRequest,
   SetCompetitionOrderResponse,
 } from './competition-order';
-// Incident switches without a deploy (T-2016, D-486).
+// Incident switches without a deploy (T-2016, D-488).
 export { INCIDENT_SWITCHES, POSTING_PAUSED_MESSAGE } from './incident';
 export type {
   AdminIncidentResponse,

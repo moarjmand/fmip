@@ -44,7 +44,7 @@ export function isSwitchName(name: string): name is IncidentSwitchName {
 }
 
 /**
- * Incident switches without a deploy (T-2016, D-486).
+ * Incident switches without a deploy (T-2016, D-488).
  *
  * `GET /incident-switches` is public: whether the chat and the panels take
  * posts now, so a composer can say so before Submit. The console side is

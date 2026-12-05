@@ -6,7 +6,7 @@ import type { ActionState } from '@/lib/auth-actions';
 import { sessionCookieHeader } from '@/lib/session';
 
 /**
- * Incident switches without a deploy (T-2016, D-486), over the audited API,
+ * Incident switches without a deploy (T-2016, D-488), over the audited API,
  * administrators only: pause or resume the chat or the match panels, hide a
  * news story or show it again. Every change takes a reason; the API decides,
  * refuses a change that changes nothing, and writes the audit row.

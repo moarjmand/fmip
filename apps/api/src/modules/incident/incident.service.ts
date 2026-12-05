@@ -9,7 +9,7 @@ import { PostgresIncidentStore } from './internal/incident-store';
  */
 export const SWITCH_CACHE_MS = 5_000;
 
-/** The 503 a post on a paused surface answers (T-2016, D-486). */
+/** The 503 a post on a paused surface answers (T-2016, D-488). */
 export function postingPaused(): HttpException {
   return new HttpException(
     { error: 'posting_paused', message: POSTING_PAUSED_MESSAGE } satisfies ApiError,
@@ -19,7 +19,7 @@ export function postingPaused(): HttpException {
 
 /**
  * The posting switches, read from the database and kept for a few seconds
- * (T-2016, D-486). The public service of the incident module: the chat and
+ * (T-2016, D-488). The public service of the incident module: the chat and
  * the panels ask `assertOpen` before they write anything.
  */
 @Injectable()

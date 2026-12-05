@@ -104,7 +104,7 @@ export default async function ConversationPage({
   }
 
   const page = result.data;
-  // An administrator paused the chat (T-2016, D-486): say so before Submit.
+  // An administrator paused the chat (T-2016, D-488): say so before Submit.
   // Unreachable is not paused; the API still refuses a post if it is.
   const switches = await fetchIncidentSwitches();
   const chatPaused = switches.ok && switches.data.chat_paused;

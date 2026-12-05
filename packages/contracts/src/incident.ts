@@ -1,5 +1,5 @@
 /**
- * Incident switches an administrator flips without a deploy (T-2016, D-486).
+ * Incident switches an administrator flips without a deploy (T-2016, D-488).
  *
  * Two posting switches -- the chat (messages and new group threads) and the
  * public match panels -- and a list of news stories hidden from every reader.

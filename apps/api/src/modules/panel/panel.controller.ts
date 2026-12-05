@@ -131,7 +131,7 @@ export class PanelController {
     const id = fixtureIdOf(fixtureId);
     const user = await this.viewer(request);
     if (user === null) throw new UnauthorizedException(UNAUTHENTICATED);
-    // An administrator paused the panels (T-2016, D-486): a 503, nothing written.
+    // An administrator paused the panels (T-2016, D-488): a 503, nothing written.
     await this.incident.assertOpen('panel');
 
     const text = typeof body?.body === 'string' ? body.body.trim() : '';

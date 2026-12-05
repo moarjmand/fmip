@@ -14,7 +14,7 @@ export type HideOutcome = 'hidden' | 'already' | 'no_story';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The incident switches' SQL (T-2016, D-486): `incident_switch` and
+ * The incident switches' SQL (T-2016, D-488): `incident_switch` and
  * `story_hidden`. Every change writes its `audit_log` row (actor, reason,
  * previous and next; rule 10) in the same transaction, and a change that
  * would change nothing writes nothing and says so.
