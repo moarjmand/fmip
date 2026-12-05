@@ -35,6 +35,22 @@ describe('a failed action (T-907, D-108)', () => {
     });
   });
 
+  it("says posting is paused in the reader's language, never as a refusal (T-2016)", async () => {
+    const result = failed(503, {
+      error: 'posting_paused',
+      message: 'Posting is paused for now. Everything already written can still be read.',
+    });
+    expect(isRefused(result)).toBe(false);
+    await expect(failureState(result, 'en')).resolves.toEqual({
+      ok: false,
+      message: 'Posting is paused for now. Everything already written can still be read.',
+    });
+    await expect(failureState(result, 'fa')).resolves.toEqual({
+      ok: false,
+      message: 'ارسال مطلب فعلاً متوقف است. هر چه پیش‌تر نوشته شده همچنان خواندنی است.',
+    });
+  });
+
   it('keeps an unverified account and an unreachable API apart', async () => {
     const unverified = failed(403, { error: 'email_unverified', message: 'Verify first.' });
     expect(isRefused(unverified)).toBe(false);

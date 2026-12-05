@@ -46,6 +46,7 @@ import { SocialCardModule } from './modules/social-publishing/social-card.module
 import { AgentsConsoleModule } from './modules/agents-console/agents-console.module';
 import { ConsoleModelModule } from './modules/console-model/console-model.module';
 import { ConsoleRemindersModule } from './modules/console-reminders/console-reminders.module';
+import { IncidentModule } from './modules/incident/incident.module';
 import { LocaleHoldsModule } from './modules/locale-holds/locale-holds.module';
 import { LocalisedNamesModule } from './modules/localised-names/localised-names.module';
 import { RatingThresholdsModule } from './modules/rating-thresholds/rating-thresholds.module';
@@ -101,6 +102,7 @@ import { RatingThresholdsModule } from './modules/rating-thresholds/rating-thres
     MomentsModule,
     SocialCardModule,
     LocaleHoldsModule,
+    IncidentModule,
     AgentsConsoleModule,
     ConsoleModelModule,
     ConsoleRemindersModule,

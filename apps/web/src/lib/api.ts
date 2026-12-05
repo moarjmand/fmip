@@ -1,4 +1,6 @@
 import type {
+  AdminIncidentResponse,
+  IncidentSwitchesResponse,
   CoachPage,
   GroupAppealResponse,
   GroupHistoryResponse,
@@ -163,6 +165,25 @@ export function fetchAdminCompetitions(
 ): Promise<ApiResult<AdminCompetitionsResponse>> {
   return apiRequest<AdminCompetitionsResponse>(
     withLocale('/admin/competitions', orderLocale ?? undefined),
+    cookie === undefined ? {} : { cookie },
+  );
+}
+
+/**
+ * `GET /incident-switches` (T-2016, D-488): whether the chat and the match
+ * panels take posts now. Public; a composer says "posting is paused" before
+ * Submit rather than after.
+ */
+export function fetchIncidentSwitches(): Promise<ApiResult<IncidentSwitchesResponse>> {
+  return apiRequest<IncidentSwitchesResponse>('/incident-switches');
+}
+
+/** `GET /admin/incident` (T-2016): the switches and the hidden stories. Administrators only. */
+export function fetchAdminIncident(
+  cookie: string | undefined,
+): Promise<ApiResult<AdminIncidentResponse>> {
+  return apiRequest<AdminIncidentResponse>(
+    '/admin/incident',
     cookie === undefined ? {} : { cookie },
   );
 }

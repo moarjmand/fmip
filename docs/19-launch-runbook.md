@@ -54,6 +54,10 @@ bash .claude/skills/growth-funnel/launch-measure.sh <invitation date yyyy-mm-dd>
 
 ## 2. Close sign-ups, and reopen them
 
+**Not every switch needs a deploy.** Pausing the chat or the match panels, and hiding one news
+story, are database switches set in seconds with no `.env` edit and no rollout (T-2016, D-488):
+section 12, step 2a. Closing sign-ups is still the `.env` switch below.
+
 The switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
 (#967); it takes effect from the next full `bash deploy/rollout.sh` of that release** (not
 deployed yet; the coordinator deploys it). Before that deploy the line does nothing, and the
@@ -844,7 +848,7 @@ maintainer's PC: `E:/FMIP/ops/incidents/<yyyy-mm-dd>/timeline.md`. Write when it
 (UTC) and by whom, what was seen, and each step below with its time and result. The 72 hours of
 step 6 run from "noticed".
 
-**Order:** contain (1 and 2: seconds, nothing restarts), keep the evidence (3) before anything
+**Order:** contain (1, 2 and 2a: seconds, nothing restarts), keep the evidence (3) before anything
 that replaces a container, then close sign-ups (4), rotate (5), decide and tell (6). Server lines
 run as `fmip` in `/opt/fmip`.
 
@@ -890,6 +894,50 @@ docker compose exec -T api node dist/cli/agents-console.js disable-user --name <
   maintainer's computer (they reach the server over `ssh fmip-prod`), and see step 5.
 - Only the sessions, keeping the account open: `end-sessions --name <username> --by <your name>
   --reason "..."` (`<n> session(s) of <username> ended.`).
+
+### 2a. Pause posting, or hide a story (writes; seconds, no deploy)
+
+When the incident is in what members write (a spam or abuse wave) or in one news story (a legal
+complaint, a harmful report). Database switches (T-2016, D-488): no `.env` edit, no rollout, no
+restart, so the evidence of step 3 is untouched. `--by` is **your own** username (an active
+administrator's), the audit row's actor; the reason is recorded with the previous value (rule 10).
+
+```bash
+docker compose exec -T api node dist/cli/incident.js status
+docker compose exec -T api node dist/cli/incident.js pause --switch chat  --by <your admin username> --reason "security incident <yyyy-mm-dd>: <one line>"
+docker compose exec -T api node dist/cli/incident.js pause --switch panel --by <your admin username> --reason "security incident <yyyy-mm-dd>: <one line>"
+docker compose exec -T api node dist/cli/incident.js hide-story --id <story uuid> --by <your admin username> --reason "<one line>"
+```
+
+The story id is the last part of its address (`/en/news/story/<id>`). The same switches are on
+`/en/admin/moderation` → **Incident switches** (administrators only), each with a reason.
+
+- **What they do:** `chat`: sending a message and opening a group thread answer 503
+  `posting_paused`, and the conversation page says "Posting is paused for now. Everything already
+  written can still be read." («ارسال مطلب فعلاً متوقف است. ...») in place of the composer.
+  Opening a group thread and creating a group poll are chat too. `panel`: posts on the public
+  match panels answer the same. Reading, reactions, removals and reports keep working; nothing
+  written is changed. A hidden story leaves every list, search, the Following feed and alerts and
+  the sitemap, its page is a 404, a member who saved it sees the row as unavailable, and its photo
+  (`/media/news/...`) answers 404; nothing of it is deleted. A guest's page cached at the edge may
+  show it for up to 30 seconds.
+- **If the photo is the problem** (an image complaint): the photo's address is cached at
+  Cloudflare for a year, so hiding the story stops new fetches from the server but not the copy at
+  the edge. The person who holds the Cloudflare account purges that one address: dashboard →
+  Caching → Configuration → **Purge Cache** → Custom purge → the photo's full URL
+  (`https://<site>/media/news/<file>`, from the story page's image before hiding). Nothing is
+  changed on the server for this.
+- **A syndicated copy is a separate story.** The same report carried by another publisher, filed
+  as another story, is not hidden with this one: search for the headline and hide each id.
+- **Good result:** `chat: PAUSED; audited; every API process reads it within 5 s.` (or `story
+  <id>: HIDDEN ...`), and `status` then prints `chat: PAUSED since <time> by <you>: <reason>`. The
+  `incident.pause` / `story.hide` row is on the audit list of `/en/admin`.
+- **Nothing done:** `NOTHING CHANGED: <you> is not an active administrator ...`, `... is already
+  paused`, `... no story <id>` or a usage line (exit 1 or 2). Correct it and run it again.
+- **Undo:** `resume --switch chat|panel` and `show-story --id <uuid>`, with `--by` and
+  `--reason`, the same way.
+- Not here: hiding everything one member wrote. Suspend the account (section 3); their sessions end
+  at the next request.
 
 ### 3. Keep the evidence (reads; before any rollout, rollback or restart)
 
@@ -974,7 +1022,9 @@ Never paste a value into a chat, a finding, a report or this file.
   git. A finding for the team says what was fixed, never the data.
 
 **Afterwards:** reopen in reverse, each only when the cause is closed: the console (`enable-user
---name <username> --by <your name> --reason "..."`; ended sessions stay ended), then sign-ups
+--name <username> --by <your name> --reason "..."`; ended sessions stay ended), the chat and the
+panels (`incident.js resume --switch chat|panel`, step 2a), a hidden story only if it should come
+back (`show-story`), then sign-ups
 (`SIGNUPS_CLOSED=off` as in section 2). The fix ships as a normal pull request, reviewed by the
 security agent. Delete the evidence when the controller closes the incident.
 
@@ -982,6 +1032,8 @@ security agent. Delete the evidence when the controller closes the incident.
 `deploy/end-sessions.sql` is proved on the migrated schema by
 `apps/api/src/deploy-safety.spec.ts`, the console's account commands by T-1880's specs
 (`agents-console.http.spec.ts`), and the sign-up switch by T-1970's. The good results are what
+each prints by design. Step 2a (T-2016, 2026-12-05) is proved by `incident.http.spec.ts`; not
+deployed yet when written, so until its release is out `dist/cli/incident.js` does not exist.
 each prints by design.
 
 ## 13. When the maintainer's PC is off

@@ -18285,6 +18285,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "shared.postingPaused": {
+    "source": "Posting is paused for now. Everything already written can still be read.",
+    "text": "ارسال مطلب فعلاً متوقف است. هر چه پیش‌تر نوشته شده همچنان خواندنی است.",
+    "status": "translated",
+    "note": "Written by the agent for T-2016 (D-488)."
+  },
   "freshness.checked": {
     "source": "Last checked {ago}",
     "text": "آخرین بررسی {ago}",

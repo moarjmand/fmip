@@ -15034,6 +15034,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "shared.postingPaused": {
+    "source": "Posting is paused for now. Everything already written can still be read.",
+    "text": "",
+    "status": "untranslated"
+  },
   "freshness.checked": {
     "source": "Last checked {ago}",
     "text": "",
