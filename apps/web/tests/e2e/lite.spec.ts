@@ -123,7 +123,7 @@ test('a slow connection only a script sees leaves this page as drawn, and the ne
   baseURL,
 }) => {
   await page.addInitScript(() => {
-    // A 3G that is really slow (D-486): a 3G estimate alone no longer counts.
+    // A 3G that is really slow (D-489): a 3G estimate alone no longer counts.
     const connection = Object.assign(new EventTarget(), {
       effectiveType: '3g',
       downlink: 0.3,

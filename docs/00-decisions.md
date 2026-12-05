@@ -9966,7 +9966,7 @@ is remembered.
    for a setting that should not follow the member between devices.
 3. **"Slow" is what the browser reports, never a guess.** The server sees
    `Save-Data: on`. A script sees the Network Information API: `saveData`,
-   or an `effectiveType` of `slow-2g`, `2g` or `3g` (`3g` narrowed by D-486); where the API is
+   or an `effectiveType` of `slow-2g`, `2g` or `3g` (`3g` narrowed by D-489); where the API is
    missing (Safari, Firefox) nothing is assumed. Because the server cannot
    see the second on the first request, `LiteProvider` (in the layout)
    turns lite mode on after hydration when it finds one -- images not yet
@@ -16825,7 +16825,7 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
-## D-486 — Lite mode turns on by itself for `3g` only when the browser also reports a low downlink and a long round trip
+## D-489 — Lite mode turns on by itself for `3g` only when the browser also reports a low downlink and a long round trip
 
 **Status:** Accepted · 2026-12-05 (builder, launch readiness; the QA engineer's `E:/FMIP/ops/reports/qa-engineer/2026-12-05-readiness.md` section 5, finding qa-2026-12-04-04) · **Task:** T-2019 · **Amends:** D-205 point 3
 

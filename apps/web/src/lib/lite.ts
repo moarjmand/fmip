@@ -18,7 +18,7 @@
  * `Save-Data: on` request header (the reader asked the browser to save data),
  * which the server sees on the first request, and the Network Information
  * API's `saveData` or an `effectiveType` of `slow-2g` or `2g`, which only a
- * script sees. `3g` alone is not enough (T-2019, D-486): Chromium reports it
+ * script sees. `3g` alone is not enough (T-2019, D-489): Chromium reports it
  * from a round-trip time of about 270 ms, which an ordinary Iranian mobile or
  * home connection has to the nearest Cloudflare edge while it fetches an
  * 800 kB page in under 100 ms. A `3g` counts as slow only when the browser
@@ -50,7 +50,7 @@ export const SLOW_EFFECTIVE_TYPES: readonly string[] = ['slow-2g', '2g'];
 
 /**
  * `3g` is slow only below this downlink (Mbps) and above this round trip (ms)
- * together (T-2019, D-486). Chromium buckets `3g` from about 270 ms or under
+ * together (T-2019, D-489). Chromium buckets `3g` from about 270 ms or under
  * about 0.7 Mbps, so a high-latency, high-bandwidth link -- the usual path
  * from Iran to a Cloudflare edge, measured at rtt 300-400 and a "downlink"
  * of 0.4 while 805 kB arrived in 60-80 ms -- lands in it. Half a megabit and

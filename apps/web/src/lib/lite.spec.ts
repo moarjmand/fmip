@@ -57,7 +57,7 @@ describe('a slow connection', () => {
     expect(slowConnection({ effectiveType: '4g' })).toBe(false);
   });
 
-  // T-2019 (qa-2026-12-04-04, D-486): Chromium says `3g` from ~270 ms, which a
+  // T-2019 (qa-2026-12-04-04, D-489): Chromium says `3g` from ~270 ms, which a
   // fast Iranian connection has to the Cloudflare edge.
   it('is not slow on 3G alone, nor on the high-latency fast link QA measured', () => {
     expect(slowConnection({ effectiveType: '3g' })).toBe(false);
