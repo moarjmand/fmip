@@ -6,13 +6,19 @@
 --
 -- and keep the output as the file to review (E:/FMIP/data-audit/runs/...).
 -- It prints a file `--rename-persons --file` reads as it is: one
--- `person_id,new_name,short,expect_from` line per candidate, each after a `#`
--- line with what a reviewer needs to judge it (line-ups, the coach twin, where
--- the name came from). Lines starting `#` are never read, so:
+-- `person_id,new_name,short,expect_from,from_provider` line per candidate,
+-- each after a `#` line with what a reviewer needs to judge it (line-ups, the
+-- coach twin, where the name came from). Lines starting `#` are never read, so:
 --   * a candidate the reviewer rejects is commented out with `#`;
+--   * only the strict candidates are live: the stored surname is the coach's
+--     AND the name is the player profile's (name or bio answer). A `shared
+--     word` match, or a name from the transfer list only, is printed as
+--     `#OPT-IN <line>`: delete `#OPT-IN ` after checking it to apply it
+--     (review of #1025);
 --   * persons with no name of the provider's own are printed only as `#
 --     NO PROVIDER NAME` lines at the end: never guessed (rule 3), and never
---     applied unless a person writes their line by hand.
+--     applied unless a person writes their line by hand (then with
+--     from_provider `no`).
 --
 -- Who is a candidate: a person with a bare api_football player number whose
 -- number also maps, as `coach:<n>`, to ANOTHER person (the real coach), whose
@@ -27,17 +33,16 @@
 --   2. the name in the latest `person_bio_fetch` answer ("the profile is of
 --      "L. Balerdi", not ..."): the profile's short form;
 --   3. the latest `transfer_listing.person_name` of the person.
--- When (1) is used and (2) or (3) gives a short form, it is the `short` column.
+-- When (1) is used and (2) gives the profile's short form, it is the `short`
+-- column (a transfer listing's name may be a full name, so it never is).
+-- Words are read as the rename verb reads them: folded, split on spaces,
+-- dots, hyphens and apostrophes.
 
 \pset format unaligned
 \pset tuples_only on
 \pset footer off
 
-WITH words AS (
-  SELECT p.id,
-         array_remove(regexp_split_to_array(search_key(p.full_name), '[\s.]+'), '') AS w
-    FROM person p),
-plain AS (
+WITH plain AS (
   SELECT pm.internal_id AS pid, pm.external_id AS ext, p.full_name, p.known_as,
          (SELECT count(*) FROM lineup l WHERE l.person_id = p.id) AS lineups
     FROM provider_mapping pm JOIN person p ON p.id = pm.internal_id
@@ -46,8 +51,8 @@ plain AS (
      AND person_merged_into(p.id) IS NULL),
 twin AS (
   SELECT pl.*, cp.id AS coach_id, cp.full_name AS coach_name,
-         (SELECT w FROM words WHERE id = pl.pid) AS pw,
-         (SELECT w FROM words WHERE id = cp.id) AS cw
+         array_remove(regexp_split_to_array(search_key(pl.full_name), '[\s.''-]+'), '') AS pw,
+         array_remove(regexp_split_to_array(search_key(cp.full_name), '[\s.''-]+'), '') AS cw
     FROM plain pl
     JOIN provider_mapping c ON c.entity_type = 'person' AND c.provider = 'api_football'
                            AND c.external_id = 'coach:' || pl.ext
@@ -73,13 +78,13 @@ picked AS (
          CASE WHEN n.profile_full IS NOT NULL THEN 'name profile'
               WHEN n.bio_name IS NOT NULL THEN 'bio profile'
               WHEN n.transfer_name IS NOT NULL THEN 'transfer list' END AS source,
-         CASE WHEN n.profile_full IS NOT NULL THEN coalesce(n.bio_name, n.transfer_name) END AS short,
+         CASE WHEN n.profile_full IS NOT NULL THEN n.bio_name END AS short,
          CASE WHEN n.pw[array_length(n.pw, 1)] = n.cw[array_length(n.cw, 1)]
               THEN 'surname' ELSE 'shared word' END AS match
     FROM named n),
 candidates AS (
   SELECT p.* FROM picked p,
-         LATERAL (SELECT array_remove(regexp_split_to_array(search_key(p.provider_name), '[\s.]+'), '')
+         LATERAL (SELECT array_remove(regexp_split_to_array(search_key(p.provider_name), '[\s.''-]+'), '')
                     AS nw) n
    WHERE p.provider_name IS NOT NULL
      -- The provider's surname is not already among the stored name's words:
@@ -91,7 +96,7 @@ lines AS (
          '# T-2020 candidates, generated ' || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') ||
          ' UTC. Review every line; comment out (#) any you reject.' AS line
   UNION ALL
-  SELECT 0, 0, '', 1, 'person_id,new_name,short,expect_from'
+  SELECT 0, 0, '', 1, 'person_id,new_name,short,expect_from,from_provider'
   UNION ALL
   SELECT 1, c.lineups, c.full_name, 0,
          format('# %s line-ups; api_football %s; coach twin %s "%s"; match %s; from the %s%s%s',
@@ -103,10 +108,13 @@ lines AS (
     FROM candidates c
   UNION ALL
   SELECT 1, c.lineups, c.full_name, 1,
+         CASE WHEN c.match = 'surname' AND c.source IN ('name profile', 'bio profile') THEN ''
+              ELSE '#OPT-IN ' END ||
          concat_ws(',', c.pid::text,
            CASE WHEN c.provider_name ~ '[,"]' THEN '"' || replace(c.provider_name, '"', '""') || '"' ELSE c.provider_name END,
            CASE WHEN c.short ~ '[,"]' THEN '"' || replace(c.short, '"', '""') || '"' ELSE coalesce(c.short, '') END,
-           CASE WHEN c.full_name ~ '[,"]' THEN '"' || replace(c.full_name, '"', '""') || '"' ELSE c.full_name END)
+           CASE WHEN c.full_name ~ '[,"]' THEN '"' || replace(c.full_name, '"', '""') || '"' ELSE c.full_name END,
+           'yes')
     FROM candidates c
   UNION ALL
   SELECT 2, 0, '', 0, '#' UNION ALL

@@ -17,9 +17,9 @@ const parseRenames = script.parseRenames as (text: string) => {
   renames?: Record<string, unknown>[];
   errors?: string[];
 };
-const fromOldName = script.fromOldName as (
+const fromCoachName = script.fromCoachName as (
   text: string,
-  oldName: string,
+  coachNames: string[],
   newName: string,
 ) => boolean;
 const renamePersons = script.renamePersons as (
@@ -58,9 +58,14 @@ describe('--rename-person, parsed', () => {
     ).toMatchObject({
       command: 'rename-person',
       dryRun: true,
-      fromProvider: true,
       renames: [
-        { person, name: 'Leonardo Balerdi', short: 'L. Balerdi', expectFrom: 'Chris Wilder' },
+        {
+          person,
+          name: 'Leonardo Balerdi',
+          short: 'L. Balerdi',
+          expectFrom: 'Chris Wilder',
+          fromProvider: true,
+        },
       ],
     });
   });
@@ -100,6 +105,10 @@ describe('--rename-person, parsed', () => {
       renames: null,
     });
     expect(parseArgs(['--rename-persons', ...base]).error).toContain('--file');
+    // Said line by line in the file, never for the whole batch (review of #1025).
+    expect(parseArgs(['--rename-persons', '--file', '-', '--from-provider', ...base]).error).toBe(
+      '--rename-persons does not take --from-provider.',
+    );
   });
 });
 
@@ -107,13 +116,30 @@ describe('the batch file', () => {
   const a = '51e6d51d-ed03-4b0c-958f-016be9e7c1f2';
   const b = '8fde6841-27d3-4743-a207-b8d9d15b4148';
 
-  it('reads person_id,new_name[,short[,expect_from]], quoted cells, a header and comments', () => {
+  it('reads person_id,new_name[,short[,expect_from[,from_provider]]], quoted cells, a header and comments', () => {
     const parsed = parseRenames(
-      `person_id,new_name,short,expect_from\n# reviewed 2026-12-05\n${a},L. Balerdi,,Chris Wilder\n${b},"Smith, Jr.",J. Smith\n`,
+      `person_id,new_name,short,expect_from,from_provider\n# reviewed 2026-12-05\n${a},L. Balerdi,,Chris Wilder,yes\n${b},"Smith, Jr.",J. Smith\n`,
     );
     expect(parsed.renames).toEqual([
-      { person: a, name: 'L. Balerdi', short: null, expectFrom: 'Chris Wilder', line: 3 },
-      { person: b, name: 'Smith, Jr.', short: 'J. Smith', expectFrom: null, line: 4 },
+      {
+        person: a,
+        name: 'L. Balerdi',
+        short: null,
+        expectFrom: 'Chris Wilder',
+        fromProvider: true,
+        line: 3,
+      },
+      {
+        person: b,
+        name: 'Smith, Jr.',
+        short: 'J. Smith',
+        expectFrom: null,
+        fromProvider: false,
+        line: 4,
+      },
+    ]);
+    expect(parseRenames(`${a},X,,,maybe\n`).errors).toEqual([
+      'line 1: from_provider is "maybe", not yes or no',
     ]);
   });
 
@@ -128,14 +154,36 @@ describe('the batch file', () => {
   });
 });
 
-describe('what was made from the old name', () => {
-  it('is an alias with the old surname and not the new one, accents and case aside', () => {
-    expect(fromOldName('C. Wilder', 'Chris Wilder', 'L. Balerdi')).toBe(true);
-    expect(fromOldName('wílder', 'Chris Wilder', 'L. Balerdi')).toBe(true);
-    expect(fromOldName('L. Balerdi', 'Chris Wilder', 'L. Balerdi')).toBe(false);
-    expect(fromOldName('Leo', 'Chris Wilder', 'L. Balerdi')).toBe(false);
-    // The same surname (a spelling fix) makes nothing "the old man's".
-    expect(fromOldName('M. Silva', 'Marco Silva', 'Mário Silva')).toBe(false);
+describe('what was made from the coach’s name (rev-2026-12-04-03)', () => {
+  it('is an alias holding a word of the coach’s name the new name lacks, accents and case aside', () => {
+    expect(fromCoachName('C. Wilder', ['C. Wilder', 'Chris Wilder'], 'L. Balerdi')).toBe(true);
+    expect(fromCoachName('wílder', ['C. Wilder'], 'L. Balerdi')).toBe(true);
+    expect(fromCoachName('L. Balerdi', ['C. Wilder'], 'L. Balerdi')).toBe(false);
+    // An initial is never a coach's word.
+    expect(fromCoachName('C. Smith', ['C. Wilder'], 'L. Balerdi')).toBe(false);
+    // No coach twin: nothing came from a coach.
+    expect(fromCoachName('Wilder', [], 'L. Balerdi')).toBe(false);
+  });
+
+  it('keeps the player’s own alias when the new name extends the old one', () => {
+    // "Paulo Henrique" -> "Paulo Henrique Sampaio Filho": one man; the coach is someone else.
+    expect(fromCoachName('Henrique', ['P. Sousa'], 'Paulo Henrique Sampaio Filho')).toBe(false);
+    expect(fromCoachName('P. Henrique', ['P. Sousa'], 'Paulo Henrique Sampaio Filho')).toBe(false);
+  });
+
+  it('clears the coach’s word in a shared-word case, not only his last word', () => {
+    // Stored "Piero Gasperini Gian", the coach "Gian Piero Gasperini", the player E. Saavedra.
+    expect(fromCoachName('Gasperini', ['Gian Piero Gasperini'], 'E. Saavedra')).toBe(true);
+    expect(fromCoachName('G. P. Gasperini', ['Gian Piero Gasperini'], 'E. Saavedra')).toBe(true);
+  });
+
+  it('reads hyphenated and apostrophe surnames on both sides alike', () => {
+    expect(fromCoachName("M. O'Neill", ["Michael O'Neill"], 'K. Tierney')).toBe(true);
+    expect(fromCoachName('Oneill', ["Michael O'Neill"], 'K. Tierney')).toBe(false);
+    expect(fromCoachName('J. Pérez-Gómez', ['J. Perez Gomez'], 'A. Ruiz')).toBe(true);
+    expect(fromCoachName('Gomez', ['Juan Pérez-Gómez'], 'A. Ruiz')).toBe(true);
+    // A word of the coach's that the new name also holds stays.
+    expect(fromCoachName('Gomez', ['Juan Pérez-Gómez'], 'Luis Gómez')).toBe(false);
   });
 });
 
@@ -205,7 +253,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             by: email,
             reason: 'T-2020 spec',
             dryRun: false,
-            fromProvider: true,
             file: null,
             renames: null,
             ...options,
@@ -246,8 +293,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source) VALUES
            ('person', $1, 'Wilder', NULL, 'alias', 'seed'),
            ('person', $1, 'Number Six', NULL, 'alias', 'seed'),
-           ('person', $1, 'کریس وایلدر', 'fa', 'name', 'admin')`,
-        [player],
+           ('person', $1, 'کریس وایلدر', 'fa', 'name', 'admin'),
+           ('person', $2, 'Simeone', NULL, 'alias', 'seed'),
+           ('person', $3, 'کریس وایلدر', 'fa', 'name', 'admin')`,
+        [player, other, coach],
       );
       await pool.query(
         `INSERT INTO person_bio_fetch (provider, person_id, answered_at, outcome, detail) VALUES
@@ -265,6 +314,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.query(`DELETE FROM provider_mapping WHERE internal_id = ANY($1::uuid[])`, [
         people,
       ]);
+      await pool.query(`DELETE FROM person_bio_fetch WHERE person_id = ANY($1::uuid[])`, [people]);
+      // The merged pair stays with its merge row; audit_log is immutable, so its
+      // actor stays too (`refuse_change`).
+      await pool.query(`DELETE FROM person WHERE id = ANY($1::uuid[])`, [[player, coach]]);
       await pool.end();
     });
 
@@ -310,18 +363,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       lines.length = 0;
       const code = await run(
         { file: 'list' },
-        `person_id,new_name,short,expect_from\n${player},Leonardo Balerdi,L. Balerdi,Chris Wilder\n${other},L. Koutris\n`,
+        `person_id,new_name,short,expect_from,from_provider\n${player},Leonardo Balerdi,L. Balerdi,Chris Wilder,yes\n${other},L. Koutris\n`,
       );
       expect(code).toBe(0);
       expect(await nameOf(player)).toEqual({ full_name: 'Leonardo Balerdi', known_as: null });
       expect((await nameOf(other))?.full_name).toBe('L. Koutris');
+      // No coach twin: nothing is judged to be a coach's, so his alias stays.
+      expect(await aliasesOf(other)).toEqual([{ alias: 'Simeone', language: null }]);
+      expect((await renamesOf(other))[0]?.next).toMatchObject({ from_provider: false });
       // The search alias with the coach's surname is gone, the short form is in; Persian untouched.
       expect(await aliasesOf(player)).toEqual([
         { alias: 'L. Balerdi', language: null },
         { alias: 'Number Six', language: null },
         { alias: 'کریس وایلدر', language: 'fa' },
       ]);
-      expect(lines.join('\n')).toContain('fa name «کریس وایلدر»');
+      // The Persian name equals the coach's own: listed apart, for the translators.
+      const said = lines.join('\n');
+      expect(said).toContain("MADE FROM THE COACH'S NAME");
+      expect(said).toContain(
+        'fa name «کریس وایلدر» (source admin; was "Chris Wilder"; the coach\'s fa name is «کریس وایلدر»)',
+      );
       // The profile job asks again: its answer was against the old name.
       const bio = await pool.query(`SELECT 1 FROM person_bio_fetch WHERE person_id = $1`, [player]);
       expect(bio.rowCount).toBe(0);
@@ -332,6 +393,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         name: 'Chris Wilder',
         known_as: 'C. Wilder',
         aliases_removed: [{ alias: 'Wilder', kind: 'alias', source: 'seed' }],
+        coach_twins: [{ id: coach, names: ['C. Wilder'] }],
+        answers_cleared: {
+          count: 1,
+          rows: [{ table: 'person_bio_fetch', provider: 'api_football', outcome: 'name_differs' }],
+        },
       });
       expect(audit[0]?.next).toEqual({
         name: 'Leonardo Balerdi',

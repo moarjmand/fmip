@@ -6,7 +6,7 @@
  *       [--short "<short form>"] [--expect-from "<name stored now>"] [--from-provider] \
  *       --reason "<why>" --by <admin e-mail> [--dry-run]
  *     node scripts/catalog.mjs --rename-persons --file <csv, or - for standard input> \
- *       [--from-provider] --reason "<why>" --by <admin e-mail> [--dry-run]
+ *       --reason "<why>" --by <admin e-mail> [--dry-run]
  *
  * Why this exists (aud-2026-12-04-01..03). Before D-230 a coach and a player
  * of the same API-Football number shared one key, and 268 persons were
@@ -19,29 +19,33 @@
  * (a batch is all or nothing):
  * - `person.full_name` becomes the new name, compared against the name read
  *   (and against `--expect-from` / the file's fourth column when given).
- * - `known_as`, when it carries the old surname and not the new one, is
- *   cleared: it was the wrong man's name too, and it is shown before
- *   `full_name` everywhere.
- * - universal search aliases (`entity_alias`, language NULL, not a name row)
- *   that carry the old surname and not the new one are removed: they would
- *   keep finding this person under the coach's name.
+ * - What the coach's name left behind is judged by the COACH's name, never
+ *   by comparing the old and new names (rev-2026-12-04-03): the coach twin
+ *   is the other person mapped `coach:<n>` for one of this person's bare
+ *   api_football numbers. A `known_as`, or a universal search alias
+ *   (`entity_alias`, language NULL, not a name row), is cleared when it
+ *   holds a word of the coach's name (three letters or more, accents, case,
+ *   hyphens and apostrophes aside) that the new name does not hold. A person
+ *   with no coach twin keeps all of them.
  * - `--short` is added as a universal `abbreviation` alias, as the names job
  *   keeps the short form (D-213).
  * - every answered profile and name record but a `written` one is cleared
  *   (`person_bio_fetch`, `person_name_fetch`), so those jobs ask again by
  *   the person's ids: the `name_differs` they recorded was against the old
- *   name.
+ *   name. What was cleared is kept in the audit row.
  * - one `audit_log` row, `person.rename` (rule 10), with the previous and the
- *   new name, known_as and the aliases removed and added.
+ *   new name, known_as, the aliases removed and added, and the asks cleared.
  *
  * Language-specific aliases (the Persian name, a transliteration) are never
- * touched: whether one was made from the old name is a translator's judgement.
- * They are listed for review.
+ * touched: whether one was made from the coach's name is a translator's
+ * judgement. They are listed for review, those that equal or share a word
+ * with the coach's own name in that language marked first.
  *
- * `--from-provider` says the new name is the provider's own name for the
- * person's id (a transfer list, a profile): the names job may then still
- * replace a short form with the profile's full name (D-213's agreement
- * check). Without it the name is the administrator's, which no job overwrites.
+ * "From the provider" (`--from-provider`, or the file's fifth column `yes`)
+ * says the new name is the provider's own name for the person's id: the names
+ * job may then still replace a short form with the profile's full name
+ * (D-213's agreement check). Otherwise the name is the administrator's, which
+ * no job overwrites. In a file it is said line by line, never for the batch.
  *
  * What it will not do: touch a mapping, a merge, a line-up, or any other row
  * (rule 1: a name is never a key). A tombstone (a merged-away person) is
@@ -65,15 +69,15 @@ export const RENAME_OPTIONS = {
     'by',
     'dry-run',
   ],
-  'rename-persons': ['file', 'from-provider', 'reason', 'by', 'dry-run'],
+  'rename-persons': ['file', 'reason', 'by', 'dry-run'],
 };
 
 export const RENAME_USAGE = `  --rename-person --person <uuid> --name "<full name>" [--short "<short form>"]
                   [--expect-from "<name stored now>"] [--from-provider]
                   --reason "<why>" --by <admin> [--dry-run]
                   (the name only: no mapping, merge or line-up is touched; audited person.rename)
-  --rename-persons --file <csv of person_id,new_name[,short[,expect_from]], or -> [--from-provider]
-                  --reason "<why>" --by <admin> [--dry-run]
+  --rename-persons --file <csv of person_id,new_name[,short[,expect_from[,from_provider yes|no]]],
+                  or -> --reason "<why>" --by <admin> [--dry-run]
                   (all in one transaction: any refusal and nothing is written; the dry run
                   prints every old -> new line)`;
 
@@ -103,16 +107,16 @@ export function parseRenameArgs(verb, flags) {
     return typeof value === 'string' ? value.trim() : '';
   };
   const dryRun = flags.get('dry-run') === true;
-  const fromProvider = flags.get('from-provider') === true;
   const by = text('by');
   const reason = text('reason');
   if (by === '') return { error: '--by is required: the administrator who renames is audited.' };
   if (reason === '') return { error: '--reason is required: it is kept in the audit log.' };
   if (verb === 'rename-persons') {
     const file = text('file');
-    if (file === '')
+    if (file === '') {
       return { error: '--file is required: the reviewed CSV, or - for standard input.' };
-    return { command: verb, by, reason, dryRun, fromProvider, file, renames: null };
+    }
+    return { command: verb, by, reason, dryRun, file, renames: null };
   }
   const person = text('person').toLowerCase();
   if (person === '') return { error: '--person is required: the person to rename.' };
@@ -129,9 +133,17 @@ export function parseRenameArgs(verb, flags) {
     by,
     reason,
     dryRun,
-    fromProvider,
     file: null,
-    renames: [{ person, name, short, expectFrom, line: null }],
+    renames: [
+      {
+        person,
+        name,
+        short,
+        expectFrom,
+        fromProvider: flags.get('from-provider') === true,
+        line: null,
+      },
+    ],
   };
 }
 
@@ -166,10 +178,11 @@ export function csvCells(line) {
 }
 
 /**
- * A batch file: `person_id,new_name[,short[,expect_from]]` a line. A header
- * (starting `person_id`) and `#` comments are allowed; an empty short or
- * expect_from cell is none. Every error is said with its line number, and
- * all of them at once. Pure.
+ * A batch file: `person_id,new_name[,short[,expect_from[,from_provider]]]` a
+ * line, `from_provider` `yes` or `no` (empty is `no`). A header (starting
+ * `person_id`) and `#` comments are allowed; an empty short or expect_from
+ * cell is none. Every error is said with its line number, and all of them at
+ * once. Pure.
  */
 export function parseRenames(text) {
   const lines = text
@@ -187,8 +200,10 @@ export function parseRenames(text) {
       errors.push(`${row}: an unclosed quote`);
       continue;
     }
-    if (cells.length > 4) {
-      errors.push(`${row}: ${cells.length} cells; at most person_id,new_name,short,expect_from`);
+    if (cells.length > 5) {
+      errors.push(
+        `${row}: ${cells.length} cells; at most person_id,new_name,short,expect_from,from_provider`,
+      );
       continue;
     }
     const person = cells[0].trim().toLowerCase();
@@ -216,38 +231,52 @@ export function parseRenames(text) {
       errors.push(`${row}: the short form ${badName(short)}`);
       continue;
     }
-    renames.push({ person, name, short, expectFrom: tidyName(cells[3]), line: line.number });
+    const provider = (cells[4] ?? '').trim().toLowerCase();
+    if (!['', 'yes', 'no'].includes(provider)) {
+      errors.push(`${row}: from_provider is "${cells[4]}", not yes or no`);
+      continue;
+    }
+    renames.push({
+      person,
+      name,
+      short,
+      expectFrom: tidyName(cells[3]),
+      fromProvider: provider === 'yes',
+      line: line.number,
+    });
   }
   if (errors.length > 0) return { errors };
   if (renames.length === 0) return { errors: ['no person_id,new_name line in the file'] };
   return { renames };
 }
 
-/** The last word of a name, accent- and case-folded the way search folds it. Pure. */
-export function surnameKey(name) {
-  if (typeof name !== 'string') return null;
-  const words = name
+/**
+ * The words of a name, the one way both sides are read: accents and case
+ * folded, split on anything that is not a letter or a digit (spaces, dots,
+ * hyphens, apostrophes). Pure.
+ */
+export function nameWords(name) {
+  if (typeof name !== 'string') return [];
+  return name
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .split(/[\s.]+/)
+    .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w !== '');
-  return words.length === 0 ? null : words[words.length - 1];
 }
 
-/** True when `text` carries the old name's surname and not the new one's. Pure. */
-export function fromOldName(text, oldName, newName) {
-  const words = new Set(
-    String(text ?? '')
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .toLowerCase()
-      .split(/[\s.\-']+/)
-      .filter((w) => w !== ''),
+/**
+ * True when `text` holds a word of the coach's names (three letters or more:
+ * not an initial, not "de") that the new name does not hold
+ * (rev-2026-12-04-03). `coachNames` are the coach twin's full name and
+ * `known_as`; none means nothing came from a coach. Pure.
+ */
+export function fromCoachName(text, coachNames, newName) {
+  const kept = new Set(nameWords(newName));
+  const coach = new Set(
+    coachNames.flatMap((n) => nameWords(n)).filter((w) => w.length >= 3 && !kept.has(w)),
   );
-  const old = surnameKey(oldName);
-  const next = surnameKey(newName);
-  return old !== null && old !== next && words.has(old) && (next === null || !words.has(next));
+  return nameWords(text).some((w) => coach.has(w));
 }
 
 /** The administrator `--by` names: an active account holding the admin role. */
@@ -260,6 +289,36 @@ async function administrator(client, by) {
   );
   if (rows[0] === undefined || !rows[0].admin) return null;
   return rows[0].id;
+}
+
+/**
+ * The coach twins of a person: the other persons mapped `coach:<n>` for one
+ * of his bare api_football numbers, with their names and language names.
+ */
+async function coachTwins(client, personId) {
+  const { rows } = await client.query(
+    `SELECT cp.id, cp.full_name, cp.known_as,
+            coalesce(array_agg(ea.language || '|' || ea.alias) FILTER (WHERE ea.id IS NOT NULL), '{}') AS names
+       FROM provider_mapping pm
+       JOIN provider_mapping c ON c.provider = 'api_football' AND c.entity_type = 'person'
+                              AND c.external_id = 'coach:' || pm.external_id
+       JOIN person cp ON cp.id = c.internal_id AND cp.id <> pm.internal_id
+       LEFT JOIN entity_alias ea ON ea.entity_type = 'person' AND ea.entity_id = cp.id
+                                AND ea.kind = 'name' AND ea.language IS NOT NULL
+      WHERE pm.provider = 'api_football' AND pm.entity_type = 'person'
+        AND pm.internal_id = $1 AND pm.external_id NOT LIKE 'coach:%'
+      GROUP BY cp.id, cp.full_name, cp.known_as
+      ORDER BY cp.id`,
+    [personId],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    names: [row.full_name, row.known_as].filter((n) => n !== null),
+    localised: row.names.map((entry) => {
+      const at = entry.indexOf('|');
+      return { language: entry.slice(0, at), name: entry.slice(at + 1) };
+    }),
+  }));
 }
 
 /** Why this rename cannot go ahead against the stored row, or null. */
@@ -329,11 +388,15 @@ export async function renamePersons(client, options, readFile, say = console.log
       return 1;
     }
 
-    const review = [];
+    const coachMade = [];
+    const otherLanguage = [];
     for (const [index, rename] of renames.entries()) {
       const row = byId.get(rename.person);
       const oldName = row.full_name;
-      const knownAsWrong = row.known_as !== null && fromOldName(row.known_as, oldName, rename.name);
+      const twins = await coachTwins(client, rename.person);
+      const coachNames = twins.flatMap((t) => t.names);
+      const knownAsWrong =
+        row.known_as !== null && fromCoachName(row.known_as, coachNames, rename.name);
       const knownAs = knownAsWrong ? null : row.known_as;
       const changed = await client.query(
         `UPDATE person SET full_name = $2, known_as = $3, updated_at = now()
@@ -351,7 +414,9 @@ export async function renamePersons(client, options, readFile, say = console.log
       );
       const removed = aliases.filter(
         (a) =>
-          a.language === null && a.kind !== 'name' && fromOldName(a.alias, oldName, rename.name),
+          a.language === null &&
+          a.kind !== 'name' &&
+          fromCoachName(a.alias, coachNames, rename.name),
       );
       if (removed.length > 0) {
         await client.query(`DELETE FROM entity_alias WHERE id = ANY($1::uuid[])`, [
@@ -370,15 +435,20 @@ export async function renamePersons(client, options, readFile, say = console.log
       }
       const bios = await client.query(
         `DELETE FROM person_bio_fetch
-          WHERE person_id = $1 AND answered_at IS NOT NULL AND outcome <> 'written'`,
+          WHERE person_id = $1 AND answered_at IS NOT NULL AND outcome <> 'written'
+          RETURNING provider, outcome, detail, answered_at`,
         [rename.person],
       );
       const names = await client.query(
         `DELETE FROM person_name_fetch
-          WHERE person_id = $1 AND answered_at IS NOT NULL AND outcome <> 'written'`,
+          WHERE person_id = $1 AND answered_at IS NOT NULL AND outcome <> 'written'
+          RETURNING provider, outcome, detail, profile_name, answered_at`,
         [rename.person],
       );
-      const asked = (bios.rowCount ?? 0) + (names.rowCount ?? 0);
+      const cleared = [
+        ...bios.rows.map((r) => ({ table: 'person_bio_fetch', ...r })),
+        ...names.rows.map((r) => ({ table: 'person_name_fetch', ...r })),
+      ];
 
       await client.query(
         `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
@@ -395,38 +465,60 @@ export async function renamePersons(client, options, readFile, say = console.log
               kind: a.kind,
               source: a.source,
             })),
+            coach_twins: twins.map((t) => ({ id: t.id, names: t.names })),
+            answers_cleared: { count: cleared.length, rows: cleared },
           }),
           JSON.stringify({
             name: rename.name,
             known_as: knownAs,
             alias_added: added,
-            from_provider: options.fromProvider,
+            from_provider: rename.fromProvider,
           }),
         ],
       );
 
       say(
         `${index + 1}/${renames.length} ${verb} ${rename.person} ${JSON.stringify(oldName)} -> ` +
-          `${JSON.stringify(rename.name)} (${row.lineups} line-ups)`,
+          `${JSON.stringify(rename.name)} (${row.lineups} line-ups` +
+          `${rename.fromProvider ? ', the provider’s name' : ', the administrator’s name'}` +
+          `${twins.length === 0 ? ', no coach twin' : ''})`,
       );
       if (knownAsWrong) say(`      known_as ${JSON.stringify(row.known_as)} cleared`);
       else if (row.known_as !== null) say(`      known_as ${JSON.stringify(row.known_as)} kept`);
-      for (const a of removed)
+      for (const a of removed) {
         say(`      search alias removed: ${JSON.stringify(a.alias)} (${a.kind})`);
+      }
       if (added !== null) say(`      search alias added: ${JSON.stringify(added)} (abbreviation)`);
-      if (asked > 0) say(`      profile answers asked again: ${asked}`);
+      if (cleared.length > 0) say(`      profile answers asked again: ${cleared.length}`);
+
       for (const a of aliases.filter((x) => x.language !== null)) {
-        review.push(
+        const coachLocal = twins
+          .flatMap((t) => t.localised)
+          .filter((l) => l.language === a.language)
+          .map((l) => l.name);
+        const made =
+          coachLocal.length > 0 &&
+          (coachLocal.some((n) => nameWords(n).join(' ') === nameWords(a.alias).join(' ')) ||
+            fromCoachName(a.alias, coachLocal, ''));
+        const line =
           `  ${rename.person} ${JSON.stringify(rename.name)}: ${a.language} ${a.kind} ` +
-            `«${a.alias}» (source ${a.source}; was "${oldName}")`,
-        );
+          `«${a.alias}» (source ${a.source}; was "${oldName}"` +
+          `${made ? `; the coach's ${a.language} name is «${coachLocal.join('», «')}»` : ''})`;
+        (made ? coachMade : otherLanguage).push(line);
       }
     }
 
-    if (review.length > 0) {
+    if (coachMade.length > 0) {
       say(
-        `\nLanguage names and aliases left as they are -- check whether any was made from the ` +
-          `old name (a translator's call):\n${review.join('\n')}`,
+        `\nLanguage names MADE FROM THE COACH'S NAME (they equal or share a word with the ` +
+          `coach's own name in that language) -- left as they are, for the translators to ` +
+          `replace:\n${coachMade.join('\n')}`,
+      );
+    }
+    if (otherLanguage.length > 0) {
+      say(
+        `\nOther language names and aliases, left as they are -- check whether any was made ` +
+          `from the old name (a translator's call):\n${otherLanguage.join('\n')}`,
       );
     }
     if (options.dryRun) {

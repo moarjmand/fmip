@@ -349,6 +349,31 @@ SELECT 'N3 person_named_as_coach',
        count(*), (SELECT string_agg(pname, '; ') FROM (SELECT pname FROM tw ORDER BY lu DESC LIMIT 3) s)
   FROM tw;
 
+-- N3b person_fa_named_as_coach (T-2020, D-487; review of #1025): a person with a bare
+-- api_football player number whose Persian name is his coach twin's Persian name ("coach:<same
+-- number>", another person), or shares its last word: a translation made from the coach's name
+-- the player once carried. Persian pages show it first (`localised_name`), so it stays wrong after
+-- `catalog --rename-persons` puts the English name right, and N3 no longer sees it. The fix is
+-- the translators' (a new Persian name). The sample is `person-uuid «name»`.
+WITH x AS (
+  SELECT pm.internal_id AS pid, pa.alias
+    FROM provider_mapping pm
+    JOIN provider_mapping c ON c.entity_type = 'person' AND c.provider = 'api_football'
+                           AND c.external_id = 'coach:' || pm.external_id
+                           AND c.internal_id <> pm.internal_id
+    JOIN entity_alias pa ON pa.entity_type = 'person' AND pa.entity_id = pm.internal_id
+                        AND pa.kind = 'name' AND pa.language = 'fa'
+    JOIN entity_alias ca ON ca.entity_type = 'person' AND ca.entity_id = c.internal_id
+                        AND ca.kind = 'name' AND ca.language = 'fa'
+   WHERE pm.entity_type = 'person' AND pm.provider = 'api_football'
+     AND pm.external_id NOT LIKE 'coach:%'
+     AND (search_key(pa.alias) = search_key(ca.alias)
+          OR split_part(reverse(search_key(pa.alias)), ' ', 1)
+             = split_part(reverse(search_key(ca.alias)), ' ', 1)))
+SELECT 'N3b person_fa_named_as_coach', 'major', count(*),
+       string_agg(pid || ' «' || alias || '»', '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
 -- I1 (rule 1): two club entities with one name that both played in one competition: a likely
 -- duplicate. (Clubs carry no country yet, I4, so a name shared across leagues -- Valencia of Spain
 -- and of the AFC Champions League Two -- is not a finding.)
