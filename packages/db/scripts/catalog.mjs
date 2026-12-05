@@ -38,7 +38,8 @@
  * `--by` is required and must name an active administrator, since a merge is
  * a judgement somebody owns. So do the club verbs (T-2013, D-483), in
  * `team-merge.mjs`: two ids of one club merged into one, the loser's page
- * redirected.
+ * redirected. And the rename verbs (T-2020, D-487), in `person-rename.mjs`:
+ * a person's name put right, alone or from a reviewed list, audited.
  */
 
 import { readFileSync } from 'node:fs';
@@ -54,6 +55,13 @@ import {
   personCandidates,
   unmerge,
 } from './person-merge.mjs';
+import {
+  RENAME_OPTIONS,
+  RENAME_USAGE,
+  RENAME_VERBS,
+  parseRenameArgs,
+  renamePersons,
+} from './person-rename.mjs';
 import { TEAM_USAGE, TEAM_VERBS, mergeTeams, parseTeamArgs, unmergeTeam } from './team-merge.mjs';
 
 /** Mirrors `unresolved_entity_provider_check`. */
@@ -104,6 +112,8 @@ const VERBS = [
   ...PERSON_VERBS,
   // T-2013 (D-483): one club under two ids, in `team-merge.mjs`.
   ...TEAM_VERBS,
+  // T-2020 (D-487): a person's name put right, in `person-rename.mjs`.
+  ...RENAME_VERBS,
 ];
 const SWITCHES = [
   ...VERBS,
@@ -115,6 +125,8 @@ const SWITCHES = [
   'allow-covered',
   'neutral',
   'not-neutral',
+  // T-2020: the new name is the provider's own for the id (D-487).
+  'from-provider',
 ];
 /** The queued kinds an operator may set aside as not ours to model (T-1338). */
 export const IGNORABLE = ['team', 'person', 'venue'];
@@ -155,6 +167,10 @@ const VALUED = [
   'a',
   'b',
   'stage',
+  // T-2020 (D-487): --rename-person.
+  'person',
+  'short',
+  'expect-from',
 ];
 
 /**
@@ -204,6 +220,7 @@ export const VERB_OPTIONS = {
   'not-duplicate': ['a', 'b', 'reason', ...WRITE],
   'merge-teams': ['from', 'into', 'reason', ...WRITE],
   'unmerge-team': ['merge', 'reason', ...WRITE],
+  ...RENAME_OPTIONS,
 };
 
 /**
@@ -220,6 +237,7 @@ export const OWN_DRY_RUN = [
   'unignore',
   ...PERSON_VERBS,
   ...TEAM_VERBS,
+  ...RENAME_VERBS,
 ];
 
 const USAGE = `Usage (one verb per call):
@@ -283,6 +301,7 @@ const USAGE = `Usage (one verb per call):
              [--dry-run]
 
 ${PERSON_USAGE}
+${RENAME_USAGE}
 ${TEAM_USAGE}
 
   --provider defaults to api_football. Every write takes --dry-run: it prints what it
@@ -346,6 +365,7 @@ function parseVerb(verb, flags) {
 
   if (PERSON_VERBS.includes(verb)) return parsePersonArgs(verb, flags);
   if (TEAM_VERBS.includes(verb)) return parseTeamArgs(verb, flags);
+  if (RENAME_VERBS.includes(verb)) return parseRenameArgs(verb, flags);
 
   if (verb === 'list') {
     const limit = Number(flags.get('limit') ?? '50');
@@ -918,7 +938,7 @@ export const ADOPTIONS = {
 async function waiting(client, provider, entityType) {
   const { rows } = await client.query(
     `SELECT u.id, u.external_id, u.payload->>'name' AS name, u.payload->>'city' AS city,
-            c.scope AS seen_scope
+            c.scope AS seen_scope, u.last_seen_at
        FROM unresolved_entity u
        LEFT JOIN competition c ON c.id::text = u.payload->>'seenIn'
       WHERE u.provider = $1 AND u.status = 'pending' AND u.entity_type = $2
@@ -939,9 +959,53 @@ async function waiting(client, provider, entityType) {
     .filter((row) => row.name !== null);
 }
 
+/**
+ * When D-230's coach id space reached this database (T-2020, D-487): the run
+ * of migration `1765882000000_coaches`, or null where it has not run.
+ */
+async function coachSplitAt(client) {
+  const { rows } = await client.query(
+    `SELECT run_on FROM schema_migration WHERE name = '1765882000000_coaches'`,
+  );
+  return rows[0]?.run_on ?? null;
+}
+
+/**
+ * The api_football person rows that may name a coach under a player's number
+ * (T-2020, D-487, aud-2026-12-04-01): before D-230 a line-up's coach block was
+ * queued under his bare number, the key a player of that number has, so a
+ * bare-number row last written before the split may carry a coach's name.
+ * Adopting it named 268 players after coaches ("Chris Wilder" for Leonardo
+ * Balerdi). A row seen since is the adapter's player block (the queue's
+ * payload is rewritten on every sighting) and is adopted as before. Pure.
+ */
+export function heldAsCoachNamed(rows, provider, splitAt) {
+  if (provider !== 'api_football') return [];
+  return rows.filter(
+    (row) =>
+      !String(row.external_id).startsWith('coach:') &&
+      (splitAt === null || new Date(row.last_seen_at) < new Date(splitAt)),
+  );
+}
+
 async function adopt(client, options, entityType) {
   const kind = ADOPTIONS[entityType];
-  const queued = await waiting(client, options.provider, entityType);
+  let queued = await waiting(client, options.provider, entityType);
+  let coachNamed = 0;
+  if (entityType === 'person') {
+    const held = heldAsCoachNamed(queued, options.provider, await coachSplitAt(client));
+    coachNamed = held.length;
+    if (held.length > 0) {
+      const ids = new Set(held.map((row) => row.id));
+      queued = queued.filter((row) => !ids.has(row.id));
+      console.log(
+        `${held.length} person(s) queued under a bare number before coaches had their own ids ` +
+          '(D-230) are held back: the name may be a coach’s (T-2020). Each is adopted once the ' +
+          'feed names it again as a player, or placed by hand with --map:',
+      );
+      for (const row of held) console.log(`  ${String(row.external_id).padStart(7)}  ${row.name}`);
+    }
+  }
   // National teams wait for --adopt-national: a national team needs its
   // country, which the queue does not know (`team_national_has_country`).
   let rows =
@@ -975,7 +1039,7 @@ async function adopt(client, options, entityType) {
   }
   if (rows.length === 0) {
     console.log(
-      heldBack > 0
+      heldBack > 0 || coachNamed > 0
         ? `No other ${entityType} is waiting to be adopted.`
         : `No ${entityType} is waiting to be adopted.`,
     );
@@ -2623,6 +2687,11 @@ async function dispatch(client, parsed) {
       return await mergeTeams(client, parsed);
     case 'unmerge-team':
       return await unmergeTeam(client, parsed);
+    case 'rename-person':
+    case 'rename-persons':
+      return await renamePersons(client, parsed, (file) =>
+        readFileSync(file === '-' ? 0 : file, 'utf8'),
+      );
     default:
       return await map(client, parsed);
   }
