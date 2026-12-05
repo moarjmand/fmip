@@ -1236,6 +1236,36 @@ describe('the provider writes 0 for an id it does not know (T-1600)', () => {
     expect(starters.map((p) => p.externalId)).not.toContain('0');
   });
 
+  it('never names a player after the coach who shares his number (T-2020, D-230)', () => {
+    // aud-2026-12-04-01: player 6 (L. Balerdi) was once adopted under coach 6's name.
+    const item = recorded() as unknown as {
+      lineups: {
+        coach: { id: number; name: string };
+        startXI: { player: { id: number; name: string } }[];
+      }[];
+      players: unknown;
+      teams: { home: { id: number }; away: { id: number } };
+    };
+    item.lineups[0]!.coach.id = 6;
+    item.lineups[0]!.coach.name = 'Chris Wilder';
+    item.lineups[0]!.startXI[0]!.player.id = 6;
+    item.lineups[0]!.startXI[0]!.player.name = 'L. Balerdi';
+    const lineup = mapLineup(
+      item.lineups,
+      item.players,
+      '1035037',
+      String(item.teams.home.id),
+      String(item.teams.away.id),
+    );
+    expect(lineup?.home.coach).toMatchObject({ externalId: 'coach:6', name: 'Chris Wilder' });
+    const player = lineup?.home.players.find((p) => p.externalId === '6');
+    expect(player?.name).toBe('L. Balerdi');
+    const everyRef = [...(lineup?.home.players ?? []), ...(lineup?.away.players ?? [])].filter(
+      (p) => p.name === 'Chris Wilder',
+    );
+    expect(everyRef).toEqual([]);
+  });
+
   it('keeps a venue with id 0 as a name without an id', () => {
     const fixture = mapFixture(
       {

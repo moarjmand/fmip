@@ -118,6 +118,8 @@ const WRITES: Record<string, string[]> = {
   'not-duplicate': ['--not-duplicate', '--a', A, '--b', B, ...by, ...why],
   'merge-teams': ['--merge-teams', '--from', A, '--into', B, ...by, ...why],
   'unmerge-team': ['--unmerge-team', '--merge', A, ...by, ...why],
+  'rename-person': ['--rename-person', '--person', A, '--name', 'L. Balerdi', ...by, ...why],
+  'rename-persons': ['--rename-persons', '--file', 'renames.csv', ...by, ...why],
 };
 
 describe('every write takes --dry-run, and nothing else it does not read', () => {

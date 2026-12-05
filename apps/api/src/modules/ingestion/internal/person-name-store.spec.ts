@@ -28,6 +28,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the people n
     adopted: randomUUID(),
     changing: randomUUID(),
     coach: randomUUID(),
+    // T-2020 (D-487): renamed by an administrator back to the provider's short form.
+    providerRename: randomUUID(),
+    handRename: randomUUID(),
+    staleRename: randomUUID(),
   };
   const ext = (n: string) => `t1398-${RUN}-${n}`;
   const ids: string[] = Object.values(p);
@@ -64,6 +68,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the people n
         p.changing,
       ],
     );
+    await pool.query(
+      `INSERT INTO person (id, full_name) VALUES
+         ($1, 'L. Balerdi'), ($2, 'H. Andmade'), ($3, 'S. Ince')`,
+      [p.providerRename, p.handRename, p.staleRename],
+    );
     const mapped = [
       p.short,
       p.shortFailed,
@@ -73,6 +82,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the people n
       p.edited,
       p.adopted,
       p.changing,
+      p.providerRename,
+      p.handRename,
+      p.staleRename,
     ];
     for (const [i, id] of mapped.entries()) {
       await pool.query(
@@ -98,6 +110,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the people n
          ($1, 'catalog.person_renamed', 'person', $4, 'by hand', '{"name": "E. Dited"}')`,
       [admin, p.adopted, p.renamed, p.edited],
     );
+    // Adopted under a coach's name (before D-230), then renamed: the provider's own
+    // short form may still become the full name; an administrator's own may not; nor
+    // one changed again since the rename.
+    await pool.query(
+      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, next, created_at) VALUES
+         ($1, 'catalog.person_added', 'person', $2, 'adopted', '{"name": "Chris Wilder"}', now() - interval '1 day'),
+         ($1, 'person.rename', 'person', $2, 'T-2020', '{"name": "L. Balerdi", "from_provider": true}', now()),
+         ($1, 'catalog.person_added', 'person', $3, 'adopted', '{"name": "X. Coach"}', now() - interval '1 day'),
+         ($1, 'person.rename', 'person', $3, 'T-2020', '{"name": "H. Andmade", "from_provider": false}', now()),
+         ($1, 'catalog.person_added', 'person', $4, 'adopted', '{"name": "Y. Coach"}', now() - interval '1 day'),
+         ($1, 'person.rename', 'person', $4, 'T-2020', '{"name": "S. Before", "from_provider": true}', now())`,
+      [admin, p.providerRename, p.handRename, p.staleRename],
+    );
   });
 
   afterAll(async () => {
@@ -120,9 +145,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the people n
 
   it('is owed: mapped, a short form, no known_as, and no sign a person chose the name', async () => {
     const owed = (await due()).map((x) => x.personId).sort();
-    expect(owed).toEqual([p.short, p.shortFailed, p.adopted, p.changing].sort());
+    expect(owed).toEqual([p.short, p.shortFailed, p.adopted, p.changing, p.providerRename].sort());
     const salah = (await due()).find((x) => x.personId === p.short);
     expect(salah).toMatchObject({ storedName: 'M. Salah', externalId: ext('0') });
+  });
+
+  it('owes a rename to the provider’s own short form, never an administrator’s own (T-2020)', async () => {
+    const owed = (await due()).map((x) => x.personId);
+    expect(owed).toContain(p.providerRename);
+    expect(owed).not.toContain(p.handRename);
+    expect(owed).not.toContain(p.staleRename);
   });
 
   it('never owes a coach a player profile, known by his id alone (T-1473)', async () => {
