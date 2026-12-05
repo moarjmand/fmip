@@ -19,6 +19,8 @@ interface SavedRow {
   dropped_at: Date | null;
   /** Whether the saved report's source is shown to this reader (D-178). */
   visible: boolean;
+  /** Whether an administrator hid the story (T-2016, D-488). */
+  hidden: boolean;
 }
 
 /**
@@ -27,8 +29,14 @@ interface SavedRow {
  * named with no link to them (D-061), never a dead link and never a copy.
  */
 export function savedArticleOf(row: SavedRow): SavedArticle {
-  const held: SavedArticleState =
-    row.article_id !== null && row.headline !== null && row.url !== null && row.dropped_at === null
+  // A hidden story (T-2016, D-488) stays on the member's list, with nothing
+  // of it shown: `unavailable`, as a report no longer held.
+  const held: SavedArticleState = row.hidden
+    ? 'unavailable'
+    : row.article_id !== null &&
+        row.headline !== null &&
+        row.url !== null &&
+        row.dropped_at === null
       ? 'available'
       : row.dropped_at !== null
         ? 'source_dropped'
@@ -69,7 +77,8 @@ export class PostgresSavedArticlesStore {
       `SELECT sa.story_id, sa.saved_at, a.id AS article_id, v.headline, a.url, v.language,
               v.published_at, src.id AS source_id, src.name AS source_name, src.homepage_url,
               src.dropped_at,
-              news_visible_to(src.same_language_only, src.language, $3::text) AS visible
+              news_visible_to(src.same_language_only, src.language, $3::text) AS visible,
+              EXISTS (SELECT 1 FROM story_hidden h WHERE h.story_id = sa.story_id) AS hidden
          FROM saved_article sa
          JOIN news_source src ON src.id = sa.source_id
          LEFT JOIN article a ON a.id = sa.article_id

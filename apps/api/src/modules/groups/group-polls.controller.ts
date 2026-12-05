@@ -26,6 +26,7 @@ import type {
 } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
+import { IncidentSwitchesService } from '../incident/incident.service';
 import { GroupPollsService, type PollOutcome } from './group-polls.service';
 
 const UNAUTHENTICATED: ApiError = { error: 'unauthenticated', message: 'Sign in to continue.' };
@@ -40,6 +41,7 @@ export class GroupPollsController {
   constructor(
     private readonly polls: GroupPollsService,
     private readonly identity: IdentityService,
+    private readonly incident: IncidentSwitchesService,
   ) {}
 
   @Get()
@@ -58,6 +60,8 @@ export class GroupPollsController {
     @Req() request: FastifyRequest,
   ): Promise<GroupPollResponse> {
     const viewer = await this.viewer(request);
+    // A poll is words written to the group: chat, for the pause (T-2016, D-488).
+    await this.incident.assertOpen('chat');
     return { poll: this.unwrap(await this.polls.create(viewer.id, slug, body ?? null)) };
   }
 

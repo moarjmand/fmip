@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type {
@@ -15,7 +16,13 @@ import { MODEL_CLIENT, ModelClient } from '../forecast/forecast.service';
 import { IdentityModule } from '../identity/identity.module';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
+import { PostgresFollowingFeedStore } from '../following-feed/internal/following-feed-store';
+import { GroupsModule } from '../groups/groups.module';
+import { PostgresNewsImageStore } from '../news/internal/news-image-store';
 import { NO_FILTERS, PostgresNewsReadStore } from '../news/internal/news-read-store';
+import { PostgresSavedArticlesStore } from '../news/internal/saved-articles-store';
+import { PostgresNotificationsStore } from '../notifications/internal/notifications-store';
+import { PostgresCommunitySearchStore } from '../search/internal/community-search-store';
 import { PanelModule } from '../panel/panel.module';
 import { SocialModule } from '../social/social.module';
 import { IncidentModule } from './incident.module';
@@ -41,6 +48,8 @@ const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
 const SCHEMA = `t2016_${RUN}`;
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
 const NOWHERE = '00000000-0000-4000-8000-0000000fffff';
+const TEAM = randomUUID();
+const IMAGE = `news/${randomUUID()}.jpg`;
 
 function cookieValue(setCookie: string | string[] | undefined): string {
   const header = Array.isArray(setCookie) ? setCookie[0] : setCookie;
@@ -167,6 +176,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('incident swi
         IdentityModule,
         ConversationsModule,
         SocialModule,
+        GroupsModule,
         PanelModule,
         IncidentModule,
       ],
@@ -202,8 +212,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('incident swi
     room = opened.json<{ id: string }>().id;
 
     const src = await pool.query<{ id: string }>(
-      `INSERT INTO news_source (name, homepage_url, feed_url, kind, rights, language)
-       VALUES ($1, 'https://incident.test', $2, 'rss', 'summary', 'en') RETURNING id`,
+      `INSERT INTO news_source (name, homepage_url, feed_url, kind, rights, language,
+                               image_licence, image_licence_url, image_credit, image_hosts)
+       VALUES ($1, 'https://incident.test', $2, 'rss', 'summary', 'en',
+               'cc-by-4.0', 'https://creativecommons.org/licenses/by/4.0/',
+               'A photographer', ARRAY['incident.test']) RETURNING id`,
       [`Incident ${RUN}`, `https://incident.test/${RUN}.xml`],
     );
     source = src.rows[0]!.id;
@@ -225,15 +238,41 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('incident swi
       story,
       article.rows[0]!.id,
     ]);
+    // Filed to a team of this suite's own (the Following feed), with a stored
+    // photo (written as the image job would, past its write trigger).
+    await pool.query(
+      `INSERT INTO team (id, country_id, name, kind, gender) VALUES ($1, $2, $3, 'club', 'men')`,
+      [TEAM, ENGLAND, `Incidentford ${RUN}`],
+    );
+    await pool.query(
+      `INSERT INTO article_entity (article_id, entity_type, entity_id) VALUES ($1, 'team', $2)`,
+      [article.rows[0]!.id, TEAM],
+    );
+    await withTriggersOff(pool, async (client) => {
+      await client.query(
+        `INSERT INTO article_image (article_id, source_url, state, reason, file_key, content_type,
+                                    byte_size, credit, licence, licence_url)
+         VALUES ($1, 'https://incident.test/p.jpg', 'stored', 'test', $2, 'image/jpeg', 10,
+                 'A photographer', 'cc-by-4.0', 'https://creativecommons.org/licenses/by/4.0/')`,
+        [article.rows[0]!.id, IMAGE],
+      );
+    });
   }, 60_000);
 
   afterAll(async () => {
     const everyone = [...ids.values()];
+    if (story === '') {
+      await app.close();
+      return;
+    }
     await pool.query(`DELETE FROM story_hidden WHERE story_id = $1`, [story]);
+    await pool.query(`DELETE FROM saved_article WHERE user_id = ANY($1::uuid[])`, [everyone]);
+    await pool.query(`DELETE FROM notification WHERE user_id = ANY($1::uuid[])`, [everyone]);
     await pool.query(`UPDATE story SET promoted_article_id = NULL WHERE id = $1`, [story]);
     await pool.query(`DELETE FROM article WHERE source_id = $1`, [source]);
     await pool.query(`DELETE FROM story WHERE id = $1`, [story]);
     await pool.query(`DELETE FROM news_source WHERE id = $1`, [source]);
+    await pool.query(`DELETE FROM team WHERE id = $1`, [TEAM]);
     await withTriggersOff(pool, async (client) => {
       await client.query(`DELETE FROM message WHERE author_id = ANY($1::uuid[])`, [everyone]);
       await client.query(`DELETE FROM rate_window WHERE user_id = ANY($1::uuid[])`, [everyone]);
@@ -274,9 +313,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('incident swi
       error: 'posting_paused',
       message: 'Posting is paused for now. Everything already written can still be read.',
     });
-    // A new group thread is chat too.
+    // A new group thread is chat too, and so is a group poll.
     expect(
       (await post(`/groups/no-such-${RUN}/threads`, { fixture_id: NOWHERE }, ada)).statusCode,
+    ).toBe(503);
+    expect(
+      (
+        await post(
+          `/groups/no-such-${RUN}/polls`,
+          { question: 'Who wins?', options: ['Home', 'Away'] },
+          ada,
+        )
+      ).statusCode,
     ).toBe(503);
 
     const read = await get(`/me/conversations/${room}`, bo);
@@ -351,6 +399,54 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('incident swi
 
   it('hides a story from the lists and its page, and shows it again', async () => {
     const news = new PostgresNewsReadStore(pool);
+    const reader = ids.get(ada)!;
+    const saved = new PostgresSavedArticlesStore(pool);
+    const notifications = new PostgresNotificationsStore(pool);
+    expect(await saved.save(reader, story, 100, 'en')).toBe('saved');
+    await notifications.write({
+      userId: reader,
+      kind: 'transfer_news',
+      subjectType: 'story',
+      subjectId: story,
+      dedupeKey: `transfer_news:${story}`,
+    });
+    // Every other reader's way to the story (sec-2026-12-05-01, -02).
+    const elsewhere = async () => {
+      const mine = (await saved.list(reader, 100, 'en')).find((r) => r.story_id === story);
+      const found = await new PostgresCommunitySearchStore(pool).stories(
+        `story to hide ${RUN}`,
+        10,
+        'en',
+      );
+      const fed = await new PostgresFollowingFeedStore(pool).stories(
+        [TEAM],
+        [],
+        {
+          since: new Date(Date.now() - 3_600_000).toISOString(),
+          until: new Date(Date.now() + 60_000).toISOString(),
+        },
+        reader,
+        'en',
+      );
+      const alert = (await notifications.inbox(reader, 50)).find((n) => n.subject_id === story);
+      return {
+        saved: mine?.state,
+        savedHeadline: mine?.headline ?? null,
+        searched: found.some((r) => r.story_id === story),
+        fed: fed.some((r) => r.story_id === story),
+        alerted: alert?.headline ?? null,
+        image: (await new PostgresNewsImageStore(pool).servable(IMAGE)) !== null,
+      };
+    };
+    const shown = {
+      saved: 'available',
+      savedHeadline: `A story to hide ${RUN}`,
+      searched: true,
+      fed: true,
+      alerted: `Transfer: A story to hide ${RUN}`,
+      image: true,
+    };
+    expect(await elsewhere()).toEqual(shown);
     const listed = async (locale: string | null) =>
       (await news.latest({ ...NO_FILTERS }, locale, null, 40)).cards.map((c) => c.story_id);
     for (const locale of ['en', null]) {
@@ -376,6 +472,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('incident swi
     expect(admin_.hidden_stories).toContainEqual(
       expect.objectContaining({ story_id: story, reason: 'legal complaint', hidden_by: admin }),
     );
+    // The member keeps the row, with nothing of the story on it.
+    expect(await elsewhere()).toEqual({
+      saved: 'unavailable',
+      savedHeadline: null,
+      searched: false,
+      fed: false,
+      alerted: null,
+      image: false,
+    });
     // Nothing of the story is gone.
     expect((await pool.query(`SELECT 1 FROM article WHERE story_id = $1`, [story])).rowCount).toBe(
       1,
@@ -390,6 +495,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('incident swi
     ).toBe(404);
     expect(await listed('en')).toContain(story);
     expect(await news.story(story, 'en', null)).not.toBeNull();
+    expect(await elsewhere()).toEqual(shown);
 
     expect(await audits(story)).toEqual([
       expect.objectContaining({ action: 'story.hide', previous: { hidden: false } }),

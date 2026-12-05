@@ -898,8 +898,8 @@ docker compose exec -T api node dist/cli/agents-console.js disable-user --name <
 
 When the incident is in what members write (a spam or abuse wave) or in one news story (a legal
 complaint, a harmful report). Database switches (T-2016, D-488): no `.env` edit, no rollout, no
-restart, so the evidence of step 3 is untouched. `--by` is an active administrator's username,
-the audit row's actor; the reason is recorded with the previous value (rule 10).
+restart, so the evidence of step 3 is untouched. `--by` is **your own** username (an active
+administrator's), the audit row's actor; the reason is recorded with the previous value (rule 10).
 
 ```bash
 docker compose exec -T api node dist/cli/incident.js status
@@ -914,10 +914,20 @@ The story id is the last part of its address (`/en/news/story/<id>`). The same s
 - **What they do:** `chat`: sending a message and opening a group thread answer 503
   `posting_paused`, and the conversation page says "Posting is paused for now. Everything already
   written can still be read." («ارسال مطلب فعلاً متوقف است. ...») in place of the composer.
-  `panel`: posts on the public match panels answer the same. Reading, reactions, removals and
-  reports keep working; nothing written is changed. A hidden story leaves every list, search, the
-  Following feed, saved articles, alerts and the sitemap, and its page is a 404; nothing of it is
-  deleted. A guest's page cached at the edge may show it for up to 30 seconds.
+  Opening a group thread and creating a group poll are chat too. `panel`: posts on the public
+  match panels answer the same. Reading, reactions, removals and reports keep working; nothing
+  written is changed. A hidden story leaves every list, search, the Following feed and alerts and
+  the sitemap, its page is a 404, a member who saved it sees the row as unavailable, and its photo
+  (`/media/news/...`) answers 404; nothing of it is deleted. A guest's page cached at the edge may
+  show it for up to 30 seconds.
+- **If the photo is the problem** (an image complaint): the photo's address is cached at
+  Cloudflare for a year, so hiding the story stops new fetches from the server but not the copy at
+  the edge. The person who holds the Cloudflare account purges that one address: dashboard →
+  Caching → Configuration → **Purge Cache** → Custom purge → the photo's full URL
+  (`https://<site>/media/news/<file>`, from the story page's image before hiding). Nothing is
+  changed on the server for this.
+- **A syndicated copy is a separate story.** The same report carried by another publisher, filed
+  as another story, is not hidden with this one: search for the headline and hide each id.
 - **Good result:** `chat: PAUSED; audited; every API process reads it within 5 s.` (or `story
   <id>: HIDDEN ...`), and `status` then prints `chat: PAUSED since <time> by <you>: <reason>`. The
   `incident.pause` / `story.hide` row is on the audit list of `/en/admin`.

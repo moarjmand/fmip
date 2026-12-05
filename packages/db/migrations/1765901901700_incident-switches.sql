@@ -13,9 +13,10 @@
 -- `story_hidden`: a news story taken out of every reader's view. Hiding is a
 -- row; showing it again deletes the row. `story_shown_article()`, which every
 -- reader-facing story read already joins (lists, the story page, search, the
--- Following feed, saved articles, alerts), answers NULL for a hidden story,
--- so it is gone from all of them -- and from the sitemap, which is built
--- from the lists -- and its page is a 404. Nothing of the story is deleted.
+-- Following feed, alerts), answers NULL for a hidden story, so it is gone
+-- from all of them -- and from the sitemap, which is built from the lists --
+-- and its page is a 404. The saved list and the photo route check the table
+-- themselves (incident-store's callers in news). Nothing is deleted.
 --
 -- Every change writes an `audit_log` row (actor, time, reason, previous
 -- value; rule 10) in the writer's transaction (`incident-store.ts`). New
