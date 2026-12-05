@@ -79,6 +79,7 @@ import { sweepTransfers, transfersBatch } from './internal/transfers';
 import { squadsPerDay, sweepSquads } from './internal/squad-sweep';
 import { clubFactsBatch, sweepClubFacts } from './internal/club-facts';
 import { ClubFactsStore } from './internal/club-facts-store';
+import { backlogLimit, matchOn } from './internal/match-window';
 
 /** How far back and forward the fixtures job looks, in days. */
 export const FIXTURE_WINDOW_BACK_DAYS = 2;
@@ -1251,8 +1252,19 @@ export class IngestionJobsService {
     return this.track('post_match', async (source, targets) => {
       // A match in play is the live job's to ask while it asks for details
       // (T-1782); the recent asks here then go to the matches just finished.
-      const recent = await this.detailCandidates(source.provider, targets, now);
-      const backlog = await this.detailBacklog(source, targets, now, recent);
+      const { recent, on } = await this.detailCandidates(source.provider, targets, now);
+      // While a covered match is in play or kicks off within 30 minutes, the
+      // backlog is held to `LIVE_BACKLOG_CAP` (T-2018, D-486): old matches
+      // wait for a quiet hour rather than crowd the live tick.
+      const limit = backlogLimit(this.backlogBatch, on);
+      if (limit < this.backlogBatch) {
+        this.log.log('post-match backlog capped while a match is on', {
+          event: 'ingest.backlog_capped',
+          batch: this.backlogBatch,
+          limit,
+        });
+      }
+      const backlog = await this.detailBacklog(source, targets, now, recent, limit);
       // A finished match still missing a line-up is asked again (T-1823),
       // right after the recent asks and before the backlog, within
       // `LINEUP_REASK_DEADLINE_MS` of the run's start.
@@ -1275,7 +1287,7 @@ export class IngestionJobsService {
       const runStarted = Date.now();
       for (const candidate of candidates) {
         // No line-up re-ask starts once the run has had its time (T-1823
-        // review): the live tick waits behind this run on the one worker.
+        // review): the other jobs on the shared worker wait behind this run.
         // The ones left are the longest-unasked on the next run.
         if (
           reasked.has(candidate.fixtureId) &&
@@ -1687,7 +1699,11 @@ export class IngestionJobsService {
     provider: Provider,
     targets: PollTarget[],
     now: Date,
-  ): Promise<{ externalId: string; fixtureId: string; target: PollTarget }[]> {
+  ): Promise<{
+    recent: { externalId: string; fixtureId: string; target: PollTarget }[];
+    /** Whether a covered match is in play or about to be (T-2018). */
+    on: boolean;
+  }> {
     const from = new Date(now.getTime() - LIVE_WINDOW_AFTER_MINUTES * 60 * 1000).toISOString();
     const to = new Date(now.getTime() + LIVE_WINDOW_BEFORE_MINUTES * 60 * 1000).toISOString();
     const known: {
@@ -1709,9 +1725,10 @@ export class IngestionJobsService {
         known.push({ ...fixture, competitionId: target.competitionId, target });
       }
     }
-    return recentDetailCandidates(known, this.liveDetailMinutes > 0, this.recentBatch).map(
+    const recent = recentDetailCandidates(known, this.liveDetailMinutes > 0, this.recentBatch).map(
       ({ externalId, fixtureId, target }) => ({ externalId, fixtureId, target }),
     );
+    return { recent, on: matchOn(known, now) };
   }
 
   /**
@@ -1797,7 +1814,9 @@ export class IngestionJobsService {
     targets: PollTarget[],
     now: Date,
     recent: { fixtureId: string }[],
+    limit: number = this.backlogBatch,
   ): Promise<{ externalId: string; fixtureId: string; target: PollTarget }[]> {
+    if (limit <= 0) return [];
     const replay = this.sources.kind === 'replay';
     const before = new Date(now.getTime() - LIVE_WINDOW_AFTER_MINUTES * 60 * 1000).toISOString();
     const taken = new Set(recent.map((c) => c.fixtureId));
@@ -1813,7 +1832,7 @@ export class IngestionJobsService {
         target.competitionId,
         replay ? REPLAY_QUERY.from : null,
         before,
-        this.backlogBatch,
+        limit,
       );
       for (const row of rows) {
         if (!taken.has(row.fixtureId)) found.push({ ...row, target });
@@ -1821,7 +1840,7 @@ export class IngestionJobsService {
     }
     return found
       .sort((a, b) => b.kickoffAt.localeCompare(a.kickoffAt))
-      .slice(0, this.backlogBatch)
+      .slice(0, limit)
       .map(({ externalId, fixtureId, target }) => ({ externalId, fixtureId, target }));
   }
 

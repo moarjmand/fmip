@@ -53,6 +53,7 @@ edit the file mid-audit.
 | R10 ignored_team_in_covered_competition | A team set aside in the provider-id review (`catalog --ignore`, T-1338) whose last sighting is a club competition with a current season (aud-2026-12-03-02, T-2012, D-482): a real club whose matches the ingestion drops quietly, so its group or table is short (Gangwon FC, AFC Champions League Two group H). `--ignore` now refuses such a team unless `--allow-covered` is passed; one set aside that way on purpose is listed too and judged by hand. The fix is the operator's `catalog --unignore` (audited), then the adoption on its next sighting. The sample is `provider-id "name" in competition (set aside date)`. |
 | S1 to S3 | A match live for 4 hours, scheduled 6 hours after kick-off, or finished before kick-off. |
 | S4 job_failing_or_stopped | A scheduled job whose latest run failed or that has not run for 26 hours. A scoped standings run (the operator's backfill, or the daily past-season recheck, T-2012) is not read: it is not the schedule's. |
+| S5 live_gap | A gap of more than 75 seconds between two live runs of the last 24 hours while a match was being asked about (T-2018, D-486): the live tick waited or stopped, so goals reached the pages late. The sample is the longest five. |
 | T1 uneven_league_season | An ended league season whose clubs played different numbers of regular-season matches. |
 | T2 club_without_conference | A club of a conference league with no conference. |
 | N1 match_without_stage_or_round | A current-season match with no name to show. |

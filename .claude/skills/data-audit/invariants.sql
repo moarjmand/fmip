@@ -258,6 +258,24 @@ x AS (
 SELECT 'S4 job_failing_or_stopped', 'major', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- S5 (rule 4, T-2018, D-486): a gap of more than 75 seconds between two live runs of the last
+-- 24 hours, where the later run had a match to ask about (`items_seen > 0`): the live tick ran
+-- every minute, so a goal reached the pages late. Before T-2018 it waited behind the post-match
+-- run (48 such gaps a day, the longest 298 s). The sample is the longest five, `MM-DD HH:MI:SS gap`.
+WITH runs AS (
+  SELECT provider, started_at, items_seen,
+         lag(started_at) OVER (PARTITION BY provider ORDER BY started_at) AS prev
+    FROM ingest_run
+   WHERE job = 'live' AND started_at > now() - interval '24 hours'),
+x AS (
+  SELECT started_at - prev AS gap,
+         to_char(started_at, 'MM-DD HH24:MI:SS') || ' '
+           || round(extract(epoch FROM started_at - prev))::int || 's' AS label
+    FROM runs
+   WHERE prev IS NOT NULL AND items_seen > 0 AND started_at - prev > interval '75 seconds')
+SELECT 'S5 live_gap', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER (ORDER BY gap DESC) AS rn FROM x) y;
+
 -- T1 (D-325): in an ended league season, every club played as many regular-season matches.
 WITH played AS (
   SELECT f.season_id, fp.team_id, count(*) AS n

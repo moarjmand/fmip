@@ -8,7 +8,7 @@ import { EARLY_WINDOW_DAYS } from '../../forecast/forecast-triggers.service';
 import { NO_MODEL_SERVICE } from '../../forecast/forecast.module';
 import { ForecastService } from '../../forecast/forecast.service';
 import { IngestRunsService } from '../../ingestion/ingest-runs.service';
-import { INGESTION_QUEUE } from '../../ingestion/ingestion-scheduler.service';
+import { INGESTION_LIVE_QUEUE, INGESTION_QUEUE } from '../../ingestion/ingestion-scheduler.service';
 import { MATCH_ALERTS_QUEUE } from '../../match-alerts/match-alerts.service';
 import { NEWS_QUEUE } from '../../news/news-scheduler.service';
 import { BOX_SCORE_QUEUE } from '../../viewing/box-score-feed.service';
@@ -30,6 +30,7 @@ export const WATCHDOG_QUEUE = 'watchdog';
 /** Every BullMQ queue this API runs a worker for. */
 export const WATCHED_QUEUES = [
   INGESTION_QUEUE,
+  INGESTION_LIVE_QUEUE,
   NEWS_QUEUE,
   CHANNEL_POST_QUEUE,
   DATA_QUALITY_QUEUE,

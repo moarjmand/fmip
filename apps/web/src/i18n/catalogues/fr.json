@@ -104,6 +104,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "shell.manifest.description": {
+    "source": "Football match intelligence: live scores, match centre, forecasts and predictions.",
+    "text": "",
+    "status": "untranslated"
+  },
   "shell.meta.description": {
     "source": "A forecast model that shows its record in public. Live football scores, match centres and the model’s published accuracy, match by match.",
     "text": "",
@@ -3831,6 +3836,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "newsPage.attribution": {
+    "source": "Stories here are headlines or short summaries that link to their source; what they report is the publisher’s word, not ours.",
+    "text": "",
+    "status": "untranslated"
+  },
   "newsPage.rail.trending": {
     "source": "All trending stories",
     "text": "",
@@ -4512,6 +4522,16 @@
   },
   "story.sources.words": {
     "source": "Text: {source} (publisher)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "story.attribution": {
+    "source": "The story’s words are the publisher’s, not ours; the original is at the source.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "story.attribution.translation": {
+    "source": "The report is the publisher’s; this wording is a person’s translation, not the publisher’s own. The original is at the source.",
     "text": "",
     "status": "untranslated"
   },

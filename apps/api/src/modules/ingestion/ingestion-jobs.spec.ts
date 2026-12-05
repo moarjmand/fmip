@@ -707,6 +707,175 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
   });
 
   /**
+   * T-2018 (D-486): each post-match run spent 200 backlog asks while matches
+   * were in play, and the live tick waited behind it. While a covered match is
+   * in play or kicks off within 30 minutes, the backlog is held to twenty; in
+   * a quiet hour it is the deployment's batch.
+   */
+  it('holds the backlog to twenty while a covered match is on, and not otherwise', async () => {
+    type Internals = {
+      backlogBatch: number;
+      store: IngestStore;
+      detailBacklog: (...args: unknown[]) => Promise<unknown[]>;
+    };
+    const internals = jobs as unknown as Internals;
+    const batch = internals.backlogBatch;
+    internals.backlogBatch = 200;
+    const backlog = vi.spyOn(internals, 'detailBacklog');
+    const windowRows = vi.spyOn(internals.store, 'fixtureExternalIds');
+    const quiet = new Date('2023-09-01T12:00:00Z');
+    try {
+      await jobs.postMatch(quiet);
+      expect(backlog.mock.calls.at(-1)?.[4], 'nothing in the window').toBe(200);
+
+      windowRows.mockImplementationOnce(async () => [
+        {
+          externalId: 'not-asked',
+          fixtureId: randomUUID(),
+          status: 'scheduled',
+          kickoffAt: new Date(quiet.getTime() + 10 * 60 * 1000).toISOString(),
+          detailFetchedAt: null,
+        },
+      ]);
+      await jobs.postMatch(quiet);
+      expect(backlog.mock.calls.at(-1)?.[4], 'a kick-off ten minutes away').toBe(20);
+    } finally {
+      backlog.mockRestore();
+      windowRows.mockRestore();
+      internals.backlogBatch = batch;
+    }
+  });
+
+  /**
+   * T-2018 review (rev-2026-12-04-02): the live tick now runs beside the
+   * fixtures job, so a list fetched before a goal or a full-time can be
+   * written after it. In the live window, that older answer never moves the
+   * match's status, minute or scores backwards; the rest of it is written.
+   */
+  it("never lets an older list answer undo the live tick's state", async () => {
+    const store = (jobs as unknown as { store: IngestStore }).store;
+    const target = {
+      competitionId,
+      competitionExternalId: '39',
+      seasonId: SEASON,
+      seasonLabel: SEASON_LABEL,
+      seasonStart: '2023-08-11',
+      seasonEnd: '2024-05-19',
+    };
+    const kickoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const none = {
+      current: null,
+      halfTime: null,
+      fullTime: null,
+      extraTime: null,
+      penalties: null,
+      aggregate: null,
+    };
+    const answer = (
+      status: string,
+      minute: number | null,
+      current: { home: number; away: number } | null,
+      round = 'Regular Season - 1',
+    ) =>
+      ({
+        externalId: 't2018-race',
+        competition: { externalId: 'not-39', name: 'Premier League' },
+        season: { label: SEASON_LABEL },
+        stage: null,
+        round,
+        kickoffAt: kickoff,
+        status,
+        minute,
+        home: { externalId: '44', name: 'Burnley' },
+        away: { externalId: '50', name: 'Manchester City' },
+        venue: null,
+        referee: null,
+        scores: { ...none, current },
+      }) as unknown as Parameters<IngestStore['saveFixture']>[2];
+    const state = async (id: string) => {
+      const { rows } = await pool.query<{ status: string; minute: number | null; round: string }>(
+        `SELECT status, minute, round FROM fixture WHERE id = $1`,
+        [id],
+      );
+      const { rows: scores } = await pool.query<{ home: number; away: number }>(
+        `SELECT home, away FROM fixture_score WHERE fixture_id = $1 AND kind = 'current'`,
+        [id],
+      );
+      return { ...rows[0], current: scores[0] ?? null };
+    };
+
+    const created = await store.saveFixture(
+      'api_football',
+      target,
+      answer('scheduled', null, null),
+      'fixtures',
+    );
+    const id = created.fixtureId ?? '';
+    expect(id).not.toBe('');
+    try {
+      // The live tick: kicked off, then a goal.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('live', 12, { home: 1, away: 0 }),
+        'live',
+      );
+      // The fixtures job's list, fetched before the kick-off, written after it.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('scheduled', null, null, 'Regular Season - 2'),
+        'fixtures',
+      );
+      expect(await state(id)).toEqual({
+        status: 'live',
+        minute: 12,
+        round: 'Regular Season - 2',
+        current: { home: 1, away: 0 },
+      });
+      // Fetched before the goal.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('live', 10, { home: 0, away: 0 }),
+        'fixtures',
+      );
+      expect(await state(id)).toMatchObject({ minute: 12, current: { home: 1, away: 0 } });
+
+      // The live tick's full-time, then an older in-play answer.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('finished', null, { home: 2, away: 1 }),
+        'live',
+      );
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('live', 88, { home: 1, away: 1 }),
+        'fixtures',
+      );
+      expect(await state(id)).toMatchObject({ status: 'finished', current: { home: 2, away: 1 } });
+
+      // Moving on to an end, or correcting a finished score, still goes through.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('finished', null, { home: 2, away: 2 }),
+        'fixtures',
+      );
+      expect(await state(id)).toMatchObject({ status: 'finished', current: { home: 2, away: 2 } });
+    } finally {
+      await pool.query(
+        `DELETE FROM provider_mapping
+          WHERE provider = 'api_football' AND entity_type = 'fixture' AND internal_id = $1`,
+        [id],
+      );
+      await pool.query(`DELETE FROM fixture WHERE id = $1`, [id]);
+    }
+  });
+
+  /**
    * A past season loaded for the model (T-512) starts before the polled
    * season, so a backlog bounded by the polled season's start never reached
    * it: 7,164 finished matches on production had no line-up (T-536).
