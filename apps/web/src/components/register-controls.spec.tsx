@@ -64,7 +64,10 @@ describe('where the two controls live', () => {
     const form = read('action-form.tsx');
     expect(form).not.toMatch(/from '[^']*register-controls'/);
     expect(form).not.toContain('useState');
-    expect(form).not.toContain('useEffect');
+    // Its one effect moves focus to a refused field after a submit (T-2031);
+    // it reads the DOM and keeps nothing.
+    expect(form.match(/useEffect\(/g)).toHaveLength(1);
+    expect(form).toContain('firstInvalid(formRef.current)?.focus()');
     const page = readFileSync(
       join(__dirname, '..', 'app', '[locale]', 'register', 'page.tsx'),
       'utf8',
