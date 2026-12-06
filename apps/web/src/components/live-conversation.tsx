@@ -4,6 +4,9 @@ import { CHAT_SOCKET_PATH, type ChatServerFrame } from '@fmip/contracts';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+/** How long a read-out stays in the hidden region, ms. */
+export const ANNOUNCE_CLEAR_MS = 8_000;
+
 /**
  * The chat page's socket (T-237).
  *
@@ -93,6 +96,15 @@ export function LiveConversation({
   useEffect(() => {
     seq.current = latestSeq;
   }, [latestSeq]);
+
+  // The read-out is emptied a few seconds after it was said, so the words of
+  // a message removed later are not left in the page for a screen reader
+  // (review rev-2026-12-06-08).
+  useEffect(() => {
+    if (said === null) return;
+    const clear = setTimeout(() => setSaid(null), ANNOUNCE_CLEAR_MS);
+    return () => clearTimeout(clear);
+  }, [said]);
 
   useEffect(() => {
     let socket: WebSocket | null = null;
