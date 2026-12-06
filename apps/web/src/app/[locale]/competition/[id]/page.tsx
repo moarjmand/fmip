@@ -78,7 +78,7 @@ import {
   tableMissing,
 } from '@/lib/competition-overview';
 import { type CardForecast, cardForecast } from '@/lib/score-card-products';
-import { competitionJsonLd, pageMetadata } from '@/lib/seo';
+import { competitionBreadcrumbJsonLd, competitionJsonLd, pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
 import {
@@ -259,7 +259,7 @@ export default async function CompetitionPage({
 
   return (
     <main data-mode="data" className="pb-16" data-testid="competition-page" data-tab={tab}>
-      <JsonLd data={competitionJsonLd(locale, page)} />
+      <JsonLd data={[competitionJsonLd(locale, page), competitionBreadcrumbJsonLd(locale, page)]} />
       <CompetitionHeader
         page={page}
         locale={locale}
