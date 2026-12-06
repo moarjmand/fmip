@@ -36,7 +36,9 @@ describe('TextField', () => {
     expect(attr(html, 'input', 'aria-describedby')).toBe('f-mail-hint f-mail-error');
     expect(attr(html, 'input', 'aria-invalid')).toBe('true');
     expect(html).toContain('<p id="f-mail-hint" class="text-sm text-muted">We never show it.</p>');
-    expect(html).toContain('<p id="f-mail-error" class="text-sm text-danger">Not an address.</p>');
+    expect(html).toContain(
+      '<p id="f-mail-error" class="text-sm text-danger" aria-live="polite">Not an address.</p>',
+    );
 
     const hinted = renderToStaticMarkup(<TextField label="Email" id="f-mail" hint="Optional." />);
     expect(attr(hinted, 'input', 'aria-describedby')).toBe('f-mail-hint');
@@ -110,5 +112,48 @@ describe('Checkbox and Radio', () => {
     expect(attr(radio, 'input', 'type')).toBe('radio');
     expect(radio).toContain('name="outcome" value="draw"');
     expect(attr(radio, 'input', 'aria-describedby')).toBe('o-draw-error');
+  });
+});
+
+/**
+ * After a refused submit (T-2031, des-2026-12-06-01): a required control says
+ * so without a visible mark, and its error sits in a polite live region.
+ */
+describe('required and refused fields', () => {
+  it('marks a required text field, text area, select and checkbox with aria-required', () => {
+    const html = renderToStaticMarkup(
+      <>
+        <TextField label="Email" id="r-mail" required />
+        <TextArea label="Note" id="r-note" required />
+        <Select label="Zone" id="r-zone" required>
+          <option value="a">A</option>
+        </Select>
+        <Checkbox label="Rules" id="r-rules" required />
+      </>,
+    );
+    for (const id of ['r-mail', 'r-note', 'r-zone', 'r-rules']) {
+      const control = new RegExp(`<(input|textarea|select)\\b[^>]*id="${id}"[^>]*>`).exec(
+        html,
+      )?.[0];
+      expect(control, id).toContain('aria-required="true"');
+      expect(control, id).toContain('required=""');
+    }
+  });
+
+  it('leaves an optional field and a radio without aria-required', () => {
+    const optional = renderToStaticMarkup(<TextField label="Name" id="o-name" />);
+    expect(attr(optional, 'input', 'aria-required')).toBeUndefined();
+    const radio = renderToStaticMarkup(<Radio label="Draw" id="o-draw" name="o" required />);
+    expect(attr(radio, 'input', 'aria-required')).toBeUndefined();
+  });
+
+  it('ties the error to the control and puts it in a polite live region', () => {
+    const html = renderToStaticMarkup(
+      <TextField label="Email" id="e-mail" required error="Not an address." />,
+    );
+    expect(attr(html, 'input', 'aria-invalid')).toBe('true');
+    expect(attr(html, 'input', 'aria-describedby')).toBe('e-mail-error');
+    expect(attr(html, 'p', 'id')).toBe('e-mail-error');
+    expect(attr(html, 'p', 'aria-live')).toBe('polite');
   });
 });
