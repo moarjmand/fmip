@@ -4,20 +4,36 @@ import { FailureCountsService } from '../failure-counts/failure-counts.service';
 import { DataQualityService } from './data-quality.service';
 
 export const DATA_QUALITY_QUEUE = 'data-quality';
+/** The recent sweep's job (T-2025, D-492); the name D-097's one sweep had. */
 export const DATA_QUALITY_JOB = 'sweep';
+/** The full sweep's job (T-2025, D-492). */
+export const DATA_QUALITY_FULL_JOB = 'sweep-full';
 /**
- * Every five minutes, in UTC (D-097): the live job writes every minute, and a
- * contradiction in a live match should reach the watchdog within a few of
- * them, while a sweep over every stored fixture each minute would be most of
- * the database's work for nothing new.
+ * The recent sweep every five minutes, in UTC (D-097, D-492): the live job
+ * writes every minute, and a contradiction in a live match should reach the
+ * watchdog within a few of them.
  */
 export const DATA_QUALITY_SCHEDULE = '*/5 * * * *';
+/**
+ * The full sweep over every stored fixture hourly at :17 UTC (D-492): away
+ * from the post-match runs at :00 and :30 and the :29-:32 peak. Over the whole
+ * history it costs about 21 s of database time; every five minutes it was
+ * most of the database's work during matches.
+ */
+export const DATA_QUALITY_FULL_SCHEDULE = '17 * * * *';
+
+/** Both job schedulers on the one `data-quality` queue. */
+export const DATA_QUALITY_SCHEDULERS: readonly { name: string; pattern: string }[] = [
+  { name: DATA_QUALITY_JOB, pattern: DATA_QUALITY_SCHEDULE },
+  { name: DATA_QUALITY_FULL_JOB, pattern: DATA_QUALITY_FULL_SCHEDULE },
+];
 
 /**
  * The data-quality sweep's BullMQ queue and worker (T-820). It runs where the
  * ingestion schedule runs (`INGESTION_SCHEDULE=on`), like the watchdog: the
  * process that writes the feed is the one that checks it, and a test or a
- * second API process does neither.
+ * second API process does neither. One worker at `concurrency: 1` takes both
+ * jobs, so the recent and the full sweep never overlap (T-2025, D-492).
  */
 @Injectable()
 export class DataQualitySchedulerService implements OnModuleInit, OnApplicationShutdown {
@@ -55,7 +71,7 @@ export class DataQualitySchedulerService implements OnModuleInit, OnApplicationS
     const connection = { url, maxRetriesPerRequest: null };
     const name = options.queueName ?? DATA_QUALITY_QUEUE;
     this.queue = new Queue(name, { connection });
-    this.worker = new Worker(name, async () => this.dataQuality.sweep(new Date()), {
+    this.worker = new Worker(name, async (job) => this.process(job.name), {
       connection,
       concurrency: 1,
     });
@@ -68,14 +84,26 @@ export class DataQualitySchedulerService implements OnModuleInit, OnApplicationS
     });
     this.failures.watch(this.worker, name);
     if (options.schedule !== false) {
-      await this.queue.upsertJobScheduler(
-        DATA_QUALITY_JOB,
-        { pattern: DATA_QUALITY_SCHEDULE, tz: 'UTC' },
-        { name: DATA_QUALITY_JOB, opts: { removeOnComplete: 50, removeOnFail: 50 } },
-      );
+      for (const scheduler of DATA_QUALITY_SCHEDULERS) {
+        await this.queue.upsertJobScheduler(
+          scheduler.name,
+          { pattern: scheduler.pattern, tz: 'UTC' },
+          { name: scheduler.name, opts: { removeOnComplete: 50, removeOnFail: 50 } },
+        );
+      }
       this.log.log('data-quality checks on', { event: 'data_quality.schedule_on' });
     }
     return this.queue;
+  }
+
+  /**
+   * One job by its name: `sweep-full` is the full sweep, anything else the
+   * recent one. Public for the spec.
+   */
+  process(jobName: string, now: Date = new Date()): Promise<unknown> {
+    return jobName === DATA_QUALITY_FULL_JOB
+      ? this.dataQuality.sweep(now)
+      : this.dataQuality.sweepRecent(now);
   }
 
   async onApplicationShutdown(): Promise<void> {
