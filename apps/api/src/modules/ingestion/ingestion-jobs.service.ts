@@ -362,6 +362,37 @@ export function tableGap(
     : null;
 }
 
+/**
+ * The one row of a provider's table that cannot be a match we are missing
+ * (T-2030, data audit aud-2026-12-06-04), or `null`.
+ *
+ * A row is compared with ours in the same table (one group, one conference
+ * or the league), so its played count is made of matches against the other
+ * teams of that table. When every other team of the table has a row of ours
+ * that agrees with the provider, and exactly one team has played for the
+ * provider and has no row of ours at all, none of its matches can be one we
+ * lack: each would be against a team whose count already agrees. The row is
+ * the provider's (Independiente in the Copa Sudamericana 2026/27 table, every
+ * one of the 32 clubs we hold at its 6 matches). It is still recorded as a
+ * `table_disagrees` finding and logged, but does not make the run partial,
+ * which it had done every hour, hiding any new gap behind it. Two such rows,
+ * or one beside a team that disagrees, can be a match between them that we
+ * do not hold, and stay in the partial text. Pure.
+ */
+export function providerOnlyRow(
+  rows: readonly { teamId: string; providerPlayed: number; ourPlayed: number | undefined }[],
+): string | null {
+  const absent = rows.filter((r) => r.ourPlayed === undefined && r.providerPlayed > 0);
+  if (absent.length !== 1) return null;
+  const others = rows.filter((r) => r !== absent[0]);
+  if (others.length === 0) return null;
+  const agree = others.every(
+    (r) =>
+      r.ourPlayed === r.providerPlayed || (r.ourPlayed === undefined && r.providerPlayed === 0),
+  );
+  return agree ? absent[0]!.teamId : null;
+}
+
 @Injectable()
 export class IngestionJobsService {
   private readonly log = new Logger('Ingestion');
@@ -1729,11 +1760,31 @@ export class IngestionJobsService {
                   : table.conference === null && sums !== null
                     ? sums
                     : mine;
-              for (const row of table.rows) {
-                const ourPlayed = held.get(row.teamId);
-                compared.push({ teamId: row.teamId, providerPlayed: row.played, ourPlayed });
-                const gap = tableGap(row.name, row.played, ourPlayed);
-                if (gap !== null) behind.push(gap);
+              const rows = table.rows.map((row) => ({
+                name: row.name,
+                teamId: row.teamId,
+                providerPlayed: row.played,
+                ourPlayed: held.get(row.teamId),
+              }));
+              const providerOnly = providerOnlyRow(rows);
+              for (const row of rows) {
+                compared.push({
+                  teamId: row.teamId,
+                  providerPlayed: row.providerPlayed,
+                  ourPlayed: row.ourPlayed,
+                });
+                const gap = tableGap(row.name, row.providerPlayed, row.ourPlayed);
+                if (gap === null) continue;
+                if (row.teamId === providerOnly) {
+                  // Recorded as a finding below; not a match we lack (T-2030).
+                  this.log.log(`standings: a provider-only row, ${gap}`, {
+                    event: 'ingest.standings_provider_only_row',
+                    season: seasonId,
+                    team: row.teamId,
+                  });
+                  continue;
+                }
+                behind.push(gap);
               }
             }
             // The same comparison, kept as findings (T-820): a gap stays visible
