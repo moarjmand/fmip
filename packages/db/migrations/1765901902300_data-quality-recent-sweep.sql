@@ -18,6 +18,9 @@
 -- Additive: no backfill (null is "not run yet").
 -- ---------------------------------------------------------------------------
 
+-- A rollout gives up rather than queue every query behind the lock
+-- (docs/09-deploy.md section 6).
+SET LOCAL lock_timeout = '5s';
 ALTER TABLE data_quality_check_run ALTER COLUMN checked_at DROP NOT NULL;
 ALTER TABLE data_quality_check_run ADD COLUMN recent_checked_at timestamptz;
 ALTER TABLE data_quality_check_run ADD CONSTRAINT data_quality_check_run_some_run
