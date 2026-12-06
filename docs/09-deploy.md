@@ -866,6 +866,56 @@ during a match unless the match itself is at risk:
 If memory runs out first, the kernel's own order is the `oom_score_adj`
 column above. There is no single "peak mode" switch; that needs code.
 
+## 11. The signed-in smoke after a deploy (T-2023)
+
+The daily QA walk reads public pages only. `deploy/smoke-signed-in.sh` walks
+what a member does, with one fixed internal account, against the api inside
+its container: sign in, read the session (the address must be verified), try a
+prediction on the most recent match of yesterday or today that kicked off at
+least 15 minutes ago -- the lock must answer 409 `locked`, so sign-in, the
+route, validation and the lock all run and **nothing is stored** (no community
+consensus, rating or leaderboard ever counts the smoke) -- read the account's
+prediction history, send "deploy smoke <time>" to the account's own private
+conversation and remove it, and sign out whatever failed. Every request has a
+15 s limit and the whole walk 150 s, so a hung api never holds the rollout
+lock for long. Every step prints `PASS`, `SKIP` (no match kicked off; chat
+paused by an administrator) or `FAIL` with its time; the last line is
+`SMOKE PASS` or `SMOKE FAIL`.
+
+**Once, by the maintainer** (the agent never creates accounts or handles
+passwords):
+
+1. Register the account on the site with a mailbox you read, verify it, accept
+   the rules. No friends, no public groups. Add its user id to
+   `E:/FMIP/data-audit/launch-internal-ids.txt` so the launch numbers leave it
+   out.
+2. Create a private group with only this account in it, open its discussion,
+   and copy the conversation id from the address bar.
+3. On the server:
+
+   ```bash
+   umask 077
+   cat > ~/.fmip-smoke <<'X'
+   SMOKE_IDENTIFIER='<username>'
+   SMOKE_PASSWORD='<password>'
+   SMOKE_CONVERSATION='<conversation uuid>'
+   X
+   chmod 600 ~/.fmip-smoke
+   bash deploy/smoke-signed-in.sh
+   ```
+
+From then on `rollout.sh` runs it after every rollout (not after
+`--rollback`, which ends before it). Exit 0 passed, 1 a step
+failed, 3 not configured (no file, or a file others can read). A failure does
+not change the rollout's exit status, since the new containers are already
+serving: read the `FAIL` line, and if sign-in, predicting or chat is broken,
+`bash deploy/rollout.sh --rollback`.
+
+The credentials never appear on a command line or in output: the wrapper
+turns tracing off, sources the file and passes the variables to
+`docker compose exec` by name (`-e NAME`). No prediction is ever stored; the
+message is removed in the same run.
+
 ## Uptime check (from outside, T-806)
 
 `.github/workflows/uptime.yml` asks `https://traveltohormuz.ir/health` every

@@ -10,6 +10,7 @@ import {
   saveDataRequested,
   slowConnection,
   slowCookieString,
+  slowCookieUpdate,
   slowHint,
 } from './lite';
 import {
@@ -191,5 +192,25 @@ describe('fewer live updates', () => {
     stop();
     vi.advanceTimersByTime(LITE_POLL_MS * 3);
     expect(FakeSource.opened).toHaveLength(2);
+  });
+});
+
+describe('the slow-connection hint follows the reader choice (T-2027)', () => {
+  const clear = slowCookieString(false, true);
+  const set = slowCookieString(true, true);
+
+  it('under auto: remembers slow, clears an old hint when fast, else leaves it', () => {
+    expect(slowCookieUpdate('auto', true, false, true)).toBe(set);
+    expect(slowCookieUpdate('auto', false, true, true)).toBe(clear);
+    expect(slowCookieUpdate('auto', false, false, true)).toBeNull();
+    expect(slowCookieUpdate('auto', undefined, true, true)).toBeNull();
+  });
+
+  it('a reader who chose on or off gets no hint, and an old one is cleared', () => {
+    for (const choice of ['on', 'off'] as const) {
+      expect(slowCookieUpdate(choice, true, false, true)).toBeNull();
+      expect(slowCookieUpdate(choice, undefined, false, true)).toBeNull();
+      expect(slowCookieUpdate(choice, true, true, true)).toBe(clear);
+    }
   });
 });

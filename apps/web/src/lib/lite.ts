@@ -162,3 +162,24 @@ export function slowCookieString(slow: boolean, secure: boolean): string {
     ? `${SLOW_COOKIE}=1; max-age=${SLOW_COOKIE_MAX_AGE}${tail}`
     : `${SLOW_COOKIE}=; max-age=0${tail}`;
 }
+
+/**
+ * What the slow-connection hint cookie should become, or `null` to leave it
+ * (T-2027, finding biz-2026-12-06-02). The hint exists only to serve the
+ * `auto` choice: a reader who chose lite mode on or off has said what they
+ * want, so no hint is written for them and an old one is cleared -- the
+ * cookie notice's "choose on or off in Settings" is then true. Under `auto`:
+ * a slow connection is remembered, a fast one clears an old hint, and where
+ * the browser cannot say nothing changes. Pure.
+ */
+export function slowCookieUpdate(
+  preference: LitePreference,
+  seen: boolean | undefined,
+  hasHint: boolean,
+  secure: boolean,
+): string | null {
+  if (preference !== 'auto') return hasHint ? slowCookieString(false, secure) : null;
+  if (seen === undefined) return null;
+  if (!seen && !hasHint) return null;
+  return slowCookieString(seen, secure);
+}
