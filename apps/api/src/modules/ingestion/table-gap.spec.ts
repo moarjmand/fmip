@@ -51,4 +51,30 @@ describe('a provider-only row', () => {
     expect(providerOnlyRow([row('a', 6, 6), row('b', 6, 6)])).toBeNull();
     expect(providerOnlyRow([])).toBeNull();
   });
+
+  it('reads the whole season: one absent team in each of two conferences stays partial', () => {
+    // A match between East and West that we lack: each is the only absent row
+    // of its own table (review rev-2026-12-06-08).
+    const east = [row('e1', 1, 1), row('east', 1, undefined)];
+    const west = [row('w1', 1, 1), row('west', 1, undefined)];
+    expect(providerOnlyRow(east)).toBe('east');
+    expect(providerOnlyRow([...east, ...west])).toBeNull();
+  });
+
+  it('is none when one of our teams is in no provider row: it may hold the matches', () => {
+    const rows = [row('a', 6, 6), row('ind', 6, undefined)];
+    expect(providerOnlyRow(rows, ['a'])).toBe('ind');
+    expect(providerOnlyRow(rows, ['a', 'ind-duplicate'])).toBeNull();
+  });
+
+  it('counts a team in two tables once', () => {
+    expect(
+      providerOnlyRow([
+        row('a', 3, 3),
+        row('ind', 3, undefined),
+        row('b', 2, 2),
+        row('ind', 2, undefined),
+      ]),
+    ).toBe('ind');
+  });
 });
