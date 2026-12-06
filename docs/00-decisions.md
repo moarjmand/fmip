@@ -16846,6 +16846,29 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-493 — Predictions and pending picks lock at kick-off or once the match has been in play, whichever is first; settlement judges the newest version before that moment
+
+**Status:** Accepted · 2026-12-06 (builder, security; the security engineer's `E:/FMIP/ops/reports/security/2026-12-06-launch-items.md`, finding sec-2026-12-06-01) · **Task:** T-2026 · **Follows:** D-491, blueprint 6.6, rules 5 and 8
+
+**Context.** The prediction lock (T-051) and the pending-pick guard (T-1740) looked at `kickoff_at` only, in the API and in the database. Ingestion takes `kickoff_at` from the provider whatever the stored status, and since T-2022 (D-491) a suspended match whose restart the provider announces gets a kick-off ahead. Such a match, or a match in play whose kick-off is wrong, read as open again while its partial score was public; settlement then judged the newest version with no check that it predated play.
+
+**Decision.**
+1. **`fixture.first_live_at`** (migration `1765901902000`): stamped by the trigger `fixture_first_live_stamp` the first time a fixture row is written while its status (before or after the write) is `live`, `suspended`, `finished`, `abandoned` or `awarded`; never cleared or moved. No backfill: a match already over is locked by its status, and one held `live` or `suspended` today is stamped by its next write (the same write that would move its kick-off).
+2. **One rule, `prediction_lock_reached(kickoff, first_live, status)`**: locked when `now() >= kickoff OR first_live IS NOT NULL OR status NOT IN ('scheduled', 'postponed')`. Both guards use it (`refuse_prediction_after_kickoff`, PL001; `refuse_pending_pick_not_open`, PL023 hint `kickoff`), and so do the API's reads that tell a page "locked" (`LOCK_REACHED_SQL`). The API checks the same rule first with its own clock (`internal/lock.ts`, `lockReached`) and answers the existing `locked` outcome; the database has the last word.
+3. **Postponed before it was played** stays open until its new date (`first_live_at` null, status `postponed`). Cancelled locks by status.
+4. **Settlement** judges the newest version submitted before `COALESCE(first_live_at, kickoff_at)`. A prediction with no such version is not settled. Settled rows are final and are not revisited.
+5. **The web** decides "locked" for a match with no stored pick by kick-off **or** a status other than scheduled or postponed (`picksLocked`, `apps/web/src/lib/prediction-form.ts`); a stored pick still takes the API's `locked`. Nothing changes on a normal match.
+
+**Rule 8.** A rating is still recomputable from stored predictions and settlements alone: each settlement row names the version it judged (`version_id`), and a recompute reads settlements, not the cut-off. The cut-off reads only stored columns (`submitted_at`, `first_live_at`, `kickoff_at`), and `first_live_at` never changes once set, so settling again gives the same answer.
+
+**Rejected.**
+- *Backfilling `first_live_at` for finished matches*: their status locks them, their settlements are final, and the stamp time would not be the real first moment in play.
+- *`LEAST(first_live_at, kickoff_at)` as the cut-off*: a kick-off the provider later moves earlier would strand versions written while the page was open; the finding's `COALESCE` is kept.
+- *Locking on status alone*: a provider that writes a stopped match back to `scheduled` with a new date would reopen it; `first_live_at` remembers.
+- *Voiding a prediction with no version before the cut-off*: there is no void reason for it and a void is a statement about the match; it stays unsettled, which only a version written before this fix could cause.
+
+**Consequences.** On the first write after the deploy, the Rayo Vallecano v Athletic match (held `live` or `suspended`) is stamped and stays locked through its 2026-12-09 restart, whatever kick-off the provider gives. Group comparisons and the member's own prediction read "locked" by the same rule, so a match in play reveals its calls as at kick-off. The founder's analysis lock (`refuse_analysis_after_kickoff`, PL002) still looks at the kick-off only; it is the founder's own desk, not a member's write, and is left for a follow-up task.
+
 ## D-491 — An interrupted match is `suspended`, not `live`; a match held in play past the live window is asked about with a back-off and followed again when it resumes; past four hours with no answer it says "awaiting update" and when it was last checked
 
 **Status:** Accepted · 2026-12-06 (builder, data honesty; the data auditor's `E:/FMIP/data-audit/reports/2026-12-06-stale-live.md`, findings aud-2026-12-05-01, aud-2026-12-06-02, aud-2026-12-06-03) · **Task:** T-2022 · **Follows:** D-045, D-209, D-343, D-486, rules 3 and 4

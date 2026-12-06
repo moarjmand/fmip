@@ -12,11 +12,13 @@ import type {
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { LOCK_REACHED_SQL } from './lock';
 import type { PredictionInput } from './validation';
 
 export interface FixtureLock {
   id: string;
   kickoffAt: Date;
+  firstLiveAt: Date | null;
   status: string;
 }
 
@@ -86,12 +88,12 @@ const SETTLEMENT_COLUMNS = `s.id, s.status, s.void_reason, s.actual_home, s.actu
               s.outcome_correct, s.score_predicted, s.score_correct, s.confidence,
               s.settled_at, v.version_number`;
 
-/** SQLSTATE raised by refuse_prediction_after_kickoff() (migration 1758900000000). */
+/** SQLSTATE raised by refuse_prediction_after_kickoff() (migrations 1758900000000, 1765901902000). */
 export const LOCKED_SQLSTATE = 'PL001';
 
 export class PredictionLockedError extends Error {
   constructor() {
-    super('predictions are locked at kick-off');
+    super('predictions are locked');
     this.name = 'PredictionLockedError';
   }
 }
@@ -131,12 +133,21 @@ export class PostgresPredictionStore {
   }
 
   async fixtureLock(fixtureId: string): Promise<FixtureLock | null> {
-    const { rows } = await this.pool.query<{ id: string; kickoff_at: Date; status: string }>(
-      `SELECT id, kickoff_at, status FROM fixture WHERE id = $1`,
-      [fixtureId],
-    );
+    const { rows } = await this.pool.query<{
+      id: string;
+      kickoff_at: Date;
+      first_live_at: Date | null;
+      status: string;
+    }>(`SELECT id, kickoff_at, first_live_at, status FROM fixture WHERE id = $1`, [fixtureId]);
     const row = rows[0];
-    return row === undefined ? null : { id: row.id, kickoffAt: row.kickoff_at, status: row.status };
+    return row === undefined
+      ? null
+      : {
+          id: row.id,
+          kickoffAt: row.kickoff_at,
+          firstLiveAt: row.first_live_at,
+          status: row.status,
+        };
   }
 
   /**
@@ -188,7 +199,7 @@ export class PostgresPredictionStore {
 
   async find(userId: string, fixtureId: string): Promise<Prediction | null> {
     const { rows } = await this.pool.query<{ id: string; kickoff_at: Date; locked: boolean }>(
-      `SELECT p.id, f.kickoff_at, (f.kickoff_at <= now()) AS locked
+      `SELECT p.id, f.kickoff_at, ${LOCK_REACHED_SQL} AS locked
          FROM user_prediction p JOIN fixture f ON f.id = p.fixture_id
         WHERE p.user_id = $1 AND p.fixture_id = $2`,
       [userId, fixtureId],
@@ -250,7 +261,7 @@ export class PostgresPredictionStore {
       score_home: number | null;
       score_away: number | null;
     }>(
-      `SELECT p.id, p.fixture_id, f.kickoff_at, (f.kickoff_at <= now()) AS locked, f.status,
+      `SELECT p.id, p.fixture_id, f.kickoff_at, ${LOCK_REACHED_SQL} AS locked, f.status,
               c.id AS competition_id, c.name AS competition_name,
               h.team_id AS home_id, th.name AS home_name, th.short_name AS home_short_name,
               a.team_id AS away_id, ta.name AS away_name, ta.short_name AS away_short_name,
@@ -345,7 +356,7 @@ export class PostgresPredictionStore {
     userIds: string[],
   ): Promise<{ kickoffAt: Date; locked: boolean; calls: GroupPredictionCall[] } | null> {
     const fixture = await this.pool.query<{ kickoff_at: Date; locked: boolean }>(
-      `SELECT kickoff_at, (kickoff_at <= now()) AS locked FROM fixture WHERE id = $1`,
+      `SELECT f.kickoff_at, ${LOCK_REACHED_SQL} AS locked FROM fixture f WHERE f.id = $1`,
       [fixtureId],
     );
     const match = fixture.rows[0];

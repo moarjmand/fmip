@@ -11,6 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { ProfileService } from '../profile/profile.service';
 import { SocialService } from '../social/social.service';
 import { friendAlerts } from './internal/friend-alerts';
+import { lockReached } from './internal/lock';
 import type { HistoryQuery } from './internal/history-query';
 import { PostgresPredictionStore, PredictionLockedError } from './internal/prediction-store';
 import { validateSubmission } from './internal/validation';
@@ -46,7 +47,8 @@ export type SubmitOutcome =
 /**
  * The predictions boundary (T-050): a member's stance on a fixture as a
  * series of immutable versions. Blueprint 6.6: only verified members
- * submit; predictions lock at kick-off, checked here against this clock and
+ * submit; predictions lock at kick-off (or once the match has been in play,
+ * T-2026), checked here against this clock and
  * again in the database against its own (T-051), so a skewed server cannot
  * let a late write through; the final version, its time and its settlement
  * (T-052) remain visible.
@@ -119,7 +121,9 @@ export class PredictionsService {
     if (!who.emailVerified) return { kind: 'email_unverified' };
     const fixture = await this.store.fixtureLock(fixtureId);
     if (fixture === null) return { kind: 'unknown_fixture' };
-    if (fixture.kickoffAt.getTime() <= this.clock().getTime()) {
+    // Kick-off, or the match ever in play, or not scheduled or postponed
+    // (T-2026, D-493): a stopped match given a later kick-off stays locked.
+    if (lockReached(fixture, this.clock())) {
       return { kind: 'locked', locksAt: fixture.kickoffAt.toISOString() };
     }
     const validated = validateSubmission(body);
