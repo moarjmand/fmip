@@ -91,6 +91,12 @@ describe('freshnessOf', () => {
         liveAnsweredAt: ago(10_000),
       }),
     ).toBe('current');
+    // Its kick-off moved ahead (the resumption): current until then.
+    expect(
+      freshnessOf('suspended', ago(10 * 60_000), NOW, undefined, {
+        kickoffAt: new Date(NOW.getTime() + 3 * 24 * 60 * 60_000),
+      }),
+    ).toBe('current');
     // In the window nothing changes: a kick-off under four hours ago.
     expect(
       freshnessOf('suspended', ago(10 * 60_000), NOW, undefined, { kickoffAt: ago(60 * 60_000) }),

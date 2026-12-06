@@ -458,6 +458,8 @@ describe('a match stopped, or held in play without an answer (T-2022, D-490)', (
 
   it('says when it resumes only where the stored kick-off has moved ahead', () => {
     const moved = { ...stopped, kickoff_at: '2025-01-08T19:00:00.000Z' };
+    // Nothing changes before the restart: not behind.
+    expect(isBehind({ ...moved, freshness: 'current' }, now)).toBe(false);
     expect(text(suspendedNote(moved, 'en', 'UTC', now, EN_WORDS))).toMatch(
       /^Suspended at 25′ \(0–0\)\. Resumes .*8 Jan.*\.$/,
     );

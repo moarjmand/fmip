@@ -827,8 +827,10 @@ function Hero({
       </div>
       {hero.penalties?.line}
 
-      {/* Live: the minute along the match, then kick-off and the stream's stamp. */}
-      {f.status === 'live' && (
+      {/* Live: the minute along the match, then kick-off and the stream's stamp.
+          Not while held live with no answer for hours (T-2022): no clock, and
+          the stream's "last checked" is ours, not the provider's. */}
+      {f.status === 'live' && !awaiting && (
         <div className="flex flex-col gap-1.5 max-md:my-2" data-testid="live-progress">
           {f.minute !== null && (
             <span aria-hidden="true" className="block h-1 rounded-pill bg-surface-raised">

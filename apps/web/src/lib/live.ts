@@ -72,13 +72,11 @@ export function isBehind(
   if (fixture.freshness === 'awaiting_update') return false;
   if (fixture.freshness === 'stale') return true;
   // Suspended past the live window: asked with a back-off, not each minute,
-  // so the server's word stands (`awaiting_update` once answers stop).
-  if (
-    fixture.status === 'suspended' &&
-    fixture.kickoff_at !== undefined &&
-    now - Date.parse(fixture.kickoff_at) > FOLLOWED_AFTER_MS
-  ) {
-    return false;
+  // so the server's word stands (`awaiting_update` once answers stop); and
+  // suspended with its kick-off moved ahead: nothing changes before it.
+  if (fixture.status === 'suspended' && fixture.kickoff_at !== undefined) {
+    const sinceKickoff = now - Date.parse(fixture.kickoff_at);
+    if (sinceKickoff > FOLLOWED_AFTER_MS || sinceKickoff < 0) return false;
   }
   return now - liveFreshnessFrom(fixture) > STALE_LIVE_AFTER_MS;
 }

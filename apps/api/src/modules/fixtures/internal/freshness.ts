@@ -23,7 +23,8 @@ import {
  * `awaiting_update` too (T-2022, D-490): two months `live` with no minute
  * read as "behind, nothing changed since yesterday". Past the window, a
  * suspended match answered within that time is `current`: it is asked with a
- * back-off, not every minute, and an unchanged suspension is what is expected.
+ * back-off, not every minute, and an unchanged suspension is what is expected;
+ * so is one whose kick-off the fixture list has moved to a time still to come.
  *
  * A match still `scheduled` more than `AWAITING_UPDATE_AFTER_MS` after its
  * kick-off is `awaiting_update` (T-1708, D-343); at exactly the threshold it
@@ -45,6 +46,9 @@ export function freshnessOf(
       : null;
   }
   if (status !== 'live' && status !== 'suspended') return null;
+  // Suspended with its kick-off moved to a time still to come: nothing is
+  // expected to change before it, so nothing is behind (T-2022).
+  if (status === 'suspended' && clock.kickoffAt != null && clock.kickoffAt > now) return 'current';
   if (
     clock.kickoffAt != null &&
     now.getTime() - clock.kickoffAt.getTime() > IN_PLAY_ANSWER_MAX_MS
