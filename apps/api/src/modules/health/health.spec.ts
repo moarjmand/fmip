@@ -82,7 +82,8 @@ describe('the event loop delay (T-2029)', () => {
   };
 
   it('reads a closed minute in milliseconds and resets for the next', () => {
-    const h = histogram({ max: 812_400_000, count: 3000, p: { 50: 10_100_000, 99: 48_260_000 } });
+    // Raw samples include the 20 ms interval, which is taken off.
+    const h = histogram({ max: 832_400_000, count: 3000, p: { 50: 30_100_000, 99: 68_260_000 } });
     expect(closeWindow(h, new Date('2026-12-06T14:00:00Z'))).toEqual({
       window_seconds: WINDOW_SECONDS,
       p50_ms: 10.1,
@@ -91,6 +92,17 @@ describe('the event loop delay (T-2029)', () => {
       measured_at: '2026-12-06T14:00:00.000Z',
     });
     expect(h.resets).toBe(1);
+  });
+
+  it('reads an idle loop near 0, never below it', () => {
+    const idle = histogram({ max: 23_300_000, count: 3000, p: { 50: 20_050_000, 99: 21_000_000 } });
+    expect(closeWindow(idle, new Date('2026-12-06T14:00:00Z'))).toMatchObject({
+      p50_ms: 0.1,
+      p99_ms: 1,
+      max_ms: 3.3,
+    });
+    const under = histogram({ max: 19_000_000, count: 10, p: { 50: 19_000_000, 99: 19_000_000 } });
+    expect(closeWindow(under, new Date())).toMatchObject({ p50_ms: 0, p99_ms: 0, max_ms: 0 });
   });
 
   it('says null, never a made-up zero, when nothing was sampled', () => {
@@ -104,13 +116,23 @@ describe('the event loop delay (T-2029)', () => {
     expect(service.report().event_loop).toBeNull();
     service.onModuleInit();
     try {
+      // A known histogram in place of the process's, so the window is certain.
+      const held = service as unknown as { histogram: { disable(): void } };
+      held.histogram.disable();
+      held.histogram = Object.assign(
+        histogram({ max: 60_000_000, count: 3000, p: { 50: 21_000_000, 99: 45_000_000 } }),
+        { disable() {} },
+      );
       service.closeMinute(new Date('2026-12-06T14:01:00Z'));
       const report = service.report();
       expect(report.status).toBe('ok');
-      if (report.event_loop !== null) {
-        expect(report.event_loop.window_seconds).toBe(WINDOW_SECONDS);
-        expect(report.event_loop.p99_ms).toBeGreaterThanOrEqual(report.event_loop.p50_ms);
-      }
+      expect(report.event_loop).toEqual({
+        window_seconds: WINDOW_SECONDS,
+        p50_ms: 1,
+        p99_ms: 25,
+        max_ms: 40,
+        measured_at: '2026-12-06T14:01:00.000Z',
+      });
     } finally {
       service.onModuleDestroy();
     }

@@ -6,7 +6,8 @@ import type { EventLoopDelay } from '@fmip/contracts';
  * event loop in the api container; whether the workers slow the requests is
  * the question behind splitting the api (the architect's 2026-12-06 options,
  * option A: measure first). The figures are read from a histogram the
- * process keeps (`perf_hooks.monitorEventLoopDelay`), in nanoseconds.
+ * process keeps (`perf_hooks.monitorEventLoopDelay`), in nanoseconds; the
+ * figures are the delay beyond the sampling interval.
  */
 export interface DelayHistogram {
   percentile(p: number): number;
@@ -19,7 +20,12 @@ export const WINDOW_SECONDS = 60;
 /** The histogram's sampling interval, ms: coarse enough to cost nothing. */
 export const RESOLUTION_MS = 20;
 
-const ms = (ns: number): number => Math.round(ns / 1e5) / 10;
+/**
+ * A sample in ms, less the sampling interval: the histogram times each
+ * interval's timer, so an idle loop reads RESOLUTION_MS (about 23 ms measured
+ * idle at 20), not 0 (review 2026-12-06, PR #1032). Never below 0.
+ */
+const ms = (ns: number): number => Math.max(0, Math.round(ns / 1e5 - RESOLUTION_MS * 10) / 10);
 
 /**
  * The window that just closed, read from the histogram, which is then reset

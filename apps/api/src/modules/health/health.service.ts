@@ -51,7 +51,7 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
     if (this.histogram === null) return;
     this.lastWindow = closeWindow(this.histogram, now);
     if (this.lastWindow !== null) {
-      this.logger.log(JSON.stringify({ event: 'process.event_loop', ...this.lastWindow }));
+      this.logger.log('event loop delay', { event: 'process.event_loop', ...this.lastWindow });
     }
   }
 
