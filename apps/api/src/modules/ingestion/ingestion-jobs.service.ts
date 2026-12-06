@@ -393,6 +393,9 @@ export function providerOnlyRow(
   );
   if (absent.size !== 1) return null;
   const teamId = [...absent][0]!;
+  // A team with a row of ours in another table of the season is not absent:
+  // its gap there is a gap (review round 2).
+  if (rows.some((r) => r.teamId === teamId && r.ourPlayed !== undefined)) return null;
   const others = rows.filter((r) => r.teamId !== teamId);
   if (others.length === 0) return null;
   const agree = others.every(
@@ -1800,7 +1803,7 @@ export class IngestionJobsService {
               });
               const gap = tableGap(row.name, row.providerPlayed, row.ourPlayed);
               if (gap === null) continue;
-              if (row.teamId === providerOnly) {
+              if (row.teamId === providerOnly && row.ourPlayed === undefined) {
                 // Recorded as a finding below; not a match we lack (T-2030).
                 this.log.log(`standings: a provider-only row, ${gap}`, {
                   event: 'ingest.standings_provider_only_row',

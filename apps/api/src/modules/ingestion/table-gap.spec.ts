@@ -77,4 +77,11 @@ describe('a provider-only row', () => {
       ]),
     ).toBe('ind');
   });
+
+  it('is none for a team with a row of ours in another table of the season', () => {
+    // Its matches in that table disagree: a real gap, kept partial (review round 2).
+    expect(
+      providerOnlyRow([row('a', 6, 6), row('t', 6, undefined), row('b', 6, 6), row('t', 6, 4)]),
+    ).toBeNull();
+  });
 });
