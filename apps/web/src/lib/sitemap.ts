@@ -42,6 +42,7 @@ const STATIC_PATHS: { path: string; priority: number }[] = [
   { path: '/competitions', priority: 0.8 },
   { path: '/news', priority: 0.8 },
   { path: '/about', priority: 0.6 },
+  { path: '/help', priority: 0.4 },
   { path: '/leaderboard', priority: 0.5 },
   { path: '/search', priority: 0.3 },
 ];

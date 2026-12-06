@@ -124,7 +124,8 @@ export interface FooterLink {
     | 'about'
     | 'rules'
     | 'settings'
-    | 'data';
+    | 'data'
+    | 'help';
   path: string;
 }
 
@@ -174,13 +175,15 @@ export const FOOTER_NAV: readonly FooterGroup[] = [
 
 /**
  * The footer's legal strip beside the copyright (T-1790, D-410): the rules,
- * linked from nowhere else (T-1572), and where the data comes from. Only
- * pages that exist: Privacy and Contact join when the maintainer's texts do
- * (T-1793), never as a link to nothing (rule 3).
+ * linked from nowhere else (T-1572), where the data comes from, and Help
+ * and FAQ (T-2034), which `/faq` and `/contact` lead to. Only pages that
+ * exist: Privacy joins when the maintainer's text does (T-1793), never as a
+ * link to nothing (rule 3).
  */
 export const FOOTER_LEGAL: readonly FooterLink[] = [
   { id: 'rules', path: '/rules' },
   { id: 'data', path: '/about#data' },
+  { id: 'help', path: '/help' },
 ];
 
 /** `/fa/scores?d=1` → `/scores`; `/fa` → `''`. The first segment is the locale. */

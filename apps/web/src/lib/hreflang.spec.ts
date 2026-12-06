@@ -104,6 +104,9 @@ const INHERITING: Record<string, 'noindex' | 'robots.txt' | 'redirect' | 'not-fo
   'account-deleted': 'noindex',
   admin: 'noindex',
   'called-it/[token]': 'noindex',
+  // T-2034: permanent redirects to Help and FAQ.
+  contact: 'redirect',
+  faq: 'redirect',
   'founder/[fixtureId]': 'noindex',
   'group-invite/[token]': 'noindex',
   login: 'robots.txt',
