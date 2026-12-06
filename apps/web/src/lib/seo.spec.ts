@@ -421,13 +421,21 @@ describe('news articles and breadcrumbs (T-2024)', () => {
       `${ORIGIN}/en/competition/${f.competition.id}?season=${f.season.id}`,
       `${ORIGIN}/en/match/${f.id}`,
     ]);
-    const c = competitionBreadcrumbJsonLd(
-      'fa',
-      { competition: f.competition, season: f.season } as unknown as Parameters<
-        typeof competitionBreadcrumbJsonLd
-      >[1],
-      ORIGIN,
-    ).itemListElement as { position: number }[];
-    expect(c.map((i) => i.position)).toEqual([1, 2]);
+    const crumbs = (isCurrent: boolean) =>
+      (
+        competitionBreadcrumbJsonLd(
+          'fa',
+          {
+            competition: f.competition,
+            season: { ...f.season, is_current: isCurrent },
+          } as unknown as Parameters<typeof competitionBreadcrumbJsonLd>[1],
+          ORIGIN,
+        ).itemListElement as { position: number; item: string }[]
+      ).map((i) => i.item);
+    // The current season's canonical page has no query; an older one keeps it.
+    expect(crumbs(true)).toEqual([`${ORIGIN}/fa`, `${ORIGIN}/fa/competition/${f.competition.id}`]);
+    expect(crumbs(false)[1]).toBe(
+      `${ORIGIN}/fa/competition/${f.competition.id}?season=${f.season.id}`,
+    );
   });
 });

@@ -409,22 +409,21 @@ export function matchBreadcrumbJsonLd(locale: string, f: MatchHeader, origin = s
   );
 }
 
-/** Home, the competition (T-2024). */
+/**
+ * Home, the competition (T-2024): the competition at the page's canonical
+ * address -- no season for the current one, `?season=` for an older one, the
+ * rule the page's metadata follows (review rev-2026-12-06-06).
+ */
 export function competitionBreadcrumbJsonLd(
   locale: string,
   page: Pick<CompetitionPage, 'competition' | 'season'>,
   origin = siteUrl(),
 ): JsonLd {
-  return trail(
-    locale,
-    [
-      {
-        name: page.competition.name,
-        path: `/competition/${page.competition.id}?season=${page.season.id}`,
-      },
-    ],
-    origin,
-  );
+  const c = page.competition;
+  const path = page.season.is_current
+    ? `/competition/${c.id}`
+    : `/competition/${c.id}?season=${page.season.id}`;
+  return trail(locale, [{ name: c.name, path }], origin);
 }
 
 /**
