@@ -362,6 +362,52 @@ export function tableGap(
     : null;
 }
 
+/**
+ * The one team of a season's provider tables that cannot be a match we are
+ * missing (T-2030, data audit aud-2026-12-06-04), or `null`.
+ *
+ * `rows` are every row of the season's provider tables, each compared with
+ * our table of the same group, conference or league. Read over the whole
+ * season, not table by table, because conference tables are not closed: a
+ * match between two conferences counts in both (review rev-2026-12-06-08).
+ * When exactly one team has played for the provider and has no row of ours,
+ * and every other row agrees with ours, none of its matches can be one we
+ * lack: each would be against a team whose count already agrees. The row is
+ * the provider's (Independiente in the Copa Sudamericana 2026/27 tables, every
+ * one of the 32 clubs we hold at its 6 matches). It is still recorded as a
+ * `table_disagrees` finding and logged, but does not make the run partial,
+ * which it had done every hour, hiding any new gap behind it.
+ *
+ * `ourTeams` are the teams of our tables the rows were compared with: one of
+ * them in no provider row may be the same club under another identity (a
+ * duplicate holding its matches), so there is then no such row. Two absent
+ * teams, or one beside a row that disagrees, can be a match between them
+ * that we do not hold, and stay in the partial text. Pure.
+ */
+export function providerOnlyRow(
+  rows: readonly { teamId: string; providerPlayed: number; ourPlayed: number | undefined }[],
+  ourTeams: Iterable<string> = [],
+): string | null {
+  const absent = new Set(
+    rows.filter((r) => r.ourPlayed === undefined && r.providerPlayed > 0).map((r) => r.teamId),
+  );
+  if (absent.size !== 1) return null;
+  const teamId = [...absent][0]!;
+  // A team with a row of ours in another table of the season is not absent:
+  // its gap there is a gap (review round 2).
+  if (rows.some((r) => r.teamId === teamId && r.ourPlayed !== undefined)) return null;
+  const others = rows.filter((r) => r.teamId !== teamId);
+  if (others.length === 0) return null;
+  const agree = others.every(
+    (r) =>
+      r.ourPlayed === r.providerPlayed || (r.ourPlayed === undefined && r.providerPlayed === 0),
+  );
+  if (!agree) return null;
+  const theirs = new Set(rows.map((r) => r.teamId));
+  for (const team of ourTeams) if (!theirs.has(team)) return null;
+  return teamId;
+}
+
 @Injectable()
 export class IngestionJobsService {
   private readonly log = new Logger('Ingestion');
@@ -1711,6 +1757,13 @@ export class IngestionJobsService {
             const sums = plain.length > 0 ? groupStagesPlayed(mine, ourGroups) : null;
 
             const compared: TableComparison[] = [];
+            const rows: {
+              name: string;
+              teamId: string;
+              providerPlayed: number;
+              ourPlayed: number | undefined;
+            }[] = [];
+            const ourTeams = new Set<string>();
             for (const table of resolved) {
               // The sum of the season's group stages, matching ours team by
               // team, has nothing to be compared with (T-1822, D-416).
@@ -1729,12 +1782,37 @@ export class IngestionJobsService {
                   : table.conference === null && sums !== null
                     ? sums
                     : mine;
+              for (const team of held.keys()) ourTeams.add(team);
               for (const row of table.rows) {
-                const ourPlayed = held.get(row.teamId);
-                compared.push({ teamId: row.teamId, providerPlayed: row.played, ourPlayed });
-                const gap = tableGap(row.name, row.played, ourPlayed);
-                if (gap !== null) behind.push(gap);
+                rows.push({
+                  name: row.name,
+                  teamId: row.teamId,
+                  providerPlayed: row.played,
+                  ourPlayed: held.get(row.teamId),
+                });
               }
+            }
+            // Read over the whole season (T-2030); a table with an unmapped
+            // row has a team the reading cannot see, so no row is set apart.
+            const providerOnly = unmappedHere === 0 ? providerOnlyRow(rows, ourTeams) : null;
+            for (const row of rows) {
+              compared.push({
+                teamId: row.teamId,
+                providerPlayed: row.providerPlayed,
+                ourPlayed: row.ourPlayed,
+              });
+              const gap = tableGap(row.name, row.providerPlayed, row.ourPlayed);
+              if (gap === null) continue;
+              if (row.teamId === providerOnly && row.ourPlayed === undefined) {
+                // Recorded as a finding below; not a match we lack (T-2030).
+                this.log.log(`standings: a provider-only row, ${gap}`, {
+                  event: 'ingest.standings_provider_only_row',
+                  season: seasonId,
+                  team: row.teamId,
+                });
+                continue;
+              }
+              behind.push(gap);
             }
             // The same comparison, kept as findings (T-820): a gap stays visible
             // on the data-quality page until a later comparison no longer sees it.
