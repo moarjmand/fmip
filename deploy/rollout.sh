@@ -782,4 +782,13 @@ else
 fi
 
 log "rollout complete in ${SECONDS}s${DRY_RUN:+ (dry run: nothing was changed)}"
+
+# The signed-in smoke (T-2023): sign in, predict, a chat message, sign out,
+# with the internal account in $HOME/.fmip-smoke. Not configured is a skip; a
+# failure is a warning, because the rollout itself has already succeeded and
+# the old containers are gone -- read the FAIL line, then decide on --rollback.
+if [ -z "$DRY_RUN" ] && [ -f "$HOME/.fmip-smoke" ]; then
+  bash deploy/smoke-signed-in.sh ||
+    log "WARNING: the signed-in smoke did not pass (see above); consider bash deploy/rollout.sh --rollback"
+fi
 docker compose ps

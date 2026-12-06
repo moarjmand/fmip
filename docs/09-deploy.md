@@ -866,6 +866,51 @@ during a match unless the match itself is at risk:
 If memory runs out first, the kernel's own order is the `oom_score_adj`
 column above. There is no single "peak mode" switch; that needs code.
 
+## 11. The signed-in smoke after a deploy (T-2023)
+
+The daily QA walk reads public pages only. `deploy/smoke-signed-in.sh` walks
+what a member does, with one fixed internal account, against the api inside
+its container: sign in, read the session (the address must be verified), pick
+the earliest scheduled match kicking off at least three hours ahead tomorrow,
+predict a 1-1 draw with confidence 1 and read it back, send "deploy smoke
+<time>" to the account's own private conversation and remove it, sign out and
+see the session refused. Every step prints `PASS` or `FAIL` with its time;
+the last line is `SMOKE PASS` or `SMOKE FAIL`.
+
+**Once, by the maintainer** (the agent never creates accounts or handles
+passwords):
+
+1. Register the account on the site with a mailbox you read, verify it, accept
+   the rules. No friends, no public groups. Add its user id to
+   `E:/FMIP/data-audit/launch-internal-ids.txt` so the launch numbers leave it
+   out.
+2. Create a private group with only this account in it, open its discussion,
+   and copy the conversation id from the address bar.
+3. On the server:
+
+   ```bash
+   umask 077
+   cat > ~/.fmip-smoke <<'X'
+   SMOKE_IDENTIFIER='<username>'
+   SMOKE_PASSWORD='<password>'
+   SMOKE_CONVERSATION='<conversation uuid>'
+   X
+   chmod 600 ~/.fmip-smoke
+   bash deploy/smoke-signed-in.sh
+   ```
+
+From then on `rollout.sh` runs it after every rollout. Exit 0 passed, 1 a step
+failed, 3 not configured (no file, or a file others can read). A failure does
+not change the rollout's exit status, since the new containers are already
+serving: read the `FAIL` line, and if sign-in, predicting or chat is broken,
+`bash deploy/rollout.sh --rollback`.
+
+The credentials never appear on a command line or in output: the wrapper
+sources the file and passes the variables to `docker compose exec` by name
+(`-e NAME`). The prediction is the account's own, on a match not near its
+lock, and is overwritten by the next run; the message is removed in the same
+run.
+
 ## Uptime check (from outside, T-806)
 
 `.github/workflows/uptime.yml` asks `https://traveltohormuz.ir/health` every
