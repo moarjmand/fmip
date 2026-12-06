@@ -65,7 +65,7 @@ describe('the production compose file: limits and log rotation (T-2021)', () => 
     }
   });
 
-  it('caps the CPU of api, web and model only, so half a core is always left', () => {
+  it('caps the CPU of api, web and model only, and weights Postgres above them', () => {
     const all = services();
     expect(Number(key(all.get('api')!, 'cpus'))).toBeLessThanOrEqual(1.5);
     expect(Number(key(all.get('web')!, 'cpus'))).toBeLessThanOrEqual(1.5);
@@ -73,19 +73,46 @@ describe('the production compose file: limits and log rotation (T-2021)', () => 
     for (const name of ['postgres', 'caddy', 'redis']) {
       expect(key(all.get(name)!, 'cpus'), name).toBeUndefined();
     }
+    // Docker's default weight is 1024.
+    expect(Number(key(all.get('postgres')!, 'cpu_shares'))).toBeGreaterThan(1024);
   });
 
-  it("holds Postgres's own peak inside its limit", () => {
+  it('lets api, web and model be killed rather than swap; Postgres may swap', () => {
+    const all = services();
+    for (const name of ['api', 'web', 'model']) {
+      const block = all.get(name)!;
+      expect(key(block, 'memswap_limit'), name).toBe(key(block, 'mem_limit'));
+    }
+    expect(key(all.get('postgres')!, 'memswap_limit')).toBeUndefined();
+  });
+
+  it("holds Postgres's own anonymous peak inside its limit", () => {
     const postgres = services().get('postgres')!;
     const limit = mb(key(postgres, 'mem_limit'));
     const shm = mb(key(postgres, 'shm_size'));
+    // `shared_memory_size` read on production on 2026-12-06 was 558 MB with
+    // shared_buffers 512 MB: 46 MB of other shared structures.
+    const sharedMemory = pg('shared_buffers') + 46;
+    // Postgres's default; the compose file does not set it.
+    const hashMemMultiplier = 2;
     // Thirty backends (two api pools of ten during a rollout, the model,
-    // backups, psql) each sorting or hashing at twice work_mem; three
-    // autovacuum workers.
+    // backups, psql), each with one hash at work_mem x hash_mem_multiplier
+    // and one sort at work_mem; three autovacuum workers; one manual VACUUM
+    // or index build at maintenance_work_mem.
+    const perBackend = pg('work_mem') * hashMemMultiplier + pg('work_mem');
     const peak =
-      pg('shared_buffers') + shm + 3 * pg('autovacuum_work_mem') + 30 * 2 * pg('work_mem');
-    expect(peak).toBe(1440);
+      sharedMemory +
+      shm +
+      3 * pg('autovacuum_work_mem') +
+      pg('maintenance_work_mem') +
+      30 * perBackend;
+    expect(peak).toBe(1854);
     expect(limit).toBeGreaterThan(peak);
+  });
+
+  it('gives Postgres time to write its shutdown checkpoint', () => {
+    const grace = key(services().get('postgres')!, 'stop_grace_period');
+    expect(Number(/^(\d+)s$/.exec(grace ?? '')?.[1])).toBeGreaterThanOrEqual(60);
   });
 
   it("keeps Redis's maxmemory at half its limit, never evicting a key", () => {
@@ -96,7 +123,7 @@ describe('the production compose file: limits and log rotation (T-2021)', () => 
     expect(mb(max) * 2).toBeLessThanOrEqual(mb(key(redis, 'mem_limit')));
   });
 
-  it("lets a lab run name the model's limit, 768 MB unless it does", () => {
-    expect(key(services().get('model')!, 'mem_limit')).toBe('${MODEL_MEM_LIMIT:-768m}');
+  it("lets a lab run name the model's limit, 1.5 GB unless it does", () => {
+    expect(key(services().get('model')!, 'mem_limit')).toBe('${MODEL_MEM_LIMIT:-1536m}');
   });
 });

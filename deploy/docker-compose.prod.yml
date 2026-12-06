@@ -19,10 +19,8 @@
 #     `deploy/rollout.sh` can run two copies of one service side by side.
 #   - Memory and CPU limits and log rotation on every service (T-2021,
 #     D-490): docs/09-deploy.md section 10 has the figures, the rollout
-#     arithmetic and what is shed first at a match-day peak. A limit or a
-#     logging change applies when the container is next created: at the next
-#     rollout for model, api and web; for caddy, postgres and redis only at a
-#     planned `docker compose up -d <service>`, which rollout.sh never runs.
+#     arithmetic, what is shed first at a match-day peak, and how the limits
+#     reach caddy, postgres and redis, which rollout.sh never recreates.
 
 name: fmip
 
@@ -81,16 +79,24 @@ services:
     image: postgres:18-alpine
     restart: unless-stopped
     logging: *logging
-    # 1.5 GB (T-2021, D-490): above shared_buffers 512 MB + /dev/shm 256 MB +
-    # three autovacuum workers at 64 MB + 30 backends sorting or hashing at
-    # 2 x work_mem (1,440 MB, checked by apps/api/src/deploy-limits.spec.ts);
-    # the rest is the database's own file cache, which the kernel charges to
-    # this container and reclaims at the limit rather than killing anything.
-    # The 1 GB reservation keeps that cache when another container presses.
-    # No CPU cap; the last process the kernel picks in a host-wide shortage.
-    mem_limit: 1536m
+    # 2 GB (T-2021, D-490): above its own anonymous peak, 1,854 MB (shared
+    # memory 558 MB as `shared_memory_size` reads on production + /dev/shm
+    # 256 MB + three autovacuum workers at 64 MB + one maintenance_work_mem
+    # 128 MB + 30 backends each hashing at work_mem x hash_mem_multiplier 2
+    # and sorting at work_mem; apps/api/src/deploy-limits.spec.ts checks it).
+    # The rest is the database's own file cache, which the kernel charges to
+    # this container and reclaims at the limit rather than killing anything;
+    # the 1 GB reservation keeps that cache when another container presses.
+    # No CPU cap, and twice the CPU weight of any other container when the
+    # two cores are contended. No memswap_limit: Postgres may swap rather than
+    # be killed. The last process the kernel picks in a host-wide shortage.
+    mem_limit: 2048m
     mem_reservation: 1024m
+    cpu_shares: 2048
     oom_score_adj: -500
+    # A fast shutdown writes a checkpoint of up to 512 MB of shared buffers;
+    # Docker's default 10 s would SIGKILL it into crash recovery.
+    stop_grace_period: 60s
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?missing in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env}
@@ -224,12 +230,15 @@ services:
     logging: *logging
     # The service fits its Dixon-Coles models in process (once a day a
     # division, and the joint cross-league fit), so it gets a whole core
-    # rather than half, and 768 MB. `docker compose run model` (the lab's
-    # loads and backtests, docs/15-model.md) inherits both; a lab run that
-    # needs more names it for that run only:
-    #   MODEL_MEM_LIMIT=1536m docker compose run --rm --no-deps -T model ...
-    # The first container shed in a host-wide shortage.
-    mem_limit: ${MODEL_MEM_LIMIT:-768m}
+    # rather than half, and 1.5 GB until the fit's peak is measured.
+    # `docker compose run model` (the lab's loads and backtests,
+    # docs/15-model.md) inherits both; a lab run that needs more names it for
+    # that run only:
+    #   MODEL_MEM_LIMIT=3072m docker compose run --rm --no-deps -T model ...
+    # memswap_limit equal to the limit: a runaway is killed, it does not
+    # swap the server. The first container shed in a host-wide shortage.
+    mem_limit: ${MODEL_MEM_LIMIT:-1536m}
+    memswap_limit: ${MODEL_MEM_LIMIT:-1536m}
     cpus: 1.0
     oom_score_adj: 300
     environment:
@@ -250,9 +259,12 @@ services:
     restart: unless-stopped
     logging: *logging
     # About 155 MB at rest; the load test measured 239 MB at 2,000 SSE
-    # clients (docs/08-load-test.md). 1.5 cores, so half a core is always
-    # left to Postgres and Caddy (T-2021, D-490).
+    # clients (docs/08-load-test.md). 1.5 cores, so the API alone can never
+    # take both; Postgres outweighs it when the cores are contended (T-2021,
+    # D-490). memswap_limit equal to the limit: a runaway is killed and
+    # restarted, it does not swap the server.
     mem_limit: 800m
+    memswap_limit: 800m
     cpus: 1.5
     environment:
       NODE_ENV: production
@@ -388,8 +400,10 @@ services:
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     logging: *logging
-    # About 355 MB at rest; Node sizes its heap from this limit (T-2021, D-490).
-    mem_limit: 600m
+    # About 355 MB at rest; Node sizes its heap from this limit. 1.5 cores and
+    # no swap, as for the API (T-2021, D-490).
+    mem_limit: 800m
+    memswap_limit: 800m
     cpus: 1.5
     environment:
       PORT: 3000
