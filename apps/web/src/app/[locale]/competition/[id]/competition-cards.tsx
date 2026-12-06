@@ -38,6 +38,9 @@ import { filled, formatFixed, formatPercent } from '@/lib/words';
 import { type ScoresWords, scoresWords } from '@/lib/words-server';
 import { statusFit } from '@/lib/word-fit';
 
+/** Statuses of a match that will not be played (T-2035): never counted as upcoming. */
+const NOT_TO_COME: ReadonlySet<string> = new Set(['awarded', 'cancelled', 'abandoned']);
+
 /**
  * The competition page's modules in the Stadiomind design (T-1498, D-274):
  * a surface card with its name in the wide cut and a hairline under it, and
@@ -1080,7 +1083,12 @@ export function MatchesTab({
       >
         {MATCH_VIEWS.map((view) => {
           const current = view === list.view;
-          const count = view === 'upcoming' ? page.fixtures.length : page.results.length;
+          // An awarded, cancelled or abandoned match is not to come and the
+          // list does not show it: the count does not either (aud-2026-12-06-06).
+          const count =
+            view === 'upcoming'
+              ? page.fixtures.filter((f) => !NOT_TO_COME.has(f.status)).length
+              : page.results.length;
           return (
             <Link
               key={view}
