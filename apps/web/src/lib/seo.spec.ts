@@ -5,8 +5,11 @@ import {
   brandCardUrl,
   breadcrumbJsonLd,
   canonicalUrl,
+  competitionBreadcrumbJsonLd,
   languageAlternates,
+  matchBreadcrumbJsonLd,
   matchJsonLd,
+  newsArticleJsonLd,
   notFoundMetadata,
   pageMetadata,
   playerJsonLd,
@@ -331,6 +334,108 @@ describe('a 404 page (T-2019, qa-2026-12-04-07)', () => {
     const { generateMetadata } = await import('@/app/[locale]/[...missing]/page');
     expect(await generateMetadata({ params: Promise.resolve({ locale: 'fa' }) })).toEqual(
       notFoundMetadata('fa'),
+    );
+  });
+});
+
+describe('news articles and breadcrumbs (T-2024)', () => {
+  const story = (over: Record<string, unknown> = {}) =>
+    ({
+      story: {
+        story_id: 'f26c40a8-2e8a-4bc6-ba88-3dff190c7cd7',
+        headline: 'A headline',
+        summary: 'The publisher summary',
+        byline: null,
+        language: 'en',
+        published_at: '2026-12-06T10:00:00Z',
+        url: 'https://publisher.example/a',
+        source: {
+          id: 's',
+          name: 'Publisher',
+          homepage_url: 'https://publisher.example',
+          rights: 'link_only',
+        },
+        ...over,
+      },
+      updated_at: '2026-12-06T11:00:00Z',
+    }) as unknown as Parameters<typeof newsArticleJsonLd>[1];
+
+  it('credits the publisher and links the original, never ours', () => {
+    const ld = newsArticleJsonLd('en', story(), ORIGIN);
+    expect(ld).toMatchObject({
+      '@type': 'NewsArticle',
+      headline: 'A headline',
+      url: `${ORIGIN}/en/news/story/f26c40a8-2e8a-4bc6-ba88-3dff190c7cd7`,
+      mainEntityOfPage: `${ORIGIN}/en/news/story/f26c40a8-2e8a-4bc6-ba88-3dff190c7cd7`,
+      datePublished: '2026-12-06T10:00:00Z',
+      dateModified: '2026-12-06T11:00:00Z',
+      inLanguage: 'en',
+      publisher: { '@type': 'Organization', name: 'Publisher' },
+      author: { '@type': 'Organization', name: 'Publisher' },
+      isBasedOn: 'https://publisher.example/a',
+    });
+    expect(ld).not.toHaveProperty('image');
+  });
+
+  it('names the byline as the author, and invents no date or summary', () => {
+    const ld = newsArticleJsonLd(
+      'fa',
+      story({ byline: 'A Writer', published_at: null, summary: null }),
+      ORIGIN,
+    );
+    expect(ld.author).toEqual({ '@type': 'Person', name: 'A Writer' });
+    expect(ld).not.toHaveProperty('datePublished');
+    expect(ld).not.toHaveProperty('description');
+  });
+
+  it('keeps a long headline within 110 characters', () => {
+    const ld = newsArticleJsonLd('en', story({ headline: 'x'.repeat(200) }), ORIGIN);
+    expect(String(ld.headline)).toHaveLength(110);
+  });
+
+  it('shares a story as an article with its times, other pages as a website', () => {
+    const article = pageMetadata(
+      {
+        locale: 'en',
+        path: '/news/story/1',
+        title: 'T',
+        article: { publishedTime: '2026-12-06T10:00:00Z', modifiedTime: '2026-12-06T11:00:00Z' },
+      },
+      ORIGIN,
+      false,
+    );
+    expect(article.openGraph).toMatchObject({
+      type: 'article',
+      publishedTime: '2026-12-06T10:00:00Z',
+      modifiedTime: '2026-12-06T11:00:00Z',
+    });
+    const page = pageMetadata({ locale: 'en', path: '/scores', title: 'T' }, ORIGIN, false);
+    expect(page.openGraph).toMatchObject({ type: 'website' });
+  });
+
+  it('walks home, competition season, match', () => {
+    const f = header();
+    const items = matchBreadcrumbJsonLd('en', f, ORIGIN).itemListElement as { item: string }[];
+    expect(items.map((i) => i.item)).toEqual([
+      `${ORIGIN}/en`,
+      `${ORIGIN}/en/competition/${f.competition.id}?season=${f.season.id}`,
+      `${ORIGIN}/en/match/${f.id}`,
+    ]);
+    const crumbs = (isCurrent: boolean) =>
+      (
+        competitionBreadcrumbJsonLd(
+          'fa',
+          {
+            competition: f.competition,
+            season: { ...f.season, is_current: isCurrent },
+          } as unknown as Parameters<typeof competitionBreadcrumbJsonLd>[1],
+          ORIGIN,
+        ).itemListElement as { position: number; item: string }[]
+      ).map((i) => i.item);
+    // The current season's canonical page has no query; an older one keeps it.
+    expect(crumbs(true)).toEqual([`${ORIGIN}/fa`, `${ORIGIN}/fa/competition/${f.competition.id}`]);
+    expect(crumbs(false)[1]).toBe(
+      `${ORIGIN}/fa/competition/${f.competition.id}?season=${f.season.id}`,
     );
   });
 });
