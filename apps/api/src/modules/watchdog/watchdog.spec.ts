@@ -41,6 +41,7 @@ import {
   ingestJob,
   levelOf,
   liveFeed,
+  FOLLOWED_ANSWER_MAX_SECONDS,
   modelService,
   queueFailures,
   requestBudget,
@@ -163,6 +164,24 @@ describe('live_feed', () => {
       note: "1 in progress, 1 behind for 20 minutes or more (1 at half-time or another break, counted from the provider's last answer)",
     });
     expect(liveFeed([match(45, 30 * 60, { liveAnsweredAt: null })], NOW).level).toBe('degraded');
+  });
+
+  // T-2022 (D-491), rev-2026-12-06-02: Rayo v Athletic, suspended since
+  // October and asked by the follow-up every 15 minutes to 3 hours.
+  it('does not fire for a suspended match past the window the follow-up answered, and still fires for a stall beside it', () => {
+    const rayo = (answeredAgo: number | null) =>
+      match(null, 2 * 24 * 60 * 60, {
+        fixtureId: 'rayo',
+        status: 'suspended',
+        followed: true,
+        liveAnsweredAt: answeredAgo === null ? null : ago(answeredAgo),
+      });
+    expect(liveFeed([rayo(2 * 60 * 60)], NOW).level).toBe('ok');
+    // A live feed stalling the same night is still seen.
+    expect(liveFeed([rayo(2 * 60 * 60), match(63, t.failing)], NOW).level).toBe('failing');
+    // Unanswered for four hours, or never: the follow-up itself has stopped.
+    expect(liveFeed([rayo(FOLLOWED_ANSWER_MAX_SECONDS)], NOW).level).toBe('failing');
+    expect(liveFeed([rayo(null)], NOW).level).toBe('failing');
   });
 
   it('reads a match frozen at a stopped clock past the allowance as failing', () => {

@@ -93,5 +93,35 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         note: "2 in progress, 1 behind for 20 minutes or more (1 at half-time or another break, counted from the provider's last answer)",
       });
     });
+
+    // rev-2026-12-06-03 (T-2022, D-491): a suspended match whose kick-off the
+    // provider moved ahead is waiting for its restart, not a stalled feed.
+    it('leaves out a suspended match waiting for a moved kick-off, and reads its restart as followed', async () => {
+      const waiting = randomUUID();
+      const restart = randomUUID();
+      const ids = [waiting, restart];
+      try {
+        await pool.query(
+          `INSERT INTO fixture (id, season_id, round, kickoff_at, status, minute, updated_at) VALUES
+             ($1, $3, 'Live feed', now() + interval '3 days', 'suspended', 25, now() - interval '2 days'),
+             ($2, $3, 'Live feed', now() + interval '20 minutes', 'suspended', 25, now() - interval '2 days')`,
+          [waiting, restart, PL_2024],
+        );
+        await pool.query(
+          `INSERT INTO fixture_in_play_ask
+             (fixture_id, provider, first_asked_at, asked_at, answered_at, answered_status, answered_by)
+           VALUES ($1, $2, now() - interval '1 day', now() - interval '3 minutes',
+                   now() - interval '3 minutes', 'suspended', 'fixture')`,
+          [restart, PROVIDER],
+        );
+        const all = await new WatchdogStore(pool).liveFixtures();
+        expect(all.some((m) => m.fixtureId === waiting)).toBe(false);
+        const mine = all.filter((m) => m.fixtureId === restart);
+        expect(mine).toMatchObject([{ status: 'suspended', followed: true }]);
+        expect(liveFeed(mine, new Date()).level).toBe('ok');
+      } finally {
+        await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [ids]);
+      }
+    });
   },
 );

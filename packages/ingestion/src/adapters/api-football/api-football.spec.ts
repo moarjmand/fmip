@@ -121,6 +121,9 @@ describe('mapping rules', () => {
     expect(mapStatus('HT')).toBe('live');
     expect(mapStatus('AET')).toBe('finished');
     expect(mapStatus('WO')).toBe('awarded');
+    // Interrupted and suspended are a stopped match, never play (T-2022).
+    expect(mapStatus('INT')).toBe('suspended');
+    expect(mapStatus('SUSP')).toBe('suspended');
     expect(mapStatus('XYZ')).toBeNull();
     expect(mapStatus(undefined)).toBeNull();
   });
@@ -289,6 +292,28 @@ describe('mapping rules', () => {
         '2026-09-10T12:00:00Z',
       ),
     ).toBeNull();
+  });
+
+  it('maps an interrupted match as suspended, keeping the minute it stopped at (T-2022)', () => {
+    const item = (short: string, elapsed: number | null) => ({
+      fixture: { id: 7, date: '2026-10-10T12:00:00+00:00', status: { short, elapsed } },
+      league: { id: 140, name: 'La Liga', season: 2026, round: 'Regular Season - 8' },
+      teams: {
+        home: { id: 728, name: 'Rayo Vallecano' },
+        away: { id: 531, name: 'Athletic Club' },
+      },
+      goals: { home: 0, away: 0 },
+      score: { halftime: { home: null, away: null }, fulltime: { home: null, away: null } },
+    });
+    const interrupted = mapFixture(item('INT', 25), '2026-12-06T12:00:00Z');
+    expect(interrupted?.status).toBe('suspended');
+    expect(interrupted?.minute).toBe(25);
+    expect(interrupted?.scores.current).toEqual({ home: 0, away: 0 });
+    const suspended = mapFixture(item('SUSP', null), '2026-12-06T12:00:00Z');
+    expect(suspended?.status).toBe('suspended');
+    expect(suspended?.minute).toBeNull();
+    // Back in play: live again, with its minute.
+    expect(mapFixture(item('1H', 26), '2026-12-09T19:01:00Z')?.status).toBe('live');
   });
 
   it('keeps extra time and a shoot-out only for a match that reached them (T-1681)', () => {

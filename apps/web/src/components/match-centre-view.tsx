@@ -95,6 +95,12 @@ export interface MatchHero {
    */
   awaiting?: React.ReactNode;
   /**
+   * A suspended match's line (T-2022, D-491): the minute and score it stopped
+   * at, and a new time only where the fixture list has moved its kick-off.
+   * Drawn by the server; shown while the match is suspended and not awaiting.
+   */
+  suspended?: React.ReactNode;
+  /**
    * A finished match whose recorded goals do not add up to its result
    * (T-1717, D-347): the marker beside the score and the line under the band,
    * drawn by the server from the answer's `score_dispute` (`scoreDisputeHero`).
@@ -523,6 +529,7 @@ function Hero({
   // as its figure nor the stream's "last checked", which is our check, not
   // the match's.
   const { headline, status, behind, awaiting, live } = state;
+  const awaitingInPlay = awaiting && (f.status === 'live' || f.status === 'suspended');
   // Goals and result disagree (T-1717, D-347): no number is drawn as final.
   const disputed = state.disputed ? hero.disputed : undefined;
   // After extra time the band also says the ninety minutes (D-317).
@@ -821,8 +828,10 @@ function Hero({
       </div>
       {hero.penalties?.line}
 
-      {/* Live: the minute along the match, then kick-off and the stream's stamp. */}
-      {f.status === 'live' && (
+      {/* Live: the minute along the match, then kick-off and the stream's stamp.
+          Not while held live with no answer for hours (T-2022): no clock, and
+          the stream's "last checked" is ours, not the provider's. */}
+      {f.status === 'live' && !awaiting && (
         <div className="flex flex-col gap-1.5 max-md:my-2" data-testid="live-progress">
           {f.minute !== null && (
             <span aria-hidden="true" className="block h-1 rounded-pill bg-surface-raised">
@@ -874,6 +883,7 @@ function Hero({
           </p>
         )}
         {awaiting && hero.awaiting}
+        {f.status === 'suspended' && !awaiting && hero.suspended}
         {disputed?.note}
         {hero.note}
 
@@ -890,11 +900,13 @@ function Hero({
           {facts.aggregate !== null && <span>· {facts.aggregate}</span>}
         </p>
         <FreshnessLine
-          checkedAt={f.last_checked_at}
-          changedAt={f.last_updated_at}
+          // Held in play with no answer for hours (T-2022, D-491): one "last
+          // checked" on the page, the provider's last answer the band names.
+          checkedAt={awaitingInPlay ? null : f.last_checked_at}
+          changedAt={awaitingInPlay ? (f.live_answered_at ?? f.last_updated_at) : f.last_updated_at}
           // The data may be old: in play and behind (D-045), or the kick-off
           // long past with no word (D-343). Said in the line, not behind it.
-          stale={behind || (f.status === 'scheduled' && f.freshness === 'awaiting_update')}
+          stale={behind || f.freshness === 'awaiting_update'}
           locale={locale}
           timeZone={timeZone}
           now={now}

@@ -46,6 +46,7 @@ import type {
   Side,
 } from '@fmip/ingestion';
 import { PERIOD_KINDS, isPlaceholderPersonName } from '@fmip/ingestion';
+import type { FollowedFixture } from './in-play-follow';
 import type { LineupCandidate } from './lineup-asks';
 import { type PersonPhotoNoter, PersonPhotos } from './person-photo';
 import type { EntityType } from './resolver';
@@ -534,6 +535,106 @@ export class IngestStore implements SquadStore {
     );
   }
 
+  /**
+   * The matches of these competitions held `live` or `suspended` whose kick-off is
+   * before `beforeIso` (the live window's start), and the suspended ones whose
+   * kick-off (moved to their restart) is in the window or at most
+   * `RESTART_LEAD_MINUTES` ahead, with the live job's asks
+   * about them (T-2022, D-491; `internal/in-play-follow.ts`). At most `limit`
+   * rows, the longest-unasked first.
+   */
+  async inPlayBeyondWindow(
+    provider: Provider,
+    competitionIds: readonly string[],
+    beforeIso: string,
+    limit: number,
+    /** The latest moved kick-off a suspended match is read for: now + `RESTART_LEAD_MINUTES`. */
+    restartUntilIso: string,
+    /** The job's clock, for "back in play" (`RESUMED_WITHIN_MINUTES`). */
+    nowIso: string,
+  ): Promise<FollowedFixture[]> {
+    if (competitionIds.length === 0) return [];
+    const { rows } = await this.pool.query<{
+      fixture_id: string;
+      external_id: string;
+      competition_id: string;
+      status: string;
+      kickoff_at: Date;
+      first_asked_at: Date | null;
+      asked_at: Date | null;
+      answered_at: Date | null;
+      answered_status: string | null;
+      answered_by: string | null;
+    }>(
+      `SELECT f.id AS fixture_id, pm.external_id, s.competition_id, f.status, f.kickoff_at,
+              a.first_asked_at, a.asked_at, a.answered_at, a.answered_status, a.answered_by
+         FROM fixture f
+         JOIN season s ON s.id = f.season_id
+         JOIN provider_mapping pm
+           ON pm.internal_id = f.id AND pm.entity_type = 'fixture' AND pm.provider = $1
+         LEFT JOIN fixture_in_play_ask a ON a.fixture_id = f.id
+        WHERE s.competition_id = ANY($2::uuid[]) AND f.status IN ('live', 'suspended')
+          AND (f.kickoff_at < $3
+               OR (f.status = 'suspended'
+                   AND f.kickoff_at <= $5))
+        -- Back in play (the list carried it live in the last 10 minutes) and
+        -- restarts (suspended, kick-off within the window or its lead) first,
+        -- so a match asked every minute is never starved by the limit; then
+        -- the longest-unasked (review rev-2026-12-06, T-2022).
+        ORDER BY (a.answered_by = 'list' AND a.answered_status = 'live'
+                  AND a.answered_at > $6::timestamptz - interval '10 minutes'
+                  OR f.status = 'suspended' AND f.kickoff_at >= $3) DESC NULLS LAST,
+                 a.asked_at ASC NULLS FIRST, f.kickoff_at
+        LIMIT $4`,
+      [provider, [...competitionIds], beforeIso, limit, restartUntilIso, nowIso],
+    );
+    const iso = (d: Date | null) => d?.toISOString() ?? null;
+    return rows.map((r) => ({
+      fixtureId: r.fixture_id,
+      externalId: r.external_id,
+      competitionId: r.competition_id,
+      status: r.status,
+      kickoffAt: r.kickoff_at.toISOString(),
+      firstAskedAt: iso(r.first_asked_at),
+      askedAt: iso(r.asked_at),
+      answeredAt: iso(r.answered_at),
+      answeredStatus: r.answered_status,
+      answeredBy: r.answered_by,
+    }));
+  }
+
+  /**
+   * Records an ask about a match held in play past the window (T-2022,
+   * D-491), at `atIso`, and the answer if one came: our status from it and
+   * which ask gave it. The live list carrying it in play (`live` by `list`)
+   * starts the back-off again, so a second stop is asked about every fifteen
+   * minutes from its start.
+   */
+  async noteInPlayAsk(
+    provider: Provider,
+    fixtureId: string,
+    atIso: string,
+    answer: { status: string; by: 'list' | 'fixture' } | null,
+  ): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO fixture_in_play_ask AS a
+              (fixture_id, provider, first_asked_at, asked_at, asks,
+               answered_at, answered_status, answered_by)
+       VALUES ($1, $2, $3, $3, 1, CASE WHEN $4::text IS NULL THEN NULL ELSE $3::timestamptz END,
+               $4, $5)
+       ON CONFLICT (fixture_id) DO UPDATE SET
+         provider = EXCLUDED.provider,
+         first_asked_at = CASE WHEN $4 = 'live' AND $5 = 'list' THEN $3::timestamptz
+                               ELSE LEAST(a.first_asked_at, $3::timestamptz) END,
+         asks = CASE WHEN $4 = 'live' AND $5 = 'list' THEN 1 ELSE a.asks + 1 END,
+         asked_at = GREATEST(a.asked_at, $3::timestamptz),
+         answered_at = COALESCE(EXCLUDED.answered_at, a.answered_at),
+         answered_status = COALESCE(EXCLUDED.answered_status, a.answered_status),
+         answered_by = COALESCE(EXCLUDED.answered_by, a.answered_by)`,
+      [fixtureId, provider, atIso, answer?.status ?? null, answer?.by ?? null],
+    );
+  }
+
   private async resolveId(
     provider: Provider,
     entityType: EntityType,
@@ -725,7 +826,9 @@ export class IngestStore implements SquadStore {
     // 'editor'`, `catalog.mjs --link-stage`) is never moved by an answer until
     // it is released; the update's guard says so beside `$2`.
     const stageId = await this.stageId(seasonId, fixture.stage?.name ?? null, fixture.round);
-    const minute = fixture.status === 'live' ? fixture.minute : null;
+    // A suspended match keeps the minute it stopped at (T-2022, D-491).
+    const minute =
+      fixture.status === 'live' || fixture.status === 'suspended' ? fixture.minute : null;
     // The half-time interval (T-1551): what the live list says while the
     // match is live; a list that does not say keeps the stored answer
     // (`null`), and a match that is not live is at no interval.

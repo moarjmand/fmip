@@ -9417,6 +9417,42 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "scores.card.suspendedAt": {
+    "source": "Suspended at {minute} ({score}).",
+    "text": "در دقیقه‌ی {minute} متوقف شد ({score}).",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.suspendedScore": {
+    "source": "Suspended ({score}).",
+    "text": "متوقف شد ({score}).",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.suspendedMinute": {
+    "source": "Suspended at {minute}.",
+    "text": "در دقیقه‌ی {minute} متوقف شد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.resumesAt": {
+    "source": "Resumes {time}.",
+    "text": "ادامه: {time}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.awaitingInPlay": {
+    "source": "Awaiting update · last checked {time}. The score shown is the last known.",
+    "text": "در انتظار به‌روزرسانی · آخرین بررسی {time}. نتیجه‌ی نشان‌داده‌شده آخرین نتیجه‌ی شناخته‌شده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.awaitingInPlayNever": {
+    "source": "Awaiting update: no answer about this match since it was in play. The score shown is the last known.",
+    "text": "در انتظار به‌روزرسانی: از زمان بازی پاسخی درباره‌ی این بازی نیامده. نتیجه‌ی نشان‌داده‌شده آخرین نتیجه‌ی شناخته‌شده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "scores.card.details": {
     "source": "Details: {home} v {away}",
     "text": "جزئیات: {home} مقابل {away}",

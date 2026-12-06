@@ -135,6 +135,13 @@ export const SCORES_KEYS = [
   'scores.card.redCard',
   'scores.card.oneListing',
   'scores.card.behind',
+  // A match stopped, or held in play without an answer (T-2022, D-491).
+  'scores.card.suspendedAt',
+  'scores.card.suspendedScore',
+  'scores.card.suspendedMinute',
+  'scores.card.resumesAt',
+  'scores.card.awaitingInPlay',
+  'scores.card.awaitingInPlayNever',
   // A result the recorded goals disagree with (T-1717, D-347).
   'matchCentre.scoreUnclear',
   'scores.card.details',

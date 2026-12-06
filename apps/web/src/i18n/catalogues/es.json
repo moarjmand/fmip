@@ -7790,6 +7790,36 @@
     "text": "",
     "status": "untranslated"
   },
+  "scores.card.suspendedAt": {
+    "source": "Suspended at {minute} ({score}).",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.suspendedScore": {
+    "source": "Suspended ({score}).",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.suspendedMinute": {
+    "source": "Suspended at {minute}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.resumesAt": {
+    "source": "Resumes {time}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.awaitingInPlay": {
+    "source": "Awaiting update · last checked {time}. The score shown is the last known.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.awaitingInPlayNever": {
+    "source": "Awaiting update: no answer about this match since it was in play. The score shown is the last known.",
+    "text": "",
+    "status": "untranslated"
+  },
   "scores.card.details": {
     "source": "Details: {home} v {away}",
     "text": "",

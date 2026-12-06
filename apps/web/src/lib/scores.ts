@@ -1,8 +1,9 @@
 import type { ScoreCard } from '@fmip/contracts';
+import { directionOf } from '@/i18n/locales';
 import { awaitingUpdate, isBehind } from './live';
 import { formatDate, formatDateTime, formatDaysAgo, formatNumber, formatTime } from '@/i18n/format';
 import type { Message } from '@/i18n/messages';
-import { fill, formatMinute } from '@/lib/words';
+import { fill, filled, formatMinute } from '@/lib/words';
 import { filterParams, readFilterSelection, type ScoresFilterSelection } from './scores-filters';
 import { dateTimeFormat } from '@/lib/intl-cache';
 
@@ -342,6 +343,8 @@ export function statusLabel(
   const w = (key: StatusKey): string => words?.[key].text ?? ENGLISH_STATUS[key];
   switch (card.status) {
     case 'live':
+      // Held live for hours with no answer about it (T-2022, D-491).
+      if (awaitingUpdate(card)) return w('status.awaitingUpdate');
       if (now !== undefined && isBehind(card, now)) return w('status.behind');
       return card.minute === null ? w('status.live') : formatMinute(locale, card.minute, null);
     case 'finished':
@@ -359,7 +362,7 @@ export function statusLabel(
     case 'postponed':
       return w('status.postponed');
     case 'suspended':
-      return w('status.suspended');
+      return awaitingUpdate(card) ? w('status.awaitingUpdate') : w('status.suspended');
     case 'cancelled':
       return w('status.cancelled');
     case 'abandoned':
@@ -492,4 +495,78 @@ export function firstMatchDay(
 /** Whether a match of the list is in play (T-1778, D-385): live or suspended. */
 export function anyInPlay(cards: readonly Pick<ScoreCard, 'status'>[]): boolean {
   return cards.some((card) => card.status === 'live' || card.status === 'suspended');
+}
+
+/** The words of a match stopped or held in play without an answer (T-2022, D-491). */
+export type InPlayNoteKey =
+  | 'scores.card.suspendedAt'
+  | 'scores.card.suspendedScore'
+  | 'scores.card.suspendedMinute'
+  | 'scores.card.resumesAt'
+  | 'scores.card.awaitingInPlay'
+  | 'scores.card.awaitingInPlayNever';
+
+/** The `{score}` of a note: home–away, isolated in the page's direction (T-1375). */
+function noteScore(locale: string, score: { home: number; away: number }): string {
+  const text = `${formatNumber(locale, score.home)}–${formatNumber(locale, score.away)}`;
+  return `${directionOf(locale) === 'rtl' ? '⁧' : '⁦'}${text}⁩`;
+}
+
+/**
+ * The line under a suspended match (T-2022, D-491): "Suspended at 25′
+ * (0–0)." with what is known -- the minute where the provider gave one, the
+ * score where there is one -- and, only when the stored kick-off has been
+ * moved to a time still to come, "Resumes {time}." No resumption time is ever
+ * guessed. `null` when held in play without an answer (the awaiting words
+ * say so instead) or when there is nothing to add to "Suspended".
+ */
+export function suspendedNote(
+  card: Pick<ScoreCard, 'status' | 'minute' | 'scores' | 'kickoff_at'> &
+    Partial<Pick<ScoreCard, 'freshness'>>,
+  locale: string,
+  timeZone: string,
+  now: number | undefined,
+  words: Record<InPlayNoteKey, Message>,
+): Message[] | null {
+  if (card.status !== 'suspended' || awaitingUpdate(card)) return null;
+  const minute = card.minute == null ? null : formatMinute(locale, card.minute, null);
+  const score = card.scores.current === null ? null : noteScore(locale, card.scores.current);
+  const notes: Message[] = [];
+  if (minute !== null && score !== null) {
+    notes.push(filled(words['scores.card.suspendedAt'], { minute, score }));
+  } else if (score !== null) {
+    notes.push(filled(words['scores.card.suspendedScore'], { score }));
+  } else if (minute !== null) {
+    notes.push(filled(words['scores.card.suspendedMinute'], { minute }));
+  }
+  const kickoff = Date.parse(card.kickoff_at);
+  if (now !== undefined && Number.isFinite(kickoff) && kickoff > now) {
+    notes.push(
+      filled(words['scores.card.resumesAt'], {
+        time: formatDateTime(locale, card.kickoff_at, timeZone),
+      }),
+    );
+  }
+  return notes.length === 0 ? null : notes;
+}
+
+/**
+ * The line under a match held live or suspended with no answer about it for
+ * hours (T-2022, D-491, the API's `awaiting_update`): when the provider last
+ * answered about it, never the row's last change; `null` for any other match.
+ */
+export function awaitingInPlayNote(
+  card: Pick<ScoreCard, 'status'> & Partial<Pick<ScoreCard, 'freshness' | 'live_answered_at'>>,
+  locale: string,
+  timeZone: string,
+  now: number | undefined,
+  words: Record<InPlayNoteKey, Message>,
+): Message | null {
+  if ((card.status !== 'live' && card.status !== 'suspended') || !awaitingUpdate(card)) return null;
+  const at = card.live_answered_at;
+  return at == null
+    ? words['scores.card.awaitingInPlayNever']
+    : filled(words['scores.card.awaitingInPlay'], {
+        time: formatStamp(locale, at, timeZone, now),
+      });
 }

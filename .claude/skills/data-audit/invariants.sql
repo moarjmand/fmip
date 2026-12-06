@@ -276,6 +276,24 @@ x AS (
 SELECT 'S5 live_gap', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER (ORDER BY gap DESC) AS rn FROM x) y;
 
+-- S6 (rule 4, T-2022, D-491, aud-2026-12-05-01): a match held live or suspended whose kick-off is
+-- over 6 hours old and that nothing has asked the provider about in 24 hours -- neither the live
+-- job's follow-up (`fixture_in_play_ask.asked_at`, every 15 minutes to 3 hours by its back-off, 5 around a moved kick-off)
+-- nor an after-the-whistle ask (`fixture_detail_fetch`). Rayo Vallecano v Athletic Club sat
+-- `live` for two months this way. The sample is `competition kick-off status, row changed, asked`.
+WITH x AS (
+  SELECT f.id, c.name || ' ' || to_char(f.kickoff_at, 'YYYY-MM-DD HH24:MI') || ' ' || f.status
+           || ', row changed ' || to_char(f.updated_at, 'MM-DD HH24:MI') || ', asked '
+           || coalesce(to_char(GREATEST(d.fetched_at, a.asked_at), 'MM-DD HH24:MI'), 'never') AS label
+    FROM fixture f JOIN season s ON s.id = f.season_id JOIN competition c ON c.id = s.competition_id
+    LEFT JOIN fixture_detail_fetch d ON d.fixture_id = f.id
+    LEFT JOIN fixture_in_play_ask a ON a.fixture_id = f.id
+   WHERE f.status IN ('live', 'suspended') AND f.kickoff_at < now() - interval '6 hours'
+     AND (GREATEST(d.fetched_at, a.asked_at) IS NULL
+          OR GREATEST(d.fetched_at, a.asked_at) < now() - interval '24 hours'))
+SELECT 'S6 in_play_not_asked', 'critical', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
 -- T1 (D-325): in an ended league season, every club played as many regular-season matches.
 WITH played AS (
   SELECT f.season_id, fp.team_id, count(*) AS n

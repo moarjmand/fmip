@@ -158,9 +158,25 @@ export interface LiveMatchSeen {
   minute: number | null;
   /** The newest of the fixture, its score and its incidents (D-045). */
   changedAt: Date;
-  /** The live list's newest answer from a provider the match is mapped to (D-209). */
+  /**
+   * The provider's newest answer about it (D-209): the live list in its
+   * window, or the live job's follow-up past it (T-2022, D-491).
+   */
   liveAnsweredAt: Date | null;
+  /**
+   * Suspended with its kick-off more than the live window (210 minutes) ago,
+   * or before a kick-off moved ahead: asked with a back-off or every 5
+   * minutes, not every minute (T-2022, D-491). A suspended match whose moved
+   * kick-off is more than 30 minutes off is not read at all.
+   */
+  followed?: boolean;
 }
+
+/**
+ * How long a suspended match past the live window may go without an answer
+ * from the follow-up (T-2022, D-491): the pages' `IN_PLAY_ANSWER_MAX_MS`.
+ */
+export const FOLLOWED_ANSWER_MAX_SECONDS = 4 * 60 * 60;
 
 /** The moment one match in progress is measured from, in ms since the epoch. */
 export function liveMeasuredFrom(match: LiveMatchSeen, now: Date): number {
@@ -193,6 +209,15 @@ export function liveFeed(matches: readonly LiveMatchSeen[], now: Date): Reading 
   let behind = 0;
   let answered = 0;
   for (const match of matches) {
+    // A suspended match the follow-up answered within four hours is not a
+    // stalled feed: it is asked every 15 minutes to 3 hours by design (D-491).
+    if (
+      match.followed === true &&
+      match.liveAnsweredAt !== null &&
+      now.getTime() - match.liveAnsweredAt.getTime() < FOLLOWED_ANSWER_MAX_SECONDS * 1000
+    ) {
+      continue;
+    }
     const from = liveMeasuredFrom(match, now);
     const age = Math.max(0, Math.floor((now.getTime() - from) / 1000));
     observed = Math.max(observed, age);

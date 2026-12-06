@@ -116,7 +116,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // stopped asking about it at 210 minutes, so today's runs say nothing.
       const frozen = (await new PostgresMatchCentreStore(pool).header(FROZEN))?.header;
       expect(frozen?.live_answered_at).toBeNull();
-      expect(frozen?.freshness).toBe('stale');
+      // Past four hours with no answer about it: awaiting an update, not
+      // "behind" from its last change (T-2022, D-491).
+      expect(frozen?.freshness).toBe('awaiting_update');
     });
 
     it('ages half-time again once the provider stops answering', async () => {

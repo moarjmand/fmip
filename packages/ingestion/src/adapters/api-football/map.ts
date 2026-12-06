@@ -110,6 +110,12 @@ export function seasonLabel(startYear: number): string {
 /**
  * API-Football `fixture.status.short`. Anything unknown becomes `null` and the
  * fixture is dropped rather than shown with a guessed status.
+ *
+ * `INT` (interrupted) and `SUSP` (suspended) are a match stopped by the
+ * referee that may go on later -- on the day or weeks after (T-2022, D-491:
+ * Rayo Vallecano v Athletic Club, stopped at 25' on 2026-10-10, to resume on
+ * 2026-12-09). Neither is play: both are `suspended`, never `live`, so no
+ * page shows a clock running and no counter counts it in play.
  */
 const STATUS: Record<string, FixtureStatus> = {
   TBD: 'scheduled',
@@ -121,7 +127,7 @@ const STATUS: Record<string, FixtureStatus> = {
   BT: 'live',
   P: 'live',
   LIVE: 'live',
-  INT: 'live',
+  INT: 'suspended',
   SUSP: 'suspended',
   FT: 'finished',
   AET: 'finished',
@@ -311,7 +317,11 @@ export function mapFixture(item: unknown, receivedAt: string): NormalisedFixture
     round,
     kickoffAt,
     status,
-    minute: status === 'live' && elapsed !== null && elapsed >= 0 ? elapsed : null,
+    // A suspended match keeps the minute it stopped at, where the provider gives one (T-2022).
+    minute:
+      (status === 'live' || status === 'suspended') && elapsed !== null && elapsed >= 0
+        ? elapsed
+        : null,
     home: withImage({ externalId: homeId, name: homeName }, imageUrl(home.logo)),
     away: withImage({ externalId: awayId, name: awayName }, imageUrl(away.logo)),
     venue:

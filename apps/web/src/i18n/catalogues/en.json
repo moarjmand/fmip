@@ -1665,6 +1665,12 @@
     "other": "{count} red cards"
   },
   "scores.card.behind": "Data behind: nothing has changed since {time}. The score shown is the last known, not the current one.",
+  "scores.card.suspendedAt": "Suspended at {minute} ({score}).",
+  "scores.card.suspendedScore": "Suspended ({score}).",
+  "scores.card.suspendedMinute": "Suspended at {minute}.",
+  "scores.card.resumesAt": "Resumes {time}.",
+  "scores.card.awaitingInPlay": "Awaiting update · last checked {time}. The score shown is the last known.",
+  "scores.card.awaitingInPlayNever": "Awaiting update: no answer about this match since it was in play. The score shown is the last known.",
   "scores.card.details": "Details: {home} v {away}",
   "scores.card.kickoff": "Kick-off {time}",
   "scores.card.coverage": "Scores: {state}",

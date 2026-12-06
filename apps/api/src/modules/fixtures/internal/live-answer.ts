@@ -26,8 +26,13 @@
  */
 export const LIVE_ANSWER_WINDOW_MINUTES = 210;
 
+/**
+ * Past the window (T-2022, D-491), the live job asks about a match held in
+ * play with a back-off and records each answer about it in
+ * `fixture_in_play_ask`; the later of the two is the provider's last answer.
+ */
 export function liveAnsweredAtSql(fixtureId: string, status: string, kickoffAt: string): string {
-  return `CASE WHEN ${status} IN ('live', 'suspended') THEN (
+  return `CASE WHEN ${status} IN ('live', 'suspended') THEN GREATEST((
             SELECT max(run.finished_at)
               FROM provider_mapping pm
               CROSS JOIN LATERAL (
@@ -37,5 +42,7 @@ export function liveAnsweredAtSql(fixtureId: string, status: string, kickoffAt: 
                    AND r.started_at <= ${kickoffAt}
                                        + interval '${LIVE_ANSWER_WINDOW_MINUTES} minutes'
                  ORDER BY r.started_at DESC LIMIT 1) run
-             WHERE pm.entity_type = 'fixture' AND pm.internal_id = ${fixtureId}) END`;
+             WHERE pm.entity_type = 'fixture' AND pm.internal_id = ${fixtureId}),
+           (SELECT ipa.answered_at FROM fixture_in_play_ask ipa
+             WHERE ipa.fixture_id = ${fixtureId})) END`;
 }
