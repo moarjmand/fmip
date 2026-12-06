@@ -1,6 +1,11 @@
 import { STALE_LIVE_AFTER_MS } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
-import { AWAITING_UPDATE_AFTER_MS, freshnessOf, listFreshnessOf } from './internal/freshness';
+import {
+  AWAITING_UPDATE_AFTER_MS,
+  IN_PLAY_ANSWER_MAX_MS,
+  freshnessOf,
+  listFreshnessOf,
+} from './internal/freshness';
 
 const NOW = new Date('2026-09-12T20:00:00.000Z');
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
@@ -50,7 +55,46 @@ describe('freshnessOf', () => {
         status,
       ).toBeNull();
     }
-    expect(freshnessOf('live', ago(0), NOW, undefined, { kickoffAt })).toBe('current');
+    expect(
+      freshnessOf('live', ago(0), NOW, undefined, { kickoffAt, liveAnsweredAt: ago(60_000) }),
+    ).toBe('current');
+  });
+
+  it('calls a match held in play awaiting an update after four hours with no answer about it (T-2022)', () => {
+    expect(IN_PLAY_ANSWER_MAX_MS).toBe(4 * 60 * 60_000);
+    // Rayo Vallecano v Athletic Club: kick-off two months ago, the row changed yesterday.
+    const kickoffAt = ago(57 * 24 * 60 * 60_000);
+    const changed = ago(30 * 60 * 60_000);
+    for (const status of ['live', 'suspended'] as const) {
+      expect(freshnessOf(status, changed, NOW, undefined, { kickoffAt }), status).toBe(
+        'awaiting_update',
+      );
+      expect(
+        freshnessOf(status, changed, NOW, undefined, {
+          kickoffAt,
+          liveAnsweredAt: ago(IN_PLAY_ANSWER_MAX_MS + 1),
+        }),
+      ).toBe('awaiting_update');
+    }
+    // Asked an hour ago and still suspended: current, not behind.
+    expect(
+      freshnessOf('suspended', changed, NOW, undefined, {
+        kickoffAt,
+        liveAnsweredAt: ago(3_600_000),
+      }),
+    ).toBe('current');
+    // Back in play: the live rule again, from its last change.
+    expect(
+      freshnessOf('live', ago(30_000), NOW, undefined, {
+        kickoffAt,
+        minute: 31,
+        liveAnsweredAt: ago(10_000),
+      }),
+    ).toBe('current');
+    // In the window nothing changes: a kick-off under four hours ago.
+    expect(
+      freshnessOf('suspended', ago(10 * 60_000), NOW, undefined, { kickoffAt: ago(60 * 60_000) }),
+    ).toBe('stale');
   });
 
   it('takes a different threshold when asked', () => {

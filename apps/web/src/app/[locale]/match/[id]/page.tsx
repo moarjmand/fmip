@@ -70,6 +70,7 @@ import { readPick } from '@/lib/pick';
 import { retryUnreachable } from '@/lib/live-modules';
 import { canonicalZone, serverInstance } from '@/lib/live-modules-server';
 import { isTimeZone } from '@/lib/scores';
+import { inPlayHero } from '@/components/in-play-notice';
 import { canonicalUrl, matchJsonLd, pageMetadata } from '@/lib/seo';
 import { matchMetaDescription } from '@/lib/match-meta';
 import { sessionCookieHeader } from '@/lib/session';
@@ -292,6 +293,8 @@ export default async function MatchPage({
       : null;
   const words = matchWords(locale);
   const now = new Date().getTime();
+  // A match stopped, or held in play without an answer (T-2022, D-490).
+  const inPlay = fixture === null ? null : inPlayHero(locale, fixture, timeZone, now);
   // "Everton v Coventry": the share sheet's title and the push offer's name.
   const fixtureTitle =
     fixture === null
@@ -369,10 +372,16 @@ export default async function MatchPage({
                 // After full time the official highlight comes first.
                 highlights:
                   final !== null ? <HighlightsLink locale={locale} viewing={viewingData} /> : null,
+                // Held live or suspended for hours with no answer (T-2022,
+                // D-490), and a suspended match's minute, score and any new
+                // time: the API's state, said here so its words stay off the client.
+                suspended: inPlay?.suspended,
                 // Still scheduled long after its kick-off (T-1708, D-343): the
                 // API's derived state, said here so its words stay off the client.
                 awaiting:
-                  result.data.fixture.freshness === 'awaiting_update' ? (
+                  result.data.fixture.status !== 'scheduled' ? (
+                    inPlay?.awaiting
+                  ) : result.data.fixture.freshness === 'awaiting_update' ? (
                     <p
                       role="status"
                       className="text-center text-sm font-medium text-warning"

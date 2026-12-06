@@ -467,7 +467,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     const dispatch = vi.spyOn(alerts, 'dispatch');
     const recompute = vi.spyOn(coverage, 'recomputeMany');
     const first = await jobs.postMatch(AFTER_KICKOFF);
-    expect(first.itemsSeen).toBe(1);
+    expect(first.itemsSeen, JSON.stringify(first)).toBe(1);
     expect(first.itemsWritten).toBeGreaterThan(0);
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(
@@ -694,7 +694,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     const weeksLater = new Date('2023-09-01T12:00:00Z');
 
     const first = await jobs.postMatch(weeksLater);
-    expect(first.itemsSeen).toBe(1);
+    expect(first.itemsSeen, JSON.stringify(first)).toBe(1);
     expect(
       await count(`SELECT count(*)::text AS n FROM fixture_detail_fetch WHERE fixture_id = $1`, [
         fixtureId,
@@ -703,6 +703,59 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
 
     // Once: a match asked about is not asked about again outside the window.
     const second = await jobs.postMatch(weeksLater);
+    expect(second.itemsSeen).toBe(0);
+  });
+
+  /**
+   * T-2022 (D-490): a match held in play long past its window was never asked
+   * about again (Rayo Vallecano v Athletic Club, `live` for two months). The
+   * live job now asks it by id with a back-off, and records the answer.
+   */
+  it('asks by id about a match held suspended past its window, with a back-off, and records the answer', async () => {
+    const { rows } = await pool.query<{ id: string }>(
+      `SELECT id FROM fixture WHERE season_id = $1`,
+      [SEASON],
+    );
+    const fixtureId = rows[0]?.id;
+    await pool.query(`UPDATE fixture SET status = 'suspended', minute = 25 WHERE id = $1`, [
+      fixtureId,
+    ]);
+    await pool.query(`DELETE FROM fixture_in_play_ask WHERE fixture_id = $1`, [fixtureId]);
+    const later = new Date('2023-09-01T12:00:00Z');
+    const ask = async () =>
+      (
+        await pool.query<{
+          asks: number;
+          answered_status: string | null;
+          answered_by: string | null;
+        }>(
+          `SELECT asks, answered_status, answered_by FROM fixture_in_play_ask WHERE fixture_id = $1`,
+          [fixtureId],
+        )
+      ).rows[0];
+
+    // Asked again a minute after a refused ask: the back-off holds it.
+    await pool.query(
+      `INSERT INTO fixture_in_play_ask (fixture_id, provider, first_asked_at, asked_at)
+       VALUES ($1, 'api_football', $2, $2)`,
+      [fixtureId, new Date(later.getTime() - 60_000)],
+    );
+    const held = await jobs.live(later);
+    expect(held.itemsSeen, 'asked a minute ago').toBe(0);
+    expect((await ask())?.asks).toBe(1);
+
+    // Fifteen minutes on: asked by id; the recorded answer is the full time.
+    const first = await jobs.live(new Date(later.getTime() + 15 * 60_000));
+    expect(first.itemsSeen, JSON.stringify(first)).toBe(1);
+    expect(await ask()).toEqual({ asks: 2, answered_status: 'finished', answered_by: 'fixture' });
+    const { rows: after } = await pool.query<{ status: string }>(
+      `SELECT status FROM fixture WHERE id = $1`,
+      [fixtureId],
+    );
+    expect(after[0]?.status).toBe('finished');
+
+    // Finished: no longer held in play, so nothing is asked.
+    const second = await jobs.live(new Date(later.getTime() + 60 * 60_000));
     expect(second.itemsSeen).toBe(0);
   });
 

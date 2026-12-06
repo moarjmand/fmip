@@ -19,6 +19,7 @@ or by a page check in `SKILL.md`.
 | 10 | 2026-10-28, maintainer | Line-ups late: our job, not the feed | match page an hour before | S4 (job failing or stopped) | 2026-10-28 round |
 | 11 | 2026-11-20, auditor | MLS Cup play-off matches under the provider's "Round of 32" / "Round of 16", with no stage (aud-2026-11-20-01) | match page, fixtures, score cards | N2 (a league round with no stage that is not "Regular Season - n"), page check P2 | T-1946 |
 | 12 | 2026-12-04, QA | A Roma defender shown as "C. Wilder" (the Sheffield United coach): 268 persons adopted under a coach's name before D-230, 197 with 23,717 line-ups (aud-2026-12-04-01..03) | match page line-ups and stats, player page, search | N3 (a bare player number whose coach twin shares the surname, profile `name_differs`) | T-2020, D-487 |
+| 13 | 2026-12-05, auditor | Rayo Vallecano v Athletic Club, stopped at 25' (0-0) on 2026-10-10, held `live` with no minute for two months; nothing asked the provider but the daily season poll, and its resumption (2026-12-09) would not have been followed (aud-2026-12-05-01, aud-2026-12-06-02, -03) | match page, scores list | S6 (a match held live or suspended, kick-off over 6 hours old, not asked in 24 hours), S1 | T-2022, D-490 |
 
 ## Found by the first audit (2026-10-31), not yet fixed
 

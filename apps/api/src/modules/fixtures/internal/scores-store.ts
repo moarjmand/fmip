@@ -102,7 +102,8 @@ export function toRow(row: Row): ScoredRow {
       id: row.id,
       kickoff_at: row.kickoff_at.toISOString(),
       status: row.status,
-      minute: row.status === 'live' ? row.minute : null,
+      // A suspended match keeps the minute it stopped at (T-2022).
+      minute: row.status === 'live' || row.status === 'suspended' ? row.minute : null,
       competition: {
         id: row.competition_id,
         name: row.competition_name,

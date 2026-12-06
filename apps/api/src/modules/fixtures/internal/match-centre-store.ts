@@ -233,7 +233,7 @@ export class PostgresMatchCentreStore {
         id: r.id,
         kickoff_at: r.kickoff_at.toISOString(),
         status: r.status,
-        minute: r.status === 'live' ? r.minute : null,
+        minute: r.status === 'live' || r.status === 'suspended' ? r.minute : null,
         at_half_time: r.status === 'live' && r.at_half_time,
         competition: {
           id: r.competition_id,
@@ -293,7 +293,7 @@ export class PostgresMatchCentreStore {
         last_updated_at: r.last_updated_at.toISOString(),
         live_answered_at: r.live_answered_at?.toISOString() ?? null,
         freshness: freshnessOf(r.status, r.last_updated_at, new Date(), undefined, {
-          minute: r.status === 'live' ? r.minute : null,
+          minute: r.status === 'live' || r.status === 'suspended' ? r.minute : null,
           liveAnsweredAt: r.live_answered_at,
           kickoffAt: r.kickoff_at,
         }),

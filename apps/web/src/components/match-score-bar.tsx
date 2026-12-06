@@ -27,7 +27,10 @@ export interface BandState {
   live: boolean;
   /** In play, the data older than the live threshold (D-045). */
   behind: boolean;
-  /** Scheduled, the kick-off long past and no word from the feed (D-343). */
+  /**
+   * Scheduled, the kick-off long past and no word from the feed (D-343); or
+   * held live or suspended with no answer about it for hours (D-490).
+   */
   awaiting: boolean;
   /** Finished, the recorded goals disagreeing with the result (D-347) or the stored scores with each other (D-414). */
   disputed: boolean;
@@ -40,6 +43,11 @@ export function bandState(
 ): BandState {
   const m = at.words.m;
   const behind = at.now !== undefined && isBehind(f, at.now);
+  // Once a snapshot brings another status or a fresh answer, the server's notice goes.
+  const awaiting =
+    hero.awaiting != null &&
+    (f.status === 'scheduled' ||
+      ((f.status === 'live' || f.status === 'suspended') && f.freshness === 'awaiting_update'));
   return {
     headline: f.status === 'finished' ? resultLine(f.scores) : f.scores.current,
     // At the half-time interval the feed's minute stays at 45: the band says
@@ -49,10 +57,9 @@ export function bandState(
       f.status === 'live' && f.at_half_time === true && !behind
         ? m['status.halfTime'].text
         : statusLabel(f, at.locale, at.timeZone, at.now, m),
-    live: f.status === 'live' && !behind,
+    live: f.status === 'live' && !behind && !awaiting,
     behind,
-    // Once a snapshot brings another status, the server's notice goes.
-    awaiting: f.status === 'scheduled' && hero.awaiting != null,
+    awaiting,
     disputed: f.status === 'finished' && hero.disputed != null,
   };
 }

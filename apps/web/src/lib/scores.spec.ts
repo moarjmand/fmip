@@ -17,7 +17,10 @@ import {
   shiftDate,
   shortStamp,
   statusLabel,
+  awaitingInPlayNote,
+  suspendedNote,
 } from './scores';
+import { isBehind } from './live';
 import { scoresWords } from './words-server';
 
 const EN_WORDS = scoresWords('en').m;
@@ -424,5 +427,77 @@ describe('the next match day after an empty one (T-1331)', () => {
   it('can ask for a range', () => {
     const q = readScoresQuery({ date: '2026-10-02' }, 'UTC');
     expect(apiQuery(q, '2026-10-15')).toContain('from=2026-10-02&to=2026-10-15');
+  });
+});
+
+describe('a match stopped, or held in play without an answer (T-2022, D-490)', () => {
+  const now = NOW.getTime();
+  const stopped = card({
+    status: 'suspended',
+    minute: 25,
+    kickoff_at: '2024-10-10T12:00:00.000Z',
+    scores: { ...card({}).scores, current: { home: 0, away: 0 } },
+    freshness: 'current',
+    live_answered_at: '2025-01-05T22:00:00.000Z',
+  });
+  const text = (notes: { text: string }[] | null) =>
+    notes?.map((n) => n.text.replace(/[⁦-⁩]/g, '')).join(' ');
+
+  it('says the minute and score it stopped at, and no time it does not have', () => {
+    expect(statusLabel(stopped, 'en', 'UTC', now, EN_WORDS)).toBe('Suspended');
+    expect(text(suspendedNote(stopped, 'en', 'UTC', now, EN_WORDS))).toBe(
+      'Suspended at 25′ (0–0).',
+    );
+    expect(text(suspendedNote({ ...stopped, minute: null }, 'en', 'UTC', now, EN_WORDS))).toBe(
+      'Suspended (0–0).',
+    );
+    // Not behind: past the window it is asked with a back-off.
+    expect(isBehind(stopped, now)).toBe(false);
+    expect(suspendedNote(card({ status: 'live' }), 'en', 'UTC', now, EN_WORDS)).toBeNull();
+  });
+
+  it('says when it resumes only where the stored kick-off has moved ahead', () => {
+    const moved = { ...stopped, kickoff_at: '2025-01-08T19:00:00.000Z' };
+    expect(text(suspendedNote(moved, 'en', 'UTC', now, EN_WORDS))).toMatch(
+      /^Suspended at 25′ \(0–0\)\. Resumes .*8 Jan.*\.$/,
+    );
+  });
+
+  it('says "awaiting update" and the last answer’s time, never "behind" from a row change', () => {
+    const held = card({
+      status: 'live',
+      kickoff_at: '2024-10-10T12:00:00.000Z',
+      last_updated_at: '2025-01-04T04:07:00.000Z',
+      freshness: 'awaiting_update',
+      live_answered_at: '2025-01-05T12:00:00.000Z',
+    });
+    expect(statusLabel(held, 'en', 'UTC', now, EN_WORDS)).toBe('Awaiting update');
+    expect(isBehind(held, now)).toBe(false);
+    expect(awaitingInPlayNote(held, 'en', 'UTC', now, EN_WORDS)?.text).toMatch(
+      /^Awaiting update · last checked .*12:00.*\. The score shown is the last known\.$/,
+    );
+    expect(
+      awaitingInPlayNote({ ...held, live_answered_at: null }, 'en', 'UTC', now, EN_WORDS)?.text,
+    ).toBe(EN_WORDS['scores.card.awaitingInPlayNever'].text);
+    // A suspended one too, and its stopped line gives way.
+    const quiet = { ...stopped, freshness: 'awaiting_update' as const };
+    expect(statusLabel(quiet, 'en', 'UTC', now, EN_WORDS)).toBe('Awaiting update');
+    expect(suspendedNote(quiet, 'en', 'UTC', now, EN_WORDS)).toBeNull();
+    expect(
+      awaitingInPlayNote(
+        card({ status: 'scheduled', freshness: 'awaiting_update' }),
+        'en',
+        'UTC',
+        now,
+        EN_WORDS,
+      ),
+    ).toBeNull();
+  });
+
+  it('isolates the score in Persian, in the page’s direction', () => {
+    const fa = scoresWords('fa').m;
+    const notes = suspendedNote(stopped, 'fa', 'UTC', now, fa);
+    expect(notes?.[0]?.text).toContain('⁧۰–۰⁩');
+    expect(notes?.[0]?.text).toContain('۲۵′');
   });
 });

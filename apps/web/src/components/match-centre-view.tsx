@@ -95,6 +95,12 @@ export interface MatchHero {
    */
   awaiting?: React.ReactNode;
   /**
+   * A suspended match's line (T-2022, D-490): the minute and score it stopped
+   * at, and a new time only where the fixture list has moved its kick-off.
+   * Drawn by the server; shown while the match is suspended and not awaiting.
+   */
+  suspended?: React.ReactNode;
+  /**
    * A finished match whose recorded goals do not add up to its result
    * (T-1717, D-347): the marker beside the score and the line under the band,
    * drawn by the server from the answer's `score_dispute` (`scoreDisputeHero`).
@@ -874,6 +880,7 @@ function Hero({
           </p>
         )}
         {awaiting && hero.awaiting}
+        {f.status === 'suspended' && !awaiting && hero.suspended}
         {disputed?.note}
         {hero.note}
 
@@ -894,7 +901,7 @@ function Hero({
           changedAt={f.last_updated_at}
           // The data may be old: in play and behind (D-045), or the kick-off
           // long past with no word (D-343). Said in the line, not behind it.
-          stale={behind || (f.status === 'scheduled' && f.freshness === 'awaiting_update')}
+          stale={behind || f.freshness === 'awaiting_update'}
           locale={locale}
           timeZone={timeZone}
           now={now}
