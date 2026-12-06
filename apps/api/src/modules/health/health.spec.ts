@@ -3,6 +3,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HealthModule } from './health.module';
 import { HealthService } from './health.service';
+import { WINDOW_SECONDS, closeWindow, type DelayHistogram } from './internal/event-loop';
 
 describe('HealthService', () => {
   beforeEach(() => {
@@ -34,6 +35,7 @@ describe('HealthService', () => {
 
     expect(Object.keys(report).sort()).toEqual([
       'checked_at',
+      'event_loop',
       'service',
       'started_at',
       'status',
@@ -61,5 +63,56 @@ describe('GET /health', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ status: 'ok', service: 'api' });
+  });
+});
+
+describe('the event loop delay (T-2029)', () => {
+  const histogram = (over: Partial<DelayHistogram> & { p?: Record<number, number> }) => {
+    const h = {
+      max: 0,
+      count: 0,
+      resets: 0,
+      percentile: (p: number) => over.p?.[p] ?? 0,
+      reset() {
+        h.resets += 1;
+      },
+      ...over,
+    };
+    return h;
+  };
+
+  it('reads a closed minute in milliseconds and resets for the next', () => {
+    const h = histogram({ max: 812_400_000, count: 3000, p: { 50: 10_100_000, 99: 48_260_000 } });
+    expect(closeWindow(h, new Date('2026-12-06T14:00:00Z'))).toEqual({
+      window_seconds: WINDOW_SECONDS,
+      p50_ms: 10.1,
+      p99_ms: 48.3,
+      max_ms: 812.4,
+      measured_at: '2026-12-06T14:00:00.000Z',
+    });
+    expect(h.resets).toBe(1);
+  });
+
+  it('says null, never a made-up zero, when nothing was sampled', () => {
+    const h = histogram({ max: 0, count: 0 });
+    expect(closeWindow(h, new Date())).toBeNull();
+    expect(h.resets).toBe(1);
+  });
+
+  it('is null in the report until the first minute closes, and never changes status', () => {
+    const service = new HealthService();
+    expect(service.report().event_loop).toBeNull();
+    service.onModuleInit();
+    try {
+      service.closeMinute(new Date('2026-12-06T14:01:00Z'));
+      const report = service.report();
+      expect(report.status).toBe('ok');
+      if (report.event_loop !== null) {
+        expect(report.event_loop.window_seconds).toBe(WINDOW_SECONDS);
+        expect(report.event_loop.p99_ms).toBeGreaterThanOrEqual(report.event_loop.p50_ms);
+      }
+    } finally {
+      service.onModuleDestroy();
+    }
   });
 });

@@ -15,6 +15,22 @@ export interface HealthReport {
   started_at: string;
   /** ISO 8601, the moment this report was produced. */
   checked_at: string;
+  /**
+   * The event loop's delay over the last closed minute (T-2029); `null` until
+   * the first minute has closed. A measure, not a verdict: `status` stays
+   * liveness only.
+   */
+  event_loop: EventLoopDelay | null;
+}
+
+/** One minute of the api's event-loop delay, in milliseconds (T-2029). */
+export interface EventLoopDelay {
+  window_seconds: number;
+  p50_ms: number;
+  p99_ms: number;
+  max_ms: number;
+  /** ISO 8601, when the minute closed. */
+  measured_at: string;
 }
 
 export type IngestRunStatus = 'running' | 'succeeded' | 'partial' | 'failed';
