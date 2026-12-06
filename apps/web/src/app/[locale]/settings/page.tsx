@@ -291,12 +291,15 @@ function ChangePasswordSection({ locale }: { locale: string }) {
       <ActionForm
         action={changePasswordAction.bind(null, locale)}
         fields={[
+          // Passwords are Latin whatever the page's language, as on login
+          // (T-1737, D-358; T-2031).
           {
             name: 'current_password',
             label: t(lang, 'account.password.current'),
             type: 'password',
             required: true,
             autoComplete: 'current-password',
+            latin: true,
           },
           {
             name: 'new_password',
@@ -305,6 +308,7 @@ function ChangePasswordSection({ locale }: { locale: string }) {
             required: true,
             autoComplete: 'new-password',
             hint: t(lang, 'auth.passwordHint'),
+            latin: true,
           },
           {
             name: 'new_password_repeat',
@@ -312,6 +316,7 @@ function ChangePasswordSection({ locale }: { locale: string }) {
             type: 'password',
             required: true,
             autoComplete: 'new-password',
+            latin: true,
           },
         ]}
         submitLabel={t(lang, 'account.password.submit')}
