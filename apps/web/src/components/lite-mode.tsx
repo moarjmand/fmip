@@ -14,7 +14,7 @@ import {
   type LiteReason,
   liteMode,
   slowConnection,
-  slowCookieString,
+  slowCookieUpdate,
   SLOW_COOKIE,
 } from '@/lib/lite';
 
@@ -80,13 +80,18 @@ export function LiteProvider({
   // What the server rendered, and only that: `seen` is for the next page.
   const { on, reason } = liteMode(preference, slow);
 
-  // The next page's render: a slow connection is remembered for the server;
-  // a fast one clears an old hint. Where the browser cannot say, nothing changes.
+  // The next page's render: under `auto` a slow connection is remembered for
+  // the server and a fast one clears an old hint; a reader's own on or off
+  // writes no hint and clears an old one (T-2027).
   useEffect(() => {
-    if (seen === undefined) return;
-    if (!seen && !document.cookie.includes(`${SLOW_COOKIE}=1`)) return;
-    document.cookie = slowCookieString(seen, window.location.protocol === 'https:');
-  }, [seen]);
+    const update = slowCookieUpdate(
+      preference,
+      seen,
+      document.cookie.includes(`${SLOW_COOKIE}=1`),
+      window.location.protocol === 'https:',
+    );
+    if (update !== null) document.cookie = update;
+  }, [preference, seen]);
 
   // The fonts and the compact lists follow <html>; kept in step with what the
   // server renders after the reader's own switch (`setLiteAction`).
