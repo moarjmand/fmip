@@ -120,7 +120,11 @@ describe('the socket adds, and takes nothing away (T-237)', () => {
     // time either changed.
     expect(LIVE).toContain('router.refresh()');
     expect(LIVE).not.toContain('MessageRow');
-    expect(LIVE).not.toMatch(/message\.body|message\.card|message\.reactions/);
+    expect(LIVE).not.toMatch(/message\.card|message\.reactions/);
+    // The one use of the words is a visually hidden read-out for a screen
+    // reader (T-2032): speech, not a second way a message looks.
+    expect(LIVE).toContain('const { author, body } = frame.event.message;');
+    expect(LIVE).toContain('className="sr-only" aria-live="polite"');
   });
 
   it('keeps the page a server component that renders the conversation itself', () => {

@@ -20,6 +20,13 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
  * nothing away: with no JavaScript, a broken socket or a deployment that has no
  * Redis, the page is exactly what it was — and says so, rather than looking
  * live while it is not (rule 4).
+ *
+ * **It says what arrived** (T-2032, des-2026-12-06-04). The refreshed list is
+ * not a live region, so a screen reader heard nothing when somebody wrote. A
+ * visually hidden polite region reads out another member's new message: the
+ * author's username and the start of the words. Nothing is drawn, so the page
+ * stays the one way a message looks; your own messages and the catch-up after
+ * a reconnect are not read out.
  */
 
 /** Collapse a burst — three messages in a second is one render, not three. */
@@ -28,6 +35,25 @@ const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 15_000;
 
 type Liveness = 'connecting' | 'live' | 'offline';
+
+/** How much of a message is read out; the rest is on the page. */
+const ANNOUNCE_CHARS = 140;
+
+/**
+ * What the hidden region says for a frame: another member's new message as
+ * "author: words", or nothing. `me` is the username the socket's `ready`
+ * frame named; a removed message, a card alone or a card moving says nothing.
+ */
+export function announcement(frame: ChatServerFrame, me: string | null): string | null {
+  if (frame.type !== 'event' || frame.event.kind !== 'message') return null;
+  const { author, body } = frame.event.message;
+  if (author === me || body === null) return null;
+  const words = body.trim().replace(/\s+/g, ' ');
+  if (words === '') return null;
+  const short =
+    words.length > ANNOUNCE_CHARS ? `${words.slice(0, ANNOUNCE_CHARS).trimEnd()}…` : words;
+  return `${author}: ${short}`;
+}
 
 function socketUrl(): string {
   // Same origin in every real deployment: the edge routes this one path to the
@@ -56,6 +82,9 @@ export function LiveConversation({
 }) {
   const router = useRouter();
   const [state, setState] = useState<Liveness>('connecting');
+  // The text and a count: a new node each time, so the same words twice are
+  // read twice.
+  const [said, setSaid] = useState<{ text: string; n: number } | null>(null);
   const seq = useRef(latestSeq);
 
   // Kept in a ref rather than a dependency: a refresh changes this, and a
@@ -75,6 +104,7 @@ export function LiveConversation({
     // page is what marks it read (T-224), so refreshing a tab nobody is looking
     // at would have the product claim a message was read by an empty room.
     let deferred = false;
+    let me: string | null = null;
 
     const refreshSoon = (): void => {
       if (document.visibilityState !== 'visible') {
@@ -120,6 +150,9 @@ export function LiveConversation({
         } catch {
           return;
         }
+        if (frame.type === 'ready') me = frame.username;
+        const text = announcement(frame, me);
+        if (text !== null) setSaid((last) => ({ text, n: (last?.n ?? 0) + 1 }));
         if (frame.type === 'event') refreshSoon();
         // Something happened while the socket was down. What it was does not
         // matter here; that there is something is enough to go and re-read.
@@ -150,15 +183,26 @@ export function LiveConversation({
   }, [conversationId, router]);
 
   return (
-    <p
-      className="text-sm text-muted"
-      data-testid="conversation-live"
-      data-state={state}
-      // Polite, because a connection changing is never more important than
-      // what is being said.
-      aria-live="polite"
-    >
-      {state === 'live' ? labels.live : state === 'connecting' ? labels.connecting : labels.offline}
-    </p>
+    <>
+      <p
+        className="text-sm text-muted"
+        data-testid="conversation-live"
+        data-state={state}
+        // Polite, because a connection changing is never more important than
+        // what is being said.
+        aria-live="polite"
+      >
+        {state === 'live'
+          ? labels.live
+          : state === 'connecting'
+            ? labels.connecting
+            : labels.offline}
+      </p>
+      {/* On the page from the first render, empty, so what is put in it later
+          is announced. Polite: it waits for the reader to finish. */}
+      <p className="sr-only" aria-live="polite" data-testid="conversation-announce">
+        {said !== null && <span key={said.n}>{said.text}</span>}
+      </p>
+    </>
   );
 }
