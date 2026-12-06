@@ -36,7 +36,14 @@ import {
   storyHref,
   versionStatus,
 } from '@/lib/news';
-import { canonicalUrl, notFoundMetadata, pageMetadata, shownLocales } from '@/lib/seo';
+import { JsonLd } from '@/components/json-ld';
+import {
+  canonicalUrl,
+  newsArticleJsonLd,
+  notFoundMetadata,
+  pageMetadata,
+  shownLocales,
+} from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { LinkOut, Notice } from '@/components/ui';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
@@ -83,6 +90,11 @@ export async function generateMetadata({
     locale,
     path: `/news/story/${id}`,
     locales,
+    // Shared as an article, with the publisher's times (T-2024).
+    article: {
+      ...(story.published_at !== null ? { publishedTime: story.published_at } : {}),
+      modifiedTime: result.data.updated_at,
+    },
     title: `${story.headline} · Stadiomind`,
     // The publisher's own summary, or their headline again: nothing is written for them.
     description:
@@ -233,6 +245,7 @@ export default async function StoryPage({
 
   return (
     <main className="pb-16" data-testid="story-page">
+      <JsonLd data={newsArticleJsonLd(locale, page)} />
       <div className="page-frame flex flex-col gap-4 pt-3 md:gap-6 md:pt-6">
         <p className="text-sm">
           <Link
