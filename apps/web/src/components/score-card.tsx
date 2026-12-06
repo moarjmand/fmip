@@ -185,7 +185,7 @@ export function ScoreCard({
   const n = (value: number): string => formatNumber(locale, value);
   const behind = now !== undefined && isBehind(card, now);
   // Scheduled, kick-off long past, no word from the feed (T-1708, D-343);
-  // or held in play for hours with no answer about it (T-2022, D-490).
+  // or held in play for hours with no answer about it (T-2022, D-491).
   const awaiting = awaitingUpdate(card);
   const awaitingNote = awaitingInPlayNote(card, locale, timeZone, now, m);
   // Stopped: the minute and the score it stopped at (T-2022).

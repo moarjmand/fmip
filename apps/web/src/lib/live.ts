@@ -39,7 +39,7 @@ export function showsLiveLine(status: FixtureStatus): boolean {
 /**
  * How long after its kick-off the live job asks about a match every minute
  * (its window, 210 minutes); past it, a suspended match is asked with a
- * back-off (T-2022, D-490).
+ * back-off (T-2022, D-491).
  */
 const FOLLOWED_AFTER_MS = 210 * 60_000;
 
@@ -67,7 +67,7 @@ export function isBehind(
   now: number,
 ): boolean {
   if (fixture.status !== 'live' && fixture.status !== 'suspended') return false;
-  // Held in play with no answer for hours (T-2022, D-490): it says "awaiting
+  // Held in play with no answer for hours (T-2022, D-491): it says "awaiting
   // update" and when it was last checked, not "behind" since a row change.
   if (fixture.freshness === 'awaiting_update') return false;
   if (fixture.freshness === 'stale') return true;

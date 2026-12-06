@@ -20,7 +20,7 @@ import {
  * A match held `live` or `suspended` more than `IN_PLAY_ANSWER_MAX_MS` after
  * its kick-off, with no answer from the provider about it in play (the live
  * list in the window, or the follow-up asks past it) for that long, is
- * `awaiting_update` too (T-2022, D-490): two months `live` with no minute
+ * `awaiting_update` too (T-2022, D-491): two months `live` with no minute
  * read as "behind, nothing changed since yesterday". Past the window, a
  * suspended match answered within that time is `current`: it is asked with a
  * back-off, not every minute, and an unchanged suspension is what is expected;
@@ -99,7 +99,7 @@ export const AWAITING_UPDATE_AFTER_MS = 3 * 60 * 60_000;
 
 /**
  * How long a match held in play may go without an answer from the provider
- * about it, once its kick-off is that long past (T-2022, D-490): four hours,
+ * about it, once its kick-off is that long past (T-2022, D-491): four hours,
  * longer than the live window (210 minutes), and longer than the follow-up's
  * slowest back-off (three hours, `in-play-follow.ts` in the ingestion module).
  */

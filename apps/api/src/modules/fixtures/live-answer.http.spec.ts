@@ -117,7 +117,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const frozen = (await new PostgresMatchCentreStore(pool).header(FROZEN))?.header;
       expect(frozen?.live_answered_at).toBeNull();
       // Past four hours with no answer about it: awaiting an update, not
-      // "behind" from its last change (T-2022, D-490).
+      // "behind" from its last change (T-2022, D-491).
       expect(frozen?.freshness).toBe('awaiting_update');
     });
 

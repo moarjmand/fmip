@@ -707,7 +707,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
   });
 
   /**
-   * T-2022 (D-490): a match held in play long past its window was never asked
+   * T-2022 (D-491): a match held in play long past its window was never asked
    * about again (Rayo Vallecano v Athletic Club, `live` for two months). The
    * live job now asks it by id with a back-off, and records the answer.
    */

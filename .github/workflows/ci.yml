@@ -110,6 +110,24 @@ jobs:
         if: ${{ !cancelled() }}
         run: node packages/db/scripts/migration-check.mjs --base HEAD^1
 
+      # T-2021 (D-490): Compose's own reading of the production file -- keys,
+      # interpolation, memswap_limit not below mem_limit -- with throwaway
+      # values for the names it requires. The server reads this file alone
+      # (COMPOSE_FILE in its .env), so it is checked alone. -q prints nothing,
+      # so no value reaches the log; MODEL_MEM_LIMIT is checked at its default
+      # and at a lab run's.
+      - name: Production compose file
+        if: ${{ !cancelled() }}
+        env:
+          SITE_HOST: ci.invalid
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+          SESSION_SECRET: ci
+        run: |
+          docker compose -f deploy/docker-compose.prod.yml config -q
+          MODEL_MEM_LIMIT=3072m docker compose -f deploy/docker-compose.prod.yml config -q
+
       # The model service is Python (D-009). Its Turbo scripts run `python`
       # from PATH when there is no venv, so installing the package into the
       # runner's interpreter is all `pnpm lint/typecheck/test` need.

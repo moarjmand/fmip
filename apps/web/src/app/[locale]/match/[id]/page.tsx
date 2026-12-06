@@ -293,7 +293,7 @@ export default async function MatchPage({
       : null;
   const words = matchWords(locale);
   const now = new Date().getTime();
-  // A match stopped, or held in play without an answer (T-2022, D-490).
+  // A match stopped, or held in play without an answer (T-2022, D-491).
   const inPlay = fixture === null ? null : inPlayHero(locale, fixture, timeZone, now);
   // "Everton v Coventry": the share sheet's title and the push offer's name.
   const fixtureTitle =
@@ -373,7 +373,7 @@ export default async function MatchPage({
                 highlights:
                   final !== null ? <HighlightsLink locale={locale} viewing={viewingData} /> : null,
                 // Held live or suspended for hours with no answer (T-2022,
-                // D-490), and a suspended match's minute, score and any new
+                // D-491), and a suspended match's minute, score and any new
                 // time: the API's state, said here so its words stay off the client.
                 suspended: inPlay?.suspended,
                 // Still scheduled long after its kick-off (T-1708, D-343): the

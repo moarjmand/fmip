@@ -276,7 +276,7 @@ x AS (
 SELECT 'S5 live_gap', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER (ORDER BY gap DESC) AS rn FROM x) y;
 
--- S6 (rule 4, T-2022, D-490, aud-2026-12-05-01): a match held live or suspended whose kick-off is
+-- S6 (rule 4, T-2022, D-491, aud-2026-12-05-01): a match held live or suspended whose kick-off is
 -- over 6 hours old and that nothing has asked the provider about in 24 hours -- neither the live
 -- job's follow-up (`fixture_in_play_ask.asked_at`, every 15 minutes to 3 hours by its back-off)
 -- nor an after-the-whistle ask (`fixture_detail_fetch`). Rayo Vallecano v Athletic Club sat

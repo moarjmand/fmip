@@ -15,7 +15,7 @@ const KEYS: readonly InPlayNoteKey[] = [
 
 /**
  * The match band's lines for a match stopped or held in play without an
- * answer (T-2022, D-490), drawn on the server so the words stay off the
+ * answer (T-2022, D-491), drawn on the server so the words stay off the
  * client: `awaiting`, "Awaiting update · last checked {time}" from the
  * provider's last answer about the match (never the row's last change);
  * `suspended`, "Suspended at 25′ (0–0)." and a new time only where the

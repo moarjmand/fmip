@@ -29,7 +29,7 @@ export interface BandState {
   behind: boolean;
   /**
    * Scheduled, the kick-off long past and no word from the feed (D-343); or
-   * held live or suspended with no answer about it for hours (D-490).
+   * held live or suspended with no answer about it for hours (D-491).
    */
   awaiting: boolean;
   /** Finished, the recorded goals disagreeing with the result (D-347) or the stored scores with each other (D-414). */

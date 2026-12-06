@@ -343,7 +343,7 @@ export function statusLabel(
   const w = (key: StatusKey): string => words?.[key].text ?? ENGLISH_STATUS[key];
   switch (card.status) {
     case 'live':
-      // Held live for hours with no answer about it (T-2022, D-490).
+      // Held live for hours with no answer about it (T-2022, D-491).
       if (awaitingUpdate(card)) return w('status.awaitingUpdate');
       if (now !== undefined && isBehind(card, now)) return w('status.behind');
       return card.minute === null ? w('status.live') : formatMinute(locale, card.minute, null);
@@ -497,7 +497,7 @@ export function anyInPlay(cards: readonly Pick<ScoreCard, 'status'>[]): boolean 
   return cards.some((card) => card.status === 'live' || card.status === 'suspended');
 }
 
-/** The words of a match stopped or held in play without an answer (T-2022, D-490). */
+/** The words of a match stopped or held in play without an answer (T-2022, D-491). */
 export type InPlayNoteKey =
   | 'scores.card.suspendedAt'
   | 'scores.card.suspendedScore'
@@ -513,7 +513,7 @@ function noteScore(locale: string, score: { home: number; away: number }): strin
 }
 
 /**
- * The line under a suspended match (T-2022, D-490): "Suspended at 25′
+ * The line under a suspended match (T-2022, D-491): "Suspended at 25′
  * (0–0)." with what is known -- the minute where the provider gave one, the
  * score where there is one -- and, only when the stored kick-off has been
  * moved to a time still to come, "Resumes {time}." No resumption time is ever
@@ -552,7 +552,7 @@ export function suspendedNote(
 
 /**
  * The line under a match held live or suspended with no answer about it for
- * hours (T-2022, D-490, the API's `awaiting_update`): when the provider last
+ * hours (T-2022, D-491, the API's `awaiting_update`): when the provider last
  * answered about it, never the row's last change; `null` for any other match.
  */
 export function awaitingInPlayNote(

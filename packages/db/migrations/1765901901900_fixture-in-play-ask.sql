@@ -2,7 +2,7 @@
 
 -- ---------------------------------------------------------------------------
 -- A match held in play long after its kick-off is still asked about (T-2022,
--- D-490, aud-2026-12-05-01, aud-2026-12-06-02).
+-- D-491, aud-2026-12-05-01, aud-2026-12-06-02).
 --
 -- The live job asked only about matches that kicked off in its window (30
 -- minutes ahead, 210 behind). Rayo Vallecano v Athletic Club, stopped at 25'
@@ -50,7 +50,7 @@ CREATE TABLE fixture_in_play_ask (
 );
 
 COMMENT ON TABLE fixture_in_play_ask IS
-  'T-2022 (D-490): the live job''s asks about a match held live or suspended past its window, with back-off, and the provider''s last answer.';
+  'T-2022 (D-491): the live job''s asks about a match held live or suspended past its window, with back-off, and the provider''s last answer.';
 
 -- A suspended match keeps the minute it stopped at, where the provider gives
 -- one (API-Football's `INT` and `SUSP` now map to `suspended`, not `live`):

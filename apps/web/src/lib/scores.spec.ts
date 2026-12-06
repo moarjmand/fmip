@@ -430,7 +430,7 @@ describe('the next match day after an empty one (T-1331)', () => {
   });
 });
 
-describe('a match stopped, or held in play without an answer (T-2022, D-490)', () => {
+describe('a match stopped, or held in play without an answer (T-2022, D-491)', () => {
   const now = NOW.getTime();
   const stopped = card({
     status: 'suspended',

@@ -538,7 +538,7 @@ export class IngestStore implements SquadStore {
   /**
    * The matches of these competitions held `live` or `suspended` whose kick-off is
    * before `beforeIso` (the live window's start), with the live job's asks
-   * about them (T-2022, D-490; `internal/in-play-follow.ts`). At most `limit`
+   * about them (T-2022, D-491; `internal/in-play-follow.ts`). At most `limit`
    * rows, the longest-unasked first.
    */
   async inPlayBeyondWindow(
@@ -590,7 +590,7 @@ export class IngestStore implements SquadStore {
 
   /**
    * Records an ask about a match held in play past the window (T-2022,
-   * D-490), at `atIso`, and the answer if one came: our status from it and
+   * D-491), at `atIso`, and the answer if one came: our status from it and
    * which ask gave it. The live list carrying it in play (`live` by `list`)
    * starts the back-off again, so a second stop is asked about every fifteen
    * minutes from its start.
@@ -811,7 +811,7 @@ export class IngestStore implements SquadStore {
     // 'editor'`, `catalog.mjs --link-stage`) is never moved by an answer until
     // it is released; the update's guard says so beside `$2`.
     const stageId = await this.stageId(seasonId, fixture.stage?.name ?? null, fixture.round);
-    // A suspended match keeps the minute it stopped at (T-2022, D-490).
+    // A suspended match keeps the minute it stopped at (T-2022, D-491).
     const minute =
       fixture.status === 'live' || fixture.status === 'suspended' ? fixture.minute : null;
     // The half-time interval (T-1551): what the live list says while the

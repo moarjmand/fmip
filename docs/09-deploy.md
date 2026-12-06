@@ -725,6 +725,147 @@ postgres` again.
 | 2026-10-09 | Production (`fmip-prod`), `PITR_KEEP_DAYS=3` (D-157 amended 2026-10-08) | Measured over 9 days: 5,106 MB of WAL a day, gzip keeps 5%, projected 6,732 MB of the 10 GB budget: FITS. Archiving switched on at about 06:00 UTC, `fmip-wal-ship.timer` enabled (first ship 06:05, 3 segments), first base `base-20261009T060250Z-…` (306 MB, verified on the remote). `restore-drill.sh --scheduled --pitr '2026-10-09 09:30'`: **DRILL PASSED** -- constraints and migrations as live, forecast 516/516, fixture 12,544/12,544. |
 | 2026-09-30 | Maintainer's laptop, production compose file under `COMPOSE_PROJECT_NAME=fmip-pitr`, `PG_ARCHIVE_MODE=on`, `PG_ARCHIVE_TIMEOUT=60`, a `type = local` rclone remote | See `07-backups.md`, "Rehearsed on 2026-09-30": a row written before the stated minute present after the replay, a row written after it absent. |
 
+## 10. Container limits, log rotation and a match-day peak (T-2021, D-490)
+
+Every service in `deploy/docker-compose.prod.yml` has a memory limit and
+rotates its logs; api, web and model also have a CPU cap. The server has 2
+cores, 3,814 MiB of memory and 2,047 MiB of swap (read on 2026-12-06: 422 MiB
+of swap in use, 2,010 MiB available). "Measured" is `docker stats` at 21:48
+UTC on 2026-12-05, a Friday evening with matches on: memory, then CPU as a
+share of one core (`docker stats` counts 100 % a core, 200 % both).
+
+| Service | Measured | `mem_limit` | `mem_reservation` | `memswap_limit` | CPU | `oom_score_adj` | Why |
+|---|---|---|---|---|---|---|---|
+| postgres | 934 MiB, 18 % | 2048m | 1024m | (default) | no cap, `cpu_shares` 2048 | -500 | Above its own anonymous peak, 1,854 MB: shared memory 558 MB (`shared_memory_size` on production) + `/dev/shm` 256 MB + 3 autovacuum workers at `autovacuum_work_mem` 64 MB + one `maintenance_work_mem` 128 MB + 30 backends each hashing at `work_mem` 8 MB x `hash_mem_multiplier` 2 and sorting at `work_mem` (`apps/api/src/deploy-limits.spec.ts` checks the sum). The rest is the database's file cache, which the kernel charges to this container and reclaims at the limit instead of killing anything; the reservation keeps 1 GB of it when others press. `stop_grace_period: 60s`: a fast shutdown writes a checkpoint of up to 512 MB of shared buffers, and Docker's default 10 s would SIGKILL it into crash recovery. |
+| api | 155 MiB, 1 % | 800m | | 800m | 1.5 | 0 | 239 MB at 2,000 SSE clients in the load test (`08-load-test.md`), plus ingestion. |
+| web | 355 MiB, 7 % | 800m | | 800m | 1.5 | 0 | 2.3 x its resting size, from one measurement; Node 22 sizes its heap from the limit. |
+| model | 15 MiB idle | 1536m (`MODEL_MEM_LIMIT`) | | same | 1.0 | 300 | It fits its models in process (once a day a division, plus the joint cross-league fit); the fit's peak is not measured yet, so 1.5 GB until it is. The lab's `docker compose run model` (`15-model.md`) inherits the limit; a run that needs more: `MODEL_MEM_LIMIT=3072m docker compose run --rm --no-deps -T model ...`. A run killed for memory exits 137. |
+| redis | 22 MiB (peak 25) | 192m | 64m | (default) | no cap | -300 | `maxmemory 96mb`, `noeviction`: BullMQ must never lose a key, so a full Redis refuses writes with an error the API logs instead of being killed; half the limit, so the fork of an AOF rewrite fits beside it. |
+| caddy | 50 MiB | 256m | 64m | (default) | no cap | -300 | Each SSE stream it proxies holds its own buffers (Cloudflare opens one origin connection per stream); TLS at the front door is the last thing to slow down. |
+
+**CPU.** api and web are capped at 1.5 cores, so neither alone can take both;
+together they can. Postgres is not capped and has twice Docker's default CPU
+weight (`cpu_shares` 2048 against 1024), so when the two cores are contended
+the kernel gives it twice the time of any one other container. Nothing
+reserves it a fixed share.
+
+**Swap.** With only `mem_limit`, Docker lets a container use as much swap again
+before the kernel kills it. api, web and model have `memswap_limit` equal to
+their limit: a runaway is killed at its limit and restarted, instead of
+pushing the server into swap. Postgres, Redis and Caddy keep the default: they
+may swap a little rather than be killed.
+
+The limits are ceilings against a runaway, not what is used: together they
+are 5,632 MiB, more than the server has, on purpose; what the six use today
+is about 1.5 GiB. If the whole host still runs short, `oom_score_adj` decides
+whom the kernel kills: model first, then api or web, then Caddy or Redis,
+Postgres last. `restart: unless-stopped` brings a killed container back.
+
+**Logs.** `x-logging` gives every service Docker's `json-file` driver with
+`max-size: 10m`, `max-file: 5`: at most 50 MB a container, the oldest file
+dropped. Postgres's slow-query log (1 s) writes there too. `docker compose
+logs <service>` and `docker logs` read all five files.
+
+### How the change reaches the server
+
+model, api and web take everything at the next rollout: each new container is
+created from the file. rollout.sh never recreates caddy, postgres or redis.
+
+1. **Their limits, live, no restart.** `docker update` changes a running
+   container's memory and CPU limits in place (the values are the file's;
+   `--memory-swap` is the default of twice the limit):
+
+   ```bash
+   docker update --memory 2048m --memory-reservation 1024m --memory-swap 4096m --cpu-shares 2048 "$(docker compose ps -q postgres)"
+   docker update --memory 192m --memory-reservation 64m --memory-swap 384m "$(docker compose ps -q redis)"
+   docker update --memory 256m --memory-reservation 64m --memory-swap 512m "$(docker compose ps -q caddy)"
+   docker compose exec -T redis redis-cli CONFIG SET maxmemory 96mb
+   docker compose exec -T redis redis-cli CONFIG SET maxmemory-policy noeviction
+   ```
+
+   Check with `docker stats --no-stream` (each line shows its limit).
+2. **Log rotation, `oom_score_adj` and the command line need a recreate.**
+   Outside any match, Redis then Caddy, one at a time, each waiting for its
+   health check:
+
+   ```bash
+   docker compose up -d --no-deps --wait redis
+   docker compose up -d --no-deps --wait caddy
+   ```
+
+   Redis's restart takes seconds; BullMQ jobs running at that moment are
+   marked stalled and run again. Caddy's restart drops open connections; SSE
+   streams reconnect with a fresh snapshot.
+3. **Postgres's recreate is the maintainer's**, at the next planned restart
+   (the WAL-archive one, section 9), not a separate one: it brings
+   `autovacuum_work_mem`, log rotation, `oom_score_adj` and the 60 s
+   `stop_grace_period`. Until then its limits are the live ones of step 1 and
+   its log is not rotated.
+
+### The rollout still fits
+
+`rollout.sh` rolls model, then api, then web, one at a time: only one service
+ever has two containers, from the new one's start until its health check
+passes and the old one has had its 30 s to stop. The new container gets the
+same limit as the old one.
+
+- On today's figures (2,010 MiB available): rolling api adds about 155 MiB
+  (about 1.8 GiB left), web about 355 MiB (about 1.6 GiB left), model a few
+  tens.
+- At the ceilings: 5,632 MiB plus the extra api or web (800) is 6,432 MiB,
+  against 3,814 MiB of memory and 2,047 MiB of swap, which api, web and model
+  may not use. That is the overcommitted case above, not a state a roll
+  reaches: no container is near its limit.
+- The image build happens before any roll, while the old stack serves, and is
+  not under these limits (the Next.js build already relies on the swap).
+- Postgres connections during a roll: two API pools of 10 + the model +
+  backups, about 25 of `max_connections` 100; the 30 in the peak sum above
+  covers it.
+
+### Reading `docker stats`
+
+```bash
+docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}'
+```
+
+- `MEM USAGE / LIMIT` shows each container's own limit, and `MEM %` is of
+  that limit. Postgres high is normal: its file cache fills toward the limit
+  and is given back on demand. Any other service above 80 % for more than a
+  few minutes is the one to look at.
+- `CPU %` is of one core: 200 % is both cores. api and web stop at 150 %,
+  model at 100 %; a capped service held at its cap is being throttled (slower,
+  not failing).
+- A container killed for memory: `docker inspect -f '{{.State.OOMKilled}}
+  {{.RestartCount}}' <container>`, and `docker events --since 1h --filter
+  event=oom`.
+- Host-wide: `free -m` (the `available` column and the `Swap` row),
+  `swapon --show`, `cat /proc/pressure/memory /proc/pressure/cpu` (`some
+  avg60` above 10 is pressure).
+
+### What is shed first at a match-day peak
+
+From ops-release's readiness report
+(`E:/FMIP/ops/reports/ops-release/2026-12-05-readiness.md` section 2), in this
+order; each through `.env` and `bash deploy/rollout.sh api` (no build), never
+during a match unless the match itself is at risk:
+
+1. The post-match backlog (`INGESTION_BACKLOG_BATCH`; already held to 20 a run
+   by itself while a covered match is on, T-2018) and the catalogue passes:
+   `INGESTION_PEOPLE_NAMES_BATCH`, `INGESTION_KIT_COLOURS_BATCH`,
+   `INGESTION_PLAYER_SEASONS_BATCH`, `INGESTION_TEAM_SEASONS_BATCH`,
+   `INGESTION_TRANSFERS_BATCH`, `INGESTION_SQUADS_PER_DAY`,
+   `INGESTION_COACHES_BATCH`.
+2. News (`GNEWS_INTERVAL_MINUTES` higher), highlights and box scores
+   (`HIGHLIGHTS_DAILY_BUDGET`), media, and the live statistics
+   (`INGESTION_LIVE_DETAIL_MINUTES` from 3 to 6).
+3. Forecasts every 10 minutes rather than 5, social publishing, console
+   reminders, retention (these need code; there is no switch yet).
+4. Never shed: `live`, line-ups in a match window, fresh post-match results,
+   the watchdog, match alerts, settlement, backups.
+
+If memory runs out first, the kernel's own order is the `oom_score_adj`
+column above. There is no single "peak mode" switch; that needs code.
+
 ## Uptime check (from outside, T-806)
 
 `.github/workflows/uptime.yml` asks `https://traveltohormuz.ir/health` every

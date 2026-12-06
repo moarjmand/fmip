@@ -27,7 +27,7 @@
 export const LIVE_ANSWER_WINDOW_MINUTES = 210;
 
 /**
- * Past the window (T-2022, D-490), the live job asks about a match held in
+ * Past the window (T-2022, D-491), the live job asks about a match held in
  * play with a back-off and records each answer about it in
  * `fixture_in_play_ask`; the later of the two is the provider's last answer.
  */

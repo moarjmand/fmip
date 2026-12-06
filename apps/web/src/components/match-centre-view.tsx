@@ -95,7 +95,7 @@ export interface MatchHero {
    */
   awaiting?: React.ReactNode;
   /**
-   * A suspended match's line (T-2022, D-490): the minute and score it stopped
+   * A suspended match's line (T-2022, D-491): the minute and score it stopped
    * at, and a new time only where the fixture list has moved its kick-off.
    * Drawn by the server; shown while the match is suspended and not awaiting.
    */

@@ -112,7 +112,7 @@ export function seasonLabel(startYear: number): string {
  * fixture is dropped rather than shown with a guessed status.
  *
  * `INT` (interrupted) and `SUSP` (suspended) are a match stopped by the
- * referee that may go on later -- on the day or weeks after (T-2022, D-490:
+ * referee that may go on later -- on the day or weeks after (T-2022, D-491:
  * Rayo Vallecano v Athletic Club, stopped at 25' on 2026-10-10, to resume on
  * 2026-12-09). Neither is play: both are `suspended`, never `live`, so no
  * page shows a clock running and no counter counts it in play.

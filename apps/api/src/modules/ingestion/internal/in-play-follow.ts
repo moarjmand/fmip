@@ -1,5 +1,5 @@
 /**
- * Following a match held in play past the live window (T-2022, D-490). Pure;
+ * Following a match held in play past the live window (T-2022, D-491). Pure;
  * the live job reads the rows (`IngestStore.inPlayBeyondWindow`) and asks.
  *
  * Found on 2026-12-05/06 (data audit, aud-2026-12-05-01 and -06-02): Rayo

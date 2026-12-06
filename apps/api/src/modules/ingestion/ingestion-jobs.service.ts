@@ -202,7 +202,7 @@ export const LEFT_LIVE_LIST_RETRY_MINUTES = 5;
 
 /**
  * The rows of matches held in play past the window one tick reads (T-2022,
- * D-490): enough for those back in play and a tick's asks by id.
+ * D-491): enough for those back in play and a tick's asks by id.
  */
 export const FOLLOW_ROWS = FOLLOW_MAX_PER_TICK * 5;
 
@@ -961,7 +961,7 @@ export class IngestionJobsService {
         known.push({ target, externalIds: ids.map((k) => k.externalId) });
         for (const k of ids) held.set(k.externalId, { ...k, target });
       }
-      // The matches held in play past the window (T-2022, D-490): back in
+      // The matches held in play past the window (T-2022, D-491): back in
       // play, every minute in the list; the rest ride along when the list is
       // asked anyway, and those whose back-off ran out are asked by id below.
       // By competition, as the window's matches are (`fixtureExternalIds`).
@@ -1102,7 +1102,7 @@ export class IngestionJobsService {
       }
 
       // Held in play past the window, the back-off run out, and not answered
-      // by the list this tick: asked by id (T-2022, D-490), on the standard
+      // by the list this tick: asked by id (T-2022, D-491), on the standard
       // tier -- a match nobody has seen in play is not the live reserve's.
       for (const row of plan.byId) {
         if (followAnswered.has(row.externalId)) continue;
