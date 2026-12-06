@@ -9,11 +9,15 @@
  * daily season poll, and when it goes on (2026-12-09, same fixture, same
  * kick-off) nothing would have followed it.
  *
- * Now a match of the polled competitions held `live` or `suspended` whose kick-off
- * is older than the window is asked about by id with a back-off -- every
- * `FOLLOW_FAST_MINUTES` for its first day of asks, hourly to the seventh day,
- * then every `FOLLOW_SLOW_HOURS` -- at most `FOLLOW_MAX_PER_TICK` a tick, the
- * longest-unasked first. Whenever the live list is asked anyway, the matches
+ * Now a match of the polled competitions held `live` or `suspended` whose
+ * kick-off is older than the window is asked about by id with a back-off --
+ * every 15 minutes for its first 3 days of asks, every 30 minutes to the 21st
+ * day, then every 3 hours (`followIntervalMs`); requests are cheap beside the
+ * day's budget, and a resumption is rarely announced through the provider.
+ * A suspended match whose kick-off the provider has moved to a time ahead
+ * (its restart) is asked every 5 minutes from 30 minutes before that time
+ * until it is in play or over (`RESTART_*`). At most `FOLLOW_MAX_PER_TICK`
+ * a tick, a restart first, then the longest-unasked. Whenever the live list is asked anyway, the matches
  * ride along at no cost. Once the live list carries one in play it is
  * "back in play" (`resumed`) and asked every minute like any match in the
  * window; an answer by id that says it is in play is checked on the next
@@ -21,17 +25,28 @@
  * long over never costs a request a minute.
  */
 
-/** The back-off while the asks are a day old or less. */
+import { IN_PLAY_WINDOW_MINUTES } from './state-order';
+
+/** Every 15 minutes while the asks are 3 days old or less. */
 export const FOLLOW_FAST_MINUTES = 15;
-export const FOLLOW_FAST_FOR_HOURS = 24;
-/** Then hourly, to the seventh day of asks. */
-export const FOLLOW_HOURLY_FOR_DAYS = 7;
+export const FOLLOW_FAST_FOR_DAYS = 3;
+/** Then every 30 minutes, to the 21st day of asks. */
+export const FOLLOW_MEDIUM_MINUTES = 30;
+export const FOLLOW_MEDIUM_FOR_DAYS = 21;
 /**
  * Then every three hours: under the four hours (`IN_PLAY_ANSWER_MAX_MS` in
  * the fixtures module) after which the pages say "awaiting update", so a
  * match followed as planned never reads as one nobody asks about.
  */
 export const FOLLOW_SLOW_HOURS = 3;
+/**
+ * A suspended match whose kick-off has been moved ahead (its restart): asked
+ * every `RESTART_EVERY_MINUTES` from `RESTART_LEAD_MINUTES` before that time
+ * until it is in play or over; past the live window after it (210 minutes,
+ * `IN_PLAY_WINDOW_MINUTES`) the back-off above takes over again.
+ */
+export const RESTART_LEAD_MINUTES = 30;
+export const RESTART_EVERY_MINUTES = 5;
 /** The most matches asked about by id in one tick. */
 export const FOLLOW_MAX_PER_TICK = 10;
 /** How recent the live list's in-play answer must be for "back in play". */
@@ -55,14 +70,35 @@ export interface FollowedFixture {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
+const DAY = 24 * HOUR;
+
 /** The interval between two asks, from when the asks began. */
 export function followIntervalMs(firstAskedAt: string | null, now: Date): number {
   if (firstAskedAt === null) return 0;
   const age = now.getTime() - Date.parse(firstAskedAt);
-  if (!Number.isFinite(age) || age < FOLLOW_FAST_FOR_HOURS * HOUR)
+  if (!Number.isFinite(age) || age < FOLLOW_FAST_FOR_DAYS * DAY)
     return FOLLOW_FAST_MINUTES * MINUTE;
-  if (age < FOLLOW_HOURLY_FOR_DAYS * 24 * HOUR) return HOUR;
+  if (age < FOLLOW_MEDIUM_FOR_DAYS * DAY) return FOLLOW_MEDIUM_MINUTES * MINUTE;
   return FOLLOW_SLOW_HOURS * HOUR;
+}
+
+/**
+ * Where a held match stands against its kick-off: `restart`, a suspended
+ * match from 30 minutes before its (moved) kick-off to the end of the live
+ * window after it; `ahead`, one whose kick-off is further off (nothing to
+ * ask yet); `past`, the back-off.
+ */
+export function followPhase(
+  f: Pick<FollowedFixture, 'status' | 'kickoffAt'>,
+  now: Date,
+): 'restart' | 'ahead' | 'past' {
+  const kickoff = Date.parse(f.kickoffAt);
+  if (!Number.isFinite(kickoff)) return 'past';
+  if (kickoff > now.getTime() + RESTART_LEAD_MINUTES * MINUTE) return 'ahead';
+  if (f.status === 'suspended' && kickoff >= now.getTime() - IN_PLAY_WINDOW_MINUTES * MINUTE) {
+    return 'restart';
+  }
+  return 'past';
 }
 
 function recentInPlay(f: FollowedFixture, by: string, now: Date): boolean {
@@ -83,10 +119,17 @@ export function probe(f: FollowedFixture, now: Date): boolean {
   return recentInPlay(f, 'fixture', now) && f.askedAt === f.answeredAt;
 }
 
-/** Whether its back-off has run out: never asked, or asked an interval ago. */
+/**
+ * Whether it is due: before its moved kick-off's lead never; around its
+ * restart every 5 minutes; otherwise never asked, or asked an interval ago.
+ */
 export function followDue(f: FollowedFixture, now: Date): boolean {
+  const phase = followPhase(f, now);
+  if (phase === 'ahead') return false;
   if (f.askedAt === null) return true;
-  return now.getTime() - Date.parse(f.askedAt) >= followIntervalMs(f.firstAskedAt, now);
+  const every =
+    phase === 'restart' ? RESTART_EVERY_MINUTES * MINUTE : followIntervalMs(f.firstAskedAt, now);
+  return now.getTime() - Date.parse(f.askedAt) >= every;
 }
 
 /**
@@ -105,7 +148,10 @@ export function followPlan(
   const rest: FollowedFixture[] = [];
   for (const row of rows) (resumed(row, now) || probe(row, now) ? inList : rest).push(row);
   const asked = (f: FollowedFixture) => (f.askedAt === null ? -Infinity : Date.parse(f.askedAt));
-  const due = rest.filter((f) => followDue(f, now)).sort((a, b) => asked(a) - asked(b));
+  const restart = (f: FollowedFixture) => (followPhase(f, now) === 'restart' ? 0 : 1);
+  const due = rest
+    .filter((f) => followDue(f, now))
+    .sort((a, b) => restart(a) - restart(b) || asked(a) - asked(b));
   const byId = due.slice(0, Math.max(0, limit));
   const taken = new Set(byId.map((f) => f.fixtureId));
   return { inList, byId, riders: rest.filter((f) => !taken.has(f.fixtureId)) };

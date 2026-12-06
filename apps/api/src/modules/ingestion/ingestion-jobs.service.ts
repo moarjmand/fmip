@@ -83,6 +83,7 @@ import { backlogLimit, matchOn } from './internal/match-window';
 import {
   type FollowedFixture,
   FOLLOW_MAX_PER_TICK,
+  RESTART_LEAD_MINUTES,
   followPlan,
   probe,
   resumed,
@@ -205,6 +206,11 @@ export const LEFT_LIVE_LIST_RETRY_MINUTES = 5;
  * D-491): enough for those back in play and a tick's asks by id.
  */
 export const FOLLOW_ROWS = FOLLOW_MAX_PER_TICK * 5;
+
+/** The latest moved kick-off a suspended match is read for (T-2022): its restart's lead. */
+function restartUntil(now: Date): string {
+  return new Date(now.getTime() + RESTART_LEAD_MINUTES * 60 * 1000).toISOString();
+}
 
 /** What one job run did. Returned so a caller (a test, the scheduler) can assert on it. */
 export interface JobReport {
@@ -977,6 +983,7 @@ export class IngestionJobsService {
           [...competitionTarget.keys()],
           from,
           FOLLOW_ROWS,
+          restartUntil(now),
         ),
         now,
       );
@@ -991,6 +998,11 @@ export class IngestionJobsService {
         held.set(row.externalId, { fixtureId: row.fixtureId, status: row.status, target });
       }
       const followAnswered = new Set<string>();
+      // Every row of the plan, a restart the window already holds among them.
+      const planRows = new Map<string, FollowedFixture>();
+      for (const row of [...plan.inList, ...plan.byId, ...plan.riders]) {
+        planRows.set(row.externalId, row);
+      }
       const question = liveQuestion(known);
       const raised = new Set<string>();
       // The matches the list answered as in play, for their detail (T-1782).
@@ -1017,10 +1029,10 @@ export class IngestionJobsService {
             if (write.changed === 0 && write.fixtureId !== undefined && clockStopped(fixture)) {
               unchanged.push(write.fixtureId);
             }
-            const follow = followed.get(fixture.externalId);
+            const follow = planRows.get(fixture.externalId);
             if (follow !== undefined && write.refused === undefined) {
               followAnswered.add(fixture.externalId);
-              await this.store.noteInPlayAsk(source.provider, follow.row.fixtureId, nowIso, {
+              await this.store.noteInPlayAsk(source.provider, follow.fixtureId, nowIso, {
                 status: fixture.status,
                 by: 'list',
               });
@@ -1843,6 +1855,7 @@ export class IngestionJobsService {
           [...new Set(targets.map((t) => t.competitionId))],
           from,
           FOLLOW_ROWS,
+          restartUntil(now),
         )
       ).some((row) => resumed(row, now));
     return { recent, on: matchOn(known, now) || back };

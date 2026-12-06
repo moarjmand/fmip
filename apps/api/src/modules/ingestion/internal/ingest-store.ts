@@ -537,7 +537,9 @@ export class IngestStore implements SquadStore {
 
   /**
    * The matches of these competitions held `live` or `suspended` whose kick-off is
-   * before `beforeIso` (the live window's start), with the live job's asks
+   * before `beforeIso` (the live window's start), and the suspended ones whose
+   * kick-off (moved to their restart) is in the window or at most
+   * `RESTART_LEAD_MINUTES` ahead, with the live job's asks
    * about them (T-2022, D-491; `internal/in-play-follow.ts`). At most `limit`
    * rows, the longest-unasked first.
    */
@@ -546,6 +548,8 @@ export class IngestStore implements SquadStore {
     competitionIds: readonly string[],
     beforeIso: string,
     limit: number,
+    /** The latest moved kick-off a suspended match is read for: now + `RESTART_LEAD_MINUTES`. */
+    restartUntilIso: string,
   ): Promise<FollowedFixture[]> {
     if (competitionIds.length === 0) return [];
     const { rows } = await this.pool.query<{
@@ -568,10 +572,12 @@ export class IngestStore implements SquadStore {
            ON pm.internal_id = f.id AND pm.entity_type = 'fixture' AND pm.provider = $1
          LEFT JOIN fixture_in_play_ask a ON a.fixture_id = f.id
         WHERE s.competition_id = ANY($2::uuid[]) AND f.status IN ('live', 'suspended')
-          AND f.kickoff_at < $3
+          AND (f.kickoff_at < $3
+               OR (f.status = 'suspended'
+                   AND f.kickoff_at <= $5))
         ORDER BY a.asked_at ASC NULLS FIRST, f.kickoff_at
         LIMIT $4`,
-      [provider, [...competitionIds], beforeIso, limit],
+      [provider, [...competitionIds], beforeIso, limit, restartUntilIso],
     );
     const iso = (d: Date | null) => d?.toISOString() ?? null;
     return rows.map((r) => ({
