@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ActionForm } from './action-form';
+import { ActionForm, firstInvalid } from './action-form';
 import { PasswordReveal, ZoneLine } from './register-controls';
 
 const action = async () => null;
@@ -210,5 +210,39 @@ describe('ActionForm fields for the account forms', () => {
       <ActionForm action={action} submitLabel="Save" fields={fields} />,
     );
     expect(open(plain, 'button', 'type="submit"')).not.toContain('w-full');
+  });
+});
+
+/**
+ * After a refused submit focus moves to the first refused field (T-2031,
+ * des-2026-12-06-01). The form asks the DOM for the first control marked
+ * invalid, which is the first in reading order.
+ */
+describe('firstInvalid', () => {
+  it('asks the form for the first control marked invalid', () => {
+    let asked = '';
+    const target = { focus: () => undefined };
+    const form = {
+      querySelector: (selectors: string) => {
+        asked = selectors;
+        return target;
+      },
+    };
+    expect(firstInvalid(form)).toBe(target);
+    expect(asked).toBe('[aria-invalid="true"]');
+  });
+
+  it('finds nothing when the form is gone or nothing was refused', () => {
+    expect(firstInvalid(null)).toBeNull();
+    expect(firstInvalid({ querySelector: () => null })).toBeNull();
+  });
+
+  it('marks every required field aria-required and no field invalid before a submit', () => {
+    const html = renderToStaticMarkup(
+      <ActionForm action={action} fields={fields} submitLabel="Go" />,
+    );
+    expect(html.match(/aria-required="true"/g)).toHaveLength(2);
+    expect(html).not.toContain('aria-invalid');
+    expect(html).not.toContain('role="alert"');
   });
 });

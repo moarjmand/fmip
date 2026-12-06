@@ -80,6 +80,7 @@ export type {
   ChatHealth,
   DeliveryChannelState,
   DeliveryHealth,
+  EventLoopDelay,
   HealthReport,
   IngestRun,
   IngestRunStatus,

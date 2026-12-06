@@ -71,7 +71,7 @@ import { retryUnreachable } from '@/lib/live-modules';
 import { canonicalZone, serverInstance } from '@/lib/live-modules-server';
 import { isTimeZone } from '@/lib/scores';
 import { inPlayHero } from '@/components/in-play-notice';
-import { canonicalUrl, matchJsonLd, pageMetadata } from '@/lib/seo';
+import { canonicalUrl, matchBreadcrumbJsonLd, matchJsonLd, pageMetadata } from '@/lib/seo';
 import { matchMetaDescription } from '@/lib/match-meta';
 import { sessionCookieHeader } from '@/lib/session';
 import { readTerritoryQuery } from '@/lib/viewing';
@@ -344,7 +344,12 @@ export default async function MatchPage({
           </div>
         ) : (
           <>
-            <JsonLd data={matchJsonLd(locale, result.data.fixture)} />
+            <JsonLd
+              data={[
+                matchJsonLd(locale, result.data.fixture),
+                matchBreadcrumbJsonLd(locale, result.data.fixture),
+              ]}
+            />
             <LiveMatch
               initial={result.data}
               // The zone's canonical IANA name, the only one the live modules'
