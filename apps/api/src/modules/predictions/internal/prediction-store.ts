@@ -88,7 +88,7 @@ const SETTLEMENT_COLUMNS = `s.id, s.status, s.void_reason, s.actual_home, s.actu
               s.outcome_correct, s.score_predicted, s.score_correct, s.confidence,
               s.settled_at, v.version_number`;
 
-/** SQLSTATE raised by refuse_prediction_after_kickoff() (migrations 1758900000000, 1765901902000). */
+/** SQLSTATE raised by refuse_prediction_after_kickoff() (migrations 1758900000000, 1765901902400). */
 export const LOCKED_SQLSTATE = 'PL001';
 
 export class PredictionLockedError extends Error {

@@ -12,13 +12,16 @@
 --
 -- `fixture.first_live_at`: when this database first held the match in play
 --   or over (live, suspended, finished, abandoned, awarded). Stamped once by
---   the trigger below and never cleared or moved. No backfill: a match
---   already over is locked by its status; a match held live or suspended
---   today is stamped by its next write, which is also the write that would
---   move its kick-off (the trigger looks at the status before and after the
---   write, so a write taking it from suspended back to scheduled is stamped
---   too). Postponed and cancelled are not play: a match postponed before it
---   was ever played, and given a new date, stays open until then.
+--   the trigger below, its only writer, and never cleared or moved. One
+--   stamp here before the trigger exists (security review sec-2026-12-06-04,
+--   the maintainer's choice of 2026-12-07): every match held live or
+--   suspended now, and every scheduled or postponed match that already has a
+--   period or a current or half-time score (a match stopped in play and put
+--   back on the calendar before this ran: on 2026-12-07 Rayo v Athletic,
+--   Sion v Lausanne and Botswana v Tunisia), at its first period's start, or
+--   else the earlier of its kick-off and now. A match already over is locked
+--   by its status. Postponed and cancelled are not play: a match postponed
+--   before it was ever played, and given a new date, stays open until then.
 --
 -- `prediction_lock_reached(kickoff, first_live, status)`: the one rule, used
 --   by both guards here and by the API's reads, so the page, the API and the
@@ -37,6 +40,19 @@ ALTER TABLE fixture ADD COLUMN first_live_at timestamptz;
 COMMENT ON COLUMN fixture.first_live_at IS
   'When the match was first held in play or over (live, suspended, finished, abandoned, awarded). Set once by fixture_first_live_stamp, never cleared (T-2026, D-493). Null: never seen in play since the column was added.';
 
+-- The one stamp before the trigger (above): a few dozen rows, no table scan
+-- beyond the status and the two small EXISTS probes.
+UPDATE fixture f
+   SET first_live_at = COALESCE(
+         (SELECT min(p.started_at) FROM fixture_period p WHERE p.fixture_id = f.id),
+         LEAST(f.kickoff_at, now()))
+ WHERE f.first_live_at IS NULL
+   AND (f.status IN ('live', 'suspended')
+        OR (f.status IN ('scheduled', 'postponed')
+            AND (EXISTS (SELECT 1 FROM fixture_period p WHERE p.fixture_id = f.id)
+                 OR EXISTS (SELECT 1 FROM fixture_score s
+                             WHERE s.fixture_id = f.id AND s.kind IN ('current', 'half_time')))));
+
 CREATE FUNCTION stamp_fixture_first_live() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -44,8 +60,10 @@ BEGIN
     NEW.first_live_at := OLD.first_live_at;
     RETURN NEW;
   END IF;
-  IF NEW.first_live_at IS NULL
-     AND (NEW.status IN ('live', 'suspended', 'finished', 'abandoned', 'awarded')
+  -- The trigger is the column's only writer: a value a write brings is
+  -- ignored (sec-2026-12-06-05); a wrong stamp is repaired by a migration.
+  NEW.first_live_at := NULL;
+  IF (NEW.status IN ('live', 'suspended', 'finished', 'abandoned', 'awarded')
           OR (TG_OP = 'UPDATE'
               AND OLD.status IN ('live', 'suspended', 'finished', 'abandoned', 'awarded'))) THEN
     NEW.first_live_at := now();
@@ -126,6 +144,8 @@ END
 $$;
 
 -- Down Migration
+
+SET LOCAL lock_timeout = '5s';
 
 CREATE OR REPLACE FUNCTION refuse_pending_pick_not_open() RETURNS trigger
 LANGUAGE plpgsql AS $$

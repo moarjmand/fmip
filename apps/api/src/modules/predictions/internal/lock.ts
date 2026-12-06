@@ -7,7 +7,7 @@
  * date, stays open until then.
  *
  * The same rule is the database's `prediction_lock_reached()` (migration
- * 1765901902000), which is the authority: this copy only answers early with
+ * 1765901902400), which is the authority: this copy only answers early with
  * the API's clock. `LOCK_REACHED_SQL` is that function applied to a
  * `fixture` row aliased `f`, for the reads that tell a page "locked".
  */

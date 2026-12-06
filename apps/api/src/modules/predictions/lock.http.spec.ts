@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { PredictionResponse } from '@fmip/contracts';
@@ -299,6 +301,71 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('kick-off loc
         [id],
       );
       expect(rows).toEqual([{ version_number: 1, outcome_correct: false }]);
+    });
+
+    it('lets no write set or clear the stamp: the trigger is its only writer (sec-2026-12-06-05)', async () => {
+      const id = await fixtureAt(`now() + interval '2 days'`);
+      await pool.query(
+        `UPDATE fixture SET first_live_at = now() - interval '1 day' WHERE id = $1`,
+        [id],
+      );
+      const before = await pool.query<{ first_live_at: Date | null }>(
+        `SELECT first_live_at FROM fixture WHERE id = $1`,
+        [id],
+      );
+      expect(before.rows[0]?.first_live_at).toBeNull();
+      expect((await put(id, { outcome: 'home', confidence: 3 })).statusCode).toBe(200);
+
+      await pool.query(`UPDATE fixture SET status = 'live' WHERE id = $1`, [id]);
+      await pool.query(
+        `UPDATE fixture SET status = 'scheduled', first_live_at = NULL WHERE id = $1`,
+        [id],
+      );
+      const after = await pool.query<{ first_live_at: Date | null }>(
+        `SELECT first_live_at FROM fixture WHERE id = $1`,
+        [id],
+      );
+      expect(after.rows[0]?.first_live_at).not.toBeNull();
+    });
+
+    it("the migration's one stamp locks a match put back on the calendar with a score (sec-2026-12-06-04)", async () => {
+      // The stamp as the migration runs it, before its trigger existed: read
+      // from the file, narrowed to this run's fixture, triggers off.
+      const migration = readFileSync(
+        join(
+          __dirname,
+          '..',
+          '..',
+          '..',
+          '..',
+          '..',
+          'packages',
+          'db',
+          'migrations',
+          '1765901902400_prediction-lock-by-state.sql',
+        ),
+        'utf8',
+      );
+      const stamp = /UPDATE fixture f[\s\S]*?;/.exec(migration)?.[0];
+      expect(stamp).toBeDefined();
+      const id = await fixtureAt(`now() + interval '90 days'`);
+      const open = await fixtureAt(`now() + interval '90 days'`);
+      await pool.query(
+        `INSERT INTO fixture_period (fixture_id, kind, sequence, started_at, ended_at)
+         VALUES ($1, 'first_half', 1, now() - interval '30 days', now() - interval '29 days')`,
+        [id],
+      );
+      await withTriggersOff(pool, async (client) => {
+        await client.query(
+          stamp!.replace(
+            'WHERE f.first_live_at IS NULL',
+            'WHERE f.first_live_at IS NULL AND f.id = ANY($1)',
+          ),
+          [[id, open]],
+        );
+      });
+      expect((await put(id, { outcome: 'home', confidence: 3 })).statusCode).toBe(409);
+      expect((await put(open, { outcome: 'home', confidence: 3 })).statusCode).toBe(200);
     });
   });
 });
