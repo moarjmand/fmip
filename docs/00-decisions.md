@@ -16846,6 +16846,28 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-490 — Every production container has a memory limit and rotated logs; api, web and model a CPU cap; the kernel sheds the model first and Postgres last
+
+**Status:** Accepted · 2026-12-06 (builder; the maintainer approved adding container limits; ops-release's `E:/FMIP/ops/reports/ops-release/2026-12-05-readiness.md` section 2, finding ops-2026-12-04-03) · **Task:** T-2021 · **Follows:** D-048, D-241, D-157
+
+**Context.** No container had a memory or CPU limit, and nothing rotated Docker's logs (no `daemon.json`, no `logging:`), the week Postgres's slow-query log was turned on. On the 2-core, 3.7 GiB server, `docker stats` on 2026-12-05 21:48 UTC read: postgres 934 MiB and 18 % CPU, web 355 MiB, api 155 MiB, caddy 50, redis 27, model 15 (idle); about 1.8 GiB available. A runaway in any one container could take the memory the database lives on, and the kernel's choice in a host-wide shortage would be the largest process: Postgres.
+
+**Decision.**
+1. Memory limits (`mem_limit`): postgres 1536m (reservation 1024m), api 800m, web 600m, model `${MODEL_MEM_LIMIT:-768m}`, redis 192m (reservation 64m), caddy 256m (reservation 64m). Postgres's is above its own peak (shared_buffers 512 + /dev/shm 256 + 3 autovacuum workers x 64 + 30 backends x 2 x work_mem 8 = 1,440 MB); what it holds beyond that is reclaimable file cache. The model's limit can be raised for one lab run from the shell, since `docker compose run model` inherits it.
+2. CPU caps on api 1.5, web 1.5 and model 1.0 only, so half a core is always left to Postgres and Caddy; none on postgres, redis or caddy.
+3. `oom_score_adj`: model 300, api and web 0, caddy and redis -300, postgres -500: if the host still runs short, the kernel kills the model first and Postgres last. `restart: unless-stopped` is unchanged.
+4. Postgres's `autovacuum_work_mem` is 64MB (it was `maintenance_work_mem`, 128 MB, for each of three workers). Redis has `maxmemory 96mb` with `noeviction`: BullMQ must never lose a key, and half the limit leaves room for the fork of an AOF rewrite.
+5. Every service, the `migrate` tool included, logs through `json-file` with `max-size 10m`, `max-file 5` (one `x-logging` anchor).
+6. The limits are ceilings, not a budget: together 4,152 MiB, above the server's memory, on purpose. A rollout adds one container of one service at a time: on 2026-12-05's figures about 155 MiB for api and 355 MiB for web, against 1.8 GiB available.
+
+**Rejected.**
+- *The proposal's model 400m and 0.5 CPU*: the service fits Dixon-Coles models in process and the lab's backtests run in the same service definition; half a core would double every fit and 400 MB is untested for the joint fit.
+- *Limits whose sum fits in RAM*: Postgres would have had to drop to about 1 GB, taking away the file cache a 2.5 GB database reads from, to guard against all six peaking at once, which the measurements do not show.
+- *A Docker daemon `log-opts` default*: a host change outside the repository and a daemon restart; the compose file is reviewed and versioned.
+- *Caddy at 100m*: 50 MB at rest, and each proxied SSE stream holds its own buffers.
+
+**Consequences.** model, api and web take the limits at the next rollout; caddy, postgres and redis (and the two settings in point 4) only at a planned `docker compose up -d --no-deps caddy redis postgres` outside any match, which rollout.sh never runs. `docs/09-deploy.md` section 10 has the table, the rollout arithmetic, how to read `docker stats` and what is shed first at a match-day peak; `apps/api/src/deploy-limits.spec.ts` holds the file to points 1 to 5. The figures are to be revisited after a Saturday's `docker stats` at the :29-:32 post-match run.
+
 ## D-489 — Lite mode turns on by itself for `3g` only when the browser also reports a low downlink and a long round trip
 
 **Status:** Accepted · 2026-12-05 (builder, launch readiness; the QA engineer's `E:/FMIP/ops/reports/qa-engineer/2026-12-05-readiness.md` section 5, finding qa-2026-12-04-04) · **Task:** T-2019 · **Amends:** D-205 point 3

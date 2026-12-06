@@ -17,13 +17,36 @@
 #     `docker compose run --rm migrate`. It is not part of `up`.
 #   - No `container_name` and no published port on the rolled services, so
 #     `deploy/rollout.sh` can run two copies of one service side by side.
+#   - Memory and CPU limits and log rotation on every service (T-2021,
+#     D-490): docs/09-deploy.md section 10 has the figures, the rollout
+#     arithmetic and what is shed first at a match-day peak. A limit or a
+#     logging change applies when the container is next created: at the next
+#     rollout for model, api and web; for caddy, postgres and redis only at a
+#     planned `docker compose up -d <service>`, which rollout.sh never runs.
 
 name: fmip
+
+# Docker's json-file driver keeps every line forever unless told otherwise;
+# with Postgres's slow-query log on, that is a disk that fills. Five files of
+# 10 MB a container, the oldest dropped; `docker logs` reads them all.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
 
 services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
+    # About 50 MB at rest; each open SSE stream it proxies holds its buffers
+    # (Cloudflare opens one origin connection per stream). No CPU cap: TLS at
+    # the front door is the last thing to slow down. Killed after the
+    # app containers in a host-wide shortage.
+    mem_limit: 256m
+    mem_reservation: 64m
+    oom_score_adj: -300
     environment:
       SITE_HOST: ${SITE_HOST:?set SITE_HOST in .env — the public host name, e.g. fmip.example}
       # Addresses the origin answers besides Cloudflare's and loopback (T-930,
@@ -57,6 +80,17 @@ services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *logging
+    # 1.5 GB (T-2021, D-490): above shared_buffers 512 MB + /dev/shm 256 MB +
+    # three autovacuum workers at 64 MB + 30 backends sorting or hashing at
+    # 2 x work_mem (1,440 MB, checked by apps/api/src/deploy-limits.spec.ts);
+    # the rest is the database's own file cache, which the kernel charges to
+    # this container and reclaims at the limit rather than killing anything.
+    # The 1 GB reservation keeps that cache when another container presses.
+    # No CPU cap; the last process the kernel picks in a host-wide shortage.
+    mem_limit: 1536m
+    mem_reservation: 1024m
+    oom_score_adj: -500
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?missing in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env}
@@ -107,6 +141,10 @@ services:
       - work_mem=8MB
       - -c
       - maintenance_work_mem=128MB
+      # Autovacuum's workers each took maintenance_work_mem (128 MB x 3);
+      # 64 MB bounds them inside the container's limit (T-2021, D-490).
+      - -c
+      - autovacuum_work_mem=64MB
       - -c
       - random_page_cost=1.1
       - -c
@@ -132,7 +170,27 @@ services:
   redis:
     image: redis:8-alpine
     restart: unless-stopped
-    command: ['redis-server', '--appendonly', 'yes', '--save', '60', '1']
+    logging: *logging
+    # BullMQ's queues and the chat bus, about 30 MB. maxmemory 96 MB with
+    # noeviction (BullMQ must never lose a key): a full Redis refuses writes
+    # with an error the API logs, rather than being killed; half the limit, so
+    # the fork of an AOF rewrite or a save fits beside it (T-2021, D-490).
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--save',
+        '60',
+        '1',
+        '--maxmemory',
+        '96mb',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    mem_limit: 192m
+    mem_reservation: 64m
+    oom_score_adj: -300
     ports:
       - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
@@ -149,6 +207,7 @@ services:
       context: ..
       dockerfile: packages/db/Dockerfile
     profiles: ['tools']
+    logging: *logging
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       # T-1370: `scripts/highlightly-pairs.mjs` asks Highlightly for matching kick-offs.
@@ -162,6 +221,17 @@ services:
       context: ..
       dockerfile: apps/model/Dockerfile
     restart: unless-stopped
+    logging: *logging
+    # The service fits its Dixon-Coles models in process (once a day a
+    # division, and the joint cross-league fit), so it gets a whole core
+    # rather than half, and 768 MB. `docker compose run model` (the lab's
+    # loads and backtests, docs/15-model.md) inherits both; a lab run that
+    # needs more names it for that run only:
+    #   MODEL_MEM_LIMIT=1536m docker compose run --rm --no-deps -T model ...
+    # The first container shed in a host-wide shortage.
+    mem_limit: ${MODEL_MEM_LIMIT:-768m}
+    cpus: 1.0
+    oom_score_adj: 300
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       MODEL_PORT: 8000
@@ -178,6 +248,12 @@ services:
       context: ..
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
+    logging: *logging
+    # About 155 MB at rest; the load test measured 239 MB at 2,000 SSE
+    # clients (docs/08-load-test.md). 1.5 cores, so half a core is always
+    # left to Postgres and Caddy (T-2021, D-490).
+    mem_limit: 800m
+    cpus: 1.5
     environment:
       NODE_ENV: production
       LOG_FORMAT: ${LOG_FORMAT:-json}
@@ -311,6 +387,10 @@ services:
       context: ..
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
+    logging: *logging
+    # About 355 MB at rest; Node sizes its heap from this limit (T-2021, D-490).
+    mem_limit: 600m
+    cpus: 1.5
     environment:
       PORT: 3000
       HOSTNAME: 0.0.0.0
