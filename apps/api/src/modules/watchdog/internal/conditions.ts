@@ -164,8 +164,10 @@ export interface LiveMatchSeen {
    */
   liveAnsweredAt: Date | null;
   /**
-   * Suspended with its kick-off more than the live window (210 minutes) ago:
-   * asked with a back-off, not every minute (T-2022, D-491).
+   * Suspended with its kick-off more than the live window (210 minutes) ago,
+   * or before a kick-off moved ahead: asked with a back-off or every 5
+   * minutes, not every minute (T-2022, D-491). A suspended match whose moved
+   * kick-off is more than 30 minutes off is not read at all.
    */
   followed?: boolean;
 }

@@ -279,8 +279,12 @@ export class WatchdogStore {
       // Past the window the live job's follow-up answers too (T-2022, D-491):
       // `fixture_in_play_ask.answered_at`, as `liveAnsweredAtSql` reads it.
       `SELECT f.id, f.status, f.minute,
+              -- Asked by the follow-up, not each minute: suspended past the
+              -- window, or before a kick-off moved ahead (its restart, asked
+              -- every 5 minutes from 30 minutes before; rev-2026-12-06-03).
               (f.status = 'suspended'
-               AND f.kickoff_at < now() - interval '210 minutes') AS followed,
+               AND (f.kickoff_at < now() - interval '210 minutes'
+                    OR f.kickoff_at > now())) AS followed,
               GREATEST(
                 f.updated_at,
                 (SELECT max(sc.updated_at) FROM fixture_score sc WHERE sc.fixture_id = f.id),
@@ -298,7 +302,11 @@ export class WatchdogStore {
               (SELECT ipa.answered_at FROM fixture_in_play_ask ipa
                 WHERE ipa.fixture_id = f.id)) AS live_answered_at
          FROM fixture f
-        WHERE f.status IN ('live', 'suspended')`,
+        WHERE f.status IN ('live', 'suspended')
+          -- A suspended match whose moved kick-off is more than 30 minutes
+          -- off is waiting, not in progress: nothing asks about it until its
+          -- restart's lead (T-2022, D-491), so it is not measured.
+          AND NOT (f.status = 'suspended' AND f.kickoff_at > now() + interval '30 minutes')`,
     );
     return rows.map((r) => ({
       fixtureId: r.id,
