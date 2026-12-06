@@ -55,8 +55,10 @@ COMMENT ON TABLE fixture_in_play_ask IS
 -- A suspended match keeps the minute it stopped at, where the provider gives
 -- one (API-Football's `INT` and `SUSP` now map to `suspended`, not `live`):
 -- the minute was allowed only while live. Widened, so every stored row
--- already holds; added NOT VALID and validated apart, so the scan takes no
--- lock that blocks writes.
+-- already holds. The drop and the add hold an ACCESS EXCLUSIVE lock on
+-- `fixture` until this migration commits, so the validating scan runs under
+-- it too (NOT VALID buys nothing here); the table is small and
+-- `lock_timeout` above makes a busy table fail the deploy rather than wait.
 ALTER TABLE fixture DROP CONSTRAINT fixture_minute_only_when_live;
 ALTER TABLE fixture ADD CONSTRAINT fixture_minute_only_when_in_play
   CHECK (minute IS NULL OR status IN ('live', 'suspended')) NOT VALID;

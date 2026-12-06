@@ -267,6 +267,7 @@ export class WatchdogStore {
       minute: number | null;
       changed: Date;
       live_answered_at: Date | null;
+      followed: boolean;
     }>(
       // A match's last change is the one the scores page shows (D-045): the
       // newest of the fixture, its score and its incidents. Its live answer is
@@ -275,13 +276,17 @@ export class WatchdogStore {
       // to, that read at least one match while its window still held this
       // kick-off (210 minutes, T-1577). Written out here because the
       // watchdog reads the tables, not another module's internals.
+      // Past the window the live job's follow-up answers too (T-2022, D-491):
+      // `fixture_in_play_ask.answered_at`, as `liveAnsweredAtSql` reads it.
       `SELECT f.id, f.status, f.minute,
+              (f.status = 'suspended'
+               AND f.kickoff_at < now() - interval '210 minutes') AS followed,
               GREATEST(
                 f.updated_at,
                 (SELECT max(sc.updated_at) FROM fixture_score sc WHERE sc.fixture_id = f.id),
                 (SELECT max(i.updated_at) FROM incident i WHERE i.fixture_id = f.id)
               ) AS changed,
-              (SELECT max(run.finished_at)
+              GREATEST((SELECT max(run.finished_at)
                  FROM provider_mapping pm
                  CROSS JOIN LATERAL (
                    SELECT r.finished_at FROM ingest_run r
@@ -289,7 +294,9 @@ export class WatchdogStore {
                       AND r.status IN ('succeeded', 'partial') AND r.items_seen > 0
                       AND r.started_at <= f.kickoff_at + interval '210 minutes'
                     ORDER BY r.started_at DESC LIMIT 1) run
-                WHERE pm.entity_type = 'fixture' AND pm.internal_id = f.id) AS live_answered_at
+                WHERE pm.entity_type = 'fixture' AND pm.internal_id = f.id),
+              (SELECT ipa.answered_at FROM fixture_in_play_ask ipa
+                WHERE ipa.fixture_id = f.id)) AS live_answered_at
          FROM fixture f
         WHERE f.status IN ('live', 'suspended')`,
     );
@@ -299,6 +306,7 @@ export class WatchdogStore {
       minute: r.minute,
       changedAt: r.changed,
       liveAnsweredAt: r.live_answered_at,
+      followed: r.followed,
     }));
   }
 

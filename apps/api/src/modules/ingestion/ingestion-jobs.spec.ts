@@ -744,8 +744,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     expect(held.itemsSeen, 'asked a minute ago').toBe(0);
     expect((await ask())?.asks).toBe(1);
 
-    // Fifteen minutes on: asked by id; the recorded answer is the full time.
+    // Fifteen minutes on: asked by id; the recorded answer is the full time,
+    // written as the live job's, so D-486's guard never holds it back.
+    const store = (jobs as unknown as { store: IngestStore }).store;
+    const saves = vi.spyOn(store, 'saveFixture');
     const first = await jobs.live(new Date(later.getTime() + 15 * 60_000));
+    expect(saves.mock.calls.map((c) => c[3])).toEqual(['live']);
+    saves.mockRestore();
     expect(first.itemsSeen, JSON.stringify(first)).toBe(1);
     expect(await ask()).toEqual({ asks: 2, answered_status: 'finished', answered_by: 'fixture' });
     const { rows: after } = await pool.query<{ status: string }>(

@@ -550,6 +550,8 @@ export class IngestStore implements SquadStore {
     limit: number,
     /** The latest moved kick-off a suspended match is read for: now + `RESTART_LEAD_MINUTES`. */
     restartUntilIso: string,
+    /** The job's clock, for "back in play" (`RESUMED_WITHIN_MINUTES`). */
+    nowIso: string,
   ): Promise<FollowedFixture[]> {
     if (competitionIds.length === 0) return [];
     const { rows } = await this.pool.query<{
@@ -575,9 +577,16 @@ export class IngestStore implements SquadStore {
           AND (f.kickoff_at < $3
                OR (f.status = 'suspended'
                    AND f.kickoff_at <= $5))
-        ORDER BY a.asked_at ASC NULLS FIRST, f.kickoff_at
+        -- Back in play (the list carried it live in the last 10 minutes) and
+        -- restarts (suspended, kick-off within the window or its lead) first,
+        -- so a match asked every minute is never starved by the limit; then
+        -- the longest-unasked (review rev-2026-12-06, T-2022).
+        ORDER BY (a.answered_by = 'list' AND a.answered_status = 'live'
+                  AND a.answered_at > $6::timestamptz - interval '10 minutes'
+                  OR f.status = 'suspended' AND f.kickoff_at >= $3) DESC NULLS LAST,
+                 a.asked_at ASC NULLS FIRST, f.kickoff_at
         LIMIT $4`,
-      [provider, [...competitionIds], beforeIso, limit, restartUntilIso],
+      [provider, [...competitionIds], beforeIso, limit, restartUntilIso, nowIso],
     );
     const iso = (d: Date | null) => d?.toISOString() ?? null;
     return rows.map((r) => ({

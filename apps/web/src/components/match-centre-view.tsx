@@ -529,6 +529,7 @@ function Hero({
   // as its figure nor the stream's "last checked", which is our check, not
   // the match's.
   const { headline, status, behind, awaiting, live } = state;
+  const awaitingInPlay = awaiting && (f.status === 'live' || f.status === 'suspended');
   // Goals and result disagree (T-1717, D-347): no number is drawn as final.
   const disputed = state.disputed ? hero.disputed : undefined;
   // After extra time the band also says the ninety minutes (D-317).
@@ -899,8 +900,10 @@ function Hero({
           {facts.aggregate !== null && <span>· {facts.aggregate}</span>}
         </p>
         <FreshnessLine
-          checkedAt={f.last_checked_at}
-          changedAt={f.last_updated_at}
+          // Held in play with no answer for hours (T-2022, D-491): one "last
+          // checked" on the page, the provider's last answer the band names.
+          checkedAt={awaitingInPlay ? null : f.last_checked_at}
+          changedAt={awaitingInPlay ? (f.live_answered_at ?? f.last_updated_at) : f.last_updated_at}
           // The data may be old: in play and behind (D-045), or the kick-off
           // long past with no word (D-343). Said in the line, not behind it.
           stale={behind || f.freshness === 'awaiting_update'}

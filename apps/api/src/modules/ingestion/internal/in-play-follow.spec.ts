@@ -38,15 +38,22 @@ describe('the follow-up of a match held in play past the window (T-2022)', () =>
     expect(followIntervalMs(ago(3 * day), NOW)).toBe(30 * 60_000);
     expect(followIntervalMs(ago(21 * day - 1), NOW)).toBe(30 * 60_000);
     expect(followIntervalMs(ago(21 * day), NOW)).toBe(3 * 60 * 60_000);
+    // Suspended: every 15 minutes through the first 7 days of asks.
+    expect(followIntervalMs(ago(7 * day - 1), NOW, 'suspended')).toBe(15 * 60_000);
+    expect(followIntervalMs(ago(7 * day), NOW, 'suspended')).toBe(30 * 60_000);
+    expect(followIntervalMs(ago(21 * day), NOW, 'suspended')).toBe(3 * 60 * 60_000);
   });
 
   it('is due when never asked, or once its interval has passed', () => {
     expect(followDue(row(), NOW)).toBe(true);
     expect(followDue(row({ firstAskedAt: ago(120), askedAt: ago(14) }), NOW)).toBe(false);
     expect(followDue(row({ firstAskedAt: ago(120), askedAt: ago(15) }), NOW)).toBe(true);
-    // Five days in: every 30 minutes.
-    expect(followDue(row({ firstAskedAt: ago(5 * 24 * 60), askedAt: ago(29) }), NOW)).toBe(false);
-    expect(followDue(row({ firstAskedAt: ago(5 * 24 * 60), askedAt: ago(30) }), NOW)).toBe(true);
+    // Five days in: every 30 minutes if live, still every 15 if suspended.
+    const fiveDays = { firstAskedAt: ago(5 * 24 * 60) };
+    expect(followDue(row({ ...fiveDays, status: 'live', askedAt: ago(29) }), NOW)).toBe(false);
+    expect(followDue(row({ ...fiveDays, status: 'live', askedAt: ago(30) }), NOW)).toBe(true);
+    expect(followDue(row({ ...fiveDays, askedAt: ago(14) }), NOW)).toBe(false);
+    expect(followDue(row({ ...fiveDays, askedAt: ago(15) }), NOW)).toBe(true);
     // A month in: every 3 hours.
     expect(followDue(row({ firstAskedAt: ago(30 * 24 * 60), askedAt: ago(179) }), NOW)).toBe(false);
     expect(followDue(row({ firstAskedAt: ago(30 * 24 * 60), askedAt: ago(180) }), NOW)).toBe(true);

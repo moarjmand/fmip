@@ -11,7 +11,7 @@
  *
  * Now a match of the polled competitions held `live` or `suspended` whose
  * kick-off is older than the window is asked about by id with a back-off --
- * every 15 minutes for its first 3 days of asks, every 30 minutes to the 21st
+ * every 15 minutes for its first 3 days of asks (7 while suspended), every 30 minutes to the 21st
  * day, then every 3 hours (`followIntervalMs`); requests are cheap beside the
  * day's budget, and a resumption is rarely announced through the provider.
  * A suspended match whose kick-off the provider has moved to a time ahead
@@ -27,9 +27,15 @@
 
 import { IN_PLAY_WINDOW_MINUTES } from './state-order';
 
-/** Every 15 minutes while the asks are 3 days old or less. */
+/**
+ * Every 15 minutes while the asks are 3 days old or less -- 7 days for a
+ * suspended match, so one the deploy finds stopped (Rayo v Athletic, to go on
+ * on 2026-12-09) is asked every 15 minutes through its first week whatever
+ * day the deploy lands (review rev-2026-12-06, item 7).
+ */
 export const FOLLOW_FAST_MINUTES = 15;
 export const FOLLOW_FAST_FOR_DAYS = 3;
+export const FOLLOW_SUSPENDED_FAST_FOR_DAYS = 7;
 /** Then every 30 minutes, to the 21st day of asks. */
 export const FOLLOW_MEDIUM_MINUTES = 30;
 export const FOLLOW_MEDIUM_FOR_DAYS = 21;
@@ -72,12 +78,19 @@ const HOUR = 60 * MINUTE;
 
 const DAY = 24 * HOUR;
 
-/** The interval between two asks, from when the asks began. */
-export function followIntervalMs(firstAskedAt: string | null, now: Date): number {
+/**
+ * The interval between two asks, from when the asks began (`first_asked_at`:
+ * the first ask, set again whenever the live list carries the match in play).
+ */
+export function followIntervalMs(
+  firstAskedAt: string | null,
+  now: Date,
+  status: string = 'live',
+): number {
   if (firstAskedAt === null) return 0;
   const age = now.getTime() - Date.parse(firstAskedAt);
-  if (!Number.isFinite(age) || age < FOLLOW_FAST_FOR_DAYS * DAY)
-    return FOLLOW_FAST_MINUTES * MINUTE;
+  const fastDays = status === 'suspended' ? FOLLOW_SUSPENDED_FAST_FOR_DAYS : FOLLOW_FAST_FOR_DAYS;
+  if (!Number.isFinite(age) || age < fastDays * DAY) return FOLLOW_FAST_MINUTES * MINUTE;
   if (age < FOLLOW_MEDIUM_FOR_DAYS * DAY) return FOLLOW_MEDIUM_MINUTES * MINUTE;
   return FOLLOW_SLOW_HOURS * HOUR;
 }
@@ -128,7 +141,9 @@ export function followDue(f: FollowedFixture, now: Date): boolean {
   if (phase === 'ahead') return false;
   if (f.askedAt === null) return true;
   const every =
-    phase === 'restart' ? RESTART_EVERY_MINUTES * MINUTE : followIntervalMs(f.firstAskedAt, now);
+    phase === 'restart'
+      ? RESTART_EVERY_MINUTES * MINUTE
+      : followIntervalMs(f.firstAskedAt, now, f.status);
   return now.getTime() - Date.parse(f.askedAt) >= every;
 }
 

@@ -212,6 +212,15 @@ function restartUntil(now: Date): string {
   return new Date(now.getTime() + RESTART_LEAD_MINUTES * 60 * 1000).toISOString();
 }
 
+/**
+ * The polled seasons' ids, once each: what the squads sweep is handed
+ * (`squadsDue` filters `f.season_id`; a competition's id there asks no club,
+ * review rev-2026-12-06-01).
+ */
+export function seasonIdsOf(targets: readonly Pick<PollTarget, 'seasonId'>[]): string[] {
+  return [...new Set(targets.map((t) => t.seasonId))];
+}
+
 /** What one job run did. Returned so a caller (a test, the scheduler) can assert on it. */
 export interface JobReport {
   job: IngestJob;
@@ -754,7 +763,7 @@ export class IngestionJobsService {
         adapter: source.adapter,
         store: this.store,
         photos: this.personPhotos,
-        seasonIds: [...new Set(targets.map((t) => t.competitionId))],
+        seasonIds: seasonIdsOf(targets),
         now,
         perDay: this.squadsPerDay,
         budget: this.sources.dailyBudget ?? null,
@@ -984,6 +993,7 @@ export class IngestionJobsService {
           from,
           FOLLOW_ROWS,
           restartUntil(now),
+          now.toISOString(),
         ),
         now,
       );
@@ -1089,11 +1099,12 @@ export class IngestionJobsService {
             }
             this.leftLiveListAskedAt.set(match.fixtureId, now.getTime());
             const before = await this.alerts.before(match.fixtureId);
-            const detail = await this.ingestDetail(source, {
-              externalId,
-              fixtureId: match.fixtureId,
-              target: match.target,
-            });
+            const detail = await this.ingestDetail(
+              source,
+              { externalId, fixtureId: match.fixtureId, target: match.target },
+              null,
+              'live',
+            );
             if (detail.refused !== undefined) {
               refused.push(detail.refused);
               continue;
@@ -1122,11 +1133,12 @@ export class IngestionJobsService {
         if (target === undefined) continue;
         const before = await this.alerts.before(row.fixtureId);
         const detail = await withBudgetTier('standard', () =>
-          this.ingestDetail(source, {
-            externalId: row.externalId,
-            fixtureId: row.fixtureId,
-            target,
-          }),
+          this.ingestDetail(
+            source,
+            { externalId: row.externalId, fixtureId: row.fixtureId, target },
+            null,
+            'live',
+          ),
         );
         await this.store.noteInPlayAsk(
           source.provider,
@@ -1476,6 +1488,12 @@ export class IngestionJobsService {
     source: JobSource,
     candidate: { externalId: string; fixtureId: string; target: PollTarget },
     inPlay: { inPlay: true; incidents: boolean } | null = null,
+    /**
+     * Whose write the fixture is (D-486's guard): the live job's own asks by
+     * id -- a match that left the live list, and the follow-up past the window
+     * (T-2022, D-491) -- write as `live`, so suspended -> live goes through at once.
+     */
+    job: 'live' | 'post_match' = 'post_match',
   ): Promise<{ refused?: string; written: number; unresolved: string[]; status?: string }> {
     const result = await source.adapter.getFixtureDetail(candidate.externalId);
     if (!result.ok) {
@@ -1489,12 +1507,7 @@ export class IngestionJobsService {
     const detail = result.data;
     const fixtureWrite =
       inPlay === null
-        ? await this.store.saveFixture(
-            source.provider,
-            candidate.target,
-            detail.fixture,
-            'post_match',
-          )
+        ? await this.store.saveFixture(source.provider, candidate.target, detail.fixture, job)
         : null;
     const writes: WriteResult[] = [
       ...(fixtureWrite === null ? [] : [fixtureWrite]),
@@ -1856,6 +1869,7 @@ export class IngestionJobsService {
           from,
           FOLLOW_ROWS,
           restartUntil(now),
+          now.toISOString(),
         )
       ).some((row) => resumed(row, now));
     return { recent, on: matchOn(known, now) || back };
