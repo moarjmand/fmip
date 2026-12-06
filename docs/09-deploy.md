@@ -904,7 +904,8 @@ passwords):
    bash deploy/smoke-signed-in.sh
    ```
 
-From then on `rollout.sh` runs it after every rollout. Exit 0 passed, 1 a step
+From then on `rollout.sh` runs it after every rollout (not after
+`--rollback`, which ends before it). Exit 0 passed, 1 a step
 failed, 3 not configured (no file, or a file others can read). A failure does
 not change the rollout's exit status, since the new containers are already
 serving: read the `FAIL` line, and if sign-in, predicting or chat is broken,

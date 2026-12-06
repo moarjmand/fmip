@@ -175,7 +175,7 @@ async function run() {
         const r = await call('POST', `/me/conversations/${conversation}/messages`, {
           body: `deploy smoke ${now.toISOString()}`,
         });
-        if (r.status === 503) {
+        if (r.status === 503 && r.json?.error === 'posting_paused') {
           chatPaused = true;
           throw new Skip('chat is paused by an administrator');
         }

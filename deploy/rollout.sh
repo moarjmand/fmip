@@ -789,7 +789,7 @@ log "rollout complete in ${SECONDS}s${DRY_RUN:+ (dry run: nothing was changed)}"
 # the rollout itself has already succeeded and the old containers are gone --
 # read the FAIL line, then decide on --rollback once this run has ended (this
 # run holds the rollout lock until then).
-if [ -z "$DRY_RUN" ] && [ -f "$HOME/.fmip-smoke" ]; then
+if [ -z "$DRY_RUN" ] && [ -f "${FMIP_SMOKE_FILE:-$HOME/.fmip-smoke}" ]; then
   smoke=0
   bash deploy/smoke-signed-in.sh || smoke=$?
   case "$smoke" in

@@ -123,7 +123,8 @@ describe('the smoke keeps credentials off command lines and output', () => {
   });
 
   it('runs after a rollout only when configured, and a failure does not undo it', () => {
-    expect(rollout).toMatch(/-f "\$HOME\/\.fmip-smoke"/);
+    expect(rollout).toMatch(/-f "\$\{FMIP_SMOKE_FILE:-\$HOME\/\.fmip-smoke\}"/);
+    expect(script).toMatch(/r\.status === 503 && r\.json\?\.error === 'posting_paused'/);
     expect(rollout).toMatch(/bash deploy\/smoke-signed-in\.sh \|\| smoke=\$\?/);
     expect(rollout).toMatch(/3\) log "signed-in smoke skipped/);
   });
