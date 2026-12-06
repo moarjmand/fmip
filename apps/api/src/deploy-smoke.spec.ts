@@ -18,10 +18,12 @@ interface Card {
 }
 interface Smoke {
   STEPS: string[];
+  REQUEST_TIMEOUT_MS: number;
   sessionCookie(setCookie: unknown, name?: string): string | null;
   cardsOf(scores: unknown): Card[];
-  pickFixture(cards: Card[], now: Date, leadHours?: number): Card | null;
+  pickLockedFixture(cards: Card[], now: Date, minutes?: number): Card | null;
   utcDate(now: Date, days: number): string;
+  verdict(results: { state: string }[]): 'PASS' | 'FAIL';
 }
 
 async function load(): Promise<Smoke> {
@@ -52,17 +54,34 @@ describe('deploy/smoke-signed-in.mjs helpers', () => {
     expect(cardsOf(null)).toEqual([]);
   });
 
-  it('picks the earliest scheduled match at least three hours ahead', async () => {
-    const { pickFixture } = await load();
+  it('tries the prediction on the latest match already kicked off, so nothing is stored', async () => {
+    const { pickLockedFixture } = await load();
     const now = new Date('2026-12-06T12:00:00Z');
     const cards = [
-      { id: 'live', status: 'live', kickoff_at: '2026-12-07T12:00:00Z' },
-      { id: 'soon', status: 'scheduled', kickoff_at: '2026-12-06T14:00:00Z' },
-      { id: 'late', status: 'scheduled', kickoff_at: '2026-12-07T20:00:00Z' },
-      { id: 'next', status: 'scheduled', kickoff_at: '2026-12-07T13:00:00Z' },
+      { id: 'later', status: 'scheduled', kickoff_at: '2026-12-06T18:00:00Z' },
+      { id: 'old', status: 'finished', kickoff_at: '2026-12-05T15:00:00Z' },
+      { id: 'live', status: 'live', kickoff_at: '2026-12-06T11:30:00Z' },
+      { id: 'just', status: 'live', kickoff_at: '2026-12-06T11:55:00Z' },
+      { id: 'off', status: 'postponed', kickoff_at: '2026-12-06T10:00:00Z' },
     ];
-    expect(pickFixture(cards, now)?.id).toBe('next');
-    expect(pickFixture([cards[0]!, cards[1]!], now)).toBeNull();
+    expect(pickLockedFixture(cards, now)?.id).toBe('live');
+    expect(pickLockedFixture([cards[0]!, cards[4]!], now)).toBeNull();
+  });
+
+  it('passes only when every step ran and none failed; a skip is not a failure', async () => {
+    const { STEPS, verdict } = await load();
+    const all = STEPS.map(() => ({ state: 'pass' }));
+    expect(verdict(all)).toBe('PASS');
+    expect(verdict(all.map((r, i) => (i === 5 ? { state: 'skip' } : r)))).toBe('PASS');
+    expect(verdict(all.map((r, i) => (i === 3 ? { state: 'fail' } : r)))).toBe('FAIL');
+    expect(verdict(all.slice(0, 2))).toBe('FAIL');
+  });
+
+  it('limits every request', async () => {
+    const { REQUEST_TIMEOUT_MS } = await load();
+    expect(REQUEST_TIMEOUT_MS).toBeLessThanOrEqual(15_000);
+    expect(script).toMatch(/signal: AbortSignal\.timeout\(REQUEST_TIMEOUT_MS\)/);
+    expect(wrapper).toMatch(/timeout 150 docker compose exec/);
   });
 
   it('dates in UTC', async () => {
@@ -70,18 +89,19 @@ describe('deploy/smoke-signed-in.mjs helpers', () => {
     expect(utcDate(new Date('2026-12-31T23:30:00Z'), 1)).toBe('2027-01-01');
   });
 
-  it('walks sign-in, predict, chat and sign-out in that order', async () => {
+  it('walks sign-in, a refused prediction, history and chat, and always signs out', async () => {
     const { STEPS } = await load();
     expect(STEPS).toEqual([
       'login',
       'me',
       'pick',
-      'predict',
-      'read_back',
+      'predict_locked',
+      'history',
       'message',
       'unsend',
-      'logout',
     ]);
+    expect(script).toMatch(/r\.status === 409 && r\.json\?\.error === 'locked'/);
+    expect(script).toMatch(/Signed out whatever happened/);
   });
 });
 
@@ -92,8 +112,9 @@ describe('the smoke keeps credentials off command lines and output', () => {
     expect(wrapper).not.toMatch(/echo[^\n]*\$SMOKE_PASSWORD/);
   });
 
-  it('refuses a credentials file others can read', () => {
+  it('refuses a credentials file others can read, and is never traced', () => {
     expect(wrapper).toMatch(/must be mode 600/);
+    expect(wrapper).toMatch(/^set \+x$/m);
   });
 
   it('never logs the password or the identifier', () => {
@@ -103,6 +124,7 @@ describe('the smoke keeps credentials off command lines and output', () => {
 
   it('runs after a rollout only when configured, and a failure does not undo it', () => {
     expect(rollout).toMatch(/-f "\$HOME\/\.fmip-smoke"/);
-    expect(rollout).toMatch(/bash deploy\/smoke-signed-in\.sh \|\|/);
+    expect(rollout).toMatch(/bash deploy\/smoke-signed-in\.sh \|\| smoke=\$\?/);
+    expect(rollout).toMatch(/3\) log "signed-in smoke skipped/);
   });
 });

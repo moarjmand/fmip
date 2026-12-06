@@ -870,12 +870,17 @@ column above. There is no single "peak mode" switch; that needs code.
 
 The daily QA walk reads public pages only. `deploy/smoke-signed-in.sh` walks
 what a member does, with one fixed internal account, against the api inside
-its container: sign in, read the session (the address must be verified), pick
-the earliest scheduled match kicking off at least three hours ahead tomorrow,
-predict a 1-1 draw with confidence 1 and read it back, send "deploy smoke
-<time>" to the account's own private conversation and remove it, sign out and
-see the session refused. Every step prints `PASS` or `FAIL` with its time;
-the last line is `SMOKE PASS` or `SMOKE FAIL`.
+its container: sign in, read the session (the address must be verified), try a
+prediction on the most recent match of yesterday or today that kicked off at
+least 15 minutes ago -- the lock must answer 409 `locked`, so sign-in, the
+route, validation and the lock all run and **nothing is stored** (no community
+consensus, rating or leaderboard ever counts the smoke) -- read the account's
+prediction history, send "deploy smoke <time>" to the account's own private
+conversation and remove it, and sign out whatever failed. Every request has a
+15 s limit and the whole walk 150 s, so a hung api never holds the rollout
+lock for long. Every step prints `PASS`, `SKIP` (no match kicked off; chat
+paused by an administrator) or `FAIL` with its time; the last line is
+`SMOKE PASS` or `SMOKE FAIL`.
 
 **Once, by the maintainer** (the agent never creates accounts or handles
 passwords):
@@ -906,10 +911,9 @@ serving: read the `FAIL` line, and if sign-in, predicting or chat is broken,
 `bash deploy/rollout.sh --rollback`.
 
 The credentials never appear on a command line or in output: the wrapper
-sources the file and passes the variables to `docker compose exec` by name
-(`-e NAME`). The prediction is the account's own, on a match not near its
-lock, and is overwritten by the next run; the message is removed in the same
-run.
+turns tracing off, sources the file and passes the variables to
+`docker compose exec` by name (`-e NAME`). No prediction is ever stored; the
+message is removed in the same run.
 
 ## Uptime check (from outside, T-806)
 
