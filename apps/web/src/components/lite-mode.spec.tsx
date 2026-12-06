@@ -98,7 +98,7 @@ describe('a slow connection found after load (T-1470, D-247)', () => {
     // reader once drawn.
     expect(PROVIDER).toContain('liteMode(preference, slow);');
     expect(PROVIDER).not.toMatch(/liteMode\([^)]*seen/);
-    expect(PROVIDER).toContain('slowCookieString(seen,');
+    expect(PROVIDER).toMatch(/slowCookieUpdate\(\s*preference,\s*seen,/);
   });
 
   it('draws images on a guest page the server did not render lite', () => {

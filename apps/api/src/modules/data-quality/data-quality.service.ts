@@ -13,7 +13,7 @@ import {
   PAST_TABLE_CANDIDATES,
   PAST_TABLE_RECHECK_HOURS,
   type PastTableSeason,
-  SWEPT_CHECKS,
+  type SweepScope,
   checkFreshness,
   checksToSweep,
   type TableComparison,
@@ -25,6 +25,7 @@ import {
   liveOverrun,
   pastTableSeasonDue,
   personDuplicateCandidate,
+  sweptAtOf,
   tableDisagreements,
 } from './internal/checks';
 import {
@@ -63,10 +64,12 @@ export function findingsOf(rows: CheckRows, now: Date): Finding[] {
 /**
  * Data-quality checks over the stored feed (T-820, D-097). Public surface:
  *
- * - `sweep()`: every check over the stored data, on the `data-quality`
- *   schedule, or over one season's for a test. Reads first, outside a
- *   transaction; then records the findings and resolves the ones no longer
- *   found, under one lock.
+ * - `sweep()`: every check over every stored fixture, the hourly full sweep
+ *   on the `data-quality` schedule, or over one season's for a test; and
+ *   `sweepRecent()`, the five-minute sweep over the recent window (T-2025,
+ *   D-492). Each reads first, outside a transaction; then records the
+ *   findings and resolves the ones no longer found inside the scope it read,
+ *   under one lock.
  * - `recordTable()`: the standings job's comparison of the provider's table
  *   with ours, which is the one check that needs the provider's answer -- so
  *   it rides on the request that job already makes, never a new one.
@@ -92,35 +95,54 @@ export class DataQualityService {
   constructor(private readonly store: DataQualityStore) {}
 
   /**
-   * `seasonId` narrows the sweep to one season: it reads only that season's
-   * fixtures and resolves only that season's findings. The schedule never
-   * passes one; a test does, so it judges its own fixtures and not the rows
-   * suites running beside it are writing and deleting.
+   * The full sweep (T-2025, D-492: hourly). `seasonId` narrows it to one
+   * season: it reads only that season's fixtures and resolves only that
+   * season's findings. The schedule never passes one; a test does, so it
+   * judges its own fixtures and not the rows suites running beside it are
+   * writing and deleting. Either stamps `checked_at`.
    *
-   * T-1864: `person_duplicate_candidate` runs only in an unscoped sweep, and
-   * at most hourly; in the other sweeps it is neither read nor passed to
-   * `record`, so its open findings are not resolved and its run not stamped.
+   * T-1864: `person_duplicate_candidate` runs only in the unscoped sweep; in
+   * the others it is neither read nor passed to `record`, so its open
+   * findings are not resolved and its run not stamped.
    */
-  async sweep(
+  sweep(
     now: Date = new Date(),
     seasonId: string | null = null,
   ): Promise<WriteOutcome & { findings: number }> {
-    const runs =
-      seasonId === null ? await this.store.checkRuns() : new Map<DataQualityCheck, Date>();
-    const checks = checksToSweep(seasonId, runs.get('person_duplicate_candidate'), now);
-    const rows = await this.store.read(
-      now,
-      seasonId,
-      checks.includes('person_duplicate_candidate'),
-    );
+    return this.sweepOver(seasonId === null ? { kind: 'all' } : { kind: 'season', seasonId }, now);
+  }
+
+  /**
+   * The recent sweep (T-2025, D-492: every five minutes): the fixtures live
+   * or suspended, kicking off from `RECENT_WINDOW_PAST_HOURS` ago to
+   * `RECENT_WINDOW_AHEAD_HOURS` ahead, or re-asked in the last
+   * `RECENT_REFETCH_HOURS`. The ids are read once, here, and are the scope of
+   * both the reads and the resolving; it stamps only `recent_checked_at`.
+   * `seasonId` narrows the window to one season, for a test.
+   */
+  async sweepRecent(
+    now: Date = new Date(),
+    seasonId: string | null = null,
+  ): Promise<WriteOutcome & { findings: number; fixtures: number }> {
+    const fixtureIds = await this.store.recentScope(now, seasonId);
+    const outcome = await this.sweepOver({ kind: 'recent', fixtureIds }, now);
+    return { ...outcome, fixtures: fixtureIds.length };
+  }
+
+  private async sweepOver(
+    scope: SweepScope,
+    now: Date,
+  ): Promise<WriteOutcome & { findings: number }> {
+    const checks = checksToSweep(scope.kind);
+    const rows = await this.store.read(now, scope, checks.includes('person_duplicate_candidate'));
     const findings = findingsOf(rows, now);
     const outcome = await this.store.locked((client) =>
-      this.store.record(client, checks, seasonId, findings, now),
+      this.store.record(client, checks, scope, findings, now),
     );
     if (outcome.opened > 0 || outcome.resolved > 0) {
       this.log.log(
-        `data quality: ${outcome.opened} opened, ${outcome.resolved} resolved, ${findings.length} open`,
-        { event: 'data_quality.swept', ...outcome, findings: findings.length },
+        `data quality (${scope.kind}): ${outcome.opened} opened, ${outcome.resolved} resolved, ${findings.length} open`,
+        { event: 'data_quality.swept', scope: scope.kind, ...outcome, findings: findings.length },
       );
     }
     return { ...outcome, findings: findings.length };
@@ -137,7 +159,7 @@ export class DataQualityService {
     if (competitionId === null) return null;
     const findings = tableDisagreements({ seasonId, competitionId }, comparisons, unmapped);
     return this.store.locked((client) =>
-      this.store.record(client, ['table_disagrees'], seasonId, findings, now),
+      this.store.record(client, ['table_disagrees'], { kind: 'season', seasonId }, findings, now),
     );
   }
 
@@ -172,7 +194,9 @@ export class DataQualityService {
     return {
       generated_at: now.toISOString(),
       checks: DATA_QUALITY_CHECKS.map((check) => {
-        const at = runs.get(check) ?? null;
+        // The full run only (T-2025, D-492): the recent sweep's stamp is not
+        // a check of the whole history, so the page never reads it as one.
+        const at = runs.get(check)?.checkedAt ?? null;
         return {
           check,
           checked_at: at === null ? null : at.toISOString(),
@@ -271,6 +295,8 @@ export class DataQualityService {
    * unreviewed findings about a match live or kicked off in the last six
    * hours, open for ten minutes or more; and the oldest of the swept checks'
    * newest runs, so a sweep that stopped reads as not known rather than fine.
+   * A check's newest run is the later of its full and recent runs (T-2025,
+   * D-492): the recent window covers this condition's six-hour horizon.
    * A short line-up on a live match or in a season whose line-ups are
    * declared limited or delayed is left to the page (T-1873, D-447).
    * `seasonId` narrows the count to one season, as `sweep` does, for a test.
@@ -288,14 +314,8 @@ export class DataQualityService {
         seasonId,
       ),
     ]);
-    let sweptAt: Date | null = null;
     // The hourly person check (T-1864) is no match's, and not how fresh the sweep is.
-    for (const check of SWEPT_CHECKS.filter((c) => c !== 'person_duplicate_candidate')) {
-      const at = runs.get(check);
-      if (at === undefined) return { open, sweptAt: null };
-      if (sweptAt === null || at < sweptAt) sweptAt = at;
-    }
-    return { open, sweptAt };
+    return { open, sweptAt: sweptAtOf(runs) };
   }
 }
 
