@@ -1,6 +1,12 @@
 import type { Metadata } from 'next';
 import { unstable_rethrow } from 'next/navigation';
-import type { CompetitionPage, MatchHeader, PlayerPage, TeamPage } from '@fmip/contracts';
+import type {
+  CompetitionPage,
+  MatchHeader,
+  PlayerPage,
+  StoryPage,
+  TeamPage,
+} from '@fmip/contracts';
 import {
   DEFAULT_LOCALE,
   LOCALES,
@@ -63,6 +69,11 @@ export interface PageMeta {
    * D-348), so its alternates name only those.
    */
   locales?: readonly string[];
+  /**
+   * A news story (T-2024): shared as an `article`, with the publisher's own
+   * times when the feed gave them; every other page is a `website`.
+   */
+  article?: { publishedTime?: string; modifiedTime?: string };
 }
 
 /**
@@ -177,8 +188,18 @@ export function pageMetadata(
       ...(meta.description !== undefined ? { description: meta.description } : {}),
       url: canonical,
       siteName: 'Stadiomind',
-      type: 'website',
       locale: meta.locale,
+      ...(meta.article !== undefined
+        ? {
+            type: 'article' as const,
+            ...(meta.article.publishedTime !== undefined
+              ? { publishedTime: meta.article.publishedTime }
+              : {}),
+            ...(meta.article.modifiedTime !== undefined
+              ? { modifiedTime: meta.article.modifiedTime }
+              : {}),
+          }
+        : { type: 'website' as const }),
       ...(meta.card === 'own'
         ? {}
         : {
@@ -358,5 +379,82 @@ export function breadcrumbJsonLd(items: readonly { name: string; url: string }[]
       name: item.name,
       item: item.url,
     })),
+  };
+}
+
+/** The trail from the locale's home: Stadiomind, then each item given. */
+function trail(
+  locale: string,
+  items: readonly { name: string; path: string }[],
+  origin: string,
+): JsonLd {
+  return breadcrumbJsonLd([
+    { name: 'Stadiomind', url: canonicalUrl(locale, '', origin) },
+    ...items.map((item) => ({ name: item.name, url: canonicalUrl(locale, item.path, origin) })),
+  ]);
+}
+
+/** Home, the competition's season, the match (T-2024). */
+export function matchBreadcrumbJsonLd(locale: string, f: MatchHeader, origin = siteUrl()): JsonLd {
+  return trail(
+    locale,
+    [
+      {
+        name: f.competition.name,
+        path: `/competition/${f.competition.id}?season=${f.season.id}`,
+      },
+      { name: `${f.home.name} v ${f.away.name}`, path: `/match/${f.id}` },
+    ],
+    origin,
+  );
+}
+
+/** Home, the competition (T-2024). */
+export function competitionBreadcrumbJsonLd(
+  locale: string,
+  page: Pick<CompetitionPage, 'competition' | 'season'>,
+  origin = siteUrl(),
+): JsonLd {
+  return trail(
+    locale,
+    [
+      {
+        name: page.competition.name,
+        path: `/competition/${page.competition.id}?season=${page.season.id}`,
+      },
+    ],
+    origin,
+  );
+}
+
+/**
+ * A news story as a schema.org NewsArticle (T-2024). The words and the
+ * credit are the publisher's (D-061): the publisher is the source, the author
+ * its byline when the feed gave one, and the article `isBasedOn` the
+ * original. Nothing the feed did not give is filled in (rule 3): no
+ * `datePublished` without the publisher's time, no image, since a free feed's
+ * photo is not ours to describe.
+ */
+export function newsArticleJsonLd(
+  locale: string,
+  page: Pick<StoryPage, 'story' | 'updated_at'>,
+  origin = siteUrl(),
+): JsonLd {
+  const s = page.story;
+  const url = canonicalUrl(locale, `/news/story/${s.story_id}`, origin);
+  const publisher = { '@type': 'Organization', name: s.source.name, url: s.source.homepage_url };
+  return {
+    '@context': CONTEXT,
+    '@type': 'NewsArticle',
+    headline: s.headline.length > 110 ? `${s.headline.slice(0, 109)}…` : s.headline,
+    url,
+    mainEntityOfPage: url,
+    inLanguage: s.language,
+    ...(s.published_at !== null ? { datePublished: s.published_at } : {}),
+    dateModified: page.updated_at,
+    ...(s.summary !== null ? { description: s.summary } : {}),
+    author: s.byline !== null ? { '@type': 'Person', name: s.byline } : publisher,
+    publisher,
+    isBasedOn: s.url,
   };
 }
