@@ -76,7 +76,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('SSE ceiling'
       if (chunk.done) break;
       text += new TextDecoder().decode(chunk.value);
     }
-    expect((await health()).stream_subscribers).toBe(1);
+    expect(await health()).toMatchObject({ stream_subscribers: 1, stream_clients: 1 });
 
     const refused = await fetch(`${base}/scores/stream?${DAY}`);
     expect(refused.status).toBe(503);

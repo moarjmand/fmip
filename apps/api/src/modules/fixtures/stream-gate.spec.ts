@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { POLL_FRESH_MS, POLL_KEYS_KEPT, PollSnapshots } from './internal/poll-snapshots';
 import {
   DEFAULT_SSE_MAX_CLIENTS,
   REFUSAL_LOG_EVERY_MS,
@@ -75,5 +76,28 @@ describe('StreamGate', () => {
       refused_since_last: 100,
       refused_total: 101,
     });
+  });
+});
+
+describe('PollSnapshots (rev-2026-12-07-08)', () => {
+  it('reads a key once per POLL_FRESH_MS, keeps no failed read, and forgets the oldest key', async () => {
+    const clock = { at: 0 };
+    const polls = new PollSnapshots(() => clock.at);
+    let reads = 0;
+    const render = () => {
+      reads += 1;
+      return Promise.resolve(`read ${String(reads)}`);
+    };
+    expect(await polls.event('a', render)).toBe('read 1');
+    clock.at = POLL_FRESH_MS - 1;
+    expect(await polls.event('a', render)).toBe('read 1');
+    clock.at = POLL_FRESH_MS;
+    expect(await polls.event('a', render)).toBe('read 2');
+
+    await expect(polls.event('b', () => Promise.reject(new Error('down')))).rejects.toThrow();
+    expect(await polls.event('b', render)).toBe('read 3');
+
+    for (let i = 0; i < POLL_KEYS_KEPT + 5; i += 1) await polls.event(`k${String(i)}`, render);
+    expect(polls.size).toBe(POLL_KEYS_KEPT);
   });
 });

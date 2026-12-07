@@ -241,7 +241,7 @@ export function LiveScores({
         source.onerror = () => setClock((c) => ({ ...c, broken: true }));
         source.onopen = () => setClock((c) => ({ ...c, broken: false }));
       },
-      () => setPolling(true),
+      setPolling,
     );
     const tick = setInterval(() => setNow(Date.now()), 5_000);
     return () => {

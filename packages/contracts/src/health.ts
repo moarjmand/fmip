@@ -128,6 +128,8 @@ export interface LiveHealth {
   checked_at: string;
   /** Server-sent-event clients attached to the change feed right now. */
   stream_subscribers: number;
+  /** Held streams counted against the ceiling right now (T-2045); polls are not counted. */
+  stream_clients: number;
   /**
    * The most held streams this instance serves (`SSE_MAX_CLIENTS`, T-2045,
    * D-494); `null` when there is no ceiling. Past it a stream is refused with

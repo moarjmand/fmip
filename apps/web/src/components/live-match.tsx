@@ -360,7 +360,7 @@ export function LiveMatch({
           broken = false;
         };
       },
-      () => setPolling(true),
+      setPolling,
     );
     const tick = setInterval(() => setNow(Date.now()), 5_000);
     return () => {

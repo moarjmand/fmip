@@ -10,12 +10,13 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { ApiError, LiveHealth } from '@fmip/contracts';
+import type { ApiError, LiveHealth, MatchCentre } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { LocalisedNamesService, localeOf } from '../localised-names/localised-names.service';
 import { FixturesService, parseScoresQuery } from './fixtures.service';
 import { FixtureChangeFeed, type FixtureChange } from './internal/change-feed';
+import { PollSnapshots } from './internal/poll-snapshots';
 import { SharedSnapshots } from './internal/shared-snapshots';
 import { SSE_HEADERS, SSE_PING, debounce, sseEvent } from './internal/sse';
 import {
@@ -56,19 +57,32 @@ function isPoll(query: unknown): boolean {
   return raw === '1' || raw === 'true';
 }
 
-/** One admitted request: a held stream's slot under the ceiling, or a poll that takes none. */
-class Slot {
+/**
+ * One admitted request: a held stream's slot under the ceiling, or a poll
+ * that takes none (T-2045, D-494). Until `serving()` -- the moment the reply
+ * is hijacked -- a throw gives the slot back (`guard`); from then on only the
+ * stream's own close does (rev-2026-12-07-07), so a stream that stays open is
+ * always counted.
+ */
+export class Slot {
+  private served = false;
+
   constructor(
     readonly poll: boolean,
     readonly release: () => void,
   ) {}
+
+  /** The reply is the stream's from here on: only its close gives the slot back. */
+  serving(): void {
+    this.served = true;
+  }
 
   /** Runs the handler; a throw before the stream is served gives the slot back. */
   async guard(run: () => Promise<void>): Promise<void> {
     try {
       await run();
     } catch (error: unknown) {
-      this.release();
+      if (!this.served) this.release();
       throw error;
     }
   }
@@ -92,6 +106,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export class StreamController {
   /** One read per distinct snapshot at a time, across every open stream. */
   private readonly shared = new SharedSnapshots();
+  /** The polls' short-lived copies (T-2045). */
+  private readonly polls = new PollSnapshots();
   private readonly logger = new Logger('StreamController');
   /** The ceiling on held streams (T-2045, D-494). */
   private readonly gate: StreamGate;
@@ -114,6 +130,7 @@ export class StreamController {
     return {
       checked_at: new Date().toISOString(),
       stream_subscribers: this.feed.subscribers,
+      stream_clients: this.gate.clients,
       stream_ceiling: this.gate.ceiling,
       stream_refused: this.gate.refused,
     };
@@ -184,12 +201,17 @@ export class StreamController {
     const slot = this.admit(query, reply);
     if (slot === null) return;
     await slot.guard(async () => {
-      const found = await this.fixtures.matchCentre(fixtureId);
-      if (found === null) {
-        const error: ApiError = { error: 'not_found', message: 'No such fixture.' };
-        throw new NotFoundException(error);
+      // A poll skips the 404 read (rev-2026-12-07-08): its one snapshot comes
+      // from the shared read, and a match that is gone answers `stale` `gone`.
+      let first: MatchCentre | undefined;
+      if (!slot.poll) {
+        const found = await this.fixtures.matchCentre(fixtureId);
+        if (found === null) {
+          const error: ApiError = { error: 'not_found', message: 'No such fixture.' };
+          throw new NotFoundException(error);
+        }
+        first = await this.names.localise(found, locale);
       }
-      const first = await this.names.localise(found, locale);
       await this.serve(request, reply, slot, {
         key: `fixture:${fixtureId}:${locale ?? ''}`,
         snapshot: async () => {
@@ -243,6 +265,7 @@ export class StreamController {
     },
   ): Promise<void> {
     reply.hijack();
+    slot.serving();
     const raw = reply.raw;
     raw.writeHead(200, SSE_HEADERS);
     raw.write(SSE_PING);
@@ -251,15 +274,14 @@ export class StreamController {
     const write = (chunk: string): void => {
       if (open) raw.write(chunk);
     };
+    const render = async (): Promise<string> => {
+      const data = await source.snapshot();
+      return data === null
+        ? sseEvent('stale', { reason: 'gone', at: new Date().toISOString() })
+        : sseEvent('snapshot', data, new Date().toISOString());
+    };
     const send = async (): Promise<void> => {
-      write(
-        await this.shared.event(source.key, async () => {
-          const data = await source.snapshot();
-          return data === null
-            ? sseEvent('stale', { reason: 'gone', at: new Date().toISOString() })
-            : sseEvent('snapshot', data, new Date().toISOString());
-        }),
-      );
+      write(await this.shared.event(source.key, render));
     };
 
     if (slot.poll) {
@@ -267,11 +289,10 @@ export class StreamController {
       // no slot. `retry` keeps a browser that misses the close from asking at once.
       write(`retry: ${String(STREAM_RETRY_AFTER_SECONDS * 1000)}\n\n`);
       try {
-        if (source.initial !== undefined) {
-          write(sseEvent('snapshot', source.initial, new Date().toISOString()));
-        } else {
-          await send();
-        }
+        // Through the poll's short-lived copy, which joins the shared read
+        // (rev-2026-12-07-08): however often a key is polled, at most one read
+        // per `POLL_FRESH_MS`.
+        write(await this.polls.event(source.key, () => this.shared.event(source.key, render)));
       } catch (error: unknown) {
         write(
           sseEvent('stale', {
@@ -308,22 +329,40 @@ export class StreamController {
       write(sseEvent('panel', { at: new Date().toISOString() }));
     });
 
-    const unsubscribe = await this.feed.subscribe(
-      (change) => {
-        this.shared.noteChange();
-        if (source.concerns(change)) refresh.trigger();
-        else if (source.panel?.(change)) panel.trigger();
-      },
-      (error) => {
-        write(
-          sseEvent('stale', {
-            reason: 'feed_lost',
-            detail: error.message,
-            at: new Date().toISOString(),
-          }),
-        );
-      },
-    );
+    let unsubscribe: () => void;
+    try {
+      unsubscribe = await this.feed.subscribe(
+        (change) => {
+          this.shared.noteChange();
+          if (source.concerns(change)) refresh.trigger();
+          else if (source.panel?.(change)) panel.trigger();
+        },
+        (error) => {
+          write(
+            sseEvent('stale', {
+              reason: 'feed_lost',
+              detail: error.message,
+              at: new Date().toISOString(),
+            }),
+          );
+        },
+      );
+    } catch (error: unknown) {
+      // No feed, no stream: say so, end it and give the slot back (rev-2026-12-07-07).
+      const detail = error instanceof Error ? error.message : String(error);
+      write(sseEvent('stale', { reason: 'feed_lost', detail, at: new Date().toISOString() }));
+      open = false;
+      clearInterval(heartbeat);
+      refresh.cancel();
+      panel.cancel();
+      slot.release();
+      raw.end();
+      this.logger.warn('stream ended: the change feed could not be joined', {
+        event: 'stream.feed_failed',
+        detail,
+      });
+      return;
+    }
 
     const close = (): void => {
       if (!open) return;
@@ -346,7 +385,17 @@ export class StreamController {
     if (source.initial !== undefined) {
       write(sseEvent('snapshot', source.initial, new Date().toISOString()));
     } else {
-      await send();
+      // A failed first read is said on the stream, as a failed refresh is; the
+      // stream stays open and counted, and the next change tries again.
+      await send().catch((error: unknown) => {
+        write(
+          sseEvent('stale', {
+            reason: 'snapshot_failed',
+            detail: error instanceof Error ? error.message : String(error),
+            at: new Date().toISOString(),
+          }),
+        );
+      });
     }
   }
 }
