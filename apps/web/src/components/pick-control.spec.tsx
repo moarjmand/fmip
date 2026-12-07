@@ -367,7 +367,8 @@ describe('PickControl: a member whose email address is not confirmed (T-1740, D-
 
   it('says both states in Persian', () => {
     const fa = control({ locale: 'fa', me: UNCONFIRMED, pending: waiting });
-    expect(fa).toContain('ذخیره شد. پس از تأیید ایمیل‌تان پیش از');
+    expect(fa).toContain('ذخیره شد. اگر پیش از');
+    expect(fa).toContain('ایمیل‌تان را تأیید کنید، به حساب می‌آید.');
     expect(control({ locale: 'fa', fixture: PAST, me: UNCONFIRMED, pending: expired })).toContain(
       'ذخیره شد، حساب نشد',
     );
