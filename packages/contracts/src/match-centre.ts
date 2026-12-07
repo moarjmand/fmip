@@ -56,6 +56,13 @@ export interface MatchHeader {
    * older API's payload still reads as "not said".
    */
   at_half_time?: boolean;
+  /**
+   * The database has held this match in play or over (`fixture.first_live_at`
+   * set, T-2026, D-493): predictions on it are locked whatever its kick-off
+   * and status read now (T-2043, sec-2026-12-06-01). Optional: a builder that
+   * does not read it says nothing.
+   */
+  ever_in_play?: boolean;
   competition: {
     id: string;
     name: string;

@@ -37,14 +37,17 @@ import { formatKickoff } from '@/lib/scores';
  * around the control.
  */
 
-type PickFixture = Pick<MatchHeader, 'id' | 'kickoff_at' | 'status' | 'home' | 'away'>;
+type PickFixture = Pick<
+  MatchHeader,
+  'id' | 'kickoff_at' | 'status' | 'ever_in_play' | 'home' | 'away'
+>;
 
 /**
  * The pick is locked: the API's word when there is a stored pick, else the
  * clock and the match's status (T-2026).
  */
 function pickLocked(
-  fixture: Pick<MatchHeader, 'kickoff_at' | 'status'>,
+  fixture: Pick<MatchHeader, 'kickoff_at' | 'status' | 'ever_in_play'>,
   current: Prediction | null,
 ): boolean {
   return current?.locked ?? picksLocked(fixture);
@@ -109,6 +112,7 @@ export function MatchPickCard({
           id: fixture.id,
           kickoff_at: fixture.kickoff_at,
           status: fixture.status,
+          ever_in_play: fixture.ever_in_play,
           home: fixture.home.name,
           away: fixture.away.name,
         }}
