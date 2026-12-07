@@ -367,5 +367,56 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('kick-off loc
       expect((await put(id, { outcome: 'home', confidence: 3 })).statusCode).toBe(409);
       expect((await put(open, { outcome: 'home', confidence: 3 })).statusCode).toBe(200);
     });
+
+    it('the repair migration dates a stamp of the run time by its first in-play score, and only that stamp (T-2040)', async () => {
+      // The repair as the migration runs it, narrowed to this run's fixtures.
+      const migration = readFileSync(
+        join(
+          __dirname,
+          '..',
+          '..',
+          '..',
+          '..',
+          '..',
+          'packages',
+          'db',
+          'migrations',
+          '1765901902600_first-live-repair.sql',
+        ),
+        'utf8',
+      );
+      const repair = /UPDATE fixture f[\s\S]*?;/.exec(migration)?.[0];
+      expect(repair).toBeDefined();
+      const stamped = await fixtureAt(`now() + interval '2 days'`);
+      const later = await fixtureAt(`now() + interval '2 days'`);
+      for (const id of [stamped, later]) {
+        await pool.query(
+          `INSERT INTO fixture_score (fixture_id, kind, home, away, created_at, updated_at)
+           VALUES ($1, 'current', 0, 0, now() - interval '58 days', now() - interval '58 days')`,
+          [id],
+        );
+      }
+      await withTriggersOff(pool, async (client) => {
+        await client.query(
+          `UPDATE fixture SET first_live_at = (SELECT run_on FROM schema_migration
+             WHERE name = '1765901902400_prediction-lock-by-state') WHERE id = $1`,
+          [stamped],
+        );
+        await client.query(
+          `UPDATE fixture SET first_live_at = now() - interval '1 day' WHERE id = $1`,
+          [later],
+        );
+        await client.query(repair!.replace(/;$/, ' AND f.id = ANY($1);'), [[stamped, later]]);
+      });
+      const { rows } = await pool.query<{ id: string; days: number }>(
+        `SELECT id, extract(day FROM now() - first_live_at)::int AS days
+           FROM fixture WHERE id = ANY($1)`,
+        [[stamped, later]],
+      );
+      const days = new Map(rows.map((r) => [r.id, r.days]));
+      expect(days.get(stamped)).toBe(58);
+      expect(days.get(later)).toBe(1);
+      expect((await put(stamped, { outcome: 'home', confidence: 3 })).statusCode).toBe(409);
+    });
   });
 });

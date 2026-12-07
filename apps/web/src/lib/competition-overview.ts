@@ -302,6 +302,14 @@ function toCome(f: SeasonFixture): boolean {
  * abandoned match, or one awaiting an update, is neither: it keeps its
  * status on its row and no model slot (code review, 2026-11-07).
  */
+/**
+ * A match that will not be played: cancelled, abandoned or awarded (settled,
+ * as the season outlook reads them). Never counted as upcoming (T-2035).
+ */
+export function settledUnplayed(f: Pick<SeasonFixture, 'status'>): boolean {
+  return f.status === 'cancelled' || f.status === 'abandoned' || f.status === 'awarded';
+}
+
 export function stillToCome(f: Pick<SeasonFixture, 'status' | 'freshness'>): boolean {
   return f.status === 'live' || (f.status === 'scheduled' && !awaitingUpdate(f));
 }

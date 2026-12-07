@@ -268,6 +268,7 @@ export function MatchPreview({
               id: card.id,
               kickoff_at: card.kickoff_at,
               status: card.status,
+              ever_in_play: card.ever_in_play,
               home: card.home.name,
               away: card.away.name,
             }}

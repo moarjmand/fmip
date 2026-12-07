@@ -244,13 +244,15 @@ test.describe('on a 1440px screen', () => {
       ['footer-highlights', /\/en\/highlights$/],
       // A guest's Settings: the desktop bar no longer carries its gear (T-1736).
       ['footer-settings', /\/en\/settings$/],
+      // Help, which /faq and /contact lead to (T-2034).
+      ['footer-help', /\/en\/help$/],
     ] as const) {
       await page.goto('/en/scores');
       await page.getByTestId(id).click();
       await expect(page).toHaveURL(url);
     }
     const footer = page.getByTestId('site-footer');
-    await expect(footer.getByRole('link')).toHaveCount(13);
+    await expect(footer.getByRole('link')).toHaveCount(14);
     await expect(footer).toContainText('© 2');
   });
 

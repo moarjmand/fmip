@@ -405,7 +405,7 @@ describe('the card alone', () => {
     const html = view(centre({}, { coverage: LIMITED }), 'fa');
     const [summary] = cards(html).filter((c) => c.includes('data-coming="all"'));
     expect(summary).toContain('پس از شروع بازی می‌بینید');
-    expect(summary).toContain('می‌آید، با پوشش ناقص');
+    expect(summary).toContain('می‌آید، با پوشش محدود');
     expect(summary).toContain('در این رقابت ارائه نمی‌شود');
     expect(summary).not.toContain('data-translation="untranslated"');
   });

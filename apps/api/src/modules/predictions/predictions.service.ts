@@ -13,7 +13,11 @@ import { SocialService } from '../social/social.service';
 import { friendAlerts } from './internal/friend-alerts';
 import { lockReached } from './internal/lock';
 import type { HistoryQuery } from './internal/history-query';
-import { PostgresPredictionStore, PredictionLockedError } from './internal/prediction-store';
+import {
+  PostgresPredictionStore,
+  PredictionLockedError,
+  PredictionRateLimitedError,
+} from './internal/prediction-store';
 import { validateSubmission } from './internal/validation';
 
 // The module's public surface. Other modules import from this file only.
@@ -42,7 +46,8 @@ export type SubmitOutcome =
   | { kind: 'unknown_fixture' }
   | { kind: 'invalid'; fields: Record<string, string> }
   | { kind: 'email_unverified' }
-  | { kind: 'locked'; locksAt: string };
+  | { kind: 'locked'; locksAt: string }
+  | { kind: 'rate_limited' };
 
 /**
  * The predictions boundary (T-050): a member's stance on a fixture as a
@@ -129,9 +134,10 @@ export class PredictionsService {
     const validated = validateSubmission(body);
     if (!validated.ok) return { kind: 'invalid', fields: validated.fields };
     try {
-      const prediction = await this.store.submit(who.id, fixtureId, validated.value);
-      // A first prediction only: a revision is the same news (T-832).
-      if (prediction.versions.length === 1) await this.tellFriends(who.id, fixtureId);
+      const { prediction, appended } = await this.store.submit(who.id, fixtureId, validated.value);
+      // A first prediction only: a revision is the same news (T-832), and
+      // the same call again (T-2037) is no news at all.
+      if (appended && prediction.versions.length === 1) await this.tellFriends(who.id, fixtureId);
       return { kind: 'submitted', prediction };
     } catch (error: unknown) {
       // The database clock is the authority (T-051): a request that crossed
@@ -139,6 +145,8 @@ export class PredictionsService {
       if (error instanceof PredictionLockedError) {
         return { kind: 'locked', locksAt: fixture.kickoffAt.toISOString() };
       }
+      // The database's ceiling on versions an hour (T-2037).
+      if (error instanceof PredictionRateLimitedError) return { kind: 'rate_limited' };
       throw error;
     }
   }

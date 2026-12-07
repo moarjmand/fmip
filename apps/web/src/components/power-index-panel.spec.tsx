@@ -138,3 +138,47 @@ describe('noteSentence (T-2019)', () => {
     expect(noteSentence(component({}), 'en')).toBeNull();
   });
 });
+
+/**
+ * T-2028 (qa-2026-11-10-02): with no index computed, the Persian match page
+ * showed the API's English sentence. The API now sends a code beside it; the
+ * page says the code in the reader's words, and still recognises the sentence
+ * from an API deployed before the code (the API rolls out first).
+ */
+describe('no index yet (T-2028)', () => {
+  const NONE_YET = 'no Power Index has been computed for this match yet';
+  function none(power: PowerIndexResponse, locale: string): string {
+    return renderToStaticMarkup(
+      <PowerIndexPanel power={power} timeZone="Asia/Tehran" locale={locale} />,
+    ).replace(/<[^>]+>/g, ' ');
+  }
+
+  it('says the code in Persian, never the English sentence', () => {
+    const shown = none(
+      { index: null, unavailable_reason: NONE_YET, unavailable_code: 'none_yet' },
+      'fa',
+    );
+    expect(shown).toContain('هنوز برای این بازی شاخص قدرتی محاسبه نشده است.');
+    expect(shown).not.toContain(NONE_YET);
+  });
+
+  it('recognises the sentence from an API without the code', () => {
+    const shown = none({ index: null, unavailable_reason: NONE_YET }, 'fa');
+    expect(shown).toContain('هنوز برای این بازی شاخص قدرتی محاسبه نشده است.');
+    expect(shown.match(LATIN_SENTENCE) ?? []).toEqual([]);
+  });
+
+  it('says it in English to an English reader', () => {
+    const shown = none(
+      { index: null, unavailable_reason: NONE_YET, unavailable_code: 'none_yet' },
+      'en',
+    );
+    expect(shown).toContain('No Power Index has been computed for this match yet.');
+  });
+
+  it('falls back to the plain "none" for a reason it has no code for', () => {
+    const shown = none({ index: null, unavailable_reason: 'some operator detail' }, 'fa');
+    expect(shown).toContain('برای این بازی شاخص قدرتی موجود نیست.');
+    expect(shown).not.toContain('some operator detail');
+  });
+});

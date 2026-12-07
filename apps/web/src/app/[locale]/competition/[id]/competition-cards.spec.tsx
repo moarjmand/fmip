@@ -873,6 +873,24 @@ describe('the Matches tab, one round at a time (T-1762, D-378)', () => {
     expect(html).toContain('<nav aria-label="Matches to show"');
   });
 
+  it('counts no awarded, cancelled or abandoned match as upcoming (T-2035)', () => {
+    const over = (id: string, status: SeasonFixture['status']) => ({
+      ...season.fixtures[0]!,
+      id,
+      status,
+    });
+    const page = {
+      ...season,
+      fixtures: [
+        ...season.fixtures,
+        over('aw', 'awarded'),
+        over('ca', 'cancelled'),
+        over('ab', 'abandoned'),
+      ],
+    };
+    expect(text(tab('upcoming', null, { page }))).toContain('Upcoming4');
+  });
+
   it('opens Upcoming at the round of the next match, with only its matches to come', () => {
     const html = tab('upcoming', null, { forecasts: { r10b: available } });
     expect(html).toContain('data-testid="round-title">Matchweek 10<');

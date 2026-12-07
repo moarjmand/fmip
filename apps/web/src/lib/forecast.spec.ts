@@ -73,7 +73,11 @@ describe('versionChanges', () => {
     ]);
     expect(changes.map((c) => c.delta)).toEqual([null, null, { home: -4, draw: 2, away: 2 }]);
     expect(describeChange(changes[2]!, 'Liverpool', 'Man United')).toBe(
-      'Liverpool -4.0, draw +2.0, Man United +2.0 points (confirmed line-ups).',
+      'Liverpool −4.0, draw +2.0, Man United +2.0 points (confirmed line-ups).',
+    );
+    // Persian: Persian digits, U+2212, each delta isolated left to right (T-2028).
+    expect(describeChange(changes[2]!, 'لیورپول', 'منچستریونایتد', 'fa')).toBe(
+      'لیورپول ⁦−۴٫۰⁩، مساوی ⁦+۲٫۰⁩، منچستریونایتد ⁦+۲٫۰⁩ واحد درصد (ترکیب‌های قطعی).',
     );
     expect(describeChange(changes[0]!, 'Liverpool', 'Man United')).toBeNull();
     const same = versionChanges([

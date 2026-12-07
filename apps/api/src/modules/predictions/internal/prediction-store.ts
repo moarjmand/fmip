@@ -13,6 +13,7 @@ import type {
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { LOCK_REACHED_SQL } from './lock';
+import { isSameSubmission } from './resubmission';
 import type { PredictionInput } from './validation';
 
 export interface FixtureLock {
@@ -98,6 +99,20 @@ export class PredictionLockedError extends Error {
   }
 }
 
+/**
+ * SQLSTATE raised by `refuse_over_rate()` and `refuse_prediction_over_rate()`
+ * (migrations 1760000000000, 1765901902500).
+ */
+export const OVER_RATE_SQLSTATE = 'PL005';
+
+/** More versions this hour than the `prediction` ceiling allows (T-2037). */
+export class PredictionRateLimitedError extends Error {
+  constructor() {
+    super('more predictions this hour than the ceiling allows');
+    this.name = 'PredictionRateLimitedError';
+  }
+}
+
 /** SQL for the predictions boundary (D-025). Versions are only ever inserted. */
 @Injectable()
 export class PostgresPredictionStore {
@@ -155,9 +170,19 @@ export class PostgresPredictionStore {
    * created on first submission and only touched (updated_at) afterwards;
    * the version number is MAX + 1 under the row's lock, so two submissions
    * racing each other cannot share a number.
+   *
+   * A submission identical to the newest version (`isSameSubmission`, T-2037)
+   * writes nothing -- not even `updated_at` -- and answers the prediction as
+   * it stands, `appended: false`. A version the hour's ceiling refuses
+   * (`prediction_version_volume_guard`, PL005) is `PredictionRateLimitedError`.
    */
-  async submit(userId: string, fixtureId: string, input: PredictionInput): Promise<Prediction> {
+  async submit(
+    userId: string,
+    fixtureId: string,
+    input: PredictionInput,
+  ): Promise<{ prediction: Prediction; appended: boolean }> {
     const client = await this.pool.connect();
+    let appended = true;
     try {
       await client.query('BEGIN');
       const upsert = await client.query<{ id: string }>(
@@ -169,32 +194,47 @@ export class PostgresPredictionStore {
       const predictionId = upsert.rows[0]?.id;
       if (predictionId === undefined) throw new Error('user_prediction upsert returned no row');
       await client.query(`SELECT id FROM user_prediction WHERE id = $1 FOR UPDATE`, [predictionId]);
-      await client.query(
-        `INSERT INTO prediction_version
-           (prediction_id, version_number, outcome, home_goals, away_goals, confidence, reason_tags, explanation)
-         SELECT $1, COALESCE(MAX(version_number), 0) + 1, $2, $3, $4, $5, $6::text[], $7
-           FROM prediction_version WHERE prediction_id = $1`,
-        [
-          predictionId,
-          input.outcome,
-          input.score?.home ?? null,
-          input.score?.away ?? null,
-          input.confidence,
-          input.reasonTags,
-          input.explanation,
-        ],
+      const newest = await client.query<VersionRow>(
+        `SELECT id, version_number, outcome, home_goals, away_goals, confidence, reason_tags,
+                explanation, submitted_at
+           FROM prediction_version WHERE prediction_id = $1
+          ORDER BY version_number DESC LIMIT 1`,
+        [predictionId],
       );
-      await client.query('COMMIT');
+      const latest = newest.rows[0];
+      if (latest !== undefined && isSameSubmission(toVersion(latest), input)) {
+        appended = false;
+        await client.query('ROLLBACK');
+      } else {
+        await client.query(
+          `INSERT INTO prediction_version
+             (prediction_id, version_number, outcome, home_goals, away_goals, confidence, reason_tags, explanation)
+           SELECT $1, COALESCE(MAX(version_number), 0) + 1, $2, $3, $4, $5, $6::text[], $7
+             FROM prediction_version WHERE prediction_id = $1`,
+          [
+            predictionId,
+            input.outcome,
+            input.score?.home ?? null,
+            input.score?.away ?? null,
+            input.confidence,
+            input.reasonTags,
+            input.explanation,
+          ],
+        );
+        await client.query('COMMIT');
+      }
     } catch (error: unknown) {
       await client.query('ROLLBACK');
-      if ((error as { code?: string }).code === LOCKED_SQLSTATE) throw new PredictionLockedError();
+      const code = (error as { code?: string }).code;
+      if (code === LOCKED_SQLSTATE) throw new PredictionLockedError();
+      if (code === OVER_RATE_SQLSTATE) throw new PredictionRateLimitedError();
       throw error;
     } finally {
       client.release();
     }
     const prediction = await this.find(userId, fixtureId);
     if (prediction === null) throw new Error('prediction vanished after submit');
-    return prediction;
+    return { prediction, appended };
   }
 
   async find(userId: string, fixtureId: string): Promise<Prediction | null> {

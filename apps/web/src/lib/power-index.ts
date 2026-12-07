@@ -1,9 +1,11 @@
-import type {
-  PowerIndex,
-  PowerIndexComponent,
-  PowerIndexComponentValue,
-  PowerIndexNote,
-  PowerIndexNoteCode,
+import {
+  POWER_INDEX_NONE_YET_REASON,
+  type PowerIndex,
+  type PowerIndexComponent,
+  type PowerIndexComponentValue,
+  type PowerIndexNote,
+  type PowerIndexNoteCode,
+  type PowerIndexResponse,
 } from '@fmip/contracts';
 import { formatNumber, intlLocale } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
@@ -165,4 +167,18 @@ function noteHasSide(note: PowerIndexNote): boolean {
 /** Width of a component's bar, as a percentage string. Absent means no bar at all. */
 export function barWidth(component: PowerIndexComponentValue): string | null {
   return component.value === null ? null : `${Math.round(component.value * 100)}%`;
+}
+
+/**
+ * Why a match has no index, as a catalogue key (T-2028). The API's sentence is
+ * English and for operators, so a page never draws it: it draws the code, or,
+ * from an API deployed before the code, recognises the one sentence `GET`
+ * sends. Anything else is the plain "none".
+ */
+export function unavailableKey(
+  power: Pick<PowerIndexResponse, 'unavailable_reason' | 'unavailable_code'>,
+): MessageKey {
+  if (power.unavailable_code === 'none_yet') return 'powerIndex.noneYet';
+  if (power.unavailable_reason === POWER_INDEX_NONE_YET_REASON) return 'powerIndex.noneYet';
+  return 'powerIndex.none';
 }
