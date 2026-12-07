@@ -20363,5 +20363,209 @@
     "text": "شکست در ضربات پنالتی",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "shell.footer.help": {
+    "source": "Help",
+    "text": "راهنما",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.meta.title": {
+    "source": "Help & FAQ",
+    "text": "راهنما و پرسش‌های پرتکرار",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.meta.description": {
+    "source": "Short answers about predictions, the rating, the statistical model, the data and the rules, each taken from the page that says it.",
+    "text": "پاسخ‌های کوتاه درباره‌ی پیش‌بینی، امتیاز عملکرد، مدل آماری، داده‌ها و قوانین، هر کدام برگرفته از صفحه‌ای که همان را گفته است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.lead": {
+    "source": "Short answers, each taken from what Stadiomind already says on its own pages. Under every answer is the page it comes from.",
+    "text": "پاسخ‌های کوتاه، همه برگرفته از چیزی که Stadiomind در صفحه‌های خودش گفته است. زیر هر پاسخ نام صفحه‌ی مبدأ آمده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.from": {
+    "source": "From:",
+    "text": "منبع:",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.title": {
+    "source": "Predictions and your rating",
+    "text": "پیش‌بینی و امتیاز عملکرد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.how.q": {
+    "source": "How does a prediction work?",
+    "text": "پیش‌بینی چطور کار می‌کند؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.how.a": {
+    "source": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept.",
+    "text": "نتیجه را پیش از شروع بازی پیش‌بینی کنید، همراه با میزان اطمینانتان و اگر خواستید نتیجه‌ی دقیق؛ با شروع بازی پیش‌بینی قفل می‌شود و هر نسخه‌ای که ثبت کرده‌اید نگه داشته می‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.rating.q": {
+    "source": "How is my Performance Rating worked out?",
+    "text": "امتیاز عملکرد چطور محاسبه می‌شود؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.rating.a": {
+    "source": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome.",
+    "text": "امتیاز عملکرد شما بیش از همه با درست گفتن در جایی رشد می‌کند که درست گفتن دشوار بود (میزان این دشواری همان احتمالی است که مدل آماری پیش از شروع بازی تعیین کرده)، و همچنین با نتیجه‌های دقیق، ثبات و اطمینانی که با نتیجه‌ی بازی جور درآمد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.who.q": {
+    "source": "Who can predict?",
+    "text": "چه کسی می‌تواند پیش‌بینی کند؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.betting.q": {
+    "source": "Is this betting?",
+    "text": "این شرط‌بندی است؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.betting.a": {
+    "source": "No. A prediction here is a record of what you thought and when. It is not betting advice, nothing here is a wager, and no money changes hands.",
+    "text": "نه. پیش‌بینی در این‌جا ثبتِ این است که چه فکر می‌کردید و کی. توصیه‌ی شرط‌بندی نیست، چیزی در این‌جا شرط‌بندی حساب نمی‌شود و پولی دست‌به‌دست نمی‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.three.title": {
+    "source": "Three kinds of forecast",
+    "text": "سه نوع پیش‌بینی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.three.q": {
+    "source": "What is the difference between the model, the founder and the community?",
+    "text": "فرق مدل، بنیان‌گذار و کاربران چیست؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.model.title": {
+    "source": "How accurate is the model?",
+    "text": "مدل چقدر دقیق است؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.model.live": {
+    "source": "Figures as of {date}, the same the model page shows; they move as matches are scored.",
+    "text": "ارقام تا {date}، همان که صفحه‌ی مدل نشان می‌دهد، و با ارزیابی بازی‌های تازه تغییر می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.data.title": {
+    "source": "Where does the data come from?",
+    "text": "داده‌ها از کجا می‌آید؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.data.what.q": {
+    "source": "What data does Stadiomind use?",
+    "text": "Stadiomind از چه داده‌هایی استفاده می‌کند؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.data.what.a": {
+    "source": "Fixtures, scores, line-ups and statistics come from a licensed football data service. News stories each name their source. Highlights are the official ones and open on the publisher’s own site.",
+    "text": "برنامه‌ی بازی‌ها، نتیجه‌ها، ترکیب‌ها و آمار از یک سرویس داده‌ی فوتبال دارای مجوز می‌آید. هر خبر نام منبعش را دارد. هایلایت‌ها همان خلاصه‌های رسمی‌اند و در سایت خود ناشر باز می‌شوند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.data.missing.q": {
+    "source": "What if something is missing?",
+    "text": "اگر چیزی موجود نباشد؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.title": {
+    "source": "Rules, reports and appeals",
+    "text": "قوانین، گزارش و تجدیدنظر",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.notAllowed.q": {
+    "source": "What is not allowed?",
+    "text": "چه چیزی مجاز نیست؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.notAllowed.a": {
+    "source": "Three things: spam and advertising; abuse and harassment; impersonation. Arguing hard about a match is welcome.",
+    "text": "سه چیز: اسپم و تبلیغ؛ توهین و آزار؛ جعل هویت. بحث داغ سر یک مسابقه این‌جا به‌جاست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.report.q": {
+    "source": "How do I report someone?",
+    "text": "چطور کسی را گزارش کنم؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.report.a": {
+    "source": "Use “Report” on their profile, or on the message itself where it is offered. Tell us what happened; if you choose “Something else”, please describe it.",
+    "text": "از «گزارش» در نمایه‌ی او استفاده کنید، یا روی خود پیام، هر جا که این گزینه آمده است. بنویسید چه شده است؛ اگر «مورد دیگر» را انتخاب می‌کنید لطفاً توضیح بدهید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.after.q": {
+    "source": "What happens after a report, and can I appeal?",
+    "text": "بعد از گزارش چه می‌شود و می‌توانم تجدیدنظر بخواهم؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.after.a": {
+    "source": "A person reads every report and records what they decided, even when nothing was wrong. If a decision is about you, you are told what was decided and why. You can appeal any decision about you, once, in writing, from Settings.",
+    "text": "یک نفر هر گزارش را می‌خواند و تصمیمش را ثبت می‌کند، حتی اگر تصمیم این باشد که مشکلی نبوده است. اگر تصمیم درباره‌ی شما باشد، به شما گفته می‌شود چه تصمیمی گرفته شده و چرا. برای هر تصمیمی درباره‌ی شما می‌توانید یک بار و کتبی، از تنظیمات، درخواست تجدیدنظر بدهید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.leave.title": {
+    "source": "Leaving",
+    "text": "پاک کردن حساب",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.leave.q": {
+    "source": "How do I delete my account?",
+    "text": "چطور حسابم را پاک کنم؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.leave.a": {
+    "source": "From Settings. You type your password and your username again. It happens at once and cannot be undone.",
+    "text": "حسابتان را از تنظیمات می‌توانید پاک کنید. گذرواژه و نام کاربری‌تان را دوباره می‌نویسید. همان لحظه انجام می‌شود و برگشت ندارد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.contact.title": {
+    "source": "Contact",
+    "text": "تماس",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.contact.soon": {
+    "source": "A contact address will be announced soon.",
+    "text": "نشانی تماس به‌زودی اعلام می‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.contact.report": {
+    "source": "To report a member now, use “Report” on their profile, or on a message where it is offered.",
+    "text": "برای گزارش یک عضو همین حالا از «گزارش» در نمایه‌ی او، یا روی پیامی که این گزینه را دارد، استفاده کنید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
   }
 }
