@@ -3,6 +3,7 @@ import { KEY_PLAYERS_PER_SIDE } from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { interpolate, plural, t } from '@/i18n/messages';
+import { absenceReasonKey } from '@/lib/absence-reason';
 
 /**
  * The words of the match centre's key players (T-841). Pure, so the stated
@@ -65,26 +66,13 @@ export function availabilityLine(player: KeyPlayer, locale = 'en'): string | nul
   return reason === null ? status : `${status} · ${t(l, reason)}`;
 }
 
-/** An absence's broad kind, when its reason is not one we can name. */
-const AVAILABILITY_KIND_KEY = {
-  injury: 'player.availability.kind.injury',
-  suspension: 'player.availability.kind.suspension',
-  illness: 'player.availability.kind.illness',
-  other: 'player.availability.kind.other',
-} as const satisfies Record<NonNullable<KeyPlayerAvailability['kind']>, MessageKey>;
-
 /**
- * The reason a key player's line says (T-2046), as the Availability module
- * does (T-1601, T-1626): ours from `reason_code`, else the broad kind, else
- * nothing. Never the feed's own English words, on any page.
+ * The reason a key player's line says (T-2046): ours from `reason_code`,
+ * else the broad kind, else nothing; never the feed's own words.
  */
-export function availabilityReasonKey(
+export const availabilityReasonKey = (
   a: Pick<KeyPlayerAvailability, 'kind' | 'reason_code'>,
-): MessageKey | null {
-  if (a.reason_code !== undefined && a.reason_code !== null)
-    return `matchCentre.absenceReason.${a.reason_code}`;
-  return a.kind === null ? null : AVAILABILITY_KIND_KEY[a.kind];
-}
+): MessageKey | null => absenceReasonKey(a);
 
 /**
  * What the key players' footer says about absences (T-1371): the match

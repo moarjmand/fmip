@@ -98,6 +98,11 @@ describe('an absence reason in our words (T-1601)', () => {
       ['Neck Injury', 'injury'],
       ['Stomach Disorder', 'illness'],
       ['Disciplinary Reasons', 'disciplinary'],
+      // Not every "stomach" or "gastro" is an illness (code review of T-2046).
+      ['Stomach Injury', 'abdomen'],
+      ['Stomach Strain', 'abdomen'],
+      ['Gastrocnemius Injury', 'calf'],
+      ['Gastroenteritis', 'illness'],
     ];
     for (const [text, code] of seen) expect([text, absenceReason(text)]).toEqual([text, code]);
   });

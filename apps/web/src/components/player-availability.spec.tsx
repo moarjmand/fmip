@@ -25,6 +25,48 @@ const render = (availability: PlayerAvailability): string =>
   );
 
 describe('PlayerAvailabilitySection (T-1007)', () => {
+  it("says the reason in the reader's words, never the feed's (T-2046)", () => {
+    const listed = (
+      data: Partial<NonNullable<PlayerAvailability['listing']['data']>>,
+      locale: string,
+    ): string =>
+      renderToStaticMarkup(
+        <PlayerAvailabilitySection
+          locale={locale}
+          timeZone="UTC"
+          now={NOW}
+          availability={{
+            team,
+            fixture,
+            reason: null,
+            listing: {
+              coverage: 'available',
+              last_updated_at: '2026-09-29T11:00:00Z',
+              data: {
+                status: 'out',
+                kind: 'injury',
+                reason: 'Knee Injury',
+                reported_at: '2026-09-28T10:00:00Z',
+                ...data,
+              },
+            },
+          }}
+        />,
+      );
+    const knee = listed({ reason_code: 'knee' }, 'fa');
+    expect(knee).toContain('مصدومیت زانو');
+    expect(knee).not.toContain('Knee Injury');
+    // A reason we cannot name says its broad kind; with none, the status alone.
+    const other = listed({ kind: 'other', reason: 'Some New Reason', reason_code: null }, 'fa');
+    expect(other).toContain('دلیل دیگر');
+    expect(other).not.toContain('Some New Reason');
+    const bare = listed({ kind: null, reason: 'Some New Reason', reason_code: null }, 'en');
+    expect(bare).toContain('Listed out');
+    expect(bare).not.toContain('Some New Reason');
+    // An older API without `reason_code` says the kind, not the feed's words.
+    expect(listed({}, 'en')).not.toContain('Knee Injury');
+  });
+
   it('says why it says nothing: no team, no match ahead, not asked', () => {
     expect(render({ team: null, fixture: null, listing: none, reason: 'no_team' })).toContain(
       'No current team on record',
@@ -48,15 +90,16 @@ describe('PlayerAvailabilitySection (T-1007)', () => {
         data: {
           status: 'out',
           kind: 'injury',
-          reason: 'Hamstring',
+          reason: 'Hamstring Injury',
+          reason_code: 'hamstring',
           reported_at: '2026-09-28T10:00:00Z',
         },
       },
       reason: null,
     });
     expect(out).toContain('Listed out');
-    expect(out).toContain('Injury');
-    expect(out).toContain('Hamstring');
+    expect(out).toContain('Hamstring injury');
+    expect(out).not.toContain('Hamstring Injury');
     expect(out).not.toContain('may have changed');
     const absent = render({
       team,

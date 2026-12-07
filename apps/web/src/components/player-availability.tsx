@@ -5,13 +5,7 @@ import { availabilityStale } from '@/lib/player';
 import { Translated } from '@/components/translated';
 import { CoverageBadge } from '@/components/ui';
 import { COVERAGE_KEY, say } from '@/lib/competition';
-
-const KIND_MESSAGE = {
-  injury: 'player.availability.kind.injury',
-  suspension: 'player.availability.kind.suspension',
-  illness: 'player.availability.kind.illness',
-  other: 'player.availability.kind.other',
-} as const;
+import { absenceReasonKey } from '@/lib/absence-reason';
 
 /**
  * The player page's next match and his availability for it (blueprint 5.3,
@@ -34,6 +28,7 @@ export function PlayerAvailabilitySection({
 }) {
   const { team, fixture, listing, reason } = availability;
   const state = reason ?? listing.data?.status ?? 'not_listed';
+  const reasonKey = listing.data === null ? null : absenceReasonKey(listing.data);
   return (
     <section
       aria-labelledby="player-availability-heading"
@@ -114,13 +109,12 @@ export function PlayerAvailabilitySection({
                     : 'player.availability.doubtful'
                 }
               />
-              {listing.data.kind !== null && (
+              {reasonKey !== null && (
                 <>
                   {' · '}
-                  <Translated locale={locale} message={KIND_MESSAGE[listing.data.kind]} />
+                  <Translated locale={locale} message={reasonKey} />
                 </>
               )}
-              {listing.data.reason !== null && ` · ${listing.data.reason}`}
             </span>
           )}
         </p>
