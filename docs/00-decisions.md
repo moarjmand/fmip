@@ -16852,9 +16852,12 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Context.** During the invite weeks the site is real and open to the people who were sent the link, but the maintainer may not want it offered to search engines yet. Until now only `DEMONSTRATION_DATA=on` could close the site to crawlers, and that also marks every page as invented football, which would be false here.
 
-**Decision.** `SITE_NOINDEX=on` (web container, read at request time; `on` and nothing else, absent or misspelled = off) makes every locale page carry `X-Robots-Tag: noindex, nofollow` from the proxy and `noindex, nofollow` in its robots meta (`pageMetadata`), and makes `/robots.txt` one rule, `User-agent: *` / `Disallow: /`, with no sitemap named. No banner and no title marker. Off (the default) is today's behaviour exactly, including the ClaudeBot/CCBot/Reflectionbot crawl-delay group. The code only makes the switch possible: whether and when to turn it on, and off again, is the maintainer's decision, set on the server's `.env`.
+**Decision.** `SITE_NOINDEX=on` (web container, read at request time; `on` and nothing else, absent or misspelled = off) makes every locale page carry `X-Robots-Tag: noindex, nofollow` from the proxy and `noindex, nofollow` in its robots meta (`pageMetadata`), and keeps `/robots.txt` as it is but names no sitemap, and the sitemap lists no page (crawlers must fetch a page to read its noindex). No banner and no title marker. Off (the default) is today's behaviour exactly, including the ClaudeBot/CCBot/Reflectionbot crawl-delay group. The code only makes the switch possible: whether and when to turn it on, and off again, is the maintainer's decision, set on the server's `.env`.
+
+**Crawling stays allowed (review rev-2026-12-07-04/-05, 2026-12-08).** While on, `/robots.txt` keeps today's rules and only stops naming the sitemap, and the sitemap lists no page. A crawler that may not fetch a page never reads its `noindex` and keeps the URL in its index; letting it fetch is what takes a page out. Paths outside the proxy's matcher (`/api/*`, images, the manifest) carry no header; they are not pages.
 
 **Alternatives rejected.**
+- *`Disallow: /` while on*: it stops crawlers from reading the noindex, so indexed pages stay listed without text.
 - *Reusing `DEMONSTRATION_DATA`*: it would put "demonstration data" on real football (rule 3 the other way round).
 - *A Cloudflare rule or Caddy header only*: robots.txt and the page meta would still invite indexing, and the state would live outside the repository's tests.
 

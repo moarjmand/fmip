@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import robots, { CRAWL_DELAY_SECONDS, THROTTLED_CRAWLERS } from '../app/robots';
 import { pageMetadata } from './seo';
 import { isSiteNoindex } from './site-noindex';
+import { sitemapFiles } from './sitemap';
 
 vi.mock('@/lib/api', () => ({
   fetchHeldLocales: async () => ({ ok: true, data: { held: [] } }),
@@ -42,9 +43,20 @@ describe('what turns the switch on', () => {
 });
 
 describe('robots.txt', () => {
-  it('disallows everything for every agent and names no sitemap when on', () => {
+  it('lets crawlers fetch pages, so they read noindex, and names no sitemap when on', () => {
+    // A page a crawler may not fetch keeps its place in an index as a bare
+    // URL; only its noindex takes it out (review rev-2026-12-07-04).
     vi.stubEnv('SITE_NOINDEX', 'on');
-    expect(robots()).toEqual({ rules: [{ userAgent: '*', disallow: '/' }] });
+    const on = robots();
+    vi.stubEnv('SITE_NOINDEX', 'off');
+    const off = robots();
+    expect(on.rules).toEqual(off.rules);
+    expect(on.sitemap).toBeUndefined();
+  });
+
+  it('lists no page in the sitemap when on (rev-2026-12-07-05)', async () => {
+    vi.stubEnv('SITE_NOINDEX', 'on');
+    await expect(sitemapFiles()).resolves.toEqual([[]]);
   });
 
   it('is unchanged when off, the throttled crawlers and the sitemap included', () => {
