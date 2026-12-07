@@ -388,24 +388,46 @@ export function providerOnlyRow(
   rows: readonly { teamId: string; providerPlayed: number; ourPlayed: number | undefined }[],
   ourTeams: Iterable<string> = [],
 ): string | null {
+  const verdict = providerOnlyVerdict(rows, ourTeams);
+  return 'teamId' in verdict ? verdict.teamId : null;
+}
+
+/**
+ * `providerOnlyRow` with the reason when there is no such row (T-2036): the
+ * standings job logs it for a season with a team absent from our tables, so a
+ * row that stays partial says which condition held it. Pure.
+ */
+export function providerOnlyVerdict(
+  rows: readonly { teamId: string; providerPlayed: number; ourPlayed: number | undefined }[],
+  ourTeams: Iterable<string> = [],
+): { teamId: string } | { reason: string } {
   const absent = new Set(
     rows.filter((r) => r.ourPlayed === undefined && r.providerPlayed > 0).map((r) => r.teamId),
   );
-  if (absent.size !== 1) return null;
+  if (absent.size !== 1) return { reason: `${absent.size} teams absent from our tables` };
   const teamId = [...absent][0]!;
   // A team with a row of ours in another table of the season is not absent:
   // its gap there is a gap (review round 2).
-  if (rows.some((r) => r.teamId === teamId && r.ourPlayed !== undefined)) return null;
+  if (rows.some((r) => r.teamId === teamId && r.ourPlayed !== undefined)) {
+    return { reason: 'the absent team has a row of ours in another table' };
+  }
   const others = rows.filter((r) => r.teamId !== teamId);
-  if (others.length === 0) return null;
-  const agree = others.every(
+  if (others.length === 0) return { reason: 'no other row' };
+  const disagree = others.filter(
     (r) =>
-      r.ourPlayed === r.providerPlayed || (r.ourPlayed === undefined && r.providerPlayed === 0),
+      !(r.ourPlayed === r.providerPlayed || (r.ourPlayed === undefined && r.providerPlayed === 0)),
   );
-  if (!agree) return null;
+  if (disagree.length > 0) {
+    return { reason: `${disagree.length} other rows disagree (first ${disagree[0]!.teamId})` };
+  }
   const theirs = new Set(rows.map((r) => r.teamId));
-  for (const team of ourTeams) if (!theirs.has(team)) return null;
-  return teamId;
+  const without = [...ourTeams].filter((team) => !theirs.has(team));
+  if (without.length > 0) {
+    return {
+      reason: `${without.length} teams of our tables have no provider row (first ${without[0]})`,
+    };
+  }
+  return { teamId };
 }
 
 @Injectable()
@@ -1794,7 +1816,22 @@ export class IngestionJobsService {
             }
             // Read over the whole season (T-2030); a table with an unmapped
             // row has a team the reading cannot see, so no row is set apart.
-            const providerOnly = unmappedHere === 0 ? providerOnlyRow(rows, ourTeams) : null;
+            const verdict =
+              unmappedHere === 0
+                ? providerOnlyVerdict(rows, ourTeams)
+                : { reason: `${unmappedHere} unmapped rows` };
+            const providerOnly = 'teamId' in verdict ? verdict.teamId : null;
+            if (
+              'reason' in verdict &&
+              rows.some((r) => r.ourPlayed === undefined && r.providerPlayed > 0)
+            ) {
+              // Why a row absent from our tables still makes the run partial (T-2036).
+              this.log.log(`standings: no provider-only row, ${verdict.reason}`, {
+                event: 'ingest.standings_provider_only_refused',
+                season: seasonId,
+                reason: verdict.reason,
+              });
+            }
             for (const row of rows) {
               compared.push({
                 teamId: row.teamId,
