@@ -13,6 +13,7 @@ import { postToPanelAction } from '@/lib/panel-actions';
 import { linkCard, type LinkChoiceGroup } from '@/lib/panel-link';
 import { CommunityAction } from '@/components/community-action';
 import { Said } from '@/components/community-text';
+import { ComposeRulesLink } from '@/components/compose-rules-link';
 import { Translated } from '@/components/translated';
 import { formatDateTime, formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
@@ -316,6 +317,7 @@ function Compose({
       formTestId="panel-compose"
       testId="panel-compose-submit"
       resultTestId="panel-compose-result"
+      beside={<ComposeRulesLink locale={locale} testId="panel-compose-rules" />}
     >
       <TextArea
         label={<Translated locale={locale} message="panel.compose.label" />}
