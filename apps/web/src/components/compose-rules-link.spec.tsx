@@ -52,13 +52,16 @@ describe('the composers carry it on the send button’s row', () => {
     expect(html).toMatch(
       /<\/textarea><div class="flex flex-wrap items-center gap-x-4 gap-y-1"><button[^>]*data-testid="send"[\s\S]*?<\/button><a [^>]*data-testid="rules-link"/,
     );
+    // Centred with the link, not pinned to the row's top.
+    const button = /<button[^>]*class="([^"]*)"[^>]*data-testid="send"/.exec(html)?.[1] ?? '';
+    expect(button.split(' ')).not.toContain('self-start');
   });
 
   it('leaves a control with nothing beside it as it was', () => {
     const html = renderToStaticMarkup(
       <CommunityAction action={async () => null} submit="Send" testId="send" />,
     );
-    expect(html).toMatch(/^<form[^>]*><button/);
+    expect(html).toMatch(/^<form[^>]*><button[^>]*class="[^"]*self-start/);
   });
 
   it.each([

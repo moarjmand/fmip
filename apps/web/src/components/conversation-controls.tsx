@@ -86,7 +86,7 @@ export function Composer({
       done={done(locale)}
       variant="primary"
       size="md"
-      buttonClassName="self-start text-sm"
+      buttonClassName="text-sm"
       formClassName="flex flex-col gap-2"
       formTestId="composer"
       testId="composer-send"

@@ -33,7 +33,7 @@ export function CommunityAction({
   variant,
   size,
   pressed,
-  buttonClassName = 'self-start',
+  buttonClassName,
   formClassName = 'flex flex-col gap-1',
   result = 'block',
   inlineClassName,
@@ -72,7 +72,9 @@ export function CommunityAction({
       pendingLabel={working}
       aria-pressed={pressed}
       data-testid={testId}
-      className={buttonClassName}
+      // Alone it keeps its own width at the start of the form; on a row with
+      // `beside` the row centres it with what sits beside it.
+      className={buttonClassName ?? (beside === undefined ? 'self-start' : undefined)}
     >
       {submit}
     </Button>
