@@ -140,5 +140,22 @@ export interface PowerIndexPair {
  */
 export interface PowerIndexResponse {
   index: PowerIndexPair | null;
+  /** Why there is none, in English, for an operator. A page draws `unavailable_code`. */
   unavailable_reason: string | null;
+  /**
+   * Why there is none, as a code a page says in the reader's language
+   * (T-2028). Null when there is an index or when the reason has no code (an
+   * operator's refused computation). Optional for older readers: an API from
+   * before T-2028 sends only the sentence.
+   */
+  unavailable_code?: PowerIndexUnavailableCode | null;
 }
+
+/** Codes for `PowerIndexResponse.unavailable_code` (T-2028). */
+export type PowerIndexUnavailableCode = 'none_yet';
+
+/**
+ * The sentence `GET /fixtures/:id/power-index` sends with `none_yet`. Kept
+ * word for word so a page deployed before the API can still recognise it.
+ */
+export const POWER_INDEX_NONE_YET_REASON = 'no Power Index has been computed for this match yet';

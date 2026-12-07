@@ -29,6 +29,7 @@ import {
   dayKey,
   matchesHref,
   roundDays,
+  settledUnplayed,
   stillToCome,
 } from '@/lib/competition-overview';
 import { awaitingUpdate } from '@/lib/live';
@@ -1080,7 +1081,14 @@ export function MatchesTab({
       >
         {MATCH_VIEWS.map((view) => {
           const current = view === list.view;
-          const count = view === 'upcoming' ? page.fixtures.length : page.results.length;
+          // The count is of matches still to be played, as the empty view's
+          // "No match is scheduled to be played" reads: an awarded, cancelled
+          // or abandoned one stays in the rounds menu but is not counted
+          // (aud-2026-12-06-06).
+          const count =
+            view === 'upcoming'
+              ? page.fixtures.filter((f) => !settledUnplayed(f)).length
+              : page.results.length;
           return (
             <Link
               key={view}

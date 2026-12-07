@@ -11,6 +11,7 @@ import {
   leadingSentence,
   noteSentence,
   percentLabel,
+  unavailableKey,
 } from '@/lib/power-index';
 import { formatFixed } from '@/lib/words';
 import { FilledMessage } from '@/components/filled-message';
@@ -62,7 +63,7 @@ export function PowerIndexPanel({
       <section className="flex flex-col gap-2" data-testid="power-index" data-state="unavailable">
         {title}
         <p className="text-sm text-muted" data-testid="power-index-none">
-          {power.unavailable_reason ?? <Translated locale={locale} message="powerIndex.none" />}
+          <Translated locale={locale} message={unavailableKey(power)} />
         </p>
       </section>
     );
