@@ -97,12 +97,17 @@ export function applyFilters(res: ScoresResponse, s: ScoresFilterSelection): Sco
   return { ...res, pinned, groups, total };
 }
 
-/** A match the reader can still pick: not started, and kick-off not yet reached (D-206). */
+/**
+ * A match the reader can still pick: not started, kick-off not yet reached
+ * (D-206), and never in play (T-2043, D-493).
+ */
 export function isOpenForPick(
-  card: Pick<ScoreCard, 'status' | 'kickoff_at'>,
+  card: Pick<ScoreCard, 'status' | 'kickoff_at' | 'ever_in_play'>,
   now: number,
 ): boolean {
-  return card.status === 'scheduled' && Date.parse(card.kickoff_at) > now;
+  return (
+    card.status === 'scheduled' && card.ever_in_play !== true && Date.parse(card.kickoff_at) > now
+  );
 }
 
 /**
