@@ -62,3 +62,22 @@ export function formToSubmission(form: FormData): SubmitPredictionRequest {
 export function isLocked(kickoffAt: string, now: number = Date.now()): boolean {
   return Date.parse(kickoffAt) <= now;
 }
+
+/**
+ * Picks on a match are locked at kick-off and also whenever its status is
+ * anything but scheduled or postponed (T-2026, D-493): a suspended match
+ * whose kick-off the provider moved later is not open again. The API is the
+ * authority (it also knows whether the match was ever in play); this only
+ * shapes the page. A match without a status here is judged by kick-off.
+ */
+export function picksLocked(
+  fixture: { kickoff_at: string; status?: string },
+  now: number = Date.now(),
+): boolean {
+  return (
+    isLocked(fixture.kickoff_at, now) ||
+    (fixture.status !== undefined &&
+      fixture.status !== 'scheduled' &&
+      fixture.status !== 'postponed')
+  );
+}

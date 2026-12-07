@@ -17,6 +17,8 @@ import {
   standingStatus,
   validatePendingPick,
 } from './internal/pending-pick';
+import type { LockState } from './internal/lock';
+import { lockReached } from './internal/lock';
 import {
   PendingPickRefusedError,
   type PendingPickStore,
@@ -42,6 +44,7 @@ const FIXTURE = '00000000-0000-4000-8000-00000000f001';
 const OTHER_FIXTURE = '00000000-0000-4000-8000-00000000f002';
 const MEMBER = '00000000-0000-4000-8000-00000000a001';
 const unverified: Submitter = { id: MEMBER, emailVerified: false };
+const scheduled: LockState = { kickoffAt: KICKOFF, firstLiveAt: null, status: 'scheduled' };
 
 describe('validatePendingPick', () => {
   it('takes an outcome and nothing else', () => {
@@ -81,37 +84,50 @@ describe('validatePendingPick', () => {
 
 describe('standingStatus', () => {
   it('reads a pick still waiting at kick-off as expired, on the instant', () => {
-    expect(standingStatus('pending', KICKOFF, BEFORE)).toBe('pending');
-    expect(standingStatus('pending', KICKOFF, AT)).toBe('expired');
+    expect(standingStatus('pending', scheduled, BEFORE)).toBe('pending');
+    expect(standingStatus('pending', scheduled, AT)).toBe('expired');
   });
 
   it('leaves what was already recorded as it is', () => {
     for (const status of ['converted', 'expired', 'replaced', 'withdrawn'] as const) {
-      expect(standingStatus(status, KICKOFF, AT)).toBe(status);
-      expect(standingStatus(status, KICKOFF, BEFORE)).toBe(status);
+      expect(standingStatus(status, scheduled, AT)).toBe(status);
+      expect(standingStatus(status, scheduled, BEFORE)).toBe(status);
     }
   });
 });
 
 describe('saveRefusal', () => {
   it('lets a member whose address is not confirmed pick before kick-off', () => {
-    expect(saveRefusal({ emailVerified: false, kickoffAt: KICKOFF, now: BEFORE })).toBeNull();
+    expect(saveRefusal({ emailVerified: false, lock: scheduled, now: BEFORE })).toBeNull();
   });
 
   it('refuses a member whose address is confirmed, whatever the match', () => {
-    expect(saveRefusal({ emailVerified: true, kickoffAt: KICKOFF, now: BEFORE })).toBe(
+    expect(saveRefusal({ emailVerified: true, lock: scheduled, now: BEFORE })).toBe(
       'email_verified',
     );
-    expect(saveRefusal({ emailVerified: true, kickoffAt: null, now: BEFORE })).toBe(
-      'email_verified',
-    );
+    expect(saveRefusal({ emailVerified: true, lock: null, now: BEFORE })).toBe('email_verified');
   });
 
   it('refuses an unknown match, and a match at or after kick-off', () => {
-    expect(saveRefusal({ emailVerified: false, kickoffAt: null, now: BEFORE })).toBe(
-      'unknown_fixture',
-    );
-    expect(saveRefusal({ emailVerified: false, kickoffAt: KICKOFF, now: AT })).toBe('locked');
+    expect(saveRefusal({ emailVerified: false, lock: null, now: BEFORE })).toBe('unknown_fixture');
+    expect(saveRefusal({ emailVerified: false, lock: scheduled, now: AT })).toBe('locked');
+  });
+
+  it('refuses a match ever in play even when its kick-off was moved later (T-2026)', () => {
+    const later = new Date('2026-12-09T19:00:00Z');
+    for (const lock of [
+      { kickoffAt: later, firstLiveAt: null, status: 'suspended' },
+      { kickoffAt: later, firstLiveAt: null, status: 'live' },
+      { kickoffAt: later, firstLiveAt: KICKOFF, status: 'scheduled' },
+    ]) {
+      expect(saveRefusal({ emailVerified: false, lock, now: BEFORE })).toBe('locked');
+      expect(standingStatus('pending', lock, BEFORE)).toBe('expired');
+    }
+  });
+
+  it('keeps a match postponed before it was played open until its new date', () => {
+    const lock = { kickoffAt: KICKOFF, firstLiveAt: null, status: 'postponed' };
+    expect(saveRefusal({ emailVerified: false, lock, now: BEFORE })).toBeNull();
   });
 });
 
@@ -150,8 +166,15 @@ class MemoryStore implements PendingPickStore {
   now = BEFORE;
   refuse: PendingPickRefusedError | null = null;
 
-  async kickoffOf(fixtureId: string): Promise<Date | null> {
-    return this.kickoffs.get(fixtureId) ?? null;
+  statuses = new Map<string, string>();
+
+  async lockOf(fixtureId: string): Promise<LockState | null> {
+    const kickoffAt = this.kickoffs.get(fixtureId);
+    return kickoffAt === undefined ? null : this.lock(fixtureId, kickoffAt);
+  }
+
+  private lock(fixtureId: string, kickoffAt: Date): LockState {
+    return { kickoffAt, firstLiveAt: null, status: this.statuses.get(fixtureId) ?? 'scheduled' };
   }
 
   private waiting(userId: string, fixtureId: string): Row | undefined {
@@ -169,7 +192,7 @@ class MemoryStore implements PendingPickStore {
       id: row.id,
       fixture_id: row.fixtureId,
       outcome: row.outcome,
-      status: standingStatus(row.status, kickoff, this.now),
+      status: standingStatus(row.status, this.lock(fixtureId, kickoff), this.now),
       saved_at: BEFORE.toISOString(),
       resolved_at: row.status === 'pending' ? null : this.now.toISOString(),
       counts_before: kickoff.toISOString(),
@@ -181,7 +204,7 @@ class MemoryStore implements PendingPickStore {
       (r) =>
         r.userId === userId &&
         r.status === 'pending' &&
-        (this.kickoffs.get(r.fixtureId) ?? KICKOFF) > this.now,
+        !lockReached(this.lock(r.fixtureId, this.kickoffs.get(r.fixtureId) ?? KICKOFF), this.now),
     );
   }
 

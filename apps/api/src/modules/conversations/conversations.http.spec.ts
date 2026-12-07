@@ -12,6 +12,7 @@ import {
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { SocialModule } from '../social/social.module';
 import { ConversationsModule } from './conversations.module';
+import { withTriggersOff } from '../../testing/cleanup';
 
 /**
  * The acceptance criterion for T-221, over HTTP with real sessions and the real
@@ -388,11 +389,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('conversation
         [ids.get(bo), fixture],
       );
       const theirs = rows[0]?.id ?? '';
-      await pool.query(
-        `INSERT INTO prediction_version (prediction_id, version_number, outcome, confidence)
-         VALUES ($1, 1, 'home', 4)`,
-        [theirs],
-      );
+      // Stored as if made before kick-off: an earlier step put the fixture in
+      // play, and the lock refuses a version on a match that has been (T-2026).
+      await withTriggersOff(pool, async (client) => {
+        await client.query(
+          `INSERT INTO prediction_version (prediction_id, version_number, outcome, confidence)
+           VALUES ($1, 1, 'home', 4)`,
+          [theirs],
+        );
+      });
 
       // Somebody's prediction history may be private (T-056), and a card must
       // not be the way around it.
