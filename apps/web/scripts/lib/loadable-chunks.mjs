@@ -34,7 +34,10 @@ export function missingLoadableChunks(nextDir) {
   const server = join(nextDir, 'server');
   if (!existsSync(server)) throw new Error(`No build at ${nextDir}: run \`next build\` first.`);
   const missing = [];
-  for (const path of manifests(server)) {
+  const found = manifests(server);
+  // No manifest at all means Next moved them: the check would pass blind.
+  if (found.length === 0) throw new Error(`No react-loadable manifest under ${server}.`);
+  for (const path of found) {
     const manifest = JSON.parse(readFileSync(path, 'utf8'));
     for (const [id, entry] of Object.entries(manifest)) {
       for (const file of entry.files ?? []) {

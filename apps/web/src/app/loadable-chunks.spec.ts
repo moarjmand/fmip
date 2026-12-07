@@ -53,4 +53,10 @@ describe('missingLoadableChunks', () => {
     nextDir = mkdtempSync(join(tmpdir(), 'fmip-loadable-'));
     expect(() => missingLoadableChunks(nextDir)).toThrow(/next build/);
   });
+
+  it('refuses a build with no manifest, rather than passing blind', () => {
+    nextDir = mkdtempSync(join(tmpdir(), 'fmip-loadable-'));
+    mkdirSync(join(nextDir, 'server', 'app'), { recursive: true });
+    expect(() => missingLoadableChunks(nextDir)).toThrow(/No react-loadable manifest/);
+  });
 });
