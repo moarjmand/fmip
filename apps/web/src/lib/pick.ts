@@ -146,9 +146,13 @@ export function pickCardPath(locale: string, fixtureId: string): string {
  * match is still `scheduled` and, when the caller passes the moment of its
  * render, kick-off is after it. Picks lock at kick-off (blueprint 6.6) and
  * the API is the authority; this only keeps a match already under way, or
- * one whose status is behind its kick-off, from inviting a pick.
+ * one whose status is behind its kick-off, from inviting a pick. A match the
+ * API says was ever in play is closed too (T-2043, D-493).
  */
-export function pickOpen(fixture: { status: string; kickoff_at: string }, now?: number): boolean {
-  if (fixture.status !== 'scheduled') return false;
+export function pickOpen(
+  fixture: { status: string; kickoff_at: string; ever_in_play?: boolean },
+  now?: number,
+): boolean {
+  if (fixture.status !== 'scheduled' || fixture.ever_in_play === true) return false;
   return now === undefined || Date.parse(fixture.kickoff_at) > now;
 }
