@@ -142,5 +142,9 @@ export function MatchSummaryPanel({
  * `_` inside a word is left alone. Pure.
  */
 export function plainSummary(text: string): string {
-  return text.replace(/\*\*(\S(?:[^*]*?\S)?)\*\*/g, '$1').replace(/__(\S(?:[^_]*?\S)?)__/g, '$1');
+  // A marker counts only outside a word: `__init__`, `a__b__c` and `2**3`
+  // stay as stored (review of #1049).
+  return text
+    .replace(/(?<![\p{L}\p{N}])\*\*(\S(?:[^*]*?\S)?)\*\*(?![\p{L}\p{N}])/gu, '$1')
+    .replace(/(?<![\p{L}\p{N}])__(\S(?:[^_]*?\S)?)__(?![\p{L}\p{N}])/gu, '$1');
 }

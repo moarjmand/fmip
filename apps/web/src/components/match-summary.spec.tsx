@@ -65,5 +65,9 @@ describe('plainSummary (T-2044)', () => {
       'A 5* rating; snake_case_name; 2 ** 3',
     );
     expect(plainSummary('First paragraph.\n\nSecond.')).toBe('First paragraph.\n\nSecond.');
+    expect(plainSummary('my__init__x, a__b__c and 2**3 and 4**5')).toBe(
+      'my__init__x, a__b__c and 2**3 and 4**5',
+    );
+    expect(plainSummary('بازی **پرسپولیس** و (__استقلال__).')).toBe('بازی پرسپولیس و (استقلال).');
   });
 });
