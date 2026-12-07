@@ -47,6 +47,9 @@ export default async function ForgotPasswordPage({
             type: 'email',
             required: true,
             autoComplete: 'email',
+            // Latin and left-to-right on a Persian page, as on login and
+            // register (T-1737, D-358; T-2031).
+            latin: true,
           },
         ]}
         submitLabel={t(lang, 'auth.forgot.submit')}

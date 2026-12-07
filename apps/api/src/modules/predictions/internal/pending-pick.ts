@@ -1,4 +1,5 @@
 import type { PendingPickStatus, PredictionOutcome } from '@fmip/contracts';
+import { type LockState, lockReached } from './lock';
 
 /**
  * The rules of a pending pick that are not SQL (T-1740, D-361), pure, so the
@@ -30,16 +31,17 @@ export function validatePendingPick(body: unknown): ValidatedPick {
 }
 
 /**
- * What a pick is now. A row still `pending` once its match has kicked off is
- * `expired` whether or not anything has written that down yet: kick-off is
- * what expires it, not the job that records it.
+ * What a pick is now. A row still `pending` once its match is locked
+ * (kick-off, or the match ever in play: T-2026, D-493) is `expired` whether
+ * or not anything has written that down yet: the lock is what expires it,
+ * not the job that records it.
  */
 export function standingStatus(
   stored: PendingPickStatus,
-  kickoffAt: Date,
+  lock: LockState,
   now: Date,
 ): PendingPickStatus {
-  return stored === 'pending' && kickoffAt.getTime() <= now.getTime() ? 'expired' : stored;
+  return stored === 'pending' && lockReached(lock, now) ? 'expired' : stored;
 }
 
 export type SaveRefusal = 'email_verified' | 'unknown_fixture' | 'locked';
@@ -48,16 +50,16 @@ export type SaveRefusal = 'email_verified' | 'unknown_fixture' | 'locked';
  * Whether a member may leave a pending pick on a match, in the order the
  * answers matter: a member whose address is confirmed has nothing to wait
  * for and predicts (the ordinary route); then the match must exist; then it
- * must not have kicked off, the same lock as any prediction.
+ * must not be locked, the same lock as any prediction (`lockReached`).
  */
 export function saveRefusal(input: {
   emailVerified: boolean;
-  kickoffAt: Date | null;
+  lock: LockState | null;
   now: Date;
 }): SaveRefusal | null {
   if (input.emailVerified) return 'email_verified';
-  if (input.kickoffAt === null) return 'unknown_fixture';
-  if (input.kickoffAt.getTime() <= input.now.getTime()) return 'locked';
+  if (input.lock === null) return 'unknown_fixture';
+  if (lockReached(input.lock, input.now)) return 'locked';
   return null;
 }
 

@@ -5,6 +5,7 @@ import {
   type SubmitPredictionRequest,
 } from '@fmip/contracts';
 import { IdentityService } from '../identity/identity.service';
+import type { LockState } from './internal/lock';
 import {
   type ConversionAnswer,
   resolutionOf,
@@ -81,30 +82,28 @@ export class PendingPickService implements OnModuleInit {
   /**
    * Leaves the member's choice waiting on the match, in place of one already
    * waiting. Refused for a member whose address is confirmed (they predict),
-   * for an unknown match and after kick-off -- checked here against the
+   * for an unknown match and once it is locked (kick-off, or ever in play:
+   * T-2026) -- checked here against the
    * predictions boundary's clock for the plain answer, and again by the
    * database against its own, which has the last word.
    */
   async save(who: Submitter, fixtureId: string, body: unknown): Promise<SavePendingOutcome> {
     const validated = validatePendingPick(body);
-    const kickoffAt = who.emailVerified ? null : await this.store.kickoffOf(fixtureId);
+    const lock = who.emailVerified ? null : await this.store.lockOf(fixtureId);
     const refused = saveRefusal({
       emailVerified: who.emailVerified,
-      kickoffAt,
+      lock,
       now: this.predictions.clock(),
     });
     if (refused === 'email_verified' || refused === 'unknown_fixture') return { kind: refused };
-    if (refused === 'locked') {
-      return { kind: 'locked', locksAt: (kickoffAt as Date).toISOString() };
-    }
+    const locksAt = (lock as LockState).kickoffAt.toISOString();
+    if (refused === 'locked') return { kind: 'locked', locksAt };
     if (!validated.ok) return { kind: 'invalid', fields: validated.fields };
     try {
       await this.store.save(who.id, fixtureId, validated.outcome);
     } catch (error: unknown) {
       if (!(error instanceof PendingPickRefusedError)) throw error;
-      if (error.reason === 'locked') {
-        return { kind: 'locked', locksAt: (kickoffAt as Date).toISOString() };
-      }
+      if (error.reason === 'locked') return { kind: 'locked', locksAt };
       return { kind: error.reason };
     }
     const pick = await this.store.newest(who.id, fixtureId);
@@ -115,8 +114,7 @@ export class PendingPickService implements OnModuleInit {
   /** The member takes back the pick waiting on a match that has not kicked off. */
   async withdraw(userId: string, fixtureId: string): Promise<WithdrawPendingOutcome> {
     if (await this.store.withdraw(userId, fixtureId)) return 'withdrawn';
-    const kickoffAt = await this.store.kickoffOf(fixtureId);
-    if (kickoffAt === null) return 'unknown_fixture';
+    if ((await this.store.lockOf(fixtureId)) === null) return 'unknown_fixture';
     const standing = await this.store.newest(userId, fixtureId);
     // Saved, not counted: it is kept and said, never quietly removed.
     return standing !== null && standing.status === 'expired' ? 'locked' : 'none_waiting';
@@ -174,7 +172,9 @@ export class PendingPickService implements OnModuleInit {
         return outcome.kind;
       default:
         // `invalid` and `email_unverified` cannot come from the body and the
-        // member above; if one does, the pick is left waiting and it is logged.
+        // member above, and `rate_limited` (T-2037) needs sixty versions in the
+        // hour the address was confirmed; if one does, the pick is left waiting
+        // and it is logged.
         throw new Error(`a waiting pick was refused as a prediction: ${outcome.kind}`);
     }
   }

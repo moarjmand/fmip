@@ -18,7 +18,7 @@ import { Icon } from '@/components/ui';
 import { formatDate, formatNumber } from '@/i18n/format';
 import { attribute } from '@/i18n/messages';
 import { awaitingUpdate } from '@/lib/live';
-import { isLocked } from '@/lib/prediction-form';
+import { picksLocked } from '@/lib/prediction-form';
 import { asLocale, matchTitle } from '@/lib/prediction-text';
 import type { CardCommunity, CardForecast, CardViewing } from '@/lib/score-card-products';
 import { formatKickoff, formatStamp, scoreLine, statusLabel } from '@/lib/scores';
@@ -97,7 +97,7 @@ export function MatchPreview({
   forecastWords: ForecastBarWords;
 }) {
   const l = asLocale(locale);
-  const locked = current?.locked ?? isLocked(card.kickoff_at);
+  const locked = current?.locked ?? picksLocked(card);
   // A member may pick, and the form reveals the split once they have; after
   // kick-off every pick is locked and the split is anyone's (D-206).
   const revealed = locked || current !== null;
@@ -267,6 +267,7 @@ export function MatchPreview({
             fixture={{
               id: card.id,
               kickoff_at: card.kickoff_at,
+              status: card.status,
               home: card.home.name,
               away: card.away.name,
             }}

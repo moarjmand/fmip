@@ -107,6 +107,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
         [users[who].id, fixtureId],
       );
       const predictionId = prediction.rows[0]!.id;
+      // A season's worth of history is written within one hour here: the
+      // member's own count against the hour's version ceiling (T-2037) is
+      // cleared first, as the history it stands for was written over months.
+      await pool.query(`DELETE FROM rate_window WHERE user_id = $1 AND action = 'prediction'`, [
+        users[who].id,
+      ]);
       const version = await pool.query<{ id: string }>(
         `INSERT INTO prediction_version
            (prediction_id, version_number, outcome, home_goals, away_goals, confidence)

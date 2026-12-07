@@ -9,7 +9,7 @@ import { Icon } from '@/components/ui';
 import type { Locale } from '@/i18n/locales';
 import { message } from '@/i18n/messages';
 import { type PickOutcome, markedOutcome, pendingView, pickControlState } from '@/lib/pick';
-import { isLocked } from '@/lib/prediction-form';
+import { picksLocked } from '@/lib/prediction-form';
 import { asLocale } from '@/lib/prediction-text';
 import { zoneWords } from '@/lib/reader-time-zone';
 import { formatKickoff } from '@/lib/scores';
@@ -37,11 +37,17 @@ import { formatKickoff } from '@/lib/scores';
  * around the control.
  */
 
-type PickFixture = Pick<MatchHeader, 'id' | 'kickoff_at' | 'home' | 'away'>;
+type PickFixture = Pick<MatchHeader, 'id' | 'kickoff_at' | 'status' | 'home' | 'away'>;
 
-/** Kick-off has locked the pick: the API's word when there is a stored pick, else the clock. */
-function pickLocked(fixture: Pick<MatchHeader, 'kickoff_at'>, current: Prediction | null): boolean {
-  return current?.locked ?? isLocked(fixture.kickoff_at);
+/**
+ * The pick is locked: the API's word when there is a stored pick, else the
+ * clock and the match's status (T-2026).
+ */
+function pickLocked(
+  fixture: Pick<MatchHeader, 'kickoff_at' | 'status'>,
+  current: Prediction | null,
+): boolean {
+  return current?.locked ?? picksLocked(fixture);
 }
 
 export function MatchPickCard({
@@ -102,6 +108,7 @@ export function MatchPickCard({
         fixture={{
           id: fixture.id,
           kickoff_at: fixture.kickoff_at,
+          status: fixture.status,
           home: fixture.home.name,
           away: fixture.away.name,
         }}
