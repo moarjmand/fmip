@@ -92,9 +92,11 @@ export function MatchSummaryPanel({
             lang={data.language}
             data-testid="match-summary-text"
           >
-            {data.text.split(/\n{2,}/).map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
+            {plainSummary(data.text)
+              .split(/\n{2,}/)
+              .map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
           </div>
           <p className="text-xs text-muted" data-testid="match-summary-meta">
             <Translated locale={locale} message="summary.model" /> {data.model} {'· '}
@@ -130,4 +132,15 @@ export function MatchSummaryPanel({
       )}
     </section>
   );
+}
+
+/**
+ * The summary as plain prose (T-2044): a model sometimes answers in markdown,
+ * and the page showed its `**` and `__` emphasis raw (seo-search, 2026-12-07,
+ * e.g. the Libertadores final). The stored text is immutable, so the markers
+ * are dropped when it is shown; the words are untouched, and a lone `*` or
+ * `_` inside a word is left alone. Pure.
+ */
+export function plainSummary(text: string): string {
+  return text.replace(/\*\*(\S(?:[^*]*?\S)?)\*\*/g, '$1').replace(/__(\S(?:[^_]*?\S)?)__/g, '$1');
 }

@@ -5,7 +5,7 @@ import { EN } from '@/i18n/messages';
 
 vi.mock('@/lib/summary-actions', () => ({ regenerateSummaryAction: () => undefined }));
 
-const { MatchSummaryPanel } = await import('./match-summary');
+const { MatchSummaryPanel, plainSummary } = await import('./match-summary');
 
 /**
  * A draft held back is not the reader's business (T-1799, F4): the public
@@ -48,5 +48,22 @@ describe('the match summary when the last draft was held back (T-1799, F4)', () 
     expect(panel(false, 'en', { ...rejected, reason: 'not_generated' })).toContain(
       EN['summary.reason.notGenerated'],
     );
+  });
+});
+
+describe('plainSummary (T-2044)', () => {
+  it('drops markdown emphasis and keeps the words', () => {
+    expect(
+      plainSummary(
+        'The **CONMEBOL Libertadores Final** between **Palmeiras** and __Estudiantes__ ended **1-0**.',
+      ),
+    ).toBe('The CONMEBOL Libertadores Final between Palmeiras and Estudiantes ended 1-0.');
+  });
+
+  it('leaves a lone star, an underscore in a name and plain prose alone', () => {
+    expect(plainSummary('A 5* rating; snake_case_name; 2 ** 3')).toBe(
+      'A 5* rating; snake_case_name; 2 ** 3',
+    );
+    expect(plainSummary('First paragraph.\n\nSecond.')).toBe('First paragraph.\n\nSecond.');
   });
 });
