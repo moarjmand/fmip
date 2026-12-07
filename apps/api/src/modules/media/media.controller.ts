@@ -9,7 +9,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { MediaKind } from '@fmip/contracts';
-import { MEDIA_KINDS, MEDIA_WIDTHS, mediaVersionOf, mediaWidthOf } from '@fmip/contracts';
+import { MEDIA_KINDS, isMediaVariantWidth, mediaVersionOf, mediaWidthOf } from '@fmip/contracts';
 import type { FastifyReply } from 'fastify';
 import { versionOf } from './internal/image-check';
 import { webpVariant } from './internal/image-variant';
@@ -56,12 +56,13 @@ export class MediaController {
     @Headers('if-none-match') ifNoneMatch: string | undefined,
     @Res() reply: FastifyReply,
   ): Promise<void> {
-    // T-1462: `<version>-<width>.webp` asks for a variant, at a width we make.
+    // T-1462: `<version>-<width>.webp` asks for a variant, at a width we make
+    // (an icon's, or since T-2050 a photo's).
     const width = mediaWidthOf(version);
     if (
       !(MEDIA_KINDS as readonly string[]).includes(kind) ||
       !UUID.test(id) ||
-      (width !== null && !(MEDIA_WIDTHS as readonly number[]).includes(width))
+      (width !== null && !isMediaVariantWidth(width))
     ) {
       throw new NotFoundException({ error: 'not_found', message: 'No such image.' });
     }

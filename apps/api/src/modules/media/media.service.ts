@@ -4,6 +4,7 @@ import { NO_MEDIA, mediaUrl } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../database/database.module';
 import { versionOf } from './internal/image-check';
+import { webpVariant } from './internal/image-variant';
 import {
   KIND_OF,
   MediaStore,
@@ -152,5 +153,15 @@ export class MediaService {
   async lost(id: string): Promise<void> {
     this.log.warn('a stored image is missing from the volume', { event: 'media.file_missing', id });
     await this.store.lost(id);
+  }
+
+  /**
+   * An image of another module's own (a news photo, T-2050) fitted inside
+   * `width` and encoded as WebP, the way this module's variants are made
+   * (T-1462): one at a time, never enlarged. Throws on a file the library
+   * cannot read; the caller serves its original then.
+   */
+  webp(bytes: Buffer, width: number): Promise<Buffer> {
+    return webpVariant(bytes, width);
   }
 }

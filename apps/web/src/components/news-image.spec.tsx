@@ -135,6 +135,28 @@ describe('the story page photo', () => {
   });
 });
 
+describe('the photo at the width it is drawn (T-2050)', () => {
+  const base = '/media/news/0b6f9c1e-3a52-4e0c-9d7a-1f2e3d4c5b6a';
+  const set = `${base}-400.webp 400w, ${base}-800.webp 800w`;
+
+  it('offers the 400 and 800 px WebP copies with the width each surface draws', () => {
+    for (const [node, sizes] of [
+      [
+        <NewsPhoto key="p" image={PHOTO} headline="x" locale="en" />,
+        '(min-width: 768px) 680px, 100vw',
+      ],
+      [<NewsCardImage key="c" image={PHOTO} />, '(min-width: 1024px) 400px, 100vw'],
+      [<NewsThumb key="t" image={PHOTO} />, '72px'],
+    ] as const) {
+      const out = html(node);
+      expect(out).toContain(`srcSet="${set}"`);
+      expect(out).toContain(`sizes="${sizes}"`);
+      // The stored file stays the `src`, for a browser without `srcset`.
+      expect(srcs(out)).toEqual([PHOTO.url]);
+    }
+  });
+});
+
 describe('card and thumbnail', () => {
   it('a card image is lazy, full width, 16:9 and decorative', () => {
     const out = html(<NewsCardImage image={PHOTO} />);

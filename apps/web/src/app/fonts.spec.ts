@@ -93,6 +93,12 @@ describe('the site fonts', () => {
     expect(GLOBALS).toMatch(/--font-mono:\s*'Geist Mono Variable',\s*'Geist Mono Fallback',/);
   });
 
+  it('draw the mono role in Vazirmatn on an Arabic-script page, which Geist Mono has no glyphs for (T-2050)', () => {
+    const block = /:root:is\(:lang\(fa\), :lang\(ar\)\) \{([^}]*)\}/.exec(GLOBALS)?.[1] ?? '';
+    expect(block).toMatch(/--font-mono: var\(--font-sans\);/);
+    expect(block).toMatch(/--font-serif: var\(--font-naskh\);/);
+  });
+
   it('fetch no Persian face for a Latin page: its stacks name none (T-1464)', () => {
     for (const role of ['--font-latin', '--font-serif']) {
       const stack = new RegExp(`${role}:([^;]*);`).exec(GLOBALS)?.[1] ?? '';

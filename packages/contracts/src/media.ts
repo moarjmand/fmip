@@ -105,3 +105,32 @@ export function mediaSized(url: string, cssPixels: number): string {
     MEDIA_WIDTHS.find((w) => w >= cssPixels * 2) ?? MEDIA_WIDTHS[MEDIA_WIDTHS.length - 1];
   return `${found[1]}${found[2]}-${width}.webp`;
 }
+
+/**
+ * The widths a photo drawn across a card is also served at, as WebP (T-2050):
+ * a ground's picture and a news photo, drawn 96 to 400 CSS pixels wide. Two,
+ * for the edge and the volume as above; the browser picks by `srcset`. An
+ * icon (`mediaSized`) never asks for these.
+ */
+export const MEDIA_PHOTO_WIDTHS = [400, 800] as const;
+export type MediaPhotoWidth = (typeof MEDIA_PHOTO_WIDTHS)[number];
+
+/** True when `width` is one a stored image is served at (`MEDIA_WIDTHS` or `MEDIA_PHOTO_WIDTHS`). */
+export function isMediaVariantWidth(width: number): boolean {
+  return (
+    (MEDIA_WIDTHS as readonly number[]).includes(width) ||
+    (MEDIA_PHOTO_WIDTHS as readonly number[]).includes(width)
+  );
+}
+
+/**
+ * A `srcset` for a photo at `MEDIA_PHOTO_WIDTHS` (T-2050): `…-400.webp 400w,
+ * …-800.webp 800w`, from a stored entity image (`/api/media/<kind>/<id>/<version>.<ext>`)
+ * or a news photo (`/media/news/<uuid>.<ext>`). `null` for an SVG or an address of
+ * another shape, which is then drawn as it is.
+ */
+export function mediaPhotoSrcSet(url: string): string | null {
+  const found = /^(.*\/)([0-9a-f-]+)\.(png|jpg|webp)$/.exec(url);
+  if (found === null) return null;
+  return MEDIA_PHOTO_WIDTHS.map((w) => `${found[1]}${found[2]}-${w}.webp ${w}w`).join(', ');
+}

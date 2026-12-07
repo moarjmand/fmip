@@ -1,7 +1,7 @@
 import type { NewsEntity, NewsImage, NewsStoryCard } from '@fmip/contracts';
 import { EntityImage, type EntityImageKind, type EntityImageSize } from '@/components/entity-image';
 import { Pictured } from '@/components/lite-mode';
-import { NewsImageCredit, drawableNewsImage } from '@/components/news-image';
+import { NewsImageCredit, drawableNewsImage, newsPhotoSources } from '@/components/news-image';
 import { cx } from '@/components/ui/cx';
 import { panelMarks } from '@/lib/news';
 
@@ -50,6 +50,13 @@ const KIND: Record<Exclude<NewsEntity['entity_type'], 'fixture'>, EntityImageKin
 /** The space to reserve when the photo's header gave no size: 16:9. */
 const FALLBACK = { width: 1600, height: 900 };
 
+/** How wide each size draws a photo, for the browser's pick from `srcset` (T-2050). */
+const PHOTO_SIZES: Record<NewsVisualSize, string> = {
+  lead: '(min-width: 1024px) 800px, 100vw',
+  card: '(min-width: 1024px) 400px, 100vw',
+  thumb: '(min-width: 640px) 128px, 96px',
+};
+
 function photoSize(image: NewsImage): { width: number; height: number } {
   return image.width !== null && image.height !== null && image.width > 0 && image.height > 0
     ? { width: image.width, height: image.height }
@@ -96,6 +103,7 @@ export function NewsVisual({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={image.url}
+              {...newsPhotoSources(image, PHOTO_SIZES[size])}
               width={width}
               height={height}
               alt=""
