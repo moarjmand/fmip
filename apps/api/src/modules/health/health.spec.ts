@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { HealthModule } from './health.module';
 import { HealthService } from './health.service';
 import { WINDOW_SECONDS, closeWindow, type DelayHistogram } from './internal/event-loop';
+import { PoolSampler } from './internal/pool-load';
 
 describe('HealthService', () => {
   beforeEach(() => {
@@ -35,6 +36,7 @@ describe('HealthService', () => {
 
     expect(Object.keys(report).sort()).toEqual([
       'checked_at',
+      'db_pool',
       'event_loop',
       'service',
       'started_at',
@@ -136,5 +138,61 @@ describe('the event loop delay (T-2029)', () => {
     } finally {
       service.onModuleDestroy();
     }
+  });
+});
+
+/** T-2042: the database pool, a minute at a time. */
+describe('the database pool load', () => {
+  const counts = (total: number, idle: number, waiting: number, max?: number) => ({
+    totalCount: total,
+    idleCount: idle,
+    waitingCount: waiting,
+    ...(max === undefined ? {} : { options: { max } }),
+  });
+
+  it('keeps the minute peaks and resets for the next', () => {
+    const sampler = new PoolSampler();
+    sampler.sample(counts(3, 2, 0, 10));
+    sampler.sample(counts(10, 0, 4, 10));
+    sampler.sample(counts(10, 1, 1, 10));
+    const at = new Date('2026-12-07T18:00:00.000Z');
+    expect(sampler.close(counts(5, 5, 0, 10), 60, at)).toEqual({
+      window_seconds: 60,
+      size: 10,
+      in_use_max: 10,
+      waiting_max: 4,
+      waiting_samples: 2,
+      samples: 3,
+      measured_at: '2026-12-07T18:00:00.000Z',
+    });
+    expect(sampler.close(counts(5, 5, 0, 10), 60, at)).toBeNull();
+  });
+
+  it('says null for a size the pool does not give', () => {
+    const sampler = new PoolSampler();
+    sampler.sample(counts(1, 1, 0));
+    expect(sampler.close(counts(1, 1, 0), 60, new Date(0))?.size).toBeNull();
+  });
+
+  it('reports the pool in /health once a minute closes, and never changes status', () => {
+    vi.useFakeTimers();
+    try {
+      const service = new HealthService(counts(4, 1, 2, 10));
+      expect(service.report().db_pool).toBeNull();
+      service.onModuleInit();
+      vi.advanceTimersByTime(3000);
+      service.closeMinute(new Date('2026-12-07T18:01:00.000Z'));
+      const report = service.report();
+      expect(report.status).toBe('ok');
+      expect(report.db_pool).toMatchObject({ in_use_max: 3, waiting_max: 2, size: 10 });
+      expect(report.db_pool?.samples).toBeGreaterThanOrEqual(3);
+      service.onModuleDestroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is null with no pool', () => {
+    expect(new HealthService().report().db_pool).toBeNull();
   });
 });
