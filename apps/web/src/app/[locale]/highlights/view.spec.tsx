@@ -285,7 +285,7 @@ describe('the territory line and the filter row (T-1806, D-405)', () => {
     expect(html).not.toContain('data-testid="highlights-territory-choose"');
   });
 
-  it('keeps the chips in one row on a phone, the "more" disclosure at its end', () => {
+  it('keeps the chips in one full-width row on a phone, the "more" disclosure under it (T-2038)', () => {
     const many = Array.from({ length: 14 }, (_, i) => ({
       id: `c${i}`,
       name: `Competition ${i}`,
@@ -294,12 +294,38 @@ describe('the territory line and the filter row (T-1806, D-405)', () => {
       logo: logo(`c${i}`),
     }));
     const html = render({ competitions: many });
+    // The bar and the disclosure stack: the row no longer shares its width.
     expect(html).toMatch(
-      /<nav [^>]*class="flex flex-wrap items-center gap-2[^"]*"[^>]*data-testid="highlights-filter"/,
+      /<nav [^>]*class="flex flex-col gap-2[^"]*"[^>]*data-testid="highlights-filter"/,
     );
-    expect(html).toMatch(/<ul class="[^"]*flex-1 gap-2 overflow-x-auto[^"]*"/);
+    const bar = /<div class="([^"]*)" data-testid="highlights-filter-bar"><ul class="([^"]*)"/.exec(
+      html,
+    );
+    expect(bar).not.toBeNull();
+    const [, barClass, ulClass] = bar ?? [];
+    // Gutter to gutter on a phone, back in the column from `sm` up.
+    expect(barClass?.split(' ')).toEqual(expect.arrayContaining(['relative', '-mx-4', 'sm:mx-0']));
+    // The scroll stops keep the gutter, so the chosen chip opened by
+    // `scroll-initial-target` keeps its 16px and its focus ring.
+    expect(ulClass?.split(' ')).toEqual(
+      expect.arrayContaining(['overflow-x-auto', 'px-4', 'scroll-ps-4', 'scroll-pe-4', 'pt-1']),
+    );
+    expect(ulClass).not.toContain('flex-1');
+    // The end-edge fade: decorative, phone only, at the inline end in both
+    // directions.
     expect(html).toMatch(
-      /<details class="[^"]*open:basis-full[^"]*" data-testid="highlights-filter-more"/,
+      /<span aria-hidden="true" class="pointer-events-none absolute inset-y-0 end-0 [^"]*sm:hidden[^"]*" data-testid="highlights-filter-fade"><\/span><\/div><details/,
+    );
+    const fade = /class="([^"]*)" data-testid="highlights-filter-fade"/.exec(html)?.[1] ?? '';
+    expect(fade.split(' ')).toEqual(
+      expect.arrayContaining(['ltr:bg-linear-to-r', 'rtl:bg-linear-to-l', 'to-canvas']),
+    );
+    // The disclosure follows the bar on a row of its own.
+    expect(html).toMatch(/<details class="group\/more" data-testid="highlights-filter-more"/);
+    // Logical properties only in the filter (RTL safety, CLAUDE.md rule 7).
+    const filter = /<nav [^>]*data-testid="highlights-filter"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+    expect(filter).not.toMatch(
+      /\b(?:sm:)?(?:-?m[lr]|p[lr]|left|right|scroll-p[lr]|text-left|text-right)-/,
     );
     // The header's logos are decorative and stay off a phone's first screen.
     const logos = render({
