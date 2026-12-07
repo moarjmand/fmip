@@ -130,7 +130,13 @@ export class PostgresSettlementStore {
     };
   }
 
-  /** Every prediction on the fixture with its final version and current settlement. */
+  /**
+   * Every prediction on the fixture with its final version and current
+   * settlement. The final version is the newest submitted before the match
+   * was first in play, or before kick-off if it never was on record
+   * (T-2026, D-493): a version the lock should have refused is never judged.
+   * A prediction with no such version is not settled at all.
+   */
   async settleables(fixtureId: string): Promise<Settleable[]> {
     const { rows } = await this.pool.query<{
       prediction_id: string;
@@ -147,9 +153,12 @@ export class PostgresSettlementStore {
               v.home_goals, v.away_goals, v.confidence,
               s.status AS current_status, s.void_reason AS current_reason
          FROM user_prediction p
+         JOIN fixture f ON f.id = p.fixture_id
          JOIN LATERAL (
            SELECT * FROM prediction_version pv
-            WHERE pv.prediction_id = p.id ORDER BY pv.version_number DESC LIMIT 1
+            WHERE pv.prediction_id = p.id
+              AND pv.submitted_at < COALESCE(f.first_live_at, f.kickoff_at)
+            ORDER BY pv.version_number DESC LIMIT 1
          ) v ON true
          LEFT JOIN LATERAL (
            SELECT st.status, st.void_reason FROM settlement st
