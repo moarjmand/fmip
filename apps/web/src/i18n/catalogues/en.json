@@ -2230,6 +2230,7 @@
   "powerIndex.title": "Power Index",
   "powerIndex.unreachable": "The Power Index service could not be reached, so no index can be shown.",
   "powerIndex.none": "No Power Index is available for this match.",
+  "powerIndex.noneYet": "No Power Index has been computed for this match yet.",
   "powerIndex.stamp": "Formula {formula}, computed {time}. 0–100 is this team’s standing in its competition, not a probability.",
   "powerIndex.sideSummary": "{team} — {value}",
   "powerIndex.measured": "{percent} measured",

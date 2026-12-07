@@ -10243,6 +10243,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "powerIndex.noneYet": {
+    "source": "No Power Index has been computed for this match yet.",
+    "text": "",
+    "status": "untranslated"
+  },
   "powerIndex.stamp": {
     "source": "Formula {formula}, computed {time}. 0–100 is this team’s standing in its competition, not a probability.",
     "text": "",

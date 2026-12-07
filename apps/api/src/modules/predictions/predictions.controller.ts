@@ -5,6 +5,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  HttpException,
   NotFoundException,
   Param,
   Put,
@@ -93,6 +94,15 @@ export class PredictionsController {
           fields: outcome.fields,
         };
         throw new BadRequestException(error);
+      }
+      case 'rate_limited': {
+        // The database's ceiling on versions an hour (T-2037): the shape of
+        // every rate-limit refusal; nothing was stored.
+        const error: ApiError = {
+          error: 'rate_limited',
+          message: 'That is more than this hour allows.',
+        };
+        throw new HttpException(error, 429);
       }
     }
   }
