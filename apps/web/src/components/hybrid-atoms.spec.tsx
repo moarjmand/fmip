@@ -170,6 +170,24 @@ describe('NextMatchCard', () => {
     expect(html).toMatch(/data-testid="next-match-watch" data-state="unreachable"/);
   });
 
+  it('offers no pick on a match ever in play, though it is back on the calendar (T-2047)', () => {
+    const before = Date.parse('2026-10-12T09:00:00.000Z');
+    const at = (fixture: TeamFixture) =>
+      renderToStaticMarkup(
+        <NextMatchCard
+          fixture={fixture}
+          forecast={AVAILABLE}
+          viewing={VIEWING}
+          locale="en"
+          timeZone="Asia/Tehran"
+          now={before}
+        />,
+      );
+    expect(at(FIXTURE)).toContain('data-testid="next-match-pick"');
+    expect(at({ ...FIXTURE, ever_in_play: false })).toContain('data-testid="next-match-pick"');
+    expect(at({ ...FIXTURE, ever_in_play: true })).not.toContain('data-testid="next-match-pick"');
+  });
+
   it('asks for the viewing country with a 44px target on a phone (T-1608)', () => {
     const asked = {
       ...VIEWING,
