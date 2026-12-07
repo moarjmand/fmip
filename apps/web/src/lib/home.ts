@@ -330,10 +330,11 @@ export interface AccuracyFigure {
 
 /**
  * The published versions with at least one scored match in `period` (T-2052),
- * from the response's per-version series; sorted as `overall.model_versions`.
+ * from the response's per-version series, sorted by name. A response with no
+ * series names none rather than failing the page (review of #1054).
  */
 export function versionsIn(answer: PublicModelAccuracyResponse, period: string): string[] {
-  return answer.versions
+  return (answer.versions ?? [])
     .filter((series) => series.points.some((p) => p.period === period && p.matches > 0))
     .map((series) => series.model_version)
     .sort();

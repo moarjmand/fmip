@@ -266,6 +266,14 @@ function answer(path: string, query: URLSearchParams, scenario: Scenario): unkno
         { competition: EPL, model_versions: [], points: [point(24, 0.71)] },
         { competition: PGPL, model_versions: [], points: [point(36, 0.58)] },
       ],
+      // The per-version series the API has sent since T-1751 (T-2052 reads it).
+      versions: [
+        {
+          model_version: 'dixon-coles-elo@0.6.0',
+          total: point(60, 0.55),
+          points: [point(60, 0.55)],
+        },
+      ],
       last_updated_at: minutes(-60),
     };
   }
