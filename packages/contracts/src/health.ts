@@ -21,6 +21,29 @@ export interface HealthReport {
    * liveness only.
    */
   event_loop: EventLoopDelay | null;
+  /**
+   * The database pool over the last closed minute (T-2042); `null` until the
+   * first minute has closed, or in a process with no pool. A measure, not a
+   * verdict.
+   */
+  db_pool: DatabasePoolLoad | null;
+}
+
+/**
+ * One minute of the api's database pool, read once a second (T-2042): the
+ * most connections in use, the most queries waiting for one, and in how many
+ * of the reads any query was waiting.
+ */
+export interface DatabasePoolLoad {
+  window_seconds: number;
+  /** The pool's ceiling on connections, `null` when the pool does not say. */
+  size: number | null;
+  in_use_max: number;
+  waiting_max: number;
+  waiting_samples: number;
+  samples: number;
+  /** ISO 8601, when the minute closed. */
+  measured_at: string;
 }
 
 /** One minute of the api's event-loop delay, in milliseconds (T-2029). */
