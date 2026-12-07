@@ -378,17 +378,23 @@ export function tableGap(
  * `table_disagrees` finding and logged, but does not make the run partial,
  * which it had done every hour, hiding any new gap behind it.
  *
- * `ourTeams` are the teams of our tables the rows were compared with: one of
- * them in no provider row may be the same club under another identity (a
- * duplicate holding its matches), so there is then no such row. Two absent
- * teams, or one beside a row that disagrees, can be a match between them
- * that we do not hold, and stay in the partial text. Pure.
+ * `ourTeams` are the teams of our tables the rows were compared with. One of
+ * them in no provider row is the same row under another identity: a
+ * duplicate of ours holding the matches, or the provider naming another club
+ * in its place (Copa Sudamericana 2026/27 group E: Independiente, provider
+ * team 453, where the matches are Independiente Petrolero's, 15702). When
+ * `ourPlayed` holds that team at the absent row's count it holds the matches
+ * either way, so the row is still set apart, `pairedWith` it (the log names
+ * both; the row stays a `table_disagrees` finding) (T-2041). At another count, or two such teams, it stays partial.
+ * Two absent teams, or one beside a row that disagrees, can be a match
+ * between them that we do not hold, and stay in the partial text. Pure.
  */
 export function providerOnlyRow(
   rows: readonly { teamId: string; providerPlayed: number; ourPlayed: number | undefined }[],
   ourTeams: Iterable<string> = [],
+  ourPlayed: ReadonlyMap<string, readonly number[]> = new Map(),
 ): string | null {
-  const verdict = providerOnlyVerdict(rows, ourTeams);
+  const verdict = providerOnlyVerdict(rows, ourTeams, ourPlayed);
   return 'teamId' in verdict ? verdict.teamId : null;
 }
 
@@ -400,7 +406,8 @@ export function providerOnlyRow(
 export function providerOnlyVerdict(
   rows: readonly { teamId: string; providerPlayed: number; ourPlayed: number | undefined }[],
   ourTeams: Iterable<string> = [],
-): { teamId: string } | { reason: string } {
+  ourPlayed: ReadonlyMap<string, readonly number[]> = new Map(),
+): { teamId: string; pairedWith?: string } | { reason: string } {
   const absent = new Set(
     rows.filter((r) => r.ourPlayed === undefined && r.providerPlayed > 0).map((r) => r.teamId),
   );
@@ -421,7 +428,15 @@ export function providerOnlyVerdict(
     return { reason: `${disagree.length} other rows disagree (first ${disagree[0]!.teamId})` };
   }
   const theirs = new Set(rows.map((r) => r.teamId));
-  const without = [...ourTeams].filter((team) => !theirs.has(team));
+  const without = [...new Set(ourTeams)].filter((team) => !theirs.has(team));
+  if (without.length === 1) {
+    // The same row under another identity (T-2041): our team holds exactly
+    // the absent row's matches.
+    const counts = ourPlayed.get(without[0]!) ?? [];
+    if (rows.filter((r) => r.teamId === teamId).every((r) => counts.includes(r.providerPlayed))) {
+      return { teamId, pairedWith: without[0]! };
+    }
+  }
   if (without.length > 0) {
     return {
       reason: `${without.length} teams of our tables have no provider row (first ${without[0]})`,
@@ -1786,6 +1801,7 @@ export class IngestionJobsService {
               ourPlayed: number | undefined;
             }[] = [];
             const ourTeams = new Set<string>();
+            const ourPlayed = new Map<string, number[]>();
             for (const table of resolved) {
               // The sum of the season's group stages, matching ours team by
               // team, has nothing to be compared with (T-1822, D-416).
@@ -1804,7 +1820,10 @@ export class IngestionJobsService {
                   : table.conference === null && sums !== null
                     ? sums
                     : mine;
-              for (const team of held.keys()) ourTeams.add(team);
+              for (const [team, played] of held) {
+                ourTeams.add(team);
+                ourPlayed.set(team, [...(ourPlayed.get(team) ?? []), played]);
+              }
               for (const row of table.rows) {
                 rows.push({
                   name: row.name,
@@ -1818,9 +1837,10 @@ export class IngestionJobsService {
             // row has a team the reading cannot see, so no row is set apart.
             const verdict =
               unmappedHere === 0
-                ? providerOnlyVerdict(rows, ourTeams)
+                ? providerOnlyVerdict(rows, ourTeams, ourPlayed)
                 : { reason: `${unmappedHere} unmapped rows` };
             const providerOnly = 'teamId' in verdict ? verdict.teamId : null;
+            const pairedWith = 'teamId' in verdict ? (verdict.pairedWith ?? null) : null;
             if (
               'reason' in verdict &&
               rows.some((r) => r.ourPlayed === undefined && r.providerPlayed > 0)
@@ -1846,6 +1866,7 @@ export class IngestionJobsService {
                   event: 'ingest.standings_provider_only_row',
                   season: seasonId,
                   team: row.teamId,
+                  ...(pairedWith === null ? {} : { pairedWith }),
                 });
                 continue;
               }
