@@ -38,6 +38,15 @@ describe('the way to the pick card from another card (T-1741, D-362)', () => {
     expect(pickOpen(scheduled)).toBe(true);
     expect(pickOpen({ status: 'live', kickoff_at: KICKOFF })).toBe(false);
   });
+
+  it('is never offered on a match ever in play, back on the calendar (T-2043)', () => {
+    const resumed = { status: 'scheduled', kickoff_at: KICKOFF, ever_in_play: true };
+    expect(pickOpen(resumed, at('2026-11-07T14:59:59.000Z'))).toBe(false);
+    expect(pickOpen(resumed)).toBe(false);
+    expect(pickOpen({ ...resumed, ever_in_play: false }, at('2026-11-07T14:59:59.000Z'))).toBe(
+      true,
+    );
+  });
 });
 
 describe('the guest link contract (D-359)', () => {

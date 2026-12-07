@@ -103,4 +103,14 @@ describe('picksLocked', () => {
       expect(picksLocked({ kickoff_at: kickoff, status }, before)).toBe(true);
     }
   });
+
+  it('locks a match the API says was ever in play, back on the calendar (T-2043)', () => {
+    // Rayo v Athletic: suspended in October, scheduled again for 2026-12-09.
+    expect(
+      picksLocked({ kickoff_at: kickoff, status: 'scheduled', ever_in_play: true }, before),
+    ).toBe(true);
+    expect(
+      picksLocked({ kickoff_at: kickoff, status: 'scheduled', ever_in_play: false }, before),
+    ).toBe(false);
+  });
 });
