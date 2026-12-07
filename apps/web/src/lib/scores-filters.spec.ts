@@ -8,6 +8,7 @@ import {
   NO_FILTERS,
   readFilterSelection,
   withSelected,
+  isOpenForPick,
 } from './scores-filters';
 import { pageHref, readScoresQuery } from './scores';
 
@@ -193,5 +194,16 @@ describe('filters in the address', () => {
       '/en/scores?date=2026-09-27&live=1&country=intl&stage=knockout',
     );
     expect(pageHref('en', q, { filters: NO_FILTERS })).toBe('/en/scores?date=2026-09-27');
+  });
+});
+
+describe('isOpenForPick (T-2043)', () => {
+  const kickoff = '2026-12-09T19:00:00Z';
+  const before = Date.parse(kickoff) - 60_000;
+  it('closes a match ever in play, back on the calendar', () => {
+    expect(isOpenForPick({ status: 'scheduled', kickoff_at: kickoff }, before)).toBe(true);
+    expect(
+      isOpenForPick({ status: 'scheduled', kickoff_at: kickoff, ever_in_play: true }, before),
+    ).toBe(false);
   });
 });

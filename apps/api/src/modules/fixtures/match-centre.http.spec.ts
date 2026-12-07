@@ -694,4 +694,35 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
       await pool.query(`DELETE FROM fixture WHERE id = $1`, [conflicted]);
     }
   });
+
+  it('says a match back on the calendar after play was ever in play, and a fresh one not (T-2043)', async () => {
+    // Rayo v Athletic's shape: stopped in play, then scheduled again with a
+    // later kick-off. The page locks picks on `ever_in_play` (D-493).
+    const resumed = randomUUID();
+    await pool.query(
+      `INSERT INTO fixture (id, season_id, round, kickoff_at, status) VALUES
+         ($1, $2, 'Matchweek 32', TIMESTAMPTZ '2086-04-12 15:00:00+00', 'scheduled')`,
+      [resumed, PL_2024],
+    );
+    try {
+      await pool.query(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES
+           ($1, $2, 'home'), ($1, $3, 'away')`,
+        [resumed, REAL_MADRID, LIVERPOOL],
+      );
+      const header = async () => ((await get(resumed)).json() as MatchCentre).fixture;
+      expect((await header()).ever_in_play).toBe(false);
+      await pool.query(`UPDATE fixture SET status = 'suspended' WHERE id = $1`, [resumed]);
+      await pool.query(
+        `UPDATE fixture SET status = 'scheduled', kickoff_at = TIMESTAMPTZ '2086-04-19 15:00:00+00'
+          WHERE id = $1`,
+        [resumed],
+      );
+      const back = await header();
+      expect(back.status).toBe('scheduled');
+      expect(back.ever_in_play).toBe(true);
+    } finally {
+      await pool.query(`DELETE FROM fixture WHERE id = $1`, [resumed]);
+    }
+  });
 });

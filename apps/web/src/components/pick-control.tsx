@@ -94,7 +94,14 @@ export function PickControl({
 }: {
   locale: string;
   /** `status` (T-2026): a match not scheduled or postponed is locked whatever its kick-off. */
-  fixture: { id: string; kickoff_at: string; status?: string; home: string; away: string };
+  fixture: {
+    id: string;
+    kickoff_at: string;
+    status?: string;
+    ever_in_play?: boolean;
+    home: string;
+    away: string;
+  };
   /** The zone the lock time is said in, and that zone in words ("UK time"). */
   timeZone: string;
   zone: string;

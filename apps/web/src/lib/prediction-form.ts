@@ -69,13 +69,17 @@ export function isLocked(kickoffAt: string, now: number = Date.now()): boolean {
  * whose kick-off the provider moved later is not open again. The API is the
  * authority (it also knows whether the match was ever in play); this only
  * shapes the page. A match without a status here is judged by kick-off.
+ * T-2043 (sec-2026-12-06-01): a match the API says was ever in play
+ * (`ever_in_play`) is locked too, as the database has it, so a guest is not
+ * invited to a pick it will refuse.
  */
 export function picksLocked(
-  fixture: { kickoff_at: string; status?: string },
+  fixture: { kickoff_at: string; status?: string; ever_in_play?: boolean },
   now: number = Date.now(),
 ): boolean {
   return (
     isLocked(fixture.kickoff_at, now) ||
+    fixture.ever_in_play === true ||
     (fixture.status !== undefined &&
       fixture.status !== 'scheduled' &&
       fixture.status !== 'postponed')
