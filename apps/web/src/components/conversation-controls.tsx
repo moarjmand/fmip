@@ -21,6 +21,7 @@ import {
 } from '@/lib/conversation-actions';
 import { CommunityAction, CommunityChip } from '@/components/community-action';
 import { Said } from '@/components/community-text';
+import { ComposeRulesLink } from '@/components/compose-rules-link';
 import { Translated } from '@/components/translated';
 import { TextArea } from '@/components/ui';
 
@@ -90,6 +91,7 @@ export function Composer({
       formTestId="composer"
       testId="composer-send"
       resultTestId="composer-result"
+      beside={<ComposeRulesLink locale={locale} testId="composer-rules" />}
     >
       {card !== undefined && (
         <>

@@ -14476,6 +14476,16 @@
     "text": "",
     "status": "untranslated"
   },
+  "rules.composeLink": {
+    "source": "Community rules",
+    "text": "",
+    "status": "untranslated"
+  },
+  "rules.composeLinkNewTab": {
+    "source": "(opens in a new tab)",
+    "text": "",
+    "status": "untranslated"
+  },
   "rules.plain.intro": {
     "source": "Stadiomind is a place for football: matches, predictions, analysis, and a good argument about all three. Here are the rules in plain words. The full text, the one you accept when you join, is the platform rules below.",
     "text": "",

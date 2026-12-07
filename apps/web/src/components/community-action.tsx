@@ -37,6 +37,7 @@ export function CommunityAction({
   formClassName = 'flex flex-col gap-1',
   result = 'block',
   inlineClassName,
+  beside,
   children,
 }: {
   action: BoundAction;
@@ -55,26 +56,39 @@ export function CommunityAction({
   formClassName?: string;
   result?: 'block' | 'failure-inline';
   inlineClassName?: string;
+  /** Shown on the button's row, after it (T-2039: the composers' rules link). */
+  beside?: ReactNode;
   /** The fields, above the button. */
   children?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
 
+  const button = (
+    <Button
+      type="submit"
+      variant={variant}
+      size={size}
+      pending={pending}
+      pendingLabel={working}
+      aria-pressed={pressed}
+      data-testid={testId}
+      className={buttonClassName}
+    >
+      {submit}
+    </Button>
+  );
+
   return (
     <form action={formAction} className={formClassName} data-testid={formTestId}>
       {children}
-      <Button
-        type="submit"
-        variant={variant}
-        size={size}
-        pending={pending}
-        pendingLabel={working}
-        aria-pressed={pressed}
-        data-testid={testId}
-        className={buttonClassName}
-      >
-        {submit}
-      </Button>
+      {beside === undefined ? (
+        button
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {button}
+          {beside}
+        </div>
+      )}
       {state !== null &&
         (result === 'block' ? (
           <FormStatus ok={state.ok} data-testid={resultTestId ?? `${testId}-result`}>
