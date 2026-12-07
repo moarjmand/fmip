@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formToSubmission, isLocked } from './prediction-form';
+import { formToSubmission, isLocked, picksLocked } from './prediction-form';
 
 const form = (entries: [string, string][]): FormData => {
   const data = new FormData();
@@ -82,5 +82,25 @@ describe('isLocked', () => {
     const kickoff = '2025-01-05T16:30:00.000Z';
     expect(isLocked(kickoff, Date.parse(kickoff) - 1)).toBe(false);
     expect(isLocked(kickoff, Date.parse(kickoff))).toBe(true);
+  });
+});
+
+describe('picksLocked', () => {
+  const kickoff = '2026-12-09T19:00:00Z';
+  const before = Date.parse(kickoff) - 60_000;
+
+  it('is the kick-off lock for a scheduled or postponed match, or one without a status', () => {
+    expect(picksLocked({ kickoff_at: kickoff, status: 'scheduled' }, before)).toBe(false);
+    expect(picksLocked({ kickoff_at: kickoff, status: 'postponed' }, before)).toBe(false);
+    expect(picksLocked({ kickoff_at: kickoff }, before)).toBe(false);
+    expect(picksLocked({ kickoff_at: kickoff, status: 'scheduled' }, Date.parse(kickoff))).toBe(
+      true,
+    );
+  });
+
+  it('locks any other status whatever the kick-off (T-2026)', () => {
+    for (const status of ['live', 'suspended', 'finished', 'abandoned', 'cancelled', 'awarded']) {
+      expect(picksLocked({ kickoff_at: kickoff, status }, before)).toBe(true);
+    }
   });
 });

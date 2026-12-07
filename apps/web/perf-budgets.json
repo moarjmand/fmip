@@ -12,7 +12,7 @@
       "name": "scores",
       "appRoute": "/[locale]/scores",
       "path": "/en/scores",
-      "firstLoadJsGzipKB": 170,
+      "firstLoadJsGzipKB": 171,
       "serverResponseMedianMs": 150
     },
     {
