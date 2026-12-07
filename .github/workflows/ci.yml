@@ -232,6 +232,12 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter @fmip/web perf:bundle
 
+      # T-2054: every chunk a page's react-loadable manifest names (preloaded
+      # in its HTML) must be in the build; a missing one is a 404 on every load.
+      - name: Dynamic-import chunks built
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @fmip/web build:check-chunks
+
   e2e:
     name: E2E
     runs-on: ubuntu-latest
