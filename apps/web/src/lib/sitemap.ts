@@ -3,6 +3,7 @@ import type { NewsStoryCard, ScoreCard, ScoresResponse } from '@fmip/contracts';
 import { DEFAULT_LOCALE } from '@/i18n/locales';
 import { fetchCompetitions, fetchNewsSection, fetchScores, fetchTeams } from './api';
 import { isDemonstrationData } from './demonstration';
+import { isSiteNoindex } from './site-noindex';
 import { INDEXABLE_LOCALES, canonicalUrl, languageAlternates, siteUrl } from './seo';
 
 /**
@@ -219,9 +220,11 @@ let held: { until: number; chunks: Promise<Sitemap[]> } | null = null;
  * The sitemap's files, read at most once per `HOLD_MS` in this process (a
  * reading with any read failed, `HOLD_PARTIAL_MS`). A demonstration
  * deployment lists nothing (T-087): one empty file, still an honest answer.
+ * Nor does one with `SITE_NOINDEX=on` (T-2048, D-496): a map offering pages
+ * that ask not to be indexed is the same invitation made twice.
  */
 export function sitemapFiles(now = Date.now()): Promise<Sitemap[]> {
-  if (isDemonstrationData()) return Promise.resolve([[]]);
+  if (isDemonstrationData() || isSiteNoindex()) return Promise.resolve([[]]);
   if (held !== null && held.until > now) return held.chunks;
   const origin = siteUrl();
   const entry: { until: number; chunks: Promise<Sitemap[]> } = {
