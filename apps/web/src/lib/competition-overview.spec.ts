@@ -680,19 +680,91 @@ describe('the season round by round (T-1636, D-298)', () => {
     expect(lastResultDay(page, 'Asia/Tehran', before)?.day).toBe('2026-12-04');
     // Matchweek 11 keeps its three catch-up matches, one picker step away.
     expect(rounds[1]!.fixtures.filter((f) => f.status === 'scheduled')).toHaveLength(3);
-    // A catch-up match being played opens its round.
+    // A catch-up match being played opens its round, and the latest results
+    // card still shows the season's latest results (rev-2026-12-07-10).
     const live = mw(11, '2026-12-12T13:00:00.000Z', { status: 'live' });
-    expect(
-      defaultRound(seasonRounds('en', { ...page, fixtures: [...page.fixtures, live] }, 'UTC'))
-        ?.label,
-    ).toBe('Matchweek 11');
-    // With nothing else to come, the catch-up matches open their round.
+    const playing = { ...page, fixtures: [...page.fixtures, live] };
+    const playingRounds = seasonRounds('en', playing, 'Asia/Tehran');
+    const liveOpening = defaultRound(playingRounds);
+    expect(liveOpening?.label).toBe('Matchweek 11');
+    const liveBefore = resultsBefore(liveOpening, playing, 'Asia/Tehran', playingRounds);
+    expect(liveBefore).toBe('2026-12-12');
+    expect(lastResultDay(playing, 'Asia/Tehran', liveBefore)?.day).toBe('2026-12-04');
+    // With nothing else to come, the catch-up matches open their round, and
+    // the card is the latest results, not 25 October.
     const onlyCatchUp = {
       ...page,
       fixtures: page.fixtures.filter((f) => f.round === 'Regular Season - 11'),
     };
-    expect(defaultRound(seasonRounds('en', onlyCatchUp, 'UTC'))?.label).toBe('Matchweek 11');
+    const catchUpRounds = seasonRounds('en', onlyCatchUp, 'Asia/Tehran');
+    const catchUpOpening = defaultRound(catchUpRounds);
+    expect(catchUpOpening?.label).toBe('Matchweek 11');
     expect(currentMatchweek('en', onlyCatchUp)?.label).toBe('Matchweek 11');
+    const catchUpBefore = resultsBefore(catchUpOpening, onlyCatchUp, 'Asia/Tehran', catchUpRounds);
+    expect(lastResultDay(onlyCatchUp, 'Asia/Tehran', catchUpBefore)?.day).toBe('2026-12-04');
+    // The current round's card is unchanged by the rounds: the day before it.
+    expect(resultsBefore(opening, page, 'Asia/Tehran', rounds)).toBe('2026-12-17');
+  });
+
+  it('never lets another family’s complete round move a split league’s round past (rev-2026-12-07-09)', () => {
+    const split = (name: string, round: number, kickoff: string, status: SeasonFixture['status']) =>
+      fx({
+        stage: { id: 'st', name: 'Regular Season' },
+        round: `${name} - ${round}`,
+        kickoff_at: kickoff,
+        status,
+        ...(status === 'finished' ? { score: { home: 1, away: 0 } } : {}),
+      });
+    // Championship Round 1: two played on Saturday, one on Sunday; Relegation
+    // Round 1 all played on Saturday afternoon; Round 2 of both next week.
+    const results = [
+      split('Championship Round', 1, '2027-03-13T12:00:00.000Z', 'finished'),
+      split('Championship Round', 1, '2027-03-13T12:00:00.000Z', 'finished'),
+      split('Relegation Round', 1, '2027-03-13T14:00:00.000Z', 'finished'),
+      split('Relegation Round', 1, '2027-03-13T14:00:00.000Z', 'finished'),
+    ];
+    const fixtures = [
+      split('Championship Round', 1, '2027-03-14T15:00:00.000Z', 'scheduled'),
+      split('Championship Round', 2, '2027-03-20T12:00:00.000Z', 'scheduled'),
+      split('Relegation Round', 2, '2027-03-20T14:00:00.000Z', 'scheduled'),
+    ];
+    const rounds = seasonRounds('en', { results, fixtures }, 'UTC');
+    const opening = defaultRound(rounds);
+    expect(opening?.fixtures.map((f) => f.round)).toContain('Championship Round - 1');
+    expect(currentMatchweek('en', { results, fixtures })?.fixtures[0]?.round).toBe(
+      'Championship Round - 1',
+    );
+  });
+
+  it('orders "Matchday", "Round" and "Matchweek" rounds by number, never "Round of 16" (T-2053)', () => {
+    const at = (round: string, day: string, status: SeasonFixture['status'] = 'finished') =>
+      fx({ round, kickoff_at: `2026-${day}T15:00:00.000Z`, status });
+    for (const word of ['Matchday', 'Round', 'Matchweek']) {
+      const rounds = seasonRounds(
+        'en',
+        {
+          results: [at(`${word} 6`, '10-04'), at(`${word} 8`, '10-18'), at(`${word} 7`, '10-25')],
+          fixtures: [at(`${word} 7`, '11-01', 'scheduled'), at(`${word} 9`, '11-08', 'scheduled')],
+        },
+        'UTC',
+      );
+      expect(rounds.map((r) => r.fixtures[0]!.round)).toEqual(
+        [6, 7, 8, 9].map((n) => `${word} ${n}`),
+      );
+      // Matchweek 7's late match is a catch-up: Round 9 is the current one.
+      expect(defaultRound(rounds)?.fixtures[0]!.round).toBe(`${word} 9`);
+    }
+    const cup = seasonRounds(
+      'en',
+      {
+        results: [at('Round of 32', '10-01'), at('Round of 16', '11-01')],
+        fixtures: [at('Round of 32', '11-20', 'scheduled')],
+      },
+      'UTC',
+    );
+    expect(cup.map((r) => r.fixtures[0]!.round)).toEqual(['Round of 32', 'Round of 16']);
+    // A cup round is never moved past: its match to come opens it.
+    expect(defaultRound(cup)?.fixtures[0]!.round).toBe('Round of 32');
   });
 
   it('lists a matchweek played weeks late in its number’s place (T-2053, UAE Pro League)', () => {

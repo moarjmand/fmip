@@ -136,7 +136,9 @@ export function currentMatchweek(
   page: Pick<CompetitionPage, 'results' | 'fixtures'>,
 ): Matchweek | null {
   // A catch-up match of a round the season has moved past (T-2053) does not
-  // name the round while another round has a match to come.
+  // name the round while another round has a match to come. Only numbered
+  // rounds are ever moved past, and those are grouped by their names, so the
+  // zone the rounds are built in does not change the answer (review 2026-12-08, minor 4).
   const rounds = seasonRounds(locale, page, 'UTC');
   const past = new Set([...movedPast(rounds)].flatMap((r) => r.fixtures));
   const anchor =
@@ -433,7 +435,28 @@ export function seasonRounds(
 }
 
 /** "Regular Season - 7": the words before the number, and the number. */
-const NUMBERED_ROUND = /^(.*\S)\s*-\s*(\d+)$/;
+/**
+ * A numbered round, as the providers write it: "Regular Season - 7",
+ * "Championship Round - 3" (API-Football), "Matchday 11" (football-data.org),
+ * "Matchweek 11", "Round 11". "Round of 16" and "Last 16" are not numbered
+ * rounds: their number is how many clubs are left.
+ */
+const NUMBERED_ROUND = [
+  /^(.*\S)\s+-\s+(\d+)$/,
+  /^(matchday|match day|matchweek|gameweek|week|round)\s+(\d+)$/i,
+] as const;
+
+/** A round's family and number: one stage, the same words before the number. */
+function numbered(f: SeasonFixture): { family: string; number: number } | null {
+  if (f.round === null) return null;
+  for (const re of NUMBERED_ROUND) {
+    const m = re.exec(f.round.trim());
+    if (m !== null) {
+      return { family: `${f.stage?.id ?? ''}|${m[1]!.toLowerCase()}`, number: Number(m[2]) };
+    }
+  }
+  return null;
+}
 
 /**
  * The season's groups of matches with the numbered rounds of each stage in
@@ -447,14 +470,12 @@ const NUMBERED_ROUND = /^(.*\S)\s*-\s*(\d+)$/;
 function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
   const families = new Map<string, { at: number[]; number: number[] }>();
   groups.forEach((fixtures, at) => {
-    const anchor = fixtures[0]!;
-    const m = anchor.round === null ? null : NUMBERED_ROUND.exec(anchor.round);
-    if (m === null) return;
-    const key = `${anchor.stage?.id ?? ''}|${m[1]!}`;
-    const family = families.get(key) ?? { at: [], number: [] };
+    const n = numbered(fixtures[0]!);
+    if (n === null) return;
+    const family = families.get(n.family) ?? { at: [], number: [] };
     family.at.push(at);
-    family.number.push(Number(m[2]));
-    families.set(key, family);
+    family.number.push(n.number);
+    families.set(n.family, family);
   });
   const out = [...groups];
   for (const { at, number } of families.values()) {
@@ -476,15 +497,25 @@ function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
  * to 12-14 December, and Matchweeks 12 to 15 have been played since. A
  * round with a match brought forward, the rest of it to come, is not
  * complete, so it never pushes the round before it into the past.
+ *
+ * Only a later round of the same family counts (review rev-2026-12-07-09):
+ * the same stage and the same words before the number, so a split league's
+ * "Relegation Round - 1", played out on Saturday, never moves "Championship
+ * Round - 1", with a match on Sunday, into the past. A round that is not
+ * numbered (a cup's "Round of 16", a day of matches stored without a round)
+ * is never moved past: the season's order alone cannot say it was left
+ * behind, and this keeps the rule free of the reader's time zone.
  */
 function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
   const past = new Set<SeasonRound>();
-  let completeLater = false;
+  const completeLater = new Set<string>();
   for (let i = rounds.length - 1; i >= 0; i -= 1) {
     const round = rounds[i]!;
+    const n = numbered(round.fixtures[0]!);
+    if (n === null) continue;
     const open = round.fixtures.some((f) => f.status === 'live' || toCome(f));
-    if (open && completeLater) past.add(round);
-    if (!open && round.fixtures.some((f) => f.status === 'finished')) completeLater = true;
+    if (open && completeLater.has(n.family)) past.add(round);
+    if (!open && round.fixtures.some((f) => f.status === 'finished')) completeLater.add(n.family);
   }
   return past;
 }
@@ -527,13 +558,25 @@ export function defaultRound(rounds: readonly SeasonRound[]): SeasonRound | null
  * already lists. A season with nothing left to play counts from the next
  * match day as before (none), so its card shows its last results and never
  * says there are none when there are (rule 3).
+ *
+ * A round the season has moved past (`movedPast`, T-2053), opened for a
+ * catch-up match being played or because only catch-ups are left, counts
+ * from the day of its first match being played or to come instead of its
+ * first kick-off, so the card shows the season's latest results, not those
+ * before the round's own weeks-old start (review rev-2026-12-07-10). Pass
+ * the season's `rounds` for that; without them the round is taken as current.
  */
 export function resultsBefore(
   opening: SeasonRound | null,
   page: Pick<CompetitionPage, 'results' | 'fixtures'>,
   timeZone: string,
+  rounds: readonly SeasonRound[] = [],
 ): string | null {
   if (opening !== null && opening.fixtures.some((f) => f.status !== 'finished')) {
+    if (movedPast(rounds).has(opening)) {
+      const open = opening.fixtures.find((f) => f.status === 'live' || toCome(f));
+      if (open !== undefined) return dayKey(open.kickoff_at, timeZone);
+    }
     return dayKey(opening.first, timeZone);
   }
   return nextMatchDay(page, timeZone)?.day ?? null;

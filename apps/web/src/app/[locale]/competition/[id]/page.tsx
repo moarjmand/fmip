@@ -309,7 +309,11 @@ export default async function CompetitionPage({
                   }
                 />
                 <ResultsCard
-                  day={lastResultDay(page, timeZone, resultsBefore(opening, page, timeZone))}
+                  day={lastResultDay(
+                    page,
+                    timeZone,
+                    resultsBefore(opening, page, timeZone, rounds),
+                  )}
                   locale={locale}
                   timeZone={timeZone}
                 />
