@@ -161,7 +161,7 @@ export function BottomTabBar({
   const current = currentLink(usePathname(), links, useSearchParams().toString());
   return (
     <>
-      <div aria-hidden="true" className="h-[calc(4.25rem+env(safe-area-inset-bottom))] md:hidden" />
+      <div aria-hidden="true" className="h-(--bottom-nav-height) md:hidden" />
       <nav
         aria-label={navLabel.text}
         lang={navLabel.lang}

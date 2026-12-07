@@ -106,7 +106,7 @@ describe('correct before fast', () => {
   });
 
   it('sends through a form over a server action', () => {
-    expect(ACTION).toContain('<form action={formAction}');
+    expect(ACTION).toContain('<form ref={formRef} action={formAction}');
     expect(CONTROLS).toContain('<CommunityAction');
     expect(CONTROLS).toContain('sendMessageAction');
   });
@@ -176,7 +176,9 @@ describe('reactions, mentions and pins (T-226)', () => {
     expect(CONTROLS).toContain('<CommunityChip');
     expect(CONTROLS).toContain('<details');
     expect(CONTROLS).not.toMatch(/onClick|useEffect|addEventListener/);
-    expect(ACTION).not.toMatch(/onClick|useEffect|addEventListener/);
+    expect(ACTION).not.toMatch(/onClick|addEventListener/);
+    // Its one effect only ties a refusal to its field (T-2051); it posts nothing.
+    expect(ACTION.match(/useEffect\(/g)).toHaveLength(1);
   });
 
   it('shows the pinned messages whatever page is being read', () => {

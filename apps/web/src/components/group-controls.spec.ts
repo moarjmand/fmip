@@ -147,9 +147,11 @@ describe('correct before fast', () => {
     // they want out of something or into something; none of them may depend on
     // a script having loaded.
     expect(CONTROLS).toContain('<CommunityAction');
-    expect(ACTION).toContain('<form action={formAction}');
+    expect(ACTION).toContain('<form ref={formRef} action={formAction}');
     expect(CONTROLS).not.toMatch(/onClick|useEffect|addEventListener/);
-    expect(ACTION).not.toMatch(/onClick|useEffect|addEventListener/);
+    expect(ACTION).not.toMatch(/onClick|addEventListener/);
+    // Its one effect only ties a refusal to its field (T-2051); it posts nothing.
+    expect(ACTION.match(/useEffect\(/g)).toHaveLength(1);
   });
 });
 

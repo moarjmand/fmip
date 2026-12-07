@@ -365,9 +365,9 @@ export function MomentsRailView(props: MomentsRailProps) {
       data-folded={folds && !unfolded ? 'true' : undefined}
       className="moments-rail group/moments border-b border-default bg-surface"
     >
-      <h2 id="moments-title" className="sr-only">
+      <span id="moments-title" className="sr-only">
         {rail.title}
-      </h2>
+      </span>
       {folds && (
         <div className="page-frame moments-fold">
           <button
