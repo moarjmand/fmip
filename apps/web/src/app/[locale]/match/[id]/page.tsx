@@ -21,7 +21,7 @@ import {
   CommunitySplit,
 } from '@/components/community-consensus';
 import { CommunityVoice, ThreeProductsNote } from '@/components/voices';
-import { isLocked } from '@/lib/prediction-form';
+import { crowdRevealed, pendingPickReadable } from '@/lib/prediction-form';
 import { FounderAnalysisPanel } from '@/components/founder-analysis';
 import { JsonLd } from '@/components/json-ld';
 import { KeyPlayersPanel } from '@/components/key-players';
@@ -183,13 +183,14 @@ export default async function MatchPage({
   const me = await fetchMe(cookie);
   // The pick the reader saved before their email address was confirmed
   // (T-1740, D-361), asked beside the rest and only where one can stand: a
-  // member not confirmed yet, or any member once the match has kicked off
-  // ("saved, not counted"). A read; nothing is written on a page load.
+  // member not confirmed yet, or any member once picks on the match are locked
+  // ("saved, not counted"; ever in play counts, T-2047). A read; nothing is
+  // written on a page load.
   const pendingRead =
     me === null
       ? Promise.resolve(null)
       : centre.then((r) =>
-          r.ok && (!me.email_verified || isLocked(r.data.fixture.kickoff_at))
+          r.ok && pendingPickReadable(me.email_verified, r.data.fixture)
             ? fetchPendingPick(id, cookie)
             : null,
         );
@@ -600,7 +601,7 @@ export default async function MatchPage({
                           away={result.data.fixture.away.name}
                           timeZone={timeZone}
                           locale={locale}
-                          revealed={prediction !== null || isLocked(result.data.fixture.kickoff_at)}
+                          revealed={crowdRevealed(result.data.fixture, prediction !== null)}
                           result={final}
                           // Three numbers, pulled out here so the community panel never
                           // holds a forecast (rule 6). The comparison blueprint 4.2 asks

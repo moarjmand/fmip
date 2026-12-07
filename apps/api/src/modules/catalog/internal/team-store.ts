@@ -204,6 +204,7 @@ export class PostgresTeamStore {
       score_home: number | null;
       score_away: number | null;
       extra_time: boolean;
+      ever_in_play: boolean;
       pen_home: number | null;
       pen_away: number | null;
       cur_home: number | null;
@@ -225,6 +226,8 @@ export class PostgresTeamStore {
               -- The lines themselves, for D-414's guard (T-2011, D-481).
               ${STORED_LINES_SQL},
               et.id IS NOT NULL AS extra_time,
+              -- Ever in play locks picks, even back on the calendar (T-2047, D-493).
+              f.first_live_at IS NOT NULL AS ever_in_play,
               pen.home AS pen_home, pen.away AS pen_away,
               GREATEST(f.updated_at, ft.updated_at, cur.updated_at) AS updated_at
          FROM fixture f
@@ -268,6 +271,7 @@ export class PostgresTeamStore {
         season: { id: r.season_id, label: r.season_label },
         home: { id: r.home_id, name: r.home_name, short_name: r.home_short_name },
         away: { id: r.away_id, name: r.away_name, short_name: r.away_short_name },
+        ever_in_play: r.ever_in_play,
         penalties:
           r.pen_home !== null && r.pen_away !== null
             ? { home: r.pen_home, away: r.pen_away }
