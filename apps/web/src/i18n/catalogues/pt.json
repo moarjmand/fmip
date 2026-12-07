@@ -8794,6 +8794,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchCentre.absenceReason.disciplinary": {
+    "source": "Disciplinary reasons",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchCentre.coach": {
     "source": "Coach: {name}",
     "text": "",

@@ -1,4 +1,4 @@
-import type { KeyPlayer, KeyPlayers, KeyPlayersSide } from '@fmip/contracts';
+import type { KeyPlayer, KeyPlayerAvailability, KeyPlayers, KeyPlayersSide } from '@fmip/contracts';
 import { KEY_PLAYERS_PER_SIDE } from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
@@ -9,6 +9,8 @@ import { interpolate, plural, t } from '@/i18n/messages';
  * rule and what is said -- and not said -- about availability are one tested
  * place. They are the reader's (T-1303); `locale` defaults to English.
  */
+
+type MessageKey = Parameters<typeof t>[1];
 
 const asLocale = (locale: string): Locale => (isLocale(locale) ? locale : DEFAULT_LOCALE);
 
@@ -59,7 +61,29 @@ export function availabilityLine(player: KeyPlayer, locale = 'en'): string | nul
   if (a === null) return null;
   if (a.status === 'not_listed') return t(l, 'matchCentre.keyPlayers.notListed');
   const status = t(l, a.status === 'out' ? 'matchCentre.out' : 'matchCentre.doubtful');
-  return a.reason === null ? status : `${status} · ${a.reason}`;
+  const reason = availabilityReasonKey(a);
+  return reason === null ? status : `${status} · ${t(l, reason)}`;
+}
+
+/** An absence's broad kind, when its reason is not one we can name. */
+const AVAILABILITY_KIND_KEY = {
+  injury: 'player.availability.kind.injury',
+  suspension: 'player.availability.kind.suspension',
+  illness: 'player.availability.kind.illness',
+  other: 'player.availability.kind.other',
+} as const satisfies Record<NonNullable<KeyPlayerAvailability['kind']>, MessageKey>;
+
+/**
+ * The reason a key player's line says (T-2046), as the Availability module
+ * does (T-1601, T-1626): ours from `reason_code`, else the broad kind, else
+ * nothing. Never the feed's own English words, on any page.
+ */
+export function availabilityReasonKey(
+  a: Pick<KeyPlayerAvailability, 'kind' | 'reason_code'>,
+): MessageKey | null {
+  if (a.reason_code !== undefined && a.reason_code !== null)
+    return `matchCentre.absenceReason.${a.reason_code}`;
+  return a.kind === null ? null : AVAILABILITY_KIND_KEY[a.kind];
 }
 
 /**

@@ -10630,6 +10630,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (T-1626)."
   },
+  "matchCentre.absenceReason.disciplinary": {
+    "source": "Disciplinary reasons",
+    "text": "دلایل انضباطی",
+    "status": "translated",
+    "note": "Written by the agent (T-2046)."
+  },
   "matchCentre.coach": {
     "source": "Coach: {name}",
     "text": "سرمربی: {name}",

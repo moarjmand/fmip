@@ -12786,6 +12786,8 @@ Absences were already right where it matters: every big-league match within 72 h
 
 **Consequences.** The match page shows a big-league line-up within five minutes of the provider having it, from 75 minutes before kick-off, however many matches are playing. `matchCentre.lineupsNotYet` changed its English, so the seven untranslated catalogues refreshed their `source`; Persian is rewritten. `DETAIL_BATCH` is the post-match job's alone.
 
+**Addendum (T-2046, 2026-12-08).** The key players' line on the match page (`availabilityLine`, `apps/web/src/lib/key-players.ts`) still printed the feed's `reason` after the status, so `/fa` read "غایب · Knee Injury". It now says the reason as point 3 does: `reason_code` in the reader's language, else the broad `kind`, else the status alone; the feed's words are shown on no page. On production on 2026-12-08, 8,663 absences held 80 distinct texts; every one names a code but "Neck Injury" (read as a plain injury) and two the rules did not know: "Stomach Disorder" (1, now `illness`) and "Disciplinary Reasons" (2, a club's own sanction, not a competition's suspension: the new code `disciplinary`, added to `AbsenceReasonCode` and `ABSENCE_REASONS`). The contract's `reason` field stays for older readers and the English-only share cards.
+
 ## D-294 — A line-up filed under the other team is put back by our own records, never by the answer alone
 
 **Status:** Accepted · 2026-10-28 (agent, from the maintainer's live checks) · **Task:** T-1628 · **Follows:** D-049, T-539, T-1410
