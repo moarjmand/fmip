@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { providerOnlyRow, tableGap } from './ingestion-jobs.service';
+import { providerOnlyRow, providerOnlyVerdict, tableGap } from './ingestion-jobs.service';
 
 /** T-030: the provider's table as a check on ours, without false alarms. */
 describe('a gap in our table', () => {
@@ -83,5 +83,29 @@ describe('a provider-only row', () => {
     expect(
       providerOnlyRow([row('a', 6, 6), row('t', 6, undefined), row('b', 6, 6), row('t', 6, 4)]),
     ).toBeNull();
+  });
+});
+
+/** T-2036: the reason a row absent from our tables is not set apart. */
+describe('the provider-only verdict', () => {
+  const row = (teamId: string, providerPlayed: number, ourPlayed: number | undefined) => ({
+    teamId,
+    providerPlayed,
+    ourPlayed,
+  });
+
+  it('names each condition that held the row', () => {
+    expect(providerOnlyVerdict([row('a', 6, 6), row('ind', 6, undefined)])).toEqual({
+      teamId: 'ind',
+    });
+    expect(providerOnlyVerdict([row('a', 6, 5), row('ind', 6, undefined)])).toEqual({
+      reason: '1 other rows disagree (first a)',
+    });
+    expect(providerOnlyVerdict([row('a', 6, 6), row('ind', 6, undefined)], ['a', 'q'])).toEqual({
+      reason: '1 teams of our tables have no provider row (first q)',
+    });
+    expect(providerOnlyVerdict([row('x', 1, undefined), row('y', 1, undefined)])).toEqual({
+      reason: '2 teams absent from our tables',
+    });
   });
 });
