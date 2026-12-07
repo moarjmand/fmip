@@ -124,7 +124,9 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * The round the Overview shows (T-1385): the one a live match belongs to,
  * else the next scheduled match's, with every match of that round played or
- * not; when the season has nothing left to play, its last round. A match
+ * not; when the season has nothing left to play, its last round. A
+ * catch-up match of a round the season has moved past names its round only
+ * when nothing else is to come (T-2053, as `defaultRound`). A match
  * whose round is not stored brings the week of matches from it instead,
  * unnamed. A postponed match from an old round does not set the round.
  * Null when the season has no match at all.
@@ -133,8 +135,13 @@ export function currentMatchweek(
   locale: string,
   page: Pick<CompetitionPage, 'results' | 'fixtures'>,
 ): Matchweek | null {
+  // A catch-up match of a round the season has moved past (T-2053) does not
+  // name the round while another round has a match to come.
+  const rounds = seasonRounds(locale, page, 'UTC');
+  const past = new Set([...movedPast(rounds)].flatMap((r) => r.fixtures));
   const anchor =
     page.fixtures.find((f) => f.status === 'live') ??
+    page.fixtures.find((f) => toCome(f) && !past.has(f)) ??
     page.fixtures.find((f) => toCome(f)) ??
     page.results[0];
   if (anchor === undefined) return null;
@@ -391,7 +398,9 @@ export interface SeasonRound {
  * matchday is one round across its groups; a qualifying round is its own. A
  * match stored without a round is grouped by its day in the reader's zone
  * instead, so nothing is left out and nothing is guessed. A match moved to
- * another date stays in its round.
+ * another date stays in its round. The numbered rounds of one stage ("Regular
+ * Season - 7") keep their numbers' order among the places they hold (T-2053):
+ * a matchweek played weeks late is still listed after the one before it.
  */
 export function seasonRounds(
   locale: string,
@@ -409,7 +418,7 @@ export function seasonRounds(
     else group.push(f);
   }
   // A Map keeps the order its keys arrived in: each round's first kick-off.
-  return [...groups.values()].map((fixtures, index) => {
+  return inNumberOrder([...groups.values()]).map((fixtures, index) => {
     const anchor = fixtures[0]!;
     const labels =
       anchor.round === null ? [] : stageNames(locale, anchor.stage?.name, anchor.round);
@@ -423,28 +432,92 @@ export function seasonRounds(
   });
 }
 
+/** "Regular Season - 7": the words before the number, and the number. */
+const NUMBERED_ROUND = /^(.*\S)\s*-\s*(\d+)$/;
+
+/**
+ * The season's groups of matches with the numbered rounds of each stage in
+ * their numbers' order (T-2053). Each family (one stage, the same words
+ * before the number) keeps the places its rounds hold in kick-off order and
+ * is sorted by number within them, so a cup's rounds, other stages and
+ * matches without a round stay where their first kick-off puts them. UAE Pro
+ * League 2026/27: Matchweek 7, whose one played match was on 28 November and
+ * the rest in late December, is listed seventh, not after Matchweek 9.
+ */
+function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
+  const families = new Map<string, { at: number[]; number: number[] }>();
+  groups.forEach((fixtures, at) => {
+    const anchor = fixtures[0]!;
+    const m = anchor.round === null ? null : NUMBERED_ROUND.exec(anchor.round);
+    if (m === null) return;
+    const key = `${anchor.stage?.id ?? ''}|${m[1]!}`;
+    const family = families.get(key) ?? { at: [], number: [] };
+    family.at.push(at);
+    family.number.push(Number(m[2]));
+    families.set(key, family);
+  });
+  const out = [...groups];
+  for (const { at, number } of families.values()) {
+    const order = at.map((_, i) => i).sort((a, b) => number[a]! - number[b]! || at[a]! - at[b]!);
+    order.forEach((from, i) => {
+      out[at[i]!] = groups[at[from]!]!;
+    });
+  }
+  return out;
+}
+
+/**
+ * The rounds the season has moved past while they still have a match to come
+ * (T-2053): a round with a match still to come, after which, in the season's
+ * order, a round is complete (a result, and nothing being played or to
+ * come). Its matches still to play are catch-up matches: the rest of its
+ * round was played weeks ago. Persian Gulf Pro League 2026/27 on 8 December:
+ * Matchweek 11 was played on 30 and 31 October but for three matches moved
+ * to 12-14 December, and Matchweeks 12 to 15 have been played since. A
+ * round with a match brought forward, the rest of it to come, is not
+ * complete, so it never pushes the round before it into the past.
+ */
+function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
+  const past = new Set<SeasonRound>();
+  let completeLater = false;
+  for (let i = rounds.length - 1; i >= 0; i -= 1) {
+    const round = rounds[i]!;
+    const open = round.fixtures.some((f) => f.status === 'live' || toCome(f));
+    if (open && completeLater) past.add(round);
+    if (!open && round.fixtures.some((f) => f.status === 'finished')) completeLater = true;
+  }
+  return past;
+}
+
 /**
  * The round the page opens on (T-1636), as the season's figures name it: the
  * one a match is being played in; else the one whose match comes next (a
  * match marked to come hours after its kick-off is late news, not the plan,
  * as for the next match day); else the last round with a result. A round of
- * postponed matches alone never sets it. Null for a season with no match.
+ * postponed matches alone never sets it. A round the season has moved past
+ * (`movedPast`, T-2053) sets it only when no other round has a match to
+ * come: its catch-up matches are in its own round, not the current one.
+ * Null for a season with no match.
  */
 export function defaultRound(rounds: readonly SeasonRound[]): SeasonRound | null {
   const live = rounds.find((r) => r.fixtures.some((f) => f.status === 'live'));
   if (live !== undefined) return live;
+  const past = movedPast(rounds);
   let next: { round: SeasonRound; at: number } | null = null;
+  let catchUp: { round: SeasonRound; at: number } | null = null;
   let played: { round: SeasonRound; at: number } | null = null;
   for (const round of rounds) {
     for (const f of round.fixtures) {
       const at = Date.parse(f.kickoff_at);
       if (toCome(f)) {
-        if (next === null || at < next.at) next = { round, at };
+        if (past.has(round)) {
+          if (catchUp === null || at < catchUp.at) catchUp = { round, at };
+        } else if (next === null || at < next.at) next = { round, at };
       }
       if (f.status === 'finished' && (played === null || at > played.at)) played = { round, at };
     }
   }
-  return next?.round ?? played?.round ?? rounds[0] ?? null;
+  return next?.round ?? catchUp?.round ?? played?.round ?? rounds[0] ?? null;
 }
 
 /**

@@ -630,6 +630,116 @@ describe('the season round by round (T-1636, D-298)', () => {
     expect(defaultRound([])).toBeNull();
   });
 
+  // Persian Gulf Pro League 2026/27 as stored on 8 December (T-2053): nine
+  // matches a round; Matchweek 11 played on 30-31 October but for three
+  // matches moved to 12-14 December; Matchweek 13 with two postponed shells
+  // still dated 19 November; Matchweeks 12-15 played; 16 and 17 to come. The
+  // provider has published 17 of the 34 matchweeks.
+  const iran = () => {
+    const results: SeasonFixture[] = [];
+    const fixtures: SeasonFixture[] = [];
+    const add = (round: number, day: string, status: SeasonFixture['status'], count = 1) => {
+      for (let i = 0; i < count; i += 1) {
+        const f =
+          status === 'finished'
+            ? played({
+                round: `Regular Season - ${round}`,
+                kickoff_at: `2026-${day}T13:00:00.000Z`,
+              })
+            : mw(round, `2026-${day}T13:00:00.000Z`, { status });
+        (status === 'finished' ? results : fixtures).push(f);
+      }
+    };
+    add(10, '10-25', 'finished', 9);
+    add(11, '10-30', 'finished', 6);
+    add(11, '12-12', 'scheduled', 2);
+    add(11, '12-14', 'scheduled', 1);
+    add(12, '11-06', 'finished', 9);
+    add(13, '11-19', 'postponed', 2);
+    add(13, '11-20', 'finished', 7);
+    add(14, '11-27', 'finished', 9);
+    add(15, '12-04', 'finished', 9);
+    add(16, '12-17', 'scheduled', 9);
+    add(17, '12-23', 'scheduled', 9);
+    return { results, fixtures };
+  };
+
+  it('opens on the current matchweek, not on one the season has moved past (T-2053)', () => {
+    const page = iran();
+    const rounds = seasonRounds('en', page, 'Asia/Tehran');
+    expect(rounds.map((r) => r.label)).toEqual(
+      [10, 11, 12, 13, 14, 15, 16, 17].map((n) => `Matchweek ${n}`),
+    );
+    const opening = defaultRound(rounds);
+    expect(opening?.label).toBe('Matchweek 16');
+    // The header names the same round.
+    expect(currentMatchweek('en', page)?.label).toBe('Matchweek 16');
+    // The latest results are Matchweek 15's, not those of 25 October.
+    const before = resultsBefore(opening, page, 'Asia/Tehran');
+    expect(before).toBe('2026-12-17');
+    expect(lastResultDay(page, 'Asia/Tehran', before)?.day).toBe('2026-12-04');
+    // Matchweek 11 keeps its three catch-up matches, one picker step away.
+    expect(rounds[1]!.fixtures.filter((f) => f.status === 'scheduled')).toHaveLength(3);
+    // A catch-up match being played opens its round.
+    const live = mw(11, '2026-12-12T13:00:00.000Z', { status: 'live' });
+    expect(
+      defaultRound(seasonRounds('en', { ...page, fixtures: [...page.fixtures, live] }, 'UTC'))
+        ?.label,
+    ).toBe('Matchweek 11');
+    // With nothing else to come, the catch-up matches open their round.
+    const onlyCatchUp = {
+      ...page,
+      fixtures: page.fixtures.filter((f) => f.round === 'Regular Season - 11'),
+    };
+    expect(defaultRound(seasonRounds('en', onlyCatchUp, 'UTC'))?.label).toBe('Matchweek 11');
+    expect(currentMatchweek('en', onlyCatchUp)?.label).toBe('Matchweek 11');
+  });
+
+  it('lists a matchweek played weeks late in its number’s place (T-2053, UAE Pro League)', () => {
+    // UAE Pro League 2026/27: Matchweek 7's first match was played on 28
+    // November, the other six moved to 29-30 December; Matchweeks 8-10 played.
+    const r = (n: number, day: string, status: SeasonFixture['status'] = 'finished') =>
+      status === 'finished'
+        ? played({ round: `Regular Season - ${n}`, kickoff_at: `2026-${day}T13:00:00.000Z` })
+        : mw(n, `2026-${day}T13:00:00.000Z`, { status });
+    const results = [r(6, '10-16'), r(8, '11-07'), r(9, '11-19'), r(7, '11-28'), r(10, '12-03')];
+    const fixtures = [
+      r(11, '12-12', 'scheduled'),
+      r(12, '12-23', 'scheduled'),
+      r(7, '12-29', 'scheduled'),
+    ];
+    const rounds = seasonRounds('en', { results, fixtures }, 'Asia/Dubai');
+    expect(rounds.map((x) => [x.number, x.label])).toEqual(
+      [6, 7, 8, 9, 10, 11, 12].map((n, i) => [i + 1, `Matchweek ${n}`]),
+    );
+    expect(defaultRound(rounds)?.label).toBe('Matchweek 11');
+    // Before 11 December Matchweek 11 is the next round as before.
+    expect(currentMatchweek('en', { results, fixtures })?.label).toBe('Matchweek 11');
+  });
+
+  it('never skips a round because a match of the next one was brought forward (T-2053)', () => {
+    // Matchweek 16's match played early, during Matchweek 14's week.
+    const early = played({ round: 'Regular Season - 16', kickoff_at: '2026-11-25T19:00:00.000Z' });
+    const r14 = played({ round: 'Regular Season - 14', kickoff_at: '2026-11-22T15:00:00.000Z' });
+    const r15a = played({ round: 'Regular Season - 15', kickoff_at: '2026-11-29T15:00:00.000Z' });
+    const r15b = mw(15, '2026-11-30T20:00:00.000Z');
+    const r16 = mw(16, '2026-12-05T15:00:00.000Z');
+    const rounds = seasonRounds(
+      'en',
+      { results: [r14, early, r15a], fixtures: [r15b, r16] },
+      'UTC',
+    );
+    expect(rounds.map((x) => x.label)).toEqual(['Matchweek 14', 'Matchweek 15', 'Matchweek 16']);
+    expect(defaultRound(rounds)?.label).toBe('Matchweek 15');
+    // Matchweek 15 complete: Matchweek 16, brought-forward match and all.
+    const done = played({ ...r15b, status: 'finished' });
+    expect(
+      defaultRound(
+        seasonRounds('en', { results: [r14, early, r15a, done], fixtures: [r16] }, 'UTC'),
+      )?.label,
+    ).toBe('Matchweek 16');
+  });
+
   it('counts the latest results back from the round opened on, or shows the last ones', () => {
     const r8 = played({ round: 'Regular Season - 8', kickoff_at: '2026-10-18T14:00:00.000Z' });
     const r9 = played({ round: 'Regular Season - 9', kickoff_at: '2026-10-24T14:00:00.000Z' });
