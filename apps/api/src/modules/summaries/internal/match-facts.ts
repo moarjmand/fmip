@@ -20,7 +20,12 @@ import type {
  * be reconciled (rule 6).
  */
 export const FACTS_VERSION = 'facts@1';
-export const PROMPT_VERSION = 'match-summary@2';
+/**
+ * The standing instruction's version, stored on every summary. `@3` (T-2049)
+ * asks for plain prose with no markdown; versions written under `@2` are kept
+ * as they are (immutable).
+ */
+export const PROMPT_VERSION = 'match-summary@3';
 
 export interface MatchFacts {
   facts_version: typeof FACTS_VERSION;
