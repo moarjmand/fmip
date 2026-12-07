@@ -73,16 +73,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('settlement',
     return id;
   }
 
-  /** The match happened: kick-off in the past, status set, optional full-time score. */
+  /**
+   * The match happened: kick-off now (after every version this spec wrote,
+   * which settlement requires of a match never in play: T-2026, D-493),
+   * status set, optional full-time score.
+   */
   async function finish(
     id: string,
     status: string,
     score: { home: number; away: number } | null,
   ): Promise<void> {
-    await pool.query(
-      `UPDATE fixture SET kickoff_at = now() - interval '2 hours', status = $2 WHERE id = $1`,
-      [id, status],
-    );
+    await pool.query(`UPDATE fixture SET kickoff_at = now(), status = $2 WHERE id = $1`, [
+      id,
+      status,
+    ]);
     if (score !== null) {
       await pool.query(
         `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES ($1, 'full_time', $2, $3)
