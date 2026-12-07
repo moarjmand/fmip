@@ -379,20 +379,28 @@ export function tableGap(
  * which it had done every hour, hiding any new gap behind it.
  *
  * `ourTeams` are the teams of our tables the rows were compared with. One of
- * them in no provider row is the same row under another identity: a
+ * them in no provider row may be the same club under another identity: a
  * duplicate of ours holding the matches, or the provider naming another club
  * in its place (Copa Sudamericana 2026/27 group E: Independiente, provider
  * team 453, where the matches are Independiente Petrolero's, 15702). When
- * `ourPlayed` holds that team at the absent row's count it holds the matches
- * either way, so the row is still set apart, `pairedWith` it (the log names
- * both; the row stays a `table_disagrees` finding) (T-2041). At another count, or two such teams, it stays partial.
- * Two absent teams, or one beside a row that disagrees, can be a match
- * between them that we do not hold, and stay in the partial text. Pure.
+ * `ourPlayed` (our counts by `table`) holds that team, in the very table of
+ * each of the absent team's rows, at that row's count (rev-2026-12-07-01), it
+ * holds those matches either way: the row is still set apart, `pairedWith`
+ * it; the log names both and the row stays a `table_disagrees` finding
+ * (T-2041). At another count, in another table, or with two such teams, it
+ * stays partial. Two absent teams, or one beside a row that disagrees, can be
+ * a match between them that we do not hold, and stay in the partial text.
+ * Pure.
  */
 export function providerOnlyRow(
-  rows: readonly { teamId: string; providerPlayed: number; ourPlayed: number | undefined }[],
+  rows: readonly {
+    teamId: string;
+    providerPlayed: number;
+    ourPlayed: number | undefined;
+    table?: string;
+  }[],
   ourTeams: Iterable<string> = [],
-  ourPlayed: ReadonlyMap<string, readonly number[]> = new Map(),
+  ourPlayed: ReadonlyMap<string, ReadonlyMap<string, number>> = new Map(),
 ): string | null {
   const verdict = providerOnlyVerdict(rows, ourTeams, ourPlayed);
   return 'teamId' in verdict ? verdict.teamId : null;
@@ -404,9 +412,14 @@ export function providerOnlyRow(
  * row that stays partial says which condition held it. Pure.
  */
 export function providerOnlyVerdict(
-  rows: readonly { teamId: string; providerPlayed: number; ourPlayed: number | undefined }[],
+  rows: readonly {
+    teamId: string;
+    providerPlayed: number;
+    ourPlayed: number | undefined;
+    table?: string;
+  }[],
   ourTeams: Iterable<string> = [],
-  ourPlayed: ReadonlyMap<string, readonly number[]> = new Map(),
+  ourPlayed: ReadonlyMap<string, ReadonlyMap<string, number>> = new Map(),
 ): { teamId: string; pairedWith?: string } | { reason: string } {
   const absent = new Set(
     rows.filter((r) => r.ourPlayed === undefined && r.providerPlayed > 0).map((r) => r.teamId),
@@ -430,11 +443,18 @@ export function providerOnlyVerdict(
   const theirs = new Set(rows.map((r) => r.teamId));
   const without = [...new Set(ourTeams)].filter((team) => !theirs.has(team));
   if (without.length === 1) {
-    // The same row under another identity (T-2041): our team holds exactly
-    // the absent row's matches.
-    const counts = ourPlayed.get(without[0]!) ?? [];
-    if (rows.filter((r) => r.teamId === teamId).every((r) => counts.includes(r.providerPlayed))) {
-      return { teamId, pairedWith: without[0]! };
+    // The same row under another identity (T-2041): in the very table of
+    // each of the absent team's rows, our team is held at that row's count
+    // (review rev-2026-12-07-01: a count in another group is no evidence).
+    const ours = without[0]!;
+    const absentRows = rows.filter((r) => r.teamId === teamId && r.providerPlayed > 0);
+    if (
+      absentRows.length > 0 &&
+      absentRows.every(
+        (r) => r.table !== undefined && ourPlayed.get(r.table)?.get(ours) === r.providerPlayed,
+      )
+    ) {
+      return { teamId, pairedWith: ours };
     }
   }
   if (without.length > 0) {
@@ -1799,10 +1819,12 @@ export class IngestionJobsService {
               teamId: string;
               providerPlayed: number;
               ourPlayed: number | undefined;
+              table: string;
             }[] = [];
             const ourTeams = new Set<string>();
-            const ourPlayed = new Map<string, number[]>();
-            for (const table of resolved) {
+            // Our counts by the table they were compared in (T-2041).
+            const ourPlayed = new Map<string, ReadonlyMap<string, number>>();
+            for (const [tableIndex, table] of resolved.entries()) {
               // The sum of the season's group stages, matching ours team by
               // team, has nothing to be compared with (T-1822, D-416).
               if (
@@ -1820,16 +1842,15 @@ export class IngestionJobsService {
                   : table.conference === null && sums !== null
                     ? sums
                     : mine;
-              for (const [team, played] of held) {
-                ourTeams.add(team);
-                ourPlayed.set(team, [...(ourPlayed.get(team) ?? []), played]);
-              }
+              for (const team of held.keys()) ourTeams.add(team);
+              ourPlayed.set(String(tableIndex), held);
               for (const row of table.rows) {
                 rows.push({
                   name: row.name,
                   teamId: row.teamId,
                   providerPlayed: row.played,
                   ourPlayed: held.get(row.teamId),
+                  table: String(tableIndex),
                 });
               }
             }

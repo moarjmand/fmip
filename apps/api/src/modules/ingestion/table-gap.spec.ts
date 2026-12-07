@@ -67,37 +67,94 @@ describe('a provider-only row', () => {
     expect(providerOnlyRow(rows, ['a', 'ind-duplicate'])).toBeNull();
   });
 
-  it('pairs one of our teams in no provider row holding exactly the absent row matches (T-2041)', () => {
+  it('pairs one of our teams in no provider row held in the same table at the absent row count (T-2041)', () => {
     // Copa Sudamericana 2026/27 group E: the provider names Independiente (6)
-    // where our table holds Independiente Petrolero at 6.
-    const rows = [row('a', 6, 6), row('ind', 6, undefined)];
-    const played = (n: number) =>
+    // where our group E table holds Independiente Petrolero at 6.
+    const t = (teamId: string, p: number, o: number | undefined, table: string) => ({
+      ...row(teamId, p, o),
+      table,
+    });
+    const rows = [t('a', 6, 6, 'E'), t('ind', 6, undefined, 'E'), t('b', 6, 6, 'F')];
+    const held = (e: [string, number][], f: [string, number][] = [['b', 6]]) =>
       new Map([
-        ['a', [6]],
-        ['petrolero', [n]],
+        ['E', new Map(e)],
+        ['F', new Map(f)],
       ]);
-    expect(providerOnlyRow(rows, ['a', 'petrolero'], played(6))).toBe('ind');
-    expect(providerOnlyVerdict(rows, ['a', 'petrolero'], played(6))).toEqual({
+    const teams = ['a', 'b', 'petrolero'];
+    expect(
+      providerOnlyRow(
+        rows,
+        teams,
+        held([
+          ['a', 6],
+          ['petrolero', 6],
+        ]),
+      ),
+    ).toBe('ind');
+    expect(
+      providerOnlyVerdict(
+        rows,
+        teams,
+        held([
+          ['a', 6],
+          ['petrolero', 6],
+        ]),
+      ),
+    ).toEqual({
       teamId: 'ind',
       pairedWith: 'petrolero',
     });
     // Another count: it may lack a match, so the run stays partial.
-    expect(providerOnlyRow(rows, ['a', 'petrolero'], played(5))).toBeNull();
+    expect(
+      providerOnlyRow(
+        rows,
+        teams,
+        held([
+          ['a', 6],
+          ['petrolero', 5],
+        ]),
+      ),
+    ).toBeNull();
+    // The same count in another table is no evidence (rev-2026-12-07-01).
+    expect(
+      providerOnlyRow(
+        rows,
+        teams,
+        held(
+          [['a', 6]],
+          [
+            ['b', 6],
+            ['petrolero', 6],
+          ],
+        ),
+      ),
+    ).toBeNull();
+    // No table named: no pair.
+    expect(
+      providerOnlyRow([row('a', 6, 6), row('ind', 6, undefined)], ['a', 'petrolero']),
+    ).toBeNull();
     // Two of ours in no provider row: either could be the gap.
     expect(
       providerOnlyRow(
         rows,
-        ['a', 'petrolero', 'q'],
-        new Map([
-          ['a', [6]],
-          ['petrolero', [6]],
-          ['q', [6]],
+        [...teams, 'q'],
+        held([
+          ['a', 6],
+          ['petrolero', 6],
+          ['q', 6],
         ]),
       ),
     ).toBeNull();
     // A row that disagrees still holds it back.
     expect(
-      providerOnlyRow([row('a', 6, 5), row('ind', 6, undefined)], ['a', 'petrolero'], played(6)),
+      providerOnlyRow(
+        [t('a', 6, 5, 'E'), t('ind', 6, undefined, 'E'), t('b', 6, 6, 'F')],
+        teams,
+        held([
+          ['a', 5],
+          ['petrolero', 6],
+        ]),
+      ),
     ).toBeNull();
   });
 
