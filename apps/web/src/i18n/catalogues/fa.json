@@ -20454,8 +20454,8 @@
     "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
   },
   "help.model.live": {
-    "source": "Figures as of {date}, read live from the model page; they move as matches are scored.",
-    "text": "ارقام تا {date}، زنده از صفحه‌ی مدل خوانده می‌شود و با ارزیابی بازی‌های تازه تغییر می‌کند.",
+    "source": "Figures as of {date}, the same the model page shows; they move as matches are scored.",
+    "text": "ارقام تا {date}، همان که صفحه‌ی مدل نشان می‌دهد، و با ارزیابی بازی‌های تازه تغییر می‌کند.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
   },
@@ -20556,8 +20556,8 @@
     "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
   },
   "help.contact.report": {
-    "source": "To report a member now, use “Report” on their profile or message.",
-    "text": "برای گزارش یک عضو همین حالا از «گزارش» در نمایه یا پیام او استفاده کنید.",
+    "source": "To report a member now, use “Report” on their profile, or on a message where it is offered.",
+    "text": "برای گزارش یک عضو همین حالا از «گزارش» در نمایه‌ی او، یا روی پیامی که این گزینه را دارد، استفاده کنید.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
   }

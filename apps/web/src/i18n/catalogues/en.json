@@ -3677,7 +3677,7 @@
   "help.three.title": "Three kinds of forecast",
   "help.three.q": "What is the difference between the model, the founder and the community?",
   "help.model.title": "How accurate is the model?",
-  "help.model.live": "Figures as of {date}, read live from the model page; they move as matches are scored.",
+  "help.model.live": "Figures as of {date}, the same the model page shows; they move as matches are scored.",
   "help.data.title": "Where does the data come from?",
   "help.data.what.q": "What data does Stadiomind use?",
   "help.data.what.a": "Fixtures, scores, line-ups and statistics come from a licensed football data service. News stories each name their source. Highlights are the official ones and open on the publisher’s own site.",
@@ -3694,5 +3694,5 @@
   "help.leave.a": "From Settings. You type your password and your username again. It happens at once and cannot be undone.",
   "help.contact.title": "Contact",
   "help.contact.soon": "A contact address will be announced soon.",
-  "help.contact.report": "To report a member now, use “Report” on their profile or message."
+  "help.contact.report": "To report a member now, use “Report” on their profile, or on a message where it is offered."
 }

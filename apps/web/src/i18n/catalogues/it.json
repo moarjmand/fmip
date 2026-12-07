@@ -16819,7 +16819,7 @@
     "status": "untranslated"
   },
   "help.model.live": {
-    "source": "Figures as of {date}, read live from the model page; they move as matches are scored.",
+    "source": "Figures as of {date}, the same the model page shows; they move as matches are scored.",
     "text": "",
     "status": "untranslated"
   },
@@ -16904,7 +16904,7 @@
     "status": "untranslated"
   },
   "help.contact.report": {
-    "source": "To report a member now, use “Report” on their profile or message.",
+    "source": "To report a member now, use “Report” on their profile, or on a message where it is offered.",
     "text": "",
     "status": "untranslated"
   }
