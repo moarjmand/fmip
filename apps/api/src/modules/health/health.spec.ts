@@ -28,7 +28,7 @@ describe('HealthService', () => {
     expect(report.status).toBe('ok');
   });
 
-  it('claims nothing about Postgres or Redis', () => {
+  it('checks neither Postgres nor Redis: only its own measures beside liveness', () => {
     // Liveness must not grow into a dependency check by accident: a health
     // endpoint that appears to cover a dependency it never checks is worse than
     // one that never claimed to.

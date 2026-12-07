@@ -15,10 +15,10 @@ import { POOL_SAMPLE_SECONDS, PoolSampler, type PoolCounts } from './internal/po
 /**
  * Liveness only: it answers "this process is running and can serve HTTP".
  *
- * It deliberately reports nothing about Postgres or Redis. No client for either
- * exists yet, and a health endpoint that implied it had checked a dependency it
- * had not would be exactly the kind of invented value rule 3 forbids. Readiness
- * arrives with the database client in T-008.
+ * It does not check Postgres or Redis: a health endpoint that implied it had
+ * checked a dependency it had not would be exactly the kind of invented value
+ * rule 3 forbids. The pool load below (T-2042) is the pool's own counters, a
+ * measure of waiting, not a check that the database answers.
  *
  * The response shape lives in `@fmip/contracts`, not here: it is the API's
  * contract with the web app, and both sides must break together when it moves.

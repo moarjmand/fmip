@@ -78,6 +78,7 @@ export type {
   ChannelPostState,
   ChatBusState,
   ChatHealth,
+  DatabasePoolLoad,
   DeliveryChannelState,
   DeliveryHealth,
   EventLoopDelay,
