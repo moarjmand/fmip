@@ -16846,6 +16846,20 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-496 — A `SITE_NOINDEX` switch can take the whole site out of search engines; default off, and switching it on is the maintainer's choice
+
+**Status:** Accepted · 2026-12-08 (builder) · **Task:** T-2048 · **Follows:** T-039, T-087, D-240
+
+**Context.** During the invite weeks the site is real and open to the people who were sent the link, but the maintainer may not want it offered to search engines yet. Until now only `DEMONSTRATION_DATA=on` could close the site to crawlers, and that also marks every page as invented football, which would be false here.
+
+**Decision.** `SITE_NOINDEX=on` (web container, read at request time; `on` and nothing else, absent or misspelled = off) makes every locale page carry `X-Robots-Tag: noindex, nofollow` from the proxy and `noindex, nofollow` in its robots meta (`pageMetadata`), and makes `/robots.txt` one rule, `User-agent: *` / `Disallow: /`, with no sitemap named. No banner and no title marker. Off (the default) is today's behaviour exactly, including the ClaudeBot/CCBot/Reflectionbot crawl-delay group. The code only makes the switch possible: whether and when to turn it on, and off again, is the maintainer's decision, set on the server's `.env`.
+
+**Alternatives rejected.**
+- *Reusing `DEMONSTRATION_DATA`*: it would put "demonstration data" on real football (rule 3 the other way round).
+- *A Cloudflare rule or Caddy header only*: robots.txt and the page meta would still invite indexing, and the state would live outside the repository's tests.
+
+**Consequences.** `apps/web/src/lib/site-noindex.ts`; `robots.ts`, `seo.ts` (`pageMetadata`) and `proxy.ts` read it. `.env.example` and `deploy/docker-compose.prod.yml` carry the variable (default off). Pages already crawled leave the index only as crawlers revisit them; turning it off again restores indexing on the next crawl.
+
 ## D-493 — Predictions and pending picks lock at kick-off or once the match has been in play, whichever is first; settlement judges the newest version before that moment
 
 **Status:** Accepted · 2026-12-06 (builder, security; the security engineer's `E:/FMIP/ops/reports/security/2026-12-06-launch-items.md`, finding sec-2026-12-06-01) · **Task:** T-2026 · **Follows:** D-491, blueprint 6.6, rules 5 and 8

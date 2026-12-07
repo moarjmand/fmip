@@ -13,6 +13,7 @@ import { CONSOLE_BASE_HEADER, consoleRoute } from '@/lib/console-host';
 import { FIRST_RUN_COOKIE, parseGuestChoices } from '@/lib/first-run';
 import { negotiatedLanguage } from '@/lib/language-negotiation';
 import { READER_LOCALE_HEADER } from '@/lib/locale-query';
+import { SITE_NOINDEX_HEADER, isSiteNoindex } from '@/lib/site-noindex';
 
 /**
  * Next 16 renamed this convention from `middleware` to `proxy`.
@@ -79,7 +80,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const forwarded = new Headers(request.headers);
     forwarded.set(READER_LOCALE_HEADER, locale);
     const response = NextResponse.next({ request: { headers: forwarded } });
-    if (WRITTEN_LOCALES.includes(locale) && (await isHeld(locale))) {
+    // The invite weeks' switch (T-2048, D-496) closes every page, whatever
+    // metadata the page sets for itself.
+    if (isSiteNoindex()) {
+      response.headers.set('X-Robots-Tag', SITE_NOINDEX_HEADER);
+    } else if (WRITTEN_LOCALES.includes(locale) && (await isHeld(locale))) {
       response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     }
     return response;

@@ -17,6 +17,7 @@ import {
 import { t } from '../i18n/messages';
 import { demonstrationTitle, isDemonstrationData } from './demonstration';
 import { resultLine } from './scores';
+import { isSiteNoindex } from './site-noindex';
 import { CARD_SIZE, cardAlt } from './share-card';
 
 /**
@@ -164,16 +165,21 @@ export function notFoundMetadata(locale: string): Metadata {
  * from `title.template` on the layout instead, because nine pages set their
  * metadata without ever calling this function and a prefix added here would
  * miss every one of them.
+ *
+ * **Nor is a deployment with `SITE_NOINDEX=on`** (T-2048, D-496): the invite
+ * weeks' switch, which closes the site to search engines without marking it.
  */
 export function pageMetadata(
   meta: PageMeta,
   origin = siteUrl(),
   demonstration = isDemonstrationData(),
+  noindex = isSiteNoindex(),
 ): Metadata {
   const canonical = canonicalUrl(meta.locale, meta.path, origin);
   const languages = languageAlternates(meta.path, meta.locales ?? INDEXABLE_LOCALES, origin);
   const index =
     !demonstration &&
+    !noindex &&
     meta.index !== false &&
     !isPseudoLocale(meta.locale) &&
     !isUnfinishedLocale(meta.locale);
