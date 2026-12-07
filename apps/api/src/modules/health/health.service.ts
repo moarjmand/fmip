@@ -1,15 +1,24 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
-import type { EventLoopDelay, HealthReport } from '@fmip/contracts';
+import type { DatabasePoolLoad, EventLoopDelay, HealthReport } from '@fmip/contracts';
+import { PG_POOL } from '../../database/database.module';
 import { RESOLUTION_MS, WINDOW_SECONDS, closeWindow } from './internal/event-loop';
+import { POOL_SAMPLE_SECONDS, PoolSampler, type PoolCounts } from './internal/pool-load';
 
 /**
  * Liveness only: it answers "this process is running and can serve HTTP".
  *
- * It deliberately reports nothing about Postgres or Redis. No client for either
- * exists yet, and a health endpoint that implied it had checked a dependency it
- * had not would be exactly the kind of invented value rule 3 forbids. Readiness
- * arrives with the database client in T-008.
+ * It does not check Postgres or Redis: a health endpoint that implied it had
+ * checked a dependency it had not would be exactly the kind of invented value
+ * rule 3 forbids. The pool load below (T-2042) is the pool's own counters, a
+ * measure of waiting, not a check that the database answers.
  *
  * The response shape lives in `@fmip/contracts`, not here: it is the API's
  * contract with the web app, and both sides must break together when it moves.
@@ -23,6 +32,10 @@ import { RESOLUTION_MS, WINDOW_SECONDS, closeWindow } from './internal/event-loo
  * decision on splitting the api (readiness item 8f3c10b4) rests on a figure.
  * The measure never changes `status`: a slow minute is not a dead process,
  * and the Docker healthcheck must not restart the api for one.
+ *
+ * T-2042: the same minute of the database pool (connections in use, queries
+ * waiting for one), read once a second and logged as `database.pool`
+ * (readiness item 01b30b20). Reading the pool's counters opens nothing.
  */
 @Injectable()
 export class HealthService implements OnModuleInit, OnModuleDestroy {
@@ -31,16 +44,28 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   private histogram: ReturnType<typeof monitorEventLoopDelay> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastWindow: EventLoopDelay | null = null;
+  private poolTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly poolSampler = new PoolSampler();
+  private lastPool: DatabasePoolLoad | null = null;
+
+  constructor(@Optional() @Inject(PG_POOL) private readonly pool?: PoolCounts) {}
 
   onModuleInit(): void {
     this.histogram = monitorEventLoopDelay({ resolution: RESOLUTION_MS });
     this.histogram.enable();
     this.timer = setInterval(() => this.closeMinute(), WINDOW_SECONDS * 1000);
     this.timer.unref?.();
+    if (this.pool !== undefined) {
+      const pool = this.pool;
+      this.poolTimer = setInterval(() => this.poolSampler.sample(pool), POOL_SAMPLE_SECONDS * 1000);
+      this.poolTimer.unref?.();
+    }
   }
 
   onModuleDestroy(): void {
     if (this.timer !== null) clearInterval(this.timer);
+    if (this.poolTimer !== null) clearInterval(this.poolTimer);
+    this.poolTimer = null;
     this.histogram?.disable();
     this.timer = null;
     this.histogram = null;
@@ -52,6 +77,12 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
     this.lastWindow = closeWindow(this.histogram, now);
     if (this.lastWindow !== null) {
       this.logger.log('event loop delay', { event: 'process.event_loop', ...this.lastWindow });
+    }
+    if (this.pool !== undefined) {
+      this.lastPool = this.poolSampler.close(this.pool, WINDOW_SECONDS, now);
+      if (this.lastPool !== null) {
+        this.logger.log('database pool', { event: 'database.pool', ...this.lastPool });
+      }
     }
   }
 
@@ -65,6 +96,7 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
       started_at: this.startedAt.toISOString(),
       checked_at: now.toISOString(),
       event_loop: this.lastWindow,
+      db_pool: this.lastPool,
     };
   }
 }
