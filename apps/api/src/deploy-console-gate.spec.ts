@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 // The console publisher's forced command (T-1927, sec-2026-11-19-03; T-2033,
 // readiness item 544e4a48): `deploy/fmip-console-gate` is the copy of
@@ -13,7 +13,7 @@ const ROOT = join(__dirname, '..', '..', '..');
 const GATE = readFileSync(join(ROOT, 'deploy', 'fmip-console-gate'), 'utf8');
 const PREFIX = 'cd /opt/fmip && docker compose exec -T api node dist/cli/agents-console.js ';
 
-function sandbox(): { gate: string; bin: string; dir: string } {
+function sandbox(): { gate: string; bin: string; dir: string; journal: string } {
   const dir = mkdtempSync(join(tmpdir(), 'fmip-gate-'));
   const bin = join(dir, 'bin');
   mkdirSync(bin);
@@ -24,26 +24,45 @@ function sandbox(): { gate: string; bin: string; dir: string } {
     join(bin, 'docker'),
     '#!/bin/sh\nprintf "docker:"; for a in "$@"; do printf " [%s]" "$a"; done; echo\n',
   );
-  writeFileSync(join(bin, 'logger'), '#!/bin/sh\nshift 2; echo "journal: $*" >&2\n');
+  // The gate sends logger's own output to /dev/null, so the stub keeps the line in a file.
+  writeFileSync(
+    join(bin, 'logger'),
+    `#!/bin/sh
+shift 2; echo "$*" >> '${join(dir, 'journal')}'
+`,
+  );
   chmodSync(join(bin, 'docker'), 0o755);
   chmodSync(join(bin, 'logger'), 0o755);
   // The one line the spec changes: the directory the gate runs the CLI from.
   const gate = join(dir, 'gate');
   writeFileSync(gate, GATE.replace(/^cd \/opt\/fmip$/m, `cd '${work}'`));
-  return { gate, bin, dir };
+  return { gate, bin, dir, journal: join(dir, 'journal') };
 }
 
-const box = sandbox();
+const posix = process.platform !== 'win32';
+const box = posix ? sandbox() : { gate: '', bin: '', dir: '', journal: '' };
+afterAll(() => {
+  if (posix) rmSync(box.dir, { recursive: true, force: true });
+});
 
-function run(command: string): { status: number | null; out: string; err: string } {
+function run(command: string): {
+  status: number | null;
+  out: string;
+  err: string;
+  journal: string;
+} {
+  writeFileSync(box.journal, '');
   const r = spawnSync('sh', [box.gate], {
     env: { PATH: `${box.bin}:/usr/bin:/bin`, SSH_ORIGINAL_COMMAND: command },
     encoding: 'utf8',
   });
-  return { status: r.status, out: r.stdout, err: r.stderr };
+  return {
+    status: r.status,
+    out: r.stdout,
+    err: r.stderr,
+    journal: readFileSync(box.journal, 'utf8'),
+  };
 }
-
-const posix = process.platform !== 'win32';
 
 describe.skipIf(!posix)('the console gate', () => {
   it('is the server copy: one cd line to /opt/fmip and the CLI as separate arguments', () => {
@@ -100,6 +119,7 @@ describe.skipIf(!posix)('the console gate', () => {
     const r = run(command);
     expect(r.status).toBe(126);
     expect(r.out).toBe('');
-    expect(r.err).toContain('journal: refused:');
+    expect(r.err).toContain('fmip-console-gate: refused');
+    expect(r.journal).toMatch(/^refused: /);
   });
 });
