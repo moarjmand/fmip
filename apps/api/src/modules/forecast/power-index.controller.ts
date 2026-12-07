@@ -10,7 +10,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { ApiError, PowerIndexResponse } from '@fmip/contracts';
-import { ROLE_REFUSALS } from '@fmip/contracts';
+import { POWER_INDEX_NONE_YET_REASON, ROLE_REFUSALS } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { PowerIndexService } from './power-index.service';
@@ -18,8 +18,6 @@ import { PowerIndexService } from './power-index.service';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOT_FOUND: ApiError = { error: 'not_found', message: 'No such fixture.' };
 const UNAUTHENTICATED: ApiError = { error: 'unauthenticated', message: 'Sign in to continue.' };
-
-const NONE_YET = 'no Power Index has been computed for this match yet';
 
 /**
  * `/fixtures/:id/power-index` (T-114, blueprint 6.1).
@@ -41,9 +39,14 @@ export class PowerIndexController {
   async latest(@Param('fixtureId') fixtureId: string): Promise<PowerIndexResponse> {
     if (!UUID.test(fixtureId)) throw new NotFoundException(NOT_FOUND);
     const index = await this.indexes.latest(fixtureId.toLowerCase());
+    // The sentence stays for older pages; a page draws the code (T-2028).
     return index === null
-      ? { index: null, unavailable_reason: NONE_YET }
-      : { index, unavailable_reason: null };
+      ? {
+          index: null,
+          unavailable_reason: POWER_INDEX_NONE_YET_REASON,
+          unavailable_code: 'none_yet',
+        }
+      : { index, unavailable_reason: null, unavailable_code: null };
   }
 
   @Post()
@@ -60,8 +63,8 @@ export class PowerIndexController {
     // A refusal is a 201 with the reason, not an error: "this match cannot be
     // measured, and here is why" is the answer, and the caller asked correctly.
     return outcome.kind === 'computed'
-      ? { index: outcome.pair, unavailable_reason: null }
-      : { index: null, unavailable_reason: outcome.reason };
+      ? { index: outcome.pair, unavailable_reason: null, unavailable_code: null }
+      : { index: null, unavailable_reason: outcome.reason, unavailable_code: null };
   }
 
   /** The same gate the forecast's compute uses (T-065). */

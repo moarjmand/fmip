@@ -55,6 +55,7 @@ interface RawHeader {
   status: FixtureStatus;
   minute: number | null;
   at_half_time: boolean;
+  ever_in_play: boolean;
   round: string | null;
   group_name: string | null;
   leg: number | null;
@@ -159,6 +160,7 @@ export class PostgresMatchCentreStore {
   async header(fixtureId: string): Promise<HeaderRow | null> {
     const { rows } = await this.pool.query<RawHeader>(
       `SELECT f.id, f.kickoff_at, f.status, f.minute, f.at_half_time, f.round, f.group_name, f.leg,
+              f.first_live_at IS NOT NULL AS ever_in_play,
               f.is_neutral_venue, f.attendance, f.updated_at,
               se.id AS season_id, season_display_label(se.label, se.start_date) AS season_label,
               c.id AS competition_id, c.name AS competition_name,
@@ -235,6 +237,7 @@ export class PostgresMatchCentreStore {
         status: r.status,
         minute: r.status === 'live' || r.status === 'suspended' ? r.minute : null,
         at_half_time: r.status === 'live' && r.at_half_time,
+        ever_in_play: r.ever_in_play,
         competition: {
           id: r.competition_id,
           name: r.competition_name,

@@ -172,7 +172,9 @@ export class PendingPickService implements OnModuleInit {
         return outcome.kind;
       default:
         // `invalid` and `email_unverified` cannot come from the body and the
-        // member above; if one does, the pick is left waiting and it is logged.
+        // member above, and `rate_limited` (T-2037) needs sixty versions in the
+        // hour the address was confirmed; if one does, the pick is left waiting
+        // and it is logged.
         throw new Error(`a waiting pick was refused as a prediction: ${outcome.kind}`);
     }
   }

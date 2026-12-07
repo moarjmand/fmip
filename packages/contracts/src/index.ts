@@ -61,7 +61,12 @@ export type {
 } from './consensus';
 
 // The Power Index (blueprint 6.1, T-110).
-export { POWER_INDEX_COMPONENTS, POWER_INDEX_LABELS, POWER_INDEX_WEIGHTS } from './power-index';
+export {
+  POWER_INDEX_COMPONENTS,
+  POWER_INDEX_LABELS,
+  POWER_INDEX_NONE_YET_REASON,
+  POWER_INDEX_WEIGHTS,
+} from './power-index';
 export type {
   PowerIndex,
   PowerIndexComponent,
@@ -70,6 +75,7 @@ export type {
   PowerIndexNoteCode,
   PowerIndexPair,
   PowerIndexResponse,
+  PowerIndexUnavailableCode,
 } from './power-index';
 export type {
   ChannelPostHealth,
@@ -78,6 +84,7 @@ export type {
   ChannelPostState,
   ChatBusState,
   ChatHealth,
+  DatabasePoolLoad,
   DeliveryChannelState,
   DeliveryHealth,
   EventLoopDelay,

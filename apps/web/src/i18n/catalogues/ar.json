@@ -10243,6 +10243,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "powerIndex.noneYet": {
+    "source": "No Power Index has been computed for this match yet.",
+    "text": "",
+    "status": "untranslated"
+  },
   "powerIndex.stamp": {
     "source": "Formula {formula}, computed {time}. 0–100 is this team’s standing in its competition, not a probability.",
     "text": "",
@@ -16735,6 +16740,176 @@
   },
   "teamPage.penaltiesLostOnly": {
     "source": "lost on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "shell.footer.help": {
+    "source": "Help",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.meta.title": {
+    "source": "Help & FAQ",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.meta.description": {
+    "source": "Short answers about predictions, the rating, the statistical model, the data and the rules, each taken from the page that says it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.lead": {
+    "source": "Short answers, each taken from what Stadiomind already says on its own pages. Under every answer is the page it comes from.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.from": {
+    "source": "From:",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.title": {
+    "source": "Predictions and your rating",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.how.q": {
+    "source": "How does a prediction work?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.how.a": {
+    "source": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.rating.q": {
+    "source": "How is my Performance Rating worked out?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.rating.a": {
+    "source": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.who.q": {
+    "source": "Who can predict?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.betting.q": {
+    "source": "Is this betting?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.betting.a": {
+    "source": "No. A prediction here is a record of what you thought and when. It is not betting advice, nothing here is a wager, and no money changes hands.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.three.title": {
+    "source": "Three kinds of forecast",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.three.q": {
+    "source": "What is the difference between the model, the founder and the community?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.model.title": {
+    "source": "How accurate is the model?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.model.live": {
+    "source": "Figures as of {date}, the same the model page shows; they move as matches are scored.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.data.title": {
+    "source": "Where does the data come from?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.data.what.q": {
+    "source": "What data does Stadiomind use?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.data.what.a": {
+    "source": "Fixtures, scores, line-ups and statistics come from a licensed football data service. News stories each name their source. Highlights are the official ones and open on the publisher’s own site.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.data.missing.q": {
+    "source": "What if something is missing?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.title": {
+    "source": "Rules, reports and appeals",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.notAllowed.q": {
+    "source": "What is not allowed?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.notAllowed.a": {
+    "source": "Three things: spam and advertising; abuse and harassment; impersonation. Arguing hard about a match is welcome.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.report.q": {
+    "source": "How do I report someone?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.report.a": {
+    "source": "Use “Report” on their profile, or on the message itself where it is offered. Tell us what happened; if you choose “Something else”, please describe it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.after.q": {
+    "source": "What happens after a report, and can I appeal?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.after.a": {
+    "source": "A person reads every report and records what they decided, even when nothing was wrong. If a decision is about you, you are told what was decided and why. You can appeal any decision about you, once, in writing, from Settings.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.leave.title": {
+    "source": "Leaving",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.leave.q": {
+    "source": "How do I delete my account?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.leave.a": {
+    "source": "From Settings. You type your password and your username again. It happens at once and cannot be undone.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.contact.title": {
+    "source": "Contact",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.contact.soon": {
+    "source": "A contact address will be announced soon.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.contact.report": {
+    "source": "To report a member now, use “Report” on their profile, or on a message where it is offered.",
     "text": "",
     "status": "untranslated"
   }

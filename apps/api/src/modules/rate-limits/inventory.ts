@@ -172,6 +172,14 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     what: 'Picks left waiting by a member whose e-mail address is not confirmed yet: each new choice or change of mind is a row (the same outcome again adds none and counts nothing).',
     routes: ['PUT /fixtures/:fixtureId/pending-pick'],
   },
+  {
+    // T-2037 (sec-2026-12-06-02): every change of mind is a permanent version.
+    action: 'prediction',
+    subject: 'member',
+    enforced: 'database',
+    what: "Prediction versions, across all the member's matches: each change of mind is a permanent row (the same prediction again adds none and counts nothing).",
+    routes: ['PUT /fixtures/:fixtureId/prediction'],
+  },
 
   // Found by this inventory (T-811, D-103): counted in `rate_window` by the
   // API before the work, because the work is the cost.
@@ -363,8 +371,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     "Awards the caller's settlements not yet counted; a repeat finds none and adds nothing.",
 
   // Predictions and analysis.
-  'PUT /fixtures/:fixtureId/prediction':
-    'One prediction per member per match, replaced in place until kick-off; the friends it tells are told once per match (a dedupe key).',
   'DELETE /me/predictions/:predictionId/share': REMOVAL,
   'DELETE /fixtures/:fixtureId/pending-pick': REMOVAL,
   'PUT /me/analyses/:fixtureId':
