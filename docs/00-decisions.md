@@ -16846,6 +16846,27 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-494 — At a peak the api refuses live streams past a ceiling and the page polls; the watchdog raises a queue that stays backed up
+
+**Status:** Accepted · 2026-12-08 (builder; the ops-release report `E:/FMIP/ops/reports/ops-release/2026-12-06-launch-items.md`, readiness item e475f31e) · **Task:** T-2045 · **Follows:** D-047 (load test), D-205 (lite mode), D-095 (watchdog), D-490 (container limits)
+
+**Context.** One api process serves every held live stream (`/scores/stream`, `/fixtures/:id/stream`): each is a socket, a change-feed listener and a share of every snapshot write. Nothing bounded them, so a match-day peak past what the load test measured (2,000 streams, 239 MB, D-047) would end at the api's 800 MB limit (D-490) and a restart for everyone. Separately, a BullMQ queue whose workers fall behind was seen only as failures (`jobs:<queue>`), never as a backlog that grows without failing.
+
+**Decision.**
+1. **A ceiling on held streams.** `SSE_MAX_CLIENTS` (default 1500, below the measured 2,000; `0` no ceiling; anything but a whole number stops the boot). A slot is taken before the handler's first read and given back on close or on a throw before the stream is served, so a burst cannot overshoot between the check and the subscribe. Past the ceiling the answer is 503 with `Retry-After: 60` and the new `ApiError` code `stream_full`, refused before any database read. One `stream.refused` warning a minute at most, with the refusals counted since the last line; `GET /health/live` adds `stream_ceiling` (null for none) and `stream_refused` (since start).
+2. **The page falls back to the existing poll.** An EventSource given any answer but a 200 stream gives up for good; it used to stay "unavailable" (or "stale") until reload, the same after an api outage's 503. `openLiveSource` now treats that (`CLOSED`) as a refusal and polls a snapshot a minute -- lite mode's own path (D-205) -- for the rest of the page's life, the first after a random 5-20 s so the pages refused in one burst do not return together. The surface judges freshness by the poll's threshold from then on, so the line says when it last checked (rule 4). A dropped connection is still the browser's own reconnect.
+3. **A poll is asked as one and takes no slot.** `?poll=1` (lite mode and the fallback) is answered with `retry: 60000`, the first snapshot (from the shared snapshot cache) and the end of the response: no listener, no heartbeat, no slot. A poll is never refused at the ceiling; it costs one shared read.
+4. **`backlog:<queue>`.** For every watched queue, waiting (prioritised included) plus delayed jobs at or above `WATCHDOG_QUEUE_BACKLOG_JOBS` (default 200) for `WATCHDOG_QUEUE_BACKLOG_MINUTES` (default 10) is `degraded`, three times as long `failing`; `unknown` when the queue cannot be read. Delayed jobs count because the task asks for them: each job scheduler holds one (the ingestion queue about fifteen), far below the line. The start is held in the probe and carried from a stored `degraded`/`failing` level across a restart, as `highlightly_refused` carries its refusal, so a restart neither recovers nor re-raises an open incident.
+
+**Rejected.**
+- *Counting polls against the ceiling*: the fallback would be refused exactly when it is needed; a poll holds nothing.
+- *Returning to the held stream after a while*: at a peak the page would add to the herd it was shed from; a reload restores it.
+- *Reading `Retry-After` in the browser*: EventSource does not expose the response; the minute is the poll's own interval and the header is for other clients and proxies.
+- *A ceiling per client address*: Cloudflare sits in front and the origin sees its ranges; one total is what bounds memory.
+- *The backlog as a count with no duration*: a burst of match alerts or a fixtures sweep fills a queue for seconds; the window is the hysteresis.
+
+**Consequences.** The 200-job line and the 1500 ceiling are first guesses, set from the scheduler count and the load test; the ops snapshot reads `/health/live` and the conditions, and either is retuned in the server's `.env` without a build. The System page names the new condition "Jobs waiting: <queue> queue". Lite mode now asks `poll=1`, so it no longer subscribes to the change feed for its one snapshot.
+
 ## D-493 — Predictions and pending picks lock at kick-off or once the match has been in play, whichever is first; settlement judges the newest version before that moment
 
 **Status:** Accepted · 2026-12-06 (builder, security; the security engineer's `E:/FMIP/ops/reports/security/2026-12-06-launch-items.md`, finding sec-2026-12-06-01) · **Task:** T-2026 · **Follows:** D-491, blueprint 6.6, rules 5 and 8

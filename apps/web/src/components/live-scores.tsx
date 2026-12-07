@@ -200,6 +200,8 @@ export function LiveScores({
   const filterKey = JSON.stringify(filters);
   // Lite mode (T-1387): a snapshot a minute rather than an open stream.
   const { on: lite } = useLite();
+  // The stream refused (T-2045, D-494): the same minute poll as lite mode.
+  const [polling, setPolling] = useState(false);
 
   useEffect(() => {
     // Keyed on the selection's value, not the object, so a re-render with the
@@ -239,6 +241,7 @@ export function LiveScores({
         source.onerror = () => setClock((c) => ({ ...c, broken: true }));
         source.onopen = () => setClock((c) => ({ ...c, broken: false }));
       },
+      () => setPolling(true),
     );
     const tick = setInterval(() => setNow(Date.now()), 5_000);
     return () => {
@@ -247,7 +250,7 @@ export function LiveScores({
     };
   }, [streamQuery, filterKey, words, locale, lite, nextId]);
 
-  const staleAfter = staleAfterMs(lite);
+  const staleAfter = staleAfterMs(lite || polling);
   const state = liveState(clock, now, staleAfter);
   const pickedSet = new Set(picked);
   const filtered = applyFilters(scores, filters);

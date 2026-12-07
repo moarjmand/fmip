@@ -12,7 +12,7 @@ import { PostgresScoresStore } from './internal/scores-store';
 import { MatchCentreController } from './match-centre.controller';
 import { ScoresController } from './scores.controller';
 import { LocalisedNamesModule } from '../localised-names/localised-names.module';
-import { DEFAULT_STREAM_OPTIONS, STREAM_OPTIONS, StreamController } from './stream.controller';
+import { STREAM_OPTIONS, StreamController, streamOptionsFromEnv } from './stream.controller';
 
 /**
  * The fixtures boundary (02-architecture.md): matches, incidents, lineups,
@@ -31,8 +31,9 @@ import { DEFAULT_STREAM_OPTIONS, STREAM_OPTIONS, StreamController } from './stre
     PostgresKeyPlayersStore,
     PostgresFixtureNoteStore,
     FixtureChangeFeed,
-    // Provided here so a test can override the timings.
-    { provide: STREAM_OPTIONS, useValue: DEFAULT_STREAM_OPTIONS },
+    // Provided here so a test can override the timings; `SSE_MAX_CLIENTS` is
+    // read at boot and a value that is not a whole number stops it (T-2045).
+    { provide: STREAM_OPTIONS, useFactory: () => streamOptionsFromEnv(process.env) },
   ],
   // `FixtureChangeFeed` is exported because "a fixture moved" is a fact this
   // boundary owns and others legitimately need: the chat gateway refreshes a

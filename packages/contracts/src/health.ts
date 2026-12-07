@@ -128,6 +128,14 @@ export interface LiveHealth {
   checked_at: string;
   /** Server-sent-event clients attached to the change feed right now. */
   stream_subscribers: number;
+  /**
+   * The most held streams this instance serves (`SSE_MAX_CLIENTS`, T-2045,
+   * D-494); `null` when there is no ceiling. Past it a stream is refused with
+   * a 503 and the page polls a snapshot a minute instead.
+   */
+  stream_ceiling: number | null;
+  /** Streams refused at the ceiling since this instance started. */
+  stream_refused: number;
 }
 
 /**

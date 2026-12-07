@@ -372,6 +372,12 @@ services:
       # The watchdog's weekly comparison of deploy/cloudflare-ranges.caddy
       # with Cloudflare's published ranges (T-930). On here, off by default.
       CLOUDFLARE_RANGES_CHECK: ${CLOUDFLARE_RANGES_CHECK:-on}
+      # Load shedding at a peak (T-2045, D-494): the held live streams'
+      # ceiling (empty = 1500, 0 = none) and the watchdog's queue backlog line
+      # (empty = 200 jobs for 10 minutes).
+      SSE_MAX_CLIENTS: ${SSE_MAX_CLIENTS:-}
+      WATCHDOG_QUEUE_BACKLOG_JOBS: ${WATCHDOG_QUEUE_BACKLOG_JOBS:-}
+      WATCHDOG_QUEUE_BACKLOG_MINUTES: ${WATCHDOG_QUEUE_BACKLOG_MINUTES:-}
     volumes:
       - media:/data/media
     depends_on:
