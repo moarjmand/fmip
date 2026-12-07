@@ -144,6 +144,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const body = response.json() as PowerIndexResponse;
       expect(body.index).toBeNull();
       expect(body.unavailable_reason).toContain('has been computed');
+      // A page draws the code in its own language (T-2028).
+      expect(body.unavailable_code).toBe('none_yet');
     });
 
     it('serves both sides once one has been computed', async () => {
