@@ -573,10 +573,27 @@ function EdgeRow({
   if (competition === null) return null;
   const total = series.total;
   const early = total.coverage !== 'available';
+  // How much of the competition the figures cover (T-2056, T-2057): a cup the
+  // model forecast a few matches of says so under its name, beside the count
+  // the row gives, so its card no longer reads as complete. Only when some
+  // played match had no scored forecast; nothing when the API gave no count.
+  const played =
+    series.played !== undefined && series.played > total.matches ? series.played : null;
   const name = (
     <span className="flex min-w-0 items-center gap-2.5">
       <EntityImage media={competition.logo} kind="logo" name={competition.name} size={28} />
-      <span className="min-w-0 text-sm font-bold break-words">{competition.name}</span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-bold break-words">{competition.name}</span>
+        {played !== null && (
+          <span className="text-xs text-muted" data-testid="accuracy-played">
+            <MessageText
+              message={plural(lang, 'modelAccuracy.played', played, {
+                scored: formatNumber(lang, total.matches),
+              })}
+            />
+          </span>
+        )}
+      </span>
     </span>
   );
   const item = {

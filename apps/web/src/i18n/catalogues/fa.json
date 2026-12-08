@@ -11458,6 +11458,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "modelAccuracy.played": {
+    "source": {
+      "one": "Forecast for {scored} of {count} match played",
+      "other": "Forecast for {scored} of {count} matches played"
+    },
+    "forms": {
+      "one": "پیش‌بینی برای {scored} از {count} بازیِ انجام‌شده",
+      "other": "پیش‌بینی برای {scored} از {count} بازیِ انجام‌شده"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "modelAccuracy.versions": {
     "source": "Model versions: {versions}.",
     "text": "نسخه‌های مدل: {versions}.",

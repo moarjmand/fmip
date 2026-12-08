@@ -2037,6 +2037,10 @@
     "one": "{count} match scored.",
     "other": "{count} matches scored."
   },
+  "modelAccuracy.played": {
+    "one": "Forecast for {scored} of {count} match played",
+    "other": "Forecast for {scored} of {count} matches played"
+  },
   "modelAccuracy.versions": "Model versions: {versions}.",
   "modelAccuracy.updated": "Last scored on {date}.",
   "modelAccuracy.unreachable": "The model’s accuracy cannot be shown right now.",

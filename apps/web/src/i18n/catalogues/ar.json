@@ -9458,6 +9458,14 @@
     "forms": {},
     "status": "untranslated"
   },
+  "modelAccuracy.played": {
+    "source": {
+      "one": "Forecast for {scored} of {count} match played",
+      "other": "Forecast for {scored} of {count} matches played"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "modelAccuracy.versions": {
     "source": "Model versions: {versions}.",
     "text": "",
