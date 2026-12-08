@@ -1,14 +1,19 @@
 import { MemberWords } from '@/components/member-words';
-import { type QueuedAppeal, isDeletedMember } from '@fmip/contracts';
+import { APPEAL_RESPONSE_DAYS, type QueuedAppeal, isDeletedMember } from '@fmip/contracts';
+import { AppealAnswerForm } from '@/components/appeal-answer-form';
 import { MemberHandle, MemberName } from '@/components/member-name';
 import Link from '@/components/ui/link';
 
 /**
- * Members' appeals of sanctions and decisions (T-1973, D-464), newest first:
- * in the queue for every member, and on one member's history page for theirs.
- * What was appealed, the decision's reason, the appeal's words and when. A
- * moderator answers a sanction's appeal by lifting it, or a decision's by a
- * new decision; the appeal itself stays as written.
+ * Members' appeals of sanctions and decisions (T-1973, D-464): in the queue
+ * for every member (unanswered first, the longest waiting first), and on one
+ * member's history page for theirs (newest first). What was appealed, the
+ * decision's reason, the appeal's words, when and how many days ago.
+ *
+ * T-2060 (D-499): each is answered once, upheld or overturned with a reason
+ * (`AppealAnswerForm`); an answered one shows the answer and who gave it, and
+ * one unanswered past `APPEAL_RESPONSE_DAYS` is flagged, since the rules
+ * promise an answer within that time. The appeal itself stays as written.
  *
  * A server component, so a member is named by the rule (`member-name.tsx`):
  * a deleted account is "a deleted member", with no handle and no link.
@@ -56,8 +61,14 @@ export function MemberAppeals({
                 : `${appeal.scope ?? 'restriction'} (${appeal.active === true ? 'in force' : 'not in force'})`}
             </span>
             <span className="text-muted">
-              appealed <time dateTime={appeal.created_at}>{appeal.created_at}</time>
+              appealed <time dateTime={appeal.created_at}>{appeal.created_at}</time> (
+              {ageInDays(appeal.created_at)} days ago)
             </span>
+            {appeal.overdue && (
+              <span className="font-medium text-danger" data-testid="moderation-appeal-overdue">
+                Unanswered for over {APPEAL_RESPONSE_DAYS} days
+              </span>
+            )}
           </p>
           {/* Written words keep their own direction: moderators and members write Persian. */}
           <p className="text-muted">Decision&apos;s reason:</p>
@@ -67,8 +78,28 @@ export function MemberAppeals({
             className="whitespace-pre-wrap"
             data-testid="moderation-appeal-body"
           />
+          {appeal.answer === null ? (
+            <AppealAnswerForm locale={locale} appeal={appeal} />
+          ) : (
+            <div
+              className="flex flex-col gap-1 border-t border-default pt-2"
+              data-testid="moderation-appeal-answer"
+            >
+              <p className="font-medium">
+                {appeal.answer.outcome === 'upheld' ? 'Upheld' : 'Overturned'} by{' '}
+                <MemberHandle username={appeal.answer.moderator} />{' '}
+                <time dateTime={appeal.answer.answered_at}>{appeal.answer.answered_at}</time>
+              </p>
+              <MemberWords text={appeal.answer.reason} className="whitespace-pre-wrap" />
+            </div>
+          )}
         </li>
       ))}
     </ul>
   );
+}
+
+/** Whole days since an ISO time, by the server's clock at render; never below zero. */
+function ageInDays(iso: string): number {
+  return Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 }

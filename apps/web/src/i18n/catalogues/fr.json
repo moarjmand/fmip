@@ -2334,6 +2334,21 @@
     "text": "",
     "status": "untranslated"
   },
+  "restrictions.appeal.pending": {
+    "source": "Appeals are answered within {days} days, with the outcome and a reason.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "restrictions.appeal.answer.upheld": {
+    "source": "Your appeal was answered on {date}: the decision stands.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "restrictions.appeal.answer.overturned": {
+    "source": "Your appeal was answered on {date}: the decision was overturned.",
+    "text": "",
+    "status": "untranslated"
+  },
   "restrictions.appeal.empty": {
     "source": "Say why you are appealing.",
     "text": "",
@@ -14615,7 +14630,7 @@
     "status": "untranslated"
   },
   "rules.plain.appeal.body": {
-    "source": "You can appeal any decision about you, once, in writing. In Settings, “Moderation decisions on your account” lists each decision with its own “Appeal” form. Your appeal is kept with the decision.",
+    "source": "You can appeal any decision about you, once, in writing. In Settings, “Moderation decisions on your account” lists each decision with its own “Appeal” form. Your appeal is kept with the decision, and a moderator answers it within 7 days: the decision stands or is overturned, with a reason, shown in the same place.",
     "text": "",
     "status": "untranslated"
   },
