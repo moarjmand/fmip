@@ -213,9 +213,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // The upsert's own touch still passes.
       await pool.query(`UPDATE user_prediction SET updated_at = now() WHERE id = $1`, [id]);
 
-      // sec-2026-12-07-02: inside a transaction that is always rolled back, so
-      // a missing trigger can never empty the test database.
-      for (const table of [
+      // sec-2026-12-07-02: each table carries its own enabled BEFORE TRUNCATE
+      // trigger (read from the catalogue, no lock), and one TRUNCATE is refused
+      // inside a transaction that is always rolled back. Not a TRUNCATE ...
+      // CASCADE per table: on a database the specs share, its whole-chain
+      // locks would hold up the others (T-2055).
+      const tables = [
         'input_snapshot',
         'forecast',
         'evaluation',
@@ -226,17 +229,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         'rating_snapshot',
         'points_transaction',
         'audit_log',
-      ]) {
-        const client = await pool.connect();
-        try {
-          await client.query('BEGIN');
-          await expect(client.query(`TRUNCATE ${table} CASCADE`), table).rejects.toMatchObject({
-            code: '23001',
-          });
-        } finally {
-          await client.query('ROLLBACK');
-          client.release();
-        }
+      ];
+      const { rows } = await pool.query<{ table: string }>(
+        `SELECT c.relname AS table
+           FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+          WHERE NOT t.tgisinternal AND t.tgenabled = 'O' AND (t.tgtype & 32) <> 0
+            AND t.tgname = c.relname || '_no_truncate' AND c.relname = ANY($1)`,
+        [tables],
+      );
+      expect(rows.map((r) => r.table).sort()).toEqual([...tables].sort());
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await expect(client.query('TRUNCATE points_transaction')).rejects.toMatchObject({
+          code: '23001',
+        });
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
       }
     });
 

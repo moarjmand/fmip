@@ -25,10 +25,8 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.id IS DISTINCT FROM OLD.id
-     OR NEW.user_id IS DISTINCT FROM OLD.user_id
-     OR NEW.fixture_id IS DISTINCT FROM OLD.fixture_id
-     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+  -- Every column but updated_at, so a column added later is guarded too.
+  IF (to_jsonb(NEW) - 'updated_at') IS DISTINCT FROM (to_jsonb(OLD) - 'updated_at') THEN
     RAISE EXCEPTION 'a prediction keeps its member and its match (sec-2026-12-08-03)'
       USING ERRCODE = 'restrict_violation';
   END IF;
