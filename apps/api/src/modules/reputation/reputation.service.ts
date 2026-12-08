@@ -25,6 +25,7 @@ import {
 import { CareerPointsService } from './career-points.service';
 import { ContributorService } from './contributor.service';
 import { deriveAchievements } from './internal/achievements';
+import { probabilitiesAtLock, type Outcome } from './internal/difficulty';
 import { newUnlocks, unlockKey } from './internal/achievement-unlocks';
 import { ratingHistory } from './internal/history';
 import {
@@ -421,32 +422,27 @@ export class ReputationService {
 
   /**
    * Difficulty per record: the model's latest available forecast computed
-   * before kick-off gives the probability of the outcome that happened. One
-   * lookup per fixture; null when the model never said anything in time.
+   * before the prediction lock (`lockAt`, the cut settlement uses, D-493,
+   * T-2062) gives the probability of the outcome that happened. One lookup
+   * per fixture; null when the model never said anything in time.
    */
   private async withDifficulty(history: SettledRecord[]): Promise<RatingInput[]> {
-    const byFixture = new Map<string, Promise<Map<'home' | 'draw' | 'away', number> | null>>();
-    const probabilitiesFor = (fixtureId: string, kickoffAt: string) => {
+    const byFixture = new Map<string, Promise<Map<Outcome, number> | null>>();
+    const probabilitiesFor = (fixtureId: string, lockAt: string) => {
       let pending = byFixture.get(fixtureId);
       if (pending === undefined) {
-        pending = this.forecasts.versions(fixtureId).then((response) => {
-          const version = response?.versions
-            .filter((v) => v.probabilities !== null && v.computed_at < kickoffAt)
-            .at(-1);
-          if (version === undefined || version.probabilities === null) return null;
-          return new Map<'home' | 'draw' | 'away', number>([
-            ['home', version.probabilities.home],
-            ['draw', version.probabilities.draw],
-            ['away', version.probabilities.away],
-          ]);
-        });
+        pending = this.forecasts
+          .versions(fixtureId)
+          .then((response) =>
+            response === null ? null : probabilitiesAtLock(response.versions, lockAt),
+          );
         byFixture.set(fixtureId, pending);
       }
       return pending;
     };
     const inputs: RatingInput[] = [];
     for (const record of history) {
-      const probabilities = await probabilitiesFor(record.fixtureId, record.kickoffAt);
+      const probabilities = await probabilitiesFor(record.fixtureId, record.lockAt);
       inputs.push({
         settlementId: record.settlementId,
         settledAt: record.settledAt,

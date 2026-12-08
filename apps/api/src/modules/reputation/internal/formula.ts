@@ -8,8 +8,10 @@ import type { RatingComponents, RatingTier } from '@fmip/contracts';
  * string, and every snapshot records which version produced it (rule 8: a
  * rating is recomputable from stored records and this config alone).
  *
- * Difficulty is the model's pre-kick-off probability of the outcome that
- * happened, read from the stored forecast versions (immutable, T-064). A
+ * Difficulty is the model's probability of the outcome that happened, from
+ * its latest forecast computed before the prediction lock (the cut settlement
+ * uses, D-493, T-2062), read from the stored forecast versions (immutable,
+ * T-064). A
  * correct pick earns `1 − difficulty`; with no forecast the neutral 1/3 is
  * used, so without a model the result component is plain accuracy. Credit is
  * normalised against the neutral case, which is what stops "always pick the
@@ -84,7 +86,7 @@ export interface RatingInput {
   scoreCorrect: boolean | null;
   /** 1–5. */
   confidence: number;
-  /** Model probability of the outcome that happened, before kick-off; null when none. */
+  /** Model probability of the outcome that happened, before the lock (T-2062); null when none. */
   difficulty: number | null;
 }
 
@@ -110,11 +112,21 @@ export function tierOf(rating: number, formula: RatingFormula): RatingTier {
   return 'elite';
 }
 
-/** The identity of a computation: which rows, in which order, under which formula. */
+/**
+ * The identity of a computation: which rows, in which order, with which
+ * difficulty, under which formula. The difficulty (rounded to 4 decimals, or
+ * `-` with no forecast) is in it because it is read from the forecast
+ * versions, not stored on the settlement: if it ever moved, a recompute must
+ * see new inputs and write a new snapshot, not call them unchanged (T-2062,
+ * rule 8).
+ */
 export function inputsHash(inputs: readonly RatingInput[], formula: RatingFormula): string {
   const hash = createHash('sha256');
   hash.update(formula.version);
-  for (const input of inputs) hash.update(`|${input.settlementId}`);
+  for (const input of inputs) {
+    const difficulty = input.difficulty === null ? '-' : round4(input.difficulty).toFixed(4);
+    hash.update(`|${input.settlementId}:${difficulty}`);
+  }
   return hash.digest('hex');
 }
 

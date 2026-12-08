@@ -301,6 +301,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('kick-off loc
         [id],
       );
       expect(rows).toEqual([{ version_number: 1, outcome_correct: false }]);
+
+      // The rating reads the same cut (T-2062): the lock is the first moment
+      // in play, not the kick-off ingestion wrote afterwards.
+      const stamp = await pool.query<{ first_live_at: Date; kickoff_at: Date }>(
+        `SELECT first_live_at, kickoff_at FROM fixture WHERE id = $1`,
+        [id],
+      );
+      const record = (await settlements.settledHistory(userId)).find((r) => r.fixtureId === id);
+      expect(record?.lockAt).toBe(stamp.rows[0]!.first_live_at.toISOString());
+      expect(record?.lockAt).not.toBe(stamp.rows[0]!.kickoff_at.toISOString());
     });
 
     it('lets no write set or clear the stamp: the trigger is its only writer (sec-2026-12-06-05)', async () => {

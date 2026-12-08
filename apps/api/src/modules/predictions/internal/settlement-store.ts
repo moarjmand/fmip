@@ -7,7 +7,13 @@ import { PG_POOL } from '../../../database/database.module';
 export interface SettledRecord {
   settlementId: string;
   fixtureId: string;
-  kickoffAt: string;
+  /**
+   * The prediction lock, `COALESCE(first_live_at, kickoff_at)` (D-493): the
+   * cut settlement judged the pick by, and the one difficulty reads the
+   * model's forecast at (T-2062). Not the current kick-off, which ingestion
+   * rewrites.
+   */
+  lockAt: string;
   settledAt: string;
   outcomeCorrect: boolean;
   scorePredicted: boolean;
@@ -400,7 +406,7 @@ export class PostgresSettlementStore {
       user_id: string;
       id: string;
       fixture_id: string;
-      kickoff_at: Date;
+      lock_at: Date;
       settled_at: Date;
       outcome_correct: boolean;
       score_predicted: boolean;
@@ -411,7 +417,8 @@ export class PostgresSettlementStore {
       competition_id: string;
       competition_name: string;
     }>(
-      `SELECT p.user_id, s.id, s.fixture_id, f.kickoff_at, s.settled_at, s.outcome_correct,
+      `SELECT p.user_id, s.id, s.fixture_id, COALESCE(f.first_live_at, f.kickoff_at) AS lock_at,
+              s.settled_at, s.outcome_correct,
               s.score_predicted, s.score_correct, s.confidence, s.actual_home, s.actual_away,
               c.id AS competition_id, c.name AS competition_name
          FROM user_prediction p
@@ -443,7 +450,7 @@ export class PostgresSettlementStore {
       userId: r.user_id,
       settlementId: r.id,
       fixtureId: r.fixture_id,
-      kickoffAt: r.kickoff_at.toISOString(),
+      lockAt: r.lock_at.toISOString(),
       settledAt: r.settled_at.toISOString(),
       outcomeCorrect: r.outcome_correct,
       scorePredicted: r.score_predicted,
