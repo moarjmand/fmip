@@ -2023,6 +2023,15 @@
   "forecast.evaluation.afterKickoff": "Computed after kick-off, so excluded from performance figures.",
   "forecast.evaluation.evaluated": "Evaluated {time}",
   "forecast.accuracyLink": "How accurate has the model been?",
+  "forecast.record.line": {
+    "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+    "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+  },
+  "forecast.record.less": "Its probabilities had {edge} less error than a guess of one third each.",
+  "forecast.record.more": "Its probabilities had {edge} more error than a guess of one third each.",
+  "forecast.record.same": "Its probabilities had the same error as a guess of one third each.",
+  "forecast.record.early": "Early record: fewer than {minimum} matches, not a verdict.",
+  "forecast.record.link": "The model’s record",
   "modelAccuracy.meta.title": "How accurate is our model?",
   "modelAccuracy.meta.description": "How the statistical model’s published forecasts have scored against the results, month by month, with the number of matches beside every figure.",
   "modelAccuracy.intro": "This page is about the statistical model only: its forecasts as they were published before kick-off, scored once the match was over. Forecasts made after kick-off are never counted. The founder’s analysis and the community’s predictions are separate and are not part of these figures.",
