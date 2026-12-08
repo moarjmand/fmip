@@ -944,6 +944,9 @@ function Explained({
         <li>
           <Translated locale={lang} message="modelAccuracy.explain.matches" />
         </li>
+        <li data-testid="accuracy-explain-played">
+          <Translated locale={lang} message="modelAccuracy.explain.played" />
+        </li>
         <li>
           <MessageText
             message={filled(message(lang, 'modelAccuracy.explain.correct'), {

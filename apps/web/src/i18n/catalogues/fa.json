@@ -11460,12 +11460,12 @@
   },
   "modelAccuracy.played": {
     "source": {
-      "one": "Forecast for {scored} of {count} match played",
-      "other": "Forecast for {scored} of {count} matches played"
+      "one": "Covers {scored} of {count} match played",
+      "other": "Covers {scored} of {count} matches played"
     },
     "forms": {
-      "one": "پیش‌بینی برای {scored} از {count} بازیِ انجام‌شده",
-      "other": "پیش‌بینی برای {scored} از {count} بازیِ انجام‌شده"
+      "one": "پوشش: {scored} از {count} بازیِ انجام‌شده",
+      "other": "پوشش: {scored} از {count} بازیِ انجام‌شده"
     },
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
@@ -11599,6 +11599,12 @@
   "modelAccuracy.explain.matches": {
     "source": "Matches: how many matches were scored. A match can have more than one forecast before kick-off (an early one, another once the line-ups are known); each match counts once, by the last forecast made before its kick-off, the one its page shows. Every figure on its row is over those matches.",
     "text": "بازی‌ها: تعداد بازی‌هایی که ارزیابی شده‌اند. یک بازی ممکن است پیش از شروع بیش از یک پیش‌بینی داشته باشد (یکی زودهنگام، یکی پس از اعلام ترکیب‌ها)؛ هر بازی فقط یک بار شمرده می‌شود، با آخرین پیش‌بینی پیش از شروعش، همان که صفحه‌ی بازی نشان می‌دهد. همه‌ی ارقام هر ردیف روی همین بازی‌هاست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "modelAccuracy.explain.played": {
+    "source": "Covers X of Y matches played: under a competition’s name when the model’s figures there leave some of its matches out. Y counts the competition’s finished matches since the model’s first forecast in it, over every season; X the ones whose forecast made before kick-off has been scored. The rest are matches the model did not forecast before kick-off, or whose result is not scored yet.",
+    "text": "«پوشش: X از Y بازیِ انجام‌شده»: زیر نام یک رقابت، وقتی رقم‌های مدل برخی بازی‌های آن را در بر نمی‌گیرد. Y بازی‌های تمام‌شدهٔ آن رقابت از نخستین پیش‌بینی مدل در آن، در همهٔ فصل‌ها، را می‌شمارد؛ X آن‌هایی را که پیش‌بینیِ پیش از شروعشان ارزیابی شده است. بقیه بازی‌هایی‌اند که مدل پیش از شروع پیش‌بینی نکرد یا نتیجه‌شان هنوز ارزیابی نشده است.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

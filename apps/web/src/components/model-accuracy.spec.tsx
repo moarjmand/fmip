@@ -1026,13 +1026,38 @@ describe('the accuracy page a reader can read (T-1750, D-370)', () => {
       );
       // The full one and the cup; the competition with every match covered says nothing.
       expect(lines).toEqual([
-        `Forecast for ${matches} of ${matches + 14} matches played`,
-        'Forecast for 0 of 6 matches played',
+        `Covers ${matches} of ${matches + 14} matches played`,
+        'Covers 0 of 6 matches played',
       ]);
       // A report with no count (an older API, or the home page's request) shows no line.
       expect(live()).not.toContain('data-testid="accuracy-played"');
       const fa = html(report, 'fa', { weekly: WEEKS });
-      expect(text(fa)).toContain('پیش‌بینی برای ۰ از ۶ بازیِ انجام‌شده');
+      expect(text(fa)).toContain('پوشش: ۰ از ۶ بازیِ انجام‌شده');
+      // What X and Y count is said once, with the other figures' meanings.
+      expect(text(part(out, 'accuracy-explain-played', 'li'))).toContain(
+        'Y counts the competition’s finished matches since the model’s first forecast in it',
+      );
+      // One played match: the singular.
+      const one = html(
+        sixNov({
+          competitions: [
+            {
+              competition: {
+                id: 'one',
+                name: 'Supercopa',
+                logo: { coverage: 'not_supplied', url: null },
+              },
+              model_versions: [],
+              total: NONE,
+              points: [],
+              played: 1,
+            },
+          ],
+        }),
+        'en',
+        { weekly: WEEKS },
+      );
+      expect(one).toContain('Covers 0 of 1 match played');
     });
 
     it('shows a competition’s logo when one is held', () => {
