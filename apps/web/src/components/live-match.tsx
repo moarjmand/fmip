@@ -165,6 +165,8 @@ export function LiveMatch({
 
   // Lite mode (T-1387): a snapshot a minute rather than an open stream.
   const { on: lite } = useLite();
+  // The stream refused (T-2045, D-494): the same minute poll as lite mode.
+  const [polling, setPolling] = useState(false);
 
   useEffect(() => {
     let stopped = false;
@@ -358,6 +360,7 @@ export function LiveMatch({
           broken = false;
         };
       },
+      setPolling,
     );
     const tick = setInterval(() => setNow(Date.now()), 5_000);
     return () => {
@@ -370,8 +373,9 @@ export function LiveMatch({
     };
   }, [id, router, words, locale, lite, timeZone, instance]);
 
-  // In lite mode the threshold is a missed poll plus the usual slack (T-1387).
-  const staleAfter = staleAfterMs(lite);
+  // In lite mode the threshold is a missed poll plus the usual slack (T-1387);
+  // so it is once a refused stream has fallen back to the poll (T-2045).
+  const staleAfter = staleAfterMs(lite || polling);
   const state = liveState(clock, now, staleAfter);
   const status = centre.fixture.status;
   // The stream's line sits in the score band, under the status (T-1384);

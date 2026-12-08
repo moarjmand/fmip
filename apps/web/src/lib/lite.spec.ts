@@ -184,7 +184,9 @@ describe('fewer live updates', () => {
     vi.advanceTimersByTime(1);
     expect(FakeSource.opened).toHaveLength(2);
     const second = FakeSource.opened[1]!;
-    expect(second.url).toBe('/api/scores/stream');
+    // A poll is asked as one (T-2045): the server answers the snapshot and closes.
+    expect(first.url).toBe('/api/scores/stream?poll=1');
+    expect(second.url).toBe('/api/scores/stream?poll=1');
     second.emit('snapshot');
     expect(seen).toEqual(['snapshot', 'snapshot']);
 

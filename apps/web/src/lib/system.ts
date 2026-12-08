@@ -151,6 +151,8 @@ export function conditionName(key: string): string {
       return 'Provider request budget';
     case 'jobs':
       return `Failed jobs: ${target ?? '?'} queue`;
+    case 'backlog':
+      return `Jobs waiting: ${target ?? '?'} queue`;
     case 'model_service':
       return 'Model service';
     case 'elo_source':

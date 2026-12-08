@@ -87,9 +87,11 @@ describe('a thread is opened from the match it is about', () => {
 
   it('works without JavaScript: a form per control, no click handlers', () => {
     expect(THREADS).toContain('<CommunityAction');
-    expect(ACTION).toContain('<form action={formAction}');
+    expect(ACTION).toContain('<form ref={formRef} action={formAction}');
     expect(THREADS).not.toMatch(/onClick|useEffect|addEventListener/);
-    expect(ACTION).not.toMatch(/onClick|useEffect|addEventListener/);
+    expect(ACTION).not.toMatch(/onClick|addEventListener/);
+    // Its one effect only ties a refusal to its field (T-2051); it posts nothing.
+    expect(ACTION.match(/useEffect\(/g)).toHaveLength(1);
   });
 });
 

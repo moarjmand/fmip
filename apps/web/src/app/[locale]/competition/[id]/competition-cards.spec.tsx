@@ -516,6 +516,11 @@ describe('a match row (T-1762, D-378: D-374’s row)', () => {
     expect(line(fixture())).toMatch(/row-span-2"[^>]*data-testid="fixture-state"/);
   });
 
+  it('offers no Pick on a match ever in play, though it is back on the calendar (T-2047)', () => {
+    expect(line(fixture({ ever_in_play: false }), { now: before })).toContain('row-pick');
+    expect(line(fixture({ ever_in_play: true }), { now: before })).not.toContain('row-pick');
+  });
+
   it('draws a finished match as the 56px row: no bar, FT and its day, the winner bold, the loser muted', () => {
     const done = fixture({ status: 'finished', score: { home: 2, away: 1 } });
     const html = line(done, { forecast: available, now: before });

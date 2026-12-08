@@ -56,6 +56,14 @@ when the run ends.
 `GET /health/live` reports the subscriber count while it runs (T-071); the
 report records what it said at each change.
 
+**The stream ceiling (T-2045, D-494).** The api holds at most
+`SSE_MAX_CLIENTS` streams (1500 when unset); every client past it is answered
+503 `stream_full` and counts as a failed connect. A run with more clients than
+that measures the ceiling, not the stream: start the api under test with
+`SSE_MAX_CLIENTS=0` (no ceiling), or a value above `--clients`.
+`/health/live` also says `stream_clients` (held now), `stream_ceiling` and
+`stream_refused`.
+
 ## The record
 
 2026-09-12, the maintainer's Windows machine (8 logical cores), API and

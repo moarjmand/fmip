@@ -218,3 +218,37 @@ test('at 1024px the header is still one row: the mark, the nav, then search as a
   await expect(page.getByTestId('nav-search-form')).toBeHidden();
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
 });
+
+// T-2051 (des-2026-12-07-01, WCAG 2.4.11 Focus Not Obscured): at 375px a
+// Tab-focused element is scrolled clear of the bottom tab bar, never under it.
+test('at 375px a keyboard focus is never hidden under the bottom tab bar', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/en/about');
+  const bar = page.getByTestId('tab-bar');
+  await expect(bar).toBeVisible();
+  const barTop = (await bar.boundingBox())!.y;
+  let checked = 0;
+  for (let press = 0; press < 80; press += 1) {
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (el === null || el === document.body) return null;
+      const box = el.getBoundingClientRect();
+      return {
+        inBar: el.closest('[data-testid="tab-bar"]') !== null,
+        top: box.top,
+        bottom: box.bottom,
+        height: box.height,
+      };
+    });
+    if (focus === null || focus.height === 0) continue;
+    // The bar's own tabs come last in the tab order: the page is done.
+    if (focus.inBar) break;
+    expect(focus.bottom, `focus ${press}`).toBeLessThanOrEqual(barTop + 1);
+    checked += 1;
+  }
+  expect(checked).toBeGreaterThan(5);
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom),
+  ).not.toBe('auto');
+});

@@ -166,7 +166,9 @@ describe('the rail on a match day', () => {
     );
     // The link without a script; from 1024px the competitions menu's button (T-1643).
     expect(tags(out, 'moments-leagues')[0]).toContain('href="/en/competitions"');
-    expect(out).toContain('<h2 id="moments-title" class="sr-only">Moments that matter</h2>');
+    // A name for the region, not a heading: the page's first heading is its h1 (T-2051).
+    expect(out).toContain('<span id="moments-title" class="sr-only">Moments that matter</span>');
+    expect(out).not.toMatch(/<h[1-6][^>]*id="moments-title"/);
   });
 
   it('keeps the dot still and the count muted when nothing is live', () => {

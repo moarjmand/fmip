@@ -393,6 +393,14 @@ export interface SeasonFixture {
    * builder does not derive it.
    */
   freshness?: Freshness | null;
+  /**
+   * True when the match was ever in play (`fixture.first_live_at` is set),
+   * whatever its kick-off and status now (T-2047, D-493): picks on it are
+   * locked, as the database has it, even when it is back on the calendar.
+   * Absent where a builder does not derive it; the page then judges by
+   * kick-off and status.
+   */
+  ever_in_play?: boolean;
 }
 
 // ---------------------------------------------------------------------------

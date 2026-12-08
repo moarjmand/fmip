@@ -766,6 +766,26 @@ Postgres last. `restart: unless-stopped` brings a killed container back.
 dropped. Postgres's slow-query log (1 s) writes there too. `docker compose
 logs <service>` and `docker logs` read all five files.
 
+**Live streams at a peak (T-2045, D-494).** The api holds at most
+`SSE_MAX_CLIENTS` live streams (default 1500, below the 2,000 the load test
+held within the api's 800 MB). Past it a new stream is refused with a 503 and
+`Retry-After: 60`, one `stream.refused` warning a minute in the api's log, and
+the page keeps working on a snapshot a minute (the lite-mode poll, which takes
+no slot). `curl -s 127.0.0.1:3001/health/live` inside the api container shows
+`stream_subscribers`, `stream_clients`, `stream_ceiling` and `stream_refused`.
+To shed sooner, set a lower `SSE_MAX_CLIENTS` in the server's `.env` and
+recreate the api; `0` removes the ceiling. **Check the value before you
+recreate:** anything but a plain whole number (`1,500`, `1.5k`,
+`-1`) stops the api at boot and it restarts in a loop, at the
+peak; the same holds for `WATCHDOG_QUEUE_BACKLOG_JOBS` and
+`WATCHDOG_QUEUE_BACKLOG_MINUTES` (whole numbers above zero), which stop the
+whole api, not only the watchdog. `docker compose logs api` names the variable.
+A page refused a stream polls a snapshot a minute and tries the stream again
+about ten minutes later. The watchdog's `backlog:<queue>` raises when a BullMQ
+queue's waiting and delayed jobs stay at or above
+`WATCHDOG_QUEUE_BACKLOG_JOBS` (200) for `WATCHDOG_QUEUE_BACKLOG_MINUTES` (10):
+the workers are not keeping up, which at a peak is most often the database.
+
 ### How the change reaches the server
 
 model, api and web take everything at the next rollout: each new container is
