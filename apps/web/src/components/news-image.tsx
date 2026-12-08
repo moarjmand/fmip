@@ -1,4 +1,4 @@
-import { NEWS_IMAGE_LICENCES, type NewsImage } from '@fmip/contracts';
+import { NEWS_IMAGE_LICENCES, type NewsImage, mediaPhotoSrcSet } from '@fmip/contracts';
 import { FilledMessage } from '@/components/filled-message';
 import { Pictured } from '@/components/lite-mode';
 import { cx } from '@/components/ui/cx';
@@ -36,6 +36,23 @@ export function drawableNewsImage(image: NewsImage | null | undefined): image is
     image.url.startsWith(NEWS_MEDIA_PREFIX) &&
     !image.url.includes('..')
   );
+}
+
+/**
+ * The photo at the width it is drawn (T-2050): our route serves each photo
+ * also as WebP 400 and 800 px wide, and `sizes` says how wide this surface
+ * draws it, so a phone's card takes about 30 kB rather than the agency's
+ * 1280 px JPEG (372 kB). The copies narrower than the original are offered,
+ * then the original at its own width, so a dense screen drawing it wide still
+ * gets every pixel. `src` stays the stored file, for a browser without
+ * `srcset`. Spread on the `<img>`.
+ */
+export function newsPhotoSources(
+  image: NewsImage,
+  sizes: string,
+): { srcSet?: string; sizes?: string } {
+  const srcSet = mediaPhotoSrcSet(image.url, image.width);
+  return srcSet === null ? {} : { srcSet, sizes };
 }
 
 /** The space to reserve when the file's header gave no size: 16:9. */
@@ -108,6 +125,7 @@ export function NewsPhoto({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={image.url}
+          {...newsPhotoSources(image, '(min-width: 768px) 680px, 100vw')}
           width={width}
           height={height}
           alt={headline}
@@ -136,6 +154,7 @@ export function NewsCardImage({ image }: { image: NewsImage | null | undefined }
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={image.url}
+        {...newsPhotoSources(image, '(min-width: 1024px) 400px, 100vw')}
         width={width}
         height={height}
         alt=""
@@ -157,6 +176,7 @@ export function NewsThumb({ image }: { image: NewsImage | null | undefined }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={image.url}
+        {...newsPhotoSources(image, '72px')}
         width={72}
         height={72}
         alt=""

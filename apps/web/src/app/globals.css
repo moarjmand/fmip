@@ -20,8 +20,9 @@
  *   font-article  an article's body: Newsreader, and Vazirmatn on an
  *                 Arabic-script page. The founder's voice is
  *                 `font-article italic` (Newsreader's italic, English only).
- *   font-mono     model versions and timestamps: Geist Mono, in an LTR
- *                 island inside Persian.
+ *   font-mono     model versions and timestamps: Geist Mono on a Latin-script
+ *                 page; Vazirmatn on an Arabic-script page (T-2050, D-498),
+ *                 whose Latin and Persian digits are each of one width.
  *   font-latin, font-naskh  the two script stacks by name, for a fragment
  *                 that must not follow the page (a Latin name in Persian).
  * The switch is made on <html> by its `lang` (base layer, below), so a page
@@ -675,8 +676,8 @@
 
 /*
  * The font roles follow the page's script (D-198): Latin-script pages draw
- * the interface in Archivo; Arabic-script pages keep Vazirmatn for it and
- * for an article's body, take Markazi Text for editorial display, and open
+ * the interface in Archivo; Arabic-script pages keep Vazirmatn for it, for an
+ * article's body and since T-2050 (D-498) for the mono role, take Markazi Text for editorial display, and open
  * up the display line heights, which Arabic's ascenders and descenders need
  * (Persian article body: 17px on a line twice that). On <html> only, where
  * `lang` is the page's locale; a fragment in another script names its stack
@@ -690,6 +691,12 @@
   :root:is(:lang(fa), :lang(ar)) {
     --font-serif: var(--font-naskh);
     --font-article: var(--font-sans);
+    /* T-2050: Geist Mono has no Arabic-script glyphs. On a Persian page it drew
+       only a sign or a prime (23 kB for three glyphs) while the Persian words
+       and digits of the same span fell through to the device's serif;
+       Vazirmatn, already loaded, draws both. Its digits are tabular without
+       `tnum` (measured: 0-9 each 0.562 em, ۰-۹ each 0.526 em). */
+    --font-mono: var(--font-sans);
     --text-article: 1.0625rem;
     --text-article--line-height: 2;
     --text-display-1--line-height: 1.5;
@@ -1239,24 +1246,31 @@ header:has(#competitions-menu:not([hidden])) {
 
 /*
  * A live dot (T-1381; the moments rail's lead, `LiveBadge`) pulses in the live
- * colour: a ring of the token itself that grows and fades. Only where motion
+ * colour: a disc of the token itself that grows and fades. Only where motion
  * is welcome: neither the device nor the member (`data-motion="reduce"`)
  * asked for less, so the dot is still otherwise.
+ *
+ * Scaled, not a growing `box-shadow` (T-2050): a shadow is painted on the
+ * main thread, so the pulse repainted the page and recomputed every link's
+ * visibility on every frame for as long as a match was live -- 21 s of
+ * paint in a minute on a phone with a 4x slower CPU. A transform and an
+ * opacity run on the compositor. Three times the dot is the old ring: a 7px
+ * dot with a 7px spread.
  */
 @keyframes live-pulse {
   0% {
-    box-shadow: 0 0 0 0 var(--token-live);
     opacity: 0.5;
+    transform: scale(1);
   }
 
   70% {
-    box-shadow: 0 0 0 7px var(--token-live);
     opacity: 0;
+    transform: scale(3);
   }
 
   100% {
-    box-shadow: 0 0 0 0 var(--token-live);
     opacity: 0;
+    transform: scale(1);
   }
 }
 
@@ -1269,12 +1283,16 @@ header:has(#competitions-menu:not([hidden])) {
     position: absolute;
     inset: 0;
     border-radius: inherit;
+    background: var(--token-live);
     content: '';
     animation: live-pulse 1.8s infinite;
   }
 
-  /* A rail that may be behind does not pulse as if it were live (T-1635). */
+  /* A rail that may be behind does not pulse as if it were live (T-1635):
+     no layer at all, since it is drawn in the live colour (T-2050), and the
+     dot under it keeps the amber of "behind". */
   :root:not([data-motion='reduce']) [data-behind='true'] .live-dot::after {
+    content: none;
     animation: none;
   }
 }

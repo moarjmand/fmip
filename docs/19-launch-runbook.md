@@ -923,10 +923,11 @@ The story id is the last part of its address (`/en/news/story/<id>`). The same s
   show it for up to 30 seconds.
 - **If the photo is the problem** (an image complaint): the photo's address is cached at
   Cloudflare for a year, so hiding the story stops new fetches from the server but not the copy at
-  the edge. The person who holds the Cloudflare account purges that one address: dashboard →
+  the edge. The person who holds the Cloudflare account purges its three addresses: dashboard →
   Caching → Configuration → **Purge Cache** → Custom purge → the photo's full URL
-  (`https://<site>/media/news/<file>`, from the story page's image before hiding). Nothing is
-  changed on the server for this.
+  (`https://<site>/media/news/<uuid>.<ext>`, from the story page's image before hiding) and its two
+  resized copies `https://<site>/media/news/<uuid>-400.webp` and `.../<uuid>-800.webp` (T-2050,
+  D-498). Nothing is changed on the server for this.
 - **A syndicated copy is a separate story.** The same report carried by another publisher, filed
   as another story, is not hidden with this one: search for the headline and hide each id.
 - **Good result:** `chat: PAUSED; audited; every API process reads it within 5 s.` (or `story

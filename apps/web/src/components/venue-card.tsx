@@ -1,4 +1,4 @@
-import type { MatchHeader, VenueSurface } from '@fmip/contracts';
+import { type MatchHeader, type VenueSurface, mediaPhotoSrcSet } from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import { filled } from '@/lib/words';
 import type { MatchWords } from '@/lib/words-server';
@@ -18,6 +18,16 @@ const SURFACE_KEY = {
   artificial: 'matchCentre.venue.surface.artificial',
   hybrid: 'matchCentre.venue.surface.hybrid',
 } as const satisfies Record<VenueSurface, keyof MatchWords['m']>;
+
+/**
+ * The ground's picture at the width the card draws it (T-2050): WebP 400 or
+ * 800 px wide by `srcset` rather than the stored JPEG (110 kB on a phone for
+ * a 309 px card). An SVG or an address of another shape is drawn as it is.
+ */
+function venuePhotoSources(url: string): { srcSet?: string; sizes?: string } {
+  const srcSet = mediaPhotoSrcSet(url);
+  return srcSet === null ? {} : { srcSet, sizes: '(min-width: 768px) 320px, calc(100vw - 2rem)' };
+}
 
 /**
  * The ground's card on the match page (T-1438, D-229): its picture from our
@@ -65,6 +75,7 @@ export function VenueCard({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={d.image.url}
+            {...venuePhotoSources(d.image.url)}
             width={600}
             height={450}
             alt=""
