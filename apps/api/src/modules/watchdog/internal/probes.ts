@@ -20,6 +20,9 @@ import {
   FORECAST_GAP_GRACE_SECONDS,
   FORECAST_GAP_HORIZON_SECONDS,
   MODERATION_WAITING_THRESHOLD,
+  type QueueBacklogSeen,
+  type QueueBacklogSettings,
+  queueBacklogFromEnv,
 } from './conditions';
 import type { Observations, Unreadable } from './readings';
 import { WatchdogStore } from './watchdog-store';
@@ -81,6 +84,10 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
   private readonly queues = new Map<string, Queue>();
   /** Cloudflare's published ranges against the committed list, weekly (T-930). */
   private readonly ranges = new WeeklyRangesCheck();
+  /** The backlog line and how long it must hold (T-2045); a bad value stops the boot. */
+  private readonly backlogSettings: QueueBacklogSettings = queueBacklogFromEnv(process.env);
+  /** Per queue, since when its depth has stood at or above the line without a break. */
+  private readonly overSince = new Map<string, Date>();
 
   constructor(
     private readonly runs: IngestRunsService,
@@ -99,6 +106,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       budget,
       queues,
       health,
+      depths,
       delivery,
       dataQuality,
       backups,
@@ -117,6 +125,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       }),
       Promise.all(WATCHED_QUEUES.map((name) => this.failedSince(name, hourAgo))),
       this.model(now),
+      Promise.all(WATCHED_QUEUES.map((name) => this.depth(name, now))),
       orUnreadable(async () => {
         const channels = this.delivery.describe();
         const outcomes = await this.store.deliveryOutcomes(
@@ -176,7 +185,45 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       apiFootball: this.apiFootball(),
       forecastGap,
       moderation,
+      backlog: { settings: this.backlogSettings, queues: depths },
     };
+  }
+
+  /**
+   * A queue's waiting (prioritised included) and delayed jobs (T-2045), and
+   * since when they have stood at or above the backlog line in this process;
+   * the stored condition carries it across a restart (`queueBacklog`).
+   */
+  private async depth(
+    name: string,
+    now: Date,
+  ): Promise<{ queue: string } & (QueueBacklogSeen | Unreadable)> {
+    try {
+      const queue = this.queueOf(name);
+      if (queue === null) return { queue: name, unreadable: 'REDIS_URL is not set' };
+      const counts = await queue.getJobCounts('waiting', 'prioritized', 'delayed');
+      const waiting = (counts.waiting ?? 0) + (counts.prioritized ?? 0);
+      const delayed = counts.delayed ?? 0;
+      if (waiting + delayed >= this.backlogSettings.jobs) {
+        if (!this.overSince.has(name)) this.overSince.set(name, now);
+      } else {
+        this.overSince.delete(name);
+      }
+      return { queue: name, waiting, delayed, overSince: this.overSince.get(name) ?? null };
+    } catch (error: unknown) {
+      return { queue: name, ...why(error) };
+    }
+  }
+
+  private queueOf(name: string): Queue | null {
+    const url = process.env.REDIS_URL;
+    if (url === undefined || url === '') return null;
+    let queue = this.queues.get(name);
+    if (queue === undefined) {
+      queue = new Queue(name, { connection: { url, maxRetriesPerRequest: null } });
+      this.queues.set(name, queue);
+    }
+    return queue;
   }
 
   /** What API-Football's own answers said about its day, as the ingestion boundary heard them (T-1997). */
@@ -241,14 +288,9 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
     name: string,
     since: Date,
   ): Promise<{ queue: string; failedLastHour: number } | { queue: string; unreadable: string }> {
-    const url = process.env.REDIS_URL;
-    if (url === undefined || url === '') return { queue: name, unreadable: 'REDIS_URL is not set' };
     try {
-      let queue = this.queues.get(name);
-      if (queue === undefined) {
-        queue = new Queue(name, { connection: { url, maxRetriesPerRequest: null } });
-        this.queues.set(name, queue);
-      }
+      const queue = this.queueOf(name);
+      if (queue === null) return { queue: name, unreadable: 'REDIS_URL is not set' };
       const failed = await queue.getFailed(0, FAILED_READ - 1);
       const count = failed.filter(
         (job) => job !== undefined && (job.finishedOn ?? 0) >= since.getTime(),

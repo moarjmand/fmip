@@ -25,6 +25,9 @@ import {
   moderationWaiting,
   highlightlyBudget,
   highlightlyRefused,
+  queueBacklog,
+  type QueueBacklogSeen,
+  type QueueBacklogSettings,
   queueFailures,
   requestBudget,
   restoreDrill,
@@ -130,6 +133,14 @@ export interface Observations {
   forecastGap?: ForecastGapSeen | Unreadable;
   /** The open member reports (T-1997). Optional; absent is unknown. */
   moderation?: ModerationQueueSeen | Unreadable;
+  /**
+   * Each queue's waiting and delayed jobs and since when they have stood at
+   * or above the line (T-2045). Optional; absent reads no backlog condition.
+   */
+  backlog?: {
+    settings: QueueBacklogSettings;
+    queues: ({ queue: string } & (QueueBacklogSeen | Unreadable))[];
+  };
 }
 
 /**
@@ -209,6 +220,13 @@ export function readingsOf(
         ? queueFailures(q.queue, { unreadable: q.unreadable })
         : queueFailures(q.queue, { failedLastHour: q.failedLastHour }),
     );
+  }
+  if (seen.backlog !== undefined) {
+    const { settings } = seen.backlog;
+    for (const q of seen.backlog.queues) {
+      const key = `backlog:${q.queue}`;
+      out.push(queueBacklog(q.queue, q, now, settings, previous.get(key) ?? null));
+    }
   }
 
   const model = previous.get('model_service');
