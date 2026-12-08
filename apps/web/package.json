@@ -13,6 +13,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "perf:bundle": "node scripts/perf-budgets.mjs",
+    "build:check-chunks": "node scripts/loadable-chunks.mjs",
     "i18n:catalogues": "node scripts/i18n-catalogues.mjs",
     "i18n:catalogues:check": "node scripts/i18n-catalogues.mjs --check",
     "i18n:glossary": "node scripts/i18n-glossary.mjs",

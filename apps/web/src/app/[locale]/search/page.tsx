@@ -36,7 +36,7 @@ import {
 import { pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader, readerAddress } from '@/lib/session';
 import { Button, Notice, controlClasses } from '@/components/ui';
-import { SearchCombobox } from '@/components/search-combobox';
+import { SearchComboboxLazy } from '@/components/search-combobox-page-lazy';
 import { suggestWords } from '@/lib/search-suggest';
 
 export const dynamic = 'force-dynamic';
@@ -263,7 +263,7 @@ export default async function SearchPage({
         data-testid="search-form"
       >
         {/* Suggestions while typing (T-1844, D-435); the list takes the row's width. */}
-        <SearchCombobox
+        <SearchComboboxLazy
           variant="page"
           locale={locale}
           words={suggestWords(locale)}

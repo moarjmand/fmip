@@ -103,6 +103,15 @@ describe('which card a story gets', () => {
     );
   });
 
+  it('reads a match ever in play as started, though it is back on the calendar (T-2047)', () => {
+    const resumed = { ...MATCH, ever_in_play: true };
+    expect(storyPredictionsState(about({ match: resumed }), BEFORE)).toBe('started');
+    expect(text(render(about({ match: resumed })))).not.toContain('Make your pick');
+    expect(storyPredictionsState(about({ match: { ...MATCH, ever_in_play: false } }), BEFORE)).toBe(
+      'forecast',
+    );
+  });
+
   it('says a missing forecast with the state that is true of it', () => {
     expect(forecastCoverage(FORECAST)).toBe('available');
     expect(forecastCoverage({ state: 'none' })).toBe('not_supplied');

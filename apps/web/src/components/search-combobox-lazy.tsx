@@ -8,7 +8,9 @@ import dynamic from 'next/dynamic';
  * plain GET form works at once, and the field's code -- reading the address
  * (T-1850) and the list -- arrives as a chunk of its own (docs/08-load-test.md,
  * "Page budgets": chunks a dynamic import loads are not first-load). The
- * search page imports `SearchCombobox` itself.
+ * search page loads the same field through its own lazy wrapper
+ * (`search-combobox-page-lazy.tsx`, T-2054): a page importing it directly
+ * made Turbopack name a chunk it never wrote.
  */
 export const HeaderSearchFieldLazy = dynamic(
   () => import('@/components/header-search-field').then((m) => m.HeaderSearchField),

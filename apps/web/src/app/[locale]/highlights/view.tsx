@@ -214,36 +214,47 @@ function Filter({
 }) {
   const { shown, more } = splitFilter(data.competitions, data.competition);
   return (
-    // On a phone one row (T-1806, D-405): the chips scroll sideways and the
-    // "more" disclosure closes the row at its end; opened, it takes a line
-    // of its own under the row.
+    // On a phone one row (T-1806, D-405) across the full width, gutter to
+    // gutter (T-2038): the chips scroll sideways, the scroll stops keep the
+    // gutter so the chosen chip and its focus ring never touch the edge, a
+    // fade at the inline end says the row goes on, and the "more"
+    // disclosure takes a line of its own under the row.
     <nav
       aria-label={say(locale, 'highlights.filter')}
-      className="flex flex-wrap items-center gap-2 sm:flex-col sm:flex-nowrap sm:items-stretch"
+      className="flex flex-col gap-2 sm:items-stretch"
       data-testid="highlights-filter"
     >
-      <ul className="-ms-4 flex min-w-0 flex-1 gap-2 overflow-x-auto ps-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
-        <li className="shrink-0">
-          <Chip
-            href={highlightsHref(locale, q, { competition: null })}
-            on={data.competition === null}
-            testId="highlights-filter-all"
-          >
-            <AllMark />
-            <Translated locale={locale} message="highlights.allCompetitions" />
-          </Chip>
-        </li>
-        {shown.map((c) => (
-          <li key={c.id} className="shrink-0">
-            <CompetitionChip locale={locale} q={q} competition={c} on={data.competition === c.id} />
+      <div className="relative -mx-4 sm:mx-0" data-testid="highlights-filter-bar">
+        <ul className="flex min-w-0 scroll-ps-4 scroll-pe-4 gap-2 overflow-x-auto px-4 pt-1 pb-1 sm:scroll-p-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pt-0 sm:pb-0">
+          <li className="shrink-0">
+            <Chip
+              href={highlightsHref(locale, q, { competition: null })}
+              on={data.competition === null}
+              testId="highlights-filter-all"
+            >
+              <AllMark />
+              <Translated locale={locale} message="highlights.allCompetitions" />
+            </Chip>
           </li>
-        ))}
-      </ul>
+          {shown.map((c) => (
+            <li key={c.id} className="shrink-0">
+              <CompetitionChip
+                locale={locale}
+                q={q}
+                competition={c}
+                on={data.competition === c.id}
+              />
+            </li>
+          ))}
+        </ul>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 end-0 w-8 from-transparent to-canvas sm:hidden ltr:bg-linear-to-r rtl:bg-linear-to-l"
+          data-testid="highlights-filter-fade"
+        />
+      </div>
       {more.length > 0 && (
-        <details
-          className="group/more shrink-0 open:basis-full sm:basis-auto"
-          data-testid="highlights-filter-more"
-        >
+        <details className="group/more" data-testid="highlights-filter-more">
           <summary className="inline-flex min-h-touch cursor-pointer list-none items-center gap-1.5 rounded-control px-1 text-sm font-semibold text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
             <Translated locale={locale} message="highlights.moreCompetitions" count={more.length} />
             <Chevron to="down" />

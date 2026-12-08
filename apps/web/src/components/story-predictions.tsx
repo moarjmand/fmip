@@ -46,7 +46,7 @@ import { NAME_WRAP } from '@/lib/word-fit';
 /** The match a story is about, as much of the match centre's header as the card draws. */
 export type StoryMatch = Pick<
   MatchHeader,
-  'id' | 'kickoff_at' | 'status' | 'competition' | 'home' | 'away'
+  'id' | 'kickoff_at' | 'status' | 'ever_in_play' | 'competition' | 'home' | 'away'
 >;
 
 /** Whether the founder has published an analysis of the match: a fact, never his words. */
