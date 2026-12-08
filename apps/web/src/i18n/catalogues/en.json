@@ -505,6 +505,7 @@
   "restrictions.appeal.pending": "Appeals are answered within {days} days, with the outcome and a reason.",
   "restrictions.appeal.answer.upheld": "Your appeal was answered on {date}: the decision stands.",
   "restrictions.appeal.answer.overturned": "Your appeal was answered on {date}: the decision was overturned.",
+  "restrictions.appeal.answer.notRestored": "Overturning a removal does not put the removed content back: the decision does not record which item it was.",
   "restrictions.appeal.empty": "Say why you are appealing.",
   "restrictions.appeal.already": "You have already appealed this decision.",
   "restrictions.appeal.unknown": "This decision is not on your account.",

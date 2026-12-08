@@ -41,6 +41,8 @@ describe('an appeal in the queue', () => {
     expect(html).toContain('data-testid="appeal-answer-form"');
     expect(html).toMatch(/<input[^>]*name="outcome"[^>]*value="upheld"/);
     expect(html).toMatch(/<input[^>]*name="outcome"[^>]*value="overturned"/);
+    // No outcome chosen in advance: the moderator picks one (review of T-2060).
+    expect(html).not.toMatch(/<input[^>]*name="outcome"[^>]*checked/);
     expect(html).toMatch(/<textarea[^>]*name="reason"[^>]*maxLength="2000"[^>]*required/i);
     expect(html).toContain('your name is not');
     expect(html).not.toContain('moderation-appeal-overdue');
@@ -65,6 +67,7 @@ describe('an appeal in the queue', () => {
           reason: 'The links were replies to questions.',
           answered_at: '2026-12-08T10:00:00.000Z',
           moderator: 'mod_one',
+          own_decision: false,
         },
       },
     ]);
@@ -73,5 +76,23 @@ describe('an appeal in the queue', () => {
     expect(html).toContain('mod_one');
     expect(html).toContain('The links were replies to questions.');
     expect(html).not.toContain('appeal-answer-form');
+    expect(html).not.toContain('moderation-appeal-own-decision');
+  });
+
+  it('flags an answer by the moderator who made the decision (D-499)', () => {
+    const html = render([
+      {
+        ...APPEAL,
+        answer: {
+          outcome: 'upheld',
+          reason: 'The record holds.',
+          answered_at: '2026-12-08T10:00:00.000Z',
+          moderator: 'mod_one',
+          own_decision: true,
+        },
+      },
+    ]);
+    expect(html).toContain('data-testid="moderation-appeal-own-decision"');
+    expect(html).toContain('Answered the appeal of their own decision');
   });
 });

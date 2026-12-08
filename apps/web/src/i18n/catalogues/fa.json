@@ -2822,6 +2822,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); T-2060, not yet reviewed by a translator."
   },
+  "restrictions.appeal.answer.notRestored": {
+    "source": "Overturning a removal does not put the removed content back: the decision does not record which item it was.",
+    "text": "لغو تصمیم حذف، محتوای حذف‌شده را برنمی‌گرداند: در این تصمیم ثبت نشده که کدام مورد حذف شده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2060, not yet reviewed by a translator."
+  },
   "restrictions.appeal.empty": {
     "source": "Say why you are appealing.",
     "text": "بنویسید چرا درخواست تجدیدنظر می‌دهید.",

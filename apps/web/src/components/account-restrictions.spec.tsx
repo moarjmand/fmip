@@ -251,6 +251,30 @@ describe('the answer to an appeal (T-2060, D-499)', () => {
     expect(html.split(reason)).toHaveLength(2);
   });
 
+  it('says an overturned removal does not put the content back, and only there', () => {
+    const removal: OwnDecision = {
+      ...WARNING,
+      outcome: 'content_removed',
+      appealed_at: APPEALED,
+      appeal_answer: { outcome: 'overturned', reason: 'Fine.', answered_at: ANSWERED },
+    };
+    expect(render([], 'en', [removal])).toContain(
+      'Overturning a removal does not put the removed content back',
+    );
+    expect(render([], 'fa', [removal])).toContain('محتوای حذف‌شده را برنمی‌گرداند');
+    expect(
+      render([], 'en', [
+        {
+          ...removal,
+          appeal_answer: { outcome: 'upheld', reason: 'Fine.', answered_at: ANSWERED },
+        },
+      ]),
+    ).not.toContain('decision-appeal-not-restored');
+    expect(render([], 'en', [{ ...removal, outcome: 'warned' }])).not.toContain(
+      'decision-appeal-not-restored',
+    );
+  });
+
   it('is written in Persian, with Persian digits', () => {
     const waiting = render([{ ...SANCTION, appealed_at: APPEALED }], 'fa');
     expect(waiting).toContain('ظرف ۷ روز');

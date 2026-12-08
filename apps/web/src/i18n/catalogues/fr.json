@@ -2349,6 +2349,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "restrictions.appeal.answer.notRestored": {
+    "source": "Overturning a removal does not put the removed content back: the decision does not record which item it was.",
+    "text": "",
+    "status": "untranslated"
+  },
   "restrictions.appeal.empty": {
     "source": "Say why you are appealing.",
     "text": "",

@@ -41,7 +41,7 @@ export function AppealAnswerForm({ locale, appeal }: { locale: string; appeal: Q
             label={ANSWER_LABELS[value]}
             name="outcome"
             value={value}
-            defaultChecked={value === 'upheld'}
+            // No default (review of T-2060): the moderator chooses, every time.
             required
           />
         ))}

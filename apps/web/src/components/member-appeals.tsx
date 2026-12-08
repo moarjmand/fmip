@@ -90,6 +90,15 @@ export function MemberAppeals({
                 <MemberHandle username={appeal.answer.moderator} />{' '}
                 <time dateTime={appeal.answer.answered_at}>{appeal.answer.answered_at}</time>
               </p>
+              {appeal.answer.own_decision && (
+                // Allowed, and flagged (the maintainer's choice, D-499).
+                <p
+                  className="font-medium text-warning"
+                  data-testid="moderation-appeal-own-decision"
+                >
+                  Answered the appeal of their own decision
+                </p>
+              )}
               <MemberWords text={appeal.answer.reason} className="whitespace-pre-wrap" />
             </div>
           )}

@@ -183,6 +183,7 @@ function Decision({
         locale={locale}
         appealedAt={decision.appealed_at}
         answer={decision.appeal_answer}
+        notRestored={decision.outcome === 'content_removed'}
         open
         action={appealDecisionAction.bind(null, locale, decision.id)}
         testId="decision"
@@ -228,6 +229,7 @@ function Appeal({
   locale,
   appealedAt,
   answer,
+  notRestored = false,
   open,
   action,
   testId,
@@ -237,6 +239,8 @@ function Appeal({
   appealedAt: string | null;
   /** The moderators' answer to the appeal (T-2060), or null while it waits. */
   answer: AppealAnswer | null;
+  /** A content removal: overturning it does not put the content back (D-499). */
+  notRestored?: boolean;
   /** False when there is nothing left to appeal (a lifted sanction). */
   open: boolean;
   action: BoundAction;
@@ -279,6 +283,11 @@ function Appeal({
             <dd dir="auto" className="whitespace-pre-line break-words">
               {answer.reason}
             </dd>
+            {notRestored && answer.outcome === 'overturned' && (
+              <dd className="text-muted" data-testid={`${testId}-appeal-not-restored`}>
+                <Translated locale={locale} message="restrictions.appeal.answer.notRestored" />
+              </dd>
+            )}
           </dl>
         )}
       </div>
