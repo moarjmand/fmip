@@ -30,6 +30,12 @@ import { ModerationService } from './moderation.service';
 
 const UNAUTHENTICATED: ApiError = { error: 'unauthenticated', message: 'Sign in to continue.' };
 
+/** Nobody moderates their own case (sec-2026-12-08-04): a decision, a lift or an answer. */
+const OWN_CASE: ApiError = {
+  error: 'forbidden',
+  message: 'You may not moderate your own case. Another moderator has to.',
+};
+
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
@@ -112,6 +118,7 @@ export class ModerationAdminController {
         fields: result.fields,
       } satisfies ApiError);
     }
+    if (result.reason === 'self') throw new ForbiddenException(OWN_CASE);
     throw new NotFoundException({
       error: 'not_found',
       message: 'No such member.',
@@ -143,6 +150,7 @@ export class ModerationAdminController {
         fields: result.fields,
       } satisfies ApiError);
     }
+    if (result.reason === 'self') throw new ForbiddenException(OWN_CASE);
     if (result.reason === 'already_answered') {
       throw new ConflictException({
         error: 'conflict',
@@ -172,7 +180,9 @@ export class ModerationAdminController {
       } satisfies ApiError);
     }
 
-    if (!(await this.moderation.lift(moderator.id, id, reason))) {
+    const lifted = await this.moderation.lift(moderator.id, id, reason);
+    if (lifted === 'self') throw new ForbiddenException(OWN_CASE);
+    if (lifted === 'none') {
       // Already lifted, expired, or never existed. All three mean the same
       // thing to the caller: there is nothing of that id still in force.
       throw new NotFoundException({

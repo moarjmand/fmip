@@ -210,6 +210,11 @@ const CONSOLE: Record<string, ConsoleRoute> = {
     roles: MODERATION,
     reason: { without: {} },
   },
+  // Answering a member's appeal (T-2060, D-499).
+  'POST /admin/moderation/appeals/:id/answer': {
+    roles: MODERATION,
+    reason: { without: { outcome: 'upheld' } },
+  },
   // Administrators and groups (T-1025, D-135).
   'GET /admin/moderation/groups/:slug': { roles: MODERATION },
   'POST /admin/moderation/groups/:slug/close': { roles: MODERATION, reason: { without: {} } },
