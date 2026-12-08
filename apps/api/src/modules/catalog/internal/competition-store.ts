@@ -194,9 +194,12 @@ export class PostgresCompetitionStore {
       et_away: number | null;
       updated_at: Date;
       main_phase: boolean;
+      ever_in_play: boolean;
     }>(
       `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name,
               ${mainPhaseSql('f', 'mp.main_from')} AS main_phase,
+              -- Ever in play locks picks, even back on the calendar (T-2047, D-493).
+              f.first_live_at IS NOT NULL AS ever_in_play,
               h.team_id AS home_id, th.name AS home_name, th.short_name AS home_short_name,
               a.team_id AS away_id, ta.name AS away_name, ta.short_name AS away_short_name,
               -- The latest score, so extra time counts, as the team page reads
@@ -238,6 +241,7 @@ export class PostgresCompetitionStore {
         away: { id: r.away_id, name: r.away_name, short_name: r.away_short_name },
         score: withheldScore(r).score,
         score_unclear: scoreUnclear(r),
+        ever_in_play: r.ever_in_play,
         qualifying: !r.main_phase,
       })),
     };
