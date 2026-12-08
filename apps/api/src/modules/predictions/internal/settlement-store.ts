@@ -7,7 +7,17 @@ import { PG_POOL } from '../../../database/database.module';
 export interface SettledRecord {
   settlementId: string;
   fixtureId: string;
-  kickoffAt: string;
+  /**
+   * Where difficulty reads the model's forecast up to (T-2062):
+   * `LEAST(first_live_at, kickoff_at)`. A match in play and then postponed
+   * cuts at its first moment in play, not at the later kick-off ingestion
+   * wrote; a match whose `first_live_at` was stamped late (a finished match
+   * played before D-493, stamped by the trigger afterwards) still cuts at
+   * kick-off, so a forecast made after kick-off never counts. Settlement's
+   * own cut stays `COALESCE` (D-493): it judges members' versions, and a
+   * kick-off moved earlier must not strand them; a forecast has no such case.
+   */
+  forecastCutAt: string;
   settledAt: string;
   outcomeCorrect: boolean;
   scorePredicted: boolean;
@@ -400,7 +410,7 @@ export class PostgresSettlementStore {
       user_id: string;
       id: string;
       fixture_id: string;
-      kickoff_at: Date;
+      forecast_cut_at: Date;
       settled_at: Date;
       outcome_correct: boolean;
       score_predicted: boolean;
@@ -411,7 +421,8 @@ export class PostgresSettlementStore {
       competition_id: string;
       competition_name: string;
     }>(
-      `SELECT p.user_id, s.id, s.fixture_id, f.kickoff_at, s.settled_at, s.outcome_correct,
+      `SELECT p.user_id, s.id, s.fixture_id, LEAST(f.first_live_at, f.kickoff_at) AS forecast_cut_at,
+              s.settled_at, s.outcome_correct,
               s.score_predicted, s.score_correct, s.confidence, s.actual_home, s.actual_away,
               c.id AS competition_id, c.name AS competition_name
          FROM user_prediction p
@@ -446,7 +457,7 @@ export class PostgresSettlementStore {
       userId: r.user_id,
       settlementId: r.id,
       fixtureId: r.fixture_id,
-      kickoffAt: r.kickoff_at.toISOString(),
+      forecastCutAt: r.forecast_cut_at.toISOString(),
       settledAt: r.settled_at.toISOString(),
       outcomeCorrect: r.outcome_correct,
       scorePredicted: r.score_predicted,
