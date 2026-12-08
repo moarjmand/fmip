@@ -73,8 +73,8 @@ export function absenceOrder(absences: MatchAbsence[]): MatchAbsence[] {
 
 /**
  * The reason a reader sees (T-1626): ours from `reason_code`, else the broad
- * kind, else -- on an English page only -- the feed's own words; never the
- * feed's English on a page in another language (T-1601).
+ * kind, else nothing; never the feed's own words, on any page (T-1601,
+ * T-2046).
  */
 export function absenceReasonKey(a: MatchAbsence): Key | null {
   if (a.reason_code !== undefined && a.reason_code !== null)
@@ -178,14 +178,13 @@ export function MatchAvailability({
         data-kind={a.kind ?? undefined}
       >
         <Link href={`/${locale}/player/${a.id}`}>{listName(locale, a.name)}</Link>
-        {reason !== null ? (
+        {/* A reason we cannot name says nothing beside the name: the feed's
+            own words are shown on no page (T-2046). */}
+        {reason !== null && (
           <span className="text-muted">
             <MessageText message={m[reason]} />
           </span>
-        ) : group.reason === null && locale === 'en' && a.reason !== null ? (
-          // A reason we cannot name: the feed's own words, on an English page only (T-1601).
-          <span className="text-muted">{a.reason}</span>
-        ) : null}
+        )}
       </li>
     );
   };

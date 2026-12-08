@@ -70,6 +70,43 @@ describe('an absence reason in our words (T-1601)', () => {
     for (const [text, code] of seen) expect([text, absenceReason(text)]).toEqual([text, code]);
   });
 
+  it('names every reason production holds on 2026-12-08 (T-2046)', () => {
+    // The 80 texts over 8,663 absences: the ones T-1601 had not met, often
+    // the same reason in another case.
+    const seen: [string, string][] = [
+      ['Off the Roster', 'off_roster'],
+      ["Coach's Decision", 'coach_decision'],
+      ['Health Problems', 'health'],
+      ['Knee Injury - ACL', 'knee'],
+      ['Loan Agreement', 'loan_agreement'],
+      ['Abdominal Strain', 'abdomen'],
+      ['Broken Collarbone', 'fracture'],
+      ['Broken collarbone', 'fracture'],
+      ['Broken Fibula', 'fracture'],
+      ['Broken Shinbone', 'fracture'],
+      ['Broken nose', 'fracture'],
+      ['Broken Nose', 'fracture'],
+      ['Rib Injury', 'ribs'],
+      ['Finger Injury', 'hand'],
+      ['Jaw injury', 'head'],
+      ['Face Injury', 'head'],
+      ['Eye Injury', 'eye'],
+      ['Muscle Bruise', 'knock'],
+      ['Elbow Injury', 'arm'],
+      ['Sprained Ankle', 'ankle'],
+      ['Pelvic Injury', 'pelvis'],
+      ['Neck Injury', 'injury'],
+      ['Stomach Disorder', 'illness'],
+      ['Disciplinary Reasons', 'disciplinary'],
+      // Not every "stomach" or "gastro" is an illness (code review of T-2046).
+      ['Stomach Injury', 'abdomen'],
+      ['Stomach Strain', 'abdomen'],
+      ['Gastrocnemius Injury', 'calf'],
+      ['Gastroenteritis', 'illness'],
+    ];
+    for (const [text, code] of seen) expect([text, absenceReason(text)]).toEqual([text, code]);
+  });
+
   it('names nothing it cannot read, rather than guessing', () => {
     expect(absenceReason(null)).toBeNull();
     expect(absenceReason('')).toBeNull();
