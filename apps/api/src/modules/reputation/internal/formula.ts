@@ -9,9 +9,8 @@ import type { RatingComponents, RatingTier } from '@fmip/contracts';
  * rating is recomputable from stored records and this config alone).
  *
  * Difficulty is the model's probability of the outcome that happened, from
- * its latest forecast computed before the prediction lock (the cut settlement
- * uses, D-493, T-2062), read from the stored forecast versions (immutable,
- * T-064). A
+ * its latest forecast computed before `LEAST(first_live_at, kickoff_at)`
+ * (T-2062), read from the stored forecast versions (immutable, T-064). A
  * correct pick earns `1 − difficulty`; with no forecast the neutral 1/3 is
  * used, so without a model the result component is plain accuracy. Credit is
  * normalised against the neutral case, which is what stops "always pick the
@@ -86,7 +85,7 @@ export interface RatingInput {
   scoreCorrect: boolean | null;
   /** 1–5. */
   confidence: number;
-  /** Model probability of the outcome that happened, before the lock (T-2062); null when none. */
+  /** Model probability of the outcome that happened, before the forecast cut (T-2062); null when none. */
   difficulty: number | null;
 }
 
