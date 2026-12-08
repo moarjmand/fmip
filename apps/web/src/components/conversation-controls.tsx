@@ -91,6 +91,7 @@ export function Composer({
       formTestId="composer"
       testId="composer-send"
       resultTestId="composer-result"
+      field="body"
       beside={<ComposeRulesLink locale={locale} testId="composer-rules" />}
     >
       {card !== undefined && (

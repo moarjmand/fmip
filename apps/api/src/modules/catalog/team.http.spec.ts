@@ -553,6 +553,41 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('team page', 
     }
   });
 
+  it('says a match back on the calendar after play was ever in play, and a fresh one not (T-2047)', async () => {
+    // Rayo v Athletic's shape: stopped in play, then scheduled again with a
+    // later kick-off. The next-match card locks picks on `ever_in_play` (D-493).
+    const id = randomUUID();
+    await pool.query(
+      `INSERT INTO fixture (id, season_id, stage_id, kickoff_at, status)
+       VALUES ($1, $2, $3, TIMESTAMPTZ '2087-04-12 15:00:00+00', 'suspended')`,
+      [id, SEASON, STAGE],
+    );
+    try {
+      await pool.query(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
+        [id, TEAMS.alpha, TEAMS.gamma],
+      );
+      await pool.query(
+        `UPDATE fixture SET status = 'scheduled', kickoff_at = TIMESTAMPTZ '2087-04-19 15:00:00+00'
+          WHERE id = $1`,
+        [id],
+      );
+      const page = (
+        await app.inject({ method: 'GET', url: `/teams/${TEAMS.alpha}` })
+      ).json() as TeamPage;
+      expect(page.fixtures.find((f) => f.id === id)).toMatchObject({
+        status: 'scheduled',
+        ever_in_play: true,
+      });
+      // The club's other match to come was never in play.
+      const fresh = page.fixtures.filter((f) => f.id !== id);
+      expect(fresh.length).toBeGreaterThan(0);
+      expect(fresh.map((f) => f.ever_in_play)).toEqual(fresh.map(() => false));
+    } finally {
+      await pool.query(`DELETE FROM fixture WHERE id = $1`, [id]);
+    }
+  });
+
   it('says when the provider last answered its whole list of matches, beside the last change (T-1633)', async () => {
     const read = async () =>
       (await app.inject({ method: 'GET', url: `/teams/${TEAMS.alpha}` })).json() as TeamPage;
