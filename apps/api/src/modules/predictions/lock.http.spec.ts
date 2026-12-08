@@ -301,6 +301,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('kick-off loc
         [id],
       );
       expect(rows).toEqual([{ version_number: 1, outcome_correct: false }]);
+
+      // The rating's difficulty cuts at LEAST(first_live_at, kickoff_at)
+      // (T-2062): here the kick-off was written back before the stamp, so the
+      // cut is the kick-off, and a forecast made after it would not count.
+      const stamp = await pool.query<{ first_live_at: Date; kickoff_at: Date }>(
+        `SELECT first_live_at, kickoff_at FROM fixture WHERE id = $1`,
+        [id],
+      );
+      const { first_live_at: firstLive, kickoff_at: kickoff } = stamp.rows[0]!;
+      expect(firstLive.getTime()).toBeGreaterThan(kickoff.getTime());
+      const record = (await settlements.settledHistory(userId)).find((r) => r.fixtureId === id);
+      expect(record?.forecastCutAt).toBe(kickoff.toISOString());
     });
 
     it('lets no write set or clear the stamp: the trigger is its only writer (sec-2026-12-06-05)', async () => {

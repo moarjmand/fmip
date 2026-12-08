@@ -868,6 +868,23 @@ tuning once real members exist; the admin surface for thresholds (T-070) edits
 this config, not code paths. Career Points (T-054) are a separate measure and
 never feed this number.
 
+**Amended (T-2062, 2026-12-08, security finding sec-2026-12-08-02, review rev-2026-12-08-08).**
+Difficulty is no longer cut "before kick-off" at the fixture's current
+`kickoff_at`, which ingestion rewrites: it is the model's latest version with
+probabilities computed strictly before `LEAST(first_live_at, kickoff_at)`
+(`settledRows` returns it as `forecast_cut_at`; `probabilitiesBefore`,
+`reputation/internal/difficulty.ts`). A match in play and then postponed cuts
+at its first moment in play; a finished match whose `first_live_at` the
+trigger stamped late (played before D-493) still cuts at kick-off, so a
+forecast made after kick-off never counts. The inputs hash is now, per
+settlement, `id:difficulty` (difficulty rounded to 4 decimals, `-` with
+none), so a moved difficulty is a new snapshot, not "unchanged" (rule 8).
+`performance-rating@1.0.0` is not bumped: the formula's numbers (weights,
+windows, thresholds, tiers) are unchanged, and a version names one formula
+(this entry, D-164); the hash identifies the inputs. Every stored hash
+differs from the new form, so each member's next recompute writes one new
+snapshot with the same number where nothing moved; rows stay immutable.
+
 ## D-036 — Career Points are a ledger over settlements; privileges never read them
 **Status:** Accepted · 2026-09-11
 
@@ -16966,6 +16983,8 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 5. **The web** decides "locked" for a match with no stored pick by kick-off **or** a status other than scheduled or postponed (`picksLocked`, `apps/web/src/lib/prediction-form.ts`); a stored pick still takes the API's `locked`. Nothing changes on a normal match. Since T-2043 (2026-12-07, sec-2026-12-06-01) the match and scores payloads carry `ever_in_play` (`first_live_at` set) and the web locks on it too, so a match back on the calendar after play reads locked as the database has it. Since T-2047 (2026-12-08, sec-2026-12-07-01) the team and competition fixture lists (`SeasonFixture`, `TeamFixture`) carry it too, and every surface uses the one rule: the next-match card, the competition rows and the story card offer no pick, the crowd share is revealed (`crowdRevealed`) and a pending pick is read (`pendingPickReadable`) as at kick-off, and the data export calls a waiting pick `expired` by `prediction_lock_reached()`.
 
 **Rule 8.** A rating is still recomputable from stored predictions and settlements alone: each settlement row names the version it judged (`version_id`), and a recompute reads settlements, not the cut-off. The cut-off reads only stored columns (`submitted_at`, `first_live_at`, `kickoff_at`), and `first_live_at` never changes once set, so settling again gives the same answer.
+
+**Amended (T-2062, 2026-12-08, sec-2026-12-08-02, review rev-2026-12-08-08).** A recompute does read a cut: the difficulty of each settlement is the model's probability from its latest forecast computed before `LEAST(first_live_at, kickoff_at)` (D-035 as amended), no longer before the current `kickoff_at`. It reads only stored columns. `first_live_at` never changes once set, so once a match has been in play the cut can only move earlier, and only if ingestion writes a kick-off before that moment; the hash then sees a different difficulty and writes a new snapshot rather than keep a number the inputs no longer give. It is `LEAST`, not this entry's `COALESCE`: settlement judges members' versions, and a kick-off moved earlier must not strand them; a forecast has no such case, and a `first_live_at` stamped late on a match played before this decision must not let a forecast made after kick-off count. The inputs hash now covers each settlement's difficulty (`id:difficulty`, 4 decimals); `performance-rating@1.0.0` is not bumped because the formula's numbers are unchanged (D-035, D-164).
 
 **Repair (T-2040, 2026-12-07, migration `1765901902600`).** The first stamp's fallback to the first `current` or `half_time` score (commit 9e49ad04) never reached main: the merge took the branch one push early. On production 1765901902400 therefore stamped Rayo Vallecano v Athletic (in play 2026-10-10 12:03, no period rows) and Botswana v Tunisia (half-time score stored 2026-11-10 04:07) at the run time, 2026-12-07 16:06:08 UTC. Harmless that day (no versions or pending picks written since, both locked), but the cut-off of rule 4 must be the first moment in play. The repair migration disables `fixture_first_live_stamp` for one UPDATE in its own transaction and sets exactly the rows whose `first_live_at` equals 1765901902400's `run_on` to their first period's start, else their first `current` or `half_time` score's time, only ever earlier (`LEAST`), so no lock opens. Rows the trigger stamped since are untouched. Tested in `lock.http.spec.ts` by running the migration's own UPDATE. 1765901902400 is not edited.
 

@@ -9412,6 +9412,39 @@
     "text": "",
     "status": "untranslated"
   },
+  "forecast.record.line": {
+    "source": {
+      "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+      "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "forecast.record.less": {
+    "source": "Its probabilities had {edge} less error than a guess of one third each.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.record.more": {
+    "source": "Its probabilities had {edge} more error than a guess of one third each.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.record.same": {
+    "source": "Its probabilities had the same error as a guess of one third each.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.record.early": {
+    "source": "Early record: fewer than {minimum} matches, not a verdict.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.record.link": {
+    "source": "The model’s record",
+    "text": "",
+    "status": "untranslated"
+  },
   "modelAccuracy.meta.title": {
     "source": "How accurate is our model?",
     "text": "",
