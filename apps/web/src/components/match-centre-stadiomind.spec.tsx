@@ -680,6 +680,31 @@ describe('the forecast is drawn once: headline, details, and why (T-1744)', () =
     );
   });
 
+  it('names the evaluated outcome as the bar rounds it, in English and Persian (T-2052)', () => {
+    // Production, c82375f6: 0.4406 alone rounds to 44.1%, but the triple's
+    // percentages total 100.0 with the largest at 44.0%, as the bar says.
+    const triple = { home: 0.4406, draw: 0.2806, away: 0.2788 };
+    const f: ForecastVersionsResponse = {
+      ...factored,
+      versions: factored.versions.map((v) =>
+        v.version_number === 3 ? { ...v, probabilities: triple } : v,
+      ),
+    };
+    const e: FixtureEvaluationsResponse = {
+      ...scored,
+      evaluations: scored.evaluations.map((x) => ({ ...x, p_outcome: 0.4406, correct: true })),
+    };
+    const en = how(f, e).replace(/<[^>]+>/g, '');
+    expect(en).toContain('gave that outcome 44.0%');
+    expect(en).not.toContain('44.1%');
+    const fa = how(f, e, 'fa').replace(/<[^>]+>/g, '');
+    expect(fa).toContain('۴۴٫۰٪');
+    expect(fa).not.toContain('۴۴٫۱٪');
+    // The version is not on the page: the bare probability, as before.
+    const elsewhere = { ...e, evaluations: e.evaluations.map((x) => ({ ...x, forecast_id: 'x' })) };
+    expect(how(f, elsewhere).replace(/<[^>]+>/g, '')).toContain('gave that outcome 44.1%');
+  });
+
   it('is not rendered when there is nothing to explain: the summary has said so once', () => {
     expect(how(null, null)).toBe('');
     const unanswered = {
