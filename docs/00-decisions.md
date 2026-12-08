@@ -16848,6 +16848,25 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-497 — The competition page opens on the current round: a round the season has moved past is not "the next", and numbered rounds keep their order
+
+**Status:** Accepted · 2026-12-08 (builder, from the data audit's finding aud-2026-12-07-02 in `E:/FMIP/data-audit/reports/2026-12-08-wave1.md`) · **Task:** T-2053 · **Amends:** D-298 (points 2 and 3) · **Follows:** T-1636, T-1710, rules 3 and 4
+
+**Context.** D-298's round the page opens on was "the one whose next match comes first". On 2026-12-08 the Persian Gulf Pro League 2026/27 opened on Matchweek 11 ("11 of 17"), with the latest results of 25 October, though Matchweeks 12 to 15 had been played: six of Matchweek 11's nine matches were played on 30-31 October and three were moved to 12-14 December, three days before Matchweek 16. The header's "Matchweek 11" came from the same rule (`currentMatchweek`). The UAE Pro League's Matchweek 7 (one match played 28 November, six moved to 29-30 December) was listed after Matchweek 9, since rounds were ordered by their first kick-off.
+
+**Decision.**
+1. **A round the season has moved past** is a numbered round with a match still to come after which, in the season's order, a round of the same family is complete (a result, and nothing being played or to come). A family is one stage and the same words before the number, so a split league's "Relegation Round - 1" never moves "Championship Round - 1" into the past (review rev-2026-12-07-09). A round that is not numbered (a cup's "Round of 16", a day of matches stored without a round) is never moved past. Its matches still to play are catch-up matches. The page opens on the round being played (a catch-up match being played included); else the round whose next match comes first among the rounds not moved past; else, when only catch-up matches are left, the one of those whose match comes first; else the last round with a result. The header's matchweek follows the same rule.
+2. **A round with a match brought forward** and the rest to come is not complete, so it never moves the round before it into the past.
+3. **Numbered rounds** of one stage ("Regular Season - 7" and "Championship Round - 3" of API-Football, "Matchday 11" of football-data.org, "Matchweek 11", "Round 11"; never "Round of 16" or "Last 16") are listed in their numbers' order among the places they hold by first kick-off; other rounds, other stages and matches without a round keep D-298's order. `?round=<n>` still names a round's place in that order; where a numbered round was out of its place (the UAE's Matchweek 7, before this decision ninth), the old link to that place now opens another round. Such links were never published outside the page's own picker, so this is accepted rather than kept with a second numbering.
+4. **The latest results card** counts back from the day before the round opened on while it is current; when the page opens on a round the season has moved past (a catch-up being played, or only catch-ups left), it counts back from the day of that round's first match being played or to come, so it shows the season's latest results (review rev-2026-12-07-10).
+
+**Rejected.**
+- *The round after the latest finished round*: a league with rounds played out of order (cup commitments, the Brasileirão's overlapping rounds) has no single "latest round", and a brought-forward match would skip the round being played.
+- *Each round placed by its median kick-off*: the UAE's Matchweek 7 would sit between Matchweeks 11 and 12.
+- *Leaving the catch-up matches out of their round*: a match moved to another date stays in its round (D-298); the picker reaches it in one step.
+
+**Consequences.** `competition-overview.ts`: `numbered`, `inNumberOrder` inside `seasonRounds`, `movedPast`, `defaultRound`, `currentMatchweek`'s anchor and `resultsBefore`'s `rounds`. The latest results card counts back from the round opened on, so the Persian Gulf Pro League shows Matchweek 15's results. The picker's "of 17" is the provider's published fixtures: the Iranian and UAE seasons have 17 matchweeks stored of 34 and 26 (aud-2026-12-07-04), a data gap the page does not fill with invented rounds.
+
 ## D-496 — A `SITE_NOINDEX` switch can take the whole site out of search engines; default off, and switching it on is the maintainer's choice
 
 **Status:** Accepted · 2026-12-08 (builder) · **Task:** T-2048 · **Follows:** T-039, T-087, D-240
