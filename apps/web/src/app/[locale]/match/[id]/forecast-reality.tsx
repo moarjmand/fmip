@@ -10,7 +10,7 @@ import Link from '@/components/ui/link';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { formatDate, formatNumber, formatVersionStamp } from '@/i18n/format';
 import { type MessageKey, interpolate, t } from '@/i18n/messages';
-import { kindLabel, percentages, unavailableLabel } from '@/lib/forecast';
+import { formatOutcomePercent, kindLabel, percentages, unavailableLabel } from '@/lib/forecast';
 import { formatFixed, formatPercent } from '@/lib/words';
 import { zoneWords } from '@/lib/reader-time-zone';
 import { forecastBarWords } from '@/lib/words-server';
@@ -665,7 +665,7 @@ function Result({
                 : interpolate(t(locale, 'predictions.outcome.teamWin'), {
                     team: nameIsolate(outcome === 'home' ? home : away),
                   }),
-            probability: formatPercent(locale, percentages(p)[outcome]),
+            probability: formatOutcomePercent(locale, p, outcome),
           },
         )}
       </span>{' '}
