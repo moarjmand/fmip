@@ -16865,6 +16865,30 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-499 — A moderator answers a member's appeal once, upheld or overturned with a reason, within 7 days; overturning lifts a sanction and marks a warning or removal
+
+**Status:** Accepted · 2026-12-08 (the maintainer's choice; readiness item c7dd7d2e) · **Task:** T-2060 · **Follows:** T-1973, D-464, D-053, D-046
+
+**Context.** Since T-1973 a member can appeal a moderation decision once, in writing, and moderators read the appeal in the queue and the member's history; the platform rules say "Every decision can be appealed once, in writing, and the appeal is kept with the decision." Nothing answered an appeal and nothing said how long one waits: a member who appealed was told only that it was sent.
+
+**Options put to the maintainer.** (a) An answer path with a stated response time of 7 days; (b) the same with 14 days; (c) not now, appeals stay read-only. He chose (a) on 2026-12-08.
+
+**Decision.**
+1. A moderator or administrator answers a member's appeal once: `upheld` (the decision stands) or `overturned`, with a written reason of at most 2,000 characters that the member reads (`POST /admin/moderation/appeals/:id/answer`). A second answer is refused (409) and the first stands; a moderator who got it wrong makes a new decision, which has its own appeal. The answer is a new immutable table, `appeal_answer` (`refuse_change()`, one row per appeal by a unique constraint).
+2. `overturned` undoes what the decision imposed as far as the product can: a sanction still in force is lifted now, through the existing lift columns (who, when, and the answer's reason as `lift_reason`); a warning or a content removal is marked overturned by the answer itself, since a decision is immutable. **A content removal is not restored**: the member's decision records no item, so there is nothing to put back; the answer says the decision was overturned and nothing more.
+3. The answer, any lift and an `audit_log` row (`moderation.appeal_answer`: actor, reason, the state before -- no answer, the decision's outcome, the sanction's state -- and after) are one transaction (rule 10, D-046), under a lock on the appeal.
+4. The member's standing (`GET /me/standing`) carries each appeal's answer: the outcome, the reason and when, **never who** (policy section 2, as for the decision). They are notified like a decision, with no source.
+5. **Nobody moderates their own case** (sec-2026-12-08-04): a moderator may not answer an appeal about themselves, lift a sanction on themselves, or decide about themselves (403). **The moderator who made the decision may answer its appeal, flagged** (sec-2026-12-08-05, the maintainer's choice of 2026-12-08; the options were: allowed but flagged, administrators only, allowed with no flag): the audit row's `next.own_decision` and the queue's `answer.own_decision` say so, and the console shows "answered the appeal of their own decision".
+6. The response time is 7 days (`APPEAL_RESPONSE_DAYS`). The queue lists unanswered appeals first, the longest waiting first, and flags one unanswered for more than 7 days by the database's clock (`overdue`); the platform rules and the policy say an appeal is answered within 7 days, with the outcome and a reason.
+
+**Alternatives rejected.**
+- *14 days*: offered; the maintainer chose 7. During the invitation weeks the moderators are the team, and the queue is small.
+- *Answering by lifting the sanction or making a new decision, as before*: neither reaches a warning's appeal, neither tells the member it was an answer to their appeal, and neither says "upheld".
+- *An editable or repeatable answer*: a second verdict quietly overrules the first; the record is immutable like the decision it answers.
+- *Restoring removed content on overturn*: nothing records which item a member decision removed (T-1973); a group's removals keep their words in the audit row, but those are group decisions with their own page.
+
+**Consequences.** Migration `1765901902800_appeal-answer.sql`; `ModerationQueueStore.answerAppeal`; `QueuedAppeal` gains `answer` and `overdue`, `OwnSanction` and `OwnDecision` gain `appeal_answer`. The 7 days is a promise to members: the queue's flag is how a moderator sees it broken; nothing answers an appeal automatically.
+
 ## D-498 — Photos at the width they are drawn, a live dot on the compositor, the mono role in Vazirmatn on a Persian page
 
 **Status:** Accepted · 2026-12-08 (builder; the QA engineer's `E:/FMIP/ops/reports/qa-engineer/2026-12-08-performance.md`, readiness items 4051b039, 20b2fc07, 6547b158, da763c08) · **Task:** T-2050 · **Follows:** D-242, D-198, D-279

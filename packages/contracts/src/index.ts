@@ -791,8 +791,11 @@ export type {
 // purpose and grows only when something enforces the next entry.
 export {
   APPEALABLE_DECISION_OUTCOMES,
+  APPEAL_ANSWER_OUTCOMES,
+  APPEAL_RESPONSE_DAYS,
   GROUP_DECISION_OUTCOMES,
   MAX_APPEAL,
+  MAX_APPEAL_ANSWER_REASON,
   MAX_GROUP_DECISION_REASON,
   MAX_REPORT_DETAIL,
   MODERATION_OUTCOMES,
@@ -801,8 +804,13 @@ export {
   SANCTION_SCOPES,
 } from './moderation';
 export type {
+  AnswerAppealRequest,
+  AnswerAppealResponse,
+  AppealAnswer,
+  AppealAnswerOutcome,
   AppealNote,
   AppealableDecisionOutcome,
+  QueuedAppealAnswer,
   GroupAppealNote,
   GroupAppealRequest,
   GroupAppealResponse,

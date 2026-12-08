@@ -388,6 +388,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('reporting an
         reason: 'Three advertising links in a group chat.',
         created_at: expect.any(String),
         appealed_at: null,
+        appeal_answer: null,
       });
       // Nothing against them is not shown as something against them.
       expect(decisions.some((d: { id: string }) => d.id === dismissed)).toBe(false);
