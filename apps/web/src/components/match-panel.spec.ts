@@ -181,9 +181,12 @@ describe('what a post carries, and what a removal leaves behind', () => {
 describe('the surface works the way the rest of the app does', () => {
   it('posts through a form and a server action, with no click handler', () => {
     expect(PANEL).toContain('<CommunityAction');
-    expect(ACTION).toContain('<form action={formAction}');
+    expect(ACTION).toContain('<form ref={formRef} action={formAction}');
     expect(PANEL).not.toMatch(/onClick|useEffect|addEventListener/);
-    expect(ACTION).not.toMatch(/onClick|useEffect|addEventListener/);
+    expect(ACTION).not.toMatch(/onClick|addEventListener/);
+    // Its one effect only ties a refusal to its field (T-2051); it posts nothing.
+    expect(ACTION.match(/useEffect\(/g)).toHaveLength(1);
+    expect(ACTION).toContain('markRefusal(formRef.current, prefix, field, refused)');
   });
 
   it('revalidates the match page, so a contributor sees what they posted', () => {

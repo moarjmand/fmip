@@ -121,6 +121,7 @@ export const ABSENCE_REASONS = [
   'overload',
   'loan_agreement',
   'international_duty',
+  'disciplinary',
 ] as const;
 export type AbsenceReason = (typeof ABSENCE_REASONS)[number];
 

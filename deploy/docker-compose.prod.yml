@@ -426,6 +426,8 @@ services:
       DEMONSTRATION_DATA: ${DEMONSTRATION_DATA:-off}
       # The contact mailbox the "Send feedback" link writes to (T-1965); empty = no link.
       SITE_CONTACT_EMAIL: ${SITE_CONTACT_EMAIL:-}
+      # `on` = the whole site noindex and robots.txt Disallow: / (T-2048, D-496).
+      SITE_NOINDEX: ${SITE_NOINDEX:-off}
     depends_on:
       api:
         condition: service_healthy

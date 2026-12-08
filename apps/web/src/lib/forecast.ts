@@ -1,5 +1,6 @@
 import type {
   ForecastKind,
+  MatchOutcome,
   ForecastUnavailableReason,
   ForecastVersion,
   ModelLeadingFactorKind,
@@ -7,7 +8,7 @@ import type {
 } from '@fmip/contracts';
 import { DEFAULT_LOCALE, directionOf, isLocale, type Locale } from '@/i18n/locales';
 import { interpolate, t, type MessageKey } from '@/i18n/messages';
-import { FORECAST_REASON_KEY, formatFixed } from './words';
+import { FORECAST_REASON_KEY, formatFixed, formatPercent } from './words';
 import { sharesToPercentages } from './triple';
 
 /** The page's locale as the catalogue takes it. */
@@ -34,6 +35,21 @@ export function percentages(p: ModelProbabilities): ModelProbabilities {
   // rounding, and calling a function typed to `ModelProbabilities` from that
   // panel would put a model type on the community surface (rule 6).
   return sharesToPercentages(p);
+}
+
+/**
+ * One outcome of a stored triple as the page writes it (T-2052): always from
+ * `percentages`, so every surface that names the same version's outcome --
+ * the bar, the verdict, the versions list, the post-match evaluation -- shows
+ * the same figure (`44.0%` everywhere, never `44.1%` in one place because the
+ * raw probability was rounded on its own).
+ */
+export function formatOutcomePercent(
+  locale: string,
+  p: ModelProbabilities,
+  outcome: MatchOutcome,
+): string {
+  return formatPercent(locale, percentages(p)[outcome]);
 }
 
 const KIND_KEY = {

@@ -27,6 +27,9 @@ export const SYSTEM = [
   'Describe who scored, the order of the goals, possession or momentum only when the timeline or the statistics say so; when they are not supplied, give the score and the half-time score and say nothing about how the match went.',
   'Do not predict anything. Do not judge the forecast against the consensus and do not combine them; if you mention either, report it as the labelled number it is.',
   'Do not mention that you are a model or that you were given a record. Output the paragraphs only.',
+  // match-summary@3 (T-2049, review of PR #1049): the page renders the text
+  // as it is, so a heading or bold marker would show as literal characters.
+  'Write plain prose only: no markdown, no headings, no bold or italics, no bullet or numbered lists, no tables and no links; separate paragraphs with a blank line.',
 ].join(' ');
 
 const MAX_TOKENS = 1_200;

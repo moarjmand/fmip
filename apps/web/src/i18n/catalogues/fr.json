@@ -8794,6 +8794,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchCentre.absenceReason.disciplinary": {
+    "source": "Disciplinary reasons",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchCentre.coach": {
     "source": "Coach: {name}",
     "text": "",
@@ -14478,6 +14483,16 @@
   },
   "rules.plain.title": {
     "source": "Community rules, in plain words",
+    "text": "",
+    "status": "untranslated"
+  },
+  "rules.composeLink": {
+    "source": "Community rules",
+    "text": "",
+    "status": "untranslated"
+  },
+  "rules.composeLinkNewTab": {
+    "source": "(opens in a new tab)",
     "text": "",
     "status": "untranslated"
   },

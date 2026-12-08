@@ -171,13 +171,13 @@ describe('who will miss the match, before kick-off', () => {
     expect(html).toContain('data-kind="suspension"');
   });
 
-  it('says each reason in our words, and the feed’s only where we have none', () => {
+  it('says each reason in our words, never the feed’s (T-2046)', () => {
     const html = card(listed());
     expect(html).toContain(EN['matchCentre.absenceReason.red_card']);
     expect(html).toContain(EN['matchCentre.absenceReason.calf']);
     expect(html).not.toContain('Calf Injury');
-    // A reason we cannot name, with no kind: the feed's words on /en only.
-    expect(html).toContain('Something new');
+    // A reason we cannot name, with no kind: nothing, on /en too.
+    expect(html).not.toContain('Something new');
   });
 
   it('says it in Persian on /fa, never the feed’s English', () => {
@@ -343,8 +343,9 @@ describe('the absences grouped by status and reason (T-1746, D-367)', () => {
   it('groups a reason it cannot name under the status alone', () => {
     const mixed = card(listed());
     expect(mixed).toContain('Out (1)');
-    // The feed's own words beside the name, on an English page only.
-    expect(mixed).toMatch(/Elphege<\/a><span class="text-muted">Something new<\/span>/);
+    // Nothing beside the name: the feed's own words on no page (T-2046).
+    expect(mixed).toContain('Elphege</a></li>');
+    expect(mixed).not.toContain('Something new');
     expect(card(listed(), 'fa')).not.toContain('Something new');
   });
 

@@ -10630,6 +10630,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (T-1626)."
   },
+  "matchCentre.absenceReason.disciplinary": {
+    "source": "Disciplinary reasons",
+    "text": "دلایل انضباطی",
+    "status": "translated",
+    "note": "Written by the agent (T-2046)."
+  },
   "matchCentre.coach": {
     "source": "Coach: {name}",
     "text": "سرمربی: {name}",
@@ -17619,6 +17625,18 @@
     "text": "قوانین جامعه، به زبان ساده",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969)."
+  },
+  "rules.composeLink": {
+    "source": "Community rules",
+    "text": "قوانین جامعه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "rules.composeLinkNewTab": {
+    "source": "(opens in a new tab)",
+    "text": "(در زبانه‌ی تازه باز می‌شود)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "rules.plain.intro": {
     "source": "Stadiomind is a place for football: matches, predictions, analysis, and a good argument about all three. Here are the rules in plain words. The full text, the one you accept when you join, is the platform rules below.",
