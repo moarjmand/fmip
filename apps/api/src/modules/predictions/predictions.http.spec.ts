@@ -200,6 +200,46 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ).rejects.toMatchObject({ code: '23001' });
     });
 
+    it('keeps a prediction on its member and its match, and refuses emptying a scoring table (T-2059)', async () => {
+      const own = (await get(OPEN)).json() as PredictionResponse;
+      const id = own.prediction.id;
+      // sec-2026-12-08-03: an UPDATE would move it and its settlements, unaudited.
+      await expect(
+        pool.query(`UPDATE user_prediction SET user_id = $2 WHERE id = $1`, [id, randomUUID()]),
+      ).rejects.toMatchObject({ code: '23001' });
+      await expect(
+        pool.query(`UPDATE user_prediction SET fixture_id = $2 WHERE id = $1`, [id, PAST]),
+      ).rejects.toMatchObject({ code: '23001' });
+      // The upsert's own touch still passes.
+      await pool.query(`UPDATE user_prediction SET updated_at = now() WHERE id = $1`, [id]);
+
+      // sec-2026-12-07-02: inside a transaction that is always rolled back, so
+      // a missing trigger can never empty the test database.
+      for (const table of [
+        'input_snapshot',
+        'forecast',
+        'evaluation',
+        'user_prediction',
+        'prediction_version',
+        'settlement',
+        'settlement_run',
+        'rating_snapshot',
+        'points_transaction',
+        'audit_log',
+      ]) {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          await expect(client.query(`TRUNCATE ${table} CASCADE`), table).rejects.toMatchObject({
+            code: '23001',
+          });
+        } finally {
+          await client.query('ROLLBACK');
+          client.release();
+        }
+      }
+    });
+
     it('refuses a prediction on a match that has kicked off', async () => {
       const response = await put(PAST, valid);
       expect(response.statusCode).toBe(409);
