@@ -1000,6 +1000,66 @@ describe('the accuracy page a reader can read (T-1750, D-370)', () => {
       expect(row).not.toContain('<img');
     });
 
+    it('says under the name how many played matches the figures cover, only when some are missing (T-2057)', () => {
+      const scoredOne = sixNov().competitions[13]!;
+      const matches = scoredOne.total.matches;
+      const report = sixNov({
+        competitions: [
+          { ...scoredOne, played: matches + 14 },
+          { ...sixNov().competitions[12]!, played: sixNov().competitions[12]!.total.matches },
+          {
+            competition: {
+              id: 'cup',
+              name: 'Taça de Portugal',
+              logo: { coverage: 'not_supplied', url: null },
+            },
+            model_versions: [],
+            total: NONE,
+            points: [],
+            played: 6,
+          },
+        ],
+      });
+      const out = html(report, 'en', { weekly: WEEKS });
+      const lines = [...out.matchAll(/data-testid="accuracy-played">([\s\S]*?)<\/span>/g)].map(
+        (m) => text(m[1] ?? ''),
+      );
+      // The full one and the cup; the competition with every match covered says nothing.
+      expect(lines).toEqual([
+        `Covers ${matches} of ${matches + 14} matches played`,
+        'Covers 0 of 6 matches played',
+      ]);
+      // A report with no count (an older API, or the home page's request) shows no line.
+      expect(live()).not.toContain('data-testid="accuracy-played"');
+      const fa = html(report, 'fa', { weekly: WEEKS });
+      expect(text(fa)).toContain('پوشش: ۰ از ۶ بازیِ انجام‌شده');
+      // What X and Y count is said once, with the other figures' meanings.
+      expect(text(part(out, 'accuracy-explain-played', 'li'))).toContain(
+        'Y counts the competition’s finished matches since the model’s first forecast in it',
+      );
+      // One played match: the singular.
+      const one = html(
+        sixNov({
+          competitions: [
+            {
+              competition: {
+                id: 'one',
+                name: 'Supercopa',
+                logo: { coverage: 'not_supplied', url: null },
+              },
+              model_versions: [],
+              total: NONE,
+              points: [],
+              played: 1,
+            },
+          ],
+        }),
+        'en',
+        { weekly: WEEKS },
+      );
+      expect(one).toContain('Covers 0 of 1 match played');
+    });
+
     it('shows a competition’s logo when one is held', () => {
       const out = html(
         sixNov({

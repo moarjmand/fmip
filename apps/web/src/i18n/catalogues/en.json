@@ -2037,6 +2037,10 @@
     "one": "{count} match scored.",
     "other": "{count} matches scored."
   },
+  "modelAccuracy.played": {
+    "one": "Covers {scored} of {count} match played",
+    "other": "Covers {scored} of {count} matches played"
+  },
   "modelAccuracy.versions": "Model versions: {versions}.",
   "modelAccuracy.updated": "Last scored on {date}.",
   "modelAccuracy.unreachable": "The model’s accuracy cannot be shown right now.",
@@ -2059,6 +2063,7 @@
   "modelAccuracy.period.week": "Week",
   "modelAccuracy.explain.title": "What the figures mean",
   "modelAccuracy.explain.matches": "Matches: how many matches were scored. A match can have more than one forecast before kick-off (an early one, another once the line-ups are known); each match counts once, by the last forecast made before its kick-off, the one its page shows. Every figure on its row is over those matches.",
+  "modelAccuracy.explain.played": "Covers X of Y matches played: under a competition’s name when the model’s figures there leave some of its matches out. Y counts the competition’s finished matches since the model’s first forecast in it, over every season; X the ones whose forecast made before kick-off has been scored. The rest are matches the model did not forecast before kick-off, or whose result is not scored yet.",
   "modelAccuracy.explain.correct": "Correct: how often the outcome the model thought most likely (a home win, a draw or an away win) happened. Picking at random gets about {guess} right.",
   "modelAccuracy.explain.rps": "RPS (ranked probability score): how far the forecast’s probabilities were from the result, with part credit when the result was next to the outcome the model favoured, since a draw is closer to a home win than an away win is. 0 is perfect. “RPS if guessing” is what a forecast of one third each would have scored on the same matches.",
   "modelAccuracy.explain.brier": "Brier score: the squared distance between the probabilities and what happened. Lower is better; a forecast of one third each scores {guess}.",

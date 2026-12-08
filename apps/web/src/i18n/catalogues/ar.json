@@ -9458,6 +9458,14 @@
     "forms": {},
     "status": "untranslated"
   },
+  "modelAccuracy.played": {
+    "source": {
+      "one": "Covers {scored} of {count} match played",
+      "other": "Covers {scored} of {count} matches played"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "modelAccuracy.versions": {
     "source": "Model versions: {versions}.",
     "text": "",
@@ -9565,6 +9573,11 @@
   },
   "modelAccuracy.explain.matches": {
     "source": "Matches: how many matches were scored. A match can have more than one forecast before kick-off (an early one, another once the line-ups are known); each match counts once, by the last forecast made before its kick-off, the one its page shows. Every figure on its row is over those matches.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "modelAccuracy.explain.played": {
+    "source": "Covers X of Y matches played: under a competition’s name when the model’s figures there leave some of its matches out. Y counts the competition’s finished matches since the model’s first forecast in it, over every season; X the ones whose forecast made before kick-off has been scored. The rest are matches the model did not forecast before kick-off, or whose result is not scored yet.",
     "text": "",
     "status": "untranslated"
   },
