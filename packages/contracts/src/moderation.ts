@@ -162,6 +162,57 @@ export interface OwnSanction extends Omit<Sanction, 'lifted_by'> {
   reason: string;
   /** ISO 8601: when this member appealed it, or null while they have not. */
   appealed_at: string | null;
+  /** The moderators' answer to that appeal (T-2060), or null while it is unanswered. */
+  appeal_answer: AppealAnswer | null;
+}
+
+// ---------------------------------------------------------------------------
+// Answering an appeal (T-2060, D-499)
+// ---------------------------------------------------------------------------
+
+/**
+ * What a moderator answers an appeal with (T-2060). `upheld`: the decision
+ * stands. `overturned`: what it imposed is undone as far as the product can
+ * undo it -- a sanction ends now; a warning or a content removal is marked
+ * overturned (a content removal names no item, so nothing is restored).
+ */
+export const APPEAL_ANSWER_OUTCOMES = ['upheld', 'overturned'] as const;
+export type AppealAnswerOutcome = (typeof APPEAL_ANSWER_OUTCOMES)[number];
+
+/** The days within which an appeal is answered (D-499): the platform rules say so. */
+export const APPEAL_RESPONSE_DAYS = 7;
+
+/** An answer's longest reason (T-2060); the database holds the same bound. */
+export const MAX_APPEAL_ANSWER_REASON = 2_000;
+
+/**
+ * An appeal's answer as the member reads it (T-2060): the outcome, the
+ * written reason and when. **Never who** (policy section 2), like the
+ * decision itself.
+ */
+export interface AppealAnswer {
+  outcome: AppealAnswerOutcome;
+  reason: string;
+  /** ISO 8601. */
+  answered_at: string;
+}
+
+/** An appeal's answer as a moderator reads it: with who answered (rule 10). */
+export interface QueuedAppealAnswer extends AppealAnswer {
+  moderator: string;
+}
+
+/** `POST /admin/moderation/appeals/:id/answer` (T-2060). One answer per appeal; a second is 409. */
+export interface AnswerAppealRequest {
+  outcome: AppealAnswerOutcome;
+  /** Required, at most `MAX_APPEAL_ANSWER_REASON` characters; the member reads it. */
+  reason: string;
+}
+
+export interface AnswerAppealResponse {
+  answer_id: string;
+  /** Whether a sanction in force was lifted by an `overturned` answer. */
+  lifted: boolean;
 }
 
 /**
@@ -188,6 +239,8 @@ export interface OwnDecision {
   created_at: string;
   /** ISO 8601: when this member appealed it, or null while they have not. */
   appealed_at: string | null;
+  /** The moderators' answer to that appeal (T-2060), or null while it is unanswered. */
+  appeal_answer: AppealAnswer | null;
 }
 
 /**
@@ -224,6 +277,13 @@ export interface QueuedAppeal {
   body: string;
   /** ISO 8601. */
   created_at: string;
+  /** The answer (T-2060), or null while it waits. */
+  answer: QueuedAppealAnswer | null;
+  /**
+   * Unanswered for longer than `APPEAL_RESPONSE_DAYS` by the server's clock
+   * (D-499): the rules' promise is broken for this one.
+   */
+  overdue: boolean;
 }
 
 /** An appeal's longest text (T-211): the same cap for a sanction and a group's closure. */
@@ -295,7 +355,10 @@ export interface ModerationQueueResponse {
   assistant: LanguageModelState;
   /** Open reports in total, so a page showing one screen can say what it is not showing. */
   open_total: number;
-  /** Members' appeals of sanctions and decisions, newest first (T-1973). */
+  /**
+   * Members' appeals of sanctions and decisions (T-1973): the unanswered
+   * first, oldest first, then the answered, newest first (T-2060).
+   */
   appeals: QueuedAppeal[];
 }
 

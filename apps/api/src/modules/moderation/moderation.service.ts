@@ -1,10 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Pool } from 'pg';
 import {
+  APPEAL_ANSWER_OUTCOMES,
+  type AnswerAppealRequest,
+  type AppealAnswer,
+  type AppealAnswerOutcome,
   type AppealNote,
   type AppealableDecisionOutcome,
   type DecideRequest,
   MAX_APPEAL,
+  MAX_APPEAL_ANSWER_REASON,
   MAX_REPORT_DETAIL,
   MODERATION_OUTCOMES,
   type MemberModerationHistory,
@@ -28,6 +33,7 @@ import {
   type DecisionRow,
   ModerationQueueStore,
   ModerationStore,
+  type OwnAnswerColumns,
   type OwnSanctionRow,
   type QueueRow,
   type QueuedAppealRow,
@@ -44,6 +50,14 @@ export type ModerationOutcomeResult =
 export type DecideResult =
   | { ok: true; decision_id: string; answered: number }
   | { ok: false; reason: 'unknown_subject' | 'invalid'; fields?: Record<string, string> };
+
+export type AnswerAppealResult =
+  | { ok: true; answer_id: string; lifted: boolean }
+  | {
+      ok: false;
+      reason: 'unknown' | 'already_answered' | 'invalid';
+      fields?: Record<string, string>;
+    };
 
 export type AppealResult =
   | { ok: true }
@@ -102,7 +116,22 @@ function shape(row: SanctionRow): Sanction {
   };
 }
 
-/** A member's appeal as a moderator reads it (T-1973). */
+/**
+ * An appeal's answer as the member reads it (T-2060): what and why, never who
+ * -- the row it is read from carries no moderator at all.
+ */
+function ownAnswer(row: OwnAnswerColumns): AppealAnswer | null {
+  if (row.answer_outcome === null || row.answer_reason === null || row.answered_at === null) {
+    return null;
+  }
+  return {
+    outcome: row.answer_outcome as AppealAnswerOutcome,
+    reason: row.answer_reason,
+    answered_at: row.answered_at.toISOString(),
+  };
+}
+
+/** A member's appeal as a moderator reads it (T-1973), with its answer (T-2060). */
 function appealShape(row: QueuedAppealRow): QueuedAppeal {
   return {
     id: row.id,
@@ -115,6 +144,19 @@ function appealShape(row: QueuedAppealRow): QueuedAppeal {
     decision_reason: row.decision_reason,
     body: row.body,
     created_at: row.created_at.toISOString(),
+    answer:
+      row.answer_outcome === null ||
+      row.answer_reason === null ||
+      row.answered_at === null ||
+      row.answered_by === null
+        ? null
+        : {
+            outcome: row.answer_outcome as AppealAnswerOutcome,
+            reason: row.answer_reason,
+            answered_at: row.answered_at.toISOString(),
+            moderator: row.answered_by,
+          },
+    overdue: row.overdue,
   };
 }
 
@@ -139,6 +181,7 @@ function ownShape(row: OwnSanctionRow): OwnSanction {
     decision_id: row.decision_id,
     reason: row.reason,
     appealed_at: row.appealed_at?.toISOString() ?? null,
+    appeal_answer: ownAnswer(row),
   };
 }
 
@@ -314,6 +357,7 @@ export class ModerationService {
       reason: row.reason,
       created_at: row.created_at.toISOString(),
       appealed_at: row.appealed_at?.toISOString() ?? null,
+      appeal_answer: ownAnswer(row),
     }));
   }
 
@@ -471,6 +515,49 @@ export class ModerationService {
   /** `false` when no sanction of that id was still in force. */
   lift(moderatorId: string, sanctionId: string, reason: string): Promise<boolean> {
     return this.queueStore.lift(moderatorId, sanctionId, reason.trim());
+  }
+
+  /**
+   * A moderator's one answer to a member's appeal (T-2060, D-499): upheld or
+   * overturned, with a reason the member reads. `overturned` lifts a sanction
+   * still in force; a warning or a content removal is marked overturned by the
+   * answer itself (a content removal names no item, so nothing is restored).
+   * The member is notified like a decision, without a source: never who.
+   */
+  async answerAppeal(
+    moderatorId: string,
+    appealId: string,
+    body: AnswerAppealRequest,
+  ): Promise<AnswerAppealResult> {
+    const fields: Record<string, string> = {};
+    if (!(APPEAL_ANSWER_OUTCOMES as readonly string[]).includes(body?.outcome)) {
+      fields.outcome = `Must be one of ${APPEAL_ANSWER_OUTCOMES.join(', ')}.`;
+    }
+    const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+    if (reason === '') fields.reason = 'Say why. The member reads it.';
+    else if (reason.length > MAX_APPEAL_ANSWER_REASON) {
+      fields.reason = `At most ${MAX_APPEAL_ANSWER_REASON} characters.`;
+    }
+    if (Object.keys(fields).length > 0) return { ok: false, reason: 'invalid', fields };
+    if (!UUID.test(appealId)) return { ok: false, reason: 'unknown' };
+
+    const result = await this.queueStore.answerAppeal({
+      moderatorId,
+      appealId,
+      outcome: body.outcome,
+      reason,
+    });
+    if (result.status === 'unknown') return { ok: false, reason: 'unknown' };
+    if (result.status === 'already_answered') return { ok: false, reason: 'already_answered' };
+
+    await this.notifications.emit({
+      userId: result.memberId,
+      kind: 'moderation_decision',
+      subjectType: 'member',
+      subjectId: result.memberId,
+      dedupeKey: `appeal_answer:${result.answerId}`,
+    });
+    return { ok: true, answer_id: result.answerId, lifted: result.lifted };
   }
 
   async appealNotes(sanctionId: string): Promise<AppealNote[]> {

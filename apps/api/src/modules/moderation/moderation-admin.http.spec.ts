@@ -135,6 +135,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
     try {
       await client.query(`SET session_replication_role = 'replica'`);
       await client.query(`DELETE FROM audit_log WHERE actor_id = ANY($1::uuid[])`, [everyone]);
+      await client.query(`DELETE FROM appeal_answer WHERE moderator_id = ANY($1::uuid[])`, [
+        everyone,
+      ]);
       await client.query(
         `DELETE FROM appeal_note WHERE sanction_id IN
            (SELECT id FROM sanction WHERE user_id = ANY($1::uuid[]))
@@ -362,5 +365,187 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
     );
     // A member's appeal is not for another member to read.
     expect((await get('/admin/moderation/queue', first)).statusCode).toBe(403);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Answering an appeal (T-2060, D-499)
+  // ---------------------------------------------------------------------------
+
+  type Appeal = {
+    id: string;
+    decision_id: string;
+    sanction_id: string | null;
+    answer: { outcome: string; reason: string; moderator: string } | null;
+    overdue: boolean;
+  };
+  const appealOf = async (decisionId: string): Promise<Appeal | undefined> =>
+    ((await get('/admin/moderation/queue?limit=200', moderator)).json().appeals as Appeal[]).find(
+      (a) => a.decision_id === decisionId,
+    );
+
+  it('upholds a warning once, with a reason the member reads and no name, audited (T-2060)', async () => {
+    const decisionId = (await get('/me/standing', offender))
+      .json()
+      .decisions.find((d: { outcome: string }) => d.outcome === 'warned').id as string;
+    const appeal = await appealOf(decisionId);
+    expect(appeal).toMatchObject({ answer: null, overdue: false });
+    const url = `/admin/moderation/appeals/${appeal?.id ?? ''}/answer`;
+
+    // Only a moderator answers, with an outcome and a reason.
+    expect((await post(url, { outcome: 'upheld', reason: 'x' }, offender)).statusCode).toBe(403);
+    const invalid = await post(url, { outcome: 'maybe', reason: '  ' }, moderator);
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json().fields).toMatchObject({
+      outcome: expect.any(String),
+      reason: expect.any(String),
+    });
+    expect(
+      (await post(url, { outcome: 'upheld', reason: 'x'.repeat(2001) }, moderator)).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await post(
+          '/admin/moderation/appeals/00000000-0000-4000-8000-000000000000/answer',
+          { outcome: 'upheld', reason: 'nothing here' },
+          moderator,
+        )
+      ).statusCode,
+    ).toBe(404);
+
+    const answered = await post(
+      url,
+      { outcome: 'upheld', reason: 'The links went to the same shop each time.' },
+      moderator,
+    );
+    expect(answered.statusCode).toBe(201);
+    expect(answered.json()).toMatchObject({ lifted: false });
+
+    // Once: a second answer, either way, is refused and the first stands.
+    const again = await post(url, { outcome: 'overturned', reason: 'second thoughts' }, moderator);
+    expect(again.statusCode).toBe(409);
+
+    // The member reads what and why and when -- never who.
+    const standing = (await get('/me/standing', offender)).json();
+    const decision = standing.decisions.find((d: { id: string }) => d.id === decisionId);
+    expect(decision.appeal_answer).toMatchObject({
+      outcome: 'upheld',
+      reason: 'The links went to the same shop each time.',
+    });
+    expect(decision.appeal_answer.answered_at).toBeTruthy();
+    expect(JSON.stringify(standing)).not.toContain(moderator);
+
+    // Moderators read who answered, in the queue.
+    expect((await appealOf(decisionId))?.answer).toMatchObject({ outcome: 'upheld', moderator });
+
+    // Rule 10: actor, reason, the state before and after.
+    const audit = await pool.query<{
+      actor_id: string;
+      action: string;
+      reason: string;
+      previous: { answer: unknown; decision_outcome: string } | null;
+      next: { outcome: string; sanction_lifted: boolean };
+    }>(
+      `SELECT actor_id, action, reason, previous, next FROM audit_log
+        WHERE target_id = $1 AND action = 'moderation.appeal_answer'`,
+      [ids.get(offender)],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]).toMatchObject({
+      actor_id: ids.get(moderator),
+      reason: 'The links went to the same shop each time.',
+      previous: { answer: null, decision_outcome: 'warned' },
+      next: { outcome: 'upheld', sanction_lifted: false },
+    });
+  });
+
+  it('overturning a sanction in force lifts it now, and the member is told so (T-2060)', async () => {
+    const decided = await post(
+      '/admin/moderation/decisions',
+      {
+        subject: offender,
+        outcome: 'sanctioned',
+        reason: 'Requests to a member who asked to be left alone.',
+        sanction: { scope: 'contact', days: 30 },
+      },
+      moderator,
+    );
+    expect(decided.statusCode).toBe(201);
+    const decisionId = decided.json().decision_id as string;
+    const sanction = (await get('/me/standing', offender))
+      .json()
+      .sanctions.find((s: { decision_id: string }) => s.decision_id === decisionId);
+    expect(sanction).toMatchObject({ active: true, appeal_answer: null });
+    expect(
+      (
+        await post(
+          `/me/sanctions/${sanction.id}/appeal`,
+          { body: 'They asked me to add them.' },
+          offender,
+        )
+      ).statusCode,
+    ).toBe(204);
+
+    const appeal = await appealOf(decisionId);
+    expect(appeal).toMatchObject({ sanction_id: sanction.id, answer: null });
+    const answered = await post(
+      `/admin/moderation/appeals/${appeal?.id ?? ''}/answer`,
+      { outcome: 'overturned', reason: 'The messages show they asked first.' },
+      moderator,
+    );
+    expect(answered.statusCode).toBe(201);
+    expect(answered.json()).toMatchObject({ lifted: true });
+
+    const own = (await get('/me/standing', offender))
+      .json()
+      .sanctions.find((s: { id: string }) => s.id === sanction.id);
+    expect(own).toMatchObject({
+      active: false,
+      lift_reason: 'The messages show they asked first.',
+      appeal_answer: { outcome: 'overturned', reason: 'The messages show they asked first.' },
+    });
+    expect(JSON.stringify(own)).not.toContain(moderator);
+    // The restriction is gone: the member can reach people again.
+    expect((await post(`/me/friend-requests/${first}`, null, offender)).statusCode).toBe(204);
+
+    const { rows } = await pool.query<{ next: { sanction_lifted: boolean } }>(
+      `SELECT next FROM audit_log
+        WHERE target_id = $1 AND action = 'moderation.appeal_answer'
+        ORDER BY created_at DESC LIMIT 1`,
+      [ids.get(offender)],
+    );
+    expect(rows[0]?.next.sanction_lifted).toBe(true);
+  });
+
+  it('flags an appeal unanswered for longer than 7 days, first in the queue (T-2060)', async () => {
+    // Its own decision and appeal, back-dated: the rule is the database's clock.
+    const decided = await post(
+      '/admin/moderation/decisions',
+      { subject: second, outcome: 'warned', reason: 'Off-topic posting.' },
+      moderator,
+    );
+    const decisionId = decided.json().decision_id as string;
+    expect(
+      (await post(`/me/decisions/${decisionId}/appeal`, { body: 'It was on topic.' }, second))
+        .statusCode,
+    ).toBe(204);
+    const client = await pool.connect();
+    try {
+      await client.query(`SET session_replication_role = 'replica'`);
+      await client.query(
+        `UPDATE appeal_note SET created_at = now() - interval '8 days' WHERE decision_id = $1`,
+        [decisionId],
+      );
+    } finally {
+      await client.query(`SET session_replication_role = 'origin'`);
+      client.release();
+    }
+
+    const appeals = (await get('/admin/moderation/queue?limit=200', moderator)).json()
+      .appeals as Appeal[];
+    const late = appeals.find((a) => a.decision_id === decisionId);
+    expect(late).toMatchObject({ overdue: true, answer: null });
+    // Unanswered before answered, so a short page cannot hide it.
+    const firstAnswered = appeals.findIndex((a) => a.answer !== null);
+    expect(firstAnswered === -1 || appeals.indexOf(late as Appeal) < firstAnswered).toBe(true);
   });
 });

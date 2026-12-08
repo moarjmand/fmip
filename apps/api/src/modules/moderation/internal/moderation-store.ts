@@ -9,7 +9,7 @@
  */
 
 import type { Pool, PoolClient } from 'pg';
-import { APPEALABLE_DECISION_OUTCOMES } from '@fmip/contracts';
+import { APPEALABLE_DECISION_OUTCOMES, APPEAL_RESPONSE_DAYS } from '@fmip/contracts';
 
 export interface MemberRow {
   id: string;
@@ -31,7 +31,14 @@ export interface SanctionRow {
   decision_id: string;
 }
 
-export interface OwnSanctionRow extends Omit<SanctionRow, 'lifted_by'> {
+/** An appeal's answer, as the member's rows carry it (T-2060): never who answered. */
+export interface OwnAnswerColumns {
+  answer_outcome: string | null;
+  answer_reason: string | null;
+  answered_at: Date | null;
+}
+
+export interface OwnSanctionRow extends Omit<SanctionRow, 'lifted_by'>, OwnAnswerColumns {
   reason: string;
   appealed_at: Date | null;
 }
@@ -39,7 +46,7 @@ export interface OwnSanctionRow extends Omit<SanctionRow, 'lifted_by'> {
 /** What writing an appeal came to. `unknown` and `not_yours` are both "not found" to the caller. */
 export type AppealOutcome = 'appealed' | 'unknown' | 'not_yours' | 'already_appealed';
 
-export interface OwnDecisionRow {
+export interface OwnDecisionRow extends OwnAnswerColumns {
   id: string;
   outcome: string;
   reason: string;
@@ -58,6 +65,11 @@ export interface QueuedAppealRow {
   decision_reason: string;
   body: string;
   created_at: Date;
+  answer_outcome: string | null;
+  answer_reason: string | null;
+  answered_at: Date | null;
+  answered_by: string | null;
+  overdue: boolean;
 }
 
 export interface ReportRow {
@@ -154,7 +166,8 @@ export class ModerationStore {
    *
    * `appealed_at` is the member's own first note on it; the moderator's notes
    * that may sit beside it are not the member's appeal. Who lifted it is not
-   * read at all: the member is told which and why, never who.
+   * read at all, nor who answered the appeal (T-2060): the member is told
+   * which and why, never who.
    */
   async ownSanctions(userId: string): Promise<OwnSanctionRow[]> {
     const { rows } = await this.pool.query<OwnSanctionRow>(
@@ -172,12 +185,19 @@ export class ModerationStore {
               s.lift_reason,
               s.decision_id,
               d.reason,
-              (SELECT min(n.created_at)
-                 FROM appeal_note n
-                WHERE n.sanction_id = s.id AND n.author_id = s.user_id) AS appealed_at
+              ap.created_at AS appealed_at,
+              aa.outcome AS answer_outcome,
+              aa.reason AS answer_reason,
+              aa.created_at AS answered_at
          FROM sanction s
          JOIN user_account u ON u.id = s.user_id
          JOIN moderation_decision d ON d.id = s.decision_id
+         LEFT JOIN LATERAL (
+           SELECT n.id, n.created_at FROM appeal_note n
+            WHERE n.sanction_id = s.id AND n.author_id = s.user_id
+            ORDER BY n.created_at LIMIT 1
+         ) ap ON true
+         LEFT JOIN appeal_answer aa ON aa.appeal_id = ap.id
         WHERE s.user_id = $1
         ORDER BY s.starts_at DESC`,
       [userId],
@@ -288,7 +308,8 @@ export class ModerationStore {
 
   /**
    * The decisions about a member that carry no sanction and are shown to them
-   * (T-1973): what, why, when, and when they appealed it. Never who decided.
+   * (T-1973): what, why, when, when they appealed it and the answer (T-2060).
+   * Never who decided, nor who answered.
    */
   async ownDecisions(userId: string): Promise<OwnDecisionRow[]> {
     const { rows } = await this.pool.query<OwnDecisionRow>(
@@ -296,10 +317,17 @@ export class ModerationStore {
               d.outcome,
               d.reason,
               d.created_at,
-              (SELECT min(n.created_at)
-                 FROM appeal_note n
-                WHERE n.decision_id = d.id AND n.author_id = $1) AS appealed_at
+              ap.created_at AS appealed_at,
+              aa.outcome AS answer_outcome,
+              aa.reason AS answer_reason,
+              aa.created_at AS answered_at
          FROM moderation_decision d
+         LEFT JOIN LATERAL (
+           SELECT n.id, n.created_at FROM appeal_note n
+            WHERE n.decision_id = d.id AND n.author_id = $1
+            ORDER BY n.created_at LIMIT 1
+         ) ap ON true
+         LEFT JOIN appeal_answer aa ON aa.appeal_id = ap.id
         WHERE d.subject_type = 'member'
           AND d.subject_id = $1::text
           AND d.outcome = ANY($2::text[])
@@ -310,10 +338,15 @@ export class ModerationStore {
   }
 
   /**
-   * Members' own appeals of sanctions and decisions about them, newest first
-   * (T-1973): for the moderators' queue, or one member's history. A note by
-   * anybody but the member the decision is about is not their appeal, and a
-   * group's closure has its own page.
+   * Members' own appeals of sanctions and decisions about them (T-1973): for
+   * the moderators' queue, or one member's history. A note by anybody but the
+   * member the decision is about is not their appeal, and a group's closure
+   * has its own page.
+   *
+   * Each with its answer and whether it is overdue (T-2060, D-499: unanswered
+   * for longer than `APPEAL_RESPONSE_DAYS`, by the database's clock). The
+   * queue puts the unanswered first, the longest waiting first, so a short
+   * page cannot hide one; a member's history is newest first.
    */
   async appeals(limit: number, memberId: string | null = null): Promise<QueuedAppealRow[]> {
     const { rows } = await this.pool.query<QueuedAppealRow>(
@@ -330,17 +363,27 @@ export class ModerationStore {
               d.outcome,
               d.reason AS decision_reason,
               n.body,
-              n.created_at
+              n.created_at,
+              aa.outcome AS answer_outcome,
+              aa.reason AS answer_reason,
+              aa.created_at AS answered_at,
+              answerer.username AS answered_by,
+              (aa.id IS NULL
+                 AND n.created_at < now() - make_interval(days => $3::int)) AS overdue
          FROM appeal_note n
          JOIN user_account u ON u.id = n.author_id
          LEFT JOIN sanction s ON s.id = n.sanction_id
          JOIN moderation_decision d ON d.id = COALESCE(s.decision_id, n.decision_id)
+         LEFT JOIN appeal_answer aa ON aa.appeal_id = n.id
+         LEFT JOIN user_account answerer ON answerer.id = aa.moderator_id
         WHERE d.subject_type = 'member'
           AND d.subject_id = n.author_id::text
           AND ($2::uuid IS NULL OR n.author_id = $2::uuid)
-        ORDER BY n.created_at DESC
+        ORDER BY CASE WHEN $2::uuid IS NULL THEN (aa.id IS NULL) ELSE false END DESC,
+                 CASE WHEN $2::uuid IS NULL AND aa.id IS NULL THEN n.created_at END ASC,
+                 n.created_at DESC
         LIMIT $1`,
-      [limit, memberId],
+      [limit, memberId, APPEAL_RESPONSE_DAYS],
     );
     return rows;
   }
@@ -392,8 +435,23 @@ export interface AuditEntry {
   action: string;
   targetId: string;
   reason: string;
+  /** The state before, where the action changes one (rule 10); null when it only adds. */
+  previous?: unknown;
   next: unknown;
 }
+
+export interface AnswerAppealInput {
+  moderatorId: string;
+  appealId: string;
+  outcome: 'upheld' | 'overturned';
+  reason: string;
+}
+
+/** What answering an appeal came to (T-2060). */
+export type AnswerAppealOutcome =
+  | { status: 'answered'; answerId: string; memberId: string; lifted: boolean }
+  | { status: 'unknown' }
+  | { status: 'already_answered' };
 
 export interface DecideInput {
   moderatorId: string;
@@ -566,11 +624,136 @@ export class ModerationQueueStore {
     }
   }
 
+  /**
+   * A moderator's one answer to a member's appeal (T-2060, D-499): the answer,
+   * what an `overturned` one lifts, and the audit row -- one transaction
+   * (D-046), under a lock on the appeal so two moderators cannot both answer.
+   *
+   * `overturned` on a sanction still in force lifts it now, through the same
+   * columns as `lift` (who, when, why: the answer's reason). On a sanction
+   * that has already ended or been lifted, and on a warning or a content
+   * removal, the answer itself is the mark: the decision is immutable, and a
+   * content removal records no item that could be restored.
+   */
+  async answerAppeal(input: AnswerAppealInput): Promise<AnswerAppealOutcome> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Only a member's own appeal of a decision about them is answered here:
+      // the same rows `appeals` lists. A group closure's notes have their page.
+      const { rows } = await client.query<{
+        member_id: string;
+        sanction_id: string | null;
+        decision_id: string;
+        decision_outcome: string;
+        ends_at: Date | null;
+        lifted_at: Date | null;
+        active: boolean | null;
+      }>(
+        `SELECT n.author_id AS member_id,
+                n.sanction_id,
+                d.id AS decision_id,
+                d.outcome AS decision_outcome,
+                s.ends_at,
+                s.lifted_at,
+                CASE WHEN s.id IS NULL THEN NULL
+                     ELSE (s.lifted_at IS NULL
+                             AND s.starts_at <= now()
+                             AND (s.ends_at IS NULL OR s.ends_at > now()))
+                END AS active
+           FROM appeal_note n
+           LEFT JOIN sanction s ON s.id = n.sanction_id
+           JOIN moderation_decision d ON d.id = COALESCE(s.decision_id, n.decision_id)
+          WHERE n.id = $1
+            AND d.subject_type = 'member'
+            AND d.subject_id = n.author_id::text
+            FOR UPDATE OF n`,
+        [input.appealId],
+      );
+      const appeal = rows[0];
+      if (appeal === undefined) {
+        await client.query('ROLLBACK');
+        return { status: 'unknown' };
+      }
+      const { rowCount: answered } = await client.query(
+        `SELECT 1 FROM appeal_answer WHERE appeal_id = $1`,
+        [input.appealId],
+      );
+      if ((answered ?? 0) > 0) {
+        await client.query('ROLLBACK');
+        return { status: 'already_answered' };
+      }
+
+      let lifted = false;
+      if (input.outcome === 'overturned' && appeal.sanction_id !== null && appeal.active === true) {
+        const { rowCount } = await client.query(
+          `UPDATE sanction
+              SET lifted_at = now(), lifted_by = $1, lift_reason = $2
+            WHERE id = $3 AND lifted_at IS NULL`,
+          [input.moderatorId, input.reason, appeal.sanction_id],
+        );
+        lifted = (rowCount ?? 0) > 0;
+      }
+
+      const { rows: inserted } = await client.query<{ id: string }>(
+        `INSERT INTO appeal_answer (appeal_id, moderator_id, outcome, reason)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [input.appealId, input.moderatorId, input.outcome, input.reason],
+      );
+      const answerId = inserted[0]?.id ?? '';
+
+      await this.record(client, {
+        actorId: input.moderatorId,
+        action: 'moderation.appeal_answer',
+        targetId: appeal.member_id,
+        reason: input.reason,
+        previous: {
+          appeal_id: input.appealId,
+          answer: null,
+          decision_id: appeal.decision_id,
+          decision_outcome: appeal.decision_outcome,
+          sanction:
+            appeal.sanction_id === null
+              ? null
+              : {
+                  id: appeal.sanction_id,
+                  active: appeal.active,
+                  ends_at: appeal.ends_at?.toISOString() ?? null,
+                  lifted_at: appeal.lifted_at?.toISOString() ?? null,
+                },
+        },
+        next: {
+          answer_id: answerId,
+          appeal_id: input.appealId,
+          decision_id: appeal.decision_id,
+          outcome: input.outcome,
+          sanction_lifted: lifted,
+        },
+      });
+      await client.query('COMMIT');
+      return { status: 'answered', answerId, memberId: appeal.member_id, lifted };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      // The unique index is the last word on "one answer per appeal".
+      if ((error as { code?: string }).code === '23505') return { status: 'already_answered' };
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   private async record(client: PoolClient, entry: AuditEntry): Promise<void> {
     await client.query(
       `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
-       VALUES ($1, $2, 'user_account', $3, $4, NULL, $5::jsonb)`,
-      [entry.actorId, entry.action, entry.targetId, entry.reason, JSON.stringify(entry.next)],
+       VALUES ($1, $2, 'user_account', $3, $4, $5::jsonb, $6::jsonb)`,
+      [
+        entry.actorId,
+        entry.action,
+        entry.targetId,
+        entry.reason,
+        entry.previous === undefined ? null : JSON.stringify(entry.previous),
+        JSON.stringify(entry.next),
+      ],
     );
   }
 }

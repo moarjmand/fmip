@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -13,6 +14,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type {
+  AnswerAppealRequest,
+  AnswerAppealResponse,
   ApiError,
   AuthUser,
   DecideRequest,
@@ -112,6 +115,43 @@ export class ModerationAdminController {
     throw new NotFoundException({
       error: 'not_found',
       message: 'No such member.',
+    } satisfies ApiError);
+  }
+
+  /**
+   * A moderator's one answer to a member's appeal (T-2060, D-499): `upheld` or
+   * `overturned` with a reason. Answered already: 409, and the first answer
+   * stands. The answer, any lift and the audit row are one transaction.
+   */
+  @Post('appeals/:id/answer')
+  async answerAppeal(
+    @Param('id') id: string,
+    @Body() body: AnswerAppealRequest,
+    @Req() request: FastifyRequest,
+  ): Promise<AnswerAppealResponse> {
+    const moderator = await this.moderator(request);
+    const result = await this.moderation.answerAppeal(
+      moderator.id,
+      id,
+      body ?? ({} as AnswerAppealRequest),
+    );
+    if (result.ok) return { answer_id: result.answer_id, lifted: result.lifted };
+    if (result.reason === 'invalid') {
+      throw new BadRequestException({
+        error: 'validation',
+        message: 'The answer is not valid.',
+        fields: result.fields,
+      } satisfies ApiError);
+    }
+    if (result.reason === 'already_answered') {
+      throw new ConflictException({
+        error: 'conflict',
+        message: 'This appeal has already been answered.',
+      } satisfies ApiError);
+    }
+    throw new NotFoundException({
+      error: 'not_found',
+      message: 'No such appeal.',
     } satisfies ApiError);
   }
 
