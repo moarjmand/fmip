@@ -577,14 +577,36 @@ export class PostgresEvaluationStore {
    * an `EXISTS` per competition, Postgres scanned every forecast once per
    * competition, 51 ms on production's 39 competitions against 7 ms here, on
    * a read the home page makes for every guest.
-   *
-   * `played` (T-2056, readiness 4870f2bb): the competition's finished or
-   * awarded matches from the first kick-off the model forecast before, the
-   * denominator of "forecast for X of Y": a cup the model joined late, or
-   * whose draws it rarely reaches, no longer reads as complete. One more
-   * pass, over the fixtures of those competitions only.
    */
-  async publishedCompetitions(): Promise<{ id: string; name: string; played: number }[]> {
+  async publishedCompetitions(): Promise<{ id: string; name: string }[]> {
+    const { rows } = await this.pool.query<{ id: string; name: string }>(
+      `WITH published AS MATERIALIZED (
+         SELECT DISTINCT se.competition_id
+           FROM forecast f
+           JOIN fixture fx ON fx.id = f.fixture_id
+           JOIN season se ON se.id = fx.season_id
+          WHERE f.role = 'published' AND f.status = 'available'
+            AND f.computed_at < fx.kickoff_at)
+       SELECT co.id::text AS id, co.name
+         FROM competition co
+         JOIN published p ON p.competition_id = co.id
+        ORDER BY co.name, co.id`,
+    );
+    return rows;
+  }
+
+  /**
+   * The same competitions with `played` (T-2056, readiness 4870f2bb): each
+   * one's finished matches, over all its seasons, from the earliest kick-off
+   * the model forecast before, the denominator of "forecast for X of Y": a
+   * cup the model joined late, or whose draws it rarely reaches, no longer
+   * reads as complete. Finished only, as the evaluation scores (an awarded
+   * match is never scored, so it would only shrink the share). One grouped
+   * join; one more pass over the fixtures, 63 ms against 35 ms on production
+   * (2026-12-08, 82,005 fixtures, 38 competitions), so only the accuracy
+   * page's own request reads it, never the home page's.
+   */
+  async publishedCompetitionsPlayed(): Promise<{ id: string; name: string; played: number }[]> {
     const { rows } = await this.pool.query<{ id: string; name: string; played: number }>(
       `WITH published AS MATERIALIZED (
          SELECT se.competition_id, min(fx.kickoff_at) AS since
@@ -593,16 +615,18 @@ export class PostgresEvaluationStore {
            JOIN season se ON se.id = fx.season_id
           WHERE f.role = 'published' AND f.status = 'available'
             AND f.computed_at < fx.kickoff_at
-          GROUP BY se.competition_id)
-       SELECT co.id::text AS id, co.name,
-              (SELECT count(*)::int
-                 FROM fixture fx
-                 JOIN season se ON se.id = fx.season_id
-                WHERE se.competition_id = co.id
-                  AND fx.status IN ('finished', 'awarded')
-                  AND fx.kickoff_at >= p.since) AS played
+          GROUP BY se.competition_id),
+       played AS (
+         SELECT p.competition_id, count(*)::int AS played
+           FROM published p
+           JOIN season se ON se.competition_id = p.competition_id
+           JOIN fixture fx ON fx.season_id = se.id
+          WHERE fx.status = 'finished' AND fx.kickoff_at >= p.since
+          GROUP BY p.competition_id)
+       SELECT co.id::text AS id, co.name, COALESCE(pl.played, 0) AS played
          FROM competition co
          JOIN published p ON p.competition_id = co.id
+         LEFT JOIN played pl ON pl.competition_id = co.id
         ORDER BY co.name, co.id`,
     );
     return rows;

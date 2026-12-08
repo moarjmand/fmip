@@ -151,7 +151,12 @@ export class EvaluationService {
   ): Promise<PublicModelAccuracyResponse> {
     const [rows, competitions, calibration, pending] = await Promise.all([
       this.store.accuracySums(period, 'published'),
-      this.store.publishedCompetitions(),
+      // The page's own request also counts each competition's played matches
+      // (T-2056); the home, competition and help pages omit the calibration
+      // and read neither.
+      withCalibration
+        ? this.store.publishedCompetitionsPlayed()
+        : this.store.publishedCompetitions(),
       withCalibration ? this.store.publicCalibration() : Promise.resolve(null),
       this.store.pendingPeriods(period, now),
     ]);
