@@ -19,7 +19,9 @@ export const STREAM_RETRY_MS = 10 * 60_000;
  * Refused polls in a row wait twice as long each time, up to this: a match
  * that is gone (404) or an api that is down is not asked every minute for
  * the page's whole life. EventSource cannot tell a 404 from a 503, so both
- * back off; one snapshot puts the poll back on its minute.
+ * back off, as does a poll answered `stale` (a match removed since the page
+ * was drawn answers `stale` `gone`); one snapshot puts the poll back on its
+ * minute.
  */
 export const POLL_BACKOFF_MAX_MS = 8 * LITE_POLL_MS;
 
@@ -111,6 +113,15 @@ export function openLiveSource(
       current.close();
       if (source === current) source = null;
       schedule(LITE_POLL_MS);
+    });
+    // A poll answered `stale` -- the match is gone, or the read failed -- is a
+    // failed poll and backs off like a refused one (rev-2026-12-07-12): the
+    // server ends the response, and the browser would otherwise reconnect.
+    current.addEventListener('stale', () => {
+      current.close();
+      if (source === current) source = null;
+      refusedPolls += 1;
+      schedule(Math.min(LITE_POLL_MS * 2 ** (refusedPolls - 1), POLL_BACKOFF_MAX_MS));
     });
   }
 

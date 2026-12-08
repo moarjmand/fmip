@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POLL_FRESH_MS, POLL_KEYS_KEPT, PollSnapshots } from './internal/poll-snapshots';
 import {
   DEFAULT_SSE_MAX_CLIENTS,
@@ -99,5 +99,40 @@ describe('PollSnapshots (rev-2026-12-07-08)', () => {
 
     for (let i = 0; i < POLL_KEYS_KEPT + 5; i += 1) await polls.event(`k${String(i)}`, render);
     expect(polls.size).toBe(POLL_KEYS_KEPT);
+  });
+
+  describe('no copy outlives its window (rev-2026-12-07-12)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('sweeps the expired copies on the next call', async () => {
+      const clock = { at: 0 };
+      const polls = new PollSnapshots(() => clock.at);
+      for (let i = 0; i < 50; i += 1)
+        await polls.event(`k${String(i)}`, () => Promise.resolve('x'));
+      clock.at = POLL_FRESH_MS - 1;
+      await polls.event('late', () => Promise.resolve('x'));
+      expect(polls.size).toBe(51);
+      clock.at = POLL_FRESH_MS;
+      await polls.event('fresh', () => Promise.resolve('x'));
+      // The fifty from time 0 are gone; `late` (4.999 s) and `fresh` remain.
+      expect(polls.size).toBe(2);
+    });
+
+    it('is empty once the window has passed with no call at all', async () => {
+      vi.useFakeTimers();
+      const polls = new PollSnapshots();
+      for (let i = 0; i < 100; i += 1)
+        await polls.event(`k${String(i)}`, () => Promise.resolve('x'));
+      vi.advanceTimersByTime(POLL_FRESH_MS / 2);
+      await polls.event('later', () => Promise.resolve('x'));
+      // The timer, not a call, empties it: read through the private map.
+      const kept = (polls as unknown as { kept: Map<string, unknown> }).kept;
+      expect(kept.size).toBe(101);
+      vi.advanceTimersByTime(POLL_FRESH_MS / 2);
+      expect(kept.size).toBe(1);
+      vi.advanceTimersByTime(POLL_FRESH_MS / 2);
+      expect(kept.size).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

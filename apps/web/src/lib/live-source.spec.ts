@@ -119,6 +119,21 @@ describe('a refused stream falls back to the minute poll (T-2045, D-494)', () =>
     stop();
   });
 
+  it('a poll answered stale (a match gone) backs off like a refused one (rev-2026-12-07-12)', () => {
+    const stop = openLiveSource('/api/fixtures/x/stream', true, () => undefined);
+    const first = FakeSource.opened[0]!;
+    first.emit('stale');
+    expect(first.closed).toBe(true);
+    vi.advanceTimersByTime(LITE_POLL_MS);
+    expect(FakeSource.opened).toHaveLength(2);
+    FakeSource.opened[1]!.emit('stale');
+    vi.advanceTimersByTime(LITE_POLL_MS);
+    expect(FakeSource.opened).toHaveLength(2);
+    vi.advanceTimersByTime(LITE_POLL_MS);
+    expect(FakeSource.opened).toHaveLength(3);
+    stop();
+  });
+
   it('tries the held stream again about ten minutes after a refusal, and is judged as a stream once it opens', () => {
     const onMode = vi.fn();
     const stop = openLiveSource(
