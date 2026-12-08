@@ -185,17 +185,24 @@ export class PostgresNewsImageStore {
     }
   }
 
-  /** The file behind `/media/news/<name>`, only while a reader may see it. */
-  async servable(fileKey: string): Promise<ServableImage | null> {
+  /**
+   * The file behind `/media/news/<name>`, only while a reader may see it: not
+   * while its story is hidden (T-2016, D-488).
+   */
+  async servable(fileKey: string | readonly string[]): Promise<ServableImage | null> {
+    // T-2050: a sized copy names the photo without its extension, so the
+    // route asks for each key the photo could have been stored under.
+    const keys = typeof fileKey === 'string' ? [fileKey] : [...fileKey];
     const { rows } = await this.pool.query<ServableImage>(
       `SELECT i.file_key, i.content_type
          FROM article_image i
          JOIN article a ON a.id = i.article_id
          JOIN news_source s ON s.id = a.source_id
-        WHERE i.file_key = $1 AND i.state = 'stored'
+        WHERE i.file_key = ANY($1::text[]) AND i.state = 'stored'
           AND i.editor_override IS DISTINCT FROM 'hide'
-          AND s.image_licence IS NOT NULL AND s.dropped_at IS NULL`,
-      [fileKey],
+          AND s.image_licence IS NOT NULL AND s.dropped_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM story_hidden h WHERE h.story_id = a.story_id)`,
+      [keys],
     );
     return rows[0] ?? null;
   }

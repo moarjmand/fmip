@@ -18,6 +18,7 @@ import type {
 import { absenceReason } from '@fmip/ingestion';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { STORED_LINES_SQL, withheldScore } from '../../../database/stored-lines';
 import { mainPhaseSql, mainPhaseStartSql } from '../../../database/main-phase';
 
 /**
@@ -215,7 +216,12 @@ export class PostgresPlayerStore {
          ) opp ON TRUE
          LEFT JOIN team o ON o.id = opp.team_id
          LEFT JOIN fixture_availability_fetch ask ON ask.fixture_id = nx.id
+         -- A report the line-up has overtaken is not shown (T-2015, D-485):
+         -- once the line-up lists him, the match centre's rule applies here too.
          LEFT JOIN fixture_absence ab ON ab.fixture_id = nx.id AND ab.person_id = $1
+               AND NOT EXISTS (SELECT 1 FROM lineup l
+                                 JOIN fixture_participant lp ON lp.id = l.participant_id
+                                WHERE lp.fixture_id = nx.id AND l.person_id = $1)
         ORDER BY nx.kickoff_at ASC NULLS LAST, t.name, c.team_id
         LIMIT 1`,
       [personId],
@@ -616,6 +622,12 @@ export class PostgresPlayerStore {
       yellow_cards: string;
       red_cards: string;
       expected: Record<string, number> | null;
+      cur_home: number | null;
+      cur_away: number | null;
+      ft_home: number | null;
+      ft_away: number | null;
+      et_home: number | null;
+      et_away: number | null;
       updated_at: Date;
     }>(
       `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name,
@@ -626,6 +638,8 @@ export class PostgresPlayerStore {
               -- The latest score, so extra time counts, as the team page reads
               -- it (T-632, T-822); the shoot-out beside it, never in it.
               COALESCE(cur.home, ft.home) AS score_home, COALESCE(cur.away, ft.away) AS score_away,
+              -- The lines themselves, for D-414's guard (T-2011, D-481).
+              ${STORED_LINES_SQL},
               et.id IS NOT NULL AS extra_time,
               pen.home AS pen_home, pen.away AS pen_away,
               me.team_id, tm.name AS team_name, l.role,
@@ -674,6 +688,7 @@ export class PostgresPlayerStore {
       lastUpdatedAt: last === null ? null : last.toISOString(),
       matches: rows.map((r) => ({
         fixture: {
+          ...withheldScore(r),
           id: r.id,
           kickoff_at: r.kickoff_at.toISOString(),
           status: r.status,
@@ -690,11 +705,6 @@ export class PostgresPlayerStore {
           season: { id: r.season_id, label: r.season_label },
           home: { id: r.home_id, name: r.home_name, short_name: r.home_short_name },
           away: { id: r.away_id, name: r.away_name, short_name: r.away_short_name },
-          score:
-            r.score_home !== null && r.score_away !== null
-              ? { home: r.score_home, away: r.score_away }
-              : null,
-          after_extra_time: r.extra_time,
           penalties:
             r.pen_home !== null && r.pen_away !== null
               ? { home: r.pen_home, away: r.pen_away }

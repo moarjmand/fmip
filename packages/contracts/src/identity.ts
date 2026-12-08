@@ -225,6 +225,17 @@ export interface ResetPasswordRequest {
 }
 
 /**
+ * `POST /auth/password/change` (T-2000), signed in. The current password,
+ * checked under the sign-in ceilings, and the new one under the same rules as
+ * a reset. Answers 204; every other session of the account is signed out and
+ * the one that asked stays signed in.
+ */
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+/**
  * `POST /auth/account/delete` (T-812, D-094). The member's password, and their
  * username typed again as the confirmation. Answers 204 and clears the session
  * cookie; every session of the account is gone with it.
@@ -435,6 +446,13 @@ export interface ApiError {
     // beside `email_unverified`: nobody is signed in, nothing in the form is
     // wrong, and the answer differs (sign in instead). Only that route uses it.
     | 'registration_closed'
+    // T-2016 (D-488): an administrator paused posting on this surface (the
+    // chat or the match panels). A 503: the request is fine and so is the
+    // member; the service is not taking new posts for now. Reading still works.
+    | 'posting_paused'
+    // T-2045 (D-494): the live stream is at its ceiling of held connections.
+    // A 503 with `Retry-After`; the page asks for a snapshot a minute instead.
+    | 'stream_full'
     | 'internal';
   message: string;
   /** On an `internal` error: the request id to quote when reporting it (T-071). */

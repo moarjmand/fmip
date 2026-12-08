@@ -70,6 +70,7 @@ import {
   readViewParam,
   resultsBefore,
   roundHref,
+  seasonOutlook,
   seasonRounds,
   stageHref,
   stillToCome,
@@ -77,7 +78,7 @@ import {
   tableMissing,
 } from '@/lib/competition-overview';
 import { type CardForecast, cardForecast } from '@/lib/score-card-products';
-import { competitionJsonLd, pageMetadata } from '@/lib/seo';
+import { competitionBreadcrumbJsonLd, competitionJsonLd, pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
 import {
@@ -89,6 +90,7 @@ import {
   ModelCard,
   ModelMonths,
   ResultsCard,
+  SeasonOutlookLine,
   TableCard,
   TableMissingCard,
 } from './competition-cards';
@@ -251,10 +253,13 @@ export default async function CompetitionPage({
   const ctx = { page, locale, timeZone, now, freshnessWords };
   // A cup with no table has nothing at the top of its Overview (D-378's D12).
   const tables = tab === 'overview' ? TableModules({ page, locale, timeZone }) : null;
+  // What comes next when no match is near (T-2009): a stored kick-off further
+  // away, that none is scheduled, or that the season is over; nothing when one is.
+  const outlook = tab === 'overview' ? seasonOutlook(page, now) : null;
 
   return (
     <main data-mode="data" className="pb-16" data-testid="competition-page" data-tab={tab}>
-      <JsonLd data={competitionJsonLd(locale, page)} />
+      <JsonLd data={[competitionJsonLd(locale, page), competitionBreadcrumbJsonLd(locale, page)]} />
       <CompetitionHeader
         page={page}
         locale={locale}
@@ -286,9 +291,29 @@ export default async function CompetitionPage({
                   round={round}
                   href={(n) => roundHref(locale, page.competition.id, page.season, n)}
                   forecasts={forecasts}
+                  intro={
+                    outlook === null || outlook.state === 'soon' ? undefined : (
+                      <SeasonOutlookLine
+                        outlook={outlook}
+                        locale={locale}
+                        timeZone={timeZone}
+                        // The round shown already heads the next match's day:
+                        // the date is said once, there (review of #1015).
+                        dateShown={
+                          outlook.state === 'next' &&
+                          round !== null &&
+                          round.fixtures.some((f) => f.kickoff_at === outlook.at)
+                        }
+                      />
+                    )
+                  }
                 />
                 <ResultsCard
-                  day={lastResultDay(page, timeZone, resultsBefore(opening, page, timeZone))}
+                  day={lastResultDay(
+                    page,
+                    timeZone,
+                    resultsBefore(opening, page, timeZone, rounds),
+                  )}
                   locale={locale}
                   timeZone={timeZone}
                 />

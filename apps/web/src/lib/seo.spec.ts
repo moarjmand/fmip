@@ -1,12 +1,19 @@
 import type { MatchHeader } from '@fmip/contracts';
+import { notFound } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
 import {
   brandCardUrl,
   breadcrumbJsonLd,
   canonicalUrl,
+  competitionBreadcrumbJsonLd,
+  languageAlternates,
+  matchBreadcrumbJsonLd,
   matchJsonLd,
+  newsArticleJsonLd,
+  notFoundMetadata,
   pageMetadata,
   playerJsonLd,
+  shownLocales,
   siteUrl,
   teamJsonLd,
   websiteJsonLd,
@@ -134,6 +141,64 @@ describe('pageMetadata', () => {
   });
 });
 
+describe('alternates for a page shown in some locales only (T-2010)', () => {
+  it('names only the locales given, x-default only with English, none for one locale', () => {
+    expect(languageAlternates('/news/story/s', ['en', 'fa'], ORIGIN)).toEqual({
+      en: 'https://fmip.example/en/news/story/s',
+      fa: 'https://fmip.example/fa/news/story/s',
+      'x-default': 'https://fmip.example/en/news/story/s',
+    });
+    expect(languageAlternates('/news/story/s', ['en'], ORIGIN)).toBeUndefined();
+    expect(languageAlternates('/news/story/s', ['fa'], ORIGIN)).toBeUndefined();
+    expect(languageAlternates('/news/story/s', [], ORIGIN)).toBeUndefined();
+  });
+
+  it('gives a page in one locale its canonical and no alternates', () => {
+    const meta = pageMetadata(
+      { locale: 'fa', path: '/news/story/s', title: 'x', locales: ['fa'] },
+      ORIGIN,
+    );
+    expect(meta.alternates).toEqual({ canonical: 'https://fmip.example/fa/news/story/s' });
+  });
+
+  it('counts the current read and each probe; a failed probe is not shown', async () => {
+    const probed: string[] = [];
+    expect(
+      await shownLocales('en', true, async (l) => {
+        probed.push(l);
+        return true;
+      }),
+    ).toEqual(['en', 'fa']);
+    expect(probed).toEqual(['fa']);
+    expect(await shownLocales('en', Promise.resolve(true), async () => false)).toEqual(['en']);
+    expect(
+      await shownLocales('en', true, async () => {
+        throw new Error('down');
+      }),
+    ).toEqual(['en']);
+    expect(await shownLocales('fa', Promise.resolve(false), async () => true)).toEqual(['en']);
+  });
+
+  it('probes nothing for a locale that is not indexable', async () => {
+    const probed: string[] = [];
+    const probe = async (l: string) => {
+      probed.push(l);
+      return true;
+    };
+    expect(await shownLocales('de', true, probe)).toEqual([]);
+    expect(await shownLocales('x-rtl', true, probe)).toEqual([]);
+    expect(probed).toEqual([]);
+  });
+
+  it('passes on a Next.js signal a probe throws instead of swallowing it', async () => {
+    await expect(
+      shownLocales('en', true, async () => {
+        notFound();
+      }),
+    ).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_HTTP_ERROR_FALLBACK') });
+  });
+});
+
 describe('structured data', () => {
   it('describes the site with a search action', () => {
     const site = websiteJsonLd('en', ORIGIN);
@@ -251,5 +316,126 @@ describe('structured data', () => {
       { '@type': 'ListItem', position: 1, name: 'FMIP', item: 'https://fmip.example/en' },
       { '@type': 'ListItem', position: 2, name: 'Scores', item: 'https://fmip.example/en/scores' },
     ]);
+  });
+});
+
+describe('a 404 page (T-2019, qa-2026-12-04-07)', () => {
+  it('is never indexed and is titled as the page the reader sees, in their language', () => {
+    expect(notFoundMetadata('en')).toEqual({
+      title: 'Page not found · Stadiomind',
+      robots: { index: false, follow: false },
+    });
+    expect(notFoundMetadata('fa').title).toBe('صفحه پیدا نشد · Stadiomind');
+    // Not a locale at all (`/xx/scores`): English, still never indexed.
+    expect(notFoundMetadata('xx')).toEqual(notFoundMetadata('en'));
+  });
+
+  it('is what the catch-all page answers with', async () => {
+    const { generateMetadata } = await import('@/app/[locale]/[...missing]/page');
+    expect(await generateMetadata({ params: Promise.resolve({ locale: 'fa' }) })).toEqual(
+      notFoundMetadata('fa'),
+    );
+  });
+});
+
+describe('news articles and breadcrumbs (T-2024)', () => {
+  const story = (over: Record<string, unknown> = {}) =>
+    ({
+      story: {
+        story_id: 'f26c40a8-2e8a-4bc6-ba88-3dff190c7cd7',
+        headline: 'A headline',
+        summary: 'The publisher summary',
+        byline: null,
+        language: 'en',
+        published_at: '2026-12-06T10:00:00Z',
+        url: 'https://publisher.example/a',
+        source: {
+          id: 's',
+          name: 'Publisher',
+          homepage_url: 'https://publisher.example',
+          rights: 'link_only',
+        },
+        ...over,
+      },
+      updated_at: '2026-12-06T11:00:00Z',
+    }) as unknown as Parameters<typeof newsArticleJsonLd>[1];
+
+  it('credits the publisher and links the original, never ours', () => {
+    const ld = newsArticleJsonLd('en', story(), ORIGIN);
+    expect(ld).toMatchObject({
+      '@type': 'NewsArticle',
+      headline: 'A headline',
+      url: `${ORIGIN}/en/news/story/f26c40a8-2e8a-4bc6-ba88-3dff190c7cd7`,
+      mainEntityOfPage: `${ORIGIN}/en/news/story/f26c40a8-2e8a-4bc6-ba88-3dff190c7cd7`,
+      datePublished: '2026-12-06T10:00:00Z',
+      dateModified: '2026-12-06T11:00:00Z',
+      inLanguage: 'en',
+      publisher: { '@type': 'Organization', name: 'Publisher' },
+      author: { '@type': 'Organization', name: 'Publisher' },
+      isBasedOn: 'https://publisher.example/a',
+    });
+    expect(ld).not.toHaveProperty('image');
+  });
+
+  it('names the byline as the author, and invents no date or summary', () => {
+    const ld = newsArticleJsonLd(
+      'fa',
+      story({ byline: 'A Writer', published_at: null, summary: null }),
+      ORIGIN,
+    );
+    expect(ld.author).toEqual({ '@type': 'Person', name: 'A Writer' });
+    expect(ld).not.toHaveProperty('datePublished');
+    expect(ld).not.toHaveProperty('description');
+  });
+
+  it('keeps a long headline within 110 characters', () => {
+    const ld = newsArticleJsonLd('en', story({ headline: 'x'.repeat(200) }), ORIGIN);
+    expect(String(ld.headline)).toHaveLength(110);
+  });
+
+  it('shares a story as an article with its times, other pages as a website', () => {
+    const article = pageMetadata(
+      {
+        locale: 'en',
+        path: '/news/story/1',
+        title: 'T',
+        article: { publishedTime: '2026-12-06T10:00:00Z', modifiedTime: '2026-12-06T11:00:00Z' },
+      },
+      ORIGIN,
+      false,
+    );
+    expect(article.openGraph).toMatchObject({
+      type: 'article',
+      publishedTime: '2026-12-06T10:00:00Z',
+      modifiedTime: '2026-12-06T11:00:00Z',
+    });
+    const page = pageMetadata({ locale: 'en', path: '/scores', title: 'T' }, ORIGIN, false);
+    expect(page.openGraph).toMatchObject({ type: 'website' });
+  });
+
+  it('walks home, competition season, match', () => {
+    const f = header();
+    const items = matchBreadcrumbJsonLd('en', f, ORIGIN).itemListElement as { item: string }[];
+    expect(items.map((i) => i.item)).toEqual([
+      `${ORIGIN}/en`,
+      `${ORIGIN}/en/competition/${f.competition.id}?season=${f.season.id}`,
+      `${ORIGIN}/en/match/${f.id}`,
+    ]);
+    const crumbs = (isCurrent: boolean) =>
+      (
+        competitionBreadcrumbJsonLd(
+          'fa',
+          {
+            competition: f.competition,
+            season: { ...f.season, is_current: isCurrent },
+          } as unknown as Parameters<typeof competitionBreadcrumbJsonLd>[1],
+          ORIGIN,
+        ).itemListElement as { position: number; item: string }[]
+      ).map((i) => i.item);
+    // The current season's canonical page has no query; an older one keeps it.
+    expect(crumbs(true)).toEqual([`${ORIGIN}/fa`, `${ORIGIN}/fa/competition/${f.competition.id}`]);
+    expect(crumbs(false)[1]).toBe(
+      `${ORIGIN}/fa/competition/${f.competition.id}?season=${f.season.id}`,
+    );
   });
 });

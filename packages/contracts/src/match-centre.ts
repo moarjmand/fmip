@@ -11,6 +11,7 @@
 
 import type { CoverageState, Covered } from './coverage';
 import type { EntityMedia } from './media';
+import type { FixtureNote } from './fixture-note';
 import type {
   FixtureStatus,
   Freshness,
@@ -55,6 +56,13 @@ export interface MatchHeader {
    * older API's payload still reads as "not said".
    */
   at_half_time?: boolean;
+  /**
+   * The database has held this match in play or over (`fixture.first_live_at`
+   * set, T-2026, D-493): predictions on it are locked whatever its kick-off
+   * and status read now (T-2043, sec-2026-12-06-01). Optional: a builder that
+   * does not read it says nothing.
+   */
+  ever_in_play?: boolean;
   competition: {
     id: string;
     name: string;
@@ -341,7 +349,8 @@ export type AbsenceReasonCode =
   | 'personal'
   | 'overload'
   | 'loan_agreement'
-  | 'international_duty';
+  | 'international_duty'
+  | 'disciplinary';
 
 export interface MatchAbsence {
   id: string;
@@ -415,9 +424,25 @@ export interface MatchLineupPlayer {
   photo?: EntityMedia;
 }
 
+/**
+ * A line-up place the feed names whose player nobody has identified yet
+ * (T-2015, D-485): the provider's name for him and nothing that identifies
+ * him -- no id, no profile, no photo (rule 1). Shown beside the side,
+ * unlinked and marked "not yet identified", so a side of ten says who the
+ * eleventh is instead of leaving the place out.
+ */
+export interface UnidentifiedLineupEntry {
+  name: string;
+  role: 'starter' | 'bench';
+  shirt_number: number | null;
+  position: MatchLineupPlayer['position'];
+}
+
 export interface MatchLineups {
   home: MatchLineupPlayer[];
   away: MatchLineupPlayer[];
+  /** Each side's places not yet identified (T-2015); absent or empty when none. */
+  unidentified?: { home: UnidentifiedLineupEntry[]; away: UnidentifiedLineupEntry[] };
 }
 
 /** One of a team's last competitive matches before this one. */
@@ -478,4 +503,11 @@ export interface MatchCentre {
   head_to_head: Covered<HeadToHeadEntry[]>;
   /** The season's declared coverage per module (blueprint 4.3); `not_supplied` where none is recorded. */
   coverage: Record<CoverageModule, CoverageState>;
+  /**
+   * An editor's sourced notes in force on this match (T-1987, D-473), oldest
+   * first: play stopped, the ground moved, no spectators. A statement with its
+   * source, never derived from the feed; an empty list is "no note", not "no
+   * stop". The API always sends it; absent only in an answer from before it.
+   */
+  notes?: FixtureNote[];
 }

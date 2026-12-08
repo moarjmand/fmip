@@ -1,11 +1,16 @@
 import type { Pool } from 'pg';
 import type { NormalisedTeamSeasonStats, Provider } from '@fmip/ingestion';
 import type { TeamSeasonAsk, TeamSeasonsStore } from './team-seasons';
+import { FIRST_TEAM_ID, holdsSeveralIds } from './team-ids';
 
-/** The provider's id for an entity of ours, the lowest when there are two. */
+/**
+ * The provider's id for an entity of ours: a club's first mapping (T-2013,
+ * D-483), a competition's lowest id when there are two.
+ */
 const mapped = (type: 'team' | 'competition', ourId: string) => `
   CROSS JOIN LATERAL (
-    SELECT min(pm.external_id) AS external_id FROM provider_mapping pm
+    SELECT ${type === 'team' ? FIRST_TEAM_ID : 'min(pm.external_id)'} AS external_id
+      FROM provider_mapping pm
      WHERE pm.internal_id = ${ourId} AND pm.entity_type = '${type}' AND pm.provider = $1)`;
 
 /**
@@ -83,9 +88,13 @@ export class TeamSeasonStore implements TeamSeasonsStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      // No statistics under one of a club's several ids (T-2013, D-483) says
+      // nothing about what the other id gave for the season: that row stays.
       await client.query(
-        `DELETE FROM team_season_stat WHERE source = $1 AND team_id = $2 AND season_id = $3`,
-        [provider, ask.teamId, ask.seasonId],
+        `DELETE FROM team_season_stat
+          WHERE source = $1 AND team_id = $2 AND season_id = $3
+            AND ($4::boolean OR NOT ${holdsSeveralIds('$2', '$1')})`,
+        [provider, ask.teamId, ask.seasonId, stats !== null],
       );
       if (stats !== null) {
         const s = stats;

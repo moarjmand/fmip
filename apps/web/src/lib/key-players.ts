@@ -1,14 +1,17 @@
-import type { KeyPlayer, KeyPlayers, KeyPlayersSide } from '@fmip/contracts';
+import type { KeyPlayer, KeyPlayerAvailability, KeyPlayers, KeyPlayersSide } from '@fmip/contracts';
 import { KEY_PLAYERS_PER_SIDE } from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { interpolate, plural, t } from '@/i18n/messages';
+import { absenceReasonKey } from '@/lib/absence-reason';
 
 /**
  * The words of the match centre's key players (T-841). Pure, so the stated
  * rule and what is said -- and not said -- about availability are one tested
  * place. They are the reader's (T-1303); `locale` defaults to English.
  */
+
+type MessageKey = Parameters<typeof t>[1];
 
 const asLocale = (locale: string): Locale => (isLocale(locale) ? locale : DEFAULT_LOCALE);
 
@@ -59,8 +62,17 @@ export function availabilityLine(player: KeyPlayer, locale = 'en'): string | nul
   if (a === null) return null;
   if (a.status === 'not_listed') return t(l, 'matchCentre.keyPlayers.notListed');
   const status = t(l, a.status === 'out' ? 'matchCentre.out' : 'matchCentre.doubtful');
-  return a.reason === null ? status : `${status} · ${a.reason}`;
+  const reason = availabilityReasonKey(a);
+  return reason === null ? status : `${status} · ${t(l, reason)}`;
 }
+
+/**
+ * The reason a key player's line says (T-2046): ours from `reason_code`,
+ * else the broad kind, else nothing; never the feed's own words.
+ */
+export const availabilityReasonKey = (
+  a: Pick<KeyPlayerAvailability, 'kind' | 'reason_code'>,
+): MessageKey | null => absenceReasonKey(a);
 
 /**
  * What the key players' footer says about absences (T-1371): the match

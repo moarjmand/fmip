@@ -92,6 +92,7 @@ describe('the site footer', () => {
       'legal',
       'rules',
       'data',
+      'help',
     ]);
     for (const [id, href] of [
       ['matches', '/en/scores'],
@@ -129,6 +130,20 @@ describe('the site footer', () => {
     const strip = html.slice(html.indexOf('data-testid="footer-legal"'));
     expect(strip).toContain('footer-rules');
     expect(strip).toContain('footer-data');
+  });
+
+  it('leads to Help and FAQ from the legal strip, in both locales (T-2034)', async () => {
+    for (const [locale, words] of [
+      ['en', '>Help<'],
+      ['fa', '>راهنما<'],
+    ] as const) {
+      pathname = `/${locale}/scores`;
+      const html = await draw(locale);
+      const strip = html.slice(html.indexOf('data-testid="footer-legal"'));
+      expect(tag(strip, 'footer-help'), locale).toContain(`href="/${locale}/help"`);
+      expect(tag(strip, 'footer-help'), locale).toContain('class="footer-link underline"');
+      expect(strip.slice(0, strip.indexOf('</ul>')), locale).toContain(words);
+    }
   });
 
   it('leads to the rules, the community rules in plain words at their top, in both locales (T-1969)', async () => {
@@ -180,7 +195,7 @@ describe('the site footer', () => {
     vi.stubEnv('SITE_CONTACT_EMAIL', 'feedback@example.test');
     const html = await draw('en');
     const strip = html.slice(html.indexOf('data-testid="footer-legal"'));
-    expect(ids(strip, 'footer')).toEqual(['legal', 'rules', 'data', 'feedback']);
+    expect(ids(strip, 'footer')).toEqual(['legal', 'rules', 'data', 'help', 'feedback']);
     const subject = encodeURIComponent('Feedback on Stadiomind, from /en/scores');
     expect(tag(strip, 'footer-feedback')).toBe(
       `<a href="mailto:feedback@example.test?subject=${subject}" class="footer-link underline" data-testid="footer-feedback">`,

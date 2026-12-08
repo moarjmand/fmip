@@ -21,6 +21,7 @@ import {
 } from '@/lib/conversation-actions';
 import { CommunityAction, CommunityChip } from '@/components/community-action';
 import { Said } from '@/components/community-text';
+import { ComposeRulesLink } from '@/components/compose-rules-link';
 import { Translated } from '@/components/translated';
 import { TextArea } from '@/components/ui';
 
@@ -85,11 +86,13 @@ export function Composer({
       done={done(locale)}
       variant="primary"
       size="md"
-      buttonClassName="self-start text-sm"
+      buttonClassName="text-sm"
       formClassName="flex flex-col gap-2"
       formTestId="composer"
       testId="composer-send"
       resultTestId="composer-result"
+      field="body"
+      beside={<ComposeRulesLink locale={locale} testId="composer-rules" />}
     >
       {card !== undefined && (
         <>

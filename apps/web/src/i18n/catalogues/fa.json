@@ -125,6 +125,12 @@
     "status": "translated",
     "note": "The maintainer's answer on the decision desk, 2026-11-01 (T-1703)."
   },
+  "shell.manifest.description": {
+    "source": "Football match intelligence: live scores, match centre, forecasts and predictions.",
+    "text": "هوش مسابقه‌های فوتبال: نتایج زنده، مرکز مسابقه، پیش‌بینی‌های مدل و پیش‌بینی‌های کاربران.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2017."
+  },
   "shell.meta.description": {
     "source": "A forecast model that shows its record in public. Live football scores, match centres and the model’s published accuracy, match by match.",
     "text": "مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد. نتایج زنده فوتبال، مرکز مسابقه و دقت منتشرشده‌ی مدل، بازی به بازی.",
@@ -730,8 +736,9 @@
   },
   "home.upset.gaveDraw": {
     "source": "The model gave the draw {pct}.",
-    "text": "مدل به تساوی {pct} شانس داده بود.",
-    "status": "translated"
+    "text": "مدل به مساوی {pct} شانس داده بود.",
+    "status": "translated",
+    "note": "T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "home.upset.among": {
     "source": {
@@ -802,8 +809,9 @@
   },
   "home.month.limited": {
     "source": "Limited: a league with fewer than {minimum} matches is too few to call.",
-    "text": "ناقص: لیگی با کمتر از {minimum} بازی برای داوری کم است.",
-    "status": "translated"
+    "text": "محدود: لیگی با کمتر از {minimum} بازی برای داوری کم است.",
+    "status": "translated",
+    "note": "Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "home.month.leagueMatches": {
     "source": {
@@ -998,9 +1006,9 @@
   },
   "home.news.all": {
     "source": "All news",
-    "text": "همهٔ اخبار",
+    "text": "همه‌ی اخبار",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "home.welcome.label": {
     "source": "New to Stadiomind",
@@ -2040,6 +2048,72 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "account.password.heading": {
+    "source": "Change password",
+    "text": "تغییر گذرواژه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.lead": {
+    "source": "Changing your password signs out every other session of your account. This one stays signed in.",
+    "text": "با تغییر گذرواژه، همه‌ی نشست‌های دیگر حساب شما بسته می‌شوند. این نشست باز می‌ماند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.current": {
+    "source": "Current password",
+    "text": "گذرواژه‌ی فعلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.new": {
+    "source": "New password",
+    "text": "گذرواژه‌ی جدید",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.repeat": {
+    "source": "New password again",
+    "text": "تکرار گذرواژه‌ی جدید",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.submit": {
+    "source": "Change password",
+    "text": "تغییر گذرواژه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.changed": {
+    "source": "Your password is changed, and every other session is signed out.",
+    "text": "گذرواژه‌ی شما تغییر کرد و همه‌ی نشست‌های دیگر بسته شدند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.mismatch": {
+    "source": "The two new passwords are not the same.",
+    "text": "دو گذرواژه‌ی جدید یکی نیستند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.wrong": {
+    "source": "That is not your current password.",
+    "text": "این گذرواژه‌ی فعلی شما نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.rules": {
+    "source": "At least 10 characters, not your current password, and without your username or e-mail.",
+    "text": "دست‌کم ۱۰ نویسه، نه همان گذرواژه‌ی فعلی، و بدون نام کاربری یا ایمیل شما.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "account.password.notChanged": {
+    "source": "Your password was not changed.",
+    "text": "گذرواژه‌ی شما تغییر نکرد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "auth.form.done": {
     "source": "Done.",
     "text": "انجام شد.",
@@ -2373,6 +2447,12 @@
   "auth.reset.submit": {
     "source": "Change password",
     "text": "تغییر گذرواژه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "auth.reset.rules": {
+    "source": "At least 10 characters, and without your username or e-mail.",
+    "text": "دست‌کم ۱۰ نویسه، و بدون نام کاربری یا ایمیل شما.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -3730,9 +3810,9 @@
   },
   "viewing.desk.stateLimited": {
     "source": "Partly covered",
-    "text": "پوشش ناقص",
+    "text": "پوشش محدود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "viewing.desk.stateNotSupplied": {
     "source": "Not covered",
@@ -4580,6 +4660,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "newsPage.attribution": {
+    "source": "Stories here are headlines or short summaries that link to their source; what they report is the publisher’s word, not ours.",
+    "text": "خبرهای این صفحه تیتر یا خلاصه‌ای کوتاه با پیوند به منبع‌شان‌اند؛ آنچه گزارش می‌کنند سخن ناشر است، نه سخن ما.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2017."
+  },
   "newsPage.rail.trending": {
     "source": "All trending stories",
     "text": "همهٔ خبرهای داغ",
@@ -5408,6 +5494,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); reworded in T-1395 (D-210)."
   },
+  "story.attribution": {
+    "source": "The story’s words are the publisher’s, not ours; the original is at the source.",
+    "text": "متن خبر سخن ناشر است، نه سخن ما؛ اصل آن در منبع آمده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2017."
+  },
+  "story.attribution.translation": {
+    "source": "The report is the publisher’s; this wording is a person’s translation, not the publisher’s own. The original is at the source.",
+    "text": "گزارش از ناشر است؛ این جمله‌بندی ترجمهٔ یک نفر است، نه متن خود ناشر. اصل آن در منبع آمده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2017."
+  },
   "story.sources.forecast": {
     "source": "Forecast: Stadiomind’s statistical model, stored version {version}",
     "text": "پیش‌بینی: مدل آماری Stadiomind، نسخه ذخیره‌شده {version}",
@@ -6106,15 +6204,15 @@
   },
   "achievements.kind.streak5": {
     "source": "5 correct outcomes in a row",
-    "text": "۵ پیش‌بینی درست پیاپی از برنده یا تساوی",
+    "text": "۵ پیش‌بینی درست پیاپی از برنده یا مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "achievements.kind.streak10": {
     "source": "10 correct outcomes in a row",
-    "text": "۱۰ پیش‌بینی درست پیاپی از برنده یا تساوی",
+    "text": "۱۰ پیش‌بینی درست پیاپی از برنده یا مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "achievements.kind.fullMatchday": {
     "source": "A whole matchday predicted",
@@ -8752,9 +8850,9 @@
   },
   "status.coverage.limited": {
     "source": "limited",
-    "text": "ناقص",
+    "text": "محدود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "status.coverage.notSupplied": {
     "source": "not supplied",
@@ -9338,6 +9436,42 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "scores.card.suspendedAt": {
+    "source": "Suspended at {minute} ({score}).",
+    "text": "در دقیقه‌ی {minute} متوقف شد ({score}).",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.suspendedScore": {
+    "source": "Suspended ({score}).",
+    "text": "متوقف شد ({score}).",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.suspendedMinute": {
+    "source": "Suspended at {minute}.",
+    "text": "در دقیقه‌ی {minute} متوقف شد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.resumesAt": {
+    "source": "Resumes {time}.",
+    "text": "ادامه: {time}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.awaitingInPlay": {
+    "source": "Awaiting update · last checked {time}. The score shown is the last known.",
+    "text": "در انتظار به‌روزرسانی · آخرین بررسی {time}. نتیجه‌ی نشان‌داده‌شده آخرین نتیجه‌ی شناخته‌شده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "scores.card.awaitingInPlayNever": {
+    "source": "Awaiting update: no answer about this match since it was in play. The score shown is the last known.",
+    "text": "در انتظار به‌روزرسانی: از زمان بازی پاسخی درباره‌ی این بازی نیامده. نتیجه‌ی نشان‌داده‌شده آخرین نتیجه‌ی شناخته‌شده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "scores.card.details": {
     "source": "Details: {home} v {away}",
     "text": "جزئیات: {home} مقابل {away}",
@@ -9507,8 +9641,74 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "matchCentre.metaDescription": {
-    "source": "{home} v {away}: {competition} {season}, kick-off {kickoff}. Line-ups, timeline, statistics, form, forecast and predictions.",
-    "text": "{home} مقابل {away}: {competition} {season}، شروع بازی {kickoff}. ترکیب‌ها، رویدادها، آمار، فرم، پیش‌بینی مدل آماری و پیش‌بینی‌ها.",
+    "source": "{match}, {competition}: {status}.",
+    "text": "{match}، {competition}: {status}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaMore": {
+    "source": "Line-ups, statistics, form, forecast and predictions.",
+    "text": "ترکیب‌ها، آمار، فرم، پیش‌بینی مدل آماری و پیش‌بینی‌ها.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaResult": {
+    "source": "{home} {score} {away}",
+    "text": "{home} {score} {away}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaUpcoming": {
+    "source": "kick-off {kickoff}",
+    "text": "شروع بازی {kickoff}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaFinal": {
+    "source": "full time, {day}",
+    "text": "پایان بازی، {day}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaExtraTime": {
+    "source": "after extra time, {day}",
+    "text": "پایان وقت‌های اضافه، {day}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaShootout": {
+    "source": "{status}; {team} won {score} on penalties",
+    "text": "{status}؛ {team} در ضربات پنالتی {score} پیروز شد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaPostponed": {
+    "source": "postponed, was due {kickoff}",
+    "text": "به تعویق افتاده؛ قرار بود {kickoff} شروع شود",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaSuspended": {
+    "source": "suspended, kicked off {kickoff}",
+    "text": "متوقف‌شده؛ شروع بازی {kickoff}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaCancelled": {
+    "source": "cancelled, was due {kickoff}",
+    "text": "لغوشده؛ قرار بود {kickoff} شروع شود",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaAbandoned": {
+    "source": "abandoned, kicked off {kickoff}",
+    "text": "ناتمام؛ شروع بازی {kickoff}",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.metaAwarded": {
+    "source": "result awarded, {day}",
+    "text": "نتیجه با رأی، {day}",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -10396,9 +10596,9 @@
   },
   "matchCentre.absenceReason.inactive": {
     "source": "Inactive",
-    "text": "غیرفعال",
+    "text": "خارج از فهرست فعال",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (T-1626)."
+    "note": "Written by the agent at the maintainer's request (T-1626). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "matchCentre.absenceReason.off_roster": {
     "source": "Not in the squad",
@@ -10447,6 +10647,12 @@
     "text": "اردوی تیم ملی",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (T-1626)."
+  },
+  "matchCentre.absenceReason.disciplinary": {
+    "source": "Disciplinary reasons",
+    "text": "دلایل انضباطی",
+    "status": "translated",
+    "note": "Written by the agent (T-2046)."
   },
   "matchCentre.coach": {
     "source": "Coach: {name}",
@@ -11176,9 +11382,9 @@
   },
   "forecast.evaluation.plain": {
     "source": "Both numbers measure how much probability the model put on what really happened.",
-    "text": "هر دو عدد می‌سنجند مدل به آنچه واقعاً رخ داد چه‌قدر احتمال داده بود.",
+    "text": "هر دو عدد می‌سنجند مدل به آنچه واقعاً رخ داد چقدر احتمال داده بود.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "forecast.evaluation.worse": {
     "source": "Here both are worse than knowing nothing.",
@@ -11404,15 +11610,15 @@
   },
   "modelAccuracy.explain.correct": {
     "source": "Correct: how often the outcome the model thought most likely (a home win, a draw or an away win) happened. Picking at random gets about {guess} right.",
-    "text": "درست: چند بار نتیجه‌ای که مدل محتمل‌ترین می‌دانست (برد میزبان، تساوی یا برد میهمان) رخ داد. انتخاب تصادفی حدود {guess} درست درمی‌آید.",
+    "text": "درست: چند بار نتیجه‌ای که مدل محتمل‌ترین می‌دانست (برد میزبان، مساوی یا برد میهمان) رخ داد. انتخاب تصادفی حدود {guess} درست درمی‌آید.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "modelAccuracy.explain.rps": {
     "source": "RPS (ranked probability score): how far the forecast’s probabilities were from the result, with part credit when the result was next to the outcome the model favoured, since a draw is closer to a home win than an away win is. 0 is perfect. “RPS if guessing” is what a forecast of one third each would have scored on the same matches.",
-    "text": "RPS (امتیاز احتمال رتبه‌ای): فاصله‌ی احتمال‌های پیش‌بینی از نتیجه، با امتیاز نسبی وقتی نتیجه کنار نتیجه‌ی مورد انتظار مدل بود؛ چون تساوی به برد میزبان نزدیک‌تر است تا برد میهمان. صفر یعنی بی‌نقص. «RPS با حدس تصادفی» امتیازی است که پیش‌بینی یک‌سوم برای هر نتیجه روی همین بازی‌ها می‌گرفت.",
+    "text": "RPS (امتیاز احتمال رتبه‌ای): فاصله‌ی احتمال‌های پیش‌بینی از نتیجه، با امتیاز نسبی وقتی نتیجه کنار نتیجه‌ی مورد انتظار مدل بود؛ چون مساوی به برد میزبان نزدیک‌تر است تا برد میهمان. صفر یعنی بی‌نقص. «RPS با حدس تصادفی» امتیازی است که پیش‌بینی یک‌سوم برای هر نتیجه روی همین بازی‌ها می‌گرفت.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "modelAccuracy.explain.brier": {
     "source": "Brier score: the squared distance between the probabilities and what happened. Lower is better; a forecast of one third each scores {guess}.",
@@ -11428,9 +11634,9 @@
   },
   "modelAccuracy.explain.threshold": {
     "source": "Below {minimum} matches a figure is marked limited: a few results can make a model look better or worse than it is.",
-    "text": "زیر {minimum} بازی، عدد «ناقص» علامت می‌خورد: چند نتیجه می‌تواند مدل را بهتر یا بدتر از آنچه هست نشان دهد.",
+    "text": "زیر {minimum} بازی، عدد «محدود» علامت می‌خورد: چند نتیجه می‌تواند مدل را بهتر یا بدتر از آنچه هست نشان دهد.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "modelAccuracy.kpi.guess": {
     "source": "If guessing: {value}",
@@ -11578,9 +11784,9 @@
   },
   "modelAccuracy.verdict.limitedNote": {
     "source": "With so few matches the page draws no headline figure and no chart. What has been scored so far is under “Show all measures”, marked limited.",
-    "text": "با این تعداد بازی، صفحه رقم اصلی و نمودار نمی‌کشد. آنچه تا اینجا ارزیابی شده زیر «نمایش همه‌ی معیارها» با برچسب «ناقص» آمده است.",
+    "text": "با این تعداد بازی، صفحه رقم اصلی و نمودار نمی‌کشد. آنچه تا اینجا ارزیابی شده زیر «نمایش همه‌ی معیارها» با برچسب «محدود» آمده است.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "modelAccuracy.weekly.title": {
     "source": "Each week, how much better than a guess",
@@ -11992,9 +12198,9 @@
   },
   "forecast.aDraw": {
     "source": "a draw",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "forecast.kind.early": {
     "source": "Early pre-match",
@@ -12130,9 +12336,9 @@
   },
   "forecast.change.moved": {
     "source": "{home} {homeDelta}, draw {drawDelta}, {away} {awayDelta} points ({kind}).",
-    "text": "{home} {homeDelta}، مساوی {drawDelta}، {away} {awayDelta} واحد ({kind}).",
+    "text": "{home} {homeDelta}، مساوی {drawDelta}، {away} {awayDelta} واحد درصد ({kind}).",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "forecast.input.modelVersion": {
     "source": "model version",
@@ -12253,6 +12459,12 @@
     "text": "برای این بازی شاخص قدرتی موجود نیست.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.noneYet": {
+    "source": "No Power Index has been computed for this match yet.",
+    "text": "هنوز برای این بازی شاخص قدرتی محاسبه نشده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2028: the API's English sentence, now a code."
   },
   "powerIndex.stamp": {
     "source": "Formula {formula}, computed {time}. 0–100 is this team’s standing in its competition, not a probability.",
@@ -12383,6 +12595,150 @@
   "powerIndex.component.stability": {
     "source": "Managerial and team stability",
     "text": "ثبات کادر فنی و تیم",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.restDays": {
+    "source": "{days} days since the previous match, {matches} in the last {window}; travel not modelled",
+    "text": "{days} روز از بازی قبلی، {matches} بازی در {window} روز اخیر؛ سفر در محاسبه نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.contextNotModelled": {
+    "source": "not modelled: needs the stakes of this stage and the team’s other commitments",
+    "text": "محاسبه نشده: به اهمیت این مرحله و دیگر بازی‌های پیش روی تیم نیاز دارد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.formWindow": {
+    "source": "last {matches} matches, adjusted for opponent strength",
+    "text": "{matches} بازی اخیر، با در نظر گرفتن قدرت حریف",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.venueRecordHome": {
+    "source": "home record over the last {matches} matches",
+    "text": "کارنامه‌ی خانگی در {matches} بازی اخیر",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.venueRecordAway": {
+    "source": "away record over the last {matches} matches",
+    "text": "کارنامه‌ی خارج از خانه در {matches} بازی اخیر",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noHomeMatches": {
+    "source": "no home matches in the window",
+    "text": "در این بازه بازی خانگی‌ای نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noAwayMatches": {
+    "source": "no away matches in the window",
+    "text": "در این بازه بازی خارج از خانه‌ای نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noRecentMatches": {
+    "source": "no matches in the recent window",
+    "text": "در بازه‌ی اخیر بازی‌ای نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.thinHistory": {
+    "source": "only {matches} matches of history",
+    "text": "فقط {matches} بازی سابقه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.fewRankedTeams": {
+    "source": "only {teams} teams in this division have enough history to rank against",
+    "text": "فقط {teams} تیم در این لیگ سابقه‌ی کافی برای مقایسه دارند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noRecordedMatches": {
+    "source": "no recorded matches for this team in this division",
+    "text": "برای این تیم در این لیگ بازی ثبت‌شده‌ای نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noPreviousFixture": {
+    "source": "no previous fixture on record, so rest cannot be measured",
+    "text": "بازی قبلی ثبت نشده، پس استراحت سنجیدنی نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.announcedXi": {
+    "source": "the announced starting XI, by its players’ ratings this season",
+    "text": "ترکیب اصلی اعلام‌شده، بر پایه‌ی نمره‌ی بازیکنانش در این فصل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.expectedXi": {
+    "source": "expected: the last starting XI, by its players’ ratings this season",
+    "text": "پیش‌بینی‌شده: آخرین ترکیب اصلی، بر پایه‌ی نمره‌ی بازیکنانش در این فصل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.expectedXiLessOut": {
+    "source": "expected: the last starting XI less {out} reported out, by their ratings this season",
+    "text": "پیش‌بینی‌شده: آخرین ترکیب اصلی بدون {out} بازیکن غایب گزارش‌شده، بر پایه‌ی نمره‌هایشان در این فصل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.fewRatedStarters": {
+    "source": "fewer than {min} of the line-up have a rating this season",
+    "text": "کمتر از {min} بازیکن ترکیب در این فصل نمره دارند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noLineup": {
+    "source": "no line-up recorded for this team yet this season",
+    "text": "هنوز ترکیبی از این تیم در این فصل ثبت نشده",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.fewMeasurableLineups": {
+    "source": "too few teams in this competition have a measurable line-up",
+    "text": "تیم‌های کمی در این رقابت ترکیب سنجیدنی دارند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.coachAndXi": {
+    "source": "the coach’s run this season and how much of the XI carries over",
+    "text": "کارنامه‌ی سرمربی در این فصل و میزان ماندگاری ترکیب اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.coachOnly": {
+    "source": "the coach’s run this season only",
+    "text": "فقط کارنامه‌ی سرمربی در این فصل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.xiOnly": {
+    "source": "how much of the XI carries over only",
+    "text": "فقط میزان ماندگاری ترکیب اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.fewLineups": {
+    "source": "too few line-ups recorded this season to place the team",
+    "text": "ترکیب‌های ثبت‌شده‌ی این فصل برای سنجیدن تیم کافی نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noRatingsFeed": {
+    "source": "no player ratings in the data we hold",
+    "text": "نمره‌ی بازیکنان در داده‌های ما نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "powerIndex.note.noStabilityFeed": {
+    "source": "no manager or squad-stability feed in the data we hold",
+    "text": "داده‌ی ثبات کادر فنی و ترکیب در داده‌های ما نیست",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -14344,27 +14700,27 @@
   },
   "competitionPage.col.drawn": {
     "source": "D",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.drawnTitle": {
     "source": "Drawn",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.lost": {
     "source": "L",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.lostTitle": {
     "source": "Lost",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Heads that the form letters ب م ش stand for: برد، مساوی، شکست (T-2007, des-2026-10-31-05)."
   },
   "competitionPage.col.goalDifference": {
     "source": "GD",
@@ -14638,9 +14994,9 @@
   },
   "competitionPage.coverageState.limited": {
     "source": "limited",
-    "text": "ناقص",
+    "text": "محدود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "competitionPage.coverageState.notSupplied": {
     "source": "not supplied",
@@ -14809,6 +15165,66 @@
     "text": "در این فصل بازی دیگری باقی نمانده است.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "competitionPage.outlook.next": {
+    "source": "Next match on {date}.",
+    "text": "بازی بعدی: {date}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.none": {
+    "source": "No match scheduled.",
+    "text": "هیچ بازی‌ای برنامه‌ریزی نشده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.finished": {
+    "source": "Season finished.",
+    "text": "فصل به پایان رسیده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.postponed": {
+    "source": {
+      "one": "{count} postponed match without a new date.",
+      "other": "{count} postponed matches without a new date."
+    },
+    "forms": {
+      "one": "یک بازی به تعویق افتاده، بدون تاریخ تازه.",
+      "other": "{count} بازی به تعویق افتاده، بدون تاریخ تازه."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.suspended": {
+    "source": {
+      "one": "{count} suspended match not yet resumed.",
+      "other": "{count} suspended matches not yet resumed."
+    },
+    "forms": {
+      "one": "یک بازی متوقف‌شده که هنوز از سر گرفته نشده است.",
+      "other": "{count} بازی متوقف‌شده که هنوز از سر گرفته نشده‌اند."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.awaiting": {
+    "source": {
+      "one": "{count} match awaiting its result.",
+      "other": "{count} matches awaiting their result."
+    },
+    "forms": {
+      "one": "یک بازی در انتظار نتیجه.",
+      "other": "{count} بازی در انتظار نتیجه."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
+  },
+  "competitionPage.outlook.noneNear": {
+    "source": "No match in the next 14 days.",
+    "text": "در ۱۴ روز آینده بازی‌ای نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2009."
   },
   "competitionPage.day.receipt": {
     "source": "The model’s percentages, home · draw · away: its latest forecast before kick-off ({versions}); every version and when it was computed are on the match page. {zone}.",
@@ -15028,9 +15444,9 @@
   },
   "competitionPage.numbers.goalless": {
     "source": "goalless draws",
-    "text": "تساوی بدون گل",
+    "text": "مساوی بدون گل",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "competitionPage.numbers.none": {
     "source": "No result with a score is stored for this season yet, so there are no figures.",
@@ -15310,9 +15726,9 @@
   },
   "teamPage.splitsFootnote": {
     "source": "From the finished matches we hold. A match decided on penalties counts as a draw; goals include extra time, never the shoot-out.",
-    "text": "بر پایه‌ی بازی‌های پایان‌یافته‌ای که در اختیار داریم. بازی‌ای که در ضربات پنالتی تعیین تکلیف شده، تساوی حساب می‌شود؛ گل‌ها وقت اضافه را در بر می‌گیرند، اما هرگز ضربات پنالتی را نه.",
+    "text": "بر پایه‌ی بازی‌های پایان‌یافته‌ای که در اختیار داریم. بازی‌ای که در ضربات پنالتی تعیین تکلیف شده، مساوی حساب می‌شود؛ گل‌ها وقت اضافه را در بر می‌گیرند، اما هرگز ضربات پنالتی را نه.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.splitsEmpty": {
     "source": "No finished match on record yet.",
@@ -15358,15 +15774,15 @@
   },
   "teamPage.row.drawn": {
     "source": "Drawn",
-    "text": "تساوی",
+    "text": "مساوی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.row.lost": {
     "source": "Lost",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.row.goalsFor": {
     "source": "Goals for",
@@ -15464,11 +15880,11 @@
       "other": "{count} matches went to penalties, counted as draws."
     },
     "forms": {
-      "one": "{count} بازی به ضربات پنالتی کشید و تساوی حساب شده است.",
-      "other": "{count} بازی به ضربات پنالتی کشید و تساوی حساب شده است."
+      "one": "{count} بازی به ضربات پنالتی کشید و مساوی حساب شده است.",
+      "other": "{count} بازی به ضربات پنالتی کشید و مساوی حساب شده است."
     },
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.unscoredNote": {
     "source": {
@@ -15574,9 +15990,9 @@
   },
   "teamPage.penaltiesLost": {
     "source": "lost {score} on penalties",
-    "text": "باخت {score} در ضربات پنالتی",
+    "text": "شکست {score} در ضربات پنالتی",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.follow.following": {
     "source": "You follow this team",
@@ -15592,9 +16008,9 @@
   },
   "teamPage.tile.record": {
     "source": "Won · drawn · lost",
-    "text": "برد · مساوی · باخت",
+    "text": "برد · مساوی · شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.tile.goals": {
     "source": "Goals for · against",
@@ -15676,9 +16092,9 @@
   },
   "teamPage.seasonStats.losses": {
     "source": "Lost",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.seasonStats.goalsFor": {
     "source": "Goals for",
@@ -15796,9 +16212,9 @@
   },
   "teamPage.seasonStats.biggestDefeat": {
     "source": "Heaviest defeat",
-    "text": "سنگین‌ترین باخت",
+    "text": "سنگین‌ترین شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.seasonStats.atHome": {
     "source": "Home",
@@ -15838,9 +16254,9 @@
   },
   "teamPage.seasonStats.runLosses": {
     "source": "Defeats",
-    "text": "باخت",
+    "text": "شکست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "teamPage.seasonStats.formations": {
     "source": "Formations used",
@@ -17206,9 +17622,9 @@
   },
   "rules.retention.notifications": {
     "source": "The record of whether each notification reached you by email or push is kept for 90 days. After that only anonymous daily counts remain.",
-    "text": "سابقه‌ی اینکه هر اعلان از راه ایمیل یا اعلان مرورگر به شما رسید یا نه، ۹۰ روز نگه داشته می‌شود. پس از آن فقط شمارش‌های روزانه‌ی بی‌نام باقی می‌ماند.",
+    "text": "سابقه‌ی این‌که هر اعلان از راه ایمیل یا اعلان مرورگر به شما رسید یا نه، ۹۰ روز نگه داشته می‌شود. پس از آن فقط شمارش‌های روزانه‌ی بی‌نام باقی می‌ماند.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "rules.retention.pendingPicks": {
     "source": "A pick you saved before confirming your email address is deleted 30 days after the match kicks off. If it became a prediction, the saved pick is deleted at the next daily clean-up and the prediction is kept.",
@@ -17228,6 +17644,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969)."
   },
+  "rules.composeLink": {
+    "source": "Community rules",
+    "text": "قوانین جامعه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "rules.composeLinkNewTab": {
+    "source": "(opens in a new tab)",
+    "text": "(در زبانه‌ی تازه باز می‌شود)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "rules.plain.intro": {
     "source": "Stadiomind is a place for football: matches, predictions, analysis, and a good argument about all three. Here are the rules in plain words. The full text, the one you accept when you join, is the platform rules below.",
     "text": "Stadiomind جایی است برای فوتبال: مسابقه‌ها، پیش‌بینی‌ها، تحلیل‌ها و بحثی خوب درباره‌ی هر سه. این بخش قوانین را ساده می‌گوید. متن کامل، همان قوانین پلتفرم است که هنگام ثبت‌نام می‌پذیرید و در ادامه آمده است.",
@@ -17236,9 +17664,9 @@
   },
   "rules.plain.for.title": {
     "source": "What this place is for",
-    "text": "این‌جا برای چیست",
+    "text": "هدف این‌جا چیست",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969)."
+    "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "rules.plain.for.body": {
     "source": "Football, and only football. A prediction here is a record of what you thought and when. It is not betting advice, nothing here is a wager, and no money changes hands.",
@@ -17362,9 +17790,9 @@
   },
   "rules.plain.leave.title": {
     "source": "How to leave",
-    "text": "چطور برویم",
+    "text": "چطور حساب را ببندیم",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969)."
+    "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "rules.plain.leave.body": {
     "source": "You can delete your account from Settings. You type your password and your username again. It happens at once and cannot be undone. Your email address, password, display name, biography and follows are removed, and the community analysis you published is taken down. Your predictions stay without your name, because other people’s ratings were worked out against them, and your messages stay, shown as written by “a deleted member”. Your username is retired, so nobody can take it after you.",
@@ -17936,6 +18364,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "shared.postingPaused": {
+    "source": "Posting is paused for now. Everything already written can still be read.",
+    "text": "ارسال مطلب فعلاً متوقف است. هر چه پیش‌تر نوشته شده همچنان خواندنی است.",
+    "status": "translated",
+    "note": "Written by the agent for T-2016 (D-488)."
+  },
   "freshness.checked": {
     "source": "Last checked {ago}",
     "text": "آخرین بررسی {ago}",
@@ -18190,9 +18624,9 @@
   },
   "pick.account": {
     "source": "Saving a pick needs a free account. It counts once you confirm your email address before kick-off, when picks lock.",
-    "text": "ذخیره‌ی پیش‌بینی به یک حساب رایگان نیاز دارد. پس از آن‌که نشانی ایمیل خود را پیش از شروع بازی تأیید کنید حساب می‌شود؛ پیش‌بینی‌ها با شروع بازی قفل می‌شوند.",
+    "text": "ذخیره‌ی پیش‌بینی به یک حساب رایگان نیاز دارد. اگر پیش از شروع بازی نشانی ایمیل خود را تأیید کنید، پیش‌بینی‌تان به حساب می‌آید؛ پیش‌بینی‌ها با شروع بازی قفل می‌شوند.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175); reworded for the pending pick (D-361): saving needs the account, counting needs the confirmed address. Not yet reviewed by a translator."
+    "note": "Written by the agent at the maintainer's request (D-175); reworded for the pending pick (D-361): saving needs the account, counting needs the confirmed address. Not yet reviewed by a translator. Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "pick.saved": {
     "source": "Saved",
@@ -18202,9 +18636,9 @@
   },
   "pick.pending.saved": {
     "source": "Saved. It counts once you confirm your email before {time}.",
-    "text": "ذخیره شد. پس از تأیید ایمیل‌تان پیش از {time} حساب می‌شود.",
+    "text": "ذخیره شد. اگر پیش از {time} ایمیل‌تان را تأیید کنید، به حساب می‌آید.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175); the wording of board P1-4, option A (D-361), not yet reviewed by a translator."
+    "note": "Written by the agent at the maintainer's request (D-175); the wording of board P1-4, option A (D-361), not yet reviewed by a translator. Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "pick.pending.note": {
     "source": "You can change it until {time}. The confirmation link is in your inbox.",
@@ -18374,6 +18808,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "matchCentre.lineups.unidentified": {
+    "source": "(not yet identified)",
+    "text": "(هنوز شناسایی نشده)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.lineups.unidentifiedNote": {
+    "source": "Not yet identified: {count} of the starters. The data source names them, but we have not matched them to a player yet, so they are listed by the source’s name, without a player page.",
+    "text": "هنوز شناسایی نشده: {count} نفر از بازیکنان اصلی. منبع داده نامشان را آورده، اما هنوز آن‌ها را با بازیکنی در سایت تطبیق نداده‌ایم؛ برای همین با همان نامی که منبع داده و بدون صفحه‌ی بازیکن آمده‌اند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "matchCentre.lineups.linesUnknown": {
     "source": "The line-up does not say which midfielder played in which line of the {formation}, so it is shown as a list.",
     "text": "داده‌ها نمی‌گویند هر هافبک در کدام خطِ آرایش {formation} بازی کرد؛ برای همین این ترکیب به‌صورت فهرست آمده است.",
@@ -18437,6 +18883,12 @@
   "matchCentre.reality.goalsScored": {
     "source": "Goals",
     "text": "گل‌ها",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "matchCentre.reality.goalsNinety": {
+    "source": "Goals after 90 minutes",
+    "text": "گل‌ها پس از ۹۰ دقیقه",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -18598,21 +19050,21 @@
   },
   "matchCentre.coming.atKickoff": {
     "source": "Coming at kick-off",
-    "text": "از شروع بازی می‌آید",
+    "text": "از لحظه‌ی شروع بازی در دسترس است",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "matchCentre.coming.limited": {
     "source": "Coming, with limited coverage",
-    "text": "می‌آید، با پوشش ناقص",
+    "text": "می‌آید، با پوشش محدود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "matchCentre.coming.limitedWhy": {
     "source": "Limited: our source supplies only part of this in this competition, so some of it can be missing for this match.",
-    "text": "ناقص: منبع ما در این رقابت فقط بخشی از این داده‌ها را می‌دهد، پس ممکن است برای این بازی بخشی از آن نباشد.",
+    "text": "محدود: منبع ما در این رقابت فقط بخشی از این داده‌ها را می‌دهد، پس ممکن است برای این بازی بخشی از آن نباشد.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2028 from the content-community review of 2026-12-06."
   },
   "matchCentre.coming.notSupplied": {
     "source": "Not supplied in this competition",
@@ -18683,6 +19135,36 @@
   "forecast.verdict.result": {
     "source": "Result: {outcome}. The model gave it {probability}.",
     "text": "نتیجه: {outcome}. مدل به آن {probability} داده بود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.verdict.resultNinety": {
+    "source": "Result after 90 minutes: {outcome}. The model gave it {probability}.",
+    "text": "نتیجه پس از ۹۰ دقیقه: {outcome}. مدل به آن {probability} داده بود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.ninety.score": {
+    "source": "The model forecasts the result after 90 minutes. After 90 minutes it was {score}; the match was decided {how}.",
+    "text": "پیش‌بینی مدل برای نتیجه‌ی ۹۰ دقیقه است. نتیجه پس از ۹۰ دقیقه {score} بود و بازی {how} تعیین شد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.ninety.noScore": {
+    "source": "The model forecasts the result after 90 minutes; this match was decided {how}. The score after 90 minutes is not supplied, so the forecast is not set against a result here.",
+    "text": "پیش‌بینی مدل برای نتیجه‌ی ۹۰ دقیقه است و این بازی {how} تعیین شد. نتیجه‌ی ۹۰ دقیقه در دسترس نیست، پس پیش‌بینی اینجا با نتیجه‌ای سنجیده نمی‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.ninety.extraTime": {
+    "source": "in extra time",
+    "text": "در وقت اضافه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.ninety.penalties": {
+    "source": "on penalties",
+    "text": "در ضربات پنالتی",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -19142,6 +19624,134 @@
     "status": "translated",
     "note": "Written by the agent for a finished match whose stored scores contradict each other (T-1819, D-414)."
   },
+  "matchNote.lead": {
+    "source": "Stadiomind note:",
+    "text": "یادداشت Stadiomind:",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.source": {
+    "source": "Source: {source}",
+    "text": "منبع: {source}",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.minute": {
+    "source": {
+      "type": "ordinal",
+      "one": "the {count}st minute",
+      "two": "the {count}nd minute",
+      "few": "the {count}rd minute",
+      "other": "the {count}th minute"
+    },
+    "forms": {
+      "other": "دقیقه‌ی {count}"
+    },
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.duration": {
+    "source": {
+      "one": "about {count} minute",
+      "other": "about {count} minutes"
+    },
+    "forms": {
+      "one": "حدود {count} دقیقه",
+      "other": "حدود {count} دقیقه"
+    },
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.playStopped.minuteDuration": {
+    "source": "Play was stopped in {minute} for {duration} {cause}.",
+    "text": "بازی در {minute} {duration} {cause} متوقف شد.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.playStopped.minute": {
+    "source": "Play was stopped in {minute} {cause}.",
+    "text": "بازی در {minute} {cause} متوقف شد.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.playStopped.duration": {
+    "source": "Play was stopped for {duration} {cause}.",
+    "text": "بازی {duration} {cause} متوقف شد.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.playStopped": {
+    "source": "Play was stopped during the match {cause}.",
+    "text": "جریان بازی {cause} متوقف شد.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.venueMoved": {
+    "source": "This match was moved from its original ground {cause}.",
+    "text": "این بازی {cause} از ورزشگاه اصلی‌اش به ورزشگاه دیگری منتقل شد.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.behindClosedDoors.coming": {
+    "source": "This match is to be played behind closed doors {cause}.",
+    "text": "این بازی {cause} پشت درهای بسته برگزار می‌شود.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.behindClosedDoors.live": {
+    "source": "This match is being played behind closed doors {cause}.",
+    "text": "این بازی {cause} پشت درهای بسته در حال برگزاری است.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.behindClosedDoors": {
+    "source": "This match was played behind closed doors {cause}.",
+    "text": "این بازی {cause} پشت درهای بسته برگزار شد.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.behindClosedDoors.arranged": {
+    "source": "This match was set to be played behind closed doors {cause}.",
+    "text": "قرار بود این بازی {cause} پشت درهای بسته برگزار شود.",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.cause.crowdTrouble": {
+    "source": "after crowd trouble",
+    "text": "به‌خاطر درگیری تماشاگران",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.cause.security": {
+    "source": "for security reasons",
+    "text": "به دلایل امنیتی",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.cause.weather": {
+    "source": "because of the weather",
+    "text": "به‌خاطر شرایط آب‌وهوایی",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.cause.floodlightFailure": {
+    "source": "after a floodlight failure",
+    "text": "به‌خاطر خرابی نورافکن‌ها",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.cause.medicalEmergency": {
+    "source": "after a medical emergency",
+    "text": "به‌خاطر یک وضعیت اضطراری پزشکی",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
+  "matchNote.cause.notStated": {
+    "source": "for a reason the source does not give",
+    "text": "به دلیلی که منبع اعلام نکرده است",
+    "status": "translated",
+    "note": "Written by the agent for an editor's sourced match note (T-1987, D-473)."
+  },
   "competitionPage.zone.leaguePhaseRoundOf16": {
     "source": "Round of 16",
     "text": "یک‌هشتم نهایی",
@@ -19576,9 +20186,9 @@
   },
   "coachPage.recordNotSupplied": {
     "source": "Played, won, drawn and lost under him are not shown: no list of a coach’s matches with their results is kept yet.",
-    "text": "بازی، برد، مساوی و باخت با او نشان داده نمی‌شود: هنوز فهرستی از بازی‌های یک مربی با نتیجه‌هایشان نگه داشته نمی‌شود.",
+    "text": "بازی، برد، مساوی و شکست با او نشان داده نمی‌شود: هنوز فهرستی از بازی‌های یک مربی با نتیجه‌هایشان نگه داشته نمی‌شود.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175), from the package 9 boards (D-405, D-406)."
+    "note": "Written by the agent at the maintainer's request (D-175), from the package 9 boards (D-405, D-406). T-2007: one set of words for a result, برد / مساوی / شکست."
   },
   "search.none": {
     "source": "No {kinds} match.",
@@ -21061,5 +21671,281 @@
     "text": "هر تغییری را با تاریخ اجرای تازه در همین صفحه منتشر می‌کنیم. اگر تغییری به شکل مهمی بر نحوه‌ی استفاده از داده‌هایتان اثر بگذارد، پیش از اجرا با اعلانی در سایت به اعضا خبر می‌دهیم.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+  },
+  "bracket.line.scoreUnclear": {
+    "source": "{home} v {away} (score unclear)",
+    "text": "{home} - {away} (نتیجه نامشخص)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "bracket.line.pensWinner": {
+    "source": "{line} ({team} win on pens)",
+    "text": "{line} (پیروزی {team} در پنالتی)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "bracket.outcome.scoreUnclear": {
+    "source": "Aggregate unclear: a match’s score is unclear in the source",
+    "text": "مجموع دو بازی نامشخص است: نتیجه‌ی یک بازی در منبع نامشخص است",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "scores.unclearShort": {
+    "source": "score unclear",
+    "text": "نتیجه نامشخص",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "scores.card.penaltiesWinner": {
+    "source": "{team} won on pens",
+    "text": "پیروزی {team} در پنالتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.shootoutWinOnly": {
+    "source": "{team} win on penalties",
+    "text": "{team} در ضربات پنالتی پیروز شد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.kicksIncomplete": {
+    "source": "Kick list incomplete",
+    "text": "فهرست ضربه‌ها ناقص است",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.goalsNotSupplied": {
+    "source": "Some goals not supplied.",
+    "text": "برخی از گل‌ها در داده‌های منبع نیامده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.goalsRecorded": {
+    "source": "Recorded: {recorded} of {total}.",
+    "text": "ثبت‌شده: {recorded} از {total}.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "bracket.line.aetPensWinner": {
+    "source": "{line} (aet, {team} win on pens)",
+    "text": "{line} (پس از وقت‌های اضافه، پیروزی {team} در پنالتی)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "teamPage.penaltiesWonOnly": {
+    "source": "won on penalties",
+    "text": "برد در ضربات پنالتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "teamPage.penaltiesLostOnly": {
+    "source": "lost on penalties",
+    "text": "شکست در ضربات پنالتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "shell.footer.help": {
+    "source": "Help",
+    "text": "راهنما",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.meta.title": {
+    "source": "Help & FAQ",
+    "text": "راهنما و پرسش‌های پرتکرار",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.meta.description": {
+    "source": "Short answers about predictions, the rating, the statistical model, the data and the rules, each taken from the page that says it.",
+    "text": "پاسخ‌های کوتاه درباره‌ی پیش‌بینی، امتیاز عملکرد، مدل آماری، داده‌ها و قوانین، هر کدام برگرفته از صفحه‌ای که همان را گفته است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.lead": {
+    "source": "Short answers, each taken from what Stadiomind already says on its own pages. Under every answer is the page it comes from.",
+    "text": "پاسخ‌های کوتاه، همه برگرفته از چیزی که Stadiomind در صفحه‌های خودش گفته است. زیر هر پاسخ نام صفحه‌ی مبدأ آمده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.from": {
+    "source": "From:",
+    "text": "منبع:",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.title": {
+    "source": "Predictions and your rating",
+    "text": "پیش‌بینی و امتیاز عملکرد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.how.q": {
+    "source": "How does a prediction work?",
+    "text": "پیش‌بینی چطور کار می‌کند؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.how.a": {
+    "source": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept.",
+    "text": "نتیجه را پیش از شروع بازی پیش‌بینی کنید، همراه با میزان اطمینانتان و اگر خواستید نتیجه‌ی دقیق؛ با شروع بازی پیش‌بینی قفل می‌شود و هر نسخه‌ای که ثبت کرده‌اید نگه داشته می‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.rating.q": {
+    "source": "How is my Performance Rating worked out?",
+    "text": "امتیاز عملکرد چطور محاسبه می‌شود؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.rating.a": {
+    "source": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome.",
+    "text": "امتیاز عملکرد شما بیش از همه با درست گفتن در جایی رشد می‌کند که درست گفتن دشوار بود (میزان این دشواری همان احتمالی است که مدل آماری پیش از شروع بازی تعیین کرده)، و همچنین با نتیجه‌های دقیق، ثبات و اطمینانی که با نتیجه‌ی بازی جور درآمد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.who.q": {
+    "source": "Who can predict?",
+    "text": "چه کسی می‌تواند پیش‌بینی کند؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.betting.q": {
+    "source": "Is this betting?",
+    "text": "این شرط‌بندی است؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.predict.betting.a": {
+    "source": "No. A prediction here is a record of what you thought and when. It is not betting advice, nothing here is a wager, and no money changes hands.",
+    "text": "نه. پیش‌بینی در این‌جا ثبتِ این است که چه فکر می‌کردید و کی. توصیه‌ی شرط‌بندی نیست، چیزی در این‌جا شرط‌بندی حساب نمی‌شود و پولی دست‌به‌دست نمی‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.three.title": {
+    "source": "Three kinds of forecast",
+    "text": "سه نوع پیش‌بینی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.three.q": {
+    "source": "What is the difference between the model, the founder and the community?",
+    "text": "فرق مدل، بنیان‌گذار و کاربران چیست؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.model.title": {
+    "source": "How accurate is the model?",
+    "text": "مدل چقدر دقیق است؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.model.live": {
+    "source": "Figures as of {date}, the same the model page shows; they move as matches are scored.",
+    "text": "ارقام تا {date}، همان که صفحه‌ی مدل نشان می‌دهد، و با ارزیابی بازی‌های تازه تغییر می‌کند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.data.title": {
+    "source": "Where does the data come from?",
+    "text": "داده‌ها از کجا می‌آید؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.data.what.q": {
+    "source": "What data does Stadiomind use?",
+    "text": "Stadiomind از چه داده‌هایی استفاده می‌کند؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.data.what.a": {
+    "source": "Fixtures, scores, line-ups and statistics come from a licensed football data service. News stories each name their source. Highlights are the official ones and open on the publisher’s own site.",
+    "text": "برنامه‌ی بازی‌ها، نتیجه‌ها، ترکیب‌ها و آمار از یک سرویس داده‌ی فوتبال دارای مجوز می‌آید. هر خبر نام منبعش را دارد. هایلایت‌ها همان خلاصه‌های رسمی‌اند و در سایت خود ناشر باز می‌شوند.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.data.missing.q": {
+    "source": "What if something is missing?",
+    "text": "اگر چیزی موجود نباشد؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.title": {
+    "source": "Rules, reports and appeals",
+    "text": "قوانین، گزارش و تجدیدنظر",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.notAllowed.q": {
+    "source": "What is not allowed?",
+    "text": "چه چیزی مجاز نیست؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.notAllowed.a": {
+    "source": "Three things: spam and advertising; abuse and harassment; impersonation. Arguing hard about a match is welcome.",
+    "text": "سه چیز: اسپم و تبلیغ؛ توهین و آزار؛ جعل هویت. بحث داغ سر یک مسابقه این‌جا به‌جاست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.report.q": {
+    "source": "How do I report someone?",
+    "text": "چطور کسی را گزارش کنم؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.report.a": {
+    "source": "Use “Report” on their profile, or on the message itself where it is offered. Tell us what happened; if you choose “Something else”, please describe it.",
+    "text": "از «گزارش» در نمایه‌ی او استفاده کنید، یا روی خود پیام، هر جا که این گزینه آمده است. بنویسید چه شده است؛ اگر «مورد دیگر» را انتخاب می‌کنید لطفاً توضیح بدهید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.after.q": {
+    "source": "What happens after a report, and can I appeal?",
+    "text": "بعد از گزارش چه می‌شود و می‌توانم تجدیدنظر بخواهم؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.rules.after.a": {
+    "source": "A person reads every report and records what they decided, even when nothing was wrong. If a decision is about you, you are told what was decided and why. You can appeal any decision about you, once, in writing, from Settings.",
+    "text": "یک نفر هر گزارش را می‌خواند و تصمیمش را ثبت می‌کند، حتی اگر تصمیم این باشد که مشکلی نبوده است. اگر تصمیم درباره‌ی شما باشد، به شما گفته می‌شود چه تصمیمی گرفته شده و چرا. برای هر تصمیمی درباره‌ی شما می‌توانید یک بار و کتبی، از تنظیمات، درخواست تجدیدنظر بدهید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.leave.title": {
+    "source": "Leaving",
+    "text": "پاک کردن حساب",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.leave.q": {
+    "source": "How do I delete my account?",
+    "text": "چطور حسابم را پاک کنم؟",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.leave.a": {
+    "source": "From Settings. You type your password and your username again. It happens at once and cannot be undone.",
+    "text": "حسابتان را از تنظیمات می‌توانید پاک کنید. گذرواژه و نام کاربری‌تان را دوباره می‌نویسید. همان لحظه انجام می‌شود و برگشت ندارد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.contact.title": {
+    "source": "Contact",
+    "text": "تماس",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.contact.soon": {
+    "source": "A contact address will be announced soon.",
+    "text": "نشانی تماس به‌زودی اعلام می‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
+  },
+  "help.contact.report": {
+    "source": "To report a member now, use “Report” on their profile, or on a message where it is offered.",
+    "text": "برای گزارش یک عضو همین حالا از «گزارش» در نمایه‌ی او، یا روی پیامی که این گزینه را دارد، استفاده کنید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
   }
 }

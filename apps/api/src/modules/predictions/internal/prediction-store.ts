@@ -12,11 +12,14 @@ import type {
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { LOCK_REACHED_SQL } from './lock';
+import { isSameSubmission } from './resubmission';
 import type { PredictionInput } from './validation';
 
 export interface FixtureLock {
   id: string;
   kickoffAt: Date;
+  firstLiveAt: Date | null;
   status: string;
 }
 
@@ -86,13 +89,27 @@ const SETTLEMENT_COLUMNS = `s.id, s.status, s.void_reason, s.actual_home, s.actu
               s.outcome_correct, s.score_predicted, s.score_correct, s.confidence,
               s.settled_at, v.version_number`;
 
-/** SQLSTATE raised by refuse_prediction_after_kickoff() (migration 1758900000000). */
+/** SQLSTATE raised by refuse_prediction_after_kickoff() (migrations 1758900000000, 1765901902400). */
 export const LOCKED_SQLSTATE = 'PL001';
 
 export class PredictionLockedError extends Error {
   constructor() {
-    super('predictions are locked at kick-off');
+    super('predictions are locked');
     this.name = 'PredictionLockedError';
+  }
+}
+
+/**
+ * SQLSTATE raised by `refuse_over_rate()` and `refuse_prediction_over_rate()`
+ * (migrations 1760000000000, 1765901902500).
+ */
+export const OVER_RATE_SQLSTATE = 'PL005';
+
+/** More versions this hour than the `prediction` ceiling allows (T-2037). */
+export class PredictionRateLimitedError extends Error {
+  constructor() {
+    super('more predictions this hour than the ceiling allows');
+    this.name = 'PredictionRateLimitedError';
   }
 }
 
@@ -131,12 +148,21 @@ export class PostgresPredictionStore {
   }
 
   async fixtureLock(fixtureId: string): Promise<FixtureLock | null> {
-    const { rows } = await this.pool.query<{ id: string; kickoff_at: Date; status: string }>(
-      `SELECT id, kickoff_at, status FROM fixture WHERE id = $1`,
-      [fixtureId],
-    );
+    const { rows } = await this.pool.query<{
+      id: string;
+      kickoff_at: Date;
+      first_live_at: Date | null;
+      status: string;
+    }>(`SELECT id, kickoff_at, first_live_at, status FROM fixture WHERE id = $1`, [fixtureId]);
     const row = rows[0];
-    return row === undefined ? null : { id: row.id, kickoffAt: row.kickoff_at, status: row.status };
+    return row === undefined
+      ? null
+      : {
+          id: row.id,
+          kickoffAt: row.kickoff_at,
+          firstLiveAt: row.first_live_at,
+          status: row.status,
+        };
   }
 
   /**
@@ -144,9 +170,19 @@ export class PostgresPredictionStore {
    * created on first submission and only touched (updated_at) afterwards;
    * the version number is MAX + 1 under the row's lock, so two submissions
    * racing each other cannot share a number.
+   *
+   * A submission identical to the newest version (`isSameSubmission`, T-2037)
+   * writes nothing -- not even `updated_at` -- and answers the prediction as
+   * it stands, `appended: false`. A version the hour's ceiling refuses
+   * (`prediction_version_volume_guard`, PL005) is `PredictionRateLimitedError`.
    */
-  async submit(userId: string, fixtureId: string, input: PredictionInput): Promise<Prediction> {
+  async submit(
+    userId: string,
+    fixtureId: string,
+    input: PredictionInput,
+  ): Promise<{ prediction: Prediction; appended: boolean }> {
     const client = await this.pool.connect();
+    let appended = true;
     try {
       await client.query('BEGIN');
       const upsert = await client.query<{ id: string }>(
@@ -158,37 +194,52 @@ export class PostgresPredictionStore {
       const predictionId = upsert.rows[0]?.id;
       if (predictionId === undefined) throw new Error('user_prediction upsert returned no row');
       await client.query(`SELECT id FROM user_prediction WHERE id = $1 FOR UPDATE`, [predictionId]);
-      await client.query(
-        `INSERT INTO prediction_version
-           (prediction_id, version_number, outcome, home_goals, away_goals, confidence, reason_tags, explanation)
-         SELECT $1, COALESCE(MAX(version_number), 0) + 1, $2, $3, $4, $5, $6::text[], $7
-           FROM prediction_version WHERE prediction_id = $1`,
-        [
-          predictionId,
-          input.outcome,
-          input.score?.home ?? null,
-          input.score?.away ?? null,
-          input.confidence,
-          input.reasonTags,
-          input.explanation,
-        ],
+      const newest = await client.query<VersionRow>(
+        `SELECT id, version_number, outcome, home_goals, away_goals, confidence, reason_tags,
+                explanation, submitted_at
+           FROM prediction_version WHERE prediction_id = $1
+          ORDER BY version_number DESC LIMIT 1`,
+        [predictionId],
       );
-      await client.query('COMMIT');
+      const latest = newest.rows[0];
+      if (latest !== undefined && isSameSubmission(toVersion(latest), input)) {
+        appended = false;
+        await client.query('ROLLBACK');
+      } else {
+        await client.query(
+          `INSERT INTO prediction_version
+             (prediction_id, version_number, outcome, home_goals, away_goals, confidence, reason_tags, explanation)
+           SELECT $1, COALESCE(MAX(version_number), 0) + 1, $2, $3, $4, $5, $6::text[], $7
+             FROM prediction_version WHERE prediction_id = $1`,
+          [
+            predictionId,
+            input.outcome,
+            input.score?.home ?? null,
+            input.score?.away ?? null,
+            input.confidence,
+            input.reasonTags,
+            input.explanation,
+          ],
+        );
+        await client.query('COMMIT');
+      }
     } catch (error: unknown) {
       await client.query('ROLLBACK');
-      if ((error as { code?: string }).code === LOCKED_SQLSTATE) throw new PredictionLockedError();
+      const code = (error as { code?: string }).code;
+      if (code === LOCKED_SQLSTATE) throw new PredictionLockedError();
+      if (code === OVER_RATE_SQLSTATE) throw new PredictionRateLimitedError();
       throw error;
     } finally {
       client.release();
     }
     const prediction = await this.find(userId, fixtureId);
     if (prediction === null) throw new Error('prediction vanished after submit');
-    return prediction;
+    return { prediction, appended };
   }
 
   async find(userId: string, fixtureId: string): Promise<Prediction | null> {
     const { rows } = await this.pool.query<{ id: string; kickoff_at: Date; locked: boolean }>(
-      `SELECT p.id, f.kickoff_at, (f.kickoff_at <= now()) AS locked
+      `SELECT p.id, f.kickoff_at, ${LOCK_REACHED_SQL} AS locked
          FROM user_prediction p JOIN fixture f ON f.id = p.fixture_id
         WHERE p.user_id = $1 AND p.fixture_id = $2`,
       [userId, fixtureId],
@@ -250,7 +301,7 @@ export class PostgresPredictionStore {
       score_home: number | null;
       score_away: number | null;
     }>(
-      `SELECT p.id, p.fixture_id, f.kickoff_at, (f.kickoff_at <= now()) AS locked, f.status,
+      `SELECT p.id, p.fixture_id, f.kickoff_at, ${LOCK_REACHED_SQL} AS locked, f.status,
               c.id AS competition_id, c.name AS competition_name,
               h.team_id AS home_id, th.name AS home_name, th.short_name AS home_short_name,
               a.team_id AS away_id, ta.name AS away_name, ta.short_name AS away_short_name,
@@ -345,7 +396,7 @@ export class PostgresPredictionStore {
     userIds: string[],
   ): Promise<{ kickoffAt: Date; locked: boolean; calls: GroupPredictionCall[] } | null> {
     const fixture = await this.pool.query<{ kickoff_at: Date; locked: boolean }>(
-      `SELECT kickoff_at, (kickoff_at <= now()) AS locked FROM fixture WHERE id = $1`,
+      `SELECT f.kickoff_at, ${LOCK_REACHED_SQL} AS locked FROM fixture f WHERE f.id = $1`,
       [fixtureId],
     );
     const match = fixture.rows[0];

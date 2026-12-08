@@ -77,7 +77,7 @@ import {
 import { rootTitle } from '@/lib/demonstration';
 import { readGuestChoices } from '@/lib/first-run-cookie';
 import { feedsStale } from '@/lib/news';
-import { isLocked } from '@/lib/prediction-form';
+import { crowdRevealed } from '@/lib/prediction-form';
 import { type CardForecast, batches, cardForecast } from '@/lib/score-card-products';
 import { dateIn, shiftDate } from '@/lib/scores';
 import { pageMetadata, websiteJsonLd } from '@/lib/seo';
@@ -316,9 +316,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
                 founder={founder !== null && founder.ok ? founder.data : null}
                 consensus={consensus !== null && consensus.ok ? consensus.data : null}
                 revealed={
-                  ownPick != null ||
-                  hero.card.status !== 'scheduled' ||
-                  isLocked(hero.card.kickoff_at)
+                  hero.card.status !== 'scheduled' || crowdRevealed(hero.card, ownPick != null)
                 }
                 locale={lang}
                 timeZone={timeZone}

@@ -33,6 +33,7 @@ import {
 import {
   type Validated,
   validateAcceptRules,
+  validateChangePassword,
   validateDataExport,
   validateDeleteAccount,
   validateForgotPassword,
@@ -342,8 +343,62 @@ export class IdentityController {
     const { token, password } = unwrap(validateResetPassword(body));
     const reset = await this.identity.resetPassword(token, password, clientIpOf(request.headers));
     if (isLimited(reset)) refuse(reply, reset);
+    if (typeof reset === 'object' && reset.kind === 'weak_password') {
+      const error: ApiError = {
+        error: 'validation',
+        message: 'The password was not changed.',
+        fields: { password: reset.problem },
+      };
+      throw new BadRequestException(error);
+    }
     if (!reset) throw new BadRequestException(INVALID_TOKEN);
     return { reset: true };
+  }
+
+  /**
+   * Change my password, signed in (T-2000). A wrong current password is a
+   * field error on that field and nothing more; too many are the sign-in
+   * ceilings' 429. On success every other session of the account is signed
+   * out and this one stays.
+   */
+  @Post('password/change')
+  @HttpCode(204)
+  async changePassword(
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    const sessionToken = sessionTokenOf(request);
+    const user = await this.identity.authenticate(sessionToken);
+    if (user === null || sessionToken === undefined) {
+      throw new UnauthorizedException(UNAUTHENTICATED);
+    }
+    const input = unwrap(validateChangePassword(body));
+
+    const outcome = await this.identity.changePassword(
+      user.id,
+      sessionToken,
+      input,
+      clientIpOf(request.headers),
+    );
+    if (outcome.kind === 'limited') refuse(reply, outcome);
+    if (outcome.kind === 'unknown') throw new UnauthorizedException(UNAUTHENTICATED);
+    if (outcome.kind === 'wrong_password') {
+      const error: ApiError = {
+        error: 'validation',
+        message: 'The password was not changed.',
+        fields: { current_password: 'is not right' },
+      };
+      throw new BadRequestException(error);
+    }
+    if (outcome.kind === 'weak_password') {
+      const error: ApiError = {
+        error: 'validation',
+        message: 'The password was not changed.',
+        fields: { new_password: outcome.problem },
+      };
+      throw new BadRequestException(error);
+    }
   }
 }
 

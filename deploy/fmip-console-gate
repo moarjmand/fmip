@@ -1,0 +1,53 @@
+#!/bin/sh
+# fmip-console-gate: the forced command of the console publisher's ssh key
+# (sec-2026-11-19-03). The key can run nothing else: no shell, no pty, no
+# forwarding, no sftp. Only the agents-console CLI verbs the publisher uses
+# pass, each word letters, digits, '_' or '-', and the words go to the CLI as
+# separate arguments: nothing the client sent is ever read by a shell.
+set -eu
+set -f
+export LC_ALL=C
+PREFIX='cd /opt/fmip && docker compose exec -T api node dist/cli/agents-console.js '
+
+refuse() {
+  logger -t fmip-console-gate "refused: $1" 2>/dev/null || true
+  echo "fmip-console-gate: refused" >&2
+  exit 126
+}
+
+cmd=${SSH_ORIGINAL_COMMAND:-}
+# The publisher sends its fixed prefix; take it off (nothing else may come before the verb).
+case $cmd in
+  "$PREFIX"*) cmd=${cmd#"$PREFIX"} ;;
+esac
+[ -n "$cmd" ] || refuse "empty"
+# Only letters, digits, space, '_' and '-' at all (the 'x' keeps a trailing newline visible).
+left=$(printf '%s' "$cmd" | tr -d 'A-Za-z0-9 _-'; echo x)
+[ "$left" = x ] || refuse "characters"
+
+set -- $cmd
+[ "$#" -le 6 ] || refuse "words"
+verb=$1
+shift
+case $verb in
+  load-snapshot|take-commands|take-messages|finish-command|post-reply|list-requests|request-result|request-ask|request-image) ;;
+  *) refuse "verb" ;;
+esac
+# `--with` (T-1907) is the publisher saying it can apply a finding's triage: only on
+# take-commands, only as the exact pair `--with triage`, and nothing else beside it.
+case " $* " in
+  *" --with "*)
+    [ "$verb" = take-commands ] || refuse "with"
+    [ "$*" = "--with triage" ] || refuse "with"
+    ;;
+esac
+for word in "$@"; do
+  case $word in
+    --id|--status|--message|--thumb|--with) ;;
+    -*) refuse "flag" ;;
+  esac
+done
+
+logger -t fmip-console-gate "allowed: $verb" 2>/dev/null || true
+cd /opt/fmip
+exec docker compose exec -T api node dist/cli/agents-console.js "$verb" "$@"

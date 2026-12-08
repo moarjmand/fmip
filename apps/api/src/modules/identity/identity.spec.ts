@@ -3,7 +3,13 @@ import { clientIpOf, refusalMessage, subjectOf } from './internal/auth-rate-limi
 import { clearSessionCookie, parseCookies, serializeSessionCookie } from './internal/cookies';
 import { hashPassword, verifyPassword } from './internal/password';
 import { hashToken, isWellFormedToken, newToken, sessionSecretFromEnv } from './internal/tokens';
-import { passwordProblem, validateLogin, validateRegister } from './internal/validation';
+import {
+  accountPasswordProblem,
+  passwordProblem,
+  validateForgotPassword,
+  validateLogin,
+  validateRegister,
+} from './internal/validation';
 
 describe('passwords', () => {
   it('hashes with scrypt and verifies only the right password', async () => {
@@ -33,6 +39,14 @@ describe('passwords', () => {
     expect(passwordProblem('x'.repeat(129))).toMatch(/at most 128/);
     expect(passwordProblem('mostafa-arjmand-2026', ['mostafa'])).toMatch(/must not contain/);
     expect(passwordProblem('a perfectly fine one', ['mostafa'])).toBeUndefined();
+  });
+
+  it('holds a reset or a change to the rule for the account behind it (T-2003)', () => {
+    const account = { username: 'it_reset', email: 'someone.else@example.test' };
+    expect(accountPasswordProblem('my it_reset passphrase', account)).toMatch(/must not contain/);
+    expect(accountPasswordProblem('SOMEONE.ELSE forever', account)).toMatch(/must not contain/);
+    expect(accountPasswordProblem('short', account)).toMatch(/at least 10/);
+    expect(accountPasswordProblem('a perfectly fine one', account)).toBeUndefined();
   });
 });
 
@@ -127,6 +141,27 @@ describe('validateRegister', () => {
         'username',
       ]);
     }
+  });
+
+  it.each(['"', '(', ')', ',', ':', ';', '<', '>', '[', ']', '\\'])(
+    'refuses an address holding %s in either part (T-2000)',
+    (char) => {
+      for (const email of [`a${char}b@example.com`, `ab@exa${char}mple.com`]) {
+        const register = validateRegister({ ...valid, email });
+        expect(register.ok).toBe(false);
+        if (!register.ok) expect(Object.keys(register.fields)).toEqual(['email']);
+        expect(validateForgotPassword({ email }).ok).toBe(false);
+      }
+    },
+  );
+
+  it('keeps an apostrophe in the local part (T-2000)', () => {
+    const result = validateRegister({ ...valid, email: "O'Brien@Example.com" });
+    expect(result.ok && result.value.email).toBe("o'brien@example.com");
+    expect(validateForgotPassword({ email: "o'brien@example.com" })).toEqual({
+      ok: true,
+      value: { email: "o'brien@example.com" },
+    });
   });
 
   it('rejects a password containing the username or the e-mail local part', () => {

@@ -17,13 +17,34 @@
 #     `docker compose run --rm migrate`. It is not part of `up`.
 #   - No `container_name` and no published port on the rolled services, so
 #     `deploy/rollout.sh` can run two copies of one service side by side.
+#   - Memory and CPU limits and log rotation on every service (T-2021,
+#     D-490): docs/09-deploy.md section 10 has the figures, the rollout
+#     arithmetic, what is shed first at a match-day peak, and how the limits
+#     reach caddy, postgres and redis, which rollout.sh never recreates.
 
 name: fmip
+
+# Docker's json-file driver keeps every line forever unless told otherwise;
+# with Postgres's slow-query log on, that is a disk that fills. Five files of
+# 10 MB a container, the oldest dropped; `docker logs` reads them all.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
 
 services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
+    # About 50 MB at rest; each open SSE stream it proxies holds its buffers
+    # (Cloudflare opens one origin connection per stream). No CPU cap: TLS at
+    # the front door is the last thing to slow down. Killed after the
+    # app containers in a host-wide shortage.
+    mem_limit: 256m
+    mem_reservation: 64m
+    oom_score_adj: -300
     environment:
       SITE_HOST: ${SITE_HOST:?set SITE_HOST in .env — the public host name, e.g. fmip.example}
       # Addresses the origin answers besides Cloudflare's and loopback (T-930,
@@ -57,6 +78,25 @@ services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *logging
+    # 2 GB (T-2021, D-490): above its own anonymous peak, 1,854 MB (shared
+    # memory 558 MB as `shared_memory_size` reads on production + /dev/shm
+    # 256 MB + three autovacuum workers at 64 MB + one maintenance_work_mem
+    # 128 MB + 30 backends each hashing at work_mem x hash_mem_multiplier 2
+    # and sorting at work_mem; apps/api/src/deploy-limits.spec.ts checks it).
+    # The rest is the database's own file cache, which the kernel charges to
+    # this container and reclaims at the limit rather than killing anything;
+    # the 1 GB reservation keeps that cache when another container presses.
+    # No CPU cap, and twice the CPU weight of any other container when the
+    # two cores are contended. No memswap_limit: Postgres may swap rather than
+    # be killed. The last process the kernel picks in a host-wide shortage.
+    mem_limit: 2048m
+    mem_reservation: 1024m
+    cpu_shares: 2048
+    oom_score_adj: -500
+    # A fast shutdown writes a checkpoint of up to 512 MB of shared buffers;
+    # Docker's default 10 s would SIGKILL it into crash recovery.
+    stop_grace_period: 60s
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?missing in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env}
@@ -107,6 +147,10 @@ services:
       - work_mem=8MB
       - -c
       - maintenance_work_mem=128MB
+      # Autovacuum's workers each took maintenance_work_mem (128 MB x 3);
+      # 64 MB bounds them inside the container's limit (T-2021, D-490).
+      - -c
+      - autovacuum_work_mem=64MB
       - -c
       - random_page_cost=1.1
       - -c
@@ -132,7 +176,27 @@ services:
   redis:
     image: redis:8-alpine
     restart: unless-stopped
-    command: ['redis-server', '--appendonly', 'yes', '--save', '60', '1']
+    logging: *logging
+    # BullMQ's queues and the chat bus, about 30 MB. maxmemory 96 MB with
+    # noeviction (BullMQ must never lose a key): a full Redis refuses writes
+    # with an error the API logs, rather than being killed; half the limit, so
+    # the fork of an AOF rewrite or a save fits beside it (T-2021, D-490).
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--save',
+        '60',
+        '1',
+        '--maxmemory',
+        '96mb',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    mem_limit: 192m
+    mem_reservation: 64m
+    oom_score_adj: -300
     ports:
       - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
@@ -149,6 +213,7 @@ services:
       context: ..
       dockerfile: packages/db/Dockerfile
     profiles: ['tools']
+    logging: *logging
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       # T-1370: `scripts/highlightly-pairs.mjs` asks Highlightly for matching kick-offs.
@@ -162,6 +227,20 @@ services:
       context: ..
       dockerfile: apps/model/Dockerfile
     restart: unless-stopped
+    logging: *logging
+    # The service fits its Dixon-Coles models in process (once a day a
+    # division, and the joint cross-league fit), so it gets a whole core
+    # rather than half, and 1.5 GB until the fit's peak is measured.
+    # `docker compose run model` (the lab's loads and backtests,
+    # docs/15-model.md) inherits both; a lab run that needs more names it for
+    # that run only:
+    #   MODEL_MEM_LIMIT=3072m docker compose run --rm --no-deps -T model ...
+    # memswap_limit equal to the limit: a runaway is killed, it does not
+    # swap the server. The first container shed in a host-wide shortage.
+    mem_limit: ${MODEL_MEM_LIMIT:-1536m}
+    memswap_limit: ${MODEL_MEM_LIMIT:-1536m}
+    cpus: 1.0
+    oom_score_adj: 300
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       MODEL_PORT: 8000
@@ -178,6 +257,15 @@ services:
       context: ..
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
+    logging: *logging
+    # About 155 MB at rest; the load test measured 239 MB at 2,000 SSE
+    # clients (docs/08-load-test.md). 1.5 cores, so the API alone can never
+    # take both; Postgres outweighs it when the cores are contended (T-2021,
+    # D-490). memswap_limit equal to the limit: a runaway is killed and
+    # restarted, it does not swap the server.
+    mem_limit: 800m
+    memswap_limit: 800m
+    cpus: 1.5
     environment:
       NODE_ENV: production
       LOG_FORMAT: ${LOG_FORMAT:-json}
@@ -284,6 +372,12 @@ services:
       # The watchdog's weekly comparison of deploy/cloudflare-ranges.caddy
       # with Cloudflare's published ranges (T-930). On here, off by default.
       CLOUDFLARE_RANGES_CHECK: ${CLOUDFLARE_RANGES_CHECK:-on}
+      # Load shedding at a peak (T-2045, D-494): the held live streams'
+      # ceiling (empty = 1500, 0 = none) and the watchdog's queue backlog line
+      # (empty = 200 jobs for 10 minutes).
+      SSE_MAX_CLIENTS: ${SSE_MAX_CLIENTS:-}
+      WATCHDOG_QUEUE_BACKLOG_JOBS: ${WATCHDOG_QUEUE_BACKLOG_JOBS:-}
+      WATCHDOG_QUEUE_BACKLOG_MINUTES: ${WATCHDOG_QUEUE_BACKLOG_MINUTES:-}
     volumes:
       - media:/data/media
     depends_on:
@@ -311,6 +405,12 @@ services:
       context: ..
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
+    logging: *logging
+    # About 355 MB at rest; Node sizes its heap from this limit. 1.5 cores and
+    # no swap, as for the API (T-2021, D-490).
+    mem_limit: 800m
+    memswap_limit: 800m
+    cpus: 1.5
     environment:
       PORT: 3000
       HOSTNAME: 0.0.0.0
@@ -333,6 +433,8 @@ services:
       PRIVACY_CONTROLLER_NAME: ${PRIVACY_CONTROLLER_NAME:-}
       PRIVACY_POSTAL_ADDRESS: ${PRIVACY_POSTAL_ADDRESS:-}
       PRIVACY_ICO_NUMBER: ${PRIVACY_ICO_NUMBER:-}
+      # `on` = the whole site noindex and robots.txt Disallow: / (T-2048, D-496).
+      SITE_NOINDEX: ${SITE_NOINDEX:-off}
     depends_on:
       api:
         condition: service_healthy

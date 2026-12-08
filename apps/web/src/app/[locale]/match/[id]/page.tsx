@@ -10,6 +10,7 @@ import {
   cardVersion,
   hasForecast,
   isUpcoming,
+  modelResult,
 } from './forecast-reality';
 import { MatchPickCard, PickBar } from './match-pick';
 import { CommunityAnalysisPanel } from '@/components/community-analysis-panel';
@@ -20,7 +21,7 @@ import {
   CommunitySplit,
 } from '@/components/community-consensus';
 import { CommunityVoice, ThreeProductsNote } from '@/components/voices';
-import { isLocked } from '@/lib/prediction-form';
+import { crowdRevealed, pendingPickReadable } from '@/lib/prediction-form';
 import { FounderAnalysisPanel } from '@/components/founder-analysis';
 import { JsonLd } from '@/components/json-ld';
 import { KeyPlayersPanel } from '@/components/key-players';
@@ -69,12 +70,15 @@ import { readPick } from '@/lib/pick';
 import { retryUnreachable } from '@/lib/live-modules';
 import { canonicalZone, serverInstance } from '@/lib/live-modules-server';
 import { isTimeZone } from '@/lib/scores';
-import { canonicalUrl, matchJsonLd, pageMetadata } from '@/lib/seo';
+import { inPlayHero } from '@/components/in-play-notice';
+import { canonicalUrl, matchBreadcrumbJsonLd, matchJsonLd, pageMetadata } from '@/lib/seo';
+import { matchMetaDescription } from '@/lib/match-meta';
 import { sessionCookieHeader } from '@/lib/session';
 import { readTerritoryQuery } from '@/lib/viewing';
 import { matchWords } from '@/lib/words-server';
 import { stageAndRoundLabels } from '@/lib/stage-label';
 import { Translated } from '@/components/translated';
+import { matchNotesHero } from '@/components/match-note';
 import { scoreDisputeHero } from '@/components/score-dispute';
 import { Notice } from '@/components/ui';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
@@ -115,12 +119,8 @@ export async function generateMetadata({
     card: 'own',
     path: `/match/${f.id}`,
     title: `${interpolate(t(resolved, 'matchCentre.fixtureTitle'), teams)} · Stadiomind`,
-    description: interpolate(t(resolved, 'matchCentre.metaDescription'), {
-      ...teams,
-      competition: f.competition.name,
-      season: f.season.label,
-      kickoff: f.kickoff_at,
-    }),
+    // A sentence, not the raw ISO stamp (T-2004); Open Graph and X carry the same.
+    description: matchMetaDescription(resolved, f),
   });
 }
 
@@ -183,13 +183,14 @@ export default async function MatchPage({
   const me = await fetchMe(cookie);
   // The pick the reader saved before their email address was confirmed
   // (T-1740, D-361), asked beside the rest and only where one can stand: a
-  // member not confirmed yet, or any member once the match has kicked off
-  // ("saved, not counted"). A read; nothing is written on a page load.
+  // member not confirmed yet, or any member once picks on the match are locked
+  // ("saved, not counted"; ever in play counts, T-2047). A read; nothing is
+  // written on a page load.
   const pendingRead =
     me === null
       ? Promise.resolve(null)
       : centre.then((r) =>
-          r.ok && (!me.email_verified || isLocked(r.data.fixture.kickoff_at))
+          r.ok && pendingPickReadable(me.email_verified, r.data.fixture)
             ? fetchPendingPick(id, cookie)
             : null,
         );
@@ -251,6 +252,10 @@ export default async function MatchPage({
     fixture !== null && fixture.status === 'finished'
       ? (fixture.scores.full_time ?? fixture.scores.current)
       : null;
+  // What the model is set against (T-2005, D-479): it forecasts the ninety
+  // minutes, so a match decided in extra time or on penalties is set against
+  // the score after ninety, or against none when that is not stored.
+  const ninety = fixture === null ? null : modelResult(fixture);
   // The model's versions and their evaluations, and the version the Summary's
   // card is about (T-1744): the lower section explains that same version.
   const forecastData = forecasts !== null && forecasts.ok ? forecasts.data : null;
@@ -289,6 +294,8 @@ export default async function MatchPage({
       : null;
   const words = matchWords(locale);
   const now = new Date().getTime();
+  // A match stopped, or held in play without an answer (T-2022, D-491).
+  const inPlay = fixture === null ? null : inPlayHero(locale, fixture, timeZone, now);
   // "Everton v Coventry": the share sheet's title and the push offer's name.
   const fixtureTitle =
     fixture === null
@@ -338,7 +345,12 @@ export default async function MatchPage({
           </div>
         ) : (
           <>
-            <JsonLd data={matchJsonLd(locale, result.data.fixture)} />
+            <JsonLd
+              data={[
+                matchJsonLd(locale, result.data.fixture),
+                matchBreadcrumbJsonLd(locale, result.data.fixture),
+              ]}
+            />
             <LiveMatch
               initial={result.data}
               // The zone's canonical IANA name, the only one the live modules'
@@ -366,10 +378,16 @@ export default async function MatchPage({
                 // After full time the official highlight comes first.
                 highlights:
                   final !== null ? <HighlightsLink locale={locale} viewing={viewingData} /> : null,
+                // Held live or suspended for hours with no answer (T-2022,
+                // D-491), and a suspended match's minute, score and any new
+                // time: the API's state, said here so its words stay off the client.
+                suspended: inPlay?.suspended,
                 // Still scheduled long after its kick-off (T-1708, D-343): the
                 // API's derived state, said here so its words stay off the client.
                 awaiting:
-                  result.data.fixture.freshness === 'awaiting_update' ? (
+                  result.data.fixture.status !== 'scheduled' ? (
+                    inPlay?.awaiting
+                  ) : result.data.fixture.freshness === 'awaiting_update' ? (
                     <p
                       role="status"
                       className="text-center text-sm font-medium text-warning"
@@ -382,7 +400,10 @@ export default async function MatchPage({
                 // the API's derived word, said here so its words stay off the client.
                 disputed: scoreDisputeHero(locale, result.data.fixture),
                 // Who won on penalties (T-1798, D-396): said here, off the client.
-                penalties: shootoutHero(locale, result.data.fixture),
+                penalties: shootoutHero(locale, result.data.fixture, result.data.timeline.data),
+                // An editor's sourced notes (T-1987, D-473): their words are the
+                // catalogue's, said here so they stay off the client.
+                note: matchNotesHero(locale, result.data.fixture, result.data.notes),
               }}
               slots={{
                 // The moving modules (D-409), drawn here in every state so none
@@ -401,7 +422,8 @@ export default async function MatchPage({
                     forecasts={forecastData}
                     evaluations={evaluationData}
                     fixture={result.data.fixture}
-                    final={final}
+                    final={ninety?.final ?? null}
+                    beyond={ninety?.beyond ?? null}
                     matchXg={matchXg}
                     timeZone={timeZone}
                     locale={locale}
@@ -579,7 +601,7 @@ export default async function MatchPage({
                           away={result.data.fixture.away.name}
                           timeZone={timeZone}
                           locale={locale}
-                          revealed={prediction !== null || isLocked(result.data.fixture.kickoff_at)}
+                          revealed={crowdRevealed(result.data.fixture, prediction !== null)}
                           result={final}
                           // Three numbers, pulled out here so the community panel never
                           // holds a forecast (rule 6). The comparison blueprint 4.2 asks

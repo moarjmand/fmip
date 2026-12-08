@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@fmip/ingestion": "workspace:*",
+    "node-pg-migrate": "^9.0.0",
     "pg": "^8.23.0"
   },
   "devDependencies": {
@@ -38,7 +39,6 @@
     "@types/node": "^22.19.0",
     "@types/pg": "^8.23.1",
     "eslint": "^9.39.5",
-    "node-pg-migrate": "^9.0.0",
     "typescript": "^5.9.3",
     "vitest": "^5.0.0"
   }

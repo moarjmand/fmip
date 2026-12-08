@@ -50,7 +50,7 @@ async function migrate() {
   }
   log('preview.migrating', 'applying migrations');
   const code = await run('node', [
-    'migrator/node_modules/node-pg-migrate/bin/node-pg-migrate.js',
+    'node_modules/node-pg-migrate/bin/node-pg-migrate.js',
     '--migrations-dir',
     'migrations',
     '--migrations-table',

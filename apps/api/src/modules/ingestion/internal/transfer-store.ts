@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { NormalisedTransfer, Provider } from '@fmip/ingestion';
 import { personExternalIds, playerIdsLateral } from './person-ids';
+import { TEAM_MAPPING_ORDER } from './team-ids';
 import type { TransferAsk, TransfersDueAt, TransfersStore } from './transfers';
 
 /** Each club in a fixture of a current season, with that season's latest kick-off. */
@@ -39,8 +40,9 @@ export class TransferStore implements TransfersStore {
     limit: number,
   ): Promise<TransferAsk[]> {
     if (limit <= 0) return [];
-    // A club is asked by its lowest id; a player by every player id he holds
-    // (T-1866), the lowest first.
+    // A club and a player are each asked by every id they hold, their answers
+    // joined before the write (T-1866; a club since T-2013, D-483): a club's
+    // first mapping first, a player's lowest id first.
     const [subjects, fetches, key, ids] =
       subject === 'team'
         ? [
@@ -48,9 +50,9 @@ export class TransferStore implements TransfersStore {
             'team_transfer_fetch',
             'team_id',
             `CROSS JOIN LATERAL (
-               SELECT array[min(pm.external_id)] AS external_ids FROM provider_mapping pm
-                WHERE pm.internal_id = s.id AND pm.entity_type = 'team' AND pm.provider = $1
-               HAVING count(*) > 0) m`,
+               SELECT array_agg(pm.external_id ORDER BY ${TEAM_MAPPING_ORDER}) AS external_ids
+                 FROM provider_mapping pm
+                WHERE pm.internal_id = s.id AND pm.entity_type = 'team' AND pm.provider = $1) m`,
           ]
         : [PLAYERS, 'person_transfer_fetch', 'person_id', playerIdsLateral('s.id')];
     const { rows } = await this.pool.query<{ id: string; external_ids: string[] }>(

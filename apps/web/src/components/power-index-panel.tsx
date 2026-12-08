@@ -9,7 +9,9 @@ import {
   componentLabel,
   componentSentence,
   leadingSentence,
+  noteSentence,
   percentLabel,
+  unavailableKey,
 } from '@/lib/power-index';
 import { formatFixed } from '@/lib/words';
 import { FilledMessage } from '@/components/filled-message';
@@ -61,7 +63,7 @@ export function PowerIndexPanel({
       <section className="flex flex-col gap-2" data-testid="power-index" data-state="unavailable">
         {title}
         <p className="text-sm text-muted" data-testid="power-index-none">
-          {power.unavailable_reason ?? <Translated locale={locale} message="powerIndex.none" />}
+          <Translated locale={locale} message={unavailableKey(power)} />
         </p>
       </section>
     );
@@ -126,6 +128,7 @@ function SideBreakdown({ side, locale }: { side: PowerIndex; locale: Locale }) {
         {side.components.map((component) => {
           const width = barWidth(component);
           const name = componentLabel(component.key, locale);
+          const note = noteSentence(component, locale);
           return (
             <li key={component.key} className="flex flex-col gap-1">
               <div className="flex justify-between gap-2">
@@ -139,9 +142,13 @@ function SideBreakdown({ side, locale }: { side: PowerIndex; locale: Locale }) {
               {width === null ? (
                 // No bar at all: a zero-width one reads as "measured, and bad".
                 <span className="text-xs text-muted" data-testid="power-index-absent">
-                  {interpolate(t(locale, 'powerIndex.absent'), {
-                    note: component.note ?? t(locale, 'powerIndex.noSource'),
-                  })}
+                  {component.note === null
+                    ? interpolate(t(locale, 'powerIndex.absent'), {
+                        note: t(locale, 'powerIndex.noSource'),
+                      })
+                    : note === null
+                      ? t(locale, 'powerIndex.notAvailable')
+                      : interpolate(t(locale, 'powerIndex.absent'), { note })}
                 </span>
               ) : (
                 <>
@@ -154,9 +161,7 @@ function SideBreakdown({ side, locale }: { side: PowerIndex; locale: Locale }) {
                   </div>
                   <span className="text-xs text-muted">
                     {componentSentence(component, locale)}
-                    {component.state === 'limited' && component.note !== null
-                      ? ` — ${component.note}`
-                      : ''}
+                    {component.state === 'limited' && note !== null ? ` — ${note}` : ''}
                   </span>
                 </>
               )}

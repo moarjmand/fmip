@@ -1167,7 +1167,7 @@ machine, `docs/18-handover.md`.
 | `ingestion-admin.controller.ts` | `POST /admin/ingestion/backfill` (T-030): the season's fixtures from its start, once. |
 | `ingestion-jobs.service.ts` | How far back and forward the fixtures job looks, in days. |
 | `ingestion-jobs.spec.ts` | The provider ids in the recordings, and the rows we map them to. |
-| `ingestion-scheduler.service.ts` | The BullMQ queue and worker that run the ingestion jobs on a schedule (T-026). |
+| `ingestion-scheduler.service.ts` | The BullMQ queues and workers that run the ingestion jobs on a schedule (T-026); the live job on its own (T-2018, D-486). |
 | `ingestion-scheduler.spec.ts` | Tests for `ingestion-scheduler`. |
 | `ingestion.controller.ts` | `GET /health/ingestion` (T-071): the newest ingest runs, the last failure and the failure count of the last day, read from `ingest_run` — so an ingest failure is visible without SSH. |
 | `ingestion.module.ts` | The ingestion boundary (02-architecture.md). |
@@ -1205,6 +1205,8 @@ machine, `docs/18-handover.md`.
 | `coverage-store.ts` | The SQL behind the coverage computation (T-027). |
 | `detail-sweep.spec.ts` | Tests for `detail-sweep`. |
 | `detail-sweep.ts` | What the post-match run asks after the whistle, and in what order (T-1823, D-417). |
+| `match-window.ts` | Whether a covered match is in play or kicks off within 30 minutes, and the post-match backlog limit that follows (T-2018, D-486). |
+| `state-order.ts` | Inside the live window, no job but the live job moves a match's state backwards: what `saveFixture` holds against an older answer (T-2018, D-486). |
 | `group-assign.spec.ts` | T-1333 against the real schema: the standings job writes each group-stage fixture's group from the provider's group tables, and our group tables are then built from those fixtures. |
 | `groups.spec.ts` | Tests for `groups`. |
 | `groups.ts` | Which group each team is in, from the provider's group tables (T-1333). |
@@ -2242,7 +2244,8 @@ machine, `docs/18-handover.md`.
 | `perf-budgets.spec.ts` | The first-load JavaScript budget's reading of the build (T-808), against a miniature `.next` laid out the way Next 16 writes one. |
 | `raw-colours.spec.ts` | Every colour in the web app comes from a token (T-602, D-090). |
 | `robots.ts` | `/robots.txt` (T-039). Everything public is crawlable; the pseudo-locale, the web app's own API routes and a member's own pages are not. **Unless the football here is demonstration data** (T-087), in which case nothing… |
-| `sitemap.ts` | `/sitemap.xml` (T-039): the static pages, every active competition and team, under each indexable locale. |
+| `sitemap.xml/route.ts` | `/sitemap.xml` (T-2004): the index of the sitemap's files, from `lib/sitemap.ts`. |
+| `sitemaps/sitemap.ts` | `/sitemap-<id>.xml` (rewritten in `next.config.ts` to `/sitemaps/sitemap/<id>.xml`; T-039, T-2004, `generateSitemaps`): the sitemap's files, at most 50,000 URLs each -- static pages, competitions, teams, the matches of the window and the news stories under the locales that show them. |
 | `tokens.css` | Design tokens (colours, spacing, type) as CSS variables. |
 | `tokens.spec.ts` | The colour tokens (T-602, D-089) keep their promises. |
 

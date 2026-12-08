@@ -130,10 +130,18 @@ export const SCORES_KEYS = [
   'scores.card.leg',
   'scores.card.aggregate',
   'scores.card.penalties',
+  'scores.card.penaltiesWinner',
   'scores.card.kick',
   'scores.card.redCard',
   'scores.card.oneListing',
   'scores.card.behind',
+  // A match stopped, or held in play without an answer (T-2022, D-491).
+  'scores.card.suspendedAt',
+  'scores.card.suspendedScore',
+  'scores.card.suspendedMinute',
+  'scores.card.resumesAt',
+  'scores.card.awaitingInPlay',
+  'scores.card.awaitingInPlayNever',
   // A result the recorded goals disagree with (T-1717, D-347).
   'matchCentre.scoreUnclear',
   'scores.card.details',
@@ -348,6 +356,7 @@ export const MATCH_KEYS = [
   'matchCentre.absenceReason.overload',
   'matchCentre.absenceReason.loan_agreement',
   'matchCentre.absenceReason.international_duty',
+  'matchCentre.absenceReason.disciplinary',
   'matchCentre.coach',
   'matchCentre.captain',
   'matchCentre.bench',
@@ -391,6 +400,9 @@ export const MATCH_KEYS = [
   'matchCentre.lineups.noFormation',
   'matchCentre.lineups.noRoles',
   'matchCentre.lineups.short',
+  // T-2015 (D-485): a place the data source names but nobody has identified.
+  'matchCentre.lineups.unidentified',
+  'matchCentre.lineups.unidentifiedNote',
   'matchCentre.lineups.linesUnknown',
   'matchCentre.lineups.mismatch',
   // The Stadiomind match centre (T-1497): the axis, the live "Not in yet"

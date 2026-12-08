@@ -1,6 +1,6 @@
 # 19 — Launch-day safety runbook (the three invitation weeks)
 
-> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار، و کندی یا خوابیدن سایت، فرمان دقیق و نتیجهٔ درست را می‌گوید.
+> **خلاصه:** این صفحه برای سه هفتهٔ دعوت است: برای سنجش هفتگی، بستن و بازکردن ثبت‌نام، تعلیق حساب و اعتراض، پیام‌ها و گزارش‌ها، پشتیبان و آزمون بازگردانی، برگرداندن آخرین استقرار (اکنون بی build و حدود یک دقیقه، و استقرار هنگام بازیِ پیش‌بینی‌شده فقط با دلیل)، کندی یا خوابیدن سایت، اصلاح ورزشگاه یک بازی، بازپیوند اخبار ذخیره‌شده با قاعدهٔ امروز، برداشتن پیوندهای ذخیره‌شدهٔ خبرهای فوتبال زنان و ردهٔ پایه از باشگاه‌ها و رقابت‌های مردان، گام‌های سخت‌سازی پیش از دعوت (بخش ۱۱)، رخداد امنیتی (بخش ۱۲)، و وقتی PC نگهدارنده خاموش است (بخش ۱۳)، فرمان دقیق و نتیجهٔ درست را می‌گوید.
 > هر خطی که **writes** دارد سرور را تغییر می‌دهد و فقط با «بله»ی تو اجرا می‌شود؛ ایمیل سایت تا T-1952 کار نمی‌کند و هم‌تیمی هنوز نقش `moderator` ندارد (بخش ۴).
 
 T-1971, launch phase (D-459). Every read-only command here was run once against production on
@@ -18,6 +18,12 @@ the engineering session's with his yes. No agent runs one.
 | Data lost or wrong; the monthly drill | 5 |
 | The last deploy broke something | 6 |
 | The site is slow or down | 7 |
+| A match's ground is wrong (the organiser moved it) | 8 |
+| Stored news misses a link the linker now makes (after an alias or a rule change) | 9 |
+| Women's or youth stories stored under a men's club, competition or match | 10 |
+| Before the invitation: the hardening steps that are the maintainer's | 11 |
+| An account, the server, a secret or members' data may be in someone else's hands | 12 |
+| The maintainer's PC is off (travel, a fault, a power cut) | 13 |
 
 ## 1. The weekly measure (every Monday)
 
@@ -48,6 +54,10 @@ bash .claude/skills/growth-funnel/launch-measure.sh <invitation date yyyy-mm-dd>
 
 ## 2. Close sign-ups, and reopen them
 
+**Not every switch needs a deploy.** Pausing the chat or the match panels, and hiding one news
+story, are database switches set in seconds with no `.env` edit and no rollout (T-2016, D-488):
+section 12, step 2a. Closing sign-ups is still the `.env` switch below.
+
 The switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
 (#967); it takes effect from the next full `bash deploy/rollout.sh` of that release** (not
 deployed yet; the coordinator deploys it). Before that deploy the line does nothing, and the
@@ -64,6 +74,10 @@ bash deploy/rollout.sh api
 ```
 
 Reopen them the same way with `off`, then `bash deploy/rollout.sh api`.
+
+While a match members predicted is on, `rollout.sh` refuses (section 6, the match guard). Closing
+sign-ups cannot wait for the final whistle, so say why:
+`bash deploy/rollout.sh --during-match="closing sign-ups: <one line>" api`.
 
 - **What it does:** `POST /auth/register` answers 403 `registration_closed`, and the sign-up
   form (`/en/register`, `/fa/register`) says, after Submit, "Sign-ups are closed for now. If you
@@ -196,26 +210,119 @@ A deploy is `git pull --ff-only` on the server, then `bash deploy/rollout.sh` (`
 removed, the old one keeps serving, and `ROLLOUT_EXIT` is non-zero. This section is for a
 rollout that succeeded and is wrong.
 
+**Deploys in these weeks: the match guard (T-1998).** `rollout.sh` changes nothing and exits
+**3** while a match at least one member predicted is live, kicks off within 30 minutes, or kicked
+off less than four hours ago and is not marked ended: a build holds both vCPUs for minutes, and a
+roll restarts the jobs and the live streams. Deploy between matches. When it cannot wait (the
+fix is for the live match's own page, or sign-ups must close in an incident), the maintainer
+decides, and the reason goes into the logs. Write it with an equals sign:
+
+```bash
+bash deploy/rollout.sh --dry-run     # read-only: the guard's answer and every step a rollout would take
+tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh --during-match='<why it cannot wait>'; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"
+grep -E 'match guard|MATCH GUARD|ROLLOUT_EXIT=' ~/rollout.log
+```
+
+From the maintainer's PC the same deploy is one line; the `\$` stay escaped, so `$?` is read in
+tmux on the server, after the rollout, not by the shell that starts it:
+
+```bash
+ssh fmip-prod 'cd /opt/fmip && tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"'
+ssh fmip-prod 'grep ROLLOUT_EXIT= ~/rollout.log'    # repeat until it prints one
+```
+
+**What `ROLLOUT_EXIT` says (D-478), and nothing else:** `0` done; `1` failed, the old containers
+keep serving, read the log; `2` a wrong argument, nothing ran; `3` refused by the match guard,
+nothing changed: **try again after the match** (or override, above); `4` another rollout or
+rollback is running, nothing changed: `tmux ls`, let it finish. Anything a step returns itself is
+reported as `1`.
+
+- **Refused (as meant, during a match):** `match guard: 1 match(es) members predicted are live or
+  kick off within 30 minutes:`, then one line per match
+  (`<kick-off> UTC  live  <home> v <away>  (<n> member(s) predicted)  fixture <id>`), the
+  `ERROR: refusing to roll out during a match members predicted` line, and `ROLLOUT_EXIT=3`.
+  Nothing was built or rolled. A database the guard cannot read, or that does not answer in 30
+  seconds, refuses the same way.
+- **Overridden:** the match lines (no `ERROR` line), then `MATCH GUARD OVERRIDDEN by fmip: <reason>`,
+  and the rollout as usual. The same line, with the matches, is appended to
+  `~/rollout-overrides.log` (and `journalctl -t fmip-rollout`), which later deploys do not
+  overwrite. A reason that is empty, shorter than 10 characters, an option or a service's name
+  (`--during-match api`, a forgotten reason) is refused with exit 2 before anything runs.
+- **Clear:** `match guard: no match members predicted is live or kicks off within 30 minutes`.
+- The guard is `deploy/match-guard.sql`, run read-only through the compose `postgres` service,
+  before the migration (on the schema the live release left; it reads only columns there since
+  the first migrations). Not yet run on production (2026-12-01); its query is proved on the
+  migrated schema by `apps/api/src/deploy-safety.spec.ts`, and its refusal and override by the
+  same spec.
+
 ```bash
 git reflog -3 --date=iso     # line 1 is live, line 2 is the deploy before it
                              # 2026-11-27: 51c9bb11 (07:47 UTC, #963), then 4938749b (2026-11-22)
 git log --oneline -3         # the merge commits on top
 ```
 
-The fast way (**writes**: a deploy that rebuilds the images from the older tree; the deploy of
-2026-11-27 took about 4 minutes):
+**The fast way: the previous release's images** (**writes**; no build, no migration; T-1998).
+Every full rollout from T-1998 on keeps the images that were serving before it as
+`fmip-model:previous`, `fmip-api:previous` and `fmip-web:previous`. A rollback is never refused by
+the match guard (it prints the matches it rolls under). It runs those images with the checkout's
+**current** compose file and `.env`, and migrations stay applied (never a down migration). A
+rollout and a rollback never run together: the second exits 4 (D-478).
+
+```bash
+cd /opt/fmip
+tmux ls                                          # no `deploy` session still running
+git diff --stat <line-2 sha> HEAD -- deploy/     # did the bad release change the compose file?
+bash deploy/rollout.sh --rollback --dry-run      # which services differ, and the names it would swap
+tmux new -d -s rollback "cd /opt/fmip && { bash deploy/rollout.sh --rollback; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollback.log 2>&1"
+grep -E 'back to|not rolled|rollback complete|ROLLOUT_EXIT=' ~/rollback.log   # repeat until ROLLOUT_EXIT= appears
+git checkout --detach <line-2 sha>               # the tree now matches what runs (seconds)
+bash deploy/check-setup.sh                       # ends PASS
+```
+
+- **Good result:** `web: back to <id>; <id>, the image it leaves, is now fmip-web:previous`, the
+  same for `api` and `model` (a service the release did not change says
+  `already serves <id>, its previous image; not rolled`), then
+  `rollback complete in <n>s: <the services rolled> serve the images of the release before` and
+  `ROLLOUT_EXIT=0`. Web goes first: the old web on the new API is the pair every rollout already
+  passes through. `rollback: nothing to roll` means every service already served its previous
+  image.
+- **If the compose file changed** in the bad release (the `git diff --stat` above lists
+  `deploy/docker-compose.prod.yml`), the previous images start under the new file's settings. A
+  container that then never turns healthy is removed, the names are put back and the release
+  keeps serving (`ROLLOUT_EXIT=1`): use the slow way, which checks out the older compose file too.
+- **How long:** one zero-downtime roll per changed service, each about the time the new container
+  takes to report healthy (api and web are first checked 10 s after start) plus the old one's
+  graceful stop; no build, which was most of the 4 minutes. On the laptop rehearsal of 2026-12-01
+  with tiny images, 88 s, of which the three rolls took 30 s and the rest was that Windows shell's
+  docker calls (`09-deploy.md`, record). On the server the first rollback is the measure: write
+  its `rollback complete in <n>s` here.
+- **No previous image** (before the first full rollout of the T-1998 version, or after a rollout
+  that warned a serving image had no name left, rebuilt by hand before it: that service's
+  `:previous` is then removed rather than left two releases back):
+  `ERROR: no previous image: fmip-web:previous ...`, exit 1, nothing changed. Use the slow way.
+- **Twice:** `--rollback` again returns to the release just left (the names are swapped, not
+  thrown away). A full rollout afterwards keeps what is serving as the new `:previous`.
+- **Not undone:** migrations (below), Caddy (if the bad release changed `deploy/Caddyfile`, after
+  the checkout step: `docker compose up -d --no-deps --force-recreate --wait caddy`, a few seconds
+  without the proxy), and `.env` (below).
+
+The slow way, when there is no previous image (**writes**: a deploy that rebuilds the images from
+the older tree; the deploy of 2026-11-27 took about 4 minutes). It is a full rollout, so the match
+guard applies: during a match, add `--during-match='<why>'` as above.
 
 ```bash
 cd /opt/fmip
 git checkout --detach <line-2 sha>
 tmux new -d -s deploy "cd /opt/fmip && { bash deploy/rollout.sh; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollout.log 2>&1"
-grep ROLLOUT_EXIT= ~/rollout.log     # repeat until it prints ROLLOUT_EXIT=0
+grep ROLLOUT_EXIT= ~/rollout.log     # repeat until it prints one: 0 done; 3 refused by the match
+                                     # guard, try after the match; 4 another run holds the lock; 1 failed
 bash deploy/check-setup.sh           # ends PASS
 ```
 
-Then the lasting fix, the same day. Revert the bad PR's merge commit on `main` in its own PR
-(`git revert -m 1 <merge sha>`) and merge it when CI is green. Then, on the server:
-`git checkout main && git pull --ff-only`, and `bash deploy/rollout.sh` in tmux as above.
+Then the lasting fix, the same day, after either way. Revert the bad PR's merge commit on `main`
+in its own PR (`git revert -m 1 <merge sha>`) and merge it when CI is green. Then, on the server:
+`git checkout main && git pull --ff-only`, and `bash deploy/rollout.sh` in tmux as above (between
+matches; it keeps what is serving as the new `:previous`).
 
 - **While the checkout is detached,** the usual deploy line (`git pull --ff-only`) refuses
   ("not currently on a branch"), so nobody redeploys the bad release by accident.
@@ -263,3 +370,746 @@ Never `docker compose down`, never restart Postgres, never remove a volume.
 `.github/workflows/uptime.yml` is scheduled every 10 minutes, and GitHub e-mails the owner when a
 run fails. But GitHub ran it only three times in the 24 hours to 2026-11-27 (10:54, 19:53 and
 02:29 UTC).
+
+### The watchdog's four launch conditions (T-1997)
+
+Added after the team's launch review of 2026-11-30, so these weeks do not depend on someone
+noticing. Each one, when it leaves `ok`, is an alert to every administrator by the path every
+condition uses: the inbox, Web Push, and e-mail where this deployment has e-mail (none while the
+site's e-mail is down, T-1952; nothing here adds an e-mail of its own). Each is on the System
+page (`/en/admin/system`) and in the
+ops snapshot's watchdog lines with its level, since when, the measured value and a note. The
+thresholds and their evidence are in `apps/api/src/modules/watchdog/internal/conditions.ts`.
+
+**`api_football_refused`: the data provider itself refuses us.** API-Football has answered
+"request limit for the day" to every request since the time in the note: live scores,
+line-ups and results stand still until its daily reset. `degraded` at the first refusal,
+`failing` after 15 minutes. On 2026-11-21 this lasted about ten hours and nothing said so
+(finding ops-2026-11-22-02). Its note also says the daily allowance the provider reports with
+its answers against our ceiling `API_FOOTBALL_DAILY_BUDGET` (70,000): **"ABOVE the provider's
+allowance"** means the provider will refuse before our ceiling stops anything. After a deploy
+or a restart it is `unknown` until the provider's first answer (the live job asks every
+minute), unless a refusal was on record, which is kept.
+
+- Read the note and `request_budget` (requests so far today). Nothing on our side can make the
+  provider answer again before its reset; the site shows the last scores with their age (rule 4).
+- The plan and its limit are the maintainer's: he looks at the provider's dashboard.
+- If the note says our ceiling is ABOVE the allowance, the engineering session proposes, and with
+  the maintainer's yes sets, `API_FOOTBALL_DAILY_BUDGET` to about 93 % of the allowance in the
+  server's `.env` (D-183's rule), applied with `bash deploy/rollout.sh api` as in section 2. A
+  lower ceiling makes the bulk jobs stop first and keeps live scores and line-ups for longer.
+
+**`forecast_gap`: matches about to be played without a forecast.** The number of covered
+matches (a mapped league, or a cup match between clubs of different leagues) kicking off in the
+next 48 hours with no forecast the model made, while the model service answers. One is
+`degraded`, three `failing`; the note names the first kick-off and how many more lack one up
+to 7 days ahead. A match the model declined in its own words is not counted; one that only has
+"model unreachable" is, because nothing asks again on its own. A match is counted only once the
+forecast tick has had half an hour since it was stored or last changed, so a match rescheduled
+into the window is not an alert. While the model service is down this condition is `unknown`
+and `model_service` carries the alert.
+
+**After a model outage it can alert again, days later.** A match whose early forecast was
+asked during the outage holds "model unreachable" and is not asked again on its own; it is
+counted when it comes within 48 hours. The note then says how many of the gap are such
+leftovers ("asked while the model could not answer"). So once `model_service` is `ok` again,
+list them and ask each again rather than wait for the alert (read-only list first):
+
+```bash
+ssh fmip-prod 'cd /opt/fmip && docker compose exec -T postgres psql -U fmip -d fmip -Atc "
+  SELECT f.id, f.kickoff_at FROM fixture f
+   WHERE f.status = '\''scheduled'\'' AND f.kickoff_at BETWEEN now() AND now() + interval '\''7 days'\''
+     AND EXISTS (SELECT 1 FROM forecast fc WHERE fc.fixture_id = f.id AND fc.role = '\''published'\''
+                   AND fc.unavailable_reason IN ('\''model_unreachable'\'', '\''contract_violation'\''))
+     AND NOT EXISTS (SELECT 1 FROM forecast fc WHERE fc.fixture_id = f.id AND fc.role = '\''published'\''
+                   AND fc.unavailable_reason IS DISTINCT FROM '\''model_unreachable'\''
+                   AND fc.unavailable_reason IS DISTINCT FROM '\''contract_violation'\'')
+   ORDER BY f.kickoff_at"'
+```
+
+- Check the forecast tick ran: `ssh fmip-prod 'cd /opt/fmip && docker compose logs --since 30m api | grep -c forecast.tick'`
+  (about six in 30 minutes). None: the scheduler is stuck; a `docker compose restart api` with
+  the maintainer's yes (section 7 above).
+- Ticks run but a match stays without one: an administrator asks for it with
+  `POST /fixtures/<id>/forecasts` and the body `{"kind":"early"}` (an admin session), which
+  writes a new version (rule 5).
+
+**`moderation_waiting`: a report is waiting.** Seconds the oldest open report about a member
+or a group -- the two queues `/en/admin/moderation` shows -- has waited. `degraded` at 12 hours,
+`failing` at 48. Until now nothing told a moderator that a report had arrived. The alert goes to
+administrators only (not to moderators without the role), by the path above: the inbox, Web
+Push, and e-mail only where this deployment has it.
+
+- Open `/en/admin/moderation`, read the report and record a decision (no action is a decision
+  too, section 3). The condition recovers on the next minute's tick once nothing is waiting
+  past 12 hours.
+
+**`backup_size`: the off-provider backup is near its 10 GB cap.** The remote's whole size
+(dumps, media and the point-in-time base), as the nightly backup measured it, against B2's free
+10 GB. `degraded` at 80 %, `failing` at 90 %: with under 1 GB left the next dump (about 1.2 GB
+on 2026-11-30) does not fit and the upload fails, as on 2026-11-02. `unknown` until the first
+backup after this release records the size, and when the newest size is over 50 hours old.
+
+- Read section 5 and `docs/07-backups.md` ("A full storage cap with no way out"). Never delete
+  the newest dumps by hand.
+- With the maintainer's yes, lower `BACKUP_REMOTE_BUDGET_GB` (7 now) in the server's `.env` so
+  the next nightly prunes more; it needs no restart (the script reads `.env` each run). A bigger
+  storage plan is the maintainer's purchase.
+
+## 8. Correct one match's ground (T-1986, D-472)
+
+When the organiser moves a match and the feed keeps naming the old ground, an `editor` or
+`admin` corrects it from the official source. The fixtures job asks only from 2 days back to 7
+ahead, so a match outside that window is never corrected by the feed. The tool is
+`catalog.mjs`, run in the `migrate` image. Every step below **writes**. The case on file was corrected on production on 2026-11-30
+(steps 1 and 2, 05:37 UTC, audited); a new case follows the same steps.
+
+**The case on file (aud-2026-11-27-01).** UEFA moved Beşiktaş v Hapoel Be'er Sheva (Europa
+League, 2026-11-26) to Batumi Stadium, Georgia ([UEFA, 2026-10-30](https://www.uefa.com/uefaeuropaleague/news/02aa-21f3c412413d-15f310f161f8-1000--change-of-venue-for-besiktas-vs-hapoel-beer-sheva/)). The match page
+said "Tüpraş Stadium, İstanbul" until steps 1 and 2 were run on 2026-11-30 with the maintainer's
+yes (Batumi Stadium is `f1b428af-dd24-4c93-98d7-253a36789c00`). **For another case, run the steps
+only with the maintainer's yes for each.** `--by` is an
+active account with the `admin` or `editor` role; the address is his and is not written here.
+
+1. Add the ground, once. The feed has never named it, so it is not in the catalogue:
+
+   ```bash
+   docker compose run --rm --no-deps migrate node scripts/catalog.mjs --add-venue \
+     --name "Batumi Stadium" --city "Batumi" --country GEO \
+     --by <maintainer's address> \
+     --reason "UEFA, 2026-10-30: Change of venue for Beşiktaş vs Hapoel Beer-Sheva, https://www.uefa.com/uefaeuropaleague/news/02aa-21f3c412413d-15f310f161f8-1000--change-of-venue-for-besiktas-vs-hapoel-beer-sheva/"
+   ```
+
+   Good result: `Batumi Stadium, Batumi -> <uuid>`. Two other answers write nothing:
+
+   - `already held: <uuid>`: a ground with this name and city (any case or spacing) exists. A name
+     is not a key, so before using that UUID check that it is this ground: its country and
+     whether a provider id points at it (`--list --type venue` shows only what waits; ask the
+     engineering session for a read of the row).
+   - `No country has the FIFA code GEO`: production lacks Georgia's row (FIFA's members arrive
+     with the migrations, D-078, so this is not expected). Add it with
+     `--add-country --code GEO --name "Georgia" --iso2 GE --by <maintainer's address>`, then
+     run step 1 again.
+2. Set it on the match, neutral:
+
+   ```bash
+   docker compose run --rm --no-deps migrate node scripts/catalog.mjs --set-venue \
+     --fixture e80ce516-1523-4930-835c-9c64e5eac500 --venue <uuid from step 1> --neutral \
+     --by <maintainer's address> \
+     --reason "UEFA, 2026-10-30: moved to Batumi Stadium, Batumi (neutral), https://www.uefa.com/uefaeuropaleague/news/02aa-21f3c412413d-15f310f161f8-1000--change-of-venue-for-besiktas-vs-hapoel-beer-sheva/"
+   ```
+
+   Good result: `e80ce516-…: Tüpraş Stadium, provider's -> Batumi Stadium (neutral), editor's.`
+   Then `/en/match/e80ce516-1523-4930-835c-9c64e5eac500` reads "Batumi Stadium, Batumi
+   (neutral)" under the score, and `/fa/…` reads «Batumi Stadium, Batumi (زمین بی‌طرف)».
+
+**Afterwards.** The feed never moves this ground until it is released. If the feed one day
+names Batumi's own id, the id waits in the queue. `--adopt-venues` does not adopt it, whether an
+operator runs it or the scheduled follow-up does: its name and city are those of the ground added
+by hand, so it prints `= Batumi Stadium, Batumi (api_football <id>) is not adopted ...` and the
+exact `--map --type venue --external-id <id> --to <uuid>`. Check that it is the same ground, then
+run that line. The ground's card says "not supplied" until then, since nobody can ask the
+provider about a ground it has no id for.
+
+**Undo.**
+
+- A wrong ground: `--set-venue` with the right one (`--not-neutral` if it is the home club's).
+- Handing a ground back: `--release-venue --fixture <uuid> --by <address> --reason "<why>"`.
+  This returns the owner, not the old ground. Outside the fixtures window the ground stays,
+  labelled the feed's, unless the match is re-asked (`POST /admin/data-quality/refetch`, D-110).
+
+Each step writes an `audit_log` row (`catalog.venue_added`, `fixture.venue`) with the actor, the
+reason, the time and the value before.
+
+## 9. Re-link stored news with today's rule
+
+T-1988, D-474. The linker files a news item when it is written and never again, so a name the
+catalogue learns later reaches only newer items: T-1843's "Man Utd", "Man City" and "Spurs"
+(2026-11-16) left about 150 older headlines filed to nothing (the architect's paper of
+2026-11-29). `relink-news` runs the news job's own link step over stored items and adds only
+what it now finds. It never removes a link, touches no publication time or story, sends no
+alert or push, and asks no provider anything. Persons follow `NEWS_PERSON_LINKS`, as the news
+job does; a summary's team and competition names are not read. **First run in production on
+2026-11-30:** a week (about 4700 items) took 8 minutes, 30 days (about 23000) 40 minutes, the
+real run of 657 links 79 seconds; read the rows: women's-team stories are filed to the men's club
+and are struck by hand. Run it after any alias migration or linker
+change, with the maintainer's yes for step 3.
+
+What it leaves alone:
+
+- **The last hour.** The window ends an hour ago at the latest (the default `--until`; a later
+  one is refused). The newest items are the live news job's: it may be writing or placing them
+  again at that moment, and it links them with today's rule as it does.
+- **An item the lists leave out for what it is.** Another sport, a betting page (D-469), a page
+  that is not football's, a headline that is no article or one on the hidden list are skipped
+  and counted, never linked: filed, part of the football-only judgement no longer applies and
+  such an item could reach a team's page. An item hidden only for want of a filing (a search's
+  item with no football evidence, D-468) is re-linked; that is the point.
+
+On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s relink`):
+
+1. **A one-week dry run** (read-only; writes nothing to the database). The week before
+   T-1843's aliases:
+
+   ```bash
+   mkdir -p ~/relink
+   docker compose exec -T api node dist/cli/relink-news.js --dry-run \
+     --since 2026-11-09 --until 2026-11-16 > ~/relink/week.tsv
+   head -8 ~/relink/week.tsv
+   ```
+
+   Good result: the last line on the terminal is `relink dry run: N article(s) read in S s,
+   M link(s) proposed; nothing written.`. The file's comment lines say the window, whether
+   persons were linked, the links to add by type, the stored links the rule would not make now
+   (kept, never removed) and the items skipped by reason. Then one tab-separated row per link:
+   article, type, entity id, entity name, the article's time, the publisher's own headline (the
+   words the rule linked from) and the newest translation's headline, if any. Read the rows from
+   the PC: `ssh fmip-prod 'cat relink/week.tsv' > E:/FMIP/ops/reports/relink-week.tsv`.
+2. **The 30-day dry run** (read-only), once the week reads right. Take `S` from step 1 times
+   about four for the time it needs. The window is the 30 days before the deploy, ending at the
+   deploy day's 00:00 UTC; move both dates to that day:
+
+   ```bash
+   docker compose exec -T api node dist/cli/relink-news.js --dry-run \
+     --since 2026-10-31 --until 2026-11-30 > ~/relink/plan.tsv
+   ```
+
+   Read it as in step 1. Delete any row that is wrong; the real run adds only the rows left.
+   **Deleting a team's row also strikes the match and the persons of that article that the rule
+   linked through that team**: the real run does not add them, and counts them. At most 5000 rows
+   per real run: a larger plan is cut by `--until` into windows.
+3. **The real run** (**writes**: adds links, and one `audit_log` row), with the maintainer's yes
+   and an administrator's e-mail:
+
+   ```bash
+   docker compose exec -T api node dist/cli/relink-news.js --apply --plan - \
+     --as <admin e-mail> --reason "T-1988: older items named by T-1843's aliases" \
+     < ~/relink/plan.tsv > ~/relink/applied.tsv
+   head -3 ~/relink/applied.tsv
+   ```
+
+   It probes each article of the plan again and adds a row only when today's rule still makes it
+   and the article still lacks it. Good result: `# relink-news applied (T-1988, D-474): N link(s)
+   added (team ...); audit_log <id>.`. The next line says what it left: plan rows already linked,
+   rows the rule no longer makes, rows made only through a struck row, rows of an item the lists
+   now leave out, and links the rule makes that the plan does not list. None of these is added.
+   The audit row `news.relink` names every link it added (`next->'added_links'`).
+4. **Check** (read-only): the same dry run as step 2, same dates, to another file. It lists the
+   rows that were deleted from the plan and the ones they struck. With `NEWS_PERSON_LINKS=on` it
+   may also list persons that the newly linked teams now make possible: a person is linked
+   through a team of the story, which the real run may just have added. These are a second
+   round, read as in step 2. (Step 3 run again would add nothing new from the same plan, but it
+   writes one more audit row, so it is no check.) The stories appear on the clubs' pages and in
+   their followers' Following feeds at their own dates, and nobody is notified by the run. A
+   breaking mark or a new transfer or availability type on such a story later reaches the
+   members following the club it was re-linked to, as it would had the story been filed when
+   written.
+
+`--batch 50 --pause-ms 250` are the defaults (articles per batch, pause between batches); a
+smaller batch or a longer pause makes a long run gentler on the database.
+
+## 10. Remove stored women's and youth links (T-1996, D-476)
+
+Since T-1996's deploy the linker files no men's team or competition from women's football (its
+words, the address path, the publisher's category, or a listed full name such as Mary Fowler or
+Martin Ho) and no senior national team, senior competition or match from youth football ("U21 |
+France 1-2 Italy", "England Under-21s beat France", "u18 Premier League Cup"); a club keeps its
+academy's stories. Links stored before stay until this runs: about 221 women's items since the
+start and about 30 youth items in the 30 days to 2026-11-29 (the architect's paper of
+2026-11-30). `relink-news --drops` is the re-link of section 9 in its removal mode: it removes
+**only** stored team, competition and match links that today's rule would not make **and** that
+the article's women's or youth evidence rules out, by a plan a person reads first. It never adds,
+never removes a person link, touches no article, version, story or category, sends no alert or
+push, and asks no provider anything. Every item in the window is read, those the lists leave out
+included (removing a wrong link shows nothing new anywhere); the window ends an hour ago at the
+latest, as in section 9. **Run by the coordinator with the maintainer's yes, after T-1996's
+deploy.** The good results below were printed on local, freshly migrated databases
+(`fmip_t1996`, and `fmip_t1996_clean` again after review round 1, four items written for the
+check), not production.
+
+On the server, in `tmux` (`ssh fmip-prod`, `cd /opt/fmip`, `tmux new -s drops`):
+
+1. **The dry run over all stored news** (read-only; writes nothing). `--since 2026-01-01` is
+   before the first stored item (the paper's first such item is of September 2026):
+
+   ```bash
+   mkdir -p ~/relink
+   docker compose exec -T api node dist/cli/relink-news.js --dry-run --drops \
+     --since 2026-01-01 > ~/relink/drops-plan.tsv
+   head -8 ~/relink/drops-plan.tsv
+   ```
+
+   Good result: the last terminal line is `relink --drops dry run: N article(s) read, P probed in
+   S s, M link(s) to remove; nothing written.` Only items with a team, competition or match link
+   and women's or youth evidence are probed (`P` is a few hundred, not `N`). The comment lines say
+   the window, the links to remove by type, the other stored links the rule would not make now
+   for another reason (kept) and the stored person links on those items (never removed). Then one
+   tab-separated row per link: article, type, entity id, entity name, the article's time, the
+   publisher's headline and the **evidence**, for example:
+
+   ```
+   ...0205	UEFA Champions League	2026-11-10T08:00:00.000Z	Fowler helps Man City fly to Champions League win	women: name Mary Fowler
+   ...0606	England	2026-11-13T08:00:00.000Z	U21 | England 1-2 Iran: late winner seals it	youth: age-group label
+   ...0204	FA Cup	2026-11-06T08:00:00.000Z	Mitre has unveiled the ball for the FA Cup	women: words
+   ```
+
+   **First run on production, 2026-12-01, after T-1996's deploy:** 48137 articles read, 306
+   probed, 360 links (team 231, competition 118, fixture 11; 320 women's, 40 youth). Of these, 46
+   came from a women's word deep in a men's story's summary (Agência Brasil's related news,
+   Milan's youth schedule, Mitre's ball). T-2001 (D-476 amended) reads the words only in a
+   headline or a summary's first sentence. **After T-2001's deploy, expect about 314 links**
+   (team 195, competition 115, fixture 4; the simulation of D-476's amendment), plus whatever
+   newer items add. Far more means the rule reads something it should not, and the run stops
+   there. The third example above is from the first run and is no longer listed. Copy the plan
+   to the PC:
+   `ssh fmip-prod 'cat relink/drops-plan.tsv' > E:/FMIP/ops/reports/relink-drops-plan.tsv`.
+2. **Read it and strike the men's rows.** Delete every row that is men's football:
+   - a mixed story whose first sentence names a women's cup and no men's side;
+   - a men's line-up the words caught.
+
+   The paper counted about 3 such rows in 30 days.
+   **Deleting a team's row also keeps the match of that article**: the real run removes a match
+   only with its teams. At most 5000 rows per real run; a larger plan is cut by `--until` into
+   windows.
+3. **The real run** (**writes**: removes links, and one `audit_log` row), with the maintainer's
+   yes and an administrator's e-mail:
+
+   ```bash
+   docker compose exec -T api node dist/cli/relink-news.js --apply --drops --plan - \
+     --as <admin e-mail> --reason "T-1996: women's and youth stories off men's pages" \
+     < ~/relink/drops-plan.tsv > ~/relink/drops-applied.tsv
+   head -3 ~/relink/drops-applied.tsv
+   ```
+
+   It probes each article of the plan again and removes a row only when it is still stored, the
+   rule still does not make it and the evidence still rules it out. Good result (the local check,
+   the Mitre row struck):
+   `# relink-news --drops applied (T-1996, D-476): 3 link(s) removed (team 2, competition 1); audit_log <id>.`
+   and `# of 3 plan row(s): 0 no longer stored, 0 made by the rule now, 0 not ruled out by women's
+   or youth evidence, 0 match(es) kept with a struck team (none of these removed).` The audit row
+   `news.unlink` names every removed link as the previous value
+   (`previous->'removed_links'`). Given without `--drops`, the same plan is refused before
+   anything is opened: `relink not run: this is a removal plan (--dry-run --drops); give --apply
+   --drops to run it.` (exit 2), and an adding plan of section 9 is refused by `--apply --drops`.
+   A run that removes nothing (every row struck, or the same plan run again) still writes its
+   `news.unlink` row, with `removed: 0`: the run is recorded either way.
+4. **Check** (read-only): the dry run of step 1 again, to another file. It lists only the rows
+   struck in step 2. **Once, after T-2001's deploy**, also run section 9's dry run (the adding
+   one) from T-1996's deploy, `--since 2026-12-01T06:18Z`. Between the two deploys the live news
+   job filed men's stories that carry a women's word deep in their summary without their men's
+   links, and this run proposes them again. Read it and apply it as section 9 says. The stories leave the clubs', competitions' and matches' news lists and their
+   followers' Following feeds, and nobody is notified. **They may leave `/news` too**: a story
+   left filed to nothing is listed there only as its source allows unfiled items. A publisher's
+   football feed's item stays (D-290). An item a search brought, or a general sports feed's,
+   needs D-468's football evidence, so a women's story with none leaves the lists altogether.
+   A row struck in step 2 is not kept for good either: the live news job applies today's rule,
+   so it removes that link the next time the item gets a new version.
+
+**To undo a removal, never run a down migration** (section 6). The down migration drops
+`news_youth_article`, which the live news job's `linkEntities` calls for every item it files,
+so filing would stop. Instead:
+
+1. Ship a migration that narrows the rule so it makes the link again: remove a name's row from
+   `news_womens_name`, or a word. Deploy it as usual.
+2. Run section 9's dry run over the item's days. It proposes the link again, because the rule
+   now makes it. Check each row against the audit row's `previous->'removed_links'`, which names
+   every removed link by id.
+3. Run section 9's real run with the maintainer's yes.
+
+## 11. Before the invitation: the hardening steps that are the maintainer's (T-2000)
+
+T-2000 shipped the code half of the security agent's retest of 2026-12-01. What is left needs a
+DNS record, the server's `.env` or the maintainer's yes, and is listed here in the order to do it.
+No agent runs a line marked **writes**. The findings are named by id only; their detail is in
+the security agent's report, not in this public file.
+
+### 11.1 The agents console on its own host (`sec-2026-11-19-04`)
+
+The code has been ready since D-341: the compose file names `CONSOLE_HOST` `agents.<SITE_HOST>`,
+Caddy has that host's block, the origin certificate names `*.traveltohormuz.ir`, and the web
+answers 404 under the site's `/agents` as soon as `CONSOLE_PATH` is empty.
+
+1. **DNS** (whoever holds the site's Cloudflare zone; the teammate, in the T-1974 move): one
+   record, `agents` CNAME `traveltohormuz.ir`, **proxied** (orange cloud). Nothing else changes in
+   Cloudflare.
+2. **Check the new host before anything else changes** (read-only, from the PC):
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://agents.traveltohormuz.ir/login      # 200
+   curl -sI https://agents.traveltohormuz.ir/login | grep -i -E '^(x-frame-options|content-security-policy):'
+   ```
+
+   Good result: `200`, then `x-frame-options: DENY` and an enforced policy carrying `'nonce-`.
+   Then each console person signs in once at `https://agents.traveltohormuz.ir/login`, in his
+   own browser (the cookie is host-only, so the path's sign-in does not carry over).
+3. **Turn the path off** (**writes**; the maintainer's yes; about a minute, no build, no
+   migration, no Postgres restart). In `/opt/fmip/.env`, the line `CONSOLE_PATH=` with nothing
+   after the `=` (add it if there is none; an empty value turns the path off, an absent one
+   keeps the default `/agents`), then:
+
+   ```bash
+   cd /opt/fmip
+   bash deploy/rollout.sh web
+   ```
+
+   Only `web` reads it. Caddy is not restarted: its `/agents` matcher is written out, not read
+   from the environment (the comment above it in `deploy/Caddyfile`), and only adds headers.
+   Never `docker compose restart web`: it does not read a changed file.
+4. **Check** (read-only):
+
+   ```bash
+   for path in /agents /agents/login /en; do
+     printf '%s ' "$path"; curl -s -o /dev/null -w '%{http_code}\n' "https://traveltohormuz.ir$path"
+   done
+   curl -s -o /dev/null -w '%{http_code}\n' https://agents.traveltohormuz.ir/login
+   ```
+
+   Good result: `/agents 404`, `/agents/login 404`, `/en 200`, then `200` for the console host.
+5. **Point everything that opens the console at the new address** (the maintainer's PC, his
+   session): every scheduled task text and the bridge that name `traveltohormuz.ir/agents` get
+   `agents.traveltohormuz.ir` instead; in the repository, a PR changes the same address where a
+   skill names it (`grep -rn 'traveltohormuz.ir/agents' .claude/`).
+
+**Way back:** the line back to `CONSOLE_PATH=/agents`, then `bash deploy/rollout.sh web`. The DNS
+record can stay.
+
+### 11.2 The site's content policy, enforced (`sec-2026-11-02-01`, D-332)
+
+Since T-2000, CI's journeys run `apps/web/tests/e2e/journeys/site-policy.spec.ts`: the pages a
+guest and a member walk, in English and Persian, under the exact header `deploy/Caddyfile`
+sends, with nothing refused by the browser. Enforcing the same policy:
+
+1. **When:** that spec green on `main`, and a week of the QA agent's daily walk of production
+   with no console error that names `Content Security Policy` (read-only; its report says so).
+2. **The maintainer's yes**, as a D-332 step. Then the engineering session opens a PR that
+   changes one thing in `deploy/Caddyfile`, the site block's `header {`: the name
+   `Content-Security-Policy-Report-Only` becomes `Content-Security-Policy`, the value unchanged.
+   After merge the coordinator deploys as usual; `rollout.sh` recreates Caddy because the
+   Caddyfile changed.
+3. **Check** (read-only):
+
+   ```bash
+   curl -sI https://traveltohormuz.ir/en | grep -i '^content-security-policy'
+   ```
+
+   Good result: one line, `content-security-policy: default-src 'self'; ...` with the same value
+   as before and no `-report-only`; the QA walk that day reads no policy error, and the home
+   page, a match page and sign-in work as before.
+
+**Way back:** revert that PR and deploy it the same way. Later, for the public launch and not the
+invitation: the per-request policy the console already has (`consoleContentPolicy` in
+`apps/web/src/proxy.ts`) for the site's pages, report-only first.
+
+### 11.3 The language model stays off until T-2000 is deployed (`sec-2026-11-30-01`)
+
+T-2000 changes what the briefing and the moderation assistant give the model and what a briefing
+may say. Until that release is deployed, the model stays off during the invitation weeks. The
+read-only check first:
+
+```bash
+cd /opt/fmip
+bash deploy/check-setup.sh | grep 'Language model'
+```
+
+Good result: `Language model ... off`. If it says `ON` (**writes**; his yes): in `/opt/fmip/.env`
+the line `INTELLIGENCE_PROVIDER=off`, then `bash deploy/rollout.sh api`, and the check again
+prints `off`. After T-2000's deploy, switching it on is his choice as before
+(`docs/14-maintainer.md` §9).
+
+### 11.4 T-2000's own deploy
+
+- **It is visible:** Settings gains a section, **Change password** («تغییر گذرواژه»), above
+  Download my data. Real-data screenshots (en and fa, desktop and phone, light and dark) and the
+  maintainer's yes come before the deploy.
+- **A full rollout** (`bash deploy/rollout.sh`): the API's dependencies changed, so its image is
+  rebuilt; no migration.
+- **After it:** T-1957 M6 can be run as written (change the password signed in on one device:
+  the other device's session ends, the old password stops working, the new one works). The
+  data auditor runs the one read-only count `sec-2026-12-01-01` asks for, and a clean-up is
+  proposed only if it is above zero.
+
+## 12. A security incident
+
+Section 11 is what the maintainer does beforehand (T-2000's hardening steps); this section is
+what to do when something has happened anyway.
+
+**When:** an account, the server, a secret or members' data may be in someone else's hands. A
+member reports their account acting on its own; the audit list on `/en/admin` or the console's
+audit page shows a change nobody made; a key turns up where it should not be; the agents' console
+does what nobody asked; or the security agent says so. Not for a slow site (7) or a bad release (6).
+
+**Who:** the maintainer decides and runs every line marked **writes** below; he alone has the
+server, Cloudflare and the hosting account. The engineering session prepares commands with his
+yes; agents read and propose and never run these. The teammate is the controller of members' data
+for the invitation weeks (T-1953): the maintainer tells him at once (step 6).
+
+**First, a timeline.** From the first minute, keep a private file outside every git tree, on the
+maintainer's PC: `E:/FMIP/ops/incidents/<yyyy-mm-dd>/timeline.md`. Write when it was noticed
+(UTC) and by whom, what was seen, and each step below with its time and result. The 72 hours of
+step 6 run from "noticed".
+
+**Order:** contain (1, 2 and 2a: seconds, nothing restarts), keep the evidence (3) before anything
+that replaces a container, then close sign-ups (4), rotate (5), decide and tell (6). Server lines
+run as `fmip` in `/opt/fmip`.
+
+### 1. End members' sessions (writes; seconds)
+
+Every member, administrators too (the maintainer then signs in again):
+
+```bash
+docker compose exec -T -e BY=<your admin username> -e MEMBER='*' -e REASON='security incident <yyyy-mm-dd>: <one line>' postgres \
+  sh -c 'exec psql -X -q -v ON_ERROR_STOP=1 -t -A -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v by="$BY" -v member="$MEMBER" -v reason="$REASON"' \
+  < deploy/end-sessions.sql
+```
+
+One member only: `-e MEMBER=<their username>`.
+
+- **Good result:** `ENDED <n> session(s) of <m> member(s); audit_log <id>`. Each signed-in
+  browser is signed out at its next request, and an open chat closes within 30 seconds
+  (`session ended`). The `session.revoked` row is on the audit list of `/en/admin` (one member's,
+  also on `/en/admin/members/<username>`), with the reason and how many sessions were open.
+- **Nothing done:** `NOTHING CHANGED: <you> is not an active administrator; ...` (a mistyped
+  username) or `NOTHING CHANGED: no member is named <name>; ...`. An `ERROR:` line (a blank
+  reason, say) also changed nothing. Correct it and run it again.
+- **What it does not do:** sign-in still works. For a member whose password may be known, also
+  suspend the account (section 3): a suspension refuses the account while it lasts, and because its
+  sessions are ended, a reinstatement does not bring a stolen cookie back. To stop new accounts,
+  step 4.
+
+### 2. Close the agents' console (writes; seconds)
+
+For each console account, the owner's too:
+
+```bash
+docker compose exec -T api node dist/cli/agents-console.js disable-user --name <username> --by <your name> --reason "security incident <yyyy-mm-dd>"
+```
+
+- **Good result:** `<username> is disabled: it cannot sign in, <n> session(s) ended, <n> queued
+  command(s), <n> unanswered message(s) and <n> run mark(s) on teammate requests called off.` For
+  the owner a warning follows (the console has no usable owner): expected here. Each run writes a
+  `console.user_disabled` row on the console's audit page. An unknown name prints
+  `No console account <name>.` and exits 1.
+- A command the maintainer's computer has already taken, or an agent run already started, is not
+  stopped by this. If the server key may be out, also pause the agents' scheduled runs on the
+  maintainer's computer (they reach the server over `ssh fmip-prod`), and see step 5.
+- Only the sessions, keeping the account open: `end-sessions --name <username> --by <your name>
+  --reason "..."` (`<n> session(s) of <username> ended.`).
+
+### 2a. Pause posting, or hide a story (writes; seconds, no deploy)
+
+When the incident is in what members write (a spam or abuse wave) or in one news story (a legal
+complaint, a harmful report). Database switches (T-2016, D-488): no `.env` edit, no rollout, no
+restart, so the evidence of step 3 is untouched. `--by` is **your own** username (an active
+administrator's), the audit row's actor; the reason is recorded with the previous value (rule 10).
+
+```bash
+docker compose exec -T api node dist/cli/incident.js status
+docker compose exec -T api node dist/cli/incident.js pause --switch chat  --by <your admin username> --reason "security incident <yyyy-mm-dd>: <one line>"
+docker compose exec -T api node dist/cli/incident.js pause --switch panel --by <your admin username> --reason "security incident <yyyy-mm-dd>: <one line>"
+docker compose exec -T api node dist/cli/incident.js hide-story --id <story uuid> --by <your admin username> --reason "<one line>"
+```
+
+The story id is the last part of its address (`/en/news/story/<id>`). The same switches are on
+`/en/admin/moderation` → **Incident switches** (administrators only), each with a reason.
+
+- **What they do:** `chat`: sending a message and opening a group thread answer 503
+  `posting_paused`, and the conversation page says "Posting is paused for now. Everything already
+  written can still be read." («ارسال مطلب فعلاً متوقف است. ...») in place of the composer.
+  Opening a group thread and creating a group poll are chat too. `panel`: posts on the public
+  match panels answer the same. Reading, reactions, removals and reports keep working; nothing
+  written is changed. A hidden story leaves every list, search, the Following feed and alerts and
+  the sitemap, its page is a 404, a member who saved it sees the row as unavailable, and its photo
+  (`/media/news/...`) answers 404; nothing of it is deleted. A guest's page cached at the edge may
+  show it for up to 30 seconds.
+- **If the photo is the problem** (an image complaint): the photo's address is cached at
+  Cloudflare for a year, so hiding the story stops new fetches from the server but not the copy at
+  the edge. The person who holds the Cloudflare account purges its three addresses: dashboard →
+  Caching → Configuration → **Purge Cache** → Custom purge → the photo's full URL
+  (`https://<site>/media/news/<uuid>.<ext>`, from the story page's image before hiding) and its two
+  resized copies `https://<site>/media/news/<uuid>-400.webp` and `.../<uuid>-800.webp` (T-2050,
+  D-498). Nothing is changed on the server for this.
+- **A syndicated copy is a separate story.** The same report carried by another publisher, filed
+  as another story, is not hidden with this one: search for the headline and hide each id.
+- **Good result:** `chat: PAUSED; audited; every API process reads it within 5 s.` (or `story
+  <id>: HIDDEN ...`), and `status` then prints `chat: PAUSED since <time> by <you>: <reason>`. The
+  `incident.pause` / `story.hide` row is on the audit list of `/en/admin`.
+- **Nothing done:** `NOTHING CHANGED: <you> is not an active administrator ...`, `... is already
+  paused`, `... no story <id>` or a usage line (exit 1 or 2). Correct it and run it again.
+- **Undo:** `resume --switch chat|panel` and `show-story --id <uuid>`, with `--by` and
+  `--reason`, the same way.
+- Not here: hiding everything one member wrote. Suspend the account (section 3); their sessions end
+  at the next request.
+
+### 3. Keep the evidence (reads; before any rollout, rollback or restart)
+
+A rollout, a rollback or `docker compose up -d` removes the old containers and their logs with
+them: no log driver keeps them yet (the security review's readiness item 12). Save them first:
+
+```bash
+D=$HOME/incident-$(date -u +%Y%m%dT%H%MZ); mkdir -m 700 "$D"
+cd /opt/fmip
+for s in api web caddy model postgres; do docker compose logs --no-color --timestamps "$s" > "$D/$s.log" 2>&1; done
+sudo -n journalctl -u ssh -u sshd --since '14 days ago' --no-pager > "$D/ssh.log"
+last -Fw > "$D/logins.txt"
+{ git log -1 --format='%H %ci'; docker compose ps; ls -la backups | tail -n 4; } > "$D/state.txt"
+sha256sum "$D"/* > "$D/SHA256SUMS" && ls -la "$D"
+```
+
+Then, from the maintainer's PC (Git Bash), with the folder name `ls -la` printed:
+
+```bash
+mkdir -p E:/FMIP/ops/incidents && ssh fmip-prod 'tar -C ~ -czf - incident-<stamp>' > E:/FMIP/ops/incidents/incident-<stamp>.tgz
+```
+
+- **Good result:** every `.log` has lines (`caddy.log` and `api.log` are JSON lines),
+  `SHA256SUMS` lists each file, and the `.tgz` on the PC is not empty.
+- **The database keeps its own record:** `audit_log` and the console's audit rows cannot be
+  changed or deleted, and the nightly dump holds them. Local dumps are deleted after 7 days: if
+  the incident may be older, copy the last dump from before it into the folder too
+  (`cp backups/fmip-<stamp>.dump backups/fmip-<stamp>.manifest "$D"/`, about 1.2 GB; the
+  off-site copies stay 90 days).
+- **This is personal data** (addresses in Caddy's request headers, usernames, browsers). Never in
+  git, a chat, a finding or a report. The controller decides how long it is kept; delete both
+  copies when he closes the incident.
+
+### 4. Close sign-ups (writes; about a minute)
+
+The switch and its command are in section 2; during a match the guard (section 6) needs the
+reason:
+`bash deploy/rollout.sh --during-match="security incident <yyyy-mm-dd>: closing sign-ups" api`.
+
+- **Good result:** as in section 2: the rollout ends without an error, and
+  `docker compose logs --since 5m api | grep -c identity.signups_closed` prints `1` or more.
+- The switch was deployed by 2026-11-30 (the security review read it in `f4414761`), but a first
+  test on production is not recorded yet (the security review's item 5, ops item 14). Until it
+  is, check the good result above every time, and try a sign-up from a private window.
+
+### 5. Rotate what may have been read (writes; names here, never values)
+
+Only what may have been read. Each new value goes into the server's `.env` and into the copy in
+the maintainer's password manager (`.env` is not backed up, section 5), then
+`bash deploy/rollout.sh api` (with `--during-match` if needed). The names are in `.env.example`.
+
+| If this may be out | Rotate | Note |
+|---|---|---|
+| A member's session cookie | nothing more: step 1 | |
+| `.env`, or the server itself | `SESSION_SECRET`, then every key below the file holds | A new `SESSION_SECRET` signs everyone out again and voids every e-mail verification and reset link (`.env.example`) |
+| A data provider's key | `API_FOOTBALL_KEY`, `HIGHLIGHTLY_KEY`, `SPORTMONKS_API_TOKEN`, `GNEWS_API_KEY`, `YOUTUBE_API_KEY`: a new key at each provider | That feed pauses until the new key is in |
+| A language model's key | `ANTHROPIC_API_KEY`, `MISTRAL_API_KEY`, `INTELLIGENCE_API_KEY`: at the provider | |
+| The Telegram bot | `TELEGRAM_BOT_TOKEN`: a new token from BotFather (`/revoke`) | The daily post waits for it |
+| The mail service | the password inside `SMTP_URL`, at the mail service | |
+| The push key | `VAPID_PRIVATE_KEY` with `VAPID_PUBLIC_KEY`, only if it was read | A new pair ends every push subscription; members subscribe again |
+| The database password | `POSTGRES_PASSWORD`, only if the file or the database was reached | Needs `ALTER ROLE` inside Postgres as well as `.env`, and every service that connects: plan it with the engineering session, never in a hurry |
+| The off-site backup | the storage company's application key in the rclone config (`BACKUP_RCLONE_CONFIG`, by default `~/.config/rclone/rclone.conf`), then `rclone config` on the server (`07-backups.md`) | |
+| The server's SSH key | a new key pair, the old one out of `~/.ssh/authorized_keys`; keep the hosting company's web console as the way back in | The agents' runs stop until their key is replaced |
+| Cloudflare, the hosting account, the domain | password and 2FA at each, by the person who holds it | |
+
+Never paste a value into a chat, a finding, a report or this file.
+
+### 6. Who decides, and who tells members
+
+- **Containment (1 to 5):** the maintainer, at once, without waiting for anyone.
+- **The controller:** for the invitation weeks, the teammate (T-1953, decided 2026-11-27); the
+  maintainer is his processor and tells him without delay, with the timeline.
+- **The regulator:** whether this is a personal data breach to report to the ICO, within 72 hours
+  of becoming aware of it (UK GDPR Article 33), is the controller's decision. The business
+  adviser lays out the options; a lawyer gives the answer. This runbook is not legal advice.
+- **Members:** whether to tell them (Article 34: when they are likely to be at high risk) and in
+  what words is the controller's call. The maintainer sends it on the channel each invitation went
+  through (T-1956): the site's e-mail does not work until T-1952, and the site has no message to
+  every member. Say what happened, which data, what was done (sessions ended, so everyone signs in
+  again), and what they should do (change that password wherever else they use it).
+- **The record:** the timeline, the evidence and the decisions with their times stay outside
+  git. A finding for the team says what was fixed, never the data.
+
+**Afterwards:** reopen in reverse, each only when the cause is closed: the console (`enable-user
+--name <username> --by <your name> --reason "..."`; ended sessions stay ended), the chat and the
+panels (`incident.js resume --switch chat|panel`, step 2a), a hidden story only if it should come
+back (`show-story`), then sign-ups
+(`SIGNUPS_CLOSED=off` as in section 2). The fix ships as a normal pull request, reviewed by the
+security agent. Delete the evidence when the controller closes the incident.
+
+**Status (2026-12-01, T-1998):** written; none of these commands has been run on production.
+`deploy/end-sessions.sql` is proved on the migrated schema by
+`apps/api/src/deploy-safety.spec.ts`, the console's account commands by T-1880's specs
+(`agents-console.http.spec.ts`), and the sign-up switch by T-1970's. The good results are what
+each prints by design. Step 2a (T-2016, 2026-12-05) is proved by `incident.http.spec.ts`; not
+deployed yet when written, so until its release is out `dist/cli/incident.js` does not exist.
+each prints by design.
+
+## 13. When the maintainer's PC is off
+
+T-2018, from ops-release's `E:/FMIP/ops/reports/ops-release/2026-12-05-readiness.md` section 4
+(finding ops-2026-12-04-04, request d75d5431). Estimates are that report's, with its evidence;
+nothing here was measured again. Times are Tehran time.
+
+**What runs on the PC.** Seven scheduled tasks in the Claude desktop app (Bypass mode; a run missed
+while the PC was off runs when the app opens again):
+
+| Task | When | What it does | Where it acts |
+|---|---|---|---|
+| `stadiomind-daily-team` | daily 09:00 | the agents, their reports and the brief | PC |
+| `stadiomind-console-sync` | 09:25 and 21:25 | the console's snapshot and its commands (pause, run, accept) | PC to server |
+| `stadiomind-console-chat` | on request (disabled) | the agents' chat answers | PC |
+| `fmip-server-followup` | every 6 hours | health, people and grounds adoption, the weekly training load, cup stages, PR checks | PC over ssh |
+| `fmip-iran-watch-channels` | daily 10:30 | the IRIB channel of each Persian Gulf Pro League match | PC over ssh |
+| `fmip-promotion-watch` | Monday 10:00 | the model candidate | PC |
+| `fmip-xg-forward-test-2027-01` | once, 2027-01-05 | the xg_form test (D-334) | PC, then tmux on the server |
+
+Besides them, by hand: deploys (`fmip-deploy-*`, the engineering session), `catalog.mjs`
+(adoption, alias training, `--add-stage`), the model ledger and lab, the teammate requests pull and
+`launch-measure.sh`. **The `fmip-prod` ssh key is on the PC, and it is the only known way into the
+server**; no second one was found.
+
+**What keeps running on the server without the PC:** all ingestion (`INGESTION_SCHEDULE=on`), the
+watchdog, the forecast tick every 5 minutes, settlement, news, media, notifications,
+`fmip-backup.timer` (daily, about 03:38 UTC), `fmip-restore-drill.timer`, WAL archiving, the site
+and its live scores, the model page, and the console's calendar and reminders (server side).
+
+**What stops**
+- No agent runs: no brief, no new finding, no daily report. Nobody reads the server; a fault is
+  seen only by the server's watchdog, and nobody is told.
+- The console's snapshot goes stale; its commands (run, pause, accepting a finding) wait in line.
+- The IRIB "Watch" list is not updated.
+- The Monday training load, adoption, and adding the cup knockout stages do not happen.
+- No deploy, hotfix, migration or emergency command is possible (the ssh key is on the PC).
+- The one-off xg test (2027-01-05) and the model lab stop.
+
+**What members notice**
+- The site, live scores, forecasts, picks, news and notifications are normal.
+- A Persian Gulf Pro League match shows only Telewebion, not channel 3 or Varzesh (less
+  information, not wrong).
+- A cup's new knockout match may be left without a stage and show incompletely or under "Other"
+  on the cup's page (after a few days).
+- Moderation reports wait for the maintainer or the teammate; `/en/admin` works, but nothing alerts.
+
+**How long it can stay off**
+- **Up to 2 to 3 days:** no noticeable cost to members: two days of IRIB Watch late, one or two cup
+  stages late.
+- **4 to 7 days:** a Monday training load is missed; forecasts go on with the previous week's data
+  (the server's `forecast_gap` still checks). An important match must not be left without a stage
+  or a channel.
+- **More than 7 days: a real risk**, because nobody sees a fault. Disk was 55% (about +0.5 to +1
+  point a day the week before, swinging ±5 with the build cache; more than 2 weeks to 80%), the
+  backup remote 7.39 of 10 GB (about +14 to 15 MB a day, about 170 days to the cap); the restore
+  drill runs on the server's own timer. The hard limit is "nobody is watching", not usage.
+- **Never more than 24 hours without ssh access** in a launch week or on a big match day; if the
+  PC is to stay off, someone else must have access.
+
+**What to move to the server first** (by value against cost; each is a proposal for the
+maintainer, none is decided)
+1. An alert channel for the watchdog that does not need the PC (e-mail from the site does not work
+   yet; Telegram or push need an account and the maintainer's decision). Without it, a PC off means
+   a silent fault.
+2. A second ssh access for the teammate with a key of their own (the maintainer's decision; the
+   current key is not restricted without his yes, as decided for the bridge).
+3. `fmip-iran-watch-channels`, the weekly training load and `--add-stage` as jobs or systemd timers
+   on the server (a separate branch; they write production data, so review and approval first).
+4. An "emergency deploy" script that works with one command and no agent, with the secret kept
+   only in a password manager.
+5. A staleness line on the console: "last sync N hours ago" after 12 hours.
+
+**When the PC is back:** `git pull -q --ff-only`, `publish.ts sync`,
+`bash .claude/skills/ops-check/ops-check.sh`, review the findings that went stale, run the IRIB
+Watch by hand and, if a Monday passed, the training load and `--add-stage` for the cups. The
+desktop app runs its missed tasks itself when it opens.

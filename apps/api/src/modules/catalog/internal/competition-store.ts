@@ -9,6 +9,7 @@ import type {
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { mainPhaseSql, mainPhaseStartSql } from '../../../database/main-phase';
+import { STORED_LINES_SQL, scoreUnclear, withheldScore } from '../../../database/stored-lines';
 import type { BracketFixture } from './bracket';
 
 export interface FixtureContextRow {
@@ -185,16 +186,27 @@ export class PostgresCompetitionStore {
       away_short_name: string | null;
       score_home: number | null;
       score_away: number | null;
+      cur_home: number | null;
+      cur_away: number | null;
+      ft_home: number | null;
+      ft_away: number | null;
+      et_home: number | null;
+      et_away: number | null;
       updated_at: Date;
       main_phase: boolean;
+      ever_in_play: boolean;
     }>(
       `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name,
               ${mainPhaseSql('f', 'mp.main_from')} AS main_phase,
+              -- Ever in play locks picks, even back on the calendar (T-2047, D-493).
+              f.first_live_at IS NOT NULL AS ever_in_play,
               h.team_id AS home_id, th.name AS home_name, th.short_name AS home_short_name,
               a.team_id AS away_id, ta.name AS away_name, ta.short_name AS away_short_name,
               -- The latest score, so extra time counts, as the team page reads
               -- it (T-1664); the shoot-out is never in it.
               COALESCE(cur.home, ft.home) AS score_home, COALESCE(cur.away, ft.away) AS score_away,
+              -- The lines themselves, for D-414's guard (T-2011, D-481).
+              ${STORED_LINES_SQL},
               GREATEST(f.updated_at, ft.updated_at, cur.updated_at) AS updated_at
          FROM fixture f
          LEFT JOIN stage st ON st.id = f.stage_id
@@ -204,8 +216,11 @@ export class PostgresCompetitionStore {
          JOIN team ta ON ta.id = a.team_id
          LEFT JOIN fixture_score ft ON ft.fixture_id = f.id AND ft.kind = 'full_time'
          LEFT JOIN fixture_score cur ON cur.fixture_id = f.id AND cur.kind = 'current'
+         LEFT JOIN fixture_score et ON et.fixture_id = f.id AND et.kind = 'extra_time'
         CROSS JOIN (SELECT ${mainPhaseStartSql('$1')} AS main_from) mp
         WHERE f.season_id = $1
+          -- A postponed shell beside its replay is the same meeting (T-2012, D-482).
+          AND NOT (f.status = 'postponed' AND fixture_is_postponed_shell(f.id))
         ORDER BY f.kickoff_at, f.id`,
       [seasonId],
     );
@@ -224,10 +239,9 @@ export class PostgresCompetitionStore {
             : null,
         home: { id: r.home_id, name: r.home_name, short_name: r.home_short_name },
         away: { id: r.away_id, name: r.away_name, short_name: r.away_short_name },
-        score:
-          r.score_home !== null && r.score_away !== null
-            ? { home: r.score_home, away: r.score_away }
-            : null,
+        score: withheldScore(r).score,
+        score_unclear: scoreUnclear(r),
+        ever_in_play: r.ever_in_play,
         qualifying: !r.main_phase,
       })),
     };
@@ -272,12 +286,19 @@ export class PostgresCompetitionStore {
       extra_time: boolean;
       pen_home: number | null;
       pen_away: number | null;
+      cur_home: number | null;
+      cur_away: number | null;
+      ft_home: number | null;
+      ft_away: number | null;
+      et_home: number | null;
+      et_away: number | null;
     }>(
       `SELECT f.id, f.kickoff_at, f.status, f.round, f.leg,
               st.name AS stage_name, st.kind AS stage_kind,
               h.team_id AS home_id, th.name AS home_name, th.short_name AS home_short_name,
               a.team_id AS away_id, ta.name AS away_name, ta.short_name AS away_short_name,
               COALESCE(cur.home, ft.home) AS score_home, COALESCE(cur.away, ft.away) AS score_away,
+              ${STORED_LINES_SQL},
               et.id IS NOT NULL AS extra_time,
               pen.home AS pen_home, pen.away AS pen_away
          FROM fixture f
@@ -291,6 +312,8 @@ export class PostgresCompetitionStore {
          LEFT JOIN fixture_score et ON et.fixture_id = f.id AND et.kind = 'extra_time'
          LEFT JOIN fixture_score pen ON pen.fixture_id = f.id AND pen.kind = 'penalties'
         WHERE f.season_id = $1
+          -- A postponed shell beside its replay is the same meeting (T-2012, D-482).
+          AND NOT (f.status = 'postponed' AND fixture_is_postponed_shell(f.id))
         ORDER BY f.kickoff_at, f.id`,
       [seasonId],
     );
@@ -306,11 +329,7 @@ export class PostgresCompetitionStore {
       leg: r.leg,
       home: { id: r.home_id, name: r.home_name, short_name: r.home_short_name },
       away: { id: r.away_id, name: r.away_name, short_name: r.away_short_name },
-      score:
-        r.score_home !== null && r.score_away !== null
-          ? { home: r.score_home, away: r.score_away }
-          : null,
-      after_extra_time: r.extra_time,
+      ...withheldScore(r),
       penalties:
         r.pen_home !== null && r.pen_away !== null ? { home: r.pen_home, away: r.pen_away } : null,
     }));

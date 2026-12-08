@@ -132,6 +132,87 @@ WITH x AS (
 SELECT 'R5 impossible_score', 'critical', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- R8 (aud-2026-12-02-04, T-2008): a postponed match of a current season whose kick-off was more than
+-- 14 days ago: a rescheduled match the feed never moved, a cancelled one nobody closed, or the
+-- postponed shell beside its own replay (Rangers v Aberdeen). The sample is
+-- `competition season date fixture-uuid`.
+-- T-2012 (D-482): a postponed shell is not counted: the same season holds the same meeting (same
+-- round, same home club, same away club; never the sides swapped, which is a two-legged tie's
+-- other leg) scheduled, live, finished or awarded under another fixture, and the lists leave
+-- the shell out. The NOT EXISTS is the database function
+-- `fixture_is_postponed_shell()` (migration 1765901900700) written inline, so R8 runs on a
+-- database that does not have the function yet.
+WITH x AS (
+  SELECT f.id, c.name || ' ' || s.label || ' ' || f.kickoff_at::date || ' ' || f.id AS label
+    FROM fixture f JOIN season s ON s.id = f.season_id AND s.is_current
+    JOIN competition c ON c.id = s.competition_id
+   WHERE f.status = 'postponed' AND f.kickoff_at < now() - interval '14 days'
+     AND NOT (f.round IS NOT NULL AND EXISTS (
+       SELECT 1
+         FROM fixture_participant fh
+         JOIN fixture_participant fa ON fa.fixture_id = f.id AND fa.side = 'away'
+         JOIN fixture o ON o.season_id = f.season_id AND o.id <> f.id AND o.round = f.round
+                       AND o.status IN ('scheduled', 'live', 'finished', 'awarded')
+         JOIN fixture_participant oh ON oh.fixture_id = o.id AND oh.side = 'home'
+         JOIN fixture_participant oa ON oa.fixture_id = o.id AND oa.side = 'away'
+        WHERE fh.fixture_id = f.id AND fh.side = 'home'
+          AND oh.team_id = fh.team_id AND oa.team_id = fa.team_id)))
+SELECT 'R8 postponed_long_ago', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- R9 (rev-2026-12-02-01, T-2010, D-480): a stage an administrator linked by hand
+-- (`stage_source = 'editor'`, `catalog --link-stage`) that the provider's round no longer agrees
+-- with: the round now reaches a different existing stage of the season (the round rule of
+-- `IngestStore.stageId` and `catalog.mjs`'s `roundStageOf`: the stage named as the round or as
+-- its first words, the longest first), or the linked stage is gone or in another season. A round
+-- that reaches no stage is the reason links exist and is not a violation. Every season, since no
+-- poll moves a past one. The fix is `catalog --release-stage`, which sets the derived stage.
+-- A football-data.org match is left out: its stage name is not the round's words and is not
+-- stored, so the round rule cannot say what a poll would derive.
+-- The LATERAL below is the round rule of IngestStore.stageId (apps/api/.../ingest-store.ts)
+-- and of catalog.mjs's roundStageOf; packages/db/src/round-stage-twins.spec.ts pins all three.
+-- The sample is `competition season "round" linked -> derived fixture-uuid`.
+WITH x AS (
+  SELECT f.id, c.name || ' ' || s.label || ' "' || coalesce(f.round, '') || '" '
+         || coalesce(st.name, 'missing stage') || ' -> ' || coalesce(d.name, 'none') || ' ' || f.id AS label
+    FROM fixture f JOIN season s ON s.id = f.season_id
+    JOIN competition c ON c.id = s.competition_id
+    LEFT JOIN stage st ON st.id = f.stage_id AND st.season_id = f.season_id
+    LEFT JOIN LATERAL (
+      -- round-stage-rule (twins: IngestStore.stageId, catalog.mjs roundStageOf).
+      SELECT d.id, d.name FROM stage d
+       WHERE d.season_id = f.season_id
+         AND (f.round = d.name OR left(f.round, length(d.name) + 3) = d.name || ' - ')
+       ORDER BY length(d.name) DESC
+       LIMIT 1) d ON true
+   WHERE f.stage_source = 'editor'
+     AND NOT EXISTS (SELECT 1 FROM provider_mapping pm
+                      WHERE pm.entity_type = 'fixture' AND pm.internal_id = f.id
+                        AND pm.provider = 'football_data_org')
+     AND (st.id IS NULL OR (d.id IS NOT NULL AND d.id <> st.id)))
+SELECT 'R9 editor_stage_drift', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- R10 (aud-2026-12-03-02, T-2012, D-482): a team the reviewers set aside (`catalog --ignore`,
+-- T-1338) whose last sighting is a club competition (scope not 'international') with a current
+-- season: a real club whose matches the ingestion drops quietly. Gangwon FC, set aside on
+-- 2026-10-01 in the batch of the friendlies' youth, women's and club sides, left AFC Champions
+-- League Two group H with three clubs and six of its twelve matches. The condition is
+-- `catalog.mjs`'s `COVERED_SIGHTING_SQL`, which `--ignore` now refuses without `--allow-covered`;
+-- a team set aside that way on purpose is listed too, and judged by hand. The fix is the
+-- operator's `catalog --unignore` (audited), then `--adopt-teams` or `--map` on its next
+-- sighting. The sample is `provider-id "name" in competition (set aside date)`.
+WITH x AS (
+  SELECT u.external_id || ' "' || coalesce(u.payload->>'name', '?') || '" in ' || c.name
+         || ' (set aside ' || coalesce(u.resolved_at::date::text, '?') || ')' AS label
+    FROM unresolved_entity u
+    JOIN competition c ON c.id::text = u.payload->>'seenIn' AND c.scope <> 'international'
+   WHERE u.entity_type = 'team' AND u.status = 'ignored'
+     AND EXISTS (SELECT 1 FROM season s WHERE s.competition_id = c.id AND s.is_current))
+SELECT 'R10 ignored_team_in_covered_competition', 'major', count(*),
+       string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
 -- S1 (rule 4): a match still live four hours after kick-off.
 WITH x AS (
   SELECT f.id, c.name || ' ' || f.kickoff_at || ' minute ' || coalesce(f.minute::text, '?') AS label
@@ -159,10 +240,15 @@ SELECT 'S3 finished_in_the_future', 'critical', count(*), string_agg(label, '; '
 -- S4 (rule 4): a job of the last week whose latest run failed, or that has not run for 26 hours
 -- (the daily jobs' interval and two hours). `partial` is a run that worked and found disagreements.
 -- A job run fewer than three times in the week is an operator's command (absence_history), not a schedule.
+-- A scoped standings run (`standings <season> <competition>`: the operator's `backfill.js
+-- --standings`, or since T-2012 the daily recheck of one past season after the hourly run) is
+-- not the schedule's and is left out, so its failure does not hide the hourly run's success.
+-- (The fixtures job's daily `schedule` sweep is scoped too and is still read.)
 WITH latest AS (
   SELECT DISTINCT ON (job) job, status, started_at
     FROM ingest_run
    WHERE started_at > now() - interval '7 days'
+     AND (job <> 'standings' OR scope IS NULL OR btrim(scope) = '')
      AND job IN (SELECT job FROM ingest_run WHERE started_at > now() - interval '7 days'
                   GROUP BY job HAVING count(*) >= 3)
    ORDER BY job, started_at DESC),
@@ -170,6 +256,42 @@ x AS (
   SELECT job, job || ' ' || status || ' ' || to_char(started_at, 'MM-DD HH24:MI') AS label
     FROM latest WHERE status = 'failed' OR started_at < now() - interval '26 hours')
 SELECT 'S4 job_failing_or_stopped', 'major', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- S5 (rule 4, T-2018, D-486): a gap of more than 75 seconds between two live runs of the last
+-- 24 hours, where the later run had a match to ask about (`items_seen > 0`): the live tick ran
+-- every minute, so a goal reached the pages late. Before T-2018 it waited behind the post-match
+-- run (48 such gaps a day, the longest 298 s). The sample is the longest five, `MM-DD HH:MI:SS gap`.
+WITH runs AS (
+  SELECT provider, started_at, items_seen,
+         lag(started_at) OVER (PARTITION BY provider ORDER BY started_at) AS prev
+    FROM ingest_run
+   WHERE job = 'live' AND started_at > now() - interval '24 hours'),
+x AS (
+  SELECT started_at - prev AS gap,
+         to_char(started_at, 'MM-DD HH24:MI:SS') || ' '
+           || round(extract(epoch FROM started_at - prev))::int || 's' AS label
+    FROM runs
+   WHERE prev IS NOT NULL AND items_seen > 0 AND started_at - prev > interval '75 seconds')
+SELECT 'S5 live_gap', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER (ORDER BY gap DESC) AS rn FROM x) y;
+
+-- S6 (rule 4, T-2022, D-491, aud-2026-12-05-01): a match held live or suspended whose kick-off is
+-- over 6 hours old and that nothing has asked the provider about in 24 hours -- neither the live
+-- job's follow-up (`fixture_in_play_ask.asked_at`, every 15 minutes to 3 hours by its back-off, 5 around a moved kick-off)
+-- nor an after-the-whistle ask (`fixture_detail_fetch`). Rayo Vallecano v Athletic Club sat
+-- `live` for two months this way. The sample is `competition kick-off status, row changed, asked`.
+WITH x AS (
+  SELECT f.id, c.name || ' ' || to_char(f.kickoff_at, 'YYYY-MM-DD HH24:MI') || ' ' || f.status
+           || ', row changed ' || to_char(f.updated_at, 'MM-DD HH24:MI') || ', asked '
+           || coalesce(to_char(GREATEST(d.fetched_at, a.asked_at), 'MM-DD HH24:MI'), 'never') AS label
+    FROM fixture f JOIN season s ON s.id = f.season_id JOIN competition c ON c.id = s.competition_id
+    LEFT JOIN fixture_detail_fetch d ON d.fixture_id = f.id
+    LEFT JOIN fixture_in_play_ask a ON a.fixture_id = f.id
+   WHERE f.status IN ('live', 'suspended') AND f.kickoff_at < now() - interval '6 hours'
+     AND (GREATEST(d.fetched_at, a.asked_at) IS NULL
+          OR GREATEST(d.fetched_at, a.asked_at) < now() - interval '24 hours'))
+SELECT 'S6 in_play_not_asked', 'critical', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
 -- T1 (D-325): in an ended league season, every club played as many regular-season matches.
@@ -231,6 +353,61 @@ WITH x AS (
      AND f.status <> 'cancelled'
    GROUP BY c.name, s.label, f.season_id, f.round)
 SELECT 'N2 league_round_without_stage', 'minor', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- N3 person_named_as_coach (T-2020, D-487; aud-2026-12-04-01..03, D-230): a person with a bare
+-- api_football player number whose coach twin ("coach:<same number>", another person) has the
+-- same surname, and whose player profile answered as another man (`name_differs`, with another
+-- surname): a player
+-- adopted under the coach's name before coaches had their own ids ("Chris Wilder" for Leonardo
+-- Balerdi). Critical when any has a line-up. The fix is `catalog --rename-persons` from the
+-- list `packages/db/scripts/coach-named-persons.sql` prints. The sample is the three names with
+-- the most line-ups.
+WITH plain AS (
+  SELECT pm.internal_id AS pid, pm.external_id AS ext, p.full_name AS pname
+    FROM provider_mapping pm JOIN person p ON p.id = pm.internal_id
+   WHERE pm.entity_type = 'person' AND pm.provider = 'api_football'
+     AND pm.external_id NOT LIKE 'coach:%'),
+tw AS (
+  SELECT pl.pid, pl.pname, (SELECT count(*) FROM lineup l WHERE l.person_id = pl.pid) AS lu
+    FROM plain pl
+    JOIN provider_mapping c ON c.entity_type = 'person' AND c.provider = 'api_football'
+                           AND c.external_id = 'coach:' || pl.ext
+    JOIN person cp ON cp.id = c.internal_id AND cp.id <> pl.pid
+    JOIN person_bio_fetch b ON b.person_id = pl.pid AND b.outcome = 'name_differs'
+   WHERE split_part(reverse(search_key(pl.pname)), ' ', 1)
+           = split_part(reverse(search_key(cp.full_name)), ' ', 1)
+     -- ... and the profile's surname is not ours: "Álex Grimaldo" for "Alejandro Grimaldo" is one man.
+     AND split_part(reverse(search_key(coalesce(substring(b.detail FROM 'profile is of "([^"]+)"'), ''))), ' ', 1)
+           <> split_part(reverse(search_key(pl.pname)), ' ', 1))
+SELECT 'N3 person_named_as_coach',
+       CASE WHEN count(*) FILTER (WHERE lu > 0) > 0 THEN 'critical' ELSE 'minor' END,
+       count(*), (SELECT string_agg(pname, '; ') FROM (SELECT pname FROM tw ORDER BY lu DESC LIMIT 3) s)
+  FROM tw;
+
+-- N3b person_fa_named_as_coach (T-2020, D-487; review of #1025): a person with a bare
+-- api_football player number whose Persian name is his coach twin's Persian name ("coach:<same
+-- number>", another person), or shares its last word: a translation made from the coach's name
+-- the player once carried. Persian pages show it first (`localised_name`), so it stays wrong after
+-- `catalog --rename-persons` puts the English name right, and N3 no longer sees it. The fix is
+-- the translators' (a new Persian name). The sample is `person-uuid «name»`.
+WITH x AS (
+  SELECT pm.internal_id AS pid, pa.alias
+    FROM provider_mapping pm
+    JOIN provider_mapping c ON c.entity_type = 'person' AND c.provider = 'api_football'
+                           AND c.external_id = 'coach:' || pm.external_id
+                           AND c.internal_id <> pm.internal_id
+    JOIN entity_alias pa ON pa.entity_type = 'person' AND pa.entity_id = pm.internal_id
+                        AND pa.kind = 'name' AND pa.language = 'fa'
+    JOIN entity_alias ca ON ca.entity_type = 'person' AND ca.entity_id = c.internal_id
+                        AND ca.kind = 'name' AND ca.language = 'fa'
+   WHERE pm.entity_type = 'person' AND pm.provider = 'api_football'
+     AND pm.external_id NOT LIKE 'coach:%'
+     AND (search_key(pa.alias) = search_key(ca.alias)
+          OR split_part(reverse(search_key(pa.alias)), ' ', 1)
+             = split_part(reverse(search_key(ca.alias)), ' ', 1)))
+SELECT 'N3b person_fa_named_as_coach', 'major', count(*),
+       string_agg(pid || ' «' || alias || '»', '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
 -- I1 (rule 1): two club entities with one name that both played in one competition: a likely
@@ -352,6 +529,50 @@ WITH x AS (
 SELECT 'P3 finished_without_lineup', CASE WHEN sum(without) * 10 > sum(played) * 3 THEN 'major' ELSE 'info' END,
        coalesce(sum(without), 0)::int,
        string_agg(name || ' ' || without || '/' || played, '; ' ORDER BY without DESC) FILTER (WHERE without > 0)
+  FROM x;
+
+-- A1 (T-2015, D-485, aud-2026-12-03-08): a stored "out" report for a player in the same match's
+-- line-up. Since T-2015 the match centre and the key players leave such a report out (the line-up
+-- overtakes it), so this counts the provider's contradictions, not what a page shows: info. A
+-- player in the sample still shown "Out" on his match page is a regression of the read rule.
+WITH x AS (
+  SELECT a.fixture_id || ' ' || coalesce(pe.known_as, pe.full_name) || ' (' || l.role || ')' AS label
+    FROM fixture_absence a
+    JOIN fixture f ON f.id = a.fixture_id AND f.status = 'finished'
+    JOIN fixture_participant lp ON lp.fixture_id = a.fixture_id
+    JOIN lineup l ON l.participant_id = lp.id AND l.person_id = a.person_id
+    JOIN person pe ON pe.id = a.person_id
+   WHERE a.status = 'out')
+SELECT 'A1 absent_player_in_lineup', 'info', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- A2 (T-2015, D-485, aud-2026-12-03-11): names that look like doubled UTF-8 ("MartÃ­nez"). The
+-- Highlightly adapter now puts such text right as it reads it; what was stored before is put right
+-- by `name-repair.mjs` (audited). Above zero after that repair is a new source of doubled text.
+WITH x AS (
+  SELECT 'person ' || full_name AS label FROM person WHERE full_name ~ 'Ã.|Â.|Ä.|Å.'
+  UNION ALL SELECT 'person ' || known_as FROM person WHERE known_as ~ 'Ã.|Â.|Ä.|Å.'
+  UNION ALL SELECT 'team ' || name FROM team WHERE name ~ 'Ã.|Â.|Ä.|Å.'
+  UNION ALL SELECT 'queued ' || (payload->>'name') FROM unresolved_entity
+             WHERE status = 'pending' AND payload->>'name' ~ 'Ã.|Â.|Ä.|Å.')
+SELECT 'A2 mojibake_name', CASE WHEN count(*) > 0 THEN 'minor' ELSE 'info' END, count(*),
+       string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
+-- A3 (T-2015, D-485, aud-2026-12-03-07): line-up places the feed names that nobody has identified
+-- yet, on matches of the last 7 days, by competition. Each is listed on the match page by the
+-- source's name, unlinked; the cure is resolving the person (P2), after which the next line-up
+-- answer moves him into `lineup`.
+WITH x AS (
+  SELECT c.name, count(*) AS n
+    FROM lineup_unidentified u
+    JOIN fixture_participant fp ON fp.id = u.participant_id
+    JOIN fixture f ON f.id = fp.fixture_id AND f.kickoff_at > now() - interval '7 days'
+    JOIN season s ON s.id = f.season_id JOIN competition c ON c.id = s.competition_id
+   WHERE u.role = 'starter'
+   GROUP BY c.name)
+SELECT 'A3 lineup_unidentified_starters', 'info', coalesce(sum(n), 0)::int,
+       string_agg(name || ' ' || n, '; ' ORDER BY n DESC)
   FROM x;
 
 -- Q1: the platform's own checks (T-820): open findings by kind, for the agent to triage.

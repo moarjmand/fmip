@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { PendingPick, PendingPickStatus, PredictionOutcome } from '@fmip/contracts';
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { LOCK_REACHED_SQL, type LockState } from './lock';
 import { savePlan } from './pending-pick';
 
 /** SQLSTATE raised by `refuse_pending_pick_not_open()` (migration 1765901300000); the hint says why. */
@@ -38,8 +39,9 @@ export interface ResolvedPicks {
  * (`pending-pick.spec.ts`).
  */
 export interface PendingPickStore {
-  kickoffOf(fixtureId: string): Promise<Date | null>;
+  lockOf(fixtureId: string): Promise<LockState | null>;
   newest(userId: string, fixtureId: string): Promise<PendingPick | null>;
+  anyWaiting(userId: string): Promise<boolean>;
   save(userId: string, fixtureId: string, outcome: PredictionOutcome): Promise<void>;
   withdraw(userId: string, fixtureId: string): Promise<boolean>;
   resolveWaiting(
@@ -89,13 +91,17 @@ function refusal(error: unknown): PendingPickRefusedError | null {
 export class PostgresPendingPickStore implements PendingPickStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  /** The match's kick-off, or null when there is no such match. */
-  async kickoffOf(fixtureId: string): Promise<Date | null> {
-    const { rows } = await this.pool.query<{ kickoff_at: Date }>(
-      `SELECT kickoff_at FROM fixture WHERE id = $1`,
-      [fixtureId],
-    );
-    return rows[0]?.kickoff_at ?? null;
+  /** What the match's lock is read from (T-2026), or null when there is no such match. */
+  async lockOf(fixtureId: string): Promise<LockState | null> {
+    const { rows } = await this.pool.query<{
+      kickoff_at: Date;
+      first_live_at: Date | null;
+      status: string;
+    }>(`SELECT kickoff_at, first_live_at, status FROM fixture WHERE id = $1`, [fixtureId]);
+    const row = rows[0];
+    return row === undefined
+      ? null
+      : { kickoffAt: row.kickoff_at, firstLiveAt: row.first_live_at, status: row.status };
   }
 
   /**
@@ -107,7 +113,7 @@ export class PostgresPendingPickStore implements PendingPickStore {
   async newest(userId: string, fixtureId: string): Promise<PendingPick | null> {
     const { rows } = await this.pool.query<PickRow>(
       `SELECT pp.id, pp.fixture_id, pp.outcome,
-              CASE WHEN pp.status = 'pending' AND f.kickoff_at <= now()
+              CASE WHEN pp.status = 'pending' AND ${LOCK_REACHED_SQL}
                    THEN 'expired' ELSE pp.status END AS status,
               pp.created_at, pp.resolved_at, f.kickoff_at
          FROM pending_pick pp
@@ -119,6 +125,22 @@ export class PostgresPendingPickStore implements PendingPickStore {
     );
     const row = rows[0];
     return row === undefined ? null : toPick(row);
+  }
+
+  /**
+   * Whether any pick of the member is still waiting (T-1976): stored as
+   * waiting and its match not kicked off, on the database's clock, as
+   * `newest` reads it. A yes or no, nothing of the pick.
+   */
+  async anyWaiting(userId: string): Promise<boolean> {
+    const { rows } = await this.pool.query<{ waiting: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM pending_pick pp JOIN fixture f ON f.id = pp.fixture_id
+          WHERE pp.user_id = $1 AND pp.status = 'pending' AND NOT ${LOCK_REACHED_SQL}
+       ) AS waiting`,
+      [userId],
+    );
+    return rows[0]?.waiting === true;
   }
 
   /**
@@ -174,7 +196,8 @@ export class PostgresPendingPickStore implements PendingPickStore {
     const result = await this.pool.query(
       `UPDATE pending_pick pp SET status = 'withdrawn', resolved_at = clock_timestamp()
         WHERE pp.user_id = $1 AND pp.fixture_id = $2 AND pp.status = 'pending'
-          AND EXISTS (SELECT 1 FROM fixture f WHERE f.id = pp.fixture_id AND f.kickoff_at > now())`,
+          AND EXISTS (SELECT 1 FROM fixture f WHERE f.id = pp.fixture_id
+                         AND NOT ${LOCK_REACHED_SQL})`,
       [userId, fixtureId],
     );
     return (result.rowCount ?? 0) > 0;

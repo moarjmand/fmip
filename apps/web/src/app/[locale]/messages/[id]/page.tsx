@@ -19,6 +19,7 @@ import {
   fetchConversationSearch,
   fetchGroup,
   fetchGroupComparison,
+  fetchIncidentSwitches,
   fetchMe,
 } from '@/lib/api';
 import { markReadAction } from '@/lib/conversation-actions';
@@ -103,6 +104,10 @@ export default async function ConversationPage({
   }
 
   const page = result.data;
+  // An administrator paused the chat (T-2016, D-488): say so before Submit.
+  // Unreachable is not paused; the API still refuses a post if it is.
+  const switches = await fetchIncidentSwitches();
+  const chatPaused = switches.ok && switches.data.chat_paused;
   const found = term === '' ? null : await fetchConversationSearch(id, term, cookie);
 
   // Opening it is what marks it read, up to what this page actually showed.
@@ -311,6 +316,10 @@ export default async function ConversationPage({
             <Translated locale={locale} message="messagesPage.composer.left" />
           ) : page.conversation.group?.closed === true ? (
             <Translated locale={locale} message="messagesPage.composer.closed" />
+          ) : chatPaused ? (
+            <span data-testid="composer-paused">
+              <Translated locale={locale} message="shared.postingPaused" />
+            </span>
           ) : undefined
         }
       />

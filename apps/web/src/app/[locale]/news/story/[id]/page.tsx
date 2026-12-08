@@ -19,6 +19,7 @@ import {
   fetchMe,
   fetchSavedArticles,
   fetchStory,
+  storyShownTo,
 } from '@/lib/api';
 import { ModelExpected } from '@/components/forecast-panel';
 import { NewsImageCredit, NewsPhoto, NewsThumb, drawableNewsImage } from '@/components/news-image';
@@ -35,7 +36,14 @@ import {
   storyHref,
   versionStatus,
 } from '@/lib/news';
-import { canonicalUrl, pageMetadata } from '@/lib/seo';
+import { JsonLd } from '@/components/json-ld';
+import {
+  canonicalUrl,
+  newsArticleJsonLd,
+  notFoundMetadata,
+  pageMetadata,
+  shownLocales,
+} from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { LinkOut, Notice } from '@/components/ui';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
@@ -55,13 +63,38 @@ export async function generateMetadata({
   const [{ locale, id }, query] = await Promise.all([params, searchParams]);
   const resolved: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const storyTitle = `${t(resolved, 'storyPage.title')} · Stadiomind`;
-  if (!UUID.test(id)) return { title: storyTitle, robots: { index: false, follow: false } };
-  const result = await fetchStory(id, readStoryQuery(query).language, locale);
-  if (!result.ok) return pageMetadata({ locale, path: `/news/story/${id}`, title: storyTitle });
+  // The page 404s for these, so it is titled and kept out of the index as one (T-2019).
+  if (!UUID.test(id)) return notFoundMetadata(locale);
+  const read = fetchStory(id, readStoryQuery(query).language, locale);
+  // Alternates only for the locales whose reader is shown the story (T-2010):
+  // an English reader sees English sources (D-207), a Persian one Persian
+  // sources (D-348), and the page 404s for the rest -- the sitemap's rule.
+  // The other locales are asked in parallel with this page's own read, and
+  // their answers held (`storyShownTo`); a page that is not indexable asks none.
+  const [result, locales] = await Promise.all([
+    read,
+    shownLocales(
+      locale,
+      read.then((r) => r.ok),
+      (other) => storyShownTo(id, other),
+    ),
+  ]);
+  // A story this reader is not shown (a 404) or could not be read announces
+  // no alternates at all.
+  if (!result.ok && result.status === 404) return notFoundMetadata(locale);
+  if (!result.ok) {
+    return pageMetadata({ locale, path: `/news/story/${id}`, title: storyTitle, locales: [] });
+  }
   const { story } = result.data;
   return pageMetadata({
     locale,
     path: `/news/story/${id}`,
+    locales,
+    // Shared as an article, with the publisher's times (T-2024).
+    article: {
+      ...(story.published_at !== null ? { publishedTime: story.published_at } : {}),
+      modifiedTime: result.data.updated_at,
+    },
     title: `${story.headline} · Stadiomind`,
     // The publisher's own summary, or their headline again: nothing is written for them.
     description:
@@ -212,6 +245,7 @@ export default async function StoryPage({
 
   return (
     <main className="pb-16" data-testid="story-page">
+      <JsonLd data={newsArticleJsonLd(locale, page)} />
       <div className="page-frame flex flex-col gap-4 pt-3 md:gap-6 md:pt-6">
         <p className="text-sm">
           <Link
@@ -340,6 +374,19 @@ export default async function StoryPage({
                 <Translated locale={locale} message="story.sources" />
               </h2>
               <ul className="flex flex-col gap-1 text-muted">
+                {/* Whose words these are (T-2017), as on the news page: the
+                    publisher's, or for a person's translation the report the
+                    publisher's and the wording the translator's (T-304). */}
+                <li data-testid="story-attribution" data-origin={story.origin}>
+                  <Translated
+                    locale={locale}
+                    message={
+                      story.origin === 'publisher'
+                        ? 'story.attribution'
+                        : 'story.attribution.translation'
+                    }
+                  />
+                </li>
                 <li>
                   <FilledMessage
                     message={message(

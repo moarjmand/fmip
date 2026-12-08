@@ -15,7 +15,12 @@ import { SearchModule } from './search.module';
 const DATABASE_URL = process.env.DATABASE_URL;
 
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
-const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
+// Digits only (T-1985). pg_trgm keeps a digit inside its word, so every
+// trigram the suffix touches holds a digit, and a query written without the
+// suffix (all of them here are letters) shares none with it: the scores below
+// are the name's alone. In base 36, a suffix starting "te" gave "tesrovic"
+// 0.556 against "Testović" instead of 0.5.
+const RUN = `${String(Date.now()).slice(-8)}${process.pid}`;
 const TEAM = randomUUID();
 const OTHER_TEAM = randomUUID();
 const COMPETITION = randomUUID();
@@ -307,6 +312,32 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('entity searc
       expect(found).toMatchObject({ type: 'person', score: 0.45 });
     } finally {
       await pool.query(`DELETE FROM person WHERE id = $1`, [edge]);
+    }
+  });
+
+  it('names a club’s country in the reader’s language, and never sends its id (T-2014)', async () => {
+    const club = randomUUID();
+    await pool.query(
+      `INSERT INTO team (id, name, kind, gender, country_id)
+       VALUES ($1, $2, 'club', 'men', (SELECT id FROM country WHERE code = 'IRN'))`,
+      [club, `Zagheh Sepid ${RUN}`],
+    );
+    try {
+      const of = async (locale: string) =>
+        (
+          await search(`q=${encodeURIComponent(`Zagheh Sepid ${RUN}`)}&locale=${locale}`)
+        ).results.find((r) => r.id === club);
+      const en = await of('en');
+      expect(en?.secondary).toBe('Iran');
+      expect(en).not.toHaveProperty('secondary_country_id');
+      const fa = await of('fa');
+      expect(fa?.secondary).toBe('ایران');
+      expect(fa).not.toHaveProperty('secondary_country_id');
+      // A person's secondary is their club, not a country: left as stored.
+      const person = ours(await search('q=testovic&locale=fa'))[0];
+      expect(person?.secondary).toBe(`Zebrafish Athletic ${RUN}`);
+    } finally {
+      await pool.query(`DELETE FROM team WHERE id = $1`, [club]);
     }
   });
 

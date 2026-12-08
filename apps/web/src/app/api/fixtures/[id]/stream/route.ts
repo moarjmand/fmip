@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withLocale } from '@/lib/locale-query';
+import { asksPoll, refusal } from '@/lib/stream-proxy';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,10 +25,13 @@ export async function GET(
   // The reader's language, so the snapshots name the clubs as the page did (T-1312).
   const locale = new URL(request.url).searchParams.get('locale') ?? undefined;
 
+  // A poll (lite mode, or a refused stream falling back, T-2045) is asked as one.
+  const poll = asksPoll(request.url) ? '?poll=1' : '';
+
   let upstream: Response;
   try {
     upstream = await fetch(
-      withLocale(`${API_BASE_URL}/fixtures/${id.toLowerCase()}/stream`, locale),
+      withLocale(`${API_BASE_URL}/fixtures/${id.toLowerCase()}/stream${poll}`, locale),
       {
         headers: { accept: 'text/event-stream' },
         cache: 'no-store',
@@ -42,10 +46,7 @@ export async function GET(
   }
 
   if (!upstream.ok || upstream.body === null) {
-    return new Response(await upstream.text(), {
-      status: upstream.status,
-      headers: { 'content-type': upstream.headers.get('content-type') ?? 'application/json' },
-    });
+    return refusal(upstream);
   }
 
   return new Response(upstream.body, {

@@ -462,6 +462,66 @@ export function personDuplicateCandidate(row: PersonPairRow): Finding | null {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Past seasons' table findings (T-2012)
+// ---------------------------------------------------------------------------
+
+/**
+ * T-2012 (aud-2026-12-03-03, D-482): the hourly standings job compares current
+ * seasons only, and a season's `table_disagrees` findings are resolved only by
+ * a later comparison of that season -- so a past season's findings stayed open
+ * for good after the gap was fixed (82 rows of MLS 2021-2025 open since
+ * 2026-10-31, all of them no longer true). After each scheduled standings run
+ * one past season whose open table findings no comparison has seen for
+ * `PAST_TABLE_RECHECK_HOURS` is compared again, through the operator's own
+ * path (`standingsFor`, one provider request) and the same `recordTable`
+ * write: what no longer holds is resolved, what still holds is seen again and
+ * waits another day. The path also rewrites the season's groups and
+ * conferences from the provider's tables, as the operator's command always
+ * has (T-1677). When each season was last asked is kept in
+ * `data_quality_table_recheck`, so each such season costs at most one request
+ * a day, a run at most one, and the season asked longest ago goes first.
+ */
+export const PAST_TABLE_RECHECK_HOURS = 24;
+/** How many candidate seasons the store reads for one pick. */
+export const PAST_TABLE_CANDIDATES = 10;
+
+/** A past season with open table findings not seen since the cut-off. */
+export interface PastTableSeason {
+  seasonId: string;
+  seasonLabel: string;
+  competitionId: string;
+  lastSeenAt: Date;
+  /** When the standings job last asked for it again; null: never. */
+  askedAt: Date | null;
+}
+
+/**
+ * The past season to compare again: of those whose findings no comparison has
+ * seen, and which nobody asked again, within `PAST_TABLE_RECHECK_HOURS`, the
+ * one never asked first, then the one asked longest ago, then the oldest
+ * sighting. Rotating on the ask, not the sighting, keeps a season the
+ * provider has no table for (its findings never move) from starving the
+ * others. Null when none is due. Pure.
+ */
+export function pastTableSeasonDue(
+  candidates: readonly PastTableSeason[],
+  now: Date,
+): PastTableSeason | null {
+  const cutoff = now.getTime() - PAST_TABLE_RECHECK_HOURS * 3600 * 1000;
+  const due = candidates.filter(
+    (s) => s.lastSeenAt.getTime() < cutoff && (s.askedAt === null || s.askedAt.getTime() < cutoff),
+  );
+  const asked = (s: PastTableSeason) => (s.askedAt === null ? -Infinity : s.askedAt.getTime());
+  due.sort(
+    (a, b) =>
+      asked(a) - asked(b) ||
+      a.lastSeenAt.getTime() - b.lastSeenAt.getTime() ||
+      a.seasonId.localeCompare(b.seasonId),
+  );
+  return due[0] ?? null;
+}
+
 /** The checks one sweep runs over the stored data; `table_disagrees` comes from the standings job. */
 export const SWEPT_CHECKS: readonly DataQualityCheck[] = [
   'finished_without_score',
@@ -474,44 +534,65 @@ export const SWEPT_CHECKS: readonly DataQualityCheck[] = [
 ];
 
 /**
- * How often each check runs, in seconds: the sweep every five minutes, the
- * table with the hourly standings job. A check whose newest run is older than
- * three of its intervals is `stale`, and "no findings" from it is not a
- * clean bill (rule 4).
+ * How often each check runs, in seconds (T-2025, D-492, amending D-097): the
+ * recent sweep every five minutes, the full sweep over every stored fixture
+ * hourly, the table with the hourly standings job. A check whose newest run
+ * is older than three of its intervals is `stale`, and "no findings" from it
+ * is not a clean bill (rule 4).
  */
 export const SWEEP_INTERVAL_SECONDS = 5 * 60;
+export const FULL_SWEEP_INTERVAL_SECONDS = 60 * 60;
 export const TABLE_INTERVAL_SECONDS = 60 * 60;
 export const STALE_AFTER_INTERVALS = 3;
 
 /**
- * T-1864: `person_duplicate_candidate` runs at most hourly, in the sweep whose
- * turn it is. Its function reads every person (3-4 s and ~14 MB of temporary
- * files at production's 111k persons), its answer changes only when a person
- * is written or merged, and its reader is an operator who looks once a day.
- * In the sweeps between, it is neither read nor recorded, so its open
- * findings stay open and its run stays where it was.
+ * The recent sweep's window (T-2025, D-492): every fixture `live` or
+ * `suspended` whatever its kick-off, every fixture kicking off between
+ * `RECENT_WINDOW_PAST_HOURS` ago and `RECENT_WINDOW_AHEAD_HOURS` ahead, and
+ * every fixture whose queued re-ask (D-110) was fetched in the last
+ * `RECENT_REFETCH_HOURS`. The past side must cover the watchdog's
+ * `LIVE_HORIZON_MINUTES`, so the recent sweep's stamp is true for what the
+ * watchdog counts (a unit spec holds it).
  */
-export const PERSON_CANDIDATE_INTERVAL_SECONDS = 60 * 60;
+export const RECENT_WINDOW_PAST_HOURS = 72;
+export const RECENT_WINDOW_AHEAD_HOURS = 24;
+export const RECENT_REFETCH_HOURS = 24;
 
-/** Whether a sweep at `now` runs the person check, given its last run. Pure. */
-export function personCheckDue(lastRun: Date | null | undefined, now: Date): boolean {
-  if (lastRun === null || lastRun === undefined) return true;
-  return now.getTime() - lastRun.getTime() >= PERSON_CANDIDATE_INTERVAL_SECONDS * 1000;
+/**
+ * What one sweep reads and resolves (T-2025, D-492). `all` is every stored
+ * fixture (the hourly full sweep); `season` one season's fixtures (the
+ * standings job's table, and the specs); `recent` the fixture ids read once
+ * at the start of a recent sweep, which are the scope of both its reads and
+ * its resolving -- a fixture leaving the window mid-sweep is not resolved.
+ */
+export type SweepScope =
+  | { kind: 'all' }
+  | { kind: 'season'; seasonId: string }
+  | { kind: 'recent'; fixtureIds: readonly string[] };
+
+/**
+ * T-1864: `person_duplicate_candidate` runs hourly. Its function reads every
+ * person (3-4 s and ~14 MB of temporary files at production's 111k persons),
+ * its answer changes only when a person is written or merged, and its reader
+ * is an operator who looks once a day. Since T-2025 it runs in every full
+ * sweep, which is itself hourly, and in no other: in the recent and season
+ * sweeps it is neither read nor recorded, so its open findings stay open and
+ * its run stays where it was.
+ */
+export const PERSON_CANDIDATE_INTERVAL_SECONDS = FULL_SWEEP_INTERVAL_SECONDS;
+
+/**
+ * The checks a sweep runs: every swept check, the person check only in a full
+ * sweep (a season or a window of fixtures has no persons of its own).
+ */
+export function checksToSweep(scope: SweepScope['kind']): readonly DataQualityCheck[] {
+  return SWEPT_CHECKS.filter((check) => scope === 'all' || check !== 'person_duplicate_candidate');
 }
 
 /**
- * The checks a sweep runs: every swept check, the person check only when an
- * unscoped sweep is due one (a season has no persons of its own).
+ * The admin page's freshness of a check's newest **full** run (`checked_at`):
+ * a recent sweep's stamp never makes the whole history read as checked.
  */
-export function checksToSweep(
-  seasonId: string | null,
-  personLastRun: Date | null | undefined,
-  now: Date,
-): readonly DataQualityCheck[] {
-  const people = seasonId === null && personCheckDue(personLastRun, now);
-  return SWEPT_CHECKS.filter((check) => people || check !== 'person_duplicate_candidate');
-}
-
 export function checkFreshness(
   check: DataQualityCheck,
   checkedAt: Date | null,
@@ -523,10 +604,47 @@ export function checkFreshness(
       ? TABLE_INTERVAL_SECONDS
       : check === 'person_duplicate_candidate'
         ? PERSON_CANDIDATE_INTERVAL_SECONDS
-        : SWEEP_INTERVAL_SECONDS;
+        : FULL_SWEEP_INTERVAL_SECONDS;
   return now.getTime() - checkedAt.getTime() > STALE_AFTER_INTERVALS * interval * 1000
     ? 'stale'
     : 'current';
+}
+
+/** The freshness of a check's newest recent run, judged on the five-minute interval. Pure. */
+export function recentFreshness(
+  recentAt: Date | null,
+  now: Date,
+): 'current' | 'stale' | 'never_run' {
+  if (recentAt === null) return 'never_run';
+  return now.getTime() - recentAt.getTime() > STALE_AFTER_INTERVALS * SWEEP_INTERVAL_SECONDS * 1000
+    ? 'stale'
+    : 'current';
+}
+
+/** A check's two stamps: its newest full run and its newest recent run (`null`: never). */
+export interface CheckRun {
+  checkedAt: Date | null;
+  recentAt: Date | null;
+}
+
+/**
+ * How fresh the sweep is for the watchdog (T-2025, D-492): per swept check
+ * (the hourly person check left out, as T-1864), the later of its full and
+ * recent runs; then the oldest across checks, so one check that stopped makes
+ * the sweep read as old. `null` when any of them has never run. Pure.
+ */
+export function sweptAtOf(runs: ReadonlyMap<DataQualityCheck, CheckRun>): Date | null {
+  let sweptAt: Date | null = null;
+  for (const check of SWEPT_CHECKS.filter((c) => c !== 'person_duplicate_candidate')) {
+    const run = runs.get(check);
+    const stamps = [run?.checkedAt ?? null, run?.recentAt ?? null].filter(
+      (d): d is Date => d !== null,
+    );
+    if (stamps.length === 0) return null;
+    const latest = stamps.reduce((a, b) => (a > b ? a : b));
+    if (sweptAt === null || latest < sweptAt) sweptAt = latest;
+  }
+  return sweptAt;
 }
 
 /**

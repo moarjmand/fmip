@@ -20,6 +20,13 @@ const nextConfig: NextConfig = {
   // HTML answer and no CSS cached across visits; a guest's page is itself
   // cached at the edge (D-244), so the trade is paid once per 30 seconds.
   experimental: { inlineCss: true },
+  // The sitemap's files at the site root (T-2004): a sitemap counts only for
+  // URLs under its own directory, so `/sitemap-0.xml` may list `/en/...` and
+  // `/sitemaps/sitemap/0.xml` (where `generateSitemaps` writes it) may not.
+  // The index at `/sitemap.xml` names the root addresses only.
+  async rewrites() {
+    return [{ source: '/sitemap-:id(\\d+).xml', destination: '/sitemaps/sitemap/:id.xml' }];
+  },
 };
 
 export default nextConfig;

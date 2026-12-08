@@ -79,6 +79,15 @@ import { sweepTransfers, transfersBatch } from './internal/transfers';
 import { squadsPerDay, sweepSquads } from './internal/squad-sweep';
 import { clubFactsBatch, sweepClubFacts } from './internal/club-facts';
 import { ClubFactsStore } from './internal/club-facts-store';
+import { backlogLimit, matchOn } from './internal/match-window';
+import {
+  type FollowedFixture,
+  FOLLOW_MAX_PER_TICK,
+  RESTART_LEAD_MINUTES,
+  followPlan,
+  probe,
+  resumed,
+} from './internal/in-play-follow';
 
 /** How far back and forward the fixtures job looks, in days. */
 export const FIXTURE_WINDOW_BACK_DAYS = 2;
@@ -191,6 +200,26 @@ export function seasonCoverageDue(known: SeasonFeedCoverage | null, now: Date): 
  * minute or two rather than at the next half-hourly post-match run (T-830).
  */
 export const LEFT_LIVE_LIST_RETRY_MINUTES = 5;
+
+/**
+ * The rows of matches held in play past the window one tick reads (T-2022,
+ * D-491): enough for those back in play and a tick's asks by id.
+ */
+export const FOLLOW_ROWS = FOLLOW_MAX_PER_TICK * 5;
+
+/** The latest moved kick-off a suspended match is read for (T-2022): its restart's lead. */
+function restartUntil(now: Date): string {
+  return new Date(now.getTime() + RESTART_LEAD_MINUTES * 60 * 1000).toISOString();
+}
+
+/**
+ * The polled seasons' ids, once each: what the squads sweep is handed
+ * (`squadsDue` filters `f.season_id`; a competition's id there asks no club,
+ * review rev-2026-12-06-01).
+ */
+export function seasonIdsOf(targets: readonly Pick<PollTarget, 'seasonId'>[]): string[] {
+  return [...new Set(targets.map((t) => t.seasonId))];
+}
 
 /** What one job run did. Returned so a caller (a test, the scheduler) can assert on it. */
 export interface JobReport {
@@ -331,6 +360,109 @@ export function tableGap(
   return heldPlayed !== providerPlayed
     ? `${team}: provider ${providerPlayed} played, we have ${heldPlayed}`
     : null;
+}
+
+/**
+ * The one team of a season's provider tables that cannot be a match we are
+ * missing (T-2030, data audit aud-2026-12-06-04), or `null`.
+ *
+ * `rows` are every row of the season's provider tables, each compared with
+ * our table of the same group, conference or league. Read over the whole
+ * season, not table by table, because conference tables are not closed: a
+ * match between two conferences counts in both (review rev-2026-12-06-08).
+ * When exactly one team has played for the provider and has no row of ours,
+ * and every other row agrees with ours, none of its matches can be one we
+ * lack: each would be against a team whose count already agrees. The row is
+ * the provider's (Independiente in the Copa Sudamericana 2026/27 tables, every
+ * one of the 32 clubs we hold at its 6 matches). It is still recorded as a
+ * `table_disagrees` finding and logged, but does not make the run partial,
+ * which it had done every hour, hiding any new gap behind it.
+ *
+ * `ourTeams` are the teams of our tables the rows were compared with. One of
+ * them in no provider row may be the same club under another identity: a
+ * duplicate of ours holding the matches, or the provider naming another club
+ * in its place (Copa Sudamericana 2026/27 group E: Independiente, provider
+ * team 453, where the matches are Independiente Petrolero's, 15702). When
+ * `ourPlayed` (our counts by `table`) holds that team, in the very table of
+ * each of the absent team's rows, at that row's count (rev-2026-12-07-01), it
+ * holds those matches either way: the row is still set apart, `pairedWith`
+ * it; the log names both and the row stays a `table_disagrees` finding
+ * (T-2041). At another count, in another table, or with two such teams, it
+ * stays partial. Two absent teams, or one beside a row that disagrees, can be
+ * a match between them that we do not hold, and stay in the partial text.
+ * Pure.
+ */
+export function providerOnlyRow(
+  rows: readonly {
+    teamId: string;
+    providerPlayed: number;
+    ourPlayed: number | undefined;
+    table?: string;
+  }[],
+  ourTeams: Iterable<string> = [],
+  ourPlayed: ReadonlyMap<string, ReadonlyMap<string, number>> = new Map(),
+): string | null {
+  const verdict = providerOnlyVerdict(rows, ourTeams, ourPlayed);
+  return 'teamId' in verdict ? verdict.teamId : null;
+}
+
+/**
+ * `providerOnlyRow` with the reason when there is no such row (T-2036): the
+ * standings job logs it for a season with a team absent from our tables, so a
+ * row that stays partial says which condition held it. Pure.
+ */
+export function providerOnlyVerdict(
+  rows: readonly {
+    teamId: string;
+    providerPlayed: number;
+    ourPlayed: number | undefined;
+    table?: string;
+  }[],
+  ourTeams: Iterable<string> = [],
+  ourPlayed: ReadonlyMap<string, ReadonlyMap<string, number>> = new Map(),
+): { teamId: string; pairedWith?: string } | { reason: string } {
+  const absent = new Set(
+    rows.filter((r) => r.ourPlayed === undefined && r.providerPlayed > 0).map((r) => r.teamId),
+  );
+  if (absent.size !== 1) return { reason: `${absent.size} teams absent from our tables` };
+  const teamId = [...absent][0]!;
+  // A team with a row of ours in another table of the season is not absent:
+  // its gap there is a gap (review round 2).
+  if (rows.some((r) => r.teamId === teamId && r.ourPlayed !== undefined)) {
+    return { reason: 'the absent team has a row of ours in another table' };
+  }
+  const others = rows.filter((r) => r.teamId !== teamId);
+  if (others.length === 0) return { reason: 'no other row' };
+  const disagree = others.filter(
+    (r) =>
+      !(r.ourPlayed === r.providerPlayed || (r.ourPlayed === undefined && r.providerPlayed === 0)),
+  );
+  if (disagree.length > 0) {
+    return { reason: `${disagree.length} other rows disagree (first ${disagree[0]!.teamId})` };
+  }
+  const theirs = new Set(rows.map((r) => r.teamId));
+  const without = [...new Set(ourTeams)].filter((team) => !theirs.has(team));
+  if (without.length === 1) {
+    // The same row under another identity (T-2041): in the very table of
+    // each of the absent team's rows, our team is held at that row's count
+    // (review rev-2026-12-07-01: a count in another group is no evidence).
+    const ours = without[0]!;
+    const absentRows = rows.filter((r) => r.teamId === teamId && r.providerPlayed > 0);
+    if (
+      absentRows.length > 0 &&
+      absentRows.every(
+        (r) => r.table !== undefined && ourPlayed.get(r.table)?.get(ours) === r.providerPlayed,
+      )
+    ) {
+      return { teamId, pairedWith: ours };
+    }
+  }
+  if (without.length > 0) {
+    return {
+      reason: `${without.length} teams of our tables have no provider row (first ${without[0]})`,
+    };
+  }
+  return { teamId };
 }
 
 @Injectable()
@@ -734,7 +866,7 @@ export class IngestionJobsService {
         adapter: source.adapter,
         store: this.store,
         photos: this.personPhotos,
-        seasonIds: [...new Set(targets.map((t) => t.seasonId))],
+        seasonIds: seasonIdsOf(targets),
         now,
         perDay: this.squadsPerDay,
         budget: this.sources.dailyBudget ?? null,
@@ -924,6 +1056,7 @@ export class IngestionJobsService {
     const report = await this.track('live', async (source, targets) => {
       // The wall clock, not `now`: the statistics asks stop on real time (T-1782).
       const tickStarted = Date.now();
+      const nowIso = now.toISOString();
       const from = new Date(now.getTime() - LIVE_WINDOW_AFTER_MINUTES * 60 * 1000).toISOString();
       const to = new Date(now.getTime() + LIVE_WINDOW_BEFORE_MINUTES * 60 * 1000).toISOString();
       let seen = 0;
@@ -945,6 +1078,43 @@ export class IngestionJobsService {
         );
         known.push({ target, externalIds: ids.map((k) => k.externalId) });
         for (const k of ids) held.set(k.externalId, { ...k, target });
+      }
+      // The matches held in play past the window (T-2022, D-491): back in
+      // play, every minute in the list; the rest ride along when the list is
+      // asked anyway, and those whose back-off ran out are asked by id below.
+      // By competition, as the window's matches are (`fixtureExternalIds`).
+      const competitionTarget = new Map<string, PollTarget>();
+      for (const target of targets) {
+        if (!competitionTarget.has(target.competitionId)) {
+          competitionTarget.set(target.competitionId, target);
+        }
+      }
+      const plan = followPlan(
+        await this.store.inPlayBeyondWindow(
+          source.provider,
+          [...competitionTarget.keys()],
+          from,
+          FOLLOW_ROWS,
+          restartUntil(now),
+          now.toISOString(),
+        ),
+        now,
+      );
+      const listAsked = plan.inList.length > 0 || known.some((k) => k.externalIds.length > 0);
+      // What the list is asked about past the window, by external id.
+      const followed = new Map<string, { row: FollowedFixture; target: PollTarget }>();
+      for (const row of [...plan.inList, ...(listAsked ? [...plan.byId, ...plan.riders] : [])]) {
+        const target = competitionTarget.get(row.competitionId);
+        if (target === undefined || held.has(row.externalId)) continue;
+        followed.set(row.externalId, { row, target });
+        known.push({ target, externalIds: [row.externalId] });
+        held.set(row.externalId, { fixtureId: row.fixtureId, status: row.status, target });
+      }
+      const followAnswered = new Set<string>();
+      // Every row of the plan, a restart the window already holds among them.
+      const planRows = new Map<string, FollowedFixture>();
+      for (const row of [...plan.inList, ...plan.byId, ...plan.riders]) {
+        planRows.set(row.externalId, row);
       }
       const question = liveQuestion(known);
       const raised = new Set<string>();
@@ -971,6 +1141,14 @@ export class IngestionJobsService {
             for (const id of write.unresolved) unresolved.add(id);
             if (write.changed === 0 && write.fixtureId !== undefined && clockStopped(fixture)) {
               unchanged.push(write.fixtureId);
+            }
+            const follow = planRows.get(fixture.externalId);
+            if (follow !== undefined && write.refused === undefined) {
+              followAnswered.add(fixture.externalId);
+              await this.store.noteInPlayAsk(source.provider, follow.fixtureId, nowIso, {
+                status: fixture.status,
+                by: 'list',
+              });
             }
             if (fixture.status === 'live' && write.fixtureId !== undefined) {
               inPlay.push({
@@ -1003,7 +1181,18 @@ export class IngestionJobsService {
           // usually ended: ask for it by id, so its result is not half an
           // hour late (T-830).
           for (const [externalId, match] of held) {
-            if (match.status !== 'live' || answered.has(externalId)) continue;
+            if (answered.has(externalId)) continue;
+            // Past the window (T-2022): only a match back in play is asked
+            // for at once; the rest wait for their back-off, below.
+            const follow = followed.get(externalId);
+            if (follow !== undefined && !resumed(follow.row, now)) {
+              // The list was asked and did not carry it: a probe is answered.
+              if (probe(follow.row, now)) {
+                await this.store.noteInPlayAsk(source.provider, match.fixtureId, nowIso, null);
+              }
+              continue;
+            }
+            if (match.status !== 'live') continue;
             const last = this.leftLiveListAskedAt.get(match.fixtureId);
             if (
               last !== undefined &&
@@ -1013,11 +1202,12 @@ export class IngestionJobsService {
             }
             this.leftLiveListAskedAt.set(match.fixtureId, now.getTime());
             const before = await this.alerts.before(match.fixtureId);
-            const detail = await this.ingestDetail(source, {
-              externalId,
-              fixtureId: match.fixtureId,
-              target: match.target,
-            });
+            const detail = await this.ingestDetail(
+              source,
+              { externalId, fixtureId: match.fixtureId, target: match.target },
+              null,
+              'live',
+            );
             if (detail.refused !== undefined) {
               refused.push(detail.refused);
               continue;
@@ -1027,8 +1217,47 @@ export class IngestionJobsService {
             seasons.add(match.target.seasonId);
             for (const id of detail.unresolved) unresolved.add(id);
             if (before !== null) for (const id of await this.alerts.after(before)) raised.add(id);
+            if (follow !== undefined && detail.status !== undefined) {
+              await this.store.noteInPlayAsk(source.provider, match.fixtureId, nowIso, {
+                status: detail.status,
+                by: 'fixture',
+              });
+            }
           }
         }
+      }
+
+      // Held in play past the window, the back-off run out, and not answered
+      // by the list this tick: asked by id (T-2022, D-491), on the standard
+      // tier -- a match nobody has seen in play is not the live reserve's.
+      for (const row of plan.byId) {
+        if (followAnswered.has(row.externalId)) continue;
+        const target = competitionTarget.get(row.competitionId);
+        if (target === undefined) continue;
+        const before = await this.alerts.before(row.fixtureId);
+        const detail = await withBudgetTier('standard', () =>
+          this.ingestDetail(
+            source,
+            { externalId: row.externalId, fixtureId: row.fixtureId, target },
+            null,
+            'live',
+          ),
+        );
+        await this.store.noteInPlayAsk(
+          source.provider,
+          row.fixtureId,
+          nowIso,
+          detail.status === undefined ? null : { status: detail.status, by: 'fixture' },
+        );
+        if (detail.refused !== undefined) {
+          refused.push(detail.refused);
+          continue;
+        }
+        seen += 1;
+        written += detail.written;
+        seasons.add(target.seasonId);
+        for (const id of detail.unresolved) unresolved.add(id);
+        if (before !== null) for (const id of await this.alerts.after(before)) raised.add(id);
       }
       // What the list recorded goes to the alerts queue now, before the
       // statistics asks below (T-1782, as T-1419 did for post-match): a goal
@@ -1251,8 +1480,19 @@ export class IngestionJobsService {
     return this.track('post_match', async (source, targets) => {
       // A match in play is the live job's to ask while it asks for details
       // (T-1782); the recent asks here then go to the matches just finished.
-      const recent = await this.detailCandidates(source.provider, targets, now);
-      const backlog = await this.detailBacklog(source, targets, now, recent);
+      const { recent, on } = await this.detailCandidates(source.provider, targets, now);
+      // While a covered match is in play or kicks off within 30 minutes, the
+      // backlog is held to `LIVE_BACKLOG_CAP` (T-2018, D-486): old matches
+      // wait for a quiet hour rather than crowd the live tick.
+      const limit = backlogLimit(this.backlogBatch, on);
+      if (limit < this.backlogBatch) {
+        this.log.log('post-match backlog capped while a match is on', {
+          event: 'ingest.backlog_capped',
+          batch: this.backlogBatch,
+          limit,
+        });
+      }
+      const backlog = await this.detailBacklog(source, targets, now, recent, limit);
       // A finished match still missing a line-up is asked again (T-1823),
       // right after the recent asks and before the backlog, within
       // `LINEUP_REASK_DEADLINE_MS` of the run's start.
@@ -1275,7 +1515,7 @@ export class IngestionJobsService {
       const runStarted = Date.now();
       for (const candidate of candidates) {
         // No line-up re-ask starts once the run has had its time (T-1823
-        // review): the live tick waits behind this run on the one worker.
+        // review): the other jobs on the shared worker wait behind this run.
         // The ones left are the longest-unasked on the next run.
         if (
           reasked.has(candidate.fixtureId) &&
@@ -1351,7 +1591,13 @@ export class IngestionJobsService {
     source: JobSource,
     candidate: { externalId: string; fixtureId: string; target: PollTarget },
     inPlay: { inPlay: true; incidents: boolean } | null = null,
-  ): Promise<{ refused?: string; written: number; unresolved: string[] }> {
+    /**
+     * Whose write the fixture is (D-486's guard): the live job's own asks by
+     * id -- a match that left the live list, and the follow-up past the window
+     * (T-2022, D-491) -- write as `live`, so suspended -> live goes through at once.
+     */
+    job: 'live' | 'post_match' = 'post_match',
+  ): Promise<{ refused?: string; written: number; unresolved: string[]; status?: string }> {
     const result = await source.adapter.getFixtureDetail(candidate.externalId);
     if (!result.ok) {
       return {
@@ -1364,12 +1610,7 @@ export class IngestionJobsService {
     const detail = result.data;
     const fixtureWrite =
       inPlay === null
-        ? await this.store.saveFixture(
-            source.provider,
-            candidate.target,
-            detail.fixture,
-            'post_match',
-          )
+        ? await this.store.saveFixture(source.provider, candidate.target, detail.fixture, job)
         : null;
     const writes: WriteResult[] = [
       ...(fixtureWrite === null ? [] : [fixtureWrite]),
@@ -1399,7 +1640,12 @@ export class IngestionJobsService {
       unresolved.push(...write.unresolved);
     }
     const refused = fixtureWrite?.refused;
-    return { written, unresolved, ...(refused === undefined ? {} : { refused }) };
+    return {
+      written,
+      unresolved,
+      // The status the provider gave, for the follow-up's record (T-2022).
+      ...(refused === undefined ? { status: detail.fixture.status } : { refused }),
+    };
   }
 
   /**
@@ -1568,7 +1814,17 @@ export class IngestionJobsService {
             const sums = plain.length > 0 ? groupStagesPlayed(mine, ourGroups) : null;
 
             const compared: TableComparison[] = [];
-            for (const table of resolved) {
+            const rows: {
+              name: string;
+              teamId: string;
+              providerPlayed: number;
+              ourPlayed: number | undefined;
+              table: string;
+            }[] = [];
+            const ourTeams = new Set<string>();
+            // Our counts by the table they were compared in (T-2041).
+            const ourPlayed = new Map<string, ReadonlyMap<string, number>>();
+            for (const [tableIndex, table] of resolved.entries()) {
               // The sum of the season's group stages, matching ours team by
               // team, has nothing to be compared with (T-1822, D-416).
               if (
@@ -1586,12 +1842,56 @@ export class IngestionJobsService {
                   : table.conference === null && sums !== null
                     ? sums
                     : mine;
+              for (const team of held.keys()) ourTeams.add(team);
+              ourPlayed.set(String(tableIndex), held);
               for (const row of table.rows) {
-                const ourPlayed = held.get(row.teamId);
-                compared.push({ teamId: row.teamId, providerPlayed: row.played, ourPlayed });
-                const gap = tableGap(row.name, row.played, ourPlayed);
-                if (gap !== null) behind.push(gap);
+                rows.push({
+                  name: row.name,
+                  teamId: row.teamId,
+                  providerPlayed: row.played,
+                  ourPlayed: held.get(row.teamId),
+                  table: String(tableIndex),
+                });
               }
+            }
+            // Read over the whole season (T-2030); a table with an unmapped
+            // row has a team the reading cannot see, so no row is set apart.
+            const verdict =
+              unmappedHere === 0
+                ? providerOnlyVerdict(rows, ourTeams, ourPlayed)
+                : { reason: `${unmappedHere} unmapped rows` };
+            const providerOnly = 'teamId' in verdict ? verdict.teamId : null;
+            const pairedWith = 'teamId' in verdict ? (verdict.pairedWith ?? null) : null;
+            if (
+              'reason' in verdict &&
+              rows.some((r) => r.ourPlayed === undefined && r.providerPlayed > 0)
+            ) {
+              // Why a row absent from our tables still makes the run partial (T-2036).
+              this.log.log(`standings: no provider-only row, ${verdict.reason}`, {
+                event: 'ingest.standings_provider_only_refused',
+                season: seasonId,
+                reason: verdict.reason,
+              });
+            }
+            for (const row of rows) {
+              compared.push({
+                teamId: row.teamId,
+                providerPlayed: row.providerPlayed,
+                ourPlayed: row.ourPlayed,
+              });
+              const gap = tableGap(row.name, row.providerPlayed, row.ourPlayed);
+              if (gap === null) continue;
+              if (row.teamId === providerOnly && row.ourPlayed === undefined) {
+                // Recorded as a finding below; not a match we lack (T-2030).
+                this.log.log(`standings: a provider-only row, ${gap}`, {
+                  event: 'ingest.standings_provider_only_row',
+                  season: seasonId,
+                  team: row.teamId,
+                  ...(pairedWith === null ? {} : { pairedWith }),
+                });
+                continue;
+              }
+              behind.push(gap);
             }
             // The same comparison, kept as findings (T-820): a gap stays visible
             // on the data-quality page until a later comparison no longer sees it.
@@ -1630,6 +1930,30 @@ export class IngestionJobsService {
   }
 
   /**
+   * T-2012 (D-482): after a scheduled standings run, one past season whose
+   * open table findings no comparison has seen for a day is compared again
+   * through `standingsFor` (one request, the operator's own path), so a gap
+   * fixed since is resolved by the same `recordTable` write as a current
+   * season's and one that still holds is seen again; the path also rewrites
+   * that season's groups and conferences, as the operator's command does.
+   * The ask is recorded first (`claimPastTableSeason`), so a refused one is not
+   * repeated within the day and the seasons take turns. Null when none is due.
+   * The scheduler calls it after the run has closed: a standings run is one
+   * open run per provider, and this is a second.
+   */
+  async recheckPastTable(now: Date = new Date()): Promise<JobReport | null> {
+    const season = await this.dataQuality.claimPastTableSeason(now);
+    if (season === null) return null;
+    this.log.log('past season table compared again', {
+      event: 'data_quality.past_table_recheck',
+      season: season.seasonId,
+      label: season.seasonLabel,
+      competition: season.competitionId,
+    });
+    return this.standingsFor(season.seasonLabel, season.competitionId, now);
+  }
+
+  /**
    * Hands one season's table comparison to the data-quality checks. A failure
    * there is logged and does not fail the standings run: the comparison is
    * still in the run's `partial` text.
@@ -1663,7 +1987,11 @@ export class IngestionJobsService {
     provider: Provider,
     targets: PollTarget[],
     now: Date,
-  ): Promise<{ externalId: string; fixtureId: string; target: PollTarget }[]> {
+  ): Promise<{
+    recent: { externalId: string; fixtureId: string; target: PollTarget }[];
+    /** Whether a covered match is in play or about to be (T-2018). */
+    on: boolean;
+  }> {
     const from = new Date(now.getTime() - LIVE_WINDOW_AFTER_MINUTES * 60 * 1000).toISOString();
     const to = new Date(now.getTime() + LIVE_WINDOW_BEFORE_MINUTES * 60 * 1000).toISOString();
     const known: {
@@ -1685,9 +2013,23 @@ export class IngestionJobsService {
         known.push({ ...fixture, competitionId: target.competitionId, target });
       }
     }
-    return recentDetailCandidates(known, this.liveDetailMinutes > 0, this.recentBatch).map(
+    const recent = recentDetailCandidates(known, this.liveDetailMinutes > 0, this.recentBatch).map(
       ({ externalId, fixtureId, target }) => ({ externalId, fixtureId, target }),
     );
+    // A match back in play past the window holds the cap as one in it does (T-2022).
+    const back =
+      !matchOn(known, now) &&
+      (
+        await this.store.inPlayBeyondWindow(
+          provider,
+          [...new Set(targets.map((t) => t.competitionId))],
+          from,
+          FOLLOW_ROWS,
+          restartUntil(now),
+          now.toISOString(),
+        )
+      ).some((row) => resumed(row, now));
+    return { recent, on: matchOn(known, now) || back };
   }
 
   /**
@@ -1773,7 +2115,9 @@ export class IngestionJobsService {
     targets: PollTarget[],
     now: Date,
     recent: { fixtureId: string }[],
+    limit: number = this.backlogBatch,
   ): Promise<{ externalId: string; fixtureId: string; target: PollTarget }[]> {
+    if (limit <= 0) return [];
     const replay = this.sources.kind === 'replay';
     const before = new Date(now.getTime() - LIVE_WINDOW_AFTER_MINUTES * 60 * 1000).toISOString();
     const taken = new Set(recent.map((c) => c.fixtureId));
@@ -1789,7 +2133,7 @@ export class IngestionJobsService {
         target.competitionId,
         replay ? REPLAY_QUERY.from : null,
         before,
-        this.backlogBatch,
+        limit,
       );
       for (const row of rows) {
         if (!taken.has(row.fixtureId)) found.push({ ...row, target });
@@ -1797,7 +2141,7 @@ export class IngestionJobsService {
     }
     return found
       .sort((a, b) => b.kickoffAt.localeCompare(a.kickoffAt))
-      .slice(0, this.backlogBatch)
+      .slice(0, limit)
       .map(({ externalId, fixtureId, target }) => ({ externalId, fixtureId, target }));
   }
 

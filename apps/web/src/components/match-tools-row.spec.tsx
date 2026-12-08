@@ -80,6 +80,9 @@ describe('the match page’s tools row (T-1743)', () => {
     expect(html).toContain(`href="/en/login?next=${encodeURIComponent(`/en/match/${FIXTURE}`)}"`);
     // Every control is a 44px target on a phone.
     expect(html.split('min-h-touch').length - 1).toBeGreaterThanOrEqual(4);
+    // From 768px Share and the sign-in link are 24px targets (WCAG 2.5.8, T-2007).
+    expect(html).toMatch(/<button type="button" class="[^"]*md:min-h-6[^"]*" data-testid="share"/);
+    expect(html).not.toContain('md:min-h-0');
     expect(html).not.toMatch(PHYSICAL);
   });
 

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { KnockoutLeg, KnockoutRound, KnockoutTie } from '@fmip/contracts';
 import { KNOCKOUT_ROUNDS } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
-import { legLabel, legLine, roundLabel, roundNote, tieOutcome } from './bracket';
+import { legLabel, legLine, legPenalties, roundLabel, roundNote, tieOutcome } from './bracket';
 import { t } from '@/i18n/messages';
 import { stageLabel, type StageKey } from '@/lib/stage-label';
 
@@ -31,6 +31,7 @@ const leg = (over: Partial<KnockoutLeg> = {}): KnockoutLeg => ({
   score: { home: 2, away: 1 },
   after_extra_time: false,
   penalties: null,
+  score_unclear: false,
   ...over,
 });
 
@@ -91,6 +92,25 @@ describe('legLine', () => {
     ).toBe('ALP 1–1 Test Beta (aet, 4–3 pens)');
   });
 
+  it('prints no number for a leg whose stored scores contradict each other (T-2011, D-481)', () => {
+    const unclear = leg({ score: null, score_unclear: true });
+    expect(legLine(unclear)).toBe('ALP v Test Beta (score unclear)');
+    expect(legLine(unclear, 'fa')).toBe('ALP - Test Beta (نتیجه نامشخص)');
+  });
+
+  it('names the winner of a shoot-out stored as a bare 1–0, never "1–0 pens" (T-2011, D-481)', () => {
+    const flag = leg({ score: { home: 1, away: 1 }, penalties: { home: 0, away: 1 } });
+    expect(legLine(flag)).toBe('ALP 1–1 Test Beta (Test Beta win on pens)');
+    expect(legLine(flag)).not.toContain('0–1');
+    expect(legPenalties(flag, 'a')).toBeNull();
+    expect(legLine({ ...flag, after_extra_time: true })).toBe(
+      'ALP 1–1 Test Beta (aet, Test Beta win on pens)',
+    );
+    // A real score keeps its numbers.
+    const real = leg({ score: { home: 1, away: 1 }, penalties: { home: 4, away: 3 } });
+    expect(legPenalties(real, 'a')).toBe(4);
+  });
+
   it('calls a single-match round a match, not a leg', () => {
     expect(legLabel(leg({ leg: 2 }), 2)).toBe('Leg 2');
     expect(legLabel(leg(), 1)).toBe('Match');
@@ -98,6 +118,17 @@ describe('legLine', () => {
 });
 
 describe('tieOutcome', () => {
+  it('says the aggregate is unclear when a leg’s score is (T-2011, D-481)', () => {
+    // Pafos v Hajduk: never "Hajduk Split 2–2 Pafos on aggregate".
+    const unclear = tie({
+      legs: [leg(), leg({ fixture_id: 'f2', leg: 2, score: null, score_unclear: true })],
+    });
+    expect(tieOutcome(unclear, 2)).toBe(
+      'Aggregate unclear: a match’s score is unclear in the source',
+    );
+    expect(tieOutcome(unclear, 2, 'fa')).toContain('مجموع دو بازی نامشخص است');
+  });
+
   it('names no winner while the tie is undecided', () => {
     expect(tieOutcome(tie(), 2)).toBe('Still to be decided');
     expect(tieOutcome(tie({ aggregate: [2, 2] }), 2)).toBe(

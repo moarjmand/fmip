@@ -91,6 +91,7 @@ describe('the words', () => {
   it('names the conditions, and falls back to the key for a new one', () => {
     expect(conditionName('ingest:live')).toBe('Ingestion: live job');
     expect(conditionName('jobs:news')).toBe('Failed jobs: news queue');
+    expect(conditionName('backlog:ingestion')).toBe('Jobs waiting: ingestion queue');
     expect(conditionName('data_quality')).toBe('Live match data contradicting itself');
     expect(conditionName('backup')).toBe('Backup');
     expect(conditionName('elo_source')).toBe("Club Elo (the model's long-term ratings)");

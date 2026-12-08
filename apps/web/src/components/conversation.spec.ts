@@ -106,7 +106,7 @@ describe('correct before fast', () => {
   });
 
   it('sends through a form over a server action', () => {
-    expect(ACTION).toContain('<form action={formAction}');
+    expect(ACTION).toContain('<form ref={formRef} action={formAction}');
     expect(CONTROLS).toContain('<CommunityAction');
     expect(CONTROLS).toContain('sendMessageAction');
   });
@@ -121,6 +121,13 @@ describe('the socket adds, and takes nothing away (T-237)', () => {
     expect(LIVE).toContain('router.refresh()');
     expect(LIVE).not.toContain('MessageRow');
     expect(LIVE).not.toMatch(/message\.body|message\.card|message\.reactions/);
+    // The one use of the words is a visually hidden read-out for a screen
+    // reader (T-2032): speech, not a second way a message looks.
+    expect(LIVE).toContain('const { author, body } = frame.event.message;');
+    expect(LIVE).toContain('className="sr-only" aria-live="polite"');
+    // Emptied a few seconds after it is read, so a message removed later is
+    // not left readable there (review rev-2026-12-06-08).
+    expect(LIVE).toMatch(/setTimeout\(\(\) => setSaid\(null\), ANNOUNCE_CLEAR_MS\)/);
   });
 
   it('keeps the page a server component that renders the conversation itself', () => {
@@ -169,7 +176,9 @@ describe('reactions, mentions and pins (T-226)', () => {
     expect(CONTROLS).toContain('<CommunityChip');
     expect(CONTROLS).toContain('<details');
     expect(CONTROLS).not.toMatch(/onClick|useEffect|addEventListener/);
-    expect(ACTION).not.toMatch(/onClick|useEffect|addEventListener/);
+    expect(ACTION).not.toMatch(/onClick|addEventListener/);
+    // Its one effect only ties a refusal to its field (T-2051); it posts nothing.
+    expect(ACTION.match(/useEffect\(/g)).toHaveLength(1);
   });
 
   it('shows the pinned messages whatever page is being read', () => {

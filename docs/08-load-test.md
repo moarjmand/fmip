@@ -56,6 +56,14 @@ when the run ends.
 `GET /health/live` reports the subscriber count while it runs (T-071); the
 report records what it said at each change.
 
+**The stream ceiling (T-2045, D-494).** The api holds at most
+`SSE_MAX_CLIENTS` streams (1500 when unset); every client past it is answered
+503 `stream_full` and counts as a failed connect. A run with more clients than
+that measures the ceiling, not the stream: start the api under test with
+`SSE_MAX_CLIENTS=0` (no ceiling), or a value above `--clients`.
+`/health/live` also says `stream_clients` (held now), `stream_ceiling` and
+`stream_refused`.
+
 ## The record
 
 2026-09-12, the maintainer's Windows machine (8 logical cores), API and
@@ -290,7 +298,7 @@ made per row, a timeout -- does.
 | Route | First-load JS measured / budget (gzip kB) | Server response median, CI / laptop / budget (ms) |
 | --- | --- | --- |
 | home `/en` | 158.2 / 159 (2026-11-16, T-1844, D-435: the header's search suggestions; budget raised from 158). Before: 150.3 / 158 (2026-10-25, T-1502, after T-1495) | 38 / 50 / 200 |
-| scores `/en/scores` | 165.1 / 170 (2026-11-05, T-1738, D-359: the pick control is server markup, and its one client module is smaller than the form it replaced; was 167.8, budget lowered 2026-11-03, T-1730, D-356) | 21 / 31 / 150 |
+| scores `/en/scores` | 170.1 / 171 (2026-12-07, T-2032: the pick form ties a refused field's error to its controls for a screen reader, `aria-invalid` and `aria-describedby` set after each answer, 0.1 kB over 170; raised by 1 kB on purpose. Before: 165.1 / 170 (2026-11-05, T-1738, D-359: the pick control is server markup, and its one client module is smaller than the form it replaced; was 167.8, budget lowered 2026-11-03, T-1730, D-356) | 21 / 31 / 150 |
 | match centre `/en/match/…0901` | 177.2 / 183 (2026-11-13, T-1829 review round two: the allow-list `fromWire` applies, +1.0). 176.2 (T-1829, D-422: the server function replaced by a fetch of the public address and `fromWire`, +0.3; the budget stays 183, the maintainer's answer). 175.9 (T-1810 to T-1815 and T-1828, D-409: the moving modules are server markup in every state -- key events, statistics, line-ups, Top rated, absences -- and the client keeps the band, the bar, the tabs and the clock; 182.8 before, 175.4 after T-1814, +0.5 for the review fixes; the budget kept at 183 by the maintainer). Before: 181.8 / 183 (2026-11-06, T-1742 to T-1746, D-363 to D-367: the compact score bar, the tools row and freshness line, the coming card and the grouped absences sit in the live view's script, +2.2; 1.2 of headroom left, so the next addition to the live view needs something taken out first; was 179.6 after T-1740 and 179.2 after T-1739, budget lowered 2026-11-03, T-1730, D-356) | 77 / 76 / 300 |
 | competition `/en/competition/…0201` | 158.9 / 159 (2026-11-16, T-1844, D-435: the header's search suggestions; budget raised from 158). Before: 151.1 / 158 (2026-10-25, T-1502, after T-1498) | 29 / 39 / 150 |
 

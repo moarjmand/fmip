@@ -43,6 +43,8 @@ export interface Row {
   kickoff_at: Date;
   status: FixtureStatus;
   minute: number | null;
+  /** `fixture.first_live_at` is set (T-2043); absent where a query does not read it. */
+  ever_in_play?: boolean;
   round: string | null;
   leg: number | null;
   season_id: string;
@@ -102,7 +104,9 @@ export function toRow(row: Row): ScoredRow {
       id: row.id,
       kickoff_at: row.kickoff_at.toISOString(),
       status: row.status,
-      minute: row.status === 'live' ? row.minute : null,
+      // A suspended match keeps the minute it stopped at (T-2022).
+      minute: row.status === 'live' || row.status === 'suspended' ? row.minute : null,
+      ...(row.ever_in_play === undefined ? {} : { ever_in_play: row.ever_in_play }),
       competition: {
         id: row.competition_id,
         name: row.competition_name,
@@ -178,6 +182,7 @@ export class PostgresScoresStore {
     const { rows } = await this.pool.query<Row>(
       `WITH scope AS (
          SELECT f.id, f.kickoff_at, f.status, f.minute, f.round, f.leg, f.updated_at,
+                f.first_live_at IS NOT NULL AS ever_in_play,
                 se.id AS season_id, season_display_label(se.label, se.start_date) AS season_label,
                 c.id AS competition_id, c.name AS competition_name,
                 c.short_name AS competition_short_name,
@@ -204,8 +209,10 @@ export class PostgresScoresStore {
             AND ($7::uuid IS NULL OR f.stage_id = $7)
             AND ($8::text IS NULL OR c.gender = $8)
             AND ($9::text IS NULL OR ($9 = 'senior') = (c.age_group = 'senior'))
+            -- A postponed shell beside its replay is the same meeting (T-2012, D-482).
+            AND NOT (f.status = 'postponed' AND fixture_is_postponed_shell(f.id))
        )
-       SELECT s.id, s.kickoff_at, s.status, s.minute, s.round, s.leg,
+       SELECT s.id, s.kickoff_at, s.status, s.minute, s.round, s.leg, s.ever_in_play,
               s.season_id, s.season_label,
               s.competition_id, s.competition_name, s.competition_short_name,
               s.competition_order, s.country_id, s.country_name, s.country_code,

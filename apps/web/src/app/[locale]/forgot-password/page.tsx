@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { ActionForm } from '@/components/action-form';
 import { Translated } from '@/components/translated';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
+import { pageMetadata } from '@/lib/seo';
 import { message, t } from '@/i18n/messages';
 import { forgotPasswordAction } from '@/lib/auth-actions';
 
@@ -12,7 +13,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
-  return { title: `${t(lang, 'auth.forgot.metaTitle')} · Stadiomind` };
+  // A form, not content: never indexed, its canonical its own address (T-2017).
+  return pageMetadata({
+    locale,
+    path: '/forgot-password',
+    title: `${t(lang, 'auth.forgot.metaTitle')} · Stadiomind`,
+    index: false,
+  });
 }
 
 export default async function ForgotPasswordPage({
@@ -40,6 +47,9 @@ export default async function ForgotPasswordPage({
             type: 'email',
             required: true,
             autoComplete: 'email',
+            // Latin and left-to-right on a Persian page, as on login and
+            // register (T-1737, D-358; T-2031).
+            latin: true,
           },
         ]}
         submitLabel={t(lang, 'auth.forgot.submit')}

@@ -17,6 +17,7 @@ import {
   ForecastReality,
   cardVersion,
   leadTime,
+  modelResult,
   receipt,
 } from '../app/[locale]/match/[id]/forecast-reality';
 import { ForecastPanel } from './forecast-panel';
@@ -125,6 +126,7 @@ const card = (
     evaluations?: FixtureEvaluationsResponse | null;
     final?: { home: number; away: number } | null;
     matchXg?: { home: number; away: number } | null;
+    beyond?: 'extra_time' | 'penalties' | null;
     locale?: string;
   } = {},
 ) =>
@@ -141,6 +143,7 @@ const card = (
           : over.final
       }
       matchXg={over.matchXg === undefined ? { home: 0.6, away: 1.53 } : over.matchXg}
+      beyond={over.beyond ?? null}
       timeZone="Europe/London"
       locale={over.locale ?? 'en'}
     />,
@@ -349,6 +352,115 @@ describe('what was forecast, what happened (the Summary card)', () => {
 
   it('is the model’s card alone: no founder, no community', () => {
     expect(card('finished')).not.toMatch(/founder|community/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A match decided in extra time or on penalties (T-2005, D-479)
+// ---------------------------------------------------------------------------
+
+describe('the model forecast the ninety minutes (T-2005)', () => {
+  const line = (home: number, away: number) => ({ home, away });
+  const scores = (over: Partial<Parameters<typeof modelResult>[0]['scores']> = {}) => ({
+    current: null,
+    full_time: null,
+    extra_time: null,
+    penalties: null,
+    ...over,
+  });
+
+  it('sets the model against the ninety minutes, never the score after extra time', () => {
+    // Boca v Gimnasia: 0-0 after ninety, 1-0 after extra time.
+    expect(
+      modelResult({
+        status: 'finished',
+        scores: scores({ current: line(1, 0), full_time: line(0, 0), extra_time: line(1, 0) }),
+      }),
+    ).toEqual({ final: line(0, 0), beyond: 'extra_time' });
+    // Extra time played, the ninety minutes not stored: no score, never the 1-0.
+    expect(
+      modelResult({
+        status: 'finished',
+        scores: scores({ current: line(1, 0), extra_time: line(1, 0) }),
+      }),
+    ).toEqual({ final: null, beyond: 'extra_time' });
+    // Straight to penalties: the score after play is the ninety minutes.
+    expect(
+      modelResult({
+        status: 'finished',
+        scores: scores({ current: line(1, 1), penalties: line(4, 3) }),
+      }),
+    ).toEqual({ final: line(1, 1), beyond: 'penalties' });
+    // Extra time, then penalties.
+    expect(
+      modelResult({
+        status: 'finished',
+        scores: scores({
+          current: line(2, 2),
+          full_time: line(1, 1),
+          extra_time: line(1, 1),
+          penalties: line(5, 4),
+        }),
+      }),
+    ).toEqual({ final: line(1, 1), beyond: 'penalties' });
+    // Ninety minutes only, and a match not finished: as before.
+    expect(
+      modelResult({
+        status: 'finished',
+        scores: scores({ current: line(2, 1), full_time: line(2, 1) }),
+      }),
+    ).toEqual({ final: line(2, 1), beyond: null });
+    expect(modelResult({ status: 'live', scores: scores({ current: line(1, 0) }) })).toEqual({
+      final: null,
+      beyond: null,
+    });
+  });
+
+  it('says the forecast was for 90 minutes and shows the score after them, in English', () => {
+    const html = card('finished', { final: { home: 0, away: 0 }, beyond: 'extra_time' });
+    expect(html).toContain('What was forecast, what happened');
+    expect(html).toMatch(
+      /data-testid="forecast-reality-ninety" data-beyond="extra_time" data-ninety-score="true">The model forecasts the result after 90 minutes\. After 90 minutes it was ⁦0–0⁩; the match was decided in extra time\./,
+    );
+    expect(html).toContain('Result after 90 minutes: a draw. The model gave it 24.8%.');
+    expect(html).not.toContain('Result: a draw');
+    expect(html).toMatch(/Goals after 90 minutes<\/dt><dd class="[^"]*text-accent[^"]*">⁦0 – 0/);
+    expect(html).toContain('data-outcome-happened="draw"');
+    expect(card('finished', { final: { home: 1, away: 1 }, beyond: 'penalties' })).toContain(
+      'After 90 minutes it was ⁦1–1⁩; the match was decided on penalties.',
+    );
+  });
+
+  it('says it in Persian too', () => {
+    const html = card('finished', {
+      final: { home: 0, away: 0 },
+      beyond: 'extra_time',
+      locale: 'fa',
+    });
+    expect(html).toContain('پیش‌بینی مدل برای نتیجه‌ی ۹۰ دقیقه است.');
+    expect(html).toContain('و بازی در وقت اضافه تعیین شد.');
+    expect(html).toContain('نتیجه پس از ۹۰ دقیقه: مساوی.');
+    expect(html).toContain('گل‌ها پس از ۹۰ دقیقه');
+  });
+
+  it('with the ninety minutes not stored, says the forecast was for them and invents no score (rule 3)', () => {
+    const html = card('finished', { final: null, beyond: 'extra_time' });
+    expect(html).toContain('What was forecast, what happened');
+    expect(html).toMatch(
+      /data-ninety-score="false">The model forecasts the result after 90 minutes; this match was decided in extra time\. The score after 90 minutes is not supplied/,
+    );
+    expect(html).not.toContain('data-testid="forecast-reality-result"');
+    expect(html).not.toContain('data-outcome-happened');
+    expect(html).not.toMatch(/Goals after 90 minutes|>Goals<\/dt>/);
+    const fa = card('finished', { final: null, beyond: 'extra_time', locale: 'fa' });
+    expect(fa).toContain('نتیجه‌ی ۹۰ دقیقه در دسترس نیست');
+  });
+
+  it('says nothing of ninety minutes for a match decided in them', () => {
+    const html = card('finished');
+    expect(html).not.toContain('forecast-reality-ninety');
+    expect(html).toContain('Result: ⁨Aston Villa⁩ win.');
+    expect(html).toMatch(/>Goals<\/dt>/);
   });
 });
 
@@ -566,6 +678,31 @@ describe('the forecast is drawn once: headline, details, and why (T-1744)', () =
     expect(how(factored, { ...scored, score_conflict: null })).toContain(
       'data-testid="forecast-evaluation"',
     );
+  });
+
+  it('names the evaluated outcome as the bar rounds it, in English and Persian (T-2052)', () => {
+    // Production, c82375f6: 0.4406 alone rounds to 44.1%, but the triple's
+    // percentages total 100.0 with the largest at 44.0%, as the bar says.
+    const triple = { home: 0.4406, draw: 0.2806, away: 0.2788 };
+    const f: ForecastVersionsResponse = {
+      ...factored,
+      versions: factored.versions.map((v) =>
+        v.version_number === 3 ? { ...v, probabilities: triple } : v,
+      ),
+    };
+    const e: FixtureEvaluationsResponse = {
+      ...scored,
+      evaluations: scored.evaluations.map((x) => ({ ...x, p_outcome: 0.4406, correct: true })),
+    };
+    const en = how(f, e).replace(/<[^>]+>/g, '');
+    expect(en).toContain('gave that outcome 44.0%');
+    expect(en).not.toContain('44.1%');
+    const fa = how(f, e, 'fa').replace(/<[^>]+>/g, '');
+    expect(fa).toContain('۴۴٫۰٪');
+    expect(fa).not.toContain('۴۴٫۱٪');
+    // The version is not on the page: the bare probability, as before.
+    const elsewhere = { ...e, evaluations: e.evaluations.map((x) => ({ ...x, forecast_id: 'x' })) };
+    expect(how(f, elsewhere).replace(/<[^>]+>/g, '')).toContain('gave that outcome 44.1%');
   });
 
   it('is not rendered when there is nothing to explain: the summary has said so once', () => {

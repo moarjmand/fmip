@@ -289,14 +289,156 @@ streams reconnect and get a fresh snapshot (D-034). A new container that
 never becomes healthy is removed and the old one keeps serving; the script
 exits non-zero and prints the new container's log.
 
+**The match guard (T-1998, the launch weeks of D-459).** Before it builds or
+rolls anything, `rollout.sh` asks the database, read-only, through the compose
+`postgres` service (`deploy/match-guard.sql`, in a read-only session with a
+10-second statement limit), for every match at least one member has a
+prediction on that is live, kicks off within 30 minutes, or kicked off less
+than four hours ago and is not marked ended. If there is one, it changes
+nothing, prints the matches, and exits **3**: a build holds the server's two
+vCPUs for minutes and a roll restarts the jobs and the live streams, just when
+members are predicting and watching. A database the guard cannot read, or a
+call that has not answered in 30 seconds (`timeout 30` around the whole
+`docker compose exec`), refuses too. Roll out after the last one ends. If it
+cannot wait (a fix for the match page itself, closing sign-ups in an
+incident), say why, with an equals sign:
+
+```bash
+bash deploy/rollout.sh --during-match="the live score is frozen for every match (PR #1234)"
+bash deploy/rollout.sh --during-match="security incident: closing sign-ups" api
+```
+
+The log then carries the matches and one line,
+`MATCH GUARD OVERRIDDEN by <account>: <reason>`, and the same line, with the
+matches, is appended to `~/rollout-overrides.log` (and the system journal,
+`journalctl -t fmip-rollout`), which no later run overwrites; `~/rollout.log`
+is rewritten by every deploy. The reason must say something: one that is
+empty, shorter than 10 characters, starts with `-`, or is a service's name is
+refused with exit 2 before anything runs, so a forgotten reason never turns
+`--during-match api` into a full rollout, nor `--during-match --dry-run` into a
+real one (review rev-2026-12-01-07). Single-service rolls (`rollout.sh api`
+after an `.env` edit) are guarded the same way. `--rollback` (below) is never
+refused: the guard still reads, and the rollback prints the matches it rolls
+under.
+
+The guard runs before the migration, so on the schema the release before
+left. It reads only `fixture(id, kickoff_at, status)`,
+`fixture_participant(fixture_id, side, team_id)`, `team(id, name)` and
+`user_prediction(fixture_id)`, all there since the first migrations; a release
+that renames one of them must keep the query working on both schemas, or every
+rollout of it is refused (CI runs the query only on the fully migrated schema).
+
+**One at a time (D-478).** A rollout and a rollback take the same lock,
+`~/.fmip-rollout.lock` (`flock`; a host without it, a developer's Git Bash,
+uses a `.d` directory beside it), for their whole run: they share the image
+names, and a rollback in one tmux session while a rollout builds in another
+would be undone by that rollout. A second run exits **4** at once and names
+the one holding the lock; `tmux ls` and `tail ~/rollout.log ~/rollback.log`
+show it. A dry run takes no lock.
+
+**The release before (T-1998).** Before the build, the image each of `model`,
+`api` and `web` serves is pinned by name as `fmip-<service>:serving`: the
+containerd image store (Docker Engine 29's default for a new install, and
+Docker Desktop's) drops an image the moment its last name moves, even while a
+container runs it, and the build moves `:latest`. After the build, if it
+changed an image, the pins become `fmip-<service>:previous`, and the image that
+name held before is removed once nothing names it: one previous set on disk,
+never more. An identical redeploy, and a roll of one service whose image did
+not change, leave the set as it is. A serving image that had already lost its
+name (rebuilt by hand before the rollout) cannot be kept; the rollout says so,
+removes that service's older `:previous` (a rollback of it then refuses rather
+than go two releases back) and goes on. The build-cache prune at the end is unchanged
+(`ROLLOUT_BUILD_CACHE_HOURS`).
+
+**A rollback without a build:** `bash deploy/rollout.sh --rollback` gives each
+service whose `:previous` differs from what it serves that image back under
+`:latest` and rolls it the same zero-downtime way, `web` first, then `api`, then
+`model` (the old web on the new API is the pair every forward rollout already
+passes through; the new web on the old API is not). No build, no migration,
+no Caddy change, and the guard never refuses it; it ends with
+`rollback complete in <n>s: <the services it rolled> serve the images of the
+release before` (or `rollback: nothing to roll` when each already serves its
+previous image) and the line to put the checkout on the matching commit
+(`19-launch-runbook.md` §6). The previous images run with the checkout's
+**current** compose file and `.env`: if the bad release changed
+`deploy/docker-compose.prod.yml`, read `git diff --stat <the commit before> HEAD -- deploy/`
+first. Migrations stay applied (never a down migration; every release's
+migrations work with the code before it). The image it leaves becomes
+`:previous`, so `--rollback` again returns to it. Before moving a name, both
+images are pinned (`:returning`, `:leaving`), so if a rolled-back container
+never turns healthy, a rename fails or the run is stopped, the names are put
+back and the old container keeps serving (exit 1). Before the first full
+rollout of this version there is no `:previous`, and `--rollback` refuses and
+names the slow way.
+
+**A dry run:** `bash deploy/rollout.sh --dry-run` (with any of the arguments
+above) reads what it needs (the guard's query, the containers, the image
+names) and prints every step it would take, changing nothing; the guard
+refuses a dry run as it would the real one.
+
+**Exit status (D-478), and no other:** 0 done; 1 failed (the old containers
+keep serving); 2 a wrong argument (nothing ran); 3 refused by the match guard
+(nothing changed: roll out after the match); 4 another rollout or rollback
+holds the lock (nothing changed). A step's own code (a failed migration's,
+say) is reported as 1, so `ROLLOUT_EXIT=3` always means "refused, try after
+the match".
+
 **Rule for migrations:** they run before the new code and while the old code
 is still serving, so each release's migrations must work with the previous
 release: add columns and tables freely, remove or rename only in a later
 release after nothing reads the old name.
 
+**A migration that gives up on a lock (T-1986, D-472).** A migration that
+alters a table the jobs are reading (`fixture`) starts with
+`SET LOCAL lock_timeout = '5s'`, so it waits at most five seconds for its
+lock instead of queueing every query behind it. If `rollout.sh` stops at
+"migrating the database" with `canceling statement due to lock timeout`,
+nothing changed: all pending migrations ran in one transaction and rolled
+back, and no service was rolled. Run `bash deploy/rollout.sh` again a minute
+later, in a quieter minute (between live matches if one is being polled);
+the old release keeps serving meanwhile.
+
+**CI holds both rules (T-1999, D-477).** `Verify`'s "Migration safety check"
+runs `packages/db/scripts/migration-check.mjs --base HEAD^1` on every
+migration the pull request adds, and fails the run with file, line and rule:
+
+| Rule | Refused | Way through |
+|---|---|---|
+| `shipped` | a migration on the base branch changed, deleted or renamed | none: write a new migration |
+| `order` | a timestamp not after the base branch's newest migration (node-pg-migrate refuses one older than an applied one) | a later timestamp |
+| `lock-timeout` | `ALTER TABLE`, `CREATE`/`DROP INDEX`, `CREATE`/`DROP TRIGGER`, `TRUNCATE`, `DROP TABLE` or `LOCK TABLE` on an existing table, or a `REFERENCES` to one (in `CREATE TABLE` or `ADD COLUMN`), with no `SET LOCAL lock_timeout` (above zero, at most 10 s) earlier in the up section; and `RESET lock_timeout`, `RESET ALL` or a session-wide `SET lock_timeout` anywhere in it | `SET LOCAL lock_timeout = '5s';` at the top of the up section, and nothing that undoes it |
+| `big-table` | on a big table (`BIG_TABLES` in the script: the tables that grow with every match, event, story or member action), a statement that holds the lock for a whole build, scan or rewrite once it has it: an index; `ADD` UNIQUE, PRIMARY KEY or EXCLUDE without `USING INDEX`; a CHECK or FOREIGN KEY without `NOT VALID`; `ALTER COLUMN ... TYPE`; `SET NOT NULL`; `ADD COLUMN` with a volatile default (anything but a few stable built-ins such as `now()`), a stored generated, identity or serial column, or an inline constraint | the short form (`NOT VALID`, then `VALIDATE CONSTRAINT` in a later release; a unique index, then `USING INDEX`), or `-- migration-check: allow big-table: <rows, measured time, T-nnnn>` (T-1999's `allow big-index` is the same marker) |
+| `concurrently` | `CREATE`/`DROP INDEX CONCURRENTLY`: it cannot run inside a transaction, and node-pg-migrate runs every pending migration in one | none: build it plainly, with the marker above if the table is big |
+| `destructive` | in the up section: `DROP TABLE`, `DROP VIEW` not created again after it, a dropped column, `DROP SCHEMA`, `DROP TYPE ... CASCADE`, `DROP FUNCTION`/`PROCEDURE` (not a `pg_temp` helper or one the file creates), any `RENAME` (table, column, constraint, view, function, type value) or `SET SCHEMA` | in a later release, once nothing reads the old name: `-- migration-check: allow destructive: <why nothing reads it, T-nnnn>` |
+
+A marker's reason is at least 20 characters and names the task, and a marker
+in the down section allows nothing. A table is
+"existing" unless no migration on the base leaves one by that name: only a
+table the pull request really adds is exempt from `lock-timeout`, `big-table`
+and `destructive`, and `CREATE TABLE IF NOT EXISTS` or a drop and a create of
+a base table does not make it new.
+
+What runs now is read as code (T-2002): a `DO` block's body; a function's
+body from the moment the same up section calls it (`SELECT`, `PERFORM`,
+`CALL`; the `pg_temp.widen_check` helper of `1764760000000_match-alerts.sql`),
+reported at the call; and an `EXECUTE` of a literal or `format()` string, read
+as the statement it runs. A placeholder there (`%I`, `%s`) is a table named at
+run time: `lock-timeout` as for any existing table, and `big-table` when a big
+table is among the literal arguments. A function that is created and never
+called is text, and so is a trigger's function: `CREATE TRIGGER ... EXECUTE
+FUNCTION f()` is a trigger on its table, and `f` runs when it fires. The review must still read an `EXECUTE` of a variable built
+elsewhere, and `set_config('lock_timeout', ...)`, which the check does not.
+
+`NOT VALID` and `VALIDATE CONSTRAINT` in the same release do not help: every
+pending migration runs in one transaction, which keeps the ACCESS EXCLUSIVE
+lock of the `ADD` until the commit. Validate in a later release.
+
+Before pushing, run it yourself:
+`node packages/db/scripts/migration-check.mjs` (compares with `origin/main`).
+
 **Rolling back a release that deployed cleanly and is wrong:** `19-launch-runbook.md`
-§6 (check out the previous deploy's commit from `git reflog`, roll out, then revert on
-`main`; the migrations stay).
+§6 (`rollout.sh --rollback`, then the checkout on the previous deploy's commit from
+`git reflog`, then revert on `main`; the migrations stay).
 
 To prove a rollout dropped nothing — do this once after the first deploy and
 whenever the edge or the rollout script changes:
@@ -320,7 +462,9 @@ criterion of T-074.
 | Free disk after many builds | `docker image prune -f` |
 | Renewed origin certificate | paste, then `docker compose restart caddy` |
 | What is on and what is off | `bash deploy/check-setup.sh` |
-| Close or reopen sign-ups (T-1970, D-462) | `SIGNUPS_CLOSED=on` (or `off`) in `.env`, then `bash deploy/rollout.sh api` |
+| What a rollout would do, without doing it (T-1998) | `bash deploy/rollout.sh --dry-run` |
+| Back to the previous release's images, no build (T-1998) | `bash deploy/rollout.sh --rollback`, then `19-launch-runbook.md` §6 |
+| Close or reopen sign-ups (T-1970, D-462) | `SIGNUPS_CLOSED=on` (or `off`) in `.env`, then `bash deploy/rollout.sh api` (during a match: `--during-match="<why>"`) |
 
 **Change `SIGNUPS_CLOSED` only with `bash deploy/rollout.sh api`**, never with
 a bare `docker compose up -d`: any value other than `on` or `off` stops the API
@@ -581,6 +725,217 @@ postgres` again.
 | 2026-10-09 | Production (`fmip-prod`), `PITR_KEEP_DAYS=3` (D-157 amended 2026-10-08) | Measured over 9 days: 5,106 MB of WAL a day, gzip keeps 5%, projected 6,732 MB of the 10 GB budget: FITS. Archiving switched on at about 06:00 UTC, `fmip-wal-ship.timer` enabled (first ship 06:05, 3 segments), first base `base-20261009T060250Z-…` (306 MB, verified on the remote). `restore-drill.sh --scheduled --pitr '2026-10-09 09:30'`: **DRILL PASSED** -- constraints and migrations as live, forecast 516/516, fixture 12,544/12,544. |
 | 2026-09-30 | Maintainer's laptop, production compose file under `COMPOSE_PROJECT_NAME=fmip-pitr`, `PG_ARCHIVE_MODE=on`, `PG_ARCHIVE_TIMEOUT=60`, a `type = local` rclone remote | See `07-backups.md`, "Rehearsed on 2026-09-30": a row written before the stated minute present after the replay, a row written after it absent. |
 
+## 10. Container limits, log rotation and a match-day peak (T-2021, D-490)
+
+Every service in `deploy/docker-compose.prod.yml` has a memory limit and
+rotates its logs; api, web and model also have a CPU cap. The server has 2
+cores, 3,814 MiB of memory and 2,047 MiB of swap (read on 2026-12-06: 422 MiB
+of swap in use, 2,010 MiB available). "Measured" is `docker stats` at 21:48
+UTC on 2026-12-05, a Friday evening with matches on: memory, then CPU as a
+share of one core (`docker stats` counts 100 % a core, 200 % both).
+
+| Service | Measured | `mem_limit` | `mem_reservation` | `memswap_limit` | CPU | `oom_score_adj` | Why |
+|---|---|---|---|---|---|---|---|
+| postgres | 934 MiB, 18 % | 2048m | 1024m | (default) | no cap, `cpu_shares` 2048 | -500 | Above its own anonymous peak, 1,854 MB: shared memory 558 MB (`shared_memory_size` on production) + `/dev/shm` 256 MB + 3 autovacuum workers at `autovacuum_work_mem` 64 MB + one `maintenance_work_mem` 128 MB + 30 backends each hashing at `work_mem` 8 MB x `hash_mem_multiplier` 2 and sorting at `work_mem` (`apps/api/src/deploy-limits.spec.ts` checks the sum). The rest is the database's file cache, which the kernel charges to this container and reclaims at the limit instead of killing anything; the reservation keeps 1 GB of it when others press. `stop_grace_period: 60s`: a fast shutdown writes a checkpoint of up to 512 MB of shared buffers, and Docker's default 10 s would SIGKILL it into crash recovery. |
+| api | 155 MiB, 1 % | 800m | | 800m | 1.5 | 0 | 239 MB at 2,000 SSE clients in the load test (`08-load-test.md`), plus ingestion. |
+| web | 355 MiB, 7 % | 800m | | 800m | 1.5 | 0 | 2.3 x its resting size, from one measurement; Node 22 sizes its heap from the limit. |
+| model | 15 MiB idle | 1536m (`MODEL_MEM_LIMIT`) | | same | 1.0 | 300 | It fits its models in process (once a day a division, plus the joint cross-league fit); the fit's peak is not measured yet, so 1.5 GB until it is. The lab's `docker compose run model` (`15-model.md`) inherits the limit; a run that needs more: `MODEL_MEM_LIMIT=3072m docker compose run --rm --no-deps -T model ...`. A run killed for memory exits 137. |
+| redis | 22 MiB (peak 25) | 192m | 64m | (default) | no cap | -300 | `maxmemory 96mb`, `noeviction`: BullMQ must never lose a key, so a full Redis refuses writes with an error the API logs instead of being killed; half the limit, so the fork of an AOF rewrite fits beside it. |
+| caddy | 50 MiB | 256m | 64m | (default) | no cap | -300 | Each SSE stream it proxies holds its own buffers (Cloudflare opens one origin connection per stream); TLS at the front door is the last thing to slow down. |
+
+**CPU.** api and web are capped at 1.5 cores, so neither alone can take both;
+together they can. Postgres is not capped and has twice Docker's default CPU
+weight (`cpu_shares` 2048 against 1024), so when the two cores are contended
+the kernel gives it twice the time of any one other container. Nothing
+reserves it a fixed share.
+
+**Swap.** With only `mem_limit`, Docker lets a container use as much swap again
+before the kernel kills it. api, web and model have `memswap_limit` equal to
+their limit: a runaway is killed at its limit and restarted, instead of
+pushing the server into swap. Postgres, Redis and Caddy keep the default: they
+may swap a little rather than be killed.
+
+The limits are ceilings against a runaway, not what is used: together they
+are 5,632 MiB, more than the server has, on purpose; what the six use today
+is about 1.5 GiB. If the whole host still runs short, `oom_score_adj` decides
+whom the kernel kills: model first, then api or web, then Caddy or Redis,
+Postgres last. `restart: unless-stopped` brings a killed container back.
+
+**Logs.** `x-logging` gives every service Docker's `json-file` driver with
+`max-size: 10m`, `max-file: 5`: at most 50 MB a container, the oldest file
+dropped. Postgres's slow-query log (1 s) writes there too. `docker compose
+logs <service>` and `docker logs` read all five files.
+
+**Live streams at a peak (T-2045, D-494).** The api holds at most
+`SSE_MAX_CLIENTS` live streams (default 1500, below the 2,000 the load test
+held within the api's 800 MB). Past it a new stream is refused with a 503 and
+`Retry-After: 60`, one `stream.refused` warning a minute in the api's log, and
+the page keeps working on a snapshot a minute (the lite-mode poll, which takes
+no slot). `curl -s 127.0.0.1:3001/health/live` inside the api container shows
+`stream_subscribers`, `stream_clients`, `stream_ceiling` and `stream_refused`.
+To shed sooner, set a lower `SSE_MAX_CLIENTS` in the server's `.env` and
+recreate the api; `0` removes the ceiling. **Check the value before you
+recreate:** anything but a plain whole number (`1,500`, `1.5k`,
+`-1`) stops the api at boot and it restarts in a loop, at the
+peak; the same holds for `WATCHDOG_QUEUE_BACKLOG_JOBS` and
+`WATCHDOG_QUEUE_BACKLOG_MINUTES` (whole numbers above zero), which stop the
+whole api, not only the watchdog. `docker compose logs api` names the variable.
+A page refused a stream polls a snapshot a minute and tries the stream again
+about ten minutes later. The watchdog's `backlog:<queue>` raises when a BullMQ
+queue's waiting and delayed jobs stay at or above
+`WATCHDOG_QUEUE_BACKLOG_JOBS` (200) for `WATCHDOG_QUEUE_BACKLOG_MINUTES` (10):
+the workers are not keeping up, which at a peak is most often the database.
+
+### How the change reaches the server
+
+model, api and web take everything at the next rollout: each new container is
+created from the file. rollout.sh never recreates caddy, postgres or redis.
+
+1. **Their limits, live, no restart.** `docker update` changes a running
+   container's memory and CPU limits in place (the values are the file's;
+   `--memory-swap` is the default of twice the limit):
+
+   ```bash
+   docker update --memory 2048m --memory-reservation 1024m --memory-swap 4096m --cpu-shares 2048 "$(docker compose ps -q postgres)"
+   docker update --memory 192m --memory-reservation 64m --memory-swap 384m "$(docker compose ps -q redis)"
+   docker update --memory 256m --memory-reservation 64m --memory-swap 512m "$(docker compose ps -q caddy)"
+   docker compose exec -T redis redis-cli CONFIG SET maxmemory 96mb
+   docker compose exec -T redis redis-cli CONFIG SET maxmemory-policy noeviction
+   ```
+
+   Check with `docker stats --no-stream` (each line shows its limit).
+2. **Log rotation, `oom_score_adj` and the command line need a recreate.**
+   Outside any match, Redis then Caddy, one at a time, each waiting for its
+   health check:
+
+   ```bash
+   docker compose up -d --no-deps --wait redis
+   docker compose up -d --no-deps --wait caddy
+   ```
+
+   Redis's restart takes seconds; BullMQ jobs running at that moment are
+   marked stalled and run again. Caddy's restart drops open connections; SSE
+   streams reconnect with a fresh snapshot.
+3. **Postgres's recreate is the maintainer's**, at the next planned restart
+   (the WAL-archive one, section 9), not a separate one: it brings
+   `autovacuum_work_mem`, log rotation, `oom_score_adj` and the 60 s
+   `stop_grace_period`. Until then its limits are the live ones of step 1 and
+   its log is not rotated.
+
+### The rollout still fits
+
+`rollout.sh` rolls model, then api, then web, one at a time: only one service
+ever has two containers, from the new one's start until its health check
+passes and the old one has had its 30 s to stop. The new container gets the
+same limit as the old one.
+
+- On today's figures (2,010 MiB available): rolling api adds about 155 MiB
+  (about 1.8 GiB left), web about 355 MiB (about 1.6 GiB left), model a few
+  tens.
+- At the ceilings: 5,632 MiB plus the extra api or web (800) is 6,432 MiB,
+  against 3,814 MiB of memory and 2,047 MiB of swap, which api, web and model
+  may not use. That is the overcommitted case above, not a state a roll
+  reaches: no container is near its limit.
+- The image build happens before any roll, while the old stack serves, and is
+  not under these limits (the Next.js build already relies on the swap).
+- Postgres connections during a roll: two API pools of 10 + the model +
+  backups, about 25 of `max_connections` 100; the 30 in the peak sum above
+  covers it.
+
+### Reading `docker stats`
+
+```bash
+docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}'
+```
+
+- `MEM USAGE / LIMIT` shows each container's own limit, and `MEM %` is of
+  that limit. Postgres high is normal: its file cache fills toward the limit
+  and is given back on demand. Any other service above 80 % for more than a
+  few minutes is the one to look at.
+- `CPU %` is of one core: 200 % is both cores. api and web stop at 150 %,
+  model at 100 %; a capped service held at its cap is being throttled (slower,
+  not failing).
+- A container killed for memory: `docker inspect -f '{{.State.OOMKilled}}
+  {{.RestartCount}}' <container>`, and `docker events --since 1h --filter
+  event=oom`.
+- Host-wide: `free -m` (the `available` column and the `Swap` row),
+  `swapon --show`, `cat /proc/pressure/memory /proc/pressure/cpu` (`some
+  avg60` above 10 is pressure).
+
+### What is shed first at a match-day peak
+
+From ops-release's readiness report
+(`E:/FMIP/ops/reports/ops-release/2026-12-05-readiness.md` section 2), in this
+order; each through `.env` and `bash deploy/rollout.sh api` (no build), never
+during a match unless the match itself is at risk:
+
+1. The post-match backlog (`INGESTION_BACKLOG_BATCH`; already held to 20 a run
+   by itself while a covered match is on, T-2018) and the catalogue passes:
+   `INGESTION_PEOPLE_NAMES_BATCH`, `INGESTION_KIT_COLOURS_BATCH`,
+   `INGESTION_PLAYER_SEASONS_BATCH`, `INGESTION_TEAM_SEASONS_BATCH`,
+   `INGESTION_TRANSFERS_BATCH`, `INGESTION_SQUADS_PER_DAY`,
+   `INGESTION_COACHES_BATCH`.
+2. News (`GNEWS_INTERVAL_MINUTES` higher), highlights and box scores
+   (`HIGHLIGHTS_DAILY_BUDGET`), media, and the live statistics
+   (`INGESTION_LIVE_DETAIL_MINUTES` from 3 to 6).
+3. Forecasts every 10 minutes rather than 5, social publishing, console
+   reminders, retention (these need code; there is no switch yet).
+4. Never shed: `live`, line-ups in a match window, fresh post-match results,
+   the watchdog, match alerts, settlement, backups.
+
+If memory runs out first, the kernel's own order is the `oom_score_adj`
+column above. There is no single "peak mode" switch; that needs code.
+
+## 11. The signed-in smoke after a deploy (T-2023)
+
+The daily QA walk reads public pages only. `deploy/smoke-signed-in.sh` walks
+what a member does, with one fixed internal account, against the api inside
+its container: sign in, read the session (the address must be verified), try a
+prediction on the most recent match of yesterday or today that kicked off at
+least 15 minutes ago -- the lock must answer 409 `locked`, so sign-in, the
+route, validation and the lock all run and **nothing is stored** (no community
+consensus, rating or leaderboard ever counts the smoke) -- read the account's
+prediction history, send "deploy smoke <time>" to the account's own private
+conversation and remove it, and sign out whatever failed. Every request has a
+15 s limit and the whole walk 150 s, so a hung api never holds the rollout
+lock for long. Every step prints `PASS`, `SKIP` (no match kicked off; chat
+paused by an administrator) or `FAIL` with its time; the last line is
+`SMOKE PASS` or `SMOKE FAIL`.
+
+**Once, by the maintainer** (the agent never creates accounts or handles
+passwords):
+
+1. Register the account on the site with a mailbox you read, verify it, accept
+   the rules. No friends, no public groups. Add its user id to
+   `E:/FMIP/data-audit/launch-internal-ids.txt` so the launch numbers leave it
+   out.
+2. Create a private group with only this account in it, open its discussion,
+   and copy the conversation id from the address bar.
+3. On the server:
+
+   ```bash
+   umask 077
+   cat > ~/.fmip-smoke <<'X'
+   SMOKE_IDENTIFIER='<username>'
+   SMOKE_PASSWORD='<password>'
+   SMOKE_CONVERSATION='<conversation uuid>'
+   X
+   chmod 600 ~/.fmip-smoke
+   bash deploy/smoke-signed-in.sh
+   ```
+
+From then on `rollout.sh` runs it after every rollout (not after
+`--rollback`, which ends before it). Exit 0 passed, 1 a step
+failed, 3 not configured (no file, or a file others can read). A failure does
+not change the rollout's exit status, since the new containers are already
+serving: read the `FAIL` line, and if sign-in, predicting or chat is broken,
+`bash deploy/rollout.sh --rollback`.
+
+The credentials never appear on a command line or in output: the wrapper
+turns tracing off, sources the file and passes the variables to
+`docker compose exec` by name (`-e NAME`). No prediction is ever stored; the
+message is removed in the same run.
+
 ## Uptime check (from outside, T-806)
 
 `.github/workflows/uptime.yml` asks `https://traveltohormuz.ir/health` every
@@ -648,3 +1003,4 @@ development one and `up` then starts it without building.
 | 2026-09-22 | Maintainer's laptop, rehearsal as above on the tree after PR #242, with `INGESTION_SCHEDULE=on` and the offline `replay` profile — a fresh production database an hour after the switch is thrown | **Passed, and the point of the run was the report rather than the stack.** 58 migrations onto an empty database, six healthy services, `/en`, `/en/scores` and `/robots.txt` 200 through Caddy, `/en/admin` redirecting an anonymous visitor. `check-setup.sh` said `Match data ... IDLE` and `Backups ... off` where it would have said `ON` and nothing a day earlier, and `catalog.mjs --list` from inside the `migrate` image printed the two flags that create a competition rather than a bare "Nothing is waiting to be placed." Earlier the same night, on the tree after PR #238: `verify-rollout.sh` 47 of 47 probes 200; a successful `api` roll probed on `/en` **and** `/en/scores` gave 258 of 258; and **a deliberately broken deploy** -- `POSTGRES_PASSWORD` mistyped in `.env`, the state an operator reaches by editing that file -- had the new container die on Postgres `28P01`, `rollout.sh` remove it and leave the old one serving, exit 1, and **386 of 386 probes answer 200 while it happened**. The run also caught its own fix: `Match data` named a blank provider, because `INGESTION_SOURCE=replay` resolves to nothing in an image carrying no recordings and the resolver's reason was reaching nobody (PR #243). |
 | 2026-09-25 | **Production**: Hetzner CPX22 (2 shared vCPUs, 4 GB, Nuremberg), Ubuntu 24.04, `traveltohormuz.ir` behind Cloudflare (proxied, SSL Full (strict), origin certificate), on the tree after PR #248 and redeployed to PR #250 the same evening | **Live.** Steps 1-5 of this runbook on the real server; `check-setup.sh` PASS with every required check `ok`. The first real registration found what no seeded environment could: an empty country list (nobody could register, PR #250, D-078) and blank primary buttons (PR #249); both fixed, redeployed with `rollout.sh` in about a minute, and checked on the live site. Then the first administrator, the catalogue (six competitions and their 2026/27 seasons, 155 adopted clubs) and two backfills: 358 real fixtures and a real Premier League table; `Match data ... ON`, 6 of 6 in season. Backups: first dump verified on B2, the nightly `fmip-backup.service` run once through systemd as `fmip`, `restore-drill.sh` PASSED; `Backups ... ON`. **`verify-rollout.sh` on the real host: 47 probes, 47 answered 200**, slowest 0.390 s, longest gap 603 ms. The load test on this machine is recorded in `08-load-test.md`. The server's first five hours also logged 1,675 failed SSH password guesses -- none could succeed, no account has a password -- and step 1 now turns password logins off. |
 | 2026-09-30 | Maintainer's laptop, T-930's rule alone (§8): the real `Caddyfile` and `cloudflare-ranges.caddy` in `caddy:2-alpine` 2.11.4, `SITE_HOST=fmip.test`, a stand-in `web` answering on :3000, one Docker network numbered `173.245.48.0/24` (inside Cloudflare's `173.245.48.0/20`) and one `10.99.0.0/24` | **Passed.** With `ORIGIN_EXTRA_RANGES` empty (the server's setting): a client at `173.245.48.4` got the page (Caddy logged status 200); a client at `10.99.0.3` got no answer (connection closed, logged status 0); the laptop's own request to the published port, which Docker Desktop delivers from the bridge gateway `10.99.0.1`, got no answer (curl exit 52); a probe from inside the Caddy container over loopback got the page. With `ORIGIN_EXTRA_RANGES=private_ranges` (the laptop rehearsal's setting) all four got the page. `caddy adapt` shows the refusal as the first route of the site, before the chat socket and `web`, and the Cloudflare lines, loopback and the extra ranges merged into one `remote_ip` matcher under `not`. |
+| 2026-12-01 | Maintainer's PC (Docker Desktop, engine 29.8, the containerd image store), T-1998's `rollout.sh` on a stand-in stack: a compose project `fmip-t1998` with the same service names, tiny Alpine images whose healthcheck passes within about 2 s, a Postgres holding the four tables the guard reads, and a plain container as `caddy` with the two Caddy files mounted | **Passed, on the script's second version.** The first version tagged the serving image by its id after the build, and Docker answered `No such image`: the containerd store had dropped the image the moment the build moved `:latest`, though a container was running it. The script now pins it by name (`:serving`) before the build, and the spec's stand-in docker behaves both ways. Then: the first rollout met serving images that were already nameless (an earlier `up --build` had rebuilt them without recreating the containers), warned for each and rolled on; the rollouts to releases 3, 5 and 6 each kept the serving set as `:previous` and removed the set before (`docker image ls` showed one `:latest` and one `:previous` per service). With a live match and one prediction in the database, a rollout and a dry run were refused (`ROLLOUT_EXIT=3`, no image name changed), and `--during-match` went ahead with `MATCH GUARD OVERRIDDEN by <account>: <reason>` in the log. `--rollback`, during that match, put web, api and model back on release 5 (`cat /release` in each) in **88 s**: the three rolls took 30 s, start to old container gone, and the rest was this Windows shell's docker calls at 1 to 2 s each (about a tenth of that on Linux). `--rollback api` then returned api to release 6 in 32 s. On the server the healthchecks set the pace (api and web are first checked 10 s after start) with the old API's graceful stop; the first rollback there is the measure. The run also found the script's own `RELEASE` variable reaching the compose build through the environment (renamed `CHECKOUT_AT`). Caddy was recreated on every run here only because this shell rewrites `/etc/caddy/...` in `docker compose exec` arguments (the `/CN=localhost` mangling above). |

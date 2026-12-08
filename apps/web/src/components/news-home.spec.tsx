@@ -132,7 +132,7 @@ describe("the home page's news", () => {
 
   it("is Persian around the publisher's words on /fa", () => {
     const fa = render(SIX, false, 'fa');
-    expect(fa).toContain('همهٔ اخبار');
+    expect(fa).toContain('همه‌ی اخبار');
     expect(fa).not.toContain('data-translation="untranslated"');
   });
 });

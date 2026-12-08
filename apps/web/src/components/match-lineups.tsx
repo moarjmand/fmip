@@ -1,4 +1,9 @@
-import type { MatchLineupPlayer, MatchLineups, MatchTeam } from '@fmip/contracts';
+import type {
+  MatchLineupPlayer,
+  MatchLineups,
+  MatchTeam,
+  UnidentifiedLineupEntry,
+} from '@fmip/contracts';
 import type { ReactNode } from 'react';
 import Link from '@/components/ui/link';
 import { formatNumber } from '@/i18n/format';
@@ -44,6 +49,13 @@ import type { MatchWords } from '@/lib/words-server';
  * shirt-number order across a row, which the note under the pitch says;
  * otherwise that side is a list, and a sentence says why (rule 3: never an
  * invented position). Brand and neutral tokens only: no club colour (D-202).
+ *
+ * A place the data source names but nobody has identified yet (T-2015,
+ * D-485) is listed under its side by the source's name, with no link and
+ * marked "not yet identified", and a note says how many starters that is;
+ * it is never drawn on the pitch, where a side is placed only from players
+ * we know. The "only N of eleven named" sentence is kept only while the
+ * named and the unidentified starters together are still fewer than eleven.
  */
 
 type Side = 'home' | 'away';
@@ -76,6 +88,8 @@ export function MatchLineupsView({
   words: MatchWords;
 }) {
   const m = words.m;
+  // The places nobody has identified yet (T-2015, D-485), by side.
+  const pending = lineups.unidentified ?? { home: [], away: [] };
   const teams: Record<Side, { team: MatchTeam; players: MatchLineupPlayer[]; shape: PitchLines }> =
     {
       home: { team: home, players: lineups.home, shape: pitchShape(home.formation, lineups.home) },
@@ -204,6 +218,39 @@ export function MatchLineupsView({
           <p className="text-xs text-caption" data-testid="lineup-pitch-note">
             <MessageText message={note} />
           </p>
+          {/* A side on the pitch with a starter not yet identified besides
+              (a feed of twelve): said and listed, never drawn (T-2015). */}
+          {placed.map((side) => {
+            const waiting = pending[side].filter((p) => p.role === 'starter');
+            if (waiting.length === 0) return null;
+            return (
+              <div
+                key={side}
+                className="flex flex-col gap-1"
+                data-testid={`lineup-pitch-unidentified-${side}`}
+              >
+                <p
+                  dir="auto"
+                  className="text-xs text-caption"
+                  data-testid="lineup-unidentified-note"
+                >
+                  <bdi>{teams[side].team.name}</bdi>:{' '}
+                  <MessageText
+                    message={filled(m['matchCentre.lineups.unidentifiedNote'], {
+                      count: formatNumber(locale, waiting.length),
+                    })}
+                  />
+                </p>
+                <ul>
+                  {waiting.map((p, i) => (
+                    <li key={`unidentified-${i}`} className={LINEUP_ROW}>
+                      <UnidentifiedPlayer entry={p} side={side} locale={locale} words={words} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -211,6 +258,12 @@ export function MatchLineupsView({
         const { team, players, shape } = teams[side];
         if (shape.state === 'pitch') return null;
         const formation = 'formation' in shape ? (shape.formation ?? '') : '';
+        const waiting = pending[side].filter((p) => p.role === 'starter');
+        const named = players.filter((p) => p.role === 'starter').length;
+        // "Only N of eleven named" says nothing more once the places not yet
+        // identified make up the eleven: the note below says those (T-2015).
+        const accounted =
+          shape.state === 'short' && waiting.length > 0 && named + waiting.length >= 11;
         return (
           <div key={side} className="flex flex-col gap-1" data-testid={`lineup-list-${side}`}>
             <h3 className="flex flex-wrap items-baseline gap-x-2 font-extrabold">
@@ -221,23 +274,34 @@ export function MatchLineupsView({
                 </span>
               ) : null}
             </h3>
-            <p
-              dir="auto"
-              className="text-xs text-caption"
-              data-testid="lineup-fallback"
-              data-reason={players.length === 0 ? 'not_supplied' : shape.state}
-            >
-              <MessageText
-                message={
-                  players.length === 0
-                    ? m['matchCentre.moduleNotSupplied']
-                    : filled(m[REASON_KEY[shape.state]], {
-                        formation: ltrIsolate(formation),
-                        count: shape.state === 'short' ? formatNumber(locale, shape.count) : '',
-                      })
-                }
-              />
-            </p>
+            {!accounted && (
+              <p
+                dir="auto"
+                className="text-xs text-caption"
+                data-testid="lineup-fallback"
+                data-reason={players.length === 0 ? 'not_supplied' : shape.state}
+              >
+                <MessageText
+                  message={
+                    players.length === 0
+                      ? m['matchCentre.moduleNotSupplied']
+                      : filled(m[REASON_KEY[shape.state]], {
+                          formation: ltrIsolate(formation),
+                          count: shape.state === 'short' ? formatNumber(locale, shape.count) : '',
+                        })
+                  }
+                />
+              </p>
+            )}
+            {waiting.length > 0 && (
+              <p dir="auto" className="text-xs text-caption" data-testid="lineup-unidentified-note">
+                <MessageText
+                  message={filled(m['matchCentre.lineups.unidentifiedNote'], {
+                    count: formatNumber(locale, waiting.length),
+                  })}
+                />
+              </p>
+            )}
             <ul>
               {players
                 .filter((p) => p.role === 'starter')
@@ -253,6 +317,11 @@ export function MatchLineupsView({
                     />
                   </li>
                 ))}
+              {waiting.map((p, i) => (
+                <li key={`unidentified-${i}`} className={LINEUP_ROW}>
+                  <UnidentifiedPlayer entry={p} side={side} locale={locale} words={words} />
+                </li>
+              ))}
             </ul>
           </div>
         );
@@ -267,12 +336,13 @@ export function MatchLineupsView({
         {(['home', 'away'] as const).map((side) => {
           const { team, players } = teams[side];
           const bench = players.filter((p) => p.role === 'bench');
+          const benchWaiting = pending[side].filter((p) => p.role === 'bench');
           return (
             <div key={side} className="flex flex-col gap-1 rounded-tile bg-surface-raised p-3">
               <h3 className="text-xs font-extrabold tracking-wide text-muted uppercase">
                 <bdi>{team.name}</bdi> · <MessageText message={m['matchCentre.bench']} />
               </h3>
-              {bench.length > 0 ? (
+              {bench.length + benchWaiting.length > 0 ? (
                 <ul>
                   {bench.map((p) => (
                     <li key={p.id} className={LINEUP_ROW}>
@@ -284,6 +354,11 @@ export function MatchLineupsView({
                         locale={locale}
                         words={words}
                       />
+                    </li>
+                  ))}
+                  {benchWaiting.map((p, i) => (
+                    <li key={`unidentified-${i}`} className={LINEUP_ROW}>
+                      <UnidentifiedPlayer entry={p} side={side} locale={locale} words={words} />
                     </li>
                   ))}
                 </ul>
@@ -414,6 +489,44 @@ function PlayerDisc({
       )}
       {badge}
     </span>
+  );
+}
+
+/**
+ * A place the data source names but nobody has identified (T-2015, D-485):
+ * his shirt number in a dashed circle (an empty one without a number), the
+ * source's name as plain text -- no link, no photo, he has no page -- and
+ * "(not yet identified)".
+ */
+function UnidentifiedPlayer({
+  entry,
+  side,
+  locale,
+  words,
+}: {
+  entry: UnidentifiedLineupEntry;
+  side: Side;
+  locale: string;
+  words: MatchWords;
+}) {
+  return (
+    <>
+      <span
+        className={`grid shrink-0 place-items-center ${DISC[32].slot}`}
+        data-testid="lineup-unidentified-disc"
+        data-side={side}
+      >
+        <span className="grid size-8 place-items-center rounded-full border border-dashed border-strong text-sm font-extrabold text-muted tabular-nums">
+          {entry.shirt_number === null ? '' : formatNumber(locale, entry.shirt_number)}
+        </span>
+      </span>
+      <span className="min-w-0" data-testid="lineup-unidentified">
+        <bdi>{listName(locale, entry.name)}</bdi>{' '}
+        <span className="text-caption">
+          <MessageText message={words.m['matchCentre.lineups.unidentified']} />
+        </span>
+      </span>
+    </>
   );
 }
 

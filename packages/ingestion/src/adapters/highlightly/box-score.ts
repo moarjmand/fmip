@@ -29,6 +29,7 @@
 import type { AdapterResult, Transport } from '../_contract';
 import { highlightlyGet } from './highlights';
 import { isRecord, mapStatus } from './map';
+import { repairMojibake } from '../../mojibake';
 
 /** The expected-goals family, in our words. */
 export const EXPECTED_METRICS = ['xg', 'xa', 'xgot', 'xgot_conceded', 'xgp'] as const;
@@ -85,7 +86,7 @@ export interface BoxScoreMatch {
 }
 
 const str = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+  typeof value === 'string' && value.trim() !== '' ? repairMojibake(value.trim()) : null;
 const idOf = (value: unknown): string | null =>
   typeof value === 'number' && Number.isInteger(value) && value > 0
     ? String(value)

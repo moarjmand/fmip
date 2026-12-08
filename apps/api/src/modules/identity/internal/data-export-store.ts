@@ -103,7 +103,10 @@ SELECT json_build_object(
     FROM user_prediction up WHERE up.user_id = $1), '[]'::json),
   'pending_picks', coalesce((SELECT json_agg(json_build_object(
       'fixture_id', pp.fixture_id, 'outcome', pp.outcome,
-      'status', CASE WHEN pp.status = 'pending' AND pf.kickoff_at <= now()
+      -- Expired once the database's own lock is reached: kick-off, a status
+      -- past scheduled, or ever in play (T-2047, D-493), as the pick reads do.
+      'status', CASE WHEN pp.status = 'pending'
+                      AND prediction_lock_reached(pf.kickoff_at, pf.first_live_at, pf.status)
                      THEN 'expired' ELSE pp.status END,
       'saved_at', pp.created_at, 'resolved_at', pp.resolved_at)
       ORDER BY pp.created_at, pp.id)

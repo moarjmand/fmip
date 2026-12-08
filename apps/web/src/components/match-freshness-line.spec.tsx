@@ -292,6 +292,22 @@ describe('the freshness line, in play (T-1743)', () => {
   });
 });
 
+describe('the freshness line never rises into the line above (T-1989)', () => {
+  it('gives the 12px it lays over the day-and-ground line back as padding, so a wrapped line grows downwards', () => {
+    // "Data checked yesterday (5 Nov 2026, 15:07)": two lines at 375 in English.
+    const line = summary(view(centre({ last_checked_at: null })));
+    const classes = /^<summary class="([^"]*)"/.exec(line)![1]!.split(' ');
+    // Still a 44px target over the line above, its text at the bottom: one
+    // line sits where it always did.
+    expect(classes).toEqual(expect.arrayContaining(['-mt-3', 'min-h-touch', 'items-end']));
+    // Every negative top margin is given back as top padding, and no other
+    // pulls the line up.
+    const pulls = classes.filter((c) => /^-m[ty]-/.test(c));
+    expect(pulls).toEqual(['-mt-3']);
+    for (const pull of pulls) expect(classes).toContain(pull.replace(/^-m[ty]-/, 'pt-'));
+  });
+});
+
 describe('the freshness line is markup alone (T-1743)', () => {
   it('has no timer, state or effect: nothing ticks for a match that is not in play', () => {
     const source = readFileSync(join(__dirname, 'match-freshness-line.tsx'), 'utf8');

@@ -926,7 +926,12 @@ function MatchLink({ match, locale }: { match: PlayerMatch; locale: string }) {
         <EntityImage media={fixture.home.crest} kind="crest" name={fixture.home.name} size={20} />
       </span>
       <bdi className="min-w-0 truncate">{fixture.home.short_name ?? fixture.home.name}</bdi>
-      {fixture.score === null ? (
+      {fixture.score === null && fixture.score_unclear === true ? (
+        // The stored scores contradict each other (T-2011, D-481): no number.
+        <span className="shrink-0 text-xs font-medium text-muted" data-testid="score-unclear">
+          {say(locale, 'scores.unclearShort')}
+        </span>
+      ) : fixture.score === null ? (
         <span className="shrink-0 font-medium text-caption">
           {say(locale, 'competitionPage.v')}
         </span>

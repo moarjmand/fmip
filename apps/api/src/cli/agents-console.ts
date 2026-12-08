@@ -1,9 +1,24 @@
 import 'reflect-metadata';
+import { readFile, stat } from 'node:fs/promises';
 import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import type { ConsoleRequestStatus } from '@fmip/contracts';
+import type { ConsoleChecklistStatus, ConsoleRequestStatus } from '@fmip/contracts';
+import { CONSOLE_CHECKLIST_AGENTS_LIST } from '@fmip/contracts/console';
 import { DatabaseModule } from '../database/database.module';
 import { AgentsConsoleModule } from '../modules/agents-console/agents-console.module';
+import {
+  CHECKLIST_ID,
+  checkPlan,
+  checkReason,
+  checkSectionTitle,
+  checkStatus,
+  checkTitle,
+  checklistExport,
+} from '../modules/agents-console/internal/checklist-rules';
+import {
+  type PlanOutcome,
+  PostgresChecklistStore,
+} from '../modules/agents-console/internal/checklist-store';
 import {
   INVITATION_DAYS,
   MESSAGE_ID,
@@ -62,6 +77,14 @@ import { leaveWhenWritten } from './leave';
  *     ... disable-user --name <username> --by <operator> --reason "why"
  *     ... enable-user --name <username> --by <operator> --reason "why"
  *     ... end-sessions --name <username> --by <operator> --reason "why"
+ *     ... checklist-export
+ *     ... checklist-set --item <uuid> [--status <status>] [--note-file <path>|-] --reason "why"
+ *           [--by <label>] [--dry-run]
+ *     ... checklist-add-section --list readiness --title "<heading>" --reason "why" [--by <label>]
+ *           [--dry-run]
+ *     ... checklist-add-item --section <uuid> --title "<text>" [--agents | --assignee <username>]
+ *           [--status <status>] [--note-file <path>|-] --reason "why" [--by <label>] [--dry-run]
+ *     ... checklist-apply --plan <path>|- [--reason "why"] [--by <label>] [--dry-run]
  *
  * `invite` prints a one-time link to `$CONSOLE_URL/invite/<token>` (D-341), or
  * `https://$CONSOLE_HOST/invite/<token>` when that is unset,
@@ -121,6 +144,50 @@ import { leaveWhenWritten } from './leave';
  * account) and why, and writes one `console_audit` row with what it was
  * before. `invite` is audited too (`console.invitation_created`: who for and
  * until when, never the token). No route can do any of these.
+ *
+ * The pre-launch checklist, written by the agents' team (T-1994, D-475):
+ * `checklist-export` prints every list, its sections and live items (id,
+ * status, assignee by username, the agents flag, text) with their notes, as
+ * JSON -- read it before writing. `checklist-set` changes one item's status
+ * and/or adds a note (notes are immutable); `checklist-add-section` adds a
+ * section, only to the `readiness` list («بازبینی تیم پیش از راه‌اندازی»);
+ * `checklist-add-item` adds an item, only into a `readiness` section, for
+ * nobody, the agents (`--agents`) or a console account (`--assignee`).
+ * `checklist-apply` runs a plan, a JSON list of rows, all or nothing:
+ *
+ *     [{ "op": "add-section", "ref": "data", "title": "...", "reason": "..." },
+ *      { "op": "add-item", "ref": "d1", "section": "data", "title": "...", "agents": true,
+ *        "status": "in_progress", "note": "..." },
+ *      { "op": "set", "item": "<uuid>|d1", "status": "done", "note": "..." }]
+ *
+ * (`section` and `item` are an id or the `ref` of an earlier row; a row's
+ * `reason` replaces `--reason`; an unknown field refuses the plan; at most
+ * 500 rows). Every command is a plan of one or more rows in one transaction,
+ * through the store's own steps and the routes' rules (titles 500 characters,
+ * a section's heading 200, notes 2000, a reason 300): each change with its
+ * `console_checklist_event` row and a `console_audit` row as
+ * `agents (server)` -- `agents/<label> (server)` with `--by`, which session
+ * or agent ran it (e.g. `--by engineering-session`) -- with the item before
+ * and after and the reason. One row refused writes nothing (exit 1,
+ * `row N: why`); `--dry-run` runs everything and rolls back. Running a plan
+ * again is safe (after an ssh drop, say), compared on `textKey` (spacing, line
+ * ends, the half-space as a space, Arabic ي/ك, NFC): an `add-section` whose
+ * heading a `readiness` section has, and an `add-item` whose text an item of
+ * that section has or was created with, are skipped (`already`, or
+ * `already_removed` for an item a person removed, which is never brought
+ * back); a `set` on a removed item is skipped (`item_removed`); a note any
+ * note from the agents on the item already says is not written again
+ * (`note_already`). What a skipped row carried that the item does not show is
+ * listed in `not_applied` (`checklist-set` applies it if still wanted). A flag
+ * a command does not take, or a flag's value that is itself a flag
+ * (`--reason --dry-run`), is refused before anything runs. Notes and plans are
+ * read from a file in the container or from standard input (`-`), never from
+ * the arguments. These writes are not held to the `console_checklist`
+ * ceiling, which counts a console account's writes through the routes. Each
+ * prints what it wrote as JSON: the counts, the rows already there or
+ * removed, `not_applied`, and per row its id and `section`, `created`,
+ * `status`, `assigned`, `note`, `already`, `already_removed`,
+ * `item_removed`, `note_already`.
  */
 
 export type ConsoleCliArgs =
@@ -144,9 +211,76 @@ export type ConsoleCliArgs =
   | { kind: 'request-image'; id: string; thumb: boolean }
   | { kind: 'set-owner'; username: string; reason: string }
   | { kind: AccountCommand; username: string; by: string; reason: string }
+  | { kind: 'checklist-export' }
+  | {
+      kind: 'checklist-set';
+      item: string;
+      status: ConsoleChecklistStatus | null;
+      /** A path in the container, or `-` for standard input. */
+      noteFile: string | null;
+      reason: string;
+      by: string | null;
+      dryRun: boolean;
+    }
+  | {
+      kind: 'checklist-add-section';
+      title: string;
+      reason: string;
+      by: string | null;
+      dryRun: boolean;
+    }
+  | {
+      kind: 'checklist-add-item';
+      section: string;
+      title: string;
+      agents: boolean;
+      assignee: string | null;
+      status: ConsoleChecklistStatus | null;
+      noteFile: string | null;
+      reason: string;
+      by: string | null;
+      dryRun: boolean;
+    }
+  | {
+      kind: 'checklist-apply';
+      plan: string;
+      reason: string | null;
+      by: string | null;
+      dryRun: boolean;
+    }
   | { kind: 'error'; message: string };
 
 type AccountCommand = 'disable-user' | 'enable-user' | 'end-sessions';
+
+/** The flags that take no value, per command. */
+const SWITCHES: Readonly<Record<string, readonly string[]>> = {
+  'request-image': ['--thumb'],
+  'checklist-set': ['--dry-run'],
+  'checklist-add-section': ['--dry-run'],
+  'checklist-add-item': ['--agents', '--dry-run'],
+  'checklist-apply': ['--dry-run'],
+};
+/**
+ * The flags with a value each checklist command takes (T-1994): any other is
+ * refused, so a misspelt one (`--asignee`) is never silently dropped (D-475).
+ */
+const CHECKLIST_FLAGS: Readonly<Record<string, readonly string[]>> = {
+  'checklist-export': [],
+  'checklist-set': ['--item', '--status', '--note-file', '--reason', '--by'],
+  'checklist-add-section': ['--list', '--title', '--reason', '--by'],
+  'checklist-add-item': [
+    '--section',
+    '--title',
+    '--assignee',
+    '--status',
+    '--note-file',
+    '--reason',
+    '--by',
+  ],
+  'checklist-apply': ['--plan', '--reason', '--by'],
+};
+/** `--by`: which session or agent ran a checklist command, as the audit names it. */
+const BY_LABEL = /^[a-z0-9][a-z0-9._-]{0,59}$/i;
 /** The operator's name as the audit keeps it. */
 const OPERATOR_MAX = 60;
 
@@ -155,17 +289,37 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** The operator's arguments, or what is wrong with them. Pure, for tests. */
 export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
   const [command, ...given] = argv;
-  // `--thumb` is the one flag without a value.
-  const thumb = command === 'request-image' && given.includes('--thumb');
-  const rest = thumb ? given.filter((arg) => arg !== '--thumb') : given;
+  // A switch (`--thumb`, `--agents`, `--dry-run`) takes no value; every other flag one.
+  const switchable = SWITCHES[command ?? ''] ?? [];
+  const switches = new Set<string>();
   const flags = new Map<string, string>();
-  for (let i = 0; i < rest.length; i += 2) {
-    const flag = rest[i] ?? '';
-    const value = rest[i + 1];
-    if (!flag.startsWith('--') || value === undefined)
+  for (let i = 0; i < given.length;) {
+    const flag = given[i] ?? '';
+    if (switchable.includes(flag)) {
+      switches.add(flag.slice(2));
+      i += 1;
+      continue;
+    }
+    const known = CHECKLIST_FLAGS[command ?? ''];
+    if (known !== undefined && !known.includes(flag))
+      return { kind: 'error', message: `${flag} is not a flag of ${command}.` };
+    const value = given[i + 1];
+    // A value that is itself a flag (`--reason --dry-run`) means the value was forgotten.
+    if (!flag.startsWith('--') || value === undefined || value.startsWith('--'))
       return { kind: 'error', message: `${flag} needs a value.` };
     flags.set(flag.slice(2), value);
+    i += 2;
   }
+  const thumb = switches.has('thumb');
+  const dryRun = switches.has('dry-run');
+  // A checklist command's `--by` is a short label; the account commands' is the operator's name.
+  const rawBy = flags.get('by')?.trim();
+  if (CHECKLIST_FLAGS[command ?? ''] !== undefined && rawBy !== undefined && !BY_LABEL.test(rawBy))
+    return {
+      kind: 'error',
+      message: '--by: who runs it, a short label (letters, digits, . _ -), up to 60 characters.',
+    };
+  const by = rawBy ?? null;
   switch (command) {
     case 'invite': {
       const name = flags.get('name')?.trim() ?? '';
@@ -265,13 +419,159 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
         return { kind: 'error', message: `--reason: why, up to ${REASON_MAX} characters.` };
       return { kind: command, username, by, reason };
     }
+    case 'checklist-export':
+      return { kind: 'checklist-export' };
+    case 'checklist-set': {
+      const item = flags.get('item') ?? '';
+      if (!CHECKLIST_ID.test(item)) return { kind: 'error', message: '--item: the item id.' };
+      const status = checkStatus(flags.get('status'));
+      if (!status.ok) return { kind: 'error', message: `--status: ${status.reason}` };
+      const noteFile = flags.get('note-file') ?? null;
+      if (status.value === null && noteFile === null)
+        return { kind: 'error', message: '--status, --note-file or both: what to change.' };
+      const reason = checkReason(flags.get('reason'));
+      if (!reason.ok) return { kind: 'error', message: `--reason: ${reason.reason}` };
+      return {
+        kind: 'checklist-set',
+        item,
+        status: status.value,
+        noteFile,
+        reason: reason.value,
+        by,
+        dryRun,
+      };
+    }
+    case 'checklist-add-section': {
+      if (flags.get('list') !== CONSOLE_CHECKLIST_AGENTS_LIST)
+        return {
+          kind: 'error',
+          message: `--list ${CONSOLE_CHECKLIST_AGENTS_LIST}: the agents add sections to that list only.`,
+        };
+      const title = checkSectionTitle(flags.get('title'));
+      if (!title.ok) return { kind: 'error', message: `--title: ${title.reason}` };
+      const reason = checkReason(flags.get('reason'));
+      if (!reason.ok) return { kind: 'error', message: `--reason: ${reason.reason}` };
+      return {
+        kind: 'checklist-add-section',
+        title: title.value,
+        reason: reason.value,
+        by,
+        dryRun,
+      };
+    }
+    case 'checklist-add-item': {
+      const section = flags.get('section') ?? '';
+      if (!CHECKLIST_ID.test(section))
+        return { kind: 'error', message: '--section: the id of a readiness section.' };
+      const title = checkTitle(flags.get('title'));
+      if (!title.ok) return { kind: 'error', message: `--title: ${title.reason}` };
+      const agents = switches.has('agents');
+      const assignee = flags.get('assignee')?.trim().toLowerCase() ?? null;
+      if (agents && assignee !== null)
+        return { kind: 'error', message: '--agents or --assignee, never both.' };
+      if (assignee !== null && !isConsoleUsername(assignee))
+        return { kind: 'error', message: "--assignee: a console account's username." };
+      const status = checkStatus(flags.get('status'));
+      if (!status.ok) return { kind: 'error', message: `--status: ${status.reason}` };
+      const reason = checkReason(flags.get('reason'));
+      if (!reason.ok) return { kind: 'error', message: `--reason: ${reason.reason}` };
+      return {
+        kind: 'checklist-add-item',
+        section,
+        title: title.value,
+        agents,
+        assignee,
+        status: status.value,
+        noteFile: flags.get('note-file') ?? null,
+        reason: reason.value,
+        by,
+        dryRun,
+      };
+    }
+    case 'checklist-apply': {
+      const plan = flags.get('plan')?.trim() ?? '';
+      if (plan === '')
+        return { kind: 'error', message: '--plan: a JSON file, or - for standard input.' };
+      let reason: string | null = null;
+      if (flags.has('reason')) {
+        const checked = checkReason(flags.get('reason'));
+        if (!checked.ok) return { kind: 'error', message: `--reason: ${checked.reason}` };
+        reason = checked.value;
+      }
+      return { kind: 'checklist-apply', plan, reason, by, dryRun };
+    }
     default:
       return {
         kind: 'error',
         message:
-          'invite | load-snapshot | take-commands | finish-command | import-board | import-calendar | take-messages | post-reply | list-requests | request-result | request-ask | request-image | set-owner | disable-user | enable-user | end-sessions',
+          'invite | load-snapshot | take-commands | finish-command | import-board | import-calendar | take-messages | post-reply | list-requests | request-result | request-ask | request-image | set-owner | disable-user | enable-user | end-sessions | checklist-export | checklist-set | checklist-add-section | checklist-add-item | checklist-apply',
       };
   }
+}
+
+/** A checklist command's rows, as a plan (D-475: every command is one); `note` already read. Pure. */
+export function checklistRows(
+  args: Extract<
+    ConsoleCliArgs,
+    { kind: 'checklist-set' | 'checklist-add-section' | 'checklist-add-item' }
+  >,
+  note: string | null,
+): Record<string, unknown>[] {
+  const extra = (row: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(row).filter(([, value]) => value !== null && value !== false),
+    );
+  switch (args.kind) {
+    case 'checklist-set':
+      return [extra({ op: 'set', item: args.item, status: args.status, note })];
+    case 'checklist-add-section':
+      return [{ op: 'add-section', list: CONSOLE_CHECKLIST_AGENTS_LIST, title: args.title }];
+    case 'checklist-add-item':
+      return [
+        extra({
+          op: 'add-item',
+          section: args.section,
+          title: args.title,
+          agents: args.agents,
+          assignee: args.assignee,
+          status: args.status,
+          note,
+        }),
+      ];
+  }
+}
+
+/** A checklist plan's outcome as the operator reads it: JSON of what was written, with the exit code. Pure. */
+export function planOutcomeText(outcome: PlanOutcome): { code: number; out: string } {
+  if (outcome.kind === 'refused')
+    return { code: 1, out: `Refused, nothing written: row ${outcome.row}: ${outcome.reason}\n` };
+  const count = (what: string) =>
+    outcome.steps.reduce((n, step) => n + step.wrote.filter((w) => w === what).length, 0);
+  const summary = {
+    dry_run: outcome.dryRun,
+    written: outcome.dryRun
+      ? null
+      : {
+          sections: count('section'),
+          items: count('created'),
+          changes: count('status') + count('assigned'),
+          notes: count('note'),
+        },
+    // Rows whose section or item was there already (or an item a person removed),
+    // notes the agents had already written on the item, and the skipped rows
+    // that carried something the item does not show.
+    already: {
+      rows: count('already'),
+      removed: count('already_removed') + count('item_removed'),
+      notes: count('note_already'),
+      not_applied: outcome.steps.filter((s) => (s.not_applied ?? []).length > 0).length,
+    },
+    not_applied: outcome.steps
+      .filter((s) => (s.not_applied ?? []).length > 0)
+      .map((s) => ({ row: s.row, item: s.id, fields: s.not_applied })),
+    rows: outcome.steps,
+  };
+  return { code: 0, out: `${JSON.stringify(summary)}\n` };
 }
 
 /** A request command's outcome: the request as JSON, or why not, with the exit code. */
@@ -340,6 +640,14 @@ async function readStdin(): Promise<string> {
     chunks.push(buffer);
   }
   return Buffer.concat(chunks).toString('utf8');
+}
+
+/** A note or a plan: a file in the container, or standard input for `-`; never over the snapshot's bound. */
+async function readText(path: string): Promise<string> {
+  if (path === '-') return readStdin();
+  if ((await stat(path)).size > SNAPSHOT_MAX_BYTES)
+    throw new Error(`${path} is over ${SNAPSHOT_MAX_BYTES} bytes.`);
+  return readFile(path, 'utf8');
 }
 
 @Module({ imports: [DatabaseModule, AgentsConsoleModule] })
@@ -550,6 +858,42 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
               ? await store.enableUser(args.username, args.by, args.reason)
               : await store.endSessions(args.username, args.by, args.reason);
         const { code, out } = accountOutcomeText(args.kind, args.username, outcome);
+        (code === 0 ? process.stdout : process.stderr).write(out);
+        return code;
+      }
+      case 'checklist-export': {
+        const checklist = await app.get(PostgresChecklistStore).checklist();
+        process.stdout.write(`${JSON.stringify(checklistExport(checklist))}\n`);
+        return 0;
+      }
+      case 'checklist-set':
+      case 'checklist-add-section':
+      case 'checklist-add-item':
+      case 'checklist-apply': {
+        let raw: unknown;
+        let reason: string | null;
+        try {
+          if (args.kind === 'checklist-apply') {
+            raw = JSON.parse(await readText(args.plan)) as unknown;
+            reason = args.reason;
+          } else {
+            const noteFile = args.kind === 'checklist-add-section' ? null : args.noteFile;
+            raw = checklistRows(args, noteFile === null ? null : await readText(noteFile));
+            reason = args.reason;
+          }
+        } catch (error) {
+          console.error(`Not read: ${error instanceof Error ? error.message : String(error)}`);
+          return 1;
+        }
+        const plan = checkPlan(raw, reason);
+        if (!plan.ok) {
+          console.error(`Refused, nothing written: ${plan.reason}`);
+          return 1;
+        }
+        const outcome = await app
+          .get(PostgresChecklistStore)
+          .applyAgentsPlan(plan.value, args.dryRun, args.by);
+        const { code, out } = planOutcomeText(outcome);
         (code === 0 ? process.stdout : process.stderr).write(out);
         return code;
       }

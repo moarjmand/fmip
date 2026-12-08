@@ -49,7 +49,7 @@ import {
   withSelected,
   type FilterOption,
 } from '@/lib/scores-filters';
-import { isLocked } from '@/lib/prediction-form';
+import { pendingPickReadable } from '@/lib/prediction-form';
 import { ownPredictions } from '@/lib/predictions-days';
 import {
   cardIds,
@@ -234,12 +234,13 @@ export default async function ScoresPage({
   // The pick the reader saved on the previewed match before their email
   // address was confirmed (T-1740, D-361), asked beside the read below and
   // only where one can stand: no prediction on the match, and a member not
-  // confirmed yet or a match that has kicked off. A read; nothing is written.
+  // confirmed yet or a match whose picks are locked (ever in play counts,
+  // T-2047). A read; nothing is written.
   const pendingRead =
     previewCard !== null &&
     me !== null &&
     !own.has(previewCard.id) &&
-    (!me.email_verified || isLocked(previewCard.kickoff_at, now))
+    pendingPickReadable(me.email_verified, previewCard, now)
       ? fetchPendingPick(previewCard.id, cookie)
       : Promise.resolve(null);
   // The previewed match's own pick is read directly when the page could not answer.

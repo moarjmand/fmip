@@ -211,6 +211,37 @@ table is short: every team of the provider's table named in its `partial`
 message is a table we do not hold. Found on the server on 2026-09-26, when the
 first matchday of the league stage had been played and our table was empty.
 
+**Every catalogue write takes `--dry-run`** (T-2008, D-480). The adoptions,
+`--ignore` and the person verbs say what they would do in their own words;
+every other write runs the same code and prints exactly what it would do,
+between a first line
+`DRY RUN: what follows runs in a transaction that is then rolled back.` and a
+last `DRY RUN: rolled back; nothing was written.`; nothing is kept. An option
+the verb does not read is refused rather than ignored, so a mistyped or
+misplaced flag stops the command before it touches anything. Until T-2008
+`--add-stage --dry-run` wrote (aud-2026-12-02-02).
+
+**A match whose round no stage name reaches** (the provider says
+"Semi-finals" beside our stage "Clausura - Semi-finals", so `--add-stage`
+attaches nothing and the polls derive no stage): link it by hand, by UUID
+only, as an administrator, with the source as the reason. The polls and
+`--add-stage` never move a stage linked this way; `--release-stage` hands it
+back and sets at once the stage the round reaches (none if no stage name
+reaches it), audited. The data audit's R9 lists linked matches whose round
+now reaches another stage: release those (T-2010).
+
+```sh
+catalog --link-stage --stage <stage uuid> --fixture <fixture uuid>,<fixture uuid> \
+        --by you@your-domain --reason "<official source and why>" --dry-run
+catalog --link-stage --stage <stage uuid> --fixture <fixture uuid>,<fixture uuid> \
+        --by you@your-domain --reason "<official source and why>"
+catalog --release-stage --fixture <fixture uuid> --by you@your-domain --reason "<why>"
+```
+
+Each linked or released match gets an `audit_log` row `fixture.stage` with the
+stage, owner and round before and after. One match not held, or in another
+season than the stage, refuses the whole command.
+
 Every one of these is safe to repeat: a country, competition or season that
 already exists is reported and left alone. The whole sequence was run on an
 empty, freshly migrated database on 2026-09-24 before it was written here; an
@@ -242,6 +273,15 @@ catalog --adopt-venues --by you@your-domain
 
 Run the pair again whenever `catalog --list` shows people waiting: new
 signings and substitutes keep arriving all season.
+
+`--adopt-venues` holds one kind of ground back (T-1986, D-472): a queued ground
+whose name and city (spaces tidied, any case) are those of a ground added by
+hand with `--add-venue`, which has no provider id. Adopting it would make the
+same ground twice, so it stays in the queue and the command prints a line
+`= <name>, <city> (<provider> <id>) is not adopted ...` with the exact
+`--map --type venue --external-id <id> --to <uuid>` to run. A name is not a key:
+check it is the same ground (city, country, the source in its `catalog.venue_added`
+audit row) before running that line. The rest of the queue is adopted as before.
 
 **Then the model's side (D-080).** The forecast model and the Power Index are
 fitted on football-data.co.uk's results and Club Elo (D-016), which a fresh
@@ -915,7 +955,13 @@ catalog --list --type team < /dev/null     # what still waits is what is still t
 Each id is set aside with your address and the reason, in the queue
 (`resolved_by`, `resolution_note`) and in the audit log
 (`catalog.entity_ignored`); a team already adopted is reported and left
-alone. For particular ids, list them in a file instead (first column, an
+alone. A team last seen in a club competition with a current season
+(not an `international` one) is refused and left waiting, since its matches
+there would be dropped quietly (T-2012, D-482: Gangwon FC in the AFC Champions
+League Two); `--allow-covered` sets it aside anyway, and the audit row names
+the competition. The data audit's R10 lists any such team already set aside.
+The guard knows only a team's last sighting: a club last seen in a friendly is
+not caught, so read the dry run's list before writing. For particular ids, list them in a file instead (first column, an
 optional `provider_id` header, `#` comments; anything after the first comma is
 for you and is never read) and pass `--file - < it` in place of
 `--waiting-international`; `--type person` and `--type venue` work the same
@@ -1242,3 +1288,85 @@ people whose profile did not agree with the short form (the reason is in
 (slower) or `=0` (off), then `cd /opt/fmip && bash deploy/rollout.sh api`.
 More than 50 (at most 200) finishes sooner but holds the live job back a
 little longer each run.
+
+## 16. Two ids of one club: merging them (T-2013, D-483)
+
+The provider sometimes gives one club two ids, and each was adopted as its
+own team: the club's matches and history are then in two halves, and the
+hourly table comparison flags it. `catalog --merge-teams` merges the loser
+into the survivor in one audited transaction: every match (home and away),
+spell, squad row, transfer, statistic, follow, mute, name (Persian included),
+crest, news link and provider id moves to the survivor; where both hold the
+same thing (a crest, a name in one language, a squad row) the survivor's is
+kept and the loser's is set aside whole. The loser stays as an inactive
+tombstone, leaves search, and its page redirects permanently to the
+survivor's. It is refused, with nothing written, for two sides of another
+kind, two countries, two teams on one match, or two teams in one season.
+By UUID only, as an administrator, with the reason kept in the audit log.
+
+The first case is Al Shorta (aud-2026-12-03-05): survivor
+`d565a62b-23be-4d46-ad6b-d1ea94e14377` (api_football 5242, the Champions
+League Elite) and loser `69bc67b3-25e8-471d-8d10-4a737050a7c9`
+(api_football 28571, the Champions League Two group D). On the server, in
+`/opt/fmip`:
+
+```sh
+# 1. Read only: both rows, their ids, and their fixtures per season. Expect two
+#    teams named Al Shorta, one id each, and no season and no fixture in common
+#    ("shared" rows: none).
+docker compose exec -T postgres psql -U fmip -d fmip -c "
+SELECT t.id, t.name, t.kind, t.gender, t.is_active, co.code AS country,
+       (SELECT string_agg(pm.provider || ' ' || pm.external_id, ', ') FROM provider_mapping pm
+         WHERE pm.entity_type = 'team' AND pm.internal_id = t.id) AS ids,
+       (SELECT count(*) FROM fixture_participant fp WHERE fp.team_id = t.id) AS fixtures,
+       team_merged_into(t.id) AS merged_into
+  FROM team t LEFT JOIN country co ON co.id = t.country_id
+ WHERE t.id IN ('d565a62b-23be-4d46-ad6b-d1ea94e14377', '69bc67b3-25e8-471d-8d10-4a737050a7c9');
+SELECT c.name, se.label, fp.team_id, count(*) AS fixtures
+  FROM fixture_participant fp JOIN fixture f ON f.id = fp.fixture_id
+  JOIN season se ON se.id = f.season_id JOIN competition c ON c.id = se.competition_id
+ WHERE fp.team_id IN ('d565a62b-23be-4d46-ad6b-d1ea94e14377', '69bc67b3-25e8-471d-8d10-4a737050a7c9')
+ GROUP BY 1, 2, 3 ORDER BY 1, 2;
+SELECT 'shared fixture' AS shared, team_shared_fixture('69bc67b3-25e8-471d-8d10-4a737050a7c9', 'd565a62b-23be-4d46-ad6b-d1ea94e14377') AS id
+UNION ALL
+SELECT 'shared season', team_shared_season('69bc67b3-25e8-471d-8d10-4a737050a7c9', 'd565a62b-23be-4d46-ad6b-d1ea94e14377');"
+
+catalog() { docker compose run --rm -T migrate node scripts/catalog.mjs "$@"; }
+
+# 2. The dry run: what would move, or the refusal that would stop it. Nothing kept.
+catalog --merge-teams --from 69bc67b3-25e8-471d-8d10-4a737050a7c9 \
+        --into d565a62b-23be-4d46-ad6b-d1ea94e14377 --by you@your-domain \
+        --reason "aud-2026-12-03-05: Al Shorta (Iraq) is api_football 5242 and 28571, one club (AFC: ACL Two group D)" \
+        --dry-run
+
+# 3. The merge. It prints the merge id; keep it (--unmerge-team --merge <id> undoes it).
+catalog --merge-teams --from 69bc67b3-25e8-471d-8d10-4a737050a7c9 \
+        --into d565a62b-23be-4d46-ad6b-d1ea94e14377 --by you@your-domain \
+        --reason "aud-2026-12-03-05: Al Shorta (Iraq) is api_football 5242 and 28571, one club (AFC: ACL Two group D)"
+```
+
+Run it outside a live match of either club: the live score of a match in
+play is held in Redis under its fixture, and the merge does not touch it.
+
+The last lines say "Nothing references the loser any more". If they list a
+row instead, an ingestion write raced the merge: **run the same command
+again** (step 3 as it is). For a pair already merged it moves only what still
+names the loser, under the same merge (audited `team.merge_again`), and checks
+again. Do not undo to repair a race.
+
+`/en/team/69bc67b3-25e8-471d-8d10-4a737050a7c9` then answers 308 to the
+survivor's page; Cloudflare may serve both team pages from its cache for a
+few minutes, so purge `/en/team/<both ids>` and `/fa/team/<both ids>` there
+if they must change at once. The hourly table comparison resolves the club's
+`table_disagrees` finding at its next run. The club jobs ask the club by its
+first mapping (5242), its transfers by both ids (D-483 point 7).
+
+**The undo is exact only right after the merge** (D-483 point 5).
+`catalog --unmerge-team --merge <id> --by you@your-domain --reason "<why>"`
+puts back what the merge moved, and says first how many rows ingestion has
+written for the survivor since (new matches, squad, statistics, transfers):
+those stay with the survivor. The next polls give the loser its current
+matches back under its own id, but past ones stay, and the pair then shares a
+season, so merging it again is refused (`shared_season`). Undo only a merge
+found wrong at once; if a merge is found wrong later, stop and decide the
+correction with the rows named, rather than undoing.

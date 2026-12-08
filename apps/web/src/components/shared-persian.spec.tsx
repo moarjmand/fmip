@@ -44,6 +44,7 @@ const leg = (over: Partial<KnockoutLeg> = {}): KnockoutLeg => ({
   score: { home: 2, away: 1 },
   after_extra_time: false,
   penalties: null,
+  score_unclear: false,
   ...over,
 });
 

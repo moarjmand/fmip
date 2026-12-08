@@ -35,6 +35,7 @@ export const FOOTER_LABELS: Record<FooterLink['id'], MessageKey> = {
   privacy: 'shell.footer.privacy',
   settings: 'nav.settings',
   data: 'shell.footer.dataSources',
+  help: 'shell.footer.help',
 };
 
 /**
@@ -48,8 +49,9 @@ export const FOOTER_LABELS: Record<FooterLink['id'], MessageKey> = {
  * to this page in each. Then the copyright line, the year in the page's
  * digits, and beside it the legal strip (`FOOTER_LEGAL`, T-1790, D-410):
  * the rules (linked from nowhere else since D-281 took them out of More)
- * and "Data sources", About's `#data` section, and "Send feedback", an
- * e-mail to the contact mailbox when `SITE_CONTACT_EMAIL` is set (T-1965).
+ * and "Data sources", About's `#data` section, "Help", the help and FAQ
+ * page (T-2034), and "Send feedback", an e-mail to the contact mailbox when
+ * `SITE_CONTACT_EMAIL` is set (T-1965).
  *
  * A server component: the words are resolved here and the catalogues stay
  * on the server (T-1040); only the language links, which need the
@@ -59,9 +61,9 @@ export const FOOTER_LABELS: Record<FooterLink['id'], MessageKey> = {
  * No provider's name or attribution line: what a licence requires to be
  * said is the maintainer's to word (D-014). The privacy notice's link only
  * when the server names its controller and mailbox (T-1969, D-465), read at
- * request time after `connection()`; no Contact link until that page exists
- * (T-1793): never a link to nothing, or to a page that says it is not ready
- * (rule 3).
+ * request time after `connection()`: never a link to nothing, or to a page
+ * that says it is not ready (rule 3). Contact is Help's `#contact` section,
+ * reached through Help.
  */
 export async function SiteFooter({ locale }: { locale: string }) {
   const lang = isLocale(locale) ? locale : DEFAULT_LOCALE;

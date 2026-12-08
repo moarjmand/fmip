@@ -32,6 +32,8 @@ const SEASON = randomUUID();
 const OTHER_SEASON = randomUUID();
 /** A third season, for the watchdog's quiet short line-ups (T-1873). */
 const QUIET_SEASON = randomUUID();
+/** A fourth season, for the recent sweep's window (T-2025). */
+const RECENT_SEASON = randomUUID();
 const LIVERPOOL = '00000000-0000-4000-8000-000000000602';
 const UNITED = '00000000-0000-4000-8000-000000000601';
 const MADRID = '00000000-0000-4000-8000-000000000603';
@@ -241,7 +243,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
     await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [Object.values(fixtures)]);
     await pool.query(`DELETE FROM person WHERE full_name LIKE $1`, [`dq-${RUN}-p%`]);
     await pool.query(`DELETE FROM season WHERE id = ANY($1::uuid[])`, [
-      [SEASON, OTHER_SEASON, QUIET_SEASON],
+      [SEASON, OTHER_SEASON, QUIET_SEASON, RECENT_SEASON],
     ]);
     await pool.query(`DELETE FROM competition WHERE id = $1`, [COMPETITION]);
     await pool.end();
@@ -291,6 +293,54 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
     );
   });
 
+  // T-2015 (D-485): a place the feed names but nobody has identified yet is
+  // one of the side's starters; three named and eight such are eleven.
+  it('counts a starter not yet identified, so a complete side is not short', async () => {
+    const complete = await fixture(
+      'complete',
+      LIVERPOOL,
+      MADRID,
+      '2031-03-10T15:00:00Z',
+      'finished',
+    );
+    const short = await fixture('short', LIVERPOOL, MADRID, '2031-03-20T15:00:00Z', 'finished');
+    for (const [id, unidentified] of [
+      [complete, 8],
+      [short, 7],
+    ] as const) {
+      await pool.query(
+        `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES ($1, 'full_time', 0, 0)`,
+        [id],
+      );
+      await pool.query(
+        `INSERT INTO lineup (participant_id, person_id, role)
+         SELECT p.id, person, 'starter' FROM fixture_participant p, unnest($2::uuid[]) AS person
+          WHERE p.fixture_id = $1 AND p.side = 'home'`,
+        [id, PEOPLE],
+      );
+      await pool.query(
+        `INSERT INTO lineup_unidentified (participant_id, provider, external_id, name, role)
+         SELECT p.id, 'api_football', 'dq-' || n, 'Unidentified ' || n, 'starter'
+           FROM fixture_participant p, generate_series(1, $2::int) AS n
+          WHERE p.fixture_id = $1 AND p.side = 'home'`,
+        [id, unidentified],
+      );
+    }
+    await dataQuality.sweep(new Date(), SEASON);
+    const rows = (await mine()).filter(
+      (r) =>
+        r.check_kind === 'lineup_not_eleven' &&
+        (r.fixture_id === complete || r.fixture_id === short),
+    );
+    expect(rows.map((r) => [r.fixture_id, r.detail])).toEqual([
+      [short, 'the home line-up has 10 starters'],
+    ]);
+    // Gone again (their findings with them), so the later counts are as before.
+    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [[complete, short]]);
+    delete fixtures.complete;
+    delete fixtures.short;
+  });
+
   // T-1864 (D-446): the candidates are `person_duplicate_candidates()`'s
   // (its cases in `packages/db/src/person-candidates.spec.ts`); here, that the
   // store reads them only when asked to, names them on no fixture, and that
@@ -308,9 +358,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
     const [low, high] = twins.rows.map((r) => r.id).sort() as [string, string];
     const subject = `${low}:${high}`;
     const now = new Date();
-    expect((await store.read(now, SEASON, true)).people).toEqual([]);
-    expect((await store.read(now, null, false)).people).toEqual([]);
-    const pairs = (await store.read(now, null, true)).people.filter((p) => p.lowPersonId === low);
+    expect((await store.read(now, { kind: 'season', seasonId: SEASON }, true)).people).toEqual([]);
+    expect((await store.read(now, { kind: 'all' }, false)).people).toEqual([]);
+    const pairs = (await store.read(now, { kind: 'all' }, true)).people.filter(
+      (p) => p.lowPersonId === low,
+    );
     expect(pairs).toEqual([
       expect.objectContaining({
         highPersonId: high,
@@ -332,14 +384,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
       ).rows;
     try {
       // Opened, with no check to resolve: what a skipped sweep leaves alone.
-      await store.locked((client) => store.record(client, [], null, found, now));
+      await store.locked((client) => store.record(client, [], { kind: 'all' }, found, now));
       const [opened] = await finding();
       expect(opened).toMatchObject({ fixture_id: null, competition_id: null, resolved_at: null });
       // Born together in one statement: the same created_at, so the lower id is kept.
       expect(opened!.detail).toContain(`proposed: --from ${high} --into ${low} (the lower id)`);
       // A skipped sweep's record does not name the check: still open, not seen again.
       await store.locked((client) =>
-        store.record(client, [], null, [], new Date(now.getTime() + 30 * 60_000)),
+        store.record(client, [], { kind: 'all' }, [], new Date(now.getTime() + 30 * 60_000)),
       );
       expect(await finding()).toEqual([
         expect.objectContaining({ resolved_at: null, last_seen_at: opened!.last_seen_at }),
@@ -347,7 +399,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
       // The run an hour later sees it again and moves it on.
       const later = new Date(now.getTime() + 61 * 60_000);
       await store.locked((client) =>
-        store.record(client, ['person_duplicate_candidate'], null, found, later),
+        store.record(client, ['person_duplicate_candidate'], { kind: 'all' }, found, later),
       );
       expect(await finding()).toEqual([
         expect.objectContaining({ resolved_at: null, last_seen_at: later }),
@@ -355,7 +407,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
       // A run that no longer finds it resolves it.
       const gone = new Date(later.getTime() + 61 * 60_000);
       await store.locked((client) =>
-        store.record(client, ['person_duplicate_candidate'], null, [], gone),
+        store.record(client, ['person_duplicate_candidate'], { kind: 'all' }, [], gone),
       );
       expect(await finding()).toEqual([expect.objectContaining({ resolved_at: gone })]);
     } finally {
@@ -463,6 +515,45 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
     );
     expect(second).toMatchObject({ opened: 0, resolved: 2 });
     expect(await open()).toEqual([]);
+  });
+
+  it('lists a past season whose table findings no comparison saw for a day, until one agrees (T-2012)', async () => {
+    const store = new DataQualityStore(pool);
+    const day = 24 * 3600 * 1000;
+    const due = async () =>
+      (await store.pastTableSeasons(new Date(Date.now() - day), 1000)).filter(
+        (s) => s.seasonId === SEASON,
+      );
+    // Seen three days ago, in a season that is not current (MLS 2021-2025).
+    await dataQuality.recordTable(
+      SEASON,
+      [{ teamId: UNITED, providerPlayed: 34, ourPlayed: 35 }],
+      0,
+      new Date(Date.now() - 3 * day),
+    );
+    expect(await due()).toEqual([
+      {
+        seasonId: SEASON,
+        seasonLabel: '2030/31',
+        competitionId: COMPETITION,
+        lastSeenAt: expect.any(Date),
+        askedAt: null,
+      },
+    ]);
+    // Asked again just now: it waits a day; asked two days ago: it is due, with the time.
+    await store.markPastTableAsked(SEASON, new Date());
+    expect(await due()).toEqual([]);
+    const twoDaysAgo = new Date(Date.now() - 2 * day);
+    await store.markPastTableAsked(SEASON, twoDaysAgo);
+    expect((await due()).map((s) => s.askedAt)).toEqual([twoDaysAgo]);
+    // The comparison asked again agrees: resolved by the same write, and no longer due.
+    const again = await dataQuality.recordTable(
+      SEASON,
+      [{ teamId: UNITED, providerPlayed: 34, ourPlayed: 34 }],
+      0,
+    );
+    expect(again).toMatchObject({ resolved: 1 });
+    expect(await due()).toEqual([]);
   });
 
   it('the page is closed to guests and to members without the admin role', async () => {
@@ -906,5 +997,140 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
       [shortLive],
     );
     expect(await count()).toBe(4);
+  });
+
+  // T-2025 (D-492): the recent sweep reads and resolves only the fixtures in
+  // its window, read once at its start, and stamps only its own column; a
+  // problem outside the window waits for the full sweep (rule 4).
+  describe('the recent sweep', () => {
+    // Later than every `now` the tests above pass, so the stamps here are the newest.
+    const BASE = Math.ceil((Date.now() + 2 * 60 * 60_000) / 60_000) * 60_000;
+    const at = (minutes: number) => new Date(BASE + minutes * 60_000);
+    const daysAgo = (days: number) => new Date(BASE - days * 24 * 60 * 60_000).toISOString();
+
+    const open = async () => {
+      const { rows } = await pool.query<{ check_kind: string; fixture_id: string }>(
+        `SELECT check_kind, fixture_id FROM data_quality_finding
+          WHERE season_id = $1 AND resolved_at IS NULL
+          ORDER BY check_kind, fixture_id`,
+        [RECENT_SEASON],
+      );
+      return rows.map((r) => `${r.check_kind}:${r.fixture_id}`).sort();
+    };
+    const stamps = async () => {
+      const { rows } = await pool.query<{
+        checked_at: Date | null;
+        recent_checked_at: Date | null;
+      }>(
+        `SELECT checked_at, recent_checked_at FROM data_quality_check_run
+          WHERE check_kind = 'lineup_not_eleven'`,
+      );
+      return {
+        full: rows[0]?.checked_at?.getTime() ?? null,
+        recent: rows[0]?.recent_checked_at?.getTime() ?? null,
+      };
+    };
+    const noScore = (name: string) => `finished_without_score:${fixtures[name]}`;
+    const pair = () => `duplicate_fixture:${[fixtures.pairIn!, fixtures.pairOut!].sort()[0]}`;
+    const far = () => `duplicate_fixture:${[fixtures.farA!, fixtures.farB!].sort()[0]}`;
+
+    beforeAll(async () => {
+      // Only this file stamps the swept checks; a run before this one (on a
+      // database kept between runs) may have left stamps later than `BASE`.
+      await pool.query(`DELETE FROM data_quality_check_run WHERE check_kind = ANY($1::text[])`, [
+        [
+          'finished_without_score',
+          'goals_disagree',
+          'live_overrun',
+          'lineup_not_eleven',
+          'fixture_mapped_twice',
+          'duplicate_fixture',
+        ],
+      ]);
+      await pool.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2033/34', DATE '2033-08-01', DATE '2034-06-30', false)`,
+        [RECENT_SEASON, COMPETITION],
+      );
+      const f = (name: string, home: string, away: string, kickoff: string, status: string) =>
+        fixture(`recent_${name}`, home, away, kickoff, status, RECENT_SEASON).then((id) => {
+          fixtures[name] = id;
+          return id;
+        });
+      // Finished with no score: five days back (outside) and one day back (inside).
+      await f('old', LIVERPOOL, UNITED, daysAgo(5), 'finished');
+      await f('fresh', UNITED, LIVERPOOL, daysAgo(1), 'finished');
+      // One match stored twice, one end inside the window and one outside it.
+      await f('pairOut', MADRID, PERSEPOLIS, daysAgo(4), 'postponed');
+      await f('pairIn', MADRID, PERSEPOLIS, daysAgo(2), 'scheduled');
+      // And one wholly outside it.
+      await f('farA', PERSEPOLIS, MADRID, daysAgo(10), 'postponed');
+      await f('farB', PERSEPOLIS, MADRID, daysAgo(9), 'scheduled');
+      // Held live five days after its kick-off: in the window by its status.
+      await f('stillLive', LIVERPOOL, MADRID, daysAgo(5), 'live');
+      // Twenty days back, re-asked an hour ago: in the window by its re-ask (D-110).
+      const reasked = await f('reasked', UNITED, MADRID, daysAgo(20), 'finished');
+      await pool.query(
+        `INSERT INTO fixture_refetch_request (fixture_id, reason, requested_at, fetched_at, changed)
+         VALUES ($1, 'recent sweep test', $2, $3, false)`,
+        [reasked, at(-120), at(-60)],
+      );
+    });
+
+    it('reads the window: live, kicked off recently, re-asked, and either end of a pair', async () => {
+      const outcome = await dataQuality.sweepRecent(at(0), RECENT_SEASON);
+      expect(outcome.fixtures).toBe(4);
+      expect(await open()).toEqual(
+        [noScore('fresh'), noScore('reasked'), pair(), `live_overrun:${fixtures.stillLive}`].sort(),
+      );
+    });
+
+    it('stamps only recent_checked_at, and the watchdog reads it as the sweep', async () => {
+      const before = await stamps();
+      // A recent sweep alone: a recent run, and no full run at all.
+      expect(before).toEqual({ full: null, recent: at(0).getTime() });
+      expect((await dataQuality.liveContradictions(at(1), RECENT_SEASON)).sweptAt).toEqual(at(0));
+      // A season's sweep stamps checked_at and never recent_checked_at.
+      await dataQuality.sweep(at(1), RECENT_SEASON);
+      expect(await stamps()).toEqual({ full: at(1).getTime(), recent: at(0).getTime() });
+      // And it reads everything in the season, outside the window too.
+      expect(await open()).toEqual(
+        [
+          noScore('old'),
+          noScore('fresh'),
+          noScore('reasked'),
+          pair(),
+          far(),
+          `live_overrun:${fixtures.stillLive}`,
+        ].sort(),
+      );
+    });
+
+    it('resolves inside its window only; outside waits for the full sweep', async () => {
+      for (const name of ['old', 'fresh']) {
+        await pool.query(
+          `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES ($1, 'full_time', 1, 1)`,
+          [fixtures[name]],
+        );
+      }
+      await dataQuality.sweepRecent(at(2), RECENT_SEASON);
+      const afterRecent = await open();
+      expect(afterRecent).not.toContain(noScore('fresh'));
+      // Fixed, but outside the window: still open, never resolved by a guess.
+      expect(afterRecent).toContain(noScore('old'));
+      expect(afterRecent).toContain(far());
+      expect(afterRecent).toContain(pair());
+
+      // The pair's outside end cancelled: the pair is read from its inside end and resolves.
+      await pool.query(`UPDATE fixture SET status = 'cancelled' WHERE id = $1`, [fixtures.pairOut]);
+      await dataQuality.sweepRecent(at(3), RECENT_SEASON);
+      expect(await open()).not.toContain(pair());
+      expect(await open()).toContain(far());
+
+      await dataQuality.sweep(at(4), RECENT_SEASON);
+      const afterFull = await open();
+      expect(afterFull).not.toContain(noScore('old'));
+      expect(afterFull).toContain(far());
+    });
   });
 });

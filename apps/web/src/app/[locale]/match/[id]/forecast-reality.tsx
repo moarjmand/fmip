@@ -10,7 +10,7 @@ import Link from '@/components/ui/link';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { formatDate, formatNumber, formatVersionStamp } from '@/i18n/format';
 import { type MessageKey, interpolate, t } from '@/i18n/messages';
-import { kindLabel, percentages, unavailableLabel } from '@/lib/forecast';
+import { formatOutcomePercent, kindLabel, percentages, unavailableLabel } from '@/lib/forecast';
 import { formatFixed, formatPercent } from '@/lib/words';
 import { zoneWords } from '@/lib/reader-time-zone';
 import { forecastBarWords } from '@/lib/words-server';
@@ -79,6 +79,29 @@ export function hasForecast(forecasts: ForecastVersionsResponse): boolean {
 /** What happened, once there is a full-time score. */
 export function outcomeOf(score: { home: number; away: number }): MatchOutcome {
   return score.home > score.away ? 'home' : score.home < score.away ? 'away' : 'draw';
+}
+
+/** How a finished match went past its ninety minutes (T-2005). */
+export type BeyondNinety = 'extra_time' | 'penalties';
+
+/**
+ * What the model's card sets its forecast against (T-2005, D-479). The model
+ * forecasts the ninety minutes, so a match decided in extra time or on
+ * penalties is set against the score after ninety (`full_time`), never the
+ * score after extra time; when that score is not stored, `final` is `null`
+ * and the card says the forecast was for ninety minutes without a score
+ * (rule 3). A shoot-out with no extra-time line on record is a draw after
+ * ninety, so the score after play stands for it, as `resultLine` reads it.
+ */
+export function modelResult(fixture: {
+  status: MatchHeader['status'];
+  scores: Pick<MatchHeader['scores'], 'current' | 'full_time' | 'extra_time' | 'penalties'>;
+}): { final: { home: number; away: number } | null; beyond: BeyondNinety | null } {
+  if (fixture.status !== 'finished') return { final: null, beyond: null };
+  const { current, full_time: ninety, extra_time: extra, penalties } = fixture.scores;
+  const beyond: BeyondNinety | null =
+    penalties !== null ? 'penalties' : extra !== null ? 'extra_time' : null;
+  return { final: extra !== null ? ninety : (ninety ?? current), beyond };
 }
 
 /**
@@ -201,8 +224,14 @@ interface RealityProps {
   evaluations: FixtureEvaluationsResponse | null;
   fixture: Pick<MatchHeader, 'status' | 'kickoff_at' | 'home' | 'away'> &
     Partial<Pick<MatchHeader, 'freshness'>>;
-  /** The full-time score, once the match is over. */
+  /**
+   * The score the model is set against once the match is over: after ninety
+   * minutes when it went further (`modelResult`), `null` when that is not
+   * stored.
+   */
   final: { home: number; away: number } | null;
+  /** How the match went past ninety minutes, when it did (T-2005). */
+  beyond?: BeyondNinety | null;
   /** The match's own expected goals from the statistics, when supplied. */
   matchXg: { home: number; away: number } | null;
   timeZone: string;
@@ -251,6 +280,7 @@ export function ForecastReality({
   fixture,
   final,
   matchXg,
+  beyond = null,
   timeZone,
   locale: raw,
   noPowerIndex = false,
@@ -259,7 +289,7 @@ export function ForecastReality({
   const status = fixture.status;
   const upcoming = isUpcoming(fixture);
   const title: MessageKey =
-    final !== null
+    final !== null || beyond !== null
       ? 'matchCentre.reality.title'
       : upcoming
         ? 'forecast.title'
@@ -350,6 +380,7 @@ export function ForecastReality({
               <Translated locale={locale} message="forecast.verdict.frozen" />
             </p>
           )}
+          {beyond !== null && <Ninety beyond={beyond} final={final} locale={locale} />}
           {/* The one bar at headline size (T-1748, D-368); after full time
               the outcome that happened is outlined, ticked and named in
               words (T-1749, D-369). The receipt is the card's own. */}
@@ -368,6 +399,7 @@ export function ForecastReality({
               version={version}
               p={p}
               final={final}
+              ninety={beyond !== null}
               evaluations={evaluations}
               home={fixture.home.name}
               away={fixture.away.name}
@@ -393,7 +425,13 @@ export function ForecastReality({
               </span>
             </p>
           ) : (
-            <Tiles version={version} final={final} matchXg={matchXg} locale={locale} />
+            <Tiles
+              version={version}
+              final={final}
+              ninety={beyond !== null}
+              matchXg={matchXg}
+              locale={locale}
+            />
           )}
         </>
       )}
@@ -455,17 +493,19 @@ export function ForecastDetails({
 function Tiles({
   version,
   final,
+  ninety = false,
   matchXg,
   locale,
 }: {
   version: ForecastVersion;
   final: { home: number; away: number } | null;
+  ninety?: boolean;
   matchXg: { home: number; away: number } | null;
   locale: Locale;
 }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-4">
-      <Goals version={version} final={final} matchXg={matchXg} locale={locale} />
+      <Goals version={version} final={final} ninety={ninety} matchXg={matchXg} locale={locale} />
       <Likeliest version={version} final={final} locale={locale} />
     </div>
   );
@@ -538,6 +578,46 @@ function Record({
 }
 
 /**
+ * A match decided in extra time or on penalties (T-2005, D-479): the model
+ * forecast the ninety minutes, and the card says so before it sets the
+ * forecast against anything -- with the score after ninety where it is
+ * stored, else that it is not supplied, never a score of our own (rule 3).
+ * The model's words only (rule 6).
+ */
+function Ninety({
+  beyond,
+  final,
+  locale,
+}: {
+  beyond: BeyondNinety;
+  final: { home: number; away: number } | null;
+  locale: Locale;
+}) {
+  const how = t(
+    locale,
+    beyond === 'penalties' ? 'forecast.ninety.penalties' : 'forecast.ninety.extraTime',
+  );
+  return (
+    <p
+      className="-mt-2 max-w-190 text-sm text-fg"
+      data-testid="forecast-reality-ninety"
+      data-beyond={beyond}
+      data-ninety-score={final !== null}
+    >
+      {final !== null
+        ? interpolate(t(locale, 'forecast.ninety.score'), {
+            how,
+            score: pairIsolate(
+              locale,
+              `${formatNumber(locale, final.home)}–${formatNumber(locale, final.away)}`,
+            ),
+          })
+        : interpolate(t(locale, 'forecast.ninety.noScore'), { how })}
+    </p>
+  );
+}
+
+/**
  * After full time, what happened against what the model gave it (T-1744; the
  * sentence the removed three-lane card carried): the result, the share the
  * card's version gave that outcome, and the ranked probability score of this
@@ -549,6 +629,7 @@ function Result({
   version,
   p,
   final,
+  ninety,
   evaluations,
   home,
   away,
@@ -557,6 +638,8 @@ function Result({
   version: ForecastVersion;
   p: ModelProbabilities;
   final: { home: number; away: number };
+  /** The result is the ninety minutes' of a match that went further (T-2005). */
+  ninety: boolean;
   evaluations: FixtureEvaluationsResponse | null;
   home: string;
   away: string;
@@ -573,15 +656,18 @@ function Result({
       data-scored={rps !== null}
     >
       <span className="font-semibold text-fg">
-        {interpolate(t(locale, 'forecast.verdict.result'), {
-          outcome:
-            outcome === 'draw'
-              ? t(locale, 'forecast.aDraw')
-              : interpolate(t(locale, 'predictions.outcome.teamWin'), {
-                  team: nameIsolate(outcome === 'home' ? home : away),
-                }),
-          probability: formatPercent(locale, percentages(p)[outcome]),
-        })}
+        {interpolate(
+          t(locale, ninety ? 'forecast.verdict.resultNinety' : 'forecast.verdict.result'),
+          {
+            outcome:
+              outcome === 'draw'
+                ? t(locale, 'forecast.aDraw')
+                : interpolate(t(locale, 'predictions.outcome.teamWin'), {
+                    team: nameIsolate(outcome === 'home' ? home : away),
+                  }),
+            probability: formatOutcomePercent(locale, p, outcome),
+          },
+        )}
       </span>{' '}
       {rps !== null ? (
         <span data-testid="forecast-reality-rps">
@@ -609,11 +695,14 @@ const FIGURE = 'text-lg leading-none font-extrabold font-stretch-condensed tabul
 function Goals({
   version,
   final,
+  ninety = false,
   matchXg,
   locale,
 }: {
   version: ForecastVersion;
   final: { home: number; away: number } | null;
+  /** The goals are the ninety minutes' of a match that went further (T-2005). */
+  ninety?: boolean;
   matchXg: { home: number; away: number } | null;
   locale: Locale;
 }) {
@@ -636,7 +725,7 @@ function Goals({
         'text-fg',
       ],
       [
-        'matchCentre.reality.goalsScored',
+        ninety ? 'matchCentre.reality.goalsNinety' : 'matchCentre.reality.goalsScored',
         pair(formatNumber(locale, final.home), formatNumber(locale, final.away)),
         'text-accent',
       ],

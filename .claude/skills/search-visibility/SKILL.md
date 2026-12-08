@@ -18,8 +18,10 @@ strategist monthly; the strategist reads this agent's reports instead of running
   `INDEXABLE_LOCALES`, and the JSON-LD builders `websiteJsonLd`, `matchJsonLd` (SportsEvent),
   `teamJsonLd` (SportsTeam), `competitionJsonLd` (SportsOrganization), `playerJsonLd` (Person),
   `breadcrumbJsonLd`; `components/json-ld.tsx` writes them into the page.
-- `apps/web/src/app/sitemap.ts` (static pages, every active competition and team per indexable
-  locale; empty on demonstration data by design, T-087) and `app/robots.ts` (the pseudo-locale,
+- `apps/web/src/lib/sitemap.ts` (T-2004: static pages, every competition and team, the matches
+  from 14 days back to 7 ahead, the news stories of 14 days under the locales whose reader is shown
+  them; `/sitemap.xml` is an index of `/sitemap-<id>.xml` at the root; one empty file on demonstration
+  data by design, T-087) and `app/robots.ts` (the pseudo-locale,
   API routes and members' pages closed; ClaudeBot, CCBot and Reflectionbot throttled with a
   10 s `Crawl-delay`, never refused, D-240).
 - Speed already measured: `apps/web/perf-budgets.json` (first-load JavaScript and median server

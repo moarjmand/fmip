@@ -1,5 +1,6 @@
 import type {
   ConsoleChecklistAssignee,
+  ConsoleChecklistAuthorKind,
   ConsoleChecklistEvent,
   ConsoleChecklistItem,
   ConsoleChecklistList,
@@ -20,6 +21,8 @@ export const LIST_WORDS: Record<ConsoleChecklistList, { title: string; short: st
     short: 'خانواده و دوستان',
   },
   public: { title: 'فهرست نهایی بررسی پیش از راه‌اندازی عمومی', short: 'راه‌اندازی عمومی' },
+  // T-1994 (D-475): the agents' team's own review, written from the server's command line.
+  readiness: { title: 'بازبینی تیم پیش از راه‌اندازی', short: 'بازبینی تیم' },
 };
 
 export const STATUS_WORDS: Record<ConsoleChecklistStatus, string> = {
@@ -49,6 +52,11 @@ export const STATUS_TONE: Record<
 
 export const AGENTS_WORDS = 'تیم عامل‌ها (Claude)';
 export const NOBODY_WORDS = 'بدون مسئول';
+
+/** Who wrote a note or made a change (D-475): the account's name, or the agents' team in words. */
+export function byWords(kind: ConsoleChecklistAuthorKind, name: string): string {
+  return kind === 'agents' ? AGENTS_WORDS : name;
+}
 
 /** Who an assignee is, in Persian; an account no longer on the list keeps a plain word. */
 export function assigneeWords(

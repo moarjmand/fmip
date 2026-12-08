@@ -8,6 +8,8 @@ import { withTriggersOff } from '../../testing/cleanup';
 import { hashPassword, hashToken, newToken } from '../identity/identity.service';
 import { CONSOLE_OPTIONS } from './agents-console.controller';
 import { AgentsConsoleModule } from './agents-console.module';
+import { checkPlan } from './internal/checklist-rules';
+import { PostgresChecklistStore } from './internal/checklist-store';
 import { consoleTokenText } from './internal/console-rules';
 import { PostgresConsoleStore } from './internal/console-store';
 
@@ -18,8 +20,11 @@ import { PostgresConsoleStore } from './internal/console-store';
  * section), moved, noted and removed, each with its history row and its
  * `console_audit` row with the previous value; a removal needs its reason;
  * an assignee must be an enabled console account or the agents; and a person
- * is held to the hourly ceiling. Everything it adds is removed afterwards,
- * and a seeded item it touched is put back as the seed left it.
+ * is held to the hourly ceiling. T-1994 (D-475): the third list, `readiness`,
+ * comes last, and what the agents' team wrote from the server's command line
+ * is served with the team as its author; a person works on it as on the
+ * others. Everything it adds is removed afterwards, and a seeded item it
+ * touched is put back as the seed left it.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
@@ -31,6 +36,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console chec
   let cookie = '';
   let other = '';
   const users: string[] = [];
+  /** Sections the agents' team added in a test; their items go with them. */
+  const agentSections: string[] = [];
 
   const call = async <T>(
     method: string,
@@ -87,10 +94,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console chec
   }, 60_000);
 
   afterAll(async () => {
+    // By their text too: a plan that outlived its test's time is still this run's.
+    const { rows: late } = await pool.query<{ id: string }>(
+      `SELECT id FROM console_checklist_section WHERE list = 'readiness' AND title LIKE $1`,
+      [`%${RUN}`],
+    );
+    agentSections.push(...late.map((r) => r.id));
     await withTriggersOff(pool, async (client) => {
       const { rows } = await client.query<{ id: string }>(
-        `SELECT id FROM console_checklist_item WHERE created_by = ANY($1::uuid[])`,
-        [users],
+        `SELECT id FROM console_checklist_item
+          WHERE created_by = ANY($1::uuid[]) OR section_id = ANY($2::uuid[])`,
+        [users, agentSections],
       );
       const items = rows.map((r) => r.id);
       await client.query(
@@ -109,11 +123,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console chec
         [users],
       );
       await client.query(`DELETE FROM console_checklist_item WHERE id = ANY($1::uuid[])`, [items]);
+      await client.query(`DELETE FROM console_checklist_section WHERE id = ANY($1::uuid[])`, [
+        agentSections,
+      ]);
+      await client.query(`DELETE FROM console_audit WHERE target_id = ANY($1::text[])`, [
+        [...items, ...agentSections],
+      ]);
       // A move numbers a section's items again; the seed's own order is its positions.
       await client.query(
         `UPDATE console_checklist_item i SET position = o.n
            FROM (SELECT id, row_number() OVER (PARTITION BY section_id ORDER BY position, created_at, id) AS n
-                   FROM console_checklist_item WHERE created_by IS NULL) o
+                   FROM console_checklist_item WHERE created_by IS NULL AND NOT created_by_agents) o
           WHERE i.id = o.id AND i.position <> o.n`,
       );
       await client.query(`DELETE FROM console_audit WHERE actor_id = ANY($1::uuid[])`, [users]);
@@ -163,7 +183,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console chec
     const { rows: seed } = await pool.query<{ list: string; n: number }>(
       `SELECT s.list, count(*)::int AS n FROM console_checklist_item i
          JOIN console_checklist_section s ON s.id = i.section_id
-        WHERE i.created_by IS NULL GROUP BY s.list ORDER BY s.list`,
+        WHERE i.created_by IS NULL AND NOT i.created_by_agents GROUP BY s.list ORDER BY s.list`,
     );
     expect(seed).toEqual([
       { list: 'friends', n: 28 },
@@ -282,6 +302,75 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console chec
     );
     expect(kept[0].deleted_at).not.toBeNull();
   });
+
+  // 30 s: its plan may wait on the agents' lock behind a parallel suite's 120-item import.
+  it('serves the agents’ readiness list last, with the team as the author of what it wrote (T-1994)', async () => {
+    const plan = checkPlan(
+      [
+        { op: 'add-section', ref: 's', title: `بازبینی تیم ${RUN}` },
+        {
+          op: 'add-item',
+          section: 's',
+          title: `تازگی جدول‌ها ${RUN}`,
+          agents: true,
+          status: 'in_progress',
+          note: 'دو جدول دیرند.',
+        },
+      ],
+      `T-1994 http spec ${RUN}`,
+    );
+    if (!plan.ok) throw new Error(plan.reason);
+    const written = await app.get(PostgresChecklistStore).applyAgentsPlan(plan.value, false);
+    if (written.kind !== 'ok') throw new Error(written.reason);
+    const [sectionId, itemId] = written.steps.map((s) => s.id);
+    agentSections.push(sectionId!);
+
+    const { status, body } = await call<ConsoleChecklist>('GET', '');
+    expect(status).toBe(200);
+    const lists = body.sections.map((s) => s.list);
+    expect(lists.indexOf('readiness')).toBeGreaterThan(lists.lastIndexOf('public'));
+    expect(lists.lastIndexOf('public')).toBeGreaterThan(lists.lastIndexOf('friends'));
+    const section = body.sections.find((s) => s.id === sectionId)!;
+    expect(section).toMatchObject({ list: 'readiness', title: `بازبینی تیم ${RUN}` });
+    expect(section.items).toHaveLength(1);
+    const item = section.items[0]!;
+    expect(item).toMatchObject({
+      id: itemId,
+      status: 'in_progress',
+      assignee: 'agents',
+      updated_by: 'agents',
+      updated_by_kind: 'agents',
+    });
+    expect(item.history.map((e) => [e.kind, e.actor_kind, e.actor])).toEqual([
+      ['created', 'agents', 'agents'],
+      ['status', 'agents', 'agents'],
+      ['assigned', 'agents', 'agents'],
+    ]);
+    expect(item.notes).toEqual([
+      expect.objectContaining({ author_kind: 'agents', author: 'agents', body: 'دو جدول دیرند.' }),
+    ]);
+
+    // A person works on the third list as on the others: an item added to
+    // the agents' section, the agents' item's status changed and noted.
+    const added = await call<ConsoleChecklistItem>('POST', '/items', {
+      section_id: sectionId,
+      title: `مورد شخص در بازبینی ${RUN}`,
+    });
+    expect(added.status).toBe(201);
+    const changed = await call<ConsoleChecklistItem>('PATCH', `/items/${itemId}`, {
+      status: 'done',
+    });
+    expect(changed.body).toMatchObject({ status: 'done', updated_by_kind: 'person' });
+    expect(changed.body.history.at(-1)).toMatchObject({
+      kind: 'status',
+      actor_kind: 'person',
+      actor: `Checklist ${RUN} cl_${RUN}`,
+    });
+    const noted = await call<ConsoleChecklistItem>('POST', `/items/${itemId}/notes`, {
+      body: 'دیدم.',
+    });
+    expect(noted.body.notes.map((n) => n.author_kind)).toEqual(['agents', 'person']);
+  }, 30_000);
 
   it('refuses an assignee that is no enabled console account, a section that is none, and bad input', async () => {
     const list = (await call<ConsoleChecklist>('GET', '')).body;

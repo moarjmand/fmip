@@ -60,7 +60,7 @@ export function MatchFollow({
       >
         <Link
           href={loginHref(locale, `/${locale}/match/${fixtureId}`)}
-          className="inline-flex min-h-touch items-center gap-1.5 font-bold text-accent md:min-h-0 md:font-normal md:text-muted md:underline"
+          className="inline-flex min-h-touch items-center gap-1.5 font-bold text-accent md:min-h-6 md:font-normal md:text-muted md:underline"
         >
           <Icon name="star" className="md:hidden" />
           <span className="md:hidden">

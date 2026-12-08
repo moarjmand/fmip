@@ -104,6 +104,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "shell.manifest.description": {
+    "source": "Football match intelligence: live scores, match centre, forecasts and predictions.",
+    "text": "",
+    "status": "untranslated"
+  },
   "shell.meta.description": {
     "source": "A forecast model that shows its record in public. Live football scores, match centres and the model’s published accuracy, match by match.",
     "text": "",
@@ -1699,6 +1704,61 @@
     "text": "",
     "status": "untranslated"
   },
+  "account.password.heading": {
+    "source": "Change password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.lead": {
+    "source": "Changing your password signs out every other session of your account. This one stays signed in.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.current": {
+    "source": "Current password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.new": {
+    "source": "New password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.repeat": {
+    "source": "New password again",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.submit": {
+    "source": "Change password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.changed": {
+    "source": "Your password is changed, and every other session is signed out.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.mismatch": {
+    "source": "The two new passwords are not the same.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.wrong": {
+    "source": "That is not your current password.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.rules": {
+    "source": "At least 10 characters, not your current password, and without your username or e-mail.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "account.password.notChanged": {
+    "source": "Your password was not changed.",
+    "text": "",
+    "status": "untranslated"
+  },
   "auth.form.done": {
     "source": "Done.",
     "text": "",
@@ -1976,6 +2036,11 @@
   },
   "auth.reset.submit": {
     "source": "Change password",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.reset.rules": {
+    "source": "At least 10 characters, and without your username or e-mail.",
     "text": "",
     "status": "untranslated"
   },
@@ -3786,6 +3851,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "newsPage.attribution": {
+    "source": "Stories here are headlines or short summaries that link to their source; what they report is the publisher’s word, not ours.",
+    "text": "",
+    "status": "untranslated"
+  },
   "newsPage.rail.trending": {
     "source": "All trending stories",
     "text": "",
@@ -4467,6 +4537,16 @@
   },
   "story.sources.words": {
     "source": "Text: {source} (publisher)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "story.attribution": {
+    "source": "The story’s words are the publisher’s, not ours; the original is at the source.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "story.attribution.translation": {
+    "source": "The report is the publisher’s; this wording is a person’s translation, not the publisher’s own. The original is at the source.",
     "text": "",
     "status": "untranslated"
   },
@@ -7725,6 +7805,36 @@
     "text": "",
     "status": "untranslated"
   },
+  "scores.card.suspendedAt": {
+    "source": "Suspended at {minute} ({score}).",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.suspendedScore": {
+    "source": "Suspended ({score}).",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.suspendedMinute": {
+    "source": "Suspended at {minute}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.resumesAt": {
+    "source": "Resumes {time}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.awaitingInPlay": {
+    "source": "Awaiting update · last checked {time}. The score shown is the last known.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.awaitingInPlayNever": {
+    "source": "Awaiting update: no answer about this match since it was in play. The score shown is the last known.",
+    "text": "",
+    "status": "untranslated"
+  },
   "scores.card.details": {
     "source": "Details: {home} v {away}",
     "text": "",
@@ -7860,7 +7970,62 @@
     "status": "untranslated"
   },
   "matchCentre.metaDescription": {
-    "source": "{home} v {away}: {competition} {season}, kick-off {kickoff}. Line-ups, timeline, statistics, form, forecast and predictions.",
+    "source": "{match}, {competition}: {status}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaMore": {
+    "source": "Line-ups, statistics, form, forecast and predictions.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaResult": {
+    "source": "{home} {score} {away}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaUpcoming": {
+    "source": "kick-off {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaFinal": {
+    "source": "full time, {day}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaExtraTime": {
+    "source": "after extra time, {day}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaShootout": {
+    "source": "{status}; {team} won {score} on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaPostponed": {
+    "source": "postponed, was due {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaSuspended": {
+    "source": "suspended, kicked off {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaCancelled": {
+    "source": "cancelled, was due {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaAbandoned": {
+    "source": "abandoned, kicked off {kickoff}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.metaAwarded": {
+    "source": "result awarded, {day}",
     "text": "",
     "status": "untranslated"
   },
@@ -8641,6 +8806,11 @@
   },
   "matchCentre.absenceReason.international_duty": {
     "source": "International duty",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.absenceReason.disciplinary": {
+    "source": "Disciplinary reasons",
     "text": "",
     "status": "untranslated"
   },
@@ -10093,6 +10263,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "powerIndex.noneYet": {
+    "source": "No Power Index has been computed for this match yet.",
+    "text": "",
+    "status": "untranslated"
+  },
   "powerIndex.stamp": {
     "source": "Formula {formula}, computed {time}. 0–100 is this team’s standing in its competition, not a probability.",
     "text": "",
@@ -10200,6 +10375,126 @@
   },
   "powerIndex.component.stability": {
     "source": "Managerial and team stability",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.restDays": {
+    "source": "{days} days since the previous match, {matches} in the last {window}; travel not modelled",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.contextNotModelled": {
+    "source": "not modelled: needs the stakes of this stage and the team’s other commitments",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.formWindow": {
+    "source": "last {matches} matches, adjusted for opponent strength",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.venueRecordHome": {
+    "source": "home record over the last {matches} matches",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.venueRecordAway": {
+    "source": "away record over the last {matches} matches",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noHomeMatches": {
+    "source": "no home matches in the window",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noAwayMatches": {
+    "source": "no away matches in the window",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noRecentMatches": {
+    "source": "no matches in the recent window",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.thinHistory": {
+    "source": "only {matches} matches of history",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.fewRankedTeams": {
+    "source": "only {teams} teams in this division have enough history to rank against",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noRecordedMatches": {
+    "source": "no recorded matches for this team in this division",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noPreviousFixture": {
+    "source": "no previous fixture on record, so rest cannot be measured",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.announcedXi": {
+    "source": "the announced starting XI, by its players’ ratings this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.expectedXi": {
+    "source": "expected: the last starting XI, by its players’ ratings this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.expectedXiLessOut": {
+    "source": "expected: the last starting XI less {out} reported out, by their ratings this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.fewRatedStarters": {
+    "source": "fewer than {min} of the line-up have a rating this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noLineup": {
+    "source": "no line-up recorded for this team yet this season",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.fewMeasurableLineups": {
+    "source": "too few teams in this competition have a measurable line-up",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.coachAndXi": {
+    "source": "the coach’s run this season and how much of the XI carries over",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.coachOnly": {
+    "source": "the coach’s run this season only",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.xiOnly": {
+    "source": "how much of the XI carries over only",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.fewLineups": {
+    "source": "too few line-ups recorded this season to place the team",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noRatingsFeed": {
+    "source": "no player ratings in the data we hold",
+    "text": "",
+    "status": "untranslated"
+  },
+  "powerIndex.note.noStabilityFeed": {
+    "source": "no manager or squad-stability feed in the data we hold",
     "text": "",
     "status": "untranslated"
   },
@@ -12178,6 +12473,50 @@
   },
   "competitionPage.day.none": {
     "source": "Nothing is left to play this season.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.next": {
+    "source": "Next match on {date}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.none": {
+    "source": "No match scheduled.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.finished": {
+    "source": "Season finished.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.postponed": {
+    "source": {
+      "one": "{count} postponed match without a new date.",
+      "other": "{count} postponed matches without a new date."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.suspended": {
+    "source": {
+      "one": "{count} suspended match not yet resumed.",
+      "other": "{count} suspended matches not yet resumed."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.awaiting": {
+    "source": {
+      "one": "{count} match awaiting its result.",
+      "other": "{count} matches awaiting their result."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "competitionPage.outlook.noneNear": {
+    "source": "No match in the next 14 days.",
     "text": "",
     "status": "untranslated"
   },
@@ -14162,6 +14501,16 @@
     "text": "",
     "status": "untranslated"
   },
+  "rules.composeLink": {
+    "source": "Community rules",
+    "text": "",
+    "status": "untranslated"
+  },
+  "rules.composeLinkNewTab": {
+    "source": "(opens in a new tab)",
+    "text": "",
+    "status": "untranslated"
+  },
   "rules.plain.intro": {
     "source": "Stadiomind is a place for football: matches, predictions, analysis, and a good argument about all three. Here are the rules in plain words. The full text, the one you accept when you join, is the platform rules below.",
     "text": "",
@@ -14750,6 +15099,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "shared.postingPaused": {
+    "source": "Posting is paused for now. Everything already written can still be read.",
+    "text": "",
+    "status": "untranslated"
+  },
   "freshness.checked": {
     "source": "Last checked {ago}",
     "text": "",
@@ -15111,6 +15465,16 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchCentre.lineups.unidentified": {
+    "source": "(not yet identified)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.lineups.unidentifiedNote": {
+    "source": "Not yet identified: {count} of the starters. The data source names them, but we have not matched them to a player yet, so they are listed by the source’s name, without a player page.",
+    "text": "",
+    "status": "untranslated"
+  },
   "matchCentre.lineups.linesUnknown": {
     "source": "The line-up does not say which midfielder played in which line of the {formation}, so it is shown as a list.",
     "text": "",
@@ -15163,6 +15527,11 @@
   },
   "matchCentre.reality.goalsScored": {
     "source": "Goals",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.reality.goalsNinety": {
+    "source": "Goals after 90 minutes",
     "text": "",
     "status": "untranslated"
   },
@@ -15368,6 +15737,31 @@
   },
   "forecast.verdict.result": {
     "source": "Result: {outcome}. The model gave it {probability}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.verdict.resultNinety": {
+    "source": "Result after 90 minutes: {outcome}. The model gave it {probability}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.ninety.score": {
+    "source": "The model forecasts the result after 90 minutes. After 90 minutes it was {score}; the match was decided {how}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.ninety.noScore": {
+    "source": "The model forecasts the result after 90 minutes; this match was decided {how}. The score after 90 minutes is not supplied, so the forecast is not set against a result here.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.ninety.extraTime": {
+    "source": "in extra time",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.ninety.penalties": {
+    "source": "on penalties",
     "text": "",
     "status": "untranslated"
   },
@@ -15740,6 +16134,110 @@
   },
   "matchCentre.scoreConflictNote": {
     "source": "The source’s stored scores for this match do not agree with each other, so no score is shown.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.lead": {
+    "source": "Stadiomind note:",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.source": {
+    "source": "Source: {source}",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.minute": {
+    "source": {
+      "type": "ordinal",
+      "one": "the {count}st minute",
+      "two": "the {count}nd minute",
+      "few": "the {count}rd minute",
+      "other": "the {count}th minute"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "matchNote.duration": {
+    "source": {
+      "one": "about {count} minute",
+      "other": "about {count} minutes"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "matchNote.playStopped.minuteDuration": {
+    "source": "Play was stopped in {minute} for {duration} {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.playStopped.minute": {
+    "source": "Play was stopped in {minute} {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.playStopped.duration": {
+    "source": "Play was stopped for {duration} {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.playStopped": {
+    "source": "Play was stopped during the match {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.venueMoved": {
+    "source": "This match was moved from its original ground {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.behindClosedDoors.coming": {
+    "source": "This match is to be played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.behindClosedDoors.live": {
+    "source": "This match is being played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.behindClosedDoors": {
+    "source": "This match was played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.behindClosedDoors.arranged": {
+    "source": "This match was set to be played behind closed doors {cause}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.crowdTrouble": {
+    "source": "after crowd trouble",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.security": {
+    "source": "for security reasons",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.weather": {
+    "source": "because of the weather",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.floodlightFailure": {
+    "source": "after a floodlight failure",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.medicalEmergency": {
+    "source": "after a medical emergency",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchNote.cause.notStated": {
+    "source": "for a reason the source does not give",
     "text": "",
     "status": "untranslated"
   },
@@ -17332,6 +17830,236 @@
   },
   "privacy.changes.body": {
     "source": "We will post any change on this page with a new effective date. If a change materially affects how we use your data, we will tell members by a notification on the site before it applies.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "bracket.line.scoreUnclear": {
+    "source": "{home} v {away} (score unclear)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "bracket.line.pensWinner": {
+    "source": "{line} ({team} win on pens)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "bracket.outcome.scoreUnclear": {
+    "source": "Aggregate unclear: a match’s score is unclear in the source",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.unclearShort": {
+    "source": "score unclear",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.card.penaltiesWinner": {
+    "source": "{team} won on pens",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.shootoutWinOnly": {
+    "source": "{team} win on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.kicksIncomplete": {
+    "source": "Kick list incomplete",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.goalsNotSupplied": {
+    "source": "Some goals not supplied.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.goalsRecorded": {
+    "source": "Recorded: {recorded} of {total}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "bracket.line.aetPensWinner": {
+    "source": "{line} (aet, {team} win on pens)",
+    "text": "",
+    "status": "untranslated"
+  },
+  "teamPage.penaltiesWonOnly": {
+    "source": "won on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "teamPage.penaltiesLostOnly": {
+    "source": "lost on penalties",
+    "text": "",
+    "status": "untranslated"
+  },
+  "shell.footer.help": {
+    "source": "Help",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.meta.title": {
+    "source": "Help & FAQ",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.meta.description": {
+    "source": "Short answers about predictions, the rating, the statistical model, the data and the rules, each taken from the page that says it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.lead": {
+    "source": "Short answers, each taken from what Stadiomind already says on its own pages. Under every answer is the page it comes from.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.from": {
+    "source": "From:",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.title": {
+    "source": "Predictions and your rating",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.how.q": {
+    "source": "How does a prediction work?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.how.a": {
+    "source": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.rating.q": {
+    "source": "How is my Performance Rating worked out?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.rating.a": {
+    "source": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.who.q": {
+    "source": "Who can predict?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.betting.q": {
+    "source": "Is this betting?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.predict.betting.a": {
+    "source": "No. A prediction here is a record of what you thought and when. It is not betting advice, nothing here is a wager, and no money changes hands.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.three.title": {
+    "source": "Three kinds of forecast",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.three.q": {
+    "source": "What is the difference between the model, the founder and the community?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.model.title": {
+    "source": "How accurate is the model?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.model.live": {
+    "source": "Figures as of {date}, the same the model page shows; they move as matches are scored.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.data.title": {
+    "source": "Where does the data come from?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.data.what.q": {
+    "source": "What data does Stadiomind use?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.data.what.a": {
+    "source": "Fixtures, scores, line-ups and statistics come from a licensed football data service. News stories each name their source. Highlights are the official ones and open on the publisher’s own site.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.data.missing.q": {
+    "source": "What if something is missing?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.title": {
+    "source": "Rules, reports and appeals",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.notAllowed.q": {
+    "source": "What is not allowed?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.notAllowed.a": {
+    "source": "Three things: spam and advertising; abuse and harassment; impersonation. Arguing hard about a match is welcome.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.report.q": {
+    "source": "How do I report someone?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.report.a": {
+    "source": "Use “Report” on their profile, or on the message itself where it is offered. Tell us what happened; if you choose “Something else”, please describe it.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.after.q": {
+    "source": "What happens after a report, and can I appeal?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.rules.after.a": {
+    "source": "A person reads every report and records what they decided, even when nothing was wrong. If a decision is about you, you are told what was decided and why. You can appeal any decision about you, once, in writing, from Settings.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.leave.title": {
+    "source": "Leaving",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.leave.q": {
+    "source": "How do I delete my account?",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.leave.a": {
+    "source": "From Settings. You type your password and your username again. It happens at once and cannot be undone.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.contact.title": {
+    "source": "Contact",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.contact.soon": {
+    "source": "A contact address will be announced soon.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "help.contact.report": {
+    "source": "To report a member now, use “Report” on their profile, or on a message where it is offered.",
     "text": "",
     "status": "untranslated"
   }

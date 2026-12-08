@@ -4,7 +4,12 @@ import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import {
   ALARM_QUIET_LINEUP_COVERAGE,
+  type CheckRun,
   DUPLICATE_WINDOW_DAYS,
+  RECENT_REFETCH_HOURS,
+  RECENT_WINDOW_AHEAD_HOURS,
+  RECENT_WINDOW_PAST_HOURS,
+  type SweepScope,
   SWAPPED_WINDOW_HOURS,
   type Finding,
   type GoalsRow,
@@ -13,6 +18,7 @@ import {
   type LiveRow,
   type MappingRow,
   type PairRow,
+  type PastTableSeason,
   type PersonPairRow,
   type ScoreKindsRow,
   STARTERS,
@@ -120,12 +126,42 @@ export interface EndedClassRow {
 export class DataQualityStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  /** Each check's newest run. */
-  async checkRuns(): Promise<Map<DataQualityCheck, Date>> {
-    const { rows } = await this.pool.query<{ check_kind: DataQualityCheck; checked_at: Date }>(
-      `SELECT check_kind, checked_at FROM data_quality_check_run`,
+  /** Each check's newest full run and newest recent run (T-2025, D-492). */
+  async checkRuns(): Promise<Map<DataQualityCheck, CheckRun>> {
+    const { rows } = await this.pool.query<{
+      check_kind: DataQualityCheck;
+      checked_at: Date | null;
+      recent_checked_at: Date | null;
+    }>(`SELECT check_kind, checked_at, recent_checked_at FROM data_quality_check_run`);
+    return new Map(
+      rows.map((r) => [r.check_kind, { checkedAt: r.checked_at, recentAt: r.recent_checked_at }]),
     );
-    return new Map(rows.map((r) => [r.check_kind, r.checked_at]));
+  }
+
+  /**
+   * The recent sweep's scope, read once at its start (T-2025, D-492): every
+   * fixture `live` or `suspended`, kicking off within the window around
+   * `now`, or whose re-ask was fetched in the last `RECENT_REFETCH_HOURS`.
+   * `seasonId` narrows it to one season, for the specs only.
+   */
+  async recentScope(now: Date, seasonId: string | null = null): Promise<string[]> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT f.id FROM fixture f
+        WHERE f.status IN ('live', 'suspended')
+          AND ($5::uuid IS NULL OR f.season_id = $5::uuid)
+       UNION
+       SELECT f.id FROM fixture f
+        WHERE f.kickoff_at >= $1::timestamptz - make_interval(hours => $2::int)
+          AND f.kickoff_at <= $1::timestamptz + make_interval(hours => $3::int)
+          AND ($5::uuid IS NULL OR f.season_id = $5::uuid)
+       UNION
+       SELECT r.fixture_id FROM fixture_refetch_request r
+         JOIN fixture f ON f.id = r.fixture_id
+        WHERE r.fetched_at >= $1::timestamptz - make_interval(hours => $4::int)
+          AND ($5::uuid IS NULL OR f.season_id = $5::uuid)`,
+      [now, RECENT_WINDOW_PAST_HOURS, RECENT_WINDOW_AHEAD_HOURS, RECENT_REFETCH_HOURS, seasonId],
+    );
+    return rows.map((r) => r.id);
   }
 
   /** Open findings with the names the page shows, newest first seen first. */
@@ -191,6 +227,40 @@ export class DataQualityStore {
     return rows;
   }
 
+  /**
+   * Past seasons (not current) with open `table_disagrees` findings, reviewed
+   * or not, whose newest sighting and last ask again (T-2012) are both before
+   * `before`: the ones never asked first, then asked longest ago, then seen
+   * longest ago. Only these are read: the hourly job compares current seasons.
+   */
+  async pastTableSeasons(before: Date, limit: number): Promise<PastTableSeason[]> {
+    const { rows } = await this.pool.query<PastTableSeason>(
+      `SELECT d.season_id AS "seasonId", se.label AS "seasonLabel",
+              se.competition_id AS "competitionId", max(d.last_seen_at) AS "lastSeenAt",
+              r.asked_at AS "askedAt"
+         FROM data_quality_finding d
+         JOIN season se ON se.id = d.season_id AND NOT se.is_current
+         LEFT JOIN data_quality_table_recheck r ON r.season_id = d.season_id
+        WHERE d.check_kind = 'table_disagrees' AND d.resolved_at IS NULL
+          AND (r.asked_at IS NULL OR r.asked_at < $1)
+        GROUP BY d.season_id, se.label, se.competition_id, r.asked_at
+       HAVING max(d.last_seen_at) < $1
+        ORDER BY r.asked_at NULLS FIRST, max(d.last_seen_at), d.season_id
+        LIMIT $2`,
+      [before, limit],
+    );
+    return rows;
+  }
+
+  /** Records that the standings job asks for a past season's table again now (T-2012). */
+  async markPastTableAsked(seasonId: string, at: Date): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO data_quality_table_recheck (season_id, asked_at) VALUES ($1, $2)
+       ON CONFLICT (season_id) DO UPDATE SET asked_at = EXCLUDED.asked_at`,
+      [seasonId, at],
+    );
+  }
+
   async resolvedSince(since: Date): Promise<number> {
     const { rows } = await this.pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM data_quality_finding WHERE resolved_at >= $1`,
@@ -229,7 +299,11 @@ export class DataQualityStore {
           -- it is short. More than eleven starters is a fault, not a gap.
           AND NOT (
             d.check_kind = 'lineup_not_eleven'
-            AND (SELECT count(*) FROM lineup l
+            -- Identified and not-yet-identified starters alike (T-2015, D-485).
+            AND (SELECT count(*) FROM (
+                   SELECT participant_id, role FROM lineup
+                   UNION ALL
+                   SELECT participant_id, role FROM lineup_unidentified) l
                    JOIN fixture_participant p ON p.id = l.participant_id
                   WHERE p.fixture_id = d.fixture_id
                     AND p.team_id = d.team_id
@@ -532,12 +606,34 @@ export class DataQualityStore {
 
   /**
    * The rows every swept check judges, read in parallel outside any
-   * transaction. `seasonId` narrows every statement to one season's fixtures;
-   * `null` is every stored fixture (the scheduled sweep). `people` is whether
-   * the person check runs this time (T-1864: unscoped, at most hourly).
+   * transaction. `scope` is every stored fixture (the hourly full sweep), one
+   * season's (the specs), or the recent sweep's fixture ids (T-2025, D-492),
+   * which every statement applies at its innermost table so the existing
+   * indexes carry it. `people` is whether the person check runs this time
+   * (T-1864: in the full sweep only).
    */
-  async read(now: Date, seasonId: string | null = null, people = false): Promise<CheckRows> {
-    const inScope = (n: number) => `($${n}::uuid IS NULL OR f.season_id = $${n}::uuid)`;
+  async read(now: Date, scope: SweepScope = { kind: 'all' }, people = false): Promise<CheckRows> {
+    const recent = scope.kind === 'recent';
+    if (recent && scope.fixtureIds.length === 0) {
+      return { scores: [], goals: [], live: [], lineups: [], mappings: [], pairs: [], people: [] };
+    }
+    // Every statement's scope parameter: null (all), a season id, or the ids.
+    const param = recent ? [...scope.fixtureIds] : scope.kind === 'season' ? scope.seasonId : null;
+    const inScope = (n: number) =>
+      recent ? `f.id = ANY($${n}::uuid[])` : `($${n}::uuid IS NULL OR f.season_id = $${n}::uuid)`;
+    const incidentsIn = recent ? 'i.fixture_id = ANY($1::uuid[])' : 'TRUE';
+    const placesIn = recent
+      ? 'participant_id IN (SELECT id FROM fixture_participant WHERE fixture_id = ANY($1::uuid[]))'
+      : 'TRUE';
+    const mappingsIn = recent ? 'AND m.internal_id = ANY($1::uuid[])' : '';
+    // A pair is read when either of its fixtures is in the window. Both share
+    // `fh`'s team (as home, or as the swapped pair's away side), so requiring
+    // that team to be one of the window's lets the planner start from them.
+    const pairIn = recent
+      ? `(f.id = ANY($2::uuid[]) OR g.id = ANY($2::uuid[]))
+            AND fh.team_id IN (SELECT team_id FROM fixture_participant
+                                WHERE fixture_id = ANY($2::uuid[]))`
+      : inScope(2);
     const [scores, goals, live, lineups, mappings, pairs, persons] = await Promise.all([
       this.pool.query<ScoreKindsRow>(
         `SELECT ${REF}, f.status,
@@ -550,7 +646,7 @@ export class DataQualityStore {
             AND NOT EXISTS (SELECT 1 FROM fixture_score x
                              WHERE x.fixture_id = f.id AND x.kind = 'full_time')
           GROUP BY f.id, s.competition_id`,
-        [seasonId],
+        [param],
       ),
       this.pool.query<GoalsRow>(
         `WITH timeline AS (
@@ -565,6 +661,7 @@ export class DataQualityStore {
              JOIN fixture f ON f.id = i.fixture_id AND f.status IN ('live', 'finished')
                            AND ${inScope(1)}
              LEFT JOIN fixture_participant p ON p.id = i.participant_id
+            WHERE ${incidentsIn}
             GROUP BY i.fixture_id
          )
          SELECT ${REF}, f.status, t.incidents, t.goals,
@@ -573,7 +670,7 @@ export class DataQualityStore {
            FROM timeline t
            JOIN fixture f ON f.id = t.fixture_id
            JOIN season s ON s.id = f.season_id`,
-        [seasonId],
+        [param],
       ),
       this.pool.query<LiveRow>(
         `SELECT ${REF}, f.status, f.kickoff_at AS "kickoffAt", f.minute
@@ -582,20 +679,28 @@ export class DataQualityStore {
           WHERE f.status = 'live'
             AND ${inScope(3)}
             AND f.kickoff_at <= $1::timestamptz - make_interval(mins => $2::int)`,
-        [now, LIVE_OVERRUN_MINUTES, seasonId],
+        [now, LIVE_OVERRUN_MINUTES, param],
       ),
       this.pool.query<LineupRow>(
-        `SELECT ${REF}, p.side, p.team_id AS "teamId",
+        // A place the feed names but nobody has identified yet (T-2015,
+        // D-485) is a starter the side has: a side of ten named and one
+        // unidentified is eleven, not short.
+        `WITH places AS (
+           SELECT participant_id, role FROM lineup WHERE ${placesIn}
+           UNION ALL
+           SELECT participant_id, role FROM lineup_unidentified WHERE ${placesIn}
+         )
+         SELECT ${REF}, p.side, p.team_id AS "teamId",
                 (count(*) FILTER (WHERE l.role = 'starter'))::int AS starters,
                 (count(*) FILTER (WHERE l.role = 'bench'))::int AS bench
-           FROM lineup l
+           FROM places l
            JOIN fixture_participant p ON p.id = l.participant_id
            JOIN fixture f ON f.id = p.fixture_id
            JOIN season s ON s.id = f.season_id
           WHERE ${inScope(1)}
           GROUP BY f.id, s.competition_id, p.id
          HAVING count(*) FILTER (WHERE l.role = 'starter') <> 11`,
-        [seasonId],
+        [param],
       ),
       this.pool.query<MappingRow>(
         `SELECT ${REF}, m.provider, count(*)::int AS ids
@@ -603,10 +708,11 @@ export class DataQualityStore {
            JOIN fixture f ON f.id = m.internal_id
            JOIN season s ON s.id = f.season_id
           WHERE m.entity_type = 'fixture'
+            ${mappingsIn}
             AND ${inScope(1)}
           GROUP BY f.id, s.competition_id, m.provider
          HAVING count(*) > 1`,
-        [seasonId],
+        [param],
       ),
       this.pool.query<PairRow>(
         `SELECT ${REF}, g.id AS "otherFixtureId",
@@ -622,7 +728,7 @@ export class DataQualityStore {
              ON ga.fixture_id = g.id AND ga.side = 'away' AND ga.team_id = fa.team_id
            JOIN season s ON s.id = f.season_id
           WHERE fh.side = 'home'
-            AND ${inScope(2)}
+            AND ${pairIn}
             AND f.status <> 'cancelled' AND g.status <> 'cancelled'
             AND abs(extract(epoch FROM g.kickoff_at - f.kickoff_at)) <= $1::int * 86400
          UNION ALL
@@ -642,14 +748,14 @@ export class DataQualityStore {
              ON gh.fixture_id = g.id AND gh.side = 'home' AND gh.team_id = fa.team_id
            JOIN season s ON s.id = f.season_id
           WHERE fh.side = 'home'
-            AND ${inScope(2)}
+            AND ${pairIn}
             AND f.status <> 'cancelled' AND g.status <> 'cancelled'
             AND abs(extract(epoch FROM g.kickoff_at - f.kickoff_at)) <= $3::int * 3600`,
-        [DUPLICATE_WINDOW_DAYS, seasonId, SWAPPED_WINDOW_HOURS],
+        [DUPLICATE_WINDOW_DAYS, param, SWAPPED_WINDOW_HOURS],
       ),
       // T-1864 (D-446): the candidates are the database function's, which
       // `catalog.mjs --person-candidates` reads too. Read only when the
-      // sweep runs the person check: never in a season-scoped sweep.
+      // sweep runs the person check: only in the full sweep.
       this.pool.query<PersonPairRow>(
         `SELECT c.low_person_id AS "lowPersonId", c.high_person_id AS "highPersonId",
                 pl.full_name AS "lowName", ph.full_name AS "highName",
@@ -662,8 +768,8 @@ export class DataQualityStore {
            FROM person_duplicate_candidates() c
            JOIN person pl ON pl.id = c.low_person_id
            JOIN person ph ON ph.id = c.high_person_id
-          WHERE $1::boolean AND $2::uuid IS NULL`,
-        [people, seasonId],
+          WHERE $1::boolean`,
+        [people && scope.kind === 'all'],
       ),
     ]);
     return {
@@ -710,19 +816,35 @@ export class DataQualityStore {
    * Records what one run of some checks found, over one scope: every finding
    * is opened or has its `last_seen_at` moved on (never a second row, by the
    * partial unique index), and every unresolved finding of those checks in
-   * that scope that was not found this time is resolved. Each check's
-   * `checked_at` moves on, so no findings is never read as not checked.
+   * that scope that was not found this time is resolved. Each check's run is
+   * stamped, so no findings is never read as not checked.
    *
-   * `seasonId` narrows the scope to one season (the standings job compares
-   * one season's table at a time); `null` is every season (a sweep).
+   * `scope` (T-2025, D-492): `all` resolves every season's findings and
+   * stamps `checked_at` (the full sweep); `season` resolves one season's (the
+   * standings job compares one season's table at a time) and stamps
+   * `checked_at`; `recent` resolves only findings whose fixture or related
+   * fixture is one of the ids the sweep read, and stamps only
+   * `recent_checked_at` -- never `checked_at`, so a recent sweep never reads
+   * as a check of the whole history (rule 4).
    */
   async record(
     client: PoolClient,
     checks: readonly DataQualityCheck[],
-    seasonId: string | null,
+    scope: SweepScope,
     findings: readonly Finding[],
     now: Date,
   ): Promise<WriteOutcome> {
+    const param =
+      scope.kind === 'recent'
+        ? [...scope.fixtureIds]
+        : scope.kind === 'season'
+          ? scope.seasonId
+          : null;
+    const resolvable =
+      scope.kind === 'recent'
+        ? '(d.fixture_id = ANY($2::uuid[]) OR d.related_fixture_id = ANY($2::uuid[]))'
+        : '($2::uuid IS NULL OR d.season_id = $2::uuid)';
+    const stamp = scope.kind === 'recent' ? 'recent_checked_at' : 'checked_at';
     let opened = 0;
     if (findings.length > 0) {
       const { rows } = await client.query<{ inserted: boolean }>(
@@ -773,17 +895,18 @@ export class DataQualityStore {
           SET resolved_at = GREATEST(d.last_seen_at, $4::timestamptz)
         WHERE d.resolved_at IS NULL
           AND d.check_kind = ANY($1::text[])
-          AND ($2::uuid IS NULL OR d.season_id = $2::uuid)
+          AND ${resolvable}
           AND NOT EXISTS (
                 SELECT 1 FROM unnest($3::text[], $5::text[]) AS seen(c, k)
                  WHERE seen.c = d.check_kind AND seen.k = d.subject_key)`,
-      [checks, seasonId, findings.map((f) => f.check), now, findings.map((f) => f.subjectKey)],
+      [checks, param, findings.map((f) => f.check), now, findings.map((f) => f.subjectKey)],
     );
+    // GREATEST ignores a null: a check's first stamp of either kind is `now`.
     await client.query(
-      `INSERT INTO data_quality_check_run (check_kind, checked_at)
+      `INSERT INTO data_quality_check_run (check_kind, ${stamp})
        SELECT unnest($1::text[]), $2::timestamptz
        ON CONFLICT (check_kind)
-       DO UPDATE SET checked_at = GREATEST(data_quality_check_run.checked_at, EXCLUDED.checked_at)`,
+       DO UPDATE SET ${stamp} = GREATEST(data_quality_check_run.${stamp}, EXCLUDED.${stamp})`,
       [checks, now],
     );
     return { opened, seen: findings.length - opened, resolved: resolved.rowCount ?? 0 };

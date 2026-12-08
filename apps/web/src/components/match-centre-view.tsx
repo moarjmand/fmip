@@ -95,6 +95,12 @@ export interface MatchHero {
    */
   awaiting?: React.ReactNode;
   /**
+   * A suspended match's line (T-2022, D-491): the minute and score it stopped
+   * at, and a new time only where the fixture list has moved its kick-off.
+   * Drawn by the server; shown while the match is suspended and not awaiting.
+   */
+  suspended?: React.ReactNode;
+  /**
    * A finished match whose recorded goals do not add up to its result
    * (T-1717, D-347): the marker beside the score and the line under the band,
    * drawn by the server from the answer's `score_dispute` (`scoreDisputeHero`).
@@ -107,7 +113,22 @@ export interface MatchHero {
    * the result ("Liverpool win 6–5 on penalties") and the compact bar's mark
    * beside the winner, drawn by the server (`shootoutHero`).
    */
-  penalties?: { line: React.ReactNode; home?: React.ReactNode; away?: React.ReactNode };
+  penalties?: {
+    line: React.ReactNode;
+    home?: React.ReactNode;
+    away?: React.ReactNode;
+    /**
+     * The stored shoot-out score is the provider's winner flag, not a score
+     * (T-2011, D-481): the band and the bar print no shoot-out number.
+     */
+    winnerOnly?: boolean;
+  };
+  /**
+   * An editor's sourced notes on the match (T-1987, D-473): play stopped, the
+   * ground moved, no spectators, drawn by the server (`matchNotesHero`) under
+   * the band's state lines. Undefined when the match has none.
+   */
+  note?: React.ReactNode;
 }
 
 type Key = keyof MatchWords['m'];
@@ -508,6 +529,7 @@ function Hero({
   // as its figure nor the stream's "last checked", which is our check, not
   // the match's.
   const { headline, status, behind, awaiting, live } = state;
+  const awaitingInPlay = awaiting && (f.status === 'live' || f.status === 'suspended');
   // Goals and result disagree (T-1717, D-347): no number is drawn as final.
   const disputed = state.disputed ? hero.disputed : undefined;
   // After extra time the band also says the ninety minutes (D-317).
@@ -524,12 +546,20 @@ function Hero({
     f.venue === null ? null : `${f.venue.name}${f.venue.city !== null ? `, ${f.venue.city}` : ''}`;
   // The facts, said once and placed twice: in a row under the band from
   // 768px, and on a phone on the ground's line or behind "Details" (T-1743).
+  // The ground is isolated on its own, never with the words around it
+  // (T-1986, D-472): a Latin name opening an isolate made the whole
+  // "{venue} (neutral)" left to right, so in Persian the label was read
+  // before the ground. Now the sentence keeps the page's direction and the
+  // name sits in it where the catalogue puts it.
   const facts = {
     venue:
       venue === null ? null : f.is_neutral_venue ? (
-        <MessageText message={filled(m['matchCentre.neutralVenue'], { venue })} />
+        <FilledMessage
+          message={m['matchCentre.neutralVenue']}
+          params={{ venue: <bdi>{venue}</bdi> }}
+        />
       ) : (
-        venue
+        <bdi>{venue}</bdi>
       ),
     referee: (
       <MessageText
@@ -550,7 +580,10 @@ function Hero({
         </>
       ),
     penalties:
-      f.scores.penalties === null ? null : (
+      f.scores.penalties === null ? null : hero.penalties?.winnerOnly === true ? (
+        // A winner flag (T-2011, D-481): "Pens", the winner's sentence says who.
+        <MessageText message={m['status.penalties']} />
+      ) : (
         <>
           <MessageText message={m['status.penalties']} />{' '}
           <Score home={f.scores.penalties.home} away={f.scores.penalties.away} locale={locale} />
@@ -581,13 +614,13 @@ function Hero({
       })}
     </time>
   );
-  // Whole words only (T-1796, D-395): a single long word steps its width
-  // down on a phone, where the cell holds about ten letters (96px at 375).
+  // Whole words only (T-1796, D-395; T-1989): fitted to the room the centre
+  // leaves each side on a phone, less beside the kick-off clock.
+  const beside = f.status === 'scheduled' && !awaiting ? 'clock' : 'score';
   const name = (team: string) =>
     cx(
       'block max-w-full text-base leading-tight font-extrabold md:text-3xl md:leading-none',
-      NAME_WRAP,
-      nameFit(team, 10, NARROW_STEPS),
+      sideNameFit(team, beside),
     );
   const figure = cx(
     'font-sans font-extrabold tabular-nums whitespace-nowrap',
@@ -616,10 +649,11 @@ function Hero({
     >
       <p className="flex flex-wrap items-center gap-x-2 text-sm text-caption max-md:min-h-7">
         {/* A 44px target on a phone whose lower 16px lie over the band's top,
-            which holds no control there: the line itself reads as 28px. */}
+            which holds no control there: the line itself reads as 28px. From
+            768px a 24px target (WCAG 2.5.8, T-2007). */}
         <Link
           href={`/${locale}/competition/${f.competition.id}?season=${f.season.id}`}
-          className="inline-flex min-h-touch items-center gap-2 font-semibold text-muted underline max-md:-mb-4 max-md:items-start max-md:pt-1 md:min-h-0"
+          className="inline-flex min-h-touch items-center gap-2 font-semibold text-muted underline max-md:-mb-4 max-md:items-start max-md:pt-1 md:min-h-6"
           data-testid="competition-link"
         >
           <EntityImage
@@ -735,7 +769,7 @@ function Hero({
               >
                 <span className={STATUS_ITEM} data-status-item="">
                   <span data-testid="match-status">{status}</span>
-                  {f.scores.penalties !== null && (
+                  {f.scores.penalties !== null && hero.penalties?.winnerOnly !== true && (
                     <>
                       {' '}
                       <Score
@@ -794,8 +828,10 @@ function Hero({
       </div>
       {hero.penalties?.line}
 
-      {/* Live: the minute along the match, then kick-off and the stream's stamp. */}
-      {f.status === 'live' && (
+      {/* Live: the minute along the match, then kick-off and the stream's stamp.
+          Not while held live with no answer for hours (T-2022): no clock, and
+          the stream's "last checked" is ours, not the provider's. */}
+      {f.status === 'live' && !awaiting && (
         <div className="flex flex-col gap-1.5 max-md:my-2" data-testid="live-progress">
           {f.minute !== null && (
             <span aria-hidden="true" className="block h-1 rounded-pill bg-surface-raised">
@@ -847,7 +883,9 @@ function Hero({
           </p>
         )}
         {awaiting && hero.awaiting}
+        {f.status === 'suspended' && !awaiting && hero.suspended}
         {disputed?.note}
+        {hero.note}
 
         {hero.highlights}
       </div>
@@ -858,19 +896,17 @@ function Hero({
       <div className="flex flex-col md:hidden" data-testid="match-facts-phone">
         <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-sm text-muted">
           {kickoffDay}
-          {facts.venue !== null && (
-            <span>
-              · <bdi>{facts.venue}</bdi>
-            </span>
-          )}
+          {facts.venue !== null && <span>· {facts.venue}</span>}
           {facts.aggregate !== null && <span>· {facts.aggregate}</span>}
         </p>
         <FreshnessLine
-          checkedAt={f.last_checked_at}
-          changedAt={f.last_updated_at}
+          // Held in play with no answer for hours (T-2022, D-491): one "last
+          // checked" on the page, the provider's last answer the band names.
+          checkedAt={awaitingInPlay ? null : f.last_checked_at}
+          changedAt={awaitingInPlay ? (f.live_answered_at ?? f.last_updated_at) : f.last_updated_at}
           // The data may be old: in play and behind (D-045), or the kick-off
           // long past with no word (D-343). Said in the line, not behind it.
-          stale={behind || (f.status === 'scheduled' && f.freshness === 'awaiting_update')}
+          stale={behind || f.freshness === 'awaiting_update'}
           locale={locale}
           timeZone={timeZone}
           now={now}
@@ -899,11 +935,7 @@ function Hero({
         <li>
           <FilledMessage message={m['scores.card.kickoff']} params={{ time: kickoffFull }} />
         </li>
-        {facts.venue !== null && (
-          <li>
-            <bdi>{facts.venue}</bdi>
-          </li>
-        )}
+        {facts.venue !== null && <li>{facts.venue}</li>}
         <li>{facts.referee}</li>
         {facts.attendance !== null && <li>{facts.attendance}</li>}
         {facts.aggregate !== null && <li>{facts.aggregate}</li>}
@@ -1073,6 +1105,43 @@ export function scorerFit(unit: string): string {
   if (letters <= 22) return '';
   if (letters <= 26) return 'max-md:text-[11px] max-md:font-stretch-semi-condensed';
   return 'max-md:text-[10px] max-md:font-stretch-condensed';
+}
+
+/**
+ * How many letters of a Latin name fit its side's cell in the band on a
+ * phone (T-1989), measured at 375 in Archivo's 16px extra-bold. Beside a
+ * score the cell is 100 to 119px (118.8 in English and 111.8 in Persian after
+ * an ordinary result, 100 with a shoot-out's line stacked under the score,
+ * T-1947): about ten letters. Beside the kick-off clock, the band's widest
+ * figure, it is 96px, where "Manchester" (96px as drawn) broke inside the
+ * word in the 2026-11-30 screenshots: nine and a half.
+ */
+export const SIDE_FITS = { score: 10, clock: 9.5 } as const;
+
+const LATIN_LETTER = /\p{Script=Latin}/u;
+const ARABIC_LETTER = /\p{Script=Arabic}/u;
+/** A format character (a ZWNJ, a direction mark) is not a letter. */
+const FORMAT_CHARACTER = /\p{Cf}/gu;
+
+/**
+ * A side's name in the band (T-1796, D-395; T-1989): it wraps between words
+ * only. On a phone a word of a Latin name longer than its cell holds is set
+ * narrower -- 87.5%, then 75% -- and, longer still, smaller as well: 14px,
+ * then 12px (87.5% and 75% of the 16px name again). So beside the clock
+ * "Manchester" is 87.5% wide, "Wolverhampton" 75% at 14px, "Mönchengladbach"
+ * 75% at 12px. A Persian name is drawn as it always was, at 16px: Vazirmatn
+ * has no width axis, and its letters are narrower than a Latin count says
+ * ("منچستریونایتد", thirteen letters, is 92.8px in the clock's 96.7px cell).
+ */
+export function sideNameFit(team: string, beside: keyof typeof SIDE_FITS): string {
+  if (!LATIN_LETTER.test(team) || ARABIC_LETTER.test(team)) return NAME_WRAP;
+  const letters = team.replace(FORMAT_CHARACTER, '');
+  const fits = SIDE_FITS[beside];
+  return cx(
+    NAME_WRAP,
+    nameFit(letters, fits, NARROW_STEPS),
+    nameFit(letters, fits / 0.75, ['', 'max-md:text-sm', 'max-md:text-xs']),
+  );
 }
 
 /** A side's crest on a white tile, so a dark crest reads on the Night ground. */

@@ -3,6 +3,7 @@ export * from './normalised';
 export { foldCountry } from './country-name';
 // Line-up labels that name nobody: "Trialist", "Unknown", "TBA" (T-1707, D-342).
 export { PLACEHOLDER_PERSON_NAMES, isPlaceholderPersonName } from './placeholder-name';
+export { isMojibake, repairMojibake } from './mojibake';
 // How often transfers are asked for again (T-1440, D-231).
 export {
   TRANSFERS_REFRESH_DAYS_IN_WINDOW,
@@ -24,6 +25,7 @@ export {
   type FixtureQuery,
   type LiveQuery,
   type ProviderAdapter,
+  type QuotaSignal,
   type StandingsQuery,
   type Transport,
   type TransportInit,
@@ -140,7 +142,12 @@ export {
 export { incidentDetail } from './adapters/_incident-detail';
 // An absence's reason in our words, also for a row stored before T-1601.
 export { absenceReason } from './adapters/_absence-reason';
-export { API_FOOTBALL_MANIFEST, createApiFootballAdapter } from './adapters/api-football';
+// What an API-Football answer says about the plan's day (T-1997).
+export {
+  API_FOOTBALL_MANIFEST,
+  apiFootballQuotaSignal,
+  createApiFootballAdapter,
+} from './adapters/api-football';
 export {
   FOOTBALL_DATA_ORG_MANIFEST,
   createFootballDataOrgAdapter,
@@ -200,6 +207,7 @@ export {
 export {
   NOT_MEASURED,
   TimedTransport,
+  rateLimitHeaders,
   runLive,
   runRecorded,
   type BakeoffResult,

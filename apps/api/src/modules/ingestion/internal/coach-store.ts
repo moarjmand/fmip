@@ -4,6 +4,7 @@ import type { CoachesKept, CoachesStore, TeamAsk, TeamAskReason } from './coache
 import type { MediaSink, RefResolver } from './ingest-store';
 import { type PersonPhotoNoter, PersonPhotos } from './person-photo';
 import { type BioCountry, countryOf } from './person-bios';
+import { FIRST_TEAM_ID } from './team-ids';
 
 /**
  * The `coaches` job's SQL (T-1439, D-230): which teams are owed an ask, the
@@ -75,7 +76,7 @@ export class CoachStore implements CoachesStore {
            JOIN fixture_participant fp ON fp.fixture_id = f.id
           WHERE se.is_current),
        mapped AS (
-         SELECT p.team_id, min(pm.external_id) AS external_id
+         SELECT p.team_id, ${FIRST_TEAM_ID} AS external_id
            FROM playing p
            JOIN provider_mapping pm
              ON pm.internal_id = p.team_id AND pm.entity_type = 'team' AND pm.provider = $1

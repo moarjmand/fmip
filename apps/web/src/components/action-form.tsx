@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useActionState, useId } from 'react';
+import { type ReactNode, useActionState, useEffect, useId, useRef } from 'react';
 import type { ActionState } from '@/lib/auth-actions';
 import type { Message } from '@/i18n/messages';
 import { MessageText } from '@/components/message-text';
@@ -71,6 +71,22 @@ interface Props {
   footnote?: ReactNode;
 }
 
+/** What `firstInvalid` needs of a form: the one DOM query, so a test can hand it a stand-in. */
+interface Searchable {
+  querySelector(selectors: string): { focus(): void } | null;
+}
+
+/**
+ * The first control the server refused, in reading order (T-2031,
+ * des-2026-12-06-01). Focus goes there after a refused submit, so a keyboard
+ * or screen-reader user lands on the field to fix and hears its label and
+ * error (both tied to it by `aria-describedby`) rather than staying on the
+ * submit button.
+ */
+export function firstInvalid(form: Searchable | null): { focus(): void } | null {
+  return form?.querySelector('[aria-invalid="true"]') ?? null;
+}
+
 /**
  * One form component for every account form. Field errors come from the
  * API's `ApiError.fields` through the server action, so a rule lives in one
@@ -97,9 +113,23 @@ export function ActionForm({
   // aria-describedby points at exactly one element (T-1363).
   const formId = useId();
   const fieldErrors = state !== null && !state.ok ? (state.fields ?? {}) : {};
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Each refused answer is a new state object, so a second refusal of the same
+  // field moves focus again. An answer with no field errors leaves focus where
+  // it is; the form's own alert says what happened.
+  useEffect(() => {
+    if (state !== null && !state.ok) firstInvalid(formRef.current)?.focus();
+  }, [state]);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" data-testid={testId} noValidate>
+    <form
+      ref={formRef}
+      action={formAction}
+      className="flex flex-col gap-4"
+      data-testid={testId}
+      noValidate
+    >
       {state !== null && (
         <FormStatus ok={state.ok} boxed>
           {state.ok

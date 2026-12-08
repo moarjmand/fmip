@@ -1,4 +1,6 @@
 import type {
+  AdminIncidentResponse,
+  IncidentSwitchesResponse,
   CoachPage,
   GroupAppealResponse,
   GroupHistoryResponse,
@@ -89,6 +91,7 @@ import type {
   BreakingNewsResponse,
   FeaturedMatchesResponse,
   HomepageFeatureListResponse,
+  FixtureNoteListResponse,
   MatchPanelPage,
   NewsCoverageReport,
   CandidateRecordsResponse,
@@ -111,6 +114,7 @@ import type {
   PlayerTransfers,
   PowerIndexResponse,
   PredictionHistoryResponse,
+  OwnPredictionHistoryResponse,
   OwnPredictionShareResponse,
   PendingPick,
   PendingPickResponse,
@@ -161,6 +165,25 @@ export function fetchAdminCompetitions(
 ): Promise<ApiResult<AdminCompetitionsResponse>> {
   return apiRequest<AdminCompetitionsResponse>(
     withLocale('/admin/competitions', orderLocale ?? undefined),
+    cookie === undefined ? {} : { cookie },
+  );
+}
+
+/**
+ * `GET /incident-switches` (T-2016, D-488): whether the chat and the match
+ * panels take posts now. Public; a composer says "posting is paused" before
+ * Submit rather than after.
+ */
+export function fetchIncidentSwitches(): Promise<ApiResult<IncidentSwitchesResponse>> {
+  return apiRequest<IncidentSwitchesResponse>('/incident-switches');
+}
+
+/** `GET /admin/incident` (T-2016): the switches and the hidden stories. Administrators only. */
+export function fetchAdminIncident(
+  cookie: string | undefined,
+): Promise<ApiResult<AdminIncidentResponse>> {
+  return apiRequest<AdminIncidentResponse>(
+    '/admin/incident',
     cookie === undefined ? {} : { cookie },
   );
 }
@@ -786,6 +809,21 @@ export function fetchHomepageFeatures(
   );
 }
 
+/**
+ * `GET /admin/fixture-notes` (T-1987, D-473): the editors' notes on matches in
+ * force, or the withdrawn ones, newest first, each list apart so withdrawn
+ * notes never push a shown one out. Editors and administrators.
+ */
+export function fetchFixtureNotes(
+  cookie: string | undefined,
+  state: 'shown' | 'withdrawn' = 'shown',
+): Promise<ApiResult<FixtureNoteListResponse>> {
+  return apiRequest<FixtureNoteListResponse>(
+    `/admin/fixture-notes?state=${state}&limit=200`,
+    cookie === undefined ? {} : { cookie },
+  );
+}
+
 /** `GET /news/stories/:id` (T-144), in `language` when the original has a version in it. */
 export function fetchStory(
   id: string,
@@ -796,6 +834,41 @@ export function fetchStory(
   return apiRequest<StoryPage>(
     withLocale(`/news/stories/${encodeURIComponent(id)}${query}`, locale),
   );
+}
+
+/** How long `storyShownTo` keeps an answer, and how many it keeps (T-2010). */
+export const STORY_SHOWN_HOLD_MS = 10 * 60 * 1000;
+export const STORY_SHOWN_MAX = 2000;
+const storyShown = new Map<string, { shown: boolean; until: number }>();
+
+/**
+ * Whether a reader of `locale` is shown the story (T-2010): its page answers
+ * rather than 404s (English sources only to English readers, D-207; Persian
+ * to Persian, D-348). For the story page's language alternates, so held in
+ * this process for `STORY_SHOWN_HOLD_MS` (the oldest dropped past
+ * `STORY_SHOWN_MAX`): a page render costs the API no second read of the same
+ * story. Only a definite answer is held -- the story read, or a 404; any
+ * other failure is `false` this once and asked again next time.
+ */
+export async function storyShownTo(id: string, locale: string, now = Date.now()): Promise<boolean> {
+  const key = `${id}:${locale}`;
+  const held = storyShown.get(key);
+  if (held !== undefined && held.until > now) return held.shown;
+  const result = await fetchStory(id, null, locale);
+  if (!result.ok && result.status !== 404) return false;
+  storyShown.delete(key);
+  storyShown.set(key, { shown: result.ok, until: now + STORY_SHOWN_HOLD_MS });
+  while (storyShown.size > STORY_SHOWN_MAX) {
+    const oldest = storyShown.keys().next().value;
+    if (oldest === undefined) break;
+    storyShown.delete(oldest);
+  }
+  return result.ok;
+}
+
+/** Forget every held `storyShownTo` answer (tests). */
+export function forgetStoryShown(): void {
+  storyShown.clear();
 }
 
 /** `GET /scores?${query}`; the session (if any) pins favourites and enables the filter. */
@@ -919,13 +992,14 @@ export function fetchPredictionHistory(
 /**
  * `GET /me/predictions?limit=` (T-056): the member's own predictions, newest
  * kick-off first. The Predictions page reads one page of it for its inline
- * picks (T-1383) rather than asking once per match.
+ * picks (T-1383) rather than asking once per match; and whether a pick of
+ * theirs waits for the e-mail confirmation (T-1976), which is never in it.
  */
 export function fetchMyPredictions(
   cookie: string,
   limit: number,
-): Promise<ApiResult<PredictionHistoryResponse>> {
-  return apiRequest<PredictionHistoryResponse>(`/me/predictions?limit=${limit}`, { cookie });
+): Promise<ApiResult<OwnPredictionHistoryResponse>> {
+  return apiRequest<OwnPredictionHistoryResponse>(`/me/predictions?limit=${limit}`, { cookie });
 }
 
 /**

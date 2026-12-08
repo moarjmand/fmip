@@ -2,8 +2,15 @@ import type { CoverageState, ScoreCard as ScoreCardData, ScoreCardIncident } fro
 import Link from '@/components/ui/link';
 import { formatNumber } from '@/i18n/format';
 import { awaitingUpdate, isBehind } from '@/lib/live';
-import { shootoutStart } from '@/lib/match';
-import { formatKickoff, formatStamp, scoreLine, statusLabel } from '@/lib/scores';
+import { shootoutOf, shootoutStart } from '@/lib/match';
+import {
+  awaitingInPlayNote,
+  formatKickoff,
+  formatStamp,
+  scoreLine,
+  statusLabel,
+  suspendedNote,
+} from '@/lib/scores';
 import { isOpenForPick } from '@/lib/scores-filters';
 import type { CardCommunity, CardForecast, CardViewing } from '@/lib/score-card-products';
 import { stageAndRoundLabels } from '@/lib/stage-label';
@@ -177,8 +184,12 @@ export function ScoreCard({
   const { m, p } = words;
   const n = (value: number): string => formatNumber(locale, value);
   const behind = now !== undefined && isBehind(card, now);
-  // Scheduled, kick-off long past, no word from the feed (T-1708, D-343).
+  // Scheduled, kick-off long past, no word from the feed (T-1708, D-343);
+  // or held in play for hours with no answer about it (T-2022, D-491).
   const awaiting = awaitingUpdate(card);
+  const awaitingNote = awaitingInPlayNote(card, locale, timeZone, now, m);
+  // Stopped: the minute and the score it stopped at (T-2022).
+  const stopped = suspendedNote(card, locale, timeZone, now, m);
   // The red-card mark is an image to a screen reader, named in words (T-081).
   const sentOff = (count: number): React.ReactNode =>
     count === 0 ? null : (
@@ -205,15 +216,22 @@ export function ScoreCard({
           ),
         });
   // The shoot-out decides a tie the full-time score leaves level (T-1477).
+  // A stored 1–0 the card's kicks do not prove is the winner flag (T-2011,
+  // D-481): the row names the winner and prints no shoot-out score.
+  const reading = shootoutOf(card.scores, card.incidents);
   const shootout =
     card.scores.penalties === null
       ? null
-      : fill(m['scores.card.penalties'].text, {
-          score: pairIsolate(
-            locale,
-            `${n(card.scores.penalties.home)}–${n(card.scores.penalties.away)}`,
-          ),
-        });
+      : reading !== null && reading.score === null && reading.winner !== null
+        ? fill(m['scores.card.penaltiesWinner'].text, {
+            team: card[reading.winner].short_name ?? card[reading.winner].name,
+          })
+        : fill(m['scores.card.penalties'].text, {
+            score: pairIsolate(
+              locale,
+              `${n(card.scores.penalties.home)}–${n(card.scores.penalties.away)}`,
+            ),
+          });
   // The recorded goals disagree with the result (T-1717, D-347): the numbers
   // stay quiet, no side is drawn as the winner, and the row says so. Stored
   // scores that contradict each other (T-1819, D-414) say the same, and the
@@ -228,7 +246,8 @@ export function ScoreCard({
     shootout,
     disputed ? m['matchCentre.scoreUnclear'].text : null,
   ].filter((bit): bit is string => bit !== null);
-  const live = card.status === 'live';
+  // Held live with no answer for hours is not drawn as live (T-2022).
+  const live = card.status === 'live' && !awaiting;
   // A bare finished row is 56px (D-405): two 20px lines, scores included, and a 2px gap in its 12px padding.
   const bare = bareWhenFinished && card.status === 'finished';
   const line = scoreLine(card);
@@ -365,6 +384,28 @@ export function ScoreCard({
               ),
             }}
           />
+        </p>
+      )}
+      {awaitingNote !== null && (
+        <p
+          role="status"
+          className="col-span-full pb-2 text-xs font-medium text-warning"
+          data-testid="awaiting-in-play"
+        >
+          <MessageText message={awaitingNote} />
+        </p>
+      )}
+      {stopped !== null && (
+        <p
+          className="col-span-full pb-2 text-xs font-medium text-muted"
+          data-testid="suspended-note"
+        >
+          {stopped.map((note, i) => (
+            <span key={i}>
+              {i > 0 && ' '}
+              <MessageText message={note} />
+            </span>
+          ))}
         </p>
       )}
     </li>

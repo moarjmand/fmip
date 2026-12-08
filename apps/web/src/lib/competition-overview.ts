@@ -124,7 +124,9 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * The round the Overview shows (T-1385): the one a live match belongs to,
  * else the next scheduled match's, with every match of that round played or
- * not; when the season has nothing left to play, its last round. A match
+ * not; when the season has nothing left to play, its last round. A
+ * catch-up match of a round the season has moved past names its round only
+ * when nothing else is to come (T-2053, as `defaultRound`). A match
  * whose round is not stored brings the week of matches from it instead,
  * unnamed. A postponed match from an old round does not set the round.
  * Null when the season has no match at all.
@@ -133,8 +135,15 @@ export function currentMatchweek(
   locale: string,
   page: Pick<CompetitionPage, 'results' | 'fixtures'>,
 ): Matchweek | null {
+  // A catch-up match of a round the season has moved past (T-2053) does not
+  // name the round while another round has a match to come. Only numbered
+  // rounds are ever moved past, and those are grouped by their names, so the
+  // zone the rounds are built in does not change the answer (review 2026-12-08, minor 4).
+  const rounds = seasonRounds(locale, page, 'UTC');
+  const past = new Set([...movedPast(rounds)].flatMap((r) => r.fixtures));
   const anchor =
     page.fixtures.find((f) => f.status === 'live') ??
+    page.fixtures.find((f) => toCome(f) && !past.has(f)) ??
     page.fixtures.find((f) => toCome(f)) ??
     page.results[0];
   if (anchor === undefined) return null;
@@ -302,6 +311,14 @@ function toCome(f: SeasonFixture): boolean {
  * abandoned match, or one awaiting an update, is neither: it keeps its
  * status on its row and no model slot (code review, 2026-11-07).
  */
+/**
+ * A match that will not be played: cancelled, abandoned or awarded (settled,
+ * as the season outlook reads them). Never counted as upcoming (T-2035).
+ */
+export function settledUnplayed(f: Pick<SeasonFixture, 'status'>): boolean {
+  return f.status === 'cancelled' || f.status === 'abandoned' || f.status === 'awarded';
+}
+
 export function stillToCome(f: Pick<SeasonFixture, 'status' | 'freshness'>): boolean {
   return f.status === 'live' || (f.status === 'scheduled' && !awaitingUpdate(f));
 }
@@ -383,7 +400,9 @@ export interface SeasonRound {
  * matchday is one round across its groups; a qualifying round is its own. A
  * match stored without a round is grouped by its day in the reader's zone
  * instead, so nothing is left out and nothing is guessed. A match moved to
- * another date stays in its round.
+ * another date stays in its round. The numbered rounds of one stage ("Regular
+ * Season - 7") keep their numbers' order among the places they hold (T-2053):
+ * a matchweek played weeks late is still listed after the one before it.
  */
 export function seasonRounds(
   locale: string,
@@ -401,7 +420,7 @@ export function seasonRounds(
     else group.push(f);
   }
   // A Map keeps the order its keys arrived in: each round's first kick-off.
-  return [...groups.values()].map((fixtures, index) => {
+  return inNumberOrder([...groups.values()]).map((fixtures, index) => {
     const anchor = fixtures[0]!;
     const labels =
       anchor.round === null ? [] : stageNames(locale, anchor.stage?.name, anchor.round);
@@ -415,28 +434,121 @@ export function seasonRounds(
   });
 }
 
+/** "Regular Season - 7": the words before the number, and the number. */
+/**
+ * A numbered round, as the providers write it: "Regular Season - 7",
+ * "Championship Round - 3" (API-Football), "Matchday 11" (football-data.org),
+ * "Matchweek 11", "Round 11". "Round of 16" and "Last 16" are not numbered
+ * rounds: their number is how many clubs are left.
+ */
+const NUMBERED_ROUND = [
+  /^(.*\S)\s+-\s+(\d+)$/,
+  /^(matchday|match day|matchweek|gameweek|week|round)\s+(\d+)$/i,
+] as const;
+
+/** A round's family and number: one stage, the same words before the number. */
+function numbered(f: SeasonFixture): { family: string; number: number } | null {
+  if (f.round === null) return null;
+  for (const re of NUMBERED_ROUND) {
+    const m = re.exec(f.round.trim());
+    if (m !== null) {
+      return { family: `${f.stage?.id ?? ''}|${m[1]!.toLowerCase()}`, number: Number(m[2]) };
+    }
+  }
+  return null;
+}
+
+/**
+ * The season's groups of matches with the numbered rounds of each stage in
+ * their numbers' order (T-2053). Each family (one stage, the same words
+ * before the number) keeps the places its rounds hold in kick-off order and
+ * is sorted by number within them, so a cup's rounds, other stages and
+ * matches without a round stay where their first kick-off puts them. UAE Pro
+ * League 2026/27: Matchweek 7, whose one played match was on 28 November and
+ * the rest in late December, is listed seventh, not after Matchweek 9.
+ */
+function inNumberOrder(groups: SeasonFixture[][]): SeasonFixture[][] {
+  const families = new Map<string, { at: number[]; number: number[] }>();
+  groups.forEach((fixtures, at) => {
+    const n = numbered(fixtures[0]!);
+    if (n === null) return;
+    const family = families.get(n.family) ?? { at: [], number: [] };
+    family.at.push(at);
+    family.number.push(n.number);
+    families.set(n.family, family);
+  });
+  const out = [...groups];
+  for (const { at, number } of families.values()) {
+    const order = at.map((_, i) => i).sort((a, b) => number[a]! - number[b]! || at[a]! - at[b]!);
+    order.forEach((from, i) => {
+      out[at[i]!] = groups[at[from]!]!;
+    });
+  }
+  return out;
+}
+
+/**
+ * The rounds the season has moved past while they still have a match to come
+ * (T-2053): a round with a match still to come, after which, in the season's
+ * order, a round is complete (a result, and nothing being played or to
+ * come). Its matches still to play are catch-up matches: the rest of its
+ * round was played weeks ago. Persian Gulf Pro League 2026/27 on 8 December:
+ * Matchweek 11 was played on 30 and 31 October but for three matches moved
+ * to 12-14 December, and Matchweeks 12 to 15 have been played since. A
+ * round with a match brought forward, the rest of it to come, is not
+ * complete, so it never pushes the round before it into the past.
+ *
+ * Only a later round of the same family counts (review rev-2026-12-07-09):
+ * the same stage and the same words before the number, so a split league's
+ * "Relegation Round - 1", played out on Saturday, never moves "Championship
+ * Round - 1", with a match on Sunday, into the past. A round that is not
+ * numbered (a cup's "Round of 16", a day of matches stored without a round)
+ * is never moved past: the season's order alone cannot say it was left
+ * behind, and this keeps the rule free of the reader's time zone.
+ */
+function movedPast(rounds: readonly SeasonRound[]): Set<SeasonRound> {
+  const past = new Set<SeasonRound>();
+  const completeLater = new Set<string>();
+  for (let i = rounds.length - 1; i >= 0; i -= 1) {
+    const round = rounds[i]!;
+    const n = numbered(round.fixtures[0]!);
+    if (n === null) continue;
+    const open = round.fixtures.some((f) => f.status === 'live' || toCome(f));
+    if (open && completeLater.has(n.family)) past.add(round);
+    if (!open && round.fixtures.some((f) => f.status === 'finished')) completeLater.add(n.family);
+  }
+  return past;
+}
+
 /**
  * The round the page opens on (T-1636), as the season's figures name it: the
  * one a match is being played in; else the one whose match comes next (a
  * match marked to come hours after its kick-off is late news, not the plan,
  * as for the next match day); else the last round with a result. A round of
- * postponed matches alone never sets it. Null for a season with no match.
+ * postponed matches alone never sets it. A round the season has moved past
+ * (`movedPast`, T-2053) sets it only when no other round has a match to
+ * come: its catch-up matches are in its own round, not the current one.
+ * Null for a season with no match.
  */
 export function defaultRound(rounds: readonly SeasonRound[]): SeasonRound | null {
   const live = rounds.find((r) => r.fixtures.some((f) => f.status === 'live'));
   if (live !== undefined) return live;
+  const past = movedPast(rounds);
   let next: { round: SeasonRound; at: number } | null = null;
+  let catchUp: { round: SeasonRound; at: number } | null = null;
   let played: { round: SeasonRound; at: number } | null = null;
   for (const round of rounds) {
     for (const f of round.fixtures) {
       const at = Date.parse(f.kickoff_at);
       if (toCome(f)) {
-        if (next === null || at < next.at) next = { round, at };
+        if (past.has(round)) {
+          if (catchUp === null || at < catchUp.at) catchUp = { round, at };
+        } else if (next === null || at < next.at) next = { round, at };
       }
       if (f.status === 'finished' && (played === null || at > played.at)) played = { round, at };
     }
   }
-  return next?.round ?? played?.round ?? rounds[0] ?? null;
+  return next?.round ?? catchUp?.round ?? played?.round ?? rounds[0] ?? null;
 }
 
 /**
@@ -446,16 +558,92 @@ export function defaultRound(rounds: readonly SeasonRound[]): SeasonRound | null
  * already lists. A season with nothing left to play counts from the next
  * match day as before (none), so its card shows its last results and never
  * says there are none when there are (rule 3).
+ *
+ * A round the season has moved past (`movedPast`, T-2053), opened for a
+ * catch-up match being played or because only catch-ups are left, counts
+ * from the day of its first match being played or to come instead of its
+ * first kick-off, so the card shows the season's latest results, not those
+ * before the round's own weeks-old start (review rev-2026-12-07-10). Pass
+ * the season's `rounds` for that; without them the round is taken as current.
  */
 export function resultsBefore(
   opening: SeasonRound | null,
   page: Pick<CompetitionPage, 'results' | 'fixtures'>,
   timeZone: string,
+  rounds: readonly SeasonRound[] = [],
 ): string | null {
   if (opening !== null && opening.fixtures.some((f) => f.status !== 'finished')) {
+    if (movedPast(rounds).has(opening)) {
+      const open = opening.fixtures.find((f) => f.status === 'live' || toCome(f));
+      if (open !== undefined) return dayKey(open.kickoff_at, timeZone);
+    }
     return dayKey(opening.first, timeZone);
   }
   return nextMatchDay(page, timeZone)?.day ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// What comes next when nothing is near (T-2009, readiness 846499ba)
+// ---------------------------------------------------------------------------
+
+/** How far ahead the Overview's round counts as "soon": two weeks. */
+export const OUTLOOK_HORIZON_DAYS = 14;
+
+/**
+ * What the Overview says of the season's next match when none is near
+ * (T-2009). `soon`: a match is live or one is to come within
+ * `OUTLOOK_HORIZON_DAYS`, and the round card already shows it, so nothing is
+ * added. `next`: the first match still to come is further away, at `at`.
+ * `finished`: nothing is left to come, the season has a result, no match of
+ * it is pending, and its dates are over (or it is not the current season).
+ * `none`: nothing is to come, but the season is not over by its dates (a cup
+ * between rounds before a draw) or a match of it is pending (postponed or
+ * suspended with no new date, or awaiting an update): no match is scheduled,
+ * and the season is never called over while a match is pending (rule 3);
+ * `postponed`, `suspended` and `awaiting` count the pending matches by
+ * kind, each said beside it as the reason. Null for a
+ * season with no match stored, whose card already says so. Only stored
+ * kick-offs are read; a date is never made up.
+ */
+export type SeasonOutlook =
+  | { state: 'soon' }
+  | { state: 'next'; at: string }
+  | { state: 'none'; postponed: number; suspended: number; awaiting: number }
+  | { state: 'finished' };
+
+export function seasonOutlook(
+  page: Pick<CompetitionPage, 'season' | 'results' | 'fixtures'>,
+  now: number,
+): SeasonOutlook | null {
+  if (page.results.length === 0 && page.fixtures.length === 0) return null;
+  if (page.fixtures.some((f) => f.status === 'live')) return { state: 'soon' };
+  const first = page.fixtures.filter(toCome).sort(byKickoff)[0];
+  if (first !== undefined) {
+    const horizon = now + OUTLOOK_HORIZON_DAYS * 24 * 60 * 60 * 1000;
+    return Date.parse(first.kickoff_at) <= horizon
+      ? { state: 'soon' }
+      : { state: 'next', at: first.kickoff_at };
+  }
+  const played = page.results.some((f) => f.status === 'finished');
+  // Not settled yet: postponed or suspended, or still scheduled past its
+  // kick-off with no word (awaiting an update). Cancelled, abandoned and
+  // awarded matches are settled.
+  const pending = page.fixtures.filter(
+    (f) => f.status === 'postponed' || f.status === 'suspended' || f.status === 'scheduled',
+  );
+  const count = (status: SeasonFixture['status']) =>
+    pending.filter((f) => f.status === status).length;
+  // The season's last day is over in every zone once its UTC day has ended.
+  const over = Date.parse(`${page.season.end_date.slice(0, 10)}T23:59:59.999Z`) < now;
+  return played && pending.length === 0 && (over || !page.season.is_current)
+    ? { state: 'finished' }
+    : {
+        state: 'none',
+        postponed: count('postponed'),
+        suspended: count('suspended'),
+        // Still scheduled, past its kick-off with no word from the feed.
+        awaiting: count('scheduled'),
+      };
 }
 
 /** `?round=`: a round's number in this season; anything else (or nothing) is the page's own. */

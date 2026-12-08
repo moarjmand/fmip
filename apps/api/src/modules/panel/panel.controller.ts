@@ -27,6 +27,7 @@ import {
 } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
+import { IncidentSwitchesService } from '../incident/incident.service';
 import { LINK_REFUSAL_TEXT, parseLinkRequest } from './internal/panel-link';
 import { MAX_POST_LENGTH, PanelService } from './panel.service';
 
@@ -80,6 +81,7 @@ export class PanelController {
   constructor(
     private readonly panel: PanelService,
     private readonly identity: IdentityService,
+    private readonly incident: IncidentSwitchesService,
   ) {}
 
   /** The viewer, or null. Never throws: this controller has a public half. */
@@ -129,6 +131,8 @@ export class PanelController {
     const id = fixtureIdOf(fixtureId);
     const user = await this.viewer(request);
     if (user === null) throw new UnauthorizedException(UNAUTHENTICATED);
+    // An administrator paused the panels (T-2016, D-488): a 503, nothing written.
+    await this.incident.assertOpen('panel');
 
     const text = typeof body?.body === 'string' ? body.body.trim() : '';
     if (text === '') {

@@ -15,6 +15,45 @@ export interface HealthReport {
   started_at: string;
   /** ISO 8601, the moment this report was produced. */
   checked_at: string;
+  /**
+   * The event loop's delay over the last closed minute (T-2029); `null` until
+   * the first minute has closed. A measure, not a verdict: `status` stays
+   * liveness only.
+   */
+  event_loop: EventLoopDelay | null;
+  /**
+   * The database pool over the last closed minute (T-2042); `null` until the
+   * first minute has closed, or in a process with no pool. A measure, not a
+   * verdict.
+   */
+  db_pool: DatabasePoolLoad | null;
+}
+
+/**
+ * One minute of the api's database pool, read once a second (T-2042): the
+ * most connections in use, the most queries waiting for one, and in how many
+ * of the reads any query was waiting.
+ */
+export interface DatabasePoolLoad {
+  window_seconds: number;
+  /** The pool's ceiling on connections, `null` when the pool does not say. */
+  size: number | null;
+  in_use_max: number;
+  waiting_max: number;
+  waiting_samples: number;
+  samples: number;
+  /** ISO 8601, when the minute closed. */
+  measured_at: string;
+}
+
+/** One minute of the api's event-loop delay, in milliseconds (T-2029). */
+export interface EventLoopDelay {
+  window_seconds: number;
+  p50_ms: number;
+  p99_ms: number;
+  max_ms: number;
+  /** ISO 8601, when the minute closed. */
+  measured_at: string;
 }
 
 export type IngestRunStatus = 'running' | 'succeeded' | 'partial' | 'failed';
@@ -89,6 +128,16 @@ export interface LiveHealth {
   checked_at: string;
   /** Server-sent-event clients attached to the change feed right now. */
   stream_subscribers: number;
+  /** Held streams counted against the ceiling right now (T-2045); polls are not counted. */
+  stream_clients: number;
+  /**
+   * The most held streams this instance serves (`SSE_MAX_CLIENTS`, T-2045,
+   * D-494); `null` when there is no ceiling. Past it a stream is refused with
+   * a 503 and the page polls a snapshot a minute instead.
+   */
+  stream_ceiling: number | null;
+  /** Streams refused at the ceiling since this instance started. */
+  stream_refused: number;
 }
 
 /**

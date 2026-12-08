@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   fetchFounderAnalysis: vi.fn(),
   fetchCompetitions: vi.fn(),
   fetchTeams: vi.fn(),
+  fetchScores: vi.fn(async () => ({ ok: false })),
+  fetchNewsSection: vi.fn(async () => ({ ok: false })),
 }));
 const session = vi.hoisted(() => ({ cookie: undefined as string | undefined }));
 vi.mock('@/lib/api', () => api);
@@ -31,7 +33,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const { default: DeskPage, generateMetadata } = await import('./page');
-const { default: sitemap } = await import('../../../sitemap');
+const { default: sitemap } = await import('../../../sitemaps/sitemap');
 
 const ID = '00000000-0000-4000-8000-000000001791';
 const ok = <T,>(data: T) => ({ ok: true as const, status: 200, data });
@@ -137,7 +139,7 @@ describe('the desk and search engines', () => {
   it('is not in the sitemap', async () => {
     api.fetchCompetitions.mockResolvedValue([]);
     api.fetchTeams.mockResolvedValue([]);
-    const urls = (await sitemap()).map((entry) => entry.url);
+    const urls = (await sitemap({ id: Promise.resolve('0') })).map((entry) => entry.url);
     expect(urls.length).toBeGreaterThan(0);
     expect(urls.some((url) => url.includes('/founder'))).toBe(false);
   });

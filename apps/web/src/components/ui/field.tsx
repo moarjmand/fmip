@@ -12,7 +12,10 @@ import { cx } from './cx';
  * a control may need to say about itself: a hint (what to put here) and an
  * error (what was wrong with what was sent). Both are tied to the control with
  * `aria-describedby`, and an error also sets `aria-invalid`, so a screen
- * reader hears them on focus rather than having to find them.
+ * reader hears them on focus rather than having to find them. A required
+ * control says so with `aria-required` (no visible mark, T-2031), and an error
+ * sits in a polite live region, so one that changes while the field is on the
+ * page is read out.
  *
  * The edge is `border-strong` (3:1 or better in both themes, D-090): a field's
  * boundary must be seen, unlike a card's hairline. Server-component safe;
@@ -58,6 +61,7 @@ function useDescription(
   hint: ReactNode,
   error: ReactNode,
   describedBy: string | undefined,
+  required?: boolean,
 ) {
   const generated = useId();
   const id = givenId ?? `field${generated.replace(/:/g, '')}`;
@@ -72,6 +76,7 @@ function useDescription(
       id,
       'aria-describedby': ids === '' ? undefined : ids,
       'aria-invalid': errorId !== undefined ? (true as const) : undefined,
+      'aria-required': required === true ? (true as const) : undefined,
     },
   };
 }
@@ -95,7 +100,7 @@ function Messages({
         </p>
       )}
       {errorId !== undefined && (
-        <p id={errorId} className="text-sm text-danger">
+        <p id={errorId} className="text-sm text-danger" aria-live="polite">
           {error}
         </p>
       )}
@@ -140,7 +145,13 @@ export function TextField({
   'aria-describedby': describedBy,
   ...rest
 }: TextFieldProps) {
-  const { id, hintId, errorId, control } = useDescription(givenId, hint, error, describedBy);
+  const { id, hintId, errorId, control } = useDescription(
+    givenId,
+    hint,
+    error,
+    describedBy,
+    rest.required,
+  );
   const trailing = present(after);
   // Beside a control, the input grows from nothing (`w-0 grow`): left at its
   // own width (20 characters, about 210 px), it set the row's narrowest
@@ -189,7 +200,13 @@ export function TextArea({
   'aria-describedby': describedBy,
   ...rest
 }: TextAreaProps) {
-  const { id, hintId, errorId, control } = useDescription(givenId, hint, error, describedBy);
+  const { id, hintId, errorId, control } = useDescription(
+    givenId,
+    hint,
+    error,
+    describedBy,
+    rest.required,
+  );
   return (
     <div className={cx('flex flex-col gap-1', className)}>
       <Label htmlFor={id} hidden={hideLabel}>
@@ -217,7 +234,13 @@ export function Select({
   children,
   ...rest
 }: SelectProps) {
-  const { id, hintId, errorId, control } = useDescription(givenId, hint, error, describedBy);
+  const { id, hintId, errorId, control } = useDescription(
+    givenId,
+    hint,
+    error,
+    describedBy,
+    rest.required,
+  );
   return (
     <div className={cx('flex min-w-0 max-w-full flex-col gap-1', className)}>
       <Label htmlFor={id} hidden={hideLabel}>
@@ -256,7 +279,14 @@ function Choice({
   'aria-describedby': describedBy,
   ...rest
 }: ChoiceProps & { type: 'checkbox' | 'radio' }) {
-  const { id, hintId, errorId, control } = useDescription(givenId, hint, error, describedBy);
+  const { id, hintId, errorId, control } = useDescription(
+    givenId,
+    hint,
+    error,
+    describedBy,
+    // A radio states it on its group, not on itself.
+    type === 'checkbox' && rest.required === true,
+  );
   return (
     <div className={cx('flex flex-col gap-1', className)}>
       <label htmlFor={id} className={cx('flex items-center gap-2', labelClassName)}>

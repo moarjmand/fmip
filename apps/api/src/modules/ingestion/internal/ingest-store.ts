@@ -46,6 +46,7 @@ import type {
   Side,
 } from '@fmip/ingestion';
 import { PERIOD_KINDS, isPlaceholderPersonName } from '@fmip/ingestion';
+import type { FollowedFixture } from './in-play-follow';
 import type { LineupCandidate } from './lineup-asks';
 import { type PersonPhotoNoter, PersonPhotos } from './person-photo';
 import type { EntityType } from './resolver';
@@ -90,6 +91,8 @@ export function withoutRepeats(incidents: readonly NormalisedIncident[]): Normal
   });
 }
 import type { SquadMember, SquadStore, SquadTeam } from './squad-sweep';
+import { IN_PLAY_WINDOW_MINUTES, holdsInPlayState } from './state-order';
+import { FIRST_TEAM_ID, holdsSeveralIds } from './team-ids';
 
 /** One competition/season pair a job polls, already resolved to our ids. */
 export interface PollTarget {
@@ -532,6 +535,106 @@ export class IngestStore implements SquadStore {
     );
   }
 
+  /**
+   * The matches of these competitions held `live` or `suspended` whose kick-off is
+   * before `beforeIso` (the live window's start), and the suspended ones whose
+   * kick-off (moved to their restart) is in the window or at most
+   * `RESTART_LEAD_MINUTES` ahead, with the live job's asks
+   * about them (T-2022, D-491; `internal/in-play-follow.ts`). At most `limit`
+   * rows, the longest-unasked first.
+   */
+  async inPlayBeyondWindow(
+    provider: Provider,
+    competitionIds: readonly string[],
+    beforeIso: string,
+    limit: number,
+    /** The latest moved kick-off a suspended match is read for: now + `RESTART_LEAD_MINUTES`. */
+    restartUntilIso: string,
+    /** The job's clock, for "back in play" (`RESUMED_WITHIN_MINUTES`). */
+    nowIso: string,
+  ): Promise<FollowedFixture[]> {
+    if (competitionIds.length === 0) return [];
+    const { rows } = await this.pool.query<{
+      fixture_id: string;
+      external_id: string;
+      competition_id: string;
+      status: string;
+      kickoff_at: Date;
+      first_asked_at: Date | null;
+      asked_at: Date | null;
+      answered_at: Date | null;
+      answered_status: string | null;
+      answered_by: string | null;
+    }>(
+      `SELECT f.id AS fixture_id, pm.external_id, s.competition_id, f.status, f.kickoff_at,
+              a.first_asked_at, a.asked_at, a.answered_at, a.answered_status, a.answered_by
+         FROM fixture f
+         JOIN season s ON s.id = f.season_id
+         JOIN provider_mapping pm
+           ON pm.internal_id = f.id AND pm.entity_type = 'fixture' AND pm.provider = $1
+         LEFT JOIN fixture_in_play_ask a ON a.fixture_id = f.id
+        WHERE s.competition_id = ANY($2::uuid[]) AND f.status IN ('live', 'suspended')
+          AND (f.kickoff_at < $3
+               OR (f.status = 'suspended'
+                   AND f.kickoff_at <= $5))
+        -- Back in play (the list carried it live in the last 10 minutes) and
+        -- restarts (suspended, kick-off within the window or its lead) first,
+        -- so a match asked every minute is never starved by the limit; then
+        -- the longest-unasked (review rev-2026-12-06, T-2022).
+        ORDER BY (a.answered_by = 'list' AND a.answered_status = 'live'
+                  AND a.answered_at > $6::timestamptz - interval '10 minutes'
+                  OR f.status = 'suspended' AND f.kickoff_at >= $3) DESC NULLS LAST,
+                 a.asked_at ASC NULLS FIRST, f.kickoff_at
+        LIMIT $4`,
+      [provider, [...competitionIds], beforeIso, limit, restartUntilIso, nowIso],
+    );
+    const iso = (d: Date | null) => d?.toISOString() ?? null;
+    return rows.map((r) => ({
+      fixtureId: r.fixture_id,
+      externalId: r.external_id,
+      competitionId: r.competition_id,
+      status: r.status,
+      kickoffAt: r.kickoff_at.toISOString(),
+      firstAskedAt: iso(r.first_asked_at),
+      askedAt: iso(r.asked_at),
+      answeredAt: iso(r.answered_at),
+      answeredStatus: r.answered_status,
+      answeredBy: r.answered_by,
+    }));
+  }
+
+  /**
+   * Records an ask about a match held in play past the window (T-2022,
+   * D-491), at `atIso`, and the answer if one came: our status from it and
+   * which ask gave it. The live list carrying it in play (`live` by `list`)
+   * starts the back-off again, so a second stop is asked about every fifteen
+   * minutes from its start.
+   */
+  async noteInPlayAsk(
+    provider: Provider,
+    fixtureId: string,
+    atIso: string,
+    answer: { status: string; by: 'list' | 'fixture' } | null,
+  ): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO fixture_in_play_ask AS a
+              (fixture_id, provider, first_asked_at, asked_at, asks,
+               answered_at, answered_status, answered_by)
+       VALUES ($1, $2, $3, $3, 1, CASE WHEN $4::text IS NULL THEN NULL ELSE $3::timestamptz END,
+               $4, $5)
+       ON CONFLICT (fixture_id) DO UPDATE SET
+         provider = EXCLUDED.provider,
+         first_asked_at = CASE WHEN $4 = 'live' AND $5 = 'list' THEN $3::timestamptz
+                               ELSE LEAST(a.first_asked_at, $3::timestamptz) END,
+         asks = CASE WHEN $4 = 'live' AND $5 = 'list' THEN 1 ELSE a.asks + 1 END,
+         asked_at = GREATEST(a.asked_at, $3::timestamptz),
+         answered_at = COALESCE(EXCLUDED.answered_at, a.answered_at),
+         answered_status = COALESCE(EXCLUDED.answered_status, a.answered_status),
+         answered_by = COALESCE(EXCLUDED.answered_by, a.answered_by)`,
+      [fixtureId, provider, atIso, answer?.status ?? null, answer?.by ?? null],
+    );
+  }
+
   private async resolveId(
     provider: Provider,
     entityType: EntityType,
@@ -695,6 +798,18 @@ export class IngestStore implements SquadStore {
       fixture.venue?.externalId ?? null,
       fixture.venue,
     );
+    // The ground (T-1983, D-471): an answer that names none keeps the stored
+    // one -- a list that leaves the venue out does not move the match. An
+    // answer that names one replaces it: a ground we hold by its id is
+    // written (the provider may correct a venue), and one we cannot identify
+    // -- queued for review, set aside, or a name without an id -- leaves no
+    // ground until a reviewer links it, because nothing says it is the stored
+    // one (a name is not a key) and the stored one may be what was corrected.
+    // A ground an editor set (T-1986, D-472: `venue_source = 'editor'`) is
+    // never moved by an answer, whatever it names, until it is released; the
+    // statement's guard says so beside `$10`. `is_neutral_venue` has no
+    // writer here but the insert's false.
+    const venueNamed = fixture.venue !== null;
     // The referee is plain name text (T-1438, D-229): never resolved to a
     // person, never a key. An answer that names nobody keeps the stored name
     // (an appointment is not withdrawn by a list that leaves it out).
@@ -707,8 +822,13 @@ export class IngestStore implements SquadStore {
       unresolved.push(`season:${target.competitionExternalId}/${fixture.season.label}`);
       return { changed: 0, unresolved };
     }
+    // A stage an administrator linked by hand (T-2008, D-480: `stage_source =
+    // 'editor'`, `catalog.mjs --link-stage`) is never moved by an answer until
+    // it is released; the update's guard says so beside `$2`.
     const stageId = await this.stageId(seasonId, fixture.stage?.name ?? null, fixture.round);
-    const minute = fixture.status === 'live' ? fixture.minute : null;
+    // A suspended match keeps the minute it stopped at (T-2022, D-491).
+    const minute =
+      fixture.status === 'live' || fixture.status === 'suspended' ? fixture.minute : null;
     // The half-time interval (T-1551): what the live list says while the
     // match is live; a list that does not say keeps the stored answer
     // (`null`), and a match that is not live is at no interval.
@@ -720,6 +840,8 @@ export class IngestStore implements SquadStore {
       let fixtureId = await this.findFixture(provider, fixture.externalId);
       const created = fixtureId === null;
       let changed = 0;
+      /** Whether this answer leaves the stored in-play state alone (T-2018). */
+      let hold = false;
 
       if (fixtureId === null) {
         const { rows } = await client.query<{ id: string }>(
@@ -744,17 +866,50 @@ export class IngestStore implements SquadStore {
         if (fixtureId === null) throw new Error('insert into fixture returned no id');
         changed += 1;
       } else {
+        // Inside the live job's window, another job's older answer never
+        // moves the match's state backwards (T-2018, D-486). Every write of a
+        // fixture holds the match's advisory lock to its commit, so a live
+        // tick's write lands either before this read or after this write,
+        // never between. An advisory lock, not `FOR UPDATE`: a row lock marks
+        // the row (`xmax`) even when nothing is written, and a replay must
+        // leave the rows as they are.
+        await client.query(
+          `SELECT pg_advisory_xact_lock(hashtext('fixture_write'), hashtext($1::text))`,
+          [fixtureId],
+        );
+        const { rows: storedRows } = await client.query<{ status: string; in_window: boolean }>(
+          `SELECT status,
+                  kickoff_at >= now() - make_interval(mins => $2::int) AS in_window
+             FROM fixture WHERE id = $1`,
+          [fixtureId, IN_PLAY_WINDOW_MINUTES],
+        );
+        const stored = storedRows[0];
+        hold =
+          stored !== undefined &&
+          holdsInPlayState(job, stored.status, fixture.status, stored.in_window);
         const { rowCount } = await client.query(
           `UPDATE fixture
-              SET stage_id = $2, round = $3, kickoff_at = $4, status = $5, minute = $6,
-                  venue_id = $7, referee_name = COALESCE($8, referee_name),
-                  at_half_time = COALESCE($9::boolean, at_half_time)
+              SET stage_id = CASE WHEN stage_source = 'editor' THEN stage_id ELSE $2::uuid END,
+                  round = $3, kickoff_at = $4,
+                  status = CASE WHEN $11::boolean THEN status ELSE $5 END,
+                  minute = CASE WHEN $11::boolean THEN minute ELSE $6::smallint END,
+                  venue_id = CASE WHEN $10::boolean AND venue_source <> 'editor'
+                                  THEN $7::uuid ELSE venue_id END,
+                  referee_name = COALESCE($8, referee_name),
+                  at_half_time = CASE WHEN $11::boolean THEN at_half_time
+                                      ELSE COALESCE($9::boolean, at_half_time) END
             WHERE id = $1
               AND (stage_id, round, kickoff_at, status, minute, venue_id, referee_name,
                    at_half_time)
-                  IS DISTINCT FROM ($2, $3, $4::timestamptz, $5, $6::smallint, $7,
+                  IS DISTINCT FROM (CASE WHEN stage_source = 'editor' THEN stage_id ELSE $2::uuid END,
+                                    $3, $4::timestamptz,
+                                    CASE WHEN $11::boolean THEN status ELSE $5 END,
+                                    CASE WHEN $11::boolean THEN minute ELSE $6::smallint END,
+                                    CASE WHEN $10::boolean AND venue_source <> 'editor'
+                                         THEN $7::uuid ELSE venue_id END,
                                     COALESCE($8, referee_name),
-                                    COALESCE($9::boolean, at_half_time))`,
+                                    CASE WHEN $11::boolean THEN at_half_time
+                                         ELSE COALESCE($9::boolean, at_half_time) END)`,
           [
             fixtureId,
             stageId,
@@ -765,6 +920,8 @@ export class IngestStore implements SquadStore {
             venueId,
             refereeName,
             atHalfTime,
+            venueNamed,
+            hold,
           ],
         );
         changed += rowCount ?? 0;
@@ -784,7 +941,8 @@ export class IngestStore implements SquadStore {
       changed += turned;
       changed += await this.upsertParticipant(client, fixtureId, homeId, 'home');
       changed += await this.upsertParticipant(client, fixtureId, awayId, 'away');
-      changed += await this.upsertScores(client, fixtureId, fixture);
+      // The scores are the live job's too while the state is held (T-2018).
+      if (!hold) changed += await this.upsertScores(client, fixtureId, fixture);
 
       await client.query('COMMIT');
 
@@ -1064,6 +1222,10 @@ export class IngestStore implements SquadStore {
       return rows[0]?.id ?? null;
     }
     if (round === null) return null;
+    // round-stage-rule: the round rule has two twins that must stay this text
+    // (T-2010): `roundStageOf` in packages/db/scripts/catalog.mjs (`--release-stage`)
+    // and R9 in .claude/skills/data-audit/invariants.sql;
+    // packages/db/src/round-stage-twins.spec.ts pins all three.
     const { rows } = await this.pool.query<{ id: string }>(
       `SELECT id FROM stage
         WHERE season_id = $1 AND ($2 = name OR left($2, length(name) + 3) = name || ' - ')
@@ -1288,6 +1450,57 @@ export class IngestStore implements SquadStore {
     return (moved.lineup_rows ?? 0) + (moved.stat_rows ?? 0) + (moved.substitutions ?? 0);
   }
 
+  /**
+   * The side's unidentified places as this answer gives them (T-2015, D-485):
+   * the rows of every other id, or of another provider's answer, go -- the
+   * feed is the whole side (T-539), and a player resolved since is in
+   * `lineup` now -- and each place is written or refreshed. The provider's
+   * name is the only thing shown of it; the id stays here.
+   */
+  private async saveUnidentified(
+    provider: Provider,
+    participantId: string,
+    players: NormalisedSideLineup['players'],
+  ): Promise<number> {
+    const ids = players.map((p) => p.externalId);
+    const { rowCount: removed } = await this.pool.query(
+      `DELETE FROM lineup_unidentified
+        WHERE participant_id = $1 AND (provider <> $2 OR NOT (external_id = ANY($3::text[])))`,
+      [participantId, provider, ids],
+    );
+    let changed = removed ?? 0;
+    for (const player of players) {
+      const name = player.name.trim();
+      if (player.externalId === '' || name === '') continue;
+      const { rowCount: written } = await this.pool.query(
+        `INSERT INTO lineup_unidentified
+                (participant_id, provider, external_id, name, role, shirt_number, position)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (participant_id, provider, external_id) DO UPDATE
+            SET name = EXCLUDED.name, role = EXCLUDED.role,
+                shirt_number = EXCLUDED.shirt_number, position = EXCLUDED.position,
+                updated_at = now()
+          WHERE (lineup_unidentified.name, lineup_unidentified.role,
+                 lineup_unidentified.shirt_number, lineup_unidentified.position)
+                IS DISTINCT FROM
+                (EXCLUDED.name, EXCLUDED.role, EXCLUDED.shirt_number, EXCLUDED.position)`,
+        [
+          participantId,
+          provider,
+          player.externalId,
+          name,
+          player.role,
+          player.shirtNumber !== null && player.shirtNumber >= 1 && player.shirtNumber <= 99
+            ? player.shirtNumber
+            : null,
+          player.position,
+        ],
+      );
+      changed += written ?? 0;
+    }
+    return changed;
+  }
+
   private async saveSideLineup(
     provider: Provider,
     fixtureId: string,
@@ -1321,6 +1534,10 @@ export class IngestStore implements SquadStore {
     }
 
     const listed: { player: NormalisedSideLineup['players'][number]; personId: string }[] = [];
+    // Places the feed names whose player nobody has identified yet (T-2015,
+    // D-485): kept by the provider's name in `lineup_unidentified`, never as a
+    // person (rule 1), so the side says who is missing instead of showing ten.
+    const unidentified: NormalisedSideLineup['players'] = [];
     for (const player of lineup.players) {
       // A slot the feed labels "Trialist", "Unknown", "TBA" (T-1707, D-342)
       // names nobody: it is never resolved, so it can neither reuse the one
@@ -1331,10 +1548,16 @@ export class IngestStore implements SquadStore {
       const personId = await this.resolveRef(provider, 'person', player.externalId, player);
       if (personId === null || personId === IGNORED) {
         // Set aside by a reviewer (T-1338): skipped, and no gap to report.
-        if (personId === null) unresolved.push(`person:${player.externalId}`);
+        if (personId === null) {
+          unresolved.push(`person:${player.externalId}`);
+          unidentified.push(player);
+        }
         continue;
       }
       listed.push({ player, personId });
+    }
+    if (lineup.players.length > 0) {
+      changed += await this.saveUnidentified(provider, participantId, unidentified);
     }
 
     // The feed is the whole side (T-539): a player it no longer lists was a
@@ -1691,7 +1914,7 @@ export class IngestStore implements SquadStore {
   ): Promise<SquadTeam[]> {
     if (seasonIds.length === 0 || limit <= 0) return [];
     const { rows } = await this.pool.query<{ team_id: string; external_id: string }>(
-      `SELECT pm.internal_id AS team_id, min(pm.external_id) AS external_id
+      `SELECT pm.internal_id AS team_id, ${FIRST_TEAM_ID} AS external_id
          FROM provider_mapping pm
          JOIN team t ON t.id = pm.internal_id AND t.kind = 'club'
          LEFT JOIN team_squad_fetch q ON q.provider = pm.provider AND q.team_id = pm.internal_id
@@ -1753,7 +1976,13 @@ export class IngestStore implements SquadStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`DELETE FROM team_squad_member WHERE team_id = $1`, [teamId]);
+      // An empty listing under one of a club's several ids (T-2013, D-483)
+      // says nothing about the squad the other id listed: it is kept.
+      await client.query(
+        `DELETE FROM team_squad_member
+          WHERE team_id = $1 AND ($3::int > 0 OR NOT ${holdsSeveralIds('$1', '$2')})`,
+        [teamId, provider, members.length],
+      );
       if (members.length > 0) {
         await client.query(
           `INSERT INTO team_squad_member (team_id, person_id, provider, shirt_number, position)

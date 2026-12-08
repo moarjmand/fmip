@@ -24,7 +24,7 @@ rclone_media() {
 
 utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-# record_run KIND OK SUBJECT DETAIL STARTED_AT
+# record_run KIND OK SUBJECT DETAIL STARTED_AT [REMOTE_BYTES]
 #
 # One row in `backup_run` (T-805), which is how the API's watchdog learns that
 # a backup or a drill happened and how it went. Written through psql in the
@@ -32,8 +32,13 @@ utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 # into the SQL). A failure to record is a warning, not the run's failure: the
 # dump or the drill is what it is either way, and a backup that stops being
 # recorded shows up on its own as the `backup` condition ageing past 26 hours.
+#
+# REMOTE_BYTES (T-1997) is the off-provider remote's whole size, for the
+# watchdog's `backup_size`. It goes in its own column; a database without it
+# (the migration not applied yet) is written the row without the size rather
+# than no row at all.
 record_run() {
-  local kind="$1" ok="$2" subject="$3" detail="$4" started="$5"
+  local kind="$1" ok="$2" subject="$3" detail="$4" started="$5" remote_bytes="${6:-}"
   if [ "${BACKUP_RECORD:-on}" = 'off' ]; then
     echo "    not recorded (BACKUP_RECORD=off)"
     return 0
@@ -42,15 +47,30 @@ record_run() {
     echo "WARNING: POSTGRES_USER/POSTGRES_DB not set; this $kind is not recorded for the API" >&2
     return 0
   fi
+  case "$remote_bytes" in
+    '' | *[!0-9]*) remote_bytes='' ;;
+  esac
+  local finished
+  finished="$(utc_now)"
   # psql interpolates :'var' only in its input, not in -c, so the statement
   # goes in on stdin.
-  if printf '%s\n' "INSERT INTO backup_run (kind, started_at, finished_at, ok, subject, detail)
+  if [ -n "$remote_bytes" ] &&
+    printf '%s\n' "INSERT INTO backup_run (kind, started_at, finished_at, ok, subject, detail, remote_bytes)
+      VALUES (:'kind', :'started'::timestamptz, :'finished'::timestamptz, :'ok'::boolean,
+              NULLIF(:'subject', ''), NULLIF(left(:'detail', 2000), ''), :'remote_bytes'::bigint);" |
+    docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1 \
+      -v kind="$kind" -v ok="$ok" -v subject="$subject" -v detail="$detail" \
+      -v started="$started" -v finished="$finished" -v remote_bytes="$remote_bytes" > /dev/null; then
+    echo "    recorded: $kind ok=$ok, remote $remote_bytes bytes"
+  elif printf '%s\n' "INSERT INTO backup_run (kind, started_at, finished_at, ok, subject, detail)
       VALUES (:'kind', :'started'::timestamptz, :'finished'::timestamptz, :'ok'::boolean,
               NULLIF(:'subject', ''), NULLIF(left(:'detail', 2000), ''));" |
     docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1 \
       -v kind="$kind" -v ok="$ok" -v subject="$subject" -v detail="$detail" \
-      -v started="$started" -v finished="$(utc_now)" > /dev/null; then
+      -v started="$started" -v finished="$finished" > /dev/null; then
     echo "    recorded: $kind ok=$ok"
+    [ -z "$remote_bytes" ] ||
+      echo "WARNING: the remote's size ($remote_bytes bytes) was not recorded (is migration 1765901900300 applied?)" >&2
   else
     echo "WARNING: could not write this $kind to backup_run (is the migration applied and postgres up?)." >&2
     echo "         The API's watchdog will not see it (docs/07-backups.md)." >&2

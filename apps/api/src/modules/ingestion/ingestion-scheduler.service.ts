@@ -8,6 +8,23 @@ import { INGEST_JOBS, type IngestJob } from './internal/sources';
 export const INGESTION_QUEUE = 'ingestion';
 
 /**
+ * The live tick's own queue and worker (T-2018, D-486). On the shared queue,
+ * one worker ran every job in turn, and the live tick waited behind the
+ * post-match run -- up to 298 s on 2026-12-04 (ops-2026-12-04-01). A BullMQ
+ * priority would only order the jobs waiting, not stop one already running,
+ * so the live job gets a worker nothing else uses, still one at a time.
+ */
+export const INGESTION_LIVE_QUEUE = 'ingestion-live';
+
+/** The jobs on the live queue; every other ingestion job stays on `ingestion`. */
+export const LIVE_QUEUE_JOBS: readonly IngestJob[] = ['live'];
+
+/** The queue a job's scheduler belongs to. */
+export function queueOf(job: IngestJob): string {
+  return LIVE_QUEUE_JOBS.includes(job) ? INGESTION_LIVE_QUEUE : INGESTION_QUEUE;
+}
+
+/**
  * Producing the forecast versions that are due (T-120).
  *
  * Its own tick rather than a sixth ingestion job, because producing a forecast
@@ -43,8 +60,8 @@ export const SCHEDULE: Record<IngestJob, string> = {
   // Every ten minutes, off the other jobs' minutes: each run asks at most
   // `INGESTION_PEOPLE_NAMES_BATCH` profiles for names (T-1398), then
   // `INGESTION_PEOPLE_BIOS_BATCH` for bios (T-1428), for at most 30 seconds in
-  // all, so the live tick queued behind it on the one worker waits that long
-  // at most. Idle, and cheap, once every person has been asked about.
+  // all; the live tick has its own worker since T-2018. Idle, and cheap, once
+  // every person has been asked about.
   people_names: '4,14,24,34,44,54 * * * *',
   // Every ten minutes, on minutes no other job holds: each run asks at most
   // `INGESTION_KIT_COLOURS_BATCH` matches for at most 30 seconds (T-1417).
@@ -80,8 +97,9 @@ function connection(url: string): ConnectionOptions {
 }
 
 /**
- * The BullMQ queue and worker that run the ingestion jobs on a schedule
- * (T-026).
+ * The BullMQ queues and workers that run the ingestion jobs on a schedule
+ * (T-026): the live job on `ingestion-live`, everything else on `ingestion`,
+ * each one job at a time (T-2018, D-486).
  *
  * Off by default. `INGESTION_SCHEDULE=on` is what starts it, so a test, a CI
  * run, a migration container and a second API process do not all poll a
@@ -99,6 +117,8 @@ export class IngestionSchedulerService implements OnModuleInit, OnApplicationShu
   private readonly log = new Logger('Ingestion');
   private queue: Queue | null = null;
   private worker: Worker | null = null;
+  private liveQueue: Queue | null = null;
+  private liveWorker: Worker | null = null;
 
   constructor(
     private readonly jobs: IngestionJobsService,
@@ -126,32 +146,26 @@ export class IngestionSchedulerService implements OnModuleInit, OnApplicationShu
     await this.start(url);
   }
 
-  /** Starts the queue and the worker. Separate from `onModuleInit` so a test can drive it. */
+  /** Starts the queues and the workers. Separate from `onModuleInit` so a test can drive it. */
   async start(url: string): Promise<void> {
     const conn = connection(url);
     this.queue = new Queue(INGESTION_QUEUE, { connection: conn });
-    this.worker = new Worker(INGESTION_QUEUE, async (job) => this.dispatch(job.name), {
-      connection: conn,
-      concurrency: 1,
-    });
-
-    this.worker.on('failed', (job, error) => {
-      this.log.error(`ingestion job threw: ${job?.name ?? 'unknown'}`, {
-        event: 'ingest.job_threw',
-        job: job?.name ?? null,
-        error: error.message,
-      });
-    });
-    // Failed and stalled jobs are counted per hour (T-803).
-    this.failures.watch(this.worker, INGESTION_QUEUE);
+    this.liveQueue = new Queue(INGESTION_LIVE_QUEUE, { connection: conn });
+    this.worker = this.startWorker(INGESTION_QUEUE, conn);
+    this.liveWorker = this.startWorker(INGESTION_LIVE_QUEUE, conn);
 
     for (const name of INGEST_JOBS) {
-      await this.queue.upsertJobScheduler(
+      const queue = queueOf(name) === INGESTION_LIVE_QUEUE ? this.liveQueue : this.queue;
+      await queue.upsertJobScheduler(
         name,
         { pattern: SCHEDULE[name], tz: 'UTC' },
         { name, opts: TEMPLATE_OPTIONS },
       );
     }
+    // Before T-2018 the live scheduler sat on the shared queue, and Redis keeps
+    // a scheduler until it is removed: left there, a second live tick a minute
+    // would still queue behind the post-match run.
+    for (const name of LIVE_QUEUE_JOBS) await this.queue.removeJobScheduler(name);
     await this.queue.upsertJobScheduler(
       FORECAST_JOB,
       { pattern: FORECAST_SCHEDULE, tz: 'UTC' },
@@ -161,6 +175,24 @@ export class IngestionSchedulerService implements OnModuleInit, OnApplicationShu
       event: 'ingest.schedule_on',
       jobs: INGEST_JOBS.length + 1,
     });
+  }
+
+  /** One worker, one job at a time, its failures logged and counted (T-803). */
+  private startWorker(queue: string, conn: ConnectionOptions): Worker {
+    const worker = new Worker(queue, async (job) => this.dispatch(job.name), {
+      connection: conn,
+      concurrency: 1,
+    });
+    worker.on('failed', (job, error) => {
+      this.log.error(`ingestion job threw: ${job?.name ?? 'unknown'}`, {
+        event: 'ingest.job_threw',
+        job: job?.name ?? null,
+        queue,
+        error: error.message,
+      });
+    });
+    this.failures.watch(worker, queue);
+    return worker;
   }
 
   /**
@@ -180,13 +212,30 @@ export class IngestionSchedulerService implements OnModuleInit, OnApplicationShu
     if (!(INGEST_JOBS as readonly string[]).includes(name)) {
       throw new Error(`unknown scheduled job: ${name}`);
     }
-    return this.jobs.run(name as IngestJob);
+    const report = await this.jobs.run(name as IngestJob);
+    if (name === 'standings') {
+      // T-2012: then one past season's open table findings, compared again.
+      // Its failure is logged and never fails the standings tick.
+      try {
+        await this.jobs.recheckPastTable();
+      } catch (error: unknown) {
+        this.log.warn('past season table recheck failed', {
+          event: 'data_quality.past_table_recheck_failed',
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return report;
   }
 
   async onApplicationShutdown(): Promise<void> {
+    await this.liveWorker?.close();
     await this.worker?.close();
+    await this.liveQueue?.close();
     await this.queue?.close();
+    this.liveWorker = null;
     this.worker = null;
+    this.liveQueue = null;
     this.queue = null;
   }
 }

@@ -4,17 +4,26 @@ import { CHANNEL_POST_QUEUE } from '../../channel-post/channel-post.service';
 import { DATA_QUALITY_QUEUE } from '../../data-quality/data-quality-scheduler.service';
 import { DataQualityService } from '../../data-quality/data-quality.service';
 import { DeliveryService } from '../../delivery/delivery.service';
+import { EARLY_WINDOW_DAYS } from '../../forecast/forecast-triggers.service';
 import { NO_MODEL_SERVICE } from '../../forecast/forecast.module';
 import { ForecastService } from '../../forecast/forecast.service';
 import { IngestRunsService } from '../../ingestion/ingest-runs.service';
-import { INGESTION_QUEUE } from '../../ingestion/ingestion-scheduler.service';
+import { INGESTION_LIVE_QUEUE, INGESTION_QUEUE } from '../../ingestion/ingestion-scheduler.service';
 import { MATCH_ALERTS_QUEUE } from '../../match-alerts/match-alerts.service';
 import { NEWS_QUEUE } from '../../news/news-scheduler.service';
 import { BOX_SCORE_QUEUE } from '../../viewing/box-score-feed.service';
 import { HIGHLIGHT_FEED_QUEUE } from '../../viewing/highlight-feed.service';
 import { HighlightlyQuota } from '../../viewing/highlightly-quota.service';
 import { WeeklyRangesCheck } from './cloudflare-ranges';
-import { DELIVERY_RECENT_KEPT } from './conditions';
+import {
+  DELIVERY_RECENT_KEPT,
+  FORECAST_GAP_GRACE_SECONDS,
+  FORECAST_GAP_HORIZON_SECONDS,
+  MODERATION_WAITING_THRESHOLD,
+  type QueueBacklogSeen,
+  type QueueBacklogSettings,
+  queueBacklogFromEnv,
+} from './conditions';
 import type { Observations, Unreadable } from './readings';
 import { WatchdogStore } from './watchdog-store';
 
@@ -24,6 +33,7 @@ export const WATCHDOG_QUEUE = 'watchdog';
 /** Every BullMQ queue this API runs a worker for. */
 export const WATCHED_QUEUES = [
   INGESTION_QUEUE,
+  INGESTION_LIVE_QUEUE,
   NEWS_QUEUE,
   CHANNEL_POST_QUEUE,
   DATA_QUALITY_QUEUE,
@@ -34,6 +44,8 @@ export const WATCHED_QUEUES = [
 ];
 
 const HOUR_MS = 60 * 60 * 1000;
+/** The forecast tick's early window (T-120): the note's gaps run to its end. */
+const EARLY_WINDOW_MS = EARLY_WINDOW_DAYS * 24 * HOUR_MS;
 /** Each queue keeps its newest 50 failed jobs (`removeOnFail: 50`); read them all. */
 const FAILED_READ = 100;
 
@@ -62,13 +74,20 @@ async function orUnreadable<T>(read: () => Promise<T>): Promise<T | Unreadable> 
  * channels and their recorded outcomes (T-330), and what the backup and the
  * restore drill recorded in `backup_run` from the host (T-805), the weekly
  * comparison of the committed Cloudflare ranges with the published ones (T-930),
- * and Highlightly's shared daily ceiling (T-1432).
+ * and Highlightly's shared daily ceiling (T-1432); since T-1997 also what
+ * API-Football's own answers said about its day, the covered matches ahead
+ * without a forecast, the open member reports, and the remote's size the
+ * backup recorded.
  */
 @Injectable()
 export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
   private readonly queues = new Map<string, Queue>();
   /** Cloudflare's published ranges against the committed list, weekly (T-930). */
   private readonly ranges = new WeeklyRangesCheck();
+  /** The backlog line and how long it must hold (T-2045); a bad value stops the boot. */
+  private readonly backlogSettings: QueueBacklogSettings = queueBacklogFromEnv(process.env);
+  /** Per queue, since when its depth has stood at or above the line without a break. */
+  private readonly overSince = new Map<string, Date>();
 
   constructor(
     private readonly runs: IngestRunsService,
@@ -81,46 +100,74 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
 
   async observe(now: Date): Promise<Observations> {
     const hourAgo = new Date(now.getTime() - HOUR_MS);
-    const [ingest, live, budget, queues, health, delivery, dataQuality, backups, cloudflare] =
-      await Promise.all([
-        orUnreadable(async () => {
-          const rows = await this.runs.jobCompletions();
-          return rows.map((r) => ({ ...r, job: r.job as string }));
-        }),
-        orUnreadable(() => this.store.liveFixtures()),
-        orUnreadable(async () => {
-          const health = await this.runs.ingestionHealth(now);
-          return { requestsToday: health.requests_today, budget: health.request_budget };
-        }),
-        Promise.all(WATCHED_QUEUES.map((name) => this.failedSince(name, hourAgo))),
-        this.model(now),
-        orUnreadable(async () => {
-          const channels = this.delivery.describe();
-          const outcomes = await this.store.deliveryOutcomes(
-            hourAgo,
-            new Date(now.getTime() - 24 * HOUR_MS),
-            DELIVERY_RECENT_KEPT,
-          );
-          return {
-            email:
-              channels.email.state === 'configured'
-                ? { configured: true as const, ...outcomes.email }
-                : { configured: false as const },
-            push:
-              channels.push.state === 'configured'
-                ? { configured: true as const, ...outcomes.push }
-                : { configured: false as const },
-          };
-        }),
-        orUnreadable(() => this.dataQuality.liveContradictions(now)),
-        orUnreadable(async () => ({
-          ...(await this.store.backupRuns()),
-          // The archiver's state is Postgres's own view (T-845); a server that
-          // cannot report it leaves the dump alone to decide `backup`.
-          wal: await this.store.walArchive().catch(() => undefined),
-        })),
-        this.ranges.seen(now, process.env.CLOUDFLARE_RANGES_CHECK),
-      ]);
+    const [
+      ingest,
+      live,
+      budget,
+      queues,
+      health,
+      depths,
+      delivery,
+      dataQuality,
+      backups,
+      cloudflare,
+      forecastGap,
+      moderation,
+    ] = await Promise.all([
+      orUnreadable(async () => {
+        const rows = await this.runs.jobCompletions();
+        return rows.map((r) => ({ ...r, job: r.job as string }));
+      }),
+      orUnreadable(() => this.store.liveFixtures()),
+      orUnreadable(async () => {
+        const health = await this.runs.ingestionHealth(now);
+        return { requestsToday: health.requests_today, budget: health.request_budget };
+      }),
+      Promise.all(WATCHED_QUEUES.map((name) => this.failedSince(name, hourAgo))),
+      this.model(now),
+      Promise.all(WATCHED_QUEUES.map((name) => this.depth(name, now))),
+      orUnreadable(async () => {
+        const channels = this.delivery.describe();
+        const outcomes = await this.store.deliveryOutcomes(
+          hourAgo,
+          new Date(now.getTime() - 24 * HOUR_MS),
+          DELIVERY_RECENT_KEPT,
+        );
+        return {
+          email:
+            channels.email.state === 'configured'
+              ? { configured: true as const, ...outcomes.email }
+              : { configured: false as const },
+          push:
+            channels.push.state === 'configured'
+              ? { configured: true as const, ...outcomes.push }
+              : { configured: false as const },
+        };
+      }),
+      orUnreadable(() => this.dataQuality.liveContradictions(now)),
+      orUnreadable(async () => ({
+        ...(await this.store.backupRuns()),
+        // The archiver's state is Postgres's own view (T-845); a server that
+        // cannot report it leaves the dump alone to decide `backup`.
+        wal: await this.store.walArchive().catch(() => undefined),
+        // The remote's size the backup recorded (T-1997); unreadable leaves `backup` alone.
+        size: await this.store.backupRemoteSize().catch(() => undefined),
+      })),
+      this.ranges.seen(now, process.env.CLOUDFLARE_RANGES_CHECK),
+      orUnreadable(() =>
+        this.store.forecastGap(
+          now,
+          new Date(now.getTime() + FORECAST_GAP_HORIZON_SECONDS * 1000),
+          new Date(now.getTime() + EARLY_WINDOW_MS - FORECAST_GAP_GRACE_SECONDS * 1000),
+          new Date(now.getTime() - FORECAST_GAP_GRACE_SECONDS * 1000),
+        ),
+      ),
+      orUnreadable(() =>
+        this.store.moderationQueue(
+          new Date(now.getTime() - MODERATION_WAITING_THRESHOLD.degraded * 1000),
+        ),
+      ),
+    ]);
     const { model, elo, candidates } = health;
     return {
       ingest,
@@ -135,7 +182,58 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       candidates,
       cloudflare,
       highlightly: this.highlightly.reading(),
+      apiFootball: this.apiFootball(),
+      forecastGap,
+      moderation,
+      backlog: { settings: this.backlogSettings, queues: depths },
     };
+  }
+
+  /**
+   * A queue's waiting (prioritised included) and delayed jobs (T-2045), and
+   * since when they have stood at or above the backlog line in this process;
+   * the stored condition carries it across a restart (`queueBacklog`).
+   */
+  private async depth(
+    name: string,
+    now: Date,
+  ): Promise<{ queue: string } & (QueueBacklogSeen | Unreadable)> {
+    try {
+      const queue = this.queueOf(name);
+      if (queue === null) return { queue: name, unreadable: 'REDIS_URL is not set' };
+      const counts = await queue.getJobCounts('waiting', 'prioritized', 'delayed');
+      const waiting = (counts.waiting ?? 0) + (counts.prioritized ?? 0);
+      const delayed = counts.delayed ?? 0;
+      if (waiting + delayed >= this.backlogSettings.jobs) {
+        if (!this.overSince.has(name)) this.overSince.set(name, now);
+      } else {
+        this.overSince.delete(name);
+      }
+      return { queue: name, waiting, delayed, overSince: this.overSince.get(name) ?? null };
+    } catch (error: unknown) {
+      return { queue: name, ...why(error) };
+    }
+  }
+
+  private queueOf(name: string): Queue | null {
+    const url = process.env.REDIS_URL;
+    if (url === undefined || url === '') return null;
+    let queue = this.queues.get(name);
+    if (queue === undefined) {
+      queue = new Queue(name, { connection: { url, maxRetriesPerRequest: null } });
+      this.queues.set(name, queue);
+    }
+    return queue;
+  }
+
+  /** What API-Football's own answers said about its day, as the ingestion boundary heard them (T-1997). */
+  private apiFootball(): NonNullable<Observations['apiFootball']> {
+    try {
+      const quota = this.runs.providerQuota();
+      return quota === null ? { configured: false } : { configured: true, ...quota };
+    } catch (error: unknown) {
+      return why(error);
+    }
   }
 
   /**
@@ -190,14 +288,9 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
     name: string,
     since: Date,
   ): Promise<{ queue: string; failedLastHour: number } | { queue: string; unreadable: string }> {
-    const url = process.env.REDIS_URL;
-    if (url === undefined || url === '') return { queue: name, unreadable: 'REDIS_URL is not set' };
     try {
-      let queue = this.queues.get(name);
-      if (queue === undefined) {
-        queue = new Queue(name, { connection: { url, maxRetriesPerRequest: null } });
-        this.queues.set(name, queue);
-      }
+      const queue = this.queueOf(name);
+      if (queue === null) return { queue: name, unreadable: 'REDIS_URL is not set' };
       const failed = await queue.getFailed(0, FAILED_READ - 1);
       const count = failed.filter(
         (job) => job !== undefined && (job.finishedOn ?? 0) >= since.getTime(),

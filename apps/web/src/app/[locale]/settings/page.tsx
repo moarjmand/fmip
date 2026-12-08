@@ -18,6 +18,7 @@ import {
 } from '@/lib/api';
 import { territoryName, territoryOptions, territoryValue } from '@/lib/territory';
 import {
+  changePasswordAction,
   deleteAccountAction,
   setTerritoryAction,
   updatePrivacyAction,
@@ -263,10 +264,66 @@ export default async function SettingsPage({
         timeZone={account.timezone}
       />
 
+      <ChangePasswordSection locale={locale} />
+
       <DataExportSection locale={locale} refusal={exportRefusal} />
 
       <DeleteAccountSection locale={locale} username={account.username} />
     </main>
+  );
+}
+
+/**
+ * Settings -> Change password (T-2000). The current password, then the new
+ * one twice; the API checks the current one under the sign-in ceilings and
+ * signs every other session of the account out, keeping this one.
+ */
+function ChangePasswordSection({ locale }: { locale: string }) {
+  const lang = isLocale(locale) ? locale : DEFAULT_LOCALE;
+  return (
+    <section id="change-password" className="flex flex-col gap-4" data-testid="change-password">
+      <h2 className="text-xl font-semibold">
+        <Translated locale={locale} message="account.password.heading" />
+      </h2>
+      <p className="text-sm text-muted">
+        <Translated locale={locale} message="account.password.lead" />
+      </p>
+      <ActionForm
+        action={changePasswordAction.bind(null, locale)}
+        fields={[
+          // Passwords are Latin whatever the page's language, as on login
+          // (T-1737, D-358; T-2031).
+          {
+            name: 'current_password',
+            label: t(lang, 'account.password.current'),
+            type: 'password',
+            required: true,
+            autoComplete: 'current-password',
+            latin: true,
+          },
+          {
+            name: 'new_password',
+            label: t(lang, 'account.password.new'),
+            type: 'password',
+            required: true,
+            autoComplete: 'new-password',
+            hint: t(lang, 'auth.passwordHint'),
+            latin: true,
+          },
+          {
+            name: 'new_password_repeat',
+            label: t(lang, 'account.password.repeat'),
+            type: 'password',
+            required: true,
+            autoComplete: 'new-password',
+            latin: true,
+          },
+        ]}
+        submitLabel={t(lang, 'account.password.submit')}
+        testId="change-password-form"
+        labels={formLabels(lang)}
+      />
+    </section>
   );
 }
 

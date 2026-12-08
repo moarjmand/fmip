@@ -1,13 +1,14 @@
 import type {
   ForecastKind,
+  MatchOutcome,
   ForecastUnavailableReason,
   ForecastVersion,
   ModelLeadingFactorKind,
   ModelProbabilities,
 } from '@fmip/contracts';
-import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
+import { DEFAULT_LOCALE, directionOf, isLocale, type Locale } from '@/i18n/locales';
 import { interpolate, t, type MessageKey } from '@/i18n/messages';
-import { FORECAST_REASON_KEY, formatFixed } from './words';
+import { FORECAST_REASON_KEY, formatFixed, formatPercent } from './words';
 import { sharesToPercentages } from './triple';
 
 /** The page's locale as the catalogue takes it. */
@@ -34,6 +35,21 @@ export function percentages(p: ModelProbabilities): ModelProbabilities {
   // rounding, and calling a function typed to `ModelProbabilities` from that
   // panel would put a model type on the community surface (rule 6).
   return sharesToPercentages(p);
+}
+
+/**
+ * One outcome of a stored triple as the page writes it (T-2052): always from
+ * `percentages`, so every surface that names the same version's outcome --
+ * the bar, the verdict, the versions list, the post-match evaluation -- shows
+ * the same figure (`44.0%` everywhere, never `44.1%` in one place because the
+ * raw probability was rounded on its own).
+ */
+export function formatOutcomePercent(
+  locale: string,
+  p: ModelProbabilities,
+  outcome: MatchOutcome,
+): string {
+  return formatPercent(locale, percentages(p)[outcome]);
 }
 
 const KIND_KEY = {
@@ -166,9 +182,14 @@ export function describeChange(
 ): string | null {
   if (change.delta === null) return null;
   const l = asLocale(locale);
-  // `+3.2` / `-1.0` / `0.0`, as the line has always written it, in the locale's digits.
-  const sign = (n: number): string =>
-    `${n > 0 ? '+' : n < 0 ? '-' : ''}${formatFixed(locale, Math.abs(n), 1)}`;
+  // `+3.2` / `−1.0` / `0.0` in the locale's digits, the minus U+2212 as the
+  // tables write it (T-2028). On a right-to-left page each one is isolated
+  // left to right, or the sign moves to the far side of its number.
+  const rtl = directionOf(locale) === 'rtl';
+  const sign = (n: number): string => {
+    const text = `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatFixed(locale, Math.abs(n), 1)}`;
+    return rtl ? `⁦${text}⁩` : text;
+  };
   const d = change.delta;
   const kind = kindLabel(change.version.kind, locale).toLowerCase();
   if (d.home === 0 && d.draw === 0 && d.away === 0) {

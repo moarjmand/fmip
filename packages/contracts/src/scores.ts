@@ -96,6 +96,70 @@ export function scoreConflictOf(
 }
 
 /**
+ * A shoot-out as a page may say it (T-2011, D-481), read from the stored
+ * result and the kicks recorded for it.
+ *
+ * - `score`: the shoot-out's score to print, or `null` when only the winner
+ *   is known. A stored 1–0 or 0–1 is the provider's winner flag, not a score
+ *   (356 past shoot-outs, audit `aud-2026-12-03-04`), unless the recorded
+ *   kicks add up to exactly it: no real shoot-out ends 1–0 short of every
+ *   kick being taken, and the kicks are then the proof.
+ * - `winner`: from the stored result alone, never from the kicks.
+ * - `kicks`: `none` when no kick is recorded; `complete` when the scored
+ *   kicks are the result side by side; `incomplete` otherwise (a kick the
+ *   feed left out, `aud-2026-11-29-02`): the list is drawn and labelled so,
+ *   and never decides anything.
+ *
+ * Null when there is no shoot-out result.
+ */
+export interface ShootoutReading {
+  score: ScoreLine | null;
+  winner: 'home' | 'away' | null;
+  kicks: 'none' | 'complete' | 'incomplete';
+}
+
+/** One recorded event as the reading counts it: a `penalty_goal` is a scored kick, a `penalty_missed` a missed one, any other kind is no kick. */
+export interface ShootoutKick {
+  kind: string;
+  side: 'home' | 'away' | null;
+}
+
+/** The fewest kicks a shoot-out that really ends 1-0 has (see `readShootout`). */
+const SHOOTOUT_ONE_NIL_KICKS = 9;
+
+export function readShootout(
+  penalties: ScoreLine | null,
+  kicks: readonly ShootoutKick[] | null,
+): ShootoutReading | null {
+  if (penalties === null) return null;
+  // Only kicks count: a card or any other event marked in the shoot-out is
+  // no kick, and never adds to the nine a 1-0 needs.
+  const sided = (kicks ?? []).filter(
+    (k) => k.side !== null && (k.kind === 'penalty_goal' || k.kind === 'penalty_missed'),
+  );
+  const scored = (side: 'home' | 'away') =>
+    sided.filter((k) => k.side === side && k.kind === 'penalty_goal').length;
+  const adds =
+    sided.length > 0 && scored('home') === penalties.home && scored('away') === penalties.away;
+  const flag =
+    (penalties.home === 1 && penalties.away === 0) ||
+    (penalties.home === 0 && penalties.away === 1);
+  // A real 1-0 is decided only once the losing side has taken all five kicks
+  // and the winner at least four: nine kicks at least. A single trailing
+  // penalty of play is no proof.
+  const proven = adds && sided.length >= SHOOTOUT_ONE_NIL_KICKS;
+  const winner =
+    penalties.home === penalties.away ? null : penalties.home > penalties.away ? 'home' : 'away';
+  return {
+    score: flag && !proven ? null : penalties,
+    winner,
+    // A winner flag the kicks do not prove is no complete list either: fewer
+    // than nine kicks cannot be the whole of a shoot-out that ended 1-0.
+    kicks: sided.length === 0 ? 'none' : adds && (!flag || proven) ? 'complete' : 'incomplete',
+  };
+}
+
+/**
  * Whether a match not yet finished is still on the calendar (T-1560): it is
  * to be played, or is being played. A cancelled, abandoned or awarded match
  * will not be played, and a postponed one has lost its date, so none of them
@@ -204,6 +268,13 @@ export interface ScoreCard {
   status: FixtureStatus;
   /** Live display minute; `null` unless live. */
   minute: number | null;
+  /**
+   * The database has held this match in play or over (`fixture.first_live_at`
+   * set, T-2026, D-493): predictions on it are locked whatever its kick-off
+   * and status read now (T-2043, sec-2026-12-06-01). Optional: a builder that
+   * does not read it says nothing.
+   */
+  ever_in_play?: boolean;
   competition: {
     id: string;
     name: string;

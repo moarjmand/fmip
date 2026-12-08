@@ -529,6 +529,16 @@ describe('buildBody, the fixed templates', () => {
     );
   });
 
+  it('names the winner of a shoot-out stored as a bare 1–0, with no score (T-2011, D-481)', () => {
+    const body = buildBody(
+      { ...payloads.result, score: { home: 1, away: 1 }, penalties: { home: 0, away: 1 } },
+      'instagram',
+      LINK,
+    )!.body;
+    expect(body).toContain('Chelsea won on penalties');
+    expect(body).not.toContain('1–0 on penalties');
+  });
+
   it('names no prediction product on the result (rule 6)', () => {
     for (const network of SOCIAL_NETWORKS) {
       expect(buildBody(payloads.result, network, LINK)!.body).not.toMatch(

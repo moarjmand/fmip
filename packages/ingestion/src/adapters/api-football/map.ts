@@ -110,6 +110,12 @@ export function seasonLabel(startYear: number): string {
 /**
  * API-Football `fixture.status.short`. Anything unknown becomes `null` and the
  * fixture is dropped rather than shown with a guessed status.
+ *
+ * `INT` (interrupted) and `SUSP` (suspended) are a match stopped by the
+ * referee that may go on later -- on the day or weeks after (T-2022, D-491:
+ * Rayo Vallecano v Athletic Club, stopped at 25' on 2026-10-10, to resume on
+ * 2026-12-09). Neither is play: both are `suspended`, never `live`, so no
+ * page shows a clock running and no counter counts it in play.
  */
 const STATUS: Record<string, FixtureStatus> = {
   TBD: 'scheduled',
@@ -121,7 +127,7 @@ const STATUS: Record<string, FixtureStatus> = {
   BT: 'live',
   P: 'live',
   LIVE: 'live',
-  INT: 'live',
+  INT: 'suspended',
   SUSP: 'suspended',
   FT: 'finished',
   AET: 'finished',
@@ -142,7 +148,17 @@ const REACHED_EXTRA_TIME = new Set(['ET', 'BT', 'P', 'AET', 'PEN']);
 /** The statuses of a match in or past a shoot-out. */
 const REACHED_SHOOTOUT = new Set(['P', 'PEN']);
 
-/** A shoot-out's score, or `null` for a finished one the feed says is level (it never is). */
+/**
+ * A shoot-out's score, or `null` for a finished one the feed says is level (it never is).
+ *
+ * A finished shoot-out the feed sends as a bare 1-0 or 0-1 is, for past
+ * seasons, the provider's winner flag rather than a score (T-2011, D-481;
+ * 356 stored matches). It is passed on unchanged: the winner is the one fact
+ * it does carry, the tie is decided on it, and our schema holds a shoot-out
+ * only as a score (a winner-only row is a schema change, D-481's open point).
+ * No surface prints it as a score: the readers take a 1-0 the recorded kicks
+ * do not add up to as the winner alone (`readShootout`, `@fmip/contracts`).
+ */
 function shootoutScore(
   value: { home: number; away: number } | null,
   short: string,
@@ -301,7 +317,11 @@ export function mapFixture(item: unknown, receivedAt: string): NormalisedFixture
     round,
     kickoffAt,
     status,
-    minute: status === 'live' && elapsed !== null && elapsed >= 0 ? elapsed : null,
+    // A suspended match keeps the minute it stopped at, where the provider gives one (T-2022).
+    minute:
+      (status === 'live' || status === 'suspended') && elapsed !== null && elapsed >= 0
+        ? elapsed
+        : null,
     home: withImage({ externalId: homeId, name: homeName }, imageUrl(home.logo)),
     away: withImage({ externalId: awayId, name: awayName }, imageUrl(away.logo)),
     venue:

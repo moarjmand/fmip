@@ -13,6 +13,7 @@ import type {
   MatchHeader,
   MatchIncident,
   MatchLineupPlayer,
+  UnidentifiedLineupEntry,
   MatchPeriod,
   MatchPlayerExpected,
   MatchPlayerStats,
@@ -54,6 +55,7 @@ interface RawHeader {
   status: FixtureStatus;
   minute: number | null;
   at_half_time: boolean;
+  ever_in_play: boolean;
   round: string | null;
   group_name: string | null;
   leg: number | null;
@@ -123,6 +125,9 @@ const ref = (id: string | null, name: string | null): { id: string; name: string
  * attached by `FixturesService` from the media index; here it is not
  * supplied. Coverage is over the three facts: all, some, none -- and none
  * from a ground never asked about is `delayed`, not the provider declining.
+ * A ground no provider id points at (one added by hand, T-1986, D-472) can
+ * never be asked, so the store reads it as asked: `not_supplied`, since
+ * `delayed` would promise a fetch nobody makes (rule 3).
  */
 export function venueDetails(seen: {
   address: string | null;
@@ -155,6 +160,7 @@ export class PostgresMatchCentreStore {
   async header(fixtureId: string): Promise<HeaderRow | null> {
     const { rows } = await this.pool.query<RawHeader>(
       `SELECT f.id, f.kickoff_at, f.status, f.minute, f.at_half_time, f.round, f.group_name, f.leg,
+              f.first_live_at IS NOT NULL AS ever_in_play,
               f.is_neutral_venue, f.attendance, f.updated_at,
               se.id AS season_id, season_display_label(se.label, se.start_date) AS season_label,
               c.id AS competition_id, c.name AS competition_name,
@@ -162,8 +168,11 @@ export class PostgresMatchCentreStore {
               f.stage_id, st.name AS stage_name, st.kind AS stage_kind,
               f.venue_id, v.name AS venue_name, v.city AS venue_city,
               v.address AS venue_address, v.capacity AS venue_capacity, v.surface AS venue_surface,
-              EXISTS (SELECT 1 FROM venue_detail_fetch vd
-                       WHERE vd.venue_id = f.venue_id AND vd.answered_at IS NOT NULL) AS venue_asked,
+              (EXISTS (SELECT 1 FROM venue_detail_fetch vd
+                        WHERE vd.venue_id = f.venue_id AND vd.answered_at IS NOT NULL)
+               OR NOT EXISTS (SELECT 1 FROM provider_mapping vm
+                               WHERE vm.entity_type = 'venue' AND vm.internal_id = f.venue_id))
+                AS venue_asked,
               f.referee_name,
               h.id AS home_pid, th.id AS home_id, th.name AS home_name,
               th.short_name AS home_short_name, ${teamCodeSql('th')} AS home_code, h.formation AS home_formation,
@@ -226,8 +235,9 @@ export class PostgresMatchCentreStore {
         id: r.id,
         kickoff_at: r.kickoff_at.toISOString(),
         status: r.status,
-        minute: r.status === 'live' ? r.minute : null,
+        minute: r.status === 'live' || r.status === 'suspended' ? r.minute : null,
         at_half_time: r.status === 'live' && r.at_half_time,
+        ever_in_play: r.ever_in_play,
         competition: {
           id: r.competition_id,
           name: r.competition_name,
@@ -286,7 +296,7 @@ export class PostgresMatchCentreStore {
         last_updated_at: r.last_updated_at.toISOString(),
         live_answered_at: r.live_answered_at?.toISOString() ?? null,
         freshness: freshnessOf(r.status, r.last_updated_at, new Date(), undefined, {
-          minute: r.status === 'live' ? r.minute : null,
+          minute: r.status === 'live' || r.status === 'suspended' ? r.minute : null,
           liveAnsweredAt: r.live_answered_at,
           kickoffAt: r.kickoff_at,
         }),
@@ -410,6 +420,14 @@ export class PostgresMatchCentreStore {
   /**
    * Who the provider says will miss this match, and when it was last asked
    * (T-103). `askedAt` null means it never was.
+   *
+   * A report the line-up has overtaken is not shown (T-2015, D-485): a
+   * player in this match's line-up, on either side, starter or bench, was
+   * not absent from it, whatever the last pre-match ask said ("H. Winks --
+   * Out" beside Winks starting, aud-2026-12-03-08). The row stays stored as
+   * the provider's pre-match word; only this read leaves it out, so the
+   * match centre and the key players (both read here) never call a player
+   * who played "Out". Before a line-up is in, every report shows as before.
    */
   async availability(fixtureId: string): Promise<StoredAbsences> {
     const [absences, ask, covered] = await Promise.all([
@@ -428,6 +446,9 @@ export class PostgresMatchCentreStore {
            JOIN fixture_participant fp ON fp.id = a.participant_id
            JOIN person pe ON pe.id = a.person_id
           WHERE a.fixture_id = $1
+            AND NOT EXISTS (SELECT 1 FROM lineup l
+                              JOIN fixture_participant lp ON lp.id = l.participant_id
+                             WHERE lp.fixture_id = a.fixture_id AND l.person_id = a.person_id)
           ORDER BY fp.side = 'away', a.status = 'doubtful', name`,
         [fixtureId],
       ),
@@ -580,6 +601,7 @@ export class PostgresMatchCentreStore {
   ): Promise<{
     home: MatchLineupPlayer[];
     away: MatchLineupPlayer[];
+    unidentified: { home: UnidentifiedLineupEntry[]; away: UnidentifiedLineupEntry[] };
     lastUpdatedAt: string | null;
   }> {
     const { rows } = await this.pool.query<{
@@ -613,10 +635,39 @@ export class PostgresMatchCentreStore {
       grid:
         r.grid_row !== null && r.grid_col !== null ? { row: r.grid_row, col: r.grid_col } : null,
     });
+    // The places the feed names that nobody has identified yet (T-2015,
+    // D-485): the provider's name, role, shirt and position only.
+    const pending = await this.pool.query<{
+      participant_id: string;
+      name: string;
+      role: UnidentifiedLineupEntry['role'];
+      shirt_number: number | null;
+      position: UnidentifiedLineupEntry['position'];
+      updated_at: Date;
+    }>(
+      `SELECT participant_id, name, role, shirt_number, position, updated_at
+         FROM lineup_unidentified
+        WHERE participant_id IN ($1, $2)
+        ORDER BY role DESC, shirt_number NULLS LAST, name`,
+      [homeParticipantId, awayParticipantId],
+    );
+    const entry = (r: (typeof pending.rows)[number]): UnidentifiedLineupEntry => ({
+      name: r.name,
+      role: r.role,
+      shirt_number: r.shirt_number,
+      position: r.position,
+    });
     return {
       home: rows.filter((r) => r.participant_id === homeParticipantId).map(player),
       away: rows.filter((r) => r.participant_id === awayParticipantId).map(player),
-      lastUpdatedAt: newest(rows.map((r) => r.updated_at)),
+      unidentified: {
+        home: pending.rows.filter((r) => r.participant_id === homeParticipantId).map(entry),
+        away: pending.rows.filter((r) => r.participant_id === awayParticipantId).map(entry),
+      },
+      lastUpdatedAt: newest([
+        ...rows.map((r) => r.updated_at),
+        ...pending.rows.map((r) => r.updated_at),
+      ]),
     };
   }
 

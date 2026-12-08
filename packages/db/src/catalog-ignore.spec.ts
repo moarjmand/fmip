@@ -43,6 +43,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     const international = randomUUID();
     const domestic = randomUUID();
     const club = randomUUID();
+    const season = randomUUID();
     // Numeric, as the provider's are, and far from any real id.
     const base = 910_000_000 + Math.floor(Math.random() * 80_000_000);
     const youth = String(base);
@@ -79,6 +80,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
        VALUES ($1, 'T-1338 friendlies', 'friendly', 'international', 'men', 'senior', true, NULL),
               ($2, 'T-1338 league', 'league', 'domestic', 'men', 'senior', true, $3)`,
         [international, domestic, country.rows[0]?.id],
+      );
+      // The league has a current season: a club seen there plays matches we cover (T-2012).
+      await pool.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2026/27', '2026-08-01', '2027-05-31', true)`,
+        [season, domestic],
       );
       await pool.query(
         `INSERT INTO team (id, name, kind, gender) VALUES ($1, 'T-1338 FC', 'club', 'men')`,
@@ -126,6 +133,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [ids],
       );
       await pool.query(`DELETE FROM team WHERE id = $1`, [club]);
+      await pool.query(`DELETE FROM season WHERE id = $1`, [season]);
       await pool.query(`DELETE FROM competition WHERE id = ANY($1::uuid[])`, [
         [international, domestic],
       ]);
@@ -257,6 +265,33 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           },
         },
       ]);
+    });
+
+    it('refuses to set aside a club seen in a club competition with a current season (T-2012)', async () => {
+      const args = ['--ignore', '--type', 'team', '--file', '-', '--by', email, '--reason', 'r'];
+      const dry = await catalog([...args.slice(0, 5), '--dry-run'], domesticClub);
+      expect(dry.code).toBe(0);
+      expect(dry.stdout).toContain('0 team(s) would be set aside');
+      expect(dry.stdout).toContain(
+        `not touched: ${domesticClub} (T-1338 Town): seen in T-1338 league, a club competition`,
+      );
+
+      const refused = await catalog(args, domesticClub);
+      expect(refused.code).toBe(0);
+      expect(refused.stdout).toContain('0 team(s) set aside, each audited.');
+      expect(refused.stdout).toContain('--allow-covered');
+      expect((await statusOf(domesticClub))?.status).toBe('pending');
+
+      const allowed = await catalog([...args, '--allow-covered'], domesticClub);
+      expect(allowed.code).toBe(0);
+      expect(allowed.stdout).toContain('1 team(s) set aside, each audited.');
+      expect((await statusOf(domesticClub))?.status).toBe('ignored');
+      const audit = await pool.query<{ next: { covered_in?: string } }>(
+        `SELECT next FROM audit_log
+          WHERE actor_id = $1 AND action = 'catalog.entity_ignored' AND reason = 'r'`,
+        [admin],
+      );
+      expect(audit.rows.map((r) => r.next.covered_in)).toEqual(['T-1338 league']);
     });
   },
 );

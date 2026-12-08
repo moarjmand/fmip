@@ -7,6 +7,7 @@ import {
   clientIpOf,
   parseCookies,
 } from '../identity/identity.service';
+import { localeOf } from '../localised-names/localised-names.service';
 import { RateLimitsService, refuseOverRate } from '../rate-limits/rate-limits.service';
 import { AskService } from './ask.service';
 
@@ -45,6 +46,7 @@ export class AskController {
   @Get('ask')
   async find(
     @Query('q') q: unknown,
+    @Query('locale') locale: unknown,
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<AskResponse> {
@@ -58,7 +60,7 @@ export class AskController {
     // The ceilings are taken only when the model is about to be asked: a
     // name the search knows, or a deployment with no model, costs nothing
     // (T-1859, D-444).
-    return this.ask.ask(question, async () => {
+    return this.ask.ask(question, localeOf(locale), async () => {
       const member = await this.identity.authenticate(
         parseCookies(request.headers.cookie)[SESSION_COOKIE],
       );

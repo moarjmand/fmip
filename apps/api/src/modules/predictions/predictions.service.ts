@@ -11,8 +11,13 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { ProfileService } from '../profile/profile.service';
 import { SocialService } from '../social/social.service';
 import { friendAlerts } from './internal/friend-alerts';
+import { lockReached } from './internal/lock';
 import type { HistoryQuery } from './internal/history-query';
-import { PostgresPredictionStore, PredictionLockedError } from './internal/prediction-store';
+import {
+  PostgresPredictionStore,
+  PredictionLockedError,
+  PredictionRateLimitedError,
+} from './internal/prediction-store';
 import { validateSubmission } from './internal/validation';
 
 // The module's public surface. Other modules import from this file only.
@@ -41,12 +46,14 @@ export type SubmitOutcome =
   | { kind: 'unknown_fixture' }
   | { kind: 'invalid'; fields: Record<string, string> }
   | { kind: 'email_unverified' }
-  | { kind: 'locked'; locksAt: string };
+  | { kind: 'locked'; locksAt: string }
+  | { kind: 'rate_limited' };
 
 /**
  * The predictions boundary (T-050): a member's stance on a fixture as a
  * series of immutable versions. Blueprint 6.6: only verified members
- * submit; predictions lock at kick-off, checked here against this clock and
+ * submit; predictions lock at kick-off (or once the match has been in play,
+ * T-2026), checked here against this clock and
  * again in the database against its own (T-051), so a skewed server cannot
  * let a late write through; the final version, its time and its settlement
  * (T-052) remain visible.
@@ -119,15 +126,18 @@ export class PredictionsService {
     if (!who.emailVerified) return { kind: 'email_unverified' };
     const fixture = await this.store.fixtureLock(fixtureId);
     if (fixture === null) return { kind: 'unknown_fixture' };
-    if (fixture.kickoffAt.getTime() <= this.clock().getTime()) {
+    // Kick-off, or the match ever in play, or not scheduled or postponed
+    // (T-2026, D-493): a stopped match given a later kick-off stays locked.
+    if (lockReached(fixture, this.clock())) {
       return { kind: 'locked', locksAt: fixture.kickoffAt.toISOString() };
     }
     const validated = validateSubmission(body);
     if (!validated.ok) return { kind: 'invalid', fields: validated.fields };
     try {
-      const prediction = await this.store.submit(who.id, fixtureId, validated.value);
-      // A first prediction only: a revision is the same news (T-832).
-      if (prediction.versions.length === 1) await this.tellFriends(who.id, fixtureId);
+      const { prediction, appended } = await this.store.submit(who.id, fixtureId, validated.value);
+      // A first prediction only: a revision is the same news (T-832), and
+      // the same call again (T-2037) is no news at all.
+      if (appended && prediction.versions.length === 1) await this.tellFriends(who.id, fixtureId);
       return { kind: 'submitted', prediction };
     } catch (error: unknown) {
       // The database clock is the authority (T-051): a request that crossed
@@ -135,6 +145,8 @@ export class PredictionsService {
       if (error instanceof PredictionLockedError) {
         return { kind: 'locked', locksAt: fixture.kickoffAt.toISOString() };
       }
+      // The database's ceiling on versions an hour (T-2037).
+      if (error instanceof PredictionRateLimitedError) return { kind: 'rate_limited' };
       throw error;
     }
   }

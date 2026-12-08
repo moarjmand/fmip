@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module';
+import { IncidentModule } from '../incident/incident.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { GroupInviteLinksController } from './group-invite-links.controller';
 import { GroupInviteLinksService } from './group-invite-links.service';
@@ -19,7 +20,7 @@ import { GroupsService } from './groups.service';
  * boundary to answer a question a row already answers.
  */
 @Module({
-  imports: [IdentityModule, NotificationsModule],
+  imports: [IdentityModule, NotificationsModule, IncidentModule],
   // Polls (T-643) are the group's, so they live here, with their own service.
   // Invite links (T-1021) too: a link is the group's door.
   controllers: [GroupsController, GroupPollsController, GroupInviteLinksController],

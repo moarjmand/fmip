@@ -10,6 +10,7 @@ import {
   saveDataRequested,
   slowConnection,
   slowCookieString,
+  slowCookieUpdate,
   slowHint,
 } from './lite';
 import {
@@ -48,13 +49,34 @@ describe('a slow connection', () => {
     }
   });
 
-  it('is saveData, or a 3G or slower effective type, on the client', () => {
+  it('is saveData, or a 2G or slower effective type, on the client', () => {
     expect(slowConnection({ saveData: true, effectiveType: '4g' })).toBe(true);
-    for (const type of ['slow-2g', '2g', '3g']) {
+    for (const type of ['slow-2g', '2g']) {
       expect(slowConnection({ effectiveType: type }), type).toBe(true);
     }
     expect(slowConnection({ saveData: false, effectiveType: '4g' })).toBe(false);
     expect(slowConnection({ effectiveType: '4g' })).toBe(false);
+  });
+
+  // T-2019 (qa-2026-12-04-04, D-489): Chromium says `3g` from ~270 ms, which a
+  // fast Iranian connection has to the Cloudflare edge.
+  it('is not slow on 3G alone, nor on the high-latency fast link QA measured', () => {
+    expect(slowConnection({ effectiveType: '3g' })).toBe(false);
+    // The QA device: 805 kB in 60-80 ms, while the browser said this.
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.4, rtt: 350 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.4, rtt: 400 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 1.5, rtt: 900 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.5, rtt: 700 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.3, rtt: 600 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.3 })).toBe(false);
+  });
+
+  it('is slow on a 3G that is really slow: low downlink and a long round trip together', () => {
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.45, rtt: 650 })).toBe(true);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.1, rtt: 1500 })).toBe(true);
+    expect(slowConnection({ saveData: true, effectiveType: '3g', downlink: 10, rtt: 50 })).toBe(
+      true,
+    );
   });
 
   it('is unknown, not fast, where the browser cannot say', () => {
@@ -162,7 +184,9 @@ describe('fewer live updates', () => {
     vi.advanceTimersByTime(1);
     expect(FakeSource.opened).toHaveLength(2);
     const second = FakeSource.opened[1]!;
-    expect(second.url).toBe('/api/scores/stream');
+    // A poll is asked as one (T-2045): the server answers the snapshot and closes.
+    expect(first.url).toBe('/api/scores/stream?poll=1');
+    expect(second.url).toBe('/api/scores/stream?poll=1');
     second.emit('snapshot');
     expect(seen).toEqual(['snapshot', 'snapshot']);
 
@@ -170,5 +194,25 @@ describe('fewer live updates', () => {
     stop();
     vi.advanceTimersByTime(LITE_POLL_MS * 3);
     expect(FakeSource.opened).toHaveLength(2);
+  });
+});
+
+describe('the slow-connection hint follows the reader choice (T-2027)', () => {
+  const clear = slowCookieString(false, true);
+  const set = slowCookieString(true, true);
+
+  it('under auto: remembers slow, clears an old hint when fast, else leaves it', () => {
+    expect(slowCookieUpdate('auto', true, false, true)).toBe(set);
+    expect(slowCookieUpdate('auto', false, true, true)).toBe(clear);
+    expect(slowCookieUpdate('auto', false, false, true)).toBeNull();
+    expect(slowCookieUpdate('auto', undefined, true, true)).toBeNull();
+  });
+
+  it('a reader who chose on or off gets no hint, and an old one is cleared', () => {
+    for (const choice of ['on', 'off'] as const) {
+      expect(slowCookieUpdate(choice, true, false, true)).toBeNull();
+      expect(slowCookieUpdate(choice, undefined, false, true)).toBeNull();
+      expect(slowCookieUpdate(choice, true, true, true)).toBe(clear);
+    }
   });
 });

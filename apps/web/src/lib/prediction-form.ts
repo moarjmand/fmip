@@ -62,3 +62,53 @@ export function formToSubmission(form: FormData): SubmitPredictionRequest {
 export function isLocked(kickoffAt: string, now: number = Date.now()): boolean {
   return Date.parse(kickoffAt) <= now;
 }
+
+/**
+ * Picks on a match are locked at kick-off and also whenever its status is
+ * anything but scheduled or postponed (T-2026, D-493): a suspended match
+ * whose kick-off the provider moved later is not open again. The API is the
+ * authority (it also knows whether the match was ever in play); this only
+ * shapes the page. A match without a status here is judged by kick-off.
+ * T-2043 (sec-2026-12-06-01): a match the API says was ever in play
+ * (`ever_in_play`) is locked too, as the database has it, so a guest is not
+ * invited to a pick it will refuse.
+ */
+export function picksLocked(
+  fixture: { kickoff_at: string; status?: string; ever_in_play?: boolean },
+  now: number = Date.now(),
+): boolean {
+  return (
+    isLocked(fixture.kickoff_at, now) ||
+    fixture.ever_in_play === true ||
+    (fixture.status !== undefined &&
+      fixture.status !== 'scheduled' &&
+      fixture.status !== 'postponed')
+  );
+}
+
+/**
+ * Whether the crowd's share of picks may be shown (T-2047, D-493): the
+ * reader has picked, or picks on the match are locked by `picksLocked` --
+ * so a match ever in play reveals it as kick-off does, though it is back on
+ * the calendar.
+ */
+export function crowdRevealed(
+  fixture: { kickoff_at: string; status?: string; ever_in_play?: boolean },
+  picked: boolean,
+  now: number = Date.now(),
+): boolean {
+  return picked || picksLocked(fixture, now);
+}
+
+/**
+ * Whether a member's pending pick (T-1740, D-361) can stand to be read: the
+ * member's email address is not confirmed yet, or picks on the match are
+ * locked ("saved, not counted"), by the one rule of `picksLocked` (T-2047).
+ */
+export function pendingPickReadable(
+  emailVerified: boolean,
+  fixture: { kickoff_at: string; status?: string; ever_in_play?: boolean },
+  now: number = Date.now(),
+): boolean {
+  return !emailVerified || picksLocked(fixture, now);
+}

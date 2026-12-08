@@ -81,8 +81,30 @@ export class TimedTransport implements Transport {
     } catch {
       // not JSON; the adapter reports it as malformed
     }
-    return { status: response.status, body, receivedAt: new Date().toISOString() };
+    return {
+      status: response.status,
+      body,
+      receivedAt: new Date().toISOString(),
+      headers: rateLimitHeaders(response.headers as Headers | undefined),
+    };
   }
+}
+
+/**
+ * The headers a provider states its allowance in (T-1997), names lower-cased:
+ * the `x-ratelimit-` and `ratelimit` families and `retry-after`. Nothing else
+ * is carried, so a cookie never travels with an answer. Only the provider's
+ * adapter interprets them.
+ */
+export function rateLimitHeaders(headers: Headers | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  headers?.forEach((value, name) => {
+    const key = name.toLowerCase();
+    if (key.startsWith('x-ratelimit-') || key.startsWith('ratelimit') || key === 'retry-after') {
+      out[key] = value;
+    }
+  });
+  return out;
 }
 
 export interface CallRecord {

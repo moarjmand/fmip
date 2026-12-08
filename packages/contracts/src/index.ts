@@ -6,14 +6,23 @@ export {
   MEDIA_EXTENSIONS,
   MEDIA_KINDS,
   MEDIA_PATH_PREFIX,
+  MEDIA_PHOTO_WIDTHS,
   MEDIA_WIDTHS,
   NO_MEDIA,
+  isMediaVariantWidth,
+  mediaPhotoSrcSet,
   mediaSized,
   mediaUrl,
   mediaVersionOf,
   mediaWidthOf,
 } from './media';
-export type { EntityMedia, MediaContentType, MediaKind, MediaWidth } from './media';
+export type {
+  EntityMedia,
+  MediaContentType,
+  MediaKind,
+  MediaPhotoWidth,
+  MediaWidth,
+} from './media';
 
 // The founder's analysis (blueprint 6.5, T-130). One of three prediction
 // products, and deliberately sharing no type with the other two (rule 6).
@@ -61,7 +70,12 @@ export type {
 } from './consensus';
 
 // The Power Index (blueprint 6.1, T-110).
-export { POWER_INDEX_COMPONENTS, POWER_INDEX_LABELS, POWER_INDEX_WEIGHTS } from './power-index';
+export {
+  POWER_INDEX_COMPONENTS,
+  POWER_INDEX_LABELS,
+  POWER_INDEX_NONE_YET_REASON,
+  POWER_INDEX_WEIGHTS,
+} from './power-index';
 export type {
   PowerIndex,
   PowerIndexComponent,
@@ -70,6 +84,7 @@ export type {
   PowerIndexNoteCode,
   PowerIndexPair,
   PowerIndexResponse,
+  PowerIndexUnavailableCode,
 } from './power-index';
 export type {
   ChannelPostHealth,
@@ -78,8 +93,10 @@ export type {
   ChannelPostState,
   ChatBusState,
   ChatHealth,
+  DatabasePoolLoad,
   DeliveryChannelState,
   DeliveryHealth,
+  EventLoopDelay,
   HealthReport,
   IngestRun,
   IngestRunStatus,
@@ -101,6 +118,7 @@ export type {
   AcceptPlatformRulesRequest,
   ApiError,
   AuthUser,
+  ChangePasswordRequest,
   DataExport,
   DataExportRequest,
   DeleteAccountRequest,
@@ -368,6 +386,7 @@ export type { ConsoleHeartbeat, ConsoleHeartbeatState, ConsolePcState } from './
 export type {
   ConsoleChecklist,
   ConsoleChecklistAssignee,
+  ConsoleChecklistAuthorKind,
   ConsoleChecklistEvent,
   ConsoleChecklistEventKind,
   ConsoleChecklistItem,
@@ -511,6 +530,7 @@ export {
   STALE_LIVE_AFTER_MS,
   STOPPED_CLOCK_MINUTES,
   liveFreshnessFrom,
+  readShootout,
   scoreConflictOf,
   stillToPlay,
 } from './scores';
@@ -526,6 +546,8 @@ export type {
   ScoreConflictReason,
   ScoreDispute,
   ScoreLine,
+  ShootoutKick,
+  ShootoutReading,
   ScoresAgeFilter,
   ScoresFilters,
   ScoresGroup,
@@ -548,6 +570,7 @@ export type {
   MatchIncidentKind,
   MatchLineupPlayer,
   MatchLineups,
+  UnidentifiedLineupEntry,
   MatchPeriod,
   MatchExpectedGoals,
   MatchPlayerExpected,
@@ -579,6 +602,7 @@ export type {
   GroupPredictionCall,
   GroupPredictionComparison,
   GroupPredictionComparisonResponse,
+  OwnPredictionHistoryResponse,
   OwnPredictionShareResponse,
   PendingPick,
   PendingPickResponse,
@@ -1178,6 +1202,27 @@ export type {
   HomepageFeatureRecord,
   HomepageFeatureRequest,
 } from './homepage';
+// An editor's sourced note on a match page (T-1987, D-473).
+export {
+  FIXTURE_NOTE_CAUSES,
+  FIXTURE_NOTE_DURATION_MAX,
+  FIXTURE_NOTE_KINDS,
+  FIXTURE_NOTE_LIMIT,
+  FIXTURE_NOTE_MINUTE_MAX,
+  FIXTURE_NOTE_SOURCE_NAME_MAX,
+  FIXTURE_NOTE_SOURCE_URL_MAX,
+  isNoteSourceUrl,
+} from './fixture-note';
+export type {
+  FixtureNote,
+  FixtureNoteCause,
+  FixtureNoteCreated,
+  FixtureNoteKind,
+  FixtureNoteListResponse,
+  FixtureNoteRecord,
+  FixtureNoteRequest,
+  FixtureNoteWithdrawRequest,
+} from './fixture-note';
 // The competitions' order in the console (T-1162, D-154).
 export { COMPETITION_ORDER_MAX } from './competition-order';
 export type {
@@ -1186,6 +1231,16 @@ export type {
   SetCompetitionOrderRequest,
   SetCompetitionOrderResponse,
 } from './competition-order';
+// Incident switches without a deploy (T-2016, D-488).
+export { INCIDENT_SWITCHES, POSTING_PAUSED_MESSAGE } from './incident';
+export type {
+  AdminIncidentResponse,
+  HiddenStoryRecord,
+  IncidentChangeRequest,
+  IncidentSwitchName,
+  IncidentSwitchRecord,
+  IncidentSwitchesResponse,
+} from './incident';
 // Holding back a language that is ready (T-1163, D-155).
 export { HOLDABLE_LOCALES } from './locale-hold';
 export type {

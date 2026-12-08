@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module';
+import { LocalisedNamesModule } from '../localised-names/localised-names.module';
 import { MediaModule } from '../media/media.module';
 import { PostgresCommunitySearchStore } from './internal/community-search-store';
 import { PostgresSearchStore } from './internal/search-store';
@@ -13,7 +14,7 @@ import { SearchService } from './search.service';
  * our own origin (T-1617).
  */
 @Module({
-  imports: [IdentityModule, MediaModule],
+  imports: [IdentityModule, LocalisedNamesModule, MediaModule],
   controllers: [SearchController],
   providers: [SearchService, PostgresSearchStore, PostgresCommunitySearchStore],
   exports: [SearchService],

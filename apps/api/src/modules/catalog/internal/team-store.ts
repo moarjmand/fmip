@@ -11,6 +11,7 @@ import {
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { STORED_LINES_SQL, withheldScore } from '../../../database/stored-lines';
 import type { SplitFixture } from './team-splits';
 
 export interface TeamSeason {
@@ -203,8 +204,15 @@ export class PostgresTeamStore {
       score_home: number | null;
       score_away: number | null;
       extra_time: boolean;
+      ever_in_play: boolean;
       pen_home: number | null;
       pen_away: number | null;
+      cur_home: number | null;
+      cur_away: number | null;
+      ft_home: number | null;
+      ft_away: number | null;
+      et_home: number | null;
+      et_away: number | null;
       updated_at: Date;
     }>(
       `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name,
@@ -215,7 +223,11 @@ export class PostgresTeamStore {
               -- The latest score, so extra time counts, as the bracket and the
               -- splits read it (T-632); the shoot-out beside it, never in it.
               COALESCE(cur.home, ft.home) AS score_home, COALESCE(cur.away, ft.away) AS score_away,
+              -- The lines themselves, for D-414's guard (T-2011, D-481).
+              ${STORED_LINES_SQL},
               et.id IS NOT NULL AS extra_time,
+              -- Ever in play locks picks, even back on the calendar (T-2047, D-493).
+              f.first_live_at IS NOT NULL AS ever_in_play,
               pen.home AS pen_home, pen.away AS pen_away,
               GREATEST(f.updated_at, ft.updated_at, cur.updated_at) AS updated_at
          FROM fixture f
@@ -232,6 +244,8 @@ export class PostgresTeamStore {
          LEFT JOIN fixture_score et ON et.fixture_id = f.id AND et.kind = 'extra_time'
          LEFT JOIN fixture_score pen ON pen.fixture_id = f.id AND pen.kind = 'penalties'
         WHERE f.season_id = ANY($2::uuid[])
+          -- A postponed shell beside its replay is the same meeting (T-2012, D-482).
+          AND NOT (f.status = 'postponed' AND fixture_is_postponed_shell(f.id))
         ORDER BY f.kickoff_at, f.id`,
       [teamId, seasonIds],
     );
@@ -240,6 +254,7 @@ export class PostgresTeamStore {
     return {
       lastUpdatedAt: last === null ? null : last.toISOString(),
       fixtures: rows.map((r) => ({
+        ...withheldScore(r),
         id: r.id,
         kickoff_at: r.kickoff_at.toISOString(),
         status: r.status,
@@ -256,11 +271,7 @@ export class PostgresTeamStore {
         season: { id: r.season_id, label: r.season_label },
         home: { id: r.home_id, name: r.home_name, short_name: r.home_short_name },
         away: { id: r.away_id, name: r.away_name, short_name: r.away_short_name },
-        score:
-          r.score_home !== null && r.score_away !== null
-            ? { home: r.score_home, away: r.score_away }
-            : null,
-        after_extra_time: r.extra_time,
+        ever_in_play: r.ever_in_play,
         penalties:
           r.pen_home !== null && r.pen_away !== null
             ? { home: r.pen_home, away: r.pen_away }

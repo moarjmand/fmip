@@ -58,6 +58,47 @@ const PERSON_IDS: [string, string][] = [
   ['629', DE_BRUYNE],
 ];
 
+/**
+ * Every provider id the recordings carry (T-1995): each `id` in every recorded
+ * answer -- clubs, players, grounds, matches, leagues -- and the `coach:` form
+ * the adapter gives a coach's. The jobs here are driven by these answers
+ * alone, so no other api_football row can be one they write, queue or resolve:
+ * besides the rows it writes itself, this spec takes over, counts and clears
+ * only rows under these ids. Every other api_football row belongs to a suite
+ * running beside it: CI runs every package's tests at once against one
+ * database, and `packages/db`'s catalogue specs map and queue their own clubs
+ * under ids in the 900 millions. Taking every api_football team mapping over
+ * is how `catalog-colour.spec.ts` lost its club between two `catalog.mjs`
+ * commands ("No team is mapped") and `catalog-national.spec.ts` the national
+ * team it had just adopted, and deleting every queue row first seen during
+ * the run is how `catalog-ignore.spec.ts` lost its queue. The list is wider
+ * than what the jobs can write, and that is safe: an id here that no job
+ * writes matches no row of this run's.
+ */
+function recordedIds(): string[] {
+  const ids = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+      return;
+    }
+    if (value === null || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'id' && (typeof child === 'number' || typeof child === 'string')) {
+        ids.add(String(child));
+        ids.add(`coach:${child}`);
+      } else {
+        walk(child);
+      }
+    }
+  };
+  for (const scenario of loadScenarios(recordingsDir('api_football'))) {
+    for (const request of scenario.requests) walk(request.body);
+  }
+  return [...ids].sort();
+}
+const RECORDED_IDS = recordedIds();
+
 interface PollRow {
   window_from: string | null;
   window_to: string | null;
@@ -81,8 +122,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
    * provider's real ids, and a development database that has had a real
    * catalogue built in it (T-029) already holds them -- pointing at real clubs
    * rather than this spec's fixtures. Borrowing them and putting them back is
-   * the only way both can live in one database; CI meets an empty table and
-   * borrows nothing.
+   * the only way both can live in one database. CI holds none of them but the
+   * seed's, which stay, so it borrows nothing; and an id no recording carries
+   * is never borrowed (T-1995).
    */
   const borrowed: { entity_type: string; external_id: string; internal_id: string }[] = [];
   const startedAt = new Date();
@@ -156,26 +198,33 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     for (const [externalId, internalId] of PERSON_IDS) await map('person', externalId, internalId);
     await map('person', '18957', OBAFEMI);
 
-    // And take over every other api_football team mapping for the length of
-    // the run. What this spec asserts is a world where exactly the clubs above
-    // are known: one fixture written and the other nine queued, a table that
-    // names the clubs it cannot place, coverage computed from that much and no
-    // more. A database where a real catalogue has been built (T-029) knows all
-    // twenty, and every one of those assertions reads differently -- not
-    // because the code changed, but because the world did. CI meets an empty
-    // table and takes over nothing; a developer's machine keeps its catalogue
-    // and gets it back below.
+    // And take over every other api_football team mapping the recordings
+    // carry, for the length of the run. What this spec asserts is a world where
+    // exactly the clubs above are known: one fixture written and the other
+    // nine queued, a table that names the clubs it cannot place, coverage
+    // computed from that much and no more. A database where a real catalogue
+    // has been built (T-029) knows all twenty, and every one of those
+    // assertions reads differently -- not because the code changed, but
+    // because the world did. A developer's machine keeps its catalogue and
+    // gets it back below.
+    // Only ids the recordings carry (T-1995, `RECORDED_IDS`): a mapping under
+    // any other id cannot change a job here, and in CI it is another suite's,
+    // written a moment ago and read again a moment later.
     // The seed's own mappings stay: `ingestion.spec.ts` runs in another worker
     // against this database and resolves one of them, and a row taken from
     // under it would flake a suite that has nothing to do with this one. The
     // seed's ids are the fixed range; everything else here was adopted.
+    expect(RECORDED_IDS).toEqual(
+      expect.arrayContaining([...TEAM_IDS, ...PERSON_IDS].map(([externalId]) => externalId)),
+    );
     const others = await pool.query<{ external_id: string; internal_id: string }>(
       `DELETE FROM provider_mapping
         WHERE provider = 'api_football' AND entity_type = 'team'
-          AND NOT (external_id = ANY($1::text[]))
+          AND external_id = ANY($1::text[])
+          AND NOT (external_id = ANY($2::text[]))
           AND internal_id::text NOT LIKE '00000000-0000-4000-8000-%'
         RETURNING external_id, internal_id`,
-      [TEAM_IDS.map(([externalId]) => externalId)],
+      [RECORDED_IDS, TEAM_IDS.map(([externalId]) => externalId)],
     );
     for (const row of others.rows) {
       borrowed.push({
@@ -226,11 +275,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
       );
     }
     // Everything this run queued, and nothing else: `ingestion.spec.ts` runs in
-    // another worker against the same database and owns the id 9999.
+    // another worker against the same database and owns the id 9999, and the
+    // catalogue specs of `packages/db` queue ids no recording carries (T-1995).
     await pool.query(
       `DELETE FROM unresolved_entity
-        WHERE provider = 'api_football' AND external_id <> '9999' AND first_seen_at >= $1`,
-      [startedAt],
+        WHERE provider = 'api_football' AND external_id <> '9999' AND first_seen_at >= $1
+          AND external_id = ANY($2::text[])`,
+      [startedAt, RECORDED_IDS],
     );
     await pool.query(`DELETE FROM ingest_run WHERE provider = 'api_football'`);
     await pool.query(`DELETE FROM stage WHERE id = $1`, [STAGE]);
@@ -262,8 +313,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     const queued = await pool.query<{ seen_in: string | null }>(
       `SELECT DISTINCT payload->>'seenIn' AS seen_in FROM unresolved_entity
         WHERE provider = 'api_football' AND entity_type = 'team' AND external_id <> '9999'
-          AND last_seen_at >= $1`,
-      [startedAt],
+          AND last_seen_at >= $1 AND external_id = ANY($2::text[])`,
+      [startedAt, RECORDED_IDS],
     );
     expect(queued.rows).toEqual([{ seen_in: competitionId }]);
 
@@ -335,9 +386,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
           SET status = 'ignored', resolved_by = 'spec', resolved_at = now(),
               resolution_note = 'T-1338 spec'
         WHERE provider = 'api_football' AND entity_type = 'team' AND status = 'pending'
-          AND external_id <> '9999' AND last_seen_at >= $1
+          AND external_id <> '9999' AND last_seen_at >= $1 AND external_id = ANY($2::text[])
         RETURNING id`,
-      [startedAt],
+      [startedAt, RECORDED_IDS],
     );
     expect(queued.length).toBeGreaterThan(0);
     try {
@@ -416,7 +467,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     const dispatch = vi.spyOn(alerts, 'dispatch');
     const recompute = vi.spyOn(coverage, 'recomputeMany');
     const first = await jobs.postMatch(AFTER_KICKOFF);
-    expect(first.itemsSeen).toBe(1);
+    expect(first.itemsSeen, JSON.stringify(first)).toBe(1);
     expect(first.itemsWritten).toBeGreaterThan(0);
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(
@@ -643,7 +694,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     const weeksLater = new Date('2023-09-01T12:00:00Z');
 
     const first = await jobs.postMatch(weeksLater);
-    expect(first.itemsSeen).toBe(1);
+    expect(first.itemsSeen, JSON.stringify(first)).toBe(1);
     expect(
       await count(`SELECT count(*)::text AS n FROM fixture_detail_fetch WHERE fixture_id = $1`, [
         fixtureId,
@@ -653,6 +704,233 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('ingestion jo
     // Once: a match asked about is not asked about again outside the window.
     const second = await jobs.postMatch(weeksLater);
     expect(second.itemsSeen).toBe(0);
+  });
+
+  /**
+   * T-2022 (D-491): a match held in play long past its window was never asked
+   * about again (Rayo Vallecano v Athletic Club, `live` for two months). The
+   * live job now asks it by id with a back-off, and records the answer.
+   */
+  it('asks by id about a match held suspended past its window, with a back-off, and records the answer', async () => {
+    const { rows } = await pool.query<{ id: string }>(
+      `SELECT id FROM fixture WHERE season_id = $1`,
+      [SEASON],
+    );
+    const fixtureId = rows[0]?.id;
+    await pool.query(`UPDATE fixture SET status = 'suspended', minute = 25 WHERE id = $1`, [
+      fixtureId,
+    ]);
+    await pool.query(`DELETE FROM fixture_in_play_ask WHERE fixture_id = $1`, [fixtureId]);
+    const later = new Date('2023-09-01T12:00:00Z');
+    const ask = async () =>
+      (
+        await pool.query<{
+          asks: number;
+          answered_status: string | null;
+          answered_by: string | null;
+        }>(
+          `SELECT asks, answered_status, answered_by FROM fixture_in_play_ask WHERE fixture_id = $1`,
+          [fixtureId],
+        )
+      ).rows[0];
+
+    // Asked again a minute after a refused ask: the back-off holds it.
+    await pool.query(
+      `INSERT INTO fixture_in_play_ask (fixture_id, provider, first_asked_at, asked_at)
+       VALUES ($1, 'api_football', $2, $2)`,
+      [fixtureId, new Date(later.getTime() - 60_000)],
+    );
+    const held = await jobs.live(later);
+    expect(held.itemsSeen, 'asked a minute ago').toBe(0);
+    expect((await ask())?.asks).toBe(1);
+
+    // Fifteen minutes on: asked by id; the recorded answer is the full time,
+    // written as the live job's, so D-486's guard never holds it back.
+    const store = (jobs as unknown as { store: IngestStore }).store;
+    const saves = vi.spyOn(store, 'saveFixture');
+    const first = await jobs.live(new Date(later.getTime() + 15 * 60_000));
+    expect(saves.mock.calls.map((c) => c[3])).toEqual(['live']);
+    saves.mockRestore();
+    expect(first.itemsSeen, JSON.stringify(first)).toBe(1);
+    expect(await ask()).toEqual({ asks: 2, answered_status: 'finished', answered_by: 'fixture' });
+    const { rows: after } = await pool.query<{ status: string }>(
+      `SELECT status FROM fixture WHERE id = $1`,
+      [fixtureId],
+    );
+    expect(after[0]?.status).toBe('finished');
+
+    // Finished: no longer held in play, so nothing is asked.
+    const second = await jobs.live(new Date(later.getTime() + 60 * 60_000));
+    expect(second.itemsSeen).toBe(0);
+  });
+
+  /**
+   * T-2018 (D-486): each post-match run spent 200 backlog asks while matches
+   * were in play, and the live tick waited behind it. While a covered match is
+   * in play or kicks off within 30 minutes, the backlog is held to twenty; in
+   * a quiet hour it is the deployment's batch.
+   */
+  it('holds the backlog to twenty while a covered match is on, and not otherwise', async () => {
+    type Internals = {
+      backlogBatch: number;
+      store: IngestStore;
+      detailBacklog: (...args: unknown[]) => Promise<unknown[]>;
+    };
+    const internals = jobs as unknown as Internals;
+    const batch = internals.backlogBatch;
+    internals.backlogBatch = 200;
+    const backlog = vi.spyOn(internals, 'detailBacklog');
+    const windowRows = vi.spyOn(internals.store, 'fixtureExternalIds');
+    const quiet = new Date('2023-09-01T12:00:00Z');
+    try {
+      await jobs.postMatch(quiet);
+      expect(backlog.mock.calls.at(-1)?.[4], 'nothing in the window').toBe(200);
+
+      windowRows.mockImplementationOnce(async () => [
+        {
+          externalId: 'not-asked',
+          fixtureId: randomUUID(),
+          status: 'scheduled',
+          kickoffAt: new Date(quiet.getTime() + 10 * 60 * 1000).toISOString(),
+          detailFetchedAt: null,
+        },
+      ]);
+      await jobs.postMatch(quiet);
+      expect(backlog.mock.calls.at(-1)?.[4], 'a kick-off ten minutes away').toBe(20);
+    } finally {
+      backlog.mockRestore();
+      windowRows.mockRestore();
+      internals.backlogBatch = batch;
+    }
+  });
+
+  /**
+   * T-2018 review (rev-2026-12-04-02): the live tick now runs beside the
+   * fixtures job, so a list fetched before a goal or a full-time can be
+   * written after it. In the live window, that older answer never moves the
+   * match's status, minute or scores backwards; the rest of it is written.
+   */
+  it("never lets an older list answer undo the live tick's state", async () => {
+    const store = (jobs as unknown as { store: IngestStore }).store;
+    const target = {
+      competitionId,
+      competitionExternalId: '39',
+      seasonId: SEASON,
+      seasonLabel: SEASON_LABEL,
+      seasonStart: '2023-08-11',
+      seasonEnd: '2024-05-19',
+    };
+    const kickoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const none = {
+      current: null,
+      halfTime: null,
+      fullTime: null,
+      extraTime: null,
+      penalties: null,
+      aggregate: null,
+    };
+    const answer = (
+      status: string,
+      minute: number | null,
+      current: { home: number; away: number } | null,
+      round = 'Regular Season - 1',
+    ) =>
+      ({
+        externalId: 't2018-race',
+        competition: { externalId: 'not-39', name: 'Premier League' },
+        season: { label: SEASON_LABEL },
+        stage: null,
+        round,
+        kickoffAt: kickoff,
+        status,
+        minute,
+        home: { externalId: '44', name: 'Burnley' },
+        away: { externalId: '50', name: 'Manchester City' },
+        venue: null,
+        referee: null,
+        scores: { ...none, current },
+      }) as unknown as Parameters<IngestStore['saveFixture']>[2];
+    const state = async (id: string) => {
+      const { rows } = await pool.query<{ status: string; minute: number | null; round: string }>(
+        `SELECT status, minute, round FROM fixture WHERE id = $1`,
+        [id],
+      );
+      const { rows: scores } = await pool.query<{ home: number; away: number }>(
+        `SELECT home, away FROM fixture_score WHERE fixture_id = $1 AND kind = 'current'`,
+        [id],
+      );
+      return { ...rows[0], current: scores[0] ?? null };
+    };
+
+    const created = await store.saveFixture(
+      'api_football',
+      target,
+      answer('scheduled', null, null),
+      'fixtures',
+    );
+    const id = created.fixtureId ?? '';
+    expect(id).not.toBe('');
+    try {
+      // The live tick: kicked off, then a goal.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('live', 12, { home: 1, away: 0 }),
+        'live',
+      );
+      // The fixtures job's list, fetched before the kick-off, written after it.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('scheduled', null, null, 'Regular Season - 2'),
+        'fixtures',
+      );
+      expect(await state(id)).toEqual({
+        status: 'live',
+        minute: 12,
+        round: 'Regular Season - 2',
+        current: { home: 1, away: 0 },
+      });
+      // Fetched before the goal.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('live', 10, { home: 0, away: 0 }),
+        'fixtures',
+      );
+      expect(await state(id)).toMatchObject({ minute: 12, current: { home: 1, away: 0 } });
+
+      // The live tick's full-time, then an older in-play answer.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('finished', null, { home: 2, away: 1 }),
+        'live',
+      );
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('live', 88, { home: 1, away: 1 }),
+        'fixtures',
+      );
+      expect(await state(id)).toMatchObject({ status: 'finished', current: { home: 2, away: 1 } });
+
+      // Moving on to an end, or correcting a finished score, still goes through.
+      await store.saveFixture(
+        'api_football',
+        target,
+        answer('finished', null, { home: 2, away: 2 }),
+        'fixtures',
+      );
+      expect(await state(id)).toMatchObject({ status: 'finished', current: { home: 2, away: 2 } });
+    } finally {
+      await pool.query(
+        `DELETE FROM provider_mapping
+          WHERE provider = 'api_football' AND entity_type = 'fixture' AND internal_id = $1`,
+        [id],
+      );
+      await pool.query(`DELETE FROM fixture WHERE id = $1`, [id]);
+    }
   });
 
   /**

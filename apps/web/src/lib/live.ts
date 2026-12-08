@@ -37,6 +37,13 @@ export function showsLiveLine(status: FixtureStatus): boolean {
 }
 
 /**
+ * How long after its kick-off the live job asks about a match every minute
+ * (its window, 210 minutes); past it, a suspended match is asked with a
+ * back-off (T-2022, D-491).
+ */
+const FOLLOWED_AFTER_MS = 210 * 60_000;
+
+/**
  * Whether a fixture's own data is behind (T-083, D-045): live or suspended,
  * and unchanged for longer than `STALE_LIVE_AFTER_MS`. The API says the same
  * in `freshness` at snapshot time; the client re-asks as the clock moves, so
@@ -52,6 +59,7 @@ export function isBehind(
   fixture: {
     status: FixtureStatus;
     minute?: number | null;
+    kickoff_at?: string;
     last_updated_at: string;
     live_answered_at?: string | null;
     freshness?: Freshness | null;
@@ -59,7 +67,17 @@ export function isBehind(
   now: number,
 ): boolean {
   if (fixture.status !== 'live' && fixture.status !== 'suspended') return false;
+  // Held in play with no answer for hours (T-2022, D-491): it says "awaiting
+  // update" and when it was last checked, not "behind" since a row change.
+  if (fixture.freshness === 'awaiting_update') return false;
   if (fixture.freshness === 'stale') return true;
+  // Suspended past the live window: asked with a back-off, not each minute,
+  // so the server's word stands (`awaiting_update` once answers stop); and
+  // suspended with its kick-off moved ahead: nothing changes before it.
+  if (fixture.status === 'suspended' && fixture.kickoff_at !== undefined) {
+    const sinceKickoff = now - Date.parse(fixture.kickoff_at);
+    if (sinceKickoff > FOLLOWED_AFTER_MS || sinceKickoff < 0) return false;
+  }
   return now - liveFreshnessFrom(fixture) > STALE_LIVE_AFTER_MS;
 }
 

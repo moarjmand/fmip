@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { DataQualityCheck } from '@fmip/contracts';
 import { DataQualityService, findingsOf } from './data-quality.service';
 import {
+  DATA_QUALITY_FULL_JOB,
+  DATA_QUALITY_JOB,
+  DATA_QUALITY_SCHEDULERS,
+  DataQualitySchedulerService,
+} from './data-quality-scheduler.service';
+import {
+  type CheckRun,
+  FULL_SWEEP_INTERVAL_SECONDS,
   type GoalsRow,
+  LIVE_HORIZON_MINUTES,
   LIVE_OVERRUN_MINUTES,
   duplicateFixture,
   expectedScore,
@@ -11,13 +20,20 @@ import {
   goalsDisagree,
   lineupNotEleven,
   liveOverrun,
+  PAST_TABLE_CANDIDATES,
+  PAST_TABLE_RECHECK_HOURS,
   PERSON_CANDIDATE_INTERVAL_SECONDS,
+  type PastTableSeason,
   type PersonPairRow,
+  RECENT_WINDOW_PAST_HOURS,
   SWEPT_CHECKS,
+  type SweepScope,
   checkFreshness,
   checksToSweep,
-  personCheckDue,
+  pastTableSeasonDue,
   personDuplicateCandidate,
+  recentFreshness,
+  sweptAtOf,
   tableDisagreements,
 } from './internal/checks';
 import { type CoverageCandidateRow, coverageProposal } from './internal/coverage-proposals';
@@ -369,6 +385,65 @@ describe('table_disagrees', () => {
   });
 });
 
+describe('past seasons’ table findings (T-2012)', () => {
+  const NOW_AT = new Date('2026-12-03T10:00:00Z');
+  const hoursAgo = (h: number) => new Date(NOW_AT.getTime() - h * 3600 * 1000);
+  const season = (id: string, lastSeenHours: number, askedHours: number | null = null) =>
+    ({
+      seasonId: id,
+      seasonLabel: '2024',
+      competitionId: 'mls',
+      lastSeenAt: hoursAgo(lastSeenHours),
+      askedAt: askedHours === null ? null : hoursAgo(askedHours),
+    }) satisfies PastTableSeason;
+
+  it('picks the season seen longest ago, and none seen within a day', () => {
+    expect(pastTableSeasonDue([season('b', 30), season('a', 800)], NOW_AT)?.seasonId).toBe('a');
+    expect(pastTableSeasonDue([season('c', PAST_TABLE_RECHECK_HOURS - 1)], NOW_AT)).toBeNull();
+    expect(pastTableSeasonDue([], NOW_AT)).toBeNull();
+  });
+
+  it('skips a season asked within a day, and rotates on the ask: never asked first, then asked longest ago', () => {
+    const day = PAST_TABLE_RECHECK_HOURS;
+    expect(pastTableSeasonDue([season('a', 800, 2)], NOW_AT)).toBeNull();
+    // A dead season (its findings never move) asked yesterday waits behind one never asked.
+    expect(
+      pastTableSeasonDue([season('dead', 900, day + 1), season('fresh', 30)], NOW_AT)?.seasonId,
+    ).toBe('fresh');
+    expect(
+      pastTableSeasonDue([season('x', 900, day + 1), season('y', 800, day + 30)], NOW_AT)?.seasonId,
+    ).toBe('y');
+  });
+
+  it('reads the candidates before a day ago, picks one and records the ask', async () => {
+    const calls: unknown[] = [];
+    const store = {
+      pastTableSeasons: (before: Date, limit: number) => {
+        calls.push(['read', before, limit]);
+        return Promise.resolve([season('a', 800)]);
+      },
+      markPastTableAsked: (seasonId: string, at: Date) => {
+        calls.push(['mark', seasonId, at]);
+        return Promise.resolve();
+      },
+    };
+    const due = await new DataQualityService(store as never).claimPastTableSeason(NOW_AT);
+    expect(due?.seasonId).toBe('a');
+    expect(calls).toEqual([
+      ['read', hoursAgo(PAST_TABLE_RECHECK_HOURS), PAST_TABLE_CANDIDATES],
+      ['mark', 'a', NOW_AT],
+    ]);
+  });
+
+  it('records nothing when no season is due', async () => {
+    const store = {
+      pastTableSeasons: () => Promise.resolve([]),
+      markPastTableAsked: () => Promise.reject(new Error('must not be called')),
+    };
+    expect(await new DataQualityService(store as never).claimPastTableSeason(NOW_AT)).toBeNull();
+  });
+});
+
 describe('findingsOf', () => {
   it('runs every swept check and keeps one finding per check and subject', () => {
     const found = findingsOf(
@@ -459,35 +534,26 @@ describe('person_duplicate_candidate', () => {
     );
   });
 
-  it('runs at most hourly, only in an unscoped sweep, and is stale after three hours', () => {
-    const hour = PERSON_CANDIDATE_INTERVAL_SECONDS * 1000;
-    expect(personCheckDue(null, NOW)).toBe(true);
-    expect(personCheckDue(new Date(NOW.getTime() - hour + 1000), NOW)).toBe(false);
-    expect(personCheckDue(new Date(NOW.getTime() - hour), NOW)).toBe(true);
-    expect(checksToSweep(null, undefined, NOW)).toEqual(SWEPT_CHECKS);
-    expect(checksToSweep(null, new Date(NOW.getTime() - 5 * 60_000), NOW)).not.toContain(
-      'person_duplicate_candidate',
-    );
-    expect(checksToSweep('a-season', null, NOW)).not.toContain('person_duplicate_candidate');
-    expect(checksToSweep('a-season', null, NOW)).toContain('lineup_not_eleven');
+  it('runs hourly, only in the full sweep, and is stale after three hours', () => {
+    expect(PERSON_CANDIDATE_INTERVAL_SECONDS).toBe(FULL_SWEEP_INTERVAL_SECONDS);
+    expect(checksToSweep('all')).toEqual(SWEPT_CHECKS);
+    // T-2025 (D-492): neither the recent nor a season's sweep has persons of its own.
+    for (const scope of ['season', 'recent'] as const) {
+      expect(checksToSweep(scope)).not.toContain('person_duplicate_candidate');
+      expect(checksToSweep(scope)).toContain('lineup_not_eleven');
+    }
     const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
     expect(checkFreshness('person_duplicate_candidate', ago(150), NOW)).toBe('current');
     expect(checkFreshness('person_duplicate_candidate', ago(181), NOW)).toBe('stale');
-    expect(checkFreshness('lineup_not_eleven', ago(16), NOW)).toBe('stale');
   });
 
-  it('a sweep between hourly runs neither reads the persons nor passes the check to record, so its findings stay open', async () => {
-    const calls: { people: boolean; checks: readonly DataQualityCheck[] }[] = [];
-    const sweepAfter = async (minutes: number | null, seasonId: string | null = null) => {
-      const runs = new Map<DataQualityCheck, Date>(
-        minutes === null
-          ? []
-          : [['person_duplicate_candidate', new Date(NOW.getTime() - minutes * 60_000)]],
-      );
+  it('the recent and season sweeps neither read the persons nor pass the check to record, so its findings stay open', async () => {
+    const calls: { people: boolean; checks: readonly DataQualityCheck[]; scope: SweepScope }[] = [];
+    const sweepAs = async (kind: 'all' | 'season' | 'recent') => {
       let people = false;
       const store = {
-        checkRuns: async () => runs,
-        read: async (_now: Date, _season: string | null, wanted: boolean) => {
+        recentScope: async () => ['00000000-0000-4000-8000-00000000f001'],
+        read: async (_now: Date, _scope: SweepScope, wanted: boolean) => {
           people = wanted;
           return {
             scores: [],
@@ -500,34 +566,50 @@ describe('person_duplicate_candidate', () => {
           };
         },
         locked: async <T>(work: (client: unknown) => Promise<T>) => work({}),
-        record: async (_client: unknown, checks: readonly DataQualityCheck[]) => {
-          calls.push({ people, checks });
+        record: async (
+          _client: unknown,
+          checks: readonly DataQualityCheck[],
+          scope: SweepScope,
+        ) => {
+          calls.push({ people, checks, scope });
           return { opened: 0, seen: 0, resolved: 0 };
         },
       };
-      await new DataQualityService(store as never).sweep(NOW, seasonId);
+      const service = new DataQualityService(store as never);
+      if (kind === 'recent') await service.sweepRecent(NOW);
+      else await service.sweep(NOW, kind === 'season' ? 'a-season' : null);
       return calls.at(-1)!;
     };
-    const skipped = await sweepAfter(10);
-    expect(skipped.people).toBe(false);
-    expect(skipped.checks).not.toContain('person_duplicate_candidate');
-    expect(skipped.checks).toContain('duplicate_fixture');
-    for (const due of [await sweepAfter(61), await sweepAfter(null)]) {
-      expect(due.people).toBe(true);
-      expect(due.checks).toContain('person_duplicate_candidate');
-    }
-    const scoped = await sweepAfter(null, 'a-season');
+    const recent = await sweepAs('recent');
+    expect(recent.people).toBe(false);
+    expect(recent.checks).not.toContain('person_duplicate_candidate');
+    expect(recent.checks).toContain('duplicate_fixture');
+    // The ids read once at the start are the scope record resolves in.
+    expect(recent.scope).toEqual({
+      kind: 'recent',
+      fixtureIds: ['00000000-0000-4000-8000-00000000f001'],
+    });
+    const full = await sweepAs('all');
+    expect(full.people).toBe(true);
+    expect(full.checks).toContain('person_duplicate_candidate');
+    expect(full.scope).toEqual({ kind: 'all' });
+    const scoped = await sweepAs('season');
     expect(scoped.people).toBe(false);
     expect(scoped.checks).not.toContain('person_duplicate_candidate');
+    expect(scoped.scope).toEqual({ kind: 'season', seasonId: 'a-season' });
   });
 
   it("leaves the hourly person check out of the watchdog's sweep age (review n2)", async () => {
     const minuteAgo = new Date(NOW.getTime() - 60_000);
     const fiveAgo = new Date(NOW.getTime() - 5 * 60_000);
-    const runs = new Map<DataQualityCheck, Date>(
-      SWEPT_CHECKS.map((check) => [check, check === 'lineup_not_eleven' ? fiveAgo : minuteAgo]),
+    const full = (at: Date): CheckRun => ({ checkedAt: at, recentAt: null });
+    const runs = new Map<DataQualityCheck, CheckRun>(
+      SWEPT_CHECKS.map((check) => [
+        check,
+        full(check === 'lineup_not_eleven' ? fiveAgo : minuteAgo),
+      ]),
     );
-    runs.set('person_duplicate_candidate', new Date(NOW.getTime() - 2 * 60 * 60_000));
+    runs.set('person_duplicate_candidate', full(new Date(NOW.getTime() - 2 * 60 * 60_000)));
     const store = { checkRuns: async () => runs, liveContradictions: async () => 0 };
     const seen = await new DataQualityService(store as never).liveContradictions(NOW);
     // The oldest of the other swept checks, not the person check's two hours.
@@ -607,5 +689,82 @@ describe('coverage proposals', () => {
   it('never leaves a mostly incomplete season available (rule 3)', () => {
     const proposal = coverageProposal({ ...ROW, open: 150, open_after_reask: 120 });
     expect(proposal?.proposed.state).toBe('limited');
+  });
+});
+
+// T-2025 (D-492): the recent sweep every five minutes, the full sweep hourly;
+// each stamp is read for what it covers and no more (rule 4).
+describe('recent and full sweeps', () => {
+  const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
+
+  it("covers the watchdog's horizon with the recent window", () => {
+    expect(RECENT_WINDOW_PAST_HOURS * 60).toBeGreaterThanOrEqual(LIVE_HORIZON_MINUTES);
+  });
+
+  it('judges a swept check on the page by its full run, stale after three hours', () => {
+    expect(checkFreshness('lineup_not_eleven', ago(179), NOW)).toBe('current');
+    expect(checkFreshness('lineup_not_eleven', ago(181), NOW)).toBe('stale');
+    expect(checkFreshness('lineup_not_eleven', null, NOW)).toBe('never_run');
+    expect(recentFreshness(ago(14), NOW)).toBe('current');
+    expect(recentFreshness(ago(16), NOW)).toBe('stale');
+    expect(recentFreshness(null, NOW)).toBe('never_run');
+  });
+
+  it('takes the later stamp per check and the oldest across checks', () => {
+    const runs = new Map<DataQualityCheck, CheckRun>(
+      SWEPT_CHECKS.map((check) => [check, { checkedAt: ago(50), recentAt: ago(2) }]),
+    );
+    expect(sweptAtOf(runs)).toEqual(ago(2));
+    // One check whose recent sweep stopped: its full run is how old the sweep is.
+    runs.set('goals_disagree', { checkedAt: ago(40), recentAt: ago(70) });
+    expect(sweptAtOf(runs)).toEqual(ago(40));
+    // Only recent runs so far is still a run.
+    runs.set('live_overrun', { checkedAt: null, recentAt: ago(1) });
+    expect(sweptAtOf(runs)).toEqual(ago(40));
+    // The person check is not how fresh the sweep is, whatever its stamps.
+    runs.set('person_duplicate_candidate', { checkedAt: null, recentAt: null });
+    expect(sweptAtOf(runs)).toEqual(ago(40));
+    // A check with no stamp at all: not known.
+    runs.set('duplicate_fixture', { checkedAt: null, recentAt: null });
+    expect(sweptAtOf(runs)).toBeNull();
+    runs.delete('duplicate_fixture');
+    expect(sweptAtOf(runs)).toBeNull();
+  });
+
+  it("the admin page's freshness reads the full run, never the recent one", async () => {
+    const runs = new Map<DataQualityCheck, CheckRun>(
+      SWEPT_CHECKS.map((check) => [check, { checkedAt: ago(200), recentAt: ago(1) }]),
+    );
+    const store = {
+      checkRuns: async () => runs,
+      counts: async () => [],
+      openFindings: async () => [],
+      resolvedSince: async () => 0,
+      refetchCounts: async () => ({ pending: 0, fetched: 0 }),
+      coverageCandidates: async () => [],
+    };
+    const report = await new DataQualityService(store as never).report(NOW);
+    const lineups = report.checks.find((c) => c.check === 'lineup_not_eleven');
+    expect(lineups).toMatchObject({ checked_at: ago(200).toISOString(), freshness: 'stale' });
+  });
+
+  it('schedules both sweeps on the one queue and sends each job to its sweep', async () => {
+    expect(DATA_QUALITY_SCHEDULERS).toEqual([
+      { name: 'sweep', pattern: '*/5 * * * *' },
+      { name: 'sweep-full', pattern: '17 * * * *' },
+    ]);
+    const called: string[] = [];
+    const dataQuality = {
+      sweep: async (_now: Date, seasonId?: string | null) => {
+        called.push(`full:${seasonId ?? 'all'}`);
+      },
+      sweepRecent: async () => {
+        called.push('recent');
+      },
+    };
+    const scheduler = new DataQualitySchedulerService(dataQuality as never, {} as never);
+    await scheduler.process(DATA_QUALITY_JOB, NOW);
+    await scheduler.process(DATA_QUALITY_FULL_JOB, NOW);
+    expect(called).toEqual(['recent', 'full:all']);
   });
 });

@@ -35,15 +35,25 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     action: 'login_failure_account',
     subject: 'identifier',
     enforced: 'api',
-    what: 'Wrong passwords for one identifier typed (a success is given back). Also the password check of deleting an account and of downloading a copy of its data, against its username.',
-    routes: ['POST /auth/login', 'POST /auth/account/delete', 'POST /auth/account/export'],
+    what: 'Wrong passwords for one identifier typed (a success is given back). Also the password check of deleting an account, of downloading a copy of its data and of changing its password, against its username.',
+    routes: [
+      'POST /auth/login',
+      'POST /auth/account/delete',
+      'POST /auth/account/export',
+      'POST /auth/password/change',
+    ],
   },
   {
     action: 'login_failure_ip',
     subject: 'address',
     enforced: 'api',
-    what: 'Wrong passwords from one network address, on sign-in, on deleting an account and on downloading a copy of its data.',
-    routes: ['POST /auth/login', 'POST /auth/account/delete', 'POST /auth/account/export'],
+    what: 'Wrong passwords from one network address, on sign-in, on deleting an account, on downloading a copy of its data and on changing a password.',
+    routes: [
+      'POST /auth/login',
+      'POST /auth/account/delete',
+      'POST /auth/account/export',
+      'POST /auth/password/change',
+    ],
   },
   {
     action: 'register_account',
@@ -161,6 +171,14 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     enforced: 'database',
     what: 'Picks left waiting by a member whose e-mail address is not confirmed yet: each new choice or change of mind is a row (the same outcome again adds none and counts nothing).',
     routes: ['PUT /fixtures/:fixtureId/pending-pick'],
+  },
+  {
+    // T-2037 (sec-2026-12-06-02): every change of mind is a permanent version.
+    action: 'prediction',
+    subject: 'member',
+    enforced: 'database',
+    what: "Prediction versions, across all the member's matches: each change of mind is a permanent row (the same prediction again adds none and counts nothing).",
+    routes: ['PUT /fixtures/:fixtureId/prediction'],
   },
 
   // Found by this inventory (T-811, D-103): counted in `rate_window` by the
@@ -353,8 +371,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     "Awards the caller's settlements not yet counted; a repeat finds none and adds nothing.",
 
   // Predictions and analysis.
-  'PUT /fixtures/:fixtureId/prediction':
-    'One prediction per member per match, replaced in place until kick-off; the friends it tells are told once per match (a dedupe key).',
   'DELETE /me/predictions/:predictionId/share': REMOVAL,
   'DELETE /fixtures/:fixtureId/pending-pick': REMOVAL,
   'PUT /me/analyses/:fixtureId':

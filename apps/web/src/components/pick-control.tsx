@@ -26,7 +26,7 @@ import {
   pickControlState,
 } from '@/lib/pick';
 import { savePendingPickAction, submitPredictionAction } from '@/lib/prediction-actions';
-import { isLocked } from '@/lib/prediction-form';
+import { picksLocked } from '@/lib/prediction-form';
 import {
   OUTCOME_KEY,
   REASON_TAG_KEY,
@@ -93,7 +93,15 @@ export function PickControl({
   heading: Heading = 'h3',
 }: {
   locale: string;
-  fixture: { id: string; kickoff_at: string; home: string; away: string };
+  /** `status` (T-2026): a match not scheduled or postponed is locked whatever its kick-off. */
+  fixture: {
+    id: string;
+    kickoff_at: string;
+    status?: string;
+    ever_in_play?: boolean;
+    home: string;
+    away: string;
+  };
   /** The zone the lock time is said in, and that zone in words ("UK time"). */
   timeZone: string;
   zone: string;
@@ -120,7 +128,7 @@ export function PickControl({
   const latest = current?.latest ?? null;
   const saved = latest?.outcome ?? null;
   const waiting = pendingView(pending);
-  const kickedOff = current?.locked ?? isLocked(fixture.kickoff_at);
+  const kickedOff = current?.locked ?? picksLocked(fixture);
   const state = pickControlState({ locked: kickedOff, saved, chosen, pending: waiting });
   // The API's word that a pending pick expired is a kick-off this page's
   // clock may not have reached yet: the control is locked either way.

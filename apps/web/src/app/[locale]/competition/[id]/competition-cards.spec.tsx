@@ -28,6 +28,7 @@ import {
   ModelCard,
   ModelMonths,
   ResultsCard,
+  SeasonOutlookLine,
   TableCard,
   TableMissingCard,
   roundTitle,
@@ -515,6 +516,11 @@ describe('a match row (T-1762, D-378: D-374’s row)', () => {
     expect(line(fixture())).toMatch(/row-span-2"[^>]*data-testid="fixture-state"/);
   });
 
+  it('offers no Pick on a match ever in play, though it is back on the calendar (T-2047)', () => {
+    expect(line(fixture({ ever_in_play: false }), { now: before })).toContain('row-pick');
+    expect(line(fixture({ ever_in_play: true }), { now: before })).not.toContain('row-pick');
+  });
+
   it('draws a finished match as the 56px row: no bar, FT and its day, the winner bold, the loser muted', () => {
     const done = fixture({ status: 'finished', score: { home: 2, away: 1 } });
     const html = line(done, { forecast: available, now: before });
@@ -872,6 +878,24 @@ describe('the Matches tab, one round at a time (T-1762, D-378)', () => {
     expect(html).toContain('<nav aria-label="Matches to show"');
   });
 
+  it('counts no awarded, cancelled or abandoned match as upcoming (T-2035)', () => {
+    const over = (id: string, status: SeasonFixture['status']) => ({
+      ...season.fixtures[0]!,
+      id,
+      status,
+    });
+    const page = {
+      ...season,
+      fixtures: [
+        ...season.fixtures,
+        over('aw', 'awarded'),
+        over('ca', 'cancelled'),
+        over('ab', 'abandoned'),
+      ],
+    };
+    expect(text(tab('upcoming', null, { page }))).toContain('Upcoming4');
+  });
+
   it('opens Upcoming at the round of the next match, with only its matches to come', () => {
     const html = tab('upcoming', null, { forecasts: { r10b: available } });
     expect(html).toContain('data-testid="round-title">Matchweek 10<');
@@ -1170,5 +1194,128 @@ describe('the page’s own files', () => {
     const source = read('page.tsx');
     expect(source).toContain('fetchForecastSummaries(ids)');
     expect(source.match(/fetchForecastSummaries\(/g)).toHaveLength(1);
+  });
+});
+
+describe('SeasonOutlookLine (T-2009)', () => {
+  const html = (outlook: Parameters<typeof SeasonOutlookLine>[0]['outlook'], locale = 'en') =>
+    renderToStaticMarkup(
+      <SeasonOutlookLine outlook={outlook} locale={locale} timeZone="Europe/London" />,
+    );
+
+  it('names the next stored kick-off with its year, in English and Persian', () => {
+    const at = '2027-01-16T15:00:00Z';
+    const en = html({ state: 'next', at });
+    expect(en).toContain('data-state="next"');
+    expect(en).toContain('Next match on 16 January 2027.');
+    const fa = html({ state: 'next', at }, 'fa');
+    expect(fa).toContain('بازی بعدی: ۲۶ دی ۱۴۰۵.');
+    expect(fa).not.toContain('{date}');
+  });
+
+  it('says no match is scheduled, or that the season is finished, in words', () => {
+    const none = html({ state: 'none', postponed: 0, suspended: 0, awaiting: 0 });
+    expect(none).toContain('No match scheduled.');
+    expect(none).not.toContain('postponed');
+    expect(html({ state: 'finished' })).toContain('Season finished.');
+    expect(html({ state: 'none', postponed: 0, suspended: 0, awaiting: 0 }, 'fa')).toContain(
+      'هیچ بازی‌ای برنامه‌ریزی نشده است.',
+    );
+    expect(html({ state: 'finished' }, 'fa')).toContain('فصل به پایان رسیده است.');
+  });
+
+  it('counts the postponed matches beside "No match scheduled", never a date (Hazfi)', () => {
+    const one = html({ state: 'none', postponed: 1, suspended: 0, awaiting: 0 });
+    expect(one).toContain('No match scheduled.');
+    expect(one).toContain('1 postponed match without a new date.');
+    expect(one).not.toContain('Season finished.');
+    expect(html({ state: 'none', postponed: 2, suspended: 0, awaiting: 0 })).toContain(
+      '2 postponed matches without a new date.',
+    );
+    const fa = html({ state: 'none', postponed: 1, suspended: 0, awaiting: 0 }, 'fa');
+    expect(fa).toContain('هیچ بازی‌ای برنامه‌ریزی نشده است.');
+    expect(fa).toContain('یک بازی به تعویق افتاده، بدون تاریخ تازه.');
+    expect(fa).not.toContain('۱ بازی');
+    expect(html({ state: 'none', postponed: 2, suspended: 0, awaiting: 0 }, 'fa')).toContain(
+      '۲ بازی به تعویق افتاده، بدون تاریخ تازه.',
+    );
+  });
+
+  it('says why when the only pending match is suspended or awaiting its result', () => {
+    const suspended = html({ state: 'none', postponed: 0, suspended: 1, awaiting: 0 });
+    expect(suspended).toContain('No match scheduled. ');
+    expect(suspended).toContain('1 suspended match not yet resumed.');
+    const awaiting = html({ state: 'none', postponed: 0, suspended: 0, awaiting: 2 });
+    expect(awaiting).toContain('2 matches awaiting their result.');
+    expect(awaiting).not.toContain('postponed');
+    const fa = html({ state: 'none', postponed: 0, suspended: 1, awaiting: 1 }, 'fa');
+    expect(fa).toContain('یک بازی متوقف‌شده که هنوز از سر گرفته نشده است.');
+    expect(fa).toContain('یک بازی در انتظار نتیجه.');
+  });
+
+  it('says the date once: none in the line when the round shown already heads that day', () => {
+    const at = '2027-01-16T15:00:00Z';
+    const shown = renderToStaticMarkup(
+      <SeasonOutlookLine
+        outlook={{ state: 'next', at }}
+        locale="en"
+        timeZone="Europe/London"
+        dateShown
+      />,
+    );
+    expect(shown).toContain('data-state="next"');
+    expect(shown).toContain('No match in the next 14 days.');
+    expect(shown).not.toContain('January');
+    const fa = renderToStaticMarkup(
+      <SeasonOutlookLine
+        outlook={{ state: 'next', at }}
+        locale="fa"
+        timeZone="Asia/Tehran"
+        dateShown
+      />,
+    );
+    expect(fa).toContain('در ۱۴ روز آینده بازی‌ای نیست.');
+    expect(fa).not.toContain('دی');
+    // The page sets it from the round it opens on.
+    const source = readFileSync(join(__dirname, 'page.tsx'), 'utf8');
+    expect(source).toContain('round.fixtures.some((f) => f.kickoff_at === outlook.at)');
+  });
+
+  it('draws nothing while a match is near or the season has none', () => {
+    expect(html({ state: 'soon' })).toBe('');
+    expect(html(null)).toBe('');
+  });
+
+  it('is given to the Overview round card only when it has something to say', () => {
+    const source = readFileSync(join(__dirname, 'page.tsx'), 'utf8');
+    expect(source).toContain('seasonOutlook(page, now)');
+    expect(source).toContain("outlook.state === 'soon' ? undefined");
+  });
+});
+
+describe('a row whose stored scores contradict each other (T-2011, D-481)', () => {
+  it('prints no number and says the score is unclear, en and fa', () => {
+    const unclear = fixture({ status: 'finished', score: null, score_unclear: true });
+    const html = (locale: string) =>
+      renderToStaticMarkup(
+        <ul>
+          <MatchLine fixture={unclear} locale={locale} timeZone="UTC" />
+        </ul>,
+      );
+    expect(html('en')).toContain('data-testid="score-unclear"');
+    expect(html('en')).toContain('Score unclear in the source');
+    expect(html('en')).not.toContain('data-testid="home-score"');
+    expect(html('fa')).toContain('نتیجه در منبع نامشخص است');
+    // An ordinary result says nothing of it.
+    const plain = renderToStaticMarkup(
+      <ul>
+        <MatchLine
+          fixture={fixture({ status: 'finished', score: { home: 2, away: 1 } })}
+          locale="en"
+          timeZone="UTC"
+        />
+      </ul>,
+    );
+    expect(plain).not.toContain('score-unclear');
   });
 });

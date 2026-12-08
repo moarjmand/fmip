@@ -121,6 +121,9 @@ describe('mapping rules', () => {
     expect(mapStatus('HT')).toBe('live');
     expect(mapStatus('AET')).toBe('finished');
     expect(mapStatus('WO')).toBe('awarded');
+    // Interrupted and suspended are a stopped match, never play (T-2022).
+    expect(mapStatus('INT')).toBe('suspended');
+    expect(mapStatus('SUSP')).toBe('suspended');
     expect(mapStatus('XYZ')).toBeNull();
     expect(mapStatus(undefined)).toBeNull();
   });
@@ -291,6 +294,28 @@ describe('mapping rules', () => {
     ).toBeNull();
   });
 
+  it('maps an interrupted match as suspended, keeping the minute it stopped at (T-2022)', () => {
+    const item = (short: string, elapsed: number | null) => ({
+      fixture: { id: 7, date: '2026-10-10T12:00:00+00:00', status: { short, elapsed } },
+      league: { id: 140, name: 'La Liga', season: 2026, round: 'Regular Season - 8' },
+      teams: {
+        home: { id: 728, name: 'Rayo Vallecano' },
+        away: { id: 531, name: 'Athletic Club' },
+      },
+      goals: { home: 0, away: 0 },
+      score: { halftime: { home: null, away: null }, fulltime: { home: null, away: null } },
+    });
+    const interrupted = mapFixture(item('INT', 25), '2026-12-06T12:00:00Z');
+    expect(interrupted?.status).toBe('suspended');
+    expect(interrupted?.minute).toBe(25);
+    expect(interrupted?.scores.current).toEqual({ home: 0, away: 0 });
+    const suspended = mapFixture(item('SUSP', null), '2026-12-06T12:00:00Z');
+    expect(suspended?.status).toBe('suspended');
+    expect(suspended?.minute).toBeNull();
+    // Back in play: live again, with its minute.
+    expect(mapFixture(item('1H', 26), '2026-12-09T19:01:00Z')?.status).toBe('live');
+  });
+
   it('keeps extra time and a shoot-out only for a match that reached them (T-1681)', () => {
     const item = (short: string, extratime: unknown, penalty: unknown) => ({
       fixture: { id: 1553211, date: '2026-10-30T19:30:00+00:00', status: { short, elapsed: 90 } },
@@ -323,6 +348,12 @@ describe('mapping rules', () => {
     expect(mapFixture(item('P', zeros, { home: 2, away: 2 }), at)?.scores.penalties).toEqual({
       home: 2,
       away: 2,
+    });
+    // A bare 1-0 is the provider's winner flag (T-2011, D-481): passed on as
+    // sent, the winner it carries kept; the readers print no "1-0" of it.
+    expect(mapFixture(item('PEN', zeros, { home: 0, away: 1 }), at)?.scores.penalties).toEqual({
+      home: 0,
+      away: 1,
     });
   });
 
@@ -1228,6 +1259,36 @@ describe('the provider writes 0 for an id it does not know (T-1600)', () => {
     const starters = lineup?.home.players.filter((p) => p.role === 'starter') ?? [];
     expect(starters).toHaveLength(named - 1);
     expect(starters.map((p) => p.externalId)).not.toContain('0');
+  });
+
+  it('never names a player after the coach who shares his number (T-2020, D-230)', () => {
+    // aud-2026-12-04-01: player 6 (L. Balerdi) was once adopted under coach 6's name.
+    const item = recorded() as unknown as {
+      lineups: {
+        coach: { id: number; name: string };
+        startXI: { player: { id: number; name: string } }[];
+      }[];
+      players: unknown;
+      teams: { home: { id: number }; away: { id: number } };
+    };
+    item.lineups[0]!.coach.id = 6;
+    item.lineups[0]!.coach.name = 'Chris Wilder';
+    item.lineups[0]!.startXI[0]!.player.id = 6;
+    item.lineups[0]!.startXI[0]!.player.name = 'L. Balerdi';
+    const lineup = mapLineup(
+      item.lineups,
+      item.players,
+      '1035037',
+      String(item.teams.home.id),
+      String(item.teams.away.id),
+    );
+    expect(lineup?.home.coach).toMatchObject({ externalId: 'coach:6', name: 'Chris Wilder' });
+    const player = lineup?.home.players.find((p) => p.externalId === '6');
+    expect(player?.name).toBe('L. Balerdi');
+    const everyRef = [...(lineup?.home.players ?? []), ...(lineup?.away.players ?? [])].filter(
+      (p) => p.name === 'Chris Wilder',
+    );
+    expect(everyRef).toEqual([]);
   });
 
   it('keeps a venue with id 0 as a name without an id', () => {

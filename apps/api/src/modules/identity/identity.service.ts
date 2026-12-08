@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   AuthUser,
+  ChangePasswordRequest,
   DataExport,
   DataExportRequest,
   DeleteAccountRequest,
@@ -18,10 +19,15 @@ import {
   subjectOf,
 } from './internal/auth-rate-limit';
 import { clearSessionCookie, serializeSessionCookie } from './internal/cookies';
-import { PostgresIdentityStore, toAuthUser } from './internal/identity-store';
+import {
+  PASSWORD_CHANGE_ACTION,
+  PostgresIdentityStore,
+  toAuthUser,
+} from './internal/identity-store';
 import { MAILER, type Mailer, type OutboundMail } from './internal/mailer';
 import { type AcceptOutcome, PostgresPlatformRulesStore } from './internal/platform-rules-store';
 import { decoyHash, hashPassword, verifyPassword } from './internal/password';
+import { accountPasswordProblem } from './internal/validation';
 import { hashToken, newToken } from './internal/tokens';
 
 // The module's public surface. Other modules import from this file only.
@@ -107,6 +113,27 @@ export type DataExportOutcome =
   | { kind: 'unknown' }
   /** Too many wrong passwords: the sign-in ceilings, as deletion (T-811). */
   | Limited;
+
+export type ChangePasswordOutcome =
+  /** Set; how many other sessions of the account were signed out. */
+  | { kind: 'changed'; signedOut: number }
+  | { kind: 'wrong_password' }
+  /** The current password was right; the new one breaks the registration rule (`problem` says how). */
+  | { kind: 'weak_password'; problem: string }
+  /** No active account behind the session. */
+  | { kind: 'unknown' }
+  /** Too many wrong passwords: the sign-in ceilings, as deletion (T-811). */
+  | Limited;
+
+/**
+ * A reset: `true` set, `false` a dead link, or the new password breaks the
+ * registration rule for the account behind the link (T-2003; the link stays
+ * usable).
+ */
+export type ResetPasswordOutcome = Checked | { kind: 'weak_password'; problem: string };
+
+/** The audit reason of a member changing their own password (T-2000). */
+export const SELF_SERVICE_PASSWORD_CHANGE = 'self-service password change';
 
 /** The audit reason of a member downloading a copy of their data (D-158). */
 export const SELF_SERVICE_EXPORT = 'self-service data export';
@@ -386,11 +413,22 @@ export class IdentityService {
     token: string,
     password: string,
     clientIp: string | null = null,
-  ): Promise<Checked> {
+  ): Promise<ResetPasswordOutcome> {
     const taken = await this.limits.take(this.checks(clientIp, 'email_token_ip'));
     if (!taken.ok) return limited(taken);
 
-    const userId = await this.store.consumeEmailToken(this.hash(token), 'reset_password');
+    // The registration rule first, against the account behind the link,
+    // which is read without spending it (T-2003): a refused password leaves
+    // the link usable for a better one.
+    const tokenHash = this.hash(token);
+    const holder = await this.store.peekEmailToken(tokenHash, 'reset_password');
+    if (holder === null) return false;
+    const account = await this.store.findById(holder);
+    if (account === null) return false;
+    const problem = accountPasswordProblem(password, account);
+    if (problem !== undefined) return { kind: 'weak_password', problem };
+
+    const userId = await this.store.consumeEmailToken(tokenHash, 'reset_password');
     if (userId === null) return false;
 
     await this.store.setPassword(userId, await hashPassword(password));
@@ -477,6 +515,53 @@ export class IdentityService {
     await this.limits.giveBack(checks);
 
     return this.exports.export(userId, SELF_SERVICE_EXPORT);
+  }
+
+  /**
+   * Changes the signed-in member's password (T-2000): the current one is
+   * checked exactly as deleting the account checks it -- the sign-in
+   * ceilings, counted before the check and given back when it is right -- so
+   * an open session is never an unlimited way to guess it. Then the new one is
+   * set and every other session of the account is signed out; the session
+   * that asked stays, so the member is not sent to sign in again.
+   */
+  async changePassword(
+    userId: string,
+    sessionToken: string,
+    input: ChangePasswordRequest,
+    clientIp: string | null = null,
+  ): Promise<ChangePasswordOutcome> {
+    const found = await this.deletion.credentialsOf(userId);
+    const checks =
+      found === null
+        ? []
+        : this.checks(clientIp, 'login_failure_ip', found.username, 'login_failure_account');
+    const taken = await this.limits.take(checks);
+    if (!taken.ok) return limited(taken);
+    const storedHash = found?.passwordHash ?? (await decoyHash());
+    const matches = await verifyPassword(input.current_password, storedHash);
+    if (found === null) return { kind: 'unknown' };
+    if (found.passwordHash === null || !matches) return { kind: 'wrong_password' };
+    await this.limits.giveBack(checks);
+
+    // The rule registration holds a new password to: not built from the
+    // account's own username or the local part of its address.
+    const account = await this.store.findById(userId);
+    if (account === null) return { kind: 'unknown' };
+    const problem = accountPasswordProblem(input.new_password, account);
+    if (problem !== undefined) return { kind: 'weak_password', problem };
+
+    const signedOut = await this.store.changePassword(
+      userId,
+      await hashPassword(input.new_password),
+      this.hash(sessionToken),
+      SELF_SERVICE_PASSWORD_CHANGE,
+    );
+    this.log.log(`password changed; ${signedOut} other session(s) signed out`, {
+      event: PASSWORD_CHANGE_ACTION,
+      signed_out: signedOut,
+    });
+    return { kind: 'changed', signedOut };
   }
 
   /** For other boundaries that hold a user id and need the account as the API describes it. */

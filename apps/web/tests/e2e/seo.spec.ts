@@ -89,6 +89,59 @@ test.describe('SEO surface without JavaScript', () => {
     );
   });
 
+  // T-2017: in the rendered HTML, each English page names its Persian twin and
+  // is named back by it, with English as x-default; a story the API could not
+  // give (CI runs without one) announces no pair at all.
+  for (const path of [
+    '',
+    '/scores',
+    '/news',
+    '/leaderboard',
+    '/model-accuracy',
+    '/about',
+    '/match/00000000-0000-4000-8000-000000000901',
+  ]) {
+    test(`the English and Persian ${path || '/'} name each other`, async ({ page }) => {
+      const alternates = async (locale: string) => {
+        await page.goto(`/${locale}${path}`);
+        const href = (lang: string) =>
+          page.locator(`link[rel="alternate"][hreflang="${lang}"]`).getAttribute('href');
+        return {
+          canonical: await page.locator('link[rel="canonical"]').getAttribute('href'),
+          en: await href('en'),
+          fa: await href('fa'),
+          xDefault: await href('x-default'),
+        };
+      };
+      const en = await alternates('en');
+      const fa = await alternates('fa');
+      expect(en.canonical).toMatch(new RegExp(`/en${path.replace(/[?]/g, '\\?')}$`));
+      expect(fa.canonical).toMatch(new RegExp(`/fa${path.replace(/[?]/g, '\\?')}$`));
+      expect(en.fa).toBe(fa.canonical);
+      expect(fa.en).toBe(en.canonical);
+      expect(en.en).toBe(en.canonical);
+      expect(fa.fa).toBe(fa.canonical);
+      expect(en.xDefault).toBe(en.canonical);
+      expect(fa.xDefault).toBe(en.canonical);
+    });
+  }
+
+  test('a story that could not be read names no alternate', async ({ page }) => {
+    await page.goto('/en/news/story/00000000-0000-4000-8000-00000000a001');
+    await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(0);
+  });
+
+  test('the news page says whose words its stories are, in English and Persian (T-2017)', async ({
+    page,
+  }) => {
+    await page.goto('/en/news');
+    await expect(page.getByTestId('news-attribution')).toContainText(
+      'short summaries that link to their source',
+    );
+    await page.goto('/fa/news');
+    await expect(page.getByTestId('news-attribution')).toContainText('سخن ناشر است');
+  });
+
   test('robots.txt and the sitemap are served', async ({ request }) => {
     const robots = await request.get('/robots.txt');
     expect(robots.status()).toBe(200);
@@ -102,7 +155,15 @@ test.describe('SEO surface without JavaScript', () => {
     const sitemap = await request.get('/sitemap.xml');
     expect(sitemap.status()).toBe(200);
     expect(sitemap.headers()['content-type']).toContain('xml');
-    const xml = await sitemap.text();
+    // An index of files since T-2004; the first holds the static pages.
+    const index = await sitemap.text();
+    expect(index).toContain('<sitemapindex');
+    // At the site root: a sitemap counts only for URLs under its own directory.
+    expect(index).toMatch(/<loc>https?:\/\/[^/<]+\/sitemap-0\.xml<\/loc>/);
+    const file = await request.get('/sitemap-0.xml');
+    expect(file.status()).toBe(200);
+    expect(file.headers()['content-type']).toContain('xml');
+    const xml = await file.text();
     expect(xml).toContain('/en/scores</loc>');
     expect(xml).toContain('/en/leaderboard</loc>');
     expect(xml).not.toContain('/x-rtl/');

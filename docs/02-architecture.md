@@ -203,8 +203,8 @@ address never leaves a reader without a search.
 
 | Ceiling | Per hour (as shipped) | Counted per | Enforced by | Writes it holds |
 | --- | --- | --- | --- | --- |
-| `login_failure_account` | 10 | identifier | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export` |
-| `login_failure_ip` | 50 | address | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export` |
+| `login_failure_account` | 10 | identifier | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export`, `POST /auth/password/change` |
+| `login_failure_ip` | 50 | address | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export`, `POST /auth/password/change` |
 | `register_account` | 5 | identifier | API | `POST /auth/register` |
 | `register_ip` | 20 | address | API | `POST /auth/register` |
 | `password_forgot_account` | 3 | identifier | API | `POST /auth/password/forgot` |
@@ -221,6 +221,7 @@ address never leaves a reader without a search.
 | `panel_post` | 30 | member | trigger | `POST /fixtures/:id/panel` |
 | `prediction_share` | 30 | member | trigger | `POST /me/predictions/:predictionId/share` |
 | `pending_pick` | 60 | member | trigger | `PUT /fixtures/:fixtureId/pending-pick` (T-1740, D-361: a pick left waiting by a member whose e-mail address is not confirmed yet; each new choice or change of mind is a row, the same outcome again adds none and counts nothing) |
+| `prediction` | 60 | member | trigger | `PUT /fixtures/:fixtureId/prediction` (T-2037, sec-2026-12-06-02: every change of mind is a permanent `prediction_version`, counted across all the member's matches; the same prediction again adds no version and counts nothing; `prediction_version_volume_guard` fires after the lock, so a locked match is told it is locked) |
 | `briefing` | 6 | member | API | `POST /me/briefing` |
 | `push_subscription` | 10 | member | API | `POST /me/push-subscriptions` |
 | `console_message` | 30 | agents-console account | API | `POST /console/agents/:name/messages` (T-1722, D-350: each message is an agent run on the maintainer's computer; counted from the person's own `console_message` rows in the clock hour) |
@@ -251,7 +252,6 @@ product rule, not a tunable number. A refusal is 429 with `Retry-After`.
 - `PUT /me/saved-articles/:storyId`: One row per member and story (a primary key); bounded by the stories, and reaches nobody.
 - `POST /me/rating/recompute`: Recomputes the caller's own rating from stored rows (rule 8); a snapshot is written only when the value changed, so a repeat writes nothing.
 - `POST /me/points/award`: Awards the caller's settlements not yet counted; a repeat finds none and adds nothing.
-- `PUT /fixtures/:fixtureId/prediction`: One prediction per member per match, replaced in place until kick-off; the friends it tells are told once per match (a dedupe key).
 - `PUT /me/analyses/:fixtureId`: One draft per member per match, overwritten in place; nobody reads it until it is submitted.
 - `POST /me/analyses/:fixtureId/submit`: One submission of a draft waits for its decision: a second attempt while one is pending is refused (already_decided), so the review queue grows by at most one per member per match.
 - `POST /reports`: Deliberately unlimited (T-213): reporting is limited by target instead -- one open report per subject (T-210) -- because a member harassed by twenty accounts must be able to report twenty.

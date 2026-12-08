@@ -2,6 +2,7 @@ import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { FixturesModule } from '../fixtures/fixtures.module';
 import { FixtureChangeFeed } from '../fixtures/internal/change-feed';
 import { IdentityModule } from '../identity/identity.module';
+import { IncidentModule } from '../incident/incident.module';
 import { ModerationModule } from '../moderation/moderation.module';
 import {
   CHAT_GATEWAY_OPTIONS,
@@ -59,7 +60,7 @@ export function chatOriginsFromEnv(env: NodeJS.ProcessEnv = process.env): string
  * having said anything.
  */
 @Module({
-  imports: [IdentityModule, ModerationModule, FixturesModule],
+  imports: [IdentityModule, ModerationModule, FixturesModule, IncidentModule],
   controllers: [
     ConversationsController,
     GroupDiscussionsController,
