@@ -9,7 +9,7 @@ import { DatabaseModule } from '../../database/database.module';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { NotificationsModule } from './notifications.module';
-import { NotificationsService } from './notifications.service';
+import { NOTIFICATIONS_CAP_CLOCK, NotificationsService } from './notifications.service';
 
 /**
  * Quiet hours and frequency limits (T-273).
@@ -29,6 +29,13 @@ vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
 
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
+/**
+ * The hour the frequency cap counts in, pinned (T-2055). On the wall clock a
+ * burst that straddled the top of the hour was counted in two windows and the
+ * eleventh was `sent` (CI, 2026-12-08 04:00 UTC). Pinned to that moment, every
+ * row these fresh members get is in the one window, whenever the spec runs.
+ */
+const CAP_HOUR = new Date('2026-12-08T03:59:59.900Z');
 
 function cookieValue(setCookie: string | string[] | undefined): string {
   const header = Array.isArray(setCookie) ? setCookie[0] : setCookie;
@@ -124,6 +131,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       })
         .overrideProvider(MAILER)
         .useValue(new CaptureMailer())
+        .overrideProvider(NOTIFICATIONS_CAP_CLOCK)
+        .useValue(() => CAP_HOUR)
         .overrideProvider(IDENTITY_OPTIONS)
         .useValue({
           ...DEFAULT_IDENTITY_OPTIONS,
@@ -215,7 +224,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         const cap = NOTIFICATION_HOURLY_CAP.message_received ?? 0;
         expect(cap).toBeGreaterThan(0);
 
-        for (let n = 0; n < cap; n += 1) {
+        const half = Math.floor(cap / 2);
+        for (let n = 0; n < half; n += 1) {
+          expect(await emit(source, 'message_received')).toBe('sent');
+        }
+        // The top of the hour passes mid-burst, as it did in CI: the first
+        // half now reads as written an hour ago. The pinned window still
+        // holds them, so the count does not start again at zero.
+        await pool.query(
+          `UPDATE notification SET created_at = created_at - interval '1 hour',
+                                   deliver_after = deliver_after - interval '1 hour'
+            WHERE user_id = $1 AND kind = 'message_received'`,
+          [ids.get(source)],
+        );
+        for (let n = half; n < cap; n += 1) {
           expect(await emit(source, 'message_received')).toBe('sent');
         }
         expect(await emit(source, 'message_received')).toBe('capped');

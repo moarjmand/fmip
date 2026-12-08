@@ -360,19 +360,22 @@ export class PostgresNotificationsStore {
    * the same way: somebody who fills their allowance at the end of one hour and
    * again at the start of the next gets twice the ceiling across that boundary.
    * A sliding window needs every event kept; this needs one count.
+   *
+   * `at` names the hour; null is the database's `now()` (T-2055).
    */
   async sentThisHour(
     userId: string,
     kind: string,
+    at: Date | null = null,
   ): Promise<{ count: number; newest: string | null }> {
     const { rows } = await this.pool.query<{ count: string; newest: string | null }>(
       `SELECT count(*)::text AS count,
               (SELECT id FROM notification
-                WHERE user_id = $1 AND kind = $2 AND created_at >= date_trunc('hour', now())
+                WHERE user_id = $1 AND kind = $2 AND created_at >= date_trunc('hour', COALESCE($3::timestamptz, now()))
                 ORDER BY created_at DESC LIMIT 1) AS newest
          FROM notification
-        WHERE user_id = $1 AND kind = $2 AND created_at >= date_trunc('hour', now())`,
-      [userId, kind],
+        WHERE user_id = $1 AND kind = $2 AND created_at >= date_trunc('hour', COALESCE($3::timestamptz, now()))`,
+      [userId, kind, at],
     );
     return { count: Number(rows[0]?.count ?? '0'), newest: rows[0]?.newest ?? null };
   }

@@ -4,7 +4,12 @@ import { IdentityModule } from '../identity/identity.module';
 import { RateLimitsModule } from '../rate-limits/rate-limits.module';
 import { PostgresNotificationsStore } from './internal/notifications-store';
 import { NotificationsController } from './notifications.controller';
-import { NotificationsService, WEB_ORIGIN } from './notifications.service';
+import {
+  type CapClock,
+  NOTIFICATIONS_CAP_CLOCK,
+  NotificationsService,
+  WEB_ORIGIN,
+} from './notifications.service';
 
 /**
  * In-product notifications (blueprint 12.2, E27).
@@ -29,6 +34,8 @@ import { NotificationsService, WEB_ORIGIN } from './notifications.service';
   providers: [
     NotificationsService,
     PostgresNotificationsStore,
+    // The database's own hour for the frequency cap; a test pins it (T-2055).
+    { provide: NOTIFICATIONS_CAP_CLOCK, useValue: (() => null) satisfies CapClock },
     {
       provide: WEB_ORIGIN,
       useFactory: (): string => {

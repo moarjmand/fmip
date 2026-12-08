@@ -339,9 +339,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('A copy of my
           decided: false,
         }),
       ]);
-      expect(file.notifications).toEqual([
+      // The one the friend caused. Any other is mine too, and only of one kind:
+      // the settled pick here is "recently settled", so another spec's rating
+      // sweep (`POST /ratings/recompute`, every member in the shared database)
+      // may tell me of an achievement it earned before this file is made
+      // (T-2055). What may never appear is another member's notification.
+      expect(file.notifications.filter((n) => n.kind !== 'achievement_unlocked')).toEqual([
         expect.objectContaining({ kind: 'message_received', subject_id: direct }),
       ]);
+      expect(
+        file.notifications
+          .filter((n) => n.kind === 'achievement_unlocked')
+          .every((n) => n.subject_type === 'member' && n.subject_id === members.me.id),
+      ).toBe(true);
     });
 
     it('holds my prediction with every version and its settlement', () => {

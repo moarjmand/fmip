@@ -4,6 +4,7 @@ import {
   Logger,
   type OnModuleDestroy,
   type OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import type { NotificationKind, NotificationSubject } from '@fmip/contracts';
 import {
@@ -127,6 +128,15 @@ export interface EmitRequest {
   dedupeKey?: string | null;
 }
 
+/**
+ * The instant whose hour the frequency cap counts in (T-2055). Unset, and in
+ * production, the database's own `now()` decides, as it does for the row's
+ * `created_at`, so the two cannot drift apart. A test pins it, so a burst
+ * that happens to straddle the top of the hour is not counted in two windows.
+ */
+export const NOTIFICATIONS_CAP_CLOCK = Symbol('NOTIFICATIONS_CAP_CLOCK');
+export type CapClock = () => Date | null;
+
 /** What happened, for a caller that wants to know and a test that must. */
 export type EmitOutcome =
   | 'sent'
@@ -154,6 +164,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     private readonly store: PostgresNotificationsStore,
     private readonly delivery: DeliveryService,
     @Inject(WEB_ORIGIN) private readonly webOrigin: string,
+    // Optional so a service built by hand in a unit spec needs no clock.
+    @Optional()
+    @Inject(NOTIFICATIONS_CAP_CLOCK)
+    private readonly capClock: CapClock = () => null,
   ) {}
 
   /**
@@ -250,7 +264,11 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       // (rule 3, T-270).
       const cap = NOTIFICATION_HOURLY_CAP[request.kind];
       if (cap !== undefined) {
-        const { count, newest } = await this.store.sentThisHour(request.userId, request.kind);
+        const { count, newest } = await this.store.sentThisHour(
+          request.userId,
+          request.kind,
+          this.capClock(),
+        );
         if (count >= cap && newest !== null) {
           await this.store.noteHeldBehind(newest);
           return 'capped';
