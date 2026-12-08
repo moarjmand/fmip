@@ -596,6 +596,43 @@ export class PostgresEvaluationStore {
   }
 
   /**
+   * The same competitions with `played` (T-2056, readiness 4870f2bb): each
+   * one's finished matches, over all its seasons, from the earliest kick-off
+   * the model forecast before, the denominator of "forecast for X of Y": a
+   * cup the model joined late, or whose draws it rarely reaches, no longer
+   * reads as complete. Finished only, as the evaluation scores (an awarded
+   * match is never scored, so it would only shrink the share). One grouped
+   * join; one more pass over the fixtures, 63 ms against 35 ms on production
+   * (2026-12-08, 82,005 fixtures, 38 competitions), so only the accuracy
+   * page's own request reads it, never the home page's.
+   */
+  async publishedCompetitionsPlayed(): Promise<{ id: string; name: string; played: number }[]> {
+    const { rows } = await this.pool.query<{ id: string; name: string; played: number }>(
+      `WITH published AS MATERIALIZED (
+         SELECT se.competition_id, min(fx.kickoff_at) AS since
+           FROM forecast f
+           JOIN fixture fx ON fx.id = f.fixture_id
+           JOIN season se ON se.id = fx.season_id
+          WHERE f.role = 'published' AND f.status = 'available'
+            AND f.computed_at < fx.kickoff_at
+          GROUP BY se.competition_id),
+       played AS (
+         SELECT p.competition_id, count(*)::int AS played
+           FROM published p
+           JOIN season se ON se.competition_id = p.competition_id
+           JOIN fixture fx ON fx.season_id = se.id
+          WHERE fx.status = 'finished' AND fx.kickoff_at >= p.since
+          GROUP BY p.competition_id)
+       SELECT co.id::text AS id, co.name, COALESCE(pl.played, 0) AS played
+         FROM competition co
+         JOIN published p ON p.competition_id = co.id
+         LEFT JOIN played pl ON pl.competition_id = co.id
+        ORDER BY co.name, co.id`,
+    );
+    return rows;
+  }
+
+  /**
    * Each shadow model version's counts (T-1103): pre-kick-off forecasts
    * evaluated (the count toward promotion, D-031), pre-kick-off ones not yet
    * evaluated, forecasts made after kick-off, and its refusals.

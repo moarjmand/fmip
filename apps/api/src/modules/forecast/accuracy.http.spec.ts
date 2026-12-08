@@ -333,7 +333,85 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('model accura
     // Each competition carries its logo from the media boundary; none is
     // stored for this one, and it says so rather than leaving it out (T-1620).
     expect(league?.competition?.logo).toEqual({ coverage: 'not_supplied', url: null });
+    expect(league?.total.matches).toBe(2);
     expect(body.overall.competition).toBeNull();
+  });
+
+  it("counts a competition's finished matches from its first forecast kick-off, nothing else (T-2056)", async () => {
+    const cup = randomUUID();
+    const season = randomUUID();
+    const [before, first, later, awarded, postponed] = [
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+    ];
+    const fixtures: [string, string, string][] = [
+      [before, '2031-02-01T15:00:00.000Z', 'finished'], // before the model's first forecast
+      [first, '2031-03-05T15:00:00.000Z', 'finished'], // the first forecast's kick-off
+      [later, '2031-03-12T15:00:00.000Z', 'finished'], // played, never forecast
+      [awarded, '2031-03-13T15:00:00.000Z', 'awarded'], // never scored, not counted
+      [postponed, '2031-03-14T15:00:00.000Z', 'postponed'],
+    ];
+    try {
+      await pool.query(
+        `INSERT INTO competition (id, name, kind, scope, gender)
+         VALUES ($1, $2, 'cup', 'international', 'men')`,
+        [cup, `T-2056 Cup ${RUN}`],
+      );
+      await pool.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2030/31', '2030-08-01', '2031-05-31', true)`,
+        [season, cup],
+      );
+      for (const [id, kickoff, status] of fixtures) {
+        await pool.query(
+          `INSERT INTO fixture (id, season_id, round, kickoff_at, status)
+           VALUES ($1, $2, 'Played test', $3, $4)`,
+          [id, season, kickoff, status],
+        );
+        await pool.query(
+          `INSERT INTO fixture_participant (fixture_id, team_id, side)
+           VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
+          [id, HOME, AWAY],
+        );
+      }
+      await new PostgresForecastStore(pool).record(
+        version(
+          first,
+          '2031-03-05T15:00:00.000Z',
+          'published',
+          PUBLISHED,
+          '2031-03-04T10:00:00Z',
+          P_SUNDAY,
+        ),
+      );
+      const body = (await get('/model/accuracy')).json() as PublicModelAccuracyResponse;
+      const series = body.competitions.find((c) => c.competition?.id === cup);
+      // Nothing scored yet, two played: the first forecast's match and the later one.
+      expect(series?.total.matches).toBe(0);
+      expect(series?.played).toBe(2);
+      expect(body.overall).not.toHaveProperty('played');
+      // The home page's request leaves the calibration out, and the count with it.
+      const light = (
+        await get('/model/accuracy?calibration=omit')
+      ).json() as PublicModelAccuracyResponse;
+      expect(light.competitions.find((c) => c.competition?.id === cup)).not.toHaveProperty(
+        'played',
+      );
+    } finally {
+      await withTriggersOff(pool, async (client) => {
+        for (const [id] of fixtures) {
+          await client.query(`DELETE FROM forecast WHERE fixture_id = $1`, [id]);
+          await client.query(`DELETE FROM input_snapshot WHERE fixture_id = $1`, [id]);
+          await client.query(`DELETE FROM fixture_participant WHERE fixture_id = $1`, [id]);
+          await client.query(`DELETE FROM fixture WHERE id = $1`, [id]);
+        }
+        await client.query(`DELETE FROM season WHERE id = $1`, [season]);
+        await client.query(`DELETE FROM competition WHERE id = $1`, [cup]);
+      });
+    }
   });
 
   it('serves the public page by ISO week when asked, and refuses an unknown period (T-1413)', async () => {

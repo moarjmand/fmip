@@ -216,6 +216,31 @@ describe('publicAccuracy', () => {
     expect(out.overall.points.map((p) => p.period)).toEqual(['2026-10', '2026-11']);
   });
 
+  it('gives each competition its played matches, never fewer than it scored (T-2056)', () => {
+    const rows = [
+      row({ role: null, modelVersion: null, periodStart: '2026-10-01' }),
+      row({ role: null, modelVersion: null, periodStart: '2026-11-01' }),
+    ];
+    const scored = publicAccuracy(rows, [PL]).competitions[0]?.total.matches ?? 0;
+    expect(scored).toBeGreaterThan(0);
+    const cup = { id: 'c-cup', name: 'Cup' };
+    const out = publicAccuracy(rows, [
+      { ...PL, played: scored + 14 },
+      { ...cup, played: 6 },
+    ]);
+    expect(out.competitions.map((c) => [c.competition?.name, c.played])).toEqual([
+      ['Cup', 6],
+      ['Premier League', scored + 14],
+    ]);
+    // The competition itself carries its id and name only.
+    expect(out.competitions[1]?.competition).toEqual(PL);
+    // A count that lags the evaluations never says fewer than were scored.
+    expect(publicAccuracy(rows, [{ ...PL, played: 0 }]).competitions[0]?.played).toBe(scored);
+    // No count given, no field: the overall series never has one.
+    expect(publicAccuracy(rows, [PL]).competitions[0]).not.toHaveProperty('played');
+    expect(out.overall).not.toHaveProperty('played');
+  });
+
   it('buckets by ISO week when asked (T-1413)', () => {
     const out = publicAccuracy(
       [

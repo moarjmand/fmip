@@ -343,13 +343,20 @@ const NO_EXTRAS: PublicAccuracyExtras = { calibration: [], pending: [], now: new
  */
 export function publicAccuracy(
   rows: readonly AccuracySumRow[],
-  forecastCompetitions: readonly { id: string; name: string }[],
+  forecastCompetitions: readonly { id: string; name: string; played?: number }[],
   period: AccuracyPeriod = 'month',
   extras: PublicAccuracyExtras = NO_EXTRAS,
 ): PublicModelAccuracyResponse {
   const published = rows.filter((row) => row.role === null || row.role === 'published');
   const grouped = new Map(competitionsOf(published).map((g) => [g.competition.id, g]));
-  const named = new Map(forecastCompetitions.map((c) => [c.id, c]));
+  const named = new Map<string, { id: string; name: string }>(
+    forecastCompetitions.map((c) => [c.id, { id: c.id, name: c.name }]),
+  );
+  const played = new Map(
+    forecastCompetitions.flatMap((c) =>
+      c.played === undefined ? [] : [[c.id, c.played] as const],
+    ),
+  );
   for (const group of grouped.values()) named.set(group.competition.id, group.competition);
 
   const { now, calibration } = extras;
@@ -361,10 +368,14 @@ export function publicAccuracy(
 
   const competitions: PublicAccuracySeries[] = [...named.values()].sort(byName).map((c) => {
     const own = grouped.get(c.id)?.rows ?? [];
+    const figures = publicSeries(own, period, now, waitingIn(c.id));
+    const finished = played.get(c.id);
     return {
       competition: c,
       model_versions: versionsOf(own),
-      ...publicSeries(own, period, now, waitingIn(c.id)),
+      ...figures,
+      // Never fewer than the matches scored: a scored match is a played one.
+      ...(finished === undefined ? {} : { played: Math.max(finished, figures.total.matches) }),
     };
   });
 

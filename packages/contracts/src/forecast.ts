@@ -553,6 +553,16 @@ export interface PublicAccuracySeries {
   total: AccuracyMetrics;
   /** By ISO week or calendar month, as the response's `period` says, oldest first. */
   points: PublicAccuracyPoint[];
+  /**
+   * One competition's series only (T-2056, readiness 4870f2bb): its finished
+   * matches, over all its seasons, from the earliest kick-off the model
+   * forecast before (awarded ones are never scored, so not counted), so a
+   * card can say "forecast for `total.matches` of `played`". Never fewer
+   * than `total.matches`. Absent on the overall series, when the request
+   * said `calibration=omit` (the home, competition and help pages, which do
+   * not show it), and where a caller attached none.
+   */
+  played?: number;
 }
 
 // ---------------------------------------------------------------------------
