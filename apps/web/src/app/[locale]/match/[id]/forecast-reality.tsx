@@ -15,6 +15,7 @@ import { formatFixed, formatPercent } from '@/lib/words';
 import { zoneWords } from '@/lib/reader-time-zone';
 import { forecastBarWords } from '@/lib/words-server';
 import { ForecastBar } from '@/components/forecast-bar';
+import { type CompetitionModelRecord, ModelRecordLine } from '@/components/model-record-line';
 import { AtApart } from '@/components/model-version';
 import { nameIsolate, pairIsolate } from '@/components/score';
 import { Translated } from '@/components/translated';
@@ -236,6 +237,12 @@ interface RealityProps {
   matchXg: { home: number; away: number } | null;
   timeZone: string;
   locale: string;
+  /**
+   * The model's record in this match's competition (T-2058): one line under
+   * the forecast, only where the card shows one; null with nothing scored
+   * there, or when the record did not come (rule 3).
+   */
+  record?: CompetitionModelRecord | null;
 }
 
 /** What the card says when the model has no forecast for the match. */
@@ -284,6 +291,7 @@ export function ForecastReality({
   timeZone,
   locale: raw,
   noPowerIndex = false,
+  record = null,
 }: RealityProps & NoForecastProps) {
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
   const status = fixture.status;
@@ -433,6 +441,7 @@ export function ForecastReality({
               locale={locale}
             />
           )}
+          <ModelRecordLine record={record} locale={locale} />
         </>
       )}
       {!upcoming && (

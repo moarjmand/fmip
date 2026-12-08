@@ -1,0 +1,130 @@
+import type { PublicModelAccuracyResponse } from '@fmip/contracts';
+import Link from '@/components/ui/link';
+import { MessageText } from '@/components/message-text';
+import { Translated } from '@/components/translated';
+import { formatNumber } from '@/i18n/format';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
+import { interpolate, plural, t } from '@/i18n/messages';
+import { accuracyHref, edgeOverGuess, formatEdge } from '@/lib/accuracy-edge';
+import { formatPercent } from '@/lib/words';
+
+/**
+ * The model's record in the match's own competition (T-2058, readiness
+ * 8836c94a): beside the forecast on the match page, how many of this
+ * competition's matches the published model has been scored on, how often its
+ * likeliest outcome happened, and its error against a guess of one third
+ * each, with a link to the whole record. The model's and only the model's
+ * (rule 6); from `GET /model/accuracy`, read, never computed here a second
+ * time (rule 8). Under the sample rule it says so beside the figures, since
+ * a dozen matches is not a finding. Nothing scored here, or no answer: null,
+ * and no line at all (rule 3).
+ */
+export interface CompetitionModelRecord {
+  competition: string;
+  matches: number;
+  /** The share whose likeliest outcome happened, 0 to 1. */
+  correct: number;
+  /** The signed whole percent of a guess's RPS error the model avoided; null without both RPS figures. */
+  edge: number | null;
+  /** Under the sample rule (`limited`): an early record. */
+  early: boolean;
+  minimum: number;
+}
+
+export function competitionModelRecord(
+  answer: PublicModelAccuracyResponse | null,
+  competitionId: string,
+  competitionName: string,
+): CompetitionModelRecord | null {
+  if (answer === null) return null;
+  const series = answer.competitions.find((s) => s.competition?.id === competitionId);
+  if (series === undefined) return null;
+  const total = series.total;
+  if (total.coverage === 'not_supplied' || total.matches === 0 || total.accuracy === null) {
+    return null;
+  }
+  return {
+    competition: competitionName,
+    matches: total.matches,
+    correct: total.accuracy,
+    edge: edgeOverGuess(total.rps, total.uniform_rps)?.percent ?? null,
+    early: total.coverage !== 'available',
+    minimum: answer.minimum_matches,
+  };
+}
+
+/** How long one answer serves every match page (the figures move only when a match is scored). */
+const SHARED_FOR_MS = 5 * 60 * 1000;
+let shared: { at: number; answer: Promise<PublicModelAccuracyResponse | null> } | null = null;
+
+/**
+ * One `GET /model/accuracy` for every match page for five minutes, not one a
+ * view: the match page is the most read and the record changes only when a
+ * match is scored. A failed answer is not kept. `now` and `read` are for the spec.
+ */
+export function sharedModelAccuracy(
+  read: () => Promise<PublicModelAccuracyResponse | null>,
+  now: number = Date.now(),
+): Promise<PublicModelAccuracyResponse | null> {
+  if (shared !== null && now - shared.at < SHARED_FOR_MS) return shared.answer;
+  const answer = read().then((value) => {
+    if (value === null && shared?.answer === answer) shared = null;
+    return value;
+  });
+  shared = { at: now, answer };
+  return answer;
+}
+
+/** For the spec: forget the shared answer. */
+export function forgetSharedModelAccuracy(): void {
+  shared = null;
+}
+
+export function ModelRecordLine({
+  record,
+  locale: raw,
+}: {
+  record: CompetitionModelRecord | null;
+  locale: string;
+}) {
+  if (record === null) return null;
+  const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  const line = plural(locale, 'forecast.record.line', record.matches, {
+    competition: record.competition,
+    correct: formatPercent(locale, record.correct * 100, 1),
+  });
+  const edge =
+    record.edge === null
+      ? null
+      : record.edge === 0
+        ? t(locale, 'forecast.record.same')
+        : interpolate(
+            t(locale, record.edge > 0 ? 'forecast.record.less' : 'forecast.record.more'),
+            {
+              edge: formatEdge(locale, Math.abs(record.edge), false),
+            },
+          );
+  return (
+    <p
+      className="text-sm text-muted"
+      data-testid="model-record-line"
+      data-early={record.early ? 'true' : 'false'}
+    >
+      <MessageText message={line} />
+      {edge !== null && <> {edge}</>}
+      {record.early && (
+        <>
+          {' '}
+          <strong className="font-semibold text-warning" data-testid="model-record-early">
+            {interpolate(t(locale, 'forecast.record.early'), {
+              minimum: formatNumber(locale, record.minimum),
+            })}
+          </strong>
+        </>
+      )}{' '}
+      <Link href={accuracyHref(locale, {})} className="font-bold text-fg underline">
+        <Translated locale={locale} message="forecast.record.link" />
+      </Link>
+    </p>
+  );
+}
