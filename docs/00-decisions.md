@@ -12786,6 +12786,8 @@ Absences were already right where it matters: every big-league match within 72 h
 
 **Consequences.** The match page shows a big-league line-up within five minutes of the provider having it, from 75 minutes before kick-off, however many matches are playing. `matchCentre.lineupsNotYet` changed its English, so the seven untranslated catalogues refreshed their `source`; Persian is rewritten. `DETAIL_BATCH` is the post-match job's alone.
 
+**Addendum (T-2046, 2026-12-08).** The key players' line on the match page (`availabilityLine`, `apps/web/src/lib/key-players.ts`) still printed the feed's `reason` after the status, so `/fa` read "غایب · Knee Injury". So did the player page's availability (`player-availability.tsx`), in every language, and the Availability module beside an unnamed reason on an English page. All three now say the reason as point 3 does, through one helper (`apps/web/src/lib/absence-reason.ts`, `absenceReasonKey`): `reason_code` in the reader's language, else the broad `kind`, else the status alone; the feed's words are shown on no page. On production on 2026-12-08, 8,663 absences held 80 distinct texts; every one names a code but "Neck Injury" (read as a plain injury) and two the rules did not know: "Stomach Disorder" (1, now `illness`) and "Disciplinary Reasons" (2, a club's own sanction, not a competition's suspension: the new code `disciplinary`, added to `AbsenceReasonCode` and `ABSENCE_REASONS`). A "stomach" or "gastro" text is an illness only when it is not an injury or a strain ("Stomach Injury" is `abdomen`, "Gastrocnemius Injury" is `calf`). The contract's `reason` field stays for older readers; no page reads it.
+
 ## D-294 — A line-up filed under the other team is put back by our own records, never by the answer alone
 
 **Status:** Accepted · 2026-10-28 (agent, from the maintainer's live checks) · **Task:** T-1628 · **Follows:** D-049, T-539, T-1410
@@ -16846,6 +16848,23 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-496 — A `SITE_NOINDEX` switch can take the whole site out of search engines; default off, and switching it on is the maintainer's choice
+
+**Status:** Accepted · 2026-12-08 (builder) · **Task:** T-2048 · **Follows:** T-039, T-087, D-240
+
+**Context.** During the invite weeks the site is real and open to the people who were sent the link, but the maintainer may not want it offered to search engines yet. Until now only `DEMONSTRATION_DATA=on` could close the site to crawlers, and that also marks every page as invented football, which would be false here.
+
+**Decision.** `SITE_NOINDEX=on` (web container, read at request time; `on` and nothing else, absent or misspelled = off) makes every locale page carry `X-Robots-Tag: noindex, nofollow` from the proxy and `noindex, nofollow` in its robots meta (`pageMetadata`), and keeps `/robots.txt` as it is but names no sitemap, and the sitemap lists no page (crawlers must fetch a page to read its noindex). No banner and no title marker. Off (the default) is today's behaviour exactly, including the ClaudeBot/CCBot/Reflectionbot crawl-delay group. The code only makes the switch possible: whether and when to turn it on, and off again, is the maintainer's decision, set on the server's `.env`.
+
+**Crawling stays allowed (review rev-2026-12-07-04/-05, 2026-12-08).** While on, `/robots.txt` keeps today's rules and only stops naming the sitemap, and the sitemap lists no page. A crawler that may not fetch a page never reads its `noindex` and keeps the URL in its index; letting it fetch is what takes a page out. Paths outside the proxy's matcher (`/api/*`, images, the manifest) carry no header; they are not pages.
+
+**Alternatives rejected.**
+- *`Disallow: /` while on*: it stops crawlers from reading the noindex, so indexed pages stay listed without text.
+- *Reusing `DEMONSTRATION_DATA`*: it would put "demonstration data" on real football (rule 3 the other way round).
+- *A Cloudflare rule or Caddy header only*: robots.txt and the page meta would still invite indexing, and the state would live outside the repository's tests.
+
+**Consequences.** `apps/web/src/lib/site-noindex.ts`; `robots.ts`, `seo.ts` (`pageMetadata`) and `proxy.ts` read it. `.env.example` and `deploy/docker-compose.prod.yml` carry the variable (default off). Pages already crawled leave the index only as crawlers revisit them; turning it off again restores indexing on the next crawl.
+
 ## D-493 — Predictions and pending picks lock at kick-off or once the match has been in play, whichever is first; settlement judges the newest version before that moment
 
 **Status:** Accepted · 2026-12-06 (builder, security; the security engineer's `E:/FMIP/ops/reports/security/2026-12-06-launch-items.md`, finding sec-2026-12-06-01) · **Task:** T-2026 · **Follows:** D-491, blueprint 6.6, rules 5 and 8
@@ -16857,7 +16876,7 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 2. **One rule, `prediction_lock_reached(kickoff, first_live, status)`**: locked when `now() >= kickoff OR first_live IS NOT NULL OR status NOT IN ('scheduled', 'postponed')`. Both guards use it (`refuse_prediction_after_kickoff`, PL001; `refuse_pending_pick_not_open`, PL023 hint `kickoff`), and so do the API's reads that tell a page "locked" (`LOCK_REACHED_SQL`). The API checks the same rule first with its own clock (`internal/lock.ts`, `lockReached`) and answers the existing `locked` outcome; the database has the last word.
 3. **Postponed before it was played** stays open until its new date (`first_live_at` null, status `postponed`). Cancelled locks by status.
 4. **Settlement** judges the newest version submitted before `COALESCE(first_live_at, kickoff_at)`. A prediction with no such version is not settled. Settled rows are final and are not revisited.
-5. **The web** decides "locked" for a match with no stored pick by kick-off **or** a status other than scheduled or postponed (`picksLocked`, `apps/web/src/lib/prediction-form.ts`); a stored pick still takes the API's `locked`. Nothing changes on a normal match. Since T-2043 (2026-12-07, sec-2026-12-06-01) the match and scores payloads carry `ever_in_play` (`first_live_at` set) and the web locks on it too, so a match back on the calendar after play reads locked as the database has it.
+5. **The web** decides "locked" for a match with no stored pick by kick-off **or** a status other than scheduled or postponed (`picksLocked`, `apps/web/src/lib/prediction-form.ts`); a stored pick still takes the API's `locked`. Nothing changes on a normal match. Since T-2043 (2026-12-07, sec-2026-12-06-01) the match and scores payloads carry `ever_in_play` (`first_live_at` set) and the web locks on it too, so a match back on the calendar after play reads locked as the database has it. Since T-2047 (2026-12-08, sec-2026-12-07-01) the team and competition fixture lists (`SeasonFixture`, `TeamFixture`) carry it too, and every surface uses the one rule: the next-match card, the competition rows and the story card offer no pick, the crowd share is revealed (`crowdRevealed`) and a pending pick is read (`pendingPickReadable`) as at kick-off, and the data export calls a waiting pick `expired` by `prediction_lock_reached()`.
 
 **Rule 8.** A rating is still recomputable from stored predictions and settlements alone: each settlement row names the version it judged (`version_id`), and a recompute reads settlements, not the cut-off. The cut-off reads only stored columns (`submitted_at`, `first_live_at`, `kickoff_at`), and `first_live_at` never changes once set, so settling again gives the same answer.
 

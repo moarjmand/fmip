@@ -356,6 +356,7 @@ export const MATCH_KEYS = [
   'matchCentre.absenceReason.overload',
   'matchCentre.absenceReason.loan_agreement',
   'matchCentre.absenceReason.international_duty',
+  'matchCentre.absenceReason.disciplinary',
   'matchCentre.coach',
   'matchCentre.captain',
   'matchCentre.bench',

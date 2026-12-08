@@ -36,6 +36,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('A copy of my
   const members = {} as Record<Name, { id: string; username: string; cookie: string }>;
   const teams = [randomUUID(), randomUUID()];
   const fixtureId = randomUUID();
+  /** Stopped in play, back on the calendar with a later kick-off (T-2047, D-493). */
+  const resumedId = randomUUID();
   const groupId = randomUUID();
   let direct: string = randomUUID();
 
@@ -143,6 +145,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('A copy of my
       [fixtureId, teams[0], teams[1]],
     );
 
+    // Ever in play, then scheduled again: its kick-off is ahead, the lock is reached.
+    await pool.query(
+      `INSERT INTO fixture (id, season_id, round, kickoff_at, status)
+       VALUES ($1, $2, 'Export round', now() + interval '2 days', 'suspended')`,
+      [resumedId, PL_2025],
+    );
+    await pool.query(
+      `UPDATE fixture SET status = 'scheduled', kickoff_at = now() + interval '3 days' WHERE id = $1`,
+      [resumedId],
+    );
+    await pool.query(
+      `INSERT INTO fixture_participant (fixture_id, team_id, side)
+       VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
+      [resumedId, teams[0], teams[1]],
+    );
+
     // Both predicted the same match; only mine may be in my file.
     await predicted('me', MY_REASONING);
     await predicted('friend', THEIR_REASONING);
@@ -220,8 +238,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('A copy of my
         `INSERT INTO pending_pick (user_id, fixture_id, outcome, status, created_at, resolved_at)
          VALUES ($1, $3, 'home', 'replaced', now() - interval '5 days', now() - interval '4 days'),
                 ($1, $3, 'away', 'pending', now() - interval '4 days', NULL),
-                ($2, $3, 'draw', 'pending', now() - interval '4 days', NULL)`,
-        [id('me'), id('friend'), fixtureId],
+                ($2, $3, 'draw', 'pending', now() - interval '4 days', NULL),
+                ($1, $4, 'home', 'pending', now() - interval '3 days', NULL)`,
+        [id('me'), id('friend'), fixtureId, resumedId],
       );
     });
   });
@@ -247,8 +266,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('A copy of my
       await c.query(`DELETE FROM user_prediction WHERE fixture_id = $1`, [fixtureId]);
     });
     await deleteRatedAccounts(pool, ids);
-    await pool.query(`DELETE FROM fixture_participant WHERE fixture_id = $1`, [fixtureId]);
-    await pool.query(`DELETE FROM fixture WHERE id = $1`, [fixtureId]);
+    await pool.query(`DELETE FROM fixture_participant WHERE fixture_id = ANY($1::uuid[])`, [
+      [fixtureId, resumedId],
+    ]);
+    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [[fixtureId, resumedId]]);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [teams]);
     await pool.end();
     await app.close();
@@ -356,6 +377,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('A copy of my
           fixture_id: fixtureId,
           outcome: 'away',
           // Still stored as waiting; the match has kicked off, so it reads expired.
+          status: 'expired',
+          saved_at: expect.any(String),
+          resolved_at: null,
+        },
+        {
+          fixture_id: resumedId,
+          outcome: 'home',
+          // Kick-off is ahead, but the match was ever in play: the lock is reached (T-2047).
           status: 'expired',
           saved_at: expect.any(String),
           resolved_at: null,

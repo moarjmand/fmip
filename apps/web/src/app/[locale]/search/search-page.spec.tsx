@@ -14,6 +14,11 @@ const menu = vi.hoisted(() => ({ menuAnswers: vi.fn() }));
 vi.mock('@/lib/api', () => api);
 // The field's suggestions (T-1844) route from the browser; nothing to route here.
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+// The page loads its field through next/dynamic (T-2054); a static render
+// does not wait for the import, so the field is drawn from its module here.
+vi.mock('@/components/search-combobox-page-lazy', async () => ({
+  SearchComboboxLazy: (await import('@/components/search-combobox')).SearchCombobox,
+}));
 vi.mock('@/components/competitions-menu', () => menu);
 vi.mock('@/components/site-header', () => ({
   shellReader: async () => ({ session: null, guest: null }),

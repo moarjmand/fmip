@@ -349,7 +349,8 @@ export type AbsenceReasonCode =
   | 'personal'
   | 'overload'
   | 'loan_agreement'
-  | 'international_duty';
+  | 'international_duty'
+  | 'disciplinary';
 
 export interface MatchAbsence {
   id: string;
