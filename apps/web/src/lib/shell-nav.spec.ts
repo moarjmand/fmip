@@ -172,6 +172,7 @@ describe('the site footer', () => {
       { id: 'rules', path: '/rules' },
       { id: 'privacy', path: '/privacy' },
       { id: 'data', path: '/about#data' },
+      { id: 'help', path: '/help' },
     ]);
     expect(FOOTER_PRIVACY.path).toBe(PRIVACY_PATH);
   });

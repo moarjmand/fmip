@@ -21211,10 +21211,10 @@
     "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.session.purpose": {
-    "source": "Keeps you signed in. Not readable by scripts",
-    "text": "شما را وارد نگه می‌دارد. اسکریپت‌ها نمی‌توانند آن را بخوانند",
+    "source": "Keeps you signed in. Not readable by scripts; sent only over HTTPS",
+    "text": "شما را وارد نگه می‌دارد. اسکریپت‌ها نمی‌توانند آن را بخوانند و فقط روی HTTPS فرستاده می‌شود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.session.set": {
     "source": "You sign in or register",
@@ -21223,16 +21223,16 @@
     "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.session.lasts": {
-    "source": "14 days, or until you sign out",
-    "text": "۱۴ روز، یا تا خروج",
+    "source": "14 days from sign-in, or until you sign out",
+    "text": "۱۴ روز از ورود، یا تا خروج",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.firstRun.purpose": {
-    "source": "Remembers a visitor’s first-visit choices (language, region, time zone, favourite teams) until sign-up",
-    "text": "انتخاب‌های اولین بازدیدِ بازدیدکننده (زبان، منطقه، منطقه‌ی زمانی، تیم‌های محبوب) را تا ثبت‌نام نگه می‌دارد",
+    "source": "Remembers a visitor’s first-visit choices (language, region, time zone, up to 10 favourite teams) until sign-up",
+    "text": "انتخاب‌های اولین بازدیدِ بازدیدکننده (زبان، منطقه، منطقه‌ی زمانی، تا ۱۰ تیم محبوب) را تا ثبت‌نام نگه می‌دارد",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.firstRun.set": {
     "source": "You make those choices without an account",
@@ -21241,10 +21241,10 @@
     "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.firstRun.lasts": {
-    "source": "1 year, or until applied to your new account",
-    "text": "۱ سال، یا تا اعمال روی حساب تازه‌تان",
+    "source": "1 year; deleted once the choices are copied to your new account",
+    "text": "۱ سال؛ پس از انتقال انتخاب‌ها به حساب تازه‌تان پاک می‌شود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.theme.purpose": {
     "source": "Light/dark theme",
@@ -21283,10 +21283,10 @@
     "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.slow.purpose": {
-    "source": "Notes that your connection looked slow, so the next page loads in lite mode",
-    "text": "ثبت این‌که اتصالتان کند به نظر رسید تا صفحه‌ی بعد در حالت سبک بیاید",
+    "source": "Notes that your connection looked slow, so the next page opens in lite mode while lite mode is on Auto",
+    "text": "ثبت این‌که اتصالتان کند به نظر رسید، تا وقتی حالت سبک روی «خودکار» است صفحه‌ی بعد سبک باز شود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.slow.set": {
     "source": "Detected automatically",
@@ -21295,10 +21295,10 @@
     "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.slow.lasts": {
-    "source": "7 days",
-    "text": "۷ روز",
+    "source": "7 days; removed when your connection looks fast again",
+    "text": "۷ روز؛ با دیدن اتصال سریع پاک می‌شود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.heldNotice.purpose": {
     "source": "Remembers that you have seen a notice about a language version, so it is not shown again",
@@ -21325,16 +21325,22 @@
     "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.console.lasts": {
-    "source": "Up to 12 hours idle",
-    "text": "تا ۱۲ ساعت بی‌فعالیتی",
+    "source": "12 hours from sign-in; the session also ends after 12 hours unused and at most 7 days",
+    "text": "۱۲ ساعت از ورود؛ نشست پس از ۱۲ ساعت بی‌استفاده و حداکثر ۷ روز هم بسته می‌شود",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.storage": {
-    "source": "**Local storage on your device:** `fmip.pushOffer.dismissedAt` remembers that you said “not now” to the offer of push alerts (for 60 days), and `fmip.pushOffer.intent` holds, for at most two minutes, which item you just followed so the offer can appear. Our service worker stores only the offline page, the app icons and the site’s static files, so the site can show an “offline” page; it never stores your pages or data.",
-    "text": "**حافظه‌ی محلی روی دستگاه شما:** `fmip.pushOffer.dismissedAt` به خاطر می‌سپارد که به پیشنهاد اعلان مرورگر گفته‌اید «الان نه» (به مدت ۶۰ روز)، و `fmip.pushOffer.intent` حداکثر دو دقیقه نگه می‌دارد که همین الان چه چیزی را دنبال کردید تا پیشنهاد نشان داده شود. service worker ما فقط صفحه‌ی آفلاین، آیکون‌های برنامه و فایل‌های ثابت سایت را ذخیره می‌کند تا سایت بتواند صفحه‌ی «آفلاین» نشان دهد؛ هرگز صفحه‌ها یا داده‌های شما را ذخیره نمی‌کند.",
+    "source": "**Other storage on your device:** `fmip.pushOffer.dismissedAt` (local storage) remembers that you said “not now” to the offer of push alerts on this device; it is kept until you clear this site’s data, and we act on it for 60 days. Two keys live in session storage and are removed when you close the tab: `fmip.pushOffer.intent` holds, for at most two minutes, which item you just followed so the offer can appear, and `fmip-live-skew` holds the time a match page last refreshed itself after a site update, so it refreshes at most once a minute. Our service worker’s cache (`fmip-shell-v3`) holds only the offline page, the app icons and the site’s static files, so the site can show an “offline” page; it is replaced when the site updates and never holds your pages or data.",
+    "text": "**حافظه‌ی دیگر روی دستگاه شما:** `fmip.pushOffer.dismissedAt` (حافظه‌ی محلی) به خاطر می‌سپارد که به پیشنهاد اعلان مرورگر روی این دستگاه گفته‌اید «الان نه»؛ تا وقتی داده‌های این سایت را پاک کنید می‌ماند و ما ۶۰ روز به آن عمل می‌کنیم. دو کلید در حافظه‌ی نشست (session storage) هستند و با بستن زبانه پاک می‌شوند: `fmip.pushOffer.intent` حداکثر دو دقیقه نگه می‌دارد که همین الان چه چیزی را دنبال کردید تا پیشنهاد نشان داده شود، و `fmip-live-skew` زمان آخرین تازه‌سازی خودکار صفحه‌ی بازی پس از به‌روزرسانی سایت را نگه می‌دارد تا بیش از یک بار در دقیقه تازه نشود. حافظه‌ی service worker ما (`fmip-shell-v3`) فقط صفحه‌ی آفلاین، آیکون‌های برنامه و فایل‌های ثابت سایت را نگه می‌دارد تا سایت بتواند صفحه‌ی «آفلاین» نشان دهد؛ با به‌روزرسانی سایت جایگزین می‌شود و هرگز صفحه‌ها یا داده‌های شما را نگه نمی‌دارد.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's Persian draft 0.4 of the privacy notice (T-1953), in the site's own terms (T-1969); not yet approved."
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
+  },
+  "privacy.cookies.refuse": {
+    "source": "**Saying no to preference cookies.** The cookies that remember your display choices (`fmip_theme`, `fmip_text_size`, `fmip_contrast`, `fmip_motion`, `fmip_lite`, `fmip_first_run`) are set only when you make a choice: if you make none, none is set. Two are set without a choice and only change how pages are shown: `fmip_slow` and `fmip_held_notice`. You can refuse or remove any of them, free and without an account: in Settings → Appearance, set lite mode to On or Off, and we stop storing the slow-connection note and remove the one already stored; or, in your browser’s settings, delete the cookies and site data for this site, or block cookies for it. The site keeps working without them: it returns to its default display and may show the language notice again.",
+    "text": "**نه گفتن به کوکی‌های ترجیحی.** کوکی‌هایی که انتخاب‌های نمایشی شما را به خاطر می‌سپارند (`fmip_theme`، `fmip_text_size`، `fmip_contrast`، `fmip_motion`، `fmip_lite`، `fmip_first_run`) فقط وقتی گذاشته می‌شوند که خودتان انتخابی بکنید؛ اگر انتخابی نکنید، هیچ‌کدام گذاشته نمی‌شود. دو کوکی بدون انتخاب شما گذاشته می‌شوند و فقط شکل نمایش صفحه را تغییر می‌دهند: `fmip_slow` و `fmip_held_notice`. هر کدام را می‌توانید رایگان و بدون حساب کاربری نپذیرید یا پاک کنید: در تنظیمات ← ظاهر، «حالت سبک» را روی «روشن» یا «خاموش» بگذارید تا یادداشت اتصال کند دیگر ذخیره نشود و یادداشتِ موجود پاک شود؛ یا در تنظیمات مرورگرتان کوکی‌ها و داده‌های این سایت را پاک کنید یا کوکی را برای آن مسدود کنید. سایت بدون آن‌ها هم کار می‌کند: به نمایش پیش‌فرض برمی‌گردد و ممکن است اطلاعیه‌ی زبان را دوباره نشان دهد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). From the business adviser's corrected cookie table of 2026-12-06 (21b07df7), in the site's own terms (T-1969); not yet approved."
   },
   "privacy.cookies.video": {
     "source": "**No embedded video players.** Highlights open on the publisher’s own site. We do not embed players from other sites, so no other site sets cookies through our pages.",

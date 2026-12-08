@@ -17449,7 +17449,7 @@
     "status": "untranslated"
   },
   "privacy.cookies.session.purpose": {
-    "source": "Keeps you signed in. Not readable by scripts",
+    "source": "Keeps you signed in. Not readable by scripts; sent only over HTTPS",
     "text": "",
     "status": "untranslated"
   },
@@ -17459,12 +17459,12 @@
     "status": "untranslated"
   },
   "privacy.cookies.session.lasts": {
-    "source": "14 days, or until you sign out",
+    "source": "14 days from sign-in, or until you sign out",
     "text": "",
     "status": "untranslated"
   },
   "privacy.cookies.firstRun.purpose": {
-    "source": "Remembers a visitor’s first-visit choices (language, region, time zone, favourite teams) until sign-up",
+    "source": "Remembers a visitor’s first-visit choices (language, region, time zone, up to 10 favourite teams) until sign-up",
     "text": "",
     "status": "untranslated"
   },
@@ -17474,7 +17474,7 @@
     "status": "untranslated"
   },
   "privacy.cookies.firstRun.lasts": {
-    "source": "1 year, or until applied to your new account",
+    "source": "1 year; deleted once the choices are copied to your new account",
     "text": "",
     "status": "untranslated"
   },
@@ -17509,7 +17509,7 @@
     "status": "untranslated"
   },
   "privacy.cookies.slow.purpose": {
-    "source": "Notes that your connection looked slow, so the next page loads in lite mode",
+    "source": "Notes that your connection looked slow, so the next page opens in lite mode while lite mode is on Auto",
     "text": "",
     "status": "untranslated"
   },
@@ -17519,7 +17519,7 @@
     "status": "untranslated"
   },
   "privacy.cookies.slow.lasts": {
-    "source": "7 days",
+    "source": "7 days; removed when your connection looks fast again",
     "text": "",
     "status": "untranslated"
   },
@@ -17544,12 +17544,17 @@
     "status": "untranslated"
   },
   "privacy.cookies.console.lasts": {
-    "source": "Up to 12 hours idle",
+    "source": "12 hours from sign-in; the session also ends after 12 hours unused and at most 7 days",
     "text": "",
     "status": "untranslated"
   },
   "privacy.cookies.storage": {
-    "source": "**Local storage on your device:** `fmip.pushOffer.dismissedAt` remembers that you said “not now” to the offer of push alerts (for 60 days), and `fmip.pushOffer.intent` holds, for at most two minutes, which item you just followed so the offer can appear. Our service worker stores only the offline page, the app icons and the site’s static files, so the site can show an “offline” page; it never stores your pages or data.",
+    "source": "**Other storage on your device:** `fmip.pushOffer.dismissedAt` (local storage) remembers that you said “not now” to the offer of push alerts on this device; it is kept until you clear this site’s data, and we act on it for 60 days. Two keys live in session storage and are removed when you close the tab: `fmip.pushOffer.intent` holds, for at most two minutes, which item you just followed so the offer can appear, and `fmip-live-skew` holds the time a match page last refreshed itself after a site update, so it refreshes at most once a minute. Our service worker’s cache (`fmip-shell-v3`) holds only the offline page, the app icons and the site’s static files, so the site can show an “offline” page; it is replaced when the site updates and never holds your pages or data.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "privacy.cookies.refuse": {
+    "source": "**Saying no to preference cookies.** The cookies that remember your display choices (`fmip_theme`, `fmip_text_size`, `fmip_contrast`, `fmip_motion`, `fmip_lite`, `fmip_first_run`) are set only when you make a choice: if you make none, none is set. Two are set without a choice and only change how pages are shown: `fmip_slow` and `fmip_held_notice`. You can refuse or remove any of them, free and without an account: in Settings → Appearance, set lite mode to On or Off, and we stop storing the slow-connection note and remove the one already stored; or, in your browser’s settings, delete the cookies and site data for this site, or block cookies for it. The site keeps working without them: it returns to its default display and may show the language notice again.",
     "text": "",
     "status": "untranslated"
   },

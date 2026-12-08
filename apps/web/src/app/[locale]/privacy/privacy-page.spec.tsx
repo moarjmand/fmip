@@ -19,11 +19,16 @@ vi.mock('next/server', async (original) => ({
   connection: async () => undefined,
 }));
 
-const api = vi.hoisted(() => ({ fetchCompetitions: vi.fn(), fetchTeams: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchCompetitions: vi.fn(),
+  fetchTeams: vi.fn(),
+  fetchScores: vi.fn(async () => ({ ok: false })),
+  fetchNewsSection: vi.fn(async () => ({ ok: false })),
+}));
 vi.mock('@/lib/api', () => api);
 
 const { default: PrivacyPage, generateMetadata } = await import('./page');
-const { default: sitemap } = await import('../../sitemap');
+const { default: sitemap } = await import('../../sitemaps/sitemap');
 
 const NAME = 'Test Controller';
 const MAILBOX = 'privacy@example.test';
@@ -138,6 +143,27 @@ describe('the privacy notice, configured', () => {
     expect(html).toContain('<dt class="text-muted">Lawful basis</dt>');
   });
 
+  it('names every key on the device as the code keeps it, and how to refuse preference cookies (21b07df7)', async () => {
+    const html = await draw('en');
+    // The console cookie runs from sign-in, not from the last use.
+    expect(html).toContain('12 hours from sign-in');
+    expect(html).not.toContain('Up to 12 hours idle');
+    // Both session-storage keys, the local-storage one, and the shell cache.
+    for (const key of [
+      'fmip.pushOffer.intent',
+      'fmip-live-skew',
+      'fmip.pushOffer.dismissedAt',
+      'fmip-shell-v3',
+    ]) {
+      expect(html).toContain(`>${key}</code>`);
+    }
+    expect(html).toContain('session storage');
+    expect(html).toContain('Saying no to preference cookies.');
+    const fa = await draw('fa');
+    expect(fa).toContain('نه گفتن به کوکی‌های ترجیحی.');
+    expect(fa).toContain('>fmip-live-skew</code>');
+  });
+
   it('says it is a draft, not in effect, and marks what the draft leaves open', async () => {
     const html = await draw('en');
     expect(html).toContain('data-testid="privacy-draft"');
@@ -216,7 +242,7 @@ describe('the privacy notice and search engines', () => {
 
   it('is not in the sitemap', async () => {
     configure();
-    const urls = (await sitemap()).map((entry) => entry.url);
+    const urls = (await sitemap({ id: Promise.resolve('0') })).map((entry) => entry.url);
     expect(urls).toContain('https://stadiomind.example/en/about');
     expect(urls.filter((url) => url.includes('/privacy'))).toEqual([]);
   });

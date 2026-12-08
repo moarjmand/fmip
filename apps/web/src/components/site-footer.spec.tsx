@@ -180,6 +180,7 @@ describe('the site footer', () => {
         'rules',
         'privacy',
         'data',
+        'help',
         'feedback',
       ]);
       expect(tag(strip, 'footer-privacy'), locale).toContain(`href="/${locale}/privacy"`);

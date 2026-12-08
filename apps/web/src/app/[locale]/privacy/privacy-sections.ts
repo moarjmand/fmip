@@ -388,6 +388,7 @@ export const NOTICE_SECTIONS: readonly NoticeSection[] = [
         ],
       },
       { kind: 'p', text: 'privacy.cookies.storage' },
+      { kind: 'p', text: 'privacy.cookies.refuse' },
       { kind: 'p', text: 'privacy.cookies.video' },
       { kind: 'p', text: 'privacy.cookies.delete' },
     ],
