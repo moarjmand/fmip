@@ -406,6 +406,16 @@ export default async function LeaderboardPage({
       ) : (
         <>
           {explainerOutside && explainer}
+          {result.data.active_within_days !== null && (
+            // The all-time board's recency rule (T-2061, D-500), outside the folded filters.
+            <p className="text-sm text-muted" data-testid="board-active-rule">
+              <Translated
+                locale={l}
+                message="leaderboardPage.activeRule"
+                count={result.data.active_within_days}
+              />
+            </p>
+          )}
           {result.data.entries.length === 0 ? (
             <p data-testid="leaderboard-empty">
               {emptyBoardSentence(

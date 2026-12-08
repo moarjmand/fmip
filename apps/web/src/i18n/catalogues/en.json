@@ -259,6 +259,10 @@
     "one": "A rating is provisional until {count} prediction has been settled.",
     "other": "A rating is provisional until {count} predictions have been settled."
   },
+  "about.rating.active": {
+    "one": "The all-time leaderboard lists a rating only while its member has a settled prediction in the last {count} day; the rating stays on their profile.",
+    "other": "The all-time leaderboard lists a rating only while its member has a settled prediction in the last {count} days; the rating stays on their profile."
+  },
   "about.rating.recompute": "A rating can always be recomputed from the stored predictions and results alone. The {link} names the formula version in force.",
   "about.rating.leaderboard": "leaderboard",
   "about.todayScores": "Today’s scores",
@@ -2426,6 +2430,10 @@
   "leaderboardPage.how.unconfirmed": "Picks made before you confirm your e-mail count only if you confirm it before kick-off.",
   "leaderboardPage.how.yours": "Your rating",
   "leaderboardPage.how.ratedMeta": "{tier} · {settled} settled · {status}",
+  "leaderboardPage.how.notListed": {
+    "one": "Not on the all-time board now: no settled prediction in the last {count} day.",
+    "other": "Not on the all-time board now: no settled prediction in the last {count} days."
+  },
   "leaderboardPage.how.profile": "Profile",
   "leaderboardPage.filters.title": "Filters",
   "leaderboardPage.filters.none": "none applied",
@@ -2485,6 +2493,10 @@
     "other": "{ranked}{among}, counting members with at least {count} settled predictions{inPeriod}."
   },
   "leaderboardPage.floorRule": "The board never goes below {floor}, so no smaller sample is ranked.",
+  "leaderboardPage.activeRule": {
+    "one": "Only members with a settled prediction in the last {count} day are listed.",
+    "other": "Only members with a settled prediction in the last {count} days are listed."
+  },
   "leaderboardPage.privacy": "A member appears only where their prediction history is visible to you.",
   "leaderboardPage.empty.pastEnd": "There is nobody on this page of the board.",
   "leaderboardPage.empty.noSeason": "No season has a settled prediction yet, so there is no season board.",

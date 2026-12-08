@@ -84,7 +84,7 @@ function rating(settled: number | null, floor = 30): RatingResponse {
           formula_version: 'performance-rating@1.0.0',
           computed_at: '2026-11-08T10:00:00.000Z',
         };
-  return { username: NAME, rating: r, floor };
+  return { username: NAME, rating: r, floor, active_within_days: 60, recently_settled: true };
 }
 
 const EMPTY_HISTORY = {

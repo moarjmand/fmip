@@ -436,6 +436,16 @@ export default async function GroupPage({
               )}
             </>
           )}
+          {board.ok && board.data.active_within_days !== null && (
+            // The all-time board's recency rule (T-2061, D-500): this board is that board, scoped.
+            <p className="text-sm text-muted" data-testid="group-board-active-rule">
+              <Translated
+                locale={locale}
+                message="leaderboardPage.activeRule"
+                count={board.data.active_within_days}
+              />
+            </p>
+          )}
           <p className="text-sm text-muted" data-testid="group-board-note">
             <WithLink
               locale={locale}
