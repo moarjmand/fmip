@@ -93,6 +93,17 @@ describe('the site fonts', () => {
     expect(GLOBALS).toMatch(/--font-mono:\s*'Geist Mono Variable',\s*'Geist Mono Fallback',/);
   });
 
+  it('leave no live-coloured pulse layer on a rail that may be behind (T-1635, T-2050)', () => {
+    const rule = /\[data-behind='true'\] \.live-dot::after \{([^}]*)\}/.exec(GLOBALS)?.[1] ?? '';
+    expect(rule).toMatch(/content: none;/);
+    // The layer itself is the live colour, scaled and faded on the compositor.
+    const layer = /\.live-dot::after \{([^}]*)\}/.exec(GLOBALS)?.[1] ?? '';
+    expect(layer).toMatch(/background: var\(--token-live\);/);
+    const pulse = /@keyframes live-pulse \{([\s\S]*?)\n\}/.exec(GLOBALS)?.[1] ?? '';
+    expect(pulse).toContain('transform: scale(3)');
+    expect(pulse).not.toContain('box-shadow');
+  });
+
   it('draw the mono role in Vazirmatn on an Arabic-script page, which Geist Mono has no glyphs for (T-2050)', () => {
     const block = /:root:is\(:lang\(fa\), :lang\(ar\)\) \{([^}]*)\}/.exec(GLOBALS)?.[1] ?? '';
     expect(block).toMatch(/--font-mono: var\(--font-sans\);/);

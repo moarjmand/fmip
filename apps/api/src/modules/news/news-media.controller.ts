@@ -26,7 +26,8 @@ import { MEDIA_ROOT, NewsImagesService } from './news-images.service';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp)$/;
 /** A sized copy (T-2050): `<uuid>-<width>.webp`, at a width in `MEDIA_PHOTO_WIDTHS`. */
-const SIZED = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-([0-9]+)\.webp$/;
+const SIZED =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-([1-9][0-9]*)\.webp$/;
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const MAX_TEXT = 2000;
 

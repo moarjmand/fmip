@@ -373,7 +373,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news photos'
     expect(unreadable.statusCode).toBe(200);
     expect(unreadable.headers['content-type']).toBe('image/jpeg');
     expect(unreadable.headers['cache-control']).toBe('public, max-age=300');
-    expect((await app.inject({ method: 'GET', url: sizedUrl(384) })).statusCode).toBe(404);
+    for (const width of ['384', '0400', '1280']) {
+      const odd = image!.url.replace(/\.jpg$/, `-${width}.webp`);
+      expect((await app.inject({ method: 'GET', url: odd })).statusCode, width).toBe(404);
+    }
     // A real photo is fitted inside the width (never enlarged) and kept.
     const photo = await sharp({
       create: { width: 1200, height: 800, channels: 3, background: { r: 20, g: 120, b: 60 } },

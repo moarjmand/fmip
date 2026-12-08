@@ -162,6 +162,6 @@ export class MediaService {
    * cannot read; the caller serves its original then.
    */
   webp(bytes: Buffer, width: number): Promise<Buffer> {
-    return webpVariant(bytes, width);
+    return webpVariant(bytes, width, 'width');
   }
 }

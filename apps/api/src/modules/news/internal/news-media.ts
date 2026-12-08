@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { IMAGE_MAX_BYTES } from '@fmip/ingestion';
 import { FEED_TIMEOUT_MS } from './news-transport';
@@ -29,9 +30,17 @@ export async function writeMedia(root: string, key: string, bytes: Uint8Array): 
   const path = mediaPath(root, key);
   if (path === null) throw new Error(`media key ${key} escapes the media directory`);
   await mkdir(dirname(path), { recursive: true });
-  const partial = `${path}.partial`;
-  await writeFile(partial, bytes);
-  await rename(partial, path);
+  // A name of its own per write (T-2050): a photo's sized copy is written by
+  // the request that first asks for it, and two such requests at once must
+  // never write into one temporary file and rename it half-written.
+  const partial = `${path}.${process.pid}.${randomUUID()}.partial`;
+  try {
+    await writeFile(partial, bytes);
+    await rename(partial, path);
+  } catch (error) {
+    await unlink(partial).catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function readMedia(root: string, key: string): Promise<Buffer | null> {

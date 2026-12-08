@@ -70,30 +70,44 @@ describe('mediaSized (T-1462)', () => {
 });
 
 describe('photo widths (T-2050)', () => {
-  it('offers a stored photo at 400 and 800 as WebP', () => {
+  const venue = '/api/media/venue/15dc3a45-0000-4000-8000-000000000001/56440799882c';
+  const news = '/media/news/6531f1f6-9f03-4968-b0f3-03c5c224d85a';
+
+  it('offers a stored photo of unknown width at 400 and 800 as WebP', () => {
+    expect(mediaPhotoSrcSet(`${venue}.jpg`)).toBe(`${venue}-400.webp 400w, ${venue}-800.webp 800w`);
+  });
+
+  it('offers a news photo by its file name, with the original at its own width last', () => {
+    expect(mediaPhotoSrcSet(`${news}.jpg`, 1280)).toBe(
+      `${news}-400.webp 400w, ${news}-800.webp 800w, ${news}.jpg 1280w`,
+    );
+  });
+
+  it('names only the copies narrower than the original', () => {
+    expect(mediaPhotoSrcSet(`${news}.jpg`, 600)).toBe(`${news}-400.webp 400w, ${news}.jpg 600w`);
+    expect(mediaPhotoSrcSet(`${news}.jpg`, 800)).toBe(`${news}-400.webp 400w, ${news}.jpg 800w`);
+    expect(mediaPhotoSrcSet(`${news}.png`, 400)).toBeNull();
+    expect(mediaPhotoSrcSet(`${news}.png`, 240)).toBeNull();
+  });
+
+  it('offers nothing for an SVG, a copy, another host or another shape', () => {
     expect(
-      mediaPhotoSrcSet('/api/media/venue/15dc3a45-0000-4000-8000-000000000001/56440799882c.jpg'),
-    ).toBe(
-      '/api/media/venue/15dc3a45-0000-4000-8000-000000000001/56440799882c-400.webp 400w, ' +
-        '/api/media/venue/15dc3a45-0000-4000-8000-000000000001/56440799882c-800.webp 800w',
-    );
-  });
-
-  it('offers a news photo the same way, by its file name', () => {
-    expect(mediaPhotoSrcSet('/media/news/6531f1f6-9f03-4968-b0f3-03c5c224d85a.jpg')).toBe(
-      '/media/news/6531f1f6-9f03-4968-b0f3-03c5c224d85a-400.webp 400w, ' +
-        '/media/news/6531f1f6-9f03-4968-b0f3-03c5c224d85a-800.webp 800w',
-    );
-  });
-
-  it('offers nothing for an SVG or an address of another shape', () => {
-    expect(mediaPhotoSrcSet('/api/media/logo/x/abc123.svg')).toBeNull();
-    expect(mediaPhotoSrcSet('https://example.com/a.jpg?x=1')).toBeNull();
+      mediaPhotoSrcSet('/api/media/logo/15dc3a45-0000-4000-8000-000000000001/abc123.svg'),
+    ).toBeNull();
+    expect(mediaPhotoSrcSet(`${venue}-96.webp`)).toBeNull();
+    expect(mediaPhotoSrcSet(`${news}-400.webp`)).toBeNull();
+    expect(mediaPhotoSrcSet('https://example.com/abc.jpg')).toBeNull();
+    expect(mediaPhotoSrcSet('/media/news/../abc.jpg')).toBeNull();
   });
 
   it('knows every width a variant is made at, and no other', () => {
     for (const w of [48, 96, 192, 400, 800]) expect(isMediaVariantWidth(w)).toBe(true);
     for (const w of [0, 50, 384, 1280]) expect(isMediaVariantWidth(w)).toBe(false);
+  });
+
+  it('reads no width written with a leading zero', () => {
+    expect(mediaWidthOf('abc123def456-0400.webp')).toBeNull();
+    expect(mediaWidthOf('abc123def456-400.webp')).toBe(400);
   });
 });
 

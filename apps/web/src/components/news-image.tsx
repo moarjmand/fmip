@@ -42,14 +42,16 @@ export function drawableNewsImage(image: NewsImage | null | undefined): image is
  * The photo at the width it is drawn (T-2050): our route serves each photo
  * also as WebP 400 and 800 px wide, and `sizes` says how wide this surface
  * draws it, so a phone's card takes about 30 kB rather than the agency's
- * 1280 px JPEG (372 kB). `src` stays the stored file, for a browser without
+ * 1280 px JPEG (372 kB). The copies narrower than the original are offered,
+ * then the original at its own width, so a dense screen drawing it wide still
+ * gets every pixel. `src` stays the stored file, for a browser without
  * `srcset`. Spread on the `<img>`.
  */
 export function newsPhotoSources(
   image: NewsImage,
   sizes: string,
 ): { srcSet?: string; sizes?: string } {
-  const srcSet = mediaPhotoSrcSet(image.url);
+  const srcSet = mediaPhotoSrcSet(image.url, image.width);
   return srcSet === null ? {} : { srcSet, sizes };
 }
 

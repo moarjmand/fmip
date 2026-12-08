@@ -9,7 +9,13 @@ import {
   Res,
 } from '@nestjs/common';
 import type { MediaKind } from '@fmip/contracts';
-import { MEDIA_KINDS, isMediaVariantWidth, mediaVersionOf, mediaWidthOf } from '@fmip/contracts';
+import {
+  MEDIA_KINDS,
+  MEDIA_PHOTO_WIDTHS,
+  isMediaVariantWidth,
+  mediaVersionOf,
+  mediaWidthOf,
+} from '@fmip/contracts';
 import type { FastifyReply } from 'fastify';
 import { versionOf } from './internal/image-check';
 import { webpVariant } from './internal/image-variant';
@@ -62,7 +68,9 @@ export class MediaController {
     if (
       !(MEDIA_KINDS as readonly string[]).includes(kind) ||
       !UUID.test(id) ||
-      (width !== null && !isMediaVariantWidth(width))
+      (width !== null && !isMediaVariantWidth(width)) ||
+      // A width written another way (`-0400.webp`) is not an address we make.
+      (width === null && /-[0-9]+\.webp$/.test(version))
     ) {
       throw new NotFoundException({ error: 'not_found', message: 'No such image.' });
     }
@@ -90,7 +98,13 @@ export class MediaController {
     let file: Awaited<ReturnType<MediaFiles['open']>> = null;
     if (sized && width !== null) {
       try {
-        file = await this.files.variant(row, width, (bytes) => webpVariant(bytes, width));
+        file = await this.files.variant(row, width, (bytes) =>
+          webpVariant(
+            bytes,
+            width,
+            (MEDIA_PHOTO_WIDTHS as readonly number[]).includes(width) ? 'width' : 'square',
+          ),
+        );
       } catch {
         // A file the image library cannot read is served as stored, briefly,
         // rather than as an error: the page still shows the crest.

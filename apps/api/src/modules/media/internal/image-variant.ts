@@ -19,10 +19,25 @@ sharp.cache(false);
 /** WebP at this quality is indistinguishable from the PNG at a crest's size. */
 export const VARIANT_QUALITY = 80;
 
-export async function webpVariant(bytes: Buffer, width: number): Promise<Buffer> {
+/**
+ * `square`: fitted inside `width` x `width` (an icon, T-1462). `width`: the
+ * width alone, any height (a photo, T-2050), so a `srcset` that names the
+ * copy `400w` is 400 pixels wide unless the original is narrower.
+ */
+export type VariantShape = 'square' | 'width';
+
+export async function webpVariant(
+  bytes: Buffer,
+  width: number,
+  shape: VariantShape = 'square',
+): Promise<Buffer> {
   return sharp(bytes, { limitInputPixels: 4096 * 4096 })
     .rotate()
-    .resize({ width, height: width, fit: 'inside', withoutEnlargement: true })
+    .resize(
+      shape === 'square'
+        ? { width, height: width, fit: 'inside', withoutEnlargement: true }
+        : { width, withoutEnlargement: true },
+    )
     .webp({ quality: VARIANT_QUALITY, effort: 4 })
     .toBuffer();
 }

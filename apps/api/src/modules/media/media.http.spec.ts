@@ -255,7 +255,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the entity m
       expect(again.rawPayload.equals(variant.rawPayload)).toBe(true);
     }
     // Only the widths we make.
-    for (const width of [50, 384, 1280]) {
+    for (const width of ['50', '384', '1280', '0400', '096']) {
       expect(
         (
           await app.inject({
