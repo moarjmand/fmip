@@ -11398,6 +11398,48 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "forecast.record.line": {
+    "source": {
+      "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+      "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+    },
+    "forms": {
+      "one": "{competition}: مدل در این رقابت روی {count} بازی ارزیابی شده و محتمل‌ترین نتیجه‌اش در {correct} موارد رخ داده است.",
+      "other": "{competition}: مدل در این رقابت روی {count} بازی ارزیابی شده و محتمل‌ترین نتیجه‌اش در {correct} موارد رخ داده است."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.less": {
+    "source": "Its probabilities had {edge} less error than a guess of one third each.",
+    "text": "احتمال‌هایش {edge} خطای کمتر از حدسِ یک‌سوم برای هر نتیجه داشت.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.more": {
+    "source": "Its probabilities had {edge} more error than a guess of one third each.",
+    "text": "احتمال‌هایش {edge} خطای بیشتر از حدسِ یک‌سوم برای هر نتیجه داشت.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.same": {
+    "source": "Its probabilities had the same error as a guess of one third each.",
+    "text": "احتمال‌هایش همان خطای حدسِ یک‌سوم برای هر نتیجه را داشت.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.early": {
+    "source": "Early record: fewer than {minimum} matches, not a verdict.",
+    "text": "سابقهٔ اولیه: کمتر از {minimum} بازی، هنوز حکم قطعی نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.link": {
+    "source": "The model’s record",
+    "text": "سابقهٔ مدل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "modelAccuracy.meta.title": {
     "source": "How accurate is our model?",
     "text": "مدل ما چقدر دقیق است؟",

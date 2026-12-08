@@ -39,6 +39,7 @@ import { liveSlots } from '@/components/match-live-slots';
 import { PowerIndexPanel } from '@/components/power-index-panel';
 import { MatchThreads } from '@/components/match-threads';
 import { RelatedNews } from '@/components/related-news';
+import { competitionModelRecord, sharedModelAccuracy } from '@/components/model-record-line';
 import { VenueCard } from '@/components/venue-card';
 import { ViewingDesk } from '@/components/viewing-desk';
 import { HighlightsLink, ViewingPanel, WatchLine } from '@/components/viewing-panel';
@@ -56,6 +57,7 @@ import {
   fetchMatchSummary,
   fetchMatchViewing,
   fetchMe,
+  fetchModelAccuracy,
   fetchMyGroups,
   fetchCommunityAnalyses,
   fetchConsensus,
@@ -179,6 +181,11 @@ export default async function MatchPage({
   ]);
   // The competition context (T-840), awaited where its section is placed.
   const context = fetchCompetitionContext(id);
+  // The model's record by competition (T-2058), one answer for every match
+  // page for five minutes; the same light read the home page makes.
+  const accuracy = sharedModelAccuracy(() =>
+    fetchModelAccuracy('month', { calibration: false }).then((r) => (r.ok ? r.data : null)),
+  );
 
   const me = await fetchMe(cookie);
   // The pick the reader saved before their email address was confirmed
@@ -245,6 +252,13 @@ export default async function MatchPage({
     ? await Promise.all([reads, me === null ? fetchTerritories() : Promise.resolve(null)])
     : [[null, null, null, null, null, null, null, null, null, null, null, null], null];
   const pendingPick = result.ok ? await pendingRead : null;
+  const modelRecord = result.ok
+    ? competitionModelRecord(
+        await accuracy,
+        result.data.fixture.competition.id,
+        result.data.fixture.competition.name,
+      )
+    : null;
 
   // The final score, once there is one: what the three products are set against.
   const fixture = result.ok ? result.data.fixture : null;
@@ -428,6 +442,7 @@ export default async function MatchPage({
                     timeZone={timeZone}
                     locale={locale}
                     noPowerIndex={noPowerIndex}
+                    record={modelRecord}
                   />
                 ),
                 // The reader's own pick, directly under the model's headline
