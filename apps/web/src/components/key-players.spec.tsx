@@ -1,9 +1,10 @@
-import type { KeyPlayer, KeyPlayers } from '@fmip/contracts';
+import type { KeyPlayer, KeyPlayerAvailability, KeyPlayers } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   absenceState,
   availabilityLine,
+  availabilityReasonKey,
   coverageLine,
   figuresLine,
   ruleNote,
@@ -46,7 +47,12 @@ const base: KeyPlayers = {
           id: 'p2',
           name: 'Two',
           position: null,
-          availability: { status: 'doubtful', kind: 'injury', reason: 'Hamstring' },
+          availability: {
+            status: 'doubtful',
+            kind: 'injury',
+            reason: 'Hamstring Injury',
+            reason_code: 'hamstring',
+          },
         }),
         player({
           id: 'p3',
@@ -80,9 +86,16 @@ describe('the key players words', () => {
     expect(availabilityLine(player())).toBeNull();
     expect(
       availabilityLine(
-        player({ availability: { status: 'doubtful', kind: 'injury', reason: 'Knee' } }),
+        player({
+          availability: {
+            status: 'doubtful',
+            kind: 'injury',
+            reason: 'Knee Injury',
+            reason_code: 'knee',
+          },
+        }),
       ),
-    ).toBe('Doubtful · Knee');
+    ).toBe('Doubtful · Knee injury');
     expect(
       availabilityLine(player({ availability: { status: 'out', kind: null, reason: null } })),
     ).toBe('Out');
@@ -91,6 +104,29 @@ describe('the key players words', () => {
         player({ availability: { status: 'not_listed', kind: null, reason: null } }),
       ),
     ).toBe('Not on the absence list');
+  });
+
+  it("says the reason in the reader's words, never the feed's English (T-2046)", () => {
+    const out = (availability: Partial<KeyPlayerAvailability>, locale = 'fa') =>
+      availabilityLine(
+        player({
+          availability: { status: 'out', kind: null, reason: null, ...availability },
+        }),
+        locale,
+      );
+    expect(out({ kind: 'injury', reason: 'Knee Injury', reason_code: 'knee' })).toBe(
+      'غایب · مصدومیت زانو',
+    );
+    // A reason we cannot name says its broad kind, then nothing: never the raw text.
+    expect(out({ kind: 'other', reason: 'Some New Reason', reason_code: null })).toBe(
+      'غایب · دلیل دیگر',
+    );
+    expect(out({ kind: null, reason: 'Some New Reason', reason_code: null })).toBe('غایب');
+    // An older API without `reason_code` still never shows the feed's words.
+    expect(out({ kind: 'injury', reason: 'Knee Injury' }, 'en')).toBe('Out · Injury');
+    expect(availabilityReasonKey({ kind: 'suspension', reason_code: 'yellow_cards' })).toBe(
+      'matchCentre.absenceReason.yellow_cards',
+    );
   });
 
   it('says how much of the season the figures cover', () => {
@@ -124,7 +160,7 @@ describe('the key players panel', () => {
   });
 
   it('shows a doubt as a doubt, and a player with nothing said about him with nothing', () => {
-    expect(html).toMatch(/data-status="doubtful"[^>]*>Doubtful · Hamstring</);
+    expect(html).toMatch(/data-status="doubtful"[^>]*>Doubtful · Hamstring injury</);
     expect(html).toContain('data-status="not_listed"');
     expect(html.match(/data-testid="key-player-availability"/g)).toHaveLength(2);
   });

@@ -332,7 +332,19 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
       ({
         period: 'month',
         minimum_matches: 30,
-        overall: { competition: null, model_versions: ['dixon-coles-elo@0.6.0'], points },
+        overall: {
+          competition: null,
+          model_versions: ['dixon-coles-elo@0.1.0', 'dixon-coles-elo@0.6.0'],
+          points,
+        },
+        // T-2052: 0.1.0 is scored in September only, so October names 0.6.0 alone.
+        versions: [
+          {
+            model_version: 'dixon-coles-elo@0.6.0',
+            points: [point('2026-09', 10, 0.2), point('2026-10', 12, 0.19)],
+          },
+          { model_version: 'dixon-coles-elo@0.1.0', points: [point('2026-09', 30, 0.2)] },
+        ],
         competitions: [
           league('bl', [point('2026-10', 8, 0.24, 0.44)]),
           league('ucl', [point('2026-10', 4, 0.18, 0.667)]),
@@ -349,6 +361,11 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
     expect(figure?.periodStart).toBe('2026-10-01');
     expect(figure?.metrics.coverage).toBe('limited');
     expect(figure?.modelVersions).toEqual(['dixon-coles-elo@0.6.0']);
+    // The September figure names both versions scored in it, and only those.
+    expect(accuracyFigure(answer([point('2026-09', 40, 0.201)]))?.modelVersions).toEqual([
+      'dixon-coles-elo@0.1.0',
+      'dixon-coles-elo@0.6.0',
+    ]);
     // T-1516: each league's same month, the favourite winning most often first.
     expect(figure?.competitions.map((c) => c.id)).toEqual(['ucl', 'bl']);
     expect(figure?.minimumMatches).toBe(30);
@@ -374,6 +391,7 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
       period: 'month',
       minimum_matches: 30,
       overall: { competition: null, model_versions: [], points: [point(459, 0.551)] },
+      versions: [],
       competitions: [
         ['tsl', 24, 0.708],
         ['ucl', 36, 0.667],

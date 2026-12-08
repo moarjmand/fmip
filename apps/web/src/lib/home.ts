@@ -309,6 +309,11 @@ export interface AccuracyFigure {
   /** The period's first day, `YYYY-MM-DD` (UTC): a week's Monday. */
   periodStart: string;
   metrics: AccuracyMetrics;
+  /**
+   * The published versions counted in `period` itself (T-2052): those with a
+   * scored match in it, never the whole record's (rule 3), in the API's order
+   * of `overall.model_versions`.
+   */
   modelVersions: string[];
   lastUpdatedAt: string | null;
   /**
@@ -321,6 +326,18 @@ export interface AccuracyFigure {
   competitions: { id: string; name: string; metrics: AccuracyMetrics }[];
   /** Below this many matches a figure is `limited` (`ACCURACY_MINIMUM_MATCHES`). */
   minimumMatches: number;
+}
+
+/**
+ * The published versions with at least one scored match in `period` (T-2052),
+ * from the response's per-version series, sorted by name. A response with no
+ * series names none rather than failing the page (review of #1054).
+ */
+export function versionsIn(answer: PublicModelAccuracyResponse, period: string): string[] {
+  return (answer.versions ?? [])
+    .filter((series) => series.points.some((p) => p.period === period && p.matches > 0))
+    .map((series) => series.model_version)
+    .sort();
 }
 
 export function accuracyFigure(answer: PublicModelAccuracyResponse): AccuracyFigure | null {
@@ -348,7 +365,7 @@ export function accuracyFigure(answer: PublicModelAccuracyResponse): AccuracyFig
     periodKind: answer.period,
     periodStart: point.period_start,
     metrics: point,
-    modelVersions: answer.overall.model_versions,
+    modelVersions: versionsIn(answer, point.period),
     lastUpdatedAt: answer.last_updated_at,
     competitions,
     minimumMatches: answer.minimum_matches,

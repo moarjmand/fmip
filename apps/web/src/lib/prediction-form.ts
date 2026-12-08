@@ -85,3 +85,30 @@ export function picksLocked(
       fixture.status !== 'postponed')
   );
 }
+
+/**
+ * Whether the crowd's share of picks may be shown (T-2047, D-493): the
+ * reader has picked, or picks on the match are locked by `picksLocked` --
+ * so a match ever in play reveals it as kick-off does, though it is back on
+ * the calendar.
+ */
+export function crowdRevealed(
+  fixture: { kickoff_at: string; status?: string; ever_in_play?: boolean },
+  picked: boolean,
+  now: number = Date.now(),
+): boolean {
+  return picked || picksLocked(fixture, now);
+}
+
+/**
+ * Whether a member's pending pick (T-1740, D-361) can stand to be read: the
+ * member's email address is not confirmed yet, or picks on the match are
+ * locked ("saved, not counted"), by the one rule of `picksLocked` (T-2047).
+ */
+export function pendingPickReadable(
+  emailVerified: boolean,
+  fixture: { kickoff_at: string; status?: string; ever_in_play?: boolean },
+  now: number = Date.now(),
+): boolean {
+  return !emailVerified || picksLocked(fixture, now);
+}

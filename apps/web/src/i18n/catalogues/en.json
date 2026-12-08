@@ -1873,6 +1873,7 @@
   "matchCentre.absenceReason.overload": "Fatigue",
   "matchCentre.absenceReason.loan_agreement": "Loan agreement",
   "matchCentre.absenceReason.international_duty": "International duty",
+  "matchCentre.absenceReason.disciplinary": "Disciplinary reasons",
   "matchCentre.coach": "Coach: {name}",
   "matchCentre.captain": "(c)",
   "matchCentre.bench": "Bench",

@@ -14,6 +14,7 @@ import {
   describeChange,
   factorLabel,
   factorNote,
+  formatOutcomePercent,
   framing,
   kindLabel,
   priorNote,
@@ -192,7 +193,14 @@ export function ForecastPanel({
           </div>
         )}
 
-        <Evaluation evaluations={evaluations} home={home} away={away} stamp={stamp} locale={l} />
+        <Evaluation
+          evaluations={evaluations}
+          versions={forecasts.versions}
+          home={home}
+          away={away}
+          stamp={stamp}
+          locale={l}
+        />
         <p className="text-sm">
           {/* The model's record over every match it forecast (T-1369). */}
           <Link
@@ -220,12 +228,14 @@ const UNIFORM = { logLoss: Math.log(3), brier: 2 / 3 } as const;
  */
 function Evaluation({
   evaluations,
+  versions,
   home,
   away,
   stamp,
   locale,
 }: {
   evaluations: FixtureEvaluationsResponse | null;
+  versions: readonly ForecastVersion[];
   home: string;
   away: string;
   stamp: (iso: string) => React.ReactNode;
@@ -250,6 +260,7 @@ function Evaluation({
   if (last === undefined) return null;
   const outcome =
     last.outcome === 'home' ? home : last.outcome === 'away' ? away : t(locale, 'forecast.aDraw');
+  const scoredTriple = versions.find((v) => v.id === last.forecast_id)?.probabilities ?? null;
   const worse = last.log_loss > UNIFORM.logLoss && last.brier > UNIFORM.brier;
   const better = last.log_loss < UNIFORM.logLoss && last.brier < UNIFORM.brier;
   return (
@@ -270,7 +281,13 @@ function Evaluation({
           {
             version: formatFixed(locale, last.version_number, 0),
             kind: kindLabel(last.kind, locale),
-            probability: formatPercent(locale, last.p_outcome * 100),
+            // T-2052: the evaluated version's stored triple, rounded as the
+            // bar and the versions list round it; the bare probability only
+            // when that version is not on the page.
+            probability:
+              scoredTriple === null
+                ? formatPercent(locale, last.p_outcome * 100)
+                : formatOutcomePercent(locale, scoredTriple, last.outcome),
           },
         )}{' '}
         {interpolate(t(locale, 'forecast.evaluation.scores'), {

@@ -4,6 +4,7 @@ import {
   describeChange,
   factorNote,
   favourite,
+  formatOutcomePercent,
   framing,
   percentages,
   priorNote,
@@ -134,5 +135,17 @@ describe('priorNote (T-920)', () => {
   it('says nothing when the prior was used or the version reported no inputs', () => {
     expect(priorNote({ inputs: inputs(true) })).toBeNull();
     expect(priorNote({ inputs: null })).toBeNull();
+  });
+});
+
+describe('formatOutcomePercent (T-2052)', () => {
+  it('rounds one outcome as the triple rounds it, never on its own', () => {
+    const p = { home: 0.4406, draw: 0.2806, away: 0.2788 };
+    expect(formatOutcomePercent('en', p, 'home')).toBe('44.0%');
+    expect(formatOutcomePercent('en', p, 'draw')).toBe('28.1%');
+    expect(formatOutcomePercent('en', p, 'away')).toBe('27.9%');
+    expect(formatOutcomePercent('fa', p, 'home')).toBe(
+      new Intl.NumberFormat('fa-IR', { style: 'percent', minimumFractionDigits: 1 }).format(0.44),
+    );
   });
 });

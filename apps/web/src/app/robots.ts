@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { PSEUDO_LOCALES } from '@/i18n/locales';
 import { isDemonstrationData } from '@/lib/demonstration';
 import { INDEXABLE_LOCALES, siteUrl } from '@/lib/seo';
+import { isSiteNoindex } from '@/lib/site-noindex';
 
 // Read per request, not at build time: the variable reaches the container at
 // runtime, and a robots.txt baked during the build would say "crawl this" about
@@ -33,6 +34,12 @@ export const CRAWL_DELAY_SECONDS = 10;
  * an invented score in a search index outlives the deployment that produced it,
  * and no sitemap either — offering a map of matches that never happened is the
  * same claim made twice.
+ *
+ * **While `SITE_NOINDEX=on`** (T-2048, D-496), the invite weeks' switch, a
+ * crawler is NOT stopped here: a page it may not fetch keeps its place in an
+ * index (a bare URL), and only a fetched page's `noindex` takes it out. So the
+ * usual rules stand and only the sitemap is no longer named (review
+ * rev-2026-12-07-04).
  */
 export default function robots(): MetadataRoute.Robots {
   if (isDemonstrationData()) {
@@ -55,6 +62,6 @@ export default function robots(): MetadataRoute.Robots {
       // disallow list beside their delay.
       { userAgent: [...THROTTLED_CRAWLERS], allow: '/', disallow, crawlDelay: CRAWL_DELAY_SECONDS },
     ],
-    sitemap: `${siteUrl()}/sitemap.xml`,
+    ...(isSiteNoindex() ? {} : { sitemap: `${siteUrl()}/sitemap.xml` }),
   };
 }

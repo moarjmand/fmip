@@ -239,6 +239,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
     expect(facts.home.name).toBe(home);
     expect(facts.match.status).toBe('finished');
     expect(request.system).toContain('Use only what the record says');
+    expect(request.system).toContain('no markdown');
 
     const shown = await current(MATCH);
     expect(shown.body.summary.coverage).toBe('available');
@@ -246,7 +247,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       text: `${home} and ${away} drew. Neither side scored.`,
       language: 'en',
       model: 'scripted-1',
-      prompt_version: 'match-summary@2',
+      prompt_version: 'match-summary@3',
       version_number: 1,
       grounded_on: { timeline: 'not_supplied', statistics: 'limited' },
     });
