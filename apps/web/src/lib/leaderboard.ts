@@ -382,7 +382,7 @@ export function ratingCardViewer(
       kind: 'rated',
       username: mine.username,
       rating: mine.rating,
-      notListedDays: mine.recently_settled ? null : mine.active_within_days,
+      notListedDays: mine.recently_settled ? null : (mine.active_within_days ?? null),
     };
   }
   return { kind: 'member', settled };
