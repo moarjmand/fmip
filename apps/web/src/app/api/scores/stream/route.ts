@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/set-cookie';
+import { refusal } from '@/lib/stream-proxy';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,10 +40,7 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   if (!upstream.ok || upstream.body === null) {
-    return new Response(await upstream.text(), {
-      status: upstream.status,
-      headers: { 'content-type': upstream.headers.get('content-type') ?? 'application/json' },
-    });
+    return refusal(upstream);
   }
 
   return new Response(upstream.body, {

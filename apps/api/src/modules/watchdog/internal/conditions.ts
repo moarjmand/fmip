@@ -543,6 +543,97 @@ export function queueFailures(
 }
 
 /**
+ * A queue's backlog (T-2045, D-494): seconds its waiting and delayed jobs
+ * together have stayed at or above `WATCHDOG_QUEUE_BACKLOG_JOBS` (default
+ * 200), `degraded` once that has lasted `WATCHDOG_QUEUE_BACKLOG_MINUTES`
+ * (default 10) and `failing` at three times as long. Each job scheduler
+ * holds one delayed job of its own (the ingestion queue about fifteen), so
+ * the default is far above a quiet queue; a backlog that drains within the
+ * window is a burst, not a stuck worker, and raises nothing.
+ *
+ * The start of the backlog is carried by the stored condition the way
+ * `highlightly_refused` carries its refusal: after a restart
+ * a queue that was `degraded` or `failing` keeps its level instead of
+ * recovering for one tick and raising again.
+ */
+export interface QueueBacklogSettings {
+  jobs: number;
+  minutes: number;
+}
+
+export const DEFAULT_QUEUE_BACKLOG: QueueBacklogSettings = { jobs: 200, minutes: 10 };
+
+/** Both env values whole and above zero, unset or empty for the default; else a boot error. */
+export function queueBacklogFromEnv(env: NodeJS.ProcessEnv): QueueBacklogSettings {
+  const read = (name: string, fallback: number): number => {
+    const raw = (env[name] ?? '').trim();
+    if (raw === '') return fallback;
+    if (!/^\d+$/.test(raw) || Number(raw) === 0) {
+      throw new Error(`${name} must be a whole number above zero, not "${raw}"`);
+    }
+    return Number(raw);
+  };
+  return {
+    jobs: read('WATCHDOG_QUEUE_BACKLOG_JOBS', DEFAULT_QUEUE_BACKLOG.jobs),
+    minutes: read('WATCHDOG_QUEUE_BACKLOG_MINUTES', DEFAULT_QUEUE_BACKLOG.minutes),
+  };
+}
+
+export function queueBacklogThreshold(settings: QueueBacklogSettings): WatchdogThreshold {
+  return {
+    unit: 'seconds',
+    degraded: settings.minutes * MINUTE,
+    failing: 3 * settings.minutes * MINUTE,
+  };
+}
+
+export interface QueueBacklogSeen {
+  waiting: number;
+  delayed: number;
+  /** When this process first saw the depth at or above the threshold without a break; null when below. */
+  overSince: Date | null;
+}
+
+export function queueBacklog(
+  queue: string,
+  seen: QueueBacklogSeen | { unreadable: string },
+  now: Date,
+  settings: QueueBacklogSettings,
+  previous: { level: WatchdogLevel; since: Date } | null = null,
+): Reading {
+  const key = `backlog:${queue}`;
+  const threshold = queueBacklogThreshold(settings);
+  if ('unreadable' in seen) {
+    return { key, level: 'unknown', observed: null, threshold, note: seen.unreadable };
+  }
+  const depth = seen.waiting + seen.delayed;
+  const counts = `${String(depth)} jobs (${String(seen.waiting)} waiting, ${String(seen.delayed)} delayed)`;
+  if (seen.overSince === null || depth < settings.jobs) {
+    return {
+      key,
+      level: 'ok',
+      observed: 0,
+      threshold,
+      note: `${counts}; the backlog line is ${String(settings.jobs)}`,
+    };
+  }
+  // A stored level began `degraded` (or `failing`) seconds after the backlog did.
+  const carried =
+    previous === null || (previous.level !== 'degraded' && previous.level !== 'failing')
+      ? null
+      : new Date(previous.since.getTime() - threshold[previous.level] * 1000);
+  const since = carried !== null && carried < seen.overSince ? carried : seen.overSince;
+  const observed = Math.max(0, Math.round((now.getTime() - since.getTime()) / 1000));
+  return {
+    key,
+    level: levelOf(observed, threshold),
+    observed,
+    threshold,
+    note: `${counts}, at or above ${String(settings.jobs)} since ${since.toISOString()}`,
+  };
+}
+
+/**
  * Consecutive failed health checks of the model service, one a tick:
  * `degraded` at the first, `failing` at three in a row. The count is carried
  * from the previous tick's reading, so a single timeout is not an outage.

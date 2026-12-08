@@ -15,15 +15,20 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { ApiError, ArticleImageOverrideRequest, AuthUser } from '@fmip/contracts';
-import { ROLE_REFUSALS } from '@fmip/contracts';
+import { MEDIA_PHOTO_WIDTHS, ROLE_REFUSALS } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
+import { MediaService } from '../media/media.service';
 import { PostgresNewsImageStore } from './internal/news-image-store';
-import { readMedia } from './internal/news-media';
+import { readMedia, writeMedia } from './internal/news-media';
 import { MEDIA_ROOT, NewsImagesService } from './news-images.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp)$/;
+/** A sized copy (T-2050): `<uuid>-<width>.webp`, at a width in `MEDIA_PHOTO_WIDTHS`. */
+const SIZED =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-([1-9][0-9]*)\.webp$/;
+const IMMUTABLE = 'public, max-age=31536000, immutable';
 const MAX_TEXT = 2000;
 
 /**
@@ -32,11 +37,19 @@ const MAX_TEXT = 2000;
  * a source whose licence still covers photos. A file name is never reused,
  * so the answer is cacheable for a year and immutable; anything else is a
  * 404 that is not cached, so a hidden photo stops being served at once.
+ *
+ * T-2050: `<uuid>-<width>.webp` is the same photo fitted inside a width of
+ * `MEDIA_PHOTO_WIDTHS` as WebP, under the same conditions: a card 343 px wide
+ * on a phone was sent the agency's 1280 px JPEG (372 kB). Made by the media
+ * module on the first ask and kept beside the originals under
+ * `news/sized/`; a photo the library cannot read is served as stored, for
+ * five minutes. The photo, its credit and its licence are unchanged.
  */
 @Controller('media/news')
 export class NewsMediaController {
   constructor(
     private readonly store: PostgresNewsImageStore,
+    private readonly media: MediaService,
     @Inject(MEDIA_ROOT) private readonly root: string | null,
   ) {}
 
@@ -48,18 +61,46 @@ export class NewsMediaController {
         .header('cache-control', 'no-store')
         .send({ error: 'not_found', message: 'No such image.' } satisfies ApiError);
     };
-    if (this.root === null || !FILE.test(file)) return missing();
-    const image = await this.store.servable(`news/${file}`);
+    const send = (bytes: Buffer, contentType: string, cacheControl: string): void => {
+      void reply
+        .status(200)
+        .header('content-type', contentType)
+        .header('cache-control', cacheControl)
+        .header('x-content-type-options', 'nosniff')
+        .header('content-security-policy', "default-src 'none'")
+        .send(bytes);
+    };
+    if (this.root === null) return missing();
+    const sized = SIZED.exec(file);
+    const width = sized === null ? null : Number(sized[2]);
+    if (sized !== null && !(MEDIA_PHOTO_WIDTHS as readonly number[]).includes(width!)) {
+      return missing();
+    }
+    if (sized === null && !FILE.test(file)) return missing();
+    const keys =
+      sized === null
+        ? [`news/${file}`]
+        : ['jpg', 'png', 'webp'].map((extension) => `news/${sized[1]}.${extension}`);
+    const image = await this.store.servable(keys);
     if (image === null) return missing();
+    if (sized === null || width === null) {
+      const bytes = await readMedia(this.root, image.file_key);
+      return bytes === null ? missing() : send(bytes, image.content_type, IMMUTABLE);
+    }
+    const copyKey = `news/sized/${sized[1]}-${width}.webp`;
+    const kept = await readMedia(this.root, copyKey);
+    if (kept !== null) return send(kept, 'image/webp', IMMUTABLE);
     const bytes = await readMedia(this.root, image.file_key);
     if (bytes === null) return missing();
-    void reply
-      .status(200)
-      .header('content-type', image.content_type)
-      .header('cache-control', 'public, max-age=31536000, immutable')
-      .header('x-content-type-options', 'nosniff')
-      .header('content-security-policy', "default-src 'none'")
-      .send(bytes);
+    let copy: Buffer;
+    try {
+      copy = await this.media.webp(bytes, width);
+    } catch {
+      return send(bytes, image.content_type, 'public, max-age=300');
+    }
+    // Kept for the next ask; a failed write only means it is made again.
+    await writeMedia(this.root, copyKey, copy).catch(() => undefined);
+    send(copy, 'image/webp', IMMUTABLE);
   }
 }
 

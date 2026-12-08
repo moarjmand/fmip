@@ -1,10 +1,43 @@
 'use client';
 
-import { type ReactNode, useActionState } from 'react';
+import { type ReactNode, useActionState, useEffect, useId, useRef } from 'react';
 import type { ActionState } from '@/lib/auth-actions';
 import { Button, FormStatus } from '@/components/ui';
+import { type Describable, tie, untie } from '@/components/pick-form';
 
 type BoundAction = (state: ActionState, formData: FormData) => Promise<ActionState>;
+
+/** A control as `markRefusal` needs it: `tie`'s attributes and the focus. */
+export type Refusable = Describable & { focus(): void };
+
+/** What `markRefusal` needs of a form, so a test can hand it a stand-in. */
+export interface RefusalForm {
+  querySelector(selectors: string): Refusable | null;
+  querySelectorAll(selectors: string): Iterable<Refusable>;
+}
+
+/**
+ * After an answer (T-2051, des-2026-12-07-03): clears this form's earlier
+ * marks, and on a refusal ties the named control to the refusal (its id is
+ * `prefix` + `field`) and moves the focus to it, so a screen reader hears the
+ * field, its label and the refusal together.
+ */
+export function markRefusal(
+  form: RefusalForm | null,
+  prefix: string,
+  field: string,
+  refused: boolean,
+): void {
+  if (form === null) return;
+  for (const control of form.querySelectorAll(`[aria-describedby*="${prefix}"]`)) {
+    untie(control, prefix);
+  }
+  if (!refused) return;
+  const control = form.querySelector(`[name="${field}"]:not([type="hidden"])`);
+  if (control === null) return;
+  tie(control, `${prefix}${field}`);
+  control.focus();
+}
 
 /**
  * One control, its own form, and whatever the API said about it (T-1308).
@@ -21,6 +54,11 @@ type BoundAction = (state: ActionState, formData: FormData) => Promise<ActionSta
  *
  * `result="failure-inline"` is for the small inline controls (a pin, a
  * follow): a success needs no sentence there, the page re-renders with it.
+ *
+ * `field` names the control a refusal is about (a composer's `body`): after a
+ * refused answer that control is marked `aria-invalid`, names the refusal in
+ * its `aria-describedby` and takes the focus, as `PickForm` does (T-2051,
+ * des-2026-12-07-03); the next answer clears both.
  */
 export function CommunityAction({
   action,
@@ -38,6 +76,7 @@ export function CommunityAction({
   result = 'block',
   inlineClassName,
   beside,
+  field,
   children,
 }: {
   action: BoundAction;
@@ -58,10 +97,20 @@ export function CommunityAction({
   inlineClassName?: string;
   /** Shown on the button's row, after it (T-2039: the composers' rules link). */
   beside?: ReactNode;
+  /** The name of the control a refusal is about, tied to it (T-2051). */
+  field?: string;
   /** The fields, above the button. */
   children?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const prefix = `action-error${useId().replace(/[^\w-]/g, '')}-`;
+  const refused = state !== null && !state.ok;
+  const errorId = field !== undefined && refused ? `${prefix}${field}` : undefined;
+
+  useEffect(() => {
+    if (field !== undefined) markRefusal(formRef.current, prefix, field, refused);
+  }, [state, prefix, field, refused]);
 
   const button = (
     <Button
@@ -81,7 +130,7 @@ export function CommunityAction({
   );
 
   return (
-    <form action={formAction} className={formClassName} data-testid={formTestId}>
+    <form ref={formRef} action={formAction} className={formClassName} data-testid={formTestId}>
       {children}
       {beside === undefined ? (
         button
@@ -93,12 +142,12 @@ export function CommunityAction({
       )}
       {state !== null &&
         (result === 'block' ? (
-          <FormStatus ok={state.ok} data-testid={resultTestId ?? `${testId}-result`}>
+          <FormStatus ok={state.ok} id={errorId} data-testid={resultTestId ?? `${testId}-result`}>
             {state.ok ? (state.message ?? done) : state.message}
           </FormStatus>
         ) : (
           !state.ok && (
-            <FormStatus ok={false} as="span" size="xs" className={inlineClassName}>
+            <FormStatus ok={false} as="span" size="xs" id={errorId} className={inlineClassName}>
               {' '}
               {state.message}
             </FormStatus>

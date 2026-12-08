@@ -2,10 +2,11 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { Test } from '@nestjs/testing';
 import type { StoryPage } from '@fmip/contracts';
 import type { Transport, TransportResponse } from '@fmip/ingestion';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Pool } from 'pg';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
@@ -365,6 +366,40 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news photos'
     expect(served.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     expect(new Uint8Array(served.rawPayload)).toEqual(jpeg(600, 400));
 
+    // T-2050: the same photo at a card's width, as WebP. A file the library
+    // cannot read (this one is a header only) is served as stored, briefly.
+    const sizedUrl = (width: number): string => image!.url.replace(/\.jpg$/, `-${width}.webp`);
+    const unreadable = await app.inject({ method: 'GET', url: sizedUrl(400) });
+    expect(unreadable.statusCode).toBe(200);
+    expect(unreadable.headers['content-type']).toBe('image/jpeg');
+    expect(unreadable.headers['cache-control']).toBe('public, max-age=300');
+    for (const width of ['384', '0400', '1280']) {
+      const odd = image!.url.replace(/\.jpg$/, `-${width}.webp`);
+      expect((await app.inject({ method: 'GET', url: odd })).statusCode, width).toBe(404);
+    }
+    // A real photo is fitted inside the width (never enlarged) and kept.
+    const photo = await sharp({
+      create: { width: 1200, height: 800, channels: 3, background: { r: 20, g: 120, b: 60 } },
+    })
+      .jpeg()
+      .toBuffer();
+    const fileKey = (await imageRow(own.id))!.file_key!;
+    await writeFile(join(root, fileKey), photo);
+    const small = await app.inject({ method: 'GET', url: sizedUrl(400) });
+    expect(small.statusCode).toBe(200);
+    expect(small.headers['content-type']).toBe('image/webp');
+    expect(small.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(await sharp(small.rawPayload).metadata()).toMatchObject({
+      format: 'webp',
+      width: 400,
+      height: 267,
+    });
+    expect(await readdir(join(root, 'news', 'sized'))).toContain(
+      `${fileKey.slice('news/'.length, -'.jpg'.length)}-400.webp`,
+    );
+    const again = await app.inject({ method: 'GET', url: sizedUrl(400) });
+    expect(again.rawPayload.equals(small.rawPayload)).toBe(true);
+
     expect((await storyPage((await article(licensed, 'afp')).story_id)).story.image).toBeNull();
     const unknown = await app.inject({
       method: 'GET',
@@ -428,6 +463,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news photos'
     expect(hide.statusCode).toBe(204);
     expect((await storyPage(own.story_id)).story.image).toBeNull();
     expect((await app.inject({ method: 'GET', url: before })).statusCode).toBe(404);
+    // Its sized copies too, even one already made (T-2050).
+    expect(
+      (await app.inject({ method: 'GET', url: before.replace(/\.jpg$/, '-400.webp') })).statusCode,
+    ).toBe(404);
 
     const show = await app.inject({
       method: 'POST',

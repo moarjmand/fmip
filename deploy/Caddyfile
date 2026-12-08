@@ -133,7 +133,7 @@ import cloudflare-ranges.caddy
 	# News photos (T-1322, D-177), from the API's own volume. A reader's
 	# browser asks this origin for them and never the agency's host. A path
 	# prefix under one fixed directory; the API refuses any name that is not
-	# `<uuid>.<ext>`.
+	# `<uuid>.<ext>` or a sized copy `<uuid>-<width>.webp` (T-2050).
 	@media path /media/news/*
 	handle @media {
 		reverse_proxy {

@@ -232,7 +232,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the entity m
       url: `/api/media/photo/${BRUNO}/${version}.png`,
     });
 
-    for (const width of [48, 96, 192]) {
+    // An icon's widths (T-1462) and a photo's (T-2050).
+    for (const width of [48, 96, 192, 400, 800]) {
       const variant = await app.inject({
         method: 'GET',
         url: `/media/photo/${BRUNO}/${version}-${width}.webp`,
@@ -254,10 +255,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the entity m
       expect(again.rawPayload.equals(variant.rawPayload)).toBe(true);
     }
     // Only the widths we make.
-    expect(
-      (await app.inject({ method: 'GET', url: `/media/photo/${BRUNO}/${version}-50.webp` }))
-        .statusCode,
-    ).toBe(404);
+    for (const width of ['50', '384', '1280', '0400', '096']) {
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: `/media/photo/${BRUNO}/${version}-${width}.webp`,
+          })
+        ).statusCode,
+      ).toBe(404);
+    }
     // A stored file the library cannot read is served as stored, briefly.
     const crest = await app.inject({
       method: 'GET',

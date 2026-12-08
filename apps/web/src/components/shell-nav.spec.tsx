@@ -277,7 +277,8 @@ describe('the bottom tab bar', () => {
   it('ends the page with a spacer of its own height, so no content is hidden under it', () => {
     const html = render('en', false);
     expect(html).toMatch(
-      /^<div aria-hidden="true" class="h-\[calc\([^"]*env\(safe-area-inset-bottom\)\)\] md:hidden"><\/div><nav/,
+      // `--bottom-nav-height` (T-2051) is 4.25rem and the home indicator.
+      /^<div aria-hidden="true" class="h-\(--bottom-nav-height\) md:hidden"><\/div><nav/,
     );
   });
 
