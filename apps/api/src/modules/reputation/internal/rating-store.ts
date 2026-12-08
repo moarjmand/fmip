@@ -45,6 +45,23 @@ export interface BoardPage {
   rows: BoardRow[];
 }
 
+/**
+ * The all-time board's recency condition (T-2061, D-500) as one SQL
+ * predicate: the member has a prediction whose current settlement -- the
+ * newest row, as the rating reads it (`settledRows` in the settlement store)
+ * -- is `settled` and was settled at or after `since`. Read only; the rows
+ * are the predictions module's, written by it alone.
+ */
+const RECENTLY_SETTLED = (user: string, since: string): string => `EXISTS (
+  SELECT 1
+    FROM user_prediction p
+    JOIN LATERAL (
+      SELECT st.status, st.settled_at FROM settlement st
+       WHERE st.prediction_id = p.id ORDER BY st.settled_at DESC, st.id DESC LIMIT 1
+    ) cur ON true
+   WHERE p.user_id = ${user} AND cur.status = 'settled'
+     AND cur.settled_at >= ${since}::timestamptz)`;
+
 /** SQL for rating snapshots (D-025). Insert-only; the newest per user is current. */
 @Injectable()
 export class PostgresRatingStore {
@@ -137,12 +154,20 @@ export class PostgresRatingStore {
    *
    * A set of ids rather than a join, so this module never learns what a group
    * is: it is handed the members and ranks them.
+   *
+   * `activeSince` (T-2061, D-500, `leaderboard@1.1.0`): only members with a
+   * current `settled` settlement settled at or after it are listed -- the
+   * same current row per prediction the rating is computed from, read from
+   * the stored settlements (rule 8), so the board is reproducible from them
+   * and the caller's clock. It narrows the population before the rank, like
+   * the floor. The snapshot, and so the profile's rating, is untouched.
    */
   async board(
     minSettled: number,
     limit: number,
     offset: number,
-    among: string[] | null = null,
+    among: string[] | null,
+    activeSince: Date,
   ): Promise<BoardPage> {
     const { rows } = await this.pool.query<{
       rank: string;
@@ -169,13 +194,14 @@ export class PostgresRatingStore {
            JOIN user_account u ON u.id = l.user_id
           WHERE l.settled_count >= $1 AND u.status = 'active'
             AND ($4::uuid[] IS NULL OR l.user_id = ANY($4::uuid[]))
+            AND ${RECENTLY_SETTLED('l.user_id', '$5')}
        )
        SELECT rank::text, username, rating, settled_count, provisional, established,
               formula_version, computed_at, count(*) OVER ()::text AS total
          FROM ranked
         ORDER BY rank
         LIMIT $2 OFFSET $3`,
-      [minSettled, limit, offset, among],
+      [minSettled, limit, offset, among, activeSince.toISOString()],
     );
     let total = Number(rows[0]?.total ?? 0);
     if (rows.length === 0 && offset > 0) {
@@ -186,8 +212,9 @@ export class PostgresRatingStore {
              FROM rating_snapshot s ORDER BY s.user_id, s.computed_at DESC, s.id DESC
          ) l JOIN user_account u ON u.id = l.user_id
          WHERE l.settled_count >= $1 AND u.status = 'active'
-           AND ($2::uuid[] IS NULL OR l.user_id = ANY($2::uuid[]))`,
-        [minSettled, among],
+           AND ($2::uuid[] IS NULL OR l.user_id = ANY($2::uuid[]))
+           AND ${RECENTLY_SETTLED('l.user_id', '$3')}`,
+        [minSettled, among, activeSince.toISOString()],
       );
       total = Number(counted.rows[0]?.n ?? 0);
     }
@@ -204,6 +231,19 @@ export class PostgresRatingStore {
         computedAt: r.computed_at.toISOString(),
       })),
     };
+  }
+
+  /**
+   * Whether the member has a current `settled` settlement settled at or after
+   * `since` (T-2061): the all-time board's recency rule, asked for one member
+   * so a rating response can say why a rated member is not listed (rule 3).
+   */
+  async recentlySettled(userId: string, since: Date): Promise<boolean> {
+    const { rows } = await this.pool.query<{ yes: boolean }>(
+      `SELECT ${RECENTLY_SETTLED('$1::uuid', '$2')} AS yes`,
+      [userId, since.toISOString()],
+    );
+    return rows[0]?.yes === true;
   }
 
   /** How many snapshots a member has: the history of real rating changes. */

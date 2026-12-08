@@ -63,6 +63,7 @@ export class ReputationController {
       username: user.username,
       rating: await this.reputation.current(user.id),
       floor: this.reputation.leaderboardRules.floor,
+      ...(await this.reputation.boardActivity(user.id)),
     };
   }
 
@@ -75,6 +76,7 @@ export class ReputationController {
       username: user.username,
       rating: outcome.kind === 'snapshot' || outcome.kind === 'unchanged' ? outcome.rating : null,
       floor: this.reputation.leaderboardRules.floor,
+      ...(await this.reputation.boardActivity(user.id)),
     };
   }
 
@@ -86,6 +88,7 @@ export class ReputationController {
       username: user.username,
       rating: await this.reputation.current(user.id),
       floor: this.reputation.leaderboardRules.floor,
+      ...(await this.reputation.boardActivity(user.id)),
     };
   }
 

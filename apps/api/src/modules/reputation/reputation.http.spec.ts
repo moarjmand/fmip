@@ -214,6 +214,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Performance 
       username: users[0]!.username,
       rating: null,
       floor: LEADERBOARD_RULES_V1.floor,
+      // And the all-time board's recency rule (T-2061, D-500): nothing settled, so not recent.
+      active_within_days: LEADERBOARD_RULES_V1.activeWithinDays,
+      recently_settled: false,
     });
     const recomputed = (
       await inject('POST', '/me/rating/recompute', users[0]!.cookie)

@@ -47,6 +47,17 @@ export interface RatingResponse {
    * number (T-1787, D-390).
    */
   floor: number;
+  /**
+   * The all-time board's recency window in days (T-2061, D-500,
+   * `leaderboard@1.1.0`): a member at or above `floor` is listed there only
+   * with a settled prediction settled within it. The rating is not affected.
+   */
+  active_within_days: number;
+  /**
+   * Whether this member has a settled prediction within that window now, so
+   * a rated member who is not listed is told why rather than shown nothing.
+   */
+  recently_settled: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -269,8 +280,15 @@ export interface LeaderboardResponse {
    * viewer may read. Null for every language.
    */
   language: string | null;
-  /** name@semver of the leaderboard rules (floor, presets, page sizes). */
+  /** name@semver of the leaderboard rules (floor, presets, page sizes, recency). */
   rules_version: string;
+  /**
+   * T-2061 (D-500): on the all-time board (no period, no competition) only
+   * members with a settled prediction settled within this many days are
+   * listed. Null on a month, season or competition board, which rates that
+   * period's settlements and does not apply it.
+   */
+  active_within_days: number | null;
   /** The filter applied: at least this many settled predictions to be ranked. */
   min_settled: number;
   /**

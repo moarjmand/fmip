@@ -18,15 +18,42 @@ export interface LeaderboardRules {
   presets: number[];
   defaultLimit: number;
   maxLimit: number;
+  /**
+   * The all-time board's recency rule (T-2061, D-500, from 1.1.0): a member
+   * is listed only with a settled prediction settled within this many days
+   * of now. The rating itself is untouched and stays on the profile; the
+   * month, season and competition boards are computed over their own
+   * settlements and do not apply it.
+   */
+  activeWithinDays: number;
 }
 
+/**
+ * Version 1 of the rules. 1.0.0 (T-055) ranked the newest snapshot of every
+ * active account behind the floor, with no recency condition, so a member who
+ * stopped after a lucky run stayed on top for good (sec-2026-12-08-01). 1.1.0
+ * (T-2061, D-500) adds `activeWithinDays`: blueprint 9.1, the score reflects
+ * current performance. The floor, presets and page sizes are unchanged.
+ */
 export const LEADERBOARD_RULES_V1: LeaderboardRules = {
-  version: 'leaderboard@1.0.0',
+  version: 'leaderboard@1.1.0',
   floor: RATING_FORMULA_V1.provisionalBelow,
   presets: [RATING_FORMULA_V1.provisionalBelow, RATING_FORMULA_V1.establishedAt, 100],
   defaultLimit: 50,
   maxLimit: 100,
+  activeWithinDays: 60,
 };
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The earliest `settled_at` that keeps a member on the all-time board at
+ * `now` (T-2061): exactly `activeWithinDays` days before it, inclusive. One
+ * clock -- the caller's -- decides, never the database's.
+ */
+export function activeSince(now: Date, rules: LeaderboardRules = LEADERBOARD_RULES_V1): Date {
+  return new Date(now.getTime() - rules.activeWithinDays * DAY_MS);
+}
 
 /**
  * Which settlements a board ranks (T-641). `month` is `YYYY-MM`, UTC; a

@@ -13,6 +13,8 @@ import {
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { ReputationModule } from './reputation.module';
 import { LEADERBOARD_RULES_V1 } from './reputation.service';
+import { deleteRatedAccounts } from '../../testing/cleanup';
+import { SettledPicks } from '../../testing/settled-pick';
 
 /**
  * The group leaderboard (T-243), against the real schema.
@@ -54,6 +56,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     const cookies = new Map<string, string>();
     const ids = new Map<string, string>();
     let made = 0;
+    let picks: SettledPicks;
 
     const as = (who?: string) =>
       who === undefined ? {} : { cookie: `fmip_session=${cookies.get(who) ?? ''}` };
@@ -86,13 +89,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ids.set(username, rows[0]?.id ?? '');
     };
 
-    /** A rating, written the way a settlement would leave one. */
+    /**
+     * A rating, written the way a settlement would leave one, with a pick
+     * settled yesterday: the all-time board, and so this one, lists only
+     * members who settled something in the last 60 days (T-2061, D-500). The
+     * snapshot is dated a day ahead, after any recompute another suite runs
+     * over that pick, so it stays the newest.
+     */
     const rate = async (who: string, rating: number, settled: number) => {
+      await picks.add(ids.get(who) ?? '', new Date(Date.now() - 86_400_000));
       await pool.query(
         `INSERT INTO rating_snapshot
            (user_id, formula_version, settled_count, rating, components,
-            provisional, established, inputs_hash)
-         VALUES ($1, 'rating@1.0.0', $2, $3, '{}'::jsonb, $4, $5, $6)`,
+            provisional, established, inputs_hash, computed_at)
+         VALUES ($1, 'rating@1.0.0', $2, $3, '{}'::jsonb, $4, $5, $6, now() + interval '1 day')`,
         [
           ids.get(who) ?? '',
           settled,
@@ -139,6 +149,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await app.init();
       await app.getHttpAdapter().getInstance().ready();
       pool = new Pool({ connectionString: DATABASE_URL });
+      picks = new SettledPicks(pool, `t2061g-${RUN}`);
 
       for (const username of [ada, bo, cass, outsider]) await register(username);
 
@@ -153,6 +164,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
     afterAll(async () => {
       const everyone = [...ids.values()];
+      // The picks first, so no recompute elsewhere picks these members up again.
+      await picks.remove();
       const client = await pool.connect();
       try {
         await client.query(`SET session_replication_role = 'replica'`);
@@ -170,7 +183,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         await client.query(`SET session_replication_role = 'origin'`);
         client.release();
       }
-      await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`gl_${RUN}%`]);
+      // Clears what a recompute elsewhere may have written for them meanwhile.
+      await deleteRatedAccounts(pool, everyone);
       await pool.end();
       await app.close();
     });
@@ -187,6 +201,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(scoped.floor).toBe(global.floor);
       expect(scoped.presets).toEqual(global.presets);
       expect(scoped.min_settled).toBe(global.min_settled);
+      // T-2061 (D-500): the group board is the all-time board scoped, recency rule included.
+      expect(scoped.active_within_days).toBe(global.active_within_days);
+      expect(scoped.active_within_days).toBe(LEADERBOARD_RULES_V1.activeWithinDays);
     });
 
     it('ranks inside the group and leaves everybody else out', async () => {
