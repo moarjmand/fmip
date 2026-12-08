@@ -1,10 +1,11 @@
 import type { PublicModelAccuracyResponse } from '@fmip/contracts';
 import Link from '@/components/ui/link';
+import { FilledMessage } from '@/components/filled-message';
 import { MessageText } from '@/components/message-text';
 import { Translated } from '@/components/translated';
 import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
-import { interpolate, plural, t } from '@/i18n/messages';
+import { type Message, type MessageKey, interpolate, message, plural } from '@/i18n/messages';
 import { accuracyHref, edgeOverGuess, formatEdge } from '@/lib/accuracy-edge';
 import { formatPercent } from '@/lib/words';
 
@@ -67,10 +68,14 @@ export function sharedModelAccuracy(
   now: number = Date.now(),
 ): Promise<PublicModelAccuracyResponse | null> {
   if (shared !== null && now - shared.at < SHARED_FOR_MS) return shared.answer;
-  const answer = read().then((value) => {
-    if (value === null && shared?.answer === answer) shared = null;
-    return value;
-  });
+  // A read that throws is a read that failed: the page gets no line, never
+  // an error, and the next page asks again (rev-2026-12-08-07).
+  const answer: Promise<PublicModelAccuracyResponse | null> = read()
+    .catch(() => null)
+    .then((value) => {
+      if (value === null && shared?.answer === answer) shared = null;
+      return value;
+    });
   shared = { at: now, answer };
   return answer;
 }
@@ -78,6 +83,12 @@ export function sharedModelAccuracy(
 /** For the spec: forget the shared answer. */
 export function forgetSharedModelAccuracy(): void {
   shared = null;
+}
+
+/** A sentence of the line with its numbers filled, marked as English where it is the fallback. */
+function sentence(locale: Locale, key: MessageKey, params: Record<string, string>): Message {
+  const said = message(locale, key);
+  return { ...said, text: interpolate(said.text, params) };
 }
 
 export function ModelRecordLine({
@@ -89,36 +100,42 @@ export function ModelRecordLine({
 }) {
   if (record === null) return null;
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  // The competition is left as a slot and drawn isolated: a Latin name in a
+  // Persian sentence keeps its own direction.
   const line = plural(locale, 'forecast.record.line', record.matches, {
-    competition: record.competition,
+    competition: '{competition}',
     correct: formatPercent(locale, record.correct * 100, 1),
   });
   const edge =
     record.edge === null
       ? null
       : record.edge === 0
-        ? t(locale, 'forecast.record.same')
-        : interpolate(
-            t(locale, record.edge > 0 ? 'forecast.record.less' : 'forecast.record.more'),
-            {
-              edge: formatEdge(locale, Math.abs(record.edge), false),
-            },
-          );
+        ? message(locale, 'forecast.record.same')
+        : sentence(locale, record.edge > 0 ? 'forecast.record.less' : 'forecast.record.more', {
+            edge: formatEdge(locale, Math.abs(record.edge), false),
+          });
   return (
     <p
       className="text-sm text-muted"
       data-testid="model-record-line"
       data-early={record.early ? 'true' : 'false'}
     >
-      <MessageText message={line} />
-      {edge !== null && <> {edge}</>}
+      <FilledMessage message={line} params={{ competition: <bdi>{record.competition}</bdi> }} />
+      {edge !== null && (
+        <>
+          {' '}
+          <MessageText message={edge} />
+        </>
+      )}
       {record.early && (
         <>
           {' '}
           <strong className="font-semibold text-warning" data-testid="model-record-early">
-            {interpolate(t(locale, 'forecast.record.early'), {
-              minimum: formatNumber(locale, record.minimum),
-            })}
+            <MessageText
+              message={sentence(locale, 'forecast.record.early', {
+                minimum: formatNumber(locale, record.minimum),
+              })}
+            />
           </strong>
         </>
       )}{' '}

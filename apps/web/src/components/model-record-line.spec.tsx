@@ -96,6 +96,30 @@ describe('the model’s record on the match page', () => {
     expect(text(html)).toContain('Early record: fewer than 30 matches, not a verdict.');
   });
 
+  it('says the same error when it ties a guess, and nothing about error without the figures', () => {
+    const tie = { ...LIGA, total: { ...LIGA.total, rps: 0.245 } };
+    const none = { ...LIGA, total: { ...LIGA.total, rps: null } };
+    const line = (series: typeof LIGA) =>
+      text(
+        renderToStaticMarkup(
+          <ModelRecordLine
+            record={competitionModelRecord(answer([series]), 'liga', 'LaLiga')}
+            locale="en"
+          />,
+        ),
+      );
+    expect(line(tie)).toContain(
+      'Its probabilities had the same error as a guess of one third each.',
+    );
+    expect(line(none)).not.toContain('error');
+    expect(line(none)).toContain('57.3% of the time.');
+  });
+
+  it('marks an English fallback as English on a page whose language has no translation', () => {
+    const html = draw('liga', 'LaLiga', 'ar');
+    expect(html).toContain('lang="en"');
+  });
+
   it('draws nothing with nothing scored, an unknown competition or no answer (rule 3)', () => {
     expect(draw('none', 'Nothing')).toBe('');
     expect(draw('elsewhere', 'Elsewhere')).toBe('');
@@ -104,7 +128,9 @@ describe('the model’s record on the match page', () => {
 
   it('writes Persian in Persian digits, the competition by the name the page uses', () => {
     const fa = text(draw('liga', 'لالیگا', 'fa'));
-    expect(fa).toContain('لالیگا: مدل در اینجا روی ۸۲ بازی ارزیابی شده');
+    expect(fa).toContain('لالیگا: مدل در این رقابت روی ۸۲ بازی ارزیابی شده');
+    // A Latin name in a Persian sentence keeps its own direction.
+    expect(draw('liga', 'LaLiga', 'fa')).toContain('<bdi>LaLiga</bdi>');
     expect(fa).toContain('۱۹٪ خطای کمتر از حدسِ یک‌سوم برای هر نتیجه داشت.');
     expect(draw('liga', 'لالیگا', 'fa')).toContain('href="/fa/model-accuracy"');
   });
@@ -119,6 +145,16 @@ describe('one answer for every match page', () => {
     await sharedModelAccuracy(read, 4 * 60 * 1000);
     expect(read).toHaveBeenCalledTimes(1);
     await sharedModelAccuracy(read, 5 * 60 * 1000);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('turns a read that throws into no answer, and asks again', async () => {
+    const read = vi
+      .fn<() => Promise<PublicModelAccuracyResponse | null>>()
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce(answer([LIGA]));
+    expect(await sharedModelAccuracy(read, 0)).toBeNull();
+    expect(await sharedModelAccuracy(read, 1000)).not.toBeNull();
     expect(read).toHaveBeenCalledTimes(2);
   });
 
