@@ -200,6 +200,11 @@ export interface AppealAnswer {
 /** An appeal's answer as a moderator reads it: with who answered (rule 10). */
 export interface QueuedAppealAnswer extends AppealAnswer {
   moderator: string;
+  /**
+   * The answerer made the decision appealed: allowed, and flagged (the
+   * maintainer's choice of 2026-12-08, D-499).
+   */
+  own_decision: boolean;
 }
 
 /** `POST /admin/moderation/appeals/:id/answer` (T-2060). One answer per appeal; a second is 409. */

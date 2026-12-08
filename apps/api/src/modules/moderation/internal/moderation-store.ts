@@ -69,6 +69,7 @@ export interface QueuedAppealRow {
   answer_reason: string | null;
   answered_at: Date | null;
   answered_by: string | null;
+  answer_own_decision: boolean | null;
   overdue: boolean;
 }
 
@@ -368,6 +369,8 @@ export class ModerationStore {
               aa.reason AS answer_reason,
               aa.created_at AS answered_at,
               answerer.username AS answered_by,
+              CASE WHEN aa.id IS NULL THEN NULL ELSE aa.moderator_id = d.moderator_id END
+                AS answer_own_decision,
               (aa.id IS NULL
                  AND n.created_at < now() - make_interval(days => $3::int)) AS overdue
          FROM appeal_note n
@@ -449,9 +452,20 @@ export interface AnswerAppealInput {
 
 /** What answering an appeal came to (T-2060). */
 export type AnswerAppealOutcome =
-  | { status: 'answered'; answerId: string; memberId: string; lifted: boolean }
+  | {
+      status: 'answered';
+      answerId: string;
+      memberId: string;
+      lifted: boolean;
+      ownDecision: boolean;
+    }
   | { status: 'unknown' }
-  | { status: 'already_answered' };
+  | { status: 'already_answered' }
+  /** The appeal is about the answerer: nobody judges their own case (sec-2026-12-08-04). */
+  | { status: 'self' };
+
+/** What lifting a sanction came to; `self` when it is on the moderator lifting it. */
+export type LiftOutcome = 'lifted' | 'none' | 'self';
 
 export interface DecideInput {
   moderatorId: string;
@@ -591,11 +605,23 @@ export class ModerationQueueStore {
     }
   }
 
-  /** `false` when there was no sanction of that id still in force. */
-  async lift(moderatorId: string, sanctionId: string, reason: string): Promise<boolean> {
+  /**
+   * `none` when there was no sanction of that id still in force; `self` when
+   * it is on the moderator lifting it (sec-2026-12-08-04): nobody lifts their
+   * own restriction.
+   */
+  async lift(moderatorId: string, sanctionId: string, reason: string): Promise<LiftOutcome> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      const { rows: found } = await client.query<{ user_id: string }>(
+        `SELECT user_id FROM sanction WHERE id = $1 AND lifted_at IS NULL FOR UPDATE`,
+        [sanctionId],
+      );
+      if (found[0]?.user_id === moderatorId) {
+        await client.query('ROLLBACK');
+        return 'self';
+      }
       const { rows } = await client.query<{ user_id: string }>(
         `UPDATE sanction
             SET lifted_at = now(), lifted_by = $1, lift_reason = $2
@@ -605,7 +631,7 @@ export class ModerationQueueStore {
       );
       if (rows.length === 0) {
         await client.query('ROLLBACK');
-        return false;
+        return 'none';
       }
       await this.record(client, {
         actorId: moderatorId,
@@ -615,7 +641,7 @@ export class ModerationQueueStore {
         next: { sanction_id: sanctionId, lifted: true },
       });
       await client.query('COMMIT');
-      return true;
+      return 'lifted';
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -646,6 +672,7 @@ export class ModerationQueueStore {
         sanction_id: string | null;
         decision_id: string;
         decision_outcome: string;
+        decided_by: string;
         ends_at: Date | null;
         lifted_at: Date | null;
         active: boolean | null;
@@ -654,6 +681,7 @@ export class ModerationQueueStore {
                 n.sanction_id,
                 d.id AS decision_id,
                 d.outcome AS decision_outcome,
+                d.moderator_id AS decided_by,
                 s.ends_at,
                 s.lifted_at,
                 CASE WHEN s.id IS NULL THEN NULL
@@ -675,6 +703,14 @@ export class ModerationQueueStore {
         await client.query('ROLLBACK');
         return { status: 'unknown' };
       }
+      // A moderator never answers an appeal about themselves (sec-2026-12-08-04).
+      if (appeal.member_id === input.moderatorId) {
+        await client.query('ROLLBACK');
+        return { status: 'self' };
+      }
+      // The moderator who made the decision may answer its appeal, flagged
+      // (the maintainer's choice of 2026-12-08, D-499, sec-2026-12-08-05).
+      const ownDecision = appeal.decided_by === input.moderatorId;
       const { rowCount: answered } = await client.query(
         `SELECT 1 FROM appeal_answer WHERE appeal_id = $1`,
         [input.appealId],
@@ -728,10 +764,17 @@ export class ModerationQueueStore {
           decision_id: appeal.decision_id,
           outcome: input.outcome,
           sanction_lifted: lifted,
+          own_decision: ownDecision,
         },
       });
       await client.query('COMMIT');
-      return { status: 'answered', answerId, memberId: appeal.member_id, lifted };
+      return {
+        status: 'answered',
+        answerId,
+        memberId: appeal.member_id,
+        lifted,
+        ownDecision,
+      };
     } catch (error) {
       await client.query('ROLLBACK');
       // The unique index is the last word on "one answer per appeal".

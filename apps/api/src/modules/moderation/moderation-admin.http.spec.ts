@@ -45,6 +45,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
   const offender = `mq_${RUN}o`;
   const first = `mq_${RUN}a`;
   const second = `mq_${RUN}b`;
+  // A second moderator (T-2060): somebody has to decide about the first.
+  const colleague = `mq_${RUN}n`;
   const cookies = new Map<string, string>();
   const ids = new Map<string, string>();
 
@@ -107,12 +109,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
     await app.getHttpAdapter().getInstance().ready();
     pool = new Pool({ connectionString: DATABASE_URL });
 
-    for (const username of [moderator, offender, first, second]) await register(username);
-    await pool.query(
-      `INSERT INTO user_role (user_id, role, granted_by, reason)
-       VALUES ($1, 'moderator', $1, 'the moderation queue test')`,
-      [ids.get(moderator)],
-    );
+    for (const username of [moderator, offender, first, second, colleague])
+      await register(username);
+    for (const who of [moderator, colleague]) {
+      await pool.query(
+        `INSERT INTO user_role (user_id, role, granted_by, reason)
+         VALUES ($1, 'moderator', $1, 'the moderation queue test')`,
+        [ids.get(who)],
+      );
+    }
 
     // Two members report the same person: three reports and one judgement is
     // the case the queue is shaped around.
@@ -454,8 +459,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
       actor_id: ids.get(moderator),
       reason: 'The links went to the same shop each time.',
       previous: { answer: null, decision_outcome: 'warned' },
-      next: { outcome: 'upheld', sanction_lifted: false },
+      next: { outcome: 'upheld', sanction_lifted: false, own_decision: true },
     });
+    // The same moderator decided and answered: allowed, and flagged (D-499).
+    expect((await appealOf(decisionId))?.answer).toMatchObject({ own_decision: true });
   });
 
   it('overturning a sanction in force lifts it now, and the member is told so (T-2060)', async () => {
@@ -547,5 +554,72 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
     // Unanswered before answered, so a short page cannot hide it.
     const firstAnswered = appeals.findIndex((a) => a.answer !== null);
     expect(firstAnswered === -1 || appeals.indexOf(late as Appeal) < firstAnswered).toBe(true);
+
+    // Two moderators answering at once: exactly one answer is recorded.
+    const url = `/admin/moderation/appeals/${late?.id ?? ''}/answer`;
+    const answers = await Promise.all([
+      post(url, { outcome: 'upheld', reason: 'Off topic, as the thread shows.' }, moderator),
+      post(url, { outcome: 'overturned', reason: 'It was on topic.' }, colleague),
+    ]);
+    expect(answers.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    const { rows } = await pool.query(`SELECT 1 FROM appeal_answer WHERE appeal_id = $1`, [
+      late?.id,
+    ]);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('never lets a moderator decide, lift or answer their own case (sec-2026-12-08-04)', async () => {
+    // Deciding about yourself.
+    expect(
+      (
+        await post(
+          '/admin/moderation/decisions',
+          { subject: moderator, outcome: 'warned', reason: 'self' },
+          moderator,
+        )
+      ).statusCode,
+    ).toBe(403);
+
+    // A colleague restricts the moderator, who appeals like any member.
+    const decided = await post(
+      '/admin/moderation/decisions',
+      {
+        subject: moderator,
+        outcome: 'sanctioned',
+        reason: 'Requests to a member who asked to be left alone.',
+        sanction: { scope: 'contact', days: 3 },
+      },
+      colleague,
+    );
+    expect(decided.statusCode).toBe(201);
+    const decisionId = decided.json().decision_id as string;
+    const sanction = (await get('/me/standing', moderator))
+      .json()
+      .sanctions.find((x: { decision_id: string }) => x.decision_id === decisionId);
+    expect(
+      (await post(`/admin/moderation/sanctions/${sanction.id}/lift`, { reason: 'mine' }, moderator))
+        .statusCode,
+    ).toBe(403);
+    expect(
+      (await post(`/me/sanctions/${sanction.id}/appeal`, { body: 'Not fair.' }, moderator))
+        .statusCode,
+    ).toBe(204);
+
+    const appeal = await appealOf(decisionId);
+    const url = `/admin/moderation/appeals/${appeal?.id ?? ''}/answer`;
+    const own = await post(url, { outcome: 'overturned', reason: 'I disagree.' }, moderator);
+    expect(own.statusCode).toBe(403);
+    expect(own.json().error).toBe('forbidden');
+    // Still in force and unanswered: the refusal changed nothing.
+    expect(await appealOf(decisionId)).toMatchObject({ answer: null });
+
+    // Another moderator may answer it; the decision was the colleague's own.
+    expect(
+      (await post(url, { outcome: 'upheld', reason: 'The record holds.' }, colleague)).statusCode,
+    ).toBe(201);
+    expect((await appealOf(decisionId))?.answer).toMatchObject({
+      moderator: colleague,
+      own_decision: true,
+    });
   });
 });

@@ -31,6 +31,7 @@ import { PG_POOL } from '../../database/database.module';
 import {
   type AppealOutcome,
   type DecisionRow,
+  type LiftOutcome,
   ModerationQueueStore,
   ModerationStore,
   type OwnAnswerColumns,
@@ -49,13 +50,17 @@ export type ModerationOutcomeResult =
 
 export type DecideResult =
   | { ok: true; decision_id: string; answered: number }
-  | { ok: false; reason: 'unknown_subject' | 'invalid'; fields?: Record<string, string> };
+  | {
+      ok: false;
+      reason: 'unknown_subject' | 'invalid' | 'self';
+      fields?: Record<string, string>;
+    };
 
 export type AnswerAppealResult =
   | { ok: true; answer_id: string; lifted: boolean }
   | {
       ok: false;
-      reason: 'unknown' | 'already_answered' | 'invalid';
+      reason: 'unknown' | 'already_answered' | 'invalid' | 'self';
       fields?: Record<string, string>;
     };
 
@@ -155,6 +160,7 @@ function appealShape(row: QueuedAppealRow): QueuedAppeal {
             reason: row.answer_reason,
             answered_at: row.answered_at.toISOString(),
             moderator: row.answered_by,
+            own_decision: row.answer_own_decision === true,
           },
     overdue: row.overdue,
   };
@@ -480,6 +486,8 @@ export class ModerationService {
 
     const subject = await this.store.memberByUsername(String(body.subject ?? ''));
     if (subject === null) return { ok: false, reason: 'unknown_subject' };
+    // Nobody decides their own case (sec-2026-12-08-04).
+    if (subject.id === moderatorId) return { ok: false, reason: 'self' };
 
     const { decisionId, answered } = await this.queueStore.decide({
       moderatorId,
@@ -512,8 +520,8 @@ export class ModerationService {
     return { ok: true, decision_id: decisionId, answered };
   }
 
-  /** `false` when no sanction of that id was still in force. */
-  lift(moderatorId: string, sanctionId: string, reason: string): Promise<boolean> {
+  /** `none` when no sanction of that id was still in force; `self` when it is the moderator's own. */
+  lift(moderatorId: string, sanctionId: string, reason: string): Promise<LiftOutcome> {
     return this.queueStore.lift(moderatorId, sanctionId, reason.trim());
   }
 
@@ -549,6 +557,7 @@ export class ModerationService {
     });
     if (result.status === 'unknown') return { ok: false, reason: 'unknown' };
     if (result.status === 'already_answered') return { ok: false, reason: 'already_answered' };
+    if (result.status === 'self') return { ok: false, reason: 'self' };
 
     await this.notifications.emit({
       userId: result.memberId,
