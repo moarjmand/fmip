@@ -1042,6 +1042,29 @@ header:has(#competitions-menu:not([hidden])) {
   scroll-padding-block-start: var(--site-header-height);
 }
 
+/*
+ * The phone's bottom tab bar (`BottomTabBar`, under 768px) holds this much of
+ * the bottom; its spacer is this tall. A keyboard focus must not land under it
+ * (WCAG 2.4.11, T-2051), so the browser scrolls a focused element clear of
+ * it with a rem to spare, and clear of the match page's pick bar too, which
+ * sits on top of the tab bar until kick-off (3.75rem, as `body`'s padding).
+ */
+:root {
+  --bottom-nav-height: calc(4.25rem + env(safe-area-inset-bottom));
+}
+
+@media (width < 48rem) {
+  :root:has([data-testid='tab-bar']) {
+    scroll-padding-block-end: calc(var(--bottom-nav-height) + 1rem);
+  }
+}
+
+@media (width < 48rem) and (height >= 28rem) {
+  :root:has([data-testid='tab-bar']):has([data-pick-bar]) {
+    scroll-padding-block-end: calc(var(--bottom-nav-height) + 3.75rem + 1rem);
+  }
+}
+
 .site-header {
   position: sticky;
   inset-block-start: 0;

@@ -127,3 +127,30 @@ describe('the header sticks (T-1759, D-376)', () => {
     );
   });
 });
+
+describe('a keyboard focus is never under the phone’s bottom bars (T-2051, WCAG 2.4.11)', () => {
+  it('names the tab bar’s height once, and its spacer uses it', () => {
+    expect(rule(':root', STYLES.indexOf("The phone's bottom tab bar"))).toBe(
+      '--bottom-nav-height: calc(4.25rem + env(safe-area-inset-bottom));',
+    );
+    expect(TABS).toContain('className="h-(--bottom-nav-height) md:hidden"');
+  });
+
+  it('scrolls a focused element clear of the tab bar under 768px, with a rem to spare', () => {
+    const phone = media('(width < 48rem)', STYLES.indexOf("The phone's bottom tab bar"));
+    expect(phone.body).toMatch(
+      /:root:has\(\[data-testid='tab-bar'\]\) \{\s*scroll-padding-block-end: calc\(var\(--bottom-nav-height\) \+ 1rem\);\s*\}/,
+    );
+  });
+
+  it('clears the match page’s pick bar too, where it sits on the tab bar', () => {
+    const tall = media(
+      '(width < 48rem) and (height >= 28rem)',
+      STYLES.indexOf("The phone's bottom tab bar"),
+    );
+    expect(tall.body).toContain(
+      'scroll-padding-block-end: calc(var(--bottom-nav-height) + 3.75rem + 1rem);',
+    );
+    expect(tall.body).toContain(":root:has([data-testid='tab-bar']):has([data-pick-bar])");
+  });
+});
