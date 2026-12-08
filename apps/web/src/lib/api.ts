@@ -122,6 +122,7 @@ import type {
   PredictionResponse,
   ProfileView,
   RatingHistoryResponse,
+  MyRatingResponse,
   RatingResponse,
   ScoresResponse,
   SearchResponse,
@@ -1040,8 +1041,8 @@ export function fetchRating(username: string): Promise<ApiResult<RatingResponse>
  * before the first settlement; the leaderboard's card reads its count from it
  * (T-1784, D-388). 401 without a session.
  */
-export function fetchMyRating(cookie: string): Promise<ApiResult<RatingResponse>> {
-  return apiRequest<RatingResponse>('/me/rating', { cookie });
+export function fetchMyRating(cookie: string): Promise<ApiResult<MyRatingResponse>> {
+  return apiRequest<MyRatingResponse>('/me/rating', { cookie });
 }
 
 /**

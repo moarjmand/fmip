@@ -1,6 +1,11 @@
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { ApiError, LeaderboardResponse, RatingResponse } from '@fmip/contracts';
+import type {
+  ApiError,
+  LeaderboardResponse,
+  MyRatingResponse,
+  RatingResponse,
+} from '@fmip/contracts';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
@@ -49,6 +54,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Leaderboard'
   };
 
   const get = (url: string) => app.inject({ method: 'GET', url });
+  /** Session cookies by user id, for each member's own `GET /me/rating`. */
+  const cookies = new Map<string, string>();
+  const getAs = (userId: string, url: string) =>
+    app.inject({ method: 'GET', url, headers: { cookie: `fmip_session=${cookies.get(userId)}` } });
 
   async function register(username: string): Promise<string> {
     const registered = await app.inject({
@@ -65,7 +74,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Leaderboard'
         accept_rules: true,
       },
     });
-    return (registered.json() as { user: { id: string } }).user.id;
+    const id = (registered.json() as { user: { id: string } }).user.id;
+    const setCookie = registered.headers['set-cookie'];
+    const header = Array.isArray(setCookie) ? setCookie[0] : setCookie;
+    cookies.set(id, /^fmip_session=([^;]*)/.exec(header ?? '')?.[1] ?? '');
+    return id;
   }
 
   /** A snapshot computed `ahead` from the database's now: later than any recompute's. */
@@ -226,14 +239,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Leaderboard'
     expect(names).not.toContain(users.idle.username);
     expect(board.entries.find((e) => e.username === users.active.username)?.rating).toBe(99.8);
 
-    // The rating itself is unchanged and stays on the profile, with the reason
-    // it is not listed (rule 3) rather than a stale rank or nothing.
-    const idle = (await get(`/users/${users.idle.username}/rating`)).json() as RatingResponse;
+    // The rating itself is unchanged and stays on the profile; the member is
+    // told the reason they are not listed (rule 3) rather than a stale rank or
+    // nothing -- on their own route only (rev-2026-12-08-09).
+    const idle = (await getAs(users.idle.id, '/me/rating')).json() as MyRatingResponse;
     expect(idle.rating?.rating).toBe(99.9);
     expect(idle.active_within_days).toBe(60);
     expect(idle.recently_settled).toBe(false);
-    const active = (await get(`/users/${users.active.username}/rating`)).json() as RatingResponse;
+    const active = (await getAs(users.active.id, '/me/rating')).json() as MyRatingResponse;
     expect(active.recently_settled).toBe(true);
+    // The public route keeps the rating and says nothing about recent activity.
+    const seen = (await get(`/users/${users.idle.username}/rating`)).json() as RatingResponse;
+    expect(seen.rating?.rating).toBe(99.9);
+    expect(seen).not.toHaveProperty('recently_settled');
+    expect(seen).not.toHaveProperty('active_within_days');
 
     // A month board rates that month's settlements and does not apply the rule.
     const month = (await get('/leaderboard?period=month')).json() as LeaderboardResponse;

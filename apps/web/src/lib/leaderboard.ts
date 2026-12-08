@@ -5,7 +5,7 @@ import type {
   LeaderboardResponse,
   LeaderboardScope,
   Rating,
-  RatingResponse,
+  MyRatingResponse,
   RatingTier,
 } from '@fmip/contracts';
 import { formatNumber, intlLocale } from '@/i18n/format';
@@ -371,7 +371,7 @@ export type RatingCardViewer =
 
 export function ratingCardViewer(
   me: { email_verified: boolean } | null,
-  mine: RatingResponse | null,
+  mine: MyRatingResponse | null,
   floor: number,
 ): RatingCardViewer {
   if (me === null || mine === null) return { kind: 'guest' };

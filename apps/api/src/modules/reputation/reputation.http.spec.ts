@@ -291,6 +291,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Performance 
     ).json() as RatingResponse;
     expect(publicView.rating).toEqual(favRating.rating);
     expect(publicView.floor).toBe(LEADERBOARD_RULES_V1.floor);
+    // Whether a member settled anything lately is their own (T-2061, rev-2026-12-08-09).
+    expect(publicView).not.toHaveProperty('recently_settled');
+    expect(publicView).not.toHaveProperty('active_within_days');
     // The same number the board sends as its floor, read from the same rules.
     const board = (await inject('GET', '/leaderboard')).json() as { floor: number };
     expect(publicView.floor).toBe(board.floor);

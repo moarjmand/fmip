@@ -51,6 +51,11 @@ export interface BoardPage {
  * newest row, as the rating reads it (`settledRows` in the settlement store)
  * -- is `settled` and was settled at or after `since`. Read only; the rows
  * are the predictions module's, written by it alone.
+ *
+ * The choice of the current row is duplicated from `settledRows`
+ * (`predictions/internal/settlement-store.ts`, its `JOIN LATERAL`), which
+ * carries a comment pointing back here: change both together, or the board
+ * and the rating disagree about which settlement counts.
  */
 const RECENTLY_SETTLED = (user: string, since: string): string => `EXISTS (
   SELECT 1

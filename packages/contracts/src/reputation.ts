@@ -47,10 +47,19 @@ export interface RatingResponse {
    * number (T-1787, D-390).
    */
   floor: number;
+}
+
+/**
+ * `GET /me/rating` and `POST /me/rating/recompute`: the member's own rating
+ * with the all-time board's recency rule as it stands for them (T-2061,
+ * D-500). Never on `GET /users/:username/rating`: whether a member settled
+ * anything lately is theirs to see, not a stranger's (rev-2026-12-08-09).
+ */
+export interface MyRatingResponse extends RatingResponse {
   /**
-   * The all-time board's recency window in days (T-2061, D-500,
-   * `leaderboard@1.1.0`): a member at or above `floor` is listed there only
-   * with a settled prediction settled within it. The rating is not affected.
+   * The all-time board's recency window in days (`leaderboard@1.1.0`): a
+   * member at or above `floor` is listed there only with a settled
+   * prediction settled within it. The rating is not affected.
    */
   active_within_days: number;
   /**

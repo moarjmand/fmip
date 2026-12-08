@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Rating, RatingResponse } from '@fmip/contracts';
+import type { MyRatingResponse, Rating } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
@@ -31,7 +31,7 @@ const RATING: Rating = {
   formula_version: 'performance-rating@1.0.0',
   computed_at: '2026-11-08T10:00:00.000Z',
 };
-const withCount = (settled_count: number): RatingResponse => ({
+const withCount = (settled_count: number): MyRatingResponse => ({
   username: 'ana',
   floor: 30,
   rating: { ...RATING, settled_count, provisional: settled_count < 30 },

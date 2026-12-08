@@ -735,6 +735,7 @@ export type {
   LeaderboardPeriodKind,
   LeaderboardResponse,
   LeaderboardScope,
+  MyRatingResponse,
   PointsReason,
   PointsTransaction,
   PrivilegeEligibility,

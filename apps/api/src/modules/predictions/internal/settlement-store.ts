@@ -415,6 +415,9 @@ export class PostgresSettlementStore {
               s.score_predicted, s.score_correct, s.confidence, s.actual_home, s.actual_away,
               c.id AS competition_id, c.name AS competition_name
          FROM user_prediction p
+         -- The current row per prediction. The all-time board's recency rule
+         -- repeats this choice (RECENTLY_SETTLED in reputation/internal/
+         -- rating-store.ts, T-2061): change both together.
          JOIN LATERAL (
            SELECT * FROM settlement st
             WHERE st.prediction_id = p.id ORDER BY st.settled_at DESC, st.id DESC LIMIT 1
