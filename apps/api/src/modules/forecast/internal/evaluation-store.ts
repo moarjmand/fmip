@@ -577,17 +577,30 @@ export class PostgresEvaluationStore {
    * an `EXISTS` per competition, Postgres scanned every forecast once per
    * competition, 51 ms on production's 39 competitions against 7 ms here, on
    * a read the home page makes for every guest.
+   *
+   * `played` (T-2056, readiness 4870f2bb): the competition's finished or
+   * awarded matches from the first kick-off the model forecast before, the
+   * denominator of "forecast for X of Y": a cup the model joined late, or
+   * whose draws it rarely reaches, no longer reads as complete. One more
+   * pass, over the fixtures of those competitions only.
    */
-  async publishedCompetitions(): Promise<{ id: string; name: string }[]> {
-    const { rows } = await this.pool.query<{ id: string; name: string }>(
+  async publishedCompetitions(): Promise<{ id: string; name: string; played: number }[]> {
+    const { rows } = await this.pool.query<{ id: string; name: string; played: number }>(
       `WITH published AS MATERIALIZED (
-         SELECT DISTINCT se.competition_id
+         SELECT se.competition_id, min(fx.kickoff_at) AS since
            FROM forecast f
            JOIN fixture fx ON fx.id = f.fixture_id
            JOIN season se ON se.id = fx.season_id
           WHERE f.role = 'published' AND f.status = 'available'
-            AND f.computed_at < fx.kickoff_at)
-       SELECT co.id::text AS id, co.name
+            AND f.computed_at < fx.kickoff_at
+          GROUP BY se.competition_id)
+       SELECT co.id::text AS id, co.name,
+              (SELECT count(*)::int
+                 FROM fixture fx
+                 JOIN season se ON se.id = fx.season_id
+                WHERE se.competition_id = co.id
+                  AND fx.status IN ('finished', 'awarded')
+                  AND fx.kickoff_at >= p.since) AS played
          FROM competition co
          JOIN published p ON p.competition_id = co.id
         ORDER BY co.name, co.id`,

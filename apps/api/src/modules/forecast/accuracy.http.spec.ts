@@ -333,6 +333,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('model accura
     // Each competition carries its logo from the media boundary; none is
     // stored for this one, and it says so rather than leaving it out (T-1620).
     expect(league?.competition?.logo).toEqual({ coverage: 'not_supplied', url: null });
+    // Forecast for 2 of the competition's finished matches: the unscored one
+    // and the one with no forecast count as played (T-2056). Other specs may
+    // share the seeded competition, so at least these four.
+    expect(league?.total.matches).toBe(2);
+    expect(league?.played).toBeGreaterThanOrEqual(4);
     expect(body.overall.competition).toBeNull();
   });
 
