@@ -410,14 +410,19 @@ services:
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     logging: *logging
-    # About 355 MB at rest; Node sizes its heap from this limit. 1.5 cores and
-    # no swap, as for the API (T-2021, D-490).
+    # About 355 MB at rest. 1.5 cores and no swap, as for the API (T-2021,
+    # D-490). Node's own heap limit is set below (T-2064, D-502): left to Node
+    # it was about 390 MB, and a crawler burst on 2026-12-09 ran the heap out
+    # and the server died (502 until the restart).
     mem_limit: 800m
     memswap_limit: 800m
     cpus: 1.5
     environment:
       PORT: 3000
       HOSTNAME: 0.0.0.0
+      # 512 MB of heap inside the 800 MB limit leaves about 290 MB for the
+      # rest of the process (T-2064, D-502).
+      NODE_OPTIONS: --max-old-space-size=512
       API_BASE_URL: http://api:3001
       # Canonical URLs, sitemap, structured data (T-039).
       SITE_URL: https://${SITE_HOST}

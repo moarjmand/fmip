@@ -16865,6 +16865,20 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-502 — The web server's heap is 512 MB and it waits at most 10 seconds for one API answer
+
+**Status:** Accepted · 2026-12-09 (the second crawler burst, 11:07–11:12 UTC) · **Task:** T-2064 · **Follows:** D-490, D-501
+
+**Context.** On 2026-12-09 at 11:07 a second crawler burst arrived, after T-2063 (D-501) was deployed. The API shed load as designed: 619 requests were answered 503 `busy` in ten minutes. The web server, however, held every page request while it waited for the API, with no deadline on its `fetch`. Its heap was left to Node, about 390 MB inside the container's 800 MB, and it ran out: `FATAL ERROR: Ineffective mark-compacts near heap limit ... JavaScript heap out of memory`. The container restarted, and Caddy answered 502 until it was back (331 in one minute).
+
+**Decision.**
+1. `NODE_OPTIONS: --max-old-space-size=512` on the web service (`deploy/docker-compose.prod.yml`). About 355 MB is used at rest, so 512 MB of heap inside the 800 MB limit leaves about 290 MB for the rest of the process. The container limit is not raised: the host's 3.8 GB is already committed beyond its size across the services' limits.
+2. `apiRequest` (`apps/web/src/lib/api.ts`) gives each request `AbortSignal.timeout(API_TIMEOUT_MS)`, 10 s, and the body is read under the same deadline. A request that times out is `{ ok: false, status: 0 }`, the answer a page already shows as "cannot be shown right now" (rule 3). 10 s is longer than the API's own wait for a connection (5 s, D-501), so a busy API's 503 comes back first.
+
+**Consequences.**
+- During a burst the web holds each page for at most about 10 s, not without end, so its memory is bounded by the rate times the deadline, not by the queue.
+- Not solved here: a page whose data did not come still answers 200, so crawlers are not told to slow down; the public pages are not cached; and the slow queries remain (D-501).
+
 ## D-501 — The API's database pool waits at most 5 seconds for a connection; past the wait a request is a 503 with Retry-After, not a queue without end
 
 **Status:** Accepted · 2026-12-09 (after the production incident of 09:07–09:34 UTC; readiness items e475f31e and 8f3c10b4) · **Task:** T-2063 · **Follows:** D-025, D-044, T-2042, D-494

@@ -571,6 +571,9 @@ export interface ApiRequestInit {
   clientIp?: string;
 }
 
+/** How long the web waits for one API answer (T-2064, D-502). */
+export const API_TIMEOUT_MS = 10_000;
+
 export async function apiRequest<T>(
   path: string,
   init: ApiRequestInit = {},
@@ -597,6 +600,11 @@ export async function apiRequest<T>(
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: 'no-store',
+      // An answer that has not come in API_TIMEOUT_MS is no answer (T-2064,
+      // D-502): the page says the data cannot be shown instead of holding the
+      // request, and its memory, while the API is busy. Longer than the API's
+      // own wait for a database connection (5 s, D-501), so its 503 comes back first.
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
   } catch {
     // The API being down is an expected state during development, not an
@@ -605,7 +613,13 @@ export async function apiRequest<T>(
   }
 
   const setCookie = response.headers.get('set-cookie');
-  const text = await response.text();
+  // The body is read under the same deadline: a timeout mid-body is no answer too.
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    return { ok: false, status: 0, error: null, setCookie: null };
+  }
   let json: unknown = null;
   try {
     json = text === '' ? null : (JSON.parse(text) as unknown);

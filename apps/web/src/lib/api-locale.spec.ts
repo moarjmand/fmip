@@ -137,3 +137,44 @@ describe('storyShownTo holds the answer per story and locale (T-2010)', () => {
     expect(urls).toHaveLength(2);
   });
 });
+
+describe('an API answer that does not come is no answer (T-2064, D-502)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gives every request a deadline longer than the API’s own wait for a connection', async () => {
+    const { API_TIMEOUT_MS } = await import('./api');
+    expect(API_TIMEOUT_MS).toBe(10_000);
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        signal = init?.signal ?? undefined;
+        return new Response('{}', { status: 200 });
+      }),
+    );
+    await fetchModelAccuracy('month');
+    expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('turns a timed-out request, or a body cut off by the deadline, into status 0', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      }),
+    );
+    expect(await fetchModelAccuracy('month')).toMatchObject({ ok: false, status: 0 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const body = new ReadableStream({
+          start(controller) {
+            controller.error(new DOMException('aborted', 'TimeoutError'));
+          },
+        });
+        return new Response(body, { status: 200 });
+      }),
+    );
+    expect(await fetchModelAccuracy('month')).toMatchObject({ ok: false, status: 0 });
+  });
+});
