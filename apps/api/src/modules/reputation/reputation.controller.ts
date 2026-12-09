@@ -18,6 +18,7 @@ import type {
   EligibilityResponse,
   LeaderboardResponse,
   RatingHistoryResponse,
+  MyRatingResponse,
   RatingResponse,
 } from '@fmip/contracts';
 import { ROLE_REFUSALS } from '@fmip/contracts';
@@ -57,24 +58,26 @@ export class ReputationController {
   ) {}
 
   @Get('me/rating')
-  async mine(@Req() request: FastifyRequest): Promise<RatingResponse> {
+  async mine(@Req() request: FastifyRequest): Promise<MyRatingResponse> {
     const user = await this.viewer(request);
     return {
       username: user.username,
       rating: await this.reputation.current(user.id),
       floor: this.reputation.leaderboardRules.floor,
+      ...(await this.reputation.boardActivity(user.id)),
     };
   }
 
   @Post('me/rating/recompute')
   @HttpCode(200)
-  async recomputeMine(@Req() request: FastifyRequest): Promise<RatingResponse> {
+  async recomputeMine(@Req() request: FastifyRequest): Promise<MyRatingResponse> {
     const user = await this.viewer(request);
     const outcome = await this.reputation.recompute(user.id);
     return {
       username: user.username,
       rating: outcome.kind === 'snapshot' || outcome.kind === 'unchanged' ? outcome.rating : null,
       floor: this.reputation.leaderboardRules.floor,
+      ...(await this.reputation.boardActivity(user.id)),
     };
   }
 
@@ -85,6 +88,7 @@ export class ReputationController {
     return {
       username: user.username,
       rating: await this.reputation.current(user.id),
+      // No recency state here (T-2061, rev-2026-12-08-09): that is the member's own.
       floor: this.reputation.leaderboardRules.floor,
     };
   }

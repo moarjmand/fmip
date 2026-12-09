@@ -93,6 +93,8 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
     feedbackAddress(),
   ]);
   const floor = leaderboard.ok ? leaderboard.data.floor : null;
+  // The all-time board's recency rule (T-2061, D-500), from the API's rules, never typed here.
+  const activeDays = leaderboard.ok ? (leaderboard.data.active_within_days ?? null) : null;
   const onThisPage = attribute(lang, 'matchCentre.onThisPage');
   const href = (to: string) => `/${locale}${to}`;
 
@@ -170,6 +172,14 @@ export default async function HelpPage({ params }: { params: Promise<{ locale: s
                   {' '}
                   <span data-testid="help-provisional">
                     <MessageText message={plural(lang, 'about.rating.provisional', floor)} />
+                  </span>
+                </>
+              )}
+              {activeDays !== null && (
+                <>
+                  {' '}
+                  <span data-testid="help-active-rule">
+                    <MessageText message={plural(lang, 'about.rating.active', activeDays)} />
                   </span>
                 </>
               )}{' '}

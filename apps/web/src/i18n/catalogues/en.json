@@ -259,6 +259,10 @@
     "one": "A rating is provisional until {count} prediction has been settled.",
     "other": "A rating is provisional until {count} predictions have been settled."
   },
+  "about.rating.active": {
+    "one": "The all-time leaderboard lists a rating only while its member has a settled prediction in the last {count} day; the rating stays on their profile.",
+    "other": "The all-time leaderboard lists a rating only while its member has a settled prediction in the last {count} days; the rating stays on their profile."
+  },
   "about.rating.recompute": "A rating can always be recomputed from the stored predictions and results alone. The {link} names the formula version in force.",
   "about.rating.leaderboard": "leaderboard",
   "about.todayScores": "Today’s scores",
@@ -2027,6 +2031,15 @@
   "forecast.evaluation.afterKickoff": "Computed after kick-off, so excluded from performance figures.",
   "forecast.evaluation.evaluated": "Evaluated {time}",
   "forecast.accuracyLink": "How accurate has the model been?",
+  "forecast.record.line": {
+    "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+    "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+  },
+  "forecast.record.less": "Its probabilities had {edge} less error than a guess of one third each.",
+  "forecast.record.more": "Its probabilities had {edge} more error than a guess of one third each.",
+  "forecast.record.same": "Its probabilities had the same error as a guess of one third each.",
+  "forecast.record.early": "Early record: fewer than {minimum} matches, not a verdict.",
+  "forecast.record.link": "The model’s record",
   "modelAccuracy.meta.title": "How accurate is our model?",
   "modelAccuracy.meta.description": "How the statistical model’s published forecasts have scored against the results, month by month, with the number of matches beside every figure.",
   "modelAccuracy.intro": "This page is about the statistical model only: its forecasts as they were published before kick-off, scored once the match was over. Forecasts made after kick-off are never counted. The founder’s analysis and the community’s predictions are separate and are not part of these figures.",
@@ -2421,6 +2434,10 @@
   "leaderboardPage.how.unconfirmed": "Picks made before you confirm your e-mail count only if you confirm it before kick-off.",
   "leaderboardPage.how.yours": "Your rating",
   "leaderboardPage.how.ratedMeta": "{tier} · {settled} settled · {status}",
+  "leaderboardPage.how.notListed": {
+    "one": "Not on the all-time board now: no settled prediction in the last {count} day.",
+    "other": "Not on the all-time board now: no settled prediction in the last {count} days."
+  },
   "leaderboardPage.how.profile": "Profile",
   "leaderboardPage.filters.title": "Filters",
   "leaderboardPage.filters.none": "none applied",
@@ -2480,6 +2497,10 @@
     "other": "{ranked}{among}, counting members with at least {count} settled predictions{inPeriod}."
   },
   "leaderboardPage.floorRule": "The board never goes below {floor}, so no smaller sample is ranked.",
+  "leaderboardPage.activeRule": {
+    "one": "Only members with a settled prediction in the last {count} day are listed.",
+    "other": "Only members with a settled prediction in the last {count} days are listed."
+  },
   "leaderboardPage.privacy": "A member appears only where their prediction history is visible to you.",
   "leaderboardPage.empty.pastEnd": "There is nobody on this page of the board.",
   "leaderboardPage.empty.noSeason": "No season has a settled prediction yet, so there is no season board.",

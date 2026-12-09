@@ -868,6 +868,23 @@ tuning once real members exist; the admin surface for thresholds (T-070) edits
 this config, not code paths. Career Points (T-054) are a separate measure and
 never feed this number.
 
+**Amended (T-2062, 2026-12-08, security finding sec-2026-12-08-02, review rev-2026-12-08-08).**
+Difficulty is no longer cut "before kick-off" at the fixture's current
+`kickoff_at`, which ingestion rewrites: it is the model's latest version with
+probabilities computed strictly before `LEAST(first_live_at, kickoff_at)`
+(`settledRows` returns it as `forecast_cut_at`; `probabilitiesBefore`,
+`reputation/internal/difficulty.ts`). A match in play and then postponed cuts
+at its first moment in play; a finished match whose `first_live_at` the
+trigger stamped late (played before D-493) still cuts at kick-off, so a
+forecast made after kick-off never counts. The inputs hash is now, per
+settlement, `id:difficulty` (difficulty rounded to 4 decimals, `-` with
+none), so a moved difficulty is a new snapshot, not "unchanged" (rule 8).
+`performance-rating@1.0.0` is not bumped: the formula's numbers (weights,
+windows, thresholds, tiers) are unchanged, and a version names one formula
+(this entry, D-164); the hash identifies the inputs. Every stored hash
+differs from the new form, so each member's next recompute writes one new
+snapshot with the same number where nothing moved; rows stay immutable.
+
 ## D-036 — Career Points are a ledger over settlements; privileges never read them
 **Status:** Accepted · 2026-09-11
 
@@ -16848,6 +16865,32 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-500 — The all-time leaderboard lists only members with a settled prediction in the last 60 days; the rating itself is unchanged
+
+**Status:** Accepted · 2026-12-08 (the maintainer's choice, option A; the security engineer's finding sec-2026-12-08-01, `E:/FMIP/ops/reports/security/2026-12-08-rating-manipulation.md`) · **Task:** T-2061 · **Follows:** D-037, D-060, D-388, rules 3 and 8, blueprint 9.1 and 9.3
+
+**Context.** The all-time board ranked each active member's newest rating snapshot behind the floor, with no recency condition (`PostgresRatingStore.board`, `leaderboard@1.0.0`). A snapshot changes only when a new settlement does, so a member who stopped predicting after a lucky run kept their rating, and their place, for good. Blueprint 9.1: the rating reflects current performance.
+
+**Options considered.**
+- **A. Active in the last 60 days** (chosen): the all-time board lists only members with a settled prediction settled in the last 60 days; the rating is not touched.
+- B. A shrunk score: the rating pulled towards a prior as it ages. A second number beside the rating, a change of formula, and a figure members could not recompute from their own picks without the decay's clock.
+- C. A floor of 50 settled predictions for the all-time board: slows a lucky run but does not end the stale one.
+- D. Keep the board as it is.
+
+**Decision.**
+1. **`leaderboard@1.1.0`**: `LEADERBOARD_RULES_V1` gains `activeWithinDays: 60` (floor, presets and page sizes unchanged); the version is named in every board response's `rules_version` and in the admin overview's rules, as before.
+2. **The condition is read from the stored settlements**: a member is listed only if one of their predictions has a current settlement (the newest row, as the rating reads it) with status `settled` and `settled_at` at or after `now - 60 days`. `now` is the API's clock, passed to the query; the database's is never asked. It narrows the population before the rank, like the floor. Reproducible from stored settlements and the time asked (rule 8).
+3. **Which boards**: the all-time board and every board drawn from it through the same query (everyone, friends, a language, a group). A month, season or competition board rates that period's settlements on read and does not apply it; their responses carry `active_within_days: null`.
+4. **The member's own state is said, not left out** (rule 3): `GET /me/rating` and `POST /me/rating/recompute` carry `active_within_days` and `recently_settled` (`MyRatingResponse`); the public `GET /users/:username/rating` carries neither (rev-2026-12-08-09), since whether a member settled anything lately is theirs. The rating card on the leaderboard tells a rated member with nothing settled in the window that the all-time board does not list them now; the profile still shows the rating unchanged and shows no rank, so it gains nothing.
+5. **The rule is said where the board is drawn**: one line on the leaderboard (outside the folded filters) and under a group's board, and one sentence on About and in Help, all from the API's number, never typed.
+
+**Consequences.**
+- A member who stops is off the all-time board 60 days after their last settled prediction and back with their next one, at the rating they hold.
+- Re-settling an old match (a correction, or a void match later finished) writes a new settlement row with a new `settled_at`, so it can bring an inactive member back onto the board for 60 days though they predicted nothing new.
+- The rule applies to the all-time board and to the friends, group and language boards drawn from it, so being listed on any of them says the member settled a prediction in the last 60 days, even when their prediction history is private. This is part of the maintainer's decision (option A), and it is said here plainly: the public rating route does not add to it, but the boards do disclose it.
+- The choice of the current settlement row is duplicated: `RECENTLY_SETTLED` in `apps/api/src/modules/reputation/internal/rating-store.ts` repeats the `JOIN LATERAL` of `settledRows` in `apps/api/src/modules/predictions/internal/settlement-store.ts`, each with a comment naming the other; the two change together.
+- Integration specs that rank hand-written snapshots give each member one settled pick (`apps/api/src/testing/settled-pick.ts`) and date the snapshot after any recompute another suite may run over it.
+
 ## D-499 — A moderator answers a member's appeal once, upheld or overturned with a reason, within 7 days; overturning lifts a sanction and marks a warning or removal
 
 **Status:** Accepted · 2026-12-08 (the maintainer's choice; readiness item c7dd7d2e) · **Task:** T-2060 · **Follows:** T-1973, D-464, D-053, D-046
@@ -16966,6 +17009,8 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 5. **The web** decides "locked" for a match with no stored pick by kick-off **or** a status other than scheduled or postponed (`picksLocked`, `apps/web/src/lib/prediction-form.ts`); a stored pick still takes the API's `locked`. Nothing changes on a normal match. Since T-2043 (2026-12-07, sec-2026-12-06-01) the match and scores payloads carry `ever_in_play` (`first_live_at` set) and the web locks on it too, so a match back on the calendar after play reads locked as the database has it. Since T-2047 (2026-12-08, sec-2026-12-07-01) the team and competition fixture lists (`SeasonFixture`, `TeamFixture`) carry it too, and every surface uses the one rule: the next-match card, the competition rows and the story card offer no pick, the crowd share is revealed (`crowdRevealed`) and a pending pick is read (`pendingPickReadable`) as at kick-off, and the data export calls a waiting pick `expired` by `prediction_lock_reached()`.
 
 **Rule 8.** A rating is still recomputable from stored predictions and settlements alone: each settlement row names the version it judged (`version_id`), and a recompute reads settlements, not the cut-off. The cut-off reads only stored columns (`submitted_at`, `first_live_at`, `kickoff_at`), and `first_live_at` never changes once set, so settling again gives the same answer.
+
+**Amended (T-2062, 2026-12-08, sec-2026-12-08-02, review rev-2026-12-08-08).** A recompute does read a cut: the difficulty of each settlement is the model's probability from its latest forecast computed before `LEAST(first_live_at, kickoff_at)` (D-035 as amended), no longer before the current `kickoff_at`. It reads only stored columns. `first_live_at` never changes once set, so once a match has been in play the cut can only move earlier, and only if ingestion writes a kick-off before that moment; the hash then sees a different difficulty and writes a new snapshot rather than keep a number the inputs no longer give. It is `LEAST`, not this entry's `COALESCE`: settlement judges members' versions, and a kick-off moved earlier must not strand them; a forecast has no such case, and a `first_live_at` stamped late on a match played before this decision must not let a forecast made after kick-off count. The inputs hash now covers each settlement's difficulty (`id:difficulty`, 4 decimals); `performance-rating@1.0.0` is not bumped because the formula's numbers are unchanged (D-035, D-164).
 
 **Repair (T-2040, 2026-12-07, migration `1765901902600`).** The first stamp's fallback to the first `current` or `half_time` score (commit 9e49ad04) never reached main: the merge took the branch one push early. On production 1765901902400 therefore stamped Rayo Vallecano v Athletic (in play 2026-10-10 12:03, no period rows) and Botswana v Tunisia (half-time score stored 2026-11-10 04:07) at the run time, 2026-12-07 16:06:08 UTC. Harmless that day (no versions or pending picks written since, both locked), but the cut-off of rule 4 must be the first moment in play. The repair migration disables `fixture_first_live_stamp` for one UPDATE in its own transaction and sets exactly the rows whose `first_live_at` equals 1765901902400's `run_on` to their first period's start, else their first `current` or `half_time` score's time, only ever earlier (`LEAST`), so no lock opens. Rows the trigger stamped since are untouched. Tested in `lock.http.spec.ts` by running the migration's own UPDATE. 1765901902400 is not edited.
 

@@ -1346,6 +1346,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "about.rating.active": {
+    "source": {
+      "one": "The all-time leaderboard lists a rating only while its member has a settled prediction in the last {count} day; the rating stays on their profile.",
+      "other": "The all-time leaderboard lists a rating only while its member has a settled prediction in the last {count} days; the rating stays on their profile."
+    },
+    "forms": {
+      "one": "جدول همه‌ی زمان‌ها امتیاز هر عضو را فقط تا وقتی فهرست می‌کند که در {count} روز گذشته پیش‌بینی تسویه‌شده داشته باشد؛ امتیاز در نمایه‌ی او می‌ماند.",
+      "other": "جدول همه‌ی زمان‌ها امتیاز هر عضو را فقط تا وقتی فهرست می‌کند که در {count} روز گذشته پیش‌بینی تسویه‌شده داشته باشد؛ امتیاز در نمایه‌ی او می‌ماند."
+    },
+    "status": "translated",
+    "note": "Written by the agent for T-2061 (D-500), the all-time board's recency rule; not yet reviewed by a translator."
+  },
   "about.rating.recompute": {
     "source": "A rating can always be recomputed from the stored predictions and results alone. The {link} names the formula version in force.",
     "text": "امتیاز عملکرد همیشه فقط از روی پیش‌بینی‌ها و نتایج ذخیره‌شده دوباره قابل محاسبه است. {link} نسخه‌ی فرمول جاری را نشان می‌دهد.",
@@ -11422,6 +11434,48 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "forecast.record.line": {
+    "source": {
+      "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+      "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+    },
+    "forms": {
+      "one": "{competition}: مدل در این رقابت روی {count} بازی ارزیابی شده و محتمل‌ترین نتیجه‌اش در {correct} موارد رخ داده است.",
+      "other": "{competition}: مدل در این رقابت روی {count} بازی ارزیابی شده و محتمل‌ترین نتیجه‌اش در {correct} موارد رخ داده است."
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.less": {
+    "source": "Its probabilities had {edge} less error than a guess of one third each.",
+    "text": "احتمال‌هایش {edge} خطای کمتر از حدسِ یک‌سوم برای هر نتیجه داشت.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.more": {
+    "source": "Its probabilities had {edge} more error than a guess of one third each.",
+    "text": "احتمال‌هایش {edge} خطای بیشتر از حدسِ یک‌سوم برای هر نتیجه داشت.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.same": {
+    "source": "Its probabilities had the same error as a guess of one third each.",
+    "text": "احتمال‌هایش همان خطای حدسِ یک‌سوم برای هر نتیجه را داشت.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.early": {
+    "source": "Early record: fewer than {minimum} matches, not a verdict.",
+    "text": "سابقهٔ اولیه: کمتر از {minimum} بازی، هنوز حکم قطعی نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "forecast.record.link": {
+    "source": "The model’s record",
+    "text": "سابقهٔ مدل",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "modelAccuracy.meta.title": {
     "source": "How accurate is our model?",
     "text": "مدل ما چقدر دقیق است؟",
@@ -13462,6 +13516,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); the wording of the approved P7 boards (D-388), not yet reviewed by a translator."
   },
+  "leaderboardPage.how.notListed": {
+    "source": {
+      "one": "Not on the all-time board now: no settled prediction in the last {count} day.",
+      "other": "Not on the all-time board now: no settled prediction in the last {count} days."
+    },
+    "forms": {
+      "one": "اکنون در جدول همه‌ی زمان‌ها نیستید: در {count} روز گذشته پیش‌بینی تسویه‌شده‌ای ندارید.",
+      "other": "اکنون در جدول همه‌ی زمان‌ها نیستید: در {count} روز گذشته پیش‌بینی تسویه‌شده‌ای ندارید."
+    },
+    "status": "translated",
+    "note": "Written by the agent for T-2061 (D-500), the all-time board's recency rule; not yet reviewed by a translator."
+  },
   "leaderboardPage.how.profile": {
     "source": "Profile",
     "text": "نمایه",
@@ -13779,6 +13845,18 @@
     "text": "جدول هرگز زیر {floor} نمی‌رود، بنابراین نمونه‌ی کوچک‌تر رتبه نمی‌گیرد.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); the board's floor kept apart from the provisional count (D-388), not yet reviewed by a translator."
+  },
+  "leaderboardPage.activeRule": {
+    "source": {
+      "one": "Only members with a settled prediction in the last {count} day are listed.",
+      "other": "Only members with a settled prediction in the last {count} days are listed."
+    },
+    "forms": {
+      "one": "فقط اعضایی فهرست می‌شوند که در {count} روز گذشته پیش‌بینی تسویه‌شده داشته‌اند.",
+      "other": "فقط اعضایی فهرست می‌شوند که در {count} روز گذشته پیش‌بینی تسویه‌شده داشته‌اند."
+    },
+    "status": "translated",
+    "note": "Written by the agent for T-2061 (D-500), the all-time board's recency rule; not yet reviewed by a translator."
   },
   "leaderboardPage.privacy": {
     "source": "A member appears only where their prediction history is visible to you.",

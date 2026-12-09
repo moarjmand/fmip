@@ -11,6 +11,7 @@ import { computeRating, type RatingInput } from './internal/formula';
 import { LEADERBOARD_RULES_V1 } from './internal/leaderboard';
 import { ReputationModule } from './reputation.module';
 import { deleteRatedAccounts, withTriggersOff } from '../../testing/cleanup';
+import { SettledPicks } from '../../testing/settled-pick';
 
 // The friends, month and season boards (T-641). Settlements are written
 // straight into the store with chosen times -- in a month and in seasons no
@@ -25,6 +26,12 @@ import { deleteRatedAccounts, withTriggersOff } from '../../testing/cleanup';
 // snapshots are asserted -- eve, fay and gus -- settle nothing, and no recompute
 // ever picks them up; ann, ben, cat and dan, who do settle, are only asserted
 // on the period boards, which read settlements directly.
+//
+// T-2061 (D-500): the all-time board now lists only members with a settled
+// prediction in the last 60 days, so eve, fay and gus each settle one pick
+// yesterday, in a season of their own below every floor, and their snapshots
+// are dated a day ahead -- after any recompute over that pick -- so they stay
+// the newest.
 const DATABASE_URL = process.env.DATABASE_URL;
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
@@ -59,6 +66,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
     c: randomUUID(),
   };
   const fixtures: string[] = [];
+  let picks: SettledPicks;
   /** What each member settled, as the formula reads it, per period. */
   const written: Record<string, RatingInput[]> = {};
 
@@ -250,8 +258,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
     await settle('ben', 'c', '2031-03-04T00:00:00.000Z', 5, 0);
 
     // All-time snapshots for the friends board, which reads snapshots as the
-    // global one does -- for members with no settlements, so no recompute
-    // anywhere writes a newer snapshot over these.
+    // global one does, each after any recompute of its member's one pick.
+    picks = new SettledPicks(pool, `t2061p-${RUN}`);
+    for (const name of ['eve', 'fay', 'gus'] as const)
+      await picks.add(users[name].id, new Date(Date.now() - 86_400_000));
     for (const [name, settled, rating] of [
       ['eve', 60, 70.5],
       ['fay', 45, 64],
@@ -260,8 +270,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
       await pool.query(
         `INSERT INTO rating_snapshot
            (user_id, formula_version, settled_count, rating, components, provisional, established,
-            inputs_hash)
-         VALUES ($1, 'performance-rating@1.0.0', $2, $3, $4::jsonb, false, $5, $6)`,
+            inputs_hash, computed_at)
+         VALUES ($1, 'performance-rating@1.0.0', $2, $3, $4::jsonb, false, $5, $6,
+                 now() + interval '1 day')`,
         [
           users[name].id,
           settled,
@@ -294,6 +305,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Period leade
     await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
     await pool.query(`DELETE FROM season WHERE id = ANY($1::uuid[])`, [Object.values(seasons)]);
     await pool.query(`DELETE FROM competition WHERE id = $1`, [CUP]);
+    await picks.remove();
     await deleteRatedAccounts(pool, ids);
     await pool.end();
     await app.close();

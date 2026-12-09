@@ -270,7 +270,10 @@ describe('plurals (T-301)', () => {
     // ordinal, and about how long).
     // T-2009: three added (a season's postponed, suspended and awaiting matches).
     // T-2057: one added (a competition's "Covers X of Y matches played").
-    expect(pluralKeys).toHaveLength(130);
+    // T-2058: one added (the model's record in a match's competition).
+    // T-2061: three added (the all-time board's recency rule, on the board,
+    // on About and Help, and the rating card's "not on the board now").
+    expect(pluralKeys).toHaveLength(134);
     expect(pluralKeys.filter((key) => (EN[key] as PluralForms).type === 'ordinal')).toEqual([
       'team.position',
       'matchNote.minute',

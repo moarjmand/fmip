@@ -66,6 +66,8 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
   ]);
   const names = (competitions ?? []).map((c) => c.name);
   const floor = leaderboard.ok ? leaderboard.data.floor : null;
+  // The all-time board's recency rule (T-2061, D-500), from the API's rules, never typed here.
+  const activeDays = leaderboard.ok ? (leaderboard.data.active_within_days ?? null) : null;
   const covered = message(lang, 'about.competitions');
 
   return (
@@ -188,6 +190,11 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
           {floor !== null && (
             <p data-testid="about-provisional">
               <MessageText message={plural(lang, 'about.rating.provisional', floor)} />
+            </p>
+          )}
+          {activeDays !== null && (
+            <p data-testid="about-active-rule">
+              <MessageText message={plural(lang, 'about.rating.active', activeDays)} />
             </p>
           )}
           <p>

@@ -1119,6 +1119,14 @@
     "forms": {},
     "status": "untranslated"
   },
+  "about.rating.active": {
+    "source": {
+      "one": "The all-time leaderboard lists a rating only while its member has a settled prediction in the last {count} day; the rating stays on their profile.",
+      "other": "The all-time leaderboard lists a rating only while its member has a settled prediction in the last {count} days; the rating stays on their profile."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "about.rating.recompute": {
     "source": "A rating can always be recomputed from the stored predictions and results alone. The {link} names the formula version in force.",
     "text": "",
@@ -9432,6 +9440,39 @@
     "text": "",
     "status": "untranslated"
   },
+  "forecast.record.line": {
+    "source": {
+      "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+      "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "forecast.record.less": {
+    "source": "Its probabilities had {edge} less error than a guess of one third each.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.record.more": {
+    "source": "Its probabilities had {edge} more error than a guess of one third each.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.record.same": {
+    "source": "Its probabilities had the same error as a guess of one third each.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.record.early": {
+    "source": "Early record: fewer than {minimum} matches, not a verdict.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "forecast.record.link": {
+    "source": "The model’s record",
+    "text": "",
+    "status": "untranslated"
+  },
   "modelAccuracy.meta.title": {
     "source": "How accurate is our model?",
     "text": "",
@@ -11078,6 +11119,14 @@
     "text": "",
     "status": "untranslated"
   },
+  "leaderboardPage.how.notListed": {
+    "source": {
+      "one": "Not on the all-time board now: no settled prediction in the last {count} day.",
+      "other": "Not on the all-time board now: no settled prediction in the last {count} days."
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "leaderboardPage.how.profile": {
     "source": "Profile",
     "text": "",
@@ -11335,6 +11384,14 @@
   "leaderboardPage.floorRule": {
     "source": "The board never goes below {floor}, so no smaller sample is ranked.",
     "text": "",
+    "status": "untranslated"
+  },
+  "leaderboardPage.activeRule": {
+    "source": {
+      "one": "Only members with a settled prediction in the last {count} day are listed.",
+      "other": "Only members with a settled prediction in the last {count} days are listed."
+    },
+    "forms": {},
     "status": "untranslated"
   },
   "leaderboardPage.privacy": {
