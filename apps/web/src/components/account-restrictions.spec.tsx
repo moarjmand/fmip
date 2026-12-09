@@ -32,6 +32,7 @@ const SANCTION: OwnSanction = {
   decision_id: '00000000-0000-4000-8000-00000000d1d1',
   reason: 'Repeated advertising links in three conversations.',
   appealed_at: null,
+  appeal_answer: null,
 };
 
 const WARNING: OwnDecision = {
@@ -40,6 +41,7 @@ const WARNING: OwnDecision = {
   reason: 'Insults in a group chat.',
   created_at: '2026-11-20T10:00:00.000Z',
   appealed_at: null,
+  appeal_answer: null,
 };
 
 const render = (sanctions: OwnSanction[] | null, locale = 'en', decisions: OwnDecision[] = []) =>
