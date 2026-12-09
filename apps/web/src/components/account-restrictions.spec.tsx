@@ -203,6 +203,92 @@ describe('the appeal', () => {
   });
 });
 
+describe('the answer to an appeal (T-2060, D-499)', () => {
+  const APPEALED = '2026-11-26T08:15:00.000Z';
+  const ANSWERED = '2026-11-28T09:30:00.000Z';
+
+  it('says while it waits that an appeal is answered within 7 days, with the outcome and a reason', () => {
+    const html = render([{ ...SANCTION, appealed_at: APPEALED }]);
+    expect(html).toContain('data-testid="restriction-appeal-pending"');
+    expect(html).toContain('Appeals are answered within 7 days, with the outcome and a reason.');
+    expect(html).not.toContain('restriction-appeal-answer');
+  });
+
+  it('shows an upheld answer with when and why, never who, and no second form', () => {
+    const html = render([], 'en', [
+      {
+        ...WARNING,
+        appealed_at: APPEALED,
+        appeal_answer: {
+          outcome: 'upheld',
+          reason: 'The insults are in the group’s history.',
+          answered_at: ANSWERED,
+        },
+      },
+    ]);
+    expect(html).toContain('data-testid="decision-appeal-answer"');
+    expect(html).toContain('Your appeal was answered on 28 Nov 2026, 09:30: the decision stands.');
+    expect(html).toContain('The insults are in the group’s history.');
+    expect(html).not.toContain('decision-appeal-pending');
+    expect(html).not.toContain('decision-appeal-form');
+  });
+
+  it('shows an overturned restriction’s reason once, with the answer', () => {
+    const reason = 'The messages show they asked first.';
+    const html = render([
+      {
+        ...SANCTION,
+        active: false,
+        lifted_at: ANSWERED,
+        lift_reason: reason,
+        appealed_at: APPEALED,
+        appeal_answer: { outcome: 'overturned', reason, answered_at: ANSWERED },
+      },
+    ]);
+    expect(html).toContain(
+      'Your appeal was answered on 28 Nov 2026, 09:30: the decision was overturned.',
+    );
+    expect(html.split(reason)).toHaveLength(2);
+  });
+
+  it('says an overturned removal does not put the content back, and only there', () => {
+    const removal: OwnDecision = {
+      ...WARNING,
+      outcome: 'content_removed',
+      appealed_at: APPEALED,
+      appeal_answer: { outcome: 'overturned', reason: 'Fine.', answered_at: ANSWERED },
+    };
+    expect(render([], 'en', [removal])).toContain(
+      'Overturning a removal does not put the removed content back',
+    );
+    expect(render([], 'fa', [removal])).toContain('محتوای حذف‌شده را برنمی‌گرداند');
+    expect(
+      render([], 'en', [
+        {
+          ...removal,
+          appeal_answer: { outcome: 'upheld', reason: 'Fine.', answered_at: ANSWERED },
+        },
+      ]),
+    ).not.toContain('decision-appeal-not-restored');
+    expect(render([], 'en', [{ ...removal, outcome: 'warned' }])).not.toContain(
+      'decision-appeal-not-restored',
+    );
+  });
+
+  it('is written in Persian, with Persian digits', () => {
+    const waiting = render([{ ...SANCTION, appealed_at: APPEALED }], 'fa');
+    expect(waiting).toContain('ظرف ۷ روز');
+    const answered = render([], 'fa', [
+      {
+        ...WARNING,
+        appealed_at: APPEALED,
+        appeal_answer: { outcome: 'overturned', reason: 'دلیل', answered_at: ANSWERED },
+      },
+    ]);
+    expect(answered).toContain('تصمیم لغو شد.');
+  });
+});
+
 describe('Settings', () => {
   const PAGE = readFileSync(
     join(__dirname, '..', 'app', '[locale]', 'settings', 'page.tsx'),

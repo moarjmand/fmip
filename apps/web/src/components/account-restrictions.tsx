@@ -1,4 +1,10 @@
-import { MAX_APPEAL, type OwnDecision, type OwnSanction } from '@fmip/contracts';
+import {
+  APPEAL_RESPONSE_DAYS,
+  type AppealAnswer,
+  MAX_APPEAL,
+  type OwnDecision,
+  type OwnSanction,
+} from '@fmip/contracts';
 import { CommunityAction } from '@/components/community-action';
 import { Said } from '@/components/community-text';
 import { Translated } from '@/components/translated';
@@ -23,6 +29,10 @@ type BoundAction = (state: ActionState, formData: FormData) => Promise<ActionSta
  * date; and under every one either the appeal form or the day the appeal was
  * sent -- never both, since the API takes one appeal per sanction or
  * decision. Never who decided (policy section 2).
+ *
+ * T-2060 (D-499): a sent appeal says it is answered within
+ * `APPEAL_RESPONSE_DAYS` days, and once answered, the outcome (upheld or
+ * overturned), when, and the moderator's reason -- never who answered.
  *
  * With nothing to show the section says so in one line rather than
  * vanishing: a moderation decision's notification opens `#restrictions`, and
@@ -110,21 +120,24 @@ function Restriction({
             )}
           </dd>
         </div>
-        {sanction.lift_reason !== null && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="text-muted">
-              <Translated locale={locale} message="restrictions.liftedWhy" />
-            </dt>
-            <dd dir="auto" className="whitespace-pre-line break-words">
-              {sanction.lift_reason}
-            </dd>
-          </div>
-        )}
+        {/* An overturned appeal's reason is the lift's reason: said once, with the answer. */}
+        {sanction.lift_reason !== null &&
+          sanction.lift_reason !== sanction.appeal_answer?.reason && (
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted">
+                <Translated locale={locale} message="restrictions.liftedWhy" />
+              </dt>
+              <dd dir="auto" className="whitespace-pre-line break-words">
+                {sanction.lift_reason}
+              </dd>
+            </div>
+          )}
       </dl>
       {/* A lifted sanction has been undone already and asks for no appeal. */}
       <Appeal
         locale={locale}
         appealedAt={sanction.appealed_at}
+        answer={sanction.appeal_answer}
         open={sanction.lifted_at === null}
         action={appealSanctionAction.bind(null, locale, sanction.id)}
         testId="restriction"
@@ -169,6 +182,8 @@ function Decision({
       <Appeal
         locale={locale}
         appealedAt={decision.appealed_at}
+        answer={decision.appeal_answer}
+        notRestored={decision.outcome === 'content_removed'}
         open
         action={appealDecisionAction.bind(null, locale, decision.id)}
         testId="decision"
@@ -213,6 +228,8 @@ function stateLine(lang: Locale, sanction: OwnSanction, when: (iso: string) => s
 function Appeal({
   locale,
   appealedAt,
+  answer,
+  notRestored = false,
   open,
   action,
   testId,
@@ -220,6 +237,10 @@ function Appeal({
 }: {
   locale: string;
   appealedAt: string | null;
+  /** The moderators' answer to the appeal (T-2060), or null while it waits. */
+  answer: AppealAnswer | null;
+  /** A content removal: overturning it does not put the content back (D-499). */
+  notRestored?: boolean;
   /** False when there is nothing left to appeal (a lifted sanction). */
   open: boolean;
   action: BoundAction;
@@ -229,13 +250,47 @@ function Appeal({
   const lang = isLocale(locale) ? locale : DEFAULT_LOCALE;
   if (appealedAt !== null) {
     return (
-      <p className="text-sm" data-testid={`${testId}-appealed`}>
-        <Said
-          locale={locale}
-          message="restrictions.appeal.sentOn"
-          params={{ date: when(appealedAt) }}
-        />
-      </p>
+      <div className="flex flex-col gap-2 text-sm">
+        <p data-testid={`${testId}-appealed`}>
+          <Said
+            locale={locale}
+            message="restrictions.appeal.sentOn"
+            params={{ date: when(appealedAt) }}
+          />
+        </p>
+        {answer === null ? (
+          <p className="text-muted" data-testid={`${testId}-appeal-pending`}>
+            <Said
+              locale={locale}
+              message="restrictions.appeal.pending"
+              params={{ days: formatNumber(lang, APPEAL_RESPONSE_DAYS) }}
+            />
+          </p>
+        ) : (
+          <dl className="flex flex-col gap-0.5" data-testid={`${testId}-appeal-answer`}>
+            <dt className="font-medium">
+              <Said
+                locale={locale}
+                message={
+                  answer.outcome === 'overturned'
+                    ? 'restrictions.appeal.answer.overturned'
+                    : 'restrictions.appeal.answer.upheld'
+                }
+                params={{ date: when(answer.answered_at) }}
+              />
+            </dt>
+            {/* The moderator's own words; whoever wrote them is not named (policy section 2). */}
+            <dd dir="auto" className="whitespace-pre-line break-words">
+              {answer.reason}
+            </dd>
+            {notRestored && answer.outcome === 'overturned' && (
+              <dd className="text-muted" data-testid={`${testId}-appeal-not-restored`}>
+                <Translated locale={locale} message="restrictions.appeal.answer.notRestored" />
+              </dd>
+            )}
+          </dl>
+        )}
+      </div>
     );
   }
   if (!open) return null;

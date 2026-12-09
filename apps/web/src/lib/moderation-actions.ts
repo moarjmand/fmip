@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { DecideRequest, SuggestionOutcome } from '@fmip/contracts';
+import type { AnswerAppealResponse, DecideRequest, SuggestionOutcome } from '@fmip/contracts';
 import { apiRequest } from '@/lib/api';
 import type { ActionState } from '@/lib/auth-actions';
 import { sessionCookieHeader } from '@/lib/session';
@@ -143,6 +143,38 @@ export async function liftSanctionAction(
   revalidatePath(`/${locale}/admin/moderation/${encodeURIComponent(username)}`);
   revalidatePath(`/${locale}/admin/moderation`);
   return { ok: true, message: 'Lifted; the member can use it again now.' };
+}
+
+/**
+ * A moderator's one answer to a member's appeal (T-2060, D-499): upheld or
+ * overturned, with a reason the member reads. The API holds "once" (409),
+ * lifts a sanction an overturn undoes, and writes the audit row.
+ */
+export async function answerAppealAction(
+  locale: string,
+  username: string,
+  appealId: string,
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (reason === '') {
+    return { ok: false, message: 'Say why. The member reads it.' };
+  }
+  const outcome = await post<AnswerAppealResponse>(
+    locale,
+    `/admin/moderation/appeals/${encodeURIComponent(appealId)}/answer`,
+    { outcome: String(formData.get('outcome') ?? ''), reason },
+  );
+  if (!outcome.ok) return outcome;
+  revalidatePath(`/${locale}/admin/moderation`);
+  revalidatePath(`/${locale}/admin/moderation/${encodeURIComponent(username)}`);
+  return {
+    ok: true,
+    message: outcome.data.lifted
+      ? 'Answered: overturned, and the restriction is lifted now.'
+      : 'Answered. The member is told the outcome and your reason, not your name.',
+  };
 }
 
 /** The four decisions an administrator makes about a group (T-1025, D-135). */

@@ -78,6 +78,17 @@ like any other, it names its actor, and it can be appealed through
 `appeal_note` — an appeal on a permanent sanction is the one that matters most,
 so it is not a special case.
 
+**An appeal is answered within 7 days, once, with the outcome and a reason**
+(D-499, T-2060). A moderator or administrator answers it on the moderation
+queue or the member's history: *upheld* (the decision stands) or *overturned*,
+with a written reason the member reads beside the decision, without the
+moderator's name. Overturning lifts a restriction still in force at once; a
+warning or a content removal is marked overturned, and removed content is not
+put back (the decision does not record which item it was). The answer cannot be
+changed: a moderator who got it wrong makes a new decision, which can itself be
+appealed. The queue lists unanswered appeals first and flags one that has waited
+more than 7 days.
+
 **Counting is per reason, not per member.** A member warned once for spam and
 later reported for abuse meets the `abuse` row at its first step. The two
 behaviours are different and a ladder that merged them would escalate for the
@@ -174,6 +185,17 @@ told before the change applies, and asked to accept the new version.
 > words and rows -- never another member's messages, name or predictions. One
 > file a day; it downloads to your signed-in browser and is never e-mailed.
 > That you downloaded it is recorded (when), without a copy of what was in it.
+
+> **A promise added since 1.0.0 (D-499, T-2060, 2026-12-08).** Not part of the
+> accepted text above, for the same reason as the right before it: it binds the
+> moderators, not the member, and changes nothing that is allowed, so under
+> *Changes* it is not a new version to accept. The rules page says it in plain
+> words (`rules.plain.appeal.body`). Whoever next publishes a version folds it
+> into *Appeals*:
+>
+> **Appeals.** Every decision can be appealed once, in writing, and the appeal
+> is kept with the decision. A moderator answers it within 7 days: the decision
+> stands or is overturned, and you are told which and why.
 
 ## 5. The contributor rules — `contributor-rules@1.0.0`
 
