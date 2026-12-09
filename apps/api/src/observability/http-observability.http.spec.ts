@@ -79,7 +79,7 @@ describe('HTTP observability', () => {
   let held: PoolClient;
 
   afterAll(async () => {
-    held.release();
+    held?.release();
     await tinyPool.end();
     await app.close();
   });
@@ -181,6 +181,8 @@ describe('HTTP observability', () => {
 
 describe('isConnectionWaitTimeout', () => {
   it("knows pg's two connection-wait errors, also wrapped, and nothing else", () => {
+    // The client's own timer on a new connection (rev-2026-12-09-01, note 1).
+    expect(isConnectionWaitTimeout(new Error('timeout expired'))).toBe(true);
     expect(isConnectionWaitTimeout(new Error('timeout exceeded when trying to connect'))).toBe(
       true,
     );

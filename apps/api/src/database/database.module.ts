@@ -34,13 +34,20 @@ export function databaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string
  * a 503 with `Retry-After` (`AllExceptionsFilter`).
  */
 export interface PoolSettings {
-  /** `DATABASE_POOL_MAX`: 20 unless set, 1 to 50. */
+  /**
+   * `DATABASE_POOL_MAX`: 10 unless set, 1 to `MAX_POOL_MAX`. Postgres's memory
+   * limit is sized for thirty backends, two pools of ten during a rollout
+   * plus the rest (`deploy-limits.spec.ts`, docs/09-deploy.md): a larger
+   * pool needs `mem_limit` raised with them (rev-2026-12-09-01).
+   */
   readonly max: number;
   /** `DATABASE_POOL_WAIT_MS`: pg's `connectionTimeoutMillis`, 5000 unless set, 100 to 60000. */
   readonly waitMs: number;
 }
 
-export const DEFAULT_POOL_MAX = 20;
+export const DEFAULT_POOL_MAX = 10;
+/** The largest pool the Postgres memory budget holds for two at once (D-501). */
+export const MAX_POOL_MAX = 10;
 export const DEFAULT_POOL_WAIT_MS = 5000;
 
 function boundedInteger(
@@ -63,7 +70,13 @@ function boundedInteger(
 /** Reads the pool's size and wait, refusing a value it would have to guess at. */
 export function poolSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): PoolSettings {
   return {
-    max: boundedInteger('DATABASE_POOL_MAX', env.DATABASE_POOL_MAX, DEFAULT_POOL_MAX, 1, 50),
+    max: boundedInteger(
+      'DATABASE_POOL_MAX',
+      env.DATABASE_POOL_MAX,
+      DEFAULT_POOL_MAX,
+      1,
+      MAX_POOL_MAX,
+    ),
     waitMs: boundedInteger(
       'DATABASE_POOL_WAIT_MS',
       env.DATABASE_POOL_WAIT_MS,

@@ -18,12 +18,12 @@ describe('databaseUrlFromEnv', () => {
 });
 
 describe('poolSettingsFromEnv (T-2063)', () => {
-  it('defaults to 20 connections and a 5 s wait when unset or empty', () => {
-    expect(DEFAULT_POOL_MAX).toBe(20);
+  it('defaults to 10 connections and a 5 s wait when unset or empty', () => {
+    expect(DEFAULT_POOL_MAX).toBe(10);
     expect(DEFAULT_POOL_WAIT_MS).toBe(5000);
-    expect(poolSettingsFromEnv({})).toEqual({ max: 20, waitMs: 5000 });
+    expect(poolSettingsFromEnv({})).toEqual({ max: 10, waitMs: 5000 });
     expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '', DATABASE_POOL_WAIT_MS: ' ' })).toEqual({
-      max: 20,
+      max: 10,
       waitMs: 5000,
     });
   });
@@ -34,15 +34,18 @@ describe('poolSettingsFromEnv (T-2063)', () => {
       waitMs: 100,
     });
     expect(
-      poolSettingsFromEnv({ DATABASE_POOL_MAX: ' 50 ', DATABASE_POOL_WAIT_MS: '60000' }),
-    ).toEqual({ max: 50, waitMs: 60000 });
+      poolSettingsFromEnv({ DATABASE_POOL_MAX: ' 10 ', DATABASE_POOL_WAIT_MS: '60000' }),
+    ).toEqual({ max: 10, waitMs: 60000 });
   });
 
-  it.each(['0', '51', '-3', '2.5', 'twenty', '1e1x'])('refuses DATABASE_POOL_MAX=%s', (raw) => {
-    expect(() => poolSettingsFromEnv({ DATABASE_POOL_MAX: raw })).toThrow(
-      /DATABASE_POOL_MAX must be a whole number from 1 to 50/,
-    );
-  });
+  it.each(['0', '11', '20', '-3', '2.5', 'twenty', '1e1x'])(
+    'refuses DATABASE_POOL_MAX=%s',
+    (raw) => {
+      expect(() => poolSettingsFromEnv({ DATABASE_POOL_MAX: raw })).toThrow(
+        /DATABASE_POOL_MAX must be a whole number from 1 to 10/,
+      );
+    },
+  );
 
   it.each(['0', '99', '60001', '5s', 'NaN'])('refuses DATABASE_POOL_WAIT_MS=%s', (raw) => {
     expect(() => poolSettingsFromEnv({ DATABASE_POOL_WAIT_MS: raw })).toThrow(
@@ -65,7 +68,7 @@ describe('createPool (T-2063)', () => {
     expect(pool.options.connectionTimeoutMillis).toBe(1234);
     await pool.end();
     const defaults = createPool('postgres://nobody@127.0.0.1:1/none', { warn: vi.fn() });
-    expect(defaults.options.max).toBe(20);
+    expect(defaults.options.max).toBe(10);
     expect(defaults.options.connectionTimeoutMillis).toBe(5000);
     await defaults.end();
   });

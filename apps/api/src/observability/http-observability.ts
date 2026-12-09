@@ -84,7 +84,9 @@ export function isConnectionWaitTimeout(error: unknown): boolean {
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
     if (
       current.message === 'timeout exceeded when trying to connect' ||
-      current.message === 'Connection terminated due to connection timeout'
+      current.message === 'Connection terminated due to connection timeout' ||
+      // The client's own timer, when it fires before the pool's on a new connection.
+      current.message === 'timeout expired'
     ) {
       return true;
     }
