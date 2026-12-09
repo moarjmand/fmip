@@ -83,6 +83,16 @@ export function RatingCard({
             <Translated locale={l} message="leaderboardPage.how.profile" />
           </Link>
         </p>
+        {viewer.notListedDays !== null && (
+          // T-2061 (D-500): rated, but nothing settled in the window, so not on the all-time board now.
+          <p className="text-sm" data-testid="rating-not-listed">
+            <Translated
+              locale={l}
+              message="leaderboardPage.how.notListed"
+              count={viewer.notListedDays}
+            />
+          </p>
+        )}
         <details className="group rounded border border-default" data-testid="rating-fold">
           <summary
             className={`${SUMMARY} flex min-h-12 items-center justify-between gap-3 px-4 font-semibold`}

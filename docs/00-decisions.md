@@ -16865,6 +16865,32 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-500 — The all-time leaderboard lists only members with a settled prediction in the last 60 days; the rating itself is unchanged
+
+**Status:** Accepted · 2026-12-08 (the maintainer's choice, option A; the security engineer's finding sec-2026-12-08-01, `E:/FMIP/ops/reports/security/2026-12-08-rating-manipulation.md`) · **Task:** T-2061 · **Follows:** D-037, D-060, D-388, rules 3 and 8, blueprint 9.1 and 9.3
+
+**Context.** The all-time board ranked each active member's newest rating snapshot behind the floor, with no recency condition (`PostgresRatingStore.board`, `leaderboard@1.0.0`). A snapshot changes only when a new settlement does, so a member who stopped predicting after a lucky run kept their rating, and their place, for good. Blueprint 9.1: the rating reflects current performance.
+
+**Options considered.**
+- **A. Active in the last 60 days** (chosen): the all-time board lists only members with a settled prediction settled in the last 60 days; the rating is not touched.
+- B. A shrunk score: the rating pulled towards a prior as it ages. A second number beside the rating, a change of formula, and a figure members could not recompute from their own picks without the decay's clock.
+- C. A floor of 50 settled predictions for the all-time board: slows a lucky run but does not end the stale one.
+- D. Keep the board as it is.
+
+**Decision.**
+1. **`leaderboard@1.1.0`**: `LEADERBOARD_RULES_V1` gains `activeWithinDays: 60` (floor, presets and page sizes unchanged); the version is named in every board response's `rules_version` and in the admin overview's rules, as before.
+2. **The condition is read from the stored settlements**: a member is listed only if one of their predictions has a current settlement (the newest row, as the rating reads it) with status `settled` and `settled_at` at or after `now - 60 days`. `now` is the API's clock, passed to the query; the database's is never asked. It narrows the population before the rank, like the floor. Reproducible from stored settlements and the time asked (rule 8).
+3. **Which boards**: the all-time board and every board drawn from it through the same query (everyone, friends, a language, a group). A month, season or competition board rates that period's settlements on read and does not apply it; their responses carry `active_within_days: null`.
+4. **The member's own state is said, not left out** (rule 3): `GET /me/rating` and `POST /me/rating/recompute` carry `active_within_days` and `recently_settled` (`MyRatingResponse`); the public `GET /users/:username/rating` carries neither (rev-2026-12-08-09), since whether a member settled anything lately is theirs. The rating card on the leaderboard tells a rated member with nothing settled in the window that the all-time board does not list them now; the profile still shows the rating unchanged and shows no rank, so it gains nothing.
+5. **The rule is said where the board is drawn**: one line on the leaderboard (outside the folded filters) and under a group's board, and one sentence on About and in Help, all from the API's number, never typed.
+
+**Consequences.**
+- A member who stops is off the all-time board 60 days after their last settled prediction and back with their next one, at the rating they hold.
+- Re-settling an old match (a correction, or a void match later finished) writes a new settlement row with a new `settled_at`, so it can bring an inactive member back onto the board for 60 days though they predicted nothing new.
+- The rule applies to the all-time board and to the friends, group and language boards drawn from it, so being listed on any of them says the member settled a prediction in the last 60 days, even when their prediction history is private. This is part of the maintainer's decision (option A), and it is said here plainly: the public rating route does not add to it, but the boards do disclose it.
+- The choice of the current settlement row is duplicated: `RECENTLY_SETTLED` in `apps/api/src/modules/reputation/internal/rating-store.ts` repeats the `JOIN LATERAL` of `settledRows` in `apps/api/src/modules/predictions/internal/settlement-store.ts`, each with a comment naming the other; the two change together.
+- Integration specs that rank hand-written snapshots give each member one settled pick (`apps/api/src/testing/settled-pick.ts`) and date the snapshot after any recompute another suite may run over it.
+
 ## D-499 — A moderator answers a member's appeal once, upheld or overturned with a reason, within 7 days; overturning lifts a sanction and marks a warning or removal
 
 **Status:** Accepted · 2026-12-08 (the maintainer's choice; readiness item c7dd7d2e) · **Task:** T-2060 · **Follows:** T-1973, D-464, D-053, D-046

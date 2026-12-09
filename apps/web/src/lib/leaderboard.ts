@@ -5,7 +5,7 @@ import type {
   LeaderboardResponse,
   LeaderboardScope,
   Rating,
-  RatingResponse,
+  MyRatingResponse,
   RatingTier,
 } from '@fmip/contracts';
 import { formatNumber, intlLocale } from '@/i18n/format';
@@ -354,7 +354,10 @@ export type RatingStepState = 'done' | 'current' | 'todo';
  *   rule; their settled count, never a count of pending picks;
  * - `member`: their own settled count from `GET /me/rating` (0 while the
  *   rating is null);
- * - `rated`: rated and at or above the floor, so on the board.
+ * - `rated`: rated and at or above the floor, so on the board -- unless
+ *   `notListedDays` is a number: no settled prediction in that many days, so
+ *   the all-time board does not list them now (T-2061, D-500), and the card
+ *   says so rather than implying a place (rule 3).
  *
  * No "N picks are waiting for their results": `settled_count` is the
  * formula's window (the last 100) and the history's `total` counts every
@@ -364,18 +367,23 @@ export type RatingCardViewer =
   | { kind: 'guest' }
   | { kind: 'unconfirmed'; settled: number }
   | { kind: 'member'; settled: number }
-  | { kind: 'rated'; username: string; rating: Rating };
+  | { kind: 'rated'; username: string; rating: Rating; notListedDays: number | null };
 
 export function ratingCardViewer(
   me: { email_verified: boolean } | null,
-  mine: RatingResponse | null,
+  mine: MyRatingResponse | null,
   floor: number,
 ): RatingCardViewer {
   if (me === null || mine === null) return { kind: 'guest' };
   const settled = mine.rating?.settled_count ?? 0;
   if (!me.email_verified) return { kind: 'unconfirmed', settled };
   if (mine.rating !== null && settled >= floor) {
-    return { kind: 'rated', username: mine.username, rating: mine.rating };
+    return {
+      kind: 'rated',
+      username: mine.username,
+      rating: mine.rating,
+      notListedDays: mine.recently_settled ? null : (mine.active_within_days ?? null),
+    };
   }
   return { kind: 'member', settled };
 }

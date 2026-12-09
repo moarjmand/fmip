@@ -49,6 +49,26 @@ export interface RatingResponse {
   floor: number;
 }
 
+/**
+ * `GET /me/rating` and `POST /me/rating/recompute`: the member's own rating
+ * with the all-time board's recency rule as it stands for them (T-2061,
+ * D-500). Never on `GET /users/:username/rating`: whether a member settled
+ * anything lately is theirs to see, not a stranger's (rev-2026-12-08-09).
+ */
+export interface MyRatingResponse extends RatingResponse {
+  /**
+   * The all-time board's recency window in days (`leaderboard@1.1.0`): a
+   * member at or above `floor` is listed there only with a settled
+   * prediction settled within it. The rating is not affected.
+   */
+  active_within_days: number;
+  /**
+   * Whether this member has a settled prediction within that window now, so
+   * a rated member who is not listed is told why rather than shown nothing.
+   */
+  recently_settled: boolean;
+}
+
 // ---------------------------------------------------------------------------
 // Rating over time, by competition, and the highest (blueprint 9.3, T-640).
 // Every number is recomputed from the member's current stored settlements
@@ -269,8 +289,15 @@ export interface LeaderboardResponse {
    * viewer may read. Null for every language.
    */
   language: string | null;
-  /** name@semver of the leaderboard rules (floor, presets, page sizes). */
+  /** name@semver of the leaderboard rules (floor, presets, page sizes, recency). */
   rules_version: string;
+  /**
+   * T-2061 (D-500): on the all-time board (no period, no competition) only
+   * members with a settled prediction settled within this many days are
+   * listed. Null on a month, season or competition board, which rates that
+   * period's settlements and does not apply it.
+   */
+  active_within_days: number | null;
   /** The filter applied: at least this many settled predictions to be ranked. */
   min_settled: number;
   /**

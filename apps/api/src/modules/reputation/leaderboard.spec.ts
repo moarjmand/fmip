@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RATING_FORMULA_V1 } from './internal/formula';
 import {
   LEADERBOARD_RULES_V1,
+  activeSince,
   currentMonth,
   monthBounds,
   parseLeaderboardQuery,
@@ -13,6 +14,19 @@ describe('leaderboard rules', () => {
     for (const preset of LEADERBOARD_RULES_V1.presets)
       expect(preset).toBeGreaterThanOrEqual(LEADERBOARD_RULES_V1.floor);
     expect(LEADERBOARD_RULES_V1.presets).toContain(RATING_FORMULA_V1.establishedAt);
+  });
+
+  it('is 1.1.0, which lists only members who settled a prediction in the last 60 days (T-2061)', () => {
+    expect(LEADERBOARD_RULES_V1.version).toBe('leaderboard@1.1.0');
+    expect(LEADERBOARD_RULES_V1.activeWithinDays).toBe(60);
+  });
+
+  it("counts the window back from the caller's clock, to the millisecond", () => {
+    const now = new Date('2026-12-08T12:00:00.000Z');
+    expect(activeSince(now).toISOString()).toBe('2026-10-09T12:00:00.000Z');
+    expect(activeSince(now, { ...LEADERBOARD_RULES_V1, activeWithinDays: 1 }).toISOString()).toBe(
+      '2026-12-07T12:00:00.000Z',
+    );
   });
 });
 

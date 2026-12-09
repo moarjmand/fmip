@@ -30,6 +30,7 @@ import { newUnlocks, unlockKey } from './internal/achievement-unlocks';
 import { ratingHistory } from './internal/history';
 import {
   LEADERBOARD_RULES_V1,
+  activeSince,
   currentMonth,
   monthBounds,
   type LeaderboardQuery,
@@ -115,6 +116,11 @@ export class ReputationService {
    * there is deliberately no second method, because a second method is where
    * a second formula begins.
    *
+   * The all-time board, and so the group and friends boards drawn from it,
+   * lists only members with a settled prediction in the rules' recency
+   * window (T-2061, D-500, `leaderboard@1.1.0`); a period or competition
+   * board rates that period's settlements and does not apply it.
+   *
    * A month or season (T-641) changes only which settlements are rated: each
    * member's rating is `computeRating` over the period's settlements, computed
    * on read and written nowhere (`periodBoard`). Such a board says when a
@@ -163,7 +169,13 @@ export class ReputationService {
     let total: number;
     let entries: LeaderboardResponse['entries'];
     if (period.kind === 'all' && competition === null) {
-      const page = await this.store.board(query.minSettled, query.limit, query.offset, among);
+      const page = await this.store.board(
+        query.minSettled,
+        query.limit,
+        query.offset,
+        among,
+        activeSince(now, this.leaderboardRules),
+      );
       total = page.total;
       entries = page.rows.map((r) => ({
         rank: r.rank,
@@ -200,6 +212,10 @@ export class ReputationService {
       available_competitions: competitions,
       language: query.language,
       rules_version: this.leaderboardRules.version,
+      active_within_days:
+        period.kind === 'all' && competition === null
+          ? this.leaderboardRules.activeWithinDays
+          : null,
       min_settled: query.minSettled,
       floor: this.leaderboardRules.floor,
       presets: [...this.leaderboardRules.presets],
@@ -225,6 +241,25 @@ export class ReputationService {
     const speakers = await this.profiles.membersByLanguage(language);
     const inScope = among === null ? speakers : speakers.filter((id) => among.includes(id));
     return [...(await this.profiles.predictionHistoryAudience(inScope, viewerId)).keys()];
+  }
+
+  /**
+   * The all-time board's recency rule as it stands for one member (T-2061,
+   * D-500): the window and whether a settled prediction falls in it at
+   * `now`, so a rated member who is not listed is told why (rule 3) rather
+   * than shown a stale rank or nothing. The rating is not touched by it.
+   */
+  async boardActivity(
+    userId: string,
+    now = new Date(),
+  ): Promise<{ active_within_days: number; recently_settled: boolean }> {
+    return {
+      active_within_days: this.leaderboardRules.activeWithinDays,
+      recently_settled: await this.store.recentlySettled(
+        userId,
+        activeSince(now, this.leaderboardRules),
+      ),
+    };
   }
 
   /** Whether a competition exists, for the board's 404 (T-843). */

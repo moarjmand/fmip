@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Rating, RatingResponse } from '@fmip/contracts';
+import type { MyRatingResponse, Rating } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
@@ -31,10 +31,12 @@ const RATING: Rating = {
   formula_version: 'performance-rating@1.0.0',
   computed_at: '2026-11-08T10:00:00.000Z',
 };
-const withCount = (settled_count: number): RatingResponse => ({
+const withCount = (settled_count: number): MyRatingResponse => ({
   username: 'ana',
   floor: 30,
   rating: { ...RATING, settled_count, provisional: settled_count < 30 },
+  active_within_days: 60,
+  recently_settled: true,
 });
 const VERIFIED = { email_verified: true };
 
@@ -59,7 +61,19 @@ describe('who is looking (T-1784)', () => {
   });
 
   it("counts a member's own settled picks, 0 while the rating is null", () => {
-    expect(ratingCardViewer(VERIFIED, { username: 'ana', floor: 30, rating: null }, 30)).toEqual({
+    expect(
+      ratingCardViewer(
+        VERIFIED,
+        {
+          username: 'ana',
+          floor: 30,
+          rating: null,
+          active_within_days: 60,
+          recently_settled: false,
+        },
+        30,
+      ),
+    ).toEqual({
       kind: 'member',
       settled: 0,
     });
@@ -79,15 +93,24 @@ describe('who is looking (T-1784)', () => {
     expect(ratingCardViewer(VERIFIED, withCount(30), 50).kind).toBe('member');
   });
 
+  it('says a rated member is not listed when nothing settled in the window (T-2061, D-500)', () => {
+    expect(ratingCardViewer(VERIFIED, withCount(40), 30)).toMatchObject({ notListedDays: null });
+    const idle = { ...withCount(40), recently_settled: false };
+    expect(ratingCardViewer(VERIFIED, idle, 30)).toEqual({
+      kind: 'rated',
+      username: 'ana',
+      rating: idle.rating,
+      notListedDays: 60,
+    });
+  });
+
   it('marks the steps from what is known', () => {
     expect(ratingSteps({ kind: 'guest' })).toEqual(['current', 'todo', 'todo']);
     expect(ratingSteps({ kind: 'member', settled: 0 })).toEqual(['current', 'todo', 'todo']);
     expect(ratingSteps({ kind: 'member', settled: 7 })).toEqual(['done', 'done', 'current']);
-    expect(ratingSteps({ kind: 'rated', username: 'ana', rating: RATING })).toEqual([
-      'done',
-      'done',
-      'done',
-    ]);
+    expect(
+      ratingSteps({ kind: 'rated', username: 'ana', rating: RATING, notListedDays: null }),
+    ).toEqual(['done', 'done', 'done']);
   });
 });
 
@@ -161,7 +184,7 @@ describe('the card', () => {
   });
 
   it('gives a member on the board a one-line result and folds the card', () => {
-    const html = render({ kind: 'rated', username: 'ana', rating: RATING });
+    const html = render({ kind: 'rated', username: 'ana', rating: RATING, notListedDays: null });
     expect(html).toContain('data-viewer="rated"');
     expect(html).toContain('61.4');
     expect(html).toContain('Your rating');
@@ -172,6 +195,27 @@ describe('the card', () => {
     );
     expect(html).not.toContain('<details open');
     expect(html).not.toContain('data-testid="rating-progress"');
+    expect(html).not.toContain('data-testid="rating-not-listed"');
+  });
+
+  it('tells a rated member with nothing settled in 60 days that the board does not list them now', () => {
+    const idle: RatingCardViewer = {
+      kind: 'rated',
+      username: 'ana',
+      rating: RATING,
+      notListedDays: 60,
+    };
+    const html = render(idle);
+    // The rating stays (rule 3: no stale rank, and no silence either).
+    expect(html).toContain('61.4');
+    expect(html).toContain(
+      'Not on the all-time board now: no settled prediction in the last 60 days.',
+    );
+    const fa = render(idle, 'fa');
+    expect(fa).toContain(
+      'اکنون در جدول همه‌ی زمان‌ها نیستید: در ۶۰ روز گذشته پیش‌بینی تسویه‌شده‌ای ندارید.',
+    );
+    expect(fa).not.toContain('lang="en"');
   });
 
   it('marks each step by fill and a tick, never colour alone', () => {
@@ -187,7 +231,7 @@ describe('the card', () => {
     for (const viewer of [
       { kind: 'guest' },
       { kind: 'member', settled: 7 },
-      { kind: 'rated', username: 'ana', rating: RATING },
+      { kind: 'rated', username: 'ana', rating: RATING, notListedDays: null },
     ] as RatingCardViewer[]) {
       const html = render(viewer);
       expect(html).not.toMatch(/-model\b|model-/);
