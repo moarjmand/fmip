@@ -99,14 +99,15 @@ const MB = 1024 * 1024;
 
 /**
  * The read cache's caps (T-2065, D-503), per page kind: entries, and the
- * kept answers' serialised size. Together at most 48 MB of JSON; the API
- * rests near 155 MB of its 800 MB. A competition page carries its season's
- * whole fixture list, so it gets fewer entries for the same bytes.
+ * kept answers' serialised size. Together at most 24 MB of JSON, about 40 MB
+ * of heap (an object takes about 1.6 times its JSON, rev-2026-12-09-03); the
+ * API rests near 155 MB of its 800 MB. A competition page carries its
+ * season's whole fixture list, so it gets fewer entries for the same bytes.
  */
 export const READ_CACHE_CAPS = {
-  player: { maxEntries: 1000, maxBytes: 16 * MB },
-  team: { maxEntries: 500, maxBytes: 16 * MB },
-  competition: { maxEntries: 200, maxBytes: 16 * MB },
+  player: { maxEntries: 1000, maxBytes: 8 * MB },
+  team: { maxEntries: 500, maxBytes: 8 * MB },
+  competition: { maxEntries: 200, maxBytes: 8 * MB },
 } as const;
 
 /**

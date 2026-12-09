@@ -131,16 +131,24 @@ export class ReadCache<V> {
     }
     this.misses += 1;
     const computing = (async () => {
+      let value: V;
       try {
-        const value = await compute();
-        this.keep(key, value);
-        return value;
+        value = await compute();
       } catch (error) {
         this.errors += 1;
+        this.running.delete(key);
         throw error;
+      }
+      // Keeping is best effort: an answer computed is an answer served, even
+      // when its TTL or size could not be worked out (rev-2026-12-09 review).
+      try {
+        this.keep(key, value);
+      } catch {
+        this.errors += 1;
       } finally {
         this.running.delete(key);
       }
+      return value;
     })();
     this.running.set(key, computing);
     return computing;

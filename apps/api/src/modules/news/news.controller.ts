@@ -55,7 +55,7 @@ const NO_PLAYER: ApiError = { error: 'not_found', message: 'No such player.' };
  * is an exception and is never kept.
  */
 export const ENTITY_NEWS_TTL_MS = 5 * 60_000;
-export const ENTITY_NEWS_CACHE_CAPS = { maxEntries: 1000, maxBytes: 8 * 1024 * 1024 } as const;
+export const ENTITY_NEWS_CACHE_CAPS = { maxEntries: 1000, maxBytes: 4 * 1024 * 1024 } as const;
 
 function first(value: unknown): string | undefined {
   const v = Array.isArray(value) ? value[0] : value;
