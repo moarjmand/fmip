@@ -70,11 +70,35 @@ export function registerAccessLog(
   });
 }
 
+/** Seconds a client is asked to wait after a `busy` 503 (T-2063, D-501). */
+export const BUSY_RETRY_AFTER_SECONDS = 5;
+
+/**
+ * True when `pg` could not hand out a connection in time: the pool's own
+ * "timeout exceeded when trying to connect" (every connection busy for
+ * `DATABASE_POOL_WAIT_MS`), or a new connection that took longer than that to
+ * open. Looks through `cause` too, in case a store wrapped the error.
+ */
+export function isConnectionWaitTimeout(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    if (
+      current.message === 'timeout exceeded when trying to connect' ||
+      current.message === 'Connection terminated due to connection timeout'
+    ) {
+      return true;
+    }
+    current = current.cause;
+  }
+  return false;
+}
+
 /**
  * The one place unhandled errors become responses. An `HttpException` keeps
- * its own body (the boundaries already answer with `ApiError`); anything
- * else is a 500 with the request id, and the stack goes to the log, never to
- * the client.
+ * its own body (the boundaries already answer with `ApiError`); a request
+ * that could not get a database connection within the wait is a 503 `busy`
+ * with `Retry-After` (T-2063); anything else is a 500 with the request id,
+ * and the stack goes to the log, never to the client.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -101,6 +125,28 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const error = exception instanceof Error ? exception : new Error(String(exception));
+    if (isConnectionWaitTimeout(error)) {
+      // Expected under a burst, and there can be hundreds a minute: one line
+      // each without the stack, so the log says what happened and stays small.
+      this.logger.event('warn', 'Http', 'no database connection within the wait', {
+        event: 'http.busy',
+        request_id: request.id,
+        method: request.method,
+        url: request.url,
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+      });
+      const busy: ApiError = {
+        error: 'busy',
+        message: 'The service is busy; try again in a few seconds.',
+        request_id: request.id,
+      };
+      void reply
+        .status(HttpStatus.SERVICE_UNAVAILABLE)
+        .header('retry-after', String(BUSY_RETRY_AFTER_SECONDS))
+        .header('cache-control', 'no-store')
+        .send(busy);
+      return;
+    }
     this.logger.event('error', 'Http', 'unhandled error', {
       event: 'http.error',
       request_id: request.id,

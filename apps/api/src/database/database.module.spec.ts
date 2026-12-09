@@ -1,6 +1,12 @@
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createPool, databaseUrlFromEnv } from './database.module';
+import {
+  createPool,
+  databaseUrlFromEnv,
+  DEFAULT_POOL_MAX,
+  DEFAULT_POOL_WAIT_MS,
+  poolSettingsFromEnv,
+} from './database.module';
 
 const DATABASE_URL = process.env.DATABASE_URL;
 
@@ -8,6 +14,60 @@ describe('databaseUrlFromEnv', () => {
   it('refuses to guess when DATABASE_URL is missing', () => {
     expect(() => databaseUrlFromEnv({})).toThrow(/DATABASE_URL is not set/);
     expect(databaseUrlFromEnv({ DATABASE_URL: 'postgres://x/y' })).toBe('postgres://x/y');
+  });
+});
+
+describe('poolSettingsFromEnv (T-2063)', () => {
+  it('defaults to 20 connections and a 5 s wait when unset or empty', () => {
+    expect(DEFAULT_POOL_MAX).toBe(20);
+    expect(DEFAULT_POOL_WAIT_MS).toBe(5000);
+    expect(poolSettingsFromEnv({})).toEqual({ max: 20, waitMs: 5000 });
+    expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '', DATABASE_POOL_WAIT_MS: ' ' })).toEqual({
+      max: 20,
+      waitMs: 5000,
+    });
+  });
+
+  it('reads values inside the bounds', () => {
+    expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '1', DATABASE_POOL_WAIT_MS: '100' })).toEqual({
+      max: 1,
+      waitMs: 100,
+    });
+    expect(
+      poolSettingsFromEnv({ DATABASE_POOL_MAX: ' 50 ', DATABASE_POOL_WAIT_MS: '60000' }),
+    ).toEqual({ max: 50, waitMs: 60000 });
+  });
+
+  it.each(['0', '51', '-3', '2.5', 'twenty', '1e1x'])('refuses DATABASE_POOL_MAX=%s', (raw) => {
+    expect(() => poolSettingsFromEnv({ DATABASE_POOL_MAX: raw })).toThrow(
+      /DATABASE_POOL_MAX must be a whole number from 1 to 50/,
+    );
+  });
+
+  it.each(['0', '99', '60001', '5s', 'NaN'])('refuses DATABASE_POOL_WAIT_MS=%s', (raw) => {
+    expect(() => poolSettingsFromEnv({ DATABASE_POOL_WAIT_MS: raw })).toThrow(
+      /DATABASE_POOL_WAIT_MS must be a whole number from 100 to 60000/,
+    );
+  });
+});
+
+describe('createPool (T-2063)', () => {
+  it('builds the pool with the configured size and wait, which /health reports as size', async () => {
+    const pool = createPool(
+      'postgres://nobody@127.0.0.1:1/none',
+      { warn: vi.fn() },
+      {
+        max: 7,
+        waitMs: 1234,
+      },
+    );
+    expect(pool.options.max).toBe(7);
+    expect(pool.options.connectionTimeoutMillis).toBe(1234);
+    await pool.end();
+    const defaults = createPool('postgres://nobody@127.0.0.1:1/none', { warn: vi.fn() });
+    expect(defaults.options.max).toBe(20);
+    expect(defaults.options.connectionTimeoutMillis).toBe(5000);
+    await defaults.end();
   });
 });
 
