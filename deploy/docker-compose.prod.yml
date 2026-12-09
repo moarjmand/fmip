@@ -271,7 +271,7 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-json}
       API_PORT: 3001
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      # The pool's size and wait (T-2063, D-501): 20 connections and 5000 ms
+      # The pool's size and wait (T-2063, D-501): 10 connections (at most 10) and 5000 ms
       # unless set; past the wait a request is a 503 with Retry-After.
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
       DATABASE_POOL_WAIT_MS: ${DATABASE_POOL_WAIT_MS:-}
