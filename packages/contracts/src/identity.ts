@@ -453,6 +453,10 @@ export interface ApiError {
     // T-2045 (D-494): the live stream is at its ceiling of held connections.
     // A 503 with `Retry-After`; the page asks for a snapshot a minute instead.
     | 'stream_full'
+    // T-2063 (D-501): every database connection was busy for the whole wait
+    // (DATABASE_POOL_WAIT_MS). A 503 with `Retry-After`: nothing is wrong with
+    // the request, the API is shedding load instead of queueing without bound.
+    | 'busy'
     | 'internal';
   message: string;
   /** On an `internal` error: the request id to quote when reporting it (T-071). */
