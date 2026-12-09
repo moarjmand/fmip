@@ -275,6 +275,8 @@ services:
       # unless set; past the wait a request is a 503 with Retry-After.
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
       DATABASE_POOL_WAIT_MS: ${DATABASE_POOL_WAIT_MS:-}
+      # The read cache of the public pages (T-2065, D-503): on unless `off`.
+      API_READ_CACHE: ${API_READ_CACHE:-}
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: ${SESSION_SECRET:?missing in .env — see .env.example}
       # The close-sign-ups switch (T-1970): `on` refuses new accounts, members

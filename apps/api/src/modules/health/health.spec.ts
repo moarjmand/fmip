@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,6 +6,7 @@ import { HealthModule } from './health.module';
 import { HealthService } from './health.service';
 import { WINDOW_SECONDS, closeWindow, type DelayHistogram } from './internal/event-loop';
 import { PoolSampler } from './internal/pool-load';
+import { ReadCache } from '../../observability/read-cache';
 
 describe('HealthService', () => {
   beforeEach(() => {
@@ -194,5 +196,31 @@ describe('the database pool load', () => {
 
   it('is null with no pool', () => {
     expect(new HealthService().report().db_pool).toBeNull();
+  });
+});
+
+/** T-2065 (D-503): the read caches' counts, logged with the minute. */
+describe('the read cache counts', () => {
+  it('logs read_cache once a minute with each cache by name', async () => {
+    const kept = new ReadCache<string>({
+      name: 'spec.health',
+      maxEntries: 10,
+      maxBytes: 1000,
+      ttlMs: () => 1000,
+      enabled: true,
+    });
+    await kept.get('k', async () => 'v');
+    await kept.get('k', async () => 'v');
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const service = new HealthService();
+    service.onModuleInit();
+    try {
+      service.closeMinute(new Date('2026-12-10T10:01:00.000Z'));
+      const line = log.mock.calls.find((c) => (c[1] as { event?: string })?.event === 'read_cache');
+      expect(line?.[1]).toMatchObject({ 'spec.health': { hits: 1, misses: 1, entries: 1 } });
+    } finally {
+      service.onModuleDestroy();
+      log.mockRestore();
+    }
   });
 });
