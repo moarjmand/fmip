@@ -9,6 +9,7 @@ import {
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import type { DatabasePoolLoad, EventLoopDelay, HealthReport } from '@fmip/contracts';
 import { PG_POOL } from '../../database/database.module';
+import { takeReadCacheCounts } from '../../observability/read-cache';
 import { RESOLUTION_MS, WINDOW_SECONDS, closeWindow } from './internal/event-loop';
 import { POOL_SAMPLE_SECONDS, PoolSampler, type PoolCounts } from './internal/pool-load';
 
@@ -36,6 +37,11 @@ import { POOL_SAMPLE_SECONDS, PoolSampler, type PoolCounts } from './internal/po
  * T-2042: the same minute of the database pool (connections in use, queries
  * waiting for one), read once a second and logged as `database.pool`
  * (readiness item 01b30b20). Reading the pool's counters opens nothing.
+ *
+ * T-2065 (D-503): the read caches' counts over the same minute (hits,
+ * requests that joined a running read, misses, entries and bytes held),
+ * logged as `read_cache`, so ops can read the hit share. Not in `/health`:
+ * that shape is a contract with the web, and a log line needs no change there.
  */
 @Injectable()
 export class HealthService implements OnModuleInit, OnModuleDestroy {
@@ -83,6 +89,10 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
       if (this.lastPool !== null) {
         this.logger.log('database pool', { event: 'database.pool', ...this.lastPool });
       }
+    }
+    const caches = takeReadCacheCounts();
+    if (Object.keys(caches).length > 0) {
+      this.logger.log('read cache', { event: 'read_cache', ...caches });
     }
   }
 

@@ -35,6 +35,7 @@ import {
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../database/database.module';
+import { ReadCache } from '../../observability/read-cache';
 import { derived, listFreshnessOf } from '../fixtures/fixtures.service';
 import { MediaService, type MediaIndex } from '../media/media.service';
 import { LEADERS_LIMIT, StandingsService } from '../standings/standings.service';
@@ -69,6 +70,7 @@ import {
   clubOf,
   positionOf,
 } from './internal/player-store';
+import { catalogTtlMs } from './internal/read-ttl';
 import { buildSplits } from './internal/team-splits';
 import { PostgresTeamStore } from './internal/team-store';
 
@@ -93,6 +95,20 @@ export const RECENT_MATCHES = 10;
 /** How many rows either side of the team the table context shows. */
 export const CONTEXT_RADIUS = 2;
 
+const MB = 1024 * 1024;
+
+/**
+ * The read cache's caps (T-2065, D-503), per page kind: entries, and the
+ * kept answers' serialised size. Together at most 48 MB of JSON; the API
+ * rests near 155 MB of its 800 MB. A competition page carries its season's
+ * whole fixture list, so it gets fewer entries for the same bytes.
+ */
+export const READ_CACHE_CAPS = {
+  player: { maxEntries: 1000, maxBytes: 16 * MB },
+  team: { maxEntries: 500, maxBytes: 16 * MB },
+  competition: { maxEntries: 200, maxBytes: 16 * MB },
+} as const;
+
 /**
  * The catalog boundary's read side: the lists a form or a follow control
  * needs, the competition page (T-035) and the team page (T-036). Tables come
@@ -108,6 +124,24 @@ export class CatalogService {
     private readonly standings: StandingsService,
     private readonly media: MediaService,
   ) {}
+
+  // The public pages' reads, kept briefly and shared by every reader (T-2065,
+  // D-503). None of these reads takes a viewer: the key is every argument.
+  private readonly playerCache = new ReadCache<PlayerOutcome>({
+    name: 'catalog.player',
+    ...READ_CACHE_CAPS.player,
+    ttlMs: catalogTtlMs,
+  });
+  private readonly teamCache = new ReadCache<TeamOutcome>({
+    name: 'catalog.team',
+    ...READ_CACHE_CAPS.team,
+    ttlMs: catalogTtlMs,
+  });
+  private readonly competitionCache = new ReadCache<CompetitionOutcome>({
+    name: 'catalog.competition',
+    ...READ_CACHE_CAPS.competition,
+    ttlMs: catalogTtlMs,
+  });
 
   /**
    * The coach page (T-1439, D-230): the coach, his career at the teams we
@@ -194,8 +228,16 @@ export class CatalogService {
     return readTeamTransfers(this.pool, (await this.teamMergedInto(id)) ?? id, locale);
   }
 
-  /** The player page (blueprint 5.3): identity, spells, the record our line-ups support, recent matches. */
+  /**
+   * The player page (blueprint 5.3): identity, spells, the record our
+   * line-ups support, recent matches. From the read cache (D-503): the page
+   * holds nothing derived from the request's clock.
+   */
   async player(id: string, locale: string | null = null): Promise<PlayerOutcome> {
+    return this.playerCache.get(JSON.stringify([id, locale]), () => this.playerRead(id, locale));
+  }
+
+  private async playerRead(id: string, locale: string | null): Promise<PlayerOutcome> {
     // A tombstone answers with its survivor's page and says so (D-453).
     const movedTo = await this.mergedInto(id);
     if (movedTo === null) return this.playerPage(id, locale);
@@ -559,11 +601,30 @@ export class CatalogService {
     };
   }
 
+  /**
+   * The competition page (blueprint 5.1), from the read cache (D-503); the
+   * fixtures' freshness is derived after it, on every read (rule 4).
+   */
   async competition(
     id: string,
     seasonId: string | null,
     locale: string | null = null,
     minMinutes: number | null = null,
+  ): Promise<CompetitionOutcome> {
+    const outcome = await this.competitionCache.get(
+      JSON.stringify([id, seasonId, locale, minMinutes]),
+      () => this.competitionRead(id, seasonId, locale, minMinutes),
+    );
+    return outcome.kind === 'ok'
+      ? { kind: 'ok', page: competitionPageAt(outcome.page, new Date()) }
+      : outcome;
+  }
+
+  private async competitionRead(
+    id: string,
+    seasonId: string | null,
+    locale: string | null,
+    minMinutes: number | null,
   ): Promise<CompetitionOutcome> {
     const competition = await this.competitions_.competition(id, locale);
     if (competition === null) return { kind: 'unknown_competition' };
@@ -710,11 +771,8 @@ export class CatalogService {
     );
     const reds = board(tables.red_cards.module, picked.red_cards, tables.red_cards.figure, minutes);
     const results = fixtures.filter((f) => f.status === 'finished').reverse();
-    // A match still scheduled long after its kick-off says so (T-1710, D-343).
-    const answeredAt = new Date();
-    const upcoming = fixtures
-      .filter((f) => f.status !== 'finished')
-      .map((f) => ({ ...f, freshness: listFreshnessOf(f.status, f.kickoff_at, answeredAt) }));
+    // Their freshness is the request's, derived after the cache (`competitionPageAt`).
+    const upcoming = fixtures.filter((f) => f.status !== 'finished');
     // The logo, the table's crests and the leaders' photos from our own origin
     // (T-1320), and the other boards' rows too (T-1321), in one query.
     const leaders = scored.module;
@@ -844,8 +902,22 @@ export class CatalogService {
     };
   }
 
-  /** The team page (blueprint 5.2): the team, where it stands, its matches, its squad. */
+  /**
+   * The team page (blueprint 5.2): the team, where it stands, its matches,
+   * its squad. From the read cache (D-503); what the request's clock decides
+   * (freshness, which matches are ahead, the next one) is derived after it,
+   * on every read (rule 4).
+   */
   async team(id: string, locale: string | null = null): Promise<TeamOutcome> {
+    const outcome = await this.teamCache.get(JSON.stringify([id, locale]), () =>
+      this.teamRead(id, locale),
+    );
+    return outcome.kind === 'ok'
+      ? { kind: 'ok', page: teamPageAt(outcome.page, new Date()) }
+      : outcome;
+  }
+
+  private async teamRead(id: string, locale: string | null): Promise<TeamOutcome> {
     // A club merged into another answers with the survivor's page and says
     // so (T-2013, D-483, as D-453 for persons); the web redirects on it.
     const movedTo = await this.teamMergedInto(id);
@@ -935,28 +1007,11 @@ export class CatalogService {
       ],
     });
     const team = { ...found, country: withFlag(found.country, media), crest: media.crest(id) };
-    // A match still scheduled long after its kick-off says so (T-1710, D-343).
-    const answeredAt = new Date();
-    const listed = fixtures.map((f) => ({
-      ...withFixtureMedia(f, media),
-      freshness: listFreshnessOf(f.status, f.kickoff_at, answeredAt),
-    }));
+    const listed = fixtures.map((f) => withFixtureMedia(f, media));
     const results = listed.filter((f) => f.status === 'finished').reverse();
-    // A cancelled, abandoned or awarded match already past is neither ahead
-    // nor a result (T-1578): left in, it stood as the club's next match, with
-    // a kick-off in the past, ahead of the real one.
-    const now = Date.now();
-    const upcoming = listed.filter(
-      (f) =>
-        f.status !== 'finished' && !(VOID_STATUSES.has(f.status) && Date.parse(f.kickoff_at) < now),
-    );
-    // The next match is one that will be played or is being played: a
-    // postponed one has no date to be next on, and one still scheduled long
-    // after its kick-off is not to come (T-1710, D-343) -- it stays on the
-    // list, labelled, and the card names the match after it.
-    const next =
-      upcoming.find((f) => PLAYABLE_STATUSES.has(f.status) && f.freshness !== 'awaiting_update') ??
-      null;
+    // Every match not finished; which are still ahead, their freshness and
+    // the next match are the request's, derived after the cache (`teamPageAt`).
+    const upcoming = listed.filter((f) => f.status !== 'finished');
     return {
       kind: 'ok',
       page: {
@@ -974,7 +1029,7 @@ export class CatalogService {
           context: withContextCrests(contexts[i]!, media),
           has_table: hasTable(s, tables[i]!),
         })),
-        next_match: next,
+        next_match: null,
         previous_match: results[0] ?? null,
         fixtures: upcoming,
         results,
@@ -1134,6 +1189,55 @@ function wholeOnlyIfEventsStored<T>(module: Covered<T[]>, eventsShort: number): 
   return module.coverage === 'available' && eventsShort > 0
     ? { ...module, coverage: 'limited' }
     : module;
+}
+
+/**
+ * The team page as of `now` (T-2065, D-503): what the request's clock
+ * decides, derived after the read cache so a kept page never freezes it
+ * (rule 4).
+ * - Freshness: a match still scheduled long after its kick-off says so
+ *   (T-1710, D-343).
+ * - A cancelled, abandoned or awarded match already past is neither ahead
+ *   nor a result (T-1578): left in, it stood as the club's next match, with
+ *   a kick-off in the past, ahead of the real one.
+ * - The next match is one that will be played or is being played: a
+ *   postponed one has no date to be next on, and one still scheduled long
+ *   after its kick-off is not to come (T-1710, D-343) -- it stays on the
+ *   list, labelled, and the card names the match after it.
+ */
+export function teamPageAt(page: TeamPage, now: Date): TeamPage {
+  const at = <F extends { status: string; kickoff_at: string }>(f: F) => ({
+    ...f,
+    freshness: listFreshnessOf(f.status, f.kickoff_at, now),
+  });
+  const results = page.results.map(at);
+  const upcoming = page.fixtures
+    .filter((f) => !(VOID_STATUSES.has(f.status) && Date.parse(f.kickoff_at) < now.getTime()))
+    .map(at);
+  const next =
+    upcoming.find((f) => PLAYABLE_STATUSES.has(f.status) && f.freshness !== 'awaiting_update') ??
+    null;
+  return {
+    ...page,
+    next_match: next,
+    previous_match: results[0] ?? null,
+    fixtures: upcoming,
+    results,
+  };
+}
+
+/**
+ * The competition page as of `now` (T-2065, D-503): the listed matches'
+ * freshness (T-1710, D-343), derived after the read cache (rule 4).
+ */
+export function competitionPageAt(page: CompetitionPage, now: Date): CompetitionPage {
+  return {
+    ...page,
+    fixtures: page.fixtures.map((f) => ({
+      ...f,
+      freshness: listFreshnessOf(f.status, f.kickoff_at, now),
+    })),
+  };
 }
 
 /** Matches that will not be played to a result (T-1578). */

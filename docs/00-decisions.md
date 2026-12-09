@@ -16865,6 +16865,32 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-503 — Public catalog and entity-news reads are kept briefly in the API, shared across requests
+
+**Status:** Accepted · 2026-12-09 (the architect's paper of 2026-12-09, option A; the maintainer chose 5 minutes when nothing is live or near) · **Task:** T-2065 · **Follows:** D-244, D-501, D-502, rule 3, rule 4
+
+**Context.** On 2026-12-09 a distributed scraper sent about 5,800 single requests in 30 minutes (2,042 to `/en/player`), after the morning's crawler burst. Every guest page reached Postgres: the web reads with `no-store`, and the API kept nothing. One player page runs 10 statements, 7 of them at once, against a pool of 10 (D-501). Every `?round=N` of a competition rebuilt the same `GET /competitions/:id`, with its `minutesByPerson` boards. D-244's 30-second edge cache on match and competition pages did not absorb a crawl spread one request per address across many data centres and query strings.
+
+**Decision.**
+1. A shared in-process read cache, `ReadCache` (`apps/api/src/observability/read-cache.ts`): single flight (concurrent requests for a key share one computation), a TTL chosen per answer on an injected clock, and an LRU cap on entries and on the kept answers' serialised bytes. No new dependency; Redis is needed only once the API runs more than one replica outside a rollout.
+2. It is used by `CatalogService.player`, `team` and `competition`, and by the entity-news lists (`GET /players|teams|competitions/:id/news`, in `NewsController`). The key is every argument (id, season, locale, `min_minutes`). None of these reads takes a viewer (no session, cookie or header reaches them), so nothing personal can be shared; the cache serves every reader alike, guests and members, since the API does not tell them apart.
+3. Only a found page (`kind: 'ok'`) and a news answer are kept; not found, an unknown season and every exception (a 503 `busy` included) never are. What the request's clock decides is derived after the cache, on every read (rule 4): the listed matches' `freshness` on the competition and team pages, and on the team page which matches are still ahead and the next match (`competitionPageAt`, `teamPageAt`). The data stamps (`last_updated_at`, `last_checked_at`) are the data's own and are kept as they were read.
+4. TTL: 30 s when the answer holds a match that is live or suspended, kicks off within 15 minutes, or kicked off under 3 h 15 min ago (we store no end time: three hours is D-343's longest match, plus the 15 minutes); otherwise 5 minutes (the maintainer's answer). Any object in the answer with a `kickoff_at` is a match, so a list added to a page later is covered. Since the near window (15 min) is longer than the quiet TTL (5 min), a 5-minute entry never spans a kick-off. Entity news: 5 minutes (the feeds are read hourly).
+5. Caps: player 1,000 entries, team 500, competition 200, entity news 1,000; at most 16 MB of serialised JSON for each catalog kind and 8 MB for news, 56 MB in all, against an API that rests near 155 MB of its 800 MB. An answer larger than its cache's byte cap is served and not kept.
+6. The counts (hits, `shared` for requests that joined a running read, misses, errors, evicted, entries, bytes) are logged once a minute per cache as `read_cache`, beside `database.pool`. Not in `/health`, whose shape is a contract with the web.
+7. `API_READ_CACHE=off` turns it off without a code change; `on` or empty is on; any other value stops the API at start-up. The specs run with it off (`vitest.config.mts`), since the http specs write a row and read the page again at once.
+
+**Rejected.**
+- Next.js render caching (the web heap of D-502, cookie-carrying reads in the same render, a random `x-request-id` in the fetch key).
+- Edge caching alone (a single-request distributed crawl misses it). Extending D-244 to player and team pages is a separate, later step.
+- Caching only for guests (a header from the web): one more condition and one more leak path to test, and no gain for rule 4.
+
+**Consequences.**
+- All `?round=` variants, both locales' repeat requests and simultaneous requests for one entity cost one computation per TTL.
+- An admin correction to these pages (a merge, an override) shows within the TTL, at most 5 minutes. Values the database derives from its own `now()` inside the cached reads are as of the computation: a player's next match (`availability`) and a news card's breaking mark may be up to the TTL late; the bracket's "season open" (`seasonIsOpen`) changes only on the season's last day.
+- Each API container keeps its own cache; during a rollout two containers each compute once.
+- A long tail of distinct ids is not helped: the `record` and `minutesByPerson` rewrites (EXPLAIN on production first) are their own task, as is the edge cache for player and team pages (option C).
+
 ## D-502 — The web server's heap is 448 MB and it waits at most 10 seconds for one API read
 
 **Status:** Accepted · 2026-12-09 (the second crawler burst, 11:07–11:12 UTC) · **Task:** T-2064 · **Follows:** D-490, D-501

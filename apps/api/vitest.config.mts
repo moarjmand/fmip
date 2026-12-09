@@ -5,6 +5,10 @@ export default defineConfig({
   test: {
     include: ['src/**/*.spec.ts'],
     root: import.meta.dirname,
+    // The read cache (T-2065, D-503) is off for the specs: the http specs
+    // write a row and read the page again at once, which a kept answer
+    // would hide. The cache's own specs turn it on explicitly.
+    env: { API_READ_CACHE: 'off' },
   },
   plugins: [
     // Vitest transforms with esbuild, which supports `experimentalDecorators`

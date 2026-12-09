@@ -36,6 +36,7 @@ import {
 } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
+import { ReadCache } from '../../observability/read-cache';
 import { ProfileService } from '../profile/profile.service';
 import { PostgresNewsCoverageStore } from './internal/news-coverage-store';
 import { NO_FILTERS, PostgresNewsReadStore, type StoryPage_ } from './internal/news-read-store';
@@ -47,6 +48,14 @@ const NO_FIXTURE: ApiError = { error: 'not_found', message: 'No such fixture.' }
 const NO_TEAM: ApiError = { error: 'not_found', message: 'No such team.' };
 const NO_COMPETITION: ApiError = { error: 'not_found', message: 'No such competition.' };
 const NO_PLAYER: ApiError = { error: 'not_found', message: 'No such player.' };
+
+/**
+ * The entity news lists' read cache (T-2065, D-503): five minutes, shared by
+ * every reader (the lists take no viewer); the feeds are read hourly. A 404
+ * is an exception and is never kept.
+ */
+export const ENTITY_NEWS_TTL_MS = 5 * 60_000;
+export const ENTITY_NEWS_CACHE_CAPS = { maxEntries: 1000, maxBytes: 8 * 1024 * 1024 } as const;
 
 function first(value: unknown): string | undefined {
   const v = Array.isArray(value) ? value[0] : value;
@@ -155,6 +164,12 @@ export class NewsController {
     private readonly profiles: ProfileService,
     private readonly coverage: PostgresNewsCoverageStore,
   ) {}
+
+  private readonly entityNewsCache = new ReadCache<EntityNewsResponse>({
+    name: 'news.entity',
+    ...ENTITY_NEWS_CACHE_CAPS,
+    ttlMs: () => ENTITY_NEWS_TTL_MS,
+  });
 
   @Get('news')
   async section(
@@ -403,7 +418,8 @@ export class NewsController {
    * An entity's news: 404 for an unknown id; `not_supplied` with
    * `feeds_unread` until the feeds have been read at all, because an empty
    * list nobody looked for is not a fact (rule 3); then `available`,
-   * possibly empty with `nothing_linked`.
+   * possibly empty with `nothing_linked`. From the read cache (D-503): the
+   * key is every input, and none is the viewer's.
    */
   private async entityNews(
     type: 'team' | 'competition' | 'person',
@@ -412,9 +428,21 @@ export class NewsController {
     missing: ApiError,
   ): Promise<EntityNewsResponse> {
     if (!UUID.test(id)) throw new NotFoundException(missing);
+    const wanted = id.toLowerCase();
+    const language = localeOf(locale);
+    return this.entityNewsCache.get(JSON.stringify([type, wanted, language]), () =>
+      this.entityNewsRead(type, wanted, language, missing),
+    );
+  }
+
+  private async entityNewsRead(
+    type: 'team' | 'competition' | 'person',
+    id: string,
+    locale: string | null,
+    missing: ApiError,
+  ): Promise<EntityNewsResponse> {
     // A merged-away player's news is his survivor's (D-453).
-    const entityId =
-      type === 'person' ? await this.store.personNow(id.toLowerCase()) : id.toLowerCase();
+    const entityId = type === 'person' ? await this.store.personNow(id) : id;
     const [exists, last_updated_at] = await Promise.all([
       this.store.entityExists(type, entityId),
       this.store.lastFetchedAt(),
@@ -436,7 +464,7 @@ export class NewsController {
           reason: 'persons_unlinked',
         };
       }
-      const page = await this.store.forPerson(entityId, localeOf(locale), ENTITY_NEWS_LIMIT);
+      const page = await this.store.forPerson(entityId, locale, ENTITY_NEWS_LIMIT);
       return {
         entity,
         stories: { coverage: 'available', last_updated_at, data: page.cards },
@@ -449,7 +477,7 @@ export class NewsController {
         competition: type === 'competition' ? entityId : null,
         team: type === 'team' ? entityId : null,
       },
-      localeOf(locale),
+      locale,
       null,
       ENTITY_NEWS_LIMIT,
     );
