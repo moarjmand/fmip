@@ -1,7 +1,7 @@
 import type { CompetitionPage, TeamPage } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
 import { ReadCache } from '../../observability/read-cache';
-import { competitionPageAt, teamPageAt, type TeamOutcome } from './catalog.service';
+import { CatalogService, competitionPageAt, teamPageAt, type TeamOutcome } from './catalog.service';
 import { NEAR_TTL_MS, QUIET_TTL_MS, catalogTtlMs, holdsNearMatch } from './internal/read-ttl';
 
 const HOUR = 60 * 60_000;
@@ -135,5 +135,38 @@ describe('freshness after the cache (rule 4, T-2065)', () => {
     );
     // The kept page itself is never changed.
     expect(page.fixtures[0]?.freshness).toBeNull();
+  });
+});
+
+describe('a member’s follow on a kept team page (T-2065)', () => {
+  it('shows the new follower count at once while the rest comes from the cache', async () => {
+    const before = process.env.API_READ_CACHE;
+    process.env.API_READ_CACHE = 'on';
+    let followers = 3;
+    const teams = { followers: async (id: string) => (id === 't' ? followers : -1) };
+    let service: CatalogService;
+    try {
+      service = new CatalogService(
+        ...([null, null, teams, null, null, null] as unknown as ConstructorParameters<
+          typeof CatalogService
+        >),
+      );
+    } finally {
+      if (before === undefined) delete process.env.API_READ_CACHE;
+      else process.env.API_READ_CACHE = before;
+    }
+    let reads = 0;
+    // The page's own read, without the database: counted, with a stale count.
+    (service as unknown as { teamRead: () => Promise<TeamOutcome> }).teamRead = async () => {
+      reads += 1;
+      return { kind: 'ok', page: { ...teamPage([]), followers: 0 } };
+    };
+
+    const first = await service.team('t', 'en');
+    expect(first.kind === 'ok' && first.page.followers).toBe(3);
+    followers = 4; // a member follows the team
+    const second = await service.team('t', 'en');
+    expect(second.kind === 'ok' && second.page.followers).toBe(4);
+    expect(reads).toBe(1);
   });
 });

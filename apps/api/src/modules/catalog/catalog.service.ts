@@ -907,15 +907,19 @@ export class CatalogService {
    * The team page (blueprint 5.2): the team, where it stands, its matches,
    * its squad. From the read cache (D-503); what the request's clock decides
    * (freshness, which matches are ahead, the next one) is derived after it,
-   * on every read (rule 4).
+   * on every read (rule 4), and so is the follower count, which a member's
+   * follow changes.
    */
   async team(id: string, locale: string | null = null): Promise<TeamOutcome> {
     const outcome = await this.teamCache.get(JSON.stringify([id, locale]), () =>
       this.teamRead(id, locale),
     );
-    return outcome.kind === 'ok'
-      ? { kind: 'ok', page: teamPageAt(outcome.page, new Date()) }
-      : outcome;
+    if (outcome.kind !== 'ok') return outcome;
+    // The follower count is a member's write: read after the cache, on every
+    // read, so a follow shows at once (one indexed count; T-2065, D-503).
+    // The page's team is the survivor's for a merged-away id.
+    const followers = await this.teams_.followers(outcome.page.team.id);
+    return { kind: 'ok', page: { ...teamPageAt(outcome.page, new Date()), followers } };
   }
 
   private async teamRead(id: string, locale: string | null): Promise<TeamOutcome> {
