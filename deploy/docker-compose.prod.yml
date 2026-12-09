@@ -420,9 +420,9 @@ services:
     environment:
       PORT: 3000
       HOSTNAME: 0.0.0.0
-      # 512 MB of heap inside the 800 MB limit leaves about 290 MB for the
-      # rest of the process (T-2064, D-502).
-      NODE_OPTIONS: --max-old-space-size=512
+      # 448 MB of heap inside the 800 MB limit leaves about 350 MB for the
+      # rest of the process (buffers, image rendering) (T-2064, D-502).
+      NODE_OPTIONS: --max-old-space-size=448
       API_BASE_URL: http://api:3001
       # Canonical URLs, sitemap, structured data (T-039).
       SITE_URL: https://${SITE_HOST}

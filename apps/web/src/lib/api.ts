@@ -571,8 +571,15 @@ export interface ApiRequestInit {
   clientIp?: string;
 }
 
-/** How long the web waits for one API answer (T-2064, D-502). */
+/** How long the web waits for one API read (T-2064, D-502): a crawler burst is reads. */
 export const API_TIMEOUT_MS = 10_000;
+/**
+ * How long a write may take (rev-2026-12-09-02): sign-up and password reset
+ * wait for the mail server (up to 40 s of SMTP timeouts), a news source's
+ * preview reads its feed (15 s). Cutting them would report a failure for
+ * work the API has done.
+ */
+export const API_WRITE_TIMEOUT_MS = 60_000;
 
 export async function apiRequest<T>(
   path: string,
@@ -600,11 +607,11 @@ export async function apiRequest<T>(
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: 'no-store',
-      // An answer that has not come in API_TIMEOUT_MS is no answer (T-2064,
+      // A read that has not come in API_TIMEOUT_MS is no answer (T-2064,
       // D-502): the page says the data cannot be shown instead of holding the
       // request, and its memory, while the API is busy. Longer than the API's
-      // own wait for a database connection (5 s, D-501), so its 503 comes back first.
-      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+      // own wait for a database connection (5 s, D-501). A write has a minute.
+      signal: AbortSignal.timeout(method === 'GET' ? API_TIMEOUT_MS : API_WRITE_TIMEOUT_MS),
     });
   } catch {
     // The API being down is an expected state during development, not an

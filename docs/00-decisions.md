@@ -16865,15 +16865,15 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
-## D-502 — The web server's heap is 512 MB and it waits at most 10 seconds for one API answer
+## D-502 — The web server's heap is 448 MB and it waits at most 10 seconds for one API read
 
 **Status:** Accepted · 2026-12-09 (the second crawler burst, 11:07–11:12 UTC) · **Task:** T-2064 · **Follows:** D-490, D-501
 
 **Context.** On 2026-12-09 at 11:07 a second crawler burst arrived, after T-2063 (D-501) was deployed. The API shed load as designed: 619 requests were answered 503 `busy` in ten minutes. The web server, however, held every page request while it waited for the API, with no deadline on its `fetch`. Its heap was left to Node, about 390 MB inside the container's 800 MB, and it ran out: `FATAL ERROR: Ineffective mark-compacts near heap limit ... JavaScript heap out of memory`. The container restarted, and Caddy answered 502 until it was back (331 in one minute).
 
 **Decision.**
-1. `NODE_OPTIONS: --max-old-space-size=512` on the web service (`deploy/docker-compose.prod.yml`). About 355 MB is used at rest, so 512 MB of heap inside the 800 MB limit leaves about 290 MB for the rest of the process. The container limit is not raised: the host's 3.8 GB is already committed beyond its size across the services' limits.
-2. `apiRequest` (`apps/web/src/lib/api.ts`) gives each request `AbortSignal.timeout(API_TIMEOUT_MS)`, 10 s, and the body is read under the same deadline. A request that times out is `{ ok: false, status: 0 }`, the answer a page already shows as "cannot be shown right now" (rule 3). 10 s is longer than the API's own wait for a connection (5 s, D-501), so a busy API's 503 comes back first.
+1. `NODE_OPTIONS: --max-old-space-size=448` on the web service (`deploy/docker-compose.prod.yml`). About 355 MB is the whole process at rest, not its heap; 448 MB of heap inside the 800 MB limit leaves about 350 MB for buffers and image rendering, so the heap runs out before the container's limit does (512 was proposed and lowered in review). The container limit is not raised: the host's 3.8 GB is already committed beyond its size across the services' limits.
+2. `apiRequest` (`apps/web/src/lib/api.ts`) gives each GET `AbortSignal.timeout(API_TIMEOUT_MS)`, 10 s, and the body is read under the same deadline. A read that times out is `{ ok: false, status: 0 }`, the answer a page already shows as "cannot be shown right now" (rule 3). 10 s is longer than the API's own wait for one connection (5 s, D-501); a page of several reads in a row may still reach it, with the same honest answer. A write (sign-up, password reset, a news source's preview) has `API_WRITE_TIMEOUT_MS`, 60 s, since cutting it would report a failure for work the API has done (rev-2026-12-09-02).
 
 **Consequences.**
 - During a burst the web holds each page for at most about 10 s, not without end, so its memory is bounded by the rate times the deadline, not by the queue.

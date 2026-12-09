@@ -156,6 +156,20 @@ describe('an API answer that does not come is no answer (T-2064, D-502)', () => 
     expect(signal).toBeInstanceOf(AbortSignal);
   });
 
+  it('gives a write a minute, not ten seconds (rev-2026-12-09-02)', async () => {
+    const { API_WRITE_TIMEOUT_MS, apiRequest } = await import('./api');
+    expect(API_WRITE_TIMEOUT_MS).toBe(60_000);
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 200 })),
+    );
+    await apiRequest('/auth/register', { method: 'POST', body: {} });
+    await apiRequest('/model/accuracy');
+    expect(timeout.mock.calls.map((c) => c[0])).toEqual([60_000, 10_000]);
+    timeout.mockRestore();
+  });
+
   it('turns a timed-out request, or a body cut off by the deadline, into status 0', async () => {
     vi.stubGlobal(
       'fetch',
