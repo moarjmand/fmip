@@ -239,6 +239,39 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('reporting an
     expect((await get('/me/standing', reporter)).json()).toEqual({ sanctions: [], decisions: [] });
   });
 
+  it('keeps its records whole: the casework tables refuse TRUNCATE (T-2069)', async () => {
+    // Each table carries its own enabled BEFORE TRUNCATE trigger (read from
+    // the catalogue, no lock), and one TRUNCATE of a table nothing references
+    // is refused inside a transaction that is always rolled back. Not a
+    // TRUNCATE ... CASCADE per table: on a database the specs share, its
+    // whole-chain locks would hold up the others (T-2055).
+    const tables = [
+      'contributor_grant_event',
+      'moderation_decision',
+      'appeal_note',
+      'sanction',
+      'appeal_answer',
+    ];
+    const { rows } = await pool.query<{ table: string }>(
+      `SELECT c.relname AS table
+         FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+        WHERE NOT t.tgisinternal AND t.tgenabled = 'O' AND (t.tgtype & 32) <> 0
+          AND t.tgname = c.relname || '_no_truncate' AND c.relname = ANY($1)`,
+      [tables],
+    );
+    expect(rows.map((r) => r.table).sort()).toEqual([...tables].sort());
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await expect(client.query('TRUNCATE appeal_answer')).rejects.toMatchObject({
+        code: '23001',
+      });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
+
   describe('a contact sanction', () => {
     let sanctionId = '';
 
