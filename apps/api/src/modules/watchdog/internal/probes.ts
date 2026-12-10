@@ -4,6 +4,7 @@ import { CHANNEL_POST_QUEUE } from '../../channel-post/channel-post.service';
 import { DATA_QUALITY_QUEUE } from '../../data-quality/data-quality-scheduler.service';
 import { DataQualityService } from '../../data-quality/data-quality.service';
 import { DeliveryService } from '../../delivery/delivery.service';
+import { FailureCountsService } from '../../failure-counts/failure-counts.service';
 import { EARLY_WINDOW_DAYS } from '../../forecast/forecast-triggers.service';
 import { NO_MODEL_SERVICE } from '../../forecast/forecast.module';
 import { ForecastService } from '../../forecast/forecast.service';
@@ -19,6 +20,7 @@ import {
   DELIVERY_RECENT_KEPT,
   FORECAST_GAP_GRACE_SECONDS,
   FORECAST_GAP_HORIZON_SECONDS,
+  HTTP_5XX_WINDOW_MINUTES,
   MODERATION_WAITING_THRESHOLD,
   type QueueBacklogSeen,
   type QueueBacklogSettings,
@@ -77,7 +79,7 @@ async function orUnreadable<T>(read: () => Promise<T>): Promise<T | Unreadable> 
  * and Highlightly's shared daily ceiling (T-1432); since T-1997 also what
  * API-Football's own answers said about its day, the covered matches ahead
  * without a forecast, the open member reports, and the remote's size the
- * backup recorded.
+ * backup recorded; since T-2070 this process's answers and their 5xx.
  */
 @Injectable()
 export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
@@ -96,6 +98,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
     private readonly store: WatchdogStore,
     private readonly dataQuality: DataQualityService,
     private readonly highlightly: HighlightlyQuota,
+    private readonly failures: FailureCountsService,
   ) {}
 
   async observe(now: Date): Promise<Observations> {
@@ -186,6 +189,8 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       forecastGap,
       moderation,
       backlog: { settings: this.backlogSettings, queues: depths },
+      // In memory, this process's own answers (T-2070): nothing to fail to read.
+      http: this.failures.recentAnswers(HTTP_5XX_WINDOW_MINUTES, now),
     };
   }
 

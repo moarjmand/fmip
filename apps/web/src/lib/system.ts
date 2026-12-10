@@ -153,6 +153,8 @@ export function conditionName(key: string): string {
       return `Failed jobs: ${target ?? '?'} queue`;
     case 'backlog':
       return `Jobs waiting: ${target ?? '?'} queue`;
+    case 'http_5xx':
+      return 'API answers failing (5xx, last 5 minutes)';
     case 'model_service':
       return 'Model service';
     case 'elo_source':
