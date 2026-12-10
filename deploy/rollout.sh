@@ -210,6 +210,17 @@ fi
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-180}"   # seconds to wait for the new container
 STOP_GRACE="${STOP_GRACE:-30}"            # seconds the old container gets after SIGTERM
 SETTLE_SECONDS="${SETTLE_SECONDS:-15}"    # both serve this long before the old one stops (T-2070)
+# A whole number of seconds from 0 to 120 (T-2071): `15s` or `-1` would make
+# the settle's test fail or sleep something other than what was meant.
+case "$SETTLE_SECONDS" in
+  '' | *[!0-9]* | ????*) settle_ok='' ;;
+  *) if [ "$((10#$SETTLE_SECONDS))" -le 120 ]; then settle_ok=1; else settle_ok=''; fi ;;
+esac
+if [ -z "$settle_ok" ]; then
+  echo "ERROR: SETTLE_SECONDS must be a whole number of seconds from 0 to 120 (it is '$SETTLE_SECONDS')." >&2
+  exit 2
+fi
+SETTLE_SECONDS="$((10#$SETTLE_SECONDS))"
 
 log() { printf '[rollout %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 
