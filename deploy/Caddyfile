@@ -179,7 +179,8 @@ import cloudflare-ranges.caddy
 	# not). Here the excess waits at Caddy, which costs little memory, instead
 	# of inside the web. The streams under /api/* and every other path keep the
 	# block below without this limit, so a burst on pages never holds up a
-	# reader's live scores or a sign-in.
+	# reader's live scores or a sign-in. The limit is per web container: 48
+	# for the few seconds a rollout runs two.
 	@heavy_pages path_regexp heavy_pages ^/[a-z]{2}/(player|team|match|competition)/
 	handle @heavy_pages {
 		reverse_proxy {

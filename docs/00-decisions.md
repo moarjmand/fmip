@@ -16873,11 +16873,11 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Decision.**
 1. `deploy/Caddyfile` gets a `handle @heavy_pages` for `^/[a-z]{2}/(player|team|match|competition)/` ahead of the catch-all, proxying to the web with `transport http { max_conns_per_host 24 }`. Past 24 open requests the excess waits at Caddy, which costs little memory, not inside the web's heap. The streams under `/api/*`, sign-in and every other path keep the catch-all, with no limit, so a burst on pages never holds them up.
-2. The player cache holds up to 2,000 answers and 24 MB of JSON; the team cache 1,000 and 16 MB. With the competition and news caches that is at most 48 MB of JSON, about 80 MB of heap, in an API resting near 210 MB of 800 MB.
+2. The player cache holds up to 2,000 answers and 24 MB of JSON; the team cache 1,000 and 16 MB. With the competition (8 MB) and news (4 MB) caches that is at most 52 MB of JSON, about 83 MB of heap, against the API's heap limit, which is Node's default in this container (about 390 MB, not the container's 800 MB); the API rests near 210 MB of the container.
 
 **Consequences.**
 - In a burst, a heavy page may wait at Caddy (Cloudflare gives up after 100 s) instead of crashing the web for everyone.
-- 24 is from the web's 1.5 CPU and 448 MB heap. If it proves low, reading `docker stats` during the next burst tells whether to move it.
+- 24 is per web container, so 48 for the few seconds of a rollout's swap. Past it a request waits with no time limit of its own; Cloudflare gives up after 100 s with a 524 (rev-2026-12-10-01: a fast 503 when all 24 are busy is the follow-up). 24 is from the web's 1.5 CPU and 448 MB heap. If it proves low, reading `docker stats` during the next burst tells whether to move it.
 - The edge rules remain the real defence against the scraper.
 
 ## D-503 — Public catalog and entity-news reads are kept briefly in the API, shared across requests

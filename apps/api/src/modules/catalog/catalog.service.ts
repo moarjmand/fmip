@@ -99,8 +99,10 @@ const MB = 1024 * 1024;
 
 /**
  * The read cache's caps (T-2065, D-503), per page kind: entries, and the
- * kept answers' serialised size. Together at most 48 MB of JSON, about 80 MB
- * of heap (an object takes about 1.6 times its JSON, rev-2026-12-09-03); the
+ * kept answers' serialised size. With the news cache, at most 52 MB of JSON,
+ * about 83 MB of heap (an object takes about 1.6 times its JSON,
+ * rev-2026-12-09-03), against Node's own heap limit in this container (about
+ * 390 MB, not the 800 MB of the container); the
  * API rests near 155 MB of its 800 MB. A competition page carries its
  * season's whole fixture list, so it gets fewer entries for the same bytes.
  */
