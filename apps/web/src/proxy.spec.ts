@@ -251,4 +251,25 @@ describe('the edge (deploy/Caddyfile)', () => {
     expect(general).toContain("Content-Security-Policy-Report-Only \"default-src 'self';");
     expect(general).not.toContain('\t\tContent-Security-Policy "');
   });
+
+  it('holds the heavy public pages to 24 connections to the web, and only them (T-2066, D-504)', () => {
+    const heavy = caddyfile.indexOf(
+      '@heavy_pages path_regexp heavy_pages ^/[a-z]{2}/(player|team|match|competition)/',
+    );
+    expect(heavy).toBeGreaterThan(-1);
+    const handled = caddyfile.slice(
+      caddyfile.indexOf('handle @heavy_pages {', heavy),
+      caddyfile.indexOf('\n\t}\n', heavy),
+    );
+    expect(handled).toContain('max_conns_per_host 24');
+    expect(handled).toContain('name web');
+    // Before the catch-all, so the pages take this block; the catch-all keeps no limit.
+    const catchAll = caddyfile.indexOf('\thandle {\n\t\treverse_proxy {', heavy);
+    expect(catchAll).toBeGreaterThan(heavy);
+    expect(caddyfile.slice(catchAll, caddyfile.indexOf('\n\t}\n', catchAll))).not.toContain(
+      'max_conns_per_host',
+    );
+    // The streams are under /api/*, which the pattern can never match.
+    expect(/^\/[a-z]{2}\/(player|team|match|competition)\//.test('/api/live/scores')).toBe(false);
+  });
 });
