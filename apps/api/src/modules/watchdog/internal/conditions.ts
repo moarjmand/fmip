@@ -634,6 +634,68 @@ export function queueBacklog(
 }
 
 /**
+ * A surge of 5xx answers from the API (T-2070, D-507): the share of this API
+ * process's answers in the last `HTTP_5XX_WINDOW_MINUTES` that were 5xx,
+ * `degraded` at 5 % and `failing` at 20 %, and only once at least
+ * `HTTP_5XX_MIN_ERRORS` of them are 5xx, so a quiet night's one 500 in ten
+ * answers wakes no one. The evidence: 2026-12-09 had no 5xx for twelve hours,
+ * then 619 `busy` 503s in ten minutes (D-501) and, at Caddy, half of 7,138
+ * requests in fifteen minutes; either is far past both lines. The window is
+ * also the hysteresis: the condition recovers five minutes after the surge.
+ *
+ * What it cannot see: answers Caddy or the web gave without asking the API --
+ * a 502 because the web is down or swamped, a page the web failed to render --
+ * are in Caddy's log only. A web page whose API reads failed shows here as
+ * those reads' 5xx. The counts are this process's, from its start
+ * (`since`); production runs one API process, the one this tick runs in.
+ */
+export const HTTP_5XX_THRESHOLD: WatchdogThreshold = {
+  unit: 'percent',
+  degraded: 5,
+  failing: 20,
+};
+export const HTTP_5XX_WINDOW_MINUTES = 5;
+export const HTTP_5XX_MIN_ERRORS = 20;
+
+export interface Http5xxSeen {
+  answered: number;
+  serverErrors: number;
+  /** Of the 5xx, 503s: `busy` and upstreams named unavailable. */
+  unavailable: number;
+  since: Date;
+}
+
+export function http5xx(seen: Http5xxSeen | { unreadable: string }, now: Date): Reading {
+  const key = 'http_5xx';
+  const threshold = HTTP_5XX_THRESHOLD;
+  if ('unreadable' in seen) {
+    return { key, level: 'unknown', observed: null, threshold, note: seen.unreadable };
+  }
+  const share = seen.answered === 0 ? 0 : (100 * seen.serverErrors) / seen.answered;
+  const observed = Math.round(share * 10) / 10;
+  const minutes = Math.max(1, Math.round((now.getTime() - seen.since.getTime()) / 60_000));
+  const counts =
+    `${String(seen.serverErrors)} of ${String(seen.answered)} API answers in the last ` +
+    `${String(minutes)} min were 5xx (${String(seen.unavailable)} of them 503)`;
+  if (seen.serverErrors < HTTP_5XX_MIN_ERRORS) {
+    return {
+      key,
+      level: 'ok',
+      observed,
+      threshold,
+      note: `${counts}; it takes ${String(HTTP_5XX_MIN_ERRORS)} to raise`,
+    };
+  }
+  return {
+    key,
+    level: levelOf(observed, threshold),
+    observed,
+    threshold,
+    note: `${counts}; Caddy's own 502s are not counted here`,
+  };
+}
+
+/**
  * Consecutive failed health checks of the model service, one a tick:
  * `degraded` at the first, `failing` at three in a row. The count is carried
  * from the previous tick's reading, so a single timeout is not an outage.

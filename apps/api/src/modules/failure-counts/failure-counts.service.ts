@@ -5,6 +5,7 @@ import {
   type JobFailureKind,
 } from '@fmip/contracts';
 import type { Worker } from 'bullmq';
+import { AnswerWindow, type RecentAnswers } from './internal/answer-window';
 import { FailureCountsStore } from './internal/failure-counts-store';
 import {
   hourOf,
@@ -27,7 +28,10 @@ export const UNNAMED_JOB = '*';
  *   5xx (`main.ts`), counted under the route template, never the URL;
  * - `watch(worker, queue)`, which every BullMQ worker is handed so its
  *   `failed` and `stalled` events are counted;
- * - `report`, behind `GET /admin/health/failures`.
+ * - `report`, behind `GET /admin/health/failures`;
+ * - `countAnswer` (every answer, from the same hook) and `recentAnswers`, the
+ *   last hour per minute in memory, read by the watchdog's `http_5xx`
+ *   (T-2070, D-507).
  *
  * Recording never throws and never delays a response: it is a background
  * upsert, and a failed one is a warning in the log. Only ids are stored -- a
@@ -38,6 +42,7 @@ export const UNNAMED_JOB = '*';
 export class FailureCountsService {
   private readonly log = new Logger('FailureCounts');
   private lastPrune = 0;
+  private readonly answers = new AnswerWindow();
 
   constructor(private readonly store: FailureCountsStore) {}
 
@@ -59,6 +64,16 @@ export class FailureCountsService {
         at,
       }),
     );
+  }
+
+  /** Every answer's status, counted in memory per minute (T-2070); never throws, never waits. */
+  countAnswer(status: number, at: Date = new Date()): void {
+    this.answers.count(status, at);
+  }
+
+  /** This process's answers and their 5xx over the last `minutes` (at most 60). */
+  recentAnswers(minutes: number, now: Date = new Date()): RecentAnswers {
+    return this.answers.recent(minutes, now);
   }
 
   recordJobFailure(e: {

@@ -36,13 +36,15 @@ export interface ServerErrorSeen {
 
 /**
  * Access log after every response, with method, route, status, duration and
- * the id. `onServerError` is told about every 5xx (T-803's counts); it must
- * not throw, and nothing it does delays the response, which is already sent.
+ * the id. `onServerError` is told about every 5xx (T-803's counts) and
+ * `onAnswer` about every status (T-2070's share of 5xx); neither may throw,
+ * and nothing they do delays the response, which is already sent.
  */
 export function registerAccessLog(
   fastify: FastifyInstance,
   logger: JsonLogger,
   onServerError?: (seen: ServerErrorSeen) => void,
+  onAnswer?: (status: number) => void,
 ): void {
   fastify.addHook('onRequest', (request, reply, done) => {
     void reply.header(REQUEST_ID_HEADER, request.id);
@@ -58,6 +60,7 @@ export function registerAccessLog(
       status,
       duration_ms: Math.round(reply.elapsedTime),
     });
+    onAnswer?.(status);
     if (status >= 500 && onServerError !== undefined) {
       onServerError({
         method: request.method,

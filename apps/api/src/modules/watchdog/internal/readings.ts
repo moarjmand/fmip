@@ -18,6 +18,8 @@ import {
   eloSourceRetired,
   type EloSourceSeen,
   forecastGap,
+  http5xx,
+  type Http5xxSeen,
   ingestJob,
   liveFeed,
   type LiveMatchSeen,
@@ -141,6 +143,8 @@ export interface Observations {
     settings: QueueBacklogSettings;
     queues: ({ queue: string } & (QueueBacklogSeen | Unreadable))[];
   };
+  /** This API process's answers and their 5xx (T-2070). Optional; absent reads no `http_5xx`. */
+  http?: Http5xxSeen | Unreadable;
 }
 
 /**
@@ -228,6 +232,8 @@ export function readingsOf(
       out.push(queueBacklog(q.queue, q, now, settings, previous.get(key) ?? null));
     }
   }
+
+  if (seen.http !== undefined) out.push(http5xx(seen.http, now));
 
   const model = previous.get('model_service');
   out.push(

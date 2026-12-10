@@ -60,6 +60,8 @@ describe('HTTP observability', () => {
   let app: NestFastifyApplication;
   const lines: string[] = [];
   const logger = new JsonLogger('json', (line) => lines.push(line));
+  const answers: number[] = [];
+  const errors: number[] = [];
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [ProbeModule] }).compile();
@@ -70,7 +72,12 @@ describe('HTTP observability', () => {
       }),
       { logger: false },
     );
-    registerAccessLog(app.getHttpAdapter().getInstance(), logger);
+    registerAccessLog(
+      app.getHttpAdapter().getInstance(),
+      logger,
+      (seen) => errors.push(seen.status),
+      (status) => answers.push(status),
+    );
     app.useGlobalFilters(new AllExceptionsFilter(logger));
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
@@ -105,6 +112,16 @@ describe('HTTP observability', () => {
     const none = await app.inject({ method: 'GET', url: '/probe/ok' });
     expect(none.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     expect(requestIdFrom(['first-id-0001', 'second'])).toBe('first-id-0001');
+  });
+
+  it('tells onAnswer about every status and onServerError only about the 5xx (T-2070)', async () => {
+    answers.length = 0;
+    errors.length = 0;
+    for (const url of ['/probe/ok', '/probe/missing', '/probe/boom']) {
+      await app.inject({ method: 'GET', url });
+    }
+    expect(answers).toEqual([200, 404, 500]);
+    expect(errors).toEqual([500]);
   });
 
   it('writes an access record per request with the id, status and duration', async () => {
