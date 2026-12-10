@@ -41,9 +41,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     ): Promise<string> {
       const { rows } = await pool.query<{ id: string }>(
         `INSERT INTO news_source (name, homepage_url, feed_url, kind, rights, language,
-                                  same_language_only, dropped_at)
+                                  same_language_only, dropped_at, dropped_reason)
          VALUES ($1, 'https://shown.test', $2, 'rss', 'headline', $3, $4,
-                 CASE WHEN $5::boolean THEN now() END)
+                 CASE WHEN $5::boolean THEN now() END,
+                 CASE WHEN $5::boolean THEN 'spec: a dropped publisher' END)
          RETURNING id`,
         [
           `Shown ${tag} ${RUN}`,
