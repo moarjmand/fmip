@@ -282,12 +282,22 @@ bash deploy/rollout.sh
 
 `rollout.sh` builds the images, migrates the database, then for `model`,
 `api` and `web` in turn starts one new container beside the old one, waits
-for its healthcheck, stops the old one with 30 s of grace and removes it.
-Caddy resolves `web` through Docker's DNS every second and retries a failed
-dial against the other container, so browsers never see the switch; open SSE
-streams reconnect and get a fresh snapshot (D-034). A new container that
-never becomes healthy is removed and the old one keeps serving; the script
+for its healthcheck, lets both serve for `SETTLE_SECONDS` (15 s, T-2070,
+D-507), checks that the new one is still healthy and passed its newest probe,
+then stops the old one with 30 s of grace and removes it, and logs how long
+the stop took. Caddy resolves `web` through Docker's DNS every second and
+retries a failed dial, and a GET whose round trip failed within 10 s, against
+the other container; open SSE streams reconnect and get a fresh snapshot
+(D-034). A new container that never becomes healthy, or does not hold up
+through the settle, is removed and the old one keeps serving; the script
 exits non-zero and prints the new container's log.
+
+Not free of downtime under a burst (D-507): Docker's DNS hands Caddy the new
+container from its start, before it is healthy, and a request that has run
+more than 10 s when its container stops is a 502, not retried. Roll out
+after a burst when it can wait; after one under load, compare the rollout
+log's "old ... stopped after Ns" with Caddy's 502s of that minute
+(`docker logs --since <time> fmip-caddy-1 | grep -c '"status":502'`).
 
 **The match guard (T-1998, the launch weeks of D-459).** Before it builds or
 rolls anything, `rollout.sh` asks the database, read-only, through the compose
