@@ -15,19 +15,20 @@
 -- `email-identity.http.spec.ts` holds the two together.
 --
 -- `user_account.email_canonical` is that form, generated from `email`, and
--- unique. It decides uniqueness only: `email` stays as the member typed it.
+-- unique. `email` stays as the member typed it, and is what is shown and
+-- mailed.
 -- A generated column needs no backfill step and no change to any writer: the
 -- ADD COLUMN computes it for every existing row. On production on 2026-12-10
 -- there were 5 accounts (4 active, 1 deleted) and no two shared a canonical
 -- address (read-only check before this migration was written). A tombstone's
 -- `deleted-<id>@deleted.invalid` is unique by its id.
 --
--- **The hold.** Deleting an account freed its address at once, so deleting
--- and signing up again was a fresh account. `deleted_email_hold` keeps, for
--- 30 days, an HMAC of a deleted account's canonical address (the secret the
--- sign-in counters use, never the address in clear) and the time the hold
--- ends; sign-up refuses an address held there. The retention run deletes a
--- hold once it has ended.
+-- Sign-in and the reset e-mail find the account by `email_canonical` too,
+-- so every spelling reaches the one account (sec-2026-12-10-01).
+--
+-- **A wider sign-up ceiling.** `register_ip` counts an IPv6 address by its
+-- /64 (in the API); `register_ip48` counts its /48, 65,536 /64s, at four
+-- times the /64 ceiling (80 an hour).
 -- ---------------------------------------------------------------------------
 SET LOCAL lock_timeout = '5s';
 
@@ -72,20 +73,12 @@ ALTER TABLE user_account
 COMMENT ON COLUMN user_account.email_canonical IS
   'canonical_email(email): unique, so one mailbox opens one account (T-2069, D-506). Never shown or mailed.';
 
-CREATE TABLE deleted_email_hold (
-  email_hmac text PRIMARY KEY,
-  held_until timestamptz NOT NULL
-);
-
-CREATE INDEX deleted_email_hold_held_until_idx ON deleted_email_hold (held_until);
-
-COMMENT ON TABLE deleted_email_hold IS
-  'A deleted account''s canonical address as an HMAC, refused at sign-up until held_until (30 days); purged by the retention run (T-2069, D-506).';
+INSERT INTO rate_limit (action, per_hour) VALUES ('register_ip48', 80);
 
 -- Down Migration
 
 SET LOCAL lock_timeout = '5s';
-DROP TABLE IF EXISTS deleted_email_hold;
+DELETE FROM rate_limit WHERE action = 'register_ip48';
 ALTER TABLE user_account DROP CONSTRAINT IF EXISTS user_account_email_canonical_unique;
 ALTER TABLE user_account DROP COLUMN IF EXISTS email_canonical;
 DROP FUNCTION IF EXISTS canonical_email(text);

@@ -96,8 +96,6 @@ export interface PurgeReport {
   email_tokens: BatchedOutcome;
   notification_deliveries: BatchedOutcome;
   pending_picks: BatchedOutcome;
-  /** Holds on deleted accounts' addresses whose 30 days are over (T-2069, D-506). */
-  email_holds: BatchedOutcome;
   /** Rows of `signup_source_monthly` rewritten in one transaction (T-1821, D-415). */
   signup_sources_restamped: number;
 }
@@ -108,8 +106,7 @@ export interface PurgeReport {
  * notification delivery records after 90 days, reduced to anonymous daily
  * counts; and (T-1740, D-361) picks saved before an e-mail address was
  * confirmed, 30 days after their match's kick-off, or at once when they
- * became a prediction; and (T-2069, D-506) the 30-day holds on deleted
- * accounts' addresses once they end; and (T-1821, D-415) it rewrites the sign-up source
+ * became a prediction; and (T-1821, D-415) it rewrites the sign-up source
  * counts in one transaction, unchanged. Backups keep what they hold for up to `BACKUP_KEEP_REMOTE_DAYS`
  * (docs/07-backups.md) and are not touched here.
  *
@@ -146,8 +143,6 @@ export class RetentionService {
       pending_picks: await purgeInBatches((limit) =>
         this.store.deletePendingPicks(cutoff.pendingPicks, limit, now),
       ),
-      // The hold's end is stored on the row, so the cut-off is the run's moment.
-      email_holds: await purgeInBatches((limit) => this.store.deleteEmailHolds(now, limit)),
       // Last: no sign-up count's live version keeps a transaction id near its account's.
       signup_sources_restamped: await this.store.restampSignupSources(),
     };
@@ -157,7 +152,6 @@ export class RetentionService {
       report.email_tokens,
       report.notification_deliveries,
       report.pending_picks,
-      report.email_holds,
     ].some((outcome) => outcome.capped);
     this.log.log('retention purge ran', {
       event: 'retention.purged',
@@ -167,7 +161,6 @@ export class RetentionService {
       email_tokens: report.email_tokens.deleted,
       notification_deliveries: report.notification_deliveries.deleted,
       pending_picks: report.pending_picks.deleted,
-      email_holds: report.email_holds.deleted,
       signup_sources_restamped: report.signup_sources_restamped,
       capped,
     });

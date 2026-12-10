@@ -59,14 +59,21 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     action: 'register_account',
     subject: 'identifier',
     enforced: 'api',
-    what: 'Registrations attempted with one e-mail address.',
+    what: 'Registrations attempted with one e-mail address, in any spelling of the mailbox (T-2069).',
     routes: ['POST /auth/register'],
   },
   {
     action: 'register_ip',
     subject: 'address',
     enforced: 'api',
-    what: 'Registrations attempted from one network address.',
+    what: 'Registrations attempted from one network address (an IPv6 address by its /64, T-2069).',
+    routes: ['POST /auth/register'],
+  },
+  {
+    action: 'register_ip48',
+    subject: 'address',
+    enforced: 'api',
+    what: 'Registrations attempted from one IPv6 /48, a higher ceiling over the /64 one (T-2069).',
     routes: ['POST /auth/register'],
   },
   {

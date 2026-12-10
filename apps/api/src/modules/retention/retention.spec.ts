@@ -97,7 +97,6 @@ describe('RetentionService.purge', () => {
       deleteEmailTokens: 0,
       rollUpDeliveries: PURGE_BATCH_SIZE + 3,
       deletePendingPicks: 4,
-      deleteEmailHolds: 2,
     };
     const store = Object.fromEntries(
       Object.keys(rows).map((method) => [
@@ -136,7 +135,6 @@ describe('RetentionService.purge', () => {
       capped: false,
     });
     expect(report.pending_picks).toEqual({ deleted: 4, batches: 1, capped: false });
-    expect(report.email_holds).toEqual({ deleted: 2, batches: 1, capped: false });
     expect(report.signup_sources_restamped).toBe(3);
     // The sign-up counts are rewritten last (T-1821, D-415).
     expect(calls.at(-1)?.method).toBe('restampSignupSources');
@@ -158,8 +156,6 @@ describe('RetentionService.purge', () => {
         cutoff: '2026-10-03T03:23:00.000Z',
         limit: PURGE_BATCH_SIZE,
       },
-      // A hold's end is on its row: the cut-off is the run's own moment (T-2069).
-      { method: 'deleteEmailHolds', cutoff: NOW.toISOString(), limit: PURGE_BATCH_SIZE },
       { method: 'restampSignupSources', cutoff: NOW.toISOString(), limit: 0 },
     ]);
   });

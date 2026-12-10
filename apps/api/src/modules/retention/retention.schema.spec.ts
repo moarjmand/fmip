@@ -369,28 +369,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('retention pu
     expect(await delivered(ids.recent ?? '')).toBe(true);
   });
 
-  it("purges a deleted address's hold once its 30 days are over, and keeps a live one (T-2069)", async () => {
-    const over = `hold-over-${RUN}-${randomUUID()}`;
-    const live = `hold-live-${RUN}-${randomUUID()}`;
-    await pool.query(
-      `INSERT INTO deleted_email_hold (email_hmac, held_until)
-       VALUES ($1, '2001-05-31T03:23:00Z'), ($2, '2001-06-30T03:23:00Z')`,
-      [over, live],
-    );
-    try {
-      await service.purge(NOW);
-      const held = async (key: string) =>
-        (await pool.query(`SELECT 1 FROM deleted_email_hold WHERE email_hmac = $1`, [key]))
-          .rowCount === 1;
-      expect(await held(over)).toBe(false);
-      expect(await held(live)).toBe(true);
-    } finally {
-      await pool.query(`DELETE FROM deleted_email_hold WHERE email_hmac = ANY($1::text[])`, [
-        [over, live],
-      ]);
-    }
-  });
-
   it('purges pending picks 30 days after kick-off, and a converted one at the next run (T-1740)', async () => {
     const predictionsBefore = await pool.query<{ n: string }>(
       `SELECT count(*)::text AS n FROM prediction_version v

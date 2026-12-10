@@ -206,7 +206,8 @@ address never leaves a reader without a search.
 | `login_failure_account` | 10 | identifier | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export`, `POST /auth/password/change` |
 | `login_failure_ip` | 50 | address | API | `POST /auth/login`, `POST /auth/account/delete`, `POST /auth/account/export`, `POST /auth/password/change` |
 | `register_account` | 5 | identifier | API | `POST /auth/register` |
-| `register_ip` | 20 | address | API | `POST /auth/register` |
+| `register_ip` | 20 | address (IPv6 by its /64, T-2069) | API | `POST /auth/register` |
+| `register_ip48` | 80 | address (IPv6 by its /48, T-2069) | API | `POST /auth/register` |
 | `password_forgot_account` | 3 | identifier | API | `POST /auth/password/forgot` |
 | `password_forgot_ip` | 20 | address | API | `POST /auth/password/forgot` |
 | `email_token_ip` | 60 | address | API | `POST /auth/verify-email`, `POST /auth/password/reset` |

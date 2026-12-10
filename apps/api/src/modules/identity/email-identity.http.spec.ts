@@ -4,22 +4,21 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
-import { withTriggersOff } from '../../testing/cleanup';
 import { IdentityModule } from './identity.module';
 import {
   DEFAULT_IDENTITY_OPTIONS,
   IDENTITY_OPTIONS,
   type IdentityOptions,
 } from './identity.service';
-import { subjectOf } from './internal/auth-rate-limit';
-import { canonicalEmail, deletedEmailKeyOf } from './internal/email-identity';
+import { signupAddressOf, signupWideNetworkOf, subjectOf } from './internal/auth-rate-limit';
+import { canonicalEmail } from './internal/email-identity';
 import { CaptureMailer, MAILER } from './internal/mailer';
 
 // The sign-up identity rules against the real schema (T-2069, D-506;
-// sec-2026-12-06-03): one mailbox opens one account however it is spelled, a
-// deleted account's address is held for 30 days as an HMAC, and the sign-up
-// counters key an IPv6 address by its /64. Skipped, visibly, without
-// DATABASE_URL.
+// sec-2026-12-06-03, sec-2026-12-10-01): one mailbox opens one account
+// however it is spelled, every spelling signs in to it and can reset it, and
+// the sign-up counters key an IPv6 address by its /64 and its /48. Skipped,
+// visibly, without DATABASE_URL.
 const DATABASE_URL = process.env.DATABASE_URL;
 
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
@@ -36,9 +35,10 @@ const options: IdentityOptions = {
   cookieSecure: false,
 };
 
-function cookieValue(setCookie: string | string[] | undefined): string {
-  const header = Array.isArray(setCookie) ? setCookie[0] : setCookie;
-  return /^fmip_session=([^;]*)/.exec(header ?? '')?.[1] ?? '';
+function tokenFromMail(text: string): string {
+  const match = /token=([A-Za-z0-9_-]+)/.exec(text);
+  if (match?.[1] === undefined) throw new Error(`no token in mail:\n${text}`);
+  return match[1];
 }
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
@@ -47,9 +47,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
   () => {
     let app: NestFastifyApplication;
     let pool: Pool;
-    const holds: string[] = [];
-    // The deleted account's id: its tombstone no longer carries this run's name.
-    const tombstones: string[] = [];
+    const mailer = new CaptureMailer();
 
     const post = (url: string, payload: unknown, extra: Record<string, string> = {}) =>
       app.inject({
@@ -76,7 +74,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         imports: [DatabaseModule, IdentityModule],
       })
         .overrideProvider(MAILER)
-        .useValue(new CaptureMailer())
+        .useValue(mailer)
         .overrideProvider(IDENTITY_OPTIONS)
         .useValue(options)
         .compile();
@@ -87,19 +85,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     });
 
     afterAll(async () => {
-      await pool.query(`DELETE FROM deleted_email_hold WHERE email_hmac = ANY($1::text[])`, [
-        holds,
-      ]);
-      const { rows } = await pool.query<{ id: string }>(
-        `SELECT id FROM user_account WHERE username LIKE $1`,
-        [`si\\_${RUN}%`],
-      );
-      const ids = [...rows.map((r) => r.id), ...tombstones];
-      await withTriggersOff(pool, async (c) => {
-        await c.query(`DELETE FROM audit_log WHERE actor_id = ANY($1::uuid[])`, [ids]);
-        await c.query(`DELETE FROM retired_username WHERE username LIKE $1`, [`si\\_${RUN}%`]);
-      });
-      await pool.query(`DELETE FROM user_account WHERE id = ANY($1::uuid[])`, [ids]);
+      await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`si\\_${RUN}%`]);
       await pool.end();
       await app.close();
     });
@@ -169,59 +155,67 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(dotted.statusCode).toBe(201);
     });
 
-    it('holds a deleted account’s address for 30 days as an HMAC, and refuses it at sign-up', async () => {
-      const typed = `si_${RUN}_gone+x@example.test`;
-      const created = await post('/auth/register', registration('gone', typed));
-      expect(created.statusCode).toBe(201);
-      const key = deletedEmailKeyOf(typed, options.sessionSecret);
-      holds.push(key);
-      const gone = await pool.query<{ id: string }>(
-        `SELECT id FROM user_account WHERE username = $1`,
-        [`si_${RUN}_gone`],
-      );
-      tombstones.push(gone.rows[0]?.id ?? '');
+    it('signs every spelling in to the one account, and lets the real owner reset it (sec-2026-12-10-01)', async () => {
+      // Somebody opens the account with a dotted, tagged spelling of a mailbox.
+      const opened = `s.i.${RUN}.own+x@gmail.com`;
+      expect((await post('/auth/register', registration('own', opened))).statusCode).toBe(201);
 
-      const deleted = await post(
-        '/auth/account/delete',
-        { password: PASSWORD, confirm: `si_${RUN}_gone` },
-        { cookie: `fmip_session=${cookieValue(created.headers['set-cookie'])}` },
-      );
-      expect(deleted.statusCode).toBe(204);
-
-      const held = await pool.query<{ email_hmac: string; days: number }>(
-        `SELECT email_hmac, round(extract(epoch FROM held_until - now()) / 86400)::int AS days
-           FROM deleted_email_hold WHERE email_hmac = $1`,
-        [key],
-      );
-      expect(held.rows).toEqual([{ email_hmac: key, days: 30 }]);
-      // Nothing in the table is the address, or any spelling of it, in clear.
-      const clear = await pool.query(`SELECT 1 FROM deleted_email_hold WHERE email_hmac ILIKE $1`, [
-        `%si\\_${RUN}\\_gone%`,
-      ]);
-      expect(clear.rowCount).toBe(0);
-
-      // The address, and another spelling of it, is answered as a taken one.
-      for (const [n, spelling] of [
-        ['a', typed],
-        ['b', `si_${RUN}_gone@example.test`],
-      ] as const) {
-        const again = await post('/auth/register', registration(`back${n}`, spelling));
-        expect(again.statusCode).toBe(409);
-        expect(again.json().fields).toEqual({ email: 'already taken' });
+      // Every spelling of the mailbox signs in to it.
+      for (const identifier of [opened, `si${RUN}own@gmail.com`, `S.I${RUN}OWN+y@googlemail.com`]) {
+        const login = await post('/auth/login', { identifier, password: PASSWORD });
+        expect(login.statusCode).toBe(200);
+        expect(login.json().user.username).toBe(`si_${RUN}_own`);
       }
 
-      // Once the hold has ended the address may open an account again.
-      await pool.query(
-        `UPDATE deleted_email_hold SET held_until = now() - interval '1 second' WHERE email_hmac = $1`,
-        [key],
-      );
-      expect((await post('/auth/register', registration('backc', typed))).statusCode).toBe(201);
+      // The mailbox's owner, typing the plain address, gets a reset e-mail at
+      // the address the account holds (the same mailbox) and can take it back.
+      const before = mailer.sent.length;
+      const forgot = await post('/auth/password/forgot', { email: `si${RUN}own@gmail.com` });
+      expect(forgot.statusCode).toBe(202);
+      const mail = mailer.sent.slice(before).find((m) => m.to === opened);
+      expect(mail).toBeDefined();
+      const newPassword = 'a different horse battery staple';
+      const reset = await post('/auth/password/reset', {
+        token: tokenFromMail(mail?.text ?? ''),
+        password: newPassword,
+      });
+      expect(reset.statusCode).toBe(200);
+      expect(
+        (await post('/auth/login', { identifier: `si${RUN}own@gmail.com`, password: newPassword }))
+          .statusCode,
+      ).toBe(200);
     });
 
-    it('counts sign-ups by an IPv6 address’s /64 and by the canonical address', async () => {
+    it('counts wrong passwords for every spelling of a mailbox under one counter', async () => {
+      const typed = `si_${RUN}_guess@example.test`;
+      const account = subjectOf('account', typed, options.sessionSecret);
+      for (const identifier of [
+        `si_${RUN}_guess+1@example.test`,
+        `si_${RUN}_guess+2@example.test`,
+      ]) {
+        const wrong = await post('/auth/login', { identifier, password: 'not the password' });
+        expect(wrong.statusCode).toBe(401);
+      }
+      const { rows } = await pool.query<{ count: number }>(
+        `SELECT count FROM auth_rate_window
+          WHERE subject = $1 AND action = 'login_failure_account'
+            AND window_start = date_trunc('hour', now())`,
+        [account],
+      );
+      expect(rows[0]?.count).toBe(2);
+    });
+
+    it('counts sign-ups by an IPv6 address’s /64 and /48 and by the canonical address', async () => {
+      // 3fff::/20 (RFC 9637, documentation): no other suite's addresses, so
+      // this run's /48 is its own.
       const hex = randomBytes(4).toString('hex');
-      const prefix = `2001:db8:${hex.slice(0, 4)}:${hex.slice(4, 8)}`;
-      const subject = subjectOf('ip', `${prefix}::/64`, options.sessionSecret);
+      const prefix = `3fff:${hex.slice(0, 4)}:${hex.slice(4, 8)}:1`;
+      const subject = subjectOf('ip', signupAddressOf(`${prefix}::1`), options.sessionSecret);
+      const wide = subjectOf(
+        'ip',
+        signupWideNetworkOf(`${prefix}::1`) ?? '',
+        options.sessionSecret,
+      );
       const account = subjectOf('account', `si_${RUN}_count@example.test`, options.sessionSecret);
       const count = async (s: string, action: string) =>
         (
@@ -232,19 +226,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           )
         ).rows[0]?.count ?? 0;
 
-      for (const [i, host] of ['1', 'ffff:0:2'].entries()) {
+      const other64 = `${prefix.slice(0, -1)}2`;
+      for (const [i, ip] of [`${prefix}::1`, `${prefix}::ffff:0:2`, `${other64}::3`].entries()) {
         const response = await post(
           '/auth/register',
           registration(`cnt${i}`, `si_${RUN}_count+${i}@example.test`, {
             country_id: NO_COUNTRY,
           }),
-          { 'x-fmip-client-ip': `${prefix}::${host}` },
+          { 'x-fmip-client-ip': ip },
         );
         expect(response.statusCode).toBe(400);
       }
-      // Two addresses in one /64 are one counter; two plus-tags are one mailbox.
+      // Two addresses in one /64 are one counter; three plus-tags are one mailbox.
       expect(await count(subject, 'register_ip')).toBe(2);
-      expect(await count(account, 'register_account')).toBe(2);
+      expect(await count(account, 'register_account')).toBe(3);
+      // The /48 counts all three, the other /64 too, under its own, higher ceiling.
+      expect(await count(wide, 'register_ip48')).toBe(3);
+      const ceilings = await pool.query<{ action: string; per_hour: number }>(
+        `SELECT action, per_hour FROM rate_limit WHERE action IN ('register_ip', 'register_ip48')`,
+      );
+      const perHour = Object.fromEntries(ceilings.rows.map((r) => [r.action, r.per_hour]));
+      expect(perHour.register_ip48).toBe(4 * (perHour.register_ip ?? 0));
     });
   },
 );

@@ -29,11 +29,6 @@ export interface NewUser {
   preferredLanguage: string;
   timezone: string;
   passwordHash: string;
-  /**
-   * The HMAC a deleted account's address is held under (`deletedEmailKeyOf`,
-   * T-2069): an address held there cannot open an account until it expires.
-   */
-  deletedEmailKey: string;
 }
 
 export type CreateUserResult =
@@ -96,15 +91,6 @@ export class PostgresIdentityStore {
   }
 
   async createUser(input: NewUser): Promise<CreateUserResult> {
-    // An address whose account was deleted in the last 30 days (T-2069,
-    // D-506) is answered like a taken one: the refusal says no more than a
-    // duplicate would, and never that an account was deleted.
-    const held = await this.pool.query(
-      `SELECT 1 FROM deleted_email_hold WHERE email_hmac = $1 AND held_until > now()`,
-      [input.deletedEmailKey],
-    );
-    if ((held.rowCount ?? 0) > 0) return { ok: false, conflict: 'email' };
-
     const client: PoolClient = await this.pool.connect();
 
     try {
@@ -170,7 +156,12 @@ export class PostgresIdentityStore {
     }
   }
 
-  /** By username or e-mail (both stored lower-case), with the password hash if one exists. */
+  /**
+   * By username, or by e-mail in any spelling of the mailbox (T-2069, D-506:
+   * one mailbox is one account, so `n.ame+x@gmail.com` signs in to the account
+   * `name@gmail.com` opened, through the unique `email_canonical`), with the
+   * password hash if one exists.
+   */
   async findForLogin(
     identifier: string,
   ): Promise<{ user: UserRow; passwordHash: string | null } | null> {
@@ -178,7 +169,8 @@ export class PostgresIdentityStore {
       `SELECT ${USER_COLUMNS}, c.secret_hash
          FROM user_account u
          LEFT JOIN credential c ON c.user_id = u.id AND c.kind = 'password'
-        WHERE (u.username = $1 OR u.email = $1) AND u.status = 'active'`,
+        WHERE (u.username = $1 OR u.email_canonical = canonical_email($1))
+          AND u.status = 'active'`,
       [identifier],
     );
     const row = rows[0];
@@ -231,9 +223,16 @@ export class PostgresIdentityStore {
     ]);
   }
 
+  /**
+   * The active account of this mailbox, whatever spelling opened it (T-2069,
+   * sec-2026-12-10-01): whoever owns `name@gmail.com` can reset the account
+   * somebody opened as `n.ame+x@gmail.com`, and the mail goes to the address
+   * that account holds, which is the same mailbox.
+   */
   async findByEmail(email: string): Promise<UserRow | null> {
     const { rows } = await this.pool.query<UserRow>(
-      `SELECT ${USER_COLUMNS} FROM user_account u WHERE u.email = $1 AND u.status = 'active'`,
+      `SELECT ${USER_COLUMNS} FROM user_account u
+        WHERE u.email_canonical = canonical_email($1) AND u.status = 'active'`,
       [email],
     );
     return rows[0] ?? null;
