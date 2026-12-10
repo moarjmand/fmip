@@ -99,14 +99,19 @@ const MB = 1024 * 1024;
 
 /**
  * The read cache's caps (T-2065, D-503), per page kind: entries, and the
- * kept answers' serialised size. Together at most 24 MB of JSON, about 40 MB
- * of heap (an object takes about 1.6 times its JSON, rev-2026-12-09-03); the
+ * kept answers' serialised size. With the news cache, at most 52 MB of JSON,
+ * about 83 MB of heap (an object takes about 1.6 times its JSON,
+ * rev-2026-12-09-03), against Node's own heap limit in this container (about
+ * 390 MB, not the 800 MB of the container); the
  * API rests near 155 MB of its 800 MB. A competition page carries its
  * season's whole fixture list, so it gets fewer entries for the same bytes.
  */
 export const READ_CACHE_CAPS = {
-  player: { maxEntries: 1000, maxBytes: 8 * MB },
-  team: { maxEntries: 500, maxBytes: 8 * MB },
+  // Raised after the first day (T-2066, D-504): at 8 MB the player cache held
+  // about 520 answers and evicted as fast as it filled (72 evictions to 75
+  // misses a minute) while the scraper spread over some 1,900 players.
+  player: { maxEntries: 2000, maxBytes: 24 * MB },
+  team: { maxEntries: 1000, maxBytes: 16 * MB },
   competition: { maxEntries: 200, maxBytes: 8 * MB },
 } as const;
 
