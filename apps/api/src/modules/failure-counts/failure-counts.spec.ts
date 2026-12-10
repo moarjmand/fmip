@@ -161,28 +161,77 @@ describe('FailureCountsService', () => {
       requestId: 'req-12345678',
       at: at('2026-09-28T10:42:00Z'),
     });
+    expect(store.addHttpError).not.toHaveBeenCalled(); // held until the flush (T-2071)
+    await service.flush();
     expect(store.addHttpError).toHaveBeenCalledWith({
       hour: at('2026-09-28T10:00:00Z'),
       method: 'GET',
       route: '/fixtures/:fixtureId',
       status: 500,
+      count: 1,
       requestId: 'req-12345678',
       at: at('2026-09-28T10:42:00Z'),
     });
   });
 
-  it('never throws when the count cannot be written: a warning, and the response is unaffected', async () => {
+  it('writes a storm of busy 503s as one upsert per route and hour, never one per answer (T-2071)', async () => {
+    const store = fakeStore();
+    const service = new FailureCountsService(store as unknown as FailureCountsStore);
+    for (let i = 0; i < 300; i += 1) {
+      await service.recordHttpError({
+        method: 'GET',
+        route: '/players/:id',
+        status: 503,
+        requestId: `req-busy-${String(i).padStart(4, '0')}`,
+        at: new Date(at('2026-12-09T11:07:00Z').getTime() + i * 1000),
+      });
+    }
+    await service.recordHttpError({
+      method: 'GET',
+      route: '/teams/:id',
+      status: 503,
+      requestId: 'req-team-0001',
+      at: at('2026-12-09T11:08:00Z'),
+    });
+    expect(store.addHttpError).not.toHaveBeenCalled();
+    // The admin report writes what is held before it reads.
+    await service.report(1, at('2026-12-09T11:20:00Z'));
+    expect(store.addHttpError).toHaveBeenCalledTimes(2);
+    expect(store.addHttpError).toHaveBeenCalledWith({
+      hour: at('2026-12-09T11:00:00Z'),
+      method: 'GET',
+      route: '/players/:id',
+      status: 503,
+      count: 300,
+      requestId: 'req-busy-0299',
+      at: at('2026-12-09T11:11:59Z'),
+    });
+    await service.flush();
+    expect(store.addHttpError).toHaveBeenCalledTimes(2); // nothing new, nothing written
+  });
+
+  it('never throws when the count cannot be written, and keeps it for the next flush', async () => {
     const store = fakeStore();
     store.addHttpError.mockRejectedValueOnce(new Error('database gone'));
     const service = new FailureCountsService(store as unknown as FailureCountsStore);
-    await expect(
-      service.recordHttpError({
-        method: 'GET',
-        route: '/x',
-        status: 500,
-        requestId: 'req-12345678',
-      }),
-    ).resolves.toBeUndefined();
+    const seen = { method: 'GET', route: '/x', status: 500, requestId: 'req-12345678' };
+    await expect(service.recordHttpError(seen)).resolves.toBeUndefined();
+    await expect(service.flush()).resolves.toBeUndefined();
+    await service.recordHttpError({ ...seen, requestId: 'req-87654321' });
+    await service.flush();
+    expect(store.addHttpError).toHaveBeenCalledTimes(2);
+    expect(store.addHttpError).toHaveBeenLastCalledWith(
+      expect.objectContaining({ count: 2, requestId: 'req-87654321' }),
+    );
+  });
+
+  it('writes what it holds when the application shuts down, and stops its timer', async () => {
+    const store = fakeStore();
+    const service = new FailureCountsService(store as unknown as FailureCountsStore);
+    service.onModuleInit();
+    await service.recordHttpError({ method: 'POST', route: '/x', status: 502, requestId: 'r-1' });
+    await service.onApplicationShutdown();
+    expect(store.addHttpError).toHaveBeenCalledTimes(1);
   });
 
   it('prunes past the retention at most once an hour', async () => {
