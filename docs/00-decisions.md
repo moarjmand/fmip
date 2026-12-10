@@ -16894,6 +16894,33 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - An address with a trailing dot, an empty label or a non-ASCII domain is refused at sign-up and on the reset form.
 - An admin review list of linked accounts and a daily `register_ip` ceiling, also in the security report, are not part of this.
 
+## D-507 — A rollout lets both containers serve for 15 s before the old one stops; the watchdog's `http_5xx` judges the API's share of 5xx over five minutes
+
+**Status:** Accepted · 2026-12-10 · **Task:** T-2070 · **Follows:** D-034, D-048, D-095, D-501, D-502, D-504
+
+**Context.** At 11:50 UTC on 2026-12-09, under the crawler burst, the rollout's swap of the web containers gave 253 502s in one minute (`E:/FMIP/ops/reports/incidents/2026-12-09-crawler-pool-saturation.md`). Caddy's log of that minute is gone (its oldest line on 2026-12-10 is 11:37 UTC; Docker keeps 50 MB), so the cause was found from the rollout log, the code and two measurements:
+- The new web took 109 s to report healthy (11:48:50 → 11:50:39); quiet rollouts the same evening took 6 and 8 s. Docker's DNS names a container from its start, not from its first healthy probe, and Caddy runs no active health check on a `dynamic` upstream (its documentation), so the new container took half the crawler traffic while still cold; then the old one was stopped the moment the new one had answered one page, and the cold container had all of it.
+- The web does drain on SIGTERM: Next 16's standalone server closes its listener at once and finishes the requests it holds (measured with the built server under Linux: the listener was gone at once, an open SSE stream kept the process until the stream ended). Candidate "the web closes without draining" is refuted; only idle keep-alive sockets close at once.
+- Caddy retries a GET whose round trip failed, not only a failed dial (its documentation: "by default, only GET requests are retried"), but only within `lb_try_duration`. Every one of 364 `connection reset by peer` 502s in Caddy's log on 2026-12-10 had run 10 s or more, past the 10 s, and so was not retried. A request a container still holds when it dies is a 502; a refused dial to the old container in the second before Caddy's next lookup is retried.
+- Caddy's passive health check (`fail_duration 10s`, one failure) takes the only upstream out for ten seconds after any transport error: 1,575 `no upstreams available` 502s in that same log, with a single web container.
+
+**Decision.**
+1. `deploy/rollout.sh`: after the new container's first healthy probe, both serve for `SETTLE_SECONDS` (default 15; the web's probe interval is 10 s, so at least one probe falls inside). The new container must then still be `healthy` and its newest probe must have passed (`.State.Health.Log`), or it is removed and the old one keeps serving (exit 1). Only then does the old one get SIGTERM and its 30 s; the log says how long it took to stop. Applies to every rolled service (model, api, web).
+2. The watchdog's `http_5xx`: every answer of the API is counted per minute in the process's memory (`failure-counts/internal/answer-window.ts`, an hour kept), beside T-803's per-hour 5xx rows. The share of 5xx over the last 5 minutes is `degraded` at 5 % and `failing` at 20 %, once at least 20 answers are 5xx; 503s (`busy`, D-501) are named in the note. Thresholds are constants in `conditions.ts`. It shows on the System page, in the ops snapshot and in the alerts like every other condition.
+
+**What `http_5xx` cannot see.** Answers that never reach the API: Caddy's 502s when the web is down or swamped, and a page the web failed to render on its own. They are in Caddy's log only (`docker logs fmip-caddy-1`, `"status":502`); reading them would need Caddy's metrics or a log shipper, new infrastructure not added here. A web page whose API reads failed does show, as those reads' 5xx. The counts are the process's own from its start; production runs one API process, the one the watchdog ticks in.
+
+**Rejected.**
+- *Taking the old container out of Docker's DNS before SIGTERM* (`docker network disconnect`): it cuts every connection the container holds, the opposite of a drain; a second network or a per-rollout alias would change the production network layout for every service.
+- *Caddy `health_uri`*: not run for dynamic upstreams.
+- *`lb_retries` or a longer `lb_try_duration`*: GETs are already retried; the ones lost ran over 10 s, and re-sending a 10-second page under a crawler burst doubles the load that made it slow.
+- *Reading `http_error_count` for the share*: it has no count of the answers that went well, its unit is the hour, and its write goes through the database pool that a `busy` surge has exhausted.
+
+**Consequences.**
+- A rollout takes about 15 s longer per service (45 s in all). A new container that answers its first probe and then falls over under its share is caught before the old one goes.
+- The settle does not make a swap under a burst free: a cold container still takes traffic before it is healthy, and a request that runs past 10 s when its container dies is still a 502. The rollout's new log line (the old one's stop time) and Caddy's log of the next swap are the measure.
+- After a rollout the API's window starts empty; `http_5xx` judges the minutes the new process has seen and says how many.
+
 ## D-504 — The heavy public pages reach the web 24 at a time; the player and team caches hold more
 
 **Status:** Accepted · 2026-12-10 (the scraper of 2026-12-09 still running the next morning) · **Task:** T-2066 · **Follows:** D-501, D-502, D-503

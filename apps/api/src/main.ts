@@ -42,11 +42,19 @@ async function bootstrap(): Promise<void> {
     }),
     { ...HTTP_APP_OPTIONS, logger },
   );
-  // Every 5xx is also counted per route and hour (T-803).
+  // Every 5xx is also counted per route and hour (T-803), and every answer per
+  // minute in memory for the watchdog's share of 5xx (T-2070).
   const failures = app.get(FailureCountsService);
-  registerAccessLog(app.getHttpAdapter().getInstance(), logger, (seen) => {
-    void failures.recordHttpError(seen);
-  });
+  registerAccessLog(
+    app.getHttpAdapter().getInstance(),
+    logger,
+    (seen) => {
+      void failures.recordHttpError(seen);
+    },
+    (status) => {
+      failures.countAnswer(status);
+    },
+  );
   // A refusal by a database-enforced ceiling is counted per day here, because
   // the trigger that refused it rolled its own count back (T-811).
   registerRefusalCounter(app.getHttpAdapter().getInstance(), app.get(RateLimitsService));

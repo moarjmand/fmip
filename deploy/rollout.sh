@@ -26,11 +26,22 @@
 #
 # How a service is rolled: a second container is started from the new image
 # next to the running one (`--scale 2 --no-recreate`); when its healthcheck
-# reports healthy, the old container gets SIGTERM and 30 s to finish (the API
-# runs its shutdown hooks), then is removed. Caddy resolves `web` through
-# Docker's DNS every second and retries a failed dial against the other
-# upstream, so a request never sees the switch; open SSE streams reconnect and
-# receive a fresh snapshot (D-034). The database is migrated first, before any
+# reports healthy, both serve side by side for SETTLE_SECONDS (T-2070, D-507),
+# and the new one must still pass its newest probe at the end of it, or it is
+# removed and the old one keeps serving. Only then does the old container get
+# SIGTERM and 30 s to finish (the API runs its shutdown hooks; the web stops
+# listening at once and finishes the requests it holds), and it is removed.
+# Caddy resolves `web` through Docker's DNS every second and retries a failed
+# dial against the other upstream; open SSE streams reconnect and receive a
+# fresh snapshot (D-034).
+#
+# Why the settle (T-2070): Docker's DNS names a container from the moment it
+# starts, not from when it is healthy, and Caddy cannot health-check a
+# `dynamic` upstream, so a new container takes its share of the traffic while
+# still cold. Stopping the old one the instant the first probe passes handed
+# the whole load to a container that had just managed one page; under the
+# crawler load of 2026-12-09 that swap gave 253 502s in a minute. The settle
+# lets the new one warm on half the traffic and proves it holds there first. The database is migrated first, before any
 # new code runs, which is why migrations must stay compatible with the version
 # still serving (expand first, contract in a later release).
 #
@@ -90,6 +101,7 @@ Usage: bash deploy/rollout.sh [--dry-run] [--during-match="<reason>"] [service .
   --rollback                the previous release's images back, no build (web → api → model)
   --dry-run                 say what would be done; change nothing
   NO_BUILD=1                skip the build (the images are built already)
+  SETTLE_SECONDS=15         both containers serve this long before the old one stops
 Exit: 0 done, 1 failed, 2 wrong argument, 3 refused by the match guard (try after
 the match), 4 another rollout or rollback is running.
 USAGE
@@ -197,6 +209,7 @@ fi
 
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-180}"   # seconds to wait for the new container
 STOP_GRACE="${STOP_GRACE:-30}"            # seconds the old container gets after SIGTERM
+SETTLE_SECONDS="${SETTLE_SECONDS:-15}"    # both serve this long before the old one stops (T-2070)
 
 log() { printf '[rollout %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 
@@ -310,6 +323,29 @@ wait_healthy() {
   done
 }
 
+# The newest healthcheck probe's exit code, or nothing when there is none
+# (no healthcheck, or the container is gone). The status alone moves to
+# `unhealthy` only after `retries` failed probes in a row (a minute for the
+# web), far longer than the settle.
+last_probe() { docker inspect --format '{{range .State.Health.Log}}{{.ExitCode}} {{end}}' "$1" 2>/dev/null | awk '{print $NF}'; }
+
+# After the first healthy probe, both containers serve for SETTLE_SECONDS; the
+# new one must then still be healthy, and its newest probe (taken under its
+# share of the traffic: the web's interval is 10 s, so a 15 s settle holds at
+# least one) must have passed.
+settle() {
+  local id="$1" status probe
+  if [ "$SETTLE_SECONDS" -le 0 ]; then return 0; fi
+  sleep "$SETTLE_SECONDS"
+  status="$(health_of "$id")"
+  probe="$(last_probe "$id")"
+  if [ "$status" != healthy ] || { [ -n "$probe" ] && [ "$probe" != 0 ]; }; then
+    echo "ERROR: new container $id did not hold up beside the old one: '$status', newest probe exit ${probe:-none}. Its log:" >&2
+    docker logs --tail 50 "$id" >&2 || true
+    return 1
+  fi
+}
+
 # Extra flags for `compose up`: a rollback must never build.
 UP_FLAGS=()
 
@@ -321,7 +357,7 @@ roll() {
     if [ -z "$old" ]; then
       log "dry run, would start $service"
     else
-      log "dry run, would start one new $service container next to $(echo "$old" | wc -w | tr -d ' ') running, wait for its health, then stop the old"
+      log "dry run, would start one new $service container next to $(echo "$old" | wc -w | tr -d ' ') running, wait for its health, let both serve ${SETTLE_SECONDS}s, then stop the old"
     fi
     return 0
   fi
@@ -356,9 +392,24 @@ roll() {
     return 1
   fi
 
+  if [ "$SETTLE_SECONDS" -gt 0 ]; then
+    log "$service: ${new:0:12} healthy; both serve for ${SETTLE_SECONDS}s before the old one stops"
+  fi
+  if ! settle "$new"; then
+    log "$service: rolling back — removing the new container, old one untouched"
+    docker rm -f "$new" >/dev/null 2>&1 || true
+    return 1
+  fi
+
+  local started stopped
   for id in $old; do
     log "$service: stopping old ${id:0:12} (grace ${STOP_GRACE}s)"
+    started="$(date +%s)"
     docker stop -t "$STOP_GRACE" "$id" >/dev/null
+    stopped="$(date +%s)"
+    # How long the old one took to finish what it held: 0 s under load means
+    # it held nothing (or died); the full grace means a stream was cut.
+    log "$service: old ${id:0:12} stopped after $((stopped - started))s"
     docker rm "$id" >/dev/null
   done
   log "$service: done — serving from ${new:0:12}"
