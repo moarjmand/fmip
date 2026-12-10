@@ -16865,6 +16865,21 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-504 — The heavy public pages reach the web 24 at a time; the player and team caches hold more
+
+**Status:** Accepted · 2026-12-10 (the scraper of 2026-12-09 still running the next morning) · **Task:** T-2066 · **Follows:** D-501, D-502, D-503
+
+**Context.** In the hour to 09:03 UTC on 2026-12-10 the site had 15,188 requests from 13,589 client addresses. 1,614 of them got a 502 and 4,530 were abandoned. The web's heap ran out four times (`JavaScript heap out of memory`) even with D-502's 448 MB and 10 s deadline. It was at 70% CPU, rendering every page it was handed at once. The read cache (D-503) evicted almost as fast as it filled: per minute, 72 evictions to 75 misses on players, with 520 entries at the 8 MB cap. The Cloudflare rules that stop the scraper at the edge are the maintainer's, in his account, and were not yet on.
+
+**Decision.**
+1. `deploy/Caddyfile` gets a `handle @heavy_pages` for `^/[a-z]{2}/(player|team|match|competition)/` ahead of the catch-all, proxying to the web with `transport http { max_conns_per_host 24 }`. Past 24 open requests the excess waits at Caddy, which costs little memory, not inside the web's heap. The streams under `/api/*`, sign-in and every other path keep the catch-all, with no limit, so a burst on pages never holds them up.
+2. The player cache holds up to 2,000 answers and 24 MB of JSON; the team cache 1,000 and 16 MB. With the competition and news caches that is at most 48 MB of JSON, about 80 MB of heap, in an API resting near 210 MB of 800 MB.
+
+**Consequences.**
+- In a burst, a heavy page may wait at Caddy (Cloudflare gives up after 100 s) instead of crashing the web for everyone.
+- 24 is from the web's 1.5 CPU and 448 MB heap. If it proves low, reading `docker stats` during the next burst tells whether to move it.
+- The edge rules remain the real defence against the scraper.
+
 ## D-503 — Public catalog and entity-news reads are kept briefly in the API, shared across requests
 
 **Status:** Accepted · 2026-12-09 (the architect's paper of 2026-12-09, option A; the maintainer chose 5 minutes when nothing is live or near) · **Task:** T-2065 · **Follows:** D-244, D-501, D-502, rule 3, rule 4
