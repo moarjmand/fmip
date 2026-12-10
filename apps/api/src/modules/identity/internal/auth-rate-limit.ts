@@ -18,6 +18,8 @@ export type AuthRateAction =
   | 'login_failure_ip'
   | 'register_account'
   | 'register_ip'
+  /** Sign-ups per IPv6 /48, a higher ceiling over the /64 one (T-2069, D-506). */
+  | 'register_ip48'
   | 'password_forgot_account'
   | 'password_forgot_ip'
   | 'email_token_ip'
@@ -50,6 +52,65 @@ export function clientIpOf(headers: Record<string, string | string[] | undefined
   if (value === undefined || value === '' || value.length > 64) return null;
   if (isIP(value) === 0) return null;
   return value.toLowerCase();
+}
+
+/**
+ * The address a sign-up is counted against (T-2069, D-506;
+ * sec-2026-12-06-03): an IPv4 address whole, an IPv6 address by its /64.
+ *
+ * One home or one server is handed a whole IPv6 /64, so counting each
+ * address on its own gave one machine 2^64 fresh counters. An IPv4 address
+ * mapped into IPv6 (`::ffff:a.b.c.d`) is counted as the IPv4 address it is.
+ * Takes what `clientIpOf` returned: a well-formed, lower-cased IP.
+ */
+export function signupAddressOf(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const groups = ipv6Groups(ip);
+  if (isIpv4Mapped(groups)) {
+    const [hi = 0, lo = 0] = groups.slice(6);
+    return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+  }
+  return prefixOf(groups, 4);
+}
+
+/**
+ * The wider network a sign-up is also counted against (T-2069, D-506): an
+ * IPv6 address's /48, the size a free tunnel or a small hosting customer is
+ * given (65,536 /64s), under `register_ip48`'s higher ceiling. Null for IPv4
+ * and IPv4-mapped addresses, which `register_ip` already counts whole.
+ */
+export function signupWideNetworkOf(ip: string): string | null {
+  if (isIP(ip) !== 6) return null;
+  const groups = ipv6Groups(ip);
+  return isIpv4Mapped(groups) ? null : prefixOf(groups, 3);
+}
+
+function isIpv4Mapped(groups: readonly number[]): boolean {
+  return groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff;
+}
+
+/** `a:b:c:d::/64` for four groups, `a:b:c::/48` for three. */
+function prefixOf(groups: readonly number[], count: 3 | 4): string {
+  return `${groups
+    .slice(0, count)
+    .map((g) => g.toString(16))
+    .join(':')}::/${count * 16}`;
+}
+
+/** The eight 16-bit groups of a well-formed IPv6 address (zone dropped, `::` and a dotted tail expanded). */
+function ipv6Groups(ip: string): number[] {
+  let text = ip.split('%')[0] ?? ip;
+  const tailAt = text.lastIndexOf(':');
+  const tail = text.slice(tailAt + 1);
+  if (tail.includes('.')) {
+    const [a = 0, b = 0, c = 0, d = 0] = tail.split('.').map(Number);
+    text = `${text.slice(0, tailAt + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head = '', rest] = text.split('::');
+  const before = head === '' ? [] : head.split(':');
+  const after = rest === undefined || rest === '' ? [] : rest.split(':');
+  const zeros = rest === undefined ? [] : Array<string>(8 - before.length - after.length).fill('0');
+  return [...before, ...zeros, ...after].map((group) => parseInt(group, 16));
 }
 
 /**
