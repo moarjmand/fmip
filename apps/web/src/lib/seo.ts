@@ -152,6 +152,25 @@ export function notFoundMetadata(locale: string): Metadata {
 }
 
 /**
+ * Whether a page's primary read failed because the API was busy (503) or did
+ * not answer in time (status 0), not because the thing is missing (T-2067,
+ * D-505). The page then shows its honest "cannot be shown right now" state.
+ */
+export function readUnavailable(result: { ok: boolean; status?: number }): boolean {
+  return !result.ok && (result.status === 503 || result.status === 0);
+}
+
+/**
+ * The metadata of a page whose primary read was unavailable (T-2067, D-505):
+ * never indexed, and no canonical or language alternates, so a search engine
+ * never files the "cannot be shown right now" state under the page's URL.
+ * `alternates: null` also drops the layout's canonical (the locale's home).
+ */
+export function unavailableMetadata(title: string): Metadata {
+  return { title, robots: { index: false, follow: false }, alternates: null };
+}
+
+/**
  * Title, description, canonical, alternates, robots and Open Graph for one page.
  *
  * **A deployment holding demonstration data is never indexable** (T-087),

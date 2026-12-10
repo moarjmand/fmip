@@ -78,7 +78,13 @@ import {
   tableMissing,
 } from '@/lib/competition-overview';
 import { type CardForecast, cardForecast } from '@/lib/score-card-products';
-import { competitionBreadcrumbJsonLd, competitionJsonLd, pageMetadata } from '@/lib/seo';
+import {
+  competitionBreadcrumbJsonLd,
+  competitionJsonLd,
+  pageMetadata,
+  readUnavailable,
+  unavailableMetadata,
+} from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
 import {
@@ -113,6 +119,7 @@ export async function generateMetadata({
   const season = readSeasonParam(query);
   const result = await fetchCompetition(id, competitionQuery(season), locale);
   // The competition has its own card (`opengraph-image.tsx`), never the brand one.
+  if (readUnavailable(result)) return unavailableMetadata(fallback);
   if (!result.ok) {
     return pageMetadata({ locale, path: `/competition/${id}`, title: fallback, card: 'own' });
   }

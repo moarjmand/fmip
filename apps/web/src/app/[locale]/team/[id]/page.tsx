@@ -45,7 +45,7 @@ import {
 import { pageLocale, say } from '@/lib/competition';
 import { type CardForecast, cardForecast } from '@/lib/score-card-products';
 import { movedHref } from '@/lib/player';
-import { pageMetadata, teamJsonLd } from '@/lib/seo';
+import { pageMetadata, readUnavailable, teamJsonLd, unavailableMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { type TeamTab, guestFollowHref, readTeamCompetition, readTeamTab } from '@/lib/team';
 import { readStatsSeason } from '@/lib/team-season-stats';
@@ -66,6 +66,7 @@ export async function generateMetadata({
   if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
   const result = await fetchTeam(id, locale);
   // The club has its own card (`opengraph-image.tsx`, T-1826), never the brand one.
+  if (readUnavailable(result)) return unavailableMetadata(fallback);
   if (!result.ok)
     return pageMetadata({ locale, path: `/team/${id}`, title: fallback, card: 'own' });
   const t = result.data.team;

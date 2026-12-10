@@ -41,7 +41,7 @@ import {
   seasonLabelOf,
   seasonsOf,
 } from '@/lib/player';
-import { pageMetadata, playerJsonLd } from '@/lib/seo';
+import { pageMetadata, playerJsonLd, readUnavailable, unavailableMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
 
@@ -58,6 +58,7 @@ export async function generateMetadata({
   const fallback = `${say(locale, 'playerPage.title')} · Stadiomind`;
   if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
   const result = await fetchPlayer(id, locale);
+  if (readUnavailable(result)) return unavailableMetadata(fallback);
   if (!result.ok) return pageMetadata({ locale, path: `/player/${id}`, title: fallback });
   const canonical = result.data.person.known_as ?? result.data.person.full_name;
   const name = result.data.person.localised_name ?? canonical;
