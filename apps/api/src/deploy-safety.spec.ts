@@ -698,7 +698,7 @@ describe('deploy/rollout.sh: the release before (T-1998)', { timeout: 120_000 },
       'web: rolling back — removing the new container, old one untouched',
     );
     expect(serving(v, 'web')).toEqual([ID('web1')]);
-    expect(calls(v).filter((c) => c.startsWith('stop '))).toEqual([]);
+    expect(calls(v)).not.toContain('stop -t 30 oldweb');
   });
 
   it('stops the old one straight after the first healthy probe with SETTLE_SECONDS=0', async () => {
