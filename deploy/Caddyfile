@@ -171,6 +171,34 @@ import cloudflare-ranges.caddy
 	}
 	header @guest_html >Cache-Control "public, max-age=0, s-maxage=30"
 
+	# The heavy public pages, at most 24 connections at a time to the web app
+	# (T-2066, D-504). On 2026-12-09 a scraper on thousands of residential
+	# addresses asked for player, team, match and competition pages faster than
+	# the web could render them; every request was taken at once, the web's
+	# heap ran out and the container restarted (502 for everyone, in flight or
+	# not). Here the excess waits at Caddy, which costs little memory, instead
+	# of inside the web. The streams under /api/* and every other path keep the
+	# block below without this limit, so a burst on pages never holds up a
+	# reader's live scores or a sign-in. The limit is per web container: 48
+	# for the few seconds a rollout runs two.
+	@heavy_pages path_regexp heavy_pages ^/[a-z]{2}/(player|team|match|competition)/
+	handle @heavy_pages {
+		reverse_proxy {
+			dynamic a {
+				name web
+				port 3000
+				refresh 1s
+			}
+			lb_try_duration 10s
+			lb_try_interval 250ms
+			fail_duration 10s
+			flush_interval -1
+			transport http {
+				max_conns_per_host 24
+			}
+		}
+	}
+
 	# Everything else is the web app. A `handle` block rather than a bare
 	# directive, so the two are mutually exclusive and the socket above can
 	# never also be handed to `web`.
