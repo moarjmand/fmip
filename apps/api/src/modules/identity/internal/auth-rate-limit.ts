@@ -53,6 +53,44 @@ export function clientIpOf(headers: Record<string, string | string[] | undefined
 }
 
 /**
+ * The address a sign-up is counted against (T-2069, D-506;
+ * sec-2026-12-06-03): an IPv4 address whole, an IPv6 address by its /64.
+ *
+ * One home or one server is handed a whole IPv6 /64, so counting each
+ * address on its own gave one machine 2^64 fresh counters. An IPv4 address
+ * mapped into IPv6 (`::ffff:a.b.c.d`) is counted as the IPv4 address it is.
+ * Takes what `clientIpOf` returned: a well-formed, lower-cased IP.
+ */
+export function signupAddressOf(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const groups = ipv6Groups(ip);
+  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
+    const [hi = 0, lo = 0] = groups.slice(6);
+    return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.toString(16))
+    .join(':')}::/64`;
+}
+
+/** The eight 16-bit groups of a well-formed IPv6 address (zone dropped, `::` and a dotted tail expanded). */
+function ipv6Groups(ip: string): number[] {
+  let text = ip.split('%')[0] ?? ip;
+  const tailAt = text.lastIndexOf(':');
+  const tail = text.slice(tailAt + 1);
+  if (tail.includes('.')) {
+    const [a = 0, b = 0, c = 0, d = 0] = tail.split('.').map(Number);
+    text = `${text.slice(0, tailAt + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head = '', rest] = text.split('::');
+  const before = head === '' ? [] : head.split(':');
+  const after = rest === undefined || rest === '' ? [] : rest.split(':');
+  const zeros = rest === undefined ? [] : Array<string>(8 - before.length - after.length).fill('0');
+  return [...before, ...zeros, ...after].map((group) => parseInt(group, 16));
+}
+
+/**
  * The opaque subject for a kind of key and its value. The kind is part of the
  * hashed text so an address and an identifier that happen to be the same
  * string never share a counter, and the `rate:` prefix keeps these HMACs apart

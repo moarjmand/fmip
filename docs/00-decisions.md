@@ -16865,6 +16865,32 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-506 — One mailbox opens one account: a canonical address for uniqueness, a 30-day hold on a deleted account's address, and sign-ups counted by an IPv6 /64
+
+**Status:** Accepted · 2026-12-10 (the security engineer's sec-2026-12-06-03 and its addition of 2026-12-08; the coordinator's task) · **Task:** T-2069 · **Follows:** D-093, D-094, D-345
+
+**Context.** Sign-up was limited to 20 an hour per address (`register_ip`) and 5 an hour per address typed (`register_account`), but the address was counted whole, so one IPv6 /64 (what one home or one server is given) had 2^64 fresh counters; the e-mail address was only lower-cased, so `name+1@host`, `name+2@host` and Gmail's `n.ame@gmail.com` were each a new, verifiable account from one mailbox; and deleting an account freed its address at once, so delete-and-sign-up-again was a fresh account. Verification before predicting and the 30-prediction floor slow farming; none of the three gaps was closed.
+
+**Decision.**
+1. *Sign-up counters by /64.* `register_ip` counts an IPv6 address by its /64 prefix (`signupAddressOf`, `identity/internal/auth-rate-limit.ts`); an IPv4 address, and an IPv4 address mapped into IPv6, stays whole. Only sign-up changes: the sign-in, reset and `ask` counters still count the address whole. `register_account` counts the canonical address (point 2), so plus-tags do not start fresh counts.
+2. *A canonical address, for uniqueness only.* `canonicalEmail` (`identity/internal/email-identity.ts`) and the database's `canonical_email()` (migration `1765901903000_signup-identity.sql`): lower-cased; the local part cut at its first `+` on every domain (unless that empties it); on `gmail.com` and `googlemail.com` the dots removed (unless that empties it) and the domain read as `gmail.com`. `user_account.email_canonical` is generated from `email` and unique (`user_account_email_canonical_unique`). A sign-up whose canonical address is taken gets exactly the duplicate-address answer (409, `email: already taken`). `email` itself is stored, shown, mailed and signed in with as the member typed it. The two implementations are held to one answer by `email-identity.http.spec.ts`.
+3. *No backfill step.* The column is generated, so `ADD COLUMN` computes it for every row and no writer changes. Read on production before the migration was written (read-only, 2026-12-10): 5 accounts (4 active, 1 deleted), no two with the same canonical address, none with a plus-tag, 2 dotted Gmail addresses, none at googlemail.com.
+4. *A deleted account's address is held for 30 days.* In the deletion's own transaction, `deleted_email_hold` gets an HMAC of the canonical address (`deletedEmailKeyOf`: the secret the sign-in counters use, prefix `deleted-email:` so it never equals a counter's or a token's hash) and `held_until` = now + 30 days (`DELETED_EMAIL_HOLD_DAYS`). Sign-up refuses a held address with the same duplicate-address answer, so the refusal never says an account was deleted. No address is stored in clear. A second deletion of the same mailbox extends the hold, never shortens it.
+5. *Purged by the retention run.* The daily retention purge (D-345) deletes holds whose `held_until` has passed (`RetentionStore.deleteEmailHolds`, `email_holds` in `retention.purged`), in bounded batches like every other table.
+
+**Rejected.**
+- *A lookup table of canonical addresses kept by the API*: a second write on every sign-up and a way for it to drift from `email`; a generated column cannot.
+- *Removing dots on every domain*: outside Gmail, dots can be different mailboxes.
+- *Folding other providers' aliases (Outlook's `-`, Yahoo's disposable addresses)*: rarer, and each a rule that could refuse a real person; added when a report shows them used.
+- *Keeping the deleted address in clear for 30 days*: the deletion promises the address goes (D-094); an HMAC answers "is this the same mailbox" and nothing else.
+- *Counting the hold in `register_account` instead of refusing*: still five accounts an hour from one mailbox.
+- *A bot check at sign-up*: a third-party service and the maintainer's decision (the security report says so); not part of this.
+
+**Consequences.**
+- A member who signed up as `name+site@host` cannot open a second account as `name@host`; each can still sign in with the address they typed.
+- Someone who deletes an account cannot sign up with that mailbox for 30 days, and is told only that the address is taken. The privacy text on `/rules` (`rules.retention.*`) does not yet name this 30-day HMAC; adding it is a visible change left to the maintainer.
+- An admin review list of linked accounts and a daily `register_ip` ceiling, also in the security report, are not part of this.
+
 ## D-503 — Public catalog and entity-news reads are kept briefly in the API, shared across requests
 
 **Status:** Accepted · 2026-12-09 (the architect's paper of 2026-12-09, option A; the maintainer chose 5 minutes when nothing is live or near) · **Task:** T-2065 · **Follows:** D-244, D-501, D-502, rule 3, rule 4

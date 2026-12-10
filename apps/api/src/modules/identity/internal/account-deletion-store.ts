@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { DELETED_EMAIL_HOLD_DAYS } from './email-identity';
 
 /** What one deletion did, beyond the account itself. Goes into the audit row's `next`. */
 export interface DeletionSummary {
@@ -34,7 +35,8 @@ export interface DeletionAudit {
  * ON DELETE RESTRICT, and rule 8 needs the settlements. So the account becomes
  * a tombstone: status `deleted`, a `deleted_…` username no live account may
  * take, a placeholder name, an address at `.invalid`, and every preference
- * back at its default.
+ * back at its default. The old address is held, as an HMAC, for 30 days
+ * (T-2069), so deleting an account is not a way to open a fresh one.
  */
 @Injectable()
 export class PostgresAccountDeletionStore {
@@ -60,11 +62,15 @@ export class PostgresAccountDeletionStore {
    * unknown id, or one already deleted -- deleting twice is not a second
    * audit row).
    */
-  async delete(userId: string, audit: DeletionAudit): Promise<DeletionSummary | null> {
+  async delete(
+    userId: string,
+    audit: DeletionAudit,
+    heldEmailKeyOf: (email: string) => string,
+  ): Promise<DeletionSummary | null> {
     const client: PoolClient = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const summary = await this.run(client, userId, audit);
+      const summary = await this.run(client, userId, audit, heldEmailKeyOf);
       await client.query(summary === null ? 'ROLLBACK' : 'COMMIT');
       return summary;
     } catch (error) {
@@ -79,15 +85,27 @@ export class PostgresAccountDeletionStore {
     client: PoolClient,
     userId: string,
     audit: DeletionAudit,
+    heldEmailKeyOf: (email: string) => string,
   ): Promise<DeletionSummary | null> {
     const q = (sql: string) => client.query(sql, [userId]);
 
-    const current = await client.query<{ username: string; status: string }>(
-      `SELECT username, status FROM user_account WHERE id = $1 FOR UPDATE`,
+    const current = await client.query<{ username: string; email: string; status: string }>(
+      `SELECT username, email, status FROM user_account WHERE id = $1 FOR UPDATE`,
       [userId],
     );
     const account = current.rows[0];
     if (account === undefined || account.status !== 'active') return null;
+
+    // 0. The address cannot open a new account for 30 days (T-2069, D-506;
+    //    sec-2026-12-06-03): held as an HMAC of its canonical form, never in
+    //    clear, and purged by the retention run once the hold is over.
+    await client.query(
+      `INSERT INTO deleted_email_hold (email_hmac, held_until)
+       VALUES ($1, now() + make_interval(days => $2))
+       ON CONFLICT (email_hmac) DO UPDATE
+         SET held_until = greatest(deleted_email_hold.held_until, EXCLUDED.held_until)`,
+      [heldEmailKeyOf(account.email), DELETED_EMAIL_HOLD_DAYS],
+    );
 
     // 1. The username is retired before it is replaced (D-094: never reusable).
     await client.query(

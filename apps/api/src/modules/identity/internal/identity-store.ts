@@ -29,6 +29,11 @@ export interface NewUser {
   preferredLanguage: string;
   timezone: string;
   passwordHash: string;
+  /**
+   * The HMAC a deleted account's address is held under (`deletedEmailKeyOf`,
+   * T-2069): an address held there cannot open an account until it expires.
+   */
+  deletedEmailKey: string;
 }
 
 export type CreateUserResult =
@@ -91,6 +96,15 @@ export class PostgresIdentityStore {
   }
 
   async createUser(input: NewUser): Promise<CreateUserResult> {
+    // An address whose account was deleted in the last 30 days (T-2069,
+    // D-506) is answered like a taken one: the refusal says no more than a
+    // duplicate would, and never that an account was deleted.
+    const held = await this.pool.query(
+      `SELECT 1 FROM deleted_email_hold WHERE email_hmac = $1 AND held_until > now()`,
+      [input.deletedEmailKey],
+    );
+    if ((held.rowCount ?? 0) > 0) return { ok: false, conflict: 'email' };
+
     const client: PoolClient = await this.pool.connect();
 
     try {
@@ -139,7 +153,11 @@ export class PostgresIdentityStore {
       if (known?.code === '23505') {
         if (known.constraint === 'user_account_username_unique')
           return { ok: false, conflict: 'username' };
-        if (known.constraint === 'user_account_email_unique')
+        // The same mailbox under another spelling (T-2069, D-506) is the same address.
+        if (
+          known.constraint === 'user_account_email_unique' ||
+          known.constraint === 'user_account_email_canonical_unique'
+        )
           return { ok: false, conflict: 'email' };
       }
       if (known?.code === '23503' && known.constraint === 'user_account_country_id_fkey') {

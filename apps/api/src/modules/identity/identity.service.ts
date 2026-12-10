@@ -16,9 +16,11 @@ import {
   type AuthRateCheck,
   AuthRateLimiter,
   type AuthRateOutcome,
+  signupAddressOf,
   subjectOf,
 } from './internal/auth-rate-limit';
 import { clearSessionCookie, serializeSessionCookie } from './internal/cookies';
+import { canonicalEmail, deletedEmailKeyOf } from './internal/email-identity';
 import {
   PASSWORD_CHANGE_ACTION,
   PostgresIdentityStore,
@@ -220,8 +222,16 @@ export class IdentityService {
     // Before the ceilings: a closed door counts no attempt against anyone.
     if (!this.signupsOpen()) return { kind: 'closed' };
 
+    // Counted by the address's /64 on IPv6 and by the canonical e-mail, so
+    // neither a fresh address in the same /64 nor a plus-tag starts a fresh
+    // count (T-2069, D-506).
     const taken = await this.limits.take(
-      this.checks(clientIp, 'register_ip', input.email, 'register_account'),
+      this.checks(
+        clientIp === null ? null : signupAddressOf(clientIp),
+        'register_ip',
+        canonicalEmail(input.email),
+        'register_account',
+      ),
     );
     if (!taken.ok) return limited(taken);
 
@@ -229,6 +239,7 @@ export class IdentityService {
       username: input.username,
       displayName: input.display_name,
       email: input.email,
+      deletedEmailKey: deletedEmailKeyOf(input.email, this.options.sessionSecret),
       countryId: input.country_id,
       preferredLanguage: input.preferred_language,
       timezone: input.timezone,
@@ -481,10 +492,11 @@ export class IdentityService {
     await this.limits.giveBack(checks);
     if (input.confirm !== found.username) return 'wrong_confirmation';
 
-    const done = await this.deletion.delete(userId, {
-      actorId: userId,
-      reason: SELF_SERVICE_DELETION,
-    });
+    const done = await this.deletion.delete(
+      userId,
+      { actorId: userId, reason: SELF_SERVICE_DELETION },
+      (email) => deletedEmailKeyOf(email, this.options.sessionSecret),
+    );
     return done === null ? 'unknown' : 'deleted';
   }
 

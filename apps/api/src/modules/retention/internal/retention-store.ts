@@ -106,6 +106,20 @@ export class RetentionStore {
     return result.rowCount ?? 0;
   }
 
+  /**
+   * Holds on a deleted account's address (T-2069, D-506) whose 30 days are
+   * over, by `held_until`. The row is an HMAC and a time, nothing else.
+   */
+  async deleteEmailHolds(cutoff: Date, limit: number): Promise<number> {
+    const result = await this.pool.query(
+      `DELETE FROM deleted_email_hold
+        WHERE email_hmac IN (SELECT email_hmac FROM deleted_email_hold
+                              WHERE held_until < $1 LIMIT $2)`,
+      [cutoff, limit],
+    );
+    return result.rowCount ?? 0;
+  }
+
   private async deleteExpired(
     table: Exclude<PurgeTarget, 'notification_delivery'>,
     cutoff: Date,
