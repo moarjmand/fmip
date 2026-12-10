@@ -106,6 +106,8 @@ case "$1" in
   inspect)
     c="$(last "$@")"
     case "$3" in
+      # wobbly.<image>: healthy at first, its newest probe failed (T-2070).
+      *Health.Log*) if [ -f "$S/wobbly.$(key "$(cat "$S/container.$c")")" ]; then echo '0 0 1 '; else echo '0 '; fi ;;
       *Health*) if [ -f "$S/broken.$(key "$(cat "$S/container.$c")")" ]; then echo exited; else echo healthy; fi ;;
       *) cat "$S/container.$c" ;;
     esac ;;
@@ -242,6 +244,8 @@ async function rollout(
     PATH: `${w.bin}${delimiter}${process.env.PATH ?? ''}`,
     FAKE: w.state,
     HOME: w.root,
+    // The settle (T-2070) is real seconds; its own tests ask for it.
+    SETTLE_SECONDS: '0',
     ...extra,
   };
   try {
@@ -666,6 +670,46 @@ describe('deploy/rollout.sh: the release before (T-1998)', { timeout: 120_000 },
     expect(named(w, 'fmip-api:restoring')).toBeUndefined();
     expect(removed(w)).toEqual([]);
     expect(serving(w, 'model')).toEqual([ID('model1')]); // it stopped before the model
+  });
+
+  it('lets both serve before the old one stops, and keeps the old one when the new does not hold up (T-2070)', async () => {
+    const w = world();
+    guard(w, '');
+    writeFileSync(join(w.state, 'build.web'), ID('web2'));
+    const ok = await rollout(w, [], { SETTLE_SECONDS: '1' });
+    expect(ok.code, ok.err).toBe(0);
+    expect(ok.out).toContain('both serve for 1s before the old one stops');
+    expect(ok.out).toMatch(/web: old oldweb stopped after \d+s/);
+    expect(serving(w, 'web')).toEqual([ID('web2')]);
+    // The newest probe is read after the settle and before the old one stops.
+    const probe = indexOf(w, /^inspect --format \{\{range \.State\.Health\.Log\}\}/);
+    const stop = indexOf(w, /^stop -t 30 oldweb$/);
+    expect(probe, JSON.stringify(calls(w))).toBeGreaterThan(-1);
+    expect(stop).toBeGreaterThan(probe);
+
+    const v = world();
+    guard(v, '');
+    writeFileSync(join(v.state, 'build.web'), ID('web2'));
+    writeFileSync(join(v.state, `wobbly.${keyOf(ID('web2'))}`), '');
+    const failed = await rollout(v, [], { SETTLE_SECONDS: '1' });
+    expect(failed.code).toBe(1);
+    expect(failed.err).toContain('did not hold up beside the old one');
+    expect(failed.out).toContain(
+      'web: rolling back — removing the new container, old one untouched',
+    );
+    expect(serving(v, 'web')).toEqual([ID('web1')]);
+    expect(calls(v)).not.toContain('stop -t 30 oldweb');
+  });
+
+  it('stops the old one straight after the first healthy probe with SETTLE_SECONDS=0', async () => {
+    const w = world();
+    guard(w, '');
+    writeFileSync(join(w.state, 'build.web'), ID('web2'));
+    writeFileSync(join(w.state, `wobbly.${keyOf(ID('web2'))}`), '');
+    const r = await rollout(w, []);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).not.toContain('both serve for');
+    expect(serving(w, 'web')).toEqual([ID('web2')]);
   });
 
   it('names only model, api and web for a rollback', async () => {
