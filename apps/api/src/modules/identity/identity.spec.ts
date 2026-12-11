@@ -155,6 +155,23 @@ describe('validateRegister', () => {
     },
   );
 
+  it.each([
+    'name@gmail.com.',
+    'name@gmail..com',
+    'name@.gmail.com',
+    'name@gmail',
+    'name@ｇｍａｉｌ.com',
+    'name@bücher.example',
+  ])('refuses %s: the domain is ASCII labels, none empty, no trailing dot (T-2069)', (email) => {
+    expect(validateRegister({ ...valid, email }).ok).toBe(false);
+    expect(validateForgotPassword({ email }).ok).toBe(false);
+  });
+
+  it('takes an internationalised domain in its punycode form (T-2069)', () => {
+    const result = validateRegister({ ...valid, email: 'name@xn--bcher-kva.example' });
+    expect(result.ok && result.value.email).toBe('name@xn--bcher-kva.example');
+  });
+
   it('keeps an apostrophe in the local part (T-2000)', () => {
     const result = validateRegister({ ...valid, email: "O'Brien@Example.com" });
     expect(result.ok && result.value.email).toBe("o'brien@example.com");

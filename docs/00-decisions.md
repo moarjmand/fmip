@@ -16865,6 +16865,35 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-506 — One mailbox opens one account: a canonical address for uniqueness and lookup, and sign-ups counted by an IPv6 /64 and /48
+
+**Status:** Accepted · 2026-12-10 (the security engineer's sec-2026-12-06-03 and its addition of 2026-12-08, the review of #1074 of 2026-12-10; the maintainer's answer of 2026-12-10 on the deleted-address hold) · **Task:** T-2069 · **Follows:** D-093, D-094
+
+**Context.** Sign-up was limited to 20 an hour per address (`register_ip`) and 5 an hour per address typed (`register_account`), but the address was counted whole, so one IPv6 /64 (what one home or one server is given) had 2^64 fresh counters, and a /48 (a free tunnel) 65,536 fresh /64s; the e-mail address was only lower-cased, so `name+1@host`, `name+2@host` and Gmail's `n.ame@gmail.com` were each a new, verifiable account from one mailbox. Verification before predicting and the 30-prediction floor slow farming; none of these gaps was closed.
+
+**Decision.**
+1. *Sign-up counters by network.* `register_ip` counts an IPv6 address by its /64 prefix (`signupAddressOf`, `identity/internal/auth-rate-limit.ts`); an IPv4 address, and an IPv4 address mapped into IPv6, stays whole. A second tier, `register_ip48`, counts an IPv6 address's /48 (`signupWideNetworkOf`) at four times the /64 ceiling (80 an hour, a `rate_limit` row in migration `1765901903000_signup-identity.sql`); IPv4 has no second tier. Only sign-up changes: the sign-in, reset and `ask` address counters still count the address whole.
+2. *A canonical address.* `canonicalEmail` (`identity/internal/email-identity.ts`) and the database's `canonical_email()` (the same migration): lower-cased; the local part cut at its first `+` on every domain (unless that empties it); on `gmail.com` and `googlemail.com` the dots removed (unless that empties it) and the domain read as `gmail.com`. `user_account.email_canonical` is generated from `email` and unique (`user_account_email_canonical_unique`). A sign-up whose canonical address is taken gets exactly the duplicate-address answer (409, `email: already taken`). `email` itself is stored, shown and mailed as the member typed it. The two implementations are held to one answer by `email-identity.http.spec.ts`.
+3. *Every spelling reaches the one account* (sec-2026-12-10-01). Sign-in (`findForLogin`) and the reset e-mail (`findByEmail`, also the operator's `userByEmail`) look the account up by `email_canonical = canonical_email($1)`, so the owner of `name@gmail.com` can reset an account somebody opened as `n.ame+x@gmail.com` (the mail goes to the address the account holds, the same mailbox), and every spelling signs in to it. The per-identifier counters (`login_failure_account`, `password_forgot_account`, `register_account`, and the clear after a reset) key an e-mail address by its canonical form, so each spelling is not a fresh set of guesses.
+4. *The domain is plain ASCII* (sec-2026-12-10-02). The validator (`EMAIL`, `identity/internal/validation.ts`) accepts a domain of two or more non-empty labels of ASCII letters, digits and hyphens: no trailing dot, no empty label (`gmail..com`), no non-ASCII. Non-ASCII domains are **rejected**, not converted: Postgres has no punycode function, so a conversion in TS only would let the SQL and TS forms differ; an internationalised domain is typed in its `xn--` form. On production on 2026-12-10 no live account's domain falls outside the rule.
+5. *No backfill step.* The column is generated, so `ADD COLUMN` computes it for every row and no writer changes. Read on production before the migration was written (read-only, 2026-12-10): 5 accounts (4 active, 1 deleted), no two with the same canonical address, none with a plus-tag, 2 dotted Gmail addresses, none at googlemail.com. Since all pending migrations run in one transaction, the same read is repeated just before the deploy: two accounts opened meanwhile with one canonical address would fail the constraint and roll the deploy back.
+6. *The counters' HMAC key.* The counters key their subjects by an HMAC with the session secret (D-093). Rotating that secret starts every count afresh (an hour's counts at most are lost), as before this decision.
+
+**Deferred.** A 30-day hold on a deleted account's canonical address (an HMAC refused at sign-up; sec-2026-12-06-03's addition of 2026-12-08) was built and taken out before merge: the maintainer decided on 2026-12-10 to ship without it until the privacy notice names it and the lawyer has seen it (sec-2026-12-10-03: a keyed HMAC of an address is still personal data, and the deletion page says the address is removed). Until then, deleting an account frees its address at once.
+
+**Rejected.**
+- *A lookup table of canonical addresses kept by the API*: a second write on every sign-up and a way for it to drift from `email`; a generated column cannot.
+- *Removing dots on every domain*: outside Gmail, dots can be different mailboxes.
+- *Folding other providers' aliases (Outlook's `-`, Yahoo's disposable addresses)*: rarer, and each a rule that could refuse a real person; added when a report shows them used.
+- *Converting non-ASCII domains to punycode*: point 4.
+- *A daily sign-up ceiling instead of the /48 tier*: the /48 closes the tunnel case within the hour; a daily ceiling stays open in the security report.
+- *A bot check at sign-up*: a third-party service and the maintainer's decision (the security report says so); not part of this.
+
+**Consequences.**
+- A member who signed up as `name+site@host` cannot open a second account as `name@host`, and signs in with either.
+- An address with a trailing dot, an empty label or a non-ASCII domain is refused at sign-up and on the reset form.
+- An admin review list of linked accounts and a daily `register_ip` ceiling, also in the security report, are not part of this.
+
 ## D-507 — A rollout lets both containers serve for 15 s before the old one stops; the watchdog's `http_5xx` judges the API's share of 5xx over five minutes
 
 **Status:** Accepted · 2026-12-10 · **Task:** T-2070 · **Follows:** D-034, D-048, D-095, D-501, D-502, D-504
