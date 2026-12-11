@@ -9,6 +9,7 @@ vi.mock('@/lib/api', () => ({
   fetchHeldLocales: async () => ({ ok: true, data: { held: [] } }),
 }));
 const { proxy } = await import('../proxy');
+const { generateMetadata } = await import('../app/[locale]/layout');
 
 /**
  * The invite weeks' switch (T-2048, D-496): `SITE_NOINDEX=on` closes the
@@ -117,5 +118,31 @@ describe('the proxy header', () => {
     vi.stubEnv('SITE_NOINDEX', 'off');
     const response = await ask('/en/scores');
     expect(response.headers.get('X-Robots-Tag')).toBeNull();
+  });
+});
+
+describe('end to end, one switch (T-2075, readiness item ca22bcf7)', () => {
+  const head = (locale: string) => generateMetadata({ params: Promise.resolve({ locale }) });
+
+  it('closes every surface at once when on: the layout’s head, robots.txt, the sitemap and the header', async () => {
+    vi.stubEnv('SITE_NOINDEX', 'on');
+    for (const locale of ['en', 'fa']) {
+      expect((await head(locale)).robots, locale).toEqual({ index: false, follow: false });
+    }
+    expect(robots().sitemap).toBeUndefined();
+    await expect(sitemapFiles()).resolves.toEqual([[]]);
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}/fa`, { headers: { host: 'stadiomind.example' } }),
+    );
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+  });
+
+  it('leaves the layout’s head indexable when off, and reads the switch on every request', async () => {
+    vi.stubEnv('SITE_NOINDEX', 'off');
+    expect((await head('en')).robots).toEqual({ index: true, follow: true });
+    vi.stubEnv('SITE_NOINDEX', 'on');
+    expect((await head('en')).robots).toEqual({ index: false, follow: false });
+    vi.stubEnv('SITE_NOINDEX', '');
+    expect((await head('en')).robots).toEqual({ index: true, follow: true });
   });
 });

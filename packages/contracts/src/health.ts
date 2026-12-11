@@ -22,15 +22,22 @@ export interface HealthReport {
    */
   event_loop: EventLoopDelay | null;
   /**
-   * The database pool over the last closed minute (T-2042); `null` until the
+   * The request pool over the last closed minute (T-2042; since T-2077,
+   * D-508, the pool HTTP requests and chat frames draw on); `null` until the
    * first minute has closed, or in a process with no pool. A measure, not a
    * verdict.
    */
   db_pool: DatabasePoolLoad | null;
+  /**
+   * The jobs pool over the same minute (T-2077, D-508): the connections the
+   * BullMQ workers, ingestion and the schedulers' ticks draw on, which a
+   * request cannot take. `null` as `db_pool` is.
+   */
+  db_jobs_pool: DatabasePoolLoad | null;
 }
 
 /**
- * One minute of the api's database pool, read once a second (T-2042): the
+ * One minute of one of the api's database pools, read once a second (T-2042): the
  * most connections in use, the most queries waiting for one, and in how many
  * of the reads any query was waiting.
  */
