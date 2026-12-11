@@ -480,7 +480,7 @@ describe('one line on a phone, every page but home (T-1693, D-338; T-1755, D-372
     expect(STYLES).toMatch(/\.moments-toggle \{\s*@apply flex min-h-11 /);
   });
 
-  it('folds from 1024px too on the match page alone (T-2088, D-510)', () => {
+  it('folds from 1024px too on the match page alone (T-2088, D-514)', () => {
     for (const path of ['/en/match/3f2a', '/fa/match/3f2a/', '/x-rtl/match/3f2a']) {
       expect(foldsWide(path), path).toBe(true);
       const out = on(path, answer(MOMENTS), path.startsWith('/fa') ? 'fa' : 'en');

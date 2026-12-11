@@ -55,7 +55,7 @@ import { refreshRail } from '@/lib/rail-actions';
  * say so in their own markup (`data-no-rail`) and the stylesheet hides it:
  * the not-found page has no address of its own to test.
  *
- * **Folded on a desktop too, on the match page** (T-2088, D-510). From
+ * **Folded on a desktop too, on the match page** (T-2088, D-514). From
  * 1024px the match page's rail is the same one line (`data-fold-wide`), so
  * the score sits near the top of the window rather than under a 160px row
  * of cards; between 768px and 1024px, and on every other page from 768px,

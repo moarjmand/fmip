@@ -339,7 +339,7 @@ test.describe('the moments rail with moments', () => {
     await expect(leagues).toBeFocused();
   });
 
-  // The match page folds from 1024px too (T-2088, D-510); 768px to 1024px keeps the row.
+  // The match page folds from 1024px too (T-2088, D-514); 768px to 1024px keeps the row.
   // With no API behind it the match page is the error page, which hides the
   // rail (`data-no-rail`, D-372); the rail is still drawn for the match
   // address, so the mark is taken off to see it as a match page would.
