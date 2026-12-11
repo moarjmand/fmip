@@ -42,6 +42,7 @@ const WARNING: OwnDecision = {
   created_at: '2026-11-20T10:00:00.000Z',
   appealed_at: null,
   appeal_answer: null,
+  item_kind: null,
 };
 
 const render = (sanctions: OwnSanction[] | null, locale = 'en', decisions: OwnDecision[] = []) =>
