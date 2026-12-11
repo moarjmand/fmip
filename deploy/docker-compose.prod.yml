@@ -435,8 +435,15 @@ services:
       CONSOLE_PATH: ${CONSOLE_PATH-/agents}
       # Off on a real deployment; on only where the database holds seeded fixtures (D-065).
       DEMONSTRATION_DATA: ${DEMONSTRATION_DATA:-off}
-      # The contact mailbox the "Send feedback" link writes to (T-1965); empty = no link.
+      # The contact mailbox the "Send feedback" link writes to (T-1965) and the
+      # privacy notice names (T-1969); empty = no link.
       SITE_CONTACT_EMAIL: ${SITE_CONTACT_EMAIL:-}
+      # Who the privacy notice names (T-1969, D-465): personal data that lives
+      # only in the server's .env. Without this and SITE_CONTACT_EMAIL, /privacy
+      # says the notice is being prepared and nothing links to it.
+      PRIVACY_CONTROLLER_NAME: ${PRIVACY_CONTROLLER_NAME:-}
+      PRIVACY_POSTAL_ADDRESS: ${PRIVACY_POSTAL_ADDRESS:-}
+      PRIVACY_ICO_NUMBER: ${PRIVACY_ICO_NUMBER:-}
       # `on` = the whole site noindex and robots.txt Disallow: / (T-2048, D-496).
       SITE_NOINDEX: ${SITE_NOINDEX:-off}
     depends_on:
