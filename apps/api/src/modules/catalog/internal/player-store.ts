@@ -527,6 +527,10 @@ export class PostgresPlayerStore {
    * `teamId`, only that team's line-ups count (the squad); without, every
    * team's (a competition's leaders). A person no line-up names is absent
    * from the map; the caller says `NO_LINEUPS`.
+   *
+   * `lined` is MATERIALIZED (T-2068): inlined, each FILTER below repeated
+   * the substitution lookup behind `played`; read once, a team page's call
+   * took 13 ms instead of 22 on production.
    */
   async minutesByPerson(
     seasonIds: string[],
@@ -545,7 +549,7 @@ export class PostgresPlayerStore {
       `WITH starts AS (
          SELECT picked.id AS season_id, ${mainPhaseStartSql('picked.id')} AS main_from
            FROM unnest($1::uuid[]) AS picked(id)
-       ), lined AS (
+       ), lined AS MATERIALIZED (
          SELECT l.person_id, l.role,
                 EXISTS (SELECT 1 FROM incident s
                          WHERE s.fixture_id = f.id AND s.kind = 'substitution'

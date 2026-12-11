@@ -24,6 +24,7 @@ import type {
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { shownArticleSql } from '../../../database/shown-article';
 import { MediaService } from '../../media/media.service';
 import { SAME_HEADLINE } from '../news-clustering.service';
 import { shownImageJoin } from './news-image-store';
@@ -1198,6 +1199,9 @@ class Query {
     const where = `WHERE ${[...this.where, ...notFuture].join(' AND ')}`;
     // MATERIALIZED, so the planner starts from the picked stories: inlined, it
     // built every card first and applied the pick as a semi-join over them.
+    // The shown article is written out, not called (T-2068): the
+    // function is never inlined, and one call per story cost a team's news
+    // 1.3 s on production.
     const picked =
       this.picks.length === 0
         ? { cte: '', from: 'story s' }
@@ -1224,7 +1228,7 @@ class Query {
              img.licence AS image_licence, img.licence_url AS image_licence_url,
              img.width AS image_width, img.height AS image_height
         FROM ${picked.from}
-        JOIN article a ON a.id = story_shown_article(s.id, s.promoted_article_id, ${this.reader}::text)
+        JOIN article a ON a.id = ${shownArticleSql('s.id', 's.promoted_article_id', `${this.reader}::text`)}
         JOIN news_source src ON src.id = a.source_id AND src.dropped_at IS NULL
         ${shownImageJoin('a')}
         LEFT JOIN story_label lb ON lb.story_id = s.id AND lb.superseded_at IS NULL
