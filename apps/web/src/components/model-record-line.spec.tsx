@@ -81,11 +81,19 @@ describe('the model’s record on the match page', () => {
     const html = draw('liga', 'LaLiga');
     expect(html).toContain('data-early="false"');
     expect(text(html)).toBe(
-      'LaLiga: the model has been scored on 82 matches here, and its likeliest outcome happened 57.3% of the time. ' +
+      'LaLiga: the published model, all its versions together, has been scored on 82 matches here, and its likeliest outcome happened 57.3% of the time. ' +
         'Its probabilities had 19% less error than a guess of one third each. The model’s record',
     );
     expect(html).toContain('href="/en/model-accuracy"');
     expect(html).not.toContain('model-record-early');
+  });
+
+  it('counts every published version together, never one version (T-2082)', () => {
+    // The forecast card beside it names one version (e.g. 0.7.0); this line's
+    // figures are the competition's whole record, so it says so.
+    expect(text(draw('liga', 'LaLiga'))).toContain('all its versions together');
+    expect(text(draw('liga', 'لالیگا', 'fa'))).toContain('همه‌ی نسخه‌هایش با هم');
+    expect(text(draw('liga', 'LaLiga'))).not.toMatch(/\d+\.\d+\.\d+/);
   });
 
   it('marks an early record, and says more error when it was worse than a guess', () => {
@@ -128,7 +136,9 @@ describe('the model’s record on the match page', () => {
 
   it('writes Persian in Persian digits, the competition by the name the page uses', () => {
     const fa = text(draw('liga', 'لالیگا', 'fa'));
-    expect(fa).toContain('لالیگا: مدل در این رقابت روی ۸۲ بازی ارزیابی شده');
+    expect(fa).toContain(
+      'لالیگا: مدل منتشرشده، همه‌ی نسخه‌هایش با هم، در این رقابت روی ۸۲ بازی ارزیابی شده',
+    );
     // A Latin name in a Persian sentence keeps its own direction.
     expect(draw('liga', 'LaLiga', 'fa')).toContain('<bdi>LaLiga</bdi>');
     expect(fa).toContain('۱۹٪ خطای کمتر از حدسِ یک‌سوم برای هر نتیجه داشت.');

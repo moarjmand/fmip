@@ -16,6 +16,7 @@ import {
 } from '../i18n/locales';
 import { t } from '../i18n/messages';
 import { demonstrationTitle, isDemonstrationData } from './demonstration';
+import { DESCRIPTION_LIMIT } from './match-meta';
 import { resultLine } from './scores';
 import { isSiteNoindex } from './site-noindex';
 import { CARD_SIZE, cardAlt } from './share-card';
@@ -126,6 +127,22 @@ export async function shownLocales(
     }),
   );
   return INDEXABLE_LOCALES.filter((_, i) => found[i]);
+}
+
+/**
+ * A description fitted to `limit` characters (T-2081): left as it is when it
+ * fits, else cut at the last word boundary that leaves room for an ellipsis,
+ * so a publisher's long summary never ends mid-word in a search snippet.
+ * Counted in code points, so a Persian or emoji character is one. A text
+ * with no space before the limit is cut at the limit.
+ */
+export function clampDescription(text: string, limit = DESCRIPTION_LIMIT): string {
+  const chars = [...text.trim()];
+  if (chars.length <= limit) return chars.join('');
+  const room = chars.slice(0, limit - 1).join('');
+  const space = room.search(/\s\S*$/u);
+  const head = (space > 0 ? room.slice(0, space) : room).replace(/[\s.,;:!?،؛\-–—]+$/u, '');
+  return `${head}…`;
 }
 
 /**

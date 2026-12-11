@@ -9442,8 +9442,8 @@
   },
   "forecast.record.line": {
     "source": {
-      "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
-      "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+      "one": "{competition}: the published model, all its versions together, has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+      "other": "{competition}: the published model, all its versions together, has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
     },
     "forms": {},
     "status": "untranslated"
