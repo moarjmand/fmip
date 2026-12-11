@@ -16,9 +16,12 @@ import {
   type AuthRateCheck,
   AuthRateLimiter,
   type AuthRateOutcome,
+  signupAddressOf,
+  signupWideNetworkOf,
   subjectOf,
 } from './internal/auth-rate-limit';
 import { clearSessionCookie, serializeSessionCookie } from './internal/cookies';
+import { canonicalEmail } from './internal/email-identity';
 import {
   PASSWORD_CHANGE_ACTION,
   PostgresIdentityStore,
@@ -220,9 +223,23 @@ export class IdentityService {
     // Before the ceilings: a closed door counts no attempt against anyone.
     if (!this.signupsOpen()) return { kind: 'closed' };
 
-    const taken = await this.limits.take(
-      this.checks(clientIp, 'register_ip', input.email, 'register_account'),
+    // Counted by the address's /64 on IPv6, again by its /48 under a higher
+    // ceiling, and by the canonical e-mail, so neither a fresh address in the
+    // same network nor a plus-tag starts a fresh count (T-2069, D-506).
+    const checks = this.checks(
+      clientIp === null ? null : signupAddressOf(clientIp),
+      'register_ip',
+      input.email,
+      'register_account',
     );
+    const wider = clientIp === null ? null : signupWideNetworkOf(clientIp);
+    if (wider !== null) {
+      checks.push({
+        action: 'register_ip48',
+        subject: subjectOf('ip', wider, this.options.sessionSecret),
+      });
+    }
+    const taken = await this.limits.take(checks);
     if (!taken.ok) return limited(taken);
 
     const created = await this.store.createUser({
@@ -439,7 +456,7 @@ export class IdentityService {
       await this.limits.clear(
         [user.username, user.email].map((identifier) => ({
           action: 'login_failure_account' as const,
-          subject: subjectOf('account', identifier.toLowerCase(), this.options.sessionSecret),
+          subject: subjectOf('account', accountKeyOf(identifier), this.options.sessionSecret),
         })),
       );
     }
@@ -696,7 +713,7 @@ export class IdentityService {
     if (identifier !== undefined && accountAction !== undefined) {
       checks.push({
         action: accountAction,
-        subject: subjectOf('account', identifier.trim().toLowerCase(), secret),
+        subject: subjectOf('account', accountKeyOf(identifier), secret),
       });
     }
     return checks;
@@ -709,6 +726,17 @@ export class IdentityService {
   private expiry(seconds: number): Date {
     return new Date(Date.now() + seconds * 1000);
   }
+}
+
+/**
+ * The key an identifier is counted under: a username lower-cased, an e-mail
+ * address in its canonical form (T-2069, D-506). Every spelling of a mailbox
+ * signs in to its one account, so every spelling shares its counters too;
+ * otherwise each plus-tag would be a fresh set of password guesses.
+ */
+function accountKeyOf(identifier: string): string {
+  const key = identifier.trim().toLowerCase();
+  return key.includes('@') ? canonicalEmail(key) : key;
 }
 
 function limited(outcome: Extract<AuthRateOutcome, { ok: false }>): Limited {
