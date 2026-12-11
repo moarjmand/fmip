@@ -91,16 +91,10 @@ test.describe('SEO surface without JavaScript', () => {
 
   // T-2017: in the rendered HTML, each English page names its Persian twin and
   // is named back by it, with English as x-default; a story the API could not
-  // give (CI runs without one) announces no pair at all.
-  for (const path of [
-    '',
-    '/scores',
-    '/news',
-    '/leaderboard',
-    '/model-accuracy',
-    '/about',
-    '/match/00000000-0000-4000-8000-000000000901',
-  ]) {
+  // give (CI runs without one) announces no pair at all. The match page left
+  // this list with T-2067: without an API its read fails, and it is then
+  // neither indexed nor given a canonical (D-505, tested below).
+  for (const path of ['', '/scores', '/news', '/leaderboard', '/model-accuracy', '/about']) {
     test(`the English and Persian ${path || '/'} name each other`, async ({ page }) => {
       const alternates = async (locale: string) => {
         await page.goto(`/${locale}${path}`);
@@ -125,6 +119,22 @@ test.describe('SEO surface without JavaScript', () => {
       expect(fa.xDefault).toBe(en.canonical);
     });
   }
+
+  test('a match, player, team or competition that could not be read is not indexed and names no canonical (T-2067)', async ({
+    page,
+  }) => {
+    for (const path of [
+      '/en/match/00000000-0000-4000-8000-000000000901',
+      '/fa/player/00000000-0000-4000-8000-000000000901',
+      '/en/team/00000000-0000-4000-8000-000000000901',
+      '/en/competition/00000000-0000-4000-8000-000000000901',
+    ]) {
+      await page.goto(path);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+      await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(0);
+    }
+  });
 
   test('a story that could not be read names no alternate', async ({ page }) => {
     await page.goto('/en/news/story/00000000-0000-4000-8000-00000000a001');
