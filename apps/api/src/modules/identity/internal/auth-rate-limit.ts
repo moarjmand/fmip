@@ -20,6 +20,13 @@ export type AuthRateAction =
   | 'register_ip'
   /** Sign-ups per IPv6 /48, a higher ceiling over the /64 one (T-2069, D-506). */
   | 'register_ip48'
+  /**
+   * Sign-ups per address (an IPv6 /64) and per IPv6 /48 in a UTC day, over the
+   * hourly ceilings (T-2086). Their ceilings come with the check (`perDay`),
+   * from `REGISTER_IP_PER_DAY`, not from `rate_limit`.
+   */
+  | 'register_ip_day'
+  | 'register_ip48_day'
   | 'password_forgot_account'
   | 'password_forgot_ip'
   | 'email_token_ip'
@@ -31,6 +38,11 @@ export interface AuthRateCheck {
   action: AuthRateAction;
   /** The subject as an opaque HMAC, from `subjectOf`. */
   subject: string;
+  /**
+   * A ceiling of the check's own, counted in a fixed UTC-day window (T-2086).
+   * Absent: the hourly ceiling is the action's `rate_limit` row.
+   */
+  perDay?: number;
 }
 
 export type AuthRateOutcome = { ok: true } | { ok: false; retryAfterSeconds: number };
@@ -138,21 +150,30 @@ export class AuthRateLimiter {
    * ceiling. All are counted even when one refuses, in one statement, so two
    * attempts racing cannot both slip under a ceiling.
    *
-   * `retryAfterSeconds` is the time to the end of the current hour: a fixed
-   * window, whose cost (twice the ceiling across an hour boundary) is stated
-   * in migration `..._rate-limit`.
+   * `retryAfterSeconds` is the time to the end of the current hour, or of
+   * the UTC day when a daily ceiling (`perDay`, T-2086) refuses: fixed
+   * windows, whose cost (twice the ceiling across a boundary) is stated in
+   * migration `..._rate-limit`.
    */
   async take(checks: readonly AuthRateCheck[]): Promise<AuthRateOutcome> {
     if (checks.length === 0) return { ok: true };
     const { rows } = await this.pool.query<{ refused: boolean; retry_after: number }>(
       `WITH wanted AS (
-         SELECT w.subject, w.action, l.per_hour
-           FROM unnest($1::text[], $2::text[]) AS w (subject, action)
-           JOIN rate_limit l ON l.action = w.action
+         -- An hourly check takes its ceiling from rate_limit (no row there:
+         -- not limited); a daily one brings its own and counts in the UTC day.
+         SELECT w.subject, w.action,
+                coalesce(w.per_day, l.per_hour) AS ceiling,
+                CASE WHEN w.per_day IS NULL THEN date_trunc('hour', now())
+                     ELSE date_trunc('day', now(), 'UTC') END AS window_start,
+                CASE WHEN w.per_day IS NULL THEN interval '1 hour'
+                     ELSE interval '1 day' END AS span
+           FROM unnest($1::text[], $2::text[], $4::int[]) AS w (subject, action, per_day)
+           LEFT JOIN rate_limit l ON l.action = w.action
+          WHERE w.per_day IS NOT NULL OR l.per_hour IS NOT NULL
        ),
        counted AS (
          INSERT INTO auth_rate_window (subject, action, window_start, count)
-         SELECT subject, action, date_trunc('hour', now()), 1 FROM wanted
+         SELECT subject, action, window_start, 1 FROM wanted
          ON CONFLICT (subject, action, window_start)
            DO UPDATE SET count = auth_rate_window.count + 1
          RETURNING subject, action, count
@@ -164,12 +185,16 @@ export class AuthRateLimiter {
          SELECT c.action, $3::date, 1
            FROM counted c
            JOIN wanted w USING (subject, action)
-          WHERE c.count > w.per_hour
+          WHERE c.count > w.ceiling
          ON CONFLICT (action, day) DO UPDATE SET count = rate_refusal.count + 1
        )
-       SELECT coalesce(bool_or(c.count > w.per_hour), false) AS refused,
-              ceil(extract(epoch FROM date_trunc('hour', now()) + interval '1 hour' - now()))::int
-                AS retry_after
+       -- The wait is to the end of the longest window that refuses.
+       SELECT coalesce(bool_or(c.count > w.ceiling), false) AS refused,
+              coalesce(
+                ceil(extract(epoch FROM
+                  max(w.window_start + w.span) FILTER (WHERE c.count > w.ceiling) - now())),
+                0
+              )::int AS retry_after
          FROM counted c
          JOIN wanted w USING (subject, action)`,
       [
@@ -177,6 +202,7 @@ export class AuthRateLimiter {
         checks.map((check) => check.action),
         // The UTC day as the application has it, like the report that reads it.
         new Date().toISOString().slice(0, 10),
+        checks.map((check) => check.perDay ?? null),
       ],
     );
     const row = rows[0];
