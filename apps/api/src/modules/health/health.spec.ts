@@ -38,6 +38,7 @@ describe('HealthService', () => {
 
     expect(Object.keys(report).sort()).toEqual([
       'checked_at',
+      'db_jobs_pool',
       'db_pool',
       'event_loop',
       'service',
@@ -196,6 +197,35 @@ describe('the database pool load', () => {
 
   it('is null with no pool', () => {
     expect(new HealthService().report().db_pool).toBeNull();
+  });
+
+  it('reports the request and the jobs pool apart, and logs a line for each (T-2077)', () => {
+    vi.useFakeTimers();
+    try {
+      const service = new HealthService(counts(7, 0, 5, 7), counts(2, 1, 0, 3));
+      const log = vi.spyOn(
+        (service as unknown as { logger: { log: (...args: unknown[]) => void } }).logger,
+        'log',
+      );
+      service.onModuleInit();
+      vi.advanceTimersByTime(3000);
+      service.closeMinute(new Date('2026-12-10T18:00:00.000Z'));
+      const report = service.report();
+      expect(report.db_pool).toMatchObject({ size: 7, in_use_max: 7, waiting_max: 5 });
+      expect(report.db_jobs_pool).toMatchObject({ size: 3, in_use_max: 1, waiting_max: 0 });
+      const pools = log.mock.calls
+        .map(([, fields]) => fields as { event?: string; pool?: string })
+        .filter((fields) => fields?.event === 'database.pool')
+        .map((fields) => fields.pool);
+      expect(pools).toEqual(['requests', 'jobs']);
+      service.onModuleDestroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is null for the jobs pool when the process has none', () => {
+    expect(new HealthService(counts(1, 1, 0, 7)).report().db_jobs_pool).toBeNull();
   });
 });
 

@@ -2,8 +2,8 @@ import type { DatabasePoolLoad } from '@fmip/contracts';
 
 /**
  * The database pool's load, a minute at a time (T-2042, readiness item
- * 01b30b20). Every request and every BullMQ worker of the api shares one `pg`
- * pool; a query that finds every connection busy waits for one, and that wait
+ * 01b30b20). Since T-2077 (D-508) the api has two `pg` pools, requests and
+ * jobs, and one sampler reads each; a query that finds every connection busy waits for one, and that wait
  * is invisible in Postgres's own slow-query log. The pool's counts are read
  * once a second and the minute's peaks kept, so the load test and the
  * decision on splitting the api rest on a figure.

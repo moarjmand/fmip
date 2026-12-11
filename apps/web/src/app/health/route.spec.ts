@@ -16,6 +16,7 @@ const report = {
   checked_at: '2026-09-30T09:00:00.000Z',
   event_loop: null,
   db_pool: null,
+  db_jobs_pool: null,
 };
 
 describe('GET /health (T-806)', () => {
