@@ -11454,15 +11454,15 @@
   },
   "forecast.record.line": {
     "source": {
-      "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
-      "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+      "one": "{competition}: the published model, all its versions together, has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+      "other": "{competition}: the published model, all its versions together, has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
     },
     "forms": {
-      "one": "{competition}: مدل در این رقابت روی {count} بازی ارزیابی شده و محتمل‌ترین نتیجه‌اش در {correct} موارد رخ داده است.",
-      "other": "{competition}: مدل در این رقابت روی {count} بازی ارزیابی شده و محتمل‌ترین نتیجه‌اش در {correct} موارد رخ داده است."
+      "one": "{competition}: مدل منتشرشده، همه‌ی نسخه‌هایش با هم، در این رقابت روی {count} بازی ارزیابی شده و محتمل‌ترین نتیجه‌اش در {correct} موارد رخ داده است.",
+      "other": "{competition}: مدل منتشرشده، همه‌ی نسخه‌هایش با هم، در این رقابت روی {count} بازی ارزیابی شده و محتمل‌ترین نتیجه‌اش در {correct} موارد رخ داده است."
     },
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2082: names every version together, since the card beside it names one."
   },
   "forecast.record.less": {
     "source": "Its probabilities had {edge} less error than a guess of one third each.",

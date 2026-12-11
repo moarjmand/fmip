@@ -16865,6 +16865,43 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-511 — Feed highlights are refused by their title, and a daily link check withdraws a removed video or a clip that is not its match's
+
+**Status:** Accepted · 2026-12-11 (the content editor's check of the highlight links, cnt-2026-12-11-01 and cnt-2026-12-11-02) · **Task:** T-2085 · **Follows:** D-184, D-226
+
+**Context.** On 2026-12-11 the content editor asked YouTube's oEmbed endpoint about all 1,516 feed clips (`E:/FMIP/ops/reports/content-community/2026-12-11-highlight-links.md`): 14 videos were gone (removed, private, or an 8-character id), and about 20 were placed on the right pair of teams but were not that match's highlights: the clubs' under-19 sides on a senior match (UEFA Youth League, a U19 friendly), replayed live shows, vlogs, debriefs, interviews, a warm-up, the dressing room, and a clip whose title gave another score. The feed places a clip by the two teams' ids and the kick-off (rule 1), which cannot see any of this; the page calls them "Official highlights". The feed's stored title is often its own label ("Pro League: Al-Faisaly vs Al-Nassr"), while the video's own title says what it is.
+
+**Decision.**
+1. *Title rules* (`clipProblem`, `viewing/internal/highlight-vetting.ts`; tightened after rev-2026-12-11-07). A clip is refused when its title:
+   - marks a side as another age group (`U19`, `Sub-20`, `Under-21`) on a senior competition's match;
+   - marks a side as the women's (`Women`, `Femenino`, `Femenil`, `Frauen`, `(W)`) on a men's competition's match;
+   - says it is not highlights (`replay`, `live match`, `vlog`, `debrief`, `interview`, `press conference`, `warm-up`, `post-match`, `reaction`, `dressing room`...), but only when it does not also say highlights (`highlights`, `resumen`, `resumo`, `melhores momentos`, `sintesi`, `zusammenfassung`, `skrót`, `özet`, `ملخص`...);
+   - gives a full-time result (`titleScore`: a score between a name and what follows, `Arsenal 2-1 Chelsea`) that is none of the match's (full time, after extra time, current; either order).
+
+   A shoot-out or aggregate score (`4-3 on penalties`, `(4-3 pens)`, `Agg 4-2`), a leg or round (`1 - 2nd leg`, `Jornada 12 - 3`), a time (`Kick-off 10:15`) and a season are not read as results. Words that may be about anything (`Youth`, `Academy`, "X on Y's win") refuse nothing. A title is read only to refuse, never to place (rule 1).
+2. *Before storing*: the feed applies them to the feed's titles, so the next clip of the match is tried.
+3. *A daily link check* (`highlight-link-check.service.ts`, queue `highlight-link-check`, 04:41 UTC, only under `INGESTION_SCHEDULE=on`, no key). Every offered clip is read by the title rules. A clip stored in the last three days, and a stable share of the older ones (each once in `HIGHLIGHT_LINK_CHECK_DAYS`, 7 unless set; a value outside 1 to 28 stops the boot), is asked about at `https://www.youtube.com/oembed` (`checkLink`, `internal/highlight-link.ts`):
+   - 200 or 401: the video is there, and its own title goes through the rules;
+   - 404, 400 or a malformed id: gone;
+   - 403: gone only when the thumbnail is 404;
+   - anything else, a timeout or no route: unknown, which hides nothing.
+
+   Asks are half a second apart.
+4. *Hiding* uses the editor's removal columns, `withdrawn_at` and a `withdrawn_reason` that starts `link check: ` ("link check: video gone", "link check: youth_clip", "link check: score_differs (<the video's title>)"). The read path and the feed then treat the clip as removed. It is not the editor's path: no member acted, and `audit_log.actor_id` is a member (a NOT NULL reference to `user_account`) with no system account, so the reason sits on the row, and the address, title and reason go to the log (`highlights.link_withdrawn`). An audit row would first need a system actor, which is a schema and identity decision left to the maintainer. The maintainer accepted this on 2026-12-11: the capped, reversible withdrawal ships without an audit row; a system actor for automatic actions is a separate task.
+5. *Limits* (rev-2026-12-11-08):
+   - at most `TITLE_WITHDRAWALS_PER_RUN` (5) title refusals are withdrawn a run, and the rest wait for the next runs;
+   - 20 or more refused in one run read as a rule gone wrong, and none of them is withdrawn (`highlights.link_check_titles_held_back`);
+   - at least 10 links gone and over a quarter of those YouTube answered read as a fault on the way to YouTube, and none of them is withdrawn (`highlights.link_check_held_back`).
+6. *Reversible by the check*: a clip the check withdrew is read again on its day. It is offered again (`highlights.link_restored`) when its title passes the rules of the day and YouTube answers that the video is there with a title that passes. A fixed rule therefore undoes its own mistakes. An editor's removal is never read or undone by the check. No editor path restores a feed clip; none existed before this decision.
+
+**Rejected.**
+- *Team names in the title as a check*: rule 1, and Arabic, short and player-only titles would refuse good clips. Another match's clip with no score (FC Thun v FC Lugano carried "FC Augsburg – 1. FC Union Berlin"), a reaction piece ("Rose on Bournemouth's HISTORIC home win") and a press conference named only by the coach stay for the editorial desk's audited removal.
+- *The YouTube Data API*: a key and a quota; oEmbed answers what is needed without one.
+- *Asking at store time too*: a second outside service on the feed's path; a new clip is asked about on the next daily run.
+- *A one-off SQL clean-up of the existing rows*: the link check's runs withdraw them through the same code.
+
+**Consequences.** Existing bad rows are withdrawn by the link check's runs after deploy, at most five title refusals a run, and the gone ones within `HIGHLIGHT_LINK_CHECK_DAYS` (1 asks about all on the next run). If the server cannot reach YouTube, every answer is unknown and nothing is hidden; the run's log says how many. YouTube's oEmbed is a public endpoint asked without a key or personal data; it is not on the critical path (rule 9).
+
 ## D-510 — The site declares Archivo, the founder's italic and Markazi Text itself, with only the faces a page uses; a forecast label's second line is decided by estimate, not by the face
 
 **Status:** Accepted · 2026-12-10 · **Task:** T-2074 · **Follows:** D-089, D-198, D-206, D-263, D-368, D-498
@@ -16934,6 +16971,7 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 5. *Shed order at a peak:* (1) bots and crawlers on heavy pages (edge rules, Caddy's 24, the read cache, D-505); (2) catalogue and backlog batches; (3) news, media, live statistics at 6 minutes; (4) member page reads (503 `busy`); (5) new SSE streams past `SSE_MAX_CLIENTS` (snapshot polling); (6) sign-in, sign-up and member writes last. Never: `live`, line-ups in a match window, fresh results, settlement, match alerts, the watchdog, backups: these run on the jobs pool.
 6. *No split before launch.* The api is split into `api` and `api-worker` (`INGESTION_SCHEDULE=on` only on the worker, whose process then needs the jobs pool only) when, in a covered match window, event-loop p99 > 100 ms in 3 of 10 consecutive minutes, or max > 1 s more than 3 times a day; or the jobs pool still times out while the request pool is idle; or the api's memory stays above 640 MB for 10 minutes. Before it ships: a spec that no HTTP route depends on a scheduler queue that is `null` with `INGESTION_SCHEDULE=off`, the backend sum recomputed (2a + w + 5 <= 30), and the model's peak measured.
 7. *Reading.* `server-snapshot.sh` is to summarise the api's last 24 h of `process.event_loop`, `database.pool` (per pool) and `read_cache` lines by hour, plus `docker stats --no-stream`, `nproc` and `/proc/pressure`; ops-release compares daily, the architect monthly and after each big match day. A failed `live` run for a pool timeout is to be a watchdog signal. Both are follow-ups, not part of T-2077.
+   *Follow-up T-2087:* a BullMQ job whose failed reason is pg's connection wait (`isConnectionWaitMessage`, `observability/http-observability.ts`) is counted apart in the watchdog: `jobs:<queue>` keeps every other failure (a real `live` failure still raises it, and its note names the pool waits left out), and a new condition `db_pool_wait` sums the watched queues' pool waits of the last hour (`degraded` at 1, `failing` at 5). `server-snapshot.sh` prints each pool's newest minute from the api's own `/health` (size, in use, waiting) and its `database.pool` lines of the last 24 h by hour, per pool; the `process.event_loop`, `read_cache`, `docker stats` and pressure summaries are still to come.
 
 **Rejected.**
 - *Split now (B):* about 200 MB and a second process on the same two cores and the same Postgres, before any figure says the event loop is the constraint; its one sure gain, separate connections, is point 1.
@@ -17394,3 +17432,37 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *A provider rate limiter shared by the two workers (Redis-backed)*: both workers are in one process, and the combined peak stays under the per-minute rate that drew refusals (about 200 a minute; 120 a minute was never refused, `ask-pacer.ts`): a live tick sends one list ask and at most 15 statistics asks (`LIVE_DETAIL_PER_TICK`), a post-match run at most 30 recent asks unspaced, then the re-asks and backlog spaced at 120 a minute or fewer. A refusal is retried by the adapter (`RATE_LIMIT_RETRY_MS`). After the deploy, the `rateLimit` refusals in a match day's live runs are counted; a shared limiter follows only if they appear.
 
 **Consequences.** The live tick can now run at the same time as another ingestion job. The conditional upserts (`IS DISTINCT FROM`) only skip writes that change nothing; they do not order two writers, which is what point 3 is for. Match alerts are recorded once by key (a second writer loses the race quietly), and while live statistics are on (D-382) the post-match recent asks take finished matches only. In the live window a list's newer word on an in-play match (a goal the live tick has not yet seen) waits for the next live tick, at most a minute. The day's request total falls by up to ~180 asks a half hour on match days; the backlog finishes later. A run that capped its backlog logs `ingest.backlog_capped`.
+
+## D-515 — Sign-ups are also held to a daily ceiling per address and per IPv6 /48: 40 a day, configurable
+
+**Status:** Accepted · 2026-12-11 (the security engineer's sec-2026-12-06-03, the part D-506 left open: "a daily `register_ip` ceiling") · **Task:** T-2086 · **Follows:** D-093, D-506
+
+**Context.** D-506 counts sign-ups by an IPv6 /64 (20 an hour, `register_ip`) and its /48 (80 an hour, `register_ip48`), but only by the hour: one address could still open 20 x 24 = 480 accounts a day, a /48 1,920. Verification and the 30-prediction floor slow farming; they do not stop it. No real household or office opens more than a handful of accounts a day.
+
+**Decision.**
+1. *A daily ceiling on top of the hourly ones.* Each sign-up is also counted against `register_ip_day` (the same subject as `register_ip`: an IPv4 address whole, an IPv6 address by its /64) and, for IPv6, `register_ip48_day` (the /48). The ceiling is `REGISTER_IP_PER_DAY`, **40** when unset or empty, a whole number from 1 to 1000; anything else stops the API at boot naming the variable (`signupsPerDayFromEnv`, `identity.module.ts`). The /48 is allowed four times as many (160 by default), the same ratio as the hourly tiers. The hourly ceilings are unchanged and still refuse first within an hour.
+2. *The same counter, a day window.* The counts are rows in `auth_rate_window` like the hourly ones, with `window_start` at midnight UTC; `AuthRateLimiter.take` counts hourly and daily checks in its one statement (an `AuthRateCheck` with `perDay` brings its own ceiling; without it, the action's `rate_limit` row is the ceiling as before), so racing attempts cannot both slip under either. A daily row is counted only for an attempt that no ceiling refuses (sec-2026-12-11-01, the security review of #1096): an attempt past an hourly ceiling, or past a daily one already full, leaves every day's count as it was, so one abuser past his own ceiling cannot use up a shared IPv4 address's (a carrier's NAT) or a /48's day for everyone else. The daily counts are read first and the attempt is still judged by the count it writes, so two attempts racing past the read are not both let through. A fixed window costs at most twice the ceiling across midnight, as the hourly windows do across an hour. No migration: the table's `action` is free text.
+3. *The same refusal.* Past either ceiling: 429 `rate_limited`, "Too many attempts. Try again in N minutes.", `Retry-After` to the end of the longest window that refused (midnight UTC for the daily one). Each daily refusal is counted in `rate_refusal` under its own action; the admin rate-limit report does not list them yet (its ceilings are the `rate_limit` rows, held equal to `CEILINGS` by the inventory spec, and a separate list needs a contract and web change: a follow-up).
+4. *Configured by the environment, not by `rate_limit`.* `rate_limit` holds per-hour ceilings and the inventory spec holds its rows equal to `CEILINGS`; a per-day value there would need a new column read by nothing else. The admin rate-limit page names the daily ceiling in the `register_ip` and `register_ip48` descriptions; its refusals are not listed there.
+
+**Rejected.**
+- *Lowering the hourly `register_ip` instead*: a classroom or an office signing up together in one hour is a real case; the day is where farming shows.
+- *A rolling 24-hour window*: one counter row per attempt, or a sum over 24 hourly rows; a fixed day is one row and the same shape as the hourly limit.
+- *A daily column in `rate_limit`*: point 4.
+- *The admin list of linked accounts and a bot check*: not part of this (the maintainer's decision); still open in the security report.
+
+**Consequences.** One address opens at most 40 accounts a UTC day and one /48 at most 160, where it was 480 and 1,920. A busy shared address (a large NAT) that hits 40 is told to wait until midnight UTC; raising `REGISTER_IP_PER_DAY` in the server's `.env` and `bash deploy/rollout.sh api` (no build) lifts it. `deploy/docker-compose.prod.yml` forwards the variable.
+
+## D-513 — The launch runbook gains section 14 (a failed public launch), and the live competitor pass becomes nine tasks
+
+**Status:** Accepted · 2026-12-11 (the maintainer's approval of both drafts; T-2089)
+
+**Decision.**
+1. Ops-release's recovery plan (`E:/FMIP/ops/reports/ops-release/2026-12-08-recovery-signups-load-fa.md`, section 1) is `docs/19-launch-runbook.md` section 14 as written: the RPO and RTO by situation (measured figures marked apart from estimates), the abort triggers and the rule that the maintainer alone decides, the levers fastest first, the rollback and restore steps, the messages to members in English and Persian, and the table of what is still to be timed on a rehearsal stack, never production. One mismatch it cites is kept and noted in brackets rather than changed: the 30 and 54 hour backup lines are the `ops-check` skill's, the API watchdog's are 26 and 50.
+2. The product strategist's nine proposals from the live competitor pass (`E:/FMIP/ops/reports/product-strategist/2026-12-10-competitor-pass-live.md`) are tasks T-2090 to T-2098 in `docs/04-tasks-launch.md` section F, in the report's priority order. The two rows that rest on a defect seen only through a text summariser (T-2090, T-2094) start with a browser check. Nothing is built by the pull request that records them.
+
+**Why.** The invitation weeks need a written abort and recovery path before members arrive, and the competitor pass's gaps are cheapest to fix while the pages are still being finished.
+
+**Alternatives.** Leaving section 14 in the ops folder (outside the repository, so the engineering session would not find it from the runbook); a provisional live table and a live win probability, which the report itself declines (desk questions Q-L1 and Q-L2, recommended no; rules 3 to 6).
+
+**Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.

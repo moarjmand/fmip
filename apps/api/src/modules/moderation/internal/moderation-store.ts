@@ -641,14 +641,17 @@ export class ModerationQueueStore {
         }
         // A direct message is private (D-512): a moderator takes one down
         // only from a report its recipient filed about its author, named
-        // among the reports this decision answers.
+        // among the reports this decision answers: one no earlier decision
+        // has answered, so an old report cannot open every later message.
         if (before.other_member !== null) {
           const { rowCount: reported } = await client.query(
             `SELECT 1 FROM report
               WHERE id = ANY($1::uuid[])
                 AND reporter_id = $2
                 AND subject_type = 'member'
-                AND subject_id = $3`,
+                AND subject_id = $3
+                AND decision_id IS NULL
+                FOR UPDATE`,
             [input.reportIds, before.other_member, input.subjectId],
           );
           if ((reported ?? 0) === 0) {

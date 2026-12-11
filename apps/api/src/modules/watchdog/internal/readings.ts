@@ -30,6 +30,7 @@ import {
   queueBacklog,
   type QueueBacklogSeen,
   type QueueBacklogSettings,
+  poolWait,
   queueFailures,
   requestBudget,
   restoreDrill,
@@ -64,7 +65,15 @@ export interface Observations {
   /** Every match in progress (T-1486). */
   live: readonly LiveMatchSeen[] | Unreadable;
   budget: { requestsToday: number; budget: number | null } | Unreadable;
-  queues: ({ queue: string; failedLastHour: number } | { queue: string; unreadable: string })[];
+  /**
+   * Failed jobs per queue in the last hour. `poolWaitLastHour` (T-2087) is
+   * those that failed only waiting for a database connection, kept out of
+   * `failedLastHour`; absent reads as none.
+   */
+  queues: (
+    | { queue: string; failedLastHour: number; poolWaitLastHour?: number }
+    | { queue: string; unreadable: string }
+  )[];
   model:
     | { configured: false }
     | { configured: true; ok: true }
@@ -222,9 +231,13 @@ export function readingsOf(
     out.push(
       'unreadable' in q
         ? queueFailures(q.queue, { unreadable: q.unreadable })
-        : queueFailures(q.queue, { failedLastHour: q.failedLastHour }),
+        : queueFailures(q.queue, {
+            failedLastHour: q.failedLastHour,
+            poolWaitLastHour: q.poolWaitLastHour ?? 0,
+          }),
     );
   }
+  if (seen.queues.length > 0) out.push(poolWait(seen.queues));
   if (seen.backlog !== undefined) {
     const { settings } = seen.backlog;
     for (const q of seen.backlog.queues) {

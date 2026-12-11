@@ -31,6 +31,23 @@ export function signupsClosedFromEnv(env: NodeJS.ProcessEnv = process.env): bool
   );
 }
 
+/**
+ * The daily sign-up ceiling per address (T-2086, D-515): `REGISTER_IP_PER_DAY`,
+ * a whole number from 1 to 1000; unset or empty is 40. An IPv6 /48 is allowed
+ * four times as many. Anything else refuses to start, naming the variable.
+ */
+export function signupsPerDayFromEnv(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = (env.REGISTER_IP_PER_DAY ?? '').trim();
+  if (raw === '') return DEFAULT_IDENTITY_OPTIONS.signupsPerAddressPerDay;
+  const value = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isInteger(value) || value < 1 || value > 1000) {
+    throw new Error(
+      `REGISTER_IP_PER_DAY must be a whole number from 1 to 1000 (or unset); it is "${String(env.REGISTER_IP_PER_DAY)}".`,
+    );
+  }
+  return value;
+}
+
 /** Options from the environment. Refuses a missing or weak SESSION_SECRET. */
 export function identityOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): IdentityOptions {
   return {
@@ -39,6 +56,7 @@ export function identityOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): Id
     webBaseUrl: (env.WEB_BASE_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     cookieSecure: env.NODE_ENV === 'production',
     signupsClosed: signupsClosedFromEnv(env),
+    signupsPerAddressPerDay: signupsPerDayFromEnv(env),
   };
 }
 

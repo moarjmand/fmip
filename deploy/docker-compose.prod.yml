@@ -296,6 +296,9 @@ services:
       # The close-sign-ups switch (T-1970): `on` refuses new accounts, members
       # still sign in. Changed in .env, then `bash deploy/rollout.sh api`; no build.
       SIGNUPS_CLOSED: ${SIGNUPS_CLOSED:-off}
+      # Sign-ups per address in a UTC day, over the hourly ceiling (T-2086);
+      # empty is 40.
+      REGISTER_IP_PER_DAY: ${REGISTER_IP_PER_DAY:-}
       # Links in e-mails point at the public origin; derived from SITE_HOST so
       # there is one place to change the host name.
       WEB_BASE_URL: https://${SITE_HOST}
@@ -323,6 +326,8 @@ services:
       HIGHLIGHTS_DAILY_BUDGET: ${HIGHLIGHTS_DAILY_BUDGET:-}
       # Box scores asked for per run (T-1432); empty = 60.
       BOX_SCORE_BATCH: ${BOX_SCORE_BATCH:-}
+      # The highlight link check asks about each link once in this many days (T-2085); empty = 7.
+      HIGHLIGHT_LINK_CHECK_DAYS: ${HIGHLIGHT_LINK_CHECK_DAYS:-}
       # The schedule is what makes the provider key do anything (T-050): off
       # until a source is chosen (T-025), and forwarded here because a value in
       # .env reaches a container only when this file names it.
