@@ -648,7 +648,8 @@ export class ModerationQueueStore {
                 AND reporter_id = $2
                 AND subject_type = 'member'
                 AND subject_id = $3
-                AND decision_id IS NULL`,
+                AND decision_id IS NULL
+                FOR UPDATE`,
             [input.reportIds, before.other_member, input.subjectId],
           );
           if ((reported ?? 0) === 0) {
