@@ -16884,6 +16884,21 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** On an English page the founder's name is slanted, not a true italic, and on a 1366 px desktop the homepage's "Founder's analysis" takes two lines; a Latin Extended letter in condensed text is drawn at its normal width; a Latin letter in a Persian display heading is drawn in Vazirmatn. These are visible and wait for screenshots and the maintainer's yes before a deploy. The remaining horizontal moves (the header's links, up to 18 px) are small in area. `fonts.spec.ts` and `forecast-bar.spec.tsx` hold the rules. The visual baseline's `/en/scores` pictures at 1280 px (day and night) are redrawn for the slanted name (CI run 48742434879); the redraw also takes in two changes already on `main` that were inside that picture's tolerance: the header search field's placeholder "Search" (T-1991) and the footer's legal strip (T-1790, D-410).
 
+## D-509 — The home's "How it is doing" lists its competitions by match count, most first
+
+**Status:** Accepted · 2026-12-11 (the maintainer's decision on readiness item d0aedcad) · **Task:** T-2083 · **Follows:** D-187, D-260 (T-1516), T-1540
+
+**Context.** The side column's month card lists at most `HOME_MONTH_LEAGUES` competitions with the share of matches the favourite won. Since T-1516 they were ordered by that share, best first (T-1540 put full samples before limited ones). In December 2026 every competition was below the 30-match minimum, so the list opened on the Conference League's one match at 100.0%, then MLS on 7 and the Czech league on 9, while the Copa del Rey had 28. The model scientist's claims sheet (`E:/FMIP/ops/reports/model-scientist/2026-12-10-readiness-claims-accuracy.md`, mod-2026-11-30-01) said a best-first list breaks the "never only the best leagues" claim; the designer drew three options (`E:/FMIP/ops/reports/designer/2026-12-10-readiness.md`, section 2) and recommended (a).
+
+**Decision.** `accuracyFigure` (`apps/web/src/lib/home.ts`) orders the competitions by matches scored in the period, most first, ties by name; the share plays no part in the order. A full sample therefore always comes before a limited one, as T-1540 wanted. Each competition's name sits on its own line above its match count and wraps instead of being cut (des-2026-12-10-01: "AFC Cha…" stood for two competitions on the 337px desktop card).
+
+**Rejected.**
+- *Best first (as before)*: a single lucky match heads the list.
+- *"The six best of N" with a link to all* (the designer's option b): honest, but still ranks the smallest samples by chance.
+- *Ties by the better share*: brings back a quiet best-first bias.
+
+**Consequences.** Visible on the home page in every language. The caption "six with the most matches, of N" and the "all N competitions" link the designer proposed are not added here (new catalogue strings); the card's existing link to the calibration report lists every competition.
+
 ## D-512 — A moderator's decision may remove one named item; an overturned appeal puts it back, and a direct message is removed only from its recipient's report
 
 **Status:** Accepted · 2026-12-11 (the maintainer's two choices after the review of #1087 and #1088, rev-2026-12-11-05 and its notes; the business adviser's biz-2026-12-10-01) · **Task:** T-2078 · **Follows:** D-046, D-464, D-499
