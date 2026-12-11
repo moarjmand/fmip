@@ -319,6 +319,17 @@ export function settledUnplayed(f: Pick<SeasonFixture, 'status'>): boolean {
   return f.status === 'cancelled' || f.status === 'abandoned' || f.status === 'awarded';
 }
 
+/**
+ * Counted on the Matches tab's Upcoming switch (T-2035, T-2073): a match not
+ * settled unplayed and not postponed. A postponed match has no date to be
+ * played on, so it is not "scheduled to be played", as the empty view's
+ * sentence reads; it stays in the rounds menu with its status. A suspended
+ * match is still counted: it resumes.
+ */
+export function countedUpcoming(f: Pick<SeasonFixture, 'status'>): boolean {
+  return !settledUnplayed(f) && f.status !== 'postponed';
+}
+
 export function stillToCome(f: Pick<SeasonFixture, 'status' | 'freshness'>): boolean {
   return f.status === 'live' || (f.status === 'scheduled' && !awaitingUpdate(f));
 }
@@ -390,6 +401,39 @@ export interface SeasonRound {
   last: string;
   /** Every match of it, played, playing or to come, by kick-off. */
   fixtures: SeasonFixture[];
+  /**
+   * True when this is one week of a provider round too large to show at once
+   * (`ROUND_SPLIT_AT`, T-2073): its title names the round and the week's dates.
+   */
+  week?: true;
+}
+
+/**
+ * A provider round holding more matches than this is shown a week at a time
+ * (T-2073): Friendlies 2026 arrive as one round of 390 matches. No round of a
+ * league or cup we hold comes near it (a Champions League matchday is 18, a
+ * 48-team World Cup group matchday 24).
+ */
+export const ROUND_SPLIT_AT = 60;
+
+/** The Monday of the week a day (YYYY-MM-DD) falls in. */
+function weekOf(day: string): string {
+  const at = new Date(`${day}T12:00:00Z`);
+  at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
+  return at.toISOString().slice(0, 10);
+}
+
+/** A round too large to show at once, as its weeks in the reader's zone (T-2073). */
+function byWeek(fixtures: SeasonFixture[], timeZone: string): SeasonFixture[][] {
+  if (fixtures.length <= ROUND_SPLIT_AT) return [fixtures];
+  const weeks = new Map<string, SeasonFixture[]>();
+  for (const f of fixtures) {
+    const key = weekOf(dayKey(f.kickoff_at, timeZone));
+    const week = weeks.get(key);
+    if (week === undefined) weeks.set(key, [f]);
+    else week.push(f);
+  }
+  return [...weeks.values()];
 }
 
 /**
@@ -402,7 +446,9 @@ export interface SeasonRound {
  * instead, so nothing is left out and nothing is guessed. A match moved to
  * another date stays in its round. The numbered rounds of one stage ("Regular
  * Season - 7") keep their numbers' order among the places they hold (T-2053):
- * a matchweek played weeks late is still listed after the one before it.
+ * a matchweek played weeks late is still listed after the one before it. A
+ * round of more than `ROUND_SPLIT_AT` matches is listed a week at a time
+ * (Monday to Sunday in the reader's zone, T-2073), each week its own round.
  */
 export function seasonRounds(
   locale: string,
@@ -420,18 +466,24 @@ export function seasonRounds(
     else group.push(f);
   }
   // A Map keeps the order its keys arrived in: each round's first kick-off.
-  return inNumberOrder([...groups.values()]).map((fixtures, index) => {
-    const anchor = fixtures[0]!;
-    const labels =
-      anchor.round === null ? [] : stageNames(locale, anchor.stage?.name, anchor.round);
-    return {
-      number: index + 1,
-      label: labels.length === 0 ? null : labels.join(' · '),
-      first: anchor.kickoff_at,
-      last: fixtures[fixtures.length - 1]!.kickoff_at,
-      fixtures,
-    };
-  });
+  return inNumberOrder([...groups.values()])
+    .flatMap((fixtures) => {
+      const weeks = byWeek(fixtures, timeZone);
+      return weeks.map((part) => ({ part, week: weeks.length > 1 }));
+    })
+    .map(({ part: fixtures, week }, index) => {
+      const anchor = fixtures[0]!;
+      const labels =
+        anchor.round === null ? [] : stageNames(locale, anchor.stage?.name, anchor.round);
+      return {
+        number: index + 1,
+        label: labels.length === 0 ? null : labels.join(' · '),
+        first: anchor.kickoff_at,
+        last: fixtures[fixtures.length - 1]!.kickoff_at,
+        fixtures,
+        ...(week ? { week: true as const } : {}),
+      };
+    });
 }
 
 /** "Regular Season - 7": the words before the number, and the number. */

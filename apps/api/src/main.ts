@@ -42,7 +42,9 @@ async function bootstrap(): Promise<void> {
     }),
     { ...HTTP_APP_OPTIONS, logger },
   );
-  // Every 5xx is also counted per route and hour (T-803), and every answer per
+  // Every 5xx is also counted per route and hour (T-803), batched in memory
+  // and written once a minute so a storm of `busy` 503s never asks the
+  // exhausted pool for a connection per answer (T-2071); and every answer per
   // minute in memory for the watchdog's share of 5xx (T-2070).
   const failures = app.get(FailureCountsService);
   registerAccessLog(
