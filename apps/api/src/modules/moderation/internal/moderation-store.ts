@@ -423,6 +423,8 @@ export interface QueueRow {
   detail: string | null;
   created_at: Date;
   active_sanctions: string;
+  /** The decision that answered it; the open queue's rows have none. */
+  decision_id?: string | null;
 }
 
 export interface DecisionRow {
@@ -603,7 +605,7 @@ export class ModerationQueueStore {
     const { rows } = await this.pool.query<QueueRow>(
       `SELECT r.id AS report_id, reporter.username AS reporter, r.subject_id,
               subject.username, subject.display_name, r.reason, r.detail, r.created_at,
-              '0' AS active_sanctions
+              '0' AS active_sanctions, r.decision_id
          FROM report r
          JOIN user_account reporter ON reporter.id = r.reporter_id
          JOIN user_account subject ON subject.id = r.subject_id::uuid

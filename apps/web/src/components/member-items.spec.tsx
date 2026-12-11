@@ -84,4 +84,11 @@ describe("the member's shown items", () => {
     expect(html).toContain('@recipient · abuse · 2026-12-10');
     expect(html).toContain('only from a report its recipient filed');
   });
+
+  it('offers no report a decision has already answered (T-2099)', () => {
+    const answered = { ...REPORT, decision_id: '00000000-0000-4000-8000-00000000d1d1' };
+    const html = render([], [answered]);
+    expect(html).not.toContain('data-testid="moderation-remove-by-id"');
+    expect(html).toContain('data-testid="moderation-remove-no-report"');
+  });
 });

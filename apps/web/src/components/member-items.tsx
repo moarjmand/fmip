@@ -178,6 +178,8 @@ export function MemberItems({
   /** The reports about them; the removal by id is offered only from one (D-512). */
   reports: QueuedReport[];
 }) {
+  // A report a decision has already answered opens nothing more (T-2099).
+  const open = reports.filter((report) => report.decision_id === null);
   return (
     <section className="flex flex-col gap-3" data-testid="moderation-history-items">
       <h2 className="text-lg font-semibold">What they wrote that is shown</h2>
@@ -206,7 +208,7 @@ export function MemberItems({
           ))}
         </ul>
       )}
-      {reports.length === 0 ? (
+      {open.length === 0 ? (
         <p className="text-sm text-muted" data-testid="moderation-remove-no-report">
           A direct message, or an item not listed here, is taken down only from a report about them;
           there is none.
@@ -217,7 +219,7 @@ export function MemberItems({
             From a report: a direct message or another item it cited
           </summary>
           <div className="mt-2">
-            <RemoveFromReport locale={locale} username={username} reports={reports} />
+            <RemoveFromReport locale={locale} username={username} reports={open} />
           </div>
         </details>
       )}
