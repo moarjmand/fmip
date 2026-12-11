@@ -640,8 +640,10 @@ export function queueBacklog(
  * `HTTP_5XX_MIN_ERRORS` of them are 5xx, so a quiet night's one 500 in ten
  * answers wakes no one. The evidence: 2026-12-09 had no 5xx for twelve hours,
  * then 619 `busy` 503s in ten minutes (D-501) and, at Caddy, half of 7,138
- * requests in fifteen minutes; either is far past both lines. The window is
- * also the hysteresis: the condition recovers five minutes after the surge.
+ * requests in fifteen minutes; either is far past both lines. Once raised it
+ * recovers only after the window has been calm on two ticks in a row
+ * (`HTTP_5XX_CALM_TICKS`, T-2071), at the earliest about five minutes after
+ * the surge.
  *
  * What it cannot see: answers Caddy or the web gave without asking the API --
  * a 502 because the web is down or swamped, a page the web failed to render --
@@ -656,6 +658,14 @@ export const HTTP_5XX_THRESHOLD: WatchdogThreshold = {
 };
 export const HTTP_5XX_WINDOW_MINUTES = 5;
 export const HTTP_5XX_MIN_ERRORS = 20;
+/**
+ * The hysteresis (T-2071): once raised, `http_5xx` stays at least `degraded`
+ * until the window has been calm -- fewer than half the floor (10) 5xx, or
+ * under half the `degraded` share (2.5 %) -- on this many ticks in a row. A
+ * night's trickle of about four 5xx a minute, whose window rocks between 19
+ * and 21, raises once and does not recover and raise again every minute.
+ */
+export const HTTP_5XX_CALM_TICKS = 2;
 
 export interface Http5xxSeen {
   answered: number;
@@ -663,9 +673,21 @@ export interface Http5xxSeen {
   /** Of the 5xx, 503s: `busy` and upstreams named unavailable. */
   unavailable: number;
   since: Date;
+  /** Ticks in a row, this one included, on which the window was calm (`http5xxCalm`); counted by the probe. */
+  calmTicks?: number;
 }
 
-export function http5xx(seen: Http5xxSeen | { unreadable: string }, now: Date): Reading {
+/** Below half of both lines: fewer than half the floor, or under half the `degraded` share. */
+export function http5xxCalm(seen: Pick<Http5xxSeen, 'answered' | 'serverErrors'>): boolean {
+  if (seen.serverErrors < HTTP_5XX_MIN_ERRORS / 2) return true;
+  return (100 * seen.serverErrors) / seen.answered < HTTP_5XX_THRESHOLD.degraded / 2;
+}
+
+export function http5xx(
+  seen: Http5xxSeen | { unreadable: string },
+  now: Date,
+  previous: { level: WatchdogLevel } | null = null,
+): Reading {
   const key = 'http_5xx';
   const threshold = HTTP_5XX_THRESHOLD;
   if ('unreadable' in seen) {
@@ -677,21 +699,27 @@ export function http5xx(seen: Http5xxSeen | { unreadable: string }, now: Date): 
   const counts =
     `${String(seen.serverErrors)} of ${String(seen.answered)} API answers in the last ` +
     `${String(minutes)} min were 5xx (${String(seen.unavailable)} of them 503)`;
-  if (seen.serverErrors < HTTP_5XX_MIN_ERRORS) {
+  const level = seen.serverErrors < HTTP_5XX_MIN_ERRORS ? 'ok' : levelOf(observed, threshold);
+  const raised = previous?.level === 'degraded' || previous?.level === 'failing';
+  const calm = seen.calmTicks ?? 0;
+  if (level === 'ok' && raised && calm < HTTP_5XX_CALM_TICKS) {
     return {
       key,
-      level: 'ok',
+      level: 'degraded',
       observed,
       threshold,
-      note: `${counts}; it takes ${String(HTTP_5XX_MIN_ERRORS)} to raise`,
+      note: `${counts}; held until ${String(HTTP_5XX_CALM_TICKS)} calm ticks in a row (${String(calm)} so far)`,
     };
   }
   return {
     key,
-    level: levelOf(observed, threshold),
+    level,
     observed,
     threshold,
-    note: `${counts}; Caddy's own 502s are not counted here`,
+    note:
+      level === 'ok'
+        ? `${counts}; it takes ${String(HTTP_5XX_MIN_ERRORS)} to raise`
+        : `${counts}; Caddy's own 502s are not counted here`,
   };
 }
 
