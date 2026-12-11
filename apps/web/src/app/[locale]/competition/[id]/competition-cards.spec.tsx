@@ -266,7 +266,7 @@ describe('the table', () => {
     expect(html).toContain('−3');
     const form = html.slice(html.indexOf('data-testid="form"'));
     expect(
-      [...form.slice(0, form.indexOf('sr-only')).matchAll(/data-result="(\w)"/g)].map((m) => m[1]),
+      [...form.slice(0, form.indexOf('</td>')).matchAll(/data-result="(\w)"/g)].map((m) => m[1]),
     ).toEqual(['L', 'W', 'W', 'W', 'W']);
     expect(html).toContain('most recent first');
     expect(html).toContain('<caption class="sr-only">Premier League table</caption>');
@@ -413,9 +413,7 @@ describe('the table', () => {
     const html = renderToStaticMarkup(<TableCard page={page()} locale="fa" timeZone="UTC" />);
     const form = html.slice(html.indexOf('data-testid="form"'));
     // D-367's squares since T-1760 (D-377): each letter its own box.
-    expect(form).toMatch(
-      /^data-testid="form"><span aria-hidden="true" class="inline-flex gap-\[3px\]">/,
-    );
+    expect(form).toMatch(/^data-testid="form"><span data-result="L"/);
     expect(form).toMatch(
       /<span data-result="L" class="[^"]*">ش<\/span><span data-result="W" class="[^"]*">ب<\/span>/,
     );

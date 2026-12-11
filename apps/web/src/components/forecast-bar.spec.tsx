@@ -11,6 +11,7 @@ import {
   type ForecastBarSize,
   type Outcome,
   labelLines,
+  lineEm,
   nameEm,
   ninetyOutcome,
   rankSteps,
@@ -315,7 +316,7 @@ describe('ForecastBar', () => {
       expect(html).not.toContain('overflow-wrap');
       // The name is in the box the stylesheet clips, with the server's estimate of its width.
       expect(html).toMatch(
-        /class="forecast-name[^"]*" style="--forecast-name:3\.3em"><bdi>Tractor/,
+        /class="forecast-name[^"]*" style="--forecast-name:3\.3em;--forecast-line:calc\([\d.]+em \+ 0\.375rem\)"><bdi>Tractor/,
       );
     }
     const css = readFileSync(
@@ -330,6 +331,11 @@ describe('ForecastBar', () => {
     // The strut the name wraps under, and the line given up when it cannot fit.
     expect(rule).toContain("content: '\\200b'");
     expect(rule).toContain('100cqi - var(--forecast-name');
+    // Beside or under the number by the estimate, the same in either face (T-2074).
+    expect(rule).toContain(
+      'min-inline-size: clamp(0px, (var(--forecast-line, 0px) - 100cqi) * 9999, 100%)',
+    );
+    expect(rule).toContain('justify-content: inherit');
     expect(rule).not.toMatch(/text-overflow|ellipsis/);
     // Each cell is the query container its name is measured against.
     expect(bar(AVAILABLE).match(/@container/g)).toHaveLength(3);
@@ -605,6 +611,33 @@ describe('the name-or-number rule at the board’s widths (P3-2)', () => {
       'one',
       'one',
     ]);
+  });
+
+  it('estimates a label’s whole line generously, so beside-or-under never turns on the face (T-2074)', () => {
+    // The homepage's upset card at 1366px: 24.5% and Draw in a 72px cell,
+    // one line in the fallback face and two in Archivo; now two in both.
+    const draw = lineEm({ number: '24.5%', name: 'Draw', size: 'card' });
+    expect(draw * 13 + 6).toBeGreaterThan(72);
+    // Wider than both faces measured it (Archivo 73px, the fallback 72px).
+    expect(draw * 13 + 6).toBeGreaterThan(73 * 1.05);
+    // A wide cell keeps its one line.
+    expect(lineEm({ number: '59.7%', name: 'Rennes', size: 'card' }) * 13 + 6).toBeLessThan(262);
+    // The tick, and the headline's larger numbers, count.
+    expect(lineEm({ number: '24.5%', name: 'Draw', size: 'card', ticked: true })).toBeGreaterThan(
+      draw,
+    );
+    expect(lineEm({ number: '24.5%', name: 'Draw', size: 'headline' })).toBeGreaterThan(draw);
+    // Persian figures and names are estimated too.
+    expect(lineEm({ number: '۲۴٫۵٪', name: 'مساوی', size: 'card' })).toBeGreaterThan(5);
+  });
+
+  it('writes each label’s line estimate beside its name estimate', () => {
+    const html = bar(AVAILABLE, { size: 'card', labels: 'named', outcome: 'away' });
+    const lines = [...html.matchAll(/--forecast-line:calc\(([\d.]+)em \+ 0\.375rem\)/g)].map(
+      ([, em]) => Number(em),
+    );
+    expect(lines).toHaveLength(3);
+    for (const em of lines) expect(em).toBeGreaterThan(3);
   });
 
   it('never returns a cut name: the name fits whole or the number stands alone', () => {

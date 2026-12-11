@@ -18,8 +18,13 @@
  *   font-serif    editorial display, standfirsts and headings: Newsreader,
  *                 and Markazi Text on an Arabic-script page.
  *   font-article  an article's body: Newsreader, and Vazirmatn on an
- *                 Arabic-script page. The founder's voice is
- *                 `font-article italic` (Newsreader's italic, English only).
+ *                 Arabic-script page.
+ *   font-founder  the founder's own words, `font-founder italic`:
+ *                 Newsreader's italic under a family of its own (T-2074,
+ *                 `site-fonts.css`), so only his words fetch it; the article
+ *                 face on an Arabic-script page, which has no italic. His
+ *                 name over his analysis is `font-serif italic`, the upright
+ *                 face slanted by the browser.
  *   font-mono     model versions and timestamps: Geist Mono on a Latin-script
  *                 page; Vazirmatn on an Arabic-script page (T-2050, D-498),
  *                 whose Latin and Persian digits are each of one width.
@@ -63,6 +68,9 @@
     'Markazi Text Variable', 'Markazi Text Fallback', 'Vazirmatn Variable', 'Noto Naskh Arabic',
     serif;
   --font-article: var(--font-serif);
+  --font-founder:
+    'Newsreader Italic Variable', 'Newsreader Fallback', 'Iowan Old Style', Georgia,
+    'Times New Roman', serif;
   --font-mono:
     'Geist Mono Variable', 'Geist Mono Fallback', ui-monospace, SFMono-Regular, Menlo, Consolas,
     'Liberation Mono', monospace;
@@ -633,12 +641,21 @@
    * estimate of the name (`--forecast-name`) is wider than the cell (the
    * query container), the box gives up its line, so a bar whose names do not
    * fit keeps its numbers directly over the segments.
+   *
+   * Beside the number or under it is decided by the server's estimate of the
+   * whole line (`--forecast-line`, T-2074), not by the measured text: when
+   * the estimate is wider than the cell the box takes the cell's whole width,
+   * so it wraps under the number in the fallback face and in the web face
+   * alike, and the page does not shift when the face arrives. Its own
+   * content then sits at the cell's end where the cell's does.
    */
   .forecast-name {
     display: flex;
     flex: none;
     flex-wrap: wrap;
     align-items: baseline;
+    justify-content: inherit;
+    min-inline-size: clamp(0px, (var(--forecast-line, 0px) - 100cqi) * 9999, 100%);
     max-inline-size: 100%;
     white-space: nowrap;
 
@@ -701,6 +718,7 @@
   :root:is(:lang(fa), :lang(ar)) {
     --font-serif: var(--font-naskh);
     --font-article: var(--font-sans);
+    --font-founder: var(--font-article);
     /* T-2050: Geist Mono has no Arabic-script glyphs. On a Persian page it drew
        only a sign or a prime (23 kB for three glyphs) while the Persian words
        and digits of the same span fell through to the device's serif;
@@ -739,6 +757,7 @@
     --font-latin: var(--font-sans);
     --font-serif: 'Iowan Old Style', Georgia, 'Times New Roman', 'Noto Naskh Arabic', serif;
     --font-naskh: var(--font-sans);
+    --font-founder: var(--font-serif);
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   }
 

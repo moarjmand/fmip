@@ -207,11 +207,11 @@ export function FounderAnalysisPanel({
           </p>
         )}
 
-        {/* The founder's voice (D-206): the article face, in italic where the
+        {/* The founder's voice (D-206): his own face (`font-founder`, T-2074), in italic where the
           script has one (Newsreader; Persian has no italic to fake). */}
         <MemberWords
           text={current.reasoning}
-          className="font-article text-article whitespace-pre-line italic [:root:is(:lang(fa),:lang(ar))_&]:not-italic"
+          className="font-founder text-article whitespace-pre-line italic [:root:is(:lang(fa),:lang(ar))_&]:not-italic"
           data-testid="founder-voice"
         />
 
@@ -336,7 +336,7 @@ export function FounderAnalysisBrief({
         </p>
         <MemberWords
           text={current.reasoning}
-          className="line-clamp-4 font-article text-base whitespace-pre-line italic [:root:is(:lang(fa),:lang(ar))_&]:not-italic"
+          className="line-clamp-4 font-founder text-base whitespace-pre-line italic [:root:is(:lang(fa),:lang(ar))_&]:not-italic"
           data-testid="founder-voice"
         />
         <Signature
