@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { Pool, type PoolClient } from 'pg';
+import { Pool } from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RoutingPool } from '../../../database/database.module';
 import { inRequestScope } from '../../../database/request-scope';
