@@ -160,6 +160,47 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expectRefusal(await attempt(ip), 3600);
     });
 
+    it('never counts a refused attempt against a day: one abuser does not use up a shared network (sec-2026-12-11-01)', async () => {
+      const network = freshNetwork();
+      const ip = `${network}:1::1`;
+      const address = subjectOf('ip', signupAddressOf(ip), options.sessionSecret);
+      const wide = subjectOf('ip', signupWideNetworkOf(ip) ?? '', options.sessionSecret);
+      const today = async (subject: string, action: string) =>
+        (
+          await pool.query<{ count: number }>(
+            `SELECT count FROM auth_rate_window
+              WHERE subject = $1 AND action = $2
+                AND window_start = date_trunc('day', now(), 'UTC')`,
+            [subject, action],
+          )
+        ).rows[0]?.count ?? 0;
+
+      // One attempt counted, then this /64's hour is full.
+      expect((await attempt(ip)).statusCode).toBe(400);
+      await pool.query(
+        `UPDATE auth_rate_window a SET count = l.per_hour
+           FROM rate_limit l
+          WHERE l.action = a.action AND a.subject = $1 AND a.action = 'register_ip'
+            AND a.window_start = date_trunc('hour', now())`,
+        [address],
+      );
+      // Attempts the hourly ceiling refuses leave both days as they were.
+      for (let i = 0; i < 4 * PER_DAY + 2; i += 1) expectRefusal(await attempt(ip), 3600);
+      expect(await today(address, 'register_ip_day')).toBe(1);
+      expect(await today(wide, 'register_ip48_day')).toBe(1);
+
+      // Another /64 fills its own day; attempts past it leave the /48's day alone.
+      const other = `${network}:2::1`;
+      for (let i = 0; i < PER_DAY; i += 1) expect((await attempt(other)).statusCode).toBe(400);
+      for (let i = 0; i < 4 * PER_DAY; i += 1) {
+        expect((await attempt(other)).statusCode).toBe(429);
+      }
+      expect(await today(wide, 'register_ip48_day')).toBe(1 + PER_DAY);
+
+      // So the rest of the /48 still signs up.
+      expect((await attempt(`${network}:3::1`)).statusCode).toBe(400);
+    });
+
     it('counts an IPv4 address whole against the daily ceiling', async () => {
       const b = randomBytes(2);
       const ip = `198.18.${String(b[0] ?? 0)}.${String(b[1] ?? 0)}`;

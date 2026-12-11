@@ -147,8 +147,11 @@ export class AuthRateLimiter {
 
   /**
    * Count one attempt against every check, and say whether any is over its
-   * ceiling. All are counted even when one refuses, in one statement, so two
-   * attempts racing cannot both slip under a ceiling.
+   * ceiling. The hourly ones are all counted even when one refuses, in one
+   * statement, so two attempts racing cannot both slip under a ceiling. The
+   * daily ones (`perDay`) are counted, in the same statement, only for an
+   * attempt no ceiling refuses (sec-2026-12-11-01): refused attempts never
+   * fill a shared address's or a /48's day.
    *
    * `retryAfterSeconds` is the time to the end of the current hour, or of
    * the UTC day when a daily ceiling (`perDay`, T-2086) refuses: fixed
@@ -171,12 +174,49 @@ export class AuthRateLimiter {
            LEFT JOIN rate_limit l ON l.action = w.action
           WHERE w.per_day IS NOT NULL OR l.per_hour IS NOT NULL
        ),
-       counted AS (
+       hourly AS (
          INSERT INTO auth_rate_window (subject, action, window_start, count)
-         SELECT subject, action, window_start, 1 FROM wanted
+         SELECT subject, action, window_start, 1 FROM wanted WHERE span = interval '1 hour'
          ON CONFLICT (subject, action, window_start)
            DO UPDATE SET count = auth_rate_window.count + 1
          RETURNING subject, action, count
+       ),
+       -- The daily checks' counts as they stand (sec-2026-12-11-01).
+       seen AS (
+         SELECT w.subject, w.action, coalesce(a.count, 0) AS count
+           FROM wanted w
+           LEFT JOIN auth_rate_window a
+             ON a.subject = w.subject AND a.action = w.action
+            AND a.window_start = w.window_start
+          WHERE w.span = interval '1 day'
+       ),
+       -- An attempt already refused, by an hourly ceiling or by a daily one
+       -- that is full, is not counted against the daily ones: one abuser past
+       -- his own ceiling must not use up a shared network's day.
+       held AS (
+         SELECT coalesce((SELECT bool_or(h.count > w.ceiling)
+                            FROM hourly h JOIN wanted w USING (subject, action)), false)
+             OR coalesce((SELECT bool_or(s.count >= w.ceiling)
+                            FROM seen s JOIN wanted w USING (subject, action)), false)
+                AS refused
+       ),
+       daily AS (
+         INSERT INTO auth_rate_window (subject, action, window_start, count)
+         SELECT subject, action, window_start, 1 FROM wanted
+          WHERE span = interval '1 day' AND NOT (SELECT refused FROM held)
+         ON CONFLICT (subject, action, window_start)
+           DO UPDATE SET count = auth_rate_window.count + 1
+         RETURNING subject, action, count
+       ),
+       -- Every check's count with this attempt: as counted, or for a daily
+       -- check left uncounted, what it would have been. Two attempts racing
+       -- past the pre-read are still judged by the count each one wrote.
+       counted AS (
+         SELECT subject, action, count FROM hourly
+         UNION ALL
+         SELECT subject, action, count FROM daily
+         UNION ALL
+         SELECT subject, action, count + 1 FROM seen WHERE (SELECT refused FROM held)
        ),
        -- Each ceiling that refuses is counted for the day, for the System
        -- page (T-811): the action and the day only, never the subject.
