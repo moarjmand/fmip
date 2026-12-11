@@ -16865,6 +16865,26 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-512 — A moderator's decision may remove one named item; an overturned appeal puts it back, and a direct message is removed only from its recipient's report
+
+**Status:** Accepted · 2026-12-11 (the maintainer's two choices after the review of #1087 and #1088, rev-2026-12-11-05 and its notes; the business adviser's biz-2026-12-10-01) · **Task:** T-2078 · **Follows:** D-046, D-464, D-499
+
+**Context.** T-2078 lets a site moderator take down one message or match-panel post by a `content_removed` decision that names it (`moderation_decision.item_kind/item_id`, migration `1765901903200_decision-removes-item.sql`), as a moderator's tombstone with the words kept in the removal's audit row. The review found two open questions: an `overturned` answer to the member's appeal (D-499) left the item removed, so the member won and every reader still saw "removed by a moderator"; and a direct message could be removed by id on a moderator's own initiative, although direct conversations are private and are never listed to the moderators.
+
+**Decision.**
+1. *An overturned removal restores the item.* When an appeal of a decision that named an item is answered `overturned`, the item comes back in the same transaction as the answer (`answerAppeal`, `moderation-store.ts`): its words, and a message's card, exactly as the removal's audit row kept them (`audit_log.previous` of `message.remove` / `panel_post.remove` for that decision), with the tombstone cleared, so every reader sees it again with no "removed" label. The restore is its own audit row, `message.restore` / `panel_post.restore`: actor, time, the answer's reason, the tombstone before and the words after, with the appeal and answer ids (rule 10). The answer's response says `restored`. Reactions and a pin the removal dropped are other members' acts and do not come back.
+2. *The guards keep refusing every other edit.* Migration `1765901903300_overturned-removal-restores.sql` adds `overturned_removal_restores(kind, id, body, card_kind, card_id)` and one branch to `refuse_message_rewrite` and `refuse_panel_post_rewrite`: a tombstoned row may be un-tombstoned only when a moderator removed it, a decision names it, an appeal of that decision has an `overturned` answer written in this transaction (`appeal_answer.created_at = now()`), the words and card are exactly the ones the audit row kept, and nothing else changes. Editing a shown item, editing a removed one any other way, and deleting either stay refused. No new column and no backfill.
+3. *A direct message is removed only from its recipient's report.* A decision naming a message in a direct conversation is refused (403) unless its `report_ids` include a report filed by that conversation's other member about the message's author. Group and match-chat messages and panel posts are removable as before. The admin console offers the removal by id only from a report: the form names the report it answers and says that a direct message needs its recipient's.
+4. *A removal decision cannot be migrated away.* The down section of `1765901903200` refuses while any decision names an item.
+
+**Rejected.**
+- *Marking the removal overturned and leaving the words hidden* (the review's other option): the member is told they won while the page says otherwise (rule 3).
+- *A session flag (a `SET LOCAL` setting) that lets the guard pass*: anything with a connection could set it; the guard reading the answer and the audit row cannot be satisfied without an overturned appeal.
+- *Copying the words onto the decision or a side table to restore from*: the audit row already holds them, and a second copy is a second place for them to differ.
+- *Letting a moderator remove any direct message by id*: a private conversation would be read and acted on without either member asking.
+
+**Consequences.** `AnswerAppealResponse.restored`; `DecideResult` gains `private_unreported` (403). A restored item may be removed again by its author or a group moderator's own route; a second site decision naming it is refused by `moderation_decision_item_once`, the overturned decision being that item's record. The member's note on their account says the item is shown again once the appeal is overturned.
+
 ## D-506 — One mailbox opens one account: a canonical address for uniqueness and lookup, and sign-ups counted by an IPv6 /64 and /48
 
 **Status:** Accepted · 2026-12-10 (the security engineer's sec-2026-12-06-03 and its addition of 2026-12-08, the review of #1074 of 2026-12-10; the maintainer's answer of 2026-12-10 on the deleted-address hold) · **Task:** T-2069 · **Follows:** D-093, D-094
