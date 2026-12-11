@@ -340,12 +340,34 @@ test.describe('the moments rail with moments', () => {
   });
 
   // The match page folds from 1024px too (T-2088, D-510); 768px to 1024px keeps the row.
+  // With no API behind it the match page is the error page, which hides the
+  // rail (`data-no-rail`, D-372); the rail is still drawn for the match
+  // address, so the mark is taken off to see it as a match page would.
+  const openMatch = async (page: Page, path: string) => {
+    test.skip(server === null, 'a real API is configured, or its address is taken');
+    await expect(async () => {
+      answering = true;
+      try {
+        await page.goto(path);
+      } finally {
+        answering = false;
+      }
+      await expect(page.getByTestId('moments-rail')).toHaveCount(1, { timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('[data-no-rail]')) {
+        el.removeAttribute('data-no-rail');
+      }
+    });
+    await expect(page.getByTestId('moments-rail')).toBeVisible();
+  };
+
   for (const locale of ['en', 'fa'] as const) {
     test(`folds to one 44px line on /${locale}'s match page at 1280 px, and unfolds on Enter`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await open(page, `/${locale}/match/m1`);
+      await openMatch(page, `/${locale}/match/m1`);
       const rail = page.getByTestId('moments-rail');
       await expect(rail).toHaveAttribute('data-fold-wide', 'true');
       const toggle = page.getByTestId('moments-toggle');
@@ -364,7 +386,7 @@ test.describe('the moments rail with moments', () => {
 
   test('keeps the full row on the match page at 800 px', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 800 });
-    await open(page, '/en/match/m1');
+    await openMatch(page, '/en/match/m1');
     await expect(page.getByTestId('moments-toggle')).toBeHidden();
     await expect(shown(page)).toHaveCount(2);
   });
