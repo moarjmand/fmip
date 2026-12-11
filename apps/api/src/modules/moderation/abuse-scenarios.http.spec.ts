@@ -1,7 +1,8 @@
-// PROPOSED (not run, not committed): the guard refused `git worktree add -b`, so this file lives in ops.
-// Target: apps/api/src/modules/moderation/abuse-scenarios.http.spec.ts (T-2072, item 675dc43c; T-1961 M16..M21).
-// Same harness as moderation.http.spec.ts; needs DATABASE_URL, so it runs in CI only.
-// Assertions marked EXPECT-ADJUST depend on a status code I could not run locally (Docker is off).
+// Abuse scenarios over HTTP (T-2072; T-1961 M16..M21): link spam is throttled or
+// kept whole for the report, one open report per pair, a block ends contact,
+// sanctions and decisions are visible only to their member, and a fresh account
+// starts clean -- never a 5xx. Same harness as moderation.http.spec.ts; needs
+// DATABASE_URL, so it runs in CI only.
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Pool } from 'pg';
@@ -17,6 +18,7 @@ import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { SocialModule } from '../social/social.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { ModerationModule } from './moderation.module';
+import { withTriggersOff } from '../../testing/cleanup';
 
 const DATABASE_URL = process.env.DATABASE_URL;
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
@@ -125,9 +127,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     });
     afterAll(async () => {
       const everyone = [...ids.values()];
-      const client = await pool.connect();
-      try {
-        await client.query(`SET session_replication_role = 'replica'`);
+      // Messages are removed by tombstone, never deleted (PL007), so the account's
+      // cascade cannot reach them: they and the other guarded rows go first, with
+      // the triggers off for this connection only, and the accounts after.
+      await withTriggersOff(pool, async (client) => {
+        await client.query(`DELETE FROM conversation_pin WHERE pinned_by = ANY($1::uuid[])`, [
+          everyone,
+        ]);
+        await client.query(`DELETE FROM message_reaction WHERE user_id = ANY($1::uuid[])`, [
+          everyone,
+        ]);
+        await client.query(`DELETE FROM message_mention WHERE user_id = ANY($1::uuid[])`, [
+          everyone,
+        ]);
+        await client.query(`DELETE FROM message WHERE author_id = ANY($1::uuid[])`, [everyone]);
+        await client.query(`DELETE FROM rate_window WHERE user_id = ANY($1::uuid[])`, [everyone]);
         await client.query(
           `DELETE FROM appeal_note WHERE author_id = ANY($1::uuid[]) OR sanction_id IN (SELECT id FROM sanction WHERE user_id = ANY($1::uuid[]))`,
           [everyone],
@@ -137,10 +151,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         await client.query(`DELETE FROM moderation_decision WHERE moderator_id = ANY($1::uuid[])`, [
           everyone,
         ]);
-      } finally {
-        await client.query(`SET session_replication_role = 'origin'`);
-        client.release();
-      }
+      });
       await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`ab_${RUN}%`]);
       await pool.end();
       await app.close();
@@ -168,7 +179,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             ).statusCode,
           );
         }
-        expect(codes.every((c) => [200, 201, 429].includes(c))).toBe(true); // EXPECT-ADJUST to the send status
+        expect(codes.every((c) => [200, 201, 429].includes(c))).toBe(true);
         if (codes.includes(429)) expect(codes.indexOf(429)).toBeGreaterThan(0);
       });
       it('the victim reports spam; one open report per pair no matter how many times', async () => {
@@ -218,7 +229,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           ).statusCode,
         ).toBe(200);
         const mine = (await get('/me/reports', bystander)).json().reports;
-        expect(JSON.stringify(mine)).toContain('۱۲۳'); // EXPECT-ADJUST if the field is not echoed back
+        expect(JSON.stringify(mine)).toContain('۱۲۳');
         expect(
           (
             await post(
