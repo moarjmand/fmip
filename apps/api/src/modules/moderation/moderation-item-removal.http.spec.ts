@@ -333,6 +333,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         (d) => d.id === decisionId,
       );
       expect(shown?.item).toEqual({ kind: 'message', id: message });
+
+      // The answered report opens nothing more: a later message needs a new one (T-2099).
+      const later = await say(author, 'A later message.');
+      expect((await decide(removal('message', later, [report]))).statusCode).toBe(403);
+      const kept = await pool.query<{ removed_at: Date | null }>(
+        `SELECT removed_at FROM message WHERE id = $1`,
+        [later],
+      );
+      expect(kept.rows[0]?.removed_at).toBeNull();
     });
 
     it('refuses to remove the same item twice', async () => {
