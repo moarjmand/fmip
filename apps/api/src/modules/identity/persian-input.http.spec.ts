@@ -142,13 +142,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       });
       // Finding qa-zwnj: String.trim() keeps U+200C, so a name of only ZWNJ used to pass
       // and read blank. T-2079 strips invisible characters before the check.
-      it(
-        'refuses a display name made only of ZWNJ, which would read blank (T-2079)',
-        async () => {
-          const r = await register(`pk_${RUN}d3`, { display_name: `${ZWNJ}${ZWNJ}` });
-          expect(r.statusCode).toBe(400);
-        },
-      );
+      it('refuses a display name made only of ZWNJ, which would read blank (T-2079)', async () => {
+        const r = await register(`pk_${RUN}d3`, { display_name: `${ZWNJ}${ZWNJ}` });
+        expect(r.statusCode).toBe(400);
+      });
       it('counts 50 characters by what is typed: 50 Persian letters pass, 51 are refused', async () => {
         expect((await register(`pk_${RUN}d4`, { display_name: 'ب'.repeat(50) })).statusCode).toBe(
           201,
