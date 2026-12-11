@@ -285,11 +285,16 @@ else
   docker run -d --name "$CONTAINER" \
     -e POSTGRES_USER=drill -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=drill \
     "$IMAGE" > /dev/null
-  for _ in $(seq 1 60); do
-    if docker exec "$CONTAINER" pg_isready -U drill -d drill > /dev/null 2>&1; then break; fi
+  # Ask over TCP (T-2084): the image's entrypoint first runs a temporary init
+  # server on the Unix socket only, which a socket-side pg_isready takes for
+  # ready, and pg_restore then met the server stopping for its real start. Only
+  # the real server listens on 127.0.0.1. Up to 180 s: a busy machine took 264.
+  for _ in $(seq 1 180); do
+    if docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -U drill -d drill > /dev/null 2>&1; then break; fi
     sleep 1
   done
-  docker exec "$CONTAINER" pg_isready -U drill -d drill > /dev/null
+  docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -U drill -d drill > /dev/null ||
+    die "the throwaway postgres never accepted TCP connections on 127.0.0.1"
 
   STEP='pg_restore'
   echo "==> pg_restore"

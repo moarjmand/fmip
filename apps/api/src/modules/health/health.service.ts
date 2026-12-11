@@ -8,10 +8,18 @@ import {
 } from '@nestjs/common';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import type { DatabasePoolLoad, EventLoopDelay, HealthReport } from '@fmip/contracts';
-import { PG_POOL } from '../../database/database.module';
+import { PG_JOBS_POOL, PG_REQUEST_POOL } from '../../database/database.module';
 import { takeReadCacheCounts } from '../../observability/read-cache';
 import { RESOLUTION_MS, WINDOW_SECONDS, closeWindow } from './internal/event-loop';
 import { POOL_SAMPLE_SECONDS, PoolSampler, type PoolCounts } from './internal/pool-load';
+
+/** One of the two pools (T-2077), its sampler and its last closed minute. */
+interface PoolWatch {
+  readonly name: 'requests' | 'jobs';
+  readonly pool: PoolCounts;
+  readonly sampler: PoolSampler;
+  last: DatabasePoolLoad | null;
+}
 
 /**
  * Liveness only: it answers "this process is running and can serve HTTP".
@@ -37,6 +45,9 @@ import { POOL_SAMPLE_SECONDS, PoolSampler, type PoolCounts } from './internal/po
  * T-2042: the same minute of the database pool (connections in use, queries
  * waiting for one), read once a second and logged as `database.pool`
  * (readiness item 01b30b20). Reading the pool's counters opens nothing.
+ * T-2077 (D-508): for each of the two pools, `db_pool` the request pool and
+ * `db_jobs_pool` the jobs pool, one `database.pool` line each with `pool`
+ * `requests` or `jobs`.
  *
  * T-2065 (D-503): the read caches' counts over the same minute (hits,
  * requests that joined a running read, misses, entries and bytes held),
@@ -51,19 +62,26 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastWindow: EventLoopDelay | null = null;
   private poolTimer: ReturnType<typeof setInterval> | null = null;
-  private readonly poolSampler = new PoolSampler();
-  private lastPool: DatabasePoolLoad | null = null;
+  private readonly pools: readonly PoolWatch[];
 
-  constructor(@Optional() @Inject(PG_POOL) private readonly pool?: PoolCounts) {}
+  constructor(
+    @Optional() @Inject(PG_REQUEST_POOL) requests?: PoolCounts,
+    @Optional() @Inject(PG_JOBS_POOL) jobs?: PoolCounts,
+  ) {
+    const watch = (name: PoolWatch['name'], pool?: PoolCounts): PoolWatch[] =>
+      pool === undefined ? [] : [{ name, pool, sampler: new PoolSampler(), last: null }];
+    this.pools = [...watch('requests', requests), ...watch('jobs', jobs)];
+  }
 
   onModuleInit(): void {
     this.histogram = monitorEventLoopDelay({ resolution: RESOLUTION_MS });
     this.histogram.enable();
     this.timer = setInterval(() => this.closeMinute(), WINDOW_SECONDS * 1000);
     this.timer.unref?.();
-    if (this.pool !== undefined) {
-      const pool = this.pool;
-      this.poolTimer = setInterval(() => this.poolSampler.sample(pool), POOL_SAMPLE_SECONDS * 1000);
+    if (this.pools.length > 0) {
+      this.poolTimer = setInterval(() => {
+        for (const watch of this.pools) watch.sampler.sample(watch.pool);
+      }, POOL_SAMPLE_SECONDS * 1000);
       this.poolTimer.unref?.();
     }
   }
@@ -84,16 +102,24 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
     if (this.lastWindow !== null) {
       this.logger.log('event loop delay', { event: 'process.event_loop', ...this.lastWindow });
     }
-    if (this.pool !== undefined) {
-      this.lastPool = this.poolSampler.close(this.pool, WINDOW_SECONDS, now);
-      if (this.lastPool !== null) {
-        this.logger.log('database pool', { event: 'database.pool', ...this.lastPool });
+    for (const watch of this.pools) {
+      watch.last = watch.sampler.close(watch.pool, WINDOW_SECONDS, now);
+      if (watch.last !== null) {
+        this.logger.log('database pool', {
+          event: 'database.pool',
+          pool: watch.name,
+          ...watch.last,
+        });
       }
     }
     const caches = takeReadCacheCounts();
     if (Object.keys(caches).length > 0) {
       this.logger.log('read cache', { event: 'read_cache', ...caches });
     }
+  }
+
+  private lastOf(name: PoolWatch['name']): DatabasePoolLoad | null {
+    return this.pools.find((watch) => watch.name === name)?.last ?? null;
   }
 
   report(): HealthReport {
@@ -106,7 +132,8 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
       started_at: this.startedAt.toISOString(),
       checked_at: now.toISOString(),
       event_loop: this.lastWindow,
-      db_pool: this.lastPool,
+      db_pool: this.lastOf('requests'),
+      db_jobs_pool: this.lastOf('jobs'),
     };
   }
 }
