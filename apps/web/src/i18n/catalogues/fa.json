@@ -6546,9 +6546,9 @@
   },
   "report.reason.spam": {
     "source": "Spam: unwanted messages, advertising or links",
-    "text": "هرزنامه: پیام‌های ناخواسته، تبلیغ یا پخش لینک",
+    "text": "هرزنامه: پیام‌های ناخواسته، تبلیغ یا پخش پیوند",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175); T-1973, not yet reviewed by a translator."
+    "note": "Written by the agent at the maintainer's request (D-175); T-1973, not yet reviewed by a translator. Reworded by T-2076 from the content-community review of 2026-12-06 (style notes)."
   },
   "report.reason.abuse": {
     "source": "Abuse: harassment, threats or slurs",
@@ -17736,9 +17736,9 @@
   },
   "rules.retention.backups": {
     "source": "Backups are kept for up to 90 days, so something deleted here can remain in a backup for up to 90 days longer.",
-    "text": "نسخه‌های پشتیبان تا ۹۰ روز نگه داشته می‌شوند؛ پس چیزی که اینجا حذف شده ممکن است تا ۹۰ روز دیگر در یک نسخه‌ی پشتیبان بماند.",
+    "text": "نسخه‌های پشتیبان تا ۹۰ روز نگه داشته می‌شوند؛ پس چیزی که این‌جا حذف شده ممکن است تا ۹۰ روز دیگر در یک نسخه‌ی پشتیبان بماند.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). Reworded by T-2076 from the content-community review of 2026-12-06 (style notes)."
   },
   "rules.plain.title": {
     "source": "Community rules, in plain words",
@@ -17790,15 +17790,15 @@
   },
   "rules.plain.spam.body": {
     "source": "Repeated unwanted messages, adverts, or dropping links.",
-    "text": "پیام‌های ناخواسته‌ی تکراری، تبلیغ، یا پخش کردن لینک.",
+    "text": "پیام‌های ناخواسته‌ی تکراری، تبلیغ، یا پخش کردن پیوند.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969)."
+    "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969). Reworded by T-2076 from the content-community review of 2026-12-06 (style notes)."
   },
   "rules.plain.spam.example": {
     "source": "For example: posting the same link to a shop under every match panel.",
-    "text": "مثلاً: گذاشتن لینک یک فروشگاه در میزگرد همه‌ی مسابقه‌ها.",
+    "text": "مثلاً: گذاشتن پیوند یک فروشگاه در میزگرد همه‌ی مسابقه‌ها.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969)."
+    "note": "Written by the agent at the maintainer's request (D-175). From the content-community draft of 2026-11-27 (T-1954), fitted to the site's terms (T-1969). Reworded by T-2076 from the content-community review of 2026-12-06 (style notes)."
   },
   "rules.plain.abuse.name": {
     "source": "Abuse and harassment.",
