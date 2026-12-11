@@ -85,17 +85,25 @@ export const BUSY_RETRY_AFTER_SECONDS = 5;
 export function isConnectionWaitTimeout(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
-    if (
-      current.message === 'timeout exceeded when trying to connect' ||
-      current.message === 'Connection terminated due to connection timeout' ||
-      // The client's own timer, when it fires before the pool's on a new connection.
-      current.message === 'timeout expired'
-    ) {
-      return true;
-    }
+    if (isConnectionWaitMessage(current.message)) return true;
     current = current.cause;
   }
   return false;
+}
+
+/**
+ * The same test on a bare message, for where only the text survived: a BullMQ
+ * job's `failedReason` (T-2087, D-508 point 7), which the watchdog reads to
+ * count a pool wait apart from a real failure. Exact matches only, so a
+ * provider's error that merely mentions a timeout is not taken for one.
+ */
+export function isConnectionWaitMessage(message: string | null | undefined): boolean {
+  return (
+    message === 'timeout exceeded when trying to connect' ||
+    message === 'Connection terminated due to connection timeout' ||
+    // The client's own timer, when it fires before the pool's on a new connection.
+    message === 'timeout expired'
+  );
 }
 
 /**
