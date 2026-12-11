@@ -17431,3 +17431,17 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *A provider rate limiter shared by the two workers (Redis-backed)*: both workers are in one process, and the combined peak stays under the per-minute rate that drew refusals (about 200 a minute; 120 a minute was never refused, `ask-pacer.ts`): a live tick sends one list ask and at most 15 statistics asks (`LIVE_DETAIL_PER_TICK`), a post-match run at most 30 recent asks unspaced, then the re-asks and backlog spaced at 120 a minute or fewer. A refusal is retried by the adapter (`RATE_LIMIT_RETRY_MS`). After the deploy, the `rateLimit` refusals in a match day's live runs are counted; a shared limiter follows only if they appear.
 
 **Consequences.** The live tick can now run at the same time as another ingestion job. The conditional upserts (`IS DISTINCT FROM`) only skip writes that change nothing; they do not order two writers, which is what point 3 is for. Match alerts are recorded once by key (a second writer loses the race quietly), and while live statistics are on (D-382) the post-match recent asks take finished matches only. In the live window a list's newer word on an in-play match (a goal the live tick has not yet seen) waits for the next live tick, at most a minute. The day's request total falls by up to ~180 asks a half hour on match days; the backlog finishes later. A run that capped its backlog logs `ingest.backlog_capped`.
+
+## D-513 — The launch runbook gains section 14 (a failed public launch), and the live competitor pass becomes nine tasks
+
+**Status:** Accepted · 2026-12-11 (the maintainer's approval of both drafts; T-2089)
+
+**Decision.**
+1. Ops-release's recovery plan (`E:/FMIP/ops/reports/ops-release/2026-12-08-recovery-signups-load-fa.md`, section 1) is `docs/19-launch-runbook.md` section 14 as written: the RPO and RTO by situation (measured figures marked apart from estimates), the abort triggers and the rule that the maintainer alone decides, the levers fastest first, the rollback and restore steps, the messages to members in English and Persian, and the table of what is still to be timed on a rehearsal stack, never production. One mismatch it cites is kept and noted in brackets rather than changed: the 30 and 54 hour backup lines are the `ops-check` skill's, the API watchdog's are 26 and 50.
+2. The product strategist's nine proposals from the live competitor pass (`E:/FMIP/ops/reports/product-strategist/2026-12-10-competitor-pass-live.md`) are tasks T-2090 to T-2098 in `docs/04-tasks-launch.md` section F, in the report's priority order. The two rows that rest on a defect seen only through a text summariser (T-2090, T-2094) start with a browser check. Nothing is built by the pull request that records them.
+
+**Why.** The invitation weeks need a written abort and recovery path before members arrive, and the competitor pass's gaps are cheapest to fix while the pages are still being finished.
+
+**Alternatives.** Leaving section 14 in the ops folder (outside the repository, so the engineering session would not find it from the runbook); a provisional live table and a live win probability, which the report itself declines (desk questions Q-L1 and Q-L2, recommended no; rules 3 to 6).
+
+**Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
