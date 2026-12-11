@@ -59,9 +59,9 @@ story, are database switches set in seconds with no `.env` edit and no rollout (
 section 12, step 2a. Closing sign-ups is still the `.env` switch below.
 
 The switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
-(#967); it takes effect from the next full `bash deploy/rollout.sh` of that release** (not
-deployed yet; the coordinator deploys it). Before that deploy the line does nothing, and the
-only way to stop sign-ups is a deploy. Change it only with `rollout.sh api`, never with a bare
+(#967) and deployed:** the running api reads the line, so closing sign-ups needs no new release,
+only the `.env` edit and `rollout.sh api` below (T-2075 corrected the earlier "not deployed yet").
+Change it only with `rollout.sh api`, never with a bare
 `docker compose up -d` (`09-deploy.md` §7: a wrong value would then take the whole site down)
 and not with `docker compose restart api`, which does not read a changed `.env`.
 
@@ -87,7 +87,7 @@ sign-ups cannot wait for the final whistle, so say why:
   boot. `rollout.sh` then keeps the old one serving and exits non-zero. Read its last lines.
 - **Good result (closed):** `rollout.sh api` ends without an error.
   `docker compose logs --since 5m api | grep -c identity.signups_closed` prints `1` or more (the
-  API says it once at start-up; `0` on 2026-11-27, switch not deployed). A sign-up from a private
+  API says it once at start-up while the switch is on). A sign-up from a private
   window gets the sentence above, and the maintainer still signs in.
 - **Good result (reopened):** the same grep prints `0`, and the sign-up form takes a new account.
   An account made only to test this is a test account: list it for T-1970's clean-up.
