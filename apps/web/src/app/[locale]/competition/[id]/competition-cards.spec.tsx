@@ -758,6 +758,21 @@ describe('a round’s matches (T-1636)', () => {
     expect(html).not.toContain('round-picker');
   });
 
+  it('names one week of a round too large to show at once by its name and dates (T-2073)', () => {
+    const a = fixture({ kickoff_at: '2026-07-06T16:00:00.000Z' });
+    const b = fixture({ id: 'w2', kickoff_at: '2026-07-11T16:00:00.000Z' });
+    const week = {
+      number: 2,
+      label: 'Club Friendlies',
+      first: a.kickoff_at,
+      last: b.kickoff_at,
+      fixtures: [a, b],
+      week: true as const,
+    };
+    expect(roundTitle('en', week, 'UTC')).toBe('Club Friendlies · 6 Jul – 11 Jul');
+    expect(roundTitle('en', { ...week, week: undefined }, 'UTC')).toBe('Club Friendlies');
+  });
+
   it('names a round it cannot name by its dates, never by the feed’s words (D-193)', () => {
     const odd = fixture({ round: 'Apertura Fase Final', kickoff_at: '2026-10-25T14:00:00.000Z' });
     const later = fixture({
@@ -878,7 +893,7 @@ describe('the Matches tab, one round at a time (T-1762, D-378)', () => {
     expect(html).toContain('<nav aria-label="Matches to show"');
   });
 
-  it('counts no awarded, cancelled or abandoned match as upcoming (T-2035)', () => {
+  it('counts no awarded, cancelled, abandoned or postponed match as upcoming (T-2035, T-2073)', () => {
     const over = (id: string, status: SeasonFixture['status']) => ({
       ...season.fixtures[0]!,
       id,
@@ -891,6 +906,8 @@ describe('the Matches tab, one round at a time (T-1762, D-378)', () => {
         over('aw', 'awarded'),
         over('ca', 'cancelled'),
         over('ab', 'abandoned'),
+        // T-2073: nor a postponed one, which has no date to be played on.
+        over('po', 'postponed'),
       ],
     };
     expect(text(tab('upcoming', null, { page }))).toContain('Upcoming4');
