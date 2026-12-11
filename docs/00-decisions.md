@@ -16865,6 +16865,25 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-508 — The site declares Archivo, the founder's italic and Markazi Text itself, with only the faces a page uses; a forecast label's second line is decided by estimate, not by the face
+
+**Status:** Accepted · 2026-12-10 · **Task:** T-2074 · **Follows:** D-089, D-198, D-206, D-263, D-368, D-498
+
+**Context.** After T-2050 the QA engineer still found three fonts fetched for little (`E:/FMIP/ops/reports/qa-engineer/2026-12-08-performance-after.md`): Archivo's Latin Extended file (87 kB, with the width axis) for one or two letters of a club's name (Białystok, Radnički); Newsreader's italic (65 kB) on the English homepage, where the only italic serif text is the founder's name over the empty "none yet" row; and both Markazi Text files on Persian pages, the Latin one (26 kB) because its `unicode-range` claims U+2000-206F, which holds the zero-width non-joiner of nearly every Persian heading. The same report measured the English homepage's desktop layout shift at 0.054 to 0.140 (median 0.129). Rendering the page in the fallback faces and then in the web faces shows two vertical moves: the founder's name, drawn in Georgia slanted, wrapped to two lines and pushed the community row down; and the upset card's "24.5% Draw" fitted one line in the fallback face and not in Archivo, so the name dropped under its number when Archivo arrived (18 px).
+
+**Decision.**
+1. `apps/web/src/app/site-fonts.css` declares Archivo (Vietnamese and Latin with the width axis; Latin Extended from the weight-only file, 33 kB, with the same width range so the three are one face to the browser), the founder's italic under its own family `Newsreader Italic Variable`, and Markazi Text's Arabic subset alone. The files are the packages' own, by relative path; the package stylesheets for these three are no longer imported.
+2. The role `font-founder` is the founder's own words (`font-founder italic`). His name over his analysis stays `font-serif italic`, which no longer matches an italic face: the browser slants Newsreader's upright face, already on the page.
+3. A forecast bar's label puts its name under its number when the server's generous estimate of the whole line (`lineEm`, `--forecast-line`) is wider than the cell, in either face. Where the real text would have fitted, the name stands under its number.
+
+**Alternatives considered.**
+- *`font-display: optional` for the web faces*: no shift, but a first visit would see the device's faces for the whole page.
+- *Dropping Archivo's Latin Extended file*: the odd letter of a name would be drawn in Arial inside an Archivo word.
+- *Dropping Markazi Text from Persian pages*: a design change to the Persian display face, not a loading fix.
+- *A metric-matched italic fallback for the founder's name*: removes the shift but still fetches 65 kB for two words.
+
+**Consequences.** On an English page the founder's name is slanted, not a true italic, and on a 1366 px desktop the homepage's "Founder's analysis" takes two lines; a Latin Extended letter in condensed text is drawn at its normal width; a Latin letter in a Persian display heading is drawn in Vazirmatn. These are visible and wait for screenshots and the maintainer's yes before a deploy. The remaining horizontal moves (the header's links, up to 18 px) are small in area. `fonts.spec.ts` and `forecast-bar.spec.tsx` hold the rules.
+
 ## D-507 — A rollout lets both containers serve for 15 s before the old one stops; the watchdog's `http_5xx` judges the API's share of 5xx over five minutes
 
 **Status:** Accepted · 2026-12-10 · **Task:** T-2070 · **Follows:** D-034, D-048, D-095, D-501, D-502, D-504
