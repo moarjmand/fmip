@@ -764,7 +764,8 @@ is anyone's.
 
 **Database connections.** The api process holds 10 connections in two pools
 (T-2077, D-508): 7 for HTTP requests and chat frames (`DATABASE_POOL_MAX` less
-`DATABASE_JOBS_POOL_MAX`; past a 5 s wait a 503 `busy`) and 3 for background
+`DATABASE_JOBS_POOL_MAX`; past a 5 s wait a 503 `busy`), of which one is held
+for good by the fixture change feed's `LISTEN`, so 6 serve requests, and 3 for background
 work (`DATABASE_JOBS_POOL_MAX`; the BullMQ workers, ingestion, the schedulers'
 ticks; a 30 s wait). A page burst can exhaust the first and never the second:
 on 2026-12-10 one shared pool let a burst fail `live` 74 times and line-ups 20

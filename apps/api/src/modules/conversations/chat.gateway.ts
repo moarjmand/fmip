@@ -273,8 +273,14 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
     // Every instance hears every broadcast and delivers the ones its own
     // sockets asked for (T-231). The message may have been sent through a
     // different instance entirely; that is the whole point.
+    //
+    // The bus's subscriber is opened here, outside any request, and its
+    // messages arrive in this context: delivery (one participation read per
+    // socket) is a member waiting on an answer, so it runs in the request
+    // scope and takes the request pool, not the jobs pool `live` needs
+    // (T-2077, D-508, rev-2026-12-11-03).
     this.unsubscribe = await this.bus.subscribe(({ conversation_id, event, at }) => {
-      void this.deliver(conversation_id, event, at).catch((error: unknown) => {
+      void runAsRequest(() => this.deliver(conversation_id, event, at)).catch((error: unknown) => {
         this.log.error('chat delivery failed', {
           conversation: conversation_id,
           detail: error instanceof Error ? error.message : String(error),
