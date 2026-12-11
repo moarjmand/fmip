@@ -73,7 +73,14 @@ import { retryUnreachable } from '@/lib/live-modules';
 import { canonicalZone, serverInstance } from '@/lib/live-modules-server';
 import { isTimeZone } from '@/lib/scores';
 import { inPlayHero } from '@/components/in-play-notice';
-import { canonicalUrl, matchBreadcrumbJsonLd, matchJsonLd, pageMetadata } from '@/lib/seo';
+import {
+  canonicalUrl,
+  matchBreadcrumbJsonLd,
+  matchJsonLd,
+  pageMetadata,
+  readUnavailable,
+  unavailableMetadata,
+} from '@/lib/seo';
 import { matchMetaDescription } from '@/lib/match-meta';
 import { sessionCookieHeader } from '@/lib/session';
 import { readTerritoryQuery } from '@/lib/viewing';
@@ -113,6 +120,7 @@ export async function generateMetadata({
   if (!UUID.test(id)) return { title, robots: { index: false, follow: false } };
   const result = await matchCentre(id);
   // The match has its own card (`opengraph-image.tsx`), never the brand one.
+  if (readUnavailable(result)) return unavailableMetadata(title);
   if (!result.ok) return pageMetadata({ locale, path: `/match/${id}`, title, card: 'own' });
   const f = result.data.fixture;
   const teams = { home: f.home.name, away: f.away.name };
