@@ -35,7 +35,7 @@ describe('removeItemAction', () => {
       'en',
       'offender',
       null,
-      form({ item_kind: 'panel_post', item_id: ID, reason: '  Abuse.  ' }),
+      form({ item_kind: 'panel_post', item_id: ID, reason: '  Abuse.  ', confirm: 'yes' }),
     );
     expect(apiRequest).toHaveBeenCalledWith('/admin/moderation/decisions', {
       method: 'POST',
@@ -49,9 +49,30 @@ describe('removeItemAction', () => {
     });
     expect(state).toEqual({
       ok: true,
-      message: 'Taken down: everyone now sees that a moderator removed this post.',
+      message: 'Taken down: its readers now see that a moderator removed this post.',
     });
     expect(revalidatePath).toHaveBeenCalledWith('/en/admin/moderation/offender');
+  });
+
+  it('names the report a removal from a report answers (D-512)', async () => {
+    apiRequest.mockResolvedValue(decided);
+    const REPORT = '00000000-0000-4000-8000-00000000a1a1';
+    await removeItemAction(
+      'en',
+      'offender',
+      null,
+      form({
+        item_kind: 'message',
+        item_id: ID,
+        report_id: REPORT,
+        reason: 'Threats in a direct message.',
+        confirm: 'yes',
+      }),
+    );
+    expect(apiRequest.mock.calls[0]?.[1].body).toMatchObject({
+      item: { kind: 'message', id: ID },
+      report_ids: [REPORT],
+    });
   });
 
   it('takes the id out of a pasted link or line', async () => {
@@ -64,6 +85,7 @@ describe('removeItemAction', () => {
         item_kind: 'message',
         item_id: `https://example.test/x?m=${ID.toUpperCase()} `,
         reason: 'Threats.',
+        confirm: 'yes',
       }),
     );
     expect(apiRequest.mock.calls[0]?.[1].body.item).toEqual({ kind: 'message', id: ID });
@@ -78,9 +100,18 @@ describe('removeItemAction', () => {
         'en',
         'offender',
         null,
-        form({ item_kind: 'message', item_id: 'not an id', reason: 'Spam.' }),
+        form({ item_kind: 'message', item_id: 'not an id', reason: 'Spam.', confirm: 'yes' }),
       ),
     ).toMatchObject({ ok: false, message: expect.stringContaining('id') });
+    // Without the confirming tick.
+    expect(
+      await removeItemAction(
+        'en',
+        'offender',
+        null,
+        form({ item_kind: 'message', item_id: ID, reason: 'Spam.' }),
+      ),
+    ).toMatchObject({ ok: false, message: expect.stringContaining('Tick') });
     expect(apiRequest).not.toHaveBeenCalled();
   });
 
@@ -95,7 +126,7 @@ describe('removeItemAction', () => {
       'en',
       'offender',
       null,
-      form({ item_kind: 'message', item_id: ID, reason: 'Spam.' }),
+      form({ item_kind: 'message', item_id: ID, reason: 'Spam.', confirm: 'yes' }),
     );
     expect(state).toMatchObject({ ok: false });
     expect(revalidatePath).not.toHaveBeenCalled();

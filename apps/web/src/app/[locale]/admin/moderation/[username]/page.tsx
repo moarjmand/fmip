@@ -61,7 +61,12 @@ export default async function MemberModerationPage({
         <>
           <MemberModerationHistoryView locale={locale} history={result.data} />
           {/* T-2078: one item at a time, by a decision naming it. */}
-          <MemberItems locale={locale} username={username} items={result.data.recent_items} />
+          <MemberItems
+            locale={locale}
+            username={username}
+            items={result.data.recent_items}
+            reports={result.data.reports_about_them}
+          />
           {/* T-1973 (D-464): their appeals, read by a person. */}
           <section className="flex flex-col gap-2" data-testid="moderation-history-appeals">
             <h2 className="text-lg font-semibold">Their appeals</h2>

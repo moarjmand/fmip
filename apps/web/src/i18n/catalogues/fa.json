@@ -2883,16 +2883,22 @@
     "note": "Written by the agent at the maintainer's request (D-175); T-1973, not yet reviewed by a translator."
   },
   "restrictions.decision.contentMessage": {
-    "source": "A moderator removed one of your messages. Everyone now sees that a moderator removed it; its words are not shown again here.",
-    "text": "ناظر یکی از پیام‌های شما را حذف کرد. همه اکنون می‌بینند که ناظر آن را حذف کرده است؛ متن آن اینجا دوباره نشان داده نمی‌شود.",
+    "source": "A moderator removed one of your messages. Whoever could read it now sees that a moderator removed it; its words are not shown again here.",
+    "text": "ناظر یکی از پیام‌های شما را حذف کرد. هر کس می‌توانست آن را بخواند اکنون می‌بیند که ناظر آن را حذف کرده است؛ متن آن این‌جا دوباره نشان داده نمی‌شود.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); T-2078, not yet reviewed by a translator."
   },
   "restrictions.decision.contentPanelPost": {
     "source": "A moderator removed one of your match-panel posts. Everyone now sees that a moderator removed it; its words are not shown again here.",
-    "text": "ناظر یکی از نوشته‌های شما در پنل بازی را حذف کرد. همه اکنون می‌بینند که ناظر آن را حذف کرده است؛ متن آن اینجا دوباره نشان داده نمی‌شود.",
+    "text": "ناظر یکی از نوشته‌های شما در پنل بازی را حذف کرد. همه اکنون می‌بینند که ناظر آن را حذف کرده است؛ متن آن این‌جا دوباره نشان داده نمی‌شود.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); T-2078, not yet reviewed by a translator."
+  },
+  "restrictions.decision.contentRestored": {
+    "source": "Your appeal succeeded: the moderators overturned the decision, and the item is shown again as you wrote it, with no removal label.",
+    "text": "اعتراض شما پذیرفته شد: ناظران تصمیم را لغو کردند و آن مورد همان‌طور که نوشته بودید دوباره نشان داده می‌شود، بی برچسب حذف.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2078 (D-512), not yet reviewed by a translator."
   },
   "profile.unreachable": {
     "source": "The service is unreachable right now, so this profile cannot be shown.",

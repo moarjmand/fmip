@@ -1,4 +1,4 @@
-import type { MemberItem } from '@fmip/contracts';
+import type { MemberItem, QueuedReport } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -28,8 +28,22 @@ const MESSAGE: MemberItem = {
   place: { kind: 'group', slug: 'reds', name: 'The Reds' },
 };
 
-const render = (items: MemberItem[]) =>
-  renderToStaticMarkup(<MemberItems locale="en" username="offender" items={items} />);
+const REPORT: QueuedReport = {
+  id: '00000000-0000-4000-8000-00000000a1a1',
+  reporter: 'recipient',
+  subject_type: 'member',
+  subject_id: '00000000-0000-4000-8000-00000000a2a2',
+  reason: 'abuse',
+  detail: 'They sent me threats in a direct message.',
+  created_at: '2026-12-10T16:00:00.000Z',
+  decision_id: null,
+  suggestion: null,
+};
+
+const render = (items: MemberItem[], reports: QueuedReport[] = []) =>
+  renderToStaticMarkup(
+    <MemberItems locale="en" username="offender" items={items} reports={reports} />,
+  );
 
 describe("the member's shown items", () => {
   it('lists each with its words, place and its own removal form', () => {
@@ -50,10 +64,24 @@ describe("the member's shown items", () => {
     expect(html).toMatch(/dir="rtl"[^>]*>پیامی در گروه/);
   });
 
-  it('says so when nothing is shown, and still offers removal by id', () => {
-    const html = render([]);
-    expect(html).toContain('data-testid="moderation-history-items-none"');
+  it('asks for a confirming tick on every removal form', () => {
+    const html = render([POST], [REPORT]);
+    const boxes = html.match(/<input[^>]*name="confirm"[^>]*>/g) ?? [];
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) expect(box).toContain('required');
+  });
+
+  it('offers removal by id only from a report, naming the report (D-512)', () => {
+    const none = render([]);
+    expect(none).toContain('data-testid="moderation-history-items-none"');
+    expect(none).not.toContain('data-testid="moderation-remove-by-id"');
+    expect(none).toContain('data-testid="moderation-remove-no-report"');
+
+    const html = render([], [REPORT]);
     expect(html).toContain('data-testid="moderation-remove-by-id"');
-    expect(html).toContain('A direct message or another item a reporter cited');
+    expect(html).toContain('From a report: a direct message or another item it cited');
+    expect(html).toContain(`value="${REPORT.id}"`);
+    expect(html).toContain('@recipient · abuse · 2026-12-10');
+    expect(html).toContain('only from a report its recipient filed');
   });
 });
