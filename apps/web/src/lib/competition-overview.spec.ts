@@ -8,7 +8,9 @@ import type {
 import { describe, expect, it } from 'vitest';
 import {
   MATCHWEEK_LIMIT,
+  ROUND_SPLIT_AT,
   availableTabs,
+  countedUpcoming,
   currentMatchweek,
   defaultRound,
   hasTable,
@@ -845,6 +847,37 @@ describe('the season round by round (T-1636, D-298)', () => {
       '/fa/competition/c?season=s1&round=2#match-day',
     );
   });
+
+  it('lists a round too large to show at once a week at a time (T-2073)', () => {
+    // Friendlies 2026: one provider round of 390 matches. Here 71 over three
+    // weeks, a Sunday-evening match in UTC falling on Monday in Tehran.
+    const friendly = { id: 'fr', name: 'Club Friendlies' };
+    const at = (day: number, hour = 16) => new Date(Date.UTC(2026, 6, day, hour)).toISOString();
+    const days = [6, 7, 8, 13, 14, 15, 20];
+    const fixtures = Array.from({ length: 70 }, (_, i) =>
+      fx({ round: 'Club Friendlies 1', stage: friendly, kickoff_at: at(days[i % 7]!) }),
+    );
+    fixtures.push(fx({ round: 'Club Friendlies 1', stage: friendly, kickoff_at: at(19, 21) }));
+    const page = { results: [], fixtures };
+    const utc = seasonRounds('en', page, 'UTC');
+    expect(utc.map((r) => r.fixtures.length)).toEqual([30, 31, 10]);
+    expect(utc.map((r) => r.number)).toEqual([1, 2, 3]);
+    expect(utc.every((r) => r.week === true)).toBe(true);
+    expect(utc[1]!.first).toBe(at(13));
+    expect(utc[1]!.last).toBe(at(19, 21));
+    // The week is the reader's: Sunday 19 July 21:00 UTC is Monday 20 July in Tehran.
+    const tehran = seasonRounds('en', page, 'Asia/Tehran');
+    expect(tehran.map((r) => r.fixtures.length)).toEqual([30, 30, 11]);
+    expect(tehran[2]!.first).toBe(at(19, 21));
+    // At the limit a round stays whole, and a regular round has no week mark.
+    const whole = seasonRounds(
+      'en',
+      { results: [], fixtures: fixtures.slice(0, ROUND_SPLIT_AT) },
+      'UTC',
+    );
+    expect(whole).toHaveLength(1);
+    expect(whole[0]!.week).toBeUndefined();
+  });
 });
 
 describe('the Matches tab, one round at a time (T-1762, D-378)', () => {
@@ -952,6 +985,15 @@ describe('the Matches tab, one round at a time (T-1762, D-378)', () => {
       expect(stillToCome(fx({ status }))).toBe(false);
     }
     expect(stillToCome(fx({ status: 'scheduled', freshness: 'awaiting_update' }))).toBe(false);
+  });
+
+  it('counts on Upcoming neither a settled-unplayed nor a postponed match (T-2035, T-2073)', () => {
+    for (const status of ['scheduled', 'live', 'suspended']) {
+      expect(countedUpcoming(fx({ status }))).toBe(true);
+    }
+    for (const status of ['postponed', 'cancelled', 'abandoned', 'awarded']) {
+      expect(countedUpcoming(fx({ status }))).toBe(false);
+    }
   });
 
   it('links a list and its rounds, and a knockout round’s chip, keeping the season', () => {

@@ -240,6 +240,9 @@ services:
     mem_limit: ${MODEL_MEM_LIMIT:-1536m}
     memswap_limit: ${MODEL_MEM_LIMIT:-1536m}
     cpus: 1.0
+    # The lightest CPU weight (T-2077, D-508): when the cores are contended the
+    # daily fit slows before pages, streams and ingestion; idle cores are its.
+    cpu_shares: 256
     oom_score_adj: 300
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -266,15 +269,26 @@ services:
     mem_limit: 800m
     memswap_limit: 800m
     cpus: 1.5
+    # Docker's default weight, above web and model, below Postgres (T-2077,
+    # D-508): under contention pages slow before the streams and ingestion.
+    cpu_shares: 1024
     environment:
       NODE_ENV: production
       LOG_FORMAT: ${LOG_FORMAT:-json}
       API_PORT: 3001
+      # 448 MB of heap inside the 800 MB limit, as the web's (T-2077, D-508):
+      # the read cache (about 83 MB at its caps) and 2,000 SSE streams (about
+      # 240 MB) fit, and a runaway ends in a named heap error, not the cgroup.
+      NODE_OPTIONS: --max-old-space-size=448
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      # The pool's size and wait (T-2063, D-501): 10 connections (at most 10) and 5000 ms
-      # unless set; past the wait a request is a 503 with Retry-After.
+      # The pools (T-2063, D-501; T-2077, D-508): 10 connections in all (at
+      # most 10), 3 of them the jobs pool's, which requests cannot take. A
+      # request waits 5000 ms, then is a 503 with Retry-After; a job waits
+      # 30000 ms. Unset means those defaults.
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
       DATABASE_POOL_WAIT_MS: ${DATABASE_POOL_WAIT_MS:-}
+      DATABASE_JOBS_POOL_MAX: ${DATABASE_JOBS_POOL_MAX:-}
+      DATABASE_JOBS_POOL_WAIT_MS: ${DATABASE_JOBS_POOL_WAIT_MS:-}
       # The read cache of the public pages (T-2065, D-503): on unless `off`.
       API_READ_CACHE: ${API_READ_CACHE:-}
       REDIS_URL: redis://redis:6379
@@ -421,6 +435,10 @@ services:
     mem_limit: 800m
     memswap_limit: 800m
     cpus: 1.5
+    # Half the api's CPU weight (T-2077, D-508): when the cores are contended
+    # page rendering slows before the live streams and ingestion do. Nothing
+    # changes while a core is idle.
+    cpu_shares: 512
     environment:
       PORT: 3000
       HOSTNAME: 0.0.0.0

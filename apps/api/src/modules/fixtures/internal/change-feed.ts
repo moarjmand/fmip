@@ -1,6 +1,7 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
-import { PG_POOL } from '../../../database/database.module';
+import { PG_REQUEST_POOL } from '../../../database/database.module';
+import { runAsRequest } from '../../../database/request-scope';
 
 export interface FixtureChange {
   fixtureId: string;
@@ -23,6 +24,13 @@ export const CHANNEL = 'fixture_change';
  * Failure is visible, not silent: if the connection drops, every listener
  * gets `onError` and the feed reconnects with a delay; subscribers that hold
  * an SSE session send the client a `stale` event, so the page can say it.
+ *
+ * T-2077 (D-508): the connection is the request pool's, whoever subscribes
+ * first. It serves the SSE streams, it is taken once and held, and the jobs
+ * pool is the scarcer of the two: holding one of its three for good would
+ * leave the live run two. So the request pool's 7 leave 6 for requests (D-508
+ * counts it). Each notification is dispatched in the request scope, whatever
+ * context the connection was opened in.
  */
 @Injectable()
 export class FixtureChangeFeed implements OnModuleDestroy {
@@ -35,7 +43,7 @@ export class FixtureChangeFeed implements OnModuleDestroy {
   /** Pause before re-LISTENing after the connection dropped. */
   reconnectDelayMs = 2_000;
 
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(@Inject(PG_REQUEST_POOL) private readonly pool: Pool) {}
 
   async subscribe(listener: ChangeListener, onError?: (error: Error) => void): Promise<() => void> {
     this.listeners.add(listener);
@@ -85,7 +93,15 @@ export class FixtureChangeFeed implements OnModuleDestroy {
         table: typeof p.table === 'string' ? p.table : 'unknown',
         at: typeof p.at === 'string' ? p.at : new Date().toISOString(),
       };
-      for (const listener of this.listeners) listener(change);
+      // A notification arrives in the async context the connection was opened
+      // in -- in production `ChatGateway.onApplicationBootstrap`, outside any
+      // request -- so without this every listener's queries, and the timers
+      // it sets (an SSE stream's debounced refresh, the chat's card refresh),
+      // would fall to the jobs pool and compete with `live` (rev-2026-12-11-03).
+      // Every listener serves a reader waiting on an open stream or socket.
+      runAsRequest(() => {
+        for (const listener of this.listeners) listener(change);
+      });
     });
     client.on('error', (error: Error) => {
       this.dropClient();
