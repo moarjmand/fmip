@@ -24,7 +24,11 @@ import {
   feedQuestions,
   matchClips,
 } from './internal/highlight-feed';
-import { PostgresHighlightFeedStore } from './internal/highlight-feed-store';
+import {
+  type HighlightCandidate,
+  PostgresHighlightFeedStore,
+} from './internal/highlight-feed-store';
+import { type FixtureFacts, clipProblem } from './internal/highlight-vetting';
 import type { DailyBudgetTransport } from './internal/highlight-feed-transport';
 
 export { HIGHLIGHT_FEED_CONFIG } from './internal/highlight-feed';
@@ -128,7 +132,7 @@ export class HighlightFeedService implements OnModuleInit, OnApplicationShutdown
 
   private async ask(
     client: HighlightlyHighlights,
-    question: FeedQuestion,
+    question: FeedQuestion<HighlightCandidate>,
     summary: HighlightsFeedRun,
   ): Promise<'done' | 'quota'> {
     const listed = await client.list({
@@ -165,10 +169,34 @@ export class HighlightFeedService implements OnModuleInit, OnApplicationShutdown
     for (const [fixtureId, ranked] of matched) {
       const candidate = question.candidates.find((c) => c.fixtureId === fixtureId);
       if (candidate === undefined || candidate.held) continue;
-      const outcome = await this.place(client, fixtureId, ranked, summary);
+      const outcome = await this.place(client, fixtureId, this.vetted(ranked, candidate), summary);
       if (outcome === 'quota') return 'quota';
     }
     return 'done';
+  }
+
+  /**
+   * The match's clips without those whose title says they are not its
+   * highlights (T-2085): another age group's or the women's side, a replay, a
+   * vlog, an interview, another score. Each one kept out is logged.
+   */
+  private vetted(
+    ranked: NormalisedHighlight[],
+    candidate: HighlightCandidate,
+  ): NormalisedHighlight[] {
+    // The unit specs' candidates carry no facts: then only the title's own words are read.
+    const facts = candidate.facts as FixtureFacts | undefined;
+    return ranked.filter((clip) => {
+      const problem = clipProblem(clip.title, facts);
+      if (problem === null) return true;
+      this.log.log('highlight kept out by its title', {
+        event: 'highlights.clip_refused',
+        reason: problem,
+        fixture_id: candidate.fixtureId,
+        title: clip.title,
+      });
+      return false;
+    });
   }
 
   /** Asks where each clip may be watched, best first, and keeps the first one with a known rule. */

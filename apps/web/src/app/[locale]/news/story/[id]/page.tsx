@@ -39,6 +39,7 @@ import {
 import { JsonLd } from '@/components/json-ld';
 import {
   canonicalUrl,
+  clampDescription,
   newsArticleJsonLd,
   notFoundMetadata,
   pageMetadata,
@@ -96,13 +97,15 @@ export async function generateMetadata({
       modifiedTime: result.data.updated_at,
     },
     title: `${story.headline} · Stadiomind`,
-    // The publisher's own summary, or their headline again: nothing is written for them.
-    description:
+    // The publisher's own summary, or their headline again: nothing is written
+    // for them. Fitted to a search snippet at a word boundary (T-2081).
+    description: clampDescription(
       story.summary ??
-      interpolate(t(resolved, 'storyPage.description'), {
-        headline: story.headline,
-        source: story.source.name,
-      }),
+        interpolate(t(resolved, 'storyPage.description'), {
+          headline: story.headline,
+          source: story.source.name,
+        }),
+    ),
   });
 }
 

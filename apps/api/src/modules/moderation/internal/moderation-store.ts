@@ -52,6 +52,7 @@ export interface OwnDecisionRow extends OwnAnswerColumns {
   reason: string;
   created_at: Date;
   appealed_at: Date | null;
+  item_kind: string | null;
 }
 
 export interface QueuedAppealRow {
@@ -318,6 +319,7 @@ export class ModerationStore {
               d.outcome,
               d.reason,
               d.created_at,
+              d.item_kind,
               ap.created_at AS appealed_at,
               aa.outcome AS answer_outcome,
               aa.reason AS answer_reason,
@@ -431,11 +433,25 @@ export interface DecisionRow {
   outcome: string;
   reason: string;
   created_at: Date;
+  item_kind: string | null;
+  item_id: string | null;
+}
+
+export interface MemberItemRow {
+  kind: 'message' | 'panel_post';
+  id: string;
+  body: string;
+  created_at: Date;
+  group_slug: string | null;
+  group_name: string | null;
+  fixture_id: string | null;
 }
 
 export interface AuditEntry {
   actorId: string;
   action: string;
+  /** What `targetId` names; a member's account unless said otherwise. */
+  targetType?: string;
   targetId: string;
   reason: string;
   /** The state before, where the action changes one (rule 10); null when it only adds. */
@@ -457,6 +473,8 @@ export type AnswerAppealOutcome =
       answerId: string;
       memberId: string;
       lifted: boolean;
+      /** Whether an `overturned` answer put a removed item back (D-512). */
+      restored: boolean;
       ownDecision: boolean;
     }
   | { status: 'unknown' }
@@ -474,6 +492,31 @@ export interface DecideInput {
   outcome: string;
   reason: string;
   sanction: { scope: string; endsAt: string | null; permanent: boolean } | null;
+  /** The one item a `content_removed` decision takes down (T-2078), or null. */
+  item: { kind: 'message' | 'panel_post'; id: string } | null;
+}
+
+/**
+ * What a decision came to (T-2078): recorded, or refused because the item it
+ * names is not a shown item of this member's (`item_not_found`, also for an
+ * item of somebody else's: a moderator learns nothing by guessing ids) or has
+ * already been taken down (`item_removed`), or refused because it is a
+ * direct message that its conversation's other member has not reported in a
+ * report the decision answers (`private_unreported`, D-512).
+ */
+export type DecideOutcome =
+  | { status: 'decided'; decisionId: string; answered: number }
+  | { status: 'item_not_found' }
+  | { status: 'item_removed' }
+  | { status: 'private_unreported' };
+
+/** The item as it was, for the audit row of its removal (rule 10). */
+interface ItemBefore {
+  author_id: string;
+  removed_at: Date | null;
+  /** For a direct message, the conversation's other member (D-512); otherwise null. */
+  other_member: string | null;
+  previous: Record<string, unknown>;
 }
 
 /**
@@ -520,12 +563,38 @@ export class ModerationQueueStore {
   async decisionsAbout(subjectId: string): Promise<DecisionRow[]> {
     const { rows } = await this.pool.query<DecisionRow>(
       `SELECT d.id, u.username AS moderator, d.subject_type, d.subject_id, d.outcome, d.reason,
-              d.created_at
+              d.created_at, d.item_kind, d.item_id
          FROM moderation_decision d
          JOIN user_account u ON u.id = d.moderator_id
         WHERE d.subject_type = 'member' AND d.subject_id = $1
         ORDER BY d.created_at DESC`,
       [subjectId],
+    );
+    return rows;
+  }
+
+  /**
+   * The member's items others read that are still shown, newest first (T-2078):
+   * group messages and panel posts. Direct conversations are private and are
+   * never listed here.
+   */
+  async recentItems(authorId: string, limit: number): Promise<MemberItemRow[]> {
+    const { rows } = await this.pool.query<MemberItemRow>(
+      `SELECT * FROM (
+         SELECT 'message' AS kind, m.id, m.body, m.created_at,
+                g.slug AS group_slug, g.name AS group_name, NULL::uuid AS fixture_id
+           FROM message m
+           JOIN conversation c ON c.id = m.conversation_id
+           JOIN user_group g ON g.id = c.group_id
+          WHERE m.author_id = $1 AND m.removed_at IS NULL AND m.body IS NOT NULL
+         UNION ALL
+         SELECT 'panel_post', p.id, p.body, p.created_at, NULL, NULL, p.fixture_id
+           FROM panel_post p
+          WHERE p.author_id = $1 AND p.removed_at IS NULL AND p.body IS NOT NULL
+       ) items
+       ORDER BY created_at DESC, id
+       LIMIT $2`,
+      [authorId, limit],
     );
     return rows;
   }
@@ -546,17 +615,59 @@ export class ModerationQueueStore {
     return rows;
   }
 
-  /** The decision, the reports it answers, any sanction, and the audit row — one transaction. */
-  async decide(input: DecideInput): Promise<{ decisionId: string; answered: number }> {
+  /**
+   * The decision, the reports it answers, any sanction, the item it removes
+   * (T-2078), and the audit rows — one transaction.
+   */
+  async decide(input: DecideInput): Promise<DecideOutcome> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
 
+      // The item first, under a lock: it must be the member's own and still
+      // shown, or nothing is decided.
+      let before: ItemBefore | null = null;
+      if (input.item !== null) {
+        before = await this.itemBefore(client, input.item);
+        if (before === null || before.author_id !== input.subjectId) {
+          await client.query('ROLLBACK');
+          return { status: 'item_not_found' };
+        }
+        if (before.removed_at !== null) {
+          await client.query('ROLLBACK');
+          return { status: 'item_removed' };
+        }
+        // A direct message is private (D-512): a moderator takes one down
+        // only from a report its recipient filed about its author, named
+        // among the reports this decision answers.
+        if (before.other_member !== null) {
+          const { rowCount: reported } = await client.query(
+            `SELECT 1 FROM report
+              WHERE id = ANY($1::uuid[])
+                AND reporter_id = $2
+                AND subject_type = 'member'
+                AND subject_id = $3`,
+            [input.reportIds, before.other_member, input.subjectId],
+          );
+          if ((reported ?? 0) === 0) {
+            await client.query('ROLLBACK');
+            return { status: 'private_unreported' };
+          }
+        }
+      }
+
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO moderation_decision
-           (moderator_id, subject_type, subject_id, outcome, reason)
-         VALUES ($1, 'member', $2, $3, $4) RETURNING id`,
-        [input.moderatorId, input.subjectId, input.outcome, input.reason],
+           (moderator_id, subject_type, subject_id, outcome, reason, item_kind, item_id)
+         VALUES ($1, 'member', $2, $3, $4, $5, $6) RETURNING id`,
+        [
+          input.moderatorId,
+          input.subjectId,
+          input.outcome,
+          input.reason,
+          input.item?.kind ?? null,
+          input.item?.id ?? null,
+        ],
       );
       const decisionId = rows[0]?.id ?? '';
 
@@ -592,11 +703,16 @@ export class ModerationQueueStore {
           outcome: input.outcome,
           reports_answered: rowCount ?? 0,
           sanction: input.sanction,
+          item: input.item,
         },
       });
 
+      if (input.item !== null && before !== null) {
+        await this.removeItem(client, input, decisionId, before);
+      }
+
       await client.query('COMMIT');
-      return { decisionId, answered: rowCount ?? 0 };
+      return { status: 'decided', decisionId, answered: rowCount ?? 0 };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -658,8 +774,11 @@ export class ModerationQueueStore {
    * `overturned` on a sanction still in force lifts it now, through the same
    * columns as `lift` (who, when, why: the answer's reason). On a sanction
    * that has already ended or been lifted, and on a warning or a content
-   * removal, the answer itself is the mark: the decision is immutable, and a
-   * content removal records no item that could be restored.
+   * removal that named no item, the answer itself is the mark: the decision is
+   * immutable. On a content removal that named one item (T-2078), `overturned`
+   * puts it back as it was written, from its removal's audit row, with its own
+   * audit row (D-512); the rewrite guards allow that one UPDATE only inside
+   * this transaction, after the answer is written.
    */
   async answerAppeal(input: AnswerAppealInput): Promise<AnswerAppealOutcome> {
     const client = await this.pool.connect();
@@ -673,6 +792,8 @@ export class ModerationQueueStore {
         decision_id: string;
         decision_outcome: string;
         decided_by: string;
+        item_kind: 'message' | 'panel_post' | null;
+        item_id: string | null;
         ends_at: Date | null;
         lifted_at: Date | null;
         active: boolean | null;
@@ -682,6 +803,8 @@ export class ModerationQueueStore {
                 d.id AS decision_id,
                 d.outcome AS decision_outcome,
                 d.moderator_id AS decided_by,
+                d.item_kind,
+                d.item_id,
                 s.ends_at,
                 s.lifted_at,
                 CASE WHEN s.id IS NULL THEN NULL
@@ -738,6 +861,20 @@ export class ModerationQueueStore {
       );
       const answerId = inserted[0]?.id ?? '';
 
+      // After the answer: the rewrite guard looks for it (D-512).
+      let restored = false;
+      if (input.outcome === 'overturned' && appeal.item_kind !== null && appeal.item_id !== null) {
+        restored = await this.restoreItem(client, {
+          moderatorId: input.moderatorId,
+          reason: input.reason,
+          kind: appeal.item_kind,
+          id: appeal.item_id,
+          decisionId: appeal.decision_id,
+          appealId: input.appealId,
+          answerId,
+        });
+      }
+
       await this.record(client, {
         actorId: input.moderatorId,
         action: 'moderation.appeal_answer',
@@ -764,6 +901,7 @@ export class ModerationQueueStore {
           decision_id: appeal.decision_id,
           outcome: input.outcome,
           sanction_lifted: lifted,
+          item_restored: restored,
           own_decision: ownDecision,
         },
       });
@@ -773,6 +911,7 @@ export class ModerationQueueStore {
         answerId,
         memberId: appeal.member_id,
         lifted,
+        restored,
         ownDecision,
       };
     } catch (error) {
@@ -785,13 +924,223 @@ export class ModerationQueueStore {
     }
   }
 
+  /**
+   * Puts back an item an overturned decision removed (T-2078, D-512): the
+   * words, and a message's card, exactly as the removal's audit row kept them,
+   * with the tombstone cleared, so every reader sees it again with no label.
+   * Audited as `message.restore` / `panel_post.restore` with the tombstone
+   * before and the words after (rule 10). False when there is nothing to put
+   * back: no moderator's tombstone on the item, or no audit row of its removal.
+   */
+  private async restoreItem(
+    client: PoolClient,
+    input: {
+      moderatorId: string;
+      reason: string;
+      kind: 'message' | 'panel_post';
+      id: string;
+      decisionId: string;
+      appealId: string;
+      answerId: string;
+    },
+  ): Promise<boolean> {
+    const { rows: kept } = await client.query<{ previous: Record<string, unknown> | null }>(
+      `SELECT previous FROM audit_log
+        WHERE action = $1 AND target_type = $2 AND target_id = $3
+          AND next ->> 'decision_id' = $4
+        ORDER BY created_at
+        LIMIT 1`,
+      [`${input.kind}.remove`, input.kind, input.id, input.decisionId],
+    );
+    const previous = kept[0]?.previous ?? null;
+    if (previous === null) return false;
+    const body = typeof previous.body === 'string' ? previous.body : null;
+    const cardKind = typeof previous.card_kind === 'string' ? previous.card_kind : null;
+    const cardId = typeof previous.card_id === 'string' ? previous.card_id : null;
+
+    const table = input.kind === 'message' ? 'message' : 'panel_post';
+    const { rows: tomb } = await client.query<{
+      removed_at: Date;
+      removed_by: string | null;
+    }>(
+      `SELECT removed_at, removed_by FROM ${table}
+        WHERE id = $1 AND removed_kind = 'moderator' AND removed_at IS NOT NULL
+          FOR UPDATE`,
+      [input.id],
+    );
+    const before = tomb[0];
+    if (before === undefined) return false;
+
+    if (input.kind === 'message') {
+      await client.query(
+        `UPDATE message
+            SET body = $2, card_kind = $3, card_id = $4,
+                removed_at = NULL, removed_by = NULL, removed_kind = NULL
+          WHERE id = $1`,
+        [input.id, body, cardKind, cardId],
+      );
+    } else {
+      await client.query(
+        `UPDATE panel_post
+            SET body = $2, removed_at = NULL, removed_by = NULL, removed_kind = NULL
+          WHERE id = $1`,
+        [input.id, body],
+      );
+    }
+    await this.record(client, {
+      actorId: input.moderatorId,
+      action: `${input.kind}.restore`,
+      targetType: input.kind,
+      targetId: input.id,
+      reason: input.reason,
+      previous: {
+        removed_kind: 'moderator',
+        removed_at: before.removed_at.toISOString(),
+        removed_by: before.removed_by,
+        decision_id: input.decisionId,
+      },
+      next: {
+        body,
+        ...(input.kind === 'message' ? { card_kind: cardKind, card_id: cardId } : {}),
+        removed_kind: null,
+        appeal_id: input.appealId,
+        answer_id: input.answerId,
+      },
+    });
+    return true;
+  }
+
+  /** The item a decision names, locked, with what its removal's audit row keeps (T-2078). */
+  private async itemBefore(
+    client: PoolClient,
+    item: NonNullable<DecideInput['item']>,
+  ): Promise<ItemBefore | null> {
+    if (item.kind === 'message') {
+      const { rows } = await client.query<{
+        author_id: string;
+        removed_at: Date | null;
+        conversation_id: string;
+        seq: string;
+        body: string | null;
+        card_kind: string | null;
+        card_id: string | null;
+        created_at: Date;
+        other_member: string | null;
+      }>(
+        `SELECT m.author_id, m.removed_at, m.conversation_id, m.seq, m.body, m.card_kind,
+                m.card_id, m.created_at,
+                CASE WHEN c.kind = 'direct'
+                     THEN CASE WHEN c.pair_low = m.author_id THEN c.pair_high ELSE c.pair_low END
+                END AS other_member
+           FROM message m
+           JOIN conversation c ON c.id = m.conversation_id
+          WHERE m.id = $1
+            FOR UPDATE OF m`,
+        [item.id],
+      );
+      const row = rows[0];
+      if (row === undefined) return null;
+      return {
+        author_id: row.author_id,
+        removed_at: row.removed_at,
+        other_member: row.other_member,
+        previous: {
+          author_id: row.author_id,
+          conversation_id: row.conversation_id,
+          seq: Number(row.seq),
+          body: row.body,
+          card_kind: row.card_kind,
+          card_id: row.card_id,
+          created_at: row.created_at.toISOString(),
+        },
+      };
+    }
+    const { rows } = await client.query<{
+      author_id: string;
+      removed_at: Date | null;
+      fixture_id: string;
+      body: string | null;
+      link_kind: string | null;
+      created_at: Date;
+    }>(
+      `SELECT author_id, removed_at, fixture_id, body, link_kind, created_at
+         FROM panel_post WHERE id = $1 FOR UPDATE`,
+      [item.id],
+    );
+    const row = rows[0];
+    if (row === undefined) return null;
+    return {
+      author_id: row.author_id,
+      removed_at: row.removed_at,
+      other_member: null,
+      previous: {
+        author_id: row.author_id,
+        fixture_id: row.fixture_id,
+        body: row.body,
+        link_kind: row.link_kind,
+        created_at: row.created_at.toISOString(),
+      },
+    };
+  }
+
+  /**
+   * The moderator's tombstone on the item (T-2078), the one way it leaves the
+   * page: the body (and a message's card) gone, `removed_kind = 'moderator'`,
+   * which every reader is shown as "removed by a moderator" (rule 3). Its own
+   * audit row keeps the words as they were (rule 10), under the action a
+   * group moderator's removal uses (`message.remove`), so the author is told
+   * the reason beside their message the same way.
+   */
+  private async removeItem(
+    client: PoolClient,
+    input: DecideInput,
+    decisionId: string,
+    before: ItemBefore,
+  ): Promise<void> {
+    const item = input.item as NonNullable<DecideInput['item']>;
+    if (item.kind === 'message') {
+      await client.query(
+        `UPDATE message
+            SET body = NULL, card_kind = NULL, card_id = NULL,
+                removed_at = now(), removed_by = $2, removed_kind = 'moderator'
+          WHERE id = $1`,
+        [item.id, input.moderatorId],
+      );
+    } else {
+      await client.query(
+        `UPDATE panel_post
+            SET body = NULL, removed_at = now(), removed_by = $2, removed_kind = 'moderator'
+          WHERE id = $1`,
+        [item.id, input.moderatorId],
+      );
+    }
+    await client.query(
+      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+       VALUES ($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::jsonb, $7::jsonb)`,
+      [
+        input.moderatorId,
+        `${item.kind}.remove`,
+        item.kind,
+        item.id,
+        input.reason,
+        JSON.stringify(before.previous),
+        JSON.stringify({
+          removed_kind: 'moderator',
+          by_role: 'site_moderator',
+          decision_id: decisionId,
+        }),
+      ],
+    );
+  }
+
   private async record(client: PoolClient, entry: AuditEntry): Promise<void> {
     await client.query(
       `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
-       VALUES ($1, $2, 'user_account', $3, $4, $5::jsonb, $6::jsonb)`,
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`,
       [
         entry.actorId,
         entry.action,
+        entry.targetType ?? 'user_account',
         entry.targetId,
         entry.reason,
         entry.previous === undefined ? null : JSON.stringify(entry.previous),

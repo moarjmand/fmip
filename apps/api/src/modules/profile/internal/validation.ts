@@ -11,6 +11,7 @@ import {
   type UpdatePrivacyRequest,
   type UpdateProfileRequest,
 } from '@fmip/contracts';
+import { trimInvisible } from '../../../text/visible-text';
 
 export type Validated<T> = { ok: true; value: T } | { ok: false; fields: Record<string, string> };
 
@@ -29,7 +30,9 @@ export function validateUpdateProfile(body: unknown): Validated<UpdateProfileReq
   const value: UpdateProfileRequest = {};
 
   if ('display_name' in body) {
-    const name = typeof body.display_name === 'string' ? body.display_name.trim() : undefined;
+    // Invisible characters alone are no name (T-2079).
+    const name =
+      typeof body.display_name === 'string' ? trimInvisible(body.display_name) : undefined;
     if (name === undefined || name.length < 1 || name.length > 50) {
       fields.display_name = '1 to 50 characters';
     } else {

@@ -5,6 +5,7 @@ import {
   type PredictionOutcome,
   type PredictionReasonTag,
 } from '@fmip/contracts';
+import { trimInvisible } from '../../../text/visible-text';
 
 /** A submission after validation; what the store writes. */
 export interface PredictionInput {
@@ -91,7 +92,8 @@ export function validateSubmission(body: unknown): Validated {
     if (typeof body.explanation !== 'string') {
       fields.explanation = 'must be text';
     } else {
-      const trimmed = body.explanation.trim();
+      // A note of invisible characters alone is no note (T-2079).
+      const trimmed = trimInvisible(body.explanation);
       if (trimmed.length > MAX_EXPLANATION_LENGTH) {
         fields.explanation = `at most ${MAX_EXPLANATION_LENGTH} characters`;
       } else if (trimmed !== '') {

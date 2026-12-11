@@ -24,6 +24,6 @@ describe('the last boundary', () => {
     const body = read('global-error-body.tsx');
     expect(body).toContain("import './globals.css';");
     expect(body).toContain("import '@fontsource-variable/vazirmatn';");
-    expect(body).toContain("import '@fontsource-variable/archivo/wdth.css';");
+    expect(body).toContain("import './site-fonts.css';");
   });
 });

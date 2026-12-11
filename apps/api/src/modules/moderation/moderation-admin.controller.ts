@@ -119,6 +119,27 @@ export class ModerationAdminController {
       } satisfies ApiError);
     }
     if (result.reason === 'self') throw new ForbiddenException(OWN_CASE);
+    // T-2078: the item must be one of this member's, still shown.
+    if (result.reason === 'item_not_found') {
+      throw new NotFoundException({
+        error: 'not_found',
+        message: 'No such message or post by this member.',
+      } satisfies ApiError);
+    }
+    if (result.reason === 'item_removed') {
+      throw new ConflictException({
+        error: 'conflict',
+        message: 'This item has already been removed.',
+      } satisfies ApiError);
+    }
+    // D-512: a direct message is private; only its recipient's report opens it.
+    if (result.reason === 'private_unreported') {
+      throw new ForbiddenException({
+        error: 'forbidden',
+        message:
+          'A direct message is taken down only from a report its recipient filed about its author; name that report.',
+      } satisfies ApiError);
+    }
     throw new NotFoundException({
       error: 'not_found',
       message: 'No such member.',
@@ -142,7 +163,9 @@ export class ModerationAdminController {
       id,
       body ?? ({} as AnswerAppealRequest),
     );
-    if (result.ok) return { answer_id: result.answer_id, lifted: result.lifted };
+    if (result.ok) {
+      return { answer_id: result.answer_id, lifted: result.lifted, restored: result.restored };
+    }
     if (result.reason === 'invalid') {
       throw new BadRequestException({
         error: 'validation',
