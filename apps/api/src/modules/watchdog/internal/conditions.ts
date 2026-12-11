@@ -526,19 +526,74 @@ export const QUEUE_FAILURE_THRESHOLD: WatchdogThreshold = {
 
 export function queueFailures(
   queue: string,
-  seen: { failedLastHour: number } | { unreadable: string },
+  seen: { failedLastHour: number; poolWaitLastHour?: number } | { unreadable: string },
 ): Reading {
   const key = `jobs:${queue}`;
   const threshold = QUEUE_FAILURE_THRESHOLD;
   if ('unreadable' in seen) {
     return { key, level: 'unknown', observed: null, threshold, note: seen.unreadable };
   }
+  const waited = seen.poolWaitLastHour ?? 0;
   return {
     key,
     level: levelOf(seen.failedLastHour, threshold),
     observed: seen.failedLastHour,
     threshold,
-    note: `failed ${queue} jobs in the last hour`,
+    note:
+      waited > 0
+        ? `failed ${queue} jobs in the last hour (and ${String(waited)} more that only waited too long for a database connection, counted under ${POOL_WAIT_KEY})`
+        : `failed ${queue} jobs in the last hour`,
+  };
+}
+
+/**
+ * Jobs that failed in the last hour only because no database connection came
+ * in time (T-2087, D-508 point 7): pg's "timeout exceeded when trying to
+ * connect" and its kin (`isConnectionWaitMessage`), summed over the watched
+ * queues. Workers run outside any request, so this is the jobs pool
+ * (`DATABASE_JOBS_POOL_MAX`, `DATABASE_JOBS_POOL_WAIT_MS`) saturated, not the
+ * provider or the job: on 2026-12-10 the `live` run failed 74 times this way
+ * while the provider answered. Counted apart from `jobs:<queue>`, which keeps
+ * every other failure, so a real live failure still raises it.
+ *
+ * One is worth a look (the jobs pool waits 30 s before giving up); five in
+ * the hour is the live feed losing ticks to it, and, with the request pool
+ * idle, D-508 point 6's reason to split the api. The hour is the hysteresis.
+ */
+export const POOL_WAIT_KEY = 'db_pool_wait';
+export const POOL_WAIT_THRESHOLD: WatchdogThreshold = { unit: 'count', degraded: 1, failing: 5 };
+
+export function poolWait(
+  queues: readonly (
+    { queue: string; poolWaitLastHour?: number } | { queue: string; unreadable: string }
+  )[],
+): Reading {
+  const threshold = POOL_WAIT_THRESHOLD;
+  const read = queues.filter(
+    (q): q is { queue: string; poolWaitLastHour?: number } => !('unreadable' in q),
+  );
+  if (read.length === 0) {
+    const reason = queues.find((q) => 'unreadable' in q);
+    return {
+      key: POOL_WAIT_KEY,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note: reason !== undefined && 'unreadable' in reason ? reason.unreadable : 'no queue read',
+    };
+  }
+  const waited = read.filter((q) => (q.poolWaitLastHour ?? 0) > 0);
+  const observed = waited.reduce((sum, q) => sum + (q.poolWaitLastHour ?? 0), 0);
+  const where = waited.map((q) => `${q.queue} ${String(q.poolWaitLastHour)}`).join(', ');
+  return {
+    key: POOL_WAIT_KEY,
+    level: levelOf(observed, threshold),
+    observed,
+    threshold,
+    note:
+      observed > 0
+        ? `jobs that failed in the last hour only waiting for a database connection (${where}): the jobs pool is saturated`
+        : 'jobs that failed in the last hour only waiting for a database connection',
   };
 }
 

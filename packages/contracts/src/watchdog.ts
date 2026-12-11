@@ -51,7 +51,9 @@ export interface WatchdogThreshold {
  * Keys are stable identifiers: `ingest:<job>` (the newest completed run of an
  * ingestion job), `live_feed` (live matches whose data stopped changing),
  * `request_budget` (the day's provider requests against the budget),
- * `jobs:<queue>` (failed BullMQ jobs in the last hour), `model_service`
+ * `jobs:<queue>` (failed BullMQ jobs in the last hour, less those of
+ * `db_pool_wait`: jobs that failed only waiting for a database connection,
+ * T-2087), `model_service`
  * (consecutive failed health checks), `delivery:<channel>` (failed outward
  * deliveries in the last hour), `backup` (the newest backup),
  * `candidate:<model version>` (a candidate in shadow that stored nothing on

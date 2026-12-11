@@ -174,16 +174,29 @@ function Decision({
         <Why locale={locale} reason={decision.reason} />
       </dl>
       {decision.outcome === 'content_removed' && (
-        // The decision names no item, and the removed words are never repeated.
+        // The removed words are never repeated. Since T-2078 a decision may
+        // name the kind of item it took down; an earlier one named none. An
+        // overturned appeal of one that named it put it back (D-512).
         <p className="text-sm text-muted" data-testid="decision-content-note">
-          <Translated locale={locale} message="restrictions.decision.contentNote" />
+          <Translated
+            locale={locale}
+            message={
+              decision.item_kind !== null && decision.appeal_answer?.outcome === 'overturned'
+                ? 'restrictions.decision.contentRestored'
+                : decision.item_kind === 'message'
+                  ? 'restrictions.decision.contentMessage'
+                  : decision.item_kind === 'panel_post'
+                    ? 'restrictions.decision.contentPanelPost'
+                    : 'restrictions.decision.contentNote'
+            }
+          />
         </p>
       )}
       <Appeal
         locale={locale}
         appealedAt={decision.appealed_at}
         answer={decision.appeal_answer}
-        notRestored={decision.outcome === 'content_removed'}
+        notRestored={decision.outcome === 'content_removed' && decision.item_kind === null}
         open
         action={appealDecisionAction.bind(null, locale, decision.id)}
         testId="decision"
@@ -239,7 +252,7 @@ function Appeal({
   appealedAt: string | null;
   /** The moderators' answer to the appeal (T-2060), or null while it waits. */
   answer: AppealAnswer | null;
-  /** A content removal: overturning it does not put the content back (D-499). */
+  /** A content removal that named no item: overturning it puts nothing back (D-499, D-512). */
   notRestored?: boolean;
   /** False when there is nothing left to appeal (a lifted sanction). */
   open: boolean;

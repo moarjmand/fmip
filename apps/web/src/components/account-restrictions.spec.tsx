@@ -149,6 +149,24 @@ describe('a warning or a content removal', () => {
     expect(html).toContain('The decision does not record which item was removed');
   });
 
+  it('names the kind of item a removal took down, never its words (T-2078)', () => {
+    const removal = (item_kind: OwnDecision['item_kind'], locale = 'en') =>
+      render([], locale, [
+        {
+          ...WARNING,
+          id: '00000000-0000-4000-8000-00000000e3e3',
+          outcome: 'content_removed',
+          item_kind,
+        },
+      ]);
+    expect(removal('message')).toContain('A moderator removed one of your messages.');
+    // A direct message's reader is one person, not "everyone".
+    expect(removal('message')).toContain('Whoever could read it');
+    expect(removal('panel_post')).toContain('A moderator removed one of your match-panel posts.');
+    expect(removal('message')).not.toContain('does not record which item');
+    expect(removal('message', 'fa')).toContain('ناظر یکی از پیام‌های شما را حذف کرد.');
+  });
+
   it('sits beside the restrictions, each with its own form and its own field ids', () => {
     const html = render([SANCTION], 'en', [WARNING]);
     expect(html.match(/data-testid="restriction-appeal-form"/g)).toHaveLength(1);
@@ -274,6 +292,30 @@ describe('the answer to an appeal (T-2060, D-499)', () => {
     expect(render([], 'en', [{ ...removal, outcome: 'warned' }])).not.toContain(
       'decision-appeal-not-restored',
     );
+  });
+
+  it('says an overturned removal of a named item put it back (D-512)', () => {
+    const removal: OwnDecision = {
+      ...WARNING,
+      outcome: 'content_removed',
+      item_kind: 'message',
+      appealed_at: APPEALED,
+      appeal_answer: { outcome: 'overturned', reason: 'Fine.', answered_at: ANSWERED },
+    };
+    const html = render([], 'en', [removal]);
+    expect(html).toContain('the item is shown again as you wrote it');
+    expect(html).not.toContain('A moderator removed one of your messages.');
+    expect(html).not.toContain('decision-appeal-not-restored');
+    expect(render([], 'fa', [removal])).toContain('دوباره نشان داده می‌شود');
+    // Upheld: still removed.
+    expect(
+      render([], 'en', [
+        {
+          ...removal,
+          appeal_answer: { outcome: 'upheld', reason: 'Fine.', answered_at: ANSWERED },
+        },
+      ]),
+    ).toContain('A moderator removed one of your messages.');
   });
 
   it('is written in Persian, with Persian digits', () => {

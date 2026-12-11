@@ -66,6 +66,12 @@ export interface IdentityOptions {
    * Signing in, resets, verification and everything else are unaffected.
    */
   signupsClosed: boolean;
+  /**
+   * Sign-ups one address (an IPv6 /64) may attempt in a UTC day, over the
+   * hourly `register_ip` ceiling (T-2086, D-515; `REGISTER_IP_PER_DAY`). An
+   * IPv6 /48 may attempt four times as many.
+   */
+  signupsPerAddressPerDay: number;
 }
 
 export const IDENTITY_OPTIONS = Symbol('IDENTITY_OPTIONS');
@@ -78,6 +84,7 @@ export const DEFAULT_IDENTITY_OPTIONS: Omit<
   verifyEmailTtlSeconds: 24 * 60 * 60,
   resetPasswordTtlSeconds: 60 * 60,
   signupsClosed: false,
+  signupsPerAddressPerDay: 40,
 };
 
 /** What a sign-up hears while sign-ups are closed (T-1970). The web says it in the reader's language. */
@@ -226,18 +233,23 @@ export class IdentityService {
     // Counted by the address's /64 on IPv6, again by its /48 under a higher
     // ceiling, and by the canonical e-mail, so neither a fresh address in the
     // same network nor a plus-tag starts a fresh count (T-2069, D-506).
-    const checks = this.checks(
-      clientIp === null ? null : signupAddressOf(clientIp),
-      'register_ip',
-      input.email,
-      'register_account',
-    );
+    // Each network is also held to a daily ceiling, so the hourly one cannot
+    // add up to 24 times itself in a day (T-2086, D-515).
+    const address = clientIp === null ? null : signupAddressOf(clientIp);
+    const checks = this.checks(address, 'register_ip', input.email, 'register_account');
+    const perDay = this.options.signupsPerAddressPerDay;
+    if (address !== null) {
+      checks.push({
+        action: 'register_ip_day',
+        subject: subjectOf('ip', address, this.options.sessionSecret),
+        perDay,
+      });
+    }
     const wider = clientIp === null ? null : signupWideNetworkOf(clientIp);
     if (wider !== null) {
-      checks.push({
-        action: 'register_ip48',
-        subject: subjectOf('ip', wider, this.options.sessionSecret),
-      });
+      const subject = subjectOf('ip', wider, this.options.sessionSecret);
+      checks.push({ action: 'register_ip48', subject });
+      checks.push({ action: 'register_ip48_day', subject, perDay: 4 * perDay });
     }
     const taken = await this.limits.take(checks);
     if (!taken.ok) return limited(taken);

@@ -423,6 +423,8 @@ export interface QueueRow {
   detail: string | null;
   created_at: Date;
   active_sanctions: string;
+  /** The decision that answered it; the open queue's rows have none. */
+  decision_id?: string | null;
 }
 
 export interface DecisionRow {
@@ -603,7 +605,7 @@ export class ModerationQueueStore {
     const { rows } = await this.pool.query<QueueRow>(
       `SELECT r.id AS report_id, reporter.username AS reporter, r.subject_id,
               subject.username, subject.display_name, r.reason, r.detail, r.created_at,
-              '0' AS active_sanctions
+              '0' AS active_sanctions, r.decision_id
          FROM report r
          JOIN user_account reporter ON reporter.id = r.reporter_id
          JOIN user_account subject ON subject.id = r.subject_id::uuid
@@ -639,14 +641,17 @@ export class ModerationQueueStore {
         }
         // A direct message is private (D-512): a moderator takes one down
         // only from a report its recipient filed about its author, named
-        // among the reports this decision answers.
+        // among the reports this decision answers: one no earlier decision
+        // has answered, so an old report cannot open every later message.
         if (before.other_member !== null) {
           const { rowCount: reported } = await client.query(
             `SELECT 1 FROM report
               WHERE id = ANY($1::uuid[])
                 AND reporter_id = $2
                 AND subject_type = 'member'
-                AND subject_id = $3`,
+                AND subject_id = $3
+                AND decision_id IS NULL
+                FOR UPDATE`,
             [input.reportIds, before.other_member, input.subjectId],
           );
           if ((reported ?? 0) === 0) {

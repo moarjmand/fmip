@@ -26,14 +26,61 @@ for path in /health /en /fa /en/scores /en/news /en/model-accuracy; do
   printf '%s | ' "$path"
   curl -s -o /dev/null -m 20 -w '%{http_code} %{time_total}\n' "https://traveltohormuz.ir$path" || echo "no answer"
 done
+# The database pools (T-2087, D-508 point 7): the newest minute as the api's /health reports it, then the
+# api's own `database.pool` log lines of the last 24 h by hour, per pool, for the trend. Node in
+# the api container parses the JSON; nothing is written and no .env or secret is read.
+pool_js='
+const mode = process.argv[1];
+const row = (p) => [p.size ?? "?", p.in_use_max, p.waiting_max, p.waiting_samples, p.samples].join(" | ");
+if (mode === "health") {
+  // The api answers its own /health on the compose network, as its healthcheck asks it.
+  fetch("http://127.0.0.1:3001/health", { signal: AbortSignal.timeout(10000) })
+    .then((r) => r.json())
+    .then((h) => {
+      for (const [name, key] of [["requests", "db_pool"], ["jobs", "db_jobs_pool"]]) {
+        const p = h[key];
+        console.log(name + " | " + (p ? row(p) + " | " + p.measured_at : "not measured yet (or a build before T-2077)"));
+      }
+    }, (e) => console.log("no answer from the api /health: " + e.message));
+} else {
+let text = "";
+process.stdin.on("data", (c) => { text += c; });
+process.stdin.on("end", () => {
+  const hours = new Map();
+  for (const line of text.split("\n")) {
+    if (!line.includes("database.pool")) continue;
+    const at = line.indexOf("{");
+    let r;
+    try { r = JSON.parse(line.slice(at)); } catch { continue; }
+    if (r.event !== "database.pool" || typeof r.measured_at !== "string") continue;
+    const k = r.measured_at.slice(0, 13) + " | " + (r.pool ?? "requests");
+    const s = hours.get(k) ?? { size: r.size, inUse: 0, waiting: 0, minutes: 0, waited: 0 };
+    s.inUse = Math.max(s.inUse, r.in_use_max ?? 0);
+    s.waiting = Math.max(s.waiting, r.waiting_max ?? 0);
+    s.minutes += 1;
+    if ((r.waiting_samples ?? 0) > 0) s.waited += 1;
+    hours.set(k, s);
+  }
+  if (hours.size === 0) { console.log("none (no database.pool line in the last 24 h)"); return; }
+  for (const k of [...hours.keys()].sort()) {
+    const s = hours.get(k);
+    console.log([k, s.size ?? "?", s.inUse, s.waiting, s.waited, s.minutes].join(" | "));
+  }
+});
+}'
+echo "== database pools, newest minute from the api's /health (pool | size | in use max | waiting max | seconds waiting | seconds read | measured at)"
+docker compose exec -T api node -e "$pool_js" health </dev/null 2>/dev/null || echo "no answer"
+echo "== database pools by hour, last 24 h (UTC hour | pool | size | in use max | waiting max | minutes with a wait | minutes logged)"
+docker compose logs --no-log-prefix --no-color --since 24h api 2>/dev/null | grep -F 'database.pool' \
+  | docker compose exec -T api node -e "$pool_js" hours 2>/dev/null || echo "unreadable"
 psql_ro <<'SQL'
 \echo == watchdog conditions not ok (key | level | since | observed unit | note)
 SELECT key, level, to_char(since, 'MM-DD HH24:MI'), coalesce(observed::text, '') || ' ' || unit, note
   FROM watchdog_condition WHERE level <> 'ok' ORDER BY level DESC, key;
-\echo == watchdog: request budget, the provider's own allowance and refusal, live feed, model, forecasts, moderation, backup size
+\echo == watchdog: request budget, the provider's own allowance and refusal, live feed, model, forecasts, moderation, backup size, jobs failed waiting for a database connection
 SELECT key, level, note FROM watchdog_condition
  WHERE key IN ('request_budget', 'api_football_refused', 'live_feed', 'model_service', 'forecast_gap',
-               'moderation_waiting', 'backup_size')
+               'moderation_waiting', 'backup_size', 'db_pool_wait')
  ORDER BY key;
 \echo == site e-mail, last 7 days (mail | sent | failed | refused for the recipient only | absent | last sent | last failed | state; FAILING = failed and nothing sent after it)
 SELECT m.what, coalesce(o.sent, 0), coalesce(o.failed, 0), coalesce(o.refused, 0), coalesce(o.absent, 0),

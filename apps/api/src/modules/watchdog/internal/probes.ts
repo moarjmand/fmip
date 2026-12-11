@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
+import { isConnectionWaitMessage } from '../../../observability/http-observability';
 import { CHANNEL_POST_QUEUE } from '../../channel-post/channel-post.service';
 import { DATA_QUALITY_QUEUE } from '../../data-quality/data-quality-scheduler.service';
 import { DataQualityService } from '../../data-quality/data-quality.service';
@@ -303,15 +304,26 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
   private async failedSince(
     name: string,
     since: Date,
-  ): Promise<{ queue: string; failedLastHour: number } | { queue: string; unreadable: string }> {
+  ): Promise<
+    | { queue: string; failedLastHour: number; poolWaitLastHour: number }
+    | { queue: string; unreadable: string }
+  > {
     try {
       const queue = this.queueOf(name);
       if (queue === null) return { queue: name, unreadable: 'REDIS_URL is not set' };
       const failed = await queue.getFailed(0, FAILED_READ - 1);
-      const count = failed.filter(
+      const recent = failed.filter(
         (job) => job !== undefined && (job.finishedOn ?? 0) >= since.getTime(),
-      ).length;
-      return { queue: name, failedLastHour: count };
+      );
+      // A job that failed only because no database connection came in time
+      // is the pool's saturation, not the job's own failure (T-2087, D-508
+      // point 7): counted apart, under `db_pool_wait`.
+      const poolWait = recent.filter((job) => isConnectionWaitMessage(job.failedReason)).length;
+      return {
+        queue: name,
+        failedLastHour: recent.length - poolWait,
+        poolWaitLastHour: poolWait,
+      };
     } catch (error: unknown) {
       return { queue: name, unreadable: why(error).unreadable };
     }
