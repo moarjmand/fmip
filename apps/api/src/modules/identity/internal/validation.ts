@@ -25,9 +25,15 @@ export const USERNAME = /^[a-z0-9_]{3,20}$/;
 /**
  * An ordinary address: one `@`, a dotted domain, and none of the characters
  * that only a quoted, commented or grouped address needs (`"` `(` `)` `,` `:`
- * `;` `<` `>` `[` `]` `\`) in either part (T-2000). An apostrophe stays allowed.
+ * `;` `<` `>` `[` `]` `\`) in the local part (T-2000). An apostrophe stays allowed.
+ *
+ * The domain is ASCII letters, digits and hyphens in two or more non-empty
+ * labels: no trailing dot, no empty label, no non-ASCII (T-2069, D-506,
+ * sec-2026-12-10-02), so `gmail.com.`, `gmail..com` and a full-width
+ * `ｇｍａｉｌ.com` can never be a second spelling of one mailbox. An
+ * internationalised domain is typed in its punycode (`xn--`) form.
  */
-export const EMAIL = /^[^@\s"(),:;<>[\]\\]+@[^@\s"(),:;<>[\]\\]+\.[^@\s"(),:;<>[\]\\]+$/;
+export const EMAIL = /^[^@\s"(),:;<>[\]\\]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 export const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

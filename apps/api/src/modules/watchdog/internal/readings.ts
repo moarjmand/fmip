@@ -233,7 +233,7 @@ export function readingsOf(
     }
   }
 
-  if (seen.http !== undefined) out.push(http5xx(seen.http, now));
+  if (seen.http !== undefined) out.push(http5xx(seen.http, now, previous.get('http_5xx') ?? null));
 
   const model = previous.get('model_service');
   out.push(

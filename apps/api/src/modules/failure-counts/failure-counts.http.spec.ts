@@ -155,6 +155,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('failure coun
     expect((await get(`/fc-${RUN}/busy`)).statusCode).toBe(503);
     // A 4xx is not an error of ours and is not counted.
     expect((await get(`/fc-${RUN}/nothing-here`)).statusCode).toBe(404);
+    // Held in memory and written once a minute (T-2071); the flush is that minute.
+    await app.get(FailureCountsService).flush();
     await settle(pool, route, 2);
     await settle(pool, `/fc-${RUN}/busy`, 1);
 
