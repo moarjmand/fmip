@@ -256,7 +256,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         const text = `به نظرم ${PERSIAN_DIGITS} گل می${ZWNJ}زنند ${ARABIC_YA}${ARABIC_KAF}`;
         const r = await put(text);
         expect(r.statusCode).toBe(200);
-        expect(r.json().prediction.explanation).toBe(text);
+        expect(r.json().prediction.latest.explanation).toBe(text);
       });
       it('counts 280 characters of Persian, not 280 bytes', async () => {
         expect((await put('ب'.repeat(280))).statusCode).toBe(200);
@@ -267,7 +267,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       it.fails('treats a note of only ZWNJ as empty (null), not stored (T-2079)', async () => {
         const r = await put(`${ZWNJ}${ZWNJ}`);
         expect(r.statusCode).toBe(200);
-        expect(r.json().prediction.explanation).toBeNull();
+        expect(r.json().prediction.latest.explanation).toBeNull();
       });
       it('keeps a pasted @handle and a link as plain text and does not 500', async () => {
         const r = await put('@ali_reza نظر بده https://example.test/x ۱۲۳');
