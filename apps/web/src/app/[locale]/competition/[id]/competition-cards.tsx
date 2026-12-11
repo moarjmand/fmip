@@ -29,7 +29,7 @@ import {
   dayKey,
   matchesHref,
   roundDays,
-  settledUnplayed,
+  countedUpcoming,
   stillToCome,
 } from '@/lib/competition-overview';
 import { awaitingUpdate } from '@/lib/live';
@@ -545,8 +545,15 @@ const PENDING_REASONS = [
   ['awaiting', 'competitionPage.outlook.awaiting'],
 ] as const;
 
-/** A round's name, or its dates when we cannot name it: "31 Oct – 2 Nov", one day in full. */
+/**
+ * A round's name, or its dates when we cannot name it: "31 Oct – 2 Nov", one
+ * day in full. One week of a round too large to show at once (T-2073) is its
+ * name and the week's dates: "Club Friendlies · 6 Jul – 12 Jul".
+ */
 export function roundTitle(locale: string, round: SeasonRound, timeZone: string): string {
+  if (round.label !== null && round.week === true) {
+    return `${round.label} · ${roundDates(locale, round, timeZone)}`;
+  }
   if (round.label !== null) return round.label;
   const first = dayKey(round.first, timeZone);
   const last = dayKey(round.last, timeZone);
@@ -728,7 +735,7 @@ export function RoundPicker({
                   data-testid="round-option"
                 >
                   <span>{name(round)}</span>
-                  {round.label !== null && (
+                  {round.label !== null && round.week !== true && (
                     <span className="text-xs font-normal whitespace-nowrap text-muted">
                       {roundDates(locale, round, timeZone)}
                     </span>
@@ -1082,12 +1089,12 @@ export function MatchesTab({
         {MATCH_VIEWS.map((view) => {
           const current = view === list.view;
           // The count is of matches still to be played, as the empty view's
-          // "No match is scheduled to be played" reads: an awarded, cancelled
-          // or abandoned one stays in the rounds menu but is not counted
-          // (aud-2026-12-06-06).
+          // "No match is scheduled to be played" reads: an awarded, cancelled,
+          // abandoned or postponed one stays in the rounds menu but is not
+          // counted (aud-2026-12-06-06, T-2073).
           const count =
             view === 'upcoming'
-              ? page.fixtures.filter((f) => !settledUnplayed(f)).length
+              ? page.fixtures.filter(countedUpcoming).length
               : page.results.length;
           return (
             <Link
