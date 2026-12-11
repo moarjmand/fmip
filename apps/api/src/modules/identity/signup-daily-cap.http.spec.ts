@@ -13,7 +13,7 @@ import {
 import { signupAddressOf, signupWideNetworkOf, subjectOf } from './internal/auth-rate-limit';
 import { CaptureMailer, MAILER } from './internal/mailer';
 
-// The daily sign-up ceiling per address and per IPv6 /48 (T-2086, D-509;
+// The daily sign-up ceiling per address and per IPv6 /48 (T-2086, D-515;
 // sec-2026-12-06-03), against the real schema: it refuses past its ceiling
 // with the hourly ceiling's 429, the hourly ceiling still refuses under it,
 // and a new UTC day starts it afresh. The ceiling is lowered to 3 in these

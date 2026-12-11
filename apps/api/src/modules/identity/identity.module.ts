@@ -32,7 +32,7 @@ export function signupsClosedFromEnv(env: NodeJS.ProcessEnv = process.env): bool
 }
 
 /**
- * The daily sign-up ceiling per address (T-2086, D-509): `REGISTER_IP_PER_DAY`,
+ * The daily sign-up ceiling per address (T-2086, D-515): `REGISTER_IP_PER_DAY`,
  * a whole number from 1 to 1000; unset or empty is 40. An IPv6 /48 is allowed
  * four times as many. Anything else refuses to start, naming the variable.
  */

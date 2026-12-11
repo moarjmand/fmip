@@ -68,7 +68,7 @@ export interface IdentityOptions {
   signupsClosed: boolean;
   /**
    * Sign-ups one address (an IPv6 /64) may attempt in a UTC day, over the
-   * hourly `register_ip` ceiling (T-2086, D-509; `REGISTER_IP_PER_DAY`). An
+   * hourly `register_ip` ceiling (T-2086, D-515; `REGISTER_IP_PER_DAY`). An
    * IPv6 /48 may attempt four times as many.
    */
   signupsPerAddressPerDay: number;
@@ -234,7 +234,7 @@ export class IdentityService {
     // ceiling, and by the canonical e-mail, so neither a fresh address in the
     // same network nor a plus-tag starts a fresh count (T-2069, D-506).
     // Each network is also held to a daily ceiling, so the hourly one cannot
-    // add up to 24 times itself in a day (T-2086, D-509).
+    // add up to 24 times itself in a day (T-2086, D-515).
     const address = clientIp === null ? null : signupAddressOf(clientIp);
     const checks = this.checks(address, 'register_ip', input.email, 'register_account');
     const perDay = this.options.signupsPerAddressPerDay;
