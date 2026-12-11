@@ -2,9 +2,10 @@
 
 import { ErrorPageBody } from '@/components/error-page';
 import '@fontsource-variable/vazirmatn';
-// The interface face of a Latin-script page (D-198, D-263); the error page draws no
-// editorial or mono text, so it needs no other family.
-import '@fontsource-variable/archivo/wdth.css';
+// The interface face of a Latin-script page (D-198, D-263), declared as the locale layout
+// declares it (T-2074); the error page draws no editorial or mono text, so the
+// other faces in that file are never fetched here.
+import './site-fonts.css';
 import './globals.css';
 
 /**
