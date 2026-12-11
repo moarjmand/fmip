@@ -5,6 +5,7 @@ import {
   brandCardUrl,
   breadcrumbJsonLd,
   canonicalUrl,
+  clampDescription,
   competitionBreadcrumbJsonLd,
   languageAlternates,
   matchBreadcrumbJsonLd,
@@ -437,5 +438,37 @@ describe('news articles and breadcrumbs (T-2024)', () => {
     expect(crumbs(false)[1]).toBe(
       `${ORIGIN}/fa/competition/${f.competition.id}?season=${f.season.id}`,
     );
+  });
+});
+
+describe('clampDescription (T-2081)', () => {
+  it('leaves a description that fits as it is', () => {
+    expect(clampDescription('A late goal settled it.')).toBe('A late goal settled it.');
+    const exact = 'x'.repeat(160);
+    expect(clampDescription(exact)).toBe(exact);
+  });
+
+  it('cuts a long one at a word boundary within 160 characters, with an ellipsis', () => {
+    const summary = `${'The visitors held on after a long spell of pressure '.repeat(4)}and won.`;
+    expect(summary.length).toBeGreaterThan(200);
+    const out = clampDescription(summary);
+    expect([...out].length).toBeLessThanOrEqual(160);
+    expect(out.endsWith('…')).toBe(true);
+    expect(summary.startsWith(out.slice(0, -1))).toBe(true);
+    // The cut falls between words, never inside one.
+    expect(summary[out.length - 1]).toBe(' ');
+  });
+
+  it('drops trailing punctuation before the ellipsis and counts Persian by character', () => {
+    const fa = 'بازی، '.repeat(40);
+    const out = clampDescription(fa);
+    expect([...out].length).toBeLessThanOrEqual(160);
+    expect(out).toMatch(/ی…$/u);
+  });
+
+  it('cuts a text with no space at the limit', () => {
+    const out = clampDescription('a'.repeat(300));
+    expect([...out]).toHaveLength(160);
+    expect(out.endsWith('…')).toBe(true);
   });
 });

@@ -384,6 +384,30 @@ describe('the feed', () => {
     expect(feed.health()).toMatchObject({ feed: 'configured', requests_today: 3 });
   });
 
+  it('keeps out a clip whose title says it is not the match’s highlights (T-2085)', async () => {
+    const provider = new Provider((url) => {
+      if (url.includes('/geo-restrictions/')) return ok({ state: 'No restrictions' });
+      return ok(
+        listBody([
+          rawItem(5, { title: 'UEFA Youth League: Home FC U19 2-1 Away FC U19' }),
+          rawItem(6, { title: '[REPLAY] LIVE MATCH / Home FC v Away FC' }),
+          rawItem(7, { title: 'Home FC 1-0 Away FC' }),
+          rawItem(8, { title: 'Highlights: Home FC 2-0 Away FC' }),
+        ]),
+      );
+    });
+    const facts = { gender: 'men', ageGroup: 'senior', scores: [{ home: 2, away: 0 }] };
+    const { feed, stored } = service({ HIGHLIGHTLY_KEY: 'k' }, provider, [
+      { ...candidate(), facts } as FeedCandidate,
+    ]);
+    await feed.run();
+    // The youth clip, the replay and the other score are refused before the territory is asked.
+    expect(stored.map(([, clip]) => clip.title)).toEqual(['Highlights: Home FC 2-0 Away FC']);
+    expect(provider.urls.filter((u) => u.includes('/geo-restrictions/'))).toEqual([
+      expect.stringMatching(/\/geo-restrictions\/8$/),
+    ]);
+  });
+
   it('stops where it is when the day’s ceiling is spent', async () => {
     const provider = new Provider(() => ok(listBody([rawItem(7)])));
     const { feed, stored } = service(

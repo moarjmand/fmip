@@ -422,3 +422,24 @@ describe("the story page's alternates (T-2010)", () => {
     expect(de.alternates).not.toHaveProperty('languages');
   });
 });
+
+describe("the story page's description (T-2081)", () => {
+  it("fits the publisher's long summary to 160 characters at a word boundary", async () => {
+    const long = `${'The hosts pressed for the whole second half and finally broke through '.repeat(3)}late.`;
+    expect(long.length).toBeGreaterThan(200);
+    const data = page('summary');
+    api.fetchStory.mockImplementation(async () => ({
+      ok: true,
+      data: { ...data, story: { ...data.story, summary: long } },
+    }));
+    api.storyShownTo.mockImplementation(async () => false);
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', id: ID }),
+      searchParams: Promise.resolve({}),
+    });
+    const description = String(meta.description);
+    expect(description.length).toBeLessThanOrEqual(160);
+    expect(description.endsWith('…')).toBe(true);
+    expect(long.startsWith(description.slice(0, -1))).toBe(true);
+  });
+});

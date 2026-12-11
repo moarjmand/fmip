@@ -506,8 +506,9 @@ describe('the phone table: every column in reach (T-1760, D-377)', () => {
     expect(squares[0]?.[2]).toContain('size-[17px]');
     // Ink only: no hue for won or lost.
     expect(html).not.toMatch(/data-result="[WDL]" class="[^"]*(accent|danger|success)/);
-    // Read out once, in words.
-    expect(html).toContain('<span class="sr-only">W D L</span>');
+    // Read out once (T-2080): the group is named by the letters, no hidden copy.
+    expect(html).toContain('role="img" aria-label="W D L"');
+    expect(html).not.toContain('<span class="sr-only">W D L</span>');
   });
 
   it('mirrors in Persian: the same logical edges, Persian digits and letters', () => {
