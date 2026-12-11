@@ -11,7 +11,9 @@ import {
   MAX_APPEAL,
   MAX_APPEAL_ANSWER_REASON,
   MAX_REPORT_DETAIL,
+  MEMBER_ITEMS_SHOWN,
   MODERATION_OUTCOMES,
+  type MemberItem,
   type MemberModerationHistory,
   type ModerationDecision,
   type ModerationOutcome,
@@ -19,7 +21,10 @@ import {
   type OwnDecision,
   type OwnSanction,
   type QueuedAppeal,
+  REMOVABLE_ITEM_KINDS,
   REPORT_REASONS,
+  type RemovableItem,
+  type RemovableItemKind,
   type Report,
   type ReportReason,
   SANCTION_SCOPES,
@@ -32,6 +37,7 @@ import {
   type AppealOutcome,
   type DecisionRow,
   type LiftOutcome,
+  type MemberItemRow,
   ModerationQueueStore,
   ModerationStore,
   type OwnAnswerColumns,
@@ -52,7 +58,7 @@ export type DecideResult =
   | { ok: true; decision_id: string; answered: number }
   | {
       ok: false;
-      reason: 'unknown_subject' | 'invalid' | 'self';
+      reason: 'unknown_subject' | 'invalid' | 'self' | 'item_not_found' | 'item_removed';
       fields?: Record<string, string>;
     };
 
@@ -92,6 +98,19 @@ function queued(row: QueueRow) {
   };
 }
 
+function itemShape(row: MemberItemRow): MemberItem {
+  return {
+    kind: row.kind,
+    id: row.id,
+    body: row.body,
+    created_at: row.created_at.toISOString(),
+    place:
+      row.kind === 'message'
+        ? { kind: 'group', slug: row.group_slug ?? '', name: row.group_name ?? '' }
+        : { kind: 'match', fixture_id: row.fixture_id ?? '' },
+  };
+}
+
 function decisionShape(row: DecisionRow): ModerationDecision {
   return {
     id: row.id,
@@ -101,6 +120,10 @@ function decisionShape(row: DecisionRow): ModerationDecision {
     outcome: row.outcome as ModerationOutcome,
     reason: row.reason,
     created_at: row.created_at.toISOString(),
+    item:
+      row.item_kind !== null && row.item_id !== null
+        ? { kind: row.item_kind as RemovableItemKind, id: row.item_id }
+        : null,
   };
 }
 
@@ -364,6 +387,7 @@ export class ModerationService {
       created_at: row.created_at.toISOString(),
       appealed_at: row.appealed_at?.toISOString() ?? null,
       appeal_answer: ownAnswer(row),
+      item_kind: row.item_kind as RemovableItemKind | null,
     }));
   }
 
@@ -422,11 +446,12 @@ export class ModerationService {
     const member = await this.store.memberByUsername(username);
     if (member === null) return null;
 
-    const [reports, decisions, sanctions, appeals] = await Promise.all([
+    const [reports, decisions, sanctions, appeals, items] = await Promise.all([
       this.queueStore.reportsAbout(member.id),
       this.queueStore.decisionsAbout(member.id),
       this.store.sanctionsOn(member.id),
       this.store.appeals(100, member.id),
+      this.queueStore.recentItems(member.id, MEMBER_ITEMS_SHOWN),
     ]);
     return {
       username: member.username,
@@ -434,6 +459,7 @@ export class ModerationService {
       decisions: decisions.map(decisionShape),
       sanctions: sanctions.map(shape),
       appeals: appeals.map(appealShape),
+      recent_items: items.map(itemShape),
     };
   }
 
@@ -460,6 +486,21 @@ export class ModerationService {
     }
     if (body?.outcome !== 'sanctioned' && wantsSanction) {
       fields.sanction = 'Only an outcome of "sanctioned" carries a restriction.';
+    }
+
+    // The one item a removal takes down (T-2078): only under `content_removed`.
+    let item: RemovableItem | null = null;
+    if (body?.item !== undefined && body.item !== null) {
+      const raw = body.item as Partial<RemovableItem>;
+      if (body.outcome !== 'content_removed') {
+        fields.item = 'Only an outcome of "content_removed" takes down an item.';
+      } else if (!(REMOVABLE_ITEM_KINDS as readonly unknown[]).includes(raw.kind)) {
+        fields.item = `The item's kind must be one of ${REMOVABLE_ITEM_KINDS.join(', ')}.`;
+      } else if (typeof raw.id !== 'string' || !UUID.test(raw.id.trim())) {
+        fields.item = "The item's id must be the message's or post's id.";
+      } else {
+        item = { kind: raw.kind as RemovableItemKind, id: raw.id.trim().toLowerCase() };
+      }
     }
 
     let endsAt: string | null = null;
@@ -489,7 +530,7 @@ export class ModerationService {
     // Nobody decides their own case (sec-2026-12-08-04).
     if (subject.id === moderatorId) return { ok: false, reason: 'self' };
 
-    const { decisionId, answered } = await this.queueStore.decide({
+    const decided = await this.queueStore.decide({
       moderatorId,
       subjectId: subject.id,
       reportIds: Array.isArray(body.report_ids) ? body.report_ids : [],
@@ -502,7 +543,10 @@ export class ModerationService {
             permanent,
           }
         : null,
+      item,
     });
+    if (decided.status !== 'decided') return { ok: false, reason: decided.status };
+    const { decisionId, answered } = decided;
 
     // **The source is deliberately null.** Policy section 2 promises the member
     // is told *which* decision was made and *why*, not who made it: a

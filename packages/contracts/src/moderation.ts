@@ -65,6 +65,21 @@ export const GROUP_DECISION_OUTCOMES = [
 ] as const;
 export type GroupDecisionOutcome = (typeof GROUP_DECISION_OUTCOMES)[number];
 
+/**
+ * What a `content_removed` decision can take down by name (T-2078): one
+ * message of a conversation (a direct, group or match chat) or one
+ * match-panel post. Each kind has its own tombstone, and both already tell a
+ * reader that a moderator removed it.
+ */
+export const REMOVABLE_ITEM_KINDS = ['message', 'panel_post'] as const;
+export type RemovableItemKind = (typeof REMOVABLE_ITEM_KINDS)[number];
+
+/** One item a decision removed (T-2078): its kind and id, never its words. */
+export interface RemovableItem {
+  kind: RemovableItemKind;
+  id: string;
+}
+
 /** `POST /reports`. */
 export interface SubmitReportRequest {
   subject_type: ReportSubject;
@@ -113,6 +128,8 @@ export interface ModerationDecision {
   outcome: ModerationOutcome | GroupDecisionOutcome;
   reason: string;
   created_at: string;
+  /** The item a `content_removed` decision took down (T-2078); null when it named none. */
+  item: RemovableItem | null;
 }
 
 export interface Sanction {
@@ -232,8 +249,9 @@ export type AppealableDecisionOutcome = (typeof APPEALABLE_DECISION_OUTCOMES)[nu
 /**
  * One such decision as the member it is about reads it (T-1973): what was
  * decided, why, when, and whether they have appealed it. Never who decided
- * (policy section 2). A `content_removed` decision names no item: the
- * decision does not record one, and the removed words are never repeated.
+ * (policy section 2). A `content_removed` decision says the kind of item it
+ * removed when it named one (T-2078), never the removed words; decisions
+ * before T-2078 named none.
  */
 export interface OwnDecision {
   id: string;
@@ -246,6 +264,8 @@ export interface OwnDecision {
   appealed_at: string | null;
   /** The moderators' answer to that appeal (T-2060), or null while it is unanswered. */
   appeal_answer: AppealAnswer | null;
+  /** The kind of item a `content_removed` decision took down (T-2078), or null. */
+  item_kind: RemovableItemKind | null;
 }
 
 /**
@@ -391,6 +411,13 @@ export interface DecideRequest {
   outcome: ModerationOutcome;
   reason: string;
   sanction?: SanctionRequest;
+  /**
+   * The one item a `content_removed` decision takes down (T-2078): a message
+   * or a panel post the member wrote, still shown. Refused under any other
+   * outcome. Removed in the decision's transaction, as a moderator's
+   * tombstone, with the words kept in the audit row only.
+   */
+  item?: RemovableItem;
 }
 
 export interface LiftSanctionRequest {
@@ -405,6 +432,28 @@ export interface MemberModerationHistory {
   sanctions: Sanction[];
   /** Their appeals of those sanctions and decisions, newest first (T-1973). */
   appeals: QueuedAppeal[];
+  /**
+   * What they wrote that others read and is still shown, newest first, at
+   * most `MEMBER_ITEMS_SHOWN` (T-2078): their group messages and match-panel
+   * posts, each one a moderator can take down by a decision. Direct messages
+   * are private and are not listed; one a reporter cites is named by its id.
+   */
+  recent_items: MemberItem[];
+}
+
+/** How many of a member's shown items a moderator's history lists (T-2078). */
+export const MEMBER_ITEMS_SHOWN = 20;
+
+/** One shown item of a member's, as the moderators' history lists it (T-2078). */
+export interface MemberItem {
+  kind: RemovableItemKind;
+  id: string;
+  /** The words as they are shown now. */
+  body: string;
+  /** ISO 8601. */
+  created_at: string;
+  /** Where it is shown: a group's conversation, or a match's panel. */
+  place: { kind: 'group'; slug: string; name: string } | { kind: 'match'; fixture_id: string };
 }
 
 // ---------------------------------------------------------------------------

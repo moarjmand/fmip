@@ -119,6 +119,19 @@ export class ModerationAdminController {
       } satisfies ApiError);
     }
     if (result.reason === 'self') throw new ForbiddenException(OWN_CASE);
+    // T-2078: the item must be one of this member's, still shown.
+    if (result.reason === 'item_not_found') {
+      throw new NotFoundException({
+        error: 'not_found',
+        message: 'No such message or post by this member.',
+      } satisfies ApiError);
+    }
+    if (result.reason === 'item_removed') {
+      throw new ConflictException({
+        error: 'conflict',
+        message: 'This item has already been removed.',
+      } satisfies ApiError);
+    }
     throw new NotFoundException({
       error: 'not_found',
       message: 'No such member.',

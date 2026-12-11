@@ -52,6 +52,7 @@ export interface OwnDecisionRow extends OwnAnswerColumns {
   reason: string;
   created_at: Date;
   appealed_at: Date | null;
+  item_kind: string | null;
 }
 
 export interface QueuedAppealRow {
@@ -318,6 +319,7 @@ export class ModerationStore {
               d.outcome,
               d.reason,
               d.created_at,
+              d.item_kind,
               ap.created_at AS appealed_at,
               aa.outcome AS answer_outcome,
               aa.reason AS answer_reason,
@@ -431,6 +433,18 @@ export interface DecisionRow {
   outcome: string;
   reason: string;
   created_at: Date;
+  item_kind: string | null;
+  item_id: string | null;
+}
+
+export interface MemberItemRow {
+  kind: 'message' | 'panel_post';
+  id: string;
+  body: string;
+  created_at: Date;
+  group_slug: string | null;
+  group_name: string | null;
+  fixture_id: string | null;
 }
 
 export interface AuditEntry {
@@ -474,6 +488,26 @@ export interface DecideInput {
   outcome: string;
   reason: string;
   sanction: { scope: string; endsAt: string | null; permanent: boolean } | null;
+  /** The one item a `content_removed` decision takes down (T-2078), or null. */
+  item: { kind: 'message' | 'panel_post'; id: string } | null;
+}
+
+/**
+ * What a decision came to (T-2078): recorded, or refused because the item it
+ * names is not a shown item of this member's (`item_not_found`, also for an
+ * item of somebody else's: a moderator learns nothing by guessing ids) or has
+ * already been taken down (`item_removed`).
+ */
+export type DecideOutcome =
+  | { status: 'decided'; decisionId: string; answered: number }
+  | { status: 'item_not_found' }
+  | { status: 'item_removed' };
+
+/** The item as it was, for the audit row of its removal (rule 10). */
+interface ItemBefore {
+  author_id: string;
+  removed_at: Date | null;
+  previous: Record<string, unknown>;
 }
 
 /**
@@ -520,12 +554,38 @@ export class ModerationQueueStore {
   async decisionsAbout(subjectId: string): Promise<DecisionRow[]> {
     const { rows } = await this.pool.query<DecisionRow>(
       `SELECT d.id, u.username AS moderator, d.subject_type, d.subject_id, d.outcome, d.reason,
-              d.created_at
+              d.created_at, d.item_kind, d.item_id
          FROM moderation_decision d
          JOIN user_account u ON u.id = d.moderator_id
         WHERE d.subject_type = 'member' AND d.subject_id = $1
         ORDER BY d.created_at DESC`,
       [subjectId],
+    );
+    return rows;
+  }
+
+  /**
+   * The member's items others read that are still shown, newest first (T-2078):
+   * group messages and panel posts. Direct conversations are private and are
+   * never listed here.
+   */
+  async recentItems(authorId: string, limit: number): Promise<MemberItemRow[]> {
+    const { rows } = await this.pool.query<MemberItemRow>(
+      `SELECT * FROM (
+         SELECT 'message' AS kind, m.id, m.body, m.created_at,
+                g.slug AS group_slug, g.name AS group_name, NULL::uuid AS fixture_id
+           FROM message m
+           JOIN conversation c ON c.id = m.conversation_id
+           JOIN user_group g ON g.id = c.group_id
+          WHERE m.author_id = $1 AND m.removed_at IS NULL AND m.body IS NOT NULL
+         UNION ALL
+         SELECT 'panel_post', p.id, p.body, p.created_at, NULL, NULL, p.fixture_id
+           FROM panel_post p
+          WHERE p.author_id = $1 AND p.removed_at IS NULL AND p.body IS NOT NULL
+       ) items
+       ORDER BY created_at DESC, id
+       LIMIT $2`,
+      [authorId, limit],
     );
     return rows;
   }
@@ -546,17 +606,42 @@ export class ModerationQueueStore {
     return rows;
   }
 
-  /** The decision, the reports it answers, any sanction, and the audit row — one transaction. */
-  async decide(input: DecideInput): Promise<{ decisionId: string; answered: number }> {
+  /**
+   * The decision, the reports it answers, any sanction, the item it removes
+   * (T-2078), and the audit rows — one transaction.
+   */
+  async decide(input: DecideInput): Promise<DecideOutcome> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
 
+      // The item first, under a lock: it must be the member's own and still
+      // shown, or nothing is decided.
+      let before: ItemBefore | null = null;
+      if (input.item !== null) {
+        before = await this.itemBefore(client, input.item);
+        if (before === null || before.author_id !== input.subjectId) {
+          await client.query('ROLLBACK');
+          return { status: 'item_not_found' };
+        }
+        if (before.removed_at !== null) {
+          await client.query('ROLLBACK');
+          return { status: 'item_removed' };
+        }
+      }
+
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO moderation_decision
-           (moderator_id, subject_type, subject_id, outcome, reason)
-         VALUES ($1, 'member', $2, $3, $4) RETURNING id`,
-        [input.moderatorId, input.subjectId, input.outcome, input.reason],
+           (moderator_id, subject_type, subject_id, outcome, reason, item_kind, item_id)
+         VALUES ($1, 'member', $2, $3, $4, $5, $6) RETURNING id`,
+        [
+          input.moderatorId,
+          input.subjectId,
+          input.outcome,
+          input.reason,
+          input.item?.kind ?? null,
+          input.item?.id ?? null,
+        ],
       );
       const decisionId = rows[0]?.id ?? '';
 
@@ -592,11 +677,16 @@ export class ModerationQueueStore {
           outcome: input.outcome,
           reports_answered: rowCount ?? 0,
           sanction: input.sanction,
+          item: input.item,
         },
       });
 
+      if (input.item !== null && before !== null) {
+        await this.removeItem(client, input, decisionId, before);
+      }
+
       await client.query('COMMIT');
-      return { decisionId, answered: rowCount ?? 0 };
+      return { status: 'decided', decisionId, answered: rowCount ?? 0 };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -783,6 +873,119 @@ export class ModerationQueueStore {
     } finally {
       client.release();
     }
+  }
+
+  /** The item a decision names, locked, with what its removal's audit row keeps (T-2078). */
+  private async itemBefore(
+    client: PoolClient,
+    item: NonNullable<DecideInput['item']>,
+  ): Promise<ItemBefore | null> {
+    if (item.kind === 'message') {
+      const { rows } = await client.query<{
+        author_id: string;
+        removed_at: Date | null;
+        conversation_id: string;
+        seq: string;
+        body: string | null;
+        card_kind: string | null;
+        card_id: string | null;
+        created_at: Date;
+      }>(
+        `SELECT author_id, removed_at, conversation_id, seq, body, card_kind, card_id, created_at
+           FROM message WHERE id = $1 FOR UPDATE`,
+        [item.id],
+      );
+      const row = rows[0];
+      if (row === undefined) return null;
+      return {
+        author_id: row.author_id,
+        removed_at: row.removed_at,
+        previous: {
+          author_id: row.author_id,
+          conversation_id: row.conversation_id,
+          seq: Number(row.seq),
+          body: row.body,
+          card_kind: row.card_kind,
+          card_id: row.card_id,
+          created_at: row.created_at.toISOString(),
+        },
+      };
+    }
+    const { rows } = await client.query<{
+      author_id: string;
+      removed_at: Date | null;
+      fixture_id: string;
+      body: string | null;
+      link_kind: string | null;
+      created_at: Date;
+    }>(
+      `SELECT author_id, removed_at, fixture_id, body, link_kind, created_at
+         FROM panel_post WHERE id = $1 FOR UPDATE`,
+      [item.id],
+    );
+    const row = rows[0];
+    if (row === undefined) return null;
+    return {
+      author_id: row.author_id,
+      removed_at: row.removed_at,
+      previous: {
+        author_id: row.author_id,
+        fixture_id: row.fixture_id,
+        body: row.body,
+        link_kind: row.link_kind,
+        created_at: row.created_at.toISOString(),
+      },
+    };
+  }
+
+  /**
+   * The moderator's tombstone on the item (T-2078), the one way it leaves the
+   * page: the body (and a message's card) gone, `removed_kind = 'moderator'`,
+   * which every reader is shown as "removed by a moderator" (rule 3). Its own
+   * audit row keeps the words as they were (rule 10), under the action a
+   * group moderator's removal uses (`message.remove`), so the author is told
+   * the reason beside their message the same way.
+   */
+  private async removeItem(
+    client: PoolClient,
+    input: DecideInput,
+    decisionId: string,
+    before: ItemBefore,
+  ): Promise<void> {
+    const item = input.item as NonNullable<DecideInput['item']>;
+    if (item.kind === 'message') {
+      await client.query(
+        `UPDATE message
+            SET body = NULL, card_kind = NULL, card_id = NULL,
+                removed_at = now(), removed_by = $2, removed_kind = 'moderator'
+          WHERE id = $1`,
+        [item.id, input.moderatorId],
+      );
+    } else {
+      await client.query(
+        `UPDATE panel_post
+            SET body = NULL, removed_at = now(), removed_by = $2, removed_kind = 'moderator'
+          WHERE id = $1`,
+        [item.id, input.moderatorId],
+      );
+    }
+    await client.query(
+      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+       VALUES ($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::jsonb, $7::jsonb)`,
+      [
+        input.moderatorId,
+        `${item.kind}.remove`,
+        item.kind,
+        item.id,
+        input.reason,
+        JSON.stringify(before.previous),
+        JSON.stringify({
+          removed_kind: 'moderator',
+          by_role: 'site_moderator',
+          decision_id: decisionId,
+        }),
+      ],
+    );
   }
 
   private async record(client: PoolClient, entry: AuditEntry): Promise<void> {
