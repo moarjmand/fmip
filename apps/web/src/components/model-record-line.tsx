@@ -19,6 +19,11 @@ import { formatPercent } from '@/lib/words';
  * time (rule 8). Under the sample rule it says so beside the figures, since
  * a dozen matches is not a finding. Nothing scored here, or no answer: null,
  * and no line at all (rule 3).
+ *
+ * The figures count every published version together, while the card beside
+ * the line names one (T-2082, the model scientist's 2026-12-10 note), so the
+ * sentence says "all its versions together": one version's record is only
+ * on the accuracy page's per-version section.
  */
 export interface CompetitionModelRecord {
   competition: string;
