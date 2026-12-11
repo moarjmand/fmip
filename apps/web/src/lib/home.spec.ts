@@ -443,7 +443,7 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
       })),
       last_updated_at: null,
     } as unknown as PublicModelAccuracyResponse);
-    // Ties go by name, not by the better share.
+    // Ties go by the competition's id, not by the better share.
     expect(figure?.competitions.map((c) => c.name)).toEqual([
       'Copa del Rey',
       'Championship',
@@ -452,6 +452,24 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
       'Champions League',
       'AFC Champions League Elite',
     ]);
+
+    // The same set in every language: a tie never goes by a translated name.
+    const tied = (names: [string, string, string]) =>
+      accuracyFigure({
+        period: 'month',
+        minimum_matches: 30,
+        overall: { competition: null, model_versions: [], points: [point(54, 0.5)] },
+        versions: [],
+        competitions: (['c-ucl', 'c-uel', 'c-uecl'] as const).map((id, i) => ({
+          competition: { id, name: names[i] },
+          model_versions: [],
+          points: [point(18, 0.5)],
+        })),
+        last_updated_at: null,
+      } as unknown as PublicModelAccuracyResponse)?.competitions.map((c) => c.id);
+    expect(tied(['Champions League', 'Europa League', 'Conference League'])).toEqual(
+      tied(['لیگ قهرمانان', 'لیگ اروپا', 'لیگ کنفرانس']),
+    );
   });
 
   it('lists today’s broadcasts only where a source lists one, and says why when none', () => {

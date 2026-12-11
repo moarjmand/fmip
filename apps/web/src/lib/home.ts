@@ -319,7 +319,8 @@ export interface AccuracyFigure {
   /**
    * Each competition's figures for the same period (T-1516), at most
    * `HOME_MONTH_LEAGUES`; one with no match scored in it is left out, not
-   * shown as nought. T-2083 (D-509): the most matches first, then by name --
+   * shown as nought. T-2083 (D-509): the most matches first, then by the
+   * competition's id (the same set in every language, never by a translated name) --
    * never the best share first, so a competition's one lucky match never
    * heads the list, and a full sample always comes before a limited one.
    */
@@ -352,7 +353,7 @@ export function accuracyFigure(answer: PublicModelAccuracyResponse): AccuracyFig
         ? []
         : [{ id: series.competition.id, name: series.competition.name, metrics: same }];
     })
-    .sort((a, b) => b.metrics.matches - a.metrics.matches || a.name.localeCompare(b.name))
+    .sort((a, b) => b.metrics.matches - a.metrics.matches || a.id.localeCompare(b.id))
     .slice(0, HOME_MONTH_LEAGUES);
   return {
     period: point.period,
