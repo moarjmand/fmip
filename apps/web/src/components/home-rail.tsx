@@ -449,9 +449,11 @@ export function MonthFigures({
                     data-testid="home-month-league"
                     data-coverage={c.metrics.coverage}
                   >
-                    <span className="flex min-w-0 items-baseline gap-1.5">
-                      <bdi className="truncate">{c.name}</bdi>
-                      <span className="shrink-0 text-xs text-caption">
+                    {/* T-2083: the name on its own line, wrapping rather than cut
+                        ("AFC Cha…" was two competitions on the 337px card). */}
+                    <span className="flex min-w-0 flex-col">
+                      <bdi className="break-words">{c.name}</bdi>
+                      <span className="text-xs text-caption">
                         <Translated
                           locale={l}
                           message="home.month.leagueMatches"

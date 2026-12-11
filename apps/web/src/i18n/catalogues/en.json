@@ -2032,8 +2032,8 @@
   "forecast.evaluation.evaluated": "Evaluated {time}",
   "forecast.accuracyLink": "How accurate has the model been?",
   "forecast.record.line": {
-    "one": "{competition}: the model has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
-    "other": "{competition}: the model has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
+    "one": "{competition}: the published model, all its versions together, has been scored on {count} match here, and its likeliest outcome happened {correct} of the time.",
+    "other": "{competition}: the published model, all its versions together, has been scored on {count} matches here, and its likeliest outcome happened {correct} of the time."
   },
   "forecast.record.less": "Its probabilities had {edge} less error than a guess of one third each.",
   "forecast.record.more": "Its probabilities had {edge} more error than a guess of one third each.",

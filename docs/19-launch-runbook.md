@@ -24,6 +24,7 @@ the engineering session's with his yes. No agent runs one.
 | Before the invitation: the hardening steps that are the maintainer's | 11 |
 | An account, the server, a secret or members' data may be in someone else's hands | 12 |
 | The maintainer's PC is off (travel, a fault, a power cut) | 13 |
+| A failed public launch: abort, roll back, recover (RPO and RTO, levers, what members are told) | 14 |
 
 ## 1. The weekly measure (every Monday)
 
@@ -1113,3 +1114,166 @@ maintainer, none is decided)
 `bash .claude/skills/ops-check/ops-check.sh`, review the findings that went stale, run the IRIB
 Watch by hand and, if a Monday passed, the training load and `--add-stage` for the cups. The
 desktop app runs its missed tasks itself when it opens.
+
+## 14. A failed public launch: abort, roll back, recover
+
+Written 2026-12-08 from ops-release's report `2026-12-08-recovery-signups-load-fa.md`
+(`E:/FMIP/ops/reports/ops-release/`, section 1); approved by the maintainer on 2026-12-11 (T-2089,
+D-513) and added here unchanged except the bracketed notes. Figures marked
+**measured** were observed; **estimate** is a planning figure nobody has timed on this server (the blanks
+in 14.7 are filled on the rehearsal stack, never on production). Nothing here was run on production
+except the read-only checks. A line marked **writes** is the maintainer's, or the engineering
+session's with his yes. No agent runs one.
+
+### 14.1 What can be lost, and how long it takes (RPO and RTO)
+
+**RPO (recovery point), from facts.** One `pg_dump` a day, `fmip-backup.timer` at 03:30 UTC plus up to 10
+minutes (the run of 2026-12-07 started 03:34 and was recorded ok at 03:44). Point-in-time recovery is
+off (the off-provider remote is on a free plan, `07-backups.md`). So a restore returns the database as it
+was at the start of the last good dump:
+
+- **worst case about 24 hours and 10 minutes of member data**: sign-ups, picks, chat, follows, reports and
+  everything else written after the last dump started;
+- **up to 48 hours** if one night's dump failed (the watchdog is amber at 30 hours and red at 54);
+  [Note, T-2089: 30 and 54 hours are the `ops-check` skill's amber and red lines
+  (`.claude/skills/ops-check/SKILL.md`). The API watchdog's own `backup` condition is `degraded` at
+  26 hours and `failing` at 50 (`BACKUP_THRESHOLD`, `apps/api/src/modules/watchdog/internal/conditions.ts`).]
+- the off-site copy is the same dump (size verified); local copies are kept 7 days;
+- not backed up at all: Redis (queues and the chat bus rebuild themselves), the images (rebuilt from git),
+  and `.env` (the maintainer's password manager only).
+
+Picks lost by a restore cannot be entered again once their match has kicked off. Whether those matches are
+voided for the rating is the maintainer's decision (the controller's, for what members are told); the
+rating itself stays reproducible from the picks and settlements that remain (CLAUDE.md rule 8).
+
+**RTO (time to serve again), by situation.**
+
+| Situation | Procedure | RTO | Basis |
+|---|---|---|---|
+| A bad release | 14.4, `rollout.sh --rollback` | **estimate 2 to 4 minutes** | three zero-downtime rolls, each the new container's first health check (10 s) plus the old one's graceful stop (up to 30 s); laptop stand-in measured 88 s |
+| A bad `.env` value (for example sign-ups) | `.env` line back, `rollout.sh api` | **about 1 minute** | `09-deploy.md`; not yet timed with the switch on production |
+| Posting or one story is the problem | `incident.js pause` / `hide-story` (section 12, step 2a) | **seconds** (every API process reads it within 5 s) | specified; not run on production |
+| Data wrong, server fine | `07-backups.md` "Restoring for real": restore beside live, inspect, swap | **estimate 20 to 40 minutes**, of which the site is down about 5 | `pg_restore` alone measured 307 s at 32.1M rows (2026-11-28) |
+| Server lost | rebuild on a new VPS: `09-deploy.md` section 1, `.env` and `rclone.conf` from the password manager, newest dump from the off-site copy, restore, up | **planning figure 4 hours, not measured** | `07-backups.md` says "under an hour" once a VPS and `.env` exist; the VPS, DNS and the off-site download cap are on top; never rehearsed on a fresh host |
+
+The only way into the server is the key on the maintainer's PC (section 13): while that PC is off, every
+RTO above is unbounded.
+
+### 14.2 When to abort, and who decides
+
+**The decision belongs to the maintainer alone** and he does not wait for anyone (the same rule as section
+12, step 6). The engineering session carries it out only on his yes; ops-release and the other agents
+recommend, with evidence. The teammate (the controller of members' data) is told at once, with the timeline.
+If the maintainer cannot be reached within 15 minutes and a trigger below holds, the engineering session
+may use only the **seconds-level, reversible** levers (14.3 steps 1 and 2) and keeps trying to reach him.
+
+**Triggers.** Any one is enough:
+
+1. `/health` or `/en` answers non-200 on two probes in a row, or the home, scores or match route returns
+   5xx on more than 2% of requests for 5 minutes (`ops-check` red conditions).
+2. Memory available under 250 MB, or any of api, web, postgres, caddy not running, or Postgres restarted
+   without a planned reason.
+3. `live_feed` failing in a match window, or `api_football_refused` not ok (the provider itself refuses).
+4. A flood of sign-ups or posts the team cannot moderate by hand (spam, abuse), or a legal complaint about
+   one story.
+5. Members' data lost or wrong, or a security incident (section 12 runs first; it is a superset).
+6. The signed-in smoke after a deploy fails and the fix is not ready in 15 minutes.
+
+A condition that is only amber (disk, build cache, a slow probe, the known `delivery:email` failure)
+is not a trigger.
+
+### 14.3 The levers, fastest first (each undoes the one before it only when its cause is closed)
+
+1. **Pause posting** (**writes**; seconds, no deploy, audited):
+   `docker compose exec -T api node dist/cli/incident.js pause --switch chat --by <admin> --reason "<why>"`,
+   then `--switch panel`. Reading, reactions, removals and reports keep working. Undo: `resume`.
+2. **Hide one story** (**writes**; seconds): `incident.js hide-story --id <uuid> --by <admin> --reason "<why>"`.
+3. **Close sign-ups** (**writes**; about a minute, a rollout of `api` only): section 2. During a predicted
+   match add `--during-match="closing sign-ups: <why>"`. Members who have an account keep signing in.
+   Check: `docker compose logs --since 5m api | grep -c identity.signups_closed` prints 1 or more.
+4. **Shed load** (**writes**; minutes, `.env` plus `rollout.sh api`): `09-deploy.md` section 10, "What is
+   shed first at a match-day peak".
+5. **Cloudflare, in front of the server** (proposal, **not written, not tested, the maintainer's account**):
+   a custom rule that blocks `POST` to `/en/register` and `/fa/register` (instant and needs no deploy), and
+   Under Attack mode for a flood. The maintainer tries both once on a test path and writes the exact
+   clicks here. A maintenance page for the whole site is not proven to be possible and is not promised.
+6. **Roll back the last release** (**writes**): 14.4.
+7. **Restore data** (**writes**, the last resort and the only one that loses member data): 14.5.
+
+Never `docker compose down`, never restart Postgres, never remove a volume.
+
+### 14.4 Roll back the last release (**writes**)
+
+1. `cd /opt/fmip; tmux ls` (no `deploy` session running); `git reflog -3 --date=iso` (line 2 is the release
+   before); `git diff --stat <line-2 sha> HEAD -- deploy/` (did the bad release change the compose file?).
+2. `bash deploy/rollout.sh --rollback --dry-run`: names which services differ and which images it would swap.
+   If it prints `no previous image`, use the slow way in section 6.
+3. `tmux new -d -s rollback "cd /opt/fmip && { bash deploy/rollout.sh --rollback; echo ROLLOUT_EXIT=\$?; } > \$HOME/rollback.log 2>&1"`
+   Never refused by the match guard. Order: web, api, model. **Estimate 2 to 4 minutes.**
+4. `grep -E 'back to|not rolled|rollback complete|ROLLOUT_EXIT=' ~/rollback.log` until `ROLLOUT_EXIT=` shows:
+   `0` done (record `rollback complete in <n>s` in 14.7), `1` failed (the old containers keep serving),
+   `4` another rollout holds the lock.
+5. `git checkout --detach <line-2 sha>` (seconds), then `bash deploy/check-setup.sh` ends `PASS` (about 8 s),
+   and the six site probes answer 200.
+6. Not undone by a rollback: migrations (never run a down migration), Caddy (recreate it only if
+   `deploy/Caddyfile` changed), `.env`.
+7. The lasting fix the same day: revert the bad PR on `main` in its own pull request, then deploy normally.
+
+### 14.5 Restore data (**writes**; the maintainer's call)
+
+Only when data is lost or wrong and a rollback cannot help. `07-backups.md`, "Restoring for real": restore the
+newest good dump into `fmip_restore` beside live (about 5 minutes of one vCPU, **measured** 307 s at 32.1M
+rows), inspect it, stop `api` and `model`, rename the two databases, bring the stack up. Before the swap, say
+in writing which matches' picks are lost (14.1). Keep the broken database as `fmip_broken` until the
+maintainer signs off. Afterwards run the data auditor's invariants and `check-setup.sh`.
+
+### 14.6 What members are told
+
+The site's e-mail does not work, so the message goes out on the channel each invitation went through
+(T-1956), sent by the maintainer; in English and Persian, short, no cause that is not known.
+
+Sign-ups paused (14.3 step 3 or 5):
+
+> We have paused new sign-ups while we look after the site. If you already have an account, nothing changes:
+> sign in as usual. We will say here when sign-ups reopen.
+
+> ثبت‌نام جدید را موقتاً متوقف کرده‌ایم تا به سایت رسیدگی کنیم. اگر حساب دارید چیزی تغییر نمی‌کند و مثل همیشه وارد شوید. هر وقت ثبت‌نام دوباره باز شد همین‌جا خبر می‌دهیم.
+
+Site slow or down, being fixed (14.3 steps 4 to 6):
+
+> Stadiomind is slow or unavailable right now and we are working on it. Your account and your picks are safe.
+> Scores may be late; we will not show an old score as current. We will update this message.
+
+> Stadiomind الان کند است یا در دسترس نیست و داریم رویش کار می‌کنیم. حساب و پیش‌بینی‌های شما در امان است. ممکن است نتیجه‌ها دیر برسند؛ نتیجهٔ قدیمی را به‌جای نتیجهٔ فعلی نشان نمی‌دهیم. این پیام را به‌روز می‌کنیم.
+
+After a restore (14.5), only after the maintainer decided the voiding rule (and the controller agreed what to tell):
+
+> We restored the site from its nightly copy. Anything you did after <date and time, UTC> may be missing,
+> including picks. Picks for matches that have already started cannot be entered again; <what we decided
+> about those matches>. We are sorry.
+
+> سایت را از نسخهٔ پشتیبان شبانه برگرداندیم. هر کاری که بعد از <تاریخ و ساعت، UTC> کرده‌اید ممکن است نباشد، از جمله پیش‌بینی‌ها. پیش‌بینی بازی‌هایی که شروع شده‌اند دوباره ثبت‌شدنی نیست؛ <تصمیم ما دربارهٔ آن بازی‌ها>. متأسفیم.
+
+A personal-data incident has its own wording and its own decider (section 12, step 6); never reuse these.
+
+### 14.7 To time on a rehearsal stack (never production)
+
+Use the laptop rehearsal of `09-deploy.md` ("Rehearsal on a laptop", `COMPOSE_PROJECT_NAME=fmip-rehearsal`) with
+the real images built from the tree and the production compose file (limits included). Record each result
+here with its date and the machine (a laptop is not 2 vCPUs: say so beside the number).
+
+| To time | Measure | Result |
+|---|---|---|
+| `bash deploy/rollout.sh --rollback` of the three real images | `rollback complete in <n>s`, and each `back to` line's time | _blank_ |
+| the same with `--rollback api` only, and `--rollback` run twice (return to the release just left) | seconds | _blank_ |
+| `rollout.sh api` with `SIGNUPS_CLOSED=on`, then `off` | seconds each, with `verify-rollout.sh` probes: every probe 200 | _blank_ |
+| a sign-up refused while the switch is on, through the real web form and Caddy | 403 `registration_closed`, the sentence in en and fa | _blank_ |
+| `incident.js pause` then the chat refuses a post | seconds until the 503 `posting_paused` | _blank_ |
+| `pg_restore` of a synthetic database of production's size (about 8.5 GB, 221 tables) into `fmip_restore` beside a running stack, then the rename swap | minutes, and minutes with the site down | _blank_ |
+| the whole "server lost" rebuild on a fresh Linux VM or a clean Docker host from the repository and a pulled copy (`pull-copy.sh`, which already puts a dump on the maintainer's PC) | minutes per step: checkout, `.env`, build, restore, `up`, `check-setup` | _blank_ |
+| Cloudflare rule blocking `POST /register` (a test rule, then removed) | seconds from saving to the first refusal | _blank_ |
+| abort drill on paper: from "trigger seen" to "message sent" | minutes | _blank_ |
+
+A restore on the rehearsal stack must use a synthetic or seeded database. Never copy the production dump to
+another machine for this: it holds members' personal data. The server's own scheduled drill already proves
+the real dump restores (last: 2026-12-07 04:47 UTC, passed).

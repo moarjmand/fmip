@@ -60,6 +60,21 @@ describe('validateUpdateProfile', () => {
   });
 });
 
+describe('validateUpdateProfile: invisible names (T-2079)', () => {
+  it('refuses a display name of ZWNJ, zero-width or direction marks alone', () => {
+    for (const blank of ['\u200C', '\u200B\u200D', ' \u200E\u200F ']) {
+      expect(validateUpdateProfile({ display_name: blank })).toEqual({
+        ok: false,
+        fields: { display_name: '1 to 50 characters' },
+      });
+    }
+    expect(validateUpdateProfile({ display_name: 'علی\u200Cرضا\u200C' })).toEqual({
+      ok: true,
+      value: { display_name: 'علی\u200Cرضا' },
+    });
+  });
+});
+
 describe('validateUpdatePrivacy', () => {
   it('accepts the three levels and nothing else', () => {
     expect(validateUpdatePrivacy({ profile_visibility: 'friends' })).toEqual({

@@ -98,6 +98,16 @@ describe('validateRegister', () => {
     accept_rules: true,
   };
 
+  it('refuses a display name made only of invisible characters (T-2079)', () => {
+    for (const blank of ['\u200C\u200C', '\u200B \u200D', '\u200F\u2066\u2069', '\u3164']) {
+      const result = validateRegister({ ...valid, display_name: blank });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.fields.display_name).toBe('1 to 50 characters');
+    }
+    const kept = validateRegister({ ...valid, display_name: '\u200Cمی\u200Cخواهم\u200F' });
+    expect(kept.ok && kept.value.display_name).toBe('می\u200Cخواهم');
+  });
+
   it('normalises username and e-mail to lower case and trims the display name', () => {
     const result = validateRegister(valid);
 

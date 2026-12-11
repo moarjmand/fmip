@@ -16865,6 +16865,77 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-511 — Feed highlights are refused by their title, and a daily link check withdraws a removed video or a clip that is not its match's
+
+**Status:** Accepted · 2026-12-11 (the content editor's check of the highlight links, cnt-2026-12-11-01 and cnt-2026-12-11-02) · **Task:** T-2085 · **Follows:** D-184, D-226
+
+**Context.** On 2026-12-11 the content editor asked YouTube's oEmbed endpoint about all 1,516 feed clips (`E:/FMIP/ops/reports/content-community/2026-12-11-highlight-links.md`): 14 videos were gone (removed, private, or an 8-character id), and about 20 were placed on the right pair of teams but were not that match's highlights: the clubs' under-19 sides on a senior match (UEFA Youth League, a U19 friendly), replayed live shows, vlogs, debriefs, interviews, a warm-up, the dressing room, and a clip whose title gave another score. The feed places a clip by the two teams' ids and the kick-off (rule 1), which cannot see any of this; the page calls them "Official highlights". The feed's stored title is often its own label ("Pro League: Al-Faisaly vs Al-Nassr"), while the video's own title says what it is.
+
+**Decision.**
+1. *Title rules* (`clipProblem`, `viewing/internal/highlight-vetting.ts`; tightened after rev-2026-12-11-07). A clip is refused when its title:
+   - marks a side as another age group (`U19`, `Sub-20`, `Under-21`) on a senior competition's match;
+   - marks a side as the women's (`Women`, `Femenino`, `Femenil`, `Frauen`, `(W)`) on a men's competition's match;
+   - says it is not highlights (`replay`, `live match`, `vlog`, `debrief`, `interview`, `press conference`, `warm-up`, `post-match`, `reaction`, `dressing room`...), but only when it does not also say highlights (`highlights`, `resumen`, `resumo`, `melhores momentos`, `sintesi`, `zusammenfassung`, `skrót`, `özet`, `ملخص`...);
+   - gives a full-time result (`titleScore`: a score between a name and what follows, `Arsenal 2-1 Chelsea`) that is none of the match's (full time, after extra time, current; either order).
+
+   A shoot-out or aggregate score (`4-3 on penalties`, `(4-3 pens)`, `Agg 4-2`), a leg or round (`1 - 2nd leg`, `Jornada 12 - 3`), a time (`Kick-off 10:15`) and a season are not read as results. Words that may be about anything (`Youth`, `Academy`, "X on Y's win") refuse nothing. A title is read only to refuse, never to place (rule 1).
+2. *Before storing*: the feed applies them to the feed's titles, so the next clip of the match is tried.
+3. *A daily link check* (`highlight-link-check.service.ts`, queue `highlight-link-check`, 04:41 UTC, only under `INGESTION_SCHEDULE=on`, no key). Every offered clip is read by the title rules. A clip stored in the last three days, and a stable share of the older ones (each once in `HIGHLIGHT_LINK_CHECK_DAYS`, 7 unless set; a value outside 1 to 28 stops the boot), is asked about at `https://www.youtube.com/oembed` (`checkLink`, `internal/highlight-link.ts`):
+   - 200 or 401: the video is there, and its own title goes through the rules;
+   - 404, 400 or a malformed id: gone;
+   - 403: gone only when the thumbnail is 404;
+   - anything else, a timeout or no route: unknown, which hides nothing.
+
+   Asks are half a second apart.
+4. *Hiding* uses the editor's removal columns, `withdrawn_at` and a `withdrawn_reason` that starts `link check: ` ("link check: video gone", "link check: youth_clip", "link check: score_differs (<the video's title>)"). The read path and the feed then treat the clip as removed. It is not the editor's path: no member acted, and `audit_log.actor_id` is a member (a NOT NULL reference to `user_account`) with no system account, so the reason sits on the row, and the address, title and reason go to the log (`highlights.link_withdrawn`). An audit row would first need a system actor, which is a schema and identity decision left to the maintainer. The maintainer accepted this on 2026-12-11: the capped, reversible withdrawal ships without an audit row; a system actor for automatic actions is a separate task.
+5. *Limits* (rev-2026-12-11-08):
+   - at most `TITLE_WITHDRAWALS_PER_RUN` (5) title refusals are withdrawn a run, and the rest wait for the next runs;
+   - 20 or more refused in one run read as a rule gone wrong, and none of them is withdrawn (`highlights.link_check_titles_held_back`);
+   - at least 10 links gone and over a quarter of those YouTube answered read as a fault on the way to YouTube, and none of them is withdrawn (`highlights.link_check_held_back`).
+6. *Reversible by the check*: a clip the check withdrew is read again on its day. It is offered again (`highlights.link_restored`) when its title passes the rules of the day and YouTube answers that the video is there with a title that passes. A fixed rule therefore undoes its own mistakes. An editor's removal is never read or undone by the check. No editor path restores a feed clip; none existed before this decision.
+
+**Rejected.**
+- *Team names in the title as a check*: rule 1, and Arabic, short and player-only titles would refuse good clips. Another match's clip with no score (FC Thun v FC Lugano carried "FC Augsburg – 1. FC Union Berlin"), a reaction piece ("Rose on Bournemouth's HISTORIC home win") and a press conference named only by the coach stay for the editorial desk's audited removal.
+- *The YouTube Data API*: a key and a quota; oEmbed answers what is needed without one.
+- *Asking at store time too*: a second outside service on the feed's path; a new clip is asked about on the next daily run.
+- *A one-off SQL clean-up of the existing rows*: the link check's runs withdraw them through the same code.
+
+**Consequences.** Existing bad rows are withdrawn by the link check's runs after deploy, at most five title refusals a run, and the gone ones within `HIGHLIGHT_LINK_CHECK_DAYS` (1 asks about all on the next run). If the server cannot reach YouTube, every answer is unknown and nothing is hidden; the run's log says how many. YouTube's oEmbed is a public endpoint asked without a key or personal data; it is not on the critical path (rule 9).
+
+## D-510 — The site declares Archivo, the founder's italic and Markazi Text itself, with only the faces a page uses; a forecast label's second line is decided by estimate, not by the face
+
+**Status:** Accepted · 2026-12-10 · **Task:** T-2074 · **Follows:** D-089, D-198, D-206, D-263, D-368, D-498
+
+**Context.** After T-2050 the QA engineer still found three fonts fetched for little (`E:/FMIP/ops/reports/qa-engineer/2026-12-08-performance-after.md`): Archivo's Latin Extended file (87 kB, with the width axis) for one or two letters of a club's name (Białystok, Radnički); Newsreader's italic (65 kB) on the English homepage, where the only italic serif text is the founder's name over the empty "none yet" row; and both Markazi Text files on Persian pages, the Latin one (26 kB) because its `unicode-range` claims U+2000-206F, which holds the zero-width non-joiner of nearly every Persian heading. The same report measured the English homepage's desktop layout shift at 0.054 to 0.140 (median 0.129). Rendering the page in the fallback faces and then in the web faces shows two vertical moves: the founder's name, drawn in Georgia slanted, wrapped to two lines and pushed the community row down; and the upset card's "24.5% Draw" fitted one line in the fallback face and not in Archivo, so the name dropped under its number when Archivo arrived (18 px).
+
+**Decision.**
+1. `apps/web/src/app/site-fonts.css` declares Archivo (Vietnamese and Latin with the width axis; Latin Extended from the weight-only file, 33 kB, with the same width range so the three are one face to the browser), the founder's italic under its own family `Newsreader Italic Variable`, and Markazi Text's Arabic subset alone. The files are the packages' own, by relative path; the package stylesheets for these three are no longer imported.
+2. The role `font-founder` is the founder's own words (`font-founder italic`). His name over his analysis stays `font-serif italic`, which no longer matches an italic face: the browser slants Newsreader's upright face, already on the page.
+3. A forecast bar's label puts its name under its number when the server's generous estimate of the whole line (`lineEm`, `--forecast-line`) is wider than the cell, in either face. Where the real text would have fitted, the name stands under its number.
+
+**Alternatives considered.**
+- *`font-display: optional` for the web faces*: no shift, but a first visit would see the device's faces for the whole page.
+- *Dropping Archivo's Latin Extended file*: the odd letter of a name would be drawn in Arial inside an Archivo word.
+- *Dropping Markazi Text from Persian pages*: a design change to the Persian display face, not a loading fix.
+- *A metric-matched italic fallback for the founder's name*: removes the shift but still fetches 65 kB for two words.
+
+**Consequences.** On an English page the founder's name is slanted, not a true italic, and on a 1366 px desktop the homepage's "Founder's analysis" takes two lines; a Latin Extended letter in condensed text is drawn at its normal width; a Latin letter in a Persian display heading is drawn in Vazirmatn. These are visible and wait for screenshots and the maintainer's yes before a deploy. The remaining horizontal moves (the header's links, up to 18 px) are small in area. `fonts.spec.ts` and `forecast-bar.spec.tsx` hold the rules. The visual baseline's `/en/scores` pictures at 1280 px (day and night) are redrawn for the slanted name (CI run 48742434879); the redraw also takes in two changes already on `main` that were inside that picture's tolerance: the header search field's placeholder "Search" (T-1991) and the footer's legal strip (T-1790, D-410).
+
+## D-509 — The home's "How it is doing" lists its competitions by match count, most first
+
+**Status:** Accepted · 2026-12-11 (the maintainer's decision on readiness item d0aedcad) · **Task:** T-2083 · **Follows:** D-187, D-260 (T-1516), T-1540
+
+**Context.** The side column's month card lists at most `HOME_MONTH_LEAGUES` competitions with the share of matches the favourite won. Since T-1516 they were ordered by that share, best first (T-1540 put full samples before limited ones). In December 2026 every competition was below the 30-match minimum, so the list opened on the Conference League's one match at 100.0%, then MLS on 7 and the Czech league on 9, while the Copa del Rey had 28. The model scientist's claims sheet (`E:/FMIP/ops/reports/model-scientist/2026-12-10-readiness-claims-accuracy.md`, mod-2026-11-30-01) said a best-first list breaks the "never only the best leagues" claim; the designer drew three options (`E:/FMIP/ops/reports/designer/2026-12-10-readiness.md`, section 2) and recommended (a).
+
+**Decision.** `accuracyFigure` (`apps/web/src/lib/home.ts`) orders the competitions by matches scored in the period, most first, ties by name; the share plays no part in the order. A full sample therefore always comes before a limited one, as T-1540 wanted. Each competition's name sits on its own line above its match count and wraps instead of being cut (des-2026-12-10-01: "AFC Cha…" stood for two competitions on the 337px desktop card).
+
+**Rejected.**
+- *Best first (as before)*: a single lucky match heads the list.
+- *"The six best of N" with a link to all* (the designer's option b): honest, but still ranks the smallest samples by chance.
+- *Ties by the better share*: brings back a quiet best-first bias.
+
+**Consequences.** Visible on the home page in every language. The caption "six with the most matches, of N" and the "all N competitions" link the designer proposed are not added here (new catalogue strings); the card's existing link to the calibration report lists every competition.
+
 ## D-512 — A moderator's decision may remove one named item; an overturned appeal puts it back, and a direct message is removed only from its recipient's report
 
 **Status:** Accepted · 2026-12-11 (the maintainer's two choices after the review of #1087 and #1088, rev-2026-12-11-05 and its notes; the business adviser's biz-2026-12-10-01) · **Task:** T-2078 · **Follows:** D-046, D-464, D-499
@@ -17360,3 +17431,17 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *A provider rate limiter shared by the two workers (Redis-backed)*: both workers are in one process, and the combined peak stays under the per-minute rate that drew refusals (about 200 a minute; 120 a minute was never refused, `ask-pacer.ts`): a live tick sends one list ask and at most 15 statistics asks (`LIVE_DETAIL_PER_TICK`), a post-match run at most 30 recent asks unspaced, then the re-asks and backlog spaced at 120 a minute or fewer. A refusal is retried by the adapter (`RATE_LIMIT_RETRY_MS`). After the deploy, the `rateLimit` refusals in a match day's live runs are counted; a shared limiter follows only if they appear.
 
 **Consequences.** The live tick can now run at the same time as another ingestion job. The conditional upserts (`IS DISTINCT FROM`) only skip writes that change nothing; they do not order two writers, which is what point 3 is for. Match alerts are recorded once by key (a second writer loses the race quietly), and while live statistics are on (D-382) the post-match recent asks take finished matches only. In the live window a list's newer word on an in-play match (a goal the live tick has not yet seen) waits for the next live tick, at most a minute. The day's request total falls by up to ~180 asks a half hour on match days; the backlog finishes later. A run that capped its backlog logs `ingest.backlog_capped`.
+
+## D-513 — The launch runbook gains section 14 (a failed public launch), and the live competitor pass becomes nine tasks
+
+**Status:** Accepted · 2026-12-11 (the maintainer's approval of both drafts; T-2089)
+
+**Decision.**
+1. Ops-release's recovery plan (`E:/FMIP/ops/reports/ops-release/2026-12-08-recovery-signups-load-fa.md`, section 1) is `docs/19-launch-runbook.md` section 14 as written: the RPO and RTO by situation (measured figures marked apart from estimates), the abort triggers and the rule that the maintainer alone decides, the levers fastest first, the rollback and restore steps, the messages to members in English and Persian, and the table of what is still to be timed on a rehearsal stack, never production. One mismatch it cites is kept and noted in brackets rather than changed: the 30 and 54 hour backup lines are the `ops-check` skill's, the API watchdog's are 26 and 50.
+2. The product strategist's nine proposals from the live competitor pass (`E:/FMIP/ops/reports/product-strategist/2026-12-10-competitor-pass-live.md`) are tasks T-2090 to T-2098 in `docs/04-tasks-launch.md` section F, in the report's priority order. The two rows that rest on a defect seen only through a text summariser (T-2090, T-2094) start with a browser check. Nothing is built by the pull request that records them.
+
+**Why.** The invitation weeks need a written abort and recovery path before members arrive, and the competitor pass's gaps are cheapest to fix while the pages are still being finished.
+
+**Alternatives.** Leaving section 14 in the ops folder (outside the repository, so the engineering session would not find it from the runbook); a provisional live table and a live win probability, which the report itself declines (desk questions Q-L1 and Q-L2, recommended no; rules 3 to 6).
+
+**Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
