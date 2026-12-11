@@ -17433,6 +17433,26 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** The live tick can now run at the same time as another ingestion job. The conditional upserts (`IS DISTINCT FROM`) only skip writes that change nothing; they do not order two writers, which is what point 3 is for. Match alerts are recorded once by key (a second writer loses the race quietly), and while live statistics are on (D-382) the post-match recent asks take finished matches only. In the live window a list's newer word on an in-play match (a goal the live tick has not yet seen) waits for the next live tick, at most a minute. The day's request total falls by up to ~180 asks a half hour on match days; the backlog finishes later. A run that capped its backlog logs `ingest.backlog_capped`.
 
+## D-515 — Sign-ups are also held to a daily ceiling per address and per IPv6 /48: 40 a day, configurable
+
+**Status:** Accepted · 2026-12-11 (the security engineer's sec-2026-12-06-03, the part D-506 left open: "a daily `register_ip` ceiling") · **Task:** T-2086 · **Follows:** D-093, D-506
+
+**Context.** D-506 counts sign-ups by an IPv6 /64 (20 an hour, `register_ip`) and its /48 (80 an hour, `register_ip48`), but only by the hour: one address could still open 20 x 24 = 480 accounts a day, a /48 1,920. Verification and the 30-prediction floor slow farming; they do not stop it. No real household or office opens more than a handful of accounts a day.
+
+**Decision.**
+1. *A daily ceiling on top of the hourly ones.* Each sign-up is also counted against `register_ip_day` (the same subject as `register_ip`: an IPv4 address whole, an IPv6 address by its /64) and, for IPv6, `register_ip48_day` (the /48). The ceiling is `REGISTER_IP_PER_DAY`, **40** when unset or empty, a whole number from 1 to 1000; anything else stops the API at boot naming the variable (`signupsPerDayFromEnv`, `identity.module.ts`). The /48 is allowed four times as many (160 by default), the same ratio as the hourly tiers. The hourly ceilings are unchanged and still refuse first within an hour.
+2. *The same counter, a day window.* The counts are rows in `auth_rate_window` like the hourly ones, with `window_start` at midnight UTC; `AuthRateLimiter.take` counts hourly and daily checks in its one statement (an `AuthRateCheck` with `perDay` brings its own ceiling; without it, the action's `rate_limit` row is the ceiling as before), so racing attempts cannot both slip under either. A daily row is counted only for an attempt that no ceiling refuses (sec-2026-12-11-01, the security review of #1096): an attempt past an hourly ceiling, or past a daily one already full, leaves every day's count as it was, so one abuser past his own ceiling cannot use up a shared IPv4 address's (a carrier's NAT) or a /48's day for everyone else. The daily counts are read first and the attempt is still judged by the count it writes, so two attempts racing past the read are not both let through. A fixed window costs at most twice the ceiling across midnight, as the hourly windows do across an hour. No migration: the table's `action` is free text.
+3. *The same refusal.* Past either ceiling: 429 `rate_limited`, "Too many attempts. Try again in N minutes.", `Retry-After` to the end of the longest window that refused (midnight UTC for the daily one). Each daily refusal is counted in `rate_refusal` under its own action; the admin rate-limit report does not list them yet (its ceilings are the `rate_limit` rows, held equal to `CEILINGS` by the inventory spec, and a separate list needs a contract and web change: a follow-up).
+4. *Configured by the environment, not by `rate_limit`.* `rate_limit` holds per-hour ceilings and the inventory spec holds its rows equal to `CEILINGS`; a per-day value there would need a new column read by nothing else. The admin rate-limit page names the daily ceiling in the `register_ip` and `register_ip48` descriptions; its refusals are not listed there.
+
+**Rejected.**
+- *Lowering the hourly `register_ip` instead*: a classroom or an office signing up together in one hour is a real case; the day is where farming shows.
+- *A rolling 24-hour window*: one counter row per attempt, or a sum over 24 hourly rows; a fixed day is one row and the same shape as the hourly limit.
+- *A daily column in `rate_limit`*: point 4.
+- *The admin list of linked accounts and a bot check*: not part of this (the maintainer's decision); still open in the security report.
+
+**Consequences.** One address opens at most 40 accounts a UTC day and one /48 at most 160, where it was 480 and 1,920. A busy shared address (a large NAT) that hits 40 is told to wait until midnight UTC; raising `REGISTER_IP_PER_DAY` in the server's `.env` and `bash deploy/rollout.sh api` (no build) lifts it. `deploy/docker-compose.prod.yml` forwards the variable.
+
 ## D-513 — The launch runbook gains section 14 (a failed public launch), and the live competitor pass becomes nine tasks
 
 **Status:** Accepted · 2026-12-11 (the maintainer's approval of both drafts; T-2089)

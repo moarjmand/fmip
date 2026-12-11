@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { signupAddressOf, signupWideNetworkOf } from './internal/auth-rate-limit';
 import { canonicalEmail } from './internal/email-identity';
+import { signupsPerDayFromEnv } from './identity.module';
 
 // The sign-up identity rules (T-2069, D-506; sec-2026-12-06-03), as pure
 // functions. The database's half (`canonical_email()`, the unique column, the
@@ -74,4 +75,27 @@ describe('signupWideNetworkOf', () => {
     expect(signupWideNetworkOf('203.0.113.7')).toBeNull();
     expect(signupWideNetworkOf('::ffff:203.0.113.7')).toBeNull();
   });
+});
+
+describe('signupsPerDayFromEnv (T-2086)', () => {
+  it('is 40 a day when unset or empty', () => {
+    expect(signupsPerDayFromEnv({})).toBe(40);
+    expect(signupsPerDayFromEnv({ REGISTER_IP_PER_DAY: '' })).toBe(40);
+    expect(signupsPerDayFromEnv({ REGISTER_IP_PER_DAY: '  ' })).toBe(40);
+  });
+
+  it('reads a whole number from 1 to 1000', () => {
+    expect(signupsPerDayFromEnv({ REGISTER_IP_PER_DAY: '1' })).toBe(1);
+    expect(signupsPerDayFromEnv({ REGISTER_IP_PER_DAY: ' 60 ' })).toBe(60);
+    expect(signupsPerDayFromEnv({ REGISTER_IP_PER_DAY: '1000' })).toBe(1000);
+  });
+
+  it.each(['0', '1001', '-5', '2.5', '40/day', 'off', '1e2'])(
+    'refuses to start on %s, naming the variable',
+    (value) => {
+      expect(() => signupsPerDayFromEnv({ REGISTER_IP_PER_DAY: value })).toThrow(
+        /REGISTER_IP_PER_DAY/,
+      );
+    },
+  );
 });

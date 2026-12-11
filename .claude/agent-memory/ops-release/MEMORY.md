@@ -1,0 +1,1 @@
+- [Guard blocks raw ssh](reference_guard_blocks_raw_ssh.md) — only the three scripts reach the server; du/find/git status inventories go to the engineering session

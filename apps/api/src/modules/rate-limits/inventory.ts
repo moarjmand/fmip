@@ -66,14 +66,14 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     action: 'register_ip',
     subject: 'address',
     enforced: 'api',
-    what: 'Registrations attempted from one network address (an IPv6 address by its /64, T-2069).',
+    what: 'Registrations attempted from one network address (an IPv6 address by its /64, T-2069); also at most REGISTER_IP_PER_DAY (40) in a UTC day (T-2086), a ceiling outside this table.',
     routes: ['POST /auth/register'],
   },
   {
     action: 'register_ip48',
     subject: 'address',
     enforced: 'api',
-    what: 'Registrations attempted from one IPv6 /48, a higher ceiling over the /64 one (T-2069).',
+    what: 'Registrations attempted from one IPv6 /48, a higher ceiling over the /64 one (T-2069); also at most four times REGISTER_IP_PER_DAY in a UTC day (T-2086).',
     routes: ['POST /auth/register'],
   },
   {
