@@ -701,6 +701,21 @@ describe('deploy/rollout.sh: the release before (T-1998)', { timeout: 120_000 },
     expect(calls(v)).not.toContain('stop -t 30 oldweb');
   });
 
+  it('takes SETTLE_SECONDS only as whole seconds from 0 to 120: a wrong argument, before anything runs (T-2071)', async () => {
+    for (const bad of ['15s', '-1', '121', '1.5', 'soon', '0120']) {
+      const w = world();
+      const r = await rollout(w, ['--dry-run'], { SETTLE_SECONDS: bad });
+      expect(r.code, bad).toBe(2);
+      expect(r.err).toContain('SETTLE_SECONDS must be a whole number of seconds from 0 to 120');
+      expect(calls(w), bad).toEqual([]);
+    }
+    const w = world();
+    guard(w, '');
+    const r = await rollout(w, ['--dry-run', 'web'], { SETTLE_SECONDS: '120' });
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toContain('let both serve 120s');
+  });
+
   it('stops the old one straight after the first healthy probe with SETTLE_SECONDS=0', async () => {
     const w = world();
     guard(w, '');
