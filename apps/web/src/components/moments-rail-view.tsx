@@ -54,6 +54,12 @@ import { refreshRail } from '@/lib/rail-actions';
  * all (sign-in, register, forgot-password, welcome, offline, not found)
  * say so in their own markup (`data-no-rail`) and the stylesheet hides it:
  * the not-found page has no address of its own to test.
+ *
+ * **Folded on a desktop too, on the match page** (T-2088, D-510). From
+ * 1024px the match page's rail is the same one line (`data-fold-wide`), so
+ * the score sits near the top of the window rather than under a 160px row
+ * of cards; between 768px and 1024px, and on every other page from 768px,
+ * the rail is the full row, as before.
  */
 
 export interface MomentSlot {
@@ -95,6 +101,15 @@ export interface MomentsRailProps {
  */
 export function foldsRail(pathname: string | null): boolean {
   return pathname !== null && !/^\/[^/]+\/?$/.test(pathname);
+}
+
+/**
+ * Whether the rail folds from 1024px too: on the match page alone
+ * (`/<locale>/match/<id>`, T-2088). Every width below 768px folds by
+ * `foldsRail`; 768px to 1024px keeps the full row.
+ */
+export function foldsWide(pathname: string | null): boolean {
+  return pathname !== null && /^\/[^/]+\/match\/[^/]+/.test(pathname);
 }
 
 /** A pointer that hovers, a fine one, on a screen wide enough for the desktop row. */
@@ -279,7 +294,8 @@ export function MomentsRailView(props: MomentsRailProps) {
   }
   useRailRefresh(rail, show);
   const behind = useBehind(rail.behindAt, rail.behind);
-  // Folded on every page but home (below 768px, by CSS). Unfolding is kept
+  // Folded on every page but home (below 768px, by CSS), and on the match
+  // page from 1024px too (`data-fold-wide`, T-2088). Unfolding is kept
   // for the page it happened on, so a new page folds it again.
   const pathname = usePathname();
   const folds = foldsRail(pathname);
@@ -363,6 +379,7 @@ export function MomentsRailView(props: MomentsRailProps) {
       data-testid="moments-rail"
       data-behind={behind ? 'true' : undefined}
       data-folded={folds && !unfolded ? 'true' : undefined}
+      data-fold-wide={folds && foldsWide(pathname) ? 'true' : undefined}
       className="moments-rail group/moments border-b border-default bg-surface"
     >
       <span id="moments-title" className="sr-only">

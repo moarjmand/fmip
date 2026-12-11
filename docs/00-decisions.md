@@ -17340,3 +17340,15 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *A provider rate limiter shared by the two workers (Redis-backed)*: both workers are in one process, and the combined peak stays under the per-minute rate that drew refusals (about 200 a minute; 120 a minute was never refused, `ask-pacer.ts`): a live tick sends one list ask and at most 15 statistics asks (`LIVE_DETAIL_PER_TICK`), a post-match run at most 30 recent asks unspaced, then the re-asks and backlog spaced at 120 a minute or fewer. A refusal is retried by the adapter (`RATE_LIMIT_RETRY_MS`). After the deploy, the `rateLimit` refusals in a match day's live runs are counted; a shared limiter follows only if they appear.
 
 **Consequences.** The live tick can now run at the same time as another ingestion job. The conditional upserts (`IS DISTINCT FROM`) only skip writes that change nothing; they do not order two writers, which is what point 3 is for. Match alerts are recorded once by key (a second writer loses the race quietly), and while live statistics are on (D-382) the post-match recent asks take finished matches only. In the live window a list's newer word on an in-play match (a goal the live tick has not yet seen) waits for the next live tick, at most a minute. The day's request total falls by up to ~180 asks a half hour on match days; the backlog finishes later. A run that capped its backlog logs `ingest.backlog_capped`.
+
+## D-510 — On the match page the moments rail folds to its one line from 1024px too
+
+**Status:** Accepted · 2026-12-11 (the maintainer, on the designer's readiness report `E:/FMIP/ops/reports/designer/2026-12-10-readiness.md` section 3, finding des-2026-10-31-02) · **Task:** T-2088 · **Amends:** D-338, D-372
+
+**Context.** At 1280px the rail above the match page was 163px of cards, so the score sat near the middle of an 800px window (y about 400). Below 768px every page but home already folds the rail to one 44px line (D-338, D-372), and there the score sits near the top.
+
+**Decision.** From 1024px the match page's rail is the same one line as on a phone ("● 5 live · KuPS 0–1 CSKA Sofia 90′ ▾"), a button with `aria-expanded` that unfolds the full row in place (`foldsWide`, `data-fold-wide`, `lg:` in `globals.css`). The phone layout, home at every width, every other page from 768px, and the match page from 768px to 1024px are unchanged.
+
+**Rejected.** *A new one-line strip of compact match chips scrolling sideways*: a second rendering of every moment for one page; the folded line already exists, is tested and keeps the cards one tap away.
+
+**Consequences.** On the match page at 1280px the rail is about 45px; the hover cards, "N more" and Leagues are behind the unfold there. Visible: deployed on the maintainer's yes after real-data screenshots.

@@ -339,6 +339,36 @@ test.describe('the moments rail with moments', () => {
     await expect(leagues).toBeFocused();
   });
 
+  // The match page folds from 1024px too (T-2088, D-510); 768px to 1024px keeps the row.
+  for (const locale of ['en', 'fa'] as const) {
+    test(`folds to one 44px line on /${locale}'s match page at 1280 px, and unfolds on Enter`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await open(page, `/${locale}/match/m1`);
+      const rail = page.getByTestId('moments-rail');
+      await expect(rail).toHaveAttribute('data-fold-wide', 'true');
+      const toggle = page.getByTestId('moments-toggle');
+      await expect(toggle).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(Math.round((await toggle.boundingBox())!.height)).toBe(44);
+      expect((await rail.boundingBox())!.height).toBeLessThan(50);
+      await expect(page.getByTestId('moments-cards')).toBeHidden();
+      expect(await noSidewaysScroll(page)).toBe(0);
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('moments-cards')).toBeVisible();
+    });
+  }
+
+  test('keeps the full row on the match page at 800 px', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 800 });
+    await open(page, '/en/match/m1');
+    await expect(page.getByTestId('moments-toggle')).toBeHidden();
+    await expect(shown(page)).toHaveCount(2);
+  });
+
   for (const [locale, words, live, moreText] of [
     ['fa', 'خلاف پیش‌بینی', '۳ زنده', '۲ بازی دیگر→'],
     ['x-rtl', 'Against the model', '3 live', '2 more→'],

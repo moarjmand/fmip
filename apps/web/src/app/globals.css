@@ -285,11 +285,17 @@
   }
 
   /*
-   * The match page's fold on a phone (T-1693, D-338): one slim line that
-   * unfolds the rail in place. From 768px up there is no fold at all.
+   * The fold on a phone (T-1693, D-338; every page but home, D-372): one
+   * slim line that unfolds the rail in place. From 768px up there is no fold,
+   * but on the match page from 1024px (`data-fold-wide`, T-2088, D-510),
+   * where the same line keeps the score near the top of the window.
    */
   .moments-fold {
     @apply md:hidden;
+
+    [data-fold-wide='true'] > & {
+      @apply lg:block;
+    }
   }
 
   .moments-toggle {
@@ -353,6 +359,10 @@
 
   [data-folded='true'] > .moments-frame {
     @apply max-md:hidden;
+  }
+
+  [data-folded='true'][data-fold-wide='true'] > .moments-frame {
+    @apply lg:hidden;
   }
 
   .moments-picked {

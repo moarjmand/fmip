@@ -19,6 +19,7 @@ import {
   MomentsRailView,
   OPEN_DELAY_MS,
   foldsRail,
+  foldsWide,
   hoverAfter,
   panelAlign,
 } from './moments-rail-view';
@@ -479,6 +480,26 @@ describe('one line on a phone, every page but home (T-1693, D-338; T-1755, D-372
     expect(STYLES).toMatch(/\.moments-toggle \{\s*@apply flex min-h-11 /);
   });
 
+  it('folds from 1024px too on the match page alone (T-2088, D-510)', () => {
+    for (const path of ['/en/match/3f2a', '/fa/match/3f2a/', '/x-rtl/match/3f2a']) {
+      expect(foldsWide(path), path).toBe(true);
+      const out = on(path, answer(MOMENTS), path.startsWith('/fa') ? 'fa' : 'en');
+      expect(tags(out, 'moments-rail')[0], path).toContain('data-fold-wide="true"');
+      expect(tags(out, 'moments-rail')[0], path).toContain('data-folded="true"');
+    }
+    for (const path of [
+      '/en',
+      '/en/match',
+      '/en/scores',
+      '/en/team/match',
+      '/en/competition/c-epl',
+      null,
+    ]) {
+      expect(foldsWide(path), String(path)).toBe(false);
+      expect(on(path), String(path)).not.toContain('data-fold-wide');
+    }
+  });
+
   it('keeps the full rail on home, with no line at all', () => {
     for (const path of ['/en', null]) {
       const out = on(path);
@@ -577,10 +598,17 @@ describe('one line on a phone, every page but home (T-1693, D-338; T-1755, D-372
     expect(STYLES).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
   });
 
-  it('folds only below 768px, by the stylesheet, so from md up the rail is unchanged', () => {
+  it('folds below 768px, by the stylesheet, and from 768px only on the match page from 1024px', () => {
     expect(STYLES).toMatch(/\.moments-fold \{\s*@apply md:hidden;/);
     expect(STYLES).toMatch(/\[data-folded='true'\] > \.moments-frame \{\s*@apply max-md:hidden;/);
-    expect(STYLES).not.toMatch(/\[data-folded[^\]]*\][^{]*\{\s*@apply (?!max-md:)/);
+    // From 768px a fold needs the match page's mark, and then only from lg.
+    expect(STYLES).not.toMatch(/\[data-folded='true'\] > [^{]*\{\s*@apply (?!max-md:)/);
+    expect(STYLES).toMatch(
+      /\[data-folded='true'\]\[data-fold-wide='true'\] > \.moments-frame \{\s*@apply lg:hidden;\s*\}/,
+    );
+    expect(STYLES).toMatch(
+      /\.moments-fold \{\s*@apply md:hidden;\s*\[data-fold-wide='true'\] > & \{\s*@apply lg:block;\s*\}/,
+    );
   });
 
   it('shows the match whole or not at all, by the stylesheet: a one-line box after a strut', () => {
