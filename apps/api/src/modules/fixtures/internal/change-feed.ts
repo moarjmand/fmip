@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
-import { PG_POOL } from '../../../database/database.module';
+import { PG_REQUEST_POOL } from '../../../database/database.module';
 
 export interface FixtureChange {
   fixtureId: string;
@@ -23,6 +23,11 @@ export const CHANNEL = 'fixture_change';
  * Failure is visible, not silent: if the connection drops, every listener
  * gets `onError` and the feed reconnects with a delay; subscribers that hold
  * an SSE session send the client a `stale` event, so the page can say it.
+ *
+ * T-2077 (D-508): the connection is the request pool's, whoever subscribes
+ * first. It serves the SSE streams, it is taken once and held, and the jobs
+ * pool is the scarcer of the two: holding one of its three for good would
+ * leave the live run two.
  */
 @Injectable()
 export class FixtureChangeFeed implements OnModuleDestroy {
@@ -35,7 +40,7 @@ export class FixtureChangeFeed implements OnModuleDestroy {
   /** Pause before re-LISTENing after the connection dropped. */
   reconnectDelayMs = 2_000;
 
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(@Inject(PG_REQUEST_POOL) private readonly pool: Pool) {}
 
   async subscribe(listener: ChangeListener, onError?: (error: Error) => void): Promise<() => void> {
     this.listeners.add(listener);

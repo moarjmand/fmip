@@ -21,6 +21,7 @@ import { Pool } from 'pg';
 import { WebSocket, WebSocketServer } from 'ws';
 import { PG_POOL } from '../../database/database.module';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
+import { runAsRequest } from '../../database/request-scope';
 import { ConversationsService } from './conversations.service';
 import { CHAT_BUS, type ChatBus } from './internal/chat-bus';
 import { ConversationsStore } from './internal/conversations-store';
@@ -366,7 +367,9 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
       refuse(socket, 404, 'Not Found');
       return;
     }
-    void this.accept(request, socket, head).catch((error: unknown) => {
+    // The handshake and every frame are a member waiting on an answer: the
+    // request pool, as an HTTP request (T-2077, D-508).
+    void runAsRequest(() => this.accept(request, socket, head)).catch((error: unknown) => {
       this.log.error('chat socket handshake failed', {
         detail: error instanceof Error ? error.message : String(error),
       });
@@ -426,7 +429,7 @@ export class ChatGateway implements OnApplicationBootstrap, OnModuleDestroy {
         this.close(connection, CHAT_CLOSE.BAD_PROTOCOL, 'this protocol is text');
         return;
       }
-      void this.handle(connection, String(data)).catch((error: unknown) => {
+      void runAsRequest(() => this.handle(connection, String(data))).catch((error: unknown) => {
         this.log.error('chat socket frame failed', {
           detail: error instanceof Error ? error.message : String(error),
         });

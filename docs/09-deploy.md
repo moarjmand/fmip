@@ -747,9 +747,9 @@ share of one core (`docker stats` counts 100 % a core, 200 % both).
 | Service | Measured | `mem_limit` | `mem_reservation` | `memswap_limit` | CPU | `oom_score_adj` | Why |
 |---|---|---|---|---|---|---|---|
 | postgres | 934 MiB, 18 % | 2048m | 1024m | (default) | no cap, `cpu_shares` 2048 | -500 | Above its own anonymous peak, 1,854 MB: shared memory 558 MB (`shared_memory_size` on production) + `/dev/shm` 256 MB + 3 autovacuum workers at `autovacuum_work_mem` 64 MB + one `maintenance_work_mem` 128 MB + 30 backends each hashing at `work_mem` 8 MB x `hash_mem_multiplier` 2 and sorting at `work_mem` (`apps/api/src/deploy-limits.spec.ts` checks the sum). The rest is the database's file cache, which the kernel charges to this container and reclaims at the limit instead of killing anything; the reservation keeps 1 GB of it when others press. `stop_grace_period: 60s`: a fast shutdown writes a checkpoint of up to 512 MB of shared buffers, and Docker's default 10 s would SIGKILL it into crash recovery. |
-| api | 155 MiB, 1 % | 800m | | 800m | 1.5 | 0 | 239 MB at 2,000 SSE clients in the load test (`08-load-test.md`), plus ingestion. |
-| web | 355 MiB, 7 % | 800m | | 800m | 1.5 | 0 | 2.3 x its resting size, from one measurement. Its heap is set, `--max-old-space-size=448` (T-2064, D-502): left to Node it was about 390 MB and ran out in the crawler burst of 2026-12-09. |
-| model | 15 MiB idle | 1536m (`MODEL_MEM_LIMIT`) | | same | 1.0 | 300 | It fits its models in process (once a day a division, plus the joint cross-league fit); the fit's peak is not measured yet, so 1.5 GB until it is. The lab's `docker compose run model` (`15-model.md`) inherits the limit; a run that needs more: `MODEL_MEM_LIMIT=3072m docker compose run --rm --no-deps -T model ...`. A run killed for memory exits 137. |
+| api | 155 MiB, 1 % | 800m | | 800m | 1.5, `cpu_shares` 1024 | 0 | 239 MB at 2,000 SSE clients in the load test (`08-load-test.md`), plus ingestion. Its heap is set as the web's, `--max-old-space-size=448` (T-2077, D-508): the read cache at its caps (about 83 MB) and 2,000 streams fit, and a runaway ends in a named heap error. |
+| web | 355 MiB, 7 % | 800m | | 800m | 1.5, `cpu_shares` 512 | 0 | 2.3 x its resting size, from one measurement. Its heap is set, `--max-old-space-size=448` (T-2064, D-502): left to Node it was about 390 MB and ran out in the crawler burst of 2026-12-09. |
+| model | 15 MiB idle | 1536m (`MODEL_MEM_LIMIT`) | | same | 1.0, `cpu_shares` 256 | 300 | It fits its models in process (once a day a division, plus the joint cross-league fit); the fit's peak is not measured yet, so 1.5 GB until it is. The lab's `docker compose run model` (`15-model.md`) inherits the limit; a run that needs more: `MODEL_MEM_LIMIT=3072m docker compose run --rm --no-deps -T model ...`. A run killed for memory exits 137. |
 | redis | 22 MiB (peak 25) | 192m | 64m | (default) | no cap | -300 | `maxmemory 96mb`, `noeviction`: BullMQ must never lose a key, so a full Redis refuses writes with an error the API logs instead of being killed; half the limit, so the fork of an AOF rewrite fits beside it. |
 | caddy | 50 MiB | 256m | 64m | (default) | no cap | -300 | Each SSE stream it proxies holds its own buffers (Cloudflare opens one origin connection per stream); TLS at the front door is the last thing to slow down. |
 
@@ -757,7 +757,19 @@ share of one core (`docker stats` counts 100 % a core, 200 % both).
 together they can. Postgres is not capped and has twice Docker's default CPU
 weight (`cpu_shares` 2048 against 1024), so when the two cores are contended
 the kernel gives it twice the time of any one other container. Nothing
-reserves it a fixed share.
+reserves it a fixed share. Since T-2077 (D-508) the other weights follow the
+shed order: api 1024 (streams, ingestion), web 512 (page rendering), model 256
+(the daily fit). They matter only while the cores are contended; an idle core
+is anyone's.
+
+**Database connections.** The api process holds 10 connections in two pools
+(T-2077, D-508): 7 for HTTP requests and chat frames (`DATABASE_POOL_MAX` less
+`DATABASE_JOBS_POOL_MAX`; past a 5 s wait a 503 `busy`) and 3 for background
+work (`DATABASE_JOBS_POOL_MAX`; the BullMQ workers, ingestion, the schedulers'
+ticks; a 30 s wait). A page burst can exhaust the first and never the second:
+on 2026-12-10 one shared pool let a burst fail `live` 74 times and line-ups 20
+times. `/health` reports `db_pool` (requests) and `db_jobs_pool` (jobs); the
+log has one `database.pool` line per pool a minute.
 
 **Swap.** With only `mem_limit`, Docker lets a container use as much swap again
 before the kernel kills it. api, web and model have `memswap_limit` equal to
@@ -891,7 +903,8 @@ during a match unless the match itself is at risk:
 3. Forecasts every 10 minutes rather than 5, social publishing, console
    reminders, retention (these need code; there is no switch yet).
 4. Never shed: `live`, line-ups in a match window, fresh post-match results,
-   the watchdog, match alerts, settlement, backups.
+   the watchdog, match alerts, settlement, backups. These draw on the jobs
+   pool, which requests cannot take (D-508).
 
 If memory runs out first, the kernel's own order is the `oom_score_adj`
 column above. There is no single "peak mode" switch; that needs code.

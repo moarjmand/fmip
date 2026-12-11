@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module';
+import { registerRequestScope } from './database/request-scope';
 import { HTTP_APP_OPTIONS } from './http-options';
 import { FailureCountsService } from './modules/failure-counts/failure-counts.service';
 import {
@@ -42,6 +43,9 @@ async function bootstrap(): Promise<void> {
     }),
     { ...HTTP_APP_OPTIONS, logger },
   );
+  // Every query made for a request takes the request pool; every other query,
+  // the workers' and the schedulers', the jobs pool (T-2077, D-508).
+  registerRequestScope(app.getHttpAdapter().getInstance());
   // Every 5xx is also counted per route and hour (T-803), and every answer per
   // minute in memory for the watchdog's share of 5xx (T-2070).
   const failures = app.get(FailureCountsService);
