@@ -20,6 +20,9 @@ export interface HighlightCandidate extends FeedCandidate {
   facts: FixtureFacts;
 }
 
+/** Every withdrawal by the link check gives a reason that starts so (T-2085). */
+export const LINK_CHECK_PREFIX = 'link check: ';
+
 /** A stored clip still offered, and its match's facts: what the link check reads (T-2085). */
 export interface OfferedClip {
   id: string;
@@ -27,6 +30,8 @@ export interface OfferedClip {
   url: string;
   title: string;
   createdAt: Date;
+  /** Null while offered; the reason when the link check withdrew it. */
+  withdrawnByCheck: string | null;
   facts: FixtureFacts;
 }
 
@@ -108,19 +113,32 @@ export class PostgresHighlightFeedStore {
     }));
   }
 
-  /** Every clip of this feed not withdrawn, oldest first (T-2085). */
-  async offered(): Promise<OfferedClip[]> {
+  /**
+   * What the link check reads (T-2085): every clip of this feed still offered,
+   * and those it withdrew itself (`withdrawnByCheck`, its reason), never one
+   * an editor removed; oldest first.
+   */
+  async checked(): Promise<OfferedClip[]> {
     const { rows } = await this.pool.query<
-      FactsRow & { id: string; fixture_id: string; url: string; title: string; created_at: Date }
+      FactsRow & {
+        id: string;
+        fixture_id: string;
+        url: string;
+        title: string;
+        created_at: Date;
+        withdrawn_reason: string | null;
+      }
     >(
-      `SELECT hf.id, hf.fixture_id, hf.url, hf.title, hf.created_at, ${FACTS_SQL}
+      `SELECT hf.id, hf.fixture_id, hf.url, hf.title, hf.created_at, hf.withdrawn_reason,
+              ${FACTS_SQL}
          FROM highlight_feed hf
          JOIN fixture f ON f.id = hf.fixture_id
          JOIN season s ON s.id = f.season_id
          JOIN competition c ON c.id = s.competition_id
-        WHERE hf.source_id = $1 AND hf.withdrawn_at IS NULL
+        WHERE hf.source_id = $1
+          AND (hf.withdrawn_at IS NULL OR starts_with(hf.withdrawn_reason, $2))
         ORDER BY hf.created_at, hf.id`,
-      [HIGHLIGHTLY_FEED_SOURCE],
+      [HIGHLIGHTLY_FEED_SOURCE, LINK_CHECK_PREFIX],
     );
     return rows.map((row) => ({
       id: row.id,
@@ -128,20 +146,35 @@ export class PostgresHighlightFeedStore {
       url: row.url,
       title: row.title,
       createdAt: row.created_at,
+      withdrawnByCheck: row.withdrawn_reason,
       facts: factsOf(row),
     }));
   }
 
   /**
-   * Hides a clip the link check found gone or not the match's (T-2085), the
-   * way an editor's removal does: the row stays withdrawn with its reason, so
-   * the feed never stores it again. True when this call withdrew it.
+   * Hides a clip the link check found gone or not the match's (T-2085): the
+   * row stays withdrawn with its reason (starting `link check: `), so the
+   * feed does not store it again and the read path drops it, as after an
+   * editor's removal. Not the editor's path: no member acted, so no
+   * `audit_log` row (its actor is a member); the reason, the address and the
+   * title go to the log. True when this call withdrew it.
    */
   async withdraw(id: string, reason: string): Promise<boolean> {
+    if (!reason.startsWith(LINK_CHECK_PREFIX)) throw new Error('a link check reason is expected');
     const { rowCount } = await this.pool.query(
       `UPDATE highlight_feed SET withdrawn_at = now(), withdrawn_reason = $2
         WHERE id = $1 AND withdrawn_at IS NULL`,
       [id, reason],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  /** Offers again a clip the link check withdrew, and only such a clip; true when it did. */
+  async restore(id: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `UPDATE highlight_feed SET withdrawn_at = NULL, withdrawn_reason = NULL
+        WHERE id = $1 AND starts_with(withdrawn_reason, $2)`,
+      [id, LINK_CHECK_PREFIX],
     );
     return (rowCount ?? 0) > 0;
   }

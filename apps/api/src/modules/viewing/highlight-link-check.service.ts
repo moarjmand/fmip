@@ -8,7 +8,11 @@ import {
 import { Queue, Worker } from 'bullmq';
 import { FailureCountsService } from '../failure-counts/failure-counts.service';
 import { HighlightFeedService } from './highlight-feed.service';
-import { type OfferedClip, PostgresHighlightFeedStore } from './internal/highlight-feed-store';
+import {
+  LINK_CHECK_PREFIX,
+  type OfferedClip,
+  PostgresHighlightFeedStore,
+} from './internal/highlight-feed-store';
 import { type LinkFetch, checkLink } from './internal/highlight-link';
 import { clipProblem } from './internal/highlight-vetting';
 
@@ -27,16 +31,28 @@ const ASK_TIMEOUT_MS = 10_000;
 /** A clip stored within this long is asked about on every run. */
 const NEW_CLIP_MS = 3 * 86_400_000;
 /**
- * More links gone in one run than this share of those asked (with at least
- * `SUSPICIOUS_MINIMUM`) reads as a fault on the way to YouTube, not as videos
- * removed: the run withdraws none of them and says so.
+ * More links gone in one run than this share of those YouTube answered (with
+ * at least `SUSPICIOUS_MINIMUM`) reads as a fault on the way to YouTube, not
+ * as videos removed: the run withdraws none of them and says so.
  */
 const SUSPICIOUS_SHARE = 0.25;
 const SUSPICIOUS_MINIMUM = 10;
+/**
+ * Title refusals withdrawn in one run, at most (rev-2026-12-11-08): the rest
+ * wait for the next runs. More than `TITLE_HOLD_MINIMUM` refused at once reads
+ * as a rule gone wrong, and the run withdraws none of them.
+ */
+export const TITLE_WITHDRAWALS_PER_RUN = 5;
+const TITLE_HOLD_MINIMUM = 20;
 
 export function linkCheckDays(env: NodeJS.ProcessEnv): number {
-  const raw = Number((env.HIGHLIGHT_LINK_CHECK_DAYS ?? '').trim());
-  return Number.isInteger(raw) && raw >= 1 && raw <= 28 ? raw : DEFAULT_LINK_CHECK_DAYS;
+  const text = (env.HIGHLIGHT_LINK_CHECK_DAYS ?? '').trim();
+  if (text === '') return DEFAULT_LINK_CHECK_DAYS;
+  const raw = Number(text);
+  if (!Number.isInteger(raw) || raw < 1 || raw > 28) {
+    throw new Error(`HIGHLIGHT_LINK_CHECK_DAYS must be a whole number from 1 to 28, not "${text}"`);
+  }
+  return raw;
 }
 
 /** One GET, following redirects, under a deadline; the body read only when it is JSON. */
@@ -75,20 +91,30 @@ export interface LinkCheckRun {
   gone: number;
   unknown: number;
   withdrawn: number;
+  /** Clips this check had withdrawn whose reason no longer holds, offered again. */
+  restored: number;
   /** True when the run held back the links it found gone (see `SUSPICIOUS_SHARE`). */
   held_back: boolean;
+  /** True when the run held back its title refusals (see `TITLE_HOLD_MINIMUM`). */
+  titles_held_back: boolean;
 }
 
 /**
- * The highlight link check (T-2085): once a day, every clip the feed still
- * offers is read again by the title rules the feed now applies before storing
- * (`clipProblem`), and a share of them (all in `HIGHLIGHT_LINK_CHECK_DAYS`,
- * a clip stored in the last three days on every run) is asked about at
- * YouTube's public oEmbed endpoint, no key; the video's own title then goes
- * through the same rules. A clip that is not its match's highlights, or whose
- * video is gone, is withdrawn with its reason, as an editor's removal would;
- * an unknown answer hides nothing.
- * Scheduled only where `INGESTION_SCHEDULE=on`.
+ * The highlight link check (T-2085, D-511): once a day, every clip the feed
+ * still offers is read again by the title rules the feed applies before
+ * storing (`clipProblem`), and a share of them (all in
+ * `HIGHLIGHT_LINK_CHECK_DAYS`, a clip stored in the last three days on every
+ * run) is asked about at YouTube's public oEmbed endpoint, no key; the
+ * video's own title then goes through the same rules. A clip that is not its
+ * match's highlights, or whose video is gone, is withdrawn with a reason that
+ * starts `link check: ` -- at most `TITLE_WITHDRAWALS_PER_RUN` title refusals
+ * a run, none when a run finds too many of either kind. An unknown answer
+ * hides nothing.
+ *
+ * Reversible by the check itself: a clip it withdrew is asked about again on
+ * its day, and offered again when its title passes the rules of the day and
+ * YouTube answers that the video is there. An editor's removal is never
+ * undone. Scheduled only where `INGESTION_SCHEDULE=on`.
  */
 @Injectable()
 export class HighlightLinkCheckService implements OnModuleInit, OnApplicationShutdown {
@@ -108,52 +134,77 @@ export class HighlightLinkCheckService implements OnModuleInit, OnApplicationShu
 
   async run(now: Date = new Date()): Promise<LinkCheckRun> {
     const started = new Date();
-    const offered = await this.store.offered();
+    const clips = await this.store.checked();
     const summary: LinkCheckRun = {
       started_at: started.toISOString(),
       finished_at: started.toISOString(),
-      offered: offered.length,
+      offered: clips.filter((c) => c.withdrawnByCheck === null).length,
       refused_by_title: 0,
       asked: 0,
       gone: 0,
       unknown: 0,
       withdrawn: 0,
+      restored: 0,
       held_back: false,
+      titles_held_back: false,
     };
     const gone: OfferedClip[] = [];
-    for (const clip of offered) {
+    const refused: [OfferedClip, string][] = [];
+    for (const clip of clips) {
       const problem = clipProblem(clip.title, clip.facts);
       if (problem !== null) {
-        summary.refused_by_title += 1;
-        if (await this.withdraw(clip, `link check: ${problem}`)) summary.withdrawn += 1;
+        if (clip.withdrawnByCheck === null) refused.push([clip, problem]);
         continue;
       }
       if (!dueAt(clip, now, this.days)) continue;
       if (summary.asked > 0) await this.sleep(ASK_SPACING_MS);
       summary.asked += 1;
       const answer = await checkLink(clip.url, this.fetchLink);
-      if (answer.state === 'gone') gone.push(clip);
-      if (answer.state === 'unknown') summary.unknown += 1;
-      if (answer.state !== 'available' || answer.title === null) continue;
-      const named = clipProblem(answer.title, clip.facts);
+      if (answer.state === 'unknown') {
+        summary.unknown += 1;
+        continue;
+      }
+      if (answer.state === 'gone') {
+        if (clip.withdrawnByCheck === null) gone.push(clip);
+        continue;
+      }
+      const named = answer.title === null ? null : clipProblem(answer.title, clip.facts);
       if (named !== null) {
-        summary.refused_by_title += 1;
-        if (await this.withdraw(clip, `link check: ${named} (${answer.title})`)) {
-          summary.withdrawn += 1;
-        }
+        if (clip.withdrawnByCheck === null) refused.push([clip, `${named} (${answer.title})`]);
+      } else if (clip.withdrawnByCheck !== null && (await this.store.restore(clip.id))) {
+        summary.restored += 1;
+        this.log.log('highlight offered again by the link check', {
+          event: 'highlights.link_restored',
+          fixture_id: clip.fixtureId,
+          url: clip.url,
+          was: clip.withdrawnByCheck,
+        });
+      }
+    }
+    summary.refused_by_title = refused.length;
+    if (refused.length >= TITLE_HOLD_MINIMUM) {
+      summary.titles_held_back = true;
+      this.log.warn('too many highlights refused by title at once: none withdrawn', {
+        event: 'highlights.link_check_titles_held_back',
+        refused: refused.slice(0, 50).map(([clip, why]) => ({ url: clip.url, why })),
+      });
+    } else {
+      for (const [clip, why] of refused.slice(0, TITLE_WITHDRAWALS_PER_RUN)) {
+        if (await this.withdraw(clip, `${LINK_CHECK_PREFIX}${why}`)) summary.withdrawn += 1;
       }
     }
     summary.gone = gone.length;
-    if (gone.length >= SUSPICIOUS_MINIMUM && gone.length > summary.asked * SUSPICIOUS_SHARE) {
+    const answered = summary.asked - summary.unknown;
+    if (gone.length >= SUSPICIOUS_MINIMUM && gone.length > answered * SUSPICIOUS_SHARE) {
       summary.held_back = true;
       this.log.warn('too many highlight links gone at once: none withdrawn', {
         event: 'highlights.link_check_held_back',
-        asked: summary.asked,
+        answered,
         gone: gone.length,
       });
     } else {
       for (const clip of gone) {
-        if (await this.withdraw(clip, 'link check: video gone')) summary.withdrawn += 1;
+        if (await this.withdraw(clip, `${LINK_CHECK_PREFIX}video gone`)) summary.withdrawn += 1;
       }
     }
     summary.finished_at = new Date().toISOString();
@@ -168,6 +219,7 @@ export class HighlightLinkCheckService implements OnModuleInit, OnApplicationShu
         event: 'highlights.link_withdrawn',
         fixture_id: clip.fixtureId,
         url: clip.url,
+        title: clip.title,
         reason,
       });
     }

@@ -86,6 +86,7 @@ function clip(id: string, over: Partial<OfferedClip> = {}): OfferedClip {
     url: `https://www.youtube.com/watch?v=${id}`,
     title: 'Pro League: Al-Faisaly vs Al-Nassr',
     createdAt: NEW_ENOUGH,
+    withdrawnByCheck: null,
     facts: FACTS,
     ...over,
   };
@@ -96,19 +97,24 @@ function checker(
   offered: OfferedClip[],
   fetch: LinkFetch,
   days = 7,
-): { check: HighlightLinkCheckService; withdrawn: [string, string][] } {
+): { check: HighlightLinkCheckService; withdrawn: [string, string][]; restored: string[] } {
   const withdrawn: [string, string][] = [];
+  const restored: string[] = [];
   const store = {
-    offered: () => Promise.resolve(offered),
+    checked: () => Promise.resolve(offered),
     withdraw: (id: string, reason: string) => {
       withdrawn.push([id, reason]);
+      return Promise.resolve(true);
+    },
+    restore: (id: string) => {
+      restored.push(id);
       return Promise.resolve(true);
     },
   } as unknown as PostgresHighlightFeedStore;
   const failures = { watch: () => undefined } as unknown as FailureCountsService;
   const check = new HighlightLinkCheckService(store, failures, fetch, days);
   check.sleep = () => Promise.resolve();
-  return { check, withdrawn };
+  return { check, withdrawn, restored };
 }
 
 describe('the highlight link check (T-2085)', () => {
@@ -164,6 +170,44 @@ describe('the highlight link check (T-2085)', () => {
     expect(run).toMatchObject({ asked: 12, gone: 12, withdrawn: 0, held_back: true });
   });
 
+  it('withdraws at most five title refusals a run, and none when twenty are refused at once', async () => {
+    const { fetch } = youtube({});
+    const replay = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        clip(`replay${String(i).padStart(5, '0')}`, { title: '[REPLAY] LIVE MATCH' }),
+      );
+    const few = checker(replay(7), fetch);
+    const run = await few.check.run(NOW);
+    expect(few.withdrawn.map(([id]) => id)).toEqual(replay(5).map((c) => c.id));
+    expect(run).toMatchObject({ refused_by_title: 7, withdrawn: 5, titles_held_back: false });
+    const many = checker(replay(20), fetch);
+    expect(await many.check.run(NOW)).toMatchObject({
+      refused_by_title: 20,
+      withdrawn: 0,
+      titles_held_back: true,
+    });
+    expect(many.withdrawn).toEqual([]);
+  });
+
+  it('offers again what it withdrew once the reason no longer holds, and only then', async () => {
+    const { fetch } = youtube({
+      backagain01: { oembed: 200, title: 'Al Faisaly 1-3 Al Nassr | Highlights' },
+      stillgone01: { oembed: 404 },
+      unreachable: { oembed: 'down' },
+      stillwrong1: { oembed: 200, title: 'Al Faisaly 0-2 Al Nassr' },
+    });
+    const was = (id: string) => clip(id, { withdrawnByCheck: 'link check: video gone' });
+    const { check, withdrawn, restored } = checker(
+      [was('backagain01'), was('stillgone01'), was('unreachable'), was('stillwrong1')],
+      fetch,
+    );
+    const run = await check.run(NOW);
+    expect(restored).toEqual(['backagain01']);
+    // Already withdrawn: neither withdrawn again nor counted as offered.
+    expect(withdrawn).toEqual([]);
+    expect(run).toMatchObject({ offered: 0, restored: 1, gone: 0, refused_by_title: 0 });
+  });
+
   it('asks about a new clip on every run and an older one once in the days set', () => {
     const fresh = { id: '00000000-0000-4000-8000-000000000001', createdAt: NEW_ENOUGH };
     expect(dueAt(fresh, NOW, 7)).toBe(true);
@@ -179,10 +223,11 @@ describe('the highlight link check (T-2085)', () => {
     expect(dueAt(old('00000001'), NOW, 1)).toBe(true);
   });
 
-  it('reads HIGHLIGHT_LINK_CHECK_DAYS, 1 to 28, else seven', () => {
+  it('reads HIGHLIGHT_LINK_CHECK_DAYS, 1 to 28, seven when empty, and stops the boot otherwise', () => {
     expect(linkCheckDays({})).toBe(DEFAULT_LINK_CHECK_DAYS);
     expect(linkCheckDays({ HIGHLIGHT_LINK_CHECK_DAYS: '1' })).toBe(1);
-    expect(linkCheckDays({ HIGHLIGHT_LINK_CHECK_DAYS: '0' })).toBe(7);
-    expect(linkCheckDays({ HIGHLIGHT_LINK_CHECK_DAYS: 'x' })).toBe(7);
+    expect(linkCheckDays({ HIGHLIGHT_LINK_CHECK_DAYS: ' ' })).toBe(7);
+    expect(() => linkCheckDays({ HIGHLIGHT_LINK_CHECK_DAYS: '0' })).toThrow(/1 to 28/);
+    expect(() => linkCheckDays({ HIGHLIGHT_LINK_CHECK_DAYS: 'x' })).toThrow(/1 to 28/);
   });
 });

@@ -31,16 +31,22 @@ function plain(title: string): string {
   return title.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
-/** Words that mark another age group's side or competition. */
-const YOUTH =
-  /\b(?:u|sub|under)[- ]?(?:1[5-9]|2[0-3])\b|\byouth\b|\buyl\b|\bprimavera\b|\bjuvenil\b|\bacademy\b|\breserves\b|\bnext gen\b/;
-/** Words that mark a women's side or competition. */
-const WOMEN =
-  /\bwomen'?s?\b|\bfemenin[oa]\b|\bfeminin[aeo]?\b|\bfrauen\b|\bwsl\b|\bladies\b|\bvrouwen\b|\bdamen\b|\bkobiet\b/;
 /**
- * A video about the match that is not its highlights: a replayed live show, a
- * vlog, a debrief, an interview or press conference, a warm-up, the dressing
- * room. ("Full Match Highlights" is MLS's own name for highlights.)
+ * A side marked as another age group (rev-2026-12-11-07): only the marks a
+ * team's name carries ("Slovan Bratislava U19", "Brasil Sub-20"), never a
+ * word that may be about anything ("Youth Day", "Academy graduate").
+ */
+const YOUTH = /\b(?:u|sub|under)[- ]?(?:1[5-9]|2[0-3])\b/;
+/** A side marked as the women's ("Arsenal Women", "América Femenil", "Chelsea (W)"). */
+const WOMEN =
+  /\bwomen'?s?\b|\bfemenin[oa]?\b|\bfemenil\b|\bfeminin[ae]?\b|\bfrauen\b|\bladies\b|\bvrouwen\b|\bdamen\b|\(w\)/;
+/** A title that says it is highlights, in the feeds' languages: then no other word refuses it. */
+const HIGHLIGHTS =
+  /\bhighlights?\b|\bresumen\b|\bresumo\b|\bmelhores momentos\b|\bsintesi\b|\bzusammenfassung\b|\bsamenvatting\b|\bskrot\b|\bozet\b|\bresume\b|\bsazetak\b|\bzostrih\b|\bgolovi\b|ملخص/;
+/**
+ * A video about the match that is not its highlights, when the title does not
+ * also say highlights: a replayed live show, a vlog, a debrief, an interview
+ * or press conference, a warm-up, the dressing room.
  */
 const NOT_HIGHLIGHTS = new RegExp(
   [
@@ -69,21 +75,68 @@ const NOT_HIGHLIGHTS = new RegExp(
     .map((word) => `\\b${word}\\b`)
     .join('|'),
 );
-/** "<someone> on <team>'s ... win": a reaction piece (two Europa League interviews of 2026-10-15). */
-const REACTION = /\bon\b[^/|]*\b(?:win|victory|defeat|loss|draw|comeback)\b/;
 
 /**
- * The first score a title gives, as written: two numbers of 0 to 15 joined by
- * a hyphen, a dash or a colon, standing alone. A season (`2026-27`, `26/27`),
- * a kick-off time (`20:45`) or a round is not a score. Null when none.
+ * The word before a number that makes it something other than a result: a
+ * round, a leg, a matchday, a kick-off time, an aggregate.
+ */
+const NOT_A_RESULT_BEFORE = new Set([
+  'jornada',
+  'matchday',
+  'round',
+  'leg',
+  'final',
+  'semi-final',
+  'semifinal',
+  'quarter-final',
+  'week',
+  'gameweek',
+  'game',
+  'group',
+  'kick-off',
+  'kickoff',
+  'ko',
+  'at',
+  'from',
+  'agg',
+  'agg.',
+  'aggregate',
+  'global',
+  'md',
+  'gw',
+  'j',
+  'fecha',
+  'rodada',
+  'giornata',
+  'spieltag',
+  'journee',
+  'day',
+]);
+/** What after a score makes it a shoot-out's or an aggregate's. */
+const NOT_A_RESULT_AFTER =
+  /^\s*[([]?\s*(?:on\s+)?(?:p|pen|pens|penalties|penalty|pso|agg|aggregate|ap|tab|dp)\b/;
+
+/**
+ * The full-time result a title gives (rev-2026-12-11-07): a score between a
+ * team's name and the next word, `Arsenal 2-1 Chelsea`, two numbers of 0 to
+ * 15 joined by a hyphen, a dash or a colon. Not a shoot-out or an aggregate
+ * (`4-3 on penalties`, `Agg 4-2`), a leg or a round (`1 - 2nd leg`,
+ * `Jornada 12 - 3`), a time (`Kick-off 10:15`) or a season (`2026-27`). The
+ * first such score; null when the title gives none plainly.
  */
 export function titleScore(title: string): [number, number] | null {
-  const pattern = /(?<![\d.,:/\-–])(\d{1,2})\s*[-–:]\s*(\d{1,2})(?![\d.,:/\-–])/g;
+  const pattern = /(?<![\p{L}\p{N}.,:/\-–])(\d{1,2})\s*[-–:]\s*(\d{1,2})(?![\p{L}\p{N}.,:/\-–])/gu;
   for (const found of title.matchAll(pattern)) {
     const [a, b] = [found[1]!, found[2]!];
     if (/^0\d/.test(a) || /^0\d/.test(b)) continue;
     const [x, y] = [Number(a), Number(b)];
-    if (x <= 15 && y <= 15) return [x, y];
+    if (x > 15 || y > 15) continue;
+    const before = /([\p{L}\p{N}'.-]+)\s*$/u.exec(title.slice(0, found.index))?.[1];
+    // A name must stand before it, not a separator or a round's word.
+    if (before === undefined || !/\p{L}/u.test(before)) continue;
+    if (NOT_A_RESULT_BEFORE.has(before.toLowerCase())) continue;
+    if (NOT_A_RESULT_AFTER.test(title.slice(found.index + found[0].length).toLowerCase())) continue;
+    return [x, y];
   }
   return null;
 }
@@ -98,10 +151,9 @@ export function clipProblem(title: string, facts?: FixtureFacts): ClipProblem | 
     return 'youth_clip';
   }
   if ((facts === undefined || facts.gender === 'men') && WOMEN.test(text)) return 'women_clip';
-  if (NOT_HIGHLIGHTS.test(text)) return 'not_highlights';
+  if (!HIGHLIGHTS.test(text) && NOT_HIGHLIGHTS.test(text)) return 'not_highlights';
   const score = titleScore(text);
-  if (score === null) return REACTION.test(text) ? 'not_highlights' : null;
-  if (facts === undefined || facts.scores.length === 0) return null;
+  if (score === null || facts === undefined || facts.scores.length === 0) return null;
   // Either order: a neutral ground, or the away side's own channel, names it first.
   const fits = facts.scores.some(
     (s) =>

@@ -377,10 +377,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the highligh
     const mine = new Set<string>([gone, otherScore]);
     // Only this file's rows: other suites share the database.
     const scoped = {
-      offered: async () => (await store.offered()).filter((c) => mine.has(c.fixtureId)),
+      checked: async () => (await store.checked()).filter((c) => mine.has(c.fixtureId)),
       withdraw: (id: string, reason: string) => store.withdraw(id, reason),
+      restore: (id: string) => store.restore(id),
     } as unknown as PostgresHighlightFeedStore;
-    const offered = await scoped.offered();
+    const offered = await scoped.checked();
     expect(offered.find((c) => c.fixtureId === otherScore)?.facts.scores).toEqual([
       { home: 1, away: 3 },
     ]);
@@ -408,9 +409,35 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the highligh
       { fixture_id: otherScore, withdrawn_reason: 'link check: score_differs' },
       { fixture_id: gone, withdrawn_reason: 'link check: video gone' },
     ]);
-    // Withdrawn is withdrawn: a second run offers neither, and the feed never stores them again.
-    expect(await scoped.offered()).toEqual([]);
-    expect(await store.withdraw(offered[0]!.id, 'again')).toBe(false);
+    // Withdrawn by the check: read again by it, never withdrawn twice.
+    const again = await scoped.checked();
+    expect(again.map((c) => c.withdrawnByCheck).sort()).toEqual([
+      'link check: score_differs',
+      'link check: video gone',
+    ]);
+    expect(await store.withdraw(offered[0]!.id, 'link check: again')).toBe(false);
+    // Reversible by the check: the gone video is back, so it is offered again.
+    const back = new HighlightLinkCheckService(
+      scoped,
+      { watch: () => undefined } as never,
+      () => Promise.resolve({ status: 200, json: { title: 'Highlights | Home 1-3 Away' } }),
+      7,
+    );
+    back.sleep = () => Promise.resolve();
+    expect(await back.run()).toMatchObject({ restored: 1, withdrawn: 0 });
+    const restored = await pool.query<{ withdrawn_at: Date | null }>(
+      `SELECT withdrawn_at FROM highlight_feed WHERE fixture_id = $1`,
+      [gone],
+    );
+    expect(restored.rows).toEqual([{ withdrawn_at: null }]);
+    // An editor's removal is neither read nor undone by the check.
+    const edited = offered.find((c) => c.fixtureId === otherScore)!;
+    await pool.query(
+      `UPDATE highlight_feed SET withdrawn_reason = 'the wrong match' WHERE id = $1`,
+      [edited.id],
+    );
+    expect((await scoped.checked()).map((c) => c.fixtureId)).toEqual([gone]);
+    expect(await store.restore(edited.id)).toBe(false);
   });
 
   it("withdraws the feed's clip on an editor's removal, audited, and never brings it back", async () => {

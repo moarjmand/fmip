@@ -11,9 +11,10 @@ describe('a clip’s title against its match (T-2085)', () => {
   // The content editor's list of 2026-12-11 (cnt-2026-12-11-02): the videos'
   // own titles, and our results for the matches they were placed on.
   it.each([
-    ['Highlights / UEFA Youth League: Sporting CP 2-1 LASK', senior(2, 3), 'youth_clip'],
+    // The youth clips with no team mark are refused by their score.
+    ['Highlights / UEFA Youth League: Sporting CP 2-1 LASK', senior(2, 3), 'score_differs'],
     ['ZOSTRIH / ŠK Slovan Bratislava U19 – Real Betis U19 1:2', senior(0, 2), 'youth_clip'],
-    ['HIGHLIGHTS / VILLARREAL 6-1 SABAH FK / UYL', senior(4, 2), 'youth_clip'],
+    ['HIGHLIGHTS / VILLARREAL 6-1 SABAH FK / UYL', senior(4, 2), 'score_differs'],
     ['🔵 [REPLAY] OM LIVE MATCH / Le match #SCOOM 🎙️', senior(2, 5), 'not_highlights'],
     ['THE DERBY DEBRIEF / Millwall (A)', senior(4, 1), 'not_highlights'],
     [
@@ -33,21 +34,14 @@ describe('a clip’s title against its match (T-2085)', () => {
       'not_highlights',
     ],
     [
-      '"SPECIAL NIGHT" Rose on Bournemouth\'s HISTORIC home win in the Europa League',
-      senior(3, 0),
-      'not_highlights',
-    ],
-    [
-      'Le Bris & Sadiki on Sunderland COME BACK victory in the Europa League',
-      senior(1, 2),
-      'not_highlights',
-    ],
-    [
       'GOL DE CRISTIANO RONALDO / Al Faisaly 0-2 Al Nassr / Jornada 11 / SPL 2026',
       senior(1, 3),
       'score_differs',
     ],
     ['Highlights | Arsenal FC Women 3-0 Chelsea Women', senior(3, 0), 'women_clip'],
+    ['América Femenil 2-0 Chivas Femenil', senior(2, 0), 'women_clip'],
+    ['Barcelona (W) 4-0 Real Madrid (W) | Highlights', senior(4, 0), 'women_clip'],
+    ['Brasil Sub-20 1-1 Argentina Sub-20', senior(1, 1), 'youth_clip'],
   ] as const)('%s: %s', (title, facts, problem) => {
     expect(clipProblem(title, facts)).toBe(problem);
   });
@@ -78,11 +72,25 @@ describe('a clip’s title against its match (T-2085)', () => {
       },
     ],
     ['ملخص مباراة الهلال والاتحاد 3-2', senior(3, 2)],
+    // rev-2026-12-11-07: highlights the first rules refused.
+    ['HIGHLIGHTS & REACTION | Arsenal 2-1 Chelsea', senior(2, 1)],
+    ['Highlights and post-match reaction', senior(2, 1)],
+    ['Chelsea hang on to win at Villa Park', senior(1, 2)],
+    ['City hold on for a draw', senior(1, 1)],
+    ['Spotlight on Saka as Arsenal seal the win', senior(2, 0)],
+    ['Bayern beat Leverkusen 4-3 on penalties', senior(1, 1)],
+    ['Bayern 1-1 Leverkusen (4-3 pens) | Highlights', senior(1, 1)],
+    ['Semi-final 1 - 2nd leg | Highlights', senior(2, 1)],
+    ['Jornada 12 - 3 | Resumen', senior(2, 1)],
+    ['Kick-off 10:15 | Highlights', senior(2, 1)],
+    ['Agg 4-2 | Arsenal 2-1 PSG', senior(2, 1)],
+    ['Youth Day celebration at the Emirates', senior(2, 1)],
+    ['Academy graduate scores on debut | Highlights', senior(2, 1)],
   ] as [string, FixtureFacts][])('keeps %s', (title, facts) => {
     expect(clipProblem(title, facts)).toBeNull();
   });
 
-  it('cannot tell another match with no score, or a press conference named only by the coach', () => {
+  it('cannot tell another match with no score, a reaction piece, or a coach named alone', () => {
     // Left to the editorial desk's removal (audited): the title rules read words, not names (rule 1).
     expect(
       clipProblem(
@@ -91,6 +99,12 @@ describe('a clip’s title against its match (T-2085)', () => {
       ),
     ).toBeNull();
     expect(clipProblem('Edin Terzić | Rayo Vallecano 0-5 Athletic Club', senior(0, 5))).toBeNull();
+    expect(
+      clipProblem(
+        'Le Bris & Sadiki on Sunderland COME BACK victory in the Europa League',
+        senior(1, 2),
+      ),
+    ).toBeNull();
   });
 
   it('compares no score when none is stored, and reads youth words only on a senior match', () => {
@@ -124,5 +138,13 @@ describe('a clip’s title against its match (T-2085)', () => {
     expect(titleScore('Kick-off 20:45, 2026-12-08')).toBeNull();
     expect(titleScore('Champions League 26/27')).toBeNull();
     expect(titleScore('10:00 build-up, then 3-1')).toEqual([3, 1]);
+    expect(titleScore('Bayern beat Leverkusen 4-3 on penalties')).toBeNull();
+    expect(titleScore('Bayern 1-1 Leverkusen (4-3 pens)')).toEqual([1, 1]);
+    expect(titleScore('Semi-final 1 - 2nd leg')).toBeNull();
+    expect(titleScore('Jornada 12 - 3')).toBeNull();
+    expect(titleScore('Kick-off 10:15')).toBeNull();
+    expect(titleScore('Agg 4-2 | Arsenal 2-1 PSG')).toEqual([2, 1]);
+    expect(titleScore('Napoli-Inter 3-1')).toEqual([3, 1]);
+    expect(titleScore('2-1 | Arsenal v Chelsea')).toBeNull();
   });
 });
