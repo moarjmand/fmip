@@ -1,8 +1,17 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { Pool } from 'pg';
+import { inRequestScope } from './request-scope';
 
-/** Injection token for the shared `pg.Pool`. Modules ask for this, never for `Pool` by class. */
+/**
+ * Injection token for the process's `pg.Pool`. Modules ask for this, never for
+ * `Pool` by class. Since T-2077 (D-508) it is a `RoutingPool`: each query goes
+ * to the request pool or the jobs pool by where it runs, so no store chooses.
+ */
 export const PG_POOL = Symbol('PG_POOL');
+/** The request pool itself: for `/health`'s counts, and for code that must hold one of its connections. */
+export const PG_REQUEST_POOL = Symbol('PG_REQUEST_POOL');
+/** The jobs pool itself: for `/health`'s counts. */
+export const PG_JOBS_POOL = Symbol('PG_JOBS_POOL');
 
 /**
  * Reads the connection string, refusing to guess.
@@ -25,7 +34,7 @@ export function databaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string
 }
 
 /**
- * How many connections the pool may hold and how long a query waits for one
+ * How many connections a pool may hold and how long a query waits for one
  * (T-2063, D-501). Before, the pool was `pg`'s default of 10 with no wait
  * limit: in the 2026-12-09 crawler burst over three thousand queries queued
  * behind those ten and every page hung until the proxy dropped it. Now a
@@ -34,21 +43,40 @@ export function databaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string
  * a 503 with `Retry-After` (`AllExceptionsFilter`).
  */
 export interface PoolSettings {
-  /**
-   * `DATABASE_POOL_MAX`: 10 unless set, 1 to `MAX_POOL_MAX`. Postgres's memory
-   * limit is sized for thirty backends, two pools of ten during a rollout
-   * plus the rest (`deploy-limits.spec.ts`, docs/09-deploy.md): a larger
-   * pool needs `mem_limit` raised with them (rev-2026-12-09-01).
-   */
   readonly max: number;
-  /** `DATABASE_POOL_WAIT_MS`: pg's `connectionTimeoutMillis`, 5000 unless set, 100 to 60000. */
+  /** pg's `connectionTimeoutMillis`. */
   readonly waitMs: number;
 }
 
+/**
+ * The process's connections split in two (T-2077, D-508). On 2026-12-10 a page
+ * burst held the one pool of ten and the `live` run failed 74 times waiting
+ * for a connection; live scores are never shed, so background work now has
+ * connections a request cannot take.
+ *
+ * - `DATABASE_POOL_MAX`: the process's total, 10 unless set, 2 to
+ *   `MAX_POOL_MAX`. Postgres's memory limit is sized for thirty backends, two
+ *   processes of ten during a rollout plus the rest (`deploy-limits.spec.ts`,
+ *   docs/09-deploy.md): a larger total needs `mem_limit` raised with it
+ *   (rev-2026-12-09-01).
+ * - `DATABASE_JOBS_POOL_MAX`: how many of the total the jobs pool holds, 3
+ *   unless set, 1 to total - 1. The request pool holds the rest.
+ * - `DATABASE_POOL_WAIT_MS`: the request pool's wait, 5000 unless set, 100 to
+ *   60000; past it the request is answered 503 `busy`.
+ * - `DATABASE_JOBS_POOL_WAIT_MS`: the jobs pool's wait, 30000 unless set, 100
+ *   to 120000. Jobs are not users: they wait longer rather than fail.
+ */
+export interface PoolSplit {
+  readonly requests: PoolSettings;
+  readonly jobs: PoolSettings;
+}
+
 export const DEFAULT_POOL_MAX = 10;
-/** The largest pool the Postgres memory budget holds for two at once (D-501). */
+/** The largest total the Postgres memory budget holds for two processes at once (D-501). */
 export const MAX_POOL_MAX = 10;
 export const DEFAULT_POOL_WAIT_MS = 5000;
+export const DEFAULT_JOBS_POOL_MAX = 3;
+export const DEFAULT_JOBS_POOL_WAIT_MS = 30_000;
 
 function boundedInteger(
   name: string,
@@ -67,23 +95,44 @@ function boundedInteger(
   return value;
 }
 
-/** Reads the pool's size and wait, refusing a value it would have to guess at. */
-export function poolSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): PoolSettings {
+/** Reads both pools' sizes and waits, refusing a value it would have to guess at. */
+export function poolSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): PoolSplit {
+  const total = boundedInteger(
+    'DATABASE_POOL_MAX',
+    env.DATABASE_POOL_MAX,
+    DEFAULT_POOL_MAX,
+    2,
+    MAX_POOL_MAX,
+  );
+  const jobsMax = boundedInteger(
+    'DATABASE_JOBS_POOL_MAX',
+    env.DATABASE_JOBS_POOL_MAX,
+    // A total of 2 or 3 still leaves the request pool at least one.
+    Math.min(DEFAULT_JOBS_POOL_MAX, total - 1),
+    1,
+    total - 1,
+  );
   return {
-    max: boundedInteger(
-      'DATABASE_POOL_MAX',
-      env.DATABASE_POOL_MAX,
-      DEFAULT_POOL_MAX,
-      1,
-      MAX_POOL_MAX,
-    ),
-    waitMs: boundedInteger(
-      'DATABASE_POOL_WAIT_MS',
-      env.DATABASE_POOL_WAIT_MS,
-      DEFAULT_POOL_WAIT_MS,
-      100,
-      60_000,
-    ),
+    requests: {
+      max: total - jobsMax,
+      waitMs: boundedInteger(
+        'DATABASE_POOL_WAIT_MS',
+        env.DATABASE_POOL_WAIT_MS,
+        DEFAULT_POOL_WAIT_MS,
+        100,
+        60_000,
+      ),
+    },
+    jobs: {
+      max: jobsMax,
+      waitMs: boundedInteger(
+        'DATABASE_JOBS_POOL_WAIT_MS',
+        env.DATABASE_JOBS_POOL_WAIT_MS,
+        DEFAULT_JOBS_POOL_WAIT_MS,
+        100,
+        120_000,
+      ),
+    },
   };
 }
 
@@ -118,29 +167,88 @@ export function createPool(
 }
 
 /**
- * One connection pool for the whole process (D-025: plain `pg`, hand-written
- * SQL, no ORM). Global so that every boundary module can inject `PG_POOL`
- * without importing this module itself. The pool is created lazily by `pg`:
- * nothing connects until the first query, so booting with an unreachable
- * database fails at the first request rather than at start-up, and `/health`
- * stays a liveness check.
+ * The `PG_POOL` every store injects (T-2077, D-508). A real `pg.Pool` in type
+ * and `instanceof`, so the 100-odd stores and helpers that take a `Pool` are
+ * unchanged, but it holds no connections of its own: `query` and `connect` go
+ * to the request pool inside the request scope (`request-scope.ts`, an HTTP
+ * request or a chat frame) and to the jobs pool everywhere else (workers,
+ * ingestion, the schedulers' ticks, CLIs). Its counts are its own, always
+ * zero; `/health` reads the two pools themselves.
+ */
+export class RoutingPool extends Pool {
+  constructor(
+    readonly requests: Pool,
+    readonly jobs: Pool,
+  ) {
+    // The size it reports is the process's total. It never connects.
+    super({ max: (requests.options.max ?? 0) + (jobs.options.max ?? 0) });
+  }
+
+  /** The pool this call belongs to. */
+  route(): Pool {
+    return inRequestScope() ? this.requests : this.jobs;
+  }
+
+  // `pg`'s overloads are passed through untouched; `any` matches all of them.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  override query(...args: unknown[]): any {
+    const target = this.route();
+    return Reflect.apply(target.query, target, args);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  override connect(...args: unknown[]): any {
+    const target = this.route();
+    return Reflect.apply(target.connect, target, args);
+  }
+
+  override async end(): Promise<void> {
+    await Promise.all([this.requests.end(), this.jobs.end()]);
+  }
+}
+
+/**
+ * The process's two connection pools behind one `PG_POOL` (D-025: plain `pg`,
+ * hand-written SQL, no ORM; T-2077, D-508: requests and jobs apart). Global so
+ * that every boundary module can inject `PG_POOL` without importing this
+ * module itself. The pools are created lazily by `pg`: nothing connects until
+ * the first query, so booting with an unreachable database fails at the first
+ * request rather than at start-up, and `/health` stays a liveness check.
  */
 @Global()
 @Module({
   providers: [
     {
       provide: PG_POOL,
-      useFactory: (): Pool =>
-        createPool(databaseUrlFromEnv(), new Logger('Database'), poolSettingsFromEnv()),
+      useFactory: (): RoutingPool => {
+        const url = databaseUrlFromEnv();
+        const settings = poolSettingsFromEnv();
+        const log = new Logger('Database');
+        return new RoutingPool(
+          createPool(url, log, settings.requests),
+          createPool(url, log, settings.jobs),
+        );
+      },
+    },
+    // A spec that overrides `PG_POOL` with one plain pool gets that pool for both.
+    {
+      provide: PG_REQUEST_POOL,
+      useFactory: (pool: Pool): Pool => (pool instanceof RoutingPool ? pool.requests : pool),
+      inject: [PG_POOL],
+    },
+    {
+      provide: PG_JOBS_POOL,
+      useFactory: (pool: Pool): Pool => (pool instanceof RoutingPool ? pool.jobs : pool),
+      inject: [PG_POOL],
     },
   ],
-  exports: [PG_POOL],
+  exports: [PG_POOL, PG_REQUEST_POOL, PG_JOBS_POOL],
 })
 export class DatabaseModule implements OnApplicationShutdown {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   // Nest calls this on SIGTERM (enableShutdownHooks in main.ts). Draining the
-  // pool lets in-flight queries finish instead of being cut off with the socket.
+  // pools lets in-flight queries finish instead of being cut off with the socket.
   // The last of Nest's shutdown hooks, not `onModuleDestroy`: a module's own
   // `beforeApplicationShutdown` may still write, as ingestion closes the runs
   // a stopping process leaves open (T-1468).
