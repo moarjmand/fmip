@@ -16,20 +16,28 @@ const WEB = fileURLToPath(new URL('../../', import.meta.url));
 const OFF_SITE = /fonts\.googleapis|fonts\.gstatic|next\/font\/google|use\.typekit|fonts\.bunny/;
 const LAYOUT = readFileSync(join(WEB, 'src/app/[locale]/layout.tsx'), 'utf8');
 const GLOBALS = readFileSync(join(WEB, 'src/app/globals.css'), 'utf8');
+const SITE_FONTS = readFileSync(join(WEB, 'src/app/site-fonts.css'), 'utf8');
 
 /**
- * Each stylesheet the layout imports, and the subsets it must carry: the
- * scripts the family is used for (Latin for the English families, Arabic and
- * Latin for the two that draw Persian).
+ * Each package stylesheet the layout imports, and the subsets it must carry:
+ * the scripts the family is used for (Latin for the English families, Arabic
+ * and Latin for Vazirmatn, which draws Persian). Archivo, the founder's
+ * italic and Markazi Text are declared in `site-fonts.css` (T-2074), below.
  */
 const FACES: [stylesheet: string, family: string, subsets: string[]][] = [
   ['@fontsource-variable/vazirmatn', 'Vazirmatn Variable', ['arabic', 'latin-wght']],
-  ['@fontsource-variable/archivo/wdth.css', 'Archivo Variable', ['latin-wdth']],
   ['@fontsource-variable/newsreader', 'Newsreader Variable', ['latin-wght-normal']],
-  ['@fontsource-variable/newsreader/wght-italic.css', 'Newsreader Variable', ['latin-wght-italic']],
   ['@fontsource-variable/geist-mono', 'Geist Mono Variable', ['latin-wght']],
-  ['@fontsource-variable/markazi-text', 'Markazi Text Variable', ['arabic', 'latin-wght']],
 ];
+
+/** Each @font-face rule of `site-fonts.css`: its family, style, stretch and file. */
+const SITE_FACES = [...SITE_FONTS.matchAll(/@font-face \{([^}]*)\}/g)].map(([, body = '']) => ({
+  family: /font-family: '([^']+)';/.exec(body)?.[1],
+  style: /font-style: (\w+);/.exec(body)?.[1],
+  stretch: /font-stretch: ([^;]+);/.exec(body)?.[1],
+  url: /url\('([^']+)'\)/.exec(body)?.[1] ?? '',
+  body,
+}));
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -79,6 +87,70 @@ describe('the site fonts', () => {
     for (const [stylesheet] of FACES) expect(LAYOUT).toContain(`import '${stylesheet}';`);
   });
 
+  it('are declared by the site only for the subsets a page uses, from the packages’ own files (T-2074)', () => {
+    expect(SITE_FACES.map(({ family, url }) => [family, url.split('/').pop()])).toEqual([
+      ['Archivo Variable', 'archivo-vietnamese-wdth-normal.woff2'],
+      // 33 kB for the odd ł or č in a name, where the width-axis file is 87 kB.
+      ['Archivo Variable', 'archivo-latin-ext-wght-normal.woff2'],
+      ['Archivo Variable', 'archivo-latin-wdth-normal.woff2'],
+      ['Newsreader Italic Variable', 'newsreader-latin-ext-wght-italic.woff2'],
+      ['Newsreader Italic Variable', 'newsreader-latin-wght-italic.woff2'],
+      // Arabic alone: the Latin subset's U+2000-206F holds the ZWNJ.
+      ['Markazi Text Variable', 'markazi-text-arabic-wght-normal.woff2'],
+    ]);
+    for (const face of SITE_FACES) {
+      expect(face.url).toMatch(
+        /^\.\.\/\.\.\/node_modules\/@fontsource-variable\/[\w-]+\/files\/[\w-]+\.woff2$/,
+      );
+      // Relative to the stylesheet, as the bundler resolves it.
+      expect(statSync(join(WEB, 'src/app', face.url)).isFile(), face.url).toBe(true);
+      expect(face.body).toMatch(/font-display: swap;/);
+      expect(face.body).toMatch(/unicode-range:/);
+    }
+    // The three Archivo files are one face to the browser: the same width
+    // range, so condensed text keeps the width-axis Latin file.
+    for (const face of SITE_FACES.filter(({ family }) => family === 'Archivo Variable')) {
+      expect(face.stretch).toBe('62% 125%');
+      expect(face.style).toBe('normal');
+    }
+    // The founder's italic is a family of its own: an `italic` in the serif
+    // (his name over an empty row) never matches it, and fetches nothing.
+    for (const face of SITE_FACES.filter(({ family }) => family?.startsWith('Newsreader'))) {
+      expect(face.family).toBe('Newsreader Italic Variable');
+      expect(face.style).toBe('italic');
+    }
+    const markazi = SITE_FACES.find(({ family }) => family === 'Markazi Text Variable');
+    expect(markazi?.body).toContain('U+200C-200E');
+    expect(markazi?.body).not.toMatch(/U\+0000-00FF|U\+2000-206F/);
+  });
+
+  it('import the site’s own faces before the stylesheet that names them, and no package sheet they replace', () => {
+    const own = LAYOUT.indexOf("import '../site-fonts.css';");
+    expect(own).toBeGreaterThan(0);
+    expect(own).toBeLessThan(LAYOUT.indexOf("import '../globals.css';"));
+    for (const replaced of [
+      '@fontsource-variable/archivo',
+      '@fontsource-variable/newsreader/wght-italic.css',
+      '@fontsource-variable/markazi-text',
+    ]) {
+      expect(LAYOUT).not.toContain(`import '${replaced}`);
+    }
+  });
+
+  it('give the founder’s words their italic face, and his name the upright one slanted (T-2074)', () => {
+    expect(GLOBALS).toMatch(
+      /--font-founder:\s*'Newsreader Italic Variable',\s*'Newsreader Fallback',/,
+    );
+    const arabic = /:root:is\(:lang\(fa\), :lang\(ar\)\) \{([^}]*)\}/.exec(GLOBALS)?.[1] ?? '';
+    expect(arabic).toContain('--font-founder: var(--font-article);');
+    const founder = readFileSync(join(WEB, 'src/components/founder-analysis.tsx'), 'utf8');
+    expect(founder.match(/font-founder [^"]*italic/g)?.length).toBe(2);
+    expect(founder).not.toMatch(/font-article[^"]*italic/);
+    const voices = readFileSync(join(WEB, 'src/components/voices.tsx'), 'utf8');
+    expect(voices).toContain("'font-serif leading-snug text-founder italic'");
+    expect(voices).not.toContain('font-founder');
+  });
+
   it('are each named first in the stack of their role, their matched fallback second', () => {
     expect(GLOBALS).toMatch(
       /--font-sans:\s*'Vazirmatn Variable',\s*'Vazirmatn Fallback',\s*system-ui/,
@@ -111,7 +183,7 @@ describe('the site fonts', () => {
   });
 
   it('fetch no Persian face for a Latin page: its stacks name none (T-1464)', () => {
-    for (const role of ['--font-latin', '--font-serif']) {
+    for (const role of ['--font-latin', '--font-serif', '--font-founder']) {
       const stack = new RegExp(`${role}:([^;]*);`).exec(GLOBALS)?.[1] ?? '';
       expect(stack, role).toContain('Variable');
       expect(stack, role).not.toContain('Vazirmatn');

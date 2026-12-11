@@ -1,5 +1,6 @@
 import type { CandidateShadowHealth } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
+import { isConnectionWaitMessage } from '../../observability/http-observability';
 import {
   API_FOOTBALL_REFUSED_THRESHOLD,
   BACKUP_REMOTE_CAP_BYTES,
@@ -23,6 +24,7 @@ import {
   LIVE_FEED_THRESHOLD,
   type LiveMatchSeen,
   MODEL_SERVICE_THRESHOLD,
+  POOL_WAIT_THRESHOLD,
   QUEUE_FAILURE_THRESHOLD,
   REQUEST_BUDGET_THRESHOLD,
   RESTORE_DRILL_THRESHOLD,
@@ -43,6 +45,7 @@ import {
   liveFeed,
   FOLLOWED_ANSWER_MAX_SECONDS,
   modelService,
+  poolWait,
   queueFailures,
   requestBudget,
   restoreDrill,
@@ -684,6 +687,97 @@ describe('jobs:<queue>', () => {
     expect(queueFailures('news', { unreadable: 'REDIS_URL is not set' })).toMatchObject({
       level: 'unknown',
       note: 'REDIS_URL is not set',
+    });
+  });
+});
+
+describe('db_pool_wait (T-2087)', () => {
+  // 2026-12-10 17:50-18:07 UTC: `live` failed 74 times with pg's pool timeout
+  // while the provider answered (D-508).
+  it('counts pool waits apart: one degraded, five failing, summed over the queues', () => {
+    expect(poolWait([{ queue: 'ingestion-live', poolWaitLastHour: 0 }]).level).toBe('ok');
+    expect(poolWait([{ queue: 'ingestion-live', poolWaitLastHour: 1 }]).level).toBe('degraded');
+    expect(
+      poolWait([
+        { queue: 'ingestion-live', poolWaitLastHour: 3 },
+        { queue: 'ingestion', poolWaitLastHour: 2 },
+        { queue: 'news', failedLastHour: 4 } as never,
+      ]),
+    ).toMatchObject({
+      key: 'db_pool_wait',
+      level: 'failing',
+      observed: 5,
+      threshold: POOL_WAIT_THRESHOLD,
+      note: expect.stringContaining('ingestion-live 3, ingestion 2') as string,
+    });
+  });
+
+  it('reads the queues it could read, and is unknown only when none was', () => {
+    expect(
+      poolWait([
+        { queue: 'news', unreadable: 'REDIS_URL is not set' },
+        { queue: 'ingestion-live', poolWaitLastHour: 1 },
+      ]),
+    ).toMatchObject({ level: 'degraded', observed: 1 });
+    expect(poolWait([{ queue: 'news', unreadable: 'REDIS_URL is not set' }])).toMatchObject({
+      level: 'unknown',
+      observed: null,
+      note: 'REDIS_URL is not set',
+    });
+  });
+
+  it("takes a job's failed reason for a pool wait only on pg's exact words", () => {
+    expect(isConnectionWaitMessage('timeout exceeded when trying to connect')).toBe(true);
+    expect(isConnectionWaitMessage('Connection terminated due to connection timeout')).toBe(true);
+    expect(isConnectionWaitMessage('timeout expired')).toBe(true);
+    // A provider's own timeout is a real live failure and stays on jobs:<queue>.
+    expect(isConnectionWaitMessage('API-Football request timed out after 10000 ms')).toBe(false);
+    expect(isConnectionWaitMessage('store failed: timeout exceeded when trying to connect')).toBe(
+      false,
+    );
+    expect(isConnectionWaitMessage(undefined)).toBe(false);
+    expect(isConnectionWaitMessage(null)).toBe(false);
+  });
+
+  it('leaves real live failures on jobs:<queue> and moves only the pool waits', () => {
+    const readings = readingsOf(
+      {
+        ...observationsForBudget(),
+        queues: [
+          { queue: 'ingestion-live', failedLastHour: 3, poolWaitLastHour: 74 },
+          { queue: 'ingestion', failedLastHour: 0, poolWaitLastHour: 20 },
+        ],
+      },
+      new Map(),
+      new Date('2026-12-10T18:07:00Z'),
+      [],
+    );
+    expect(readings.find((r) => r.key === 'jobs:ingestion-live')).toMatchObject({
+      level: 'failing',
+      observed: 3,
+      note: expect.stringContaining('74 more') as string,
+    });
+    expect(readings.find((r) => r.key === 'jobs:ingestion')).toMatchObject({
+      level: 'ok',
+      observed: 0,
+    });
+    expect(readings.find((r) => r.key === 'db_pool_wait')).toMatchObject({
+      level: 'failing',
+      observed: 94,
+    });
+  });
+
+  it('a queue observed before T-2087 (no pool-wait count) reads as none', () => {
+    const readings = readingsOf(
+      { ...observationsForBudget(), queues: [{ queue: 'ingestion', failedLastHour: 1 }] },
+      new Map(),
+      new Date('2026-12-10T18:07:00Z'),
+      [],
+    );
+    expect(readings.find((r) => r.key === 'jobs:ingestion')?.level).toBe('degraded');
+    expect(readings.find((r) => r.key === 'db_pool_wait')).toMatchObject({
+      level: 'ok',
+      observed: 0,
     });
   });
 });
@@ -1373,6 +1467,7 @@ describe('readingsOf', () => {
       'highlightly_budget',
       'highlightly_refused',
       'jobs:ingestion',
+      'db_pool_wait',
       'model_service',
       'elo_source',
       'forecast_gap',

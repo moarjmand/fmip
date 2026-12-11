@@ -9,7 +9,12 @@ import { DatabaseModule } from '../../database/database.module';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import { HIGHLIGHT_FEED_CONFIG, HighlightFeedService } from './highlight-feed.service';
-import { HIGHLIGHTLY_FEED_SOURCE } from './internal/highlight-feed-store';
+import { HighlightLinkCheckService } from './highlight-link-check.service';
+import {
+  HIGHLIGHTLY_FEED_SOURCE,
+  PostgresHighlightFeedStore,
+} from './internal/highlight-feed-store';
+import type { LinkFetch } from './internal/highlight-link';
 import { HIGHLIGHT_FEED_TRANSPORT } from './internal/highlight-feed-transport';
 import { ViewingModule } from './viewing.module';
 
@@ -64,6 +69,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the highligh
   const season = randomUUID();
   const teams = [randomUUID(), randomUUID()];
   const fixture = randomUUID();
+  // T-2085: two more matches whose stored clips the link check reads.
+  const gone = randomUUID();
+  const otherScore = randomUUID();
   const kickoff = new Date(Date.now() - 5 * 60 * 60 * 1000);
   kickoff.setUTCMilliseconds(0);
 
@@ -221,7 +229,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the highligh
       await client.query(`SET session_replication_role = 'origin'`);
       client.release();
     }
-    await pool.query(`DELETE FROM fixture WHERE id = $1`, [fixture]);
+    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [
+      [fixture, gone, otherScore],
+    ]);
     await pool.query(
       `DELETE FROM provider_mapping WHERE provider = 'highlightly' AND external_id = ANY($1::text[])`,
       [[LEAGUE, HOME, AWAY]],
@@ -333,6 +343,101 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the highligh
     ]);
     // Germany has no desk page: still the feed's.
     expect((await viewing('DE')).highlights.data?.[0]?.publisher).toBe('LaLiga');
+  });
+
+  it('reads each match’s facts, and the link check hides a gone video and another score (T-2085)', async () => {
+    const store = app.get(PostgresHighlightFeedStore);
+    const candidate = (await store.candidates(new Date(), 51)).find((c) => c.fixtureId === fixture);
+    expect(candidate?.facts).toEqual({ gender: 'men', ageGroup: 'senior', scores: [] });
+
+    for (const [id, url, title] of [
+      [gone, 'https://www.youtube.com/watch?v=removed0001', 'Feed League: Home v Away'],
+      [otherScore, 'https://www.youtube.com/watch?v=okokokokok1', 'Home 0-2 Away'],
+    ]) {
+      await pool.query(
+        `INSERT INTO fixture (id, season_id, round, kickoff_at, status)
+         VALUES ($1, $2, 'Round 6', $3, 'finished')`,
+        [id, season, new Date(kickoff.getTime() - 7 * 86_400_000)],
+      );
+      await pool.query(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side)
+         VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
+        [id, teams[0], teams[1]],
+      );
+      await pool.query(
+        `INSERT INTO fixture_score (fixture_id, kind, home, away) VALUES
+           ($1, 'half_time', 0, 2), ($1, 'full_time', 1, 3)`,
+        [id],
+      );
+      await pool.query(
+        `INSERT INTO highlight_feed (fixture_id, source_id, url, title) VALUES ($1, $2, $3, $4)`,
+        [id, HIGHLIGHTLY_FEED_SOURCE, url, title],
+      );
+    }
+    const mine = new Set<string>([gone, otherScore]);
+    // Only this file's rows: other suites share the database.
+    const scoped = {
+      checked: async () => (await store.checked()).filter((c) => mine.has(c.fixtureId)),
+      withdraw: (id: string, reason: string) => store.withdraw(id, reason),
+      restore: (id: string) => store.restore(id),
+    } as unknown as PostgresHighlightFeedStore;
+    const offered = await scoped.checked();
+    expect(offered.find((c) => c.fixtureId === otherScore)?.facts.scores).toEqual([
+      { home: 1, away: 3 },
+    ]);
+    const youtube: LinkFetch = (url) =>
+      Promise.resolve(
+        url.includes('removed0001')
+          ? { status: 404 }
+          : { status: 200, json: { title: 'Highlights | Home 1-3 Away' } },
+      );
+    const check = new HighlightLinkCheckService(
+      scoped,
+      { watch: () => undefined } as never,
+      youtube,
+      7,
+    );
+    check.sleep = () => Promise.resolve();
+    const run = await check.run();
+    expect(run).toMatchObject({ offered: 2, refused_by_title: 1, gone: 1, withdrawn: 2 });
+    const { rows } = await pool.query<{ fixture_id: string; withdrawn_reason: string }>(
+      `SELECT fixture_id, withdrawn_reason FROM highlight_feed
+        WHERE fixture_id = ANY($1::uuid[]) ORDER BY withdrawn_reason`,
+      [[gone, otherScore]],
+    );
+    expect(rows).toEqual([
+      { fixture_id: otherScore, withdrawn_reason: 'link check: score_differs' },
+      { fixture_id: gone, withdrawn_reason: 'link check: video gone' },
+    ]);
+    // Withdrawn by the check: read again by it, never withdrawn twice.
+    const again = await scoped.checked();
+    expect(again.map((c) => c.withdrawnByCheck).sort()).toEqual([
+      'link check: score_differs',
+      'link check: video gone',
+    ]);
+    expect(await store.withdraw(offered[0]!.id, 'link check: again')).toBe(false);
+    // Reversible by the check: the gone video is back, so it is offered again.
+    const back = new HighlightLinkCheckService(
+      scoped,
+      { watch: () => undefined } as never,
+      () => Promise.resolve({ status: 200, json: { title: 'Highlights | Home 1-3 Away' } }),
+      7,
+    );
+    back.sleep = () => Promise.resolve();
+    expect(await back.run()).toMatchObject({ restored: 1, withdrawn: 0 });
+    const restored = await pool.query<{ withdrawn_at: Date | null }>(
+      `SELECT withdrawn_at FROM highlight_feed WHERE fixture_id = $1`,
+      [gone],
+    );
+    expect(restored.rows).toEqual([{ withdrawn_at: null }]);
+    // An editor's removal is neither read nor undone by the check.
+    const edited = offered.find((c) => c.fixtureId === otherScore)!;
+    await pool.query(
+      `UPDATE highlight_feed SET withdrawn_reason = 'the wrong match' WHERE id = $1`,
+      [edited.id],
+    );
+    expect((await scoped.checked()).map((c) => c.fixtureId)).toEqual([gone]);
+    expect(await store.restore(edited.id)).toBe(false);
   });
 
   it("withdraws the feed's clip on an editor's removal, audited, and never brings it back", async () => {

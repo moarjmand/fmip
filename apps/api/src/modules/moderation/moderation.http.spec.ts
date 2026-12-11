@@ -422,6 +422,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('reporting an
         created_at: expect.any(String),
         appealed_at: null,
         appeal_answer: null,
+        // A warning takes no item down (T-2078).
+        item_kind: null,
       });
       // Nothing against them is not shown as something against them.
       expect(decisions.some((d: { id: string }) => d.id === dismissed)).toBe(false);

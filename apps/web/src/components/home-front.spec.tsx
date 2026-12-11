@@ -707,6 +707,9 @@ describe('the side column', () => {
     expect(html).toContain('better than a blind three-way guess (RPS 0.207 against 0.242)');
     expect(html.match(/data-testid="home-month-league"/g)).toHaveLength(2);
     expect(html).toContain('66.7%');
+    // T-2083: the name wraps on its own line, never cut on the 337px card.
+    expect(html).toContain('<bdi class="break-words">Champions League</bdi>');
+    expect(html).not.toContain('truncate">Champions League');
     // One league is below the minimum: the card says so once.
     expect(html).toContain('a league with fewer than 30 matches is too few to call');
     expect(html).toContain('dixon-coles-elo<span>@</span>0.6.0');

@@ -22,6 +22,19 @@ describe('validateSubmission', () => {
     });
   });
 
+  it('treats a note of invisible characters alone as no note (T-2079)', () => {
+    for (const blank of ['\u200C\u200C', '\u200B\u200D\uFEFF', '\u200F \u2069']) {
+      const v = validateSubmission({ outcome: 'home', confidence: 3, explanation: blank });
+      expect(v.ok && v.value.explanation).toBeNull();
+    }
+    const kept = validateSubmission({
+      outcome: 'home',
+      confidence: 3,
+      explanation: 'می\u200Cزنند',
+    });
+    expect(kept.ok && kept.value.explanation).toBe('می\u200Cزنند');
+  });
+
   it('accepts the minimum: outcome and confidence', () => {
     expect(validateSubmission({ outcome: 'draw', confidence: 1, explanation: '   ' })).toEqual({
       ok: true,
