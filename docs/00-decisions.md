@@ -16865,6 +16865,28 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-511 — Feed highlights are refused by their title, and a daily link check withdraws a removed video or a clip that is not its match's
+
+**Status:** Accepted · 2026-12-11 (the content editor's check of the highlight links, cnt-2026-12-11-01 and cnt-2026-12-11-02) · **Task:** T-2085 · **Follows:** D-184, D-226
+
+**Context.** On 2026-12-11 the content editor asked YouTube's oEmbed endpoint about all 1,516 feed clips (`E:/FMIP/ops/reports/content-community/2026-12-11-highlight-links.md`): 14 videos were gone (removed, private, or an 8-character id), and about 20 were placed on the right pair of teams but were not that match's highlights: the clubs' under-19 sides on a senior match (UEFA Youth League, a U19 friendly), replayed live shows, vlogs, debriefs, interviews, a warm-up, the dressing room, and a clip whose title gave another score. The feed places a clip by the two teams' ids and the kick-off (rule 1), which cannot see any of this; the page calls them "Official highlights". The feed's stored title is often its own label ("Pro League: Al-Faisaly vs Al-Nassr"), while the video's own title says what it is.
+
+**Decision.**
+1. *Title rules* (`clipProblem`, `viewing/internal/highlight-vetting.ts`): a clip is refused when its title marks another age group (`U19`, `sub-20`, `Youth`, `UYL`, `Primavera`, `Academy`...) on a senior competition's match, a women's side on a men's competition's match, a video that is not highlights (`replay`, `live match`, `vlog`, `debrief`, `interview`, `press conference`, `warm-up`, `post-match`, `reaction`, `dressing room`...; or, with no score in it, "<someone> on <team>'s win"), or a score that is none of the match's (full time, after extra time, current; either order). A title is read only to refuse, never to place (rule 1). Read over the 1,523 stored titles on 2026-12-11, the rules refused 8 and no highlight ("Full Match Highlights" is MLS's name for highlights).
+2. *Before storing*: the feed applies them to the feed's titles, so the next clip of the match is tried instead.
+3. *A daily link check* (`highlight-link-check.service.ts`, queue `highlight-link-check`, 04:41 UTC, only under `INGESTION_SCHEDULE=on`, no key): every clip still offered is read by the title rules; a clip stored in the last three days, and a stable share of the older ones (each once in `HIGHLIGHT_LINK_CHECK_DAYS`, 7 unless set), is asked about at `https://www.youtube.com/oembed` (`checkLink`, `internal/highlight-link.ts`): 200 or 401 is there (its own title then goes through the rules), 404 or 400 and a malformed id are gone, 403 is gone only when the thumbnail is 404; anything else, a timeout or no route is unknown, and unknown hides nothing. Asks are half a second apart.
+4. *Hiding* is the editor's removal's own column: `withdrawn_at` and `withdrawn_reason` ("link check: video gone", "link check: youth_clip"...), so the read path and the feed already treat the clip as removed and never store it again. Each withdrawal is logged (`highlights.link_withdrawn`).
+5. *A fault is not a removal*: when one run finds at least 10 links gone and more than a quarter of those it asked, it withdraws none of them and logs `highlights.link_check_held_back`.
+
+**Rejected.**
+- *Team names in the title as a check*: rule 1, and Arabic, short and player-only titles would refuse good clips; another match's clip with no score (FC Thun v FC Lugano carried "FC Augsburg – 1. FC Union Berlin") and a press conference named only by the coach stay for the editorial desk's audited removal.
+- *The YouTube Data API*: a key and a quota; oEmbed answers what is needed without one.
+- *Asking at store time too*: a second outside service on the feed's path; a new clip is asked about on the next daily run.
+- *A one-off SQL clean-up of the existing rows*: the link check's first runs withdraw them through the same code.
+- *A new "unavailable" state that could come back*: a schema change for a rare case; a removed clip stays removed, as the desk's does.
+
+**Consequences.** Existing bad rows are withdrawn by the link check's runs after deploy: the title-refused ones on the first run, the gone ones within `HIGHLIGHT_LINK_CHECK_DAYS` (1 asks about all on the next run). If the server cannot reach YouTube, every answer is unknown and nothing is hidden; the run's log says how many. Withdrawn by the job, a clip is not written to `audit_log` (no actor; rule 10 is for admin actions), but the reason is on the row and in the log. YouTube's oEmbed is a public endpoint asked without a key or personal data; it is not on the critical path (rule 9).
+
 ## D-506 — One mailbox opens one account: a canonical address for uniqueness and lookup, and sign-ups counted by an IPv6 /64 and /48
 
 **Status:** Accepted · 2026-12-10 (the security engineer's sec-2026-12-06-03 and its addition of 2026-12-08, the review of #1074 of 2026-12-10; the maintainer's answer of 2026-12-10 on the deleted-address hold) · **Task:** T-2069 · **Follows:** D-093, D-094

@@ -7,6 +7,13 @@ import { MediaModule } from '../media/media.module';
 import { ProfileModule } from '../profile/profile.module';
 import { BoxScoreFeedService } from './box-score-feed.service';
 import { HIGHLIGHT_FEED_CONFIG, HighlightFeedService } from './highlight-feed.service';
+import {
+  HIGHLIGHT_LINK_CHECK_DAYS,
+  HIGHLIGHT_LINK_FETCH,
+  HighlightLinkCheckService,
+  fetchLink,
+  linkCheckDays,
+} from './highlight-link-check.service';
 import { HighlightlyQuota } from './highlightly-quota.service';
 import { BOX_SCORE_BATCH, boxScoreBatch } from './internal/box-score-feed';
 import { PostgresBoxScoreStore } from './internal/box-score-store';
@@ -70,11 +77,14 @@ export class HighlightFeedHealthController {
     ViewingDefaultsSchedulerService,
     HighlightlyQuota,
     HighlightFeedService,
+    HighlightLinkCheckService,
     BoxScoreFeedService,
     // The ingestion boundary's public resolver over the shared pool: the feed's team ids are
     // placed or queued exactly as every adapter's are, without pulling the jobs in.
     EntityResolverService,
     { provide: HIGHLIGHT_FEED_CONFIG, useFactory: () => feedConfig(process.env) },
+    { provide: HIGHLIGHT_LINK_FETCH, useValue: fetchLink },
+    { provide: HIGHLIGHT_LINK_CHECK_DAYS, useFactory: () => linkCheckDays(process.env) },
     { provide: BOX_SCORE_BATCH, useFactory: () => boxScoreBatch(process.env) },
     {
       provide: HIGHLIGHT_FEED_TRANSPORT,

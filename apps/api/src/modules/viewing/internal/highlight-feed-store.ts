@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import type { FeedCandidate } from './highlight-feed';
+import type { FixtureFacts } from './highlight-vetting';
 
 /** The feed's `viewing_source` row, fixed by id in migration `1765843000000` (rule 1). */
 export const HIGHLIGHTLY_FEED_SOURCE = '00000000-0000-4000-8000-000000000902';
@@ -14,6 +15,43 @@ export interface FeedClip {
   blocked: string[];
 }
 
+/** A finished match the feed may place a clip on, with what its title is checked against (T-2085). */
+export interface HighlightCandidate extends FeedCandidate {
+  facts: FixtureFacts;
+}
+
+/** A stored clip still offered, and its match's facts: what the link check reads (T-2085). */
+export interface OfferedClip {
+  id: string;
+  fixtureId: string;
+  url: string;
+  title: string;
+  createdAt: Date;
+  facts: FixtureFacts;
+}
+
+/**
+ * The results a title may quote. Half time, penalties and the aggregate are
+ * left out: a title's first score is the match's.
+ */
+const FACTS_SQL = `c.gender, c.age_group,
+              COALESCE((SELECT json_agg(json_build_object('home', fs.home, 'away', fs.away))
+                          FROM fixture_score fs
+                         WHERE fs.fixture_id = f.id
+                           AND fs.kind IN ('current', 'full_time', 'extra_time')), '[]'::json) AS scores`;
+
+interface FactsRow {
+  gender: string;
+  age_group: string;
+  scores: { home: number; away: number }[];
+}
+
+const factsOf = (row: FactsRow): FixtureFacts => ({
+  gender: row.gender,
+  ageGroup: row.age_group,
+  scores: row.scores,
+});
+
 /**
  * The highlights feed's SQL (T-1366, D-184): the finished matches inside the
  * window with what the feed would need to place a clip on them, and the one
@@ -24,22 +62,26 @@ export interface FeedClip {
 export class PostgresHighlightFeedStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  async candidates(now: Date, windowHours: number): Promise<FeedCandidate[]> {
-    const { rows } = await this.pool.query<{
-      fixture_id: string;
-      kickoff_at: Date;
-      competition_id: string;
-      league_external_id: string | null;
-      home_team_id: string | null;
-      away_team_id: string | null;
-      held: boolean;
-    }>(
+  async candidates(now: Date, windowHours: number): Promise<HighlightCandidate[]> {
+    const { rows } = await this.pool.query<
+      FactsRow & {
+        fixture_id: string;
+        kickoff_at: Date;
+        competition_id: string;
+        league_external_id: string | null;
+        home_team_id: string | null;
+        away_team_id: string | null;
+        held: boolean;
+      }
+    >(
       `SELECT f.id AS fixture_id, f.kickoff_at, s.competition_id,
               m.external_id AS league_external_id,
               h.team_id AS home_team_id, a.team_id AS away_team_id,
-              EXISTS (SELECT 1 FROM highlight_feed hf WHERE hf.fixture_id = f.id) AS held
+              EXISTS (SELECT 1 FROM highlight_feed hf WHERE hf.fixture_id = f.id) AS held,
+              ${FACTS_SQL}
          FROM fixture f
          JOIN season s ON s.id = f.season_id
+         JOIN competition c ON c.id = s.competition_id
          LEFT JOIN LATERAL (
            SELECT pm.external_id FROM provider_mapping pm
             WHERE pm.provider = 'highlightly' AND pm.entity_type = 'competition'
@@ -62,7 +104,46 @@ export class PostgresHighlightFeedStore {
       leagueExternalId: row.league_external_id,
       homeTeamId: row.home_team_id,
       awayTeamId: row.away_team_id,
+      facts: factsOf(row),
     }));
+  }
+
+  /** Every clip of this feed not withdrawn, oldest first (T-2085). */
+  async offered(): Promise<OfferedClip[]> {
+    const { rows } = await this.pool.query<
+      FactsRow & { id: string; fixture_id: string; url: string; title: string; created_at: Date }
+    >(
+      `SELECT hf.id, hf.fixture_id, hf.url, hf.title, hf.created_at, ${FACTS_SQL}
+         FROM highlight_feed hf
+         JOIN fixture f ON f.id = hf.fixture_id
+         JOIN season s ON s.id = f.season_id
+         JOIN competition c ON c.id = s.competition_id
+        WHERE hf.source_id = $1 AND hf.withdrawn_at IS NULL
+        ORDER BY hf.created_at, hf.id`,
+      [HIGHLIGHTLY_FEED_SOURCE],
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      fixtureId: row.fixture_id,
+      url: row.url,
+      title: row.title,
+      createdAt: row.created_at,
+      facts: factsOf(row),
+    }));
+  }
+
+  /**
+   * Hides a clip the link check found gone or not the match's (T-2085), the
+   * way an editor's removal does: the row stays withdrawn with its reason, so
+   * the feed never stores it again. True when this call withdrew it.
+   */
+  async withdraw(id: string, reason: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `UPDATE highlight_feed SET withdrawn_at = now(), withdrawn_reason = $2
+        WHERE id = $1 AND withdrawn_at IS NULL`,
+      [id, reason],
+    );
+    return (rowCount ?? 0) > 0;
   }
 
   /** Stores the match's clip unless it already has one; true when written. */
