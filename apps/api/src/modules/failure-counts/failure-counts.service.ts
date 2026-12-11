@@ -20,6 +20,10 @@ import {
 const PRUNE_EVERY_MS = 60 * 60 * 1000;
 /** How often the 5xx counted in memory are written to `http_error_count` (T-2071). */
 export const HTTP_ERROR_FLUSH_MS = 60 * 1000;
+/** At shutdown, how many flushes are tried before what is left is given up. */
+export const SHUTDOWN_FLUSH_ROUNDS = 3;
+/** At shutdown, how long the flushes may take in all, so a dead database cannot hang it. */
+export const SHUTDOWN_FLUSH_MS = 5 * 1000;
 
 interface PendingHttpError {
   hour: Date;
@@ -86,7 +90,36 @@ export class FailureCountsService implements OnModuleInit, OnApplicationShutdown
   async onApplicationShutdown(): Promise<void> {
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
-    await this.flush();
+    let deadline: NodeJS.Timeout | undefined;
+    const outOfTime = new Promise<'timeout'>((resolve) => {
+      deadline = setTimeout(() => resolve('timeout'), SHUTDOWN_FLUSH_MS);
+      deadline.unref();
+    });
+    try {
+      const outcome = await Promise.race([this.drain(), outOfTime]);
+      if (outcome === 'timeout' || this.pending.size > 0) {
+        this.log.warn('the 5xx counts were not all written before shutdown', {
+          event: 'failure_counts.shutdown_unwritten',
+          rows: this.pending.size,
+        });
+      }
+    } finally {
+      clearTimeout(deadline);
+    }
+  }
+
+  /**
+   * Flushes until nothing is held (rev-2026-12-11-01): a timer flush in flight
+   * took its batch before the 5xx recorded since, so one await of it is not
+   * enough. Bounded by `SHUTDOWN_FLUSH_ROUNDS`, since a batch that cannot be
+   * written comes back into memory.
+   */
+  private async drain(): Promise<'drained'> {
+    if (this.flushing !== null) await this.flushing;
+    for (let round = 0; round < SHUTDOWN_FLUSH_ROUNDS && this.pending.size > 0; round++) {
+      await this.flush();
+    }
+    return 'drained';
   }
 
   /**

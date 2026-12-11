@@ -1,7 +1,12 @@
 import { EventEmitter } from 'node:events';
 import type { Worker } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
-import { FailureCountsService, UNNAMED_JOB } from './failure-counts.service';
+import {
+  FailureCountsService,
+  SHUTDOWN_FLUSH_MS,
+  SHUTDOWN_FLUSH_ROUNDS,
+  UNNAMED_JOB,
+} from './failure-counts.service';
 import type { FailureCountsStore } from './internal/failure-counts-store';
 import {
   DEFAULT_WINDOW_HOURS,
@@ -232,6 +237,52 @@ describe('FailureCountsService', () => {
     await service.recordHttpError({ method: 'POST', route: '/x', status: 502, requestId: 'r-1' });
     await service.onApplicationShutdown();
     expect(store.addHttpError).toHaveBeenCalledTimes(1);
+  });
+
+  it('at shutdown, writes a 5xx recorded while a timer flush was in flight (rev-2026-12-11-01)', async () => {
+    const store = fakeStore();
+    let release: () => void = () => undefined;
+    store.addHttpError.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const service = new FailureCountsService(store as unknown as FailureCountsStore);
+    await service.recordHttpError({ method: 'GET', route: '/a', status: 503, requestId: 'r-1' });
+    const inFlight = service.flush(); // the timer's flush, its batch already taken
+    await service.recordHttpError({ method: 'GET', route: '/b', status: 503, requestId: 'r-2' });
+    const shutdown = service.onApplicationShutdown();
+    release();
+    await inFlight;
+    await shutdown;
+    expect(store.addHttpError).toHaveBeenCalledTimes(2);
+    expect(store.addHttpError).toHaveBeenNthCalledWith(1, expect.objectContaining({ route: '/a' }));
+    expect(store.addHttpError).toHaveBeenNthCalledWith(2, expect.objectContaining({ route: '/b' }));
+  });
+
+  it('at shutdown, gives up after a bounded number of flushes when the database is gone', async () => {
+    const store = fakeStore();
+    store.addHttpError.mockRejectedValue(new Error('database gone'));
+    const service = new FailureCountsService(store as unknown as FailureCountsStore);
+    await service.recordHttpError({ method: 'GET', route: '/a', status: 500, requestId: 'r-1' });
+    await expect(service.onApplicationShutdown()).resolves.toBeUndefined();
+    expect(store.addHttpError).toHaveBeenCalledTimes(SHUTDOWN_FLUSH_ROUNDS);
+  });
+
+  it('at shutdown, stops waiting for a database that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = fakeStore();
+      store.addHttpError.mockImplementation(() => new Promise<void>(() => undefined));
+      const service = new FailureCountsService(store as unknown as FailureCountsStore);
+      await service.recordHttpError({ method: 'GET', route: '/a', status: 500, requestId: 'r-1' });
+      const shutdown = service.onApplicationShutdown();
+      await vi.advanceTimersByTimeAsync(SHUTDOWN_FLUSH_MS);
+      await expect(shutdown).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('prunes past the retention at most once an hour', async () => {
