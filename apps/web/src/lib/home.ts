@@ -317,11 +317,11 @@ export interface AccuracyFigure {
   modelVersions: string[];
   lastUpdatedAt: string | null;
   /**
-   * Each competition's figures for the same period (T-1516), the favourite
-   * winning most often first, at most `HOME_MONTH_LEAGUES`; one with no match
-   * scored in it is left out, not shown as nought. T-1540: those on at least
-   * `minimumMatches` come before the limited ones, so a league's 17 matches
-   * never top the list over a full sample.
+   * Each competition's figures for the same period (T-1516), at most
+   * `HOME_MONTH_LEAGUES`; one with no match scored in it is left out, not
+   * shown as nought. T-2083 (D-509): the most matches first, then by name --
+   * never the best share first, so a competition's one lucky match never
+   * heads the list, and a full sample always comes before a limited one.
    */
   competitions: { id: string; name: string; metrics: AccuracyMetrics }[];
   /** Below this many matches a figure is `limited` (`ACCURACY_MINIMUM_MATCHES`). */
@@ -352,13 +352,7 @@ export function accuracyFigure(answer: PublicModelAccuracyResponse): AccuracyFig
         ? []
         : [{ id: series.competition.id, name: series.competition.name, metrics: same }];
     })
-    .sort(
-      (a, b) =>
-        Number(a.metrics.coverage === 'limited') - Number(b.metrics.coverage === 'limited') ||
-        (b.metrics.accuracy ?? 0) - (a.metrics.accuracy ?? 0) ||
-        b.metrics.matches - a.metrics.matches ||
-        a.name.localeCompare(b.name),
-    )
+    .sort((a, b) => b.metrics.matches - a.metrics.matches || a.name.localeCompare(b.name))
     .slice(0, HOME_MONTH_LEAGUES);
   return {
     period: point.period,

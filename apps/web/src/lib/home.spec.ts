@@ -366,8 +366,8 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
       'dixon-coles-elo@0.1.0',
       'dixon-coles-elo@0.6.0',
     ]);
-    // T-1516: each league's same month, the favourite winning most often first.
-    expect(figure?.competitions.map((c) => c.id)).toEqual(['ucl', 'bl']);
+    // T-1516: each league's same month; T-2083: the most matches first.
+    expect(figure?.competitions.map((c) => c.id)).toEqual(['bl', 'ucl']);
     expect(figure?.minimumMatches).toBe(30);
     expect(accuracyFigure(answer([point('2026-10', 0, null)]))).toBeNull();
   });
@@ -405,6 +405,53 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
       last_updated_at: null,
     } as unknown as PublicModelAccuracyResponse);
     expect(figure?.competitions.map((c) => c.id)).toEqual(['ucl', 'pl', 'tsl', 'pt']);
+  });
+
+  it('lists the most matches first, never one lucky match at 100% (T-2083, D-509)', () => {
+    const point = (matches: number, accuracy: number) => ({
+      period: '2026-12',
+      period_start: '2026-12-01',
+      forecasts: matches,
+      matches,
+      coverage: matches < 30 ? 'limited' : 'available',
+      log_loss: null,
+      brier: null,
+      rps: 0.2,
+      accuracy,
+      uniform_rps: 0.24,
+    });
+    // Production, December 2026: the block opened on the Conference League's
+    // one match at 100% while the Copa del Rey had 28.
+    const figure = accuracyFigure({
+      period: 'month',
+      minimum_matches: 30,
+      overall: { competition: null, model_versions: [], points: [point(329, 0.52)] },
+      versions: [],
+      competitions: [
+        ['Conference League', 1, 1],
+        ['MLS', 7, 0.857],
+        ['Copa del Rey', 28, 0.5],
+        ['Premier League', 20, 0.45],
+        ['FA Cup', 20, 0.6],
+        ['Championship', 24, 0.417],
+        ['Champions League', 18, 0.556],
+        ['AFC Champions League Elite', 16, 0.5],
+      ].map(([name, matches, accuracy]) => ({
+        competition: { id: name, name },
+        model_versions: [],
+        points: [point(matches as number, accuracy as number)],
+      })),
+      last_updated_at: null,
+    } as unknown as PublicModelAccuracyResponse);
+    // Ties go by name, not by the better share.
+    expect(figure?.competitions.map((c) => c.name)).toEqual([
+      'Copa del Rey',
+      'Championship',
+      'FA Cup',
+      'Premier League',
+      'Champions League',
+      'AFC Champions League Elite',
+    ]);
   });
 
   it('lists today’s broadcasts only where a source lists one, and says why when none', () => {

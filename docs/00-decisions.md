@@ -16865,6 +16865,21 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-509 — The home's "How it is doing" lists its competitions by match count, most first
+
+**Status:** Accepted · 2026-12-11 (the maintainer's decision on readiness item d0aedcad) · **Task:** T-2083 · **Follows:** D-187, D-260 (T-1516), T-1540
+
+**Context.** The side column's month card lists at most `HOME_MONTH_LEAGUES` competitions with the share of matches the favourite won. Since T-1516 they were ordered by that share, best first (T-1540 put full samples before limited ones). In December 2026 every competition was below the 30-match minimum, so the list opened on the Conference League's one match at 100.0%, then MLS on 7 and the Czech league on 9, while the Copa del Rey had 28. The model scientist's claims sheet (`E:/FMIP/ops/reports/model-scientist/2026-12-10-readiness-claims-accuracy.md`, mod-2026-11-30-01) said a best-first list breaks the "never only the best leagues" claim; the designer drew three options (`E:/FMIP/ops/reports/designer/2026-12-10-readiness.md`, section 2) and recommended (a).
+
+**Decision.** `accuracyFigure` (`apps/web/src/lib/home.ts`) orders the competitions by matches scored in the period, most first, ties by name; the share plays no part in the order. A full sample therefore always comes before a limited one, as T-1540 wanted. Each competition's name sits on its own line above its match count and wraps instead of being cut (des-2026-12-10-01: "AFC Cha…" stood for two competitions on the 337px desktop card).
+
+**Rejected.**
+- *Best first (as before)*: a single lucky match heads the list.
+- *"The six best of N" with a link to all* (the designer's option b): honest, but still ranks the smallest samples by chance.
+- *Ties by the better share*: brings back a quiet best-first bias.
+
+**Consequences.** Visible on the home page in every language. The caption "six with the most matches, of N" and the "all N competitions" link the designer proposed are not added here (new catalogue strings); the card's existing link to the calibration report lists every competition.
+
 ## D-506 — One mailbox opens one account: a canonical address for uniqueness and lookup, and sign-ups counted by an IPv6 /64 and /48
 
 **Status:** Accepted · 2026-12-10 (the security engineer's sec-2026-12-06-03 and its addition of 2026-12-08, the review of #1074 of 2026-12-10; the maintainer's answer of 2026-12-10 on the deleted-address hold) · **Task:** T-2069 · **Follows:** D-093, D-094
