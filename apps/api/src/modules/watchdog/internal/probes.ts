@@ -21,6 +21,8 @@ import {
   FORECAST_GAP_GRACE_SECONDS,
   FORECAST_GAP_HORIZON_SECONDS,
   HTTP_5XX_WINDOW_MINUTES,
+  type Http5xxSeen,
+  http5xxCalm,
   MODERATION_WAITING_THRESHOLD,
   type QueueBacklogSeen,
   type QueueBacklogSettings,
@@ -90,6 +92,8 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
   private readonly backlogSettings: QueueBacklogSettings = queueBacklogFromEnv(process.env);
   /** Per queue, since when its depth has stood at or above the line without a break. */
   private readonly overSince = new Map<string, Date>();
+  /** Ticks in a row on which the 5xx window was calm (T-2071), for `http_5xx`'s hysteresis. */
+  private calmTicks = 0;
 
   constructor(
     private readonly runs: IngestRunsService,
@@ -190,8 +194,15 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       moderation,
       backlog: { settings: this.backlogSettings, queues: depths },
       // In memory, this process's own answers (T-2070): nothing to fail to read.
-      http: this.failures.recentAnswers(HTTP_5XX_WINDOW_MINUTES, now),
+      http: this.answers(now),
     };
+  }
+
+  /** This process's answers over the window, with the calm ticks in a row counted here. */
+  private answers(now: Date): Http5xxSeen {
+    const recent = this.failures.recentAnswers(HTTP_5XX_WINDOW_MINUTES, now);
+    this.calmTicks = http5xxCalm(recent) ? this.calmTicks + 1 : 0;
+    return { ...recent, calmTicks: this.calmTicks };
   }
 
   /**

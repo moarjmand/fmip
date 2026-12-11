@@ -290,7 +290,14 @@ retries a failed dial, and a GET whose round trip failed within 10 s, against
 the other container; open SSE streams reconnect and get a fresh snapshot
 (D-034). A new container that never becomes healthy, or does not hold up
 through the settle, is removed and the old one keeps serving; the script
-exits non-zero and prints the new container's log.
+exits non-zero and prints the new container's log. One failed probe during
+the settle is enough (a 5-second timeout under load counts): the whole
+rollout stops there with exit 1: that service's old container keeps
+serving, the services rolled before it stay on the new release, and those
+after it are not rolled. Roll out again once the
+load has eased; `SETTLE_SECONDS` takes a whole number from 0 to 120 (0 skips
+the settle), anything else is refused with exit 2 before anything runs
+(T-2071).
 
 Not free of downtime under a burst (D-507): Docker's DNS hands Caddy the new
 container from its start, before it is healthy, and a request that has run
