@@ -140,10 +140,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(rows[0]?.display_name).toBe(shown);
         expect(rows[0]?.display_name).not.toContain(PERSIAN_KAF);
       });
-      // Known failure (finding qa-zwnj): String.trim() keeps U+200C, so a name of only
-      // ZWNJ passes and reads blank. T-2079 fixes it; this then passes, `it.fails`
-      // turns red, and the marker is removed.
-      it.fails(
+      // Finding qa-zwnj: String.trim() keeps U+200C, so a name of only ZWNJ used to pass
+      // and read blank. T-2079 strips invisible characters before the check.
+      it(
         'refuses a display name made only of ZWNJ, which would read blank (T-2079)',
         async () => {
           const r = await register(`pk_${RUN}d3`, { display_name: `${ZWNJ}${ZWNJ}` });
@@ -262,9 +261,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect((await put('ب'.repeat(280))).statusCode).toBe(200);
         expect((await put('ب'.repeat(281))).statusCode).toBe(400);
       });
-      // Known failure (finding qa-zwnj): a note of only ZWNJ is stored as typed. T-2079
-      // fixes it; this then passes, `it.fails` turns red, and the marker is removed.
-      it.fails('treats a note of only ZWNJ as empty (null), not stored (T-2079)', async () => {
+      // Finding qa-zwnj: a note of only ZWNJ used to be stored as typed; T-2079 fixes it.
+      it('treats a note of only ZWNJ as empty (null), not stored (T-2079)', async () => {
         const r = await put(`${ZWNJ}${ZWNJ}`);
         expect(r.statusCode).toBe(200);
         expect(r.json().prediction.latest.explanation).toBeNull();
