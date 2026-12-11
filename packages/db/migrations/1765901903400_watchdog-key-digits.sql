@@ -8,12 +8,14 @@
 -- (watchdog/condition-key.spec.ts) checks every key the conditions write
 -- against the newest form of this check, so the next new key cannot repeat it.
 
+SET LOCAL lock_timeout = '5s';
 ALTER TABLE watchdog_condition DROP CONSTRAINT watchdog_condition_key;
 ALTER TABLE watchdog_condition
   ADD CONSTRAINT watchdog_condition_key CHECK (key ~ '^[a-z0-9_]+(:[a-z0-9_.@-]+)?$');
 
 -- Down Migration
 
+SET LOCAL lock_timeout = '5s';
 DELETE FROM watchdog_condition WHERE key !~ '^[a-z_]+(:[a-z0-9_.@-]+)?$';
 ALTER TABLE watchdog_condition DROP CONSTRAINT watchdog_condition_key;
 ALTER TABLE watchdog_condition
