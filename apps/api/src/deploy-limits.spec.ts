@@ -77,6 +77,25 @@ describe('the production compose file: limits and log rotation (T-2021)', () => 
     expect(Number(key(all.get('postgres')!, 'cpu_shares'))).toBeGreaterThan(1024);
   });
 
+  it('weights the CPU in the shed order: Postgres, then api, then web, then model (D-508)', () => {
+    const all = services();
+    const shares = (name: string): number => Number(key(all.get(name)!, 'cpu_shares'));
+    expect(shares('postgres')).toBeGreaterThan(shares('api'));
+    expect(shares('api')).toBeGreaterThan(shares('web'));
+    expect(shares('web')).toBeGreaterThan(shares('model'));
+  });
+
+  it("sets the api's and the web's heap inside their limits, with room for the rest", () => {
+    const all = services();
+    for (const name of ['api', 'web']) {
+      const block = all.get(name)!;
+      const line = block.find((l) => l.trim().startsWith('NODE_OPTIONS:'));
+      const heap = Number(/--max-old-space-size=(\d+)/.exec(line ?? '')?.[1]);
+      expect(heap, name).toBe(448);
+      expect(mb(key(block, 'mem_limit')) - heap, name).toBeGreaterThanOrEqual(300);
+    }
+  });
+
   it('lets api, web and model be killed rather than swap; Postgres may swap', () => {
     const all = services();
     for (const name of ['api', 'web', 'model']) {
