@@ -1,7 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { AnswerAppealResponse, DecideRequest, SuggestionOutcome } from '@fmip/contracts';
+import type {
+  AnswerAppealResponse,
+  DecideRequest,
+  RemovableItemKind,
+  SuggestionOutcome,
+} from '@fmip/contracts';
 import { apiRequest } from '@/lib/api';
 import type { ActionState } from '@/lib/auth-actions';
 import { sessionCookieHeader } from '@/lib/session';
@@ -145,6 +150,62 @@ export async function liftSanctionAction(
   return { ok: true, message: 'Lifted; the member can use it again now.' };
 }
 
+/** The first id in what the moderator pasted: the id itself, or a link or line holding it. */
+const ITEM_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/**
+ * A moderator takes one item down (T-2078): a `content_removed` decision about
+ * its author naming the item. The kind and id come from the listed item's
+ * hidden fields, or from the form for an item a report cited (an id, or a
+ * text holding one), which also names that report so the decision answers it
+ * and, for a direct message, so the API sees its recipient's report (D-512).
+ * The moderator ticks a confirmation first. Whether it is the member's, still
+ * shown, and the tombstone and audit rows are the API's (409 when already
+ * removed, 403 for a direct message without its recipient's report).
+ */
+export async function removeItemAction(
+  locale: string,
+  username: string,
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (reason === '') {
+    return { ok: false, message: 'Say why it is being taken down. The member reads this.' };
+  }
+  if (formData.get('confirm') !== 'yes') {
+    return { ok: false, message: 'Tick that you have read it and it should come down.' };
+  }
+  const kind = String(formData.get('item_kind') ?? '') as RemovableItemKind;
+  const reportId = ITEM_ID.exec(String(formData.get('report_id') ?? ''))?.[0];
+  const id = ITEM_ID.exec(String(formData.get('item_id') ?? ''))?.[0];
+  if (id === undefined) {
+    return { ok: false, message: 'Give the message’s or post’s id, or a text that holds it.' };
+  }
+  const request: DecideRequest = {
+    subject: username,
+    outcome: 'content_removed',
+    reason,
+    item: { kind, id: id.toLowerCase() },
+    ...(reportId === undefined ? {} : { report_ids: [reportId.toLowerCase()] }),
+  };
+  const outcome = await post<{ decision_id: string; answered: number }>(
+    locale,
+    '/admin/moderation/decisions',
+    request,
+  );
+  if (!outcome.ok) return outcome;
+  revalidatePath(`/${locale}/admin/moderation/${encodeURIComponent(username)}`);
+  revalidatePath(`/${locale}/admin/moderation`);
+  return {
+    ok: true,
+    message:
+      kind === 'panel_post'
+        ? 'Taken down: its readers now see that a moderator removed this post.'
+        : 'Taken down: its readers now see that a moderator removed this message.',
+  };
+}
+
 /**
  * A moderator's one answer to a member's appeal (T-2060, D-499): upheld or
  * overturned, with a reason the member reads. The API holds "once" (409),
@@ -173,7 +234,9 @@ export async function answerAppealAction(
     ok: true,
     message: outcome.data.lifted
       ? 'Answered: overturned, and the restriction is lifted now.'
-      : 'Answered. The member is told the outcome and your reason, not your name.',
+      : outcome.data.restored
+        ? 'Answered: overturned, and the removed item is shown again as it was written.'
+        : 'Answered. The member is told the outcome and your reason, not your name.',
   };
 }
 

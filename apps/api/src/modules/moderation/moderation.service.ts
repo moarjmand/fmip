@@ -98,7 +98,7 @@ function queued(row: QueueRow) {
     reason: row.reason as ReportReason,
     detail: row.detail,
     created_at: row.created_at.toISOString(),
-    decision_id: null,
+    decision_id: row.decision_id ?? null,
     // Filled in by the queue from the assistant's rows; a history has no assistant beside it.
     suggestion: null,
   };

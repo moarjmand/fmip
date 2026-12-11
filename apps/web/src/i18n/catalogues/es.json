@@ -2397,6 +2397,21 @@
     "text": "",
     "status": "untranslated"
   },
+  "restrictions.decision.contentMessage": {
+    "source": "A moderator removed one of your messages. Whoever could read it now sees that a moderator removed it; its words are not shown again here.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "restrictions.decision.contentPanelPost": {
+    "source": "A moderator removed one of your match-panel posts. Everyone now sees that a moderator removed it; its words are not shown again here.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "restrictions.decision.contentRestored": {
+    "source": "Your appeal succeeded: the moderators overturned the decision, and the item is shown again as you wrote it, with no removal label.",
+    "text": "",
+    "status": "untranslated"
+  },
   "profile.unreachable": {
     "source": "The service is unreachable right now, so this profile cannot be shown.",
     "text": "",
