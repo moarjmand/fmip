@@ -3,8 +3,8 @@ import type * as Api from '@/lib/api';
 
 /**
  * T-2067 (D-505): when the primary read of a player, team, match or
- * competition page fails because the API is busy (503) or did not answer
- * (status 0), the page's "cannot be shown right now" state is never indexed:
+ * competition page fails for any reason but 404 -- the API busy (503),
+ * failing (500, 502) or not answering (status 0) -- the page's "cannot be shown right now" state is never indexed:
  * robots `noindex` and no canonical. A 404 keeps its own handling, and a page
  * whose data came is indexable as before.
  */
@@ -47,7 +47,7 @@ describe.each(Object.entries(pages))('the %s page when its data did not come', (
     } as never);
   };
 
-  it.each([503, 0])(
+  it.each([503, 0, 500, 502])(
     'is not indexed and has no canonical when the read answered %i',
     async (status) => {
       page.read.mockResolvedValue(failed(status));
@@ -56,6 +56,8 @@ describe.each(Object.entries(pages))('the %s page when its data did not come', (
       expect(meta.alternates).toBeNull();
       expect(typeof meta.title).toBe('string');
     },
+    // The first import of a page module is slow on a cold transform.
+    90_000,
   );
 
   it('keeps the page path for any other failure (a 404 is answered by notFound)', async () => {
@@ -63,5 +65,5 @@ describe.each(Object.entries(pages))('the %s page when its data did not come', (
     const meta = await metadata();
     expect(meta.alternates).not.toBeNull();
     expect(meta.alternates?.canonical).toBeDefined();
-  });
+  }, 90_000);
 });

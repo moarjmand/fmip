@@ -152,12 +152,13 @@ export function notFoundMetadata(locale: string): Metadata {
 }
 
 /**
- * Whether a page's primary read failed because the API was busy (503) or did
- * not answer in time (status 0), not because the thing is missing (T-2067,
- * D-505). The page then shows its honest "cannot be shown right now" state.
+ * Whether a page's primary read failed for any reason but a missing thing
+ * (T-2067, D-505): the API busy (503), failing (500, 502) or not answering in
+ * time (status 0). The page then shows its honest "cannot be shown right
+ * now" state; a 404 is answered by `notFound()`.
  */
 export function readUnavailable(result: { ok: boolean; status?: number }): boolean {
-  return !result.ok && (result.status === 503 || result.status === 0);
+  return !result.ok && result.status !== 404;
 }
 
 /**

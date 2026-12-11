@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from '@/components/ui/link';
 import { notFound } from 'next/navigation';
@@ -106,6 +107,15 @@ export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * The competition with the query the page asks for, asked once per request: the metadata and the page share the
+ * answer, so they never disagree and the API is read once (T-2067, as the
+ * match page does since T-1536). Keyed by its arguments, all strings.
+ */
+const competitionRead = cache((id: string, query: string, locale: string) =>
+  fetchCompetition(id, query, locale),
+);
+
 export async function generateMetadata({
   params,
   searchParams,
@@ -117,7 +127,11 @@ export async function generateMetadata({
   const fallback = `${say(locale, 'competitionPage.title')} · Stadiomind`;
   if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
   const season = readSeasonParam(query);
-  const result = await fetchCompetition(id, competitionQuery(season), locale);
+  const result = await competitionRead(
+    id,
+    competitionQuery(season, readMinMinutesParam(query)),
+    locale,
+  );
   // The competition has its own card (`opengraph-image.tsx`), never the brand one.
   if (readUnavailable(result)) return unavailableMetadata(fallback);
   if (!result.ok) {
@@ -187,7 +201,7 @@ export default async function CompetitionPage({
   const requested = readTabParam(query);
   const cookie = await sessionCookieHeader();
   const [result, me, following, founder, news, accuracy] = await Promise.all([
-    fetchCompetition(id, competitionQuery(seasonParam, minMinutes), locale),
+    competitionRead(id, competitionQuery(seasonParam, minMinutes), locale),
     fetchMe(cookie),
     fetchFollowing(cookie),
     // Each tab asks only for its own modules.

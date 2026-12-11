@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { MatchViewing, TeamPageFixture } from '@fmip/contracts';
@@ -56,6 +57,13 @@ export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * The team, asked once per request: the metadata and the page share the
+ * answer, so they never disagree and the API is read once (T-2067, as the
+ * match page does since T-1536). Keyed by its arguments, all strings.
+ */
+const teamRead = cache((id: string, locale: string) => fetchTeam(id, locale));
+
 export async function generateMetadata({
   params,
 }: {
@@ -64,7 +72,7 @@ export async function generateMetadata({
   const { locale, id } = await params;
   const fallback = `${say(locale, 'teamPage.title')} · Stadiomind`;
   if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
-  const result = await fetchTeam(id, locale);
+  const result = await teamRead(id, locale);
   // The club has its own card (`opengraph-image.tsx`, T-1826), never the brand one.
   if (readUnavailable(result)) return unavailableMetadata(fallback);
   if (!result.ok)
@@ -122,7 +130,7 @@ export default async function TeamPage({
   const overview = tab === 'overview';
   const cookie = await sessionCookieHeader();
   const [result, me, following, founder, news, seasonStats, transfers] = await Promise.all([
-    fetchTeam(id, locale),
+    teamRead(id, locale),
     fetchMe(cookie),
     fetchFollowing(cookie),
     // The Overview's own modules; the other tabs do not ask for them.

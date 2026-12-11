@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import type { PlayerPage as PlayerPageData } from '@fmip/contracts';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -49,6 +50,13 @@ export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * The player, asked once per request: the metadata and the page share the
+ * answer, so they never disagree and the API is read once (T-2067, as the
+ * match page does since T-1536). Keyed by its arguments, all strings.
+ */
+const playerRead = cache((id: string, locale: string) => fetchPlayer(id, locale));
+
 export async function generateMetadata({
   params,
 }: {
@@ -57,7 +65,7 @@ export async function generateMetadata({
   const { locale, id } = await params;
   const fallback = `${say(locale, 'playerPage.title')} · Stadiomind`;
   if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
-  const result = await fetchPlayer(id, locale);
+  const result = await playerRead(id, locale);
   if (readUnavailable(result)) return unavailableMetadata(fallback);
   if (!result.ok) return pageMetadata({ locale, path: `/player/${id}`, title: fallback });
   const canonical = result.data.person.known_as ?? result.data.person.full_name;
@@ -97,7 +105,7 @@ export default async function PlayerPage({
   const overview = tab === 'overview';
   const cookie = await sessionCookieHeader();
   const [result, me, following, news, provider, transfers] = await Promise.all([
-    fetchPlayer(id, locale),
+    playerRead(id, locale),
     fetchMe(cookie),
     fetchFollowing(cookie),
     // The Overview's own module; the other tabs do not ask for it.

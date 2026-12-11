@@ -16898,11 +16898,11 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Context.** Under the scraper of 2026-12-09 the API answers 503 `busy` (D-501) and the web gives up on a read after 10 s (D-502, status 0). The player, team, match and competition pages then show an honest "cannot be shown right now" state (rule 3), but their metadata was the page's usual one: indexable, with a canonical. A crawler could file that state under the page's URL. Answering 503 with `Retry-After` was wanted, but Next 16 lets a server component set only 404, 403 or 401 (`notFound`, `forbidden`, `unauthorized`); a thrown error is a 500 with the error page in place of the honest state, and the proxy runs before the page knows its data failed.
 
-**Decision.** When a page's primary read fails with 503 or 0, its `generateMetadata` returns `unavailableMetadata` (`apps/web/src/lib/seo.ts`): robots `noindex, nofollow` and `alternates: null`, so neither the page's nor the layout's canonical is emitted. `readUnavailable` is the one test of "busy or unreachable". A 404 keeps `notFound()`; the body is unchanged.
+**Decision.** When a page's primary read fails for any reason but 404 (503 busy, 500 or 502 failing, 0 no answer in time: what the page body shows as "cannot be shown right now"), its `generateMetadata` returns `unavailableMetadata` (`apps/web/src/lib/seo.ts`): robots `noindex, nofollow` and `alternates: null`, so neither the page's nor the layout's canonical is emitted. `readUnavailable` is that one test. The metadata and the page share one read through React's `cache()` (as the match page has since T-1536), so the two always agree and the API is asked once. A 404 keeps `notFound()`; the body is unchanged.
 
 **Consequences.**
 - The status stays 200, so crawlers are not told to slow down. The considered alternative, a short circuit breaker in the proxy answering 503 to guests while the API reports busy, waits to see whether Caddy's cap of 24 heavy requests (D-504) is enough.
-- A page indexed earlier and read again while the API is busy is seen once as `noindex`; search engines recrawl it when it answers again.
+- A page indexed earlier and crawled while the API is busy is seen as `noindex` and may stay out of the index until the search engine's next crawl of it, which can be days.
 
 ## D-504 — The heavy public pages reach the web 24 at a time; the player and team caches hold more
 
