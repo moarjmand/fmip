@@ -182,6 +182,8 @@ export class GroupModerationService {
         outcome: row.outcome as GroupDecisionOutcome,
         reason: row.reason,
         created_at: row.created_at.toISOString(),
+        // A group's decisions remove by their own route, never one named item (T-2078).
+        item: null,
       })),
       appeal: appeal.map(note),
     };
