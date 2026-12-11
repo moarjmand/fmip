@@ -91,6 +91,8 @@ describe('the words', () => {
   it('names the conditions, and falls back to the key for a new one', () => {
     expect(conditionName('ingest:live')).toBe('Ingestion: live job');
     expect(conditionName('jobs:news')).toBe('Failed jobs: news queue');
+    expect(conditionName('db_pool_wait')).toBe('Jobs that only waited for a database connection');
+    expect(conditionName('forecast_gap')).toBe('Matches within 48 hours without a forecast');
     expect(conditionName('backlog:ingestion')).toBe('Jobs waiting: ingestion queue');
     expect(conditionName('http_5xx')).toBe('API answers failing (5xx, last 5 minutes)');
     expect(conditionName('data_quality')).toBe('Live match data contradicting itself');
