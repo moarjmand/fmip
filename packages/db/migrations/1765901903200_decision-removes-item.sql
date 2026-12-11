@@ -57,6 +57,19 @@ CREATE UNIQUE INDEX moderation_decision_item_once
 -- Down Migration
 
 SET LOCAL lock_timeout = '5s';
+
+-- Dropping the columns would cut a decision from the item it removed, and the
+-- member's appeal from what it is about. Refused while any decision names one,
+-- the way the team-merge migration refuses its own down.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM moderation_decision WHERE item_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'a decision names the item it removed; this down migration would lose that link'
+      USING ERRCODE = 'PL007';
+  END IF;
+END
+$$;
+
 DROP INDEX IF EXISTS moderation_decision_item_once;
 ALTER TABLE moderation_decision
   DROP CONSTRAINT IF EXISTS moderation_decision_item_is_whole,

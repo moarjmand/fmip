@@ -21,6 +21,11 @@ import { ModerationModule } from './moderation.module';
  * everyone as a moderator's tombstone (rule 3), the removal is audited with
  * actor, reason and the words as they were (rule 10), the decision names the
  * item and stays immutable, and the member can appeal it like any decision.
+ *
+ * And the maintainer's choices of 2026-12-11 (D-512): a direct message is
+ * removed only from a report its recipient filed about its author, and an
+ * `overturned` answer to the appeal puts the item back, audited, while the
+ * rewrite guards still refuse any other edit of a removed item.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
@@ -65,12 +70,28 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         payload,
         headers: as(who),
       });
-    const removal = (kind: string, id: string) => ({
+    const removal = (kind: string, id: string, reportIds: string[] = []) => ({
       subject: author,
       outcome: 'content_removed',
       reason: `Abusive words (${kind})`,
       item: { kind, id },
+      ...(reportIds.length > 0 ? { report_ids: reportIds } : {}),
     });
+    const fileReport = async (who: string) => {
+      const filed = await app.inject({
+        method: 'POST',
+        url: '/reports',
+        payload: { subject_type: 'member', subject: author, reason: 'abuse' },
+        headers: as(who),
+      });
+      expect(filed.statusCode).toBeLessThan(300);
+      const { rows } = await pool.query<{ id: string }>(
+        `SELECT id FROM report WHERE reporter_id = $1 AND subject_id = $2
+          ORDER BY created_at DESC LIMIT 1`,
+        [ids.get(who), ids.get(author)],
+      );
+      return rows[0]?.id ?? '';
+    };
 
     const register = async (username: string) => {
       const response = await app.inject({
@@ -174,7 +195,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       try {
         await client.query(`SET session_replication_role = 'replica'`);
         await client.query(`DELETE FROM audit_log WHERE actor_id = ANY($1::uuid[])`, [everyone]);
+        await client.query(`DELETE FROM appeal_answer WHERE moderator_id = ANY($1::uuid[])`, [
+          everyone,
+        ]);
         await client.query(`DELETE FROM appeal_note WHERE author_id = ANY($1::uuid[])`, [everyone]);
+        await client.query(`DELETE FROM report WHERE reporter_id = ANY($1::uuid[])`, [everyone]);
         await client.query(`DELETE FROM moderation_decision WHERE moderator_id = ANY($1::uuid[])`, [
           everyone,
         ]);
@@ -237,9 +262,28 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(JSON.stringify(items)).not.toContain('Something nobody should read.');
     });
 
-    it('takes a message down as a moderator, names it on the decision and audits the words', async () => {
-      const response = await decide(removal('message', message));
+    it('refuses a direct message without a report from its recipient (D-512)', async () => {
+      // No report at all.
+      expect((await decide(removal('message', message))).statusCode).toBe(403);
+      // A report about the author, but not from the conversation's other member.
+      const notTheRecipient = await fileReport(moderator);
+      expect((await decide(removal('message', message, [notTheRecipient]))).statusCode).toBe(403);
+      const { rows } = await pool.query<{ body: string | null; removed_at: Date | null }>(
+        `SELECT body, removed_at FROM message WHERE id = $1`,
+        [message],
+      );
+      expect(rows[0]).toEqual({ body: 'Something nobody should read.', removed_at: null });
+      const decided = await pool.query(`SELECT 1 FROM moderation_decision WHERE subject_id = $1`, [
+        ids.get(author),
+      ]);
+      expect(decided.rows).toHaveLength(0);
+    });
+
+    it("takes a direct message down from its recipient's report, names it on the decision and audits the words", async () => {
+      const report = await fileReport(other);
+      const response = await decide(removal('message', message, [report]));
       expect(response.statusCode).toBe(201);
+      expect(response.json().answered).toBe(1);
       const decisionId = response.json().decision_id as string;
 
       const { rows } = await pool.query<{
@@ -304,6 +348,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [post],
       );
       expect(rows[0]).toEqual({ body: null, removed_kind: 'moderator' });
+      // A panel post is public: no report is needed.
       const audit = await pool.query<{ previous: { body: string } }>(
         `SELECT previous FROM audit_log WHERE action = 'panel_post.remove' AND target_id = $1`,
         [post],
@@ -332,14 +377,108 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(decisions.map((d) => d.item_kind).sort()).toEqual(['message', 'panel_post']);
       expect(JSON.stringify(standing.json())).not.toContain('Something nobody should read.');
 
-      const target = decisions[0] as { id: string };
-      const appeal = await app.inject({
+      for (const target of decisions) {
+        const appeal = await app.inject({
+          method: 'POST',
+          url: `/me/decisions/${target.id}/appeal`,
+          payload: { body: 'It was a joke between friends.' },
+          headers: as(author),
+        });
+        expect(appeal.statusCode).toBeLessThan(300);
+      }
+    });
+
+    const appealOf = async (kind: string) => {
+      const { rows } = await pool.query<{ id: string; decision_id: string }>(
+        `SELECT n.id, d.id AS decision_id
+           FROM appeal_note n JOIN moderation_decision d ON d.id = n.decision_id
+          WHERE d.subject_id = $1 AND d.item_kind = $2`,
+        [ids.get(author), kind],
+      );
+      return rows[0] as { id: string; decision_id: string };
+    };
+    const answer = (appealId: string, outcome: string, reason: string) =>
+      app.inject({
         method: 'POST',
-        url: `/me/decisions/${target.id}/appeal`,
-        payload: { body: 'It was a joke between friends.' },
-        headers: as(author),
+        url: `/admin/moderation/appeals/${appealId}/answer`,
+        payload: { outcome, reason },
+        headers: as(moderator),
       });
-      expect(appeal.statusCode).toBeLessThan(300);
+
+    it('refuses to put a removed item back outside an overturned answer', async () => {
+      // The words as they were, but no overturned answer: the guard refuses.
+      await expect(
+        pool.query(
+          `UPDATE message SET body = 'Something nobody should read.',
+                  removed_at = NULL, removed_by = NULL, removed_kind = NULL
+            WHERE id = $1`,
+          [message],
+        ),
+      ).rejects.toThrow(/already been removed/);
+    });
+
+    it('puts the message back when its appeal is overturned, and audits the restore (D-512)', async () => {
+      const appeal = await appealOf('message');
+      const response = await answer(appeal.id, 'overturned', 'Read in context it was fine.');
+      expect(response.statusCode).toBeLessThan(300);
+      expect(response.json()).toMatchObject({ lifted: false, restored: true });
+
+      const { rows } = await pool.query<{
+        body: string | null;
+        removed_at: Date | null;
+        removed_by: string | null;
+        removed_kind: string | null;
+      }>(`SELECT body, removed_at, removed_by, removed_kind FROM message WHERE id = $1`, [message]);
+      expect(rows[0]).toEqual({
+        body: 'Something nobody should read.',
+        removed_at: null,
+        removed_by: null,
+        removed_kind: null,
+      });
+
+      const audit = await pool.query<{
+        actor_id: string;
+        reason: string;
+        previous: { removed_kind: string; decision_id: string; removed_at: string };
+        next: { body: string; removed_kind: null; appeal_id: string; answer_id: string };
+        created_at: Date;
+      }>(
+        `SELECT actor_id, reason, previous, next, created_at FROM audit_log
+          WHERE action = 'message.restore' AND target_type = 'message' AND target_id = $1`,
+        [message],
+      );
+      expect(audit.rows).toHaveLength(1);
+      const row = audit.rows[0];
+      expect(row?.actor_id).toBe(ids.get(moderator));
+      expect(row?.reason).toBe('Read in context it was fine.');
+      expect(row?.previous).toMatchObject({
+        removed_kind: 'moderator',
+        decision_id: appeal.decision_id,
+      });
+      expect(row?.next).toMatchObject({
+        body: 'Something nobody should read.',
+        removed_kind: null,
+        appeal_id: appeal.id,
+      });
+      expect(row?.created_at).toBeInstanceOf(Date);
+    });
+
+    it('keeps a restored message from being edited, as any shown one', async () => {
+      await expect(
+        pool.query(`UPDATE message SET body = 'Rewritten afterwards.' WHERE id = $1`, [message]),
+      ).rejects.toThrow(/only be removed/);
+    });
+
+    it('leaves the panel post removed when its appeal is upheld', async () => {
+      const appeal = await appealOf('panel_post');
+      const response = await answer(appeal.id, 'upheld', 'It stays down.');
+      expect(response.statusCode).toBeLessThan(300);
+      expect(response.json()).toMatchObject({ restored: false });
+      const { rows } = await pool.query<{ body: string | null; removed_kind: string | null }>(
+        `SELECT body, removed_kind FROM panel_post WHERE id = $1`,
+        [post],
+      );
+      expect(rows[0]).toEqual({ body: null, removed_kind: 'moderator' });
     });
 
     it('keeps the decision immutable', async () => {

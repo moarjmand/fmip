@@ -58,12 +58,18 @@ export type DecideResult =
   | { ok: true; decision_id: string; answered: number }
   | {
       ok: false;
-      reason: 'unknown_subject' | 'invalid' | 'self' | 'item_not_found' | 'item_removed';
+      reason:
+        | 'unknown_subject'
+        | 'invalid'
+        | 'self'
+        | 'item_not_found'
+        | 'item_removed'
+        | 'private_unreported';
       fields?: Record<string, string>;
     };
 
 export type AnswerAppealResult =
-  | { ok: true; answer_id: string; lifted: boolean }
+  | { ok: true; answer_id: string; lifted: boolean; restored: boolean }
   | {
       ok: false;
       reason: 'unknown' | 'already_answered' | 'invalid' | 'self';
@@ -610,7 +616,12 @@ export class ModerationService {
       subjectId: result.memberId,
       dedupeKey: `appeal_answer:${result.answerId}`,
     });
-    return { ok: true, answer_id: result.answerId, lifted: result.lifted };
+    return {
+      ok: true,
+      answer_id: result.answerId,
+      lifted: result.lifted,
+      restored: result.restored,
+    };
   }
 
   async appealNotes(sanctionId: string): Promise<AppealNote[]> {

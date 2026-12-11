@@ -69,7 +69,9 @@ export type GroupDecisionOutcome = (typeof GROUP_DECISION_OUTCOMES)[number];
  * What a `content_removed` decision can take down by name (T-2078): one
  * message of a conversation (a direct, group or match chat) or one
  * match-panel post. Each kind has its own tombstone, and both already tell a
- * reader that a moderator removed it.
+ * reader that a moderator removed it. A direct message is private: it is
+ * taken down only from a report its recipient filed about its author, named
+ * in the decision's `report_ids` (D-512).
  */
 export const REMOVABLE_ITEM_KINDS = ['message', 'panel_post'] as const;
 export type RemovableItemKind = (typeof REMOVABLE_ITEM_KINDS)[number];
@@ -190,8 +192,10 @@ export interface OwnSanction extends Omit<Sanction, 'lifted_by'> {
 /**
  * What a moderator answers an appeal with (T-2060). `upheld`: the decision
  * stands. `overturned`: what it imposed is undone as far as the product can
- * undo it -- a sanction ends now; a warning or a content removal is marked
- * overturned (a content removal names no item, so nothing is restored).
+ * undo it -- a sanction ends now; a content removal that named one item
+ * (T-2078) puts that message or panel post back as it was written, with no
+ * "removed" label, and audits the restore (D-512); a warning, or a content
+ * removal from before T-2078 that named no item, is marked overturned.
  */
 export const APPEAL_ANSWER_OUTCOMES = ['upheld', 'overturned'] as const;
 export type AppealAnswerOutcome = (typeof APPEAL_ANSWER_OUTCOMES)[number];
@@ -235,6 +239,8 @@ export interface AnswerAppealResponse {
   answer_id: string;
   /** Whether a sanction in force was lifted by an `overturned` answer. */
   lifted: boolean;
+  /** Whether an `overturned` answer put back the item its decision removed (D-512). */
+  restored: boolean;
 }
 
 /**
@@ -414,8 +420,10 @@ export interface DecideRequest {
   /**
    * The one item a `content_removed` decision takes down (T-2078): a message
    * or a panel post the member wrote, still shown. Refused under any other
-   * outcome. Removed in the decision's transaction, as a moderator's
-   * tombstone, with the words kept in the audit row only.
+   * outcome. A direct message also needs, among `report_ids`, a report its
+   * recipient filed about the member (403 otherwise, D-512). Removed in the
+   * decision's transaction, as a moderator's tombstone, with the words kept in
+   * the audit row only; an `overturned` answer to its appeal puts it back.
    */
   item?: RemovableItem;
 }

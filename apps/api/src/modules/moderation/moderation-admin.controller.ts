@@ -132,6 +132,14 @@ export class ModerationAdminController {
         message: 'This item has already been removed.',
       } satisfies ApiError);
     }
+    // D-512: a direct message is private; only its recipient's report opens it.
+    if (result.reason === 'private_unreported') {
+      throw new ForbiddenException({
+        error: 'forbidden',
+        message:
+          'A direct message is taken down only from a report its recipient filed about its author; name that report.',
+      } satisfies ApiError);
+    }
     throw new NotFoundException({
       error: 'not_found',
       message: 'No such member.',
@@ -155,7 +163,9 @@ export class ModerationAdminController {
       id,
       body ?? ({} as AnswerAppealRequest),
     );
-    if (result.ok) return { answer_id: result.answer_id, lifted: result.lifted };
+    if (result.ok) {
+      return { answer_id: result.answer_id, lifted: result.lifted, restored: result.restored };
+    }
     if (result.reason === 'invalid') {
       throw new BadRequestException({
         error: 'validation',
