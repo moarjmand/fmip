@@ -137,6 +137,39 @@ export function nameEm(name: string): number {
 }
 
 /**
+ * A label's whole line -- its number, the tick before it where it happened,
+ * and its name -- in em of the name's size, estimated generously, the gap
+ * between them left to the stylesheet (T-2074). The stylesheet puts the name
+ * under its number whenever this does not fit the cell, so whether a label
+ * takes one line or two no longer turns on the face the text happens to be
+ * drawn in: a page's first paint is in the local fallback face, and a name
+ * that fitted beside its number there and not in Archivo, a moment later,
+ * dropped to a second line and pushed the page down (the homepage's desktop
+ * layout shift). Where the real text would have fitted and the estimate says
+ * not, the name stands under its number, as it does in a narrow cell.
+ */
+export function lineEm({
+  number,
+  name,
+  size,
+  ticked = false,
+}: {
+  number: string;
+  /** The name as written, with " · happened" where it is. */
+  name: string;
+  size: ForecastBarSize;
+  ticked?: boolean;
+}): number {
+  // The headline's numbers are a size over its names; bold is a little wider.
+  const scale = (size === 'headline' ? 1.2 : 1) * 1.05;
+  let figures = ticked ? 1.2 : 0;
+  for (const letter of number) {
+    figures += /[.,٫]/.test(letter) ? 0.3 : /[%٪]/.test(letter) ? 0.85 : 0.62;
+  }
+  return Math.round((figures * scale + nameEm(name) * 1.05) * 10) / 10;
+}
+
+/**
  * What a label cell writes, given the room it has (board P3-2): the number
  * and the name on one line when both fit, the name under the number when the
  * name alone fits the cell, else the number alone. The stylesheet applies
@@ -334,6 +367,14 @@ export function ForecastBar({
                   style={
                     {
                       '--forecast-name': `${nameEm(typeof name === 'string' ? name : name.text)}em`,
+                      '--forecast-line': `calc(${lineEm({
+                        number,
+                        name:
+                          (typeof name === 'string' ? name : name.text) +
+                          (mine && size === 'headline' ? ` · ${happenedWord.text}` : ''),
+                        size,
+                        ticked: mine,
+                      })}em + 0.375rem)`,
                     } as CSSProperties
                   }
                 >

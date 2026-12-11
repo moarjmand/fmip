@@ -32,12 +32,12 @@ import '@fontsource-variable/vazirmatn';
 // numerals), Newsreader upright and italic (English editorial; the italic is
 // the founder's voice), Geist Mono (versions, timestamps) and Markazi Text
 // (Persian editorial display). A face downloads only where a page uses it and
-// only for the scripts on that page, by `unicode-range`.
-import '@fontsource-variable/archivo/wdth.css';
+// only for the scripts on that page, by `unicode-range`. Archivo, the
+// founder's italic and Markazi Text are declared in `site-fonts.css` (T-2074),
+// which keeps only the subsets and faces a page can use.
 import '@fontsource-variable/newsreader';
-import '@fontsource-variable/newsreader/wght-italic.css';
 import '@fontsource-variable/geist-mono';
-import '@fontsource-variable/markazi-text';
+import '../site-fonts.css';
 import '../globals.css';
 
 /**

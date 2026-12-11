@@ -16865,6 +16865,60 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** Migration `1765901901000_team-merge.sql`: tables `team_merge`, `team_merge_moved`; functions `merge_team`, `merge_team_again`, `merge_team_undo`, `team_merged_into`, `team_shared_fixture`, `team_shared_season`; its down section refuses once any merge exists. `catalog.mjs` gains `--merge-teams` (again for a pair already merged: what is left) and `--unmerge-team` (`scripts/team-merge.mjs`), each with `--dry-run`; after a merge it re-runs the "nothing references the loser" check. A merged club's squad is the listing under its first id; the other id's season statistics stay until that season is answered under the first id with figures.
 
+## D-510 — The site declares Archivo, the founder's italic and Markazi Text itself, with only the faces a page uses; a forecast label's second line is decided by estimate, not by the face
+
+**Status:** Accepted · 2026-12-10 · **Task:** T-2074 · **Follows:** D-089, D-198, D-206, D-263, D-368, D-498
+
+**Context.** After T-2050 the QA engineer still found three fonts fetched for little (`E:/FMIP/ops/reports/qa-engineer/2026-12-08-performance-after.md`): Archivo's Latin Extended file (87 kB, with the width axis) for one or two letters of a club's name (Białystok, Radnički); Newsreader's italic (65 kB) on the English homepage, where the only italic serif text is the founder's name over the empty "none yet" row; and both Markazi Text files on Persian pages, the Latin one (26 kB) because its `unicode-range` claims U+2000-206F, which holds the zero-width non-joiner of nearly every Persian heading. The same report measured the English homepage's desktop layout shift at 0.054 to 0.140 (median 0.129). Rendering the page in the fallback faces and then in the web faces shows two vertical moves: the founder's name, drawn in Georgia slanted, wrapped to two lines and pushed the community row down; and the upset card's "24.5% Draw" fitted one line in the fallback face and not in Archivo, so the name dropped under its number when Archivo arrived (18 px).
+
+**Decision.**
+1. `apps/web/src/app/site-fonts.css` declares Archivo (Vietnamese and Latin with the width axis; Latin Extended from the weight-only file, 33 kB, with the same width range so the three are one face to the browser), the founder's italic under its own family `Newsreader Italic Variable`, and Markazi Text's Arabic subset alone. The files are the packages' own, by relative path; the package stylesheets for these three are no longer imported.
+2. The role `font-founder` is the founder's own words (`font-founder italic`). His name over his analysis stays `font-serif italic`, which no longer matches an italic face: the browser slants Newsreader's upright face, already on the page.
+3. A forecast bar's label puts its name under its number when the server's generous estimate of the whole line (`lineEm`, `--forecast-line`) is wider than the cell, in either face. Where the real text would have fitted, the name stands under its number.
+
+**Alternatives considered.**
+- *`font-display: optional` for the web faces*: no shift, but a first visit would see the device's faces for the whole page.
+- *Dropping Archivo's Latin Extended file*: the odd letter of a name would be drawn in Arial inside an Archivo word.
+- *Dropping Markazi Text from Persian pages*: a design change to the Persian display face, not a loading fix.
+- *A metric-matched italic fallback for the founder's name*: removes the shift but still fetches 65 kB for two words.
+
+**Consequences.** On an English page the founder's name is slanted, not a true italic, and on a 1366 px desktop the homepage's "Founder's analysis" takes two lines; a Latin Extended letter in condensed text is drawn at its normal width; a Latin letter in a Persian display heading is drawn in Vazirmatn. These are visible and wait for screenshots and the maintainer's yes before a deploy. The remaining horizontal moves (the header's links, up to 18 px) are small in area. `fonts.spec.ts` and `forecast-bar.spec.tsx` hold the rules. The visual baseline's `/en/scores` pictures at 1280 px (day and night) are redrawn for the slanted name (CI run 48742434879); the redraw also takes in two changes already on `main` that were inside that picture's tolerance: the header search field's placeholder "Search" (T-1991) and the footer's legal strip (T-1790, D-410).
+
+## D-509 — The home's "How it is doing" lists its competitions by match count, most first
+
+**Status:** Accepted · 2026-12-11 (the maintainer's decision on readiness item d0aedcad) · **Task:** T-2083 · **Follows:** D-187, D-260 (T-1516), T-1540
+
+**Context.** The side column's month card lists at most `HOME_MONTH_LEAGUES` competitions with the share of matches the favourite won. Since T-1516 they were ordered by that share, best first (T-1540 put full samples before limited ones). In December 2026 every competition was below the 30-match minimum, so the list opened on the Conference League's one match at 100.0%, then MLS on 7 and the Czech league on 9, while the Copa del Rey had 28. The model scientist's claims sheet (`E:/FMIP/ops/reports/model-scientist/2026-12-10-readiness-claims-accuracy.md`, mod-2026-11-30-01) said a best-first list breaks the "never only the best leagues" claim; the designer drew three options (`E:/FMIP/ops/reports/designer/2026-12-10-readiness.md`, section 2) and recommended (a).
+
+**Decision.** `accuracyFigure` (`apps/web/src/lib/home.ts`) orders the competitions by matches scored in the period, most first, ties by name; the share plays no part in the order. A full sample therefore always comes before a limited one, as T-1540 wanted. Each competition's name sits on its own line above its match count and wraps instead of being cut (des-2026-12-10-01: "AFC Cha…" stood for two competitions on the 337px desktop card).
+
+**Rejected.**
+- *Best first (as before)*: a single lucky match heads the list.
+- *"The six best of N" with a link to all* (the designer's option b): honest, but still ranks the smallest samples by chance.
+- *Ties by the better share*: brings back a quiet best-first bias.
+
+**Consequences.** Visible on the home page in every language. The caption "six with the most matches, of N" and the "all N competitions" link the designer proposed are not added here (new catalogue strings); the card's existing link to the calibration report lists every competition.
+
+## D-512 — A moderator's decision may remove one named item; an overturned appeal puts it back, and a direct message is removed only from its recipient's report
+
+**Status:** Accepted · 2026-12-11 (the maintainer's two choices after the review of #1087 and #1088, rev-2026-12-11-05 and its notes; the business adviser's biz-2026-12-10-01) · **Task:** T-2078 · **Follows:** D-046, D-464, D-499
+
+**Context.** T-2078 lets a site moderator take down one message or match-panel post by a `content_removed` decision that names it (`moderation_decision.item_kind/item_id`, migration `1765901903200_decision-removes-item.sql`), as a moderator's tombstone with the words kept in the removal's audit row. The review found two open questions: an `overturned` answer to the member's appeal (D-499) left the item removed, so the member won and every reader still saw "removed by a moderator"; and a direct message could be removed by id on a moderator's own initiative, although direct conversations are private and are never listed to the moderators.
+
+**Decision.**
+1. *An overturned removal restores the item.* When an appeal of a decision that named an item is answered `overturned`, the item comes back in the same transaction as the answer (`answerAppeal`, `moderation-store.ts`): its words, and a message's card, exactly as the removal's audit row kept them (`audit_log.previous` of `message.remove` / `panel_post.remove` for that decision), with the tombstone cleared, so every reader sees it again with no "removed" label. The restore is its own audit row, `message.restore` / `panel_post.restore`: actor, time, the answer's reason, the tombstone before and the words after, with the appeal and answer ids (rule 10). The answer's response says `restored`. Reactions and a pin the removal dropped are other members' acts and do not come back.
+2. *The guards keep refusing every other edit.* Migration `1765901903300_overturned-removal-restores.sql` adds `overturned_removal_restores(kind, id, body, card_kind, card_id)` and one branch to `refuse_message_rewrite` and `refuse_panel_post_rewrite`: a tombstoned row may be un-tombstoned only when a moderator removed it, a decision names it, an appeal of that decision has an `overturned` answer written in this transaction (`appeal_answer.created_at = now()`), the words and card are exactly the ones the audit row kept, and nothing else changes. Editing a shown item, editing a removed one any other way, and deleting either stay refused. No new column and no backfill.
+3. *A direct message is removed only from its recipient's report.* A decision naming a message in a direct conversation is refused (403) unless its `report_ids` include a report filed by that conversation's other member about the message's author. Group and match-chat messages and panel posts are removable as before. The admin console offers the removal by id only from a report: the form names the report it answers and says that a direct message needs its recipient's.
+4. *A removal decision cannot be migrated away.* The down section of `1765901903200` refuses while any decision names an item.
+
+**Rejected.**
+- *Marking the removal overturned and leaving the words hidden* (the review's other option): the member is told they won while the page says otherwise (rule 3).
+- *A session flag (a `SET LOCAL` setting) that lets the guard pass*: anything with a connection could set it; the guard reading the answer and the audit row cannot be satisfied without an overturned appeal.
+- *Copying the words onto the decision or a side table to restore from*: the audit row already holds them, and a second copy is a second place for them to differ.
+- *Letting a moderator remove any direct message by id*: a private conversation would be read and acted on without either member asking.
+
+**Consequences.** `AnswerAppealResponse.restored`; `DecideResult` gains `private_unreported` (403). A restored item may be removed again by its author or a group moderator's own route; a second site decision naming it is refused by `moderation_decision_item_once`, the overturned decision being that item's record. The member's note on their account says the item is shown again once the appeal is overturned.
+
 ## D-508 — Background work gets its own database connections; pages are shed before streams, streams before sign-in; the api stays one container until the measures ask
 
 **Status:** Accepted · 2026-12-11 (the architect's paper of 2026-12-10, `E:/FMIP/ops/reports/architect/2026-12-10-peak-shed-and-api-split.md`, option A; readiness items e475f31e and 8f3c10b4) · **Task:** T-2077 · **Follows:** D-490, D-494, D-501, D-503, D-504, D-505, D-507

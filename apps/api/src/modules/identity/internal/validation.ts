@@ -12,6 +12,7 @@ import type {
 import { signupSource } from '@fmip/contracts';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './password';
 import { isWellFormedToken } from './tokens';
+import { trimInvisible } from '../../../text/visible-text';
 
 /**
  * Request validation, by hand and per field, producing the `fields` map the
@@ -92,7 +93,9 @@ export function validateRegister(body: unknown): Validated<RegisterRequest> {
     fields.username = '3 to 20 characters: lower-case letters, digits, underscore';
   }
 
-  const displayName = str(body.display_name)?.trim();
+  // Invisible characters alone are no name (T-2079).
+  const displayNameRaw = str(body.display_name);
+  const displayName = displayNameRaw === undefined ? undefined : trimInvisible(displayNameRaw);
   if (displayName === undefined || displayName.length < 1 || displayName.length > 50) {
     fields.display_name = '1 to 50 characters';
   }
