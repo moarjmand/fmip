@@ -149,6 +149,22 @@ describe('a warning or a content removal', () => {
     expect(html).toContain('The decision does not record which item was removed');
   });
 
+  it('names the kind of item a removal took down, never its words (T-2078)', () => {
+    const removal = (item_kind: OwnDecision['item_kind'], locale = 'en') =>
+      render([], locale, [
+        {
+          ...WARNING,
+          id: '00000000-0000-4000-8000-00000000e3e3',
+          outcome: 'content_removed',
+          item_kind,
+        },
+      ]);
+    expect(removal('message')).toContain('A moderator removed one of your messages.');
+    expect(removal('panel_post')).toContain('A moderator removed one of your match-panel posts.');
+    expect(removal('message')).not.toContain('does not record which item');
+    expect(removal('message', 'fa')).toContain('ناظر یکی از پیام‌های شما را حذف کرد.');
+  });
+
   it('sits beside the restrictions, each with its own form and its own field ids', () => {
     const html = render([SANCTION], 'en', [WARNING]);
     expect(html.match(/data-testid="restriction-appeal-form"/g)).toHaveLength(1);

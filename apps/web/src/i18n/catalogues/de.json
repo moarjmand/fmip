@@ -2397,6 +2397,16 @@
     "text": "",
     "status": "untranslated"
   },
+  "restrictions.decision.contentMessage": {
+    "source": "A moderator removed one of your messages. Everyone now sees that a moderator removed it; its words are not shown again here.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "restrictions.decision.contentPanelPost": {
+    "source": "A moderator removed one of your match-panel posts. Everyone now sees that a moderator removed it; its words are not shown again here.",
+    "text": "",
+    "status": "untranslated"
+  },
   "profile.unreachable": {
     "source": "The service is unreachable right now, so this profile cannot be shown.",
     "text": "",

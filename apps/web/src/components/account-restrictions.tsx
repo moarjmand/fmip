@@ -174,9 +174,19 @@ function Decision({
         <Why locale={locale} reason={decision.reason} />
       </dl>
       {decision.outcome === 'content_removed' && (
-        // The decision names no item, and the removed words are never repeated.
+        // The removed words are never repeated. Since T-2078 a decision may
+        // name the kind of item it took down; an earlier one named none.
         <p className="text-sm text-muted" data-testid="decision-content-note">
-          <Translated locale={locale} message="restrictions.decision.contentNote" />
+          <Translated
+            locale={locale}
+            message={
+              decision.item_kind === 'message'
+                ? 'restrictions.decision.contentMessage'
+                : decision.item_kind === 'panel_post'
+                  ? 'restrictions.decision.contentPanelPost'
+                  : 'restrictions.decision.contentNote'
+            }
+          />
         </p>
       )}
       <Appeal

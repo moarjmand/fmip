@@ -517,6 +517,8 @@
   "restrictions.decision.contentRemoved": "Content removed",
   "restrictions.decision.on": "On {date}",
   "restrictions.decision.contentNote": "The decision does not record which item was removed; the reason above is what the moderator wrote.",
+  "restrictions.decision.contentMessage": "A moderator removed one of your messages. Everyone now sees that a moderator removed it; its words are not shown again here.",
+  "restrictions.decision.contentPanelPost": "A moderator removed one of your match-panel posts. Everyone now sees that a moderator removed it; its words are not shown again here.",
   "profile.unreachable": "The service is unreachable right now, so this profile cannot be shown.",
   "profile.invited": "You joined through {name}’s invitation. Send them a friend request below if you like; nothing has been sent.",
   "profile.restrictedFriends": "This profile is visible to friends only.",

@@ -113,6 +113,13 @@ export function MemberModerationHistoryView({
                   <time dateTime={decision.created_at}>{decision.created_at}</time>
                 </span>
                 <p className="whitespace-pre-wrap text-muted">{decision.reason}</p>
+                {decision.item !== null && (
+                  // T-2078: the item it took down, by id; its words are in the audit log only.
+                  <p className="text-muted" data-testid="moderation-decision-item">
+                    Took down {decision.item.kind === 'panel_post' ? 'panel post' : 'message'}{' '}
+                    <bdi dir="ltr">{decision.item.id}</bdi>
+                  </p>
+                )}
               </li>
             ))}
           </ul>
