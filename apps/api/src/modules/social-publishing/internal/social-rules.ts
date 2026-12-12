@@ -655,12 +655,23 @@ export function approver(facts: ApprovalFacts): typeof SOCIAL_AUTOMATION_ACTOR |
 export type Refusal<R extends string> =
   { ok: true } | { ok: false; refusal: R; gates?: SocialGate[] };
 
-/** A console person's approval: either account, a post still waiting, and its gates passing now. */
+/**
+ * A console person's approval: either account, a post still waiting, and its
+ * gates passing now. A caption a person edited is approved by the other
+ * person (T-2109, sec-2026-11-19-08, the maintainer's answer of 2026-12-12):
+ * `editedBy` is the editor's id, null for a post nobody edited, which either
+ * account approves as before.
+ */
 export function checkPersonApproval(
   state: SocialPostState,
   gates: SocialGateCheck,
-): Refusal<'not_waiting' | 'gates_failed'> {
+  approverId: string,
+  editedBy: string | null = null,
+): Refusal<'not_waiting' | 'gates_failed' | 'second_person_required'> {
   if (state !== 'pending_approval') return { ok: false, refusal: 'not_waiting' };
+  if (editedBy !== null && editedBy === approverId) {
+    return { ok: false, refusal: 'second_person_required' };
+  }
   if (!gates.passed) return { ok: false, refusal: 'gates_failed', gates: gates.failed };
   return { ok: true };
 }

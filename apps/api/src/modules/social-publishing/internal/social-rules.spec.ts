@@ -847,13 +847,27 @@ describe('approval (D-427 point 6)', () => {
   it('refuses a person’s approval of a post not waiting, or whose gates now fail, naming them', () => {
     const passing = checkGates(facts('result'), NOW);
     const failing = checkGates(withFixture('result', { score_dispute: true }), NOW);
-    expect(checkPersonApproval('pending_approval', passing)).toEqual({ ok: true });
-    expect(checkPersonApproval('approved', passing)).toEqual({ ok: false, refusal: 'not_waiting' });
-    expect(checkPersonApproval('pending_approval', failing)).toEqual({
+    expect(checkPersonApproval('pending_approval', passing, 'a')).toEqual({ ok: true });
+    expect(checkPersonApproval('approved', passing, 'a')).toEqual({
+      ok: false,
+      refusal: 'not_waiting',
+    });
+    expect(checkPersonApproval('pending_approval', failing, 'a')).toEqual({
       ok: false,
       refusal: 'gates_failed',
       gates: ['score_dispute'],
     });
+  });
+
+  it('lets only the other person approve a caption one person edited (T-2109)', () => {
+    const passing = checkGates(facts('result'), NOW);
+    expect(checkPersonApproval('pending_approval', passing, 'a', 'a')).toEqual({
+      ok: false,
+      refusal: 'second_person_required',
+    });
+    expect(checkPersonApproval('pending_approval', passing, 'b', 'a')).toEqual({ ok: true });
+    // Nobody edited it: either account approves, as before.
+    expect(checkPersonApproval('pending_approval', passing, 'a', null)).toEqual({ ok: true });
   });
 
   it('wants a reason to reject and to stop or resume publishing (either account)', () => {

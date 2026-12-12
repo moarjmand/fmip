@@ -52,6 +52,8 @@ const forbidden = (message: string) =>
 const REFUSALS: Record<string, () => Error> = {
   not_found: () => new NotFoundException(NO_POST),
   not_waiting: () => conflict('This post is not waiting for approval.'),
+  second_person_required: () =>
+    conflict('You edited this caption; the other console person approves it.'),
   not_unknown: () => conflict('Only a post with no answer from the network is settled.'),
   reason_required: () => invalid('Give a reason.'),
   reference_required: () => invalid('Give the reference of the published post.'),

@@ -505,7 +505,9 @@ export class SocialPublishingService {
     id: string,
     actor: SocialActor,
     now: Date = new Date(),
-  ): Promise<StoreOutcome<null, 'not_found' | 'not_waiting' | 'gates_failed'>> {
+  ): Promise<
+    StoreOutcome<null, 'not_found' | 'not_waiting' | 'gates_failed' | 'second_person_required'>
+  > {
     const post = await this.store.get(id);
     if (post === null) return { ok: false, refusal: 'not_found' };
     if (post.state !== 'pending_approval') return { ok: false, refusal: 'not_waiting' };
