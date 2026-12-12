@@ -24,6 +24,8 @@ const COMPETITION = randomUUID();
 const SEASON = randomUUID();
 const FIXTURE = randomUUID();
 const STARTED = randomUUID();
+/** In play while its kick-off still reads in the future (sec-2026-12-06-06). */
+const IN_PLAY_EARLY = randomUUID();
 const HOME = randomUUID();
 const AWAY = randomUUID();
 
@@ -116,6 +118,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       for (const [id, kickoff] of [
         [FIXTURE, '2099-01-01T12:00:00Z'],
         [STARTED, '2020-01-01T12:00:00Z'],
+        [IN_PLAY_EARLY, '2099-01-01T12:00:00Z'],
       ] as const) {
         await pool.query(
           `INSERT INTO fixture (id, season_id, kickoff_at, status) VALUES ($1, $2, $3, 'scheduled')`,
@@ -149,7 +152,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         await client.query(`DELETE FROM audit_log WHERE actor_id = $1`, [founder.id]);
       });
       await pool.query(`DELETE FROM founder_analysis WHERE author_id = $1`, [founder.id]);
-      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [[FIXTURE, STARTED]]);
+      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [
+        [FIXTURE, STARTED, IN_PLAY_EARLY],
+      ]);
       await pool.query(`DELETE FROM season WHERE id = $1`, [SEASON]);
       await pool.query(`DELETE FROM competition WHERE id = $1`, [COMPETITION]);
       await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME, AWAY]]);
@@ -259,6 +264,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       );
       // A conflict, not a validation error: the request was well formed and
       // arrived late. The database refused it, by its own clock.
+      expect(late.statusCode).toBe(409);
+      expect((late.json() as ApiError).message).toContain('kicked off');
+    });
+
+    it('refuses to publish a match in play whose kick-off still reads in the future (sec-2026-12-06-06)', async () => {
+      await pool.query(`UPDATE fixture SET status = 'live' WHERE id = $1`, [IN_PLAY_EARLY]);
+      const late = await inject(
+        'POST',
+        `/fixtures/${IN_PLAY_EARLY}/founder-analysis`,
+        founder.cookie,
+        BODY,
+      );
       expect(late.statusCode).toBe(409);
       expect((late.json() as ApiError).message).toContain('kicked off');
     });
