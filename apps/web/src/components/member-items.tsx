@@ -10,6 +10,7 @@ import {
   type RemovableItemKind,
 } from '@fmip/contracts';
 import { removeItemAction } from '@/lib/moderation-actions';
+import { adminTime } from '@/lib/admin-time';
 import { Button, Checkbox, FormStatus, Select, TextArea, TextField } from '@/components/ui';
 
 /**
@@ -200,7 +201,7 @@ export function MemberItems({
               <span className="text-muted">
                 <span className="font-medium text-fg">{KIND_LABELS[item.kind]}</span> in{' '}
                 <Place locale={locale} item={item} />,{' '}
-                <time dateTime={item.created_at}>{item.created_at}</time>
+                <time dateTime={item.created_at}>{adminTime(item.created_at)}</time>
               </span>
               <MemberWords text={item.body} className="whitespace-pre-wrap" />
               <RemoveListed locale={locale} username={username} item={item} />

@@ -2895,10 +2895,10 @@
     "note": "Written by the agent at the maintainer's request (D-175); T-2078, not yet reviewed by a translator."
   },
   "restrictions.decision.contentRestored": {
-    "source": "Your appeal succeeded: the moderators overturned the decision, and the item is shown again as you wrote it, with no removal label.",
-    "text": "اعتراض شما پذیرفته شد: ناظران تصمیم را لغو کردند و آن مورد همان‌طور که نوشته بودید دوباره نشان داده می‌شود، بی برچسب حذف.",
+    "source": "The item is shown again as you wrote it, with no removal label.",
+    "text": "آن مورد همان‌طور که نوشته بودید دوباره نشان داده می‌شود، بی برچسب حذف.",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175); T-2078 (D-512), not yet reviewed by a translator."
+    "note": "Written by the agent at the maintainer's request (D-175); T-2078 (D-512), shortened in T-2102, not yet reviewed by a translator."
   },
   "profile.unreachable": {
     "source": "The service is unreachable right now, so this profile cannot be shown.",

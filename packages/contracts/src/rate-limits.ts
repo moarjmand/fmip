@@ -50,8 +50,23 @@ export interface RateLimitExemption {
   reason: string;
 }
 
+/**
+ * Refusals counted under an action the ceilings above do not list (T-2102):
+ * the daily sign-up ceilings `register_ip_day` and `register_ip48_day`
+ * (T-2086), whose ceiling comes with the check rather than from `rate_limit`,
+ * and any action counted later before it is catalogued. Listed only when it
+ * refused something in the window, so a lockout is never invisible.
+ */
+export interface RateRefusalOther {
+  action: string;
+  /** One entry per day of the window, oldest first. */
+  refusals: RateRefusalDay[];
+}
+
 export interface RateLimitsReport {
   ceilings: RateLimitCeiling[];
+  /** Refusals in the window under actions `ceilings` does not list, by action. */
+  other_refusals: RateRefusalOther[];
   exempt: RateLimitExemption[];
   /** The days `refusals` covers, oldest first. */
   days: string[];

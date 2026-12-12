@@ -303,7 +303,7 @@ describe('the answer to an appeal (T-2060, D-499)', () => {
       appeal_answer: { outcome: 'overturned', reason: 'Fine.', answered_at: ANSWERED },
     };
     const html = render([], 'en', [removal]);
-    expect(html).toContain('the item is shown again as you wrote it');
+    expect(html).toContain('The item is shown again as you wrote it');
     expect(html).not.toContain('A moderator removed one of your messages.');
     expect(html).not.toContain('decision-appeal-not-restored');
     expect(render([], 'fa', [removal])).toContain('دوباره نشان داده می‌شود');

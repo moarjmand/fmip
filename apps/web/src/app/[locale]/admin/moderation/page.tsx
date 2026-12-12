@@ -45,7 +45,9 @@ export default async function ModerationPage({ params }: { params: Promise<{ loc
   ]);
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
+    // T-2102: the moderation pages are written in English only; under /fa they
+    // still read left to right. Members' own words set their direction themselves.
+    <main dir="ltr" lang="en" className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
       <p className="text-sm">
         <Link href={`/${locale}/admin`} className="underline">
           ← Admin

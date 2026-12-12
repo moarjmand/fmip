@@ -38,6 +38,15 @@ export function reportOf(
   now: Date,
 ): RateLimitsReport {
   const counted = new Map(refusals.map((r) => [`${r.action}|${r.day}`, r.count]));
+  const listed = new Set(CEILINGS.map((ceiling) => ceiling.action));
+  const window = new Set(days);
+  const others = [
+    ...new Set(
+      refusals
+        .filter((r) => !listed.has(r.action) && window.has(r.day) && r.count > 0)
+        .map((r) => r.action),
+    ),
+  ].sort();
   return {
     ceilings: CEILINGS.map((ceiling) => ({
       action: ceiling.action,
@@ -47,6 +56,10 @@ export function reportOf(
       what: ceiling.what,
       routes: [...ceiling.routes],
       refusals: days.map((day) => ({ day, count: counted.get(`${ceiling.action}|${day}`) ?? 0 })),
+    })),
+    other_refusals: others.map((action) => ({
+      action,
+      refusals: days.map((day) => ({ day, count: counted.get(`${action}|${day}`) ?? 0 })),
     })),
     exempt: Object.entries(EXEMPT)
       .map(([route, reason]) => ({ route, reason }))

@@ -1,4 +1,5 @@
 import { MemberWords } from '@/components/member-words';
+import { adminTime } from '@/lib/admin-time';
 import { APPEAL_RESPONSE_DAYS, type QueuedAppeal, isDeletedMember } from '@fmip/contracts';
 import { AppealAnswerForm } from '@/components/appeal-answer-form';
 import { MemberHandle, MemberName } from '@/components/member-name';
@@ -61,7 +62,7 @@ export function MemberAppeals({
                 : `${appeal.scope ?? 'restriction'} (${appeal.active === true ? 'in force' : 'not in force'})`}
             </span>
             <span className="text-muted">
-              appealed <time dateTime={appeal.created_at}>{appeal.created_at}</time> (
+              appealed <time dateTime={appeal.created_at}>{adminTime(appeal.created_at)}</time> (
               {ageInDays(appeal.created_at)} days ago)
             </span>
             {appeal.overdue && (
@@ -88,7 +89,9 @@ export function MemberAppeals({
               <p className="font-medium">
                 {appeal.answer.outcome === 'upheld' ? 'Upheld' : 'Overturned'} by{' '}
                 <MemberHandle username={appeal.answer.moderator} />{' '}
-                <time dateTime={appeal.answer.answered_at}>{appeal.answer.answered_at}</time>
+                <time dateTime={appeal.answer.answered_at}>
+                  {adminTime(appeal.answer.answered_at)}
+                </time>
               </p>
               {appeal.answer.own_decision && (
                 // Allowed, and flagged (the maintainer's choice, D-499).
