@@ -609,12 +609,24 @@ export class PostgresSocialPostStore {
     id: string,
     actor: SocialActor,
     gates: SocialGateCheck,
-  ): Promise<StoreOutcome<null, 'not_found' | 'not_waiting' | 'gates_failed'>> {
+  ): Promise<
+    StoreOutcome<null, 'not_found' | 'not_waiting' | 'gates_failed' | 'second_person_required'>
+  > {
     const kind = await this.kindOf(id);
     if (kind === null) return { ok: false, refusal: 'not_found' };
     return this.tx(async (c) => {
       const post = await this.lockPost(c, id);
-      const check = checkPersonApproval(post.state, gates);
+      // T-2109: who edited the caption is the row it was edited from, rejected
+      // by that person with "edited: <reason>" (`edit` below).
+      let editedBy: string | null = null;
+      if (post.edited_from !== null) {
+        const { rows } = await c.query<{ decided_by: string | null }>(
+          `SELECT decided_by FROM social_post WHERE id = $1`,
+          [post.edited_from],
+        );
+        editedBy = rows[0]?.decided_by ?? null;
+      }
+      const check = checkPersonApproval(post.state, gates, actor.id, editedBy);
       if (!check.ok) throw new Refused(check.refusal, check.gates);
       await c.query(
         `UPDATE social_post SET state = 'approved', approved_by = $2, approved_by_name = $3, approved_at = now()

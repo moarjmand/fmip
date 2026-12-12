@@ -910,9 +910,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         },
       ]);
 
+      // T-2109: the person who edited the caption does not approve it; the other does.
+      expect(await social.approve(fresh.id, owner, NOW)).toEqual({
+        ok: false,
+        refusal: 'second_person_required',
+      });
+      expect((await social.get(fresh.id))!.state).toBe('pending_approval');
+
       // A publishing error resets it: refused gives the slot back.
       await setVerdictRun(5);
-      expect((await social.approve(fresh.id, owner, NOW)).ok).toBe(true);
+      expect((await social.approve(fresh.id, teammate, NOW)).ok).toBe(true);
       expect((await social.claim(fresh.id, 5)).ok).toBe(true);
       expect((await social.finish(fresh.id, { state: 'refused', error: '400 rejected' })).ok).toBe(
         true,

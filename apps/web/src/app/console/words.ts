@@ -285,6 +285,10 @@ const API_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^No such kind\.$/, () => 'چنین نوع پستی نیست.'],
   [/^This post is not waiting for approval\.$/, () => 'این پست دیگر منتظر تأیید نیست.'],
   [
+    /^You edited this caption; the other console person approves it\.$/,
+    () => 'کپشن این پست را شما ویرایش کرده‌اید؛ تأییدش با نفر دیگر کنسول است.',
+  ],
+  [
     /^A gate fails now: (.*)\.$/,
     (m) =>
       `این پست اکنون از شرط‌ها نمی‌گذرد: ${m[1]!
