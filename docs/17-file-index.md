@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (2891), grouped by folder, with one line on
+Every file in the repository (2893), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -291,7 +291,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
 - [`apps/web/src/lib`](#appswebsrclib) — 264
-- [`apps/web/tests/e2e`](#appswebtestse2e) — 31
+- [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 33
@@ -314,7 +314,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 86
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 223
+- [`packages/db/migrations`](#packagesdbmigrations) — 224
 - [`packages/db/scripts`](#packagesdbscripts) — 11
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -3922,6 +3922,7 @@ machine, `docs/18-handover.md`.
 | `competitions.spec.ts` | The All competitions page without an API behind it (T-1433). |
 | `console-headers.spec.ts` | The agents console's answers from the built app (T-1881), under the site's path (`CONSOLE_PATH=/agents`, D-341) and on the console's own host (`CONSOLE_HOST=agents.localhost`, D-340), both set by `playwright.config.ts`:… |
 | `console-policy.ts` | What the agents console's specs share (T-1881): the enforced content policy a console page must answer with, and a watch on everything a browser refuses under it. |
+| `csp.spec.ts` | The content security policy against our own pages (T-2105, sec-2026-11-02-01). |
 | `error-pages.spec.ts` | Error pages carry `lang` and `dir` (T-809). |
 | `fixed-clock.cjs` | The web server's clock for the visual baseline (T-1502), loaded with `NODE_OPTIONS=--require=./tests/e2e/fixed-clock.cjs`. |
 | `gate.spec.ts` | The gate, the return address and the account buttons (T-1736, D-358), without an API: with no session every reader is a guest, which is exactly who these are for. |
@@ -4564,6 +4565,7 @@ machine, `docs/18-handover.md`.
 | `1765901903200_decision-removes-item.sql` | A moderator's decision removes one named item (T-2078, the business adviser's biz-2026-12-10-01). |
 | `1765901903300_overturned-removal-restores.sql` | An overturned removal puts the item back (T-2078, D-512). |
 | `1765901903400_watchdog-key-digits.sql` | T-2100: T-2070 added the condition `http_5xx`, and the key check from 1765700000000_watchdog-candidate-key.sql admits only `[a-z_]` before the colon. |
+| `1765901903500_analysis-lock-by-state.sql` | T-2104 (sec-2026-12-06-06, D-493): the founder's analysis and the community analyses lock by the same rule as predictions. |
 
 ## packages/db/scripts
 
