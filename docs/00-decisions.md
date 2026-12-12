@@ -16303,6 +16303,8 @@ These are reported beside the verdict but are not gates:
 
 **Consequences.** `04-tasks-phase-15.md` gets a note at its top pointing here and a `[paused]` mark on the ids in point 2. The brief, the chief of staff's triage and the agents' skills (growth-analyst, product-strategist) read the measure of point 4 each Monday from the script of T-1968. Unregistered visitors stay unmeasured and the reports say so. The brand-domain and 8-language items stay on the public list of D-428. Whoever runs the measure sees only counts; ids never leave the database.
 
+
+**Addition 2026-12-12 (the maintainer's answers on the decision desk).** Point 4's floors are confirmed as proposed (d-2026-11-30-02): at least 15 signed up and verified, 8 active in a week, 3 predictions per active member in a week with 6 or more rated matches, 6 of the 15 back after day 7. The first invitation (d-2026-11-30-01) goes out this week once two manual tests pass (the teammate's delivery of the verify and reset mails to Gmail, Outlook and Yahoo; the maintainer's moderation tools); the maintainer states the date and the number invited that day, and the Monday measure starts from it. Site e-mail was restored the same day (sender stadiomind@gmail.com).
 ## D-460 — Site e-mail: a refused send states its cause, the delivery conditions get hysteresis, and sign-up, verification and reset mail is counted
 
 **Date.** 2026-11-27. **Status.** Accepted (engineering, within T-1967's acceptance text; nothing visible changes).
