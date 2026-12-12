@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (2893), grouped by folder, with one line on
+Every file in the repository (2896), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -290,11 +290,11 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 264
+- [`apps/web/src/lib`](#appswebsrclib) — 266
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
-- [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 33
+- [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
 - [`deploy`](#deploy) — 13
 - [`deploy/certs`](#deploycerts) — 1
@@ -3663,6 +3663,8 @@ machine, `docs/18-handover.md`.
 | `announce.spec.ts` | Tests for `announce`. |
 | `announce.ts` | Live-score announcements for assistive technology (T-081, D-041). |
 | `api-locale.spec.ts` | Tests for `api-locale`. |
+| `api-words.spec.ts` | Tests for `api-words`. |
+| `api-words.ts` | The identity API's refusals in the reader's language (T-2107). |
 | `api.ts` | — |
 | `appearance.ts` | The accessibility preferences (blueprint 2.2, T-621), kept exactly as the theme is (T-602, D-090): a cookie per preference that the locale layout reads and writes on <html> as an attribute, so the first paint already ha… |
 | `auth-actions.ts` | What a form gets back. `null` before the first submit; `ok: true` for an action that stays on the page; field errors come straight from the API's `ApiError.fields`, so the web app never re-implements a validation rule. |
@@ -4005,6 +4007,7 @@ machine, `docs/18-handover.md`.
 | `player.spec.ts` | The Stadiomind player page (T-1500, D-271) on the seed, in English, Persian and the right-to-left pseudo-locale, on a 390px phone and a 1440px desktop: the header with the photo's ring, the three facts with their figure… |
 | `profile-header.spec.ts` | A member's own profile header at 375 px with the longest name and handle the API takes (T-1977): a username of 20 characters and a display name of 50, neither with anywhere to break. |
 | `register-form.spec.ts` | The register form as a guest meets it (T-1737, D-358, board P1-7), with the API behind the web app: without one the page says registration is unavailable and draws no form. |
+| `register-keeps-values.spec.ts` | T-2106: a refused sign-up keeps what the reader typed. |
 | `rtl-content.spec.ts` | The right-to-left audit on real content (T-153, CLAUDE.md rule 7). |
 | `rules-plain.spec.ts` | The community rules in plain words on a phone (T-1969, D-459): at 375 px, in Persian, in the right-to-left pseudo-locale and in English, the plain words open `/rules` above the platform rules they explain, and the page… |
 | `site-policy.spec.ts` | The site's own pages under the content policy production sends (T-2000, D-332): the browser refuses nothing -- no `securitypolicyviolation` event and no console error about the policy -- on the pages a guest and a membe… |
