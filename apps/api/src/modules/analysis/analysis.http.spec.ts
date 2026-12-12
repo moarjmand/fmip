@@ -455,6 +455,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the analysis
       expect((response.json() as { message: string }).message).toMatch(/kicked off/i);
     });
 
+    it('refuses a submission on a match in play whose kick-off still reads in the future (sec-2026-12-06-06)', async () => {
+      const early = await fixture(`now() + interval '2 hours'`);
+      await send('PUT', `/me/analyses/${early}`, DRAFT, analyst);
+      await pool.query(`UPDATE fixture SET status = 'live' WHERE id = $1`, [early]);
+
+      const response = await send('POST', `/me/analyses/${early}/submit`, {}, analyst);
+      expect(response.statusCode).toBe(400);
+      expect((response.json() as { message: string }).message).toMatch(/kicked off/i);
+    });
+
     it('says there is nothing to submit when there is not', async () => {
       const empty = await fixture();
       // The analysis is created by saving a draft, so submitting before one
