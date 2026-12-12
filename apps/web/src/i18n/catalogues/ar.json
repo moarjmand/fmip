@@ -1777,6 +1777,111 @@
     "text": "",
     "status": "untranslated"
   },
+  "auth.api.invalid": {
+    "source": "The request is not valid.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.taken": {
+    "source": "Already taken.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.badCredentials": {
+    "source": "The identifier or password is not right.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.badLink": {
+    "source": "This link is invalid, has expired, or was already used.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.passwordNotChanged": {
+    "source": "The password was not changed.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.signIn": {
+    "source": "Sign in to continue.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.tooMany": {
+    "source": "Too many attempts. Try again in {minutes} minutes.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.required": {
+    "source": "required",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.atLeast": {
+    "source": "at least {count} characters",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.atMost": {
+    "source": "at most {count} characters",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.notIdentity": {
+    "source": "must not contain your username or e-mail",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.email": {
+    "source": "must be an e-mail address",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.username": {
+    "source": "3 to 20 characters: lower-case letters, digits, underscore",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.displayName": {
+    "source": "1 to 50 characters",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.rules": {
+    "source": "the platform rules must be accepted",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.country": {
+    "source": "must be a country id",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.unknownCountry": {
+    "source": "unknown country",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.timezone": {
+    "source": "must be an IANA time zone such as Asia/Tehran",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.taken": {
+    "source": "already taken",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.notRight": {
+    "source": "is not right",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.differ": {
+    "source": "must differ from the current password",
+    "text": "",
+    "status": "untranslated"
+  },
   "auth.failed": {
     "source": "The request failed (HTTP {status}).",
     "text": "",

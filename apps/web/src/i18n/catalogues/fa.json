@@ -2138,6 +2138,132 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "auth.api.invalid": {
+    "source": "The request is not valid.",
+    "text": "چند مورد از فرم درست نیست؛ موارد مشخص‌شده را ببینید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.taken": {
+    "source": "Already taken.",
+    "text": "قبلاً گرفته شده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.badCredentials": {
+    "source": "The identifier or password is not right.",
+    "text": "نام کاربری، ایمیل یا گذرواژه درست نیست.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.badLink": {
+    "source": "This link is invalid, has expired, or was already used.",
+    "text": "این پیوند نامعتبر است، منقضی شده یا قبلاً استفاده شده است.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.passwordNotChanged": {
+    "source": "The password was not changed.",
+    "text": "گذرواژه تغییر نکرد.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.signIn": {
+    "source": "Sign in to continue.",
+    "text": "برای ادامه وارد شوید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.tooMany": {
+    "source": "Too many attempts. Try again in {minutes} minutes.",
+    "text": "تلاش‌ها بیش از حد بود. {minutes} دقیقهٔ دیگر دوباره امتحان کنید.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.required": {
+    "source": "required",
+    "text": "لازم است",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.atLeast": {
+    "source": "at least {count} characters",
+    "text": "دست‌کم {count} نویسه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.atMost": {
+    "source": "at most {count} characters",
+    "text": "حداکثر {count} نویسه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.notIdentity": {
+    "source": "must not contain your username or e-mail",
+    "text": "نباید نام کاربری یا ایمیل شما در آن باشد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.email": {
+    "source": "must be an e-mail address",
+    "text": "باید یک نشانی ایمیل باشد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.username": {
+    "source": "3 to 20 characters: lower-case letters, digits, underscore",
+    "text": "۳ تا ۲۰ نویسه: حروف کوچک لاتین، رقم و زیرخط",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.displayName": {
+    "source": "1 to 50 characters",
+    "text": "۱ تا ۵۰ نویسه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.rules": {
+    "source": "the platform rules must be accepted",
+    "text": "باید قوانین پلتفرم را بپذیرید",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.country": {
+    "source": "must be a country id",
+    "text": "یک کشور از فهرست انتخاب کنید",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.unknownCountry": {
+    "source": "unknown country",
+    "text": "این کشور در فهرست نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.timezone": {
+    "source": "must be an IANA time zone such as Asia/Tehran",
+    "text": "منطقهٔ زمانی معتبر نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.taken": {
+    "source": "already taken",
+    "text": "قبلاً گرفته شده است",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.notRight": {
+    "source": "is not right",
+    "text": "درست نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.differ": {
+    "source": "must differ from the current password",
+    "text": "باید با گذرواژهٔ فعلی فرق داشته باشد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
   "auth.failed": {
     "source": "The request failed (HTTP {status}).",
     "text": "درخواست انجام نشد (HTTP {status}).",
