@@ -188,6 +188,7 @@ function world(store: Store = 'classic'): World {
   mkdirSync(state);
   for (const file of [
     'rollout.sh',
+    'env-file.sh',
     'match-guard.sql',
     'docker-compose.prod.yml',
     'Caddyfile',
@@ -195,7 +196,12 @@ function world(store: Store = 'classic'): World {
   ]) {
     copyFileSync(join(DEPLOY, file), join(root, 'deploy', file));
   }
-  writeFileSync(join(root, '.env'), 'COMPOSE_FILE=deploy/docker-compose.prod.yml\n');
+  // T-2110: a value bash would read as a redirection, as the production .env
+  // had on 2026-12-12; rollout reads .env as Compose does and is not stopped.
+  writeFileSync(
+    join(root, '.env'),
+    'COMPOSE_FILE=deploy/docker-compose.prod.yml\nDELIVERY_EMAIL_FROM=Stadiomind <site@example.test>\n',
+  );
   writeFileSync(join(bin, 'docker'), STAND_IN);
   chmodSync(join(bin, 'docker'), 0o755);
   writeFileSync(join(state, 'calls'), '');

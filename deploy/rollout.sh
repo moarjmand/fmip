@@ -196,10 +196,10 @@ fi
 
 # Bring the compose project variables into this shell (COMPOSE_FILE among
 # them); carriage returns stripped in case the file was edited on Windows.
-set -a
-# shellcheck disable=SC1090
-. <(tr -d '\r' < ./.env)
-set +a
+# Read as Compose reads it, never run as shell code (T-2110).
+# shellcheck source=deploy/env-file.sh
+. ./deploy/env-file.sh
+load_env_file ./.env
 
 if [ "${COMPOSE_FILE:-}" != 'deploy/docker-compose.prod.yml' ]; then
   echo "ERROR: COMPOSE_FILE must be deploy/docker-compose.prod.yml in .env (it is '${COMPOSE_FILE:-unset}')." >&2

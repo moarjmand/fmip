@@ -39,10 +39,10 @@ if [ ! -f .env ]; then
 fi
 
 # Carriage returns are stripped first (a .env saved by a Windows editor).
-set -a
-# shellcheck disable=SC1090
-. <(tr -d '\r' < ./.env)
-set +a
+# Read as Compose reads it, never run as shell code (T-2110).
+# shellcheck source=deploy/env-file.sh
+. ./deploy/env-file.sh
+load_env_file ./.env
 # shellcheck source=scripts/backup/lib.sh
 . scripts/backup/lib.sh
 
