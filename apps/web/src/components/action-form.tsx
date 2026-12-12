@@ -1,6 +1,14 @@
 'use client';
 
-import { type ReactNode, useActionState, useEffect, useId, useRef } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  startTransition,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+} from 'react';
 import type { ActionState } from '@/lib/auth-actions';
 import type { Message } from '@/i18n/messages';
 import { MessageText } from '@/components/message-text';
@@ -120,12 +128,28 @@ export function ActionForm({
   // it is; the form's own alert says what happened.
   useEffect(() => {
     if (state !== null && !state.ok) firstInvalid(formRef.current)?.focus();
+    // A form that succeeded and stays on the page starts empty again, as it
+    // did when React reset it after every submission (T-2106).
+    if (state !== null && state.ok) formRef.current?.reset();
   }, [state]);
+
+  // T-2106: React resets a form after every `action` submission, so a refusal
+  // used to wipe what the reader had typed (the register form above all). The
+  // submission is dispatched here instead, in a transition, which React does
+  // not follow with a reset; `action` stays on the element for a browser
+  // without JavaScript.
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const data = new FormData(event.currentTarget, submitter);
+    startTransition(() => formAction(data));
+  };
 
   return (
     <form
       ref={formRef}
       action={formAction}
+      onSubmit={submit}
       className="flex flex-col gap-4"
       data-testid={testId}
       noValidate
