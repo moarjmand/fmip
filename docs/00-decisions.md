@@ -17291,6 +17291,8 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** At the migration, the Rayo Vallecano v Athletic match is stamped and stays locked through its 2026-12-09 restart, whatever kick-off the provider gives. Group comparisons and the member's own prediction read "locked" by the same rule, so a match in play reveals its calls as at kick-off. The founder's analysis lock (`refuse_analysis_after_kickoff`, PL002) still looks at the kick-off only; it is the founder's own desk, not a member's write, and is left for a follow-up task. The community analysis lock (`1761400000000_community-analysis.sql`, written by members with a contributor grant) likewise still looks at the kick-off only; it is the same follow-up (sec-2026-12-06-06).
 
+**Addition 2026-12-12 (T-2104, sec-2026-12-06-06).** The same rule now locks the founder's analysis (`refuse_analysis_after_kickoff`, PL002) and the community analyses' submissions and publications (`refuse_community_analysis_after_kickoff`, PL002): both ask `prediction_lock_reached(kickoff_at, first_live_at, status)` instead of the kick-off time alone (migration `1765901903500_analysis-lock-by-state.sql`), so no "before the match" analysis is taken for a match already in play. The API's answers are unchanged (409 for the founder's desk, 400 for a submission).
+
 ## D-492 — The data-quality sweep runs over recent matches every five minutes and over all stored fixtures hourly; each sweep resolves only inside the scope it read
 
 **Status:** Accepted · 2026-12-06 (builder, on the architect's `E:/FMIP/ops/reports/architect/2026-12-06-launch-options.md` section 2, option A) · **Task:** T-2025 · **Amends:** D-097 · **Follows:** D-446, D-447, D-110, rule 4
