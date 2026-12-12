@@ -1,5 +1,6 @@
 'use server';
 
+import { apiFieldWords, apiWords } from '@/lib/api-words';
 import type {
   ChangePasswordRequest,
   DeleteAccountRequest,
@@ -62,16 +63,21 @@ function say(locale: string, key: MessageKey, params: Record<string, string> = {
 
 /**
  * A refusal, in the reader's language where the words are ours. The API's own
- * `error.message` and field errors are passed through as it wrote them.
+ * `error.message` and field errors are shown in the reader's language where
+ * the catalogue has them (T-2107, `apiWords`), otherwise as the API wrote them.
  */
 function failure<T>(locale: string, result: Extract<ApiResult<T>, { ok: false }>): ActionState {
   if (result.status === 0) {
     return { ok: false, message: say(locale, 'auth.unreachable') };
   }
+  const message = result.error?.message;
   return {
     ok: false,
-    message: result.error?.message ?? say(locale, 'auth.failed', { status: String(result.status) }),
-    ...(result.error?.fields ? { fields: result.error.fields } : {}),
+    message:
+      message === undefined
+        ? say(locale, 'auth.failed', { status: String(result.status) })
+        : apiWords(locale, message),
+    ...(result.error?.fields ? { fields: apiFieldWords(locale, result.error.fields) } : {}),
   };
 }
 
