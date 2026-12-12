@@ -2,7 +2,7 @@
 
 import type { ScoresResponse } from '@fmip/contracts';
 import Link from '@/components/ui/link';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, memo, useEffect, useState } from 'react';
 import { GROUP_BLOCK, GROUP_HEADING, GROUP_LIST, GroupTitle } from '@/components/match-group';
 import { ScoreCard } from '@/components/score-card';
 import { scoresAnnouncements } from '@/lib/announce';
@@ -96,6 +96,14 @@ function CheckedAt({
     </span>
   );
 }
+
+/**
+ * A row drawn again only when its own props change (T-2103). The list
+ * re-renders on every heartbeat of the stream (its clock state), which
+ * changes no row; without this, each one redrew every row on the day. A new
+ * snapshot (new cards) and the five-second `now` still redraw them, as before.
+ */
+const Row = memo(ScoreCard);
 
 /** The page's next kick-off, as the list needs it to know when its frame stops holding. */
 export type LiveNextMark = { id: string; kickoff_at: string };
@@ -273,7 +281,7 @@ export function LiveScores({
         // comes back at the row that asked.
         `${pickBase}${pickBase.includes('?') ? '&' : '?'}pick=${id}#m-${id}`;
   const row = (card: (typeof shown.groups)[number]['fixtures'][number], pinned: boolean) => (
-    <ScoreCard
+    <Row
       key={card.id}
       card={card}
       timeZone={timeZone}
