@@ -1,6 +1,7 @@
 import type { ForecastUnavailableReason } from '@fmip/contracts';
 import type { Message, MessageKey, PluralCategory, PluralKey } from '@/i18n/messages';
 import { formatNumber, intlLocale } from '@/i18n/format';
+import { numberFormat, pluralRules } from '@/lib/intl-cache';
 
 /**
  * Words for the live surfaces (T-1303): the scores list and the match centre
@@ -56,7 +57,7 @@ export function pickPlural(
   count: number,
   params: Record<string, string> = {},
 ): Message {
-  const category = new Intl.PluralRules(plural.rules).select(count) as PluralCategory;
+  const category = pluralRules(plural.rules).select(count) as PluralCategory;
   const form = plural.forms[category] ?? plural.forms.other;
   return {
     text: fill(form, { count: formatNumber(locale, count), ...params }),
@@ -66,7 +67,7 @@ export function pickPlural(
 
 /** A number with exactly `digits` decimals, in the locale's digits: `46.4`, `۴۶٫۴`. */
 export function formatFixed(locale: string, value: number, digits: number): string {
-  return new Intl.NumberFormat(intlLocale(locale), {
+  return numberFormat(intlLocale(locale), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
     useGrouping: false,
@@ -75,7 +76,7 @@ export function formatFixed(locale: string, value: number, digits: number): stri
 
 /** A percentage already in percent units: `46.4%`, `۴۶٫۴٪`. */
 export function formatPercent(locale: string, value: number, digits = 1): string {
-  return new Intl.NumberFormat(intlLocale(locale), {
+  return numberFormat(intlLocale(locale), {
     style: 'percent',
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,

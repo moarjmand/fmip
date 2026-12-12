@@ -27,6 +27,7 @@ function cached<T>(map: Map<string, T>, locale: string, options: object, make: (
 const dates = new Map<string, Intl.DateTimeFormat>();
 const numbers = new Map<string, Intl.NumberFormat>();
 const relatives = new Map<string, Intl.RelativeTimeFormat>();
+const plurals = new Map<string, Intl.PluralRules>();
 
 export function dateTimeFormat(
   locale: string,
@@ -47,4 +48,11 @@ export function relativeTimeFormat(
   options: Intl.RelativeTimeFormatOptions = {},
 ): Intl.RelativeTimeFormat {
   return cached(relatives, locale, options, () => new Intl.RelativeTimeFormat(locale, options));
+}
+
+export function pluralRules(
+  locale: string,
+  options: Intl.PluralRulesOptions = {},
+): Intl.PluralRules {
+  return cached(plurals, locale, options, () => new Intl.PluralRules(locale, options));
 }
