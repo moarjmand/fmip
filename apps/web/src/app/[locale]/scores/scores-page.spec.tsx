@@ -101,6 +101,7 @@ vi.mock('@/lib/api', async (original) => ({
   ...api,
 }));
 vi.mock('@/lib/session', () => ({ sessionCookieHeader: async () => 'fmip_session=x' }));
+vi.mock('@/lib/theme-cookie', () => ({ readLite: async () => ({ on: false }) }));
 vi.mock('@/lib/reader-time-zone-server', () => ({
   pageTimeZone: async () => ({ timeZone: 'UTC', chosen: true }),
 }));

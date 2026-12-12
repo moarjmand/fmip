@@ -61,10 +61,12 @@ import { pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { forecastBarWords, scoresWords } from '@/lib/words-server';
 import { FilledMessage } from '@/components/filled-message';
+import { FounderFacesPreload } from '@/components/founder-faces';
 import { GateCard } from '@/components/gate-card';
 import { Translated } from '@/components/translated';
 import { Button, ButtonLink, Notice, controlClasses } from '@/components/ui';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
+import { readLite } from '@/lib/theme-cookie';
 import { zoneWords } from '@/lib/reader-time-zone';
 import { LiveNext, nextKickoff } from './live-next';
 import { FirstPick, showsFirstPick } from './first-pick';
@@ -369,10 +371,20 @@ export default async function ScoresPage({
       />
     );
 
+  // The founder's section is drawn last, in faces nothing above it uses (T-2112).
+  const lite = liveNone ? null : (await readLite()).on;
+
   return (
     // `scores-main` and `scores-flat`: under 1024px the list's "Last checked"
     // stamp stands in the title row (globals.css, T-1757, D-374).
     <main className="scores-main mx-auto flex w-full max-w-[85rem] flex-col gap-4 px-4 py-4 sm:px-6 lg:py-5">
+      {lite !== null && (
+        <FounderFacesPreload
+          locale={locale}
+          analyses={founder.ok && founder.data.analyses.length > 0}
+          lite={lite}
+        />
+      )}
       <h1 className="text-2xl font-extrabold font-stretch-semi-expanded" data-testid="title">
         <Translated locale={locale} message="scores.title" />
       </h1>
