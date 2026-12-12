@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (2887), grouped by folder, with one line on
+Every file in the repository (2889), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -138,7 +138,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/summaries/internal`](#appsapisrcmodulessummariesinternal) — 4
 - [`apps/api/src/modules/viewing`](#appsapisrcmodulesviewing) — 19
 - [`apps/api/src/modules/viewing/internal`](#appsapisrcmodulesviewinginternal) — 10
-- [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 12
+- [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 13
 - [`apps/api/src/modules/watchdog/internal`](#appsapisrcmoduleswatchdoginternal) — 7
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
@@ -314,7 +314,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 86
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 222
+- [`packages/db/migrations`](#packagesdbmigrations) — 223
 - [`packages/db/scripts`](#packagesdbscripts) — 11
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -2030,6 +2030,7 @@ machine, `docs/18-handover.md`.
 | `admin-alerts.service.ts` | The cursor the delivery reads and moves; `PostgresAlertCursor` in the module. |
 | `admin-alerts.spec.ts` | Throw from the next `advance`, as a process dying before COMMIT would. |
 | `cloudflare-ranges.spec.ts` | A reader answering the two published lists, counting its calls. |
+| `condition-key.spec.ts` | T-2100: every key a condition writes must pass the database's `watchdog_condition_key` check, or every tick throws before it records anything. |
 | `http-5xx.spec.ts` | Tests for `http-5xx`. |
 | `live-feed.http.spec.ts` | T-1486 (D-258) against the real schema: the watchdog reads each match in progress with its clock, its last change and the live list's last answer, so a match held at 45 through the interval is not a stalled feed while t… |
 | `queue-backlog.spec.ts` | Tests for `queue-backlog`. |
@@ -4560,6 +4561,7 @@ machine, `docs/18-handover.md`.
 | `1765901903000_signup-identity.sql` | One mailbox, one account (T-2069, D-506; the security engineer's sec-2026-12-06-03). **The canonical address.** `name+tag@host` reaches `name@host` on every large provider, and Gmail ignores the dots in its local part,… |
 | `1765901903200_decision-removes-item.sql` | A moderator's decision removes one named item (T-2078, the business adviser's biz-2026-12-10-01). |
 | `1765901903300_overturned-removal-restores.sql` | An overturned removal puts the item back (T-2078, D-512). |
+| `1765901903400_watchdog-key-digits.sql` | T-2100: T-2070 added the condition `http_5xx`, and the key check from 1765700000000_watchdog-candidate-key.sql admits only `[a-z_]` before the colon. |
 
 ## packages/db/scripts
 

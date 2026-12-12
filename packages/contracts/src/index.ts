@@ -1158,6 +1158,7 @@ export type {
   RateLimitSubject,
   RateLimitsReport,
   RateRefusalDay,
+  RateRefusalOther,
 } from './rate-limits';
 
 // The translators' glossary (T-1011, D-130). The files are in `glossary/`,

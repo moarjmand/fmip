@@ -544,8 +544,8 @@ export function RateLimitsSection({ report }: { report: RateLimitsReport | null 
       </section>
     );
   }
-  const refused = report.ceilings.reduce(
-    (sum, ceiling) => sum + ceiling.refusals.reduce((n, day) => n + day.count, 0),
+  const refused = [...report.ceilings, ...report.other_refusals].reduce(
+    (sum, row) => sum + row.refusals.reduce((n, day) => n + day.count, 0),
     0,
   );
   return (
@@ -602,6 +602,30 @@ export function RateLimitsSection({ report }: { report: RateLimitsReport | null 
                   )}
                 </td>
                 {ceiling.refusals.map((day) => (
+                  <td key={day.day} className={`${cell} tabular-nums`}>
+                    {day.count === 0 ? <span className="text-muted">0</span> : String(day.count)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {/* T-2102: refusals under a ceiling not listed above, e.g. the daily sign-up ones. */}
+            {report.other_refusals.map((other) => (
+              <tr
+                key={other.action}
+                className="border-b border-default"
+                data-testid="system-rate-limit-other"
+              >
+                <td className={cell}>
+                  <code>{other.action}</code>{' '}
+                  <span className="text-muted">
+                    counted, but not in the list of ceilings (a daily sign-up ceiling, or one not
+                    catalogued yet)
+                  </span>
+                </td>
+                <td className={`${cell} tabular-nums`}>
+                  <span className="text-muted">not in rate_limit</span>
+                </td>
+                {other.refusals.map((day) => (
                   <td key={day.day} className={`${cell} tabular-nums`}>
                     {day.count === 0 ? <span className="text-muted">0</span> : String(day.count)}
                   </td>

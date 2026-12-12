@@ -92,6 +92,31 @@ describe('the report', () => {
     expect(report.ceilings.find((c) => c.action === 'message')?.per_hour).toBeNull();
     expect(report.exempt).toHaveLength(Object.keys(EXEMPT).length);
     expect(report.days).toEqual(days);
+    expect(report.other_refusals).toEqual([]);
+  });
+
+  it('lists refusals under an action the ceilings do not name, such as the daily sign-up ones (T-2102)', () => {
+    const days = ['2026-12-10', '2026-12-11'];
+    const report = reportOf(
+      new Map(),
+      [
+        { action: 'register_ip_day', day: '2026-12-11', count: 3 },
+        { action: 'register_ip48_day', day: '2026-12-01', count: 9 },
+        { action: 'friend_request', day: '2026-12-11', count: 1 },
+      ],
+      days,
+      new Date('2026-12-11T12:00:00Z'),
+    );
+    // Only in the window, and never a listed ceiling twice.
+    expect(report.other_refusals).toEqual([
+      {
+        action: 'register_ip_day',
+        refusals: [
+          { day: '2026-12-10', count: 0 },
+          { day: '2026-12-11', count: 3 },
+        ],
+      },
+    ]);
   });
 });
 

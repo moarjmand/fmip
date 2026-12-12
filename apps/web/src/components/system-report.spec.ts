@@ -86,6 +86,8 @@ describe('the System page', () => {
     expect(PAGE).toContain('<RateLimitsSection');
     expect(REPORT).toContain('system-rate-limits-unavailable');
     expect(REPORT).toContain('system-rate-limits-none');
+    // T-2102: refusals under an action the ceilings do not name are shown too.
+    expect(REPORT).toContain('system-rate-limit-other');
     // A ceiling whose row is missing limits nothing, and is said so.
     expect(REPORT).toContain('no row: not limited');
     expect(REPORT).toMatch(/report\.days\.map/);

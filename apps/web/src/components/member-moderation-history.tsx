@@ -4,6 +4,7 @@ import { MemberWords } from '@/components/member-words';
 import { useActionState } from 'react';
 import type { MemberModerationHistory, Sanction } from '@fmip/contracts';
 import { liftSanctionAction } from '@/lib/moderation-actions';
+import { adminTime } from '@/lib/admin-time';
 import { Button, FormStatus, TextArea } from '@/components/ui';
 
 /**
@@ -56,7 +57,7 @@ function Lift({
 
 function sanctionTerm(sanction: Sanction): string {
   if (sanction.permanent) return 'permanent';
-  return `until ${sanction.ends_at ?? 'unknown'}`;
+  return `until ${sanction.ends_at === null ? 'unknown' : adminTime(sanction.ends_at)}`;
 }
 
 export function MemberModerationHistoryView({
@@ -86,7 +87,7 @@ export function MemberModerationHistoryView({
                     {sanction.active
                       ? 'in force'
                       : sanction.lifted_at !== null
-                        ? `lifted ${sanction.lifted_at} by ${sanction.lifted_by ?? 'unknown'}: ${sanction.lift_reason ?? ''}`
+                        ? `lifted ${adminTime(sanction.lifted_at)} by ${sanction.lifted_by ?? 'unknown'}: ${sanction.lift_reason ?? ''}`
                         : 'ended'}
                   </span>
                 </p>
@@ -110,7 +111,7 @@ export function MemberModerationHistoryView({
                 <span className="font-medium">{decision.outcome}</span>
                 <span className="ms-2 text-muted">
                   by {decision.moderator},{' '}
-                  <time dateTime={decision.created_at}>{decision.created_at}</time>
+                  <time dateTime={decision.created_at}>{adminTime(decision.created_at)}</time>
                 </span>
                 <p className="whitespace-pre-wrap text-muted">{decision.reason}</p>
                 {decision.item !== null && (
@@ -137,7 +138,7 @@ export function MemberModerationHistoryView({
                 <span className="font-medium">{report.reason}</span>
                 <span className="ms-2 text-muted">
                   by {report.reporter},{' '}
-                  <time dateTime={report.created_at}>{report.created_at}</time>
+                  <time dateTime={report.created_at}>{adminTime(report.created_at)}</time>
                   {report.decision_id === null ? ', open' : ', answered'}
                 </span>
                 {report.detail !== null && (

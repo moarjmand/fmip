@@ -2408,7 +2408,7 @@
     "status": "untranslated"
   },
   "restrictions.decision.contentRestored": {
-    "source": "Your appeal succeeded: the moderators overturned the decision, and the item is shown again as you wrote it, with no removal label.",
+    "source": "The item is shown again as you wrote it, with no removal label.",
     "text": "",
     "status": "untranslated"
   },
