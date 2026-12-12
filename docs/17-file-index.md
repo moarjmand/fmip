@@ -1148,7 +1148,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `founder-feed.controller.ts` | `GET /founder-analyses` (T-132). The one endpoint behind three of the surfaces the blueprint names: the homepage, the team page and the competition page. Public, and upcoming matches only. A bad filter is ignored rather… |
 | `founder.controller.ts` | `/fixtures/:id/founder-analysis` (T-131, blueprint 6.5). |
-| `founder.http.spec.ts` | Tests for `founder.http`. |
+| `founder.http.spec.ts` | In play while its kick-off still reads in the future (sec-2026-12-06-06). |
 | `founder.module.ts` | The founder's analysis boundary (blueprint 6.5, T-131). |
 | `founder.service.ts` | The founder's analysis boundary (blueprint 6.5, T-131). |
 | `founder.spec.ts` | Tests for `founder`. |
