@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (2889), grouped by folder, with one line on
+Every file in the repository (2891), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -290,7 +290,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 262
+- [`apps/web/src/lib`](#appswebsrclib) — 264
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 31
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -3656,6 +3656,8 @@ machine, `docs/18-handover.md`.
 | `activity.spec.ts` | Tests for `activity`. |
 | `activity.ts` | The Activity page's words and arithmetic (T-807), pure so the spec can hold them. |
 | `admin-actions.ts` | The administration area's server actions (T-070). |
+| `admin-time.spec.ts` | Tests for `admin-time`. |
+| `admin-time.ts` | A stored time as moderators read it on the English admin pages (T-2102): `2026-12-11 21:07 UTC`, minutes only, always UTC so two moderators in different places read the same clock. |
 | `analysis-actions.ts` | Writing, submitting and reviewing analysis (T-262). **Nothing here decides anything.** Whether the author holds a contributor grant, whether the match has kicked off, whether a submission already has a decision -- all o… |
 | `analysis-text.tsx` | The analyst's editor's words, resolved on the server in the reader's language (T-1307), because the editor is a client component and the catalogues never reach the browser (T-1040). |
 | `announce.spec.ts` | Tests for `announce`. |
