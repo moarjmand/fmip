@@ -171,6 +171,20 @@ export function conditionName(key: string): string {
       return "Cloudflare's address ranges (weekly)";
     case 'candidate':
       return `Candidate in shadow: ${target ?? '?'}`;
+    case 'db_pool_wait':
+      return 'Jobs that only waited for a database connection';
+    case 'highlightly_budget':
+      return "Highlightly's daily ceiling (highlights and box scores)";
+    case 'highlightly_refused':
+      return 'Highlightly refusing our requests';
+    case 'api_football_refused':
+      return 'API-Football refusing our requests';
+    case 'forecast_gap':
+      return 'Matches within 48 hours without a forecast';
+    case 'moderation_waiting':
+      return 'Reports waiting for a moderator';
+    case 'backup_size':
+      return 'Backup size on the remote';
     default:
       return key;
   }
