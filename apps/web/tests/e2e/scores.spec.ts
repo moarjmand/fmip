@@ -95,4 +95,34 @@ test.describe('scores page', () => {
     const second = await days.nth(1).boundingBox();
     if (first !== null && second !== null) expect(first.x).toBeGreaterThan(second.x);
   });
+
+  // T-2112: the founder's section, last on the page, is the only text in the
+  // editorial faces. Asked for only once it was laid out, a face arrived after
+  // the whole list and the page was laid out again; the head preloads it now,
+  // as the very file its @font-face names, so it is still one download.
+  for (const [path, face] of [
+    ['/en/scores', 'newsreader-latin-wght-normal'],
+    ['/fa/scores', 'markazi-text-arabic-wght-normal'],
+  ] as const) {
+    test(`${path}: the founder's label face is preloaded and fetched once`, async ({ page }) => {
+      const fetched: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().includes(`/${face}.`)) fetched.push(request.url());
+      });
+      await page.goto(path);
+      const preload = page.locator(`head link[rel="preload"][as="font"][href*="/${face}."]`);
+      await expect(preload).toHaveCount(1);
+      await expect(page.getByTestId('matches-analysis')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const href = await preload.evaluate((link: HTMLLinkElement) => link.href);
+      expect(fetched).toEqual([href]);
+    });
+  }
+
+  test('lite mode preloads no font (D-205)', async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'fmip_lite', value: 'on', url: baseURL ?? '' }]);
+    await page.goto('/en/scores');
+    await expect(page.getByTestId('title')).toBeVisible();
+    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
+  });
 });
