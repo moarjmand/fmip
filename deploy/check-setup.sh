@@ -30,10 +30,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ -f ./.env ]; then
-  set -a
-  # shellcheck disable=SC1090
-  . <(tr -d '\r' < ./.env)
-  set +a
+  # Read as Compose reads it, never run as shell code (T-2110).
+  # shellcheck source=deploy/env-file.sh
+  . ./deploy/env-file.sh
+  load_env_file ./.env
 fi
 
 REPORT="$(mktemp)"
