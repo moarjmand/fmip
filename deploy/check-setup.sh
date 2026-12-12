@@ -141,9 +141,25 @@ if [ -z "${SETUP_CHECK_API:-}" ] && [ -n "${SITE_HOST:-}" ]; then
   # curl prints 000 through -w itself when it cannot connect, then exits
   # non-zero; an `|| echo 000` on top of that made the code 000000, missed the
   # branch below and printed a bare number instead of what to check.
-  code="$(curl -sk -m 15 -o /dev/null -w '%{http_code}' "$site_url" 2>/dev/null || true)"
+  headers="$(curl -sk -m 15 -o /dev/null -D - "$site_url" 2>/dev/null || true)"
+  code="$(printf '%s\n' "$headers" | tr -d '\r' | awk 'toupper($1) ~ /^HTTP/ { c = $2 } END { print c }')"
   [ -n "$code" ] || code='000'
+  # T-2111: Cloudflare's bot protection (Bot Fight Mode, 2026-12-11) answers
+  # this server's own curl with a challenge, `cf-mitigated: challenge`. That is
+  # Cloudflare doing its job, not the site failing: the row then says so and
+  # asks the web app inside the stack instead (Caddy rightly drops a request
+  # that does not come through Cloudflare).
+  if [ "$code" = '403' ] && printf '%s' "$headers" | grep -qi '^cf-mitigated:'; then
+    inner="$(docker compose exec -T web node -e 'fetch("http://localhost:3000/en").then((r) => console.log(r.status), () => console.log(0))' 2>/dev/null | tr -d '\r' || true)"
+    if [ "$inner" = '200' ]; then
+      require 'Public site' 'ok' "Cloudflare challenged this server's own request (bot protection); behind it the web app answered 200"
+    else
+      require 'Public site' 'FAILED' "Cloudflare challenged this server's own request, and the web app inside the stack answered ${inner:-nothing} -- run: docker compose logs --tail=50 web"
+    fi
+    code='challenged'
+  fi
   case "$code" in
+    challenged) ;;
     200) require 'Public site' 'ok' "$site_url answered 200" ;;
     000) require 'Public site' 'FAILED' "$site_url did not answer -- check the Cloudflare A record (proxied, pointing at this server) and SSL mode Full (strict), then that Caddy is up and the origin certificate matches its key" ;;
     *) require 'Public site' 'FAILED' "$site_url answered $code" ;;
