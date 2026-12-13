@@ -442,6 +442,27 @@ export type {
   SocialSwitchState,
   SocialVerdictPayload,
 } from './social-publishing';
+// The social videos (T-1934, D-454); the runtime values are in './console'.
+export type {
+  SocialVideoAspect,
+  SocialVideoFormat,
+  SocialVideoFullTimeResultProps,
+  SocialVideoGoal,
+  SocialVideoKind,
+  SocialVideoLocale,
+  SocialVideoMatchdayPreviewProps,
+  SocialVideoName,
+  SocialVideoProps,
+  SocialVideoRenderJob,
+  SocialVideoRenderResult,
+  SocialVideoScript,
+  SocialVideoShape,
+  SocialVideoShapeBag,
+  SocialVideoState,
+  SocialVideoSubject,
+  SocialVideoTeam,
+  SocialVideoWeeklyModelCheckProps,
+} from './social-video';
 // The agents console's data providers' comparison (T-1830, D-423); its runtime constants are in './console'.
 export type {
   ConsoleProvider,
