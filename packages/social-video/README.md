@@ -1,9 +1,43 @@
 # @fmip/social-video
 
-Remotion compositions for the social posts' short videos (D-454). This package is **T-1931's
-measurement spike**: one representative composition, the matchday preview, and the instrument that
-measured what rendering it costs under the worker's limits. It is private, imported by nothing, not
-a compose service and not deployed. The product's composition is T-1935 and the worker is T-1932.
+Remotion compositions for the social posts' short videos (D-454): the shared scenes and format 1,
+the matchday preview (T-1935), grown from T-1931's measurement spike, whose instrument and figures
+are kept below. Private; its bundle is built into the render worker's image (`apps/renderer`,
+T-1932), which also runs its props check before a browser opens.
+
+## The scenes and the frames (T-1935)
+
+Every scene is a plain function of a `Canvas` (the frame number and the composition's size) and its
+props: no hook, no clock, no randomness. A composition's `...Frame` component is therefore a pure
+function too, and `src/frames.spec.ts` draws frames to markup with no browser and reads them: the
+figures on the last frame, the count-up, the first frame as a whole poster, right-to-left Persian
+with logical properties only, no word of another prediction product, no picture or address.
+
+| Path | What it is |
+| --- | --- |
+| `src/scenes/kit.tsx` | `Canvas`, the easings, `Stage` (Night, direction, face), `Wordmark`, `Chip`, `Split` (the two halves washed in the clubs' colours, cut by a saffron diagonal), `RunRule`, and `TeamMark`: the one slot a team's sign is drawn in, today a round disc in the club's colour with its code. Never a crest or a picture (D-454 point 5). |
+| `src/scenes/score.tsx` | The score scene: two teams, each a mark over its name, and a centre the format fills (the "v" of a preview, the score of a result). |
+| `src/scenes/probability-bar.tsx` | The model's three shares as a bar that fills in the two clubs' colours with the draw neutral, the figures counting up with it; then the largest takes the model's turquoise. |
+| `src/colours.ts` | The cards' colour rules (T-2140) written a second time: a club's paint with readable text, the slate for no colour or a placeholder, the wash of a half, the away side neutral when two colours are under 25 apart in Lab. |
+| `src/compositions/matchday-preview.tsx` | Format 1 in three beats: a whole poster on the first frame; the teams rise and the bar fills; the leading share takes the model's colour and the frame holds. |
+| `golden/` | The kept pictures of the first, a middle and the last frame of each aspect, and one Persian frame. Test fixtures, not part of the bundle. |
+
+### Golden frames
+
+`src/golden.spec.ts` draws those frames with the real renderer and compares them with `golden/`
+(at most 0.2 % of a frame's pixels may differ by more than 24 in a channel), and draws one frame
+twice to the same bytes. It needs the bundle and Chrome Headless Shell, so it is skipped on a bare
+checkout and in CI, and runs in the render worker's `spec` image:
+
+```sh
+docker build -f apps/renderer/Dockerfile --target spec -t fmip-renderer:spec .
+bash packages/social-video/scripts/golden.sh             # every spec, golden frames included
+bash packages/social-video/scripts/golden.sh update      # after a deliberate change of a frame
+bash packages/social-video/scripts/golden.sh clips E:/somewhere   # one MP4 per fixture and aspect
+```
+
+A frame changed on purpose means new golden pictures and a higher `version` in `package.json`: it
+is the template version a rendered clip is stored with (D-454 point 7).
 
 ## What is here
 

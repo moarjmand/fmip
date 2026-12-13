@@ -1,201 +1,108 @@
-import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
+import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { sidesOf } from '../colours.ts';
+import { DISCLOSURE, parseClipProps, type MatchdayPreviewProps, type Outcome } from '../props.ts';
 import {
-  AbsoluteFill,
-  Easing,
-  interpolate,
-  interpolateColors,
-  useCurrentFrame,
-  useVideoConfig,
-} from 'remotion';
-import {
-  DISCLOSURE,
-  parseClipProps,
-  type ClipTeam,
-  type MatchdayPreviewProps,
-  type Outcome,
-} from '../props.ts';
-import {
-  WORDS,
-  badgeLetters,
-  computedText,
-  countdownText,
-  kickOffText,
-  pick,
-  shareDecimals,
-  shareRank,
-  shareText,
-} from '../text.ts';
-import {
-  BLACK,
-  MARK_BARS,
-  MARK_NIGHT,
-  MONO,
-  NARROW,
-  NIGHT,
-  PERSIAN,
-  RANK_OPACITY,
-  SANS,
-} from '../tokens.ts';
+  Block,
+  Chip,
+  EASE_IN_OUT,
+  PAD,
+  RunRule,
+  Split,
+  Stage,
+  Wordmark,
+  column,
+  isTall,
+  lerp,
+  progress,
+  receiptOf,
+  row,
+  type Canvas,
+} from '../scenes/kit.tsx';
+import { BAR_SETTLED, BAR_TIMING, ProbabilityBar } from '../scenes/probability-bar.tsx';
+import { SCORE_SCENE, SCORE_SCENE_HEIGHT, ScoreScene } from '../scenes/score.tsx';
+import { WORDS, computedText, countdownText, kickOffText, pick } from '../text.ts';
+import { MONO, NIGHT, PERSIAN } from '../tokens.ts';
 
 /**
- * Format 1, the matchday preview (T-1931's representative composition; the
- * product's own is T-1935): the social card's forecast layout in motion.
- * Type, numbers, a bar and the wordmark -- no crest, logo or photo. Turquoise
- * is the model's colour and nothing else's (rule 6), and the model is named
- * on the frame with its version whenever its figures are.
+ * Format 1, the matchday preview (T-1935): the statistical model's three
+ * probabilities for one fixture. Type, numbers, a bar, the clubs' colours and
+ * the wordmark -- no crest, logo or photo (D-454 point 5). Turquoise is the
+ * model's colour and nothing else's (rule 6), and the model is named on the
+ * frame with its version from the first frame to the last.
  *
- * Every value drawn is a function of the frame number and the props: no
- * clock, no randomness, no spring with hidden state. Layout uses logical
- * properties and `dir` only, so the Persian clip mirrors by itself; the one
- * physical value is the sign of a slide's `translateX`, flipped by `dir`.
+ * The clip in three beats. The first frame is already a whole poster: the two
+ * teams, the competition, the kick-off and what the clip is. Then the teams
+ * rise to make room and the model's bar fills, the figures counting up with
+ * it. Then the largest share takes the model's colour and the frame holds.
+ *
+ * `MatchdayPreviewFrame` is a plain function of the canvas (the frame number
+ * and the size) and the props; `MatchdayPreview` only hands it Remotion's
+ * frame. No clock, no randomness, no spring with hidden state.
  */
 
-const PAD = 72;
-const OUTCOMES = ['home', 'draw', 'away'] as const;
-const ALIGN = ['flex-start', 'center', 'flex-end'] as const;
-const TEXT_ALIGN = ['start', 'center', 'end'] as const;
+/** When each beat begins, in frames at 30 a second. */
+export const PREVIEW_TIMING = {
+  settle: 24,
+  rise: 78,
+  riseFrames: 34,
+  bar: 100,
+} as const;
+/** The first frame on which the three figures are the stored forecast's. */
+export const PREVIEW_SETTLED = PREVIEW_TIMING.bar + BAR_SETTLED;
 
-/** When each part arrives, in frames at 30 a second. */
-const AT = {
-  header: 0,
-  eyebrow: 10,
-  home: 24,
-  away: 36,
-  kickOff: 66,
-  countdown: 90,
-  model: 132,
-  bar: { home: 156, draw: 196, away: 236 },
-  fill: 44,
-  rank: 286,
+/** Where the parts stand, by aspect: every number a distance from the top in pixels. */
+const LAYOUT = {
+  tall: {
+    header: 200,
+    eyebrow: 300,
+    hero: 392,
+    /** The hero as a poster: lower and larger. */
+    poster: { drop: 150, scale: 1 },
+    compact: { drop: 0, scale: 0.74 },
+    forecast: 1010,
+    bar: 1.15,
+    receipt: 1400,
+    footer: 300,
+  },
+  wide: {
+    header: 64,
+    eyebrow: 152,
+    hero: 222,
+    poster: { drop: 150, scale: 0.86 },
+    compact: { drop: 0, scale: 0.56 },
+    forecast: 668,
+    bar: 0.96,
+    receipt: 1040,
+    footer: 64,
+  },
 } as const;
 
-const ease = Easing.out(Easing.cubic);
-const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+/** The hero's own height at scale 1: the score scene, the kick-off line and the countdown. */
+const HERO = { kickOff: SCORE_SCENE_HEIGHT + 30, countdown: SCORE_SCENE_HEIGHT + 122 } as const;
 
-/** 0 before `start`, 1 after `start + frames`, eased. */
-const progress = (frame: number, start: number, frames = 18): number =>
-  interpolate(frame, [start, start + frames], [0, 1], { ...clamp, easing: ease });
-
-const row = (style: CSSProperties = {}): CSSProperties => ({ display: 'flex', ...style });
-const column = (style: CSSProperties = {}): CSSProperties =>
-  row({ flexDirection: 'column', ...style });
-
-/** A part that fades in and rises into place. */
-function Rise({
-  at,
-  children,
-  style,
+export function MatchdayPreviewFrame({
+  canvas,
+  props,
 }: {
-  at: number;
-  children: ReactNode;
-  style?: CSSProperties;
+  canvas: Canvas;
+  props: MatchdayPreviewProps;
 }): ReactElement {
-  const p = progress(useCurrentFrame(), at);
-  return (
-    <div style={{ ...style, opacity: p, transform: `translateY(${(1 - p) * 24}px)` }}>
-      {children}
-    </div>
-  );
-}
-
-function Mark({ size }: { size: number }): ReactElement {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-      {MARK_BARS.map(({ y, width, colour }) => (
-        <rect key={colour} x={3} y={y} width={width} height={4} rx={2} fill={MARK_NIGHT[colour]} />
-      ))}
-    </svg>
-  );
-}
-
-function Team({
-  team,
-  name,
-  at,
-  from,
-  size,
-  face,
-}: {
-  team: ClipTeam;
-  name: string;
-  at: number;
-  /** The side the team slides in from, as a sign on the x axis. */
-  from: 1 | -1;
-  size: number;
-  face: string;
-}): ReactElement {
-  const p = progress(useCurrentFrame(), at, 22);
-  const longest = Math.max(...name.split(/\s+/).map((word) => word.length));
-  const nameSize = name.length <= 10 ? 60 : longest <= 12 ? 50 : 42;
-  return (
-    <div
-      style={column({
-        inlineSize: 400,
-        alignItems: 'center',
-        gap: 24,
-        opacity: p,
-        transform: `translateX(${from * (1 - p) * 80}px)`,
-      })}
-    >
-      <div
-        style={row({
-          inlineSize: size,
-          blockSize: size,
-          borderRadius: Math.round(size * 0.18),
-          border: `4px solid ${NIGHT.border}`,
-          background: NIGHT.surface,
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: SANS,
-          fontWeight: 800,
-          fontSize: Math.round(size * 0.36),
-          letterSpacing: 2,
-        })}
-      >
-        {badgeLetters(team)}
-      </div>
-      <div
-        style={{
-          inlineSize: 400,
-          minBlockSize: Math.ceil(nameSize * 1.2 * 2),
-          textAlign: 'center',
-          fontFamily: face,
-          fontSize: nameSize,
-          fontWeight: 800,
-          lineHeight: 1.2,
-        }}
-      >
-        {name}
-      </div>
-    </div>
-  );
-}
-
-export function MatchdayPreview(input: MatchdayPreviewProps): ReactElement {
-  // Refused here as well as before the render: no path draws a forbidden clip.
-  const props = parseClipProps(input);
-  const frame = useCurrentFrame();
-  const { fps, height, durationInFrames } = useVideoConfig();
-
+  const { frame, width } = canvas;
   const locale = props.locale;
   const fa = locale === 'fa';
   const words = WORDS[locale];
-  const face = fa ? PERSIAN : SANS;
-  const receipt = fa ? PERSIAN : MONO;
-  const tall = height > 1500;
-  const u = tall ? 1.15 : 1;
-  const slide = fa ? -1 : 1;
-
-  const percent = props.prediction.percent;
-  const decimals = shareDecimals(percent);
-  const fill: Record<Outcome, number> = {
-    home: progress(frame, AT.bar.home, AT.fill),
-    draw: progress(frame, AT.bar.draw, AT.fill),
-    away: progress(frame, AT.bar.away, AT.fill),
-  };
-  const ranked = progress(frame, AT.rank, 24);
-  const barWidth = 1080 - 2 * PAD - 12;
+  const L = isTall(canvas) ? LAYOUT.tall : LAYOUT.wide;
+  const sides = sidesOf(props.home.colour, props.away.colour);
   const { model } = props.prediction;
+
+  // The poster eases a touch closer over the first second, then rises.
+  const settle = progress(frame, 0, PREVIEW_TIMING.settle);
+  const rise = progress(frame, PREVIEW_TIMING.rise, PREVIEW_TIMING.riseFrames, EASE_IN_OUT);
+  const scale = lerp(rise, L.poster.scale, L.compact.scale) * lerp(settle, 1.035, 1);
+  const drop = lerp(rise, L.poster.drop, L.compact.drop);
+  const heroTop = L.hero + drop;
+
   const names: Record<Outcome, string> = {
     home: pick(props.home.name, locale),
     draw: words.draw,
@@ -209,230 +116,186 @@ export function MatchdayPreview(input: MatchdayPreviewProps): ReactElement {
     .join(' · ');
 
   return (
-    <AbsoluteFill
-      dir={fa ? 'rtl' : 'ltr'}
-      lang={locale}
-      style={column({
-        background: NIGHT.canvas,
-        color: NIGHT.text,
-        fontFamily: face,
-        paddingInline: PAD,
-        paddingBlockStart: tall ? 220 : PAD,
-        paddingBlockEnd: tall ? 300 : PAD,
-        justifyContent: 'space-between',
-      })}
-    >
-      <div style={column({ gap: 40 })}>
-        <Rise at={AT.header} style={row({ alignItems: 'center', justifyContent: 'space-between' })}>
-          <div dir="ltr" style={row({ alignItems: 'center', gap: 20 })}>
-            <Mark size={64} />
-            <div style={{ fontFamily: BLACK, fontWeight: 900, fontSize: 30, letterSpacing: 1 }}>
-              STADIOMIND
-            </div>
-          </div>
-          <div
-            style={row({
-              blockSize: 56,
-              alignItems: 'center',
-              paddingInline: 24,
-              borderRadius: 28,
-              border: `2px solid ${NIGHT.model}`,
-              color: NIGHT.model,
-              fontFamily: receipt,
-              fontSize: 24,
-            })}
-          >
-            {words.chip}
-          </div>
-        </Rise>
-        <Rise
-          at={AT.eyebrow}
+    <Stage locale={locale}>
+      <Split
+        sides={sides}
+        width={width}
+        height={heroTop + (SCORE_SCENE_HEIGHT + 4) * scale}
+        top={Math.round(width * 0.6)}
+        bottom={Math.round(width * 0.4)}
+        locale={locale}
+      />
+
+      <Block top={L.header} style={row({ alignItems: 'center', justifyContent: 'space-between' })}>
+        <Wordmark />
+        <Chip text={words.chip} colour={NIGHT.model} locale={locale} />
+      </Block>
+      <Block
+        top={L.eyebrow}
+        style={{
+          fontFamily: receiptOf(locale),
+          fontSize: fa ? 34 : 28,
+          color: NIGHT.accent,
+          letterSpacing: fa ? 0 : 1,
+          textTransform: 'uppercase',
+        }}
+      >
+        {eyebrow}
+      </Block>
+
+      <div
+        style={column({
+          position: 'absolute',
+          insetBlockStart: heroTop,
+          insetInline: 0,
+          alignItems: 'center',
+        })}
+      >
+        <div
           style={{
-            fontFamily: receipt,
-            fontSize: fa ? 34 : 28,
-            color: NIGHT.accent,
-            letterSpacing: fa ? 0 : 1,
-            textTransform: 'uppercase',
+            position: 'relative',
+            inlineSize: SCORE_SCENE.width,
+            transform: `scale(${scale})`,
+            transformOrigin: '50% 0%',
           }}
         >
-          {eyebrow}
-        </Rise>
-      </div>
-
-      <div style={column({ alignItems: 'center', gap: 36 * u })}>
-        <div style={row({ inlineSize: '100%', justifyContent: 'space-between' })}>
-          <Team
-            team={props.home}
-            name={names.home}
-            at={AT.home}
-            from={slide === 1 ? -1 : 1}
-            size={Math.round(200 * u)}
-            face={face}
-          />
-          <Rise
-            at={AT.away}
-            style={row({
-              blockSize: Math.round(200 * u),
-              alignItems: 'center',
-              fontSize: 40,
-              fontWeight: 700,
-              color: NIGHT.caption,
-            })}
-          >
-            {words.versus}
-          </Rise>
-          <Team
-            team={props.away}
-            name={names.away}
-            at={AT.away}
-            from={slide}
-            size={Math.round(200 * u)}
-            face={face}
-          />
-        </div>
-        <Rise at={AT.kickOff} style={{ fontSize: 44 * u, fontWeight: 700 }}>
-          {kickOffText(props.kickoff_at, locale)}
-        </Rise>
-        <Rise at={AT.countdown} style={column({ alignItems: 'center', gap: 8 })}>
-          <div
-            style={{
-              fontFamily: receipt,
-              fontSize: 26 * u,
-              color: NIGHT.caption,
-              letterSpacing: fa ? 0 : 1,
-            }}
-          >
-            {fa ? words.countdown : words.countdown.toLocaleUpperCase('en')}
-          </div>
-          <div
-            dir="ltr"
-            style={{
-              fontFamily: fa ? PERSIAN : MONO,
-              fontSize: 76 * u,
-              fontWeight: fa ? 700 : 400,
-              lineHeight: 1,
-              fontVariantNumeric: 'tabular-nums',
-              color: NIGHT.accent,
-            }}
-          >
-            {countdownText(props, frame, fps, locale)}
-          </div>
-        </Rise>
-      </div>
-
-      <div style={column({ gap: 28 })}>
-        <div style={row({ inlineSize: '100%', blockSize: 56 * u, gap: 6 })}>
-          {OUTCOMES.map((outcome, i) => (
-            <div
-              key={outcome}
-              style={{
-                inlineSize: (barWidth * percent[outcome] * fill[outcome]) / 100,
-                blockSize: '100%',
-                background: NIGHT.model,
-                opacity: interpolate(
-                  ranked,
-                  [0, 1],
-                  [1, RANK_OPACITY[shareRank(percent, outcome)]],
-                ),
-                borderStartStartRadius: i === 0 ? 12 : 0,
-                borderEndStartRadius: i === 0 ? 12 : 0,
-                borderStartEndRadius: i === 2 ? 12 : 0,
-                borderEndEndRadius: i === 2 ? 12 : 0,
-              }}
-            />
-          ))}
-        </div>
-        <div style={row({ inlineSize: '100%' })}>
-          {OUTCOMES.map((outcome, i) => {
-            const first = shareRank(percent, outcome) === 1;
-            return (
+          <ScoreScene
+            home={props.home}
+            away={props.away}
+            sides={sides}
+            locale={locale}
+            centre={
               <div
-                key={outcome}
-                style={column({
-                  flexGrow: 1,
-                  flexBasis: 0,
-                  alignItems: ALIGN[i],
-                  gap: 6,
-                  opacity: progress(frame, AT.bar[outcome] - 6, 12),
+                style={row({
+                  inlineSize: 96,
+                  blockSize: 96,
+                  borderRadius: '50%',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: NIGHT.canvas,
+                  border: `3px solid ${NIGHT.accent}`,
+                  fontSize: 44,
+                  fontWeight: 800,
+                  color: NIGHT.text,
                 })}
               >
-                <div
-                  style={row({
-                    alignItems: 'flex-start',
-                    fontFamily: fa ? PERSIAN : NARROW,
-                    fontWeight: 700,
-                    fontVariantNumeric: 'tabular-nums',
-                    color: interpolateColors(
-                      ranked,
-                      [0, 1],
-                      [NIGHT.text, first ? NIGHT.model : NIGHT['text-muted']],
-                    ),
-                  })}
-                >
-                  {/* Persian figures are wider (five glyphs and the momayyez): one size, both aspects. */}
-                  <div style={{ fontSize: fa ? 100 : 128 * u, lineHeight: 1 }}>
-                    {shareText(percent[outcome] * fill[outcome], decimals, locale)}
-                  </div>
-                  <div
-                    style={{ fontSize: fa ? 44 : 54 * u, marginBlockStart: 10 * u, lineHeight: 1 }}
-                  >
-                    {words.percent}
-                  </div>
-                </div>
-                <div
-                  style={{
-                    fontFamily: receipt,
-                    fontSize: fa ? 30 : 26,
-                    color: NIGHT.caption,
-                    textAlign: TEXT_ALIGN[i],
-                    maxInlineSize: 300,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {names[outcome]}
-                </div>
+                {words.versus}
               </div>
-            );
-          })}
+            }
+          />
+          <div
+            style={{
+              position: 'absolute',
+              insetBlockStart: HERO.kickOff,
+              insetInline: 0,
+              textAlign: 'center',
+              fontSize: 52,
+              fontWeight: 700,
+            }}
+          >
+            {kickOffText(props.kickoff_at, locale)}
+          </div>
+          <div
+            style={row({
+              position: 'absolute',
+              insetBlockStart: HERO.countdown,
+              insetInline: 0,
+              alignItems: 'baseline',
+              justifyContent: 'center',
+              gap: 22,
+            })}
+          >
+            <div
+              style={{
+                fontFamily: receiptOf(locale),
+                fontSize: 30,
+                color: NIGHT['text-muted'],
+                letterSpacing: fa ? 0 : 1,
+              }}
+            >
+              {fa ? words.countdown : words.countdown.toLocaleUpperCase('en')}
+            </div>
+            <div
+              dir="ltr"
+              style={{
+                fontFamily: fa ? PERSIAN : MONO,
+                fontSize: 68,
+                fontWeight: fa ? 700 : 400,
+                lineHeight: 1,
+                fontVariantNumeric: 'tabular-nums',
+                color: NIGHT.accent,
+              }}
+            >
+              {countdownText(props, frame, canvas.fps, locale)}
+            </div>
+          </div>
         </div>
       </div>
 
-      <div style={column({ gap: 22 })}>
-        <Rise
-          at={AT.model}
-          style={column({
-            gap: 10,
-            paddingBlockStart: 28,
-            borderBlockStart: `2px solid ${NIGHT.border}`,
-            fontFamily: MONO,
-          })}
+      <Block
+        top={L.forecast}
+        style={{
+          opacity: progress(frame, PREVIEW_TIMING.bar + BAR_TIMING.track, 14),
+          transform: `translateY(${lerp(progress(frame, PREVIEW_TIMING.bar, 20), 36, 0)}px)`,
+        }}
+      >
+        <ProbabilityBar
+          frame={frame - PREVIEW_TIMING.bar}
+          percent={props.prediction.percent}
+          sides={sides}
+          names={names}
+          locale={locale}
+          width={width - 2 * PAD}
+          scale={L.bar}
+        />
+      </Block>
+
+      <Block
+        top={L.receipt}
+        style={column({
+          gap: 10,
+          paddingBlockStart: 26,
+          borderBlockStart: `2px solid ${NIGHT.border}`,
+          fontFamily: MONO,
+        })}
+      >
+        <div
+          dir="ltr"
+          style={{ fontSize: 32, color: NIGHT.model, textAlign: fa ? 'end' : 'start' }}
         >
-          <div
-            dir="ltr"
-            style={{ fontSize: 30, color: NIGHT.model, textAlign: fa ? 'end' : 'start' }}
-          >
-            {`${model.name}@${model.version}`}
-          </div>
-          <div
-            dir="ltr"
-            style={{ fontSize: 22, color: NIGHT.caption, textAlign: fa ? 'end' : 'start' }}
-          >
-            {computedText(model.computed_at)}
-          </div>
-        </Rise>
-        <div style={{ fontFamily: receipt, fontSize: fa ? 26 : 22, color: NIGHT.caption }}>
-          {pick(DISCLOSURE, locale)}
+          {`${model.name}@${model.version}`}
         </div>
-        <div style={row({ blockSize: 4, background: NIGHT.border, borderRadius: 2 })}>
-          <div
-            style={{
-              inlineSize: `${(frame / Math.max(1, durationInFrames - 1)) * 100}%`,
-              background: NIGHT.accent,
-              borderRadius: 2,
-            }}
-          />
+        <div
+          dir="ltr"
+          style={{ fontSize: 23, color: NIGHT.caption, textAlign: fa ? 'end' : 'start' }}
+        >
+          {computedText(model.computed_at)}
         </div>
+      </Block>
+
+      <div
+        style={{
+          position: 'absolute',
+          insetInline: PAD,
+          insetBlockEnd: L.footer + 22,
+          fontFamily: receiptOf(locale),
+          fontSize: fa ? 26 : 22,
+          color: NIGHT.caption,
+        }}
+      >
+        {pick(DISCLOSURE, locale)}
       </div>
-    </AbsoluteFill>
+      <RunRule canvas={canvas} bottom={L.footer} />
+    </Stage>
+  );
+}
+
+export function MatchdayPreview(input: MatchdayPreviewProps): ReactElement {
+  // Refused here as well as before the render: no path draws a forbidden clip.
+  const props = parseClipProps(input);
+  const frame = useCurrentFrame();
+  const { fps, width, height, durationInFrames } = useVideoConfig();
+  return (
+    <MatchdayPreviewFrame canvas={{ frame, fps, width, height, durationInFrames }} props={props} />
   );
 }

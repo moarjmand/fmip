@@ -35,6 +35,26 @@ describe('clip props', () => {
     expect(() => parseClipProps(nested)).toThrow(/Refused clip props/);
   });
 
+  it("takes a club's colour as #rrggbb or null and nothing else there (T-2140)", () => {
+    const withColour = (colour: unknown): Record<string, unknown> => {
+      const props = fixture();
+      (props.home as Record<string, unknown>).colour = colour;
+      return props;
+    };
+    for (const colour of ['#1d4e9e', '#1D4E9E', null])
+      expect(clipProblems(withColour(colour))).toEqual([]);
+    for (const colour of ['red', '#fff', '#1d4e9e80', 'url(#crest)', 'rgb(1,2,3)', 7, ''])
+      expect(clipProblems(withColour(colour)), String(colour)).toContain(
+        'home.colour: not #rrggbb or null',
+      );
+    expect(clipProblems(withColour('https://example.com/crest.png')).join('\n')).toMatch(
+      /home\.colour: an address is not allowed/,
+    );
+    expect(clipProblems(withColour({ primary: '#1d4e9e' })).join('\n')).toMatch(
+      /home\.colour: an object where a single value belongs/,
+    );
+  });
+
   it("refuses another product in the model's place", () => {
     const props = fixture();
     (props.prediction as Record<string, unknown>).product = 'community_consensus';

@@ -8,6 +8,7 @@
  *   never share its props.
  * - Rule 5: the model's figures arrive with their model name and version and
  *   the time they were computed; a clip without a version is refused.
+ * - A team may carry its club's colour (`#rrggbb` and nothing else, T-2140).
  * - D-454 point 5: no crest, logo, photo or address of one. The check is an
  *   allow-list at every depth (T-2120): a key outside this type's shape is
  *   refused whatever its name, and so is any string that reads as an address.
@@ -39,6 +40,12 @@ export interface ClipTeam {
   name: Localised;
   /** The site's three-letter code, where it has one. */
   code: string | null;
+  /**
+   * The club's own colour as the post's payload froze it (T-2140): `#rrggbb`,
+   * or null or absent where none is held. A colour, never an address: it
+   * paints the team's mark, its half of the frame and its share of the bar.
+   */
+  colour?: string | null;
 }
 
 /** A type alias, not an interface: Remotion's props must fit `Record<string, unknown>`. */
@@ -77,7 +84,7 @@ export const DISCLOSURE: Readonly<Required<Localised>> = {
  */
 type Shape = { readonly [key: string]: true | Shape };
 const LOCALISED: Shape = { en: true, fa: true };
-const TEAM: Shape = { name: LOCALISED, code: true };
+const TEAM: Shape = { name: LOCALISED, code: true, colour: true };
 const SHAPE: Shape = {
   format: true,
   locale: true,
@@ -95,6 +102,8 @@ const SHAPE: Shape = {
 };
 /** A string that reads as an address of something to fetch (D-454 point 5). */
 const ADDRESS = /^\s*(https?:|\/\/|data:|file:)|(https?|file):\/\//i;
+/** The only value a team's `colour` may hold besides null. */
+const COLOUR = /^#[0-9a-f]{6}$/i;
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -192,6 +201,10 @@ export function clipProblems(input: unknown): string[] {
   for (const side of ['home', 'away'] as const) {
     const team = isBag(input[side]) ? (input[side] as Bag) : {};
     named(team.name, `${side}.name`);
+    need(
+      team.colour == null || (typeof team.colour === 'string' && COLOUR.test(team.colour)),
+      `${side}.colour: not #rrggbb or null`,
+    );
   }
   const competition = isBag(input.competition) ? input.competition : {};
   named(competition.name, 'competition.name');

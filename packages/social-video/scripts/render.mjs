@@ -6,7 +6,8 @@
 //   node scripts/render.mjs --aspect 9x16 --concurrency 1 --out /out/a.mp4
 //   node scripts/render.mjs --aspect 4x5 --locale fa --stills 45,225,449 --no-video --out /out/fa
 //
-// Flags: --aspect 9x16|4x5, --locale en|fa, --concurrency <n>|default,
+// Flags: --composition <name> (matchday-preview by default), --aspect 9x16|4x5, --locale en|fa
+// (the props file's own locale by default), --concurrency <n>|default,
 // --props <file>, --out <file.mp4 or prefix>, --stills <frames>, --no-video,
 // --label <text>.
 const started = performance.now();
@@ -30,10 +31,11 @@ const flag = (name, fallback) => {
   return i === -1 ? fallback : argv[i + 1];
 };
 const aspect = flag('aspect', '9x16');
-const locale = flag('locale', 'en');
+const compositionName = flag('composition', 'matchday-preview');
+const locale = flag('locale', '');
 const concurrencyArg = flag('concurrency', '1');
 const concurrency = concurrencyArg === 'default' ? null : Number(concurrencyArg);
-const out = flag('out', join(root, 'out', `matchday-preview-${aspect}-${locale}.mp4`));
+const out = flag('out', join(root, 'out', `${compositionName}-${aspect}-${locale || 'props'}.mp4`));
 const stills = (flag('stills', '') || '').split(',').filter(Boolean).map(Number);
 const video = !argv.includes('--no-video');
 const label = flag('label', '');
@@ -41,8 +43,11 @@ const serveUrl = join(root, 'build');
 if (!existsSync(join(serveUrl, 'index.html')))
   throw new Error('No bundle: run `pnpm bundle` first');
 
-const propsFile = flag('props', join(root, 'fixtures', 'matchday-preview.json'));
-const inputProps = parseClipProps({ ...JSON.parse(readFileSync(propsFile, 'utf8')), locale });
+const propsFile = flag('props', join(root, 'fixtures', `${compositionName}.json`));
+const inputProps = parseClipProps({
+  ...JSON.parse(readFileSync(propsFile, 'utf8')),
+  ...(locale ? { locale } : {}),
+});
 
 // The container's memory, from cgroup v2. `memory.peak` is the kernel's own
 // high-water mark of everything charged to the container (what the limit is
@@ -87,7 +92,7 @@ const seconds = (since) => Math.round((performance.now() - since) / 100) / 10;
 
 const composition = await selectComposition({
   serveUrl,
-  id: `matchday-preview-${aspect}`,
+  id: `${compositionName}-${aspect}`,
   inputProps,
   logLevel: 'warn',
 });
@@ -96,7 +101,8 @@ const selected = seconds(started);
 const result = {
   label,
   aspect,
-  locale,
+  composition: compositionName,
+  locale: inputProps.locale,
   size: `${composition.width}x${composition.height}`,
   fps: composition.fps,
   frames: composition.durationInFrames,
