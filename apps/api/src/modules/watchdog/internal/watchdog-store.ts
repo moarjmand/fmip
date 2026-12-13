@@ -433,7 +433,7 @@ export class WatchdogStore {
     return {
       backup: of('backup'),
       drill: of('restore_drill'),
-      // The host's data jobs share the table (T-2123, D-516).
+      // The host's data jobs share the table (T-2123, D-517).
       adoption: of('person_adoption'),
       aliases: of('training_aliases'),
     };

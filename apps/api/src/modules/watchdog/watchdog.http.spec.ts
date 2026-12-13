@@ -521,7 +521,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
       });
       expect(observed.backups.drill.lastSucceededAt?.getTime()).toBe(ahead(1).getTime());
       expect(observed.backups.drill.newest?.ok).toBe(false);
-      // The host's data jobs share the table (T-2123, D-516).
+      // The host's data jobs share the table (T-2123, D-517).
       expect(observed.backups.adoption?.newest).toMatchObject({ ok: true });
       expect(observed.backups.aliases?.lastSucceededAt?.getTime()).toBe(ahead(1).getTime());
       expect(observed.backups.aliases?.newest?.ok).toBe(false);

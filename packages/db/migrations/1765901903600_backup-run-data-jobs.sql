@@ -1,7 +1,7 @@
 -- Up Migration
 
 -- ---------------------------------------------------------------------------
--- T-2123 (D-516): the production data jobs that ran only from the
+-- T-2123 (D-517): the production data jobs that ran only from the
 -- maintainer's PC (a Claude desktop scheduled task) now run on the server,
 -- from systemd timers like the backup's (scripts/data-jobs/). They say what
 -- happened the same way the backup and the restore drill do: one row per

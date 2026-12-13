@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 /**
- * scripts/data-jobs/data-job.sh (T-2123, D-516): the data jobs that ran only
+ * scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only
  * from the maintainer's PC, now on the server from systemd timers. Run with the
  * real bash against a stub `docker` that answers the database's questions and
  * the catalogue tool's runs, and logs what it was asked: which catalogue verbs

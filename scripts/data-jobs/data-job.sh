@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The production data jobs that ran only from the maintainer's PC, through a
 # Claude desktop scheduled task (fmip-server-followup), now run on the server
-# from systemd timers (T-2123, D-516). Deterministic commands only: nothing
+# from systemd timers (T-2123, D-517). Deterministic commands only: nothing
 # here needs a language model or a person's judgement.
 #
 #     bash scripts/data-jobs/data-job.sh adoption [--dry-run]   # fmip-person-adoption.timer, daily

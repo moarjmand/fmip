@@ -1,4 +1,4 @@
-# systemd unit for the VPS (T-2123, D-516). Install with fmip-person-adoption.timer:
+# systemd unit for the VPS (T-2123, D-517). Install with fmip-person-adoption.timer:
 #
 #     sudo cp scripts/data-jobs/fmip-*.{service,timer} /etc/systemd/system/
 #     sudo systemctl daemon-reload

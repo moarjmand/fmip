@@ -17485,7 +17485,7 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
 
-## D-516 — The production data jobs run on the server, not from the maintainer's PC
+## D-517 — The production data jobs run on the server, not from the maintainer's PC
 
 **Status:** Accepted · 2026-12-13 (the maintainer's decision on finding arc-2026-11-27-01; T-2123)
 

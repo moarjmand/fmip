@@ -627,7 +627,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
-| `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-516): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
+| `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
 | `deploy-console-gate.spec.ts` | Tests for `deploy-console-gate`. |
 | `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env.spec.ts` | The names .env.example documents: each `NAME=` line. |
@@ -4576,7 +4576,7 @@ machine, `docs/18-handover.md`.
 | `1765901903300_overturned-removal-restores.sql` | An overturned removal puts the item back (T-2078, D-512). |
 | `1765901903400_watchdog-key-digits.sql` | T-2100: T-2070 added the condition `http_5xx`, and the key check from 1765700000000_watchdog-candidate-key.sql admits only `[a-z_]` before the colon. |
 | `1765901903500_analysis-lock-by-state.sql` | T-2104 (sec-2026-12-06-06, D-493): the founder's analysis and the community analyses lock by the same rule as predictions. |
-| `1765901903600_backup-run-data-jobs.sql` | T-2123 (D-516): the production data jobs that ran only from the maintainer's PC (a Claude desktop scheduled task) now run on the server, from systemd timers like the backup's (scripts/data-jobs/). |
+| `1765901903600_backup-run-data-jobs.sql` | T-2123 (D-517): the production data jobs that ran only from the maintainer's PC (a Claude desktop scheduled task) now run on the server, from systemd timers like the backup's (scripts/data-jobs/). |
 
 ## packages/db/scripts
 
@@ -4952,11 +4952,11 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `data-job.sh` | The production data jobs that ran only from the maintainer's PC, through a Claude desktop scheduled task (fmip-server-followup), now run on the server from systemd timers (T-2123, D-516). |
-| `fmip-person-adoption.service` | systemd unit for the VPS (T-2123, D-516). |
-| `fmip-person-adoption.timer` | Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-516): after the backup (03:30) and outside the European evening's matches. |
-| `fmip-training-aliases.service` | systemd unit for the VPS (T-2123, D-516). |
-| `fmip-training-aliases.timer` | Runs fmip-training-aliases.service on Mondays at 06:10 UTC (T-2123, D-516): after the weekend's matches, the model service's daily reload of the main leagues (T-1770) and the adoption's 05:20 run, which shares its lock. |
+| `data-job.sh` | The production data jobs that ran only from the maintainer's PC, through a Claude desktop scheduled task (fmip-server-followup), now run on the server from systemd timers (T-2123, D-517). |
+| `fmip-person-adoption.service` | systemd unit for the VPS (T-2123, D-517). |
+| `fmip-person-adoption.timer` | Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-517): after the backup (03:30) and outside the European evening's matches. |
+| `fmip-training-aliases.service` | systemd unit for the VPS (T-2123, D-517). |
+| `fmip-training-aliases.timer` | Runs fmip-training-aliases.service on Mondays at 06:10 UTC (T-2123, D-517): after the weekend's matches, the model service's daily reload of the main leagues (T-1770) and the adoption's 05:20 run, which shares its lock. |
 
 ## scripts/dev-proxy
 

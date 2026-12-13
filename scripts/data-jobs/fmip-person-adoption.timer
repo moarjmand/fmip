@@ -1,4 +1,4 @@
-# Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-516): after
+# Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-517): after
 # the backup (03:30) and outside the European evening's matches. The script
 # itself decides whether adoption is due (backlog done, three days since the
 # last), so a daily look is as often as the PC's every-six-hours one needed.
