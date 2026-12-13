@@ -26,6 +26,9 @@ import { type StoredCondition, isAlert } from './transition';
  */
 export const WATCHDOG_LOCK = 801_801;
 
+/** The kinds of run `backup_run` holds (T-805, T-2123). */
+type RunKind = 'backup' | 'restore_drill' | 'person_adoption' | 'training_aliases';
+
 interface ConditionRow {
   key: string;
   level: WatchdogLevel;
@@ -392,13 +395,19 @@ export class WatchdogStore {
   }
 
   /**
-   * What the backup and the restore drill recorded (T-805): per kind, the
+   * What the backup, the restore drill and the data jobs recorded (T-805,
+   * T-2123): per kind, the
    * newest successful run and the newest run of any outcome. Written by
    * `scripts/backup/*.sh` on the host through psql, never by the API.
    */
-  async backupRuns(): Promise<{ backup: RunRecord; drill: RunRecord }> {
+  async backupRuns(): Promise<{
+    backup: RunRecord;
+    drill: RunRecord;
+    adoption: RunRecord;
+    aliases: RunRecord;
+  }> {
     const { rows } = await this.pool.query<{
-      kind: 'backup' | 'restore_drill';
+      kind: RunKind;
       last_ok: Date | null;
       newest_at: Date;
       newest_ok: boolean;
@@ -412,7 +421,7 @@ export class WatchdogStore {
          FROM backup_run
         GROUP BY kind`,
     );
-    const of = (kind: 'backup' | 'restore_drill'): RunRecord => {
+    const of = (kind: RunKind): RunRecord => {
       const row = rows.find((r) => r.kind === kind);
       return row === undefined
         ? { lastSucceededAt: null, newest: null }
@@ -421,7 +430,13 @@ export class WatchdogStore {
             newest: { at: row.newest_at, ok: row.newest_ok, detail: row.newest_detail },
           };
     };
-    return { backup: of('backup'), drill: of('restore_drill') };
+    return {
+      backup: of('backup'),
+      drill: of('restore_drill'),
+      // The host's data jobs share the table (T-2123, D-516).
+      adoption: of('person_adoption'),
+      aliases: of('training_aliases'),
+    };
   }
 
   /**

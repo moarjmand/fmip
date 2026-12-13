@@ -17484,3 +17484,22 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 **Alternatives.** Leaving section 14 in the ops folder (outside the repository, so the engineering session would not find it from the runbook); a provisional live table and a live win probability, which the report itself declines (desk questions Q-L1 and Q-L2, recommended no; rules 3 to 6).
 
 **Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
+
+## D-516 — The production data jobs run on the server, not from the maintainer's PC
+
+**Status:** Accepted · 2026-12-13 (the maintainer's decision on finding arc-2026-11-27-01; T-2123)
+
+**Context.** Some writes to production data ran only from the maintainer's PC, inside the Claude desktop scheduled task `fmip-server-followup` (one Claude account, Bypass mode, the PC on and the app open): the adoption of API-Football people and grounds once the detail backlog is done (D-079), and the Monday training reload with the training aliases' check. With the PC off, or the account lost (as on 2026-11-27), they stop and nothing says so.
+
+**Options considered.**
+1. *Leave them on the PC* — no work, but the risk the finding names stays: one machine and one account carry jobs the site's data depends on, with no watchdog.
+2. *BullMQ repeatable jobs in the API* — the API's scheduler is where ingestion runs, but these commands are the catalogue tool (`packages/db/scripts/catalog.mjs`, in the `migrate` image), not API code; moving them into the API would duplicate the adoption logic or make the API run a separate image.
+3. *systemd timers on the host, as the backup and the restore drill already are* (chosen) — the same deterministic commands the PC ran, from `scripts/data-jobs/`, with a lock, the journal as the log, and one row per run in `backup_run` for the watchdog.
+
+**Decision.** Option 3.
+- `scripts/data-jobs/data-job.sh adoption` (`fmip-person-adoption.timer`, daily 05:20 UTC): adopts people, then grounds, under exactly the PC task's rule — the backlog done, someone waiting, the last API-Football person adopted three days ago or more — and otherwise records why not.
+- `scripts/data-jobs/data-job.sh aliases` (`fmip-training-aliases.timer`, Mondays 06:10 UTC): `catalog.mjs --alias-training`, recording any division short of full agreement. The football-data download the PC ran before it is dropped: the model service has reloaded the main leagues daily since T-1770 (D-380).
+- Both share one lock (flock, waiting up to an hour), skip while a rollout holds its lock (D-478), name an administrator in every audit row (`DATA_JOBS_BY`, else the account that added the first competition), and write `backup_run` rows of kinds `person_adoption` and `training_aliases` (migration 1765901903600). The watchdog's conditions of the same names age from the newest finished run: adoption degraded past 2 days and failing past 4, aliases degraded past 8 and failing past 15; a failed run is at least degraded at once.
+- What needs a language model or judgement stays on the PC (`docs/18-handover.md` section 6.6): the Iran TV channel listings (a web search of the day's broadcast schedule and a judgement on Persian team names), the European cups' stage additions, the health read-out, the model's promotion watch, the agent team and the console.
+
+**Consequences.** The timers are installed by hand after the merge and the deploy (the units' headers and section 6.6). Once a run of each has recorded `ok`, the adoption and the training reload steps leave the PC task `fmip-server-followup`; until the timers are installed, the watchdog's two conditions read `unknown`.

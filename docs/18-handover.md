@@ -199,7 +199,7 @@ Checked and refreshed on 2026-11-16 by a full audit (report
 | `stadiomind-daily-team` | daily 09:00 Tehran | Agent team's read-only checks and the Persian morning brief |
 | `stadiomind-console-sync` | 09:25, 15:25, 21:25 Tehran | Console commands in, snapshot out (hourly before 2026-11-17, cut to save Claude usage) |
 | `stadiomind-dashboard-refresh` | every 3 h | Dashboard snapshot from the server and the lab |
-| `fmip-server-followup` | every 6 h | Server health, backlog, adoption, weekly training reload |
+| `fmip-server-followup` | every 6 h | Server health, backlog, cup stages; adoption and the weekly training reload move to server timers (section 6.6, D-516) |
 | `fmip-promotion-watch` | Mondays | Model candidates against the published version; one line while there is none (0.7.0 published, D-410) |
 | `fmip-iran-watch-channels` | daily 10:30 Tehran | Iran league matches' TV channels |
 | `fmip-xg-forward-test-2027-01` | once, 2027-01-05 | D-334's forward test of xG form |
@@ -237,6 +237,49 @@ Also live in this period: live match statistics every three minutes (T-1782,
 D-382) and the console calendar (T-1788, D-391).
 
 ---
+
+### 6.6 PC off: what runs without the maintainer's computer (D-516, T-2123)
+
+Everything the site needs runs on the server: ingestion and the watchdog in
+the API, the model service's daily reloads (T-1770), the backup, the restore
+drill, WAL shipping, and since T-2123 the two data jobs that ran only from the
+PC task `fmip-server-followup`:
+
+| Server timer | When (UTC) | What | Watchdog |
+|---|---|---|---|
+| `fmip-person-adoption.timer` | daily 05:20 | API-Football people and grounds adopted once the detail backlog is done, at most every 3 days (D-079) | `person_adoption` |
+| `fmip-training-aliases.timer` | Mondays 06:10 | training aliases applied again and checked against our results | `training_aliases` |
+
+Install once, after the merge and the deploy that ships migration
+1765901903600 (as the maintainer, on the server):
+
+```bash
+cd /opt/fmip
+sudo -u fmip bash scripts/data-jobs/data-job.sh adoption --dry-run   # what it would do now
+sudo -u fmip bash scripts/data-jobs/data-job.sh aliases --dry-run
+sudo cp scripts/data-jobs/fmip-*.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now fmip-person-adoption.timer fmip-training-aliases.timer
+systemctl list-timers 'fmip-*'
+# One real run of each now rather than waiting for the timer:
+sudo systemctl start fmip-person-adoption.service fmip-training-aliases.service
+journalctl -u fmip-person-adoption.service -u fmip-training-aliases.service -n 40
+```
+
+The audit rows name `DATA_JOBS_BY` from `.env` when it is set, else the
+account that added the first competition. With the PC off, these still need it
+(language-model or judgement work, Claude desktop scheduled tasks):
+
+| PC task | Why it stays |
+|---|---|
+| `fmip-iran-watch-channels` | Finds each Iran league match's IRIB channel in the day's news (varzesh3, IMNA) by web search and matches Persian team names by judgement; no feed gives it as data |
+| `fmip-server-followup` (what is left: health read-out, cup stages, T-535/T-534 looks) | Reads and judges; adding a cup stage needs its kind, legs and order chosen |
+| `fmip-promotion-watch` | The model scientist's judgement and a promotion branch |
+| `stadiomind-daily-team`, `stadiomind-console-sync`, `stadiomind-console-chat` | The agent team and the console's commands |
+| `fmip-xg-forward-test-2027-01` | Once, 2027-01-05; a lab run that is read and judged |
+
+With the PC off nothing on the site goes stale because of it: the Watch
+listings keep the Telewebion default, and the rest are reports.
 
 ## 7. Open at the time of writing (2026-11-17)
 

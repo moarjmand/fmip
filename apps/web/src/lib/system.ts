@@ -165,6 +165,10 @@ export function conditionName(key: string): string {
       return 'Backup';
     case 'restore_drill':
       return 'Restore drill (monthly)';
+    case 'person_adoption':
+      return 'People and grounds adoption (daily)';
+    case 'training_aliases':
+      return "The model's training names checked (weekly)";
     case 'data_quality':
       return 'Live match data contradicting itself';
     case 'cloudflare_ranges':

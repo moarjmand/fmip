@@ -1,0 +1,28 @@
+# systemd unit for the VPS (T-2123, D-516). Installed with the adoption's units
+# (see fmip-person-adoption.service):
+#
+#     sudo cp scripts/data-jobs/fmip-*.{service,timer} /etc/systemd/system/
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable --now fmip-person-adoption.timer fmip-training-aliases.timer
+#
+# Applies the training names' bridge again (catalog.mjs --alias-training) and
+# checks it against our results, division by division; a division short of full
+# agreement is named in the run's record (a club under the wrong name,
+# docs/14-maintainer.md). The weekly football-data reload the PC ran before it
+# is the model service's own daily job since T-1770 (D-380). One row per run in
+# `backup_run` for the watchdog's `training_aliases` condition.
+
+[Unit]
+Description=FMIP training aliases applied and checked (weekly)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=fmip
+WorkingDirectory=/opt/fmip
+ExecStart=/usr/bin/bash scripts/data-jobs/data-job.sh aliases
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

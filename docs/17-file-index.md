@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (2896), grouped by folder, with one line on
+Every file in the repository (2908), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -39,7 +39,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 10
+- [`apps/api/src`](#appsapisrc) — 12
 - [`apps/api/src/cli`](#appsapisrccli) — 14
 - [`apps/api/src/database`](#appsapisrcdatabase) — 10
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -171,7 +171,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/public/icons`](#appswebpublicicons) — 6
 - [`apps/web/scripts`](#appswebscripts) — 8
 - [`apps/web/scripts/lib`](#appswebscriptslib) — 4
-- [`apps/web/src`](#appswebsrc) — 2
+- [`apps/web/src`](#appswebsrc) — 3
 - [`apps/web/src/app`](#appswebsrcapp) — 13
 - [`apps/web/src/app/[locale]`](#appswebsrcapplocale) — 6
 - [`apps/web/src/app/[locale]/[...missing]`](#appswebsrcapplocalemissing) — 1
@@ -286,7 +286,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemap.xml`](#appswebsrcappsitemapxml) — 1
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 357
+- [`apps/web/src/components`](#appswebsrccomponents) — 359
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -296,7 +296,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
-- [`deploy`](#deploy) — 13
+- [`deploy`](#deploy) — 14
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
 - [`docs`](#docs) — 35
@@ -314,7 +314,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 86
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 224
+- [`packages/db/migrations`](#packagesdbmigrations) — 225
 - [`packages/db/scripts`](#packagesdbscripts) — 11
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -348,6 +348,7 @@ machine, `docs/18-handover.md`.
 - [`packages/social-video/src/compositions`](#packagessocial-videosrccompositions) — 1
 - [`scripts`](#scripts) — 8
 - [`scripts/backup`](#scriptsbackup) — 12
+- [`scripts/data-jobs`](#scriptsdata-jobs) — 5
 - [`scripts/dev-proxy`](#scriptsdev-proxy) — 1
 
 ## root
@@ -626,7 +627,9 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
+| `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-516): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
 | `deploy-console-gate.spec.ts` | Tests for `deploy-console-gate`. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env.spec.ts` | The names .env.example documents: each `NAME=` line. |
 | `deploy-limits.spec.ts` | Each service's own lines, by name. |
 | `deploy-safety.spec.ts` | Deploys and incidents in the invitation weeks (T-1998, D-459). |
@@ -2422,6 +2425,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `assets.d.ts` | A woff2 file imported with `turbopackModuleType: 'asset'` is the URL Next serves it at (`lib/founder-faces.ts`, T-2112). |
 | `proxy.spec.ts` | The proxy's console rules (T-1881): every console answer, under its own host and under the site's path, carries the frame, cache, referrer and index headers and the enforced content policy with a nonce; a site page carr… |
 | `proxy.ts` | Next 16 renamed this convention from `middleware` to `proxy`. |
 
@@ -3324,6 +3328,8 @@ machine, `docs/18-handover.md`.
 | `form-squares.spec.tsx` | A table's form squares are announced once (T-2080). |
 | `form-squares.tsx` | A form square's look (T-1746, D-367): filled, outlined or dashed in ink, never a hue. |
 | `founder-analysis.tsx` | The founder's analysis on the pages a reader meets it (blueprint 6.5, T-132). **Always attributed and signed.** Every rendering here carries the author's name and the publication time, because the blueprint asks that ea… |
+| `founder-faces.spec.ts` | T-2112: the matches page preloads the faces its last section, the founder's, draws, so they no longer arrive after the list is laid out and lay the whole page out again. |
+| `founder-faces.tsx` | The web fonts the founder's section under the matches list draws, and nothing above it does (T-2112): its label in `font-serif` (Newsreader on a Latin-script page, Markazi Text on an Arabic-script one) and, when there a… |
 | `freshness-stamp.spec.tsx` | The freshness stamp (rule 4; the Design System's `Freshness`, T-1493): quiet while the surface is within its threshold, the warning saffron and a triangle past it, and nothing at all without a clock. |
 | `freshness-stamp.tsx` | The stamp's words, resolved on the server for the reader's locale (T-1303). |
 | `friend-controls.spec.ts` | The exits guard (T-202, D-053). D-053 says every conversational surface ships with block, mute, leave and report already built, rather than in a later epic. That is a promise about every surface Phase 3 adds, and a prom… |
@@ -4061,6 +4067,7 @@ machine, `docs/18-handover.md`.
 | `cloudflare-ranges.caddy` | Cloudflare's published address ranges (T-930, D-112): the only addresses the origin answers. |
 | `docker-compose.prod.yml` | Production stack (T-074, D-048). Used through COMPOSE_FILE=deploy/docker-compose.prod.yml in the VPS's .env, so that every plain `docker compose ...` on the server — including the backup scripts of T-072 — means this fi… |
 | `end-sessions.sql` | End members' open sessions at once (T-1998): the first step of docs/19-launch-runbook.md §12, a security incident. |
+| `env-file.sh` | load_env_file <file>: the compose project's .env into this shell, exported, read the way Docker Compose reads it -- each KEY=VALUE line taken literally -- and never run as shell code (T-2110). |
 | `fmip-console-gate` | — |
 | `match-guard.sql` | The match guard of deploy/rollout.sh (T-1998, the launch weeks of D-459). |
 | `report-capabilities.mjs` | What the API says about itself, in lines a shell can read (T-075). |
@@ -4569,6 +4576,7 @@ machine, `docs/18-handover.md`.
 | `1765901903300_overturned-removal-restores.sql` | An overturned removal puts the item back (T-2078, D-512). |
 | `1765901903400_watchdog-key-digits.sql` | T-2100: T-2070 added the condition `http_5xx`, and the key check from 1765700000000_watchdog-candidate-key.sql admits only `[a-z_]` before the colon. |
 | `1765901903500_analysis-lock-by-state.sql` | T-2104 (sec-2026-12-06-06, D-493): the founder's analysis and the community analyses lock by the same rule as predictions. |
+| `1765901903600_backup-run-data-jobs.sql` | T-2123 (D-516): the production data jobs that ran only from the maintainer's PC (a Claude desktop scheduled task) now run on the server, from systemd timers like the backup's (scripts/data-jobs/). |
 
 ## packages/db/scripts
 
@@ -4939,6 +4947,16 @@ machine, `docs/18-handover.md`.
 | `pull-copy.sh` | A complete copy of FMIP on the maintainer's own machine (T-1341): bash scripts/backup/pull-copy.sh [destination] destination: the argument, else FMIP_COPY_DIR, else ../fmip-copy. |
 | `restore-drill.sh` | Restores a dump into a throwaway Postgres and proves the copy is whole: checksum, every migration, and the exact row count of every table must match the manifest written at dump time (T-072, D-032). bash scripts/backup/… |
 | `wal-archive.sh` | Postgres's archive_command (T-845, D-157). |
+
+## scripts/data-jobs
+
+| File | What it is |
+|---|---|
+| `data-job.sh` | The production data jobs that ran only from the maintainer's PC, through a Claude desktop scheduled task (fmip-server-followup), now run on the server from systemd timers (T-2123, D-516). |
+| `fmip-person-adoption.service` | systemd unit for the VPS (T-2123, D-516). |
+| `fmip-person-adoption.timer` | Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-516): after the backup (03:30) and outside the European evening's matches. |
+| `fmip-training-aliases.service` | systemd unit for the VPS (T-2123, D-516). |
+| `fmip-training-aliases.timer` | Runs fmip-training-aliases.service on Mondays at 06:10 UTC (T-2123, D-516): after the weekend's matches, the model service's daily reload of the main leagues (T-1770) and the adoption's 05:20 run, which shares its lock. |
 
 ## scripts/dev-proxy
 

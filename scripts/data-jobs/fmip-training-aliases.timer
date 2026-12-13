@@ -1,0 +1,15 @@
+# Runs fmip-training-aliases.service on Mondays at 06:10 UTC (T-2123, D-516):
+# after the weekend's matches, the model service's daily reload of the main
+# leagues (T-1770) and the adoption's 05:20 run, which shares its lock.
+# Persistent catches up a run missed while the machine was down.
+
+[Unit]
+Description=Weekly FMIP training aliases check (Monday)
+
+[Timer]
+OnCalendar=Mon *-*-* 06:10:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
