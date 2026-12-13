@@ -26,7 +26,7 @@ describe("the clips' team colours", () => {
 
   it("keeps a club's colour with the text that reads on it", () => {
     expect(paintOf('#1d4e9e')).toEqual({ fill: '#1d4e9e', text: '#ffffff', known: true });
-    expect(paintOf('#F5D21C')).toEqual({ fill: '#f5d21c', text: '#121518', known: true });
+    expect(paintOf('#f5d21c')).toEqual({ fill: '#f5d21c', text: '#121518', known: true });
     for (const colour of ['#1d4e9e', '#f5d21c', '#c8102e', '#ffffff', '#000000', '#7a7a7a']) {
       const paint = paintOf(colour);
       expect(contrast(paint.fill, paint.text), colour).toBeGreaterThanOrEqual(4.5);
@@ -35,7 +35,17 @@ describe("the clips' team colours", () => {
 
   it('paints the slate for no colour, a malformed one or a placeholder', () => {
     const slate = { fill: NIGHT.border, text: NIGHT.text, known: false };
-    for (const colour of [null, undefined, '', 'red', '#fff', '#0000ff', '#ff0000', '#00ffff'])
+    for (const colour of [
+      null,
+      undefined,
+      '',
+      'red',
+      '#fff',
+      '#F5D21C',
+      '#0000ff',
+      '#ff0000',
+      '#00ffff',
+    ])
       expect(paintOf(colour), String(colour)).toEqual(slate);
     expect(looksLikeDefault('#0000ff')).toBe(true);
     // Black and white are real kits.

@@ -140,14 +140,14 @@ describe('the matchday preview, frame by frame (T-1935)', () => {
 
   it("paints a club's colour on its mark and its share of the bar, and the slate without one", () => {
     const coloured = fixture('en');
-    coloured.home.colour = '#1D4E9E';
+    coloured.home.colour = '#1d4e9e';
     const markup = renderToStaticMarkup(
       createElement(MatchdayPreviewFrame, { canvas: canvas(LAST), props: coloured }),
     );
     // The mark (white text reads on this blue) and the bar's home segment.
     expect(markup).toMatch(/border-radius:50%;[^"]*background:#1d4e9e;color:#ffffff/);
     expect(markup.match(/background:#1d4e9e/g)!.length).toBeGreaterThanOrEqual(3);
-    // The away side holds no colour: the Night slate, never a made-up one.
+    // The away side's stored colour is a pure blue, a placeholder (D-420): the Night slate.
     expect(markup).toMatch(/border-radius:50%;[^"]*background:#2a3037;color:#eef0f1/);
   });
 });

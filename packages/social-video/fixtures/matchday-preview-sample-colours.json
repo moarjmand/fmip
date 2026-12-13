@@ -1,0 +1,46 @@
+{
+  "format": "matchday-preview",
+  "locale": "en",
+  "fixture_id": "00000000-0000-4000-8000-000000000001",
+  "competition": {
+    "name": {
+      "en": "Sample League",
+      "fa": "لیگ نمونه"
+    },
+    "round": {
+      "en": "Matchweek 1",
+      "fa": "هفته‌ی ۱"
+    }
+  },
+  "home": {
+    "name": {
+      "en": "Sample Reds",
+      "fa": "قرمزهای نمونه"
+    },
+    "code": "SRD",
+    "colour": "#c8102e"
+  },
+  "away": {
+    "name": {
+      "en": "Sample Blues",
+      "fa": "آبی‌های نمونه"
+    },
+    "code": "SBL",
+    "colour": "#1d4e9e"
+  },
+  "kickoff_at": "2026-11-19T13:00:00Z",
+  "as_of": "2026-11-19T07:00:00Z",
+  "prediction": {
+    "product": "statistical_model",
+    "model": {
+      "name": "dixon-coles-elo",
+      "version": "0.7.0",
+      "computed_at": "2026-11-13T09:55:00Z"
+    },
+    "percent": {
+      "home": 46.5,
+      "draw": 27.1,
+      "away": 26.4
+    }
+  }
+}

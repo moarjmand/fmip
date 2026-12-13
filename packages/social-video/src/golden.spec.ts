@@ -28,6 +28,8 @@ const CHANNEL_TOLERANCE = 24;
 /** ... in at most this share of a frame's pixels. */
 const PIXEL_TOLERANCE = 0.002;
 
+// The real fixture holds no usable colour (one null, one placeholder), so both
+// its sides are the slate; the sample fixture is the colour path.
 const GOLDEN: { composition: string; fixture: string; locale: ClipLocale; frames: number[] }[] = [
   {
     composition: 'matchday-preview-9x16',
@@ -46,6 +48,18 @@ const GOLDEN: { composition: string; fixture: string; locale: ClipLocale; frames
     fixture: 'matchday-preview',
     locale: 'fa',
     frames: [449],
+  },
+  {
+    composition: 'matchday-preview-9x16',
+    fixture: 'matchday-preview-sample-colours',
+    locale: 'en',
+    frames: [449],
+  },
+  {
+    composition: 'matchday-preview-4x5',
+    fixture: 'matchday-preview-sample-colours',
+    locale: 'en',
+    frames: [0],
   },
 ];
 
@@ -150,7 +164,7 @@ describe.skipIf(!canRender)('golden frames', () => {
 
   for (const { composition, fixture, locale, frames } of GOLDEN) {
     for (const frame of frames) {
-      const name = `${composition}-${locale}-f${String(frame).padStart(3, '0')}.png`;
+      const name = `${fixture.replace(/^matchday-preview/, composition)}-${locale}-f${String(frame).padStart(3, '0')}.png`;
       it(`${name} is the kept picture`, { timeout: 180_000 }, async () => {
         const drawn = await draw(composition, fixture, locale, frame);
         const kept = join(ROOT, 'golden', name);

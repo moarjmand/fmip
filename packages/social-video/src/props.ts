@@ -41,7 +41,7 @@ export interface ClipTeam {
   /** The site's three-letter code, where it has one. */
   code: string | null;
   /**
-   * The club's own colour as the post's payload froze it (T-2140): `#rrggbb`,
+   * The club's own colour as the post's payload froze it (T-2140): a lower-case `#rrggbb`,
    * or null or absent where none is held. A colour, never an address: it
    * paints the team's mark, its half of the frame and its share of the bar.
    */
@@ -102,8 +102,8 @@ const SHAPE: Shape = {
 };
 /** A string that reads as an address of something to fetch (D-454 point 5). */
 const ADDRESS = /^\s*(https?:|\/\/|data:|file:)|(https?|file):\/\//i;
-/** The only value a team's `colour` may hold besides null. */
-const COLOUR = /^#[0-9a-f]{6}$/i;
+/** The only value a team's `colour` may hold besides null: lower case, as `team.colour` is stored (D-218). */
+const COLOUR = /^#[0-9a-f]{6}$/;
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -203,7 +203,7 @@ export function clipProblems(input: unknown): string[] {
     named(team.name, `${side}.name`);
     need(
       team.colour == null || (typeof team.colour === 'string' && COLOUR.test(team.colour)),
-      `${side}.colour: not #rrggbb or null`,
+      `${side}.colour: not a lower-case #rrggbb or null`,
     );
   }
   const competition = isBag(input.competition) ? input.competition : {};

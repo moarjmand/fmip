@@ -41,11 +41,19 @@ describe('clip props', () => {
       (props.home as Record<string, unknown>).colour = colour;
       return props;
     };
-    for (const colour of ['#1d4e9e', '#1D4E9E', null])
-      expect(clipProblems(withColour(colour))).toEqual([]);
-    for (const colour of ['red', '#fff', '#1d4e9e80', 'url(#crest)', 'rgb(1,2,3)', 7, ''])
+    for (const colour of ['#1d4e9e', null]) expect(clipProblems(withColour(colour))).toEqual([]);
+    for (const colour of [
+      '#1D4E9E',
+      'red',
+      '#fff',
+      '#1d4e9e80',
+      'url(#crest)',
+      'rgb(1,2,3)',
+      7,
+      '',
+    ])
       expect(clipProblems(withColour(colour)), String(colour)).toContain(
-        'home.colour: not #rrggbb or null',
+        'home.colour: not a lower-case #rrggbb or null',
       );
     expect(clipProblems(withColour('https://example.com/crest.png')).join('\n')).toMatch(
       /home\.colour: an address is not allowed/,
@@ -53,6 +61,17 @@ describe('clip props', () => {
     expect(clipProblems(withColour({ primary: '#1d4e9e' })).join('\n')).toMatch(
       /home\.colour: an object where a single value belongs/,
     );
+  });
+
+  it('takes both fixtures: the real one (no usable colour) and the sample colours', () => {
+    const sample = JSON.parse(
+      readFileSync(
+        new URL('../fixtures/matchday-preview-sample-colours.json', import.meta.url),
+        'utf8',
+      ),
+    ) as Record<string, unknown>;
+    expect(clipProblems(sample)).toEqual([]);
+    expect((fixture().away as Record<string, unknown>).colour).toBe('#0000ff');
   });
 
   it("refuses another product in the model's place", () => {

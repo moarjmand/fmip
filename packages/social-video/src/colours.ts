@@ -128,9 +128,8 @@ function band(colour: string): { fill: string; text: string } {
 
 /** A club's paint: its colour with readable text on it, or the slate. */
 export function paintOf(colour: string | null | undefined): Paint {
-  const hex = typeof colour === 'string' ? colour.toLowerCase() : null;
-  const known = hex !== null && HEX.test(hex) && !looksLikeDefault(hex);
-  return known ? { ...band(hex), known } : { fill: SLATE, text: NIGHT.text, known };
+  const known = typeof colour === 'string' && HEX.test(colour) && !looksLikeDefault(colour);
+  return known ? { ...band(colour), known } : { fill: SLATE, text: NIGHT.text, known };
 }
 
 /** The ground of a club's half: its colour mixed into Night as far as the words on it allow. */
