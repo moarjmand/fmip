@@ -17489,7 +17489,7 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 ## D-521 — Automatic social publishing: what is already built and off, and the person's steps and answers that turn it on
 
-**Status:** Proposed · 2026-12-13 (the maintainer asked, in Persian, for the site's social posts to run automatically and more professionally; this entry lists what he still decides) · **Tasks:** T-2125, T-2135, T-2136 · **Follows:** D-222, D-349, D-427, D-454, D-459
+**Status:** Accepted in part · 2026-12-13 (the maintainer asked, in Persian, for the site's social posts to run automatically and more professionally; he answered questions 1, 2, 3 and 7 the same day, below; 4, 5 and 6 stay open at their recommendation) · **Tasks:** T-2125, T-2135, T-2136 · **Follows:** D-222, D-349, D-427, D-454, D-459
 
 **Context.** Read on production the same day (read-only): the Telegram channel's own posts (D-222) go out automatically every day, Persian, the model's forecasts and the results against them. The X and Instagram path of D-427 is built end to end -- the candidate job, the approval queue in the agents console, the cards, the two-person rule for an edited caption (T-2109), the Buffer publisher, the kill switch, the per-kind automation level -- and is **off**: the switch has been stopped since 2026-11-17 ("we have not started yet"), no Buffer key is set, and no post has ever been approved or published; about 2,700 drafts a network have expired unread (and 616 forecast drafts a network were superseded), because until T-2125 the job drafted every match of the day. No X or Instagram account exists yet. The short videos of D-454 are paused with the rest of phase 15 (D-459). The agent team's `social-media` drafts reach nobody but the maintainer's report.
 
@@ -17503,6 +17503,12 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 5. **The community's picks as a post kind.** Not before the community makes enough picks on a match; (A) wait, with the growth analyst naming the number (recommended), (B) a kind gated on at least 50 picks.
 6. **Videos (D-454).** (A) Stay paused until the launch phase ends (D-459; recommended). (B) Resume T-1932 to T-1938 now.
 7. **The new wording and size.** Confirm T-2125's shortlist of six a day and templates v2 (sample texts in the report), or name changes.
+
+**The maintainer's answers (2026-12-13, in chat).**
+- **1:** both accounts (X and Instagram) are already made, and he wants posting to start now. The remaining steps are a person's, in this order: connect both accounts to Buffer's free plan; take the API key from `publish.buffer.com/settings/api`; put X's "Automated" label and the operator's name on the X account; enter the key in the console's social tab (either console person; audited, never shown); after T-2125 is deployed, release the kill switch with a reason. Claude signs in nowhere and enters no key.
+- **2:** option A: for the first week a person approves every post (every kind stays `approval`); after that the maintainer raises a kind only when the console calls it eligible.
+- **3:** English only for now, on every network; Persian accounts will be made later for all networks, and Persian posts wait for them (the channel's own Persian posts carry on unchanged). The `social-media` agent drafts in English until then (T-2135).
+- **7:** the shortlist of six and templates v2 approved on the sample texts.
 
 **Rejected.** *A second, new "automatic" switch*: the kill switch and the per-kind level already are that switch, audited. *Language-model captions for automatic posts*: D-427 point 12 and X's rules on automated content keep automatic posts to fixed templates. *Agents approving*: D-427 point 12.
 
