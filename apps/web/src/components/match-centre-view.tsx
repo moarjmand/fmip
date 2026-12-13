@@ -1,8 +1,8 @@
-import type { CoverageModule, MatchCentre } from '@fmip/contracts';
+import type { CoverageModule, MatchCentre, MatchIncident } from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import Link from '@/components/ui/link';
 import { shootoutStart } from '@/lib/match';
-import { formatKickoff, formatStamp } from '@/lib/scores';
+import { formatKickoff, formatStamp, resultLine } from '@/lib/scores';
 import { fill, filled, formatMinute } from '@/lib/words';
 import { shortName } from '@/lib/person-name';
 import type { MatchWords } from '@/lib/words-server';
@@ -630,7 +630,7 @@ function Hero({
     f.status === 'live' && !behind && 'text-live',
     disputed && 'text-muted',
   );
-  const scorers = scorersOf(centre, locale);
+  const scorers = scorersOf(centre, locale, m['matchCentre.scorers.ownGoal'].text);
   // More than "FT · HT 1-0" under the score: stacked on a phone (T-1947).
   const statusStacked = f.scores.penalties !== null || ninety !== null;
   const statusSeparator = (
@@ -1006,17 +1006,26 @@ export function comingModules(centre: MatchCentre): ComingItem[] {
 
 /**
  * Each side's scorers for the band, "Jackson 6′, 60′", in the order they
- * scored, as [name, minutes] pairs. None at all when the timeline holds an own goal: which side it
- * counts for is not certain from the feed, and a scorer under the wrong
- * name would be invented (rule 3; the alerts make the same choice).
+ * scored, as [name, minutes] pairs (T-2122, finding qa-2026-11-03-01).
+ *
+ * An own goal is listed under the side it counted for, its scorer's name
+ * with the marker after the minute ("Dias 70′ (og)"). The feeds file an own
+ * goal under either side (data quality accepts both readings, T-1640), so
+ * the side is read from the score: the reading whose per-side tally fits the
+ * score the band shows. When neither or both fit -- a disputed or
+ * conflicting score, a tally beyond it, or an incomplete timeline that both
+ * readings fit -- the own goals are left out rather than placed by a guess
+ * (rule 3); the other scorers stay, and the timeline says "Recorded: x of y"
+ * when goals are missing (T-2011).
  */
-function scorersOf(
+export function scorersOf(
   centre: MatchCentre,
   locale: string,
+  ownGoalMark: string,
 ): Record<'home' | 'away', [string, string][]> {
   const none = { home: [], away: [] };
   const recorded = centre.timeline.data;
-  if (recorded === null || recorded.some((i) => i.kind === 'own_goal')) return none;
+  if (recorded === null) return none;
   // A shoot-out's kicks are not goals of the match (T-1550): the band names
   // the scorers of play only, as the timeline splits them (T-1477).
   const kicksFrom = shootoutStart(
@@ -1025,20 +1034,65 @@ function scorersOf(
     centre.fixture.scores.current,
   );
   const incidents = kicksFrom === null ? recorded : recorded.slice(0, kicksFrom);
-  const by: Record<'home' | 'away', Map<string, string[]>> = { home: new Map(), away: new Map() };
+  const credited = ownGoalReading(centre.fixture, incidents);
+  const by: Record<'home' | 'away', Map<string, [string, string[]]>> = {
+    home: new Map(),
+    away: new Map(),
+  };
   for (const i of incidents) {
-    if ((i.kind !== 'goal' && i.kind !== 'penalty_goal') || i.side === null || i.player === null)
-      continue;
+    if (i.side === null || i.player === null) continue;
+    let side: 'home' | 'away';
+    if (i.kind === 'goal' || i.kind === 'penalty_goal') side = i.side;
+    else if (i.kind === 'own_goal' && credited !== null)
+      side = credited === 'as_filed' ? i.side : other(i.side);
+    else continue;
+    const own = i.kind === 'own_goal';
     // The short form on every page, the Persian one too: the band's column
     // is about 115px on a phone (T-1796, D-395).
     const name = shortName(i.player.name);
-    const minutes = by[i.side].get(name) ?? [];
-    minutes.push(formatMinute(locale, i.minute, i.added_time));
-    by[i.side].set(name, minutes);
+    const key = `${own ? 'og' : 'g'}:${name}`;
+    const entry = by[side].get(key) ?? [name, []];
+    entry[1].push(formatMinute(locale, i.minute, i.added_time));
+    by[side].set(key, entry);
   }
   const line = (side: 'home' | 'away') =>
-    [...by[side]].map(([name, minutes]): [string, string] => [name, minutes.join(', ')]);
+    [...by[side]].map(([key, [name, minutes]]): [string, string] => [
+      name,
+      minutes.join(', ') + (key.startsWith('og:') ? `\u00a0${ownGoalMark}` : ''),
+    ]);
   return { home: line('home'), away: line('away') };
+}
+
+const other = (side: 'home' | 'away') => (side === 'home' ? 'away' : 'home');
+
+/**
+ * Which side the timeline's own goals counted for (T-2122): `as_filed` when
+ * the feed files them under the side credited, `opposite` when under the
+ * scorer's own side, null when the score does not tell the two apart or
+ * there is no own goal. A reading fits when neither side's tally passes the
+ * score the band shows; with every goal recorded that is the score exactly.
+ */
+export function ownGoalReading(
+  f: Pick<MatchCentre['fixture'], 'status' | 'scores' | 'score_dispute' | 'score_conflict'>,
+  play: readonly Pick<MatchIncident, 'kind' | 'side'>[],
+): 'as_filed' | 'opposite' | null {
+  const owns = play.filter((i) => i.kind === 'own_goal');
+  if (owns.length === 0 || owns.some((i) => i.side === null)) return null;
+  if (f.score_dispute != null || f.score_conflict != null) return null;
+  const score = f.status === 'finished' ? resultLine(f.scores) : f.scores.current;
+  if (score === null) return null;
+  const fits = (reading: 'as_filed' | 'opposite') => {
+    const tally = { home: 0, away: 0 };
+    for (const i of play) {
+      if (i.side === null) continue;
+      if (i.kind === 'goal' || i.kind === 'penalty_goal') tally[i.side] += 1;
+      else if (i.kind === 'own_goal') tally[reading === 'as_filed' ? i.side : other(i.side)] += 1;
+    }
+    return tally.home <= score.home && tally.away <= score.away;
+  };
+  const filed = fits('as_filed');
+  const opposite = fits('opposite');
+  return filed === opposite ? null : filed ? 'as_filed' : 'opposite';
 }
 
 /**
@@ -1055,7 +1109,7 @@ function scorersOf(
  */
 function scorerLine(list: [string, string][], side: 'home' | 'away') {
   return list.map(([who, at], i) => (
-    <Fragment key={who}>
+    <Fragment key={`${who} ${at}`}>
       {i > 0 && ' '}
       <span className={cx(SCORER_UNIT, SCORER_SIDE[side], scorerFit(`${who} ${at}`))}>
         <bdi className={SCORER_NAME}>{who}</bdi>

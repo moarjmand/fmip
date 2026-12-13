@@ -41,7 +41,9 @@ import type { ConsoleSeverity, ConsoleSnapshot } from '@fmip/contracts';
  *    have for it, and a note that the detail is not shown; never the title
  *    (T-1948).
  *    An id is read whatever way it is typed: any case, Persian or Arabic
- *    digits, any dash character, zero-width and direction marks ignored. A
+ *    digits, any dash character, zero-width and direction marks ignored, and
+ *    (T-2116) with HTML entities, markdown marks or backslash escapes inside
+ *    it, or broken over a line at a dash. A
  *    range or a list after an id names every id in it (`-01..03`, `-01–03`,
  *    `-01 to 03`, `-01/02`, `-01, -02`, `-01 and 02`): if ANY of them is
  *    withheld, the block is redacted.
@@ -81,6 +83,61 @@ export const normalText = (text: string): string =>
     .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
     .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660));
 
+/** The named entities an id can be typed with (T-2116); a numeric one is read by its number. */
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  hyphen: '-',
+  dash: '-',
+  minus: '-',
+  ndash: '-',
+  mdash: '-',
+  horbar: '-',
+  amp: '&',
+  nbsp: ' ',
+  shy: '',
+  zwj: '',
+  zwnj: '',
+  lrm: '',
+  rlm: '',
+  lowbar: '_',
+  ast: '*',
+  midast: '*',
+  grave: '`',
+  bsol: '\\',
+  period: '.',
+  sol: '/',
+  comma: ',',
+};
+
+/** Text with its HTML entities read: numeric ones and the named ones above, twice for `&amp;#45;`. */
+function decodeEntities(text: string): string {
+  let out = text;
+  for (let pass = 0; pass < 2; pass += 1)
+    out = out.replace(
+      /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,8}));?/gi,
+      (whole, dec, hex, name) => {
+        if (name !== undefined) return NAMED_ENTITIES[String(name).toLowerCase()] ?? whole;
+        const code = dec !== undefined ? Number(dec) : parseInt(String(hex), 16);
+        return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+      },
+    );
+  return out;
+}
+
+/**
+ * Text as ids are looked for in it a second way (T-2116): its HTML entities
+ * read, soft hyphens, word joiners and other dashes ignored as in
+ * `normalText`, the markdown marks `* _ \` \\` dropped where they sit inside
+ * an id (between letters, digits, dashes, dots and slashes), and a line break after a dash
+ * or before one joined. Ids are looked for in both this and `normalText`,
+ * so reading text this way only ever finds more (never shown either).
+ */
+export const looseText = (text: string): string =>
+  normalText(decodeEntities(text))
+    .replace(/[\u00ad\u2060-\u2064]/g, '')
+    .replace(/[\ufe58\ufe63\uff0d]/g, '-')
+    .replace(/(?<=[a-z0-9./-])[*_`\\]+(?=[a-z0-9./-])/g, '')
+    .replace(/(?<=-)[ \t]*\r?\n[ \t>]*(?=[0-9])|(?<=[a-z0-9])[ \t]*\r?\n[ \t>]*(?=-[0-9])/g, '');
+
 // All of these read normal text.
 const SEC_ID_EXACT = /^(sec-\d{4}-\d{2}-\d{2})-(\d{1,4})$/;
 const SEC_ID_IN_TEXT = /(?<![a-z0-9])(sec-\d{4}-\d{2}-\d{2})-(\d{1,4})(?!\d)/g;
@@ -103,8 +160,13 @@ export function normalId(id: string): string {
  * written, and every id of a range or a list that follows one (rule 3).
  */
 export function securityIdsIn(text: string): string[] {
-  const normal = normalText(text);
   const ids = new Set<string>();
+  for (const normal of new Set([normalText(text), looseText(text)])) idsInNormal(normal, ids);
+  return [...ids];
+}
+
+/** `securityIdsIn` over one reading of the text, into `ids`. */
+function idsInNormal(normal: string, ids: Set<string>): void {
   for (const match of normal.matchAll(SEC_ID_IN_TEXT)) {
     const day = match[1]!;
     const width = match[2]!.length;
@@ -126,7 +188,6 @@ export function securityIdsIn(text: string): string[] {
       rest = rest.slice(more[0].length);
     }
   }
-  return [...ids];
 }
 
 /** The same rule as `isConsoleSecurityId` in `@fmip/contracts`, which the server uses (a spec holds them equal). */
@@ -190,7 +251,8 @@ export function withholds(ledger: SecurityLedger, id: string, agent: string): bo
 export const TITLE_MATCH_MIN = 12;
 
 /** Text as a title is looked for in it: normal text, every run of white space one space. */
-const spaced = (text: string): string => normalText(text).replace(/\s+/g, ' ').trim();
+const flatOf = (normal: string): string => normal.replace(/\s+/g, ' ').trim();
+const spaced = (text: string): string => flatOf(normalText(text));
 
 /**
  * The withheld ids a piece of text names, each once, in order: by id, or
@@ -199,13 +261,16 @@ const spaced = (text: string): string => normalText(text).replace(/\s+/g, ' ').t
 export function withheldIdsIn(text: string, ledger: SecurityLedger): string[] {
   const found = new Set(securityIdsIn(text).filter((id) => ledger.get(id)?.releasable !== true));
   const normal = normalText(text);
+  const loose = looseText(text);
   const flat = spaced(text);
+  const looseFlat = flatOf(loose);
   for (const [id, fact] of ledger) {
     if (fact.releasable) continue;
     // A security finding whose id is not the charter's shape is matched as written.
-    if (!SEC_ID_EXACT.test(id) && normal.includes(id)) found.add(id);
+    if (!SEC_ID_EXACT.test(id) && (normal.includes(id) || loose.includes(id))) found.add(id);
     const title = spaced(fact.title);
-    if (title.length >= TITLE_MATCH_MIN && flat.includes(title)) found.add(id);
+    if (title.length < TITLE_MATCH_MIN) continue;
+    if (flat.includes(title) || looseFlat.includes(flatOf(looseText(fact.title)))) found.add(id);
   }
   return [...found];
 }

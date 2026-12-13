@@ -1,6 +1,9 @@
 # File index
 
 Every file in the repository (2903), grouped by folder, with one line on
+Every file in the repository (2908), grouped by folder, with one line on
+Every file in the repository (2903), grouped by folder, with one line on
+Every file in the repository (2904), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -41,6 +44,9 @@ machine, `docs/18-handover.md`.
 - [`apps/api/scripts`](#appsapiscripts) — 3
 - [`apps/api/src`](#appsapisrc) — 11
 - [`apps/api/src/cli`](#appsapisrccli) — 16
+- [`apps/api/src`](#appsapisrc) — 12
+- [`apps/api/src`](#appsapisrc) — 11
+- [`apps/api/src/cli`](#appsapisrccli) — 14
 - [`apps/api/src/database`](#appsapisrcdatabase) — 10
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
@@ -55,8 +61,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/briefings/internal`](#appsapisrcmodulesbriefingsinternal) — 3
 - [`apps/api/src/modules/campaigns`](#appsapisrcmodulescampaigns) — 6
 - [`apps/api/src/modules/campaigns/internal`](#appsapisrcmodulescampaignsinternal) — 1
-- [`apps/api/src/modules/catalog`](#appsapisrcmodulescatalog) — 33
-- [`apps/api/src/modules/catalog/internal`](#appsapisrcmodulescataloginternal) — 17
+- [`apps/api/src/modules/catalog`](#appsapisrcmodulescatalog) — 34
+- [`apps/api/src/modules/catalog/internal`](#appsapisrcmodulescataloginternal) — 18
 - [`apps/api/src/modules/channel-post`](#appsapisrcmoduleschannel-post) — 5
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
@@ -95,7 +101,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/intelligence/internal`](#appsapisrcmodulesintelligenceinternal) — 4
 - [`apps/api/src/modules/locale-holds`](#appsapisrcmoduleslocale-holds) — 3
 - [`apps/api/src/modules/locale-holds/internal`](#appsapisrcmoduleslocale-holdsinternal) — 1
-- [`apps/api/src/modules/localised-names`](#appsapisrcmoduleslocalised-names) — 4
+- [`apps/api/src/modules/localised-names`](#appsapisrcmoduleslocalised-names) — 5
 - [`apps/api/src/modules/localised-names/internal`](#appsapisrcmoduleslocalised-namesinternal) — 2
 - [`apps/api/src/modules/match-alerts`](#appsapisrcmodulesmatch-alerts) — 7
 - [`apps/api/src/modules/match-alerts/internal`](#appsapisrcmodulesmatch-alertsinternal) — 3
@@ -297,6 +303,9 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
 - [`deploy`](#deploy) — 14
+- [`deploy`](#deploy) — 14
+- [`deploy`](#deploy) — 14
+- [`deploy`](#deploy) — 15
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
 - [`docs`](#docs) — 35
@@ -308,13 +317,13 @@ machine, `docs/18-handover.md`.
 - [`packages/config/tsconfig`](#packagesconfigtsconfig) — 4
 - [`packages/console-publisher`](#packagesconsole-publisher) — 5
 - [`packages/console-publisher/fixtures`](#packagesconsole-publisherfixtures) — 2
-- [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 21
+- [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
 - [`packages/contracts/src`](#packagescontractssrc) — 86
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 224
+- [`packages/db/migrations`](#packagesdbmigrations) — 225
 - [`packages/db/scripts`](#packagesdbscripts) — 11
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -348,6 +357,7 @@ machine, `docs/18-handover.md`.
 - [`packages/social-video/src/compositions`](#packagessocial-videosrccompositions) — 1
 - [`scripts`](#scripts) — 8
 - [`scripts/backup`](#scriptsbackup) — 12
+- [`scripts/data-jobs`](#scriptsdata-jobs) — 5
 - [`scripts/dev-proxy`](#scriptsdev-proxy) — 1
 
 ## root
@@ -626,7 +636,12 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
+| `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
 | `deploy-console-gate.spec.ts` | Tests for `deploy-console-gate`. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
+| `deploy-console-gate-verdict.spec.ts` | The Console gate line of `deploy/check-setup.sh` (T-2117, arc-2026-11-27-04): the installed gate against the repository's copy, by sha256. |
 | `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env.spec.ts` | The names .env.example documents: each `NAME=` line. |
 | `deploy-limits.spec.ts` | Each service's own lines, by name. |
@@ -839,6 +854,7 @@ machine, `docs/18-handover.md`.
 | `person-tombstone.http.spec.ts` | Reads after a person merge (T-1865a, D-446 point 7, D-453), against the real schema and `merge_person`: a merged-away duplicate (a tombstone) answers `GET /players/:id` and `GET /coaches/:id` with its survivor's page an… |
 | `player-availability.http.spec.ts` | The player page's current availability (T-1007, D-127) against the real schema: the team's next scheduled match, and what the feed's absence list says about the player for it -- nothing until the feed was asked, "not li… |
 | `player-club.spec.ts` | T-1629 (D-295): the club a player page names. |
+| `player-page-reads.spec.ts` | T-2118: `bounded` keeps at most its limit of tasks in flight, in order, and the player page never holds more than PLAYER_PAGE_READS pool connections. |
 | `player-position.spec.ts` | T-1603: a player's position from what our records say, never a guess. |
 | `player-provider-seasons.http.spec.ts` | `GET /players/:id/provider-seasons` (T-1431, D-223) against the real schema: nothing until the provider was asked, the latest season's lines with the ones our own record counts marked so, the career team by team, and `l… |
 | `player.http.spec.ts` | Tests for `player.http`. |
@@ -856,6 +872,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `bounded.ts` | Runs the tasks with at most `limit` in flight at once and resolves to their results in the tasks' order, as `Promise.all` would (T-2118). |
 | `bracket.ts` | The knockout bracket of a continental cup (blueprint 5.1, T-630), built from the season's stored fixtures and nothing else. |
 | `coach-read.spec.ts` | Tests for `coach-read`. |
 | `coach-read.ts` | The coaches' read side (T-1439, D-230): the coach page and the team page's head coach, from `coach_spell` (the provider's careers at the teams we carry), `coach_fetch`, `team_coach_fetch` and the line-ups' coach referen… |
@@ -1441,6 +1458,7 @@ machine, `docs/18-handover.md`.
 | `localised-names.http.spec.ts` | Tests for `localised-names.http`. |
 | `localised-names.interceptor.ts` | `?locale=` on every read (T-1312). Registered once for the whole API, so an endpoint that names a team, a competition or a country answers in the reader's language without each store carrying its own copy of the lookup,… |
 | `localised-names.module.ts` | Localised names on every surface (T-1312): reads `entity_alias` name rows (T-303) and `country`, writes nothing. |
+| `localised-names.service.spec.ts` | Tests for `localised-names.service`. |
 | `localised-names.service.ts` | A locale tag for `?locale=`, validated as T-303 does it: anything that is not a plausible BCP 47 tag is `null` rather than 400 -- a locale is a preference, not an address, and a page must not fail because its reader's l… |
 
 ## apps/api/src/modules/localised-names/internal
@@ -4065,6 +4083,7 @@ machine, `docs/18-handover.md`.
 | `backup-verdict.sh` | The Backups line of check-setup.sh (T-075, T-1427, D-219), as a function of what was read, so the decision can be tested without a server. |
 | `check-setup.sh` | One command that says what this deployment can and cannot do (T-075). bash deploy/check-setup.sh On the VPS, from /opt/fmip. |
 | `cloudflare-ranges.caddy` | Cloudflare's published address ranges (T-930, D-112): the only addresses the origin answers. |
+| `console-gate-verdict.sh` | The Console gate line of check-setup.sh (T-2117, arc-2026-11-27-04), as a function of two files, so it can be tested without a server. |
 | `docker-compose.prod.yml` | Production stack (T-074, D-048). Used through COMPOSE_FILE=deploy/docker-compose.prod.yml in the VPS's .env, so that every plain `docker compose ...` on the server — including the backup scripts of T-072 — means this fi… |
 | `end-sessions.sql` | End members' open sessions at once (T-1998): the first step of docs/19-launch-runbook.md §12, a security incident. |
 | `env-file.sh` | load_env_file <file>: the compose project's .env into this shell, exported, read the way Docker Compose reads it -- each KEY=VALUE line taken literally -- and never run as shell code (T-2110). |
@@ -4195,6 +4214,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `chat.spec.ts` | Tests for `chat`. |
 | `chat.ts` | The chat with the agents, on the maintainer's computer (T-1722, D-350): the pure part. |
+| `console-gate.spec.ts` | Every line the publisher can send, by the builder that makes it. |
 | `flow.spec.ts` | The console's schematic data (T-1725, D-352), from an agent's file, its skill and the charter. |
 | `flow.ts` | How each agent works, for the console's schematic (T-1725, D-352): pure functions over the agent's file, its skill and the team charter, so every box the console draws is something those files say. |
 | `lab.spec.ts` | The model lab's ledger file, checked on the computer (T-1752, D-371): an entry with any problem is left out and counted, each problem is named with its entry, and a file that is not a ledger publishes none. |
@@ -4576,6 +4596,7 @@ machine, `docs/18-handover.md`.
 | `1765901903300_overturned-removal-restores.sql` | An overturned removal puts the item back (T-2078, D-512). |
 | `1765901903400_watchdog-key-digits.sql` | T-2100: T-2070 added the condition `http_5xx`, and the key check from 1765700000000_watchdog-candidate-key.sql admits only `[a-z_]` before the colon. |
 | `1765901903500_analysis-lock-by-state.sql` | T-2104 (sec-2026-12-06-06, D-493): the founder's analysis and the community analyses lock by the same rule as predictions. |
+| `1765901903600_backup-run-data-jobs.sql` | T-2123 (D-517): the production data jobs that ran only from the maintainer's PC (a Claude desktop scheduled task) now run on the server, from systemd timers like the backup's (scripts/data-jobs/). |
 
 ## packages/db/scripts
 
@@ -4946,6 +4967,16 @@ machine, `docs/18-handover.md`.
 | `pull-copy.sh` | A complete copy of FMIP on the maintainer's own machine (T-1341): bash scripts/backup/pull-copy.sh [destination] destination: the argument, else FMIP_COPY_DIR, else ../fmip-copy. |
 | `restore-drill.sh` | Restores a dump into a throwaway Postgres and proves the copy is whole: checksum, every migration, and the exact row count of every table must match the manifest written at dump time (T-072, D-032). bash scripts/backup/… |
 | `wal-archive.sh` | Postgres's archive_command (T-845, D-157). |
+
+## scripts/data-jobs
+
+| File | What it is |
+|---|---|
+| `data-job.sh` | The production data jobs that ran only from the maintainer's PC, through a Claude desktop scheduled task (fmip-server-followup), now run on the server from systemd timers (T-2123, D-517). |
+| `fmip-person-adoption.service` | systemd unit for the VPS (T-2123, D-517). |
+| `fmip-person-adoption.timer` | Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-517): after the backup (03:30) and outside the European evening's matches. |
+| `fmip-training-aliases.service` | systemd unit for the VPS (T-2123, D-517). |
+| `fmip-training-aliases.timer` | Runs fmip-training-aliases.service on Mondays at 06:10 UTC (T-2123, D-517): after the weekend's matches, the model service's daily reload of the main leagues (T-1770) and the adoption's 05:20 run, which shares its lock. |
 
 ## scripts/dev-proxy
 

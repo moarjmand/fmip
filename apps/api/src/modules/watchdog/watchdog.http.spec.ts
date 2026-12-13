@@ -504,7 +504,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
          ('backup', $1, $1, true, 'fmip-a.dump', 'local only'),
          ('backup', $2, $2, false, 'fmip-b.dump', 'backup.sh stopped with status 1 during: pg_dump'),
          ('restore_drill', $1, $1, true, 'fmip-a.dump', 'offsite; 1 migrations'),
-         ('restore_drill', $2, $2, false, 'fmip-b.dump', 'offsite; row counts differ from the manifest')
+         ('restore_drill', $2, $2, false, 'fmip-b.dump', 'offsite; row counts differ from the manifest'),
+         ('person_adoption', $1, $1, true, NULL, 'skipped: the detail backlog is unfinished'),
+         ('training_aliases', $1, $1, true, NULL, 'Every division agrees in full.'),
+         ('training_aliases', $2, $2, false, NULL, '--alias-training exited 1: G1 "X"')
        RETURNING id`,
       [ahead(1), ahead(2)],
     );
@@ -518,6 +521,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
       });
       expect(observed.backups.drill.lastSucceededAt?.getTime()).toBe(ahead(1).getTime());
       expect(observed.backups.drill.newest?.ok).toBe(false);
+      // The host's data jobs share the table (T-2123, D-517).
+      expect(observed.backups.adoption?.newest).toMatchObject({ ok: true });
+      expect(observed.backups.aliases?.lastSucceededAt?.getTime()).toBe(ahead(1).getTime());
+      expect(observed.backups.aliases?.newest?.ok).toBe(false);
       // The WAL archiver is read from Postgres itself (T-845): the development
       // and test database does not archive, so it leaves `backup` to the dump.
       expect(observed.backups.wal).toMatchObject({ on: false });
@@ -533,6 +540,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the watchdog
       expect(report.conditions.find((c) => c.key === 'restore_drill')).toMatchObject({
         level: 'failing',
         threshold: { unit: 'seconds', degraded: 35 * 86400, failing: 70 * 86400 },
+      });
+      expect(report.conditions.find((c) => c.key === 'person_adoption')).toMatchObject({
+        level: 'ok',
+      });
+      expect(report.conditions.find((c) => c.key === 'training_aliases')).toMatchObject({
+        level: 'degraded',
+        threshold: { unit: 'seconds', degraded: 8 * 86400, failing: 15 * 86400 },
       });
       expect(report.events.find((e) => e.condition === 'restore_drill')).toMatchObject({
         kind: 'raised',

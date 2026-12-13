@@ -165,6 +165,10 @@
     "one": "{count} match",
     "other": "{count} matches"
   },
+  "home.month.allLeagues": {
+    "one": "All {count} competition",
+    "other": "All {count} competitions"
+  },
   "home.month.link": "Calibration report",
   "home.lead.coverage": "Scores coverage:",
   "home.lead.open": "Open match centre",
@@ -356,6 +360,9 @@
   "lite.banner.chosen": "Lite mode on",
   "lite.switch": "Lite mode",
   "lite.footnote": "No images or club crests · device fonts only",
+  "lite.offer.text": "Your connection may be slow · Lite mode loads pages faster, without images",
+  "lite.offer.accept": "Turn on",
+  "lite.offer.dismiss": "Not now",
   "account.delete.heading": "Delete my account",
   "account.delete.removed": "Deleting your account signs you out on every device and removes your email address, password, display name, biography, preferences, follows, friendships, blocks, group memberships and invitations, and your push subscriptions.",
   "account.delete.kept": "Your messages and match panel posts stay where they were written, shown as by a deleted member. Your published community analysis is taken down. Your predictions and their settlements stay as records without your name, because other members' ratings were computed against them. Reports you made are kept for the moderation record.",
@@ -3716,6 +3723,7 @@
   "matchCentre.kicksIncomplete": "Kick list incomplete",
   "matchCentre.goalsNotSupplied": "Some goals not supplied.",
   "matchCentre.goalsRecorded": "Recorded: {recorded} of {total}.",
+  "matchCentre.scorers.ownGoal": "(og)",
   "bracket.line.aetPensWinner": "{line} (aet, {team} win on pens)",
   "teamPage.penaltiesWonOnly": "won on penalties",
   "teamPage.penaltiesLostOnly": "lost on penalties",

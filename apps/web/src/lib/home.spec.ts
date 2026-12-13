@@ -452,6 +452,8 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
       'Champions League',
       'AFC Champions League Elite',
     ]);
+    // T-2126: the link counts every competition scored, not the six shown.
+    expect(figure?.competitionCount).toBe(8);
 
     // The same set in every language: a tie never goes by a translated name.
     const tied = (names: [string, string, string]) =>

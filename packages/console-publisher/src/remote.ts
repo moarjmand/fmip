@@ -45,6 +45,33 @@ export function remoteCommand(cli: string, words: readonly string[]): string {
   return [cli, ...words].join(' ');
 }
 
+/**
+ * The fixed prefix of every remote command line: the agents-console CLI in the
+ * api container. The server's gate (`deploy/fmip-console-gate`) takes it off and
+ * passes only the verbs and flags the builders here and in `requests.ts` send;
+ * `console-gate.spec.ts` runs every builder's line through the gate (T-2117).
+ */
+export const SERVER_CLI =
+  'cd /opt/fmip && docker compose exec -T api node dist/cli/agents-console.js';
+
+/** `load-snapshot`, the snapshot as JSON on standard input. */
+export function snapshotCommand(cli: string): string {
+  return remoteCommand(cli, ['load-snapshot']);
+}
+
+/**
+ * `take-commands --with triage`: `--with triage` (T-1907) says this publisher can
+ * apply a finding's triage; the server keeps it queued for one that does not ask.
+ */
+export function takeCommandsCommand(cli: string): string {
+  return remoteCommand(cli, ['take-commands', '--with', 'triage']);
+}
+
+/** `take-messages`: the queued chat messages, as JSON. */
+export function takeMessagesCommand(cli: string): string {
+  return remoteCommand(cli, ['take-messages']);
+}
+
 /** A command line and what goes on its standard input. */
 export interface RemoteCall {
   command: string;

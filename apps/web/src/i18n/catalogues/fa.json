@@ -819,6 +819,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "home.month.allLeagues": {
+    "source": {
+      "one": "All {count} competition",
+      "other": "All {count} competitions"
+    },
+    "forms": {
+      "one": "همهٔ {count} رقابت",
+      "other": "همهٔ {count} رقابت"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "home.month.link": {
     "source": "Calibration report",
     "text": "گزارش دقت مدل",
@@ -1913,6 +1925,24 @@
   "lite.footnote": {
     "source": "No images or club crests · device fonts only",
     "text": "بدون تصویر و نشان باشگاه · فقط فونت‌های دستگاه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "lite.offer.text": {
+    "source": "Your connection may be slow · Lite mode loads pages faster, without images",
+    "text": "ممکن است اینترنت شما کند باشد · حالت سبک صفحه‌ها را سریع‌تر و بدون تصویر باز می‌کند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "lite.offer.accept": {
+    "source": "Turn on",
+    "text": "روشن کن",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "lite.offer.dismiss": {
+    "source": "Not now",
+    "text": "فعلاً نه",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -20627,6 +20657,12 @@
     "text": "ثبت‌شده: {recorded} از {total}.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
+  },
+  "matchCentre.scorers.ownGoal": {
+    "source": "(og)",
+    "text": "(گ.خ)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2122: the marker after an own goal's minute under the score, as the maintainer decided on 2026-12-13."
   },
   "bracket.line.aetPensWinner": {
     "source": "{line} (aet, {team} win on pens)",

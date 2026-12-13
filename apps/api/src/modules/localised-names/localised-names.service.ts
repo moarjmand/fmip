@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../database/database.module';
+import { ReadCache } from '../../observability/read-cache';
 import { namedIds, withNames } from './internal/name-walk';
 
 /**
@@ -41,9 +43,39 @@ export function localeOf(value: unknown): string | null {
  * not an invented value or an empty module.
  *
  * One query per answer, whatever its size: set-based, never one per row.
+ * And not even that, most of the time (T-2115, rev-2026-12-09-04): the names
+ * found for a locale and a set of ids are kept for `NAMES_TTL_MS` in a
+ * bounded read cache (T-2065's `ReadCache`, `API_READ_CACHE` included), so a
+ * read-cache hit upstream, which hands back the same answer, costs no query
+ * here either; and a locale that has no name rows and no CLDR region names
+ * (`en-GB`, a tag ICU has no data for) costs none at all, since nothing could
+ * change. `en` itself is not skipped: English name rows exist (D-207, D-210).
+ *
+ * Name rows change only by migration (a deploy, which starts a fresh
+ * process) and by hand; no API path writes a `name` alias (ingestion writes
+ * `abbreviation` rows only). So the cache is not invalidated, it expires: a
+ * name edited by hand shows within a minute.
  */
+export const NAMES_TTL_MS = 60_000;
+export const NAMES_CACHE_CAPS = { maxEntries: 2000, maxBytes: 4 * 1024 * 1024 } as const;
+
+type NamePairs = ReadonlyArray<readonly [string, string]>;
+
 @Injectable()
 export class LocalisedNamesService {
+  private readonly namesCache = new ReadCache<NamePairs>({
+    name: 'localised_names',
+    ...NAMES_CACHE_CAPS,
+    ttlMs: () => NAMES_TTL_MS,
+  });
+  /** The languages that have any name row: one key, refreshed on the same TTL. */
+  private readonly languagesCache = new ReadCache<string[]>({
+    name: 'localised_names.languages',
+    maxEntries: 1,
+    maxBytes: 64 * 1024,
+    ttlMs: () => NAMES_TTL_MS,
+  });
+
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   async localise<T>(payload: T, locale: string | null): Promise<T> {
@@ -51,6 +83,33 @@ export class LocalisedNamesService {
     const ids = namedIds(payload);
     if (ids.length === 0) return payload;
 
+    const regions = regionNames(locale);
+    if (regions === null && !(await this.languagesWithNames()).includes(locale)) return payload;
+
+    // Sorted, so the same entities in another order share the entry; hashed,
+    // so a key stays short however many ids an answer names.
+    const key = `${locale}:${createHash('sha256')
+      .update([...ids].sort().join(','))
+      .digest('base64url')}`;
+    const pairs = await this.namesCache.get(key, () => this.lookUp(locale, ids, regions));
+    if (pairs.length === 0) return payload;
+    return withNames(payload, new Map(pairs));
+  }
+
+  private languagesWithNames(): Promise<string[]> {
+    return this.languagesCache.get('languages', async () => {
+      const { rows } = await this.pool.query<{ language: string }>(
+        `SELECT DISTINCT language FROM entity_alias WHERE kind = 'name' AND language IS NOT NULL`,
+      );
+      return rows.map((row) => row.language);
+    });
+  }
+
+  private async lookUp(
+    locale: string,
+    ids: string[],
+    regions: ((iso2: string) => string | undefined) | null,
+  ): Promise<NamePairs> {
     const { rows } = await this.pool.query<{
       id: string;
       name: string | null;
@@ -87,13 +146,12 @@ export class LocalisedNamesService {
       [locale, ids],
     );
 
-    const regions = regionNames(locale);
     const names = new Map<string, string>();
     for (const row of rows) {
       const name = row.name ?? (row.iso2 !== null ? regions?.(row.iso2) : undefined);
       if (name !== undefined && name !== null && name !== '') names.set(row.id, name);
     }
-    return withNames(payload, names);
+    return [...names];
   }
 }
 
