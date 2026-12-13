@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (2903), grouped by folder, with one line on
+Every file in the repository (2904), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -95,7 +95,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/intelligence/internal`](#appsapisrcmodulesintelligenceinternal) — 4
 - [`apps/api/src/modules/locale-holds`](#appsapisrcmoduleslocale-holds) — 3
 - [`apps/api/src/modules/locale-holds/internal`](#appsapisrcmoduleslocale-holdsinternal) — 1
-- [`apps/api/src/modules/localised-names`](#appsapisrcmoduleslocalised-names) — 4
+- [`apps/api/src/modules/localised-names`](#appsapisrcmoduleslocalised-names) — 5
 - [`apps/api/src/modules/localised-names/internal`](#appsapisrcmoduleslocalised-namesinternal) — 2
 - [`apps/api/src/modules/match-alerts`](#appsapisrcmodulesmatch-alerts) — 7
 - [`apps/api/src/modules/match-alerts/internal`](#appsapisrcmodulesmatch-alertsinternal) — 3
@@ -1439,6 +1439,7 @@ machine, `docs/18-handover.md`.
 | `localised-names.http.spec.ts` | Tests for `localised-names.http`. |
 | `localised-names.interceptor.ts` | `?locale=` on every read (T-1312). Registered once for the whole API, so an endpoint that names a team, a competition or a country answers in the reader's language without each store carrying its own copy of the lookup,… |
 | `localised-names.module.ts` | Localised names on every surface (T-1312): reads `entity_alias` name rows (T-303) and `country`, writes nothing. |
+| `localised-names.service.spec.ts` | Tests for `localised-names.service`. |
 | `localised-names.service.ts` | A locale tag for `?locale=`, validated as T-303 does it: anything that is not a plausible BCP 47 tag is `null` rather than 400 -- a locale is a preference, not an address, and a page must not fail because its reader's l… |
 
 ## apps/api/src/modules/localised-names/internal

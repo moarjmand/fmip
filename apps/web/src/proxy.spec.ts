@@ -252,7 +252,7 @@ describe('the edge (deploy/Caddyfile)', () => {
     expect(general).not.toContain('\t\tContent-Security-Policy "');
   });
 
-  it('holds the heavy public pages to 24 connections to the web, and only them (T-2066, D-504)', () => {
+  it('holds the heavy public pages to 24 open requests with a bounded wait, and only them (T-2066, T-2121, D-504)', () => {
     const heavy = caddyfile.indexOf(
       '@heavy_pages path_regexp heavy_pages ^/[a-z]{2}/(player|team|match|competition)/',
     );
@@ -261,15 +261,53 @@ describe('the edge (deploy/Caddyfile)', () => {
       caddyfile.indexOf('handle @heavy_pages {', heavy),
       caddyfile.indexOf('\n\t}\n', heavy),
     );
-    expect(handled).toContain('max_conns_per_host 24');
-    expect(handled).toContain('name web');
+    // To the loopback hop, whose address no other block uses: Caddy counts open
+    // requests per dial address across the whole config, so the catch-all's
+    // streams to the web must not count against the 24.
+    expect(handled).toContain('reverse_proxy 127.0.0.1:8081 {');
+    expect(handled).toContain('unhealthy_request_count 24');
+    expect(handled).toContain('lb_try_duration 4s');
     // Before the catch-all, so the pages take this block; the catch-all keeps no limit.
     const catchAll = caddyfile.indexOf('\thandle {\n\t\treverse_proxy {', heavy);
     expect(catchAll).toBeGreaterThan(heavy);
-    expect(caddyfile.slice(catchAll, caddyfile.indexOf('\n\t}\n', catchAll))).not.toContain(
-      'max_conns_per_host',
-    );
+    const unlimited = caddyfile.slice(catchAll, caddyfile.indexOf('\n\t}\n', catchAll));
+    expect(unlimited).not.toContain('unhealthy_request_count');
+    expect(unlimited).not.toContain('max_conns_per_host');
     // The streams are under /api/*, which the pattern can never match.
     expect(/^\/[a-z]{2}\/(player|team|match|competition)\//.test('/api/live/scores')).toBe(false);
+  });
+
+  it('reaches the web from the heavy pages’ hop on loopback only, keeping the reader’s forwarded headers', () => {
+    const hop = caddyfile.slice(caddyfile.indexOf('\nhttp://:8081 {'));
+    expect(hop).toContain('\n\tbind 127.0.0.1\n');
+    expect(hop).toContain('name web');
+    expect(hop).toContain('lb_try_duration 10s');
+    expect(caddyfile).toContain(
+      '\tservers 127.0.0.1:8081 {\n\t\ttrusted_proxies static 127.0.0.1/32\n\t}',
+    );
+    // Only 80 and 443 are published; the hop is never an address outside the container.
+    expect(compose).not.toContain('8081');
+  });
+
+  it('answers Caddy’s own 503 with a short bilingual busy page, never cached (T-2121)', () => {
+    const start = caddyfile.indexOf('\thandle_errors 503 {');
+    expect(start).toBeGreaterThan(-1);
+    const errors = caddyfile.slice(start, caddyfile.indexOf('\n\t}\n', start));
+    for (const line of [
+      'Retry-After "10"',
+      'Cache-Control "no-store"',
+      'Content-Type "text/html; charset=utf-8"',
+      'X-Content-Type-Options "nosniff"',
+    ])
+      expect(errors, line).toContain(`\t\t\t${line}\n`);
+    expect(errors).toContain('` 503');
+    expect(errors).toContain('<section lang="en" dir="ltr">');
+    expect(errors).toContain('<section lang="fa" dir="rtl">');
+    // Logical properties only (rule 7).
+    expect(errors).not.toMatch(
+      /(margin|padding|border)-(left|right)|text-align:\s*(left|right)|float:/,
+    );
+    // No placeholder Caddy would replace inside the page.
+    expect(errors.slice(errors.indexOf('`'))).not.toMatch(/\{[a-z_.]+\}/);
   });
 });

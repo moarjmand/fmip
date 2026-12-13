@@ -44,6 +44,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
   () => {
     let app: NestFastifyApplication;
     let pool: Pool;
+    // These cases write name rows and read the same entities again at once;
+    // the names cache (T-2115) would answer from its minute-long entry, so it
+    // is off here and proven in localised-names.service.spec.ts.
+    const readCacheBefore = process.env.API_READ_CACHE;
 
     const json = async <T>(url: string): Promise<T> => {
       const response = await app.inject({ method: 'GET', url });
@@ -52,6 +56,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     };
 
     beforeAll(async () => {
+      process.env.API_READ_CACHE = 'off';
       const moduleRef = await Test.createTestingModule({
         imports: [DatabaseModule, LocalisedNamesModule, FixturesModule, CatalogModule],
       })
@@ -125,6 +130,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[ALPHA, BETA]]);
       await pool.end();
       await app.close();
+      if (readCacheBefore === undefined) delete process.env.API_READ_CACHE;
+      else process.env.API_READ_CACHE = readCacheBefore;
     });
 
     const scores = (locale: string) =>

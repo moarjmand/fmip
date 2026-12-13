@@ -191,6 +191,8 @@ describe.skipIf(!posix)('the console gate', () => {
     ['a tenth verb', 'invite'],
     ['an unknown flag', 'take-messages --all'],
     ['too many words', 'finish-command --id a --status b c d'],
+    // T-2116: the outcome is read from standard input only, as the CLI now insists too.
+    ['the old outcome flag', 'finish-command --id a --status done --outcome x'],
     ['nothing', ''],
     ['the prefix alone', PREFIX],
     ['a path', 'load-snapshot ../x'],
