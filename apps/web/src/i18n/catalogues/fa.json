@@ -20628,6 +20628,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
   },
+  "matchCentre.scorers.ownGoal": {
+    "source": "(og)",
+    "text": "(گ.خ)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2122: the marker after an own goal's minute under the score, as the maintainer decided on 2026-12-13."
+  },
   "bracket.line.aetPensWinner": {
     "source": "{line} (aet, {team} win on pens)",
     "text": "{line} (پس از وقت‌های اضافه، پیروزی {team} در پنالتی)",
