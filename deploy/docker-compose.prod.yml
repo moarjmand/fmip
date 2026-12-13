@@ -338,6 +338,9 @@ services:
       # .env reaches a container only when this file names it.
       INGESTION_SOURCE: ${INGESTION_SOURCE:-}
       INGESTION_SCHEDULE: ${INGESTION_SCHEDULE:-off}
+      # The social videos (T-1933, D-454): `on` lets this instance hand clips to the
+      # `renderer` service's queue, one at a time and only in the quiet window. Off by default.
+      SOCIAL_VIDEO: ${SOCIAL_VIDEO:-off}
       HIGHLIGHTLY_DAILY_BUDGET: ${HIGHLIGHTLY_DAILY_BUDGET:-}
       API_FOOTBALL_DAILY_BUDGET: ${API_FOOTBALL_DAILY_BUDGET:-}
       # The tiers' shares of that ceiling (T-1365, D-183): 70 and 90 unless set.

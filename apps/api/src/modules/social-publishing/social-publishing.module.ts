@@ -1,15 +1,19 @@
-import { Controller, Get, Module } from '@nestjs/common';
-import type { SocialPublishingHealth } from '@fmip/contracts';
+import { Controller, Get, Logger, Module } from '@nestjs/common';
+import type { ScoresFilters, SocialPublishingHealth } from '@fmip/contracts';
+import { SOCIAL_TIME_ZONE } from '@fmip/contracts/console';
 import { AgentsConsoleModule } from '../agents-console/agents-console.module';
 import { FailureCountsModule } from '../failure-counts/failure-counts.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { FixturesModule } from '../fixtures/fixtures.module';
+import { FixturesService } from '../fixtures/fixtures.service';
 import { ForecastModule } from '../forecast/forecast.module';
 import { IngestionModule } from '../ingestion/ingestion.module';
 import { NewsModule } from '../news/news.module';
 import { BufferPublisher } from './internal/buffer-publisher';
+import { BullmqVideoRenderer, bullmqRenderQueue } from './internal/bullmq-video-renderer';
 import { type SecretBox, SOCIAL_SECRET_BOX, secretBoxFromEnv } from './internal/secret-box';
 import { PostgresSocialPostStore } from './internal/social-post-store';
+import { londonDay } from './internal/social-rules';
 import { SocialConsoleController } from './social-console.controller';
 import { SocialPublishingScheduler } from './social-publishing-scheduler.service';
 import {
@@ -19,6 +23,68 @@ import {
   socialOptionsFromEnv,
 } from './social-publishing.service';
 import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port';
+import {
+  DisabledVideoRenderer,
+  VIDEO_RENDERER,
+  type VideoRenderer,
+  socialVideoOn,
+} from './video-renderer.port';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The matches in play now, as the scores list's own live filter counts them
+ * (T-1933): yesterday's London day too, for a match that kicked off before
+ * midnight. The renderer treats a failed read as a match in play.
+ */
+export function matchesInPlay(fixtures: FixturesService): () => Promise<number> {
+  return async () => {
+    const now = new Date();
+    const filters: ScoresFilters = {
+      from: londonDay(new Date(now.getTime() - DAY_MS)),
+      to: londonDay(now),
+      timezone: SOCIAL_TIME_ZONE,
+      live: true,
+      favourites: false,
+      country_id: null,
+      competition_id: null,
+      stage_id: null,
+      gender: null,
+      age: null,
+    };
+    const { response } = await fixtures.rankedScores(filters);
+    return response.groups.reduce(
+      (count, group) => count + group.fixtures.filter((card) => card.status === 'live').length,
+      0,
+    );
+  };
+}
+
+/**
+ * The renderer behind the port (T-1933, D-454 point 4). Off unless
+ * `SOCIAL_VIDEO=on`, and then only on the instance that runs the jobs
+ * (`INGESTION_SCHEDULE=on`) with Redis: anywhere else nothing is enqueued and
+ * no queue is opened, and the card posts go on as before.
+ */
+export function videoRendererFromEnv(
+  fixtures: FixturesService,
+  env: NodeJS.ProcessEnv = process.env,
+): VideoRenderer {
+  if (!socialVideoOn(env)) return new DisabledVideoRenderer();
+  const log = new Logger('SocialPublishing');
+  if (!SocialPublishingScheduler.scheduleOn(env)) {
+    return new DisabledVideoRenderer('this instance does not run the jobs');
+  }
+  const url = env.REDIS_URL;
+  if (url === undefined || url === '') {
+    log.error('SOCIAL_VIDEO is on but REDIS_URL is not set; no clip is rendered', {
+      event: 'social.video_misconfigured',
+    });
+    return new DisabledVideoRenderer('REDIS_URL is not set');
+  }
+  log.log('social videos on', { event: 'social.video_on' });
+  return new BullmqVideoRenderer(bullmqRenderQueue(url), matchesInPlay(fixtures));
+}
 
 /**
  * `GET /health/social` (T-1837): whether a key is set (never the key),
@@ -48,6 +114,8 @@ export class SocialPublishingHealthController {
  * (`SocialPublishingScheduler`); the console tab (T-1836) builds on
  * `SocialPublishingService` (`social-console.controller.ts`, behind the console's
  * session); the card's read is `social-card.module.ts`.
+ * Clips are rendered through the `VideoRenderer` port (T-1933, D-454), the
+ * queue to the `renderer` container behind it, off unless `SOCIAL_VIDEO=on`.
  */
 @Module({
   imports: [
@@ -71,6 +139,11 @@ export class SocialPublishingHealthController {
       useFactory: (store: PostgresSocialPostStore, box: SecretBox | null): SocialPublisher =>
         new BufferPublisher(store, box),
       inject: [PostgresSocialPostStore, SOCIAL_SECRET_BOX],
+    },
+    {
+      provide: VIDEO_RENDERER,
+      useFactory: (fixtures: FixturesService): VideoRenderer => videoRendererFromEnv(fixtures),
+      inject: [FixturesService],
     },
   ],
   exports: [SocialPublishingService],
