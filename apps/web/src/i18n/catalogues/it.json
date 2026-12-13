@@ -16953,6 +16953,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "matchCentre.scorers.ownGoal": {
+    "source": "(og)",
+    "text": "",
+    "status": "untranslated"
+  },
   "bracket.line.aetPensWinner": {
     "source": "{line} (aet, {team} win on pens)",
     "text": "",
