@@ -8,7 +8,10 @@
  *   never share its props.
  * - Rule 5: the model's figures arrive with their model name and version and
  *   the time they were computed; a clip without a version is refused.
- * - D-454 point 5: no crest, logo, photo or address of one, under any key.
+ * - D-454 point 5: no crest, logo, photo or address of one. The check is an
+ *   allow-list at every depth (T-2120): a key outside this type's shape is
+ *   refused whatever its name, and so is any string that reads as an address.
+ * - The on-frame attribution line is a constant (`DISCLOSURE`), never a prop.
  * - Each frame is a pure function of the frame number and these props, so
  *   the countdown's "now" (`as_of`) is a prop, never the clock.
  */
@@ -55,15 +58,43 @@ export type MatchdayPreviewProps = {
     model: { name: string; version: string; computed_at: string };
     percent: Record<Outcome, number>;
   };
-  /** The on-frame line (D-454's open question 2). */
-  disclosure: Localised;
 };
 
-/** Keys that would carry a picture or its address (D-454 point 5). */
-const IMAGE_KEYS = /^(image|logo|crest|photo|url|src)$/i;
-/** Keys under which another prediction product would ride along. */
-const PRODUCT_KEYS =
-  /^(predictions|founder|founder_analysis|community|community_consensus|consensus)$/i;
+/**
+ * The on-frame attribution line (D-454's open question 2). A constant, so no
+ * caller can put other words, or an address, in its place (T-2120).
+ */
+export const DISCLOSURE: Readonly<Required<Localised>> = {
+  en: 'Automated graphic · data: Stadiomind',
+  fa: 'گرافیک خودکار · داده: Stadiomind',
+};
+
+/**
+ * The shape of `MatchdayPreviewProps`, key by key: `true` marks a leaf (a
+ * string, a number or null), an object a nested bag. Any key not named here
+ * is refused at every depth (T-2120), so a picture or a second prediction
+ * product cannot ride along under a name nobody thought to forbid.
+ */
+type Shape = { readonly [key: string]: true | Shape };
+const LOCALISED: Shape = { en: true, fa: true };
+const TEAM: Shape = { name: LOCALISED, code: true };
+const SHAPE: Shape = {
+  format: true,
+  locale: true,
+  fixture_id: true,
+  competition: { name: LOCALISED, round: LOCALISED },
+  home: TEAM,
+  away: TEAM,
+  kickoff_at: true,
+  as_of: true,
+  prediction: {
+    product: true,
+    model: { name: true, version: true, computed_at: true },
+    percent: { home: true, draw: true, away: true },
+  },
+};
+/** A string that reads as an address of something to fetch (D-454 point 5). */
+const ADDRESS = /^\s*(https?:|\/\/|data:|file:)|(https?|file):\/\//i;
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -74,16 +105,28 @@ const text = (value: unknown): value is string => typeof value === 'string' && v
 const instant = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && !Number.isNaN(Date.parse(value));
 
-function walk(value: unknown, path: string, visit: (key: string, path: string) => void): void {
-  if (Array.isArray(value)) {
-    value.forEach((item, i) => walk(item, `${path}[${i}]`, visit));
-  } else if (isBag(value)) {
-    for (const [key, inner] of Object.entries(value)) {
-      const at = path === '' ? key : `${path}.${key}`;
-      visit(key, at);
-      walk(inner, at, visit);
+/** Every key outside the shape, every misplaced bag or list, every address. */
+function shapeProblems(value: unknown, shape: true | Shape, path: string): string[] {
+  if (Array.isArray(value)) return [`${path}: a list is not a matchday-preview prop`];
+  if (typeof value === 'string' && ADDRESS.test(value))
+    return [`${path}: an address is not allowed (D-454 point 5)`];
+  if (shape === true) {
+    return isBag(value) ? [`${path}: an object where a single value belongs`] : [];
+  }
+  if (!isBag(value)) return []; // missing or wrong-typed: the field checks name it
+  const problems: string[] = [];
+  for (const [key, inner] of Object.entries(value)) {
+    const at = path === '' ? key : `${path}.${key}`;
+    const allowed = Object.hasOwn(shape, key) ? shape[key] : undefined;
+    if (allowed === undefined) {
+      problems.push(
+        `${at}: not a matchday-preview prop; no picture, address or second prediction product (rule 6) rides along`,
+      );
+    } else {
+      problems.push(...shapeProblems(inner, allowed, at));
     }
   }
+  return problems;
 }
 
 /**
@@ -104,11 +147,7 @@ export function clipProblems(input: unknown): string[] {
     'fixture_id: not a UUID',
   );
 
-  walk(input, '', (key, path) => {
-    if (IMAGE_KEYS.test(key)) problems.push(`${path}: a picture or an address is not allowed`);
-    if (PRODUCT_KEYS.test(key))
-      problems.push(`${path}: a second prediction product in one clip (rule 6)`);
-  });
+  problems.push(...shapeProblems(input, SHAPE, ''));
 
   const prediction = input.prediction;
   if (!isBag(prediction)) {
@@ -129,6 +168,11 @@ export function clipProblems(input: unknown): string[] {
       'prediction.model.version: missing or not x.y.z (rule 5)',
     );
     need(instant(model.computed_at), 'prediction.model.computed_at: not an instant');
+    if (instant(model.computed_at) && instant(input.as_of))
+      need(
+        Date.parse(model.computed_at) <= Date.parse(input.as_of),
+        'prediction.model.computed_at: after as_of; a clip cannot show a forecast from its future',
+      );
     const percent = isBag(prediction.percent) ? prediction.percent : {};
     const shares = (['home', 'draw', 'away'] as const).map((outcome) => percent[outcome]);
     if (shares.every((p): p is number => typeof p === 'number' && Number.isFinite(p) && p >= 0)) {
@@ -152,7 +196,6 @@ export function clipProblems(input: unknown): string[] {
   const competition = isBag(input.competition) ? input.competition : {};
   named(competition.name, 'competition.name');
   if (competition.round != null) named(competition.round, 'competition.round');
-  named(input.disclosure, 'disclosure');
 
   need(instant(input.kickoff_at), 'kickoff_at: not an instant');
   need(instant(input.as_of), 'as_of: not an instant');

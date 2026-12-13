@@ -28,7 +28,7 @@ The method of the `ops-release` agent. Read `.claude/skills/team-charter/SKILL.m
 | disk | above 80%, or full within 14 days at the week's rate | above 90% |
 | memory available | below 600 MB | below 250 MB |
 | build cache | reclaimable above 15 GB (`rollout.sh` prunes only what is older than 72 h) | disk red because of it |
-| site probes | any above 2.5 s, or `/en` above 1.5 s | any non-200 |
+| site probes | any above 2.5 s, or `/en` above 1.5 s (for a `challenged` row, its origin seconds) | any non-200; a `challenged` row (Cloudflare's bot protection answered this server's own request with `403` and `cf-mitigated`, T-2114) is not a failure by itself: judge it by its `origin` code and seconds, measured inside the web container (they leave out Cloudflare and Caddy, so they read a little faster than a visitor's) |
 | watchdog | any condition `degraded`; `data_quality` failing (unreviewed findings of the platform's own checks: a triage task for the data auditor, not an outage) | any other condition `failing` |
 | site e-mail | `notification` `FAILING` or `NOT SENT` (T-1967); `refused for the recipient only` (a mailbox the provider calls unknown: one member's address, not the channel; logged as `delivery.email_recipient_refused`) growing | `sign-up/verify` or `reset` `FAILING` or `NOT SENT (absent: no channel)`: a new member cannot verify or reset, and `delivery:email` stays failing while a failure lasts; the cause is the api log's `delivery.email_failed` line (code, reply code, command, reply) |
 | database pools | `jobs` with any minute waiting in an hour, or `requests` waiting in 3 or more hours of the day; `db_pool_wait` degraded (T-2087, D-508: jobs failed only waiting for a connection, not the provider) | `jobs` at its size with waits in a match window; `db_pool_wait` failing; the jobs pool waiting while `requests` is idle is D-508 point 6's split trigger: say so |
@@ -80,7 +80,7 @@ tmux session, ending with `ROLLOUT_EXIT=<code>`.
 - `ROLLOUT_EXIT=0` in the rollout log;
 - Postgres's start time unchanged; every container healthy;
 - `bash deploy/check-setup.sh` ends with `PASS`;
-- the site probes all 200;
+- the site probes all 200 (a `challenged` row by its `origin` code);
 - the data auditor's invariants show nothing new (`bash .claude/skills/data-audit/run.sh`).
 
 ## Incidents (the golden set)
