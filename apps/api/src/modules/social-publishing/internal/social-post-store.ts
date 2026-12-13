@@ -11,7 +11,11 @@ import type {
   SocialPostState,
   SocialSensitiveReason,
 } from '@fmip/contracts';
-import { SOCIAL_AUTOMATION_ACTOR, SOCIAL_TIME_ZONE } from '@fmip/contracts/console';
+import {
+  SOCIAL_AUTOMATION_ACTOR,
+  SOCIAL_POST_KINDS,
+  SOCIAL_TIME_ZONE,
+} from '@fmip/contracts/console';
 import { DatabaseError, Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
@@ -215,11 +219,15 @@ export class PostgresSocialPostStore {
     return rows;
   }
 
-  /** Every kind's level and run, as the console shows them. */
+  /**
+   * Every card kind's level and run, as the console shows them. The video
+   * kinds' rows (T-1934) are left out until the console draws them (T-1940).
+   */
   async automation(): Promise<SocialAutomation[]> {
     const { rows } = await this.pool.query<AutomationRow>(
       `SELECT kind, level, clean_run, level_changed_at, level_changed_by, level_changed_by_name, level_reason
-         FROM social_automation ORDER BY kind`,
+         FROM social_automation WHERE kind = ANY($1::text[]) ORDER BY kind`,
+      [[...SOCIAL_POST_KINDS]],
     );
     return rows.map((r) => ({
       kind: r.kind,
