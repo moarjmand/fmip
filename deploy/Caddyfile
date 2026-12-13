@@ -15,6 +15,14 @@
 # anywhere.
 {
 	admin off
+	# The heavy pages' second hop (T-2121, below the console's host) is
+	# reached only from this container's own first hop, which already set
+	# X-Forwarded-For, -Proto and -Host from the real request; trusting
+	# loopback here lets the web see them as they were, not as `http` from
+	# 127.0.0.1.
+	servers 127.0.0.1:8081 {
+		trusted_proxies static 127.0.0.1/32
+	}
 }
 
 # The `cloudflare_ranges` snippet: Cloudflare's published ranges (T-930).
@@ -179,24 +187,79 @@ import cloudflare-ranges.caddy
 	# not). Here the excess waits at Caddy, which costs little memory, instead
 	# of inside the web. The streams under /api/* and every other path keep the
 	# block below without this limit, so a burst on pages never holds up a
-	# reader's live scores or a sign-in. The limit is per web container: 48
-	# for the few seconds a rollout runs two.
+	# reader's live scores or a sign-in.
+	#
+	# The wait is bounded (T-2121, rev-2026-12-10-01, D-504's addition of
+	# 2026-12-13): a page that finds all 24 busy for 4 s is answered 503 with
+	# the short "busy, try again" page below, instead of waiting until
+	# Cloudflare gives up at 100 s with a 524. `unhealthy_request_count 24`
+	# makes the upstream unavailable while 24 requests are open on it, and
+	# `lb_try_duration` retries the choice every 250 ms for 4 s before the
+	# 503. Caddy counts open requests per dial address across every
+	# `reverse_proxy` in the config, so pointed at the web directly the count
+	# would include the catch-all's live-score streams to the same address.
+	# The pages therefore go to a second hop on loopback (the `:8081` site
+	# at the end of this file), whose address only this block uses; that hop
+	# is what reaches the web, with the rollout's retries. The limit is now
+	# 24 in all, rollout or not.
 	@heavy_pages path_regexp heavy_pages ^/[a-z]{2}/(player|team|match|competition)/
 	handle @heavy_pages {
-		reverse_proxy {
-			dynamic a {
-				name web
-				port 3000
-				refresh 1s
-			}
-			lb_try_duration 10s
+		reverse_proxy 127.0.0.1:8081 {
+			unhealthy_request_count 24
+			lb_try_duration 4s
 			lb_try_interval 250ms
-			fail_duration 10s
 			flush_interval -1
-			transport http {
-				max_conns_per_host 24
-			}
 		}
+	}
+
+	# Caddy's own 503: only the heavy pages' bounded wait above makes one
+	# (an upstream's own 503 is passed through as it is, not handled here).
+	# A small static page in both languages, never cached, with Retry-After;
+	# nothing on it claims more than that the site is busy. An error answer
+	# skips the site's `header` block above (checked against Caddy 2.11), so
+	# the safe headers are repeated here, with an enforced policy that
+	# allows the page's own inline style and nothing else.
+	handle_errors 503 {
+		header {
+			Content-Type "text/html; charset=utf-8"
+			Cache-Control "no-store"
+			Retry-After "10"
+			Strict-Transport-Security "max-age=15552000"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "SAMEORIGIN"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+		}
+		respond `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Busy, please try again · Stadiomind</title>
+<style>
+body { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #14171c; }
+main { max-inline-size: 34rem; margin-inline: auto; padding-block: 4rem; padding-inline: 1.5rem; }
+section + section { margin-block-start: 2rem; padding-block-start: 2rem; border-block-start: 1px solid #d5d9e0; }
+h1 { font-size: 1.25rem; margin-block: 0 0.5rem; }
+p { margin: 0; line-height: 1.7; }
+@media (prefers-color-scheme: dark) { body { background: #0f1216; color: #e8eaee; } section + section { border-color: #2a2f37; } }
+</style>
+</head>
+<body>
+<main>
+<section lang="en" dir="ltr">
+<h1>Busy, please try again in a moment</h1>
+<p>Too many pages are being asked for at once. Nothing is wrong on your side: reload this page in a few seconds.</p>
+</section>
+<section lang="fa" dir="rtl">
+<h1>سایت شلوغ است؛ چند لحظه دیگر دوباره امتحان کنید</h1>
+<p>هم‌اکنون صفحه‌های زیادی هم‌زمان درخواست شده است. مشکل از سمت شما نیست: چند ثانیه دیگر این صفحه را دوباره بارگذاری کنید.</p>
+</section>
+</main>
+</body>
+</html>
+` 503
 	}
 
 	# Everything else is the web app. A `handle` block rather than a bare
@@ -277,5 +340,26 @@ import cloudflare-ranges.caddy
 			lb_try_interval 250ms
 			fail_duration 10s
 		}
+	}
+}
+
+# The heavy pages' second hop (T-2121): the first, in the site above, holds
+# them to 24 open requests with a bounded wait; this one reaches the web
+# exactly as the catch-all does, retrying a failed dial during a rollout.
+# Plain HTTP on loopback only: nothing outside this container can reach it
+# (the compose file publishes 80 and 443 alone), and it answers any host
+# name, since the first hop passes the reader's own through.
+http://:8081 {
+	bind 127.0.0.1
+	reverse_proxy {
+		dynamic a {
+			name web
+			port 3000
+			refresh 1s
+		}
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		fail_duration 10s
+		flush_interval -1
 	}
 }

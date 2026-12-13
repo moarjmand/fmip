@@ -46,11 +46,14 @@ import { flowsOf, parseCharter } from './flow.ts';
 import {
   type FinishStatus,
   type ReplyStatus,
+  SERVER_CLI,
   finishCall,
-  remoteCommand,
   parseFinishArgs,
   replyCall,
+  snapshotCommand,
   sshTarget,
+  takeCommandsCommand,
+  takeMessagesCommand,
 } from './remote.ts';
 import { type LabRead, labFrom } from './lab.ts';
 import { checkout, makeTaskRows } from './task-row.ts';
@@ -184,7 +187,7 @@ const TASK_ROW_LOG = join(OPS, 'console', 'task-row.log');
 const FINDING_SCRIPT = join(ROOT, '.claude', 'skills', 'team-charter', 'bin', 'finding.mjs');
 const SSH_HOST = process.env.FMIP_SSH_HOST ?? 'fmip-prod';
 /** The fixed prefix of every remote command line; `remote.ts` checks every word after it. */
-const CLI = 'cd /opt/fmip && docker compose exec -T api node dist/cli/agents-console.js';
+const CLI = SERVER_CLI;
 
 const files = (dir: string, suffix: string): string[] =>
   existsSync(dir)
@@ -382,7 +385,7 @@ function ssh(command: string, input?: string): string {
 }
 
 const publish = (snapshot: ConsoleSnapshot): string =>
-  ssh(`${CLI} load-snapshot`, JSON.stringify(snapshot)).trim();
+  ssh(snapshotCommand(CLI), JSON.stringify(snapshot)).trim();
 let ledgerOnce: SecurityLedger | null = null;
 /**
  * A text this tool uploads by itself (a chat reply, a command's outcome, a
@@ -495,10 +498,7 @@ export function main(argv = process.argv.slice(2)): number {
           load: loadState,
           // `--with triage` (T-1907): the server keeps a finding's triage queued for a
           // publisher that does not ask for it, which would report it failed.
-          take: () =>
-            JSON.parse(
-              ssh(remoteCommand(CLI, ['take-commands', '--with', 'triage'])) || '[]',
-            ) as ConsoleCommand[],
+          take: () => JSON.parse(ssh(takeCommandsCommand(CLI)) || '[]') as ConsoleCommand[],
           save: saveState,
           finish: finishRemote,
           publish: (next) => {
@@ -601,7 +601,7 @@ export function main(argv = process.argv.slice(2)): number {
       return 0;
     }
     case 'chat-pull': {
-      const taken = JSON.parse(ssh(`${CLI} take-messages`) || '[]') as ConsoleChatItem[];
+      const taken = JSON.parse(ssh(takeMessagesCommand(CLI)) || '[]') as ConsoleChatItem[];
       let inbox = mergeInbox(loadInbox(), taken, new Date());
       for (const item of inbox.items) {
         // The inbox is a file: an entry whose id is not a UUID is not the server's, and goes.

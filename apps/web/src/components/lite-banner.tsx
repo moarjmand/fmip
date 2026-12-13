@@ -19,13 +19,18 @@ import { setLiteAction } from '@/lib/theme-actions';
  * The switch is a submit button in a form posting the server action, so it
  * works before the page's script has loaded, which on a slow connection may
  * be a while. While the post is on its way the switch already shows off.
+ *
+ * When lite mode is off but the connection looked slowish (a `3g` that is not
+ * really slow, T-2129), the same strip offers it once instead: "Turn on" posts
+ * `lite=on` and is remembered like any choice; "Not now" hides the offer, and
+ * the offer was already marked as made when it was drawn.
  */
 
 export type LiteBannerWords = Record<(typeof LITE_BANNER_KEYS)[number], Message>;
 
 export function LiteBanner({ words }: { words: LiteBannerWords }) {
-  const { on, reason } = useLite();
-  if (!on) return null;
+  const { on, reason, offer, dismissOffer } = useLite();
+  if (!on) return offer ? <LiteOffer words={words} onDismiss={dismissOffer} /> : null;
   return (
     <div
       role="status"
@@ -42,6 +47,46 @@ export function LiteBanner({ words }: { words: LiteBannerWords }) {
       <form action={setLiteAction} className="flex shrink-0">
         <LiteOffSwitch label={words['lite.switch']} />
       </form>
+    </div>
+  );
+}
+
+/** The offer (T-2129): what lite mode is for, "Turn on" (a form post) and "Not now". */
+function LiteOffer({ words, onDismiss }: { words: LiteBannerWords; onDismiss: () => void }) {
+  const button =
+    'inline-flex h-11 shrink-0 cursor-pointer items-center rounded-control px-2 underline-offset-2 hover:underline';
+  return (
+    <div
+      role="status"
+      className="flex items-center justify-between gap-2 border-b border-accent/30 bg-accent/10 px-3 text-xs font-semibold md:text-sm"
+      data-testid="lite-banner"
+      data-reason="offer"
+    >
+      <span className="inline-flex min-w-0 items-center gap-1.5 py-1">
+        <Icon name="bolt" className="text-accent" />
+        <MessageText message={words['lite.offer.text']} />
+      </span>
+      <span className="flex shrink-0 items-center">
+        <form action={setLiteAction} className="flex">
+          <button
+            type="submit"
+            name="lite"
+            value="on"
+            className={`${button} underline`}
+            data-testid="lite-offer-accept"
+          >
+            <MessageText message={words['lite.offer.accept']} />
+          </button>
+        </form>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className={button}
+          data-testid="lite-offer-dismiss"
+        >
+          <MessageText message={words['lite.offer.dismiss']} />
+        </button>
+      </span>
     </div>
   );
 }

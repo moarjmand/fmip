@@ -4,10 +4,12 @@ import { cookies, headers } from 'next/headers';
 import { apiRequest } from './api';
 import {
   LITE_COOKIE,
+  LITE_OFFER_COOKIE,
   type LiteMode,
   type LitePreference,
   SLOW_COOKIE,
   liteMode,
+  liteOffer,
   litePreferenceOf,
   saveDataRequested,
   slowHint,
@@ -56,15 +58,18 @@ export async function readAppearance(): Promise<Appearance> {
  * Lite mode as this request is rendered (T-1387, D-205): the reader's choice
  * (`auto` when none), whether the server can already tell the connection is
  * slow -- the browser sent `Save-Data: on`, or a script on an earlier page
- * saw a slow connection and left the hint cookie -- and the mode those make.
+ * saw a slow connection and left the hint cookie -- and the mode those make;
+ * and whether to offer lite mode once, for a slowish connection (T-2129).
  */
 export async function readLite(): Promise<
-  LiteMode & { preference: LitePreference; slow: boolean }
+  LiteMode & { preference: LitePreference; slow: boolean; offer: boolean }
 > {
   const [jar, sent] = await Promise.all([cookies(), headers()]);
   const preference = litePreferenceOf(jar.get(LITE_COOKIE)?.value);
-  const slow = saveDataRequested(sent.get('save-data')) || slowHint(jar.get(SLOW_COOKIE)?.value);
-  return { preference, slow, ...liteMode(preference, slow) };
+  const hint = jar.get(SLOW_COOKIE)?.value;
+  const slow = saveDataRequested(sent.get('save-data')) || slowHint(hint);
+  const offer = liteOffer(preference, slow, hint, jar.get(LITE_OFFER_COOKIE)?.value);
+  return { preference, slow, offer, ...liteMode(preference, slow) };
 }
 
 /** Lite mode's choice (T-1387), from a server action like `writeTheme`; this browser only. */

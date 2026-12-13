@@ -2,9 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_LITE,
   LITE_POLL_MS,
+  LITE_OFFER_COOKIE,
   LITE_PREFERENCES,
+  OFFER_HINT,
+  SLOW_3G_DOWNLINK_MBPS,
+  SLOW_3G_RTT_MS,
   SLOW_COOKIE,
+  connectionSpeed,
+  cookieValue,
+  hintCookieString,
   liteMode,
+  liteOffer,
+  liteOfferedCookieString,
   litePreferenceOf,
   parseLite,
   saveDataRequested,
@@ -58,25 +67,50 @@ describe('a slow connection', () => {
     expect(slowConnection({ effectiveType: '4g' })).toBe(false);
   });
 
-  // T-2019 (qa-2026-12-04-04, D-489): Chromium says `3g` from ~270 ms, which a
-  // fast Iranian connection has to the Cloudflare edge.
+  // T-2019 / T-2129 (qa-2026-12-04-04, D-489 as revised 2026-12-13): Chromium
+  // says `3g` from ~270 ms, which a fast Iranian connection has to the edge.
+  it('uses the 3G band edge for downlink and a round trip above the fast links QA measured', () => {
+    expect(SLOW_3G_DOWNLINK_MBPS).toBe(0.7);
+    expect(SLOW_3G_RTT_MS).toBe(400);
+  });
+
   it('is not slow on 3G alone, nor on the high-latency fast link QA measured', () => {
     expect(slowConnection({ effectiveType: '3g' })).toBe(false);
     // The QA device: 805 kB in 60-80 ms, while the browser said this.
     expect(slowConnection({ effectiveType: '3g', downlink: 0.4, rtt: 350 })).toBe(false);
     expect(slowConnection({ effectiveType: '3g', downlink: 0.4, rtt: 400 })).toBe(false);
+    // Wide but long, and short but narrow: either alone is the estimate QA found wrong.
     expect(slowConnection({ effectiveType: '3g', downlink: 1.5, rtt: 900 })).toBe(false);
-    expect(slowConnection({ effectiveType: '3g', downlink: 0.5, rtt: 700 })).toBe(false);
-    expect(slowConnection({ effectiveType: '3g', downlink: 0.3, rtt: 600 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.7, rtt: 700 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.3, rtt: 300 })).toBe(false);
     expect(slowConnection({ effectiveType: '3g', downlink: 0.3 })).toBe(false);
+    expect(slowConnection({ effectiveType: '3g', rtt: 900 })).toBe(false);
   });
 
   it('is slow on a 3G that is really slow: low downlink and a long round trip together', () => {
+    expect(slowConnection({ effectiveType: '3g', downlink: 0.65, rtt: 425 })).toBe(true);
     expect(slowConnection({ effectiveType: '3g', downlink: 0.45, rtt: 650 })).toBe(true);
     expect(slowConnection({ effectiveType: '3g', downlink: 0.1, rtt: 1500 })).toBe(true);
     expect(slowConnection({ saveData: true, effectiveType: '3g', downlink: 10, rtt: 50 })).toBe(
       true,
     );
+  });
+
+  it('is slow, slowish (offer lite mode) or fast, one branch each (T-2129)', () => {
+    // On by itself: saveData, slow-2g, 2g, and the really slow 3G.
+    expect(connectionSpeed({ saveData: true, effectiveType: '4g' })).toBe('slow');
+    expect(connectionSpeed({ effectiveType: 'slow-2g' })).toBe('slow');
+    expect(connectionSpeed({ effectiveType: '2g' })).toBe('slow');
+    expect(connectionSpeed({ effectiveType: '3g', downlink: 0.5, rtt: 600 })).toBe('slow');
+    // Any other 3G -- where lite mode used to switch on -- is only offered it.
+    expect(connectionSpeed({ effectiveType: '3g' })).toBe('slowish');
+    expect(connectionSpeed({ effectiveType: '3g', downlink: 0.4, rtt: 400 })).toBe('slowish');
+    expect(connectionSpeed({ effectiveType: '3g', downlink: 1.5, rtt: 900 })).toBe('slowish');
+    // Neither.
+    expect(connectionSpeed({ effectiveType: '4g' })).toBe('fast');
+    expect(connectionSpeed({ saveData: false })).toBe('fast');
+    expect(connectionSpeed({})).toBeUndefined();
+    expect(connectionSpeed(undefined)).toBeUndefined();
   });
 
   it('is unknown, not fast, where the browser cannot say', () => {
@@ -202,17 +236,60 @@ describe('the slow-connection hint follows the reader choice (T-2027)', () => {
   const set = slowCookieString(true, true);
 
   it('under auto: remembers slow, clears an old hint when fast, else leaves it', () => {
-    expect(slowCookieUpdate('auto', true, false, true)).toBe(set);
-    expect(slowCookieUpdate('auto', false, true, true)).toBe(clear);
-    expect(slowCookieUpdate('auto', false, false, true)).toBeNull();
-    expect(slowCookieUpdate('auto', undefined, true, true)).toBeNull();
+    expect(slowCookieUpdate('auto', 'slow', undefined, true)).toBe(set);
+    expect(slowCookieUpdate('auto', 'slow', '1', true)).toBe(set);
+    expect(slowCookieUpdate('auto', 'fast', '1', true)).toBe(clear);
+    expect(slowCookieUpdate('auto', 'fast', undefined, true)).toBeNull();
+    expect(slowCookieUpdate('auto', undefined, '1', true)).toBeNull();
   });
 
   it('a reader who chose on or off gets no hint, and an old one is cleared', () => {
     for (const choice of ['on', 'off'] as const) {
-      expect(slowCookieUpdate(choice, true, false, true)).toBeNull();
-      expect(slowCookieUpdate(choice, undefined, false, true)).toBeNull();
-      expect(slowCookieUpdate(choice, true, true, true)).toBe(clear);
+      expect(slowCookieUpdate(choice, 'slow', undefined, true)).toBeNull();
+      expect(slowCookieUpdate(choice, 'slowish', undefined, true)).toBeNull();
+      expect(slowCookieUpdate(choice, undefined, undefined, true)).toBeNull();
+      expect(slowCookieUpdate(choice, 'slow', '1', true)).toBe(clear);
+      expect(slowCookieUpdate(choice, 'fast', OFFER_HINT, true)).toBe(clear);
     }
+  });
+});
+
+describe('offering lite mode on a slowish connection (T-2129)', () => {
+  const offer = hintCookieString(OFFER_HINT, true);
+  const clear = slowCookieString(false, true);
+
+  it('a slowish connection is remembered as an offer until the offer has been made', () => {
+    expect(offer).toBe(`${SLOW_COOKIE}=offer; max-age=604800; path=/; samesite=lax; secure`);
+    expect(slowCookieUpdate('auto', 'slowish', undefined, true)).toBe(offer);
+    expect(slowCookieUpdate('auto', 'slowish', '1', true)).toBe(offer);
+    // Made once: no new offer hint, and an old one is cleared.
+    expect(slowCookieUpdate('auto', 'slowish', OFFER_HINT, true, true)).toBe(clear);
+    expect(slowCookieUpdate('auto', 'slowish', undefined, true, true)).toBeNull();
+    // A connection that turned really slow is still lite by itself.
+    expect(slowCookieUpdate('auto', 'slow', OFFER_HINT, true, true)).toBe(
+      slowCookieString(true, true),
+    );
+    // An offer hint is not a slow one.
+    expect(slowHint(OFFER_HINT)).toBe(false);
+  });
+
+  it('is drawn only under auto, lite off, a slowish hint, and never offered before', () => {
+    expect(liteOffer('auto', false, OFFER_HINT, undefined)).toBe(true);
+    expect(liteOffer('auto', true, OFFER_HINT, undefined)).toBe(false);
+    expect(liteOffer('auto', false, OFFER_HINT, '1')).toBe(false);
+    expect(liteOffer('auto', false, '1', undefined)).toBe(false);
+    expect(liteOffer('auto', false, undefined, undefined)).toBe(false);
+    expect(liteOffer('on', false, OFFER_HINT, undefined)).toBe(false);
+    expect(liteOffer('off', false, OFFER_HINT, undefined)).toBe(false);
+  });
+
+  it('marks the offer as made for a year, and reads cookies back exactly', () => {
+    expect(liteOfferedCookieString(false)).toBe(
+      `${LITE_OFFER_COOKIE}=1; max-age=31536000; path=/; samesite=lax`,
+    );
+    const jar = `a=1; ${SLOW_COOKIE}=offer; x${LITE_OFFER_COOKIE}=1`;
+    expect(cookieValue(jar, SLOW_COOKIE)).toBe('offer');
+    expect(cookieValue(jar, LITE_OFFER_COOKIE)).toBeUndefined();
+    expect(cookieValue('', SLOW_COOKIE)).toBeUndefined();
   });
 });

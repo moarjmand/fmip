@@ -11,6 +11,7 @@ import {
   candidateShadow,
   cloudflareRanges,
   type CloudflareRangesSeen,
+  dataJob,
   dataQuality,
   deliveryChannel,
   type DeliverySeen,
@@ -97,6 +98,12 @@ export interface Observations {
     | {
         backup: RunRecord;
         drill: RunRecord;
+        /**
+         * The host's data jobs (T-2123). Optional so an observation written
+         * before them still type-checks; absent reads as not read.
+         */
+        adoption?: RunRecord;
+        aliases?: RunRecord;
         wal?: WalArchiveRecord;
         size?: BackupSizeRecord | null;
       }
@@ -303,10 +310,14 @@ export function readingsOf(
     out.push({ ...backup(undefined, now), note: why });
     out.push({ ...backupSize(undefined, now), note: why });
     out.push({ ...restoreDrill(undefined, now), note: why });
+    out.push({ ...dataJob('person_adoption', undefined, now), note: why });
+    out.push({ ...dataJob('training_aliases', undefined, now), note: why });
   } else {
     out.push(backup(seen.backups.backup, now, seen.backups.wal));
     out.push(backupSize(seen.backups.size, now));
     out.push(restoreDrill(seen.backups.drill, now));
+    out.push(dataJob('person_adoption', seen.backups.adoption, now));
+    out.push(dataJob('training_aliases', seen.backups.aliases, now));
   }
 
   out.push(...candidateReadings(seen.candidates, previous));

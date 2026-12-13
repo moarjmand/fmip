@@ -1,0 +1,31 @@
+# systemd unit for the VPS (T-2123, D-517). Install with fmip-person-adoption.timer:
+#
+#     sudo cp scripts/data-jobs/fmip-*.{service,timer} /etc/systemd/system/
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable --now fmip-person-adoption.timer fmip-training-aliases.timer
+#     systemctl list-timers 'fmip-*'
+#
+# Adopts the API-Football people and grounds waiting for the catalogue once the
+# detail backlog is done, at most every three days (D-079); a run that finds it
+# is not time yet records the reason and stops. Ran from the maintainer's PC
+# (the fmip-server-followup scheduled task) until T-2123. One row per run in
+# `backup_run` for the watchdog's `person_adoption` condition.
+
+[Unit]
+Description=FMIP adoption of waiting API-Football people and grounds (daily)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# As fmip, like fmip-backup.service: the account that owns the checkout and is
+# in the docker group; a unit without User= has no $HOME for the lock file.
+User=fmip
+WorkingDirectory=/opt/fmip
+ExecStart=/usr/bin/bash scripts/data-jobs/data-job.sh adoption
+# Adoption writes a few thousand rows at most; an hour means it is stuck, and
+# the stop is recorded as a failed run by the script's exit trap.
+TimeoutStartSec=1h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

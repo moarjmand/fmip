@@ -685,6 +685,14 @@
     "forms": {},
     "status": "untranslated"
   },
+  "home.month.allLeagues": {
+    "source": {
+      "one": "All {count} competition",
+      "other": "All {count} competitions"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "home.month.link": {
     "source": "Calibration report",
     "text": "",
@@ -1589,6 +1597,21 @@
   },
   "lite.footnote": {
     "source": "No images or club crests · device fonts only",
+    "text": "",
+    "status": "untranslated"
+  },
+  "lite.offer.text": {
+    "source": "Your connection may be slow · Lite mode loads pages faster, without images",
+    "text": "",
+    "status": "untranslated"
+  },
+  "lite.offer.accept": {
+    "source": "Turn on",
+    "text": "",
+    "status": "untranslated"
+  },
+  "lite.offer.dismiss": {
+    "source": "Not now",
     "text": "",
     "status": "untranslated"
   },
@@ -16950,6 +16973,11 @@
   },
   "matchCentre.goalsRecorded": {
     "source": "Recorded: {recorded} of {total}.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "matchCentre.scorers.ownGoal": {
+    "source": "(og)",
     "text": "",
     "status": "untranslated"
   },
