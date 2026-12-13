@@ -24,11 +24,14 @@ export const VIDEO_FORMAT_OF: Readonly<Partial<Record<SocialPostKind, SocialVide
 };
 
 /**
- * The formats the render worker's image can draw today. A format joins the
- * list in the task that adds its composition (T-1936, T-1937); until then its
- * card goes out as before.
+ * The formats the render worker's image can draw today (T-1935, T-1936). A
+ * format joins the list in the task that adds its composition (T-1937 for the
+ * weekly check); until then nothing is queued for it.
  */
-export const VIDEO_FORMATS_BUILT: readonly SocialVideoFormat[] = ['matchday-preview'];
+export const VIDEO_FORMATS_BUILT: readonly SocialVideoFormat[] = [
+  'matchday-preview',
+  'full-time-result',
+];
 
 /** A preview not rendered this long before kick-off gives way to its card, which must still find a slot. */
 export const VIDEO_PREVIEW_LEAD_MS = 90 * 60 * 1000;
@@ -51,9 +54,19 @@ const team = (t: SocialCardTeam): SocialVideoTeam => ({
   ...(typeof t.colour === 'string' ? { colour: t.colour } : {}),
 });
 
-/** `dixon-coles-elo@0.7.0` is shown as `0.7.0`: the frame names the model in words. */
-const versionOf = (modelVersion: string): string =>
-  modelVersion.slice(modelVersion.lastIndexOf('@') + 1);
+/**
+ * The model as the composition takes it. A stored version reads
+ * `dixon-coles-elo@0.7.0`; the composition wants `x.y.z` alone and writes
+ * `<name>@<version>` on the frame, so the model's own id goes with its name:
+ * the frame then reads "The Stadiomind model · dixon-coles-elo@0.7.0", the
+ * name and the whole stored version, as the card shows them (rule 5).
+ */
+function frameModel(name: string, modelVersion: string): { name: string; version: string } {
+  const at = modelVersion.lastIndexOf('@');
+  return at <= 0
+    ? { name, version: modelVersion }
+    : { name: `${name} · ${modelVersion.slice(0, at)}`, version: modelVersion.slice(at + 1) };
+}
 
 /**
  * The clip for a card payload, or null when it has none: the kind has no
@@ -111,8 +124,7 @@ export function videoPlan(
         prediction: {
           product: 'statistical_model',
           model: {
-            name: payload.model.name,
-            version: versionOf(payload.model.version),
+            ...frameModel(payload.model.name, payload.model.version),
             computed_at: payload.model.computed_at,
           },
           percent: payload.percent,

@@ -81,7 +81,12 @@ describe('a clip from a card payload', () => {
       as_of: NOW.toISOString(),
       prediction: {
         product: 'statistical_model',
-        model: { name: 'The Stadiomind model', version: '0.7.0', computed_at: at('11:00') },
+        // The frame writes `<name>@<version>`: the name and the whole stored version, as the card.
+        model: {
+          name: 'The Stadiomind model · dixon-coles-elo',
+          version: '0.7.0',
+          computed_at: at('11:00'),
+        },
         percent: { home: 40, draw: 30, away: 30 },
       },
     });
@@ -290,7 +295,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         .useValue({
           origin: ORIGIN,
           shortlist: 10,
-          videoFormats: ['matchday-preview', 'full-time-result'],
         })
         .overrideProvider(VIDEO_RENDERER)
         .useValue(renderer)
