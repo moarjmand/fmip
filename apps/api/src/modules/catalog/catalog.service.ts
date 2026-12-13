@@ -39,6 +39,7 @@ import { ReadCache } from '../../observability/read-cache';
 import { derived, listFreshnessOf } from '../fixtures/fixtures.service';
 import { MediaService, type MediaIndex } from '../media/media.service';
 import { LEADERS_LIMIT, StandingsService } from '../standings/standings.service';
+import { bounded } from './internal/bounded';
 import { buildBracket, tieOf } from './internal/bracket';
 import { contextTable, phaseOf } from './internal/competition-context';
 import { PostgresCompetitionStore } from './internal/competition-store';
@@ -91,6 +92,9 @@ export type PlayerOutcome = { kind: 'ok'; page: PlayerPage } | { kind: 'unknown_
 
 /** How many matches the player page's recent log holds. */
 export const RECENT_MATCHES = 10;
+
+/** How many of the API's pool connections one player page's reads hold at once (T-2118). */
+export const PLAYER_PAGE_READS = 3;
 
 /** How many rows either side of the team the table context shows. */
 export const CONTEXT_RADIUS = 2;
@@ -256,15 +260,22 @@ export class CatalogService {
   private async playerPage(id: string, locale: string | null): Promise<PlayerOutcome> {
     const found = await this.players_.person(id, locale);
     if (found === null) return { kind: 'unknown_player' };
-    const [read, record, recent, availability, positions, clubs, national] = await Promise.all([
-      this.players_.spells(id),
-      this.players_.record(id),
-      this.players_.recent(id, RECENT_MATCHES),
-      this.players_.availability(id),
-      this.players_.positionSources(id),
-      this.players_.clubSources(id),
-      this.players_.nationalTeam(id),
-    ]);
+    // At most PLAYER_PAGE_READS of the pool's connections at once (T-2118):
+    // crawlers ask for thousands of distinct players a day, so the read cache
+    // rarely hits, and seven reads at once against a pool of seven made every
+    // other request wait. The two heaviest start first.
+    const [record, recent, read, availability, positions, clubs, national] = await bounded(
+      PLAYER_PAGE_READS,
+      [
+        () => this.players_.record(id),
+        () => this.players_.recent(id, RECENT_MATCHES),
+        () => this.players_.spells(id),
+        () => this.players_.availability(id),
+        () => this.players_.positionSources(id),
+        () => this.players_.clubSources(id),
+        () => this.players_.nationalTeam(id),
+      ] as const,
+    );
     // The photo (T-1320) and the flag (T-1611), and the crests of the clubs
     // and matches the page lists and their competitions' logos (T-1617), in
     // one query.
