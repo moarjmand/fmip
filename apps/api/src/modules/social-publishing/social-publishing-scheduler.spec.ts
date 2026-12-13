@@ -105,6 +105,7 @@ function world(clock: { now: Date }) {
 
   const social = {
     draftCandidates: async () => ({}),
+    advanceVideos: async () => null,
     checkAtPublishing: async (id: string): Promise<PublishCheck> => {
       const r = rows.get(id)!;
       if (failing.has(id)) {

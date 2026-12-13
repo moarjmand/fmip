@@ -13,6 +13,7 @@ import { BufferPublisher } from './internal/buffer-publisher';
 import { BullmqVideoRenderer, bullmqRenderQueue } from './internal/bullmq-video-renderer';
 import { type SecretBox, SOCIAL_SECRET_BOX, secretBoxFromEnv } from './internal/secret-box';
 import { PostgresSocialPostStore } from './internal/social-post-store';
+import { PostgresSocialVideoStore } from './internal/social-video-store';
 import { londonDay } from './internal/social-rules';
 import { SocialConsoleController } from './social-console.controller';
 import { SocialPublishingScheduler } from './social-publishing-scheduler.service';
@@ -130,6 +131,7 @@ export class SocialPublishingHealthController {
   controllers: [SocialPublishingHealthController, SocialConsoleController],
   providers: [
     PostgresSocialPostStore,
+    PostgresSocialVideoStore,
     SocialPublishingService,
     SocialPublishingScheduler,
     { provide: SOCIAL_OPTIONS, useFactory: (): SocialOptions => socialOptionsFromEnv() },
