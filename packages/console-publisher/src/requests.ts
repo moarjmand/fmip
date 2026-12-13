@@ -22,7 +22,8 @@ import { remoteCommand } from './remote.ts';
 export const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const RESULT_STATUSES = ['in_progress', 'done', 'cancelled'] as const;
 export type ResultStatus = (typeof RESULT_STATUSES)[number];
-const STATUSES: readonly ConsoleRequestStatus[] = [
+/** The statuses `list-requests --status` accepts. */
+export const LIST_STATUSES: readonly ConsoleRequestStatus[] = [
   'new',
   'in_progress',
   'waiting_decision',
@@ -47,8 +48,12 @@ export function parsePullArgs(
 ): Parsed<{ status: ConsoleRequestStatus | null }> {
   if (args.length === 0) return { ok: true, status: null };
   const [flag, value] = args;
-  if (flag !== '--status' || args.length !== 2 || !STATUSES.includes(value as ConsoleRequestStatus))
-    return { ok: false, reason: `--status: ${STATUSES.join(', ')}` };
+  if (
+    flag !== '--status' ||
+    args.length !== 2 ||
+    !LIST_STATUSES.includes(value as ConsoleRequestStatus)
+  )
+    return { ok: false, reason: `--status: ${LIST_STATUSES.join(', ')}` };
   return { ok: true, status: value as ConsoleRequestStatus };
 }
 
@@ -79,7 +84,7 @@ export function parseAskArgs(args: readonly string[]): Parsed<{ id: string; file
  * Each checks its own id and status, then `remoteCommand` checks every word again (T-1878).
  */
 export function listCommand(cli: string, status: ConsoleRequestStatus | null): string {
-  if (status !== null && !STATUSES.includes(status)) throw new Error('Not a request status.');
+  if (status !== null && !LIST_STATUSES.includes(status)) throw new Error('Not a request status.');
   return remoteCommand(
     cli,
     status === null ? ['list-requests'] : ['list-requests', '--status', status],

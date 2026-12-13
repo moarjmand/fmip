@@ -217,6 +217,8 @@ export const MATCH_KEYS = [
   'scores.card.leg',
   'scores.card.kickoff',
   'matchCentre.group',
+  // The marker after an own goal's minute in the band (T-2122).
+  'matchCentre.scorers.ownGoal',
   'matchCentre.behind',
   'matchCentre.neutralVenue',
   'matchCentre.referee',
