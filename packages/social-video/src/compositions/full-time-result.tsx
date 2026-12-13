@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { sidesOf } from '../colours.ts';
-import { DISCLOSURE, parseClipProps, type FullTimeResultProps, type Side } from '../props.ts';
+import { parseClipProps, type FullTimeResultProps, type Side } from '../props.ts';
 import {
   Block,
   Chip,
@@ -19,6 +19,7 @@ import {
   row,
   type Canvas,
 } from '../scenes/kit.tsx';
+import { LabelScene } from '../scenes/label.tsx';
 import { SCORE_SCENE, SCORE_SCENE_HEIGHT, ScoreScene } from '../scenes/score.tsx';
 import { Timeline, timelineSettled, timelineStep } from '../scenes/timeline.tsx';
 import { RESULT_WORDS, matchDayText, numberText, pick, resultStatus } from '../text.ts';
@@ -51,6 +52,7 @@ const LAYOUT = {
     hero: 392,
     poster: { drop: 260, scale: 1 },
     compact: { drop: 0, scale: 0.74 },
+    status: 40,
     timeline: { top: 940, height: 580 },
     footer: 300,
   },
@@ -60,13 +62,17 @@ const LAYOUT = {
     hero: 222,
     poster: { drop: 170, scale: 0.92 },
     compact: { drop: 0, scale: 0.56 },
-    timeline: { top: 640, height: 530 },
+    // 50 at 0.56 is 28 px on the frame: the compact status line stays readable on a phone.
+    status: 50,
+    timeline: { top: 668, height: 500 },
     footer: 64,
   },
 } as const;
 
 /** The hero's lines under the score scene, at scale 1. */
 const HERO = { status: SCORE_SCENE_HEIGHT + 26, day: SCORE_SCENE_HEIGHT + 108 } as const;
+/** How far the day line steps down when the status line above it is the larger one. */
+const DAY_STEP = 1.3;
 
 /** A lift of the scoring side's figure as its goal lands: up and back in 16 frames. */
 const bump = (frame: number, at: number): number => {
@@ -210,7 +216,7 @@ export function FullTimeResultFrame({
                 borderRadius: 12,
                 background: NIGHT.canvas,
                 fontFamily: fa ? PERSIAN : MONO,
-                fontSize: 40,
+                fontSize: lerp(rise, 40, L.status),
                 letterSpacing: fa ? 0 : 2,
               })}
             >
@@ -232,7 +238,7 @@ export function FullTimeResultFrame({
           <div
             style={{
               position: 'absolute',
-              insetBlockStart: HERO.day,
+              insetBlockStart: HERO.day + (lerp(rise, 40, L.status) - 40) * DAY_STEP,
               insetInline: 0,
               textAlign: 'center',
               fontSize: 40,
@@ -261,18 +267,7 @@ export function FullTimeResultFrame({
         </Block>
       )}
 
-      <div
-        style={{
-          position: 'absolute',
-          insetInline: PAD,
-          insetBlockEnd: L.footer + 22,
-          fontFamily: receiptOf(locale),
-          fontSize: fa ? 26 : 22,
-          color: NIGHT.caption,
-        }}
-      >
-        {pick(DISCLOSURE, locale)}
-      </div>
+      <LabelScene canvas={canvas} locale={locale} bottom={L.footer + 22} />
       <RunRule canvas={canvas} bottom={L.footer} />
     </Stage>
   );

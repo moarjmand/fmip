@@ -5,9 +5,24 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+// The contract's own source, read by the specs only: the worker's image holds
+// no workspace package but the compositions, so `render.ts` mirrors these.
 import {
+  SOCIAL_VIDEO_ASPECTS,
+  SOCIAL_VIDEO_DIMENSIONS,
+  SOCIAL_VIDEO_EXAMPLE_JOB,
+  SOCIAL_VIDEO_EXAMPLE_RESULT,
+  SOCIAL_VIDEO_EXAMPLES,
+  SOCIAL_VIDEO_FORMATS,
+  SOCIAL_VIDEO_QUEUE,
+  socialVideoFiles,
+} from '../../../packages/contracts/src/social-video.ts';
+import {
+  ASPECT_IDS,
+  COMPOSITIONS,
   ENCODER,
   PARTIAL_DIR,
+  QUEUE,
   briefError,
   encoderArgs,
   jobProblems,
@@ -132,6 +147,44 @@ describe('a render job (T-1932)', () => {
     ).rejects.toThrow(/video_id: not a lower-case UUID/);
     expect(engine.calls).toEqual([]);
     expect(files()).toEqual([]);
+  });
+});
+
+describe('the mirrored contract (packages/contracts/src/social-video.ts)', () => {
+  it('names the same queue, compositions and aspects', () => {
+    expect(QUEUE).toBe(SOCIAL_VIDEO_QUEUE);
+    expect([...COMPOSITIONS]).toEqual([...SOCIAL_VIDEO_FORMATS]);
+    expect(Object.keys(ASPECT_IDS)).toEqual([...SOCIAL_VIDEO_ASPECTS]);
+    // The bundle's composition ids carry the same frames: 9x16 is 1080 x 1920, 4x5 1080 x 1350.
+    for (const aspect of SOCIAL_VIDEO_ASPECTS) {
+      const [w, h] = ASPECT_IDS[aspect].split('x').map(Number) as [number, number];
+      const { width, height } = SOCIAL_VIDEO_DIMENSIONS[aspect];
+      expect(width / height).toBeCloseTo(w / h, 5);
+    }
+  });
+
+  it("takes the contract's example job, and its example props of each format the bundle holds", () => {
+    expect(jobProblems(SOCIAL_VIDEO_EXAMPLE_JOB)).toEqual([]);
+    for (const composition of ['matchday-preview', 'full-time-result'] as const)
+      expect(
+        jobProblems({
+          ...SOCIAL_VIDEO_EXAMPLE_JOB,
+          composition,
+          props: SOCIAL_VIDEO_EXAMPLES[composition],
+        }),
+        composition,
+      ).toEqual([]);
+  });
+
+  it('writes the files and answers the result the contract names', async () => {
+    const result = await renderClip(job(), { dir, engine: fakeEngine(), versions: VERSIONS });
+    const { video, poster } = socialVideoFiles(VIDEO_ID);
+    expect(files()).toEqual([video, poster].sort());
+    expect(Object.keys(result).sort()).toEqual(Object.keys(SOCIAL_VIDEO_EXAMPLE_RESULT).sort());
+    expect(Object.keys(result.versions).sort()).toEqual(
+      Object.keys(SOCIAL_VIDEO_EXAMPLE_RESULT.versions).sort(),
+    );
+    expect(result.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

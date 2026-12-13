@@ -1,8 +1,8 @@
 {
   "name": "@fmip/social-video",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Remotion compositions for the social posts' short videos (D-454). The shared scenes, format 1 (the matchday preview, T-1935) and format 2 (the full-time result, T-1936); `version` is the template version a rendered clip is stored with.",
+  "description": "Remotion compositions for the social posts' short videos (D-454). The shared scenes, format 1 (the matchday preview, T-1935) format 2 (the full-time result, T-1936) and the label scene every clip ends on (T-1943); `version` is the template version a rendered clip is stored with.",
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
