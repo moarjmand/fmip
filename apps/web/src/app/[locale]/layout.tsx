@@ -151,7 +151,7 @@ export default async function LocaleLayout({
       data-lite={lite.on ? 'on' : 'off'}
     >
       <body>
-        <LiteProvider preference={lite.preference} slow={lite.slow}>
+        <LiteProvider preference={lite.preference} slow={lite.slow} offer={lite.offer}>
           {/* First in the tab order (T-081): one key past the navigation to the content. */}
           <a
             href="#content"

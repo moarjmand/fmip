@@ -1916,6 +1916,24 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "lite.offer.text": {
+    "source": "Your connection may be slow · Lite mode loads pages faster, without images",
+    "text": "ممکن است اینترنت شما کند باشد · حالت سبک صفحه‌ها را سریع‌تر و بدون تصویر باز می‌کند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "lite.offer.accept": {
+    "source": "Turn on",
+    "text": "روشن کن",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "lite.offer.dismiss": {
+    "source": "Not now",
+    "text": "فعلاً نه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "account.delete.heading": {
     "source": "Delete my account",
     "text": "حذف حساب کاربری من",
