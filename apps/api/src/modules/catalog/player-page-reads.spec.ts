@@ -1,3 +1,7 @@
+/**
+ * T-2118: `bounded` keeps at most its limit of tasks in flight, in order, and
+ * the player page never holds more than PLAYER_PAGE_READS pool connections.
+ */
 import { describe, expect, it } from 'vitest';
 import { CatalogService, PLAYER_PAGE_READS } from './catalog.service';
 import { bounded } from './internal/bounded';
