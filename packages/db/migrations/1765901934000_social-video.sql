@@ -32,6 +32,10 @@
 -- (the cards' ladder: 14 clean posts in a row, then the owner raises it).
 -- ---------------------------------------------------------------------------
 
+-- `social_post`, `social_automation` and `fixture` are read by the jobs: wait at
+-- most five seconds for a lock rather than queue every query behind it (D-472).
+SET LOCAL lock_timeout = '5s';
+
 -- A value against a shape: `true` is a leaf (a string, number, boolean or
 -- null, never an address), an object names its allowed keys, a one-item list
 -- is a list of that item. A bag or a list may be null.
