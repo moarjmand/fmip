@@ -25,3 +25,20 @@ SELECT '/en/match/' || a.fixture_id, f.kickoff_at, v.version_number, v.published
 SELECT kickoff_at::date AS day, status, count(*)
   FROM fixture WHERE kickoff_at >= current_date - 1 AND kickoff_at < current_date + 1
  GROUP BY 1, 2 ORDER BY 1 DESC, 3 DESC;
+
+\echo == the console's queue for X and Instagram (T-2125: the day's shortlist, templates v2), last 2 days (state | kind | network | posts)
+SELECT state, kind, network, count(*)
+  FROM social_post WHERE created_at >= current_date - 1
+ GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+
+\echo == waiting for a person (fixture | kind | network | template | sensitive | home v away | expires UTC)
+SELECT p.fixture_id, p.kind, p.network, p.template_version, coalesce(p.sensitive_reason, '-'),
+       (p.payload->'home'->>'name') || ' v ' || (p.payload->'away'->>'name'), p.expires_at
+  FROM social_post p
+ WHERE p.state = 'pending_approval' AND p.expires_at > now()
+ ORDER BY p.expires_at, p.kind, p.network LIMIT 20;
+
+\echo == publishing: the switch and whether a key is set (never the key)
+SELECT stopped, changed_at::date, reason,
+       (SELECT count(*) FROM social_credential) AS keys_set
+  FROM social_switch;
