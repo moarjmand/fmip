@@ -17507,6 +17507,33 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
 
+## D-521 — Automatic social publishing: what is already built and off, and the person's steps and answers that turn it on
+
+**Status:** Accepted in part · 2026-12-13 (the maintainer asked, in Persian, for the site's social posts to run automatically and more professionally; he answered questions 1, 2, 3 and 7 the same day, below; 4, 5 and 6 stay open at their recommendation) · **Tasks:** T-2125, T-2135, T-2136 · **Follows:** D-222, D-349, D-427, D-454, D-459
+
+**Context.** Read on production the same day (read-only): the Telegram channel's own posts (D-222) go out automatically every day, Persian, the model's forecasts and the results against them. The X and Instagram path of D-427 is built end to end -- the candidate job, the approval queue in the agents console, the cards, the two-person rule for an edited caption (T-2109), the Buffer publisher, the kill switch, the per-kind automation level -- and is **off**: the switch has been stopped since 2026-11-17 ("we have not started yet"), no Buffer key is set, and no post has ever been approved or published; about 2,700 drafts a network have expired unread (and 616 forecast drafts a network were superseded), because until T-2125 the job drafted every match of the day. No X or Instagram account exists yet. The short videos of D-454 are paused with the rest of phase 15 (D-459). The agent team's `social-media` drafts reach nobody but the maintainer's report.
+
+**What this entry does not change.** Nothing is published, scheduled or signed into by Claude or an agent (D-427 point 12). The switch stays stopped until a console person releases it with a reason. Every kind starts at `approval`; 14 clean posts in a row make it eligible; only the maintainer raises it (D-427 point 6). That is the "switch that is off": it exists already, and no new one is built.
+
+**The maintainer's questions, each with options (recommended first).**
+1. **Accounts and the publisher.** (A) The teammate opens the X and Instagram (business) accounts and the Buffer free plan, reads their terms with the business adviser, puts X's "Automated" label and the operator's name in the X bio, and enters the Buffer key in the console (D-427 points 9 and 12; recommended). (B) X only first, Instagram after a month. (C) Not now: the queue keeps drafting the shortlist for review only.
+2. **How the switch is released.** (A) After the key, a week in which a person approves every post (the levels stay `approval`), then the maintainer raises a kind once the console calls it eligible (recommended; D-427 as approved). (B) Raise `result` alone first, the kind with no prediction product. Automatic from the first day is not offered: D-427 rejected it.
+3. **Persian beyond the channel's posts.** (A) Keep Telegram to the channel's automatic posts plus the `social-media` agent's Persian drafts for big matches, upsets and the founder's analysis, published by hand (recommended for now: no build). (B) A `telegram` network in the queue with Persian templates, published through the channel's existing bot rather than Buffer: a migration (the network CHECK), templates and the channel publisher behind the same approval and switch; one task, about six files.
+4. **The founder's analysis as a post kind.** (A) Agent drafts only, his words, by hand (recommended until 2 is settled). (B) A `founder_analysis` kind: his published headline and a link, one product, never automatic (his words are not a template).
+5. **The community's picks as a post kind.** Not before the community makes enough picks on a match; (A) wait, with the growth analyst naming the number (recommended), (B) a kind gated on at least 50 picks.
+6. **Videos (D-454).** (A) Stay paused until the launch phase ends (D-459; recommended). (B) Resume T-1932 to T-1938 now.
+7. **The new wording and size.** Confirm T-2125's shortlist of six a day and templates v2 (sample texts in the report), or name changes.
+
+**The maintainer's answers (2026-12-13, in chat).**
+- **1:** both accounts (X and Instagram) are already made, and he wants posting to start now. The remaining steps are a person's, in this order: connect both accounts to Buffer's free plan; take the API key from `publish.buffer.com/settings/api`; put X's "Automated" label and the operator's name on the X account; enter the key in the console's social tab (either console person; audited, never shown); after T-2125 is deployed, release the kill switch with a reason. Claude signs in nowhere and enters no key.
+- **2:** option A: for the first week a person approves every post (every kind stays `approval`); after that the maintainer raises a kind only when the console calls it eligible.
+- **3:** English only for now, on every network; Persian accounts will be made later for all networks, and Persian posts wait for them (the channel's own Persian posts carry on unchanged). The `social-media` agent drafts in English until then (T-2135).
+- **7:** the shortlist of six and templates v2 approved on the sample texts.
+
+**Rejected.** *A second, new "automatic" switch*: the kill switch and the per-kind level already are that switch, audited. *Language-model captions for automatic posts*: D-427 point 12 and X's rules on automated content keep automatic posts to fixed templates. *Agents approving*: D-427 point 12.
+
+**Consequences.** Docs only. Each "B" answer becomes a task with its own row before any code. The Persian report for the maintainer: `E:/FMIP/ops/reports/social-media/2026-12-13-automation-plan-fa.md`.
+
 ## D-516 — Performance Rating version 2: a pick on a match the model never forecast adds nothing to the result component
 **Status:** Accepted · 2026-12-13 (the maintainer's decision of 2026-12-13, before the public launch) · **Task:** T-2127 · **Finding:** mod-2026-11-30-02 · **Follows:** D-035, D-164, rule 8
 
