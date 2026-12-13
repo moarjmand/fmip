@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (2896), grouped by folder, with one line on
+Every file in the repository (2903), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -39,7 +39,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 10
+- [`apps/api/src`](#appsapisrc) — 11
 - [`apps/api/src/cli`](#appsapisrccli) — 14
 - [`apps/api/src/database`](#appsapisrcdatabase) — 10
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -171,7 +171,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/public/icons`](#appswebpublicicons) — 6
 - [`apps/web/scripts`](#appswebscripts) — 8
 - [`apps/web/scripts/lib`](#appswebscriptslib) — 4
-- [`apps/web/src`](#appswebsrc) — 2
+- [`apps/web/src`](#appswebsrc) — 3
 - [`apps/web/src/app`](#appswebsrcapp) — 13
 - [`apps/web/src/app/[locale]`](#appswebsrcapplocale) — 6
 - [`apps/web/src/app/[locale]/[...missing]`](#appswebsrcapplocalemissing) — 1
@@ -286,7 +286,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemap.xml`](#appswebsrcappsitemapxml) — 1
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 357
+- [`apps/web/src/components`](#appswebsrccomponents) — 359
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -296,7 +296,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
-- [`deploy`](#deploy) — 13
+- [`deploy`](#deploy) — 15
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
 - [`docs`](#docs) — 35
@@ -308,7 +308,7 @@ machine, `docs/18-handover.md`.
 - [`packages/config/tsconfig`](#packagesconfigtsconfig) — 4
 - [`packages/console-publisher`](#packagesconsole-publisher) — 5
 - [`packages/console-publisher/fixtures`](#packagesconsole-publisherfixtures) — 2
-- [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 21
+- [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
 - [`packages/contracts/src`](#packagescontractssrc) — 86
@@ -626,7 +626,8 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
-| `deploy-console-gate.spec.ts` | Tests for `deploy-console-gate`. |
+| `deploy-console-gate-verdict.spec.ts` | The Console gate line of `deploy/check-setup.sh` (T-2117, arc-2026-11-27-04): the installed gate against the repository's copy, by sha256. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env.spec.ts` | The names .env.example documents: each `NAME=` line. |
 | `deploy-limits.spec.ts` | Each service's own lines, by name. |
 | `deploy-safety.spec.ts` | Deploys and incidents in the invitation weeks (T-1998, D-459). |
@@ -2422,6 +2423,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `assets.d.ts` | A woff2 file imported with `turbopackModuleType: 'asset'` is the URL Next serves it at (`lib/founder-faces.ts`, T-2112). |
 | `proxy.spec.ts` | The proxy's console rules (T-1881): every console answer, under its own host and under the site's path, carries the frame, cache, referrer and index headers and the enforced content policy with a nonce; a site page carr… |
 | `proxy.ts` | Next 16 renamed this convention from `middleware` to `proxy`. |
 
@@ -3324,6 +3326,8 @@ machine, `docs/18-handover.md`.
 | `form-squares.spec.tsx` | A table's form squares are announced once (T-2080). |
 | `form-squares.tsx` | A form square's look (T-1746, D-367): filled, outlined or dashed in ink, never a hue. |
 | `founder-analysis.tsx` | The founder's analysis on the pages a reader meets it (blueprint 6.5, T-132). **Always attributed and signed.** Every rendering here carries the author's name and the publication time, because the blueprint asks that ea… |
+| `founder-faces.spec.ts` | T-2112: the matches page preloads the faces its last section, the founder's, draws, so they no longer arrive after the list is laid out and lay the whole page out again. |
+| `founder-faces.tsx` | The web fonts the founder's section under the matches list draws, and nothing above it does (T-2112): its label in `font-serif` (Newsreader on a Latin-script page, Markazi Text on an Arabic-script one) and, when there a… |
 | `freshness-stamp.spec.tsx` | The freshness stamp (rule 4; the Design System's `Freshness`, T-1493): quiet while the surface is within its threshold, the warning saffron and a triangle past it, and nothing at all without a clock. |
 | `freshness-stamp.tsx` | The stamp's words, resolved on the server for the reader's locale (T-1303). |
 | `friend-controls.spec.ts` | The exits guard (T-202, D-053). D-053 says every conversational surface ships with block, mute, leave and report already built, rather than in a later epic. That is a promise about every surface Phase 3 adds, and a prom… |
@@ -4059,8 +4063,10 @@ machine, `docs/18-handover.md`.
 | `backup-verdict.sh` | The Backups line of check-setup.sh (T-075, T-1427, D-219), as a function of what was read, so the decision can be tested without a server. |
 | `check-setup.sh` | One command that says what this deployment can and cannot do (T-075). bash deploy/check-setup.sh On the VPS, from /opt/fmip. |
 | `cloudflare-ranges.caddy` | Cloudflare's published address ranges (T-930, D-112): the only addresses the origin answers. |
+| `console-gate-verdict.sh` | The Console gate line of check-setup.sh (T-2117, arc-2026-11-27-04), as a function of two files, so it can be tested without a server. |
 | `docker-compose.prod.yml` | Production stack (T-074, D-048). Used through COMPOSE_FILE=deploy/docker-compose.prod.yml in the VPS's .env, so that every plain `docker compose ...` on the server — including the backup scripts of T-072 — means this fi… |
 | `end-sessions.sql` | End members' open sessions at once (T-1998): the first step of docs/19-launch-runbook.md §12, a security incident. |
+| `env-file.sh` | load_env_file <file>: the compose project's .env into this shell, exported, read the way Docker Compose reads it -- each KEY=VALUE line taken literally -- and never run as shell code (T-2110). |
 | `fmip-console-gate` | — |
 | `match-guard.sql` | The match guard of deploy/rollout.sh (T-1998, the launch weeks of D-459). |
 | `report-capabilities.mjs` | What the API says about itself, in lines a shell can read (T-075). |
@@ -4188,6 +4194,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `chat.spec.ts` | Tests for `chat`. |
 | `chat.ts` | The chat with the agents, on the maintainer's computer (T-1722, D-350): the pure part. |
+| `console-gate.spec.ts` | Every line the publisher can send, by the builder that makes it. |
 | `flow.spec.ts` | The console's schematic data (T-1725, D-352), from an agent's file, its skill and the charter. |
 | `flow.ts` | How each agent works, for the console's schematic (T-1725, D-352): pure functions over the agent's file, its skill and the team charter, so every box the console draws is something those files say. |
 | `lab.spec.ts` | The model lab's ledger file, checked on the computer (T-1752, D-371): an entry with any problem is left out and counted, each problem is named with its entry, and a file that is not a ledger publishes none. |

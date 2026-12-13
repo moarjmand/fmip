@@ -238,6 +238,63 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter @fmip/web build:check-chunks
 
+  # T-2117 (arc-2026-11-27-03): the agents' command guards in .claude/hooks
+  # (guard.mjs for every session, team-guard.mjs for the sixteen team agents)
+  # against every case of guard.cases.json and team-guard.cases.json, through
+  # test-guard.mjs; one wrong verdict fails the job. Windows, because that is
+  # where the guards run: drive letters, backslashes, junctions and
+  # PowerShell, which a Linux runner answers differently (nine wrong there on
+  # 2026-12-13, none of them a guard fault). Some cases name the main checkout
+  # by its real path, E:/FMIP/fmip, and the guard asks the file system where a
+  # path really lands, so the checkout is copied to a real E: volume (a small
+  # virtual disk) rather than a subst drive or a junction, which it would see
+  # through. guard.mjs asks git whether a migration is on origin/main, so main
+  # is fetched beside the change. No install: the guards use Node's own modules.
+  hook-guards:
+    name: Hook guards
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Fetch main for the migration cases
+        run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      - name: The checkout at E:/FMIP/fmip
+        run: |
+          $vhd = Join-Path $env:RUNNER_TEMP 'e.vhdx'
+          $script = Join-Path $env:RUNNER_TEMP 'e-drive.txt'
+          @(
+            "create vdisk file=`"$vhd`" maximum=4096 type=expandable",
+            "select vdisk file=`"$vhd`"",
+            'attach vdisk',
+            'create partition primary',
+            'format fs=ntfs quick label=E',
+            'assign letter=E'
+          ) | Set-Content -Encoding ascii $script
+          diskpart /s $script
+          if ($LASTEXITCODE -ne 0) { throw 'diskpart failed' }
+          New-Item -ItemType Directory -Force E:/FMIP | Out-Null
+          Copy-Item -Recurse -Force $env:GITHUB_WORKSPACE E:/FMIP/fmip
+          git -C E:/FMIP/fmip config --global --add safe.directory E:/FMIP/fmip
+          git -C E:/FMIP/fmip cat-file -e origin/main:package.json
+          if ($LASTEXITCODE -ne 0) { throw 'origin/main is missing in the copy' }
+
+      - name: Every guard case
+        working-directory: E:/FMIP/fmip
+        run: node .claude/hooks/test-guard.mjs
+
   e2e:
     name: E2E
     runs-on: ubuntu-latest
