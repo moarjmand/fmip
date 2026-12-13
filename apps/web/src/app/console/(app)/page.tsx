@@ -74,7 +74,10 @@ export default async function ConsoleOverviewPage() {
           <ul className="flex flex-col gap-2">
             {openDecisions.map((d) => (
               <li key={d.id} className="text-sm">
-                <Link href={`/decisions#${d.id}`} className="font-bold text-fg hover:underline">
+                <Link
+                  href={`${d.category === 'data' ? '/data-decisions' : '/decisions'}#${d.id}`}
+                  className="font-bold text-fg hover:underline"
+                >
                   {d.title}
                 </Link>
               </li>

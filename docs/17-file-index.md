@@ -1,5 +1,6 @@
 # File index
 
+Every file in the repository (2918), grouped by folder, with one line on
 Every file in the repository (2903), grouped by folder, with one line on
 Every file in the repository (2908), grouped by folder, with one line on
 Every file in the repository (2903), grouped by folder, with one line on
@@ -45,7 +46,6 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src`](#appsapisrc) — 11
 - [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src`](#appsapisrc) — 12
-- [`apps/api/src`](#appsapisrc) — 11
 - [`apps/api/src/cli`](#appsapisrccli) — 14
 - [`apps/api/src/database`](#appsapisrcdatabase) — 10
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -264,7 +264,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 53
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 57
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 3
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]/chat`](#appswebsrcappconsoleappagentsnamechat) — 1
@@ -274,6 +274,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/calendar/subscriptions`](#appswebsrcappconsoleappcalendarsubscriptions) — 1
 - [`apps/web/src/app/console/(app)/canvas`](#appswebsrcappconsoleappcanvas) — 1
 - [`apps/web/src/app/console/(app)/checklist`](#appswebsrcappconsoleappchecklist) — 1
+- [`apps/web/src/app/console/(app)/data-decisions`](#appswebsrcappconsoleappdata-decisions) — 1
 - [`apps/web/src/app/console/(app)/decisions`](#appswebsrcappconsoleappdecisions) — 1
 - [`apps/web/src/app/console/(app)/findings`](#appswebsrcappconsoleappfindings) — 1
 - [`apps/web/src/app/console/(app)/findings/[id]`](#appswebsrcappconsoleappfindingsid) — 1
@@ -3046,6 +3047,10 @@ machine, `docs/18-handover.md`.
 | `console-nav.tsx` | One menu entry: the console path, its link under the base, its Persian label. |
 | `console-persian.spec.tsx` | The console is Persian only (T-1725, D-352), and each agent page draws how the agent works. |
 | `console.spec.tsx` | The agents console's web side (T-1698, D-340): served on its own host only, its cookie read back from the API's, and an open security finding shown without its detail. |
+| `data-decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
+| `data-decisions.fixture.ts` | The three data questions of 2026-12-13 (T-2137), as the publisher's `deskDecisions` turns the desk files `E:/FMIP/ops/desk/decisions/ d-2026-12-13-0{2,3,4}.json` into the snapshot: real questions, for the page's spec an… |
+| `data-decisions.spec.tsx` | Tests for `data-decisions`. |
+| `data-decisions.tsx` | «منتظر تصمیم مدیر» (T-2137): the desk's questions on the site's football data and content -- a team, a player, a match, a competition -- apart from the product decisions. |
 | `finding-triage.spec.tsx` | Finding triage on the findings page (T-1908, D-456 point 2 and its addition of 2026-11-21): the five counts, the three buttons, the waiting state that never reads as finished, an accept's task id only when the snapshot… |
 | `finding-triage.tsx` | A finding's triage, on its row and on its own page (T-1908, D-456 point 2). |
 | `findings.fixture.ts` | Findings in every state the findings page draws (T-1908), for `finding-triage.spec.tsx` and local screenshots. |
@@ -3132,6 +3137,12 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | The pre-launch checklist (T-1840, D-428): three tabs, the family-and-friends launch, the public launch and (T-1994, D-475) the agents' team's own pre-launch review, which the agents write from the server's command line… |
+
+## apps/web/src/app/console/(app)/data-decisions
+
+| File | What it is |
+|---|---|
+| `page.tsx` | «منتظر تصمیم مدیر» (T-2137): the desk's questions on the site's football data and content, filtered by `?show=` (open, decided, all) and `?kind=` (match, player, team, competition, other). |
 
 ## apps/web/src/app/console/(app)/decisions
 

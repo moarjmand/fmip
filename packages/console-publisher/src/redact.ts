@@ -536,8 +536,24 @@ export function withholdSecurity(
       ...decision,
       title: clean(decision.title),
       summary: clean(decision.summary),
-      options: decision.options.map((option) => ({ ...option, label: clean(option.label) })),
+      options: decision.options.map((option) => ({
+        ...option,
+        label: clean(option.label),
+        ...(option.detail === undefined ? {} : { detail: clean(option.detail) }),
+      })),
       answer: decision.answer === null ? null : clean(decision.answer),
+      // T-2137: a data question's sources, entities and the answer's note.
+      ...(decision.evidence === undefined
+        ? {}
+        : {
+            evidence: decision.evidence.map((item) => ({ ...item, label: clean(item.label) })),
+          }),
+      ...(decision.entities === undefined
+        ? {}
+        : {
+            entities: decision.entities.map((item) => ({ ...item, name: clean(item.name) })),
+          }),
+      ...(decision.note == null ? {} : { note: clean(decision.note) }),
     })),
   };
 }
