@@ -294,8 +294,14 @@ jobs:
           git -C E:/FMIP/fmip cat-file -e origin/main:package.json
           if ($LASTEXITCODE -ne 0) { throw 'origin/main is missing in the copy' }
 
+      # The runner's own TEMP is a short 8.3 name (C:/Users/RUNNER~1/...),
+      # which the guard reads back as its long name and so as another folder;
+      # the runner's temp folder has no short form.
       - name: Every guard case
         working-directory: E:/FMIP/fmip
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: node .claude/hooks/test-guard.mjs
 
   e2e:
