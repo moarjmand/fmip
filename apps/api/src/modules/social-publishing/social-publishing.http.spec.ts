@@ -520,6 +520,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           `Dunmere ${RUN}`,
         ],
       );
+      // T-2140: one club has a colour (an editor's), the others none.
+      await pool.query(
+        `UPDATE team SET colour = '#7a263a', colour_source = 'editor' WHERE id = $1`,
+        [ash],
+      );
 
       const AB: [string, string] = [ash, brook];
       await fixture(f.forecast, 'scheduled', at('18:00'), at('12:00'), AB, null);
@@ -678,7 +683,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         percent: { home: 40, draw: 30, away: 30 },
         // Never the provider's raw round (the contract, after PR #894): left out.
         round: null,
-        home: { id: ash, name: `Ashvale ${RUN}`, short_name: 'Ashvale', code: null },
+        // The club's own colour frozen with the post (T-2140); none held is null, never a guess.
+        home: {
+          id: ash,
+          name: `Ashvale ${RUN}`,
+          short_name: 'Ashvale',
+          code: null,
+          colour: '#7a263a',
+        },
+        away: { colour: null },
       });
       expect(fx.body).toContain(`https://stadiomind.test/en/match/${f.forecast}`);
       expect(fi.body).not.toContain('https://');

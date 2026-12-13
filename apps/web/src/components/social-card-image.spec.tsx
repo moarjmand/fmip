@@ -28,11 +28,24 @@ const { GET } = await import('@/app/social-card/[id]/card.png/route');
 const { SOCIAL_CARD_CACHE, UNPUBLISHED_CARD_CACHE } = await import('@/lib/social-card');
 
 const ID = '6f1d3c1e-5b8a-4f0e-9a51-0c2b7d4e9a10';
+/** Colours for the samples (T-2140): a dark kit, a white one, two alike reds, a placeholder, none. */
+const COLOURS: Record<string, string | null> = {
+  Newcastle: '#241f20',
+  Arsenal: '#ef0107',
+  'Celta Vigo': '#8ac3ee',
+  'Real Ávila': '#ffffff',
+  'Unionistas de Salamanca': '#0000ff',
+  Norway: '#ba0c2f',
+  Wales: '#c8102e',
+  'Wolverhampton Wanderers': '#fdb913',
+  'Brighton & Hove Albion': '#0057b8',
+};
 const team = (name: string, code: string | null, short_name: string | null = null) => ({
   id: `00000000-0000-4000-8000-${String(name.length).padStart(12, '0')}`,
   name,
   short_name,
   code,
+  colour: COLOURS[name] ?? null,
 });
 
 const NEWCASTLE_ARSENAL: SocialForecastPayload = {

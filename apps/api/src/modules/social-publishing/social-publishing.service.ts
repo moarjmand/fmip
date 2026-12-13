@@ -22,6 +22,7 @@ import type {
 } from '@fmip/contracts';
 import { SOCIAL_DAILY_CAP, SOCIAL_NETWORKS, SOCIAL_TIME_ZONE } from '@fmip/contracts/console';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
+import { CatalogService } from '../catalog/catalog.service';
 import { EvaluationService, type CountedEvaluation } from '../forecast/evaluation.service';
 import { ForecastService, roundToTotalOne } from '../forecast/forecast.service';
 import { FixturesService } from '../fixtures/fixtures.service';
@@ -298,6 +299,7 @@ export class SocialPublishingService {
     private readonly evaluations: EvaluationService,
     private readonly headlines: NewsHeadlines,
     private readonly runs: IngestRunsService,
+    private readonly catalog: CatalogService,
     private readonly store: PostgresSocialPostStore,
     @Inject(SOCIAL_OPTIONS) private readonly options: SocialOptions,
     @Inject(SOCIAL_PUBLISHER) private readonly publisher: SocialPublisher,
@@ -371,6 +373,7 @@ export class SocialPublishingService {
             ? ['model_verdict', 'result']
             : [];
       let sensitive: SocialSensitiveReason | null | undefined;
+      let colours: { home: string | null; away: string | null } | undefined;
       for (const kind of kinds) {
         const built = await this.build(
           candidate,
@@ -407,7 +410,13 @@ export class SocialPublishingService {
             );
             if (ended.ok) report.superseded += 1;
           }
-          const payload = built.payload;
+          if (colours === undefined) colours = await this.coloursOf(card);
+          // The clubs' own colours, frozen with the post (T-2140): text, never an image.
+          const payload = {
+            ...built.payload,
+            home: { ...built.payload.home, colour: colours.home },
+            away: { ...built.payload.away, colour: colours.away },
+          };
           const text = buildBody(payload, network, this.link(card.id));
           if (text === null) {
             report.skipped.push({ fixture_id: card.id, kind, reason: 'too_long' });
@@ -935,6 +944,26 @@ export class SocialPublishingService {
    * either team or the match in the last 72 hours touching a sensitive topic,
    * once the match's own names are taken out; a failed read counts (fail closed).
    */
+  /**
+   * The two clubs' colours from the catalogue's own record (D-218), for the
+   * card's badges (T-2140). A club without one, or a read that fails, gives
+   * null and the card its neutral slate: a colour never holds a post back.
+   */
+  private async coloursOf(card: ScoreCard): Promise<{ home: string | null; away: string | null }> {
+    const one = async (id: string): Promise<string | null> => {
+      try {
+        const outcome = await this.catalog.team(id);
+        const colour = outcome.kind === 'ok' ? (outcome.page.team.colour ?? null) : null;
+        return colour !== null && /^#[0-9a-f]{6}$/.test(colour) ? colour : null;
+      } catch (error) {
+        this.log.warn(`social card colour of team ${id} not read: ${String(error)}`);
+        return null;
+      }
+    };
+    const [home, away] = await Promise.all([one(card.home.id), one(card.away.id)]);
+    return { home, away };
+  }
+
   private async sensitivityOf(card: ScoreCard, now: Date): Promise<SocialSensitiveReason | null> {
     let headlines: string[] | null;
     try {

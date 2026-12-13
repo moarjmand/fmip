@@ -40,6 +40,10 @@ const shares = (v: unknown) => {
 const orNull = <T>(v: unknown, map: (v: unknown) => T): T | null =>
   v === null || v === undefined ? null : map(v);
 
+/** A stored colour as the card may paint it: `#rrggbb` in lower case, else none. */
+export const teamColour = (v: unknown): string | null =>
+  typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v) ? v : null;
+
 function cardTeam(v: unknown): SocialCardTeam {
   const t = v as Row;
   return {
@@ -47,6 +51,7 @@ function cardTeam(v: unknown): SocialCardTeam {
     name: t['name'] as string,
     short_name: (t['short_name'] ?? null) as string | null,
     code: (t['code'] ?? null) as string | null,
+    colour: teamColour(t['colour']),
   };
 }
 
