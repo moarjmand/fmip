@@ -18,12 +18,31 @@ import type { SocialNetwork } from '@fmip/contracts';
  *   `unknown`, keeps its slot, and only a person settles it.
  */
 
-/** One post as it goes out: the frozen text and the public address of its card. */
+/**
+ * What a post carries (T-1941, D-454 point 10): its card, or its clip. The
+ * provider has the address fetched, so each is public, direct and stable:
+ * - `image`: the card (`/social-card/<id>/card.png`);
+ * - `video`: the clip (`/social-videos/<id>/video.mp4`) with its poster frame
+ *   and what the networks' limits are checked by. The cover a network shows
+ *   is a frame of the clip itself, never an uploaded picture.
+ */
+export type SocialMedium =
+  | { kind: 'image'; url: string }
+  | {
+      kind: 'video';
+      url: string;
+      posterUrl: string;
+      durationMs: number;
+      bytes: number;
+      width: number;
+      height: number;
+    };
+
+/** One post as it goes out: the frozen text and the public address of its card or clip. */
 export interface SocialPublication {
   network: SocialNetwork;
   text: string;
-  /** The card's public address (`/social-card/<id>/card.png`); the provider fetches it. */
-  imageUrl: string;
+  medium: SocialMedium;
 }
 
 /**
@@ -66,7 +85,7 @@ export interface SocialPublisher {
  * Nothing was posted: the one failure after which trying again cannot post
  * twice. Two kinds (T-1839, D-427 point 6 as amended):
  * - the provider refused **the post itself** (`new SocialRefusal(...)`): a
- *   refused input, a picture it could not fetch, a permission refused for the post
+ *   refused input, a picture or a clip it could not fetch or take, a permission refused for the post
  *   -- a publishing error, which breaks the kind's clean run;
  * - nothing was **sent** (`SocialRefusal.beforeSend(...)`): no usable
  *   channel, the provider unreachable before the request left, a rate limit

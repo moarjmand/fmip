@@ -22,6 +22,7 @@ import {
   SOCIAL_OPTIONS,
   type SocialOptions,
   SocialPublishingService,
+  cardKindOf,
 } from './social-publishing.service';
 import { SOCIAL_PUBLISHER, SocialRefusal, type SocialPublisher } from './social-publisher.port';
 
@@ -215,7 +216,8 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
     const ranked = rankCandidates(
       rows.map((r) => ({
         id: r.id,
-        kind: r.kind,
+        // A clip's post takes the place of the card it stands in for (T-1941).
+        kind: cardKindOf(r.kind),
         competition_rank: r.competition_rank,
         kick_off: r.kick_off,
         expires_at: r.expires_at.toISOString(),
@@ -312,10 +314,16 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
           notSent: 'stopped',
         };
       } else {
+        // A video kind's post goes out with its clip, a card kind's with its card (T-1941).
+        const videoId = post.video_id ?? null;
+        const clip = videoId === null ? null : await this.social.clipMedium({ video_id: videoId });
+        if (videoId !== null && clip === null) {
+          throw SocialRefusal.beforeSend('the clip is no longer there');
+        }
         const { providerRef } = await this.publisher.publish({
           network: post.network,
           text: post.body,
-          imageUrl: this.cardUrl(post.id),
+          medium: clip ?? { kind: 'image', url: this.cardUrl(post.id) },
         });
         answer = { state: 'published', providerRef };
       }

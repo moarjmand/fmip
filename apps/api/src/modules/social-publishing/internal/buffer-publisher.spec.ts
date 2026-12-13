@@ -28,7 +28,7 @@ const stored = (key = KEY, sealer = box): StoredCredential => ({
 const X: SocialPublication = {
   network: 'x',
   text: 'Arsenal v Chelsea: the model says 41.2% home',
-  imageUrl: 'https://stadiomind.test/social-card/abc/card.png',
+  medium: { kind: 'image', url: 'https://stadiomind.test/social-card/abc/card.png' },
 };
 const IG: SocialPublication = { ...X, network: 'instagram' };
 
@@ -162,7 +162,7 @@ describe('the Buffer publisher', () => {
         text: X.text,
         schedulingType: 'automatic',
         mode: 'shareNow',
-        assets: [{ image: { url: X.imageUrl } }],
+        assets: [{ image: { url: X.medium.url } }],
       },
     });
   });
@@ -638,8 +638,114 @@ describe('the Buffer publisher', () => {
     const stub = stubBuffer();
     const { buffer } = publisher(stub.fetch);
     expect(
-      await failureOf(buffer.publish({ ...X, imageUrl: '/social-card/x/card.png' })),
+      await failureOf(
+        buffer.publish({ ...X, medium: { kind: 'image', url: '/social-card/x/card.png' } }),
+      ),
     ).toBeInstanceOf(SocialRefusal);
     expect(stub.seen).toEqual([]);
+  });
+});
+
+describe('the Buffer publisher with a clip (T-1941)', () => {
+  const clip = (width: number, height: number, more: Partial<SocialVideoMedium> = {}) =>
+    ({
+      kind: 'video',
+      url: 'https://stadiomind.test/social-videos/0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a/video.mp4',
+      posterUrl:
+        'https://stadiomind.test/social-videos/0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a/poster.png',
+      durationMs: 15_000,
+      bytes: 1_068_936,
+      width,
+      height,
+      ...more,
+    }) satisfies SocialVideoMedium;
+  type SocialVideoMedium = Extract<SocialPublication['medium'], { kind: 'video' }>;
+  const REEL: SocialPublication = { ...IG, medium: clip(1080, 1920) };
+  const X_VIDEO: SocialPublication = { ...X, medium: clip(1080, 1350) };
+  const createOf = (stub: ReturnType<typeof stubBuffer>) =>
+    stub.seen.filter((s) => s.operation === 'FmipCreatePost').map((s) => s.variables.input);
+
+  it('sends Instagram a Reel by the clip’s address, its cover a frame of the clip', async () => {
+    const stub = stubBuffer({ create: [created('buf-reel')] });
+    const { buffer } = publisher(stub.fetch);
+    expect(await buffer.publish(REEL)).toEqual({ providerRef: 'buf-reel' });
+    expect(createOf(stub)).toEqual([
+      {
+        channelId: 'ch-ig',
+        text: REEL.text,
+        schedulingType: 'automatic',
+        mode: 'shareNow',
+        // A second before the end; never a thumbnail picture, which Buffer's API rejects.
+        assets: [{ video: { url: REEL.medium.url, metadata: { thumbnailOffset: 14_000 } } }],
+        metadata: { instagram: { type: 'reel', shouldShareToFeed: true } },
+      },
+    ]);
+    expect(JSON.stringify(createOf(stub))).not.toContain('thumbnailUrl');
+    expect(JSON.stringify(createOf(stub))).not.toContain('poster.png');
+  });
+
+  it('sends X the 4:5 clip by its address, with no metadata', async () => {
+    const stub = stubBuffer({ create: [created('buf-x-video')] });
+    const { buffer } = publisher(stub.fetch);
+    expect(await buffer.publish(X_VIDEO)).toEqual({ providerRef: 'buf-x-video' });
+    expect(createOf(stub)).toEqual([
+      {
+        channelId: 'ch-x',
+        text: X_VIDEO.text,
+        schedulingType: 'automatic',
+        mode: 'shareNow',
+        assets: [{ video: { url: X_VIDEO.medium.url } }],
+      },
+    ]);
+  });
+
+  it('answers a refusal when Buffer does not take the clip, so the post is not published', async () => {
+    const stub = stubBuffer({
+      create: [
+        json({
+          data: {
+            createPost: {
+              __typename: 'InvalidInputError',
+              message: 'Video could not be fetched: Not Found',
+            },
+          },
+        }),
+      ],
+    });
+    const { buffer } = publisher(stub.fetch);
+    const failure = await failureOf(buffer.publish(REEL));
+    expect(failure).toBeInstanceOf(SocialRefusal);
+    // The post's own fault, after sending: the scheduler records `refused`, never `published`.
+    expect((failure as SocialRefusal).beforeSend).toBe(false);
+    expect(failure.message).toContain('Video could not be fetched');
+  });
+
+  it('sends nothing when the clip does not fit its network', async () => {
+    const misfits: [string, SocialPublication][] = [
+      ['X is not sent the 9:16 clip', { ...X, medium: clip(1080, 1920) }],
+      ['X takes at most 140 seconds', { ...X, medium: clip(1080, 1350, { durationMs: 141_000 }) }],
+      ['a Reel is at least 3 seconds', { ...IG, medium: clip(1080, 1920, { durationMs: 2_999 }) }],
+      ['a Reel is below 300 MB', { ...IG, medium: clip(1080, 1920, { bytes: 300 * 1024 * 1024 }) }],
+      ['a Reel is no wider than 1,920 px', { ...IG, medium: clip(2160, 3840) }],
+      ['a Reel is not a landscape clip', { ...IG, medium: clip(1920, 1080) }],
+      ['a clip with no size is not sent', { ...IG, medium: clip(1080, 1920, { bytes: 0 }) }],
+      [
+        'a clip’s address is absolute',
+        { ...IG, medium: clip(1080, 1920, { url: '/social-videos/x/video.mp4' }) },
+      ],
+    ];
+    for (const [name, post] of misfits) {
+      const stub = stubBuffer();
+      const { buffer } = publisher(stub.fetch);
+      const failure = await failureOf(buffer.publish(post));
+      expect(failure, name).toBeInstanceOf(SocialRefusal);
+      expect((failure as SocialRefusal).beforeSend, name).toBe(true);
+      expect(stub.seen, name).toEqual([]);
+    }
+    // Instagram takes both renders: 9:16 and 4:5.
+    const stub = stubBuffer();
+    const { buffer } = publisher(stub.fetch);
+    await buffer.publish({ ...IG, medium: clip(1080, 1350) });
+    expect(createOf(stub)).toHaveLength(1);
   });
 });

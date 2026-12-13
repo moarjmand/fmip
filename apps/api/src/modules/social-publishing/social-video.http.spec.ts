@@ -469,6 +469,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ).rows[0]!.script;
       expect(post.body).toBe(script.caption);
 
+      // What the publisher would send for it (T-1941): the clip's public address on our
+      // own origin, and the frame of its network (Instagram 9:16, X 4:5).
+      expect(await social.clipMedium({ video_id: job.videoId })).toEqual({
+        kind: 'video',
+        url: `${ORIGIN}/social-videos/${job.videoId}/video.mp4`,
+        posterUrl: `${ORIGIN}/social-videos/${job.videoId}/poster.png`,
+        durationMs: SOCIAL_VIDEO_EXAMPLE_RESULT.duration_ms,
+        bytes: SOCIAL_VIDEO_EXAMPLE_RESULT.bytes,
+        width: 1080,
+        height: network === 'instagram' ? 1920 : 1350,
+      });
+      expect(await social.clipMedium({ video_id: null })).toBeNull();
+
       // Drafted once: another run adds neither a second video post nor the card.
       await social.draftCandidates(later(7));
       expect((await posts(fixture)).filter((p) => p.network === network)).toHaveLength(1);
@@ -566,7 +579,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       live.inPlay = 0;
     });
 
-    it('leaves a clip’s post out of the console’s lists and the publisher’s until they can show and send it', async () => {
+    it('leaves a clip’s post out of the console’s lists until the console can show it', async () => {
       const video = (
         await pool.query<{ id: string; network: string }>(
           `SELECT id, network FROM social_post WHERE fixture_id = ANY($1::uuid[]) AND video_id IS NOT NULL`,
@@ -578,11 +591,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const shown = [...(await store.consoleQueue()), ...(await store.consoleHistory(500))].map(
         (p) => p.id,
       );
-      for (const post of video) {
-        expect(shown).not.toContain(post.id);
-        const sendable = await store.publishable(post.network as 'x' | 'instagram', NOW);
-        expect(sendable.map((p) => p.id)).not.toContain(post.id);
-      }
+      for (const post of video) expect(shown).not.toContain(post.id);
     });
   },
 );

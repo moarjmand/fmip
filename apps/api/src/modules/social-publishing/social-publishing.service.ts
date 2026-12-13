@@ -28,6 +28,7 @@ import {
   SOCIAL_NETWORKS,
   SOCIAL_TIME_ZONE,
   SOCIAL_VIDEO_CARD_KIND,
+  SOCIAL_VIDEO_DIMENSIONS,
   SOCIAL_VIDEO_FORMATS,
   SOCIAL_VIDEO_KIND_OF,
   SOCIAL_VIDEO_NETWORK_ASPECT,
@@ -75,7 +76,7 @@ import {
   sensitivity,
   shortlist,
 } from './internal/social-rules';
-import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port';
+import { SOCIAL_PUBLISHER, type SocialMedium, type SocialPublisher } from './social-publisher.port';
 import { SOCIAL_VIDEO_DIR } from './social-video.controller';
 import { VIDEO_RENDERER, type VideoRenderer } from './video-renderer.port';
 
@@ -156,7 +157,7 @@ const queuedAt = (clip: SocialVideoRecord): Date => {
 };
 
 /** The card kind a post stands for: its own, or the one its clip stands in for. */
-const cardKindOf = (kind: StandingPost['kind']): SocialPostKind => {
+export const cardKindOf = (kind: StandingPost['kind']): SocialPostKind => {
   for (const format of SOCIAL_VIDEO_FORMATS) {
     if (SOCIAL_VIDEO_KIND_OF[format] === kind) return SOCIAL_VIDEO_CARD_KIND[format] ?? 'result';
   }
@@ -711,6 +712,38 @@ export class SocialPublishingService {
   }
 
   /**
+   * A video post's clip as it goes out (T-1941): the public addresses of the
+   * MP4 and its poster on our own origin (T-1942) and the figures the
+   * networks' limits are checked by. Null when the clip is not rendered any
+   * more or its file was deleted.
+   */
+  async clipMedium(post: {
+    video_id: string | null;
+  }): Promise<Extract<SocialMedium, { kind: 'video' }> | null> {
+    const id = post.video_id ?? null;
+    if (id === null) return null;
+    const clip = await this.videos.get(id);
+    if (
+      clip === null ||
+      clip.state !== 'rendered' ||
+      clip.file_deleted_at !== null ||
+      clip.bytes === null ||
+      clip.duration_ms === null
+    ) {
+      return null;
+    }
+    const base = `${this.options.origin}/social-videos/${clip.id}`;
+    return {
+      kind: 'video',
+      url: `${base}/video.mp4`,
+      posterUrl: `${base}/poster.png`,
+      durationMs: clip.duration_ms,
+      bytes: clip.bytes,
+      ...SOCIAL_VIDEO_DIMENSIONS[clip.aspect],
+    };
+  }
+
+  /**
    * Deletes the MP4s that are due (T-1942, D-454 point 7): 30 days after the
    * last post that carried the clip was final (or, for a clip no post ever
    * carried, after its render). The poster stays, and so does the row with its
@@ -794,6 +827,11 @@ export class SocialPublishingService {
       const ended = await this.store.end(id, 'expired', `too long for ${post.network}`);
       return { go: false, why: ended.ok ? 'expired' : 'gone', failed: ['too_long'] };
     }
+    if ((post.video_id ?? null) !== null && (await this.clipMedium(post)) === null) {
+      // The clip was discarded or its file deleted: nothing is left to send.
+      const ended = await this.store.end(id, 'expired', 'the clip is no longer there');
+      return { go: false, why: ended.ok ? 'expired' : 'gone', failed: ['video'] };
+    }
     const { gates, card } = await this.checkNow(post, now);
     const outcome = publishingOutcome(gates);
     if (outcome !== 'publish') {
@@ -830,11 +868,13 @@ export class SocialPublishingService {
         card,
       };
     }
+    // A clip's post is checked by the gates of the card it stands in for (T-1941).
+    const kind = cardKindOf(post.kind);
     const counted =
-      post.kind === 'model_verdict'
+      kind === 'model_verdict'
         ? ((await this.evaluations.countedFor([post.fixture_id])).get(post.fixture_id) ?? null)
         : null;
-    const built = await this.build(card, post.kind, counted, await this.fixturesReadAt(), now);
+    const built = await this.build(card, kind, counted, await this.fixturesReadAt(), now);
     if (built.gates.passed && post.forecast_id !== built.forecastId) {
       return { gates: { ...built.gates, passed: false, failed: ['forecast_shown'] }, card };
     }

@@ -115,6 +115,8 @@ export interface SocialPostRecord {
   published_at: Date | null;
   last_error: string | null;
   created_at: Date;
+  /** The clip a video kind's post carries (T-1938); null for a card. */
+  video_id: string | null;
 }
 
 /**
@@ -123,14 +125,13 @@ export interface SocialPostRecord {
  */
 export type StandingPost = Omit<SocialPostRecord, 'kind'> & {
   kind: SocialPostKind | SocialVideoKind;
-  video_id: string | null;
 };
 
 const POST_COLUMNS = `id, fixture_id, kind, network, state, origin, template_version, body,
   payload, inputs, gates, forecast_id, model_version, sensitive, sensitive_reason, edited_from,
   expires_at, approved_by, approved_by_name, approved_at, decided_by, decided_by_name, decided_at,
   decided_reason, post_day::text AS post_day, slot, claimed_at, provider_ref, published_at,
-  last_error, created_at`;
+  last_error, created_at, video_id`;
 
 interface AutomationRow {
   kind: SocialPostKind;
@@ -224,7 +225,7 @@ export class PostgresSocialPostStore {
   async standingFor(fixtureIds: readonly string[]): Promise<StandingPost[]> {
     if (fixtureIds.length === 0) return [];
     const { rows } = await this.pool.query<StandingPost>(
-      `SELECT ${POST_COLUMNS}, video_id FROM social_post
+      `SELECT ${POST_COLUMNS} FROM social_post
         WHERE fixture_id = ANY($1::uuid[]) AND state <> 'superseded'
         ORDER BY created_at`,
       [[...fixtureIds]],
@@ -963,7 +964,6 @@ export class PostgresSocialPostStore {
                    THEN (inputs->>'competition_rank')::int END AS competition_rank
          FROM social_post
         WHERE network = $1 AND state IN ('approved', 'refused') AND expires_at > $2
-          AND video_id IS NULL
         ORDER BY created_at`,
       [network, now.toISOString()],
     );
