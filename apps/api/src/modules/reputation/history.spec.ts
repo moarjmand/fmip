@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RATING_FORMULA_V1, computeRating, ratingTrajectory } from './internal/formula';
+import { RATING_FORMULA, computeRating, ratingTrajectory } from './internal/formula';
 import { ratingHistory, type HistoryInput } from './internal/history';
 
 const PL = { id: '00000000-0000-4000-8000-00000000c001', name: 'Premier League' };
@@ -41,7 +41,7 @@ describe('ratingHistory (T-640)', () => {
     expect(history?.points.at(-1)?.provisional).toBe(current!.provisional);
     expect(history?.settled_total).toBe(130);
     expect(history?.points.at(-1)?.settled_total).toBe(130);
-    expect(history?.formula_version).toBe(RATING_FORMULA_V1.version);
+    expect(history?.formula_version).toBe(RATING_FORMULA.version);
     expect(history?.computed_at).toBe(NOW);
   });
 

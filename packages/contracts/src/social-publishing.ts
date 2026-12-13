@@ -72,6 +72,14 @@ export const SOCIAL_ELIGIBLE_RUN = 14;
 /** At most this many posts a network's day; never padded to reach it. */
 export const SOCIAL_DAILY_CAP = 5;
 
+/**
+ * The day's shortlist (T-2125): only this many matches of a Europe/London day
+ * are drafted, the most important first (the product's competition order, then
+ * kick-off), so the approval queue holds what can go out in the day's five
+ * slots and not every match of the day.
+ */
+export const SOCIAL_SHORTLIST_SIZE = 6;
+
 /** The day and the slots are Europe/London's: the cap resets at midnight there. */
 export const SOCIAL_TIME_ZONE = 'Europe/London';
 
@@ -98,9 +106,9 @@ export type SocialSensitiveReason = SocialSensitiveTopic | 'headlines_unreadable
 
 /** The current template of each kind; stored on the post as `<kind>@<n>`. */
 export const SOCIAL_TEMPLATE_VERSIONS: Readonly<Record<SocialPostKind, number>> = {
-  forecast_pre_match: 1,
-  model_verdict: 1,
-  result: 1,
+  forecast_pre_match: 2,
+  model_verdict: 2,
+  result: 2,
 };
 
 /** The gates checked at drafting and again at publishing (D-427 point 3). */

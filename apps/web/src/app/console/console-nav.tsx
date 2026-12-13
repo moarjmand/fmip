@@ -11,6 +11,8 @@ export interface ConsoleNavItem {
   label: string;
   /** The open requests' count in Persian digits beside the link (T-1728), or none. */
   badge?: string | null;
+  /** What the badge counts, for a screen reader (T-2137); «درخواست باز» when not given. */
+  badgeLabel?: string;
 }
 
 /**
@@ -234,7 +236,7 @@ export function ConsoleNav({
                   {item.badge && (
                     <span className="rounded-pill bg-brand px-1.5 text-xs font-bold text-on-brand">
                       {item.badge}
-                      <span className="sr-only"> درخواست باز</span>
+                      <span className="sr-only"> {item.badgeLabel ?? 'درخواست باز'}</span>
                     </span>
                   )}
                 </Link>

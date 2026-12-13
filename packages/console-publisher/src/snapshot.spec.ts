@@ -202,6 +202,86 @@ describe('reports and decisions', () => {
     ]);
   });
 
+  it("carries a data question's category, details, entities, evidence and the answer's note (T-2137)", () => {
+    const state = emptyState();
+    state.answers['d-9'] = {
+      answer: 'b',
+      note: 'checked',
+      by: 'mohammad',
+      at: '2026-12-13T10:00:00Z',
+    };
+    const [data, legacy, product, answered] = deskDecisions(
+      [
+        {
+          id: 'd-4',
+          q: 'Who is at home?',
+          category: 'data',
+          options: [
+            { key: 'a', label: 'River', detail: 'Lock the sides.' },
+            { key: 'b', label: 'Rosario', detail: '  ' },
+          ],
+          recommended: 'a',
+          raised: '2026-12-13',
+          from: 'engineering-session',
+          entities: [
+            { kind: 'match', id: 'm-1', name: 'River v Rosario' },
+            { kind: 'stadium', id: 's-1', name: 'Dropped: no page' },
+            { kind: 'team', id: '', name: 'Dropped: no id' },
+          ],
+          evidence: [
+            { label: 'League', url: 'https://www.ligaprofesional.ar' },
+            { label: 'List', path: 'E:/FMIP/ops/reports/x.md' },
+            { label: 'Dropped', url: 'javascript:alert(1)' },
+            { url: 'https://no-label.example' },
+          ],
+        },
+        { id: 'd-3', q: 'Merge?', for: 'teammate', subject: 'player', recommended: 'zzz' },
+        { id: 'd-2', q: 'Ship it?', raised: 'soon' },
+        { id: 'd-9', q: 'Answered', category: 'data', options: [{ key: 'b', label: 'B' }] },
+      ],
+      {},
+      state,
+    );
+    expect(data).toMatchObject({
+      id: 'd-4',
+      category: 'data',
+      subject: 'match',
+      recommended: 'a',
+      raised: '2026-12-13',
+      from: 'engineering-session',
+      options: [
+        { key: 'a', label: 'River', detail: 'Lock the sides.' },
+        { key: 'b', label: 'Rosario' },
+      ],
+      entities: [{ kind: 'match', id: 'm-1', name: 'River v Rosario' }],
+      evidence: [
+        { label: 'League', url: 'https://www.ligaprofesional.ar' },
+        { label: 'List', path: 'E:/FMIP/ops/reports/x.md' },
+      ],
+      note: null,
+    });
+    expect(data?.options[1]).not.toHaveProperty('detail');
+    // The legacy addressee is a data question; a recommendation that is no option is dropped.
+    expect(legacy).toMatchObject({
+      id: 'd-3',
+      category: 'data',
+      subject: 'player',
+      recommended: null,
+    });
+    expect(product).toMatchObject({
+      id: 'd-2',
+      category: 'product',
+      subject: 'other',
+      raised: null,
+    });
+    expect(answered).toMatchObject({
+      status: 'decided',
+      answer: 'B',
+      decided_by: 'mohammad',
+      note: 'checked',
+    });
+  });
+
   it('reads the newest recorded decisions', () => {
     const md = `## D-338 — Fold the rail\n\n**Status:** Accepted · 2026-11-01 (the maintainer) · **Task:** T-1693\n\n## D-339 — Wave three\n\n**Status:** Accepted · 2026-11-01 (the desk)\n`;
     expect(recordedDecisions(md).map((d) => [d.id, d.title, d.decided_at, d.decided_by])).toEqual([

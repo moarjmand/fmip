@@ -258,7 +258,7 @@
   "about.three.community.body": "Members’ own predictions. Their combined view appears once at least five members have predicted a match, beside a second one weighted only by members whose ratings are established.",
   "about.three.apart": "The three are shown side by side and never blended into one number.",
   "about.rating.title": "A rating you earn by predicting",
-  "about.rating.body": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept. Your rating grows most from being right when it was hard to be right — how hard is the model’s own probability, fixed before kick-off — and also from exact scores, consistency, and confidence that matched the outcome.",
+  "about.rating.body": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept. Your rating grows most from being right when it was hard to be right — how hard is the model’s own probability, fixed before kick-off — and also from exact scores, consistency, and confidence that matched the outcome. A pick on a match the model had no forecast for before kick-off still settles and counts, but right or wrong it does not move the part of the rating that rewards being right.",
   "about.rating.provisional": {
     "one": "A rating is provisional until {count} prediction has been settled.",
     "other": "A rating is provisional until {count} predictions have been settled."
@@ -3736,7 +3736,7 @@
   "help.predict.how.q": "How does a prediction work?",
   "help.predict.how.a": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept.",
   "help.predict.rating.q": "How is my Performance Rating worked out?",
-  "help.predict.rating.a": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome.",
+  "help.predict.rating.a": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome. A pick on a match the model had no forecast for before kick-off still settles and counts, but right or wrong it does not move the part of the rating that rewards being right.",
   "help.predict.who.q": "Who can predict?",
   "help.predict.betting.q": "Is this betting?",
   "help.predict.betting.a": "No. A prediction here is a record of what you thought and when. It is not betting advice, nothing here is a wager, and no money changes hands.",

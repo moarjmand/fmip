@@ -1,6 +1,6 @@
 import type { CompetitionRating, RatingHistory, RatingHistoryPoint } from '@fmip/contracts';
 import {
-  RATING_FORMULA_V1,
+  RATING_FORMULA,
   type RatingFormula,
   type RatingInput,
   computeRating,
@@ -25,7 +25,7 @@ export interface HistoryInput extends RatingInput {
 export function ratingHistory(
   inputs: readonly HistoryInput[],
   computedAt: string,
-  formula: RatingFormula = RATING_FORMULA_V1,
+  formula: RatingFormula = RATING_FORMULA,
 ): RatingHistory | null {
   const steps = ratingTrajectory(inputs, formula);
   const first = steps[0];

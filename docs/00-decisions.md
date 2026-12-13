@@ -885,6 +885,13 @@ windows, thresholds, tiers) are unchanged, and a version names one formula
 differs from the new form, so each member's next recompute writes one new
 snapshot with the same number where nothing moved; rows stay immutable.
 
+**Amended (T-2127, 2026-12-13, the maintainer's decision, finding mod-2026-11-30-02).**
+`performance-rating@2.0.0` replaces this version in force: a pick on a match
+with no published forecast before the cut is left out of the result
+component and its normaliser instead of being credited at the neutral 1/3
+(D-516). This version stays in code unchanged (`RATING_FORMULA_V1`), so the
+snapshots it wrote remain recomputable.
+
 ## D-036 — Career Points are a ledger over settlements; privileges never read them
 **Status:** Accepted · 2026-09-11
 
@@ -15674,6 +15681,8 @@ The notification: title «درخواست تازه از <filer's display name>»,
 
 
 **Addition 2026-12-12 (T-2109, sec-2026-11-19-08; the maintainer's answer to d-2026-11-19-02).** A caption a person edited is approved by the other console person: the editor's own approval is refused (`second_person_required`). A post nobody edited is approved by either account, as before; the job still never approves an edited post.
+
+**Addition 2026-12-13 (T-2125; the maintainer's request the same day to make the social posts automatic and more professional).** Within points 2 to 4: (a) the candidate job drafts only the day's shortlist -- the six most important matches of each Europe/London day by the product's competition order, then kick-off (point 4's own ranking), a match that never gets a post taking no place -- instead of every match of the day, which on production filled the queue with about 280 drafts a day for ten slots, all expiring unread; (b) the fixed templates are at version 2: the page's round label, the competition's and the match's hashtags (two at most on X), one sentence on the forecast's shape read from its own three shares, a confident miss called an upset, the scorers when every goal is listed, and on Instagram the site's host instead of a link. Still fixed templates over our own data (X's rules on automated content), one product a post, nothing invented. The maintainer approved the wording and the shortlist of six on the sample texts the same day.
 ## D-428 — The pre-launch checklist in the agents console: two fixed lists in sections, each item's status, assignee, notes and history in the console's own tables
 
 **Status:** Accepted · 2026-11-16 (the maintainer's request through the coordinating session; the screenshots go to him before any deploy) · **Tasks:** T-1840 · **Follows:** D-340, D-352, D-354, D-391, D-424
@@ -17497,6 +17506,83 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 **Alternatives.** Leaving section 14 in the ops folder (outside the repository, so the engineering session would not find it from the runbook); a provisional live table and a live win probability, which the report itself declines (desk questions Q-L1 and Q-L2, recommended no; rules 3 to 6).
 
 **Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
+
+## D-521 — Automatic social publishing: what is already built and off, and the person's steps and answers that turn it on
+
+**Status:** Accepted in part · 2026-12-13 (the maintainer asked, in Persian, for the site's social posts to run automatically and more professionally; he answered questions 1, 2, 3 and 7 the same day, below; 4, 5 and 6 stay open at their recommendation) · **Tasks:** T-2125, T-2135, T-2136 · **Follows:** D-222, D-349, D-427, D-454, D-459
+
+**Context.** Read on production the same day (read-only): the Telegram channel's own posts (D-222) go out automatically every day, Persian, the model's forecasts and the results against them. The X and Instagram path of D-427 is built end to end -- the candidate job, the approval queue in the agents console, the cards, the two-person rule for an edited caption (T-2109), the Buffer publisher, the kill switch, the per-kind automation level -- and is **off**: the switch has been stopped since 2026-11-17 ("we have not started yet"), no Buffer key is set, and no post has ever been approved or published; about 2,700 drafts a network have expired unread (and 616 forecast drafts a network were superseded), because until T-2125 the job drafted every match of the day. No X or Instagram account exists yet. The short videos of D-454 are paused with the rest of phase 15 (D-459). The agent team's `social-media` drafts reach nobody but the maintainer's report.
+
+**What this entry does not change.** Nothing is published, scheduled or signed into by Claude or an agent (D-427 point 12). The switch stays stopped until a console person releases it with a reason. Every kind starts at `approval`; 14 clean posts in a row make it eligible; only the maintainer raises it (D-427 point 6). That is the "switch that is off": it exists already, and no new one is built.
+
+**The maintainer's questions, each with options (recommended first).**
+1. **Accounts and the publisher.** (A) The teammate opens the X and Instagram (business) accounts and the Buffer free plan, reads their terms with the business adviser, puts X's "Automated" label and the operator's name in the X bio, and enters the Buffer key in the console (D-427 points 9 and 12; recommended). (B) X only first, Instagram after a month. (C) Not now: the queue keeps drafting the shortlist for review only.
+2. **How the switch is released.** (A) After the key, a week in which a person approves every post (the levels stay `approval`), then the maintainer raises a kind once the console calls it eligible (recommended; D-427 as approved). (B) Raise `result` alone first, the kind with no prediction product. Automatic from the first day is not offered: D-427 rejected it.
+3. **Persian beyond the channel's posts.** (A) Keep Telegram to the channel's automatic posts plus the `social-media` agent's Persian drafts for big matches, upsets and the founder's analysis, published by hand (recommended for now: no build). (B) A `telegram` network in the queue with Persian templates, published through the channel's existing bot rather than Buffer: a migration (the network CHECK), templates and the channel publisher behind the same approval and switch; one task, about six files.
+4. **The founder's analysis as a post kind.** (A) Agent drafts only, his words, by hand (recommended until 2 is settled). (B) A `founder_analysis` kind: his published headline and a link, one product, never automatic (his words are not a template).
+5. **The community's picks as a post kind.** Not before the community makes enough picks on a match; (A) wait, with the growth analyst naming the number (recommended), (B) a kind gated on at least 50 picks.
+6. **Videos (D-454).** (A) Stay paused until the launch phase ends (D-459; recommended). (B) Resume T-1932 to T-1938 now.
+7. **The new wording and size.** Confirm T-2125's shortlist of six a day and templates v2 (sample texts in the report), or name changes.
+
+**The maintainer's answers (2026-12-13, in chat).**
+- **1:** both accounts (X and Instagram) are already made, and he wants posting to start now. The remaining steps are a person's, in this order: connect both accounts to Buffer's free plan; take the API key from `publish.buffer.com/settings/api`; put X's "Automated" label and the operator's name on the X account; enter the key in the console's social tab (either console person; audited, never shown); after T-2125 is deployed, release the kill switch with a reason. Claude signs in nowhere and enters no key.
+- **2:** option A: for the first week a person approves every post (every kind stays `approval`); after that the maintainer raises a kind only when the console calls it eligible.
+- **3:** English only for now, on every network; Persian accounts will be made later for all networks, and Persian posts wait for them (the channel's own Persian posts carry on unchanged). The `social-media` agent drafts in English until then (T-2135).
+- **7:** the shortlist of six and templates v2 approved on the sample texts.
+
+**Rejected.** *A second, new "automatic" switch*: the kill switch and the per-kind level already are that switch, audited. *Language-model captions for automatic posts*: D-427 point 12 and X's rules on automated content keep automatic posts to fixed templates. *Agents approving*: D-427 point 12.
+
+**Consequences.** Docs only. Each "B" answer becomes a task with its own row before any code. The Persian report for the maintainer: `E:/FMIP/ops/reports/social-media/2026-12-13-automation-plan-fa.md`.
+
+## D-516 — Performance Rating version 2: a pick on a match the model never forecast adds nothing to the result component
+**Status:** Accepted · 2026-12-13 (the maintainer's decision of 2026-12-13, before the public launch) · **Task:** T-2127 · **Finding:** mod-2026-11-30-02 · **Follows:** D-035, D-164, rule 8
+
+**Decision.** `performance-rating@2.0.0` (`RATING_FORMULA_V2`,
+`apps/api/src/modules/reputation/internal/formula.ts`) is version 1 (D-035)
+with one change, `unforecastPicks: 'excluded'`: a settled pick whose match
+had no published forecast with probabilities computed before
+`LEAST(first_live_at, kickoff_at)` (D-035 as amended by T-2062) is in
+neither the result component's credit nor its normaliser. It still settles,
+still shows on the member's history and the match exactly as today, still
+counts for the settled count (provisional, established, the board's floor),
+and still counts in exact score, consistency and confidence. With no
+forecast pick in the window the result component is 0: nothing has been
+earned there yet. Every other number (weights, window, tiers, thresholds)
+is version 1's. Version 1 stays in code unchanged (`RATING_FORMULA_V1`,
+`unforecastPicks: 'neutral'`) and every snapshot names its version, so
+version 1's snapshots remain recomputable (rule 8). Visible: one sentence on
+the about and help pages says such a pick settles and counts but does not
+move the part that rewards being right.
+
+**Why.** Version 1 credited such a pick at the neutral 1/3 (D-035: "the
+rating does not punish members for the model's gaps"). The model forecasts
+leagues it has history for; many cup ties and lower-division matches have
+no forecast. There a correct pick on an obvious favourite earned `2/3`, as
+much as calling an even match, so a member could lift the result component
+by picking favourites where the model was silent: the thing the difficulty
+adjustment exists to stop. Leaving the pick out neither rewards nor punishes
+it, which keeps D-035's intent (no penalty for the model's gaps) without the
+free credit.
+
+**Alternatives considered.** A lower neutral difficulty (say 0.5): still a
+made-up number for a match no one rated, and still gameable at the margin.
+Difficulty from bookmaker odds or another source: not licensed on the
+critical path (D-014). Not settling such picks at all: they are real
+predictions with a real outcome, and the blueprint's history shows them.
+Reweighting the other components when the result has no forecast pick:
+a second formula hidden inside the first; 0 says plainly that nothing has
+been earned there.
+
+**Consequences.** The version is part of the inputs hash, so after the
+deploy every member's next recompute writes one new immutable snapshot under
+2.0.0; old snapshots stay with 1.0.0. The pass is run once by hand, dry run
+first: `docker compose exec -T api node dist/cli/recompute-ratings.js
+--dry-run > ratings-plan.tsv`, read it, then `... --apply`
+(`src/cli/recompute-ratings.ts`; the scheduled `recomputeDue` covers only
+the 500 most recent members). The rating history and the period and
+competition boards are computed on read and show version 2's numbers from
+the deploy on. On 2026-12-13 production had one member with settled picks
+(nine), every one with a forecast: no rating moves.
 
 ## D-517 — The production data jobs run on the server, not from the maintainer's PC
 

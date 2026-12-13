@@ -1115,7 +1115,7 @@
     "status": "untranslated"
   },
   "about.rating.body": {
-    "source": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept. Your rating grows most from being right when it was hard to be right — how hard is the model’s own probability, fixed before kick-off — and also from exact scores, consistency, and confidence that matched the outcome.",
+    "source": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept. Your rating grows most from being right when it was hard to be right — how hard is the model’s own probability, fixed before kick-off — and also from exact scores, consistency, and confidence that matched the outcome. A pick on a match the model had no forecast for before kick-off still settles and counts, but right or wrong it does not move the part of the rating that rewards being right.",
     "text": "",
     "status": "untranslated"
   },
@@ -17042,7 +17042,7 @@
     "status": "untranslated"
   },
   "help.predict.rating.a": {
-    "source": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome.",
+    "source": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome. A pick on a match the model had no forecast for before kick-off still settles and counts, but right or wrong it does not move the part of the rating that rewards being right.",
     "text": "",
     "status": "untranslated"
   },
