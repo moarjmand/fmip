@@ -28,9 +28,10 @@ import { NO_FILTERS, PostgresNewsReadStore } from './internal/news-read-store';
  * section, both filed to the club, are left out of the lists, the club's news,
  * the Following feed and story search beside the club's football report and a
  * report on the same match that the same search finds. Their headlines are of
- * production's kind that `nonArticleKind` does not catch ("Football Bet of the
- * Day", "Betfred bonus code"), so each read path's assertion is the betting
- * rule's alone.
+ * production's kind that `nonArticleKind` does not catch ("Footballford vs
+ * Otherton predictions", "Betfred bonus code"), so each read path's assertion
+ * is the betting rule's alone. ("Football Bet of the Day", this test's first
+ * Racing Post headline, is `nonArticleKind`'s since T-2113.)
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
@@ -216,7 +217,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('football onl
     racingPost = await story(
       english,
       'en',
-      `Football Bet of the Day: Footballford vs Otherton ${RUN}`,
+      `Footballford vs Otherton predictions: team news and odds ${RUN}`,
       null,
       [],
       true,

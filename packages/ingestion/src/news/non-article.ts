@@ -44,10 +44,13 @@ export const NON_ARTICLE_RULES: readonly NonArticleRule[] = [
   // "Best Kalshi promo code CBSSPORTS55: Earn $55 bonus ...", "... $150 bonus bets ...",
   // and the tipsters' pages (T-1862): "Football accumulator tips for Tuesday November 17:
   // Back our Nations League acca at 8-1", "... betting tips", "best bets", "free bets",
-  // "odds boost".
+  // "odds boost". T-2113: the bookmakers' own offers and tips, "Sky Bet free bet offer
+  // ...", "Bet Builder tip ...", "Football Bet of the Day: ...", "... betting offer",
+  // "sign-up offer", "bet tips". A sponsor's name is not one of these words: "Sky Bet
+  // Championship", "bet365 Stadium" stay articles.
   {
     kind: 'betting_offer',
-    pattern: `${WORD_START}(promo code|bonus bets|betting tips|accumulator tips|acca|best bets|free bets|odds boost)${WORD_END}`,
+    pattern: `${WORD_START}(promo code|bonus bets|betting tips|bet tips?|accumulator tips|acca|best bets|free[- ]bets?|bet[- ]?builders?|bet of the day|betting offers?|sign[- ]?up offers?|odds boost)${WORD_END}`,
     caseSensitive: false,
   },
 ];
