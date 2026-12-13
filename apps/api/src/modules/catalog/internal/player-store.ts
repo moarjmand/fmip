@@ -236,15 +236,16 @@ export class PostgresPlayerStore {
    * one (ties to the most recent).
    */
   async positionSources(personId: string): Promise<PositionSources> {
-    const [squad, lineup] = await Promise.all([
-      this.pool.query<{ position: SquadPosition; listed_at: Date }>(
-        `SELECT position, listed_at FROM team_squad_member
-          WHERE person_id = $1 AND position IS NOT NULL
-          ORDER BY listed_at DESC LIMIT 1`,
-        [personId],
-      ),
-      this.pool.query<{ position: SquadPosition; newest: Date }>(
-        `WITH recent AS (
+    // One after the other (T-2118): two short index reads, so the player page
+    // holds one pool connection for them, not two.
+    const squad = await this.pool.query<{ position: SquadPosition; listed_at: Date }>(
+      `SELECT position, listed_at FROM team_squad_member
+        WHERE person_id = $1 AND position IS NOT NULL
+        ORDER BY listed_at DESC LIMIT 1`,
+      [personId],
+    );
+    const lineup = await this.pool.query<{ position: SquadPosition; newest: Date }>(
+      `WITH recent AS (
            SELECT l.position, f.kickoff_at
              FROM lineup l
              JOIN fixture_participant p ON p.id = l.participant_id
@@ -257,9 +258,8 @@ export class PostgresPlayerStore {
           GROUP BY position
           ORDER BY count(*) DESC, max(kickoff_at) DESC
           LIMIT 1`,
-        [personId],
-      ),
-    ]);
+      [personId],
+    );
     const s = squad.rows[0];
     const l = lineup.rows[0];
     return {
@@ -431,25 +431,57 @@ export class PostgresPlayerStore {
       supplied_minutes: string;
       events_short: string;
     }>(
-      `WITH lined AS (
+      // The player's own incidents are read once (T-2118): the substitutions
+      // that brought him on, and his goals, assists and cards per line-up,
+      // joined by participant -- a line-up names a player once, so each count
+      // is the one the per-season subqueries made. `lined` is MATERIALIZED so
+      // the FILTERs below do not repeat its per-row reads (as T-2068).
+      `WITH mine AS MATERIALIZED (
+         SELECT i.fixture_id, i.participant_id, i.person_id, i.related_person_id, i.kind,
+                i.in_shootout
+           FROM incident i
+          WHERE i.person_id = $1 OR i.related_person_id = $1
+       ), subbed_on AS (
+         SELECT DISTINCT s.fixture_id FROM mine s
+          WHERE s.kind = 'substitution' AND s.related_person_id = $1
+       ), tallies AS (
+         SELECT i.participant_id,
+                count(*) FILTER (WHERE i.person_id = $1 AND i.kind IN ('goal', 'penalty_goal')
+                                   AND NOT i.in_shootout) AS goals,
+                count(*) FILTER (WHERE i.related_person_id = $1
+                                   AND i.kind IN ('goal', 'penalty_goal')
+                                   AND NOT i.in_shootout) AS assists,
+                count(*) FILTER (WHERE i.person_id = $1 AND i.kind = 'yellow_card') AS yellow_cards,
+                count(*) FILTER (WHERE i.person_id = $1
+                                   AND i.kind IN ('red_card', 'second_yellow_card')) AS red_cards
+           FROM mine i
+          WHERE i.participant_id IS NOT NULL
+          GROUP BY i.participant_id
+       ), lined AS MATERIALIZED (
          SELECT f.id AS fixture_id, f.season_id, p.id AS participant_id, p.team_id, l.role,
-                EXISTS (SELECT 1 FROM incident s
-                         WHERE s.fixture_id = f.id AND s.kind = 'substitution'
-                           AND s.related_person_id = l.person_id) AS came_on,
+                so.fixture_id IS NOT NULL AS came_on,
                 m.value AS minutes,
                 (f.status = 'finished' AND (
-                   NOT EXISTS (SELECT 1 FROM incident e WHERE e.fixture_id = f.id)
-                   OR (SELECT count(*) FROM incident g
-                        WHERE g.fixture_id = f.id
-                          AND g.kind IN ('goal', 'penalty_goal', 'own_goal')
-                          AND NOT g.in_shootout)
-                      < (SELECT sc.home + sc.away FROM fixture_score sc
-                          WHERE sc.fixture_id = f.id AND sc.kind = 'full_time'))) AS events_short
+                   ev.stored = 0
+                   OR ev.goals < (SELECT sc.home + sc.away FROM fixture_score sc
+                                   WHERE sc.fixture_id = f.id AND sc.kind = 'full_time'))) AS events_short,
+                COALESCE(ta.goals, 0) AS goals, COALESCE(ta.assists, 0) AS assists,
+                COALESCE(ta.yellow_cards, 0) AS yellow_cards, COALESCE(ta.red_cards, 0) AS red_cards
            FROM lineup l
            JOIN fixture_participant p ON p.id = l.participant_id
            JOIN fixture f ON f.id = p.fixture_id
            LEFT JOIN fixture_player_stat m
              ON m.participant_id = p.id AND m.person_id = l.person_id AND m.metric = 'minutes'
+           LEFT JOIN subbed_on so ON so.fixture_id = f.id
+           LEFT JOIN tallies ta ON ta.participant_id = p.id
+           -- The match's stored events, all and goals, in one read (T-1579).
+           CROSS JOIN LATERAL (
+             SELECT count(*) AS stored,
+                    count(*) FILTER (WHERE e.kind IN ('goal', 'penalty_goal', 'own_goal')
+                                       AND NOT e.in_shootout) AS goals
+               FROM incident e
+              WHERE e.fixture_id = f.id
+           ) ev
           WHERE l.person_id = $1
        ), named AS (
          SELECT lined.*,
@@ -459,20 +491,10 @@ export class PostgresPlayerStore {
          SELECT n.season_id, n.team_id,
                 count(*) FILTER (WHERE n.role = 'starter') AS starts,
                 count(*) FILTER (WHERE n.role = 'bench' AND n.came_on) AS sub_appearances,
-                (SELECT count(*) FROM incident i
-                  WHERE i.participant_id = ANY(array_agg(n.participant_id))
-                    AND i.person_id = $1 AND i.kind IN ('goal', 'penalty_goal')
-                    AND NOT i.in_shootout) AS goals,
-                (SELECT count(*) FROM incident i
-                  WHERE i.participant_id = ANY(array_agg(n.participant_id))
-                    AND i.related_person_id = $1 AND i.kind IN ('goal', 'penalty_goal')
-                    AND NOT i.in_shootout) AS assists,
-                (SELECT count(*) FROM incident i
-                  WHERE i.participant_id = ANY(array_agg(n.participant_id))
-                    AND i.person_id = $1 AND i.kind = 'yellow_card') AS yellow_cards,
-                (SELECT count(*) FROM incident i
-                  WHERE i.participant_id = ANY(array_agg(n.participant_id))
-                    AND i.person_id = $1 AND i.kind IN ('red_card', 'second_yellow_card')) AS red_cards,
+                sum(n.goals) AS goals,
+                sum(n.assists) AS assists,
+                sum(n.yellow_cards) AS yellow_cards,
+                sum(n.red_cards) AS red_cards,
                 count(*) FILTER (WHERE n.played) AS matches_played,
                 count(*) FILTER (WHERE n.played AND n.minutes IS NOT NULL) AS matches_with_minutes,
                 COALESCE(sum(n.minutes) FILTER (WHERE n.played), 0) AS supplied_minutes,

@@ -1,5 +1,6 @@
 # File index
 
+Every file in the repository (2903), grouped by folder, with one line on
 Every file in the repository (2904), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
@@ -55,8 +56,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/briefings/internal`](#appsapisrcmodulesbriefingsinternal) — 3
 - [`apps/api/src/modules/campaigns`](#appsapisrcmodulescampaigns) — 6
 - [`apps/api/src/modules/campaigns/internal`](#appsapisrcmodulescampaignsinternal) — 1
-- [`apps/api/src/modules/catalog`](#appsapisrcmodulescatalog) — 33
-- [`apps/api/src/modules/catalog/internal`](#appsapisrcmodulescataloginternal) — 17
+- [`apps/api/src/modules/catalog`](#appsapisrcmodulescatalog) — 34
+- [`apps/api/src/modules/catalog/internal`](#appsapisrcmodulescataloginternal) — 18
 - [`apps/api/src/modules/channel-post`](#appsapisrcmoduleschannel-post) — 5
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
@@ -296,6 +297,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
+- [`deploy`](#deploy) — 14
 - [`deploy`](#deploy) — 15
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
@@ -626,6 +628,8 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
+| `deploy-console-gate.spec.ts` | Tests for `deploy-console-gate`. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-console-gate-verdict.spec.ts` | The Console gate line of `deploy/check-setup.sh` (T-2117, arc-2026-11-27-04): the installed gate against the repository's copy, by sha256. |
 | `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env.spec.ts` | The names .env.example documents: each `NAME=` line. |
@@ -837,6 +841,7 @@ machine, `docs/18-handover.md`.
 | `person-tombstone.http.spec.ts` | Reads after a person merge (T-1865a, D-446 point 7, D-453), against the real schema and `merge_person`: a merged-away duplicate (a tombstone) answers `GET /players/:id` and `GET /coaches/:id` with its survivor's page an… |
 | `player-availability.http.spec.ts` | The player page's current availability (T-1007, D-127) against the real schema: the team's next scheduled match, and what the feed's absence list says about the player for it -- nothing until the feed was asked, "not li… |
 | `player-club.spec.ts` | T-1629 (D-295): the club a player page names. |
+| `player-page-reads.spec.ts` | T-2118: `bounded` keeps at most its limit of tasks in flight, in order, and the player page never holds more than PLAYER_PAGE_READS pool connections. |
 | `player-position.spec.ts` | T-1603: a player's position from what our records say, never a guess. |
 | `player-provider-seasons.http.spec.ts` | `GET /players/:id/provider-seasons` (T-1431, D-223) against the real schema: nothing until the provider was asked, the latest season's lines with the ones our own record counts marked so, the career team by team, and `l… |
 | `player.http.spec.ts` | Tests for `player.http`. |
@@ -854,6 +859,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `bounded.ts` | Runs the tasks with at most `limit` in flight at once and resolves to their results in the tasks' order, as `Promise.all` would (T-2118). |
 | `bracket.ts` | The knockout bracket of a continental cup (blueprint 5.1, T-630), built from the season's stored fixtures and nothing else. |
 | `coach-read.spec.ts` | Tests for `coach-read`. |
 | `coach-read.ts` | The coaches' read side (T-1439, D-230): the coach page and the team page's head coach, from `coach_spell` (the provider's careers at the teams we carry), `coach_fetch`, `team_coach_fetch` and the line-ups' coach referen… |
