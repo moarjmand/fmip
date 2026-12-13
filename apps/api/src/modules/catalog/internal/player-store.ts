@@ -245,7 +245,7 @@ export class PostgresPlayerStore {
       [personId],
     );
     const lineup = await this.pool.query<{ position: SquadPosition; newest: Date }>(
-        `WITH recent AS (
+      `WITH recent AS (
            SELECT l.position, f.kickoff_at
              FROM lineup l
              JOIN fixture_participant p ON p.id = l.participant_id
