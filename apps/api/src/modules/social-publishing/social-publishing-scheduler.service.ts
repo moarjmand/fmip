@@ -18,6 +18,7 @@ import {
 import { dueSlot, londonDay, rankCandidates, slotInstants } from './internal/social-rules';
 import {
   type DraftReport,
+  type VideoReport,
   SOCIAL_OPTIONS,
   type SocialOptions,
   SocialPublishingService,
@@ -53,6 +54,8 @@ export type PublishOutcome =
 
 export interface SocialTick {
   drafted: DraftReport | null;
+  /** Null while `SOCIAL_VIDEO` is off, or when the step threw. */
+  videos: VideoReport | null;
   stale: number | null;
   published: Partial<Record<SocialNetwork, PublishOutcome | null>>;
 }
@@ -181,6 +184,8 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
           return null;
         }
       };
+      // The clips first (T-1938): one rendered in this tick has its post drafted in it.
+      const videos = await guarded(() => this.social.advanceVideos(now));
       const drafted = await guarded(() => this.social.draftCandidates(now));
       const stale = await guarded(() => this.settleStale(now));
       const published: SocialTick['published'] = {};
@@ -188,7 +193,7 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
         published[network] = await guarded(() => this.publishDue(network, now));
       }
       if (errors.length > 0) throw errors[0];
-      return { drafted, stale, published };
+      return { drafted, stale, published, videos };
     });
   }
 

@@ -1,0 +1,588 @@
+import { randomUUID } from 'node:crypto';
+import { Test, type TestingModule } from '@nestjs/testing';
+import type { ModelProbabilities } from '@fmip/contracts';
+import { SOCIAL_VIDEO_EXAMPLE_RESULT } from '@fmip/contracts/console';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DatabaseModule } from '../../database/database.module';
+import { withTriggersOff } from '../../testing/cleanup';
+import { CONSOLE_OPTIONS } from '../agents-console/agents-console.controller';
+import { MODEL_CLIENT, ModelClient } from '../forecast/forecast.service';
+import { PostgresForecastStore } from '../forecast/internal/forecast-store';
+import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
+import { CaptureMailer, MAILER } from '../identity/internal/mailer';
+import { IngestRunsService } from '../ingestion/ingest-runs.service';
+import { NewsHeadlines } from '../news/news-headlines.service';
+import { PostgresSocialPostStore } from './internal/social-post-store';
+import { StandInVideoRenderer } from './internal/stand-in-video-renderer';
+import {
+  VIDEO_PREVIEW_LEAD_MS,
+  VIDEO_RENDER_GIVE_UP_MS,
+  propsIdentity,
+  videoPlan,
+} from './internal/video-facts';
+import { SocialPublishingModule } from './social-publishing.module';
+import { SOCIAL_OPTIONS, SocialPublishingService } from './social-publishing.service';
+import { VIDEO_RENDERER } from './video-renderer.port';
+
+/**
+ * T-1938 against the real schema (D-454): with the video path on, a match's
+ * forecast and result wait for their clips; a rendered clip's post is drafted
+ * with its video, a failed or late one's card instead, never both; a clip is
+ * frozen when it is stored; every change of a clip's state is audited.
+ *
+ * The matches are on 2045-03-14 in a competition and season of this run's
+ * own, and the job is run "at" 13:00 London that day. The renderer is the
+ * stand-in (no queue, no Remotion): the spec decides what each render becomes.
+ *
+ * The day is before `social-publishing.http.spec.ts`'s (2046-06-10), which may
+ * run beside this file: the job expires every post past its validity by the
+ * clock it is given, so this file's clock must never pass that file's posts.
+ * That file's clock passes this one's, so nothing here asserts that a post is
+ * still waiting: only which post a match has, and with which clip.
+ */
+const DATABASE_URL = process.env.DATABASE_URL;
+const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
+const MODEL = `sv-${RUN}@1.0.0`;
+const at = (hhmm: string): string => `2045-03-14T${hhmm}:00Z`; // London is on GMT
+const NOW = new Date(at('13:00'));
+const later = (minutes: number): Date => new Date(NOW.getTime() + minutes * 60_000);
+const ORIGIN = 'https://stadiomind.test';
+
+describe('a clip from a card payload', () => {
+  const forecast = {
+    kind: 'forecast_pre_match' as const,
+    fixture_id: '6f1c2a34-9b7d-4e21-8c55-0a1b2c3d4e5f',
+    competition: { id: 'c', name: 'Social League' },
+    round: null,
+    kick_off: at('18:00'),
+    home: { id: 'h', name: 'Ashvale', short_name: 'Ashvale', code: 'ASH', colour: '#7a263a' },
+    away: { id: 'a', name: 'Brookmoor', short_name: null, code: null, colour: null },
+    model: {
+      name: 'The Stadiomind model' as const,
+      version: 'dixon-coles-elo@0.7.0',
+      forecast_id: 'f',
+      computed_at: at('11:00'),
+    },
+    percent: { home: 40, draw: 30, away: 30 },
+  };
+
+  it('is the preview of a forecast card: the stored figures, the model named, no id of a team', () => {
+    const plan = videoPlan(forecast, 'Ashvale v Brookmoor', NOW)!;
+    expect(plan.format).toBe('matchday-preview');
+    expect(plan.props).toEqual({
+      format: 'matchday-preview',
+      locale: 'en',
+      fixture_id: forecast.fixture_id,
+      competition: { name: { en: 'Social League' }, round: null },
+      home: { name: { en: 'Ashvale' }, code: 'ASH', colour: '#7a263a' },
+      away: { name: { en: 'Brookmoor' }, code: null },
+      kickoff_at: at('18:00'),
+      as_of: NOW.toISOString(),
+      prediction: {
+        product: 'statistical_model',
+        // The frame writes `<name>@<version>`: the name and the whole stored version, as the card.
+        model: {
+          name: 'The Stadiomind model · dixon-coles-elo',
+          version: '0.7.0',
+          computed_at: at('11:00'),
+        },
+        percent: { home: 40, draw: 30, away: 30 },
+      },
+    });
+    expect(plan.script).toEqual({
+      variant: 'fixed',
+      scenes: ['fixture', 'probabilities', 'model'],
+      emphasis: null,
+      caption: 'Ashvale v Brookmoor',
+    });
+    expect(plan.facts).toMatchObject({
+      coverage: 'available',
+      product: 'statistical_model',
+      forecast: { id: 'f', model_version: 'dixon-coles-elo@0.7.0', percent: forecast.percent },
+    });
+  });
+
+  it('has no preview once kick-off has come, or of a forecast from its own future', () => {
+    expect(videoPlan(forecast, 'x', new Date(at('18:00')))).toBeNull();
+    expect(videoPlan(forecast, 'x', new Date(at('10:59')))).toBeNull();
+  });
+
+  it('draws the timeline only when the card lists every goal, and has no clip for a verdict', () => {
+    const result = {
+      kind: 'result' as const,
+      fixture_id: forecast.fixture_id,
+      competition: forecast.competition,
+      round: null,
+      kick_off: at('09:00'),
+      home: forecast.home,
+      away: forecast.away,
+      score: { home: 2, away: 1 },
+      after_extra_time: false,
+      penalties: null,
+      half_time: null,
+      goals: null,
+    };
+    expect(videoPlan(result, 'x', NOW)!.script.scenes).toEqual(['fixture', 'score']);
+    const listed = videoPlan(
+      {
+        ...result,
+        goals: [{ side: 'home', player: 'A. One', minute: 12, added: null, kind: 'goal' }],
+      },
+      'x',
+      NOW,
+    )!;
+    expect(listed.script.scenes).toEqual(['fixture', 'score', 'timeline']);
+    expect(listed.props).toMatchObject({
+      goals: [{ side: 'home', player: { en: 'A. One' }, minute: 12, added: null, kind: 'goal' }],
+    });
+    expect(videoPlan({ ...forecast, kind: 'model_verdict' } as never, 'x', NOW)).toBeNull();
+  });
+
+  it('compares two plans by their props, whatever the instant and the order of the keys', () => {
+    const a = videoPlan(forecast, 'x', NOW)!.props;
+    const b = videoPlan(forecast, 'x', later(30))!.props;
+    expect(propsIdentity(a)).toBe(propsIdentity(b));
+    expect(propsIdentity(JSON.parse(JSON.stringify(a, Object.keys(a).reverse())))).not.toBe('');
+    const moved = videoPlan({ ...forecast, percent: { home: 41, draw: 29, away: 30 } }, 'x', NOW)!;
+    expect(propsIdentity(moved.props)).not.toBe(propsIdentity(a));
+  });
+});
+
+describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
+  'social videos: the API’s path',
+  () => {
+    let moduleRef: TestingModule;
+    let pool: Pool;
+    let social: SocialPublishingService;
+    const live = { inPlay: 0 as number | null };
+    const renderer = new StandInVideoRenderer(() => Promise.resolve(live.inPlay));
+    const competition = randomUUID();
+    const season = randomUUID();
+    const [ash, brook] = [randomUUID(), randomUUID()];
+    const f = {
+      preview: randomUUID(),
+      result: randomUUID(),
+      noForecast: randomUUID(),
+      soon: randomUUID(),
+    };
+    const fixtures = Object.values(f);
+    const AB: [string, string] = [ash, brook];
+
+    interface ClipRow {
+      id: string;
+      format: string;
+      aspect: string;
+      state: string;
+      props: Record<string, unknown>;
+      error: string | null;
+    }
+    const clips = async (fixture: string): Promise<ClipRow[]> =>
+      (
+        await pool.query<ClipRow>(
+          `SELECT id, format, aspect, state, props, error FROM social_video
+            WHERE fixture_id = $1 ORDER BY created_at, aspect`,
+          [fixture],
+        )
+      ).rows;
+    const posts = async (fixture: string) =>
+      (
+        await pool.query<{
+          id: string;
+          kind: string;
+          network: string;
+          state: string;
+          video_id: string | null;
+          body: string;
+          inputs: Record<string, unknown>;
+        }>(
+          `SELECT id, kind, network, state, video_id, body, inputs FROM social_post
+            WHERE fixture_id = $1 ORDER BY created_at, network`,
+          [fixture],
+        )
+      ).rows;
+    const actions = async (target: string): Promise<string[]> =>
+      (
+        await pool.query<{ action: string; actor_name: string; actor_id: string | null }>(
+          `SELECT action, actor_name, actor_id FROM console_audit
+            WHERE target_type = 'social_video' AND target_id = $1 ORDER BY created_at, id`,
+          [target],
+        )
+      ).rows.map((r) => {
+        expect(r.actor_name).toBe('automation');
+        expect(r.actor_id).toBeNull();
+        return r.action;
+      });
+
+    async function fixture(
+      id: string,
+      status: string,
+      kickoff: string,
+      score: [number, number] | null,
+    ): Promise<void> {
+      await pool.query(
+        `INSERT INTO fixture (id, season_id, round, kickoff_at, status, updated_at)
+         VALUES ($1, $2, 'Video test', $3, $4, $5)`,
+        [id, season, kickoff, status, at('11:30')],
+      );
+      await pool.query(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
+        [id, AB[0], AB[1]],
+      );
+      if (score !== null) {
+        await pool.query(
+          `INSERT INTO fixture_score (fixture_id, kind, home, away, updated_at)
+           VALUES ($1, 'current', $2, $3, $4), ($1, 'full_time', $2, $3, $4)`,
+          [id, score[0], score[1], at('11:30')],
+        );
+      }
+    }
+    async function forecast(id: string, kickoff: string, computed: string, p: ModelProbabilities) {
+      await new PostgresForecastStore(pool).record({
+        fixtureId: id,
+        kind: 'early',
+        role: 'published',
+        modelId: MODEL,
+        request: {
+          fixture_id: id,
+          home_team_id: ash,
+          away_team_id: brook,
+          division: 'E0',
+          kickoff_at: kickoff,
+        },
+        computedAt: new Date(computed),
+        available: {
+          probabilities: p,
+          expectedGoals: { home: 1.4, away: 1.1 },
+          mostLikely: [{ home: 1, away: 0, probability: 0.12 }],
+          leadingFactors: [],
+          inputs: {
+            model_version: MODEL,
+            fit_date: '2045-03-01',
+            matches_used: 100,
+            elo_used: true,
+            history_from: '2042-03-01',
+            data_completeness: 'available',
+          },
+        },
+        unavailable: null,
+      });
+    }
+
+    beforeAll(async () => {
+      moduleRef = await Test.createTestingModule({
+        imports: [DatabaseModule, SocialPublishingModule],
+      })
+        .overrideProvider(MAILER)
+        .useValue(new CaptureMailer())
+        .overrideProvider(IDENTITY_OPTIONS)
+        .useValue({
+          ...DEFAULT_IDENTITY_OPTIONS,
+          sessionSecret: 'test-secret-'.repeat(4),
+          webBaseUrl: 'http://web.test',
+          cookieSecure: false,
+        })
+        .overrideProvider(CONSOLE_OPTIONS)
+        .useValue({ secret: 'social-video-secret-'.repeat(3), cookieSecure: false })
+        .overrideProvider(MODEL_CLIENT)
+        .useValue(
+          new ModelClient({
+            baseUrl: 'http://model.test',
+            fetchImpl: () => Promise.reject(new Error('unused')),
+          }),
+        )
+        .overrideProvider(SOCIAL_OPTIONS)
+        .useValue({
+          origin: ORIGIN,
+          shortlist: 10,
+        })
+        .overrideProvider(VIDEO_RENDERER)
+        .useValue(renderer)
+        .compile();
+      await moduleRef.init();
+      social = moduleRef.get(SocialPublishingService);
+      // The fixtures list read in full an hour before "now": forecast posts are fresh.
+      vi.spyOn(moduleRef.get(IngestRunsService), 'lastGlobalSuccess').mockResolvedValue(
+        new Date(at('12:00')),
+      );
+      // No headline touches these matches: nothing is sensitive.
+      vi.spyOn(moduleRef.get(NewsHeadlines), 'recent').mockResolvedValue([]);
+      pool = new Pool({ connectionString: DATABASE_URL });
+
+      await pool.query(
+        `INSERT INTO competition (id, country_id, name, kind, scope, gender)
+         VALUES ($1, NULL, $2, 'league', 'international', 'men')`,
+        [competition, `Video League ${RUN}`],
+      );
+      await pool.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2044/45', DATE '2044-08-01', DATE '2045-07-31', false)`,
+        [season, competition],
+      );
+      await pool.query(
+        `INSERT INTO coverage_profile (season_id, module, state, provider, note)
+         VALUES ($1, 'scores', 'available', 'api_football', 'social videos test')`,
+        [season],
+      );
+      await pool.query(
+        `INSERT INTO team (id, name, short_name, code, kind, gender) VALUES
+         ($1, $3, 'Ashvale', NULL, 'club', 'men'), ($2, $4, 'Brookmoor', NULL, 'club', 'men')`,
+        [ash, brook, `Ashvale ${RUN}`, `Brookmoor ${RUN}`],
+      );
+      await fixture(f.preview, 'scheduled', at('18:00'), null);
+      await fixture(f.result, 'finished', at('09:00'), [2, 1]);
+      await fixture(f.noForecast, 'scheduled', at('18:30'), null);
+      // Kicks off in an hour: too late for a clip, its card goes out at once.
+      await fixture(f.soon, 'scheduled', at('14:00'), null);
+      await forecast(f.preview, at('18:00'), at('11:00'), { home: 0.4, draw: 0.3, away: 0.3 });
+      await forecast(f.soon, at('14:00'), at('11:00'), { home: 0.5, draw: 0.3, away: 0.2 });
+    });
+
+    afterAll(async () => {
+      if (pool === undefined) return;
+      const videos = await pool.query<{ id: string }>(
+        `SELECT id::text FROM social_video WHERE fixture_id = ANY($1::uuid[])`,
+        [fixtures],
+      );
+      const drafted = await pool.query<{ id: string }>(
+        `SELECT id::text FROM social_post WHERE fixture_id = ANY($1::uuid[])`,
+        [fixtures],
+      );
+      await withTriggersOff(pool, async (c) => {
+        await c.query(`DELETE FROM console_audit WHERE target_id = ANY($1::text[])`, [
+          [...videos.rows, ...drafted.rows].map((r) => r.id),
+        ]);
+        await c.query(`DELETE FROM social_post WHERE fixture_id = ANY($1::uuid[])`, [fixtures]);
+        await c.query(`DELETE FROM social_video WHERE fixture_id = ANY($1::uuid[])`, [fixtures]);
+        for (const id of fixtures) {
+          await c.query(`DELETE FROM forecast WHERE fixture_id = $1`, [id]);
+          await c.query(`DELETE FROM input_snapshot WHERE fixture_id = $1`, [id]);
+        }
+        await c.query(`DELETE FROM model_version WHERE model_id = $1`, [MODEL]);
+      });
+      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+      await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[ash, brook]]);
+      await pool.query(`DELETE FROM season WHERE id = $1`, [season]);
+      await pool.query(`DELETE FROM competition WHERE id = $1`, [competition]);
+      await pool.end();
+      await moduleRef.close();
+    });
+
+    it('queues a clip per network for what is available, and drafts no post while it waits', async () => {
+      const report = await social.draftCandidates(NOW);
+      expect(report.videos).toEqual({ queued: 4, waiting: 4 });
+
+      // The preview and the result each wait for two clips: Instagram's 9:16 and X's 4:5.
+      for (const [fixture, format] of [
+        [f.preview, 'matchday-preview'],
+        [f.result, 'full-time-result'],
+      ] as const) {
+        const stored = await clips(fixture);
+        expect(stored.map((c) => [c.format, c.aspect, c.state])).toEqual([
+          [format, '4:5', 'queued'],
+          [format, '9:16', 'queued'],
+        ]);
+        expect(await posts(fixture)).toEqual([]);
+        expect(await actions(stored[0]!.id)).toEqual(['social.video_queue']);
+      }
+      // No forecast is shown for this match: its gate fails, so no clip is queued for it.
+      expect(await clips(f.noForecast)).toEqual([]);
+      expect(report.skipped).toContainEqual({
+        fixture_id: f.noForecast,
+        kind: 'forecast_pre_match',
+        reason: expect.stringMatching(/^gates:/) as string,
+      });
+      // Too close to kick-off for a clip: the card is drafted at once, and nothing is queued.
+      expect(await clips(f.soon)).toEqual([]);
+      expect((await posts(f.soon)).map((p) => [p.kind, p.network, p.video_id]).sort()).toEqual([
+        ['forecast_pre_match', 'instagram', null],
+        ['forecast_pre_match', 'x', null],
+      ]);
+
+      // Running it again queues nothing new.
+      const again = await social.draftCandidates(later(1));
+      expect(again.videos).toEqual({ queued: 0, waiting: 4 });
+      expect(await clips(f.preview)).toHaveLength(2);
+    });
+
+    it('hands the renderer one clip at a time, only in the quiet window, with the stored props', async () => {
+      live.inPlay = 2;
+      const held = await social.advanceVideos(later(2));
+      expect(held).toMatchObject({ started: null, refused: 'outside_window: match_in_play' });
+      expect(renderer.started).toEqual([]);
+
+      live.inPlay = 0;
+      const first = await social.advanceVideos(later(3));
+      expect(first!.started).not.toBeNull();
+      expect(renderer.started).toHaveLength(1);
+      const job = renderer.started[0]!;
+      const row = (
+        await pool.query<{
+          state: string;
+          props: Record<string, unknown>;
+          format: string;
+          aspect: string;
+        }>(`SELECT state, props, format, aspect FROM social_video WHERE id = $1`, [job.videoId])
+      ).rows[0]!;
+      expect(row.state).toBe('rendering');
+      // The job is the stored row and nothing else, so rendering it again renders the same clip.
+      expect(job.props).toEqual(row.props);
+      expect([job.composition, job.aspect]).toEqual([row.format, row.aspect]);
+
+      // While it renders nothing else is handed over.
+      const second = await social.advanceVideos(later(4));
+      expect(second).toMatchObject({ started: null, rendered: 0 });
+      expect(renderer.started).toHaveLength(1);
+      expect(await actions(job.videoId)).toEqual(['social.video_queue', 'social.video_start']);
+    });
+
+    it('drafts the video post once its clip is rendered, and never the card beside it', async () => {
+      const job = renderer.started[0]!;
+      const fixture = (job.props as { fixture_id: string }).fixture_id;
+      const network = job.aspect === '9:16' ? 'instagram' : 'x';
+      renderer.finish(job.videoId, SOCIAL_VIDEO_EXAMPLE_RESULT);
+      const advanced = await social.advanceVideos(later(6));
+      expect(advanced).toMatchObject({ rendered: 1 });
+      expect(advanced!.started).not.toBeNull(); // the next clip takes its turn
+      expect(await actions(job.videoId)).toEqual([
+        'social.video_queue',
+        'social.video_start',
+        'social.video_rendered',
+      ]);
+
+      await social.draftCandidates(later(6));
+      const drafted = (await posts(fixture)).filter((p) => p.network === network);
+      expect(drafted).toHaveLength(1);
+      const post = drafted[0]!;
+      expect(post.video_id).toBe(job.videoId);
+      expect(post.kind).toBe(`video_${job.composition.replaceAll('-', '_')}`);
+      expect(post.inputs['video']).toEqual({
+        id: job.videoId,
+        sha256: SOCIAL_VIDEO_EXAMPLE_RESULT.sha256,
+      });
+      // Its caption is the one frozen with the clip.
+      const script = (
+        await pool.query<{ script: { caption: string } }>(
+          `SELECT script FROM social_video WHERE id = $1`,
+          [job.videoId],
+        )
+      ).rows[0]!.script;
+      expect(post.body).toBe(script.caption);
+
+      // Drafted once: another run adds neither a second video post nor the card.
+      await social.draftCandidates(later(7));
+      expect((await posts(fixture)).filter((p) => p.network === network)).toHaveLength(1);
+    });
+
+    it('drafts the card post instead when the render fails, and never the video post', async () => {
+      const job = renderer.started[1]!;
+      const fixture = (job.props as { fixture_id: string }).fixture_id;
+      const network = job.aspect === '9:16' ? 'instagram' : 'x';
+      const cardKind = job.composition === 'matchday-preview' ? 'forecast_pre_match' : 'result';
+      renderer.fail(job.videoId, 'Render timed out after 180 s');
+      expect(await social.advanceVideos(later(8))).toMatchObject({ failed: 1 });
+      const failed = (await clips(fixture)).find((c) => c.id === job.videoId)!;
+      expect([failed.state, failed.error]).toEqual(['failed', 'Render timed out after 180 s']);
+      expect(await actions(job.videoId)).toEqual([
+        'social.video_queue',
+        'social.video_start',
+        'social.video_fail',
+      ]);
+
+      await social.draftCandidates(later(8));
+      const drafted = (await posts(fixture)).filter((p) => p.network === network);
+      expect(drafted.map((p) => [p.kind, p.video_id])).toEqual([[cardKind, null]]);
+      // And no new clip is queued for a card that already stands.
+      await social.draftCandidates(later(9));
+      expect((await clips(fixture)).filter((c) => c.aspect === job.aspect)).toHaveLength(1);
+    });
+
+    it('keeps a stored clip as it was when the forecast changes, and plans a new one', async () => {
+      // One of the preview's clips is with the renderer by now, the other still queued.
+      const before = (await clips(f.preview)).filter((c) => c.state === 'queued');
+      expect(before.length).toBeGreaterThan(0);
+      const frozen = before[0]!;
+
+      await forecast(f.preview, at('18:00'), at('13:05'), { home: 0.6, draw: 0.25, away: 0.15 });
+      await social.draftCandidates(later(11));
+
+      const after = await clips(f.preview);
+      const old = after.find((c) => c.id === frozen.id)!;
+      // The stored row was not rewritten: its props are the first forecast's.
+      expect(old.props).toEqual(frozen.props);
+      expect(old.state).toBe('discarded');
+      expect((old.props['prediction'] as { percent: unknown }).percent).toEqual({
+        home: 40,
+        draw: 30,
+        away: 30,
+      });
+      const renewed = after.find((c) => c.aspect === frozen.aspect && c.state === 'queued')!;
+      expect(renewed.id).not.toBe(frozen.id);
+      expect((renewed.props['prediction'] as { percent: unknown }).percent).toEqual({
+        home: 60,
+        draw: 25,
+        away: 15,
+      });
+      expect(await actions(frozen.id)).toEqual(['social.video_queue', 'social.video_discard']);
+      // The database itself refuses a change of the stored props.
+      await expect(
+        pool.query(
+          `UPDATE social_video SET props = jsonb_set(props, '{locale}', '"fa"') WHERE id = $1`,
+          [renewed.id],
+        ),
+      ).rejects.toThrow(/frozen once stored/);
+    });
+
+    it('gives up a clip that is late, or whose render never answers, and its card goes out', async () => {
+      // A render handed over and never answered is given up after ten minutes.
+      // The render of the discarded clip ends at the renderer; nothing of it is recorded.
+      for (const job of renderer.started.slice(2)) renderer.fail(job.videoId, 'scripted');
+      const started = renderer.started.length;
+      const handed = await social.advanceVideos(later(12));
+      expect(handed!.started).not.toBeNull();
+      expect(renderer.started).toHaveLength(started + 1);
+      const silent = renderer.started[started]!;
+      const gaveUp = await social.advanceVideos(
+        new Date(later(12).getTime() + VIDEO_RENDER_GIVE_UP_MS + 60_000),
+      );
+      expect(gaveUp!.late).toBeGreaterThanOrEqual(1);
+      expect((await clips(f.preview)).find((c) => c.id === silent.videoId)!.state).toBe('failed');
+
+      // Ninety minutes before kick-off the preview's other clip is late too.
+      const deadline = new Date(Date.parse(at('18:00')) - VIDEO_PREVIEW_LEAD_MS);
+      live.inPlay = 5; // nothing can be handed over meanwhile
+      await social.advanceVideos(deadline);
+      const left = (await clips(f.preview)).filter((c) =>
+        ['queued', 'rendering'].includes(c.state),
+      );
+      expect(left).toEqual([]);
+      const late = (await clips(f.preview)).filter((c) => c.error?.startsWith('late:'));
+      expect(late.length).toBeGreaterThanOrEqual(2);
+
+      await social.draftCandidates(deadline);
+      const drafted = await posts(f.preview);
+      // Each network has its post, a clip's or the card's, and never both.
+      expect(drafted.map((p) => p.network).sort()).toEqual(['instagram', 'x']);
+      live.inPlay = 0;
+    });
+
+    it('leaves a clip’s post out of the console’s lists and the publisher’s until they can show and send it', async () => {
+      const video = (
+        await pool.query<{ id: string; network: string }>(
+          `SELECT id, network FROM social_post WHERE fixture_id = ANY($1::uuid[]) AND video_id IS NOT NULL`,
+          [fixtures],
+        )
+      ).rows;
+      expect(video.length).toBeGreaterThan(0);
+      const store = moduleRef.get(PostgresSocialPostStore);
+      const shown = [...(await store.consoleQueue()), ...(await store.consoleHistory(500))].map(
+        (p) => p.id,
+      );
+      for (const post of video) {
+        expect(shown).not.toContain(post.id);
+        const sendable = await store.publishable(post.network as 'x' | 'instagram', NOW);
+        expect(sendable.map((p) => p.id)).not.toContain(post.id);
+      }
+    });
+  },
+);

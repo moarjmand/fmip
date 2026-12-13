@@ -10,6 +10,7 @@ import type {
   SocialPostOrigin,
   SocialPostState,
   SocialSensitiveReason,
+  SocialVideoKind,
 } from '@fmip/contracts';
 import {
   SOCIAL_AUTOMATION_ACTOR,
@@ -65,7 +66,10 @@ export interface SocialActor {
 /** A post as the job drafts it: everything it publishes, frozen. */
 export interface NewSocialPost {
   fixtureId: string;
-  kind: SocialPostKind;
+  /** A card kind, or a video kind with its clip (T-1938). */
+  kind: SocialPostKind | SocialVideoKind;
+  /** The rendered clip a video kind's post publishes; absent for a card. */
+  videoId?: string;
   network: SocialNetwork;
   templateVersion: string;
   body: string;
@@ -112,6 +116,15 @@ export interface SocialPostRecord {
   last_error: string | null;
   created_at: Date;
 }
+
+/**
+ * A post that stands for its fixture, kind and network, as the candidate job
+ * reads it: a card, or the clip's post that stands in for one (T-1938).
+ */
+export type StandingPost = Omit<SocialPostRecord, 'kind'> & {
+  kind: SocialPostKind | SocialVideoKind;
+  video_id: string | null;
+};
 
 const POST_COLUMNS = `id, fixture_id, kind, network, state, origin, template_version, body,
   payload, inputs, gates, forecast_id, model_version, sensitive, sensitive_reason, edited_from,
@@ -208,10 +221,10 @@ export class PostgresSocialPostStore {
    * not draft again. A rejected, expired or published post stands for its
    * (fixture, kind, network) as much as a live one does.
    */
-  async standingFor(fixtureIds: readonly string[]): Promise<SocialPostRecord[]> {
+  async standingFor(fixtureIds: readonly string[]): Promise<StandingPost[]> {
     if (fixtureIds.length === 0) return [];
-    const { rows } = await this.pool.query<SocialPostRecord>(
-      `SELECT ${POST_COLUMNS} FROM social_post
+    const { rows } = await this.pool.query<StandingPost>(
+      `SELECT ${POST_COLUMNS}, video_id FROM social_post
         WHERE fixture_id = ANY($1::uuid[]) AND state <> 'superseded'
         ORDER BY created_at`,
       [[...fixtureIds]],
@@ -250,11 +263,15 @@ export class PostgresSocialPostStore {
   // The console tab's reads (T-1836).
   // -------------------------------------------------------------------------
 
-  /** The posts still in play -- waiting, approved, publishing, refused, unknown -- oldest first. */
+  /**
+   * The posts still in play -- waiting, approved, publishing, refused, unknown -- oldest first.
+   * A clip's post is left out, here and in the history, until the console draws one (T-1940).
+   */
   async consoleQueue(): Promise<(SocialPostRecord & { updated_at: Date })[]> {
     const { rows } = await this.pool.query<SocialPostRecord & { updated_at: Date }>(
       `SELECT ${POST_COLUMNS}, updated_at FROM social_post
         WHERE state IN ('pending_approval', 'approved', 'publishing', 'refused', 'unknown')
+          AND video_id IS NULL
         ORDER BY created_at, network`,
     );
     return rows;
@@ -265,6 +282,7 @@ export class PostgresSocialPostStore {
     const { rows } = await this.pool.query<SocialPostRecord & { updated_at: Date }>(
       `SELECT ${POST_COLUMNS}, updated_at FROM social_post
         WHERE state IN ('published', 'rejected', 'expired', 'superseded')
+          AND video_id IS NULL
         ORDER BY updated_at DESC, network LIMIT $1`,
       [limit],
     );
@@ -305,8 +323,21 @@ export class PostgresSocialPostStore {
    * Drafts a post, unless its (fixture, kind, network) already has a live
    * one. An automatic kind's clean template post is approved by `automation`
    * in the same statement, with its audit row; any other waits for a person.
+   * A clip's post and the card it stands in for count as one: whichever is
+   * live, the other is not drafted (`social_post_clip_or_card`).
    */
   async draft(
+    post: NewSocialPost,
+  ): Promise<{ kind: 'drafted'; id: string; approvedBy: string | null } | { kind: 'exists' }> {
+    try {
+      return await this.draftOnce(post);
+    } catch (error) {
+      if (isConstraint(error, '23505', 'social_post_clip_or_card')) return { kind: 'exists' };
+      throw error;
+    }
+  }
+
+  private async draftOnce(
     post: NewSocialPost,
   ): Promise<{ kind: 'drafted'; id: string; approvedBy: string | null } | { kind: 'exists' }> {
     const outcome = await this.tx(async (c) => {
@@ -323,9 +354,10 @@ export class PostgresSocialPostStore {
       const { rows } = await c.query<{ id: string }>(
         `INSERT INTO social_post (fixture_id, kind, network, state, origin, template_version, body,
                                   payload, inputs, gates, forecast_id, model_version, sensitive,
-                                  sensitive_reason, expires_at, approved_by_name, approved_at)
+                                  sensitive_reason, expires_at, approved_by_name, approved_at,
+                                  video_id)
          VALUES ($1, $2, $3, $4, 'template', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
-                 CASE WHEN $15::text IS NULL THEN NULL ELSE now() END)
+                 CASE WHEN $15::text IS NULL THEN NULL ELSE now() END, $16)
          ON CONFLICT (fixture_id, kind, network) WHERE state NOT IN ('rejected', 'expired', 'superseded')
          DO NOTHING
          RETURNING id`,
@@ -345,6 +377,7 @@ export class PostgresSocialPostStore {
           post.sensitive,
           post.expiresAt.toISOString(),
           automatic ? SOCIAL_AUTOMATION_ACTOR : null,
+          post.videoId ?? null,
         ],
       );
       const id = rows[0]?.id;
@@ -930,6 +963,7 @@ export class PostgresSocialPostStore {
                    THEN (inputs->>'competition_rank')::int END AS competition_rank
          FROM social_post
         WHERE network = $1 AND state IN ('approved', 'refused') AND expires_at > $2
+          AND video_id IS NULL
         ORDER BY created_at`,
       [network, now.toISOString()],
     );
@@ -1198,7 +1232,7 @@ export class PostgresSocialPostStore {
 
   private async lockAutomation(
     c: PoolClient,
-    kind: SocialPostKind,
+    kind: SocialPostKind | SocialVideoKind,
     mode: 'SHARE' | 'UPDATE',
   ): Promise<AutomationRow> {
     const { rows } = await c.query<AutomationRow>(

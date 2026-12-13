@@ -355,6 +355,12 @@ export interface SocialVideoRenderResult {
   sha256: string;
   bytes: number;
   duration_ms: number;
+  /**
+   * `template` is the worker's own: the version of the compositions' package
+   * in its image (`1.2.0`), raised whenever a frame changes. It is stored as
+   * answered, beside the template version the API froze on the clip
+   * (`<format>@<n>`): the two differ by design.
+   */
   versions: { remotion: string; browser: string; template: string };
 }
 
@@ -444,5 +450,5 @@ export const SOCIAL_VIDEO_EXAMPLE_RESULT: SocialVideoRenderResult = {
   sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
   bytes: 1068936,
   duration_ms: 15000,
-  versions: { remotion: '4.0.541', browser: '158.0.8127.2', template: 'matchday-preview@1' },
+  versions: { remotion: '4.0.541', browser: '158.0.8127.2', template: '1.2.0' },
 };

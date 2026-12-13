@@ -19,8 +19,18 @@ import type {
   SocialPostKind,
   SocialPostState,
   SocialSensitiveReason,
+  SocialVideoFormat,
 } from '@fmip/contracts';
-import { SOCIAL_DAILY_CAP, SOCIAL_NETWORKS, SOCIAL_TIME_ZONE } from '@fmip/contracts/console';
+import {
+  SOCIAL_DAILY_CAP,
+  SOCIAL_NETWORKS,
+  SOCIAL_TIME_ZONE,
+  SOCIAL_VIDEO_CARD_KIND,
+  SOCIAL_VIDEO_FORMATS,
+  SOCIAL_VIDEO_KIND_OF,
+  SOCIAL_VIDEO_NETWORK_ASPECT,
+  SOCIAL_VIDEO_TEMPLATE_VERSIONS,
+} from '@fmip/contracts/console';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { EvaluationService, type CountedEvaluation } from '../forecast/evaluation.service';
@@ -35,8 +45,19 @@ import {
   type SocialActor,
   type SocialFinish,
   type SocialPostRecord,
+  type StandingPost,
   type StoreOutcome,
 } from './internal/social-post-store';
+import { PostgresSocialVideoStore, type SocialVideoRecord } from './internal/social-video-store';
+import { cutBacklog } from './internal/render-window';
+import {
+  VIDEO_FORMATS_BUILT,
+  VIDEO_FORMAT_OF,
+  VIDEO_RENDER_GIVE_UP_MS,
+  propsIdentity,
+  videoDeadline,
+  videoPlan,
+} from './internal/video-facts';
 import {
   type CaptionRefusal,
   type SocialFacts,
@@ -51,6 +72,7 @@ import {
   shortlist,
 } from './internal/social-rules';
 import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port';
+import { VIDEO_RENDERER, type VideoRenderer } from './video-renderer.port';
 
 /** The site the posts link to (`WEB_BASE_URL`), as the channel post's and the e-mails' links. */
 export const SOCIAL_OPTIONS = Symbol('SOCIAL_OPTIONS');
@@ -58,6 +80,8 @@ export interface SocialOptions {
   origin: string;
   /** How many of a day's matches are drafted (T-2125); `SOCIAL_SHORTLIST_SIZE` unless a test says otherwise. */
   shortlist?: number;
+  /** The clip formats drafted while `SOCIAL_VIDEO` is on; `VIDEO_FORMATS_BUILT` unless a test says otherwise. */
+  videoFormats?: readonly SocialVideoFormat[];
 }
 
 export function socialOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): SocialOptions {
@@ -104,7 +128,35 @@ export interface DraftReport {
   expired: number;
   superseded: number;
   skipped: { fixture_id: string; kind: SocialPostKind; reason: SkipReason }[];
+  /** Only while the video path is on (T-1938): clips stored, and posts held back for a clip not yet rendered. */
+  videos?: { queued: number; waiting: number };
 }
+
+/** What one tick did to the clips (T-1938); null while the video path is off. */
+export interface VideoReport {
+  rendered: number;
+  failed: number;
+  /** Given up for being late, or cut from a backlog over the limit. */
+  late: number;
+  started: string | null;
+  /** Why nothing was handed over, when something was waiting. */
+  refused: string | null;
+}
+
+/** When a clip was queued, by the job's clock as frozen in its facts; the row's own time otherwise. */
+const queuedAt = (clip: SocialVideoRecord): Date => {
+  const at = clip.facts['queued_at'];
+  const time = typeof at === 'string' ? Date.parse(at) : Number.NaN;
+  return Number.isNaN(time) ? clip.created_at : new Date(time);
+};
+
+/** The card kind a post stands for: its own, or the one its clip stands in for. */
+const cardKindOf = (kind: StandingPost['kind']): SocialPostKind => {
+  for (const format of SOCIAL_VIDEO_FORMATS) {
+    if (SOCIAL_VIDEO_KIND_OF[format] === kind) return SOCIAL_VIDEO_CARD_KIND[format] ?? 'result';
+  }
+  return kind as SocialPostKind;
+};
 
 /** How many rows of history and of the audit trail the console tab shows. */
 export const CONSOLE_HISTORY_ROWS = 60;
@@ -305,6 +357,8 @@ export class SocialPublishingService {
     @Inject(SOCIAL_PUBLISHER) private readonly publisher: SocialPublisher,
     @Inject(SOCIAL_SECRET_BOX) private readonly box: SecretBox | null,
     private readonly audit: ConsoleAudit,
+    private readonly videos: PostgresSocialVideoStore,
+    @Inject(VIDEO_RENDERER) private readonly renderer: VideoRenderer,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -333,9 +387,10 @@ export class SocialPublishingService {
     const candidates = await this.candidates(now);
     const ids = candidates.map((c) => c.card.id);
     // What stands for each (fixture, kind, network): its live post if it has one, else its last.
-    const standing = new Map<string, SocialPostRecord>();
+    const standing = new Map<string, StandingPost>();
     for (const p of await this.store.standingFor(ids)) {
-      const key = `${p.fixture_id}:${p.kind}:${p.network}`;
+      // A clip's post stands for the card it stands in for (T-1938).
+      const key = `${p.fixture_id}:${cardKindOf(p.kind)}:${p.network}`;
       const known = standing.get(key);
       if (
         known === undefined ||
@@ -348,6 +403,15 @@ export class SocialPublishingService {
     const finished = candidates.filter((c) => c.card.status === 'finished').map((c) => c.card.id);
     const counted = await this.evaluations.countedFor(finished);
     const listReadAt = await this.fixturesReadAt();
+    // The clips of these matches, the last of each (fixture, format, aspect) standing (T-1938).
+    const videoOn = this.renderer.enabled;
+    const clips = new Map<string, SocialVideoRecord>();
+    if (videoOn) {
+      report.videos = { queued: 0, waiting: 0 };
+      for (const clip of await this.videos.forFixtures(ids)) {
+        clips.set(`${clip.fixture_id}:${clip.format}:${clip.aspect}`, clip);
+      }
+    }
 
     // Only the day's most important matches are drafted (T-2125), not every match of the day.
     const listed = shortlist(
@@ -423,14 +487,46 @@ export class SocialPublishingService {
             continue;
           }
           if (sensitive === undefined) sensitive = await this.sensitivityOf(card, now);
+          // The clip first (T-1938): its post when it is rendered, nothing while it is
+          // awaited, the card when there is none, it failed or it was late.
+          const format = videoOn ? this.videoFormat(kind) : null;
+          const clip =
+            format === null
+              ? ({ step: 'card' } as const)
+              : await this.clipStep(
+                  format,
+                  network,
+                  payload,
+                  text.body,
+                  clips,
+                  { rank: candidate.rank },
+                  now,
+                );
+          if (clip.step === 'wait') {
+            if (clip.queued) report.videos!.queued += 1;
+            report.videos!.waiting += 1;
+            continue;
+          }
           const post: NewSocialPost = {
             fixtureId: card.id,
-            kind,
+            ...(clip.step === 'video'
+              ? {
+                  kind: SOCIAL_VIDEO_KIND_OF[clip.clip.format],
+                  videoId: clip.clip.id,
+                  templateVersion: `${SOCIAL_VIDEO_KIND_OF[clip.clip.format]}@${SOCIAL_VIDEO_TEMPLATE_VERSIONS[clip.clip.format]}`,
+                  // The caption frozen with the clip, so the post says what the clip shows.
+                  body: clip.clip.script.caption,
+                }
+              : { kind, templateVersion: text.template_version, body: text.body }),
             network,
-            templateVersion: text.template_version,
-            body: text.body,
             payload,
-            inputs: { ...built.inputs, competition_rank: candidate.rank },
+            inputs: {
+              ...built.inputs,
+              competition_rank: candidate.rank,
+              ...(clip.step === 'video'
+                ? { video: { id: clip.clip.id, sha256: clip.clip.sha256 } }
+                : {}),
+            },
             gates: built.gates,
             forecastId: built.forecastId,
             modelVersion: built.modelVersion,
@@ -449,6 +545,161 @@ export class SocialPublishingService {
     }
     if (report.drafted > 0 || report.expired > 0 || report.superseded > 0) {
       this.log.log('social posts drafted', { ...report, skipped: report.skipped.length });
+    }
+    return report;
+  }
+
+  // -------------------------------------------------------------------------
+  // The clips (T-1938, D-454).
+  // -------------------------------------------------------------------------
+
+  /** The clip format of a card kind, when the video path draws it; null otherwise. */
+  private videoFormat(kind: SocialPostKind): SocialVideoFormat | null {
+    const format = VIDEO_FORMAT_OF[kind];
+    const drawn = this.options.videoFormats ?? VIDEO_FORMATS_BUILT;
+    return format !== undefined && drawn.includes(format) ? format : null;
+  }
+
+  /**
+   * What a (match, kind, network) does about its clip now:
+   * - `video`: the clip is rendered and still shows what the card would -- its post is drafted;
+   * - `wait`: the clip is stored (`queued` says it was stored just now) or being rendered -- nothing is drafted yet;
+   * - `card`: there is no clip to wait for (none can be planned, it failed, or it is too late) --
+   *   the card post is drafted, so a match never goes without its post because of a clip.
+   * A clip that no longer shows what the match page does is discarded and planned anew.
+   */
+  private async clipStep(
+    format: SocialVideoFormat,
+    network: (typeof SOCIAL_NETWORKS)[number],
+    payload: SocialCardPayload,
+    caption: string,
+    clips: Map<string, SocialVideoRecord>,
+    facts: { rank: number | null },
+    now: Date,
+  ): Promise<
+    | { step: 'video'; clip: SocialVideoRecord }
+    | { step: 'wait'; queued: boolean }
+    | { step: 'card' }
+  > {
+    const aspect = SOCIAL_VIDEO_NETWORK_ASPECT[network];
+    const key = `${payload.fixture_id}:${format}:${aspect}`;
+    const plan = videoPlan(payload, caption, now);
+    let clip = clips.get(key) ?? null;
+    if (clip !== null && ['queued', 'rendering', 'rendered'].includes(clip.state)) {
+      const same =
+        plan !== null &&
+        propsIdentity(plan.props) === propsIdentity(clip.props) &&
+        plan.script.caption === clip.script.caption;
+      if (!same) {
+        await this.videos.discard(clip.id, 'the match page no longer shows what the clip does');
+        clips.delete(key);
+        clip = null;
+      }
+    }
+    if (clip !== null) {
+      if (clip.state === 'rendered') {
+        return clip.file_deleted_at === null ? { step: 'video', clip } : { step: 'card' };
+      }
+      if (clip.state === 'failed') return { step: 'card' };
+      if (clip.state === 'queued' || clip.state === 'rendering') {
+        return { step: 'wait', queued: false };
+      }
+      // A discarded clip stands for nothing: plan anew below.
+    }
+    if (plan === null) return { step: 'card' };
+    if (videoDeadline(format, payload.kick_off, now).getTime() <= now.getTime()) {
+      return { step: 'card' };
+    }
+    const id = await this.videos.queue({
+      format,
+      fixtureId: payload.fixture_id,
+      aspect,
+      // When it was queued, by the job's own clock: what its deadline is counted from.
+      facts: { ...plan.facts, competition_rank: facts.rank, queued_at: now.toISOString() },
+      props: plan.props,
+      script: plan.script,
+    });
+    return { step: 'wait', queued: id !== null };
+  }
+
+  /**
+   * One tick of the clips, before the drafting: the render in hand is asked
+   * for its outcome; the queued clips that are late, or beyond a backlog of
+   * twenty by their posts' rank, are given up (their cards go out); and the
+   * best-ranked of the rest is handed to the renderer, which takes it only in
+   * the quiet window and one at a time. Null while `SOCIAL_VIDEO` is off.
+   */
+  async advanceVideos(now: Date = new Date()): Promise<VideoReport | null> {
+    if (!this.renderer.enabled) return null;
+    const report: VideoReport = { rendered: 0, failed: 0, late: 0, started: null, refused: null };
+    const inHand = await this.videos.rendering();
+    if (inHand !== null) {
+      const outcome = await this.renderer.outcome(inHand.id);
+      if (outcome.state === 'rendered') {
+        await this.videos.rendered(inHand.id, outcome.result, now);
+        report.rendered += 1;
+      } else if (outcome.state === 'failed' || outcome.state === 'unknown') {
+        await this.videos.fail(
+          inHand.id,
+          outcome.state === 'failed' ? outcome.error : 'the renderer holds no render of this clip',
+          now,
+        );
+        report.failed += 1;
+      } else if (
+        now.getTime() - (inHand.started_at ?? inHand.created_at).getTime() >
+        VIDEO_RENDER_GIVE_UP_MS
+      ) {
+        await this.videos.fail(inHand.id, 'late: the render gave no answer in time', now);
+        report.late += 1;
+      } else {
+        return report;
+      }
+    }
+    const waiting: SocialVideoRecord[] = [];
+    for (const clip of await this.videos.queued()) {
+      const kickOff = typeof clip.facts['kick_off'] === 'string' ? clip.facts['kick_off'] : null;
+      if (
+        kickOff !== null &&
+        videoDeadline(clip.format, kickOff, queuedAt(clip)).getTime() <= now.getTime()
+      ) {
+        await this.videos.fail(clip.id, 'late: not rendered in time, the card post goes out', now);
+        report.late += 1;
+      } else {
+        waiting.push(clip);
+      }
+    }
+    const { keep, cut } = cutBacklog(
+      waiting.map((clip) => ({
+        clip,
+        rank:
+          typeof clip.facts['competition_rank'] === 'number'
+            ? clip.facts['competition_rank']
+            : null,
+        queuedAt: queuedAt(clip),
+      })),
+    );
+    for (const { clip } of cut) {
+      await this.videos.fail(
+        clip.id,
+        'late: beyond the backlog the renderer can clear, cut by rank',
+        now,
+      );
+      report.late += 1;
+    }
+    const next = keep[0]?.clip;
+    if (next === undefined) return report;
+    const start = await this.renderer.start(
+      { videoId: next.id, composition: next.format, aspect: next.aspect, props: next.props },
+      now,
+    );
+    if (start.started) {
+      await this.videos.start(next.id, now);
+      report.started = next.id;
+    } else {
+      report.refused = `${start.why}: ${start.detail}`;
+    }
+    if (report.rendered + report.failed + report.late > 0 || report.started !== null) {
+      this.log.log('social clips advanced', { ...report });
     }
     return report;
   }
