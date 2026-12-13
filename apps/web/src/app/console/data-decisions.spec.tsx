@@ -102,6 +102,10 @@ describe('the «منتظر تصمیم مدیر» tab (T-2137)', () => {
     }
     expect(html).not.toContain('A product question');
     expect(html).toContain('جلسه‌ی مهندسی');
+    // The section headings carry their count in parentheses, never beside a
+    // middle dot, which next to Persian digits reads as a stray «۰».
+    expect(html).toMatch(/<h2 id="data-open-title"[^>]*>پرسش‌های باز \(۳\)<\/h2>/);
+    expect(page({ show: 'decided', subject: 'all' })).toContain('تاریخچه‌ی تصمیم‌ها (۱)');
     // The decided one is not in the open view.
     expect(html).not.toContain('data-decided=');
   });

@@ -522,7 +522,8 @@ export function DataDecisionsTab({
       {showOpen && (
         <section aria-labelledby="data-open-title" className="flex flex-col gap-3">
           <h2 id="data-open-title" className="text-base font-bold text-fg">
-            پرسش‌های باز · {fa(open.length)}
+            {/* A count in parentheses: a middle dot beside Persian digits reads as «۰». */}
+            پرسش‌های باز ({fa(open.length)})
           </h2>
           {open.length === 0 ? (
             <p className="rounded-card border border-default bg-surface p-4 text-sm text-muted">
@@ -546,7 +547,7 @@ export function DataDecisionsTab({
       )}
 
       {showDecided && (
-        <Card title={`تاریخچه‌ی تصمیم‌ها · ${fa(decided.length)}`}>
+        <Card title={`تاریخچه‌ی تصمیم‌ها (${fa(decided.length)})`}>
           {decided.length === 0 ? (
             <p className="text-sm text-muted">هنوز تصمیمی درباره‌ی داده ثبت نشده.</p>
           ) : (
