@@ -1,6 +1,10 @@
 # File index
 
 Every file in the repository (2918), grouped by folder, with one line on
+Every file in the repository (2903), grouped by folder, with one line on
+Every file in the repository (2908), grouped by folder, with one line on
+Every file in the repository (2903), grouped by folder, with one line on
+Every file in the repository (2904), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -39,6 +43,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
+- [`apps/api/src`](#appsapisrc) — 11
+- [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src`](#appsapisrc) — 12
 - [`apps/api/src/cli`](#appsapisrccli) — 14
 - [`apps/api/src/database`](#appsapisrcdatabase) — 10
@@ -297,6 +303,9 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
+- [`deploy`](#deploy) — 14
+- [`deploy`](#deploy) — 14
+- [`deploy`](#deploy) — 14
 - [`deploy`](#deploy) — 15
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
@@ -629,6 +638,10 @@ machine, `docs/18-handover.md`.
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
 | `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
+| `deploy-console-gate.spec.ts` | Tests for `deploy-console-gate`. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-console-gate-verdict.spec.ts` | The Console gate line of `deploy/check-setup.sh` (T-2117, arc-2026-11-27-04): the installed gate against the repository's copy, by sha256. |
 | `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env.spec.ts` | The names .env.example documents: each `NAME=` line. |
@@ -653,6 +666,8 @@ machine, `docs/18-handover.md`.
 | `leave.ts` | Leaving a command-line tool once what it printed has been handed over (T-1754). |
 | `person-link-sample.spec.ts` | T-1006: the precision sample's arguments and sheet, and the switch it gates. |
 | `person-link-sample.ts` | The precision sample for linking persons to stories (T-1006, D-126). docker compose run --rm -T api node dist/cli/person-link-sample.js --size 300 Reads a random sample of stored articles that link a team and prints, on… |
+| `recompute-ratings.spec.ts` | Tests for `recompute-ratings`. |
+| `recompute-ratings.ts` | The recomputation pass a formula version bump needs (D-035, T-2127, D-516), from a terminal on the server: docker compose exec -T api node dist/cli/recompute-ratings.js --dry-run > ratings-plan.tsv docker compose exec -… |
 | `relink-news.spec.ts` | T-1988 (D-474): the re-link command's arguments, its dry run's sheet and the plan the real run reads back. |
 | `relink-news.ts` | Re-link stored news with today's headline rule (T-1988, D-474), from a terminal on the server (`docs/19-launch-runbook.md`, section 9): docker compose exec -T api node dist/cli/relink-news.js --dry-run \ --since 2026-10… |
 | `review-ended-seasons.spec.ts` | T-1662: ended seasons' findings are reviewed from the server's terminal only with an administrator and a reason, every check or one, and a dry run marks nothing. |
@@ -1832,7 +1847,7 @@ machine, `docs/18-handover.md`.
 | `contributor.spec.ts` | The four measurable requirements (blueprint 9.4, `13-policy.md` §1, T-250). |
 | `difficulty.spec.ts` | The SQL's `LEAST(first_live_at, kickoff_at)`, for the cases below. |
 | `eligibility-notice.spec.ts` | T-833, D-100: administrators hear of a member newly qualifying, once per transition. |
-| `formula.spec.ts` | Tests for `formula`. |
+| `formula.spec.ts` | Version 1 by default here: the cases below pin version 1's numbers, which must stay reproducible for the snapshots it wrote (rule 8). |
 | `group-leaderboard.http.spec.ts` | The group leaderboard (T-243), against the real schema. |
 | `history.spec.ts` | `n` settlements, one every eight hours from 1 Jan 2026, so days hold two or three each; correctness, exact scores, confidence and difficulty vary on fixed cycles so the rating moves. |
 | `leaderboard.http.spec.ts` | Session cookies by user id, for each member's own `GET /me/rating`. |

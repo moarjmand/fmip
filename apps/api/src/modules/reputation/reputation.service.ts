@@ -15,7 +15,7 @@ import { ProfileService } from '../profile/profile.service';
 import { RatingThresholdsService } from '../rating-thresholds/rating-thresholds.service';
 import { periodBoard, type PeriodBoardRow } from './internal/period-board';
 import {
-  RATING_FORMULA_V1,
+  RATING_FORMULA,
   type RatingFormula,
   type RatingInput,
   computeRating,
@@ -41,7 +41,9 @@ import { PostgresRatingStore, type SnapshotRow } from './internal/rating-store';
 
 // The module's public surface. Other modules import from this file only.
 export {
+  RATING_FORMULA,
   RATING_FORMULA_V1,
+  RATING_FORMULA_V2,
   computeRating,
   formulaUnder,
   tierOf,
@@ -69,6 +71,13 @@ export type RecomputeOutcome =
   | { kind: 'nothing_settled' }
   | { kind: 'unknown_user' };
 
+/** A recompute's result before it is written (T-2127). */
+export interface RatingPreview {
+  before: { rating: number; formulaVersion: string } | null;
+  after: { rating: number; formulaVersion: string } | null;
+  writes: boolean;
+}
+
 /**
  * The reputation boundary (T-053): Performance Rating from settled
  * predictions and the stored forecasts, under a versioned formula. Reads
@@ -79,7 +88,7 @@ export type RecomputeOutcome =
 @Injectable()
 export class ReputationService {
   /** Replaceable so a test can rate under a different version. */
-  formula: RatingFormula = RATING_FORMULA_V1;
+  formula: RatingFormula = RATING_FORMULA;
   leaderboardRules: LeaderboardRules = LEADERBOARD_RULES_V1;
   private readonly log = new Logger(ReputationService.name);
 
@@ -435,6 +444,39 @@ export class ReputationService {
     return { kind: 'snapshot', rating: toRating(user.username, snapshot) };
   }
 
+  /**
+   * Every member with a settlement, for a full recomputation pass after a
+   * formula version bump (D-035, T-2127); `recomputeDue` covers only the
+   * most recent 500.
+   */
+  async membersWithSettlements(): Promise<string[]> {
+    return this.settlements.recentlySettledUsers(Number.MAX_SAFE_INTEGER);
+  }
+
+  /**
+   * What a recompute would give, written nowhere (T-2127): the member's
+   * newest snapshot beside the rating computed now from the same stored
+   * settlements and forecasts, under the formula and thresholds in force.
+   * `writes` is whether `recompute` would add a snapshot. Unlike `recompute`
+   * it awards no points and tells nobody anything.
+   */
+  async preview(userId: string): Promise<RatingPreview> {
+    const latest = await this.store.latest(userId);
+    const inputs = await this.withDifficulty(await this.settlements.settledHistory(userId));
+    const { formula, thresholdVersion } = await this.formulaInForce();
+    const result = computeRating(inputs, formula);
+    return {
+      before:
+        latest === null ? null : { rating: latest.rating, formulaVersion: latest.formulaVersion },
+      after: result === null ? null : { rating: result.rating, formulaVersion: formula.version },
+      writes:
+        result !== null &&
+        (latest === null ||
+          latest.inputsHash !== result.inputsHash ||
+          latest.thresholdVersion !== thresholdVersion),
+    };
+  }
+
   /** After a fixture settles: every member with a prediction on it. */
   async recomputeForFixture(fixtureId: string): Promise<{ users: number; snapshots: number }> {
     let snapshots = 0;
@@ -543,7 +585,7 @@ function toRating(username: string, snapshot: SnapshotRow): Rating {
 }
 
 function tierOfRating(rating: number): Rating['tier'] {
-  const t = RATING_FORMULA_V1.tiers;
+  const t = RATING_FORMULA.tiers;
   return rating < t.bronze
     ? 'bronze'
     : rating < t.silver

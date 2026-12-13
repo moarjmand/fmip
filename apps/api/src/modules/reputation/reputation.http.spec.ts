@@ -282,7 +282,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Performance 
     expect(upsRating.rating?.components.result).toBe(0.345);
     expect(favRating.rating?.settled_count).toBe(4);
     expect(favRating.rating?.provisional).toBe(true);
-    expect(favRating.rating?.formula_version).toBe('performance-rating@1.0.0');
+    expect(favRating.rating?.formula_version).toBe('performance-rating@2.0.0');
     // Three right out of four at 80% earns less than one upset right out of four.
     expect(favRating.rating!.components.result).toBeLessThan(upsRating.rating!.components.result);
 
@@ -345,22 +345,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Performance 
 
   it('a new formula version is a new snapshot over the same records, and the old one stays', async () => {
     const [fav] = users;
-    service.formula = { ...service.formula, version: 'performance-rating@1.0.1' };
+    service.formula = { ...service.formula, version: 'performance-rating@2.0.1' };
     try {
       const outcome = await service.recompute(fav!.id);
       expect(outcome.kind).toBe('snapshot');
       if (outcome.kind === 'snapshot')
-        expect(outcome.rating.formula_version).toBe('performance-rating@1.0.1');
+        expect(outcome.rating.formula_version).toBe('performance-rating@2.0.1');
     } finally {
-      service.formula = { ...service.formula, version: 'performance-rating@1.0.0' };
+      service.formula = { ...service.formula, version: 'performance-rating@2.0.0' };
     }
     const { rows } = await pool.query<{ formula_version: string }>(
       `SELECT formula_version FROM rating_snapshot WHERE user_id = $1 ORDER BY computed_at`,
       [fav!.id],
     );
     expect(rows.map((r) => r.formula_version)).toEqual([
-      'performance-rating@1.0.0',
-      'performance-rating@1.0.1',
+      'performance-rating@2.0.0',
+      'performance-rating@2.0.1',
     ]);
     await expect(
       pool.query(`UPDATE rating_snapshot SET rating = 99 WHERE user_id = $1`, [fav!.id]),
@@ -373,8 +373,39 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Performance 
     expect(run.statusCode).toBe(200);
     const body = run.json() as { users: number; snapshots: number };
     expect(body.users).toBeGreaterThanOrEqual(2);
-    // fav is back on 1.0.0 (a change), ups is unchanged.
+    // fav is back on 2.0.0 (a change), ups is unchanged.
     expect(body.snapshots).toBeGreaterThanOrEqual(1);
+  });
+
+  it('the recompute CLI previews without writing, then the pass writes only what it previewed (T-2127)', async () => {
+    const [fav] = users;
+    expect(await service.membersWithSettlements()).toContain(fav!.id);
+    const count = async () =>
+      Number(
+        (
+          await pool.query<{ n: string }>(
+            `SELECT count(*)::text AS n FROM rating_snapshot WHERE user_id = $1`,
+            [fav!.id],
+          )
+        ).rows[0]!.n,
+      );
+    const settled = await count();
+    // Up to date: the preview says so and writes nothing.
+    expect(await service.preview(fav!.id)).toMatchObject({
+      before: { formulaVersion: 'performance-rating@2.0.0' },
+      after: { formulaVersion: 'performance-rating@2.0.0' },
+      writes: false,
+    });
+    service.formula = { ...service.formula, version: 'performance-rating@2.0.1' };
+    try {
+      const preview = await service.preview(fav!.id);
+      expect(preview.writes).toBe(true);
+      expect(preview.after?.formulaVersion).toBe('performance-rating@2.0.1');
+      expect(preview.after?.rating).toBe(preview.before?.rating);
+      expect(await count()).toBe(settled);
+    } finally {
+      service.formula = { ...service.formula, version: 'performance-rating@2.0.0' };
+    }
   });
 
   it('derives achievements from the stored rows and follows the history visibility (T-643)', async () => {
@@ -439,7 +470,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('Performance 
     const [fav, , adm] = users;
     const before = await pool.query<{ inputs_hash: string; threshold_version: number }>(
       `SELECT inputs_hash, threshold_version FROM rating_snapshot
-        WHERE user_id = $1 AND formula_version = 'performance-rating@1.0.0'
+        WHERE user_id = $1 AND formula_version = 'performance-rating@2.0.0'
         ORDER BY computed_at DESC, id DESC LIMIT 1`,
       [fav!.id],
     );

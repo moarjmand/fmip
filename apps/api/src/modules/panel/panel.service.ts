@@ -15,7 +15,7 @@ import {
 import { ProfileService } from '../profile/profile.service';
 import { ContributorService } from '../reputation/contributor.service';
 import { PanelSocialService } from './panel-social.service';
-import { RATING_FORMULA_V1, tierOf } from '../reputation/reputation.service';
+import { RATING_FORMULA, tierOf } from '../reputation/reputation.service';
 import {
   PostgresPanelStore,
   decodeCursor,
@@ -73,7 +73,7 @@ function authorOf(row: PanelPostRow): PanelAuthor {
     rating,
     // Null exactly when the rating is. A tier computed from a rating that does
     // not exist would be a judgement about somebody who has never been judged.
-    tier: rating === null ? null : (tierOf(rating, RATING_FORMULA_V1) as RatingTier),
+    tier: rating === null ? null : (tierOf(rating, RATING_FORMULA) as RatingTier),
     approved: row.approved,
   };
 }
