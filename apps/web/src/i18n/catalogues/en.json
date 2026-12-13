@@ -165,6 +165,10 @@
     "one": "{count} match",
     "other": "{count} matches"
   },
+  "home.month.allLeagues": {
+    "one": "All {count} competition",
+    "other": "All {count} competitions"
+  },
   "home.month.link": "Calibration report",
   "home.lead.coverage": "Scores coverage:",
   "home.lead.open": "Open match centre",
@@ -3719,6 +3723,7 @@
   "matchCentre.kicksIncomplete": "Kick list incomplete",
   "matchCentre.goalsNotSupplied": "Some goals not supplied.",
   "matchCentre.goalsRecorded": "Recorded: {recorded} of {total}.",
+  "matchCentre.scorers.ownGoal": "(og)",
   "bracket.line.aetPensWinner": "{line} (aet, {team} win on pens)",
   "teamPage.penaltiesWonOnly": "won on penalties",
   "teamPage.penaltiesLostOnly": "lost on penalties",
