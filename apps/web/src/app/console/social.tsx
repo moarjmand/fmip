@@ -18,6 +18,7 @@ import {
   settleSocial,
 } from '@/lib/console-actions';
 import { ConsoleForm } from './console-form';
+import { SocialGuide } from './social-guide';
 import { Badge, Card, Stat, fa, inputClass, when } from './ui';
 import { SOCIAL_GATE_WORDS, auditActionWords, auditReasonWords } from './words';
 
@@ -822,6 +823,7 @@ export function SocialTab({ view }: { view: SocialConsoleView }) {
           پنج پست در روز لندن دارد.
         </p>
       </div>
+      <SocialGuide />
       <SocialBanners view={view} />
       <SwitchCard view={view} />
       <Counters view={view} items={items} />
