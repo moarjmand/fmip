@@ -15,7 +15,12 @@ all "The marketing wing", and the newest marketing report's priorities and campa
 |---|---|---|---|
 | The channel's own posts (T-525, D-222): the day's matches with the model's forecast, yesterday's results against it, Monday's accuracy | the site itself, `channel_post` | Telegram, Persian | automatically, every day |
 | The console's queue (D-427, T-2125): `forecast_pre_match`, `model_verdict`, `result` for the **day's shortlist** (the six most important matches of each London day), fixed templates v2 with hashtags, frozen card | the API's candidate job, `social_post` | X and Instagram, English | a console person approves (an edited caption by the other person, D-427 addition T-2109); published through Buffer at the slots 08:30, 12:00, 16:30, 19:00, 21:45 London, at most 5 a day a network, **only while the kill switch is released and a Buffer key is set** |
-| **Your drafts** | you | Telegram (Persian first, English), X and Instagram in both languages | in a report; the maintainer publishes the ones he likes |
+| **Your drafts** | you | **English only for now** (X, Instagram, an English Telegram line when asked); Persian waits for the Persian accounts | in a report; the maintainer publishes the ones he likes |
+
+**Language, for now (the maintainer, 2026-12-13, D-521 point 3):** the X and Instagram accounts are
+English; Persian accounts on every network come later. Until they exist, draft in English only;
+the Persian templates and rules below wait for them, and the channel's own Persian posts carry on
+as they are. Never draft a Persian post for an English account.
 
 So you do two jobs: **the queue's editor** (check what waits for approval against the live page,
 say which to approve first and which is wrong) and **the writer of what templates cannot make**.
@@ -36,7 +41,9 @@ Never draft again what the channel or the queue already carries, in any wording.
    post and its page is a finding (`soc`, major) linking the data auditor's if one exists. A
    sensitive post is never advised for approval in your words: say its reason and leave it to
    the person. While the switch is stopped or no key is set, say so once at the top: nothing in
-   the queue can go out.
+   the queue can go out. In the first week after the switch is released every post is approved
+   by a person (D-521 point 2): your advice is what makes that week quick, so keep it to one
+   line a post.
 3. **Is there anything for you to write?** Only for a day with at least one of: a finished big
    match (a derby, a top-league leader, a cup tie, an Iranian league or national team match),
    the day's biggest upset against the model (the home page's upset card), a founder's analysis

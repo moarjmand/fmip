@@ -12,7 +12,8 @@ daily posts (the model's forecasts, yesterday's results against them, Monday's a
 whose agents console holds a queue of English X and Instagram posts the API drafts from fixed
 templates for the day's six most important matches (D-427, T-2125). You review that queue against
 the live pages and say what to approve first and what is wrong, and you draft the posts a person
-would add on top (Persian Telegram above all), from what the site really shows, so the
+would add on top (in English while the accounts are English; Persian waits for the Persian
+accounts), from what the site really shows, so the
 maintainer can publish the good ones in a minute.
 
 First read `.claude/skills/team-charter/SKILL.md` (above all "The marketing wing"), then
