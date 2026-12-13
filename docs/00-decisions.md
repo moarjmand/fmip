@@ -885,6 +885,13 @@ windows, thresholds, tiers) are unchanged, and a version names one formula
 differs from the new form, so each member's next recompute writes one new
 snapshot with the same number where nothing moved; rows stay immutable.
 
+**Amended (T-2127, 2026-12-13, the maintainer's decision, finding mod-2026-11-30-02).**
+`performance-rating@2.0.0` replaces this version in force: a pick on a match
+with no published forecast before the cut is left out of the result
+component and its normaliser instead of being credited at the neutral 1/3
+(D-516). This version stays in code unchanged (`RATING_FORMULA_V1`), so the
+snapshots it wrote remain recomputable.
+
 ## D-036 — Career Points are a ledger over settlements; privileges never read them
 **Status:** Accepted · 2026-09-11
 
@@ -17484,3 +17491,53 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 **Alternatives.** Leaving section 14 in the ops folder (outside the repository, so the engineering session would not find it from the runbook); a provisional live table and a live win probability, which the report itself declines (desk questions Q-L1 and Q-L2, recommended no; rules 3 to 6).
 
 **Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
+
+## D-516 — Performance Rating version 2: a pick on a match the model never forecast adds nothing to the result component
+**Status:** Accepted · 2026-12-13 (the maintainer's decision of 2026-12-13, before the public launch) · **Task:** T-2127 · **Finding:** mod-2026-11-30-02 · **Follows:** D-035, D-164, rule 8
+
+**Decision.** `performance-rating@2.0.0` (`RATING_FORMULA_V2`,
+`apps/api/src/modules/reputation/internal/formula.ts`) is version 1 (D-035)
+with one change, `unforecastPicks: 'excluded'`: a settled pick whose match
+had no published forecast with probabilities computed before
+`LEAST(first_live_at, kickoff_at)` (D-035 as amended by T-2062) is in
+neither the result component's credit nor its normaliser. It still settles,
+still shows on the member's history and the match exactly as today, still
+counts for the settled count (provisional, established, the board's floor),
+and still counts in exact score, consistency and confidence. With no
+forecast pick in the window the result component is 0: nothing has been
+earned there yet. Every other number (weights, window, tiers, thresholds)
+is version 1's. Version 1 stays in code unchanged (`RATING_FORMULA_V1`,
+`unforecastPicks: 'neutral'`) and every snapshot names its version, so
+version 1's snapshots remain recomputable (rule 8). Visible: one sentence on
+the about and help pages says such a pick settles and counts but does not
+move the part that rewards being right.
+
+**Why.** Version 1 credited such a pick at the neutral 1/3 (D-035: "the
+rating does not punish members for the model's gaps"). The model forecasts
+leagues it has history for; many cup ties and lower-division matches have
+no forecast. There a correct pick on an obvious favourite earned `2/3`, as
+much as calling an even match, so a member could lift the result component
+by picking favourites where the model was silent: the thing the difficulty
+adjustment exists to stop. Leaving the pick out neither rewards nor punishes
+it, which keeps D-035's intent (no penalty for the model's gaps) without the
+free credit.
+
+**Alternatives considered.** A lower neutral difficulty (say 0.5): still a
+made-up number for a match no one rated, and still gameable at the margin.
+Difficulty from bookmaker odds or another source: not licensed on the
+critical path (D-014). Not settling such picks at all: they are real
+predictions with a real outcome, and the blueprint's history shows them.
+Reweighting the other components when the result has no forecast pick:
+a second formula hidden inside the first; 0 says plainly that nothing has
+been earned there.
+
+**Consequences.** The version is part of the inputs hash, so after the
+deploy every member's next recompute writes one new immutable snapshot under
+2.0.0; old snapshots stay with 1.0.0. The pass is run once by hand, dry run
+first: `docker compose exec -T api node dist/cli/recompute-ratings.js
+--dry-run > ratings-plan.tsv`, read it, then `... --apply`
+(`src/cli/recompute-ratings.ts`; the scheduled `recomputeDue` covers only
+the 500 most recent members). The rating history and the period and
+competition boards are computed on read and show version 2's numbers from
+the deploy on. On 2026-12-13 production had one member with settled picks
+(nine), every one with a forecast: no rating moves.

@@ -1,5 +1,5 @@
 import {
-  RATING_FORMULA_V1,
+  RATING_FORMULA,
   type RatingFormula,
   type RatingInput,
   type RatingResult,
@@ -39,7 +39,7 @@ export function periodBoard(
   inputs: readonly PeriodInput[],
   members: ReadonlyMap<string, string>,
   minSettled: number,
-  formula: RatingFormula = RATING_FORMULA_V1,
+  formula: RatingFormula = RATING_FORMULA,
 ): PeriodBoardRow[] {
   const byMember = new Map<string, PeriodInput[]>();
   for (const input of inputs) {
