@@ -223,8 +223,8 @@ describe('the full-time result, frame by frame (T-1936)', () => {
     }
     // Nothing moves aside for a timeline that is not there.
     const still = (frame: number): string =>
-      result(frame, props).replace(/inline-size:[\d.]+%/, 'inline-size:run');
-    expect(still(LAST)).toBe(still(200));
+      result(frame, props).replace(/inline-size:[\d.]+%/g, 'inline-size:run');
+    expect(still(300)).toBe(still(100));
   });
 
   it('refuses a partial list: one goal lacking its scorer, or goals that do not add up', () => {

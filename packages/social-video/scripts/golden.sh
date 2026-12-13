@@ -41,6 +41,7 @@ MSYS_NO_PATHCONV=1 docker run --rm -u root \
   -v "$here/src:/app/packages/social-video/src:ro" \
   -v "$here/fixtures:/app/packages/social-video/fixtures:ro" \
   -v "$here/scripts:/app/packages/social-video/scripts:ro" \
+  -v "$here/vitest.config.mts:/app/packages/social-video/vitest.config.mts:ro" \
   -v "$here/golden:/app/packages/social-video/golden" \
   -v "$repo/apps/web/src/lib:/app/apps/web/src/lib:ro" \
   -v "$out:/out" \
