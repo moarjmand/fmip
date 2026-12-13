@@ -453,7 +453,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           }),
         )
         .overrideProvider(SOCIAL_OPTIONS)
-        .useValue({ origin: ORIGIN })
+        // Seven of the day's eight matches can be posted (one is postponed): the shortlist
+        // (T-2125) holds all seven only because the postponed one takes no place.
+        .useValue({ origin: ORIGIN, shortlist: 7 })
         .overrideProvider(SOCIAL_SECRET_BOX)
         .useValue(BOX)
         .overrideProvider(SOCIAL_PUBLISHER)
@@ -665,7 +667,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(fx).toMatchObject({
         state: 'pending_approval',
         origin: 'template',
-        template_version: 'forecast_pre_match@1',
+        template_version: 'forecast_pre_match@2',
         forecast_id: version,
         model_version: MODEL,
         sensitive: false,
@@ -716,7 +718,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(result).toMatchObject({
         forecast_id: null,
         model_version: null,
-        template_version: 'result@1',
+        template_version: 'result@2',
       });
       expect(result.body).toContain(`Full time: Ashvale ${RUN} 2–1 Brookmoor ${RUN}`);
       // No goal events were stored: no scorers rather than some (rule 3).
@@ -753,6 +755,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // Nothing was the job's to approve: every kind is at `approval`.
       expect(report.automatic).toBe(0);
       expect(report.drafted).toBe(2 + 4 + 2 + 4 + 2 + 2);
+      expect(report.not_shortlisted).toBe(0);
     });
 
     it('drafts once: a second run, and a second live row by hand, are refused', async () => {
