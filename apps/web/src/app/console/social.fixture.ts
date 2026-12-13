@@ -1,8 +1,9 @@
 import type {
+  SocialAnyPostKind,
   SocialCardPayload,
   SocialConsolePost,
+  SocialConsoleVideo,
   SocialConsoleView,
-  SocialPostKind,
   SocialPostState,
 } from '@fmip/contracts';
 
@@ -73,7 +74,7 @@ const RESULT_X = [
 
 let n = 0;
 function post(
-  kind: SocialPostKind,
+  kind: SocialAnyPostKind,
   network: 'x' | 'instagram',
   state: SocialPostState,
   payload: SocialCardPayload,
@@ -85,6 +86,7 @@ function post(
     id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
     fixture_id: payload.fixture_id,
     kind,
+    video: null,
     network,
     state,
     origin: 'template',
@@ -230,5 +232,87 @@ export const SOCIAL_VIEW: SocialConsoleView = {
       reason: 'a gate failed at publishing: freshness',
       previous: { state: 'approved' },
     },
+  ],
+};
+
+/** A clip as the API answers it beside its post (T-1940): a template's, and one the language model directed. */
+const clip = (
+  id: string,
+  aspect: SocialConsoleVideo['aspect'],
+  extra: Partial<SocialConsoleVideo> = {},
+): SocialConsoleVideo => ({
+  id,
+  format: 'matchday-preview',
+  aspect,
+  origin: 'template',
+  duration_ms: 15000,
+  bytes: 1068936,
+  script: {
+    variant: 'fixed',
+    scenes: ['fixture', 'probabilities', 'model'],
+    emphasis: null,
+    caption: FORECAST_X,
+  },
+  facts: {
+    card_kind: 'forecast_pre_match',
+    home: 'Newcastle United',
+    away: 'Arsenal',
+    forecast: {
+      model_version: 'dixon-coles-elo@0.7.0',
+      percent: { home: 17.7, draw: 25.3, away: 57 },
+    },
+  },
+  file_deleted: false,
+  ...extra,
+});
+
+export const VIDEO_CLIP_X = '0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a';
+export const VIDEO_CLIP_IG = '1e0d9c8b-7a6f-4e5d-8c3b-2a1f0e9d8c7b';
+
+/** The tab with a video post waiting on each network and the video kinds' levels (T-1940). */
+export const SOCIAL_VIDEO_VIEW: SocialConsoleView = {
+  ...SOCIAL_VIEW,
+  automation: [
+    ...SOCIAL_VIEW.automation,
+    ...(
+      ['video_matchday_preview', 'video_full_time_result', 'video_weekly_model_check'] as const
+    ).map((kind, i) => ({
+      kind,
+      level: 'approval' as const,
+      clean_run: i === 0 ? 3 : 0,
+      eligible: false,
+      level_changed_at: null,
+      level_changed_by: null,
+    })),
+  ],
+  queue: [
+    post('video_matchday_preview', 'x', 'pending_approval', FORECAST, FORECAST_X, {
+      video: clip(VIDEO_CLIP_X, '4:5'),
+    }),
+    post('video_matchday_preview', 'instagram', 'pending_approval', FORECAST, FORECAST_IG, {
+      origin: 'llm',
+      video: clip(VIDEO_CLIP_IG, '9:16', {
+        origin: 'llm',
+        script: {
+          variant: 'directed',
+          scenes: ['fixture', 'probabilities', 'model', 'crowd'],
+          emphasis: 'away',
+          caption: FORECAST_IG,
+        },
+      }),
+    }),
+  ],
+  history: [
+    post('video_full_time_result', 'x', 'published', RESULT, RESULT_X, {
+      approved_by: 'mostafa',
+      approved_at: '2026-11-15T07:00:00Z',
+      published_at: '2026-11-15T08:30:02Z',
+      post_day: '2026-11-15',
+      slot: 2,
+      video: clip('2f1e0d9c-8b7a-4f6e-9d4c-3b2a1f0e9d8c', '4:5', {
+        format: 'full-time-result',
+        file_deleted: true,
+      }),
+    }),
   ],
 };

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import type {
+  SocialAnyPostKind,
   SocialAutomation,
   SocialConsoleAuditRow,
   SocialConsolePost,
+  SocialConsoleVideo,
   SocialConsoleView,
-  SocialPostKind,
   SocialPostState,
 } from '@fmip/contracts';
 import {
@@ -35,11 +36,51 @@ import { SOCIAL_GATE_WORDS, auditActionWords, auditReasonWords } from './words';
 
 export const SOCIAL_ELIGIBLE = 14;
 
-export const KIND_WORDS: Record<SocialPostKind, string> = {
+export const KIND_WORDS: Record<SocialAnyPostKind, string> = {
   forecast_pre_match: 'پیش‌بینی مدل پیش از بازی',
   model_verdict: 'بررسی مدل پس از بازی',
   result: 'نتیجه‌ی بازی',
+  // The clips (T-1940, D-454): each a kind of its own, with its own level.
+  video_matchday_preview: 'ویدیوی پیش‌بینی مدل پیش از بازی',
+  video_full_time_result: 'ویدیوی نتیجه‌ی بازی',
+  video_weekly_model_check: 'ویدیوی بررسی هفتگی مدل',
 };
+
+/** The kinds that carry the statistical model's forecast, and those that must go out before kick-off. */
+const MODEL_KINDS: readonly SocialAnyPostKind[] = [
+  'forecast_pre_match',
+  'model_verdict',
+  'video_matchday_preview',
+  'video_weekly_model_check',
+];
+const BEFORE_KICK_OFF: readonly SocialAnyPostKind[] = [
+  'forecast_pre_match',
+  'video_matchday_preview',
+];
+
+/** Who wrote a clip's script, in words (D-454 point 9): a directed clip is never automatic. */
+export const SCRIPT_ORIGIN_WORDS = {
+  template: 'قالب ثابت',
+  llm: 'نوشته‌ی مدل زبانی',
+} as const;
+
+/** The clips' formats and scenes, in words; an unknown scene is shown as the script names it. */
+export const VIDEO_FORMAT_WORDS: Record<SocialConsoleVideo['format'], string> = {
+  'matchday-preview': 'پیش‌نمایش بازی',
+  'full-time-result': 'نتیجه‌ی پایان بازی',
+  'weekly-model-check': 'بررسی هفتگی مدل',
+};
+export const VIDEO_SCENE_WORDS: Record<string, string> = {
+  fixture: 'معرفی بازی',
+  probabilities: 'سه احتمال مدل',
+  model: 'نام و نسخه‌ی مدل',
+  score: 'نتیجه',
+  timeline: 'گل‌ها به ترتیب دقیقه',
+};
+
+/** A clip's file for a console session (T-1940): never the public address, which opens only on approval. */
+export const videoSrc = (base: string, id: string, file: 'video.mp4' | 'poster.png'): string =>
+  `${base}/social-video/${id}/${file}`;
 
 export const STATE_WORDS: Record<SocialPostState, string> = {
   pending_approval: 'منتظر تأیید',
@@ -96,7 +137,7 @@ export const linkIn = (body: string): string | null => /https?:\/\/\S+/.exec(bod
 /** The networks' posts of one match and kind, one queue item. */
 export interface QueueItem {
   key: string;
-  kind: SocialPostKind;
+  kind: SocialAnyPostKind;
   posts: SocialConsolePost[];
 }
 
@@ -332,6 +373,86 @@ function PostCaption({ post }: { post: SocialConsolePost }) {
   );
 }
 
+/** Bytes as a person reads them: kilobytes below a megabyte, megabytes with one decimal above. */
+const sizeWords = (bytes: number): string =>
+  bytes < 1024 * 1024
+    ? `${fa(Math.max(1, Math.round(bytes / 1024)))} کیلوبایت`
+    : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} مگابایت`;
+
+/**
+ * A post's clip (T-1940, D-454 point 9): the clip itself with its poster, how
+ * long and how large it is, who wrote its script in words, its scenes, and
+ * the facts it was built from. The file is this console session's alone.
+ */
+export function VideoPreview({ video, base }: { video: SocialConsoleVideo; base: string }) {
+  const [w, h] = video.aspect === '9:16' ? [9, 16] : [4, 5];
+  return (
+    <div className="flex flex-col gap-2">
+      {video.file_deleted ? (
+        <p className="rounded-tile bg-canvas p-3 text-xs text-muted">
+          فایل این کلیپ سی روز پس از پایان کار پستش پاک شده است؛ تصویر شاخص آن مانده است.
+        </p>
+      ) : (
+        <video
+          controls
+          preload="none"
+          playsInline
+          poster={videoSrc(base, video.id, 'poster.png')}
+          src={videoSrc(base, video.id, 'video.mp4')}
+          aria-label={`کلیپ ${VIDEO_FORMAT_WORDS[video.format]}`}
+          className="block w-full rounded-tile border border-default bg-canvas"
+          style={{ aspectRatio: `${w} / ${h}`, maxInlineSize: '216px' }}
+        />
+      )}
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+        <dt className="text-muted">قالب</dt>
+        <dd>{VIDEO_FORMAT_WORDS[video.format]}</dd>
+        <dt className="text-muted">قاب</dt>
+        <dd>
+          <Ltr>{video.aspect}</Ltr>
+        </dd>
+        <dt className="text-muted">مدت</dt>
+        <dd>{fa(Math.round(video.duration_ms / 1000))} ثانیه</dd>
+        <dt className="text-muted">حجم</dt>
+        <dd>{sizeWords(video.bytes)}</dd>
+        <dt className="text-muted">فیلم‌نامه</dt>
+        <dd>
+          <Badge tone={video.origin === 'llm' ? 'border-warning text-warning' : undefined}>
+            {SCRIPT_ORIGIN_WORDS[video.origin]}
+          </Badge>
+        </dd>
+        <dt className="text-muted">صحنه‌ها</dt>
+        <dd>
+          {video.script.scenes.map((scene, i) => (
+            <span key={scene}>
+              {i > 0 && '، '}
+              {VIDEO_SCENE_WORDS[scene] ?? <Ltr>{scene}</Ltr>}
+            </span>
+          ))}
+        </dd>
+      </dl>
+      {video.origin === 'llm' && (
+        <p className="text-xs text-warning">
+          فیلم‌نامه‌ی این کلیپ را مدل زبانی نوشته است؛ چنین پستی هرگز خودکار منتشر نمی‌شود و فقط با
+          تأیید شما می‌رود.
+        </p>
+      )}
+      <details className="text-xs">
+        <summary className="inline-flex min-h-touch cursor-pointer items-center text-muted">
+          داده‌هایی که کلیپ از آن ساخته شد
+        </summary>
+        <pre
+          dir="ltr"
+          lang="en"
+          className="mt-1 overflow-x-auto rounded-tile bg-canvas p-3 text-start font-sans text-xs text-fg"
+        >
+          {JSON.stringify(video.facts, null, 2)}
+        </pre>
+      </details>
+    </div>
+  );
+}
+
 function EditCaption({ post }: { post: SocialConsolePost }) {
   return (
     <details className="text-sm">
@@ -395,10 +516,19 @@ function SettleForm({ post }: { post: SocialConsolePost }) {
   );
 }
 
-export function QueueItemCard({ item, stopped }: { item: QueueItem; stopped: boolean }) {
+export function QueueItemCard({
+  item,
+  stopped,
+  base = '',
+}: {
+  item: QueueItem;
+  stopped: boolean;
+  base?: string;
+}) {
   const first = item.posts[0]!;
   const waiting = item.posts.filter((p) => p.state === 'pending_approval');
-  const isModel = item.kind !== 'result';
+  const isModel = MODEL_KINDS.includes(item.kind);
+  const isVideo = first.video !== null;
   const sensitive = item.posts.find((p) => p.sensitive !== null)?.sensitive ?? null;
   const failed = [...new Set(item.posts.flatMap((p) => p.failed_gates))];
   const networkBoxes = waiting.map((p) => (
@@ -409,7 +539,8 @@ export function QueueItemCard({ item, stopped }: { item: QueueItem; stopped: boo
   ));
   return (
     <li className="flex flex-col gap-4 rounded-card border border-default bg-surface p-4 md:flex-row">
-      <div className="shrink-0" style={{ inlineSize: 'min(100%, 216px)' }}>
+      {/* A clip's post shows its clips beside each network's caption below, not a card. */}
+      <div className={isVideo ? 'hidden' : 'shrink-0'} style={{ inlineSize: 'min(100%, 216px)' }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the card as published, drawn from the frozen post (T-1835), not an optimisable asset */}
         <img
           src={cardSrc(first.id)}
@@ -431,7 +562,8 @@ export function QueueItemCard({ item, stopped }: { item: QueueItem; stopped: boo
               موضوع حساس: {SENSITIVE_WORDS[sensitive] ?? sensitive}
             </Badge>
           )}
-          {item.kind === 'forecast_pre_match' && (
+          {isVideo && <Badge>ویدیو</Badge>}
+          {BEFORE_KICK_OFF.includes(item.kind) && (
             <Badge tone="border-warning text-warning">باید پیش از شروع بازی منتشر شود</Badge>
           )}
         </div>
@@ -453,6 +585,7 @@ export function QueueItemCard({ item, stopped }: { item: QueueItem; stopped: boo
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {item.posts.map((post) => (
             <div key={post.id} className="flex min-w-0 flex-col gap-2">
+              {post.video !== null && <VideoPreview video={post.video} base={base} />}
               <PostCaption post={post} />
               {post.state === 'pending_approval' && <EditCaption post={post} />}
               {post.state === 'unknown' && <SettleForm post={post} />}
@@ -663,11 +796,26 @@ export function KeyCard({ view }: { view: SocialConsoleView }) {
   );
 }
 
-function HistoryLinks({ post }: { post: SocialConsolePost }) {
+function HistoryLinks({ post, base }: { post: SocialConsolePost; base: string }) {
   const link = linkIn(post.body);
   return (
     <span className="flex flex-wrap gap-3">
-      {post.state === 'published' && (
+      {post.video !== null &&
+        (post.video.file_deleted ? (
+          <span className="text-xs text-muted">
+            فایل این کلیپ سی روز پس از پایان کار پستش پاک شده است
+          </span>
+        ) : (
+          <a
+            href={videoSrc(base, post.video.id, 'video.mp4')}
+            className="text-brand underline"
+            target="_blank"
+            rel="noreferrer"
+          >
+            کلیپ
+          </a>
+        ))}
+      {post.video === null && post.state === 'published' && (
         <a
           href={cardSrc(post.id)}
           className="text-brand underline"
@@ -689,7 +837,13 @@ function HistoryLinks({ post }: { post: SocialConsolePost }) {
 const historyTime = (post: SocialConsolePost) =>
   post.published_at ?? post.decided_at ?? post.updated_at;
 
-export function HistoryCard({ history }: { history: SocialConsolePost[] }) {
+export function HistoryCard({
+  history,
+  base = '',
+}: {
+  history: SocialConsolePost[];
+  base?: string;
+}) {
   return (
     <Card title="تاریخچه‌ی انتشار">
       {history.length === 0 ? (
@@ -729,7 +883,7 @@ export function HistoryCard({ history }: { history: SocialConsolePost[] }) {
                     )}
                   </td>
                   <td className="py-2">
-                    <HistoryLinks post={post} />
+                    <HistoryLinks post={post} base={base} />
                   </td>
                 </tr>
               ))}
@@ -756,7 +910,7 @@ export function HistoryCard({ history }: { history: SocialConsolePost[] }) {
                   </p>
                 )}
                 <div className="mt-1">
-                  <HistoryLinks post={post} />
+                  <HistoryLinks post={post} base={base} />
                 </div>
               </li>
             ))}
@@ -810,7 +964,7 @@ export function SocialAuditCard({ rows }: { rows: SocialConsoleAuditRow[] }) {
 }
 
 /** The whole tab, in the design's order (phone: the same, one column). */
-export function SocialTab({ view }: { view: SocialConsoleView }) {
+export function SocialTab({ view, base = '' }: { view: SocialConsoleView; base?: string }) {
   const items = queueItems(view.queue);
   const stopped = view.switch.stopped;
   return (
@@ -833,7 +987,7 @@ export function SocialTab({ view }: { view: SocialConsoleView }) {
         ) : (
           <ul className="flex flex-col gap-4">
             {items.map((item) => (
-              <QueueItemCard key={item.key} item={item} stopped={stopped} />
+              <QueueItemCard key={item.key} item={item} stopped={stopped} base={base} />
             ))}
           </ul>
         )}
@@ -842,6 +996,8 @@ export function SocialTab({ view }: { view: SocialConsoleView }) {
         <p className="text-sm text-muted">
           هر نوع پس از ۱۴ پست پاک پشت‌سرهم (بی‌ویرایش، بی‌رد و بی‌خطای ارسال) آماده‌ی خودکار شدن
           می‌شود؛ خودکار کردن و برگرداندن فقط با مالک کنسول است. پست حساس هرگز خودکار نمی‌رود.
+          نوع‌های ویدیو هر کدام سطح و شمارش خودشان را دارند و کلیپی که فیلم‌نامه‌اش را مدل زبانی
+          نوشته باشد هیچ‌وقت خودکار منتشر نمی‌شود.
         </p>
         <ul className="mt-2">
           {view.automation.map((auto) => (
@@ -851,7 +1007,7 @@ export function SocialTab({ view }: { view: SocialConsoleView }) {
       </Card>
       <KeyCard view={view} />
       <HealthCard view={view} />
-      <HistoryCard history={view.history} />
+      <HistoryCard history={view.history} base={base} />
       <SocialAuditCard rows={view.audit} />
     </>
   );

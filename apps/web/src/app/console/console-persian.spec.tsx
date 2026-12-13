@@ -21,7 +21,7 @@ import { CANVAS, TEAMMATE_EMPTY } from './canvas.fixture';
 import { CHECKLIST } from './checklist.fixture';
 import { MODEL_LAB, MODEL_REPORT } from './model-report.fixture';
 import { PROVIDERS } from './providers.fixture';
-import { SOCIAL_VIEW } from './social.fixture';
+import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
 
 /**
  * The console is Persian only (T-1725, D-352), and each agent page draws how
@@ -1071,6 +1071,13 @@ describe('the Persian-only scan', () => {
     ],
     ['the forecast model', async () => render((await import('./(app)/model/page')).default())],
     ['the social posts', async () => render((await import('./(app)/social/page')).default())],
+    [
+      'the social posts with video posts waiting and the video kinds’ levels (T-1940)',
+      async () => {
+        fixtures.social = SOCIAL_VIDEO_VIEW;
+        return render((await import('./(app)/social/page')).default());
+      },
+    ],
     [
       'the social posts, stopped, the key rejected, as the teammate',
       async () => {
