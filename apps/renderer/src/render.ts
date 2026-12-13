@@ -27,6 +27,7 @@ import { clipProblems } from '@fmip/social-video/props';
 // The queue's contract. Its home is `packages/contracts/src/social-video.ts`
 // (T-1934); the worker's image carries no workspace package but the
 // compositions, so the same names and shapes are written here a second time.
+// `render.spec.ts` imports the contract's source and fails on any difference.
 export const QUEUE = 'social-video-render';
 export const COMPOSITIONS = ['matchday-preview', 'full-time-result', 'weekly-model-check'] as const;
 export type CompositionName = (typeof COMPOSITIONS)[number];
