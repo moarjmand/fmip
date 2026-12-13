@@ -453,6 +453,18 @@ if [ "$(value_of demonstration_data)" = 'on' ]; then
   row 'Demonstration data' 'ON' 'seeded fixtures are labelled as such -- turn off on a real deployment'
 fi
 
+# The console publisher's forced command (T-1927): the installed gate against
+# the repository's copy, by sha256 (T-2117). Read only; the decision is
+# deploy/console-gate-verdict.sh.
+# shellcheck source=deploy/console-gate-verdict.sh
+. deploy/console-gate-verdict.sh
+IFS='|' read -r gate_state gate_detail gate_note \
+  <<<"$(console_gate_verdict /usr/local/bin/fmip-console-gate deploy/fmip-console-gate)"
+row 'Console gate' "$gate_state" "$gate_detail"
+if [ -n "$gate_note" ]; then
+  notes+=("$gate_note")
+fi
+
 # ---------------------------------------------------------------------------
 
 if [ "${#notes[@]}" -gt 0 ]; then
