@@ -4,6 +4,10 @@ import type {
   ConsoleAgentRun,
   ConsoleCommand,
   ConsoleDecision,
+  ConsoleDecisionCategory,
+  ConsoleDecisionEntity,
+  ConsoleDecisionEntityKind,
+  ConsoleDecisionEvidence,
   ConsoleFinding,
   ConsoleFindingCommandKind,
   ConsoleFindingStatus,
@@ -337,7 +341,78 @@ export interface DeskQuestion {
   id: string;
   q: string;
   context?: string;
-  options?: { key: string; label: string }[];
+  options?: { key: string; label: string; detail?: string }[];
+  /** T-2137: `data` for a question on the site's football data or content. */
+  category?: string;
+  /** The legacy addressee: `teammate` marked a data question before `category` (T-2137). */
+  for?: string;
+  /** What it is mainly about: match, team, player, competition or other. */
+  subject?: string;
+  recommended?: string;
+  raised?: string;
+  from?: string;
+  evidence?: unknown;
+  entities?: unknown;
+}
+
+/**
+ * The contract's `CONSOLE_DECISION_ENTITY_KINDS`, repeated: the publisher runs
+ * under plain Node and takes only types from `@fmip/contracts`.
+ */
+const ENTITY_KINDS: readonly string[] = ['match', 'team', 'player', 'competition'];
+const filled = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+const record = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+/** A data question's category (T-2137): `data` by name, or the legacy `"for": "teammate"`. */
+export function deskCategory(question: DeskQuestion): ConsoleDecisionCategory {
+  return question.category === 'data' || question.for === 'teammate' ? 'data' : 'product';
+}
+
+/** The entities a desk file names, each with a known kind, an id and a name; the rest dropped. */
+export function deskEntities(raw: unknown): ConsoleDecisionEntity[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ConsoleDecisionEntity[] = [];
+  for (const item of raw) {
+    const entry = record(item);
+    const kind = filled(entry?.kind);
+    const id = filled(entry?.id);
+    const name = filled(entry?.name);
+    if (kind === null || !ENTITY_KINDS.includes(kind) || id === null || name === null) continue;
+    out.push({ kind: kind as ConsoleDecisionEntityKind, id, name });
+  }
+  return out;
+}
+
+/** The evidence a desk file gives: a label and an http(s) address or a file path; the rest dropped. */
+export function deskEvidence(raw: unknown): ConsoleDecisionEvidence[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ConsoleDecisionEvidence[] = [];
+  for (const item of raw) {
+    const entry = record(item);
+    const label = filled(entry?.label);
+    const url = filled(entry?.url);
+    const path = filled(entry?.path);
+    if (label === null) continue;
+    if (url !== null && /^https?:\/\//i.test(url)) out.push({ label, url });
+    else if (path !== null) out.push({ label, path });
+  }
+  return out;
+}
+
+/** What a question is mainly about: its own `subject`, else its first entity's kind, else `other`. */
+function deskSubject(
+  question: DeskQuestion,
+  entities: readonly ConsoleDecisionEntity[],
+): ConsoleDecisionEntityKind | 'other' {
+  const own = question.subject;
+  if (own !== undefined && (ENTITY_KINDS.includes(own) || own === 'other')) {
+    return own as ConsoleDecisionEntityKind | 'other';
+  }
+  return entities[0]?.kind ?? 'other';
 }
 
 /** The desk's questions with whatever answer they have, from the desk or from the console. */
@@ -351,10 +426,17 @@ export function deskDecisions(
   for (const question of questions) {
     if (seen.has(question.id)) continue;
     seen.add(question.id);
-    const options = (question.options ?? []).map((o) => ({ key: o.key, label: o.label }));
+    const options = (question.options ?? []).map((o) => {
+      const detail = filled(o.detail);
+      return detail === null
+        ? { key: o.key, label: o.label }
+        : { key: o.key, label: o.label, detail };
+    });
     const fromConsole = state.answers[question.id];
     const fromDesk = deskAnswers[question.id];
     const key = fromConsole?.answer ?? fromDesk?.choice ?? null;
+    const entities = deskEntities(question.entities);
+    const recommended = filled(question.recommended);
     out.push({
       id: question.id,
       title: question.q,
@@ -364,6 +446,14 @@ export function deskDecisions(
       answer: key === null ? null : (options.find((o) => o.key === key)?.label ?? key),
       decided_by: fromConsole?.by ?? (fromDesk === undefined ? null : 'the decision desk'),
       decided_at: fromConsole?.at ?? fromDesk?.at ?? null,
+      category: deskCategory(question),
+      subject: deskSubject(question, entities),
+      recommended: options.some((o) => o.key === recommended) ? recommended : null,
+      raised: /^\d{4}-\d{2}-\d{2}$/.test(question.raised ?? '') ? question.raised! : null,
+      from: filled(question.from),
+      evidence: deskEvidence(question.evidence),
+      entities,
+      note: filled(fromConsole?.note) ?? filled(fromDesk?.note),
     });
   }
   return out.sort((a, b) =>

@@ -288,6 +288,34 @@ export interface ConsoleReport {
 export interface ConsoleDecisionOption {
   key: string;
   label: string;
+  /** What choosing it does, in a sentence or two (T-2137); absent when the desk gave none. */
+  detail?: string;
+}
+
+/**
+ * What a desk question is about (T-2137): `data` is a question on the site's
+ * football data or content (a team, a player, a match, a competition), shown
+ * on the console's «منتظر تصمیم مدیر» page; `product` is every other one,
+ * shown on the decisions page. Absent in a snapshot from before T-2137.
+ */
+export type ConsoleDecisionCategory = 'data' | 'product';
+
+/** The kinds of football entity a data question names, each with a page on the site. */
+export const CONSOLE_DECISION_ENTITY_KINDS = ['match', 'team', 'player', 'competition'] as const;
+export type ConsoleDecisionEntityKind = (typeof CONSOLE_DECISION_ENTITY_KINDS)[number];
+
+/** A football entity a data question is about: its canonical id and its name as the site shows it. */
+export interface ConsoleDecisionEntity {
+  kind: ConsoleDecisionEntityKind;
+  id: string;
+  name: string;
+}
+
+/** A source the question rests on: a web page (`url`) or a file on the maintainer's computer (`path`). */
+export interface ConsoleDecisionEvidence {
+  label: string;
+  url?: string;
+  path?: string;
 }
 
 /** An open question on the desk, or a decision already in the record (D-xxx). */
@@ -300,6 +328,20 @@ export interface ConsoleDecision {
   answer: string | null;
   decided_by: string | null;
   decided_at: string | null;
+  /** T-2137: the fields below come with desk questions; absent on a recorded D-xxx. */
+  category?: ConsoleDecisionCategory;
+  /** What the question is mainly about, for the data page's filter; `other` when it names none. */
+  subject?: ConsoleDecisionEntityKind | 'other';
+  /** The key of the option the asker recommends, or null. */
+  recommended?: string | null;
+  /** The day the question was raised (YYYY-MM-DD), or null. */
+  raised?: string | null;
+  /** Who raised it (an agent's name or `engineering-session`), or null. */
+  from?: string | null;
+  evidence?: ConsoleDecisionEvidence[];
+  entities?: ConsoleDecisionEntity[];
+  /** The note given with the answer, or null. */
+  note?: string | null;
 }
 
 export interface ConsoleSnapshot {

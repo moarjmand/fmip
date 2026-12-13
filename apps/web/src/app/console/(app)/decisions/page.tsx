@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { queueCommand } from '@/lib/console-actions';
 import { consoleCommands, consoleSnapshot } from '@/lib/console-api';
+import { ConsoleLink as Link } from '../../console-link';
 import { ConsoleForm } from '../../console-form';
+import { isDataDecision } from '../../data-decisions';
 import { Badge, Card, STATUS_WORDS, fa, inputClass, when } from '../../ui';
 import { deciderWords } from '../../words';
 
@@ -17,7 +19,10 @@ export default async function ConsoleDecisionsPage() {
     consoleSnapshot(),
     consoleCommands(),
   ]);
-  const decisions = snapshotResult.ok ? (snapshotResult.data.snapshot?.decisions ?? []) : [];
+  // T-2137: questions on the site's data have their own page, «منتظر تصمیم مدیر».
+  const all = snapshotResult.ok ? (snapshotResult.data.snapshot?.decisions ?? []) : [];
+  const decisions = all.filter((d) => !isDataDecision(d));
+  const openData = all.filter((d) => isDataDecision(d) && d.status === 'open').length;
   const answers = (commandsResult.ok ? commandsResult.data.commands : []).filter(
     (c) => c.kind === 'decision.answer',
   );
@@ -27,6 +32,15 @@ export default async function ConsoleDecisionsPage() {
   return (
     <>
       <Card title={`منتظر تصمیم · ${fa(open.length)}`}>
+        {openData > 0 && (
+          <p className="mb-4 text-sm text-muted">
+            {fa(openData)} پرسش درباره‌ی داده و محتوای سایت در{' '}
+            <Link href="/data-decisions" className="font-semibold text-accent underline">
+              منتظر تصمیم مدیر
+            </Link>{' '}
+            است.
+          </p>
+        )}
         {open.length === 0 ? (
           <p className="text-sm text-muted">تصمیم بازی نمانده.</p>
         ) : (
