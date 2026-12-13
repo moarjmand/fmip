@@ -38,7 +38,11 @@ import { optionsState } from './viewing';
 export const HOME_DAYS = 14;
 /** How many table rows the side column shows: the top six (T-1516). */
 export const HOME_TABLE_ROWS = 6;
-/** How many competitions the model's month lists, the most accurate first. */
+/**
+ * How many competitions the model's month lists: the most matches scored first
+ * (T-2083, T-2126), never the best share first; the rest are behind
+ * "All N competitions".
+ */
 export const HOME_MONTH_LEAGUES = 6;
 /** How many competitions "today by competition" lists before "All N matches". */
 export const KEY_GROUPS = 6;
@@ -325,6 +329,12 @@ export interface AccuracyFigure {
    * heads the list, and a full sample always comes before a limited one.
    */
   competitions: { id: string; name: string; metrics: AccuracyMetrics }[];
+  /**
+   * How many competitions have a match scored in the period (T-2126): the N
+   * of "All N competitions", counted before `competitions` is cut to
+   * `HOME_MONTH_LEAGUES`.
+   */
+  competitionCount: number;
   /** Below this many matches a figure is `limited` (`ACCURACY_MINIMUM_MATCHES`). */
   minimumMatches: number;
 }
@@ -346,15 +356,15 @@ export function accuracyFigure(answer: PublicModelAccuracyResponse): AccuracyFig
     .reverse()
     .find((p) => p.coverage !== 'not_supplied' && p.rps !== null);
   if (point === undefined) return null;
-  const competitions = answer.competitions
+  const scored = answer.competitions
     .flatMap((series) => {
       const same = series.points.find((p) => p.period === point.period);
       return series.competition === null || same === undefined || same.accuracy === null
         ? []
         : [{ id: series.competition.id, name: series.competition.name, metrics: same }];
     })
-    .sort((a, b) => b.metrics.matches - a.metrics.matches || a.id.localeCompare(b.id))
-    .slice(0, HOME_MONTH_LEAGUES);
+    .sort((a, b) => b.metrics.matches - a.metrics.matches || a.id.localeCompare(b.id));
+  const competitions = scored.slice(0, HOME_MONTH_LEAGUES);
   return {
     period: point.period,
     periodKind: answer.period,
@@ -363,6 +373,7 @@ export function accuracyFigure(answer: PublicModelAccuracyResponse): AccuracyFig
     modelVersions: versionsIn(answer, point.period),
     lastUpdatedAt: answer.last_updated_at,
     competitions,
+    competitionCount: scored.length,
     minimumMatches: answer.minimum_matches,
   };
 }

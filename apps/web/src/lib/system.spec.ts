@@ -99,6 +99,8 @@ describe('the words', () => {
     expect(conditionName('backup')).toBe('Backup');
     expect(conditionName('elo_source')).toBe("Club Elo (the model's long-term ratings)");
     expect(conditionName('restore_drill')).toBe('Restore drill (monthly)');
+    expect(conditionName('person_adoption')).toBe('People and grounds adoption (daily)');
+    expect(conditionName('training_aliases')).toBe("The model's training names checked (weekly)");
     expect(conditionName('cloudflare_ranges')).toBe("Cloudflare's address ranges (weekly)");
     expect(conditionName('something_new')).toBe('something_new');
   });

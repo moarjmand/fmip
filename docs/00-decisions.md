@@ -885,6 +885,13 @@ windows, thresholds, tiers) are unchanged, and a version names one formula
 differs from the new form, so each member's next recompute writes one new
 snapshot with the same number where nothing moved; rows stay immutable.
 
+**Amended (T-2127, 2026-12-13, the maintainer's decision, finding mod-2026-11-30-02).**
+`performance-rating@2.0.0` replaces this version in force: a pick on a match
+with no published forecast before the cut is left out of the result
+component and its normaliser instead of being credited at the neutral 1/3
+(D-516). This version stays in code unchanged (`RATING_FORMULA_V1`), so the
+snapshots it wrote remain recomputable.
+
 ## D-036 — Career Points are a ledger over settlements; privileges never read them
 **Status:** Accepted · 2026-09-11
 
@@ -9983,7 +9990,7 @@ is remembered.
    for a setting that should not follow the member between devices.
 3. **"Slow" is what the browser reports, never a guess.** The server sees
    `Save-Data: on`. A script sees the Network Information API: `saveData`,
-   or an `effectiveType` of `slow-2g`, `2g` or `3g` (`3g` narrowed by D-489); where the API is
+   or an `effectiveType` of `slow-2g`, `2g` or `3g` (`3g` narrowed by D-489, and offered rather than switched on by its 2026-12-13 addition); where the API is
    missing (Safari, Firefox) nothing is assumed. Because the server cannot
    see the second on the first request, `LiteProvider` (in the layout)
    turns lite mode on after hydration when it finds one -- images not yet
@@ -15674,6 +15681,8 @@ The notification: title «درخواست تازه از <filer's display name>»,
 
 
 **Addition 2026-12-12 (T-2109, sec-2026-11-19-08; the maintainer's answer to d-2026-11-19-02).** A caption a person edited is approved by the other console person: the editor's own approval is refused (`second_person_required`). A post nobody edited is approved by either account, as before; the job still never approves an edited post.
+
+**Addition 2026-12-13 (T-2125; the maintainer's request the same day to make the social posts automatic and more professional).** Within points 2 to 4: (a) the candidate job drafts only the day's shortlist -- the six most important matches of each Europe/London day by the product's competition order, then kick-off (point 4's own ranking), a match that never gets a post taking no place -- instead of every match of the day, which on production filled the queue with about 280 drafts a day for ten slots, all expiring unread; (b) the fixed templates are at version 2: the page's round label, the competition's and the match's hashtags (two at most on X), one sentence on the forecast's shape read from its own three shares, a confident miss called an upset, the scorers when every goal is listed, and on Instagram the site's host instead of a link. Still fixed templates over our own data (X's rules on automated content), one product a post, nothing invented. The maintainer approved the wording and the shortlist of six on the sample texts the same day.
 ## D-428 — The pre-launch checklist in the agents console: two fixed lists in sections, each item's status, assignee, notes and history in the console's own tables
 
 **Status:** Accepted · 2026-11-16 (the maintainer's request through the coordinating session; the screenshots go to him before any deploy) · **Tasks:** T-1840 · **Follows:** D-340, D-352, D-354, D-391, D-424
@@ -17072,8 +17081,10 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.**
 - In a burst, a heavy page may wait at Caddy (Cloudflare gives up after 100 s) instead of crashing the web for everyone.
-- 24 is per web container, so 48 for the few seconds of a rollout's swap. Past it a request waits with no time limit of its own; Cloudflare gives up after 100 s with a 524 (rev-2026-12-10-01: a fast 503 when all 24 are busy is the follow-up). 24 is from the web's 1.5 CPU and 448 MB heap. If it proves low, reading `docker stats` during the next burst tells whether to move it.
+- 24 is per web container, so 48 for the few seconds of a rollout's swap. Past it a request waits with no time limit of its own; Cloudflare gives up after 100 s with a 524 (rev-2026-12-10-01: a fast 503 when all 24 are busy is the follow-up, done by the addition below). 24 is from the web's 1.5 CPU and 448 MB heap. If it proves low, reading `docker stats` during the next burst tells whether to move it.
 - The edge rules remain the real defence against the scraper.
+
+**Addition 2026-12-13 (T-2121, rev-2026-12-10-01; the maintainer's choice).** When all 24 are busy a heavy page waits at most about 4 s, then is answered `503` with a small static "busy, please try again in a moment" page in English and Persian, `Retry-After: 10` and `Cache-Control: no-store`, instead of waiting until Cloudflare's 524 at 100 s. Point 1's `max_conns_per_host 24` could not do this: its excess waits in Go's transport queue, which no Caddy setting bounds. The limit is now `unhealthy_request_count 24` with `lb_try_duration 4s` and `lb_try_interval 250ms`. Caddy counts a request against its dial address across every `reverse_proxy` in the config, and the catch-all's live-score streams go to the same web address, so the heavy pages go first to a second hop on loopback inside the Caddy container (`http://:8081`, bound to 127.0.0.1, never published), which reaches the web as the catch-all does; the 24 count only heavy pages. The hop trusts loopback as a proxy, so the web still sees the reader's forwarded proto, host and address. Consequences: the limit is 24 in all, no longer 48 during a rollout's swap; a reader in a burst sees the busy page after 4 s rather than a slow page or a 524; a 503 the web itself sends is passed through as before, not replaced.
 
 ## D-503 — Public catalog and entity-news reads are kept briefly in the API, shared across requests
 
@@ -17397,6 +17408,15 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** `slowConnection` reads `downlink` and `rtt`; `lite.spec.ts` holds QA's measured link as not slow. A reader whose old hint cookie says slow gets the next page lite once more; the page's script then clears the hint where the new rule says fast.
 
+**Addition -- 2026-12-13 (the maintainer's decision; finding qa-2026-12-04-04; Task T-2129).** Lite mode switches on by itself only on a really slow connection, and is *offered* where it used to switch on otherwise.
+1. **On by itself** (unchanged in kind): `saveData` / `Save-Data: on`, `slow-2g`, `2g`, and a `3g` whose browser also reports `downlink < 0.7` Mbps **and** `rtt > 400` ms. The lines replace point 2's 0.5 / 600. *Why these:* 0.7 Mbps is the Network Information API's own `3g` band edge for bandwidth -- Chromium calls a link `3g` from a round trip of about 270 ms *or* a downlink under about 0.7 Mbps -- so below it the bandwidth itself is in the band, not only the latency. 400 ms is just above the 300-400 ms QA measured on fast Iranian links to a Cloudflare edge (805 kB in 60-80 ms while the browser said `3g`, rtt 350-400, downlink 0.4), so that link still stays out (the comparison is strict, and Chromium rounds `rtt` to 25 ms). Both together, for point 3's reason.
+2. **Offered once** (new): any other `3g` -- "slowish", where lite mode switched on before D-489 -- does not switch it on. The page's script writes the hint as `fmip_slow=offer` (a week, like `1`), and the next page the server draws under `auto` carries the existing lite banner's strip in its offer form: "Your connection may be slow · Lite mode loads pages faster, without images", **Turn on** (the same `setLiteAction` form post with `lite=on`, so the answer is kept exactly as the Settings choice is, `fmip_lite=on` for a year) and **Not now** (hides it on this page). Drawing the offer writes `fmip_lite_offered=1` (a year, this browser only, nothing personal) and clears the offer hint, so it is offered once whatever the reader does. Not offered when lite mode is on, when the reader chose `on` or `off`, or when the browser cannot say.
+3. The offer is drawn by the server, in the HTML, so nothing moves under the reader on load (D-247); only their own "Not now" removes the strip.
+
+*Rejected:* showing the offer until answered (a strip on every page for a reader who ignores it); remembering "Not now" as `fmip_lite=off` (that would also stop the automatic help on a later `2g`, which the reader did not refuse); switching on from the client on the current page (D-247).
+
+*Consequences:* `connectionSpeed` (`slow` / `slowish` / `fast`) in `apps/web/src/lib/lite.ts`, `slowConnection` derived from it; `liteOffer` decides the offer on the server (`readLite`); `slowCookieUpdate` takes the hint's value and whether the offer was made. Three new strings (`lite.offer.text`, `.accept`, `.dismiss`), English and Persian. A reader with an old `fmip_slow=1` from a `3g` that is now only slowish gets one more lite page, then the script rewrites the hint as an offer.
+
 ## D-487 — A person named after the coach who shared his number is renamed by an audited catalogue verb from a reviewed list; the provider's own name only, never a guess
 
 **Status:** Accepted · 2026-12-05 (builder; the data auditor's `E:/FMIP/data-audit/reports/2026-12-05-chris-wilder.md`, findings aud-2026-12-04-01..03) · **Task:** T-2020 · **Follows:** D-079, D-213, D-220, D-230, D-446, rules 1, 3 and 10
@@ -17486,3 +17506,72 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 **Alternatives.** Leaving section 14 in the ops folder (outside the repository, so the engineering session would not find it from the runbook); a provisional live table and a live win probability, which the report itself declines (desk questions Q-L1 and Q-L2, recommended no; rules 3 to 6).
 
 **Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
+
+## D-516 — Performance Rating version 2: a pick on a match the model never forecast adds nothing to the result component
+**Status:** Accepted · 2026-12-13 (the maintainer's decision of 2026-12-13, before the public launch) · **Task:** T-2127 · **Finding:** mod-2026-11-30-02 · **Follows:** D-035, D-164, rule 8
+
+**Decision.** `performance-rating@2.0.0` (`RATING_FORMULA_V2`,
+`apps/api/src/modules/reputation/internal/formula.ts`) is version 1 (D-035)
+with one change, `unforecastPicks: 'excluded'`: a settled pick whose match
+had no published forecast with probabilities computed before
+`LEAST(first_live_at, kickoff_at)` (D-035 as amended by T-2062) is in
+neither the result component's credit nor its normaliser. It still settles,
+still shows on the member's history and the match exactly as today, still
+counts for the settled count (provisional, established, the board's floor),
+and still counts in exact score, consistency and confidence. With no
+forecast pick in the window the result component is 0: nothing has been
+earned there yet. Every other number (weights, window, tiers, thresholds)
+is version 1's. Version 1 stays in code unchanged (`RATING_FORMULA_V1`,
+`unforecastPicks: 'neutral'`) and every snapshot names its version, so
+version 1's snapshots remain recomputable (rule 8). Visible: one sentence on
+the about and help pages says such a pick settles and counts but does not
+move the part that rewards being right.
+
+**Why.** Version 1 credited such a pick at the neutral 1/3 (D-035: "the
+rating does not punish members for the model's gaps"). The model forecasts
+leagues it has history for; many cup ties and lower-division matches have
+no forecast. There a correct pick on an obvious favourite earned `2/3`, as
+much as calling an even match, so a member could lift the result component
+by picking favourites where the model was silent: the thing the difficulty
+adjustment exists to stop. Leaving the pick out neither rewards nor punishes
+it, which keeps D-035's intent (no penalty for the model's gaps) without the
+free credit.
+
+**Alternatives considered.** A lower neutral difficulty (say 0.5): still a
+made-up number for a match no one rated, and still gameable at the margin.
+Difficulty from bookmaker odds or another source: not licensed on the
+critical path (D-014). Not settling such picks at all: they are real
+predictions with a real outcome, and the blueprint's history shows them.
+Reweighting the other components when the result has no forecast pick:
+a second formula hidden inside the first; 0 says plainly that nothing has
+been earned there.
+
+**Consequences.** The version is part of the inputs hash, so after the
+deploy every member's next recompute writes one new immutable snapshot under
+2.0.0; old snapshots stay with 1.0.0. The pass is run once by hand, dry run
+first: `docker compose exec -T api node dist/cli/recompute-ratings.js
+--dry-run > ratings-plan.tsv`, read it, then `... --apply`
+(`src/cli/recompute-ratings.ts`; the scheduled `recomputeDue` covers only
+the 500 most recent members). The rating history and the period and
+competition boards are computed on read and show version 2's numbers from
+the deploy on. On 2026-12-13 production had one member with settled picks
+(nine), every one with a forecast: no rating moves.
+
+## D-517 — The production data jobs run on the server, not from the maintainer's PC
+
+**Status:** Accepted · 2026-12-13 (the maintainer's decision on finding arc-2026-11-27-01; T-2123)
+
+**Context.** Some writes to production data ran only from the maintainer's PC, inside the Claude desktop scheduled task `fmip-server-followup` (one Claude account, Bypass mode, the PC on and the app open): the adoption of API-Football people and grounds once the detail backlog is done (D-079), and the Monday training reload with the training aliases' check. With the PC off, or the account lost (as on 2026-11-27), they stop and nothing says so.
+
+**Options considered.**
+1. *Leave them on the PC* — no work, but the risk the finding names stays: one machine and one account carry jobs the site's data depends on, with no watchdog.
+2. *BullMQ repeatable jobs in the API* — the API's scheduler is where ingestion runs, but these commands are the catalogue tool (`packages/db/scripts/catalog.mjs`, in the `migrate` image), not API code; moving them into the API would duplicate the adoption logic or make the API run a separate image.
+3. *systemd timers on the host, as the backup and the restore drill already are* (chosen) — the same deterministic commands the PC ran, from `scripts/data-jobs/`, with a lock, the journal as the log, and one row per run in `backup_run` for the watchdog.
+
+**Decision.** Option 3.
+- `scripts/data-jobs/data-job.sh adoption` (`fmip-person-adoption.timer`, daily 05:20 UTC): adopts people, then grounds, under exactly the PC task's rule — the backlog done, someone waiting, the last API-Football person adopted three days ago or more — and otherwise records why not.
+- `scripts/data-jobs/data-job.sh aliases` (`fmip-training-aliases.timer`, Mondays 06:10 UTC): `catalog.mjs --alias-training`, recording any division short of full agreement. The football-data download the PC ran before it is dropped: the model service has reloaded the main leagues daily since T-1770 (D-380).
+- Both share one lock (flock, waiting up to an hour), skip while a rollout holds its lock (D-478), name an administrator in every audit row (`DATA_JOBS_BY`, else the account that added the first competition), and write `backup_run` rows of kinds `person_adoption` and `training_aliases` (migration 1765901903600). The watchdog's conditions of the same names age from the newest finished run: adoption degraded past 2 days and failing past 4, aliases degraded past 8 and failing past 15; a failed run is at least degraded at once.
+- What needs a language model or judgement stays on the PC (`docs/18-handover.md` section 6.6): the Iran TV channel listings (a web search of the day's broadcast schedule and a judgement on Persian team names), the European cups' stage additions, the health read-out, the model's promotion watch, the agent team and the console.
+
+**Consequences.** The timers are installed by hand after the merge and the deploy (the units' headers and section 6.6). Once a run of each has recorded `ok`, the adoption and the training reload steps leave the PC task `fmip-server-followup`; until the timers are installed, the watchdog's two conditions read `unknown`.

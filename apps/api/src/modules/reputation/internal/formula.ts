@@ -9,13 +9,20 @@ import type { RatingComponents, RatingTier } from '@fmip/contracts';
  * rating is recomputable from stored records and this config alone).
  *
  * Difficulty is the model's probability of the outcome that happened, from
- * its latest forecast computed before `LEAST(first_live_at, kickoff_at)`
- * (T-2062), read from the stored forecast versions (immutable, T-064). A
- * correct pick earns `1 − difficulty`; with no forecast the neutral 1/3 is
- * used, so without a model the result component is plain accuracy. Credit is
- * normalised against the neutral case, which is what stops "always pick the
- * strongest favourite" from reaching an elite rating: twenty correct picks at
- * 80% model probability earn 0.2 each, twenty at 20% earn 0.8 each.
+ * its latest published forecast computed before `LEAST(first_live_at,
+ * kickoff_at)` (T-2062), read from the stored forecast versions (immutable,
+ * T-064). A correct pick earns `1 − difficulty`. Credit is normalised against
+ * the neutral case, which is what stops "always pick the strongest favourite"
+ * from reaching an elite rating: twenty correct picks at 80% model
+ * probability earn 0.2 each, twenty at 20% earn 0.8 each.
+ *
+ * A pick on a match the model had no forecast for in time is where the
+ * versions differ (`unforecastPicks`). Version 1 credits it at the neutral
+ * 1/3, so an obvious favourite in an unforecast cup tie earns as much as
+ * calling an even match. Version 2 (T-2127, D-516) leaves it out of the
+ * result component and its normaliser: it still settles, still counts for
+ * the settled count, exact score, consistency and confidence, and earns
+ * nothing either way in the result.
  */
 export interface RatingFormula {
   version: string;
@@ -29,8 +36,17 @@ export interface RatingFormula {
   consistencyBlock: number;
   /** Below this many settled predictions consistency is neutral (0.5). */
   consistencyMin: number;
-  /** Difficulty used when no pre-kick-off forecast exists. */
+  /** Difficulty used when no pre-kick-off forecast exists and such picks are credited. */
   neutralDifficulty: number;
+  /**
+   * What the result component does with a pick whose match had no published
+   * forecast before the cut (difficulty null): `neutral` credits it at
+   * `neutralDifficulty` (version 1); `excluded` leaves it out of both the
+   * credit and the normaliser (version 2, T-2127, D-516). With no forecast
+   * pick at all in the window, `excluded` gives a result component of 0:
+   * nothing has been earned there yet.
+   */
+  unforecastPicks: 'neutral' | 'excluded';
   /**
    * The provisional and established counts. Not the formula's own since
    * T-1160 (D-164): they are a `rating_threshold_version` row, applied with
@@ -53,10 +69,27 @@ export const RATING_FORMULA_V1: RatingFormula = {
   consistencyBlock: 5,
   consistencyMin: 10,
   neutralDifficulty: 1 / 3,
+  unforecastPicks: 'neutral',
   provisionalBelow: 30,
   establishedAt: 50,
   tiers: { bronze: 40, silver: 55, gold: 70, platinum: 85 },
 };
+
+/**
+ * Version 2 (T-2127, D-516): version 1 with one change, a pick on a match
+ * with no published forecast before the cut adds nothing to the result
+ * component or its normaliser. Every other number is version 1's. Version 1
+ * stays here, unchanged, so every snapshot it wrote is still recomputable
+ * (rule 8).
+ */
+export const RATING_FORMULA_V2: RatingFormula = {
+  ...RATING_FORMULA_V1,
+  version: 'performance-rating@2.0.0',
+  unforecastPicks: 'excluded',
+};
+
+/** The formula in force: what a recompute writes, and what is computed on read. */
+export const RATING_FORMULA = RATING_FORMULA_V2;
 
 /**
  * The formula with the thresholds of a `rating_threshold_version` in force
@@ -143,7 +176,7 @@ export function byRatingOrder(a: RatingInput, b: RatingInput): number {
  */
 export function ratingTrajectory<T extends RatingInput>(
   history: readonly T[],
-  formula: RatingFormula = RATING_FORMULA_V1,
+  formula: RatingFormula = RATING_FORMULA,
 ): { input: T; settledTotal: number; result: RatingResult }[] {
   const ordered = [...history].sort(byRatingOrder);
   return ordered.map((input, index) => {
@@ -160,7 +193,7 @@ export function ratingTrajectory<T extends RatingInput>(
  */
 export function computeRating(
   history: readonly RatingInput[],
-  formula: RatingFormula = RATING_FORMULA_V1,
+  formula: RatingFormula = RATING_FORMULA,
 ): RatingResult | null {
   const ordered = [...history].sort(byRatingOrder);
   const inputs = ordered.slice(-formula.window);
@@ -168,12 +201,15 @@ export function computeRating(
   if (n === 0) return null;
 
   // Result: difficulty-adjusted credit, normalised against the neutral case.
+  // Under `excluded` a pick without a forecast is in neither sum (T-2127).
   const neutralCredit = 1 - formula.neutralDifficulty;
-  const earned = inputs.reduce(
+  const credited =
+    formula.unforecastPicks === 'excluded' ? inputs.filter((i) => i.difficulty !== null) : inputs;
+  const earned = credited.reduce(
     (sum, i) => sum + (i.correct ? 1 - (i.difficulty ?? formula.neutralDifficulty) : 0),
     0,
   );
-  const result = clamp01(earned / (n * neutralCredit));
+  const result = credited.length === 0 ? 0 : clamp01(earned / (credited.length * neutralCredit));
 
   // Exact score: hits over every settled prediction, scaled because exact scores are rare.
   const exactHits = inputs.filter((i) => i.scoreCorrect === true).length;

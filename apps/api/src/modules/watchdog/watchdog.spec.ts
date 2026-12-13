@@ -28,6 +28,7 @@ import {
   QUEUE_FAILURE_THRESHOLD,
   REQUEST_BUDGET_THRESHOLD,
   RESTORE_DRILL_THRESHOLD,
+  DATA_JOB_THRESHOLDS,
   type EloSourceSeen,
   type Reading,
   type RunRecord,
@@ -49,6 +50,7 @@ import {
   queueFailures,
   requestBudget,
   restoreDrill,
+  dataJob,
 } from './internal/conditions';
 import { type Observations, readingsOf, retiredConditions } from './internal/readings';
 import { type StoredCondition, isAlert, step } from './internal/transition';
@@ -1283,12 +1285,79 @@ describe('restore_drill', () => {
       NOW,
       [],
     );
-    for (const key of ['backup', 'restore_drill']) {
+    for (const key of ['backup', 'restore_drill', 'person_adoption', 'training_aliases']) {
       expect(readings.find((r) => r.key === key)).toMatchObject({
         level: 'unknown',
         note: 'relation "backup_run" does not exist',
       });
     }
+  });
+});
+
+describe('person_adoption and training_aliases (T-2123)', () => {
+  const DAY = 24 * 3600;
+
+  it('is unknown when the record cannot be read, or the timer never recorded a run here', () => {
+    expect(dataJob('person_adoption', undefined, NOW)).toMatchObject({
+      key: 'person_adoption',
+      level: 'unknown',
+    });
+    expect(dataJob('training_aliases', NONE, NOW)).toMatchObject({
+      key: 'training_aliases',
+      level: 'unknown',
+      observed: null,
+    });
+    expect(dataJob('training_aliases', NONE, NOW).note).toMatch(/fmip-training-aliases\.timer/);
+  });
+
+  it('ages from the newest finished run: adoption daily (2 / 4 days), aliases weekly (8 / 15)', () => {
+    expect(DATA_JOB_THRESHOLDS.person_adoption).toEqual({
+      unit: 'seconds',
+      degraded: 2 * DAY,
+      failing: 4 * DAY,
+    });
+    expect(DATA_JOB_THRESHOLDS.training_aliases).toEqual({
+      unit: 'seconds',
+      degraded: 8 * DAY,
+      failing: 15 * DAY,
+    });
+    expect(dataJob('person_adoption', passed(ago(DAY)), NOW)).toMatchObject({
+      level: 'ok',
+      observed: DAY,
+    });
+    expect(dataJob('person_adoption', passed(ago(2 * DAY)), NOW).level).toBe('degraded');
+    expect(dataJob('person_adoption', passed(ago(4 * DAY)), NOW).level).toBe('failing');
+    expect(dataJob('training_aliases', passed(ago(7 * DAY)), NOW).level).toBe('ok');
+    expect(dataJob('training_aliases', passed(ago(8 * DAY)), NOW).level).toBe('degraded');
+    expect(dataJob('training_aliases', passed(ago(15 * DAY)), NOW).level).toBe('failing');
+  });
+
+  it("carries a passing run's detail, such as a skip's reason or a division short of agreement", () => {
+    const seen: RunRecord = {
+      lastSucceededAt: ago(60),
+      newest: { at: ago(60), ok: true, detail: 'skipped: the detail backlog is unfinished' },
+    };
+    expect(dataJob('person_adoption', seen, NOW).note).toMatch(/backlog is unfinished/);
+  });
+
+  it('is at least degraded when the newest run failed, failing when the last pass is old too', () => {
+    const recent: RunRecord = {
+      lastSucceededAt: ago(DAY),
+      newest: { at: ago(60), ok: false, detail: '--adopt-people exited 1: boom' },
+    };
+    expect(dataJob('person_adoption', recent, NOW)).toMatchObject({
+      level: 'degraded',
+      observed: DAY,
+    });
+    expect(dataJob('person_adoption', recent, NOW).note).toMatch(/exited 1: boom/);
+    const never: RunRecord = {
+      lastSucceededAt: null,
+      newest: { at: ago(60), ok: false, detail: null },
+    };
+    expect(dataJob('training_aliases', never, NOW)).toMatchObject({
+      level: 'failing',
+      observed: null,
+    });
   });
 });
 
@@ -1478,6 +1547,8 @@ describe('readingsOf', () => {
       'backup',
       'backup_size',
       'restore_drill',
+      'person_adoption',
+      'training_aliases',
       'cloudflare_ranges',
     ]);
   });

@@ -690,6 +690,7 @@ describe('the side column', () => {
       { id: 'ucl', name: 'Champions League', metrics: metrics(36, 0.667, 'available') },
       { id: 'bl', name: 'Bundesliga', metrics: metrics(25, 0.44, 'limited') },
     ],
+    competitionCount: 9,
     minimumMatches: 30,
   };
   const month = (over: Partial<Parameters<typeof MonthFigures>[0]> = {}) =>
@@ -715,6 +716,23 @@ describe('the side column', () => {
     expect(html).toContain('dixon-coles-elo<span>@</span>0.6.0');
     expect(html).toContain('Model versions in this sample:');
     expect(html).toContain('href="/en/model-accuracy"');
+  });
+
+  it('ends the list with every competition scored, one link away (T-2126)', () => {
+    const html = month();
+    const all = html.match(/<a[^>]*data-testid="home-month-all"[^>]*>.*?<\/a>/)?.[0] ?? '';
+    expect(all).toContain('href="/en/model-accuracy#accuracy-competitions-heading"');
+    expect(all).toContain('All 9 competitions');
+    // After the last row, before the limited note.
+    const at = html.indexOf('data-testid="home-month-all"');
+    expect(at).toBeGreaterThan(html.lastIndexOf('data-testid="home-month-league"'));
+    expect(at).toBeLessThan(html.indexOf('too few to call'));
+    const fa = month({ locale: 'fa' });
+    expect(fa).toContain('href="/fa/model-accuracy#accuracy-competitions-heading"');
+    expect(fa).toContain('همهٔ ۹ رقابت');
+    // No competition scored: no link that would promise a list.
+    const empty = month({ figure: { ...figure, competitions: [], competitionCount: 0 } });
+    expect(empty).not.toContain('home-month-all');
   });
 
   it('says worse when the model did worse than the guess, and never invents a month', () => {

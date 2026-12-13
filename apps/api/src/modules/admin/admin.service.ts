@@ -14,7 +14,7 @@ import {
 import {
   LEADERBOARD_RULES_V1,
   POINTS_RULES_V1,
-  RATING_FORMULA_V1,
+  RATING_FORMULA,
   eligibilityRulesUnder,
   formulaUnder,
 } from '../reputation/reputation.service';
@@ -87,7 +87,7 @@ export class AdminService {
 /** The rule objects in force, as the admin page shows them, under the threshold version in force. */
 export function ratingConfig(thresholds: RatingThresholds): RatingConfig {
   return {
-    formula: { ...formulaUnder(RATING_FORMULA_V1, thresholds) },
+    formula: { ...formulaUnder(RATING_FORMULA, thresholds) },
     points: { ...POINTS_RULES_V1 },
     eligibility: { ...eligibilityRulesUnder(thresholds) },
     leaderboard: { ...LEADERBOARD_RULES_V1 },
