@@ -43,6 +43,8 @@ export interface SocialVideoRecord {
   props: SocialVideoProps;
   script: SocialVideoScript;
   sha256: string | null;
+  bytes: number | null;
+  duration_ms: number | null;
   error: string | null;
   started_at: Date | null;
   finished_at: Date | null;
@@ -51,7 +53,7 @@ export interface SocialVideoRecord {
 }
 
 const COLUMNS = `id, format, fixture_id, subject_key, aspect, origin, state, facts, props, script,
-  sha256, error, started_at, finished_at, file_deleted_at, created_at`;
+  sha256, bytes::float8 AS bytes, duration_ms, error, started_at, finished_at, file_deleted_at, created_at`;
 
 /** An error as the row keeps it: one line, no longer than a log line. */
 const oneLine = (error: string): string => {

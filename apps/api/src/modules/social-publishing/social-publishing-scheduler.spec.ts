@@ -40,12 +40,16 @@ interface Row {
   error: string | null;
   /** How `finish` was told the post went: a publishing error, or nothing sent. */
   counted: 'error' | 'not_sent' | 'stopped' | null;
+  /** The clip a video kind's post carries (T-1941); absent for a card. */
+  video?: string;
 }
 
 function world(clock: { now: Date }) {
   const rows = new Map<string, Row>();
   let stopped = false;
   const failing = new Set<string>();
+  /** The clips still there, by id, as the publisher is handed them. */
+  const clips = new Map<string, SocialPublication['medium']>();
   const add = (id: string, over: Partial<Row> = {}) =>
     rows.set(id, {
       id,
@@ -107,6 +111,8 @@ function world(clock: { now: Date }) {
     draftCandidates: async () => ({}),
     advanceVideos: async () => null,
     sweepVideoFiles: async () => 0,
+    clipMedium: async (post: { video_id: string | null }) =>
+      post.video_id === null ? null : (clips.get(post.video_id) ?? null),
     checkAtPublishing: async (id: string): Promise<PublishCheck> => {
       const r = rows.get(id)!;
       if (failing.has(id)) {
@@ -115,7 +121,13 @@ function world(clock: { now: Date }) {
       }
       return {
         go: true,
-        post: { id, network: r.network, kind: r.kind, body: `post ${id}` } as SocialPostRecord,
+        post: {
+          id,
+          network: r.network,
+          kind: r.kind,
+          body: `post ${id}`,
+          video_id: r.video ?? null,
+        } as SocialPostRecord,
       };
     },
     claim: async (id: string, slot: number) => {
@@ -145,6 +157,7 @@ function world(clock: { now: Date }) {
 
   return {
     rows,
+    clips,
     add,
     failing,
     stop: (on: boolean) => {
@@ -197,6 +210,35 @@ function setup(answers?: (() => { providerRef: string })[]) {
 }
 
 describe('the social posts job', () => {
+  it('sends a video kind’s post with its clip, and nothing once the clip is gone (T-1941)', async () => {
+    const s = setup();
+    const clip: SocialPublication['medium'] = {
+      kind: 'video',
+      url: 'https://stadiomind.test/social-videos/v1/video.mp4',
+      posterUrl: 'https://stadiomind.test/social-videos/v1/poster.png',
+      durationMs: 15_000,
+      bytes: 1_068_936,
+      width: 1080,
+      height: 1350,
+    };
+    s.clips.set('v1', clip);
+    // The clip's post ranks as the card it stands in for would.
+    s.add('clip', { kind: 'video_full_time_result' as Row['kind'], video: 'v1' });
+    s.add('card-later', { kick_off: '2026-11-16T11:00:00Z' });
+    expect(await s.publish('x', at('12:05'))).toMatchObject({ kind: 'published', id: 'clip' });
+    expect(s.publisher.sent).toEqual([{ network: 'x', text: 'post clip', medium: clip }]);
+
+    // A clip discarded or deleted since: nothing is sent, the post is not published.
+    s.add('gone', { kind: 'video_full_time_result' as Row['kind'], video: 'v2', rank: 0 });
+    expect(await s.publish('x', at('16:30'))).toMatchObject({
+      kind: 'not_sent',
+      id: 'gone',
+      why: 'not_sent',
+    });
+    expect(s.publisher.sent).toHaveLength(1);
+    expect(s.rows.get('gone')!.state).toBe('refused');
+  });
+
   it('publishes the best-ranked post at the slot due, with its card, and records the reference', async () => {
     const s = setup();
     s.add('late-kick-off', { kick_off: '2026-11-16T11:00:00Z' });
@@ -214,7 +256,7 @@ describe('the social posts job', () => {
       {
         network: 'x',
         text: 'post best',
-        imageUrl: 'https://stadiomind.test/social-card/best/card.png',
+        medium: { kind: 'image', url: 'https://stadiomind.test/social-card/best/card.png' },
       },
     ]);
     expect(s.rows.get('best')).toMatchObject({

@@ -8,7 +8,7 @@ import {
   SocialRefusal,
 } from '../social-publisher.port';
 import { type SecretBox, credentialAad } from './secret-box';
-import { fitsNetwork } from './social-rules';
+import { fitsNetwork, videoMisfit } from './social-rules';
 
 /**
  * Buffer behind the social publisher port (T-1837, D-427 point 10): the only
@@ -43,6 +43,15 @@ import { fitsNetwork } from './social-rules';
  *   `Retry-After` (seconds) and `RateLimit` (`t` = seconds to reset), body
  *   `{"errors":[{"extensions":{"code":"RATE_LIMIT_EXCEEDED","window":"15m"}}]}`;
  *   a 429 costs no quota (guides/api-limits).
+ * - Video, read again on 2026-12-13 for T-1941 (examples/create-video-post,
+ *   guides/hosting-media, types/VideoAssetInput, types/VideoMetadataInput,
+ *   types/PostType, the changelog's entry of 2026-11-30): `assets: [{ video:
+ *   { url } }]`, "set exactly one of id or url" -- the examples now upload a
+ *   file first and attach it by asset `id`, but `url` is still in the schema
+ *   and needs no `assets:write` scope, so the clip's public address is sent,
+ *   as the card's is. `VideoAssetInput.thumbnailUrl` must not be set (the API
+ *   rejects it): the cover is a frame of the clip, `metadata.thumbnailOffset`
+ *   in milliseconds, used on Instagram. On Instagram `PostType` is `reel`.
  * - Media: the address must be public, direct (no redirect or preview page)
  *   and stable; Buffer fetches it when the post goes out, and a failed fetch
  *   is a `MutationError` ("Failed to fetch image dimensions: Not Found")
@@ -121,6 +130,24 @@ const ORGANIZATIONS = `query FmipOrganizations { account { organizations { id } 
 const CHANNELS = `query FmipChannels($input: ChannelsInput!) {
   channels(input: $input) { id service isDisconnected isLocked isQueuePaused }
 }`;
+
+/** A second before the clip's end: the frame with every figure on it, as the cover Instagram shows. */
+const COVER_BEFORE_END_MS = 1_000;
+
+/** The post's one asset as `AssetInput` takes it: the card, or the clip by its address. */
+function assetOf(post: SocialPublication): Record<string, unknown> {
+  const { medium } = post;
+  if (medium.kind === 'image') return { image: { url: medium.url } };
+  return {
+    video: {
+      url: medium.url,
+      // Never `thumbnailUrl`: the API rejects a video asset that sets it.
+      ...(post.network === 'instagram'
+        ? { metadata: { thumbnailOffset: Math.max(0, medium.durationMs - COVER_BEFORE_END_MS) } }
+        : {}),
+    },
+  };
+}
 
 /** The encrypted key as stored; opened only here. */
 export interface StoredCredential {
@@ -255,8 +282,18 @@ export class BufferPublisher implements SocialPublisher {
         until.getTime() - this.clock(),
       );
     }
-    if (!/^https?:\/\/[^\s/]+\/\S+$/.test(post.imageUrl)) {
-      throw SocialRefusal.beforeSend('the card address is not an absolute web address');
+    const { medium } = post;
+    const addresses = medium.kind === 'video' ? [medium.url, medium.posterUrl] : [medium.url];
+    if (!addresses.every((address) => /^https?:\/\/[^\s/]+\/\S+$/.test(address))) {
+      throw SocialRefusal.beforeSend(
+        `the ${medium.kind === 'video' ? 'clip' : 'card'} address is not an absolute web address`,
+      );
+    }
+    if (medium.kind === 'video') {
+      const misfit = videoMisfit(medium, post.network);
+      if (misfit !== null) {
+        throw SocialRefusal.beforeSend(`${misfit}: not sent to ${post.network}`);
+      }
     }
     if (!fitsNetwork(post.text, post.network)) {
       throw SocialRefusal.beforeSend(`the text is longer than Buffer takes for ${post.network}`);
@@ -289,9 +326,17 @@ export class BufferPublisher implements SocialPublisher {
           text: post.text,
           schedulingType: 'automatic',
           mode: 'shareNow',
-          assets: [{ image: { url: post.imageUrl } }],
+          assets: [assetOf(post)],
           ...(post.network === 'instagram'
-            ? { metadata: { instagram: { type: 'post', shouldShareToFeed: true } } }
+            ? {
+                metadata: {
+                  instagram: {
+                    // Instagram takes every video as a Reel (T-1941).
+                    type: medium.kind === 'video' ? 'reel' : 'post',
+                    shouldShareToFeed: true,
+                  },
+                },
+              }
             : {}),
         },
       });

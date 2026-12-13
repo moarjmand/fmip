@@ -374,6 +374,65 @@ export function fitsNetwork(text: string, network: SocialNetwork): boolean {
     : instagramLength(text) <= INSTAGRAM_MAX_LENGTH;
 }
 
+/**
+ * A clip as a network's limits read it (T-1941). The figures are Buffer's own
+ * page on videos (support.buffer.com, "Sharing videos through Buffer", read
+ * 2026-12-13) held to the narrower of Buffer's and the network's:
+ * - Instagram: every video is a Reel; MP4 or MOV, below 300 MB, 3 seconds to
+ *   15 minutes; between 4:5 and 9:16 and no wider than 1,920 px (D-454).
+ * - X: 0.5 to 140 seconds (a free X account's own limit; Buffer takes up to
+ *   20 minutes) and up to 512 MB natively. The page states no aspect ratio
+ *   for X, so X is sent the 4:5, 1080 x 1350 render and nothing else (D-454
+ *   point 10).
+ */
+export interface VideoFacts {
+  durationMs: number;
+  bytes: number;
+  width: number;
+  height: number;
+}
+
+export const INSTAGRAM_VIDEO = {
+  minMs: 3_000,
+  maxMs: 15 * 60_000,
+  maxBytes: 300 * 1024 * 1024,
+  maxWidth: 1920,
+  /** Width over height: 9:16 at the narrowest, 4:5 at the widest. */
+  minAspect: 9 / 16,
+  maxAspect: 4 / 5,
+} as const;
+export const X_VIDEO = {
+  minMs: 500,
+  maxMs: 140_000,
+  maxBytes: 512 * 1024 * 1024,
+  width: 1080,
+  height: 1350,
+} as const;
+
+/** Why a clip does not fit its network, or null when it does. */
+export function videoMisfit(video: VideoFacts, network: SocialNetwork): string | null {
+  const { durationMs, bytes, width, height } = video;
+  if (![durationMs, bytes, width, height].every((n) => Number.isFinite(n) && n > 0)) {
+    return 'the clip has no duration, size or dimensions';
+  }
+  if (network === 'x') {
+    if (durationMs < X_VIDEO.minMs || durationMs > X_VIDEO.maxMs)
+      return 'the clip is not between 0.5 and 140 seconds';
+    if (bytes > X_VIDEO.maxBytes) return 'the clip is over 512 MB';
+    if (width !== X_VIDEO.width || height !== X_VIDEO.height)
+      return 'X is sent the 4:5, 1080 x 1350 clip only';
+    return null;
+  }
+  if (durationMs < INSTAGRAM_VIDEO.minMs || durationMs > INSTAGRAM_VIDEO.maxMs)
+    return 'the clip is not between 3 seconds and 15 minutes';
+  if (bytes >= INSTAGRAM_VIDEO.maxBytes) return 'the clip is not below 300 MB';
+  if (width > INSTAGRAM_VIDEO.maxWidth) return 'the clip is wider than 1,920 px';
+  const aspect = width / height;
+  if (aspect < INSTAGRAM_VIDEO.minAspect - 1e-6 || aspect > INSTAGRAM_VIDEO.maxAspect + 1e-6)
+    return 'the clip is not between 9:16 and 4:5';
+  return null;
+}
+
 /** X's weighted length: a link 23, most Latin and punctuation 1, anything else 2 (twitter-text's ranges). */
 export function xLength(text: string): number {
   const links = text.match(LINK) ?? [];
