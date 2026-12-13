@@ -1600,6 +1600,21 @@
     "text": "",
     "status": "untranslated"
   },
+  "lite.offer.text": {
+    "source": "Your connection may be slow · Lite mode loads pages faster, without images",
+    "text": "",
+    "status": "untranslated"
+  },
+  "lite.offer.accept": {
+    "source": "Turn on",
+    "text": "",
+    "status": "untranslated"
+  },
+  "lite.offer.dismiss": {
+    "source": "Not now",
+    "text": "",
+    "status": "untranslated"
+  },
   "account.delete.heading": {
     "source": "Delete my account",
     "text": "",

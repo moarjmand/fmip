@@ -9983,7 +9983,7 @@ is remembered.
    for a setting that should not follow the member between devices.
 3. **"Slow" is what the browser reports, never a guess.** The server sees
    `Save-Data: on`. A script sees the Network Information API: `saveData`,
-   or an `effectiveType` of `slow-2g`, `2g` or `3g` (`3g` narrowed by D-489); where the API is
+   or an `effectiveType` of `slow-2g`, `2g` or `3g` (`3g` narrowed by D-489, and offered rather than switched on by its 2026-12-13 addition); where the API is
    missing (Safari, Firefox) nothing is assumed. Because the server cannot
    see the second on the first request, `LiteProvider` (in the layout)
    turns lite mode on after hydration when it finds one -- images not yet
@@ -17398,6 +17398,15 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 - *A "turn lite mode on?" suggestion banner*: a new visible element and words; not needed for the fix and left for a design pass if the maintainer wants one.
 
 **Consequences.** `slowConnection` reads `downlink` and `rtt`; `lite.spec.ts` holds QA's measured link as not slow. A reader whose old hint cookie says slow gets the next page lite once more; the page's script then clears the hint where the new rule says fast.
+
+**Addition -- 2026-12-13 (the maintainer's decision; finding qa-2026-12-04-04; Task T-2129).** Lite mode switches on by itself only on a really slow connection, and is *offered* where it used to switch on otherwise.
+1. **On by itself** (unchanged in kind): `saveData` / `Save-Data: on`, `slow-2g`, `2g`, and a `3g` whose browser also reports `downlink < 0.7` Mbps **and** `rtt > 400` ms. The lines replace point 2's 0.5 / 600. *Why these:* 0.7 Mbps is the Network Information API's own `3g` band edge for bandwidth -- Chromium calls a link `3g` from a round trip of about 270 ms *or* a downlink under about 0.7 Mbps -- so below it the bandwidth itself is in the band, not only the latency. 400 ms is just above the 300-400 ms QA measured on fast Iranian links to a Cloudflare edge (805 kB in 60-80 ms while the browser said `3g`, rtt 350-400, downlink 0.4), so that link still stays out (the comparison is strict, and Chromium rounds `rtt` to 25 ms). Both together, for point 3's reason.
+2. **Offered once** (new): any other `3g` -- "slowish", where lite mode switched on before D-489 -- does not switch it on. The page's script writes the hint as `fmip_slow=offer` (a week, like `1`), and the next page the server draws under `auto` carries the existing lite banner's strip in its offer form: "Your connection may be slow · Lite mode loads pages faster, without images", **Turn on** (the same `setLiteAction` form post with `lite=on`, so the answer is kept exactly as the Settings choice is, `fmip_lite=on` for a year) and **Not now** (hides it on this page). Drawing the offer writes `fmip_lite_offered=1` (a year, this browser only, nothing personal) and clears the offer hint, so it is offered once whatever the reader does. Not offered when lite mode is on, when the reader chose `on` or `off`, or when the browser cannot say.
+3. The offer is drawn by the server, in the HTML, so nothing moves under the reader on load (D-247); only their own "Not now" removes the strip.
+
+*Rejected:* showing the offer until answered (a strip on every page for a reader who ignores it); remembering "Not now" as `fmip_lite=off` (that would also stop the automatic help on a later `2g`, which the reader did not refuse); switching on from the client on the current page (D-247).
+
+*Consequences:* `connectionSpeed` (`slow` / `slowish` / `fast`) in `apps/web/src/lib/lite.ts`, `slowConnection` derived from it; `liteOffer` decides the offer on the server (`readLite`); `slowCookieUpdate` takes the hint's value and whether the offer was made. Three new strings (`lite.offer.text`, `.accept`, `.dismiss`), English and Persian. A reader with an old `fmip_slow=1` from a `3g` that is now only slowish gets one more lite page, then the script rewrites the hint as an offer.
 
 ## D-487 — A person named after the coach who shared his number is renamed by an audited catalogue verb from a reviewed list; the provider's own name only, never a guess
 
