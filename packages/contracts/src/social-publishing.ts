@@ -137,6 +137,14 @@ export interface SocialCardTeam {
   short_name: string | null;
   /** The three-letter code where the site has one; the card's badge falls back to two initials. */
   code: string | null;
+  /**
+   * The club's own colour, `#rrggbb` in lower case (D-218), frozen with the
+   * post (T-2140): the card paints the team's badge, its half of the card and
+   * its share of the model's bar with it. A colour is text, never an image.
+   * Absent on a post drafted before T-2140 and null when none is held; the
+   * card then uses its neutral slate.
+   */
+  colour?: string | null;
 }
 
 interface SocialCardBase {

@@ -226,7 +226,18 @@ describe('the result card', () => {
   it('carries no prediction at all (rule 6)', () => {
     const text = socialCardText(RESULT);
     expect(Object.keys(text).sort()).toEqual(
-      ['away', 'chip', 'date', 'eyebrow', 'home', 'kind', 'score', 'scorers', 'status'].sort(),
+      [
+        'away',
+        'chip',
+        'date',
+        'eyebrow',
+        'home',
+        'kind',
+        'score',
+        'scorers',
+        'sides',
+        'status',
+      ].sort(),
     );
     expect(JSON.stringify(text)).not.toMatch(/model|forecast|pick|%/i);
   });

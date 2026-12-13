@@ -2,6 +2,7 @@ import { Controller, Get, Module } from '@nestjs/common';
 import type { SocialPublishingHealth } from '@fmip/contracts';
 import { AgentsConsoleModule } from '../agents-console/agents-console.module';
 import { FailureCountsModule } from '../failure-counts/failure-counts.module';
+import { CatalogModule } from '../catalog/catalog.module';
 import { FixturesModule } from '../fixtures/fixtures.module';
 import { ForecastModule } from '../forecast/forecast.module';
 import { IngestionModule } from '../ingestion/ingestion.module';
@@ -56,6 +57,7 @@ export class SocialPublishingHealthController {
     AgentsConsoleModule,
     IngestionModule,
     FailureCountsModule,
+    CatalogModule,
   ],
   controllers: [SocialPublishingHealthController, SocialConsoleController],
   providers: [
