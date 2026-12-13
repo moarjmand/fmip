@@ -47,6 +47,7 @@ import {
   londonDay,
   publishingOutcome,
   sensitivity,
+  shortlist,
 } from './internal/social-rules';
 import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port';
 
@@ -54,6 +55,8 @@ import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port'
 export const SOCIAL_OPTIONS = Symbol('SOCIAL_OPTIONS');
 export interface SocialOptions {
   origin: string;
+  /** How many of a day's matches are drafted (T-2125); `SOCIAL_SHORTLIST_SIZE` unless a test says otherwise. */
+  shortlist?: number;
 }
 
 export function socialOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): SocialOptions {
@@ -95,6 +98,8 @@ export interface DraftReport {
   automatic: number;
   /** A live post already stood for the (fixture, kind, network). */
   existing: number;
+  /** Matches of the window left off the day's shortlist, so not drafted (T-2125). */
+  not_shortlisted: number;
   expired: number;
   superseded: number;
   skipped: { fixture_id: string; kind: SocialPostKind; reason: SkipReason }[];
@@ -318,6 +323,7 @@ export class SocialPublishingService {
       drafted: 0,
       automatic: 0,
       existing: 0,
+      not_shortlisted: 0,
       expired: await this.store.expireDue(now),
       superseded: 0,
       skipped: [],
@@ -341,8 +347,23 @@ export class SocialPublishingService {
     const counted = await this.evaluations.countedFor(finished);
     const listReadAt = await this.fixturesReadAt();
 
+    // Only the day's most important matches are drafted (T-2125), not every match of the day.
+    const listed = shortlist(
+      candidates.map((c) => ({
+        fixture_id: c.card.id,
+        status: c.card.status,
+        competition_rank: c.rank,
+        kick_off: c.card.kickoff_at,
+      })),
+      this.options.shortlist,
+    );
+
     for (const candidate of candidates) {
       const { card } = candidate;
+      if (!listed.has(card.id)) {
+        report.not_shortlisted += 1;
+        continue;
+      }
       const kinds: SocialPostKind[] =
         card.status === 'scheduled' && Date.parse(card.kickoff_at) > now.getTime()
           ? ['forecast_pre_match']
