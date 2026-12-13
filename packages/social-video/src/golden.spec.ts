@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { renderStill, selectComposition } from '@remotion/renderer';
 import { describe, expect, it } from 'vitest';
-import { parseClipProps, type ClipLocale } from './props.ts';
+import { parseClipProps, type ClipLocale, type ClipProps } from './props.ts';
 
 // Golden frames (T-1935): the first, a middle and the last frame of each
 // aspect, drawn by the real renderer and compared with the pictures kept in
@@ -60,6 +60,18 @@ const GOLDEN: { composition: string; fixture: string; locale: ClipLocale; frames
     fixture: 'matchday-preview-sample-colours',
     locale: 'en',
     frames: [0],
+  },
+  {
+    composition: 'full-time-result-9x16',
+    fixture: 'full-time-result',
+    locale: 'en',
+    frames: [0, 225, 449],
+  },
+  {
+    composition: 'full-time-result-4x5',
+    fixture: 'full-time-result',
+    locale: 'en',
+    frames: [0, 225, 449],
   },
 ];
 
@@ -139,7 +151,7 @@ describe.skipIf(!canRender)('golden frames', () => {
     locale: ClipLocale,
     frame: number,
   ): Promise<Buffer> => {
-    const inputProps = parseClipProps({
+    const inputProps = parseClipProps<ClipProps>({
       ...(JSON.parse(readFileSync(join(ROOT, 'fixtures', `${fixture}.json`), 'utf8')) as object),
       locale,
     });
@@ -164,7 +176,7 @@ describe.skipIf(!canRender)('golden frames', () => {
 
   for (const { composition, fixture, locale, frames } of GOLDEN) {
     for (const frame of frames) {
-      const name = `${fixture.replace(/^matchday-preview/, composition)}-${locale}-f${String(frame).padStart(3, '0')}.png`;
+      const name = `${fixture.replace(/^(matchday-preview|full-time-result)/, composition)}-${locale}-f${String(frame).padStart(3, '0')}.png`;
       it(`${name} is the kept picture`, { timeout: 180_000 }, async () => {
         const drawn = await draw(composition, fixture, locale, frame);
         const kept = join(ROOT, 'golden', name);

@@ -67,6 +67,48 @@ export type MatchdayPreviewProps = {
   };
 };
 
+export type Side = 'home' | 'away';
+export type GoalKind = 'goal' | 'penalty' | 'own_goal';
+export const GOAL_KINDS: readonly GoalKind[] = ['goal', 'penalty', 'own_goal'];
+type Pair = { home: number; away: number };
+
+/** One goal of a finished match, on the side it counted for. */
+export type ClipGoal = {
+  side: Side;
+  player: Localised;
+  minute: number;
+  /** Added time, as in 45+2; null without it. */
+  added: number | null;
+  kind: GoalKind;
+};
+
+/**
+ * The full-time result's props (T-1936): the result card's frozen facts. No
+ * prediction of any product is in it (rule 6). `goals` is the whole list, in
+ * the order they were scored, or null when not every goal's scorer is held
+ * with coverage `available`: the clip then shows the score alone, never a
+ * partial list (rule 3).
+ */
+export type FullTimeResultProps = {
+  format: 'full-time-result';
+  locale: ClipLocale;
+  fixture_id: string;
+  competition: { name: Localised; round: Localised | null };
+  home: ClipTeam;
+  away: ClipTeam;
+  kickoff_at: string;
+  /** The final score, extra time included, a shoot-out not. */
+  score: Pair;
+  after_extra_time: boolean;
+  penalties: Pair | null;
+  half_time: Pair | null;
+  goals: ClipGoal[] | null;
+};
+
+export type ClipProps = MatchdayPreviewProps | FullTimeResultProps;
+export const FORMATS = ['matchday-preview', 'full-time-result'] as const;
+export type ClipFormat = (typeof FORMATS)[number];
+
 /**
  * The on-frame attribution line (D-454's open question 2). A constant, so no
  * caller can put other words, or an address, in its place (T-2120).
@@ -77,15 +119,32 @@ export const DISCLOSURE: Readonly<Required<Localised>> = {
 };
 
 /**
- * The shape of `MatchdayPreviewProps`, key by key: `true` marks a leaf (a
- * string, a number or null), an object a nested bag. Any key not named here
+ * The shape of each format's props, key by key: `true` marks a leaf (a
+ * string, a number, a boolean or null), an object a nested bag, a one-item
+ * list a list of such bags. Any key not named here
  * is refused at every depth (T-2120), so a picture or a second prediction
  * product cannot ride along under a name nobody thought to forbid.
  */
-type Shape = { readonly [key: string]: true | Shape };
+type Shape = { readonly [key: string]: true | Shape | readonly [Shape] };
 const LOCALISED: Shape = { en: true, fa: true };
 const TEAM: Shape = { name: LOCALISED, code: true, colour: true };
-const SHAPE: Shape = {
+const PAIR: Shape = { home: true, away: true };
+const RESULT_SHAPE: Shape = {
+  format: true,
+  locale: true,
+  fixture_id: true,
+  competition: { name: LOCALISED, round: LOCALISED },
+  home: TEAM,
+  away: TEAM,
+  kickoff_at: true,
+  score: PAIR,
+  after_extra_time: true,
+  penalties: PAIR,
+  half_time: PAIR,
+  // A list of goals, each of this shape.
+  goals: [{ side: true, player: LOCALISED, minute: true, added: true, kind: true }],
+};
+const PREVIEW_SHAPE: Shape = {
   format: true,
   locale: true,
   fixture_id: true,
@@ -115,8 +174,22 @@ const instant = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && !Number.isNaN(Date.parse(value));
 
 /** Every key outside the shape, every misplaced bag or list, every address. */
-function shapeProblems(value: unknown, shape: true | Shape, path: string): string[] {
-  if (Array.isArray(value)) return [`${path}: a list is not a matchday-preview prop`];
+function shapeProblems(
+  value: unknown,
+  shape: true | Shape | readonly [Shape],
+  path: string,
+  format: string,
+): string[] {
+  if (Array.isArray(shape)) {
+    if (value == null) return [];
+    if (!Array.isArray(value)) return [`${path}: not a list`];
+    return value.flatMap((item, i) =>
+      isBag(item)
+        ? shapeProblems(item, (shape as readonly [Shape])[0], `${path}[${i}]`, format)
+        : [`${path}[${i}]: not an object`],
+    );
+  }
+  if (Array.isArray(value)) return [`${path}: a list is not a ${format} prop`];
   if (typeof value === 'string' && ADDRESS.test(value))
     return [`${path}: an address is not allowed (D-454 point 5)`];
   if (shape === true) {
@@ -126,14 +199,116 @@ function shapeProblems(value: unknown, shape: true | Shape, path: string): strin
   const problems: string[] = [];
   for (const [key, inner] of Object.entries(value)) {
     const at = path === '' ? key : `${path}.${key}`;
-    const allowed = Object.hasOwn(shape, key) ? shape[key] : undefined;
+    const allowed = Object.hasOwn(shape, key) ? (shape as Shape)[key] : undefined;
     if (allowed === undefined) {
       problems.push(
-        `${at}: not a matchday-preview prop; no picture, address or second prediction product (rule 6) rides along`,
+        `${at}: not a ${format} prop; no picture, address or second prediction product (rule 6) rides along`,
       );
     } else {
-      problems.push(...shapeProblems(inner, allowed, at));
+      problems.push(...shapeProblems(inner, allowed, at, format));
     }
+  }
+  return problems;
+}
+
+/** What every format with a match in it must hold: the locale, the fixture, the teams, the competition. */
+function matchProblems(input: Bag): string[] {
+  const problems: string[] = [];
+  const need = (ok: boolean, message: string): void => {
+    if (!ok) problems.push(message);
+  };
+  need(LOCALES.includes(input.locale as ClipLocale), 'locale: not "en" or "fa"');
+  need(
+    typeof input.fixture_id === 'string' && UUID.test(input.fixture_id),
+    'fixture_id: not a UUID',
+  );
+  const fa = input.locale === 'fa';
+  const named = (value: unknown, path: string): void => {
+    const bag = isBag(value) ? value : {};
+    need(text(bag.en), `${path}.en: missing`);
+    if (fa) need(text(bag.fa), `${path}.fa: missing for a Persian clip`);
+  };
+  for (const side of ['home', 'away'] as const) {
+    const team = isBag(input[side]) ? (input[side] as Bag) : {};
+    named(team.name, `${side}.name`);
+    need(
+      team.colour == null || (typeof team.colour === 'string' && COLOUR.test(team.colour)),
+      `${side}.colour: not a lower-case #rrggbb or null`,
+    );
+  }
+  const competition = isBag(input.competition) ? input.competition : {};
+  named(competition.name, 'competition.name');
+  if (competition.round != null) named(competition.round, 'competition.round');
+  need(instant(input.kickoff_at), 'kickoff_at: not an instant');
+  return problems;
+}
+
+const count = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 99;
+const pair = (value: unknown): value is Pair =>
+  isBag(value) && count(value.home) && count(value.away);
+
+/** Every reason these props may not become a full-time result. */
+function resultProblems(input: Bag): string[] {
+  const problems = [...shapeProblems(input, RESULT_SHAPE, '', 'full-time-result')];
+  const need = (ok: boolean, message: string): void => {
+    if (!ok) problems.push(message);
+  };
+  problems.push(...matchProblems(input));
+  need(pair(input.score), 'score: home and away must be whole numbers');
+  need(typeof input.after_extra_time === 'boolean', 'after_extra_time: not true or false');
+  need(input.penalties == null || pair(input.penalties), 'penalties: not a pair of whole numbers');
+  need(input.half_time == null || pair(input.half_time), 'half_time: not a pair of whole numbers');
+  if (pair(input.penalties))
+    need(input.penalties.home !== input.penalties.away, 'penalties: a shoot-out has a winner');
+  if (pair(input.score) && pair(input.penalties))
+    need(input.score.home === input.score.away, 'penalties: a shoot-out follows a level score');
+
+  const goals = input.goals;
+  if (goals != null && Array.isArray(goals)) {
+    const scored = { home: 0, away: 0 };
+    let last = -1;
+    goals.forEach((goal: unknown, i) => {
+      const at = `goals[${i}]`;
+      if (!isBag(goal)) return;
+      const side = goal.side === 'home' || goal.side === 'away' ? goal.side : null;
+      need(side !== null, `${at}.side: not "home" or "away"`);
+      if (side) scored[side] += 1;
+      const player = isBag(goal.player) ? goal.player : {};
+      // A goal without its scorer never reaches a frame: the list is whole or absent.
+      need(
+        text(player.en),
+        `${at}.player.en: missing; send goals as null unless every scorer is held`,
+      );
+      if (input.locale === 'fa' && player.fa != null)
+        need(text(player.fa), `${at}.player.fa: empty`);
+      need(
+        typeof goal.minute === 'number' &&
+          Number.isInteger(goal.minute) &&
+          goal.minute >= 1 &&
+          goal.minute <= 130,
+        `${at}.minute: not a minute from 1 to 130`,
+      );
+      need(
+        goal.added === null ||
+          (typeof goal.added === 'number' &&
+            Number.isInteger(goal.added) &&
+            goal.added >= 1 &&
+            goal.added <= 30),
+        `${at}.added: not null or 1 to 30`,
+      );
+      need(GOAL_KINDS.includes(goal.kind as GoalKind), `${at}.kind: not goal, penalty or own_goal`);
+      if (typeof goal.minute === 'number') {
+        const order = goal.minute * 100 + (typeof goal.added === 'number' ? goal.added : 0);
+        need(order >= last, `${at}: out of order; the timeline runs by minute`);
+        last = Math.max(last, order);
+      }
+    });
+    if (pair(input.score))
+      need(
+        scored.home === input.score.home && scored.away === input.score.away,
+        `goals: ${scored.home}-${scored.away} listed for a ${input.score.home}-${input.score.away} score; a partial list is never drawn`,
+      );
   }
   return problems;
 }
@@ -144,19 +319,20 @@ function shapeProblems(value: unknown, shape: true | Shape, path: string): strin
  */
 export function clipProblems(input: unknown): string[] {
   if (!isBag(input)) return ['props: not an object'];
+  if (input.format === 'full-time-result') return resultProblems(input);
+  return previewProblems(input);
+}
+
+/** Every reason these props may not become a matchday preview. */
+function previewProblems(input: Bag): string[] {
   const problems: string[] = [];
   const need = (ok: boolean, message: string): void => {
     if (!ok) problems.push(message);
   };
 
   need(input.format === 'matchday-preview', 'format: not "matchday-preview"');
-  need(LOCALES.includes(input.locale as ClipLocale), 'locale: not "en" or "fa"');
-  need(
-    typeof input.fixture_id === 'string' && UUID.test(input.fixture_id),
-    'fixture_id: not a UUID',
-  );
-
-  problems.push(...shapeProblems(input, SHAPE, ''));
+  problems.push(...matchProblems(input).filter((problem) => !problem.startsWith('kickoff_at')));
+  problems.push(...shapeProblems(input, PREVIEW_SHAPE, '', 'matchday-preview'));
 
   const prediction = input.prediction;
   if (!isBag(prediction)) {
@@ -192,24 +368,6 @@ export function clipProblems(input: unknown): string[] {
     }
   }
 
-  const fa = input.locale === 'fa';
-  const named = (value: unknown, path: string): void => {
-    const bag = isBag(value) ? value : {};
-    need(text(bag.en), `${path}.en: missing`);
-    if (fa) need(text(bag.fa), `${path}.fa: missing for a Persian clip`);
-  };
-  for (const side of ['home', 'away'] as const) {
-    const team = isBag(input[side]) ? (input[side] as Bag) : {};
-    named(team.name, `${side}.name`);
-    need(
-      team.colour == null || (typeof team.colour === 'string' && COLOUR.test(team.colour)),
-      `${side}.colour: not a lower-case #rrggbb or null`,
-    );
-  }
-  const competition = isBag(input.competition) ? input.competition : {};
-  named(competition.name, 'competition.name');
-  if (competition.round != null) named(competition.round, 'competition.round');
-
   need(instant(input.kickoff_at), 'kickoff_at: not an instant');
   need(instant(input.as_of), 'as_of: not an instant');
   if (instant(input.kickoff_at) && instant(input.as_of))
@@ -222,8 +380,8 @@ export function clipProblems(input: unknown): string[] {
 }
 
 /** The props, checked; throws with every problem named. */
-export function parseClipProps(input: unknown): MatchdayPreviewProps {
+export function parseClipProps<P extends ClipProps = MatchdayPreviewProps>(input: unknown): P {
   const problems = clipProblems(input);
   if (problems.length > 0) throw new Error(`Refused clip props:\n- ${problems.join('\n- ')}`);
-  return input as MatchdayPreviewProps;
+  return input as P;
 }
