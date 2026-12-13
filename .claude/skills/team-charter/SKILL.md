@@ -30,6 +30,13 @@ of roles: `docs/00-decisions.md` D-328.
    check names, commands, paths and URLs stay in English.
 7. **CLAUDE.md is the bar,** above all section 4's non-negotiable rules.
 8. **The team board artifact is off limits** until the maintainer says otherwise (2026-10-19).
+9. **A question on the site's data or content is a data decision (T-2137).** A desk question about
+   a team, a player, a match, a competition or any football data or content the site shows carries
+   `"category": "data"`, a `subject` (`match`, `player`, `team`, `competition` or `other`), and where
+   known `entities` (`[{"kind", "id" (our UUID), "name"}]`) and `evidence` (`[{"label", "url"}]` or
+   `{"label", "path"}`); the console shows it on «منتظر تصمیم مدیر», so the title needs no
+   addressee prefix and the label no «(پیشنهادی)» (`recommended` marks it). Every other question is
+   a product decision, on «تصمیم‌ها».
 
 **A guard holds rule 3 (T-1885, D-457).** `.claude/hooks/team-guard.mjs` judges every call the
 sixteen make: writes only under `E:/FMIP/ops/`, `E:/FMIP/data-audit/`, your scratchpad and your

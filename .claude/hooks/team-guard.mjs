@@ -405,7 +405,7 @@ const READERS = new Set([
   'tree', 'jq', 'yq', 'cut', 'sort', 'uniq', 'tr', 'test', '[', '[[', ']]', 'diff', 'cmp', 'comm', 'file', 'stat', 'basename', 'dirname',
   'realpath', 'readlink', 'date', 'sleep', 'true', 'false', 'pwd', 'which', 'where', 'whereis', 'export', 'set', 'unset', 'read',
   'local', 'declare', 'typeset', 'readonly', 'return', 'exit', 'break', 'continue', 'shift', 'for', 'case', 'esac', 'select', 'fi',
-  'done', 'wait', 'mkdir', 'df', 'du', 'ps', 'uname', 'whoami', 'hostname', 'id', 'md5sum', 'sha1sum', 'sha256sum', 'xxd', 'od',
+  'done', 'wait', 'df', 'du', 'ps', 'uname', 'whoami', 'hostname', 'id', 'md5sum', 'sha1sum', 'sha256sum', 'xxd', 'od',
   'hexdump', 'strings', 'nl', 'tac', 'rev', 'column', 'fold', 'paste', 'join', 'expr', 'seq', 'clear', 'in',
   'get-content', 'gc', 'get-childitem', 'gci', 'select-string', 'sls', 'write-output', 'write-host', 'test-path', 'get-item',
   'get-date', 'measure-object', 'select-object', 'sort-object', 'where-object', 'foreach-object', 'format-table', 'format-list',
@@ -421,6 +421,7 @@ const READERS = new Set([
 const WRITERS = {
   tee: 'write', touch: 'write', truncate: 'write', chmod: 'write', chown: 'write', 'set-content': 'write', sc: 'write',
   'add-content': 'write', ac: 'write', 'out-file': 'write', 'new-item': 'write', ni: 'write', 'clear-content': 'write', clc: 'write',
+  mkdir: 'write', md: 'write', // a new folder is a write (rev-2026-12-01-25)
   cp: 'copy', install: 'copy', 'copy-item': 'copy', cpi: 'copy', copy: 'copy', xcopy: 'copy', robocopy: 'copy',
   mv: 'move', 'move-item': 'move', mi: 'move', move: 'move', 'rename-item': 'move', rni: 'move', ren: 'move',
 };
@@ -429,9 +430,9 @@ const PS_VALUE_PARAMETERS = /^-(value|encoding|filter|include|exclude|itemtype|t
 const LINK_TYPES = /^(junction|symboliclink|hardlink)$/i;
 /** PowerShell's and cmd's redirect targets that are no file (`2> $null`, `> nul`): never "in the repository". */
 const NULL_DEVICE = /^(\$null|\$\{null\}|nul:?|con:?)$/i;
-/** PowerShell calling .NET to write, remove, move or link a file: the paths on its line are judged. */
+/** PowerShell calling .NET to write, remove, move or link a file (WebClient's DownloadFile, an object's Save: rev-2026-12-01-25): the paths on its line are judged. */
 const NET_CHANGE =
-  /\]::\s*(write|append)all\w*\s*\(|\]::\s*(create\w*|copy|move|delete\w*|replace|setattributes|openwrite)\s*\(|\.\s*(delete|moveto|copyto|createasymboliclink|createsubdirectory|appendtext|createtext|openwrite)\s*\(|\b(foreach-object|foreach|%)\s+(-membername\s+)?['"]?(delete|moveto|copyto)\b/i;
+  /\]::\s*(write|append)all\w*\s*\(|\]::\s*(create\w*|copy|move|delete\w*|replace|setattributes|openwrite)\s*\(|\.\s*(delete|moveto|copyto|createasymboliclink|createsubdirectory|appendtext|createtext|openwrite|downloadfile\w*|save|saveas|writeto)\s*\(|\b(foreach-object|foreach|%)\s+(-membername\s+)?['"]?(delete|moveto|copyto)\b/i;
 const CD_NAMES = new Set(['cd', 'pushd', 'chdir', 'set-location', 'sl', 'push-location', 'popd', 'pop-location']);
 /** Build files a test run leaves in the checkout: the only files a team agent may remove there, one by one (T-1885). */
 const BUILD_FILES = /(^|\/)([^/]+\.tsbuildinfo|\.eslintcache)$/;
@@ -1428,6 +1429,7 @@ function skipOptions(args, withValue) {
 function checkText(text, ps, ctx) {
   const depth = (ctx.depth ?? 0) + 1;
   if (depth > 8) deny('nests commands deeper than the guard reads');
+  if (ps && !ctx.cmdExe) checkPsDynamic(text, ctx);
   const { cmds, subs } = lex(String(text), ps);
   // A .NET call that writes, removes, moves or links (`(Get-Item x).Delete()`): every path on the line.
   const net = ps && (ctx.net === true || NET_CHANGE.test(String(text)));
@@ -2213,7 +2215,7 @@ function checkNetWords(words, ctx) {
   if (CD_NAMES.has(baseName(words[0] ?? ''))) return;
   for (const w of words) {
     const word = w.replace(/[,;]+$/, '');
-    if (word === '' || word.startsWith('-')) continue;
+    if (word === '' || word.startsWith('-') || word.includes('://')) continue; // (DownloadFile's URL is read, not written)
     checkAnchor(word, ctx);
     if (/[\\/]|^[a-zA-Z]:|^\.\.?$|^~|^\$(env:|home\b|pwd\b)/i.test(word)) checkShellTarget(word, ctx);
   }
@@ -2403,6 +2405,8 @@ function checkCodeEnv(words, ctx) {
   }
 }
 
+const PS_LOST =
+  /(?:^|[;&|{(\n]|\s)(?:set-location|sl|cd|chdir|pushd|push-location)\s+(?:-(?:literal)?path\s*:?\s*|-lp\s*:?\s*)?(?:\(|\$(?!pwd\b|home\b|env:(?:temp|tmp|userprofile|localappdata|appdata)\b)|@)|-(?:p|pa|pat|path|literalpath|lp|pspath)\s*:?\s*(?:\(|\$\()|-(?:root|psprovider)\s*:?\s*[($@]/i;
 /** What a whole line says, read once a line (a 256 KB line of many writers is not read again for each). */
 const LINE_FACTS = new Map();
 function lineFacts(full) {
@@ -2414,6 +2418,10 @@ function lineFacts(full) {
       // (Only a move into the registry counts for the line: `Get-ItemProperty HKCU:\Environment; Remove-Item <scratchpad>/x` reads it.)
       registry: /(?:set-location|\bsl|\bcd|chdir|pushd|push-location)\s+(?:-(?:literal)?path:?\s*)?['"(]*(?:hk(?:cu|lm|cr|u|cc)\s*:|hkey_|registry::)/i.test(full),
       doors: /win32_|\bwmi|\bcim|comobject|\bnew-object\b|wscript|shell\.application|activator|gettypefrom|getactiveobject|marshal/i.test(full),
+      // A location the guard cannot read (T-2119, rev-2026-12-01-22 part 3 and -13): `Set-Location ('HK'+'CU:\')`,
+      // `Set-Location $l`, `-Path ([char]72+...)`, `New-PSDrive -PSProvider ('Regi'+'stry') -Root $r`; the provider
+      // the line then writes in may be the registry or env:, as after bash's `cd "$X"`.
+      lost: PS_LOST.test(full),
     };
     LINE_FACTS.set(full, f);
   }
@@ -2764,29 +2772,123 @@ const WINDOWS_RUNNERS = /^(?:add-type|bitsadmin|mshta|rundll32|regsvr32|pcalua|s
 const PS_DOOR_TEXT = /\[wmi(?:class|searcher)?\]|\bstdregprov\b|\bgettypefrom(?:progid|clsid)\b|\bactivator\b|\[type\]|\btype\s*\]\s*::\s*gettype\b|\bmicrosoft\s*\.\s*win32\b|\bregistrykey\b|\bmanagementclass\b|\bsystem\s*\.\s*management\b(?!\s*\.\s*automation)/i;
 /** A method that starts something, called where the line reaches WMI, CIM or COM (`$c = Get-WmiObject -List Win32_Process; $c.Create(...)`). */
 const PS_START_METHOD = /\.\s*(?:create|exec|run|shellexecute|invokemethod|start|createinstance|invoke)\b\s*(?:\(|$)/im;
+/**
+ * PowerShell code the line builds at run time (T-2119, reviews rev-2026-12-01-26 and -22): a script
+ * block made from a string and invoked, the engine's own InvokeCommand, a type looked up by a name
+ * (`-as 'Type'`, `.GetType('..'+'..')`), an assembly loaded by reflection (Microsoft.VisualBasic's
+ * Interaction.Shell), a [powershell] instance given a script. Read in the line with its strings
+ * blanked, so a pattern handed to Select-String is data.
+ */
+const PS_DYNAMIC = [
+  [/scriptblock\s*\]\s*::\s*create\b|\bnewscriptblock\b/i, 'makes a script block from a string ([scriptblock]::Create)'],
+  [/\.\s*invoke(?:returnasis|withcontext)?\s*\(/i, 'invokes a script block or a method by .Invoke()'],
+  [/\binvokecommand\b/i, "calls the engine's InvokeCommand ($ExecutionContext.InvokeCommand)"],
+  [/(?:^|[\s(,=])-as\b\s*(?!\[\s*(?!(?:system\s*\.\s*)?type\s*\])[\w.`]+\s*\])\S/i, 'converts a value to a type the guard cannot read (-as with a string, a variable or [type])'],
+  [/\.\s*gettype\s*\(\s*(?!\))/i, 'looks a type up by its name (.GetType(<name>))'],
+  [/\breflection\s*\.\s*(?:assembly|emit)\b|::\s*load(?:from|file|withpartialname)?\s*\(|\bgetassemblies\b|\bappdomain\b/i, 'loads or walks .NET assemblies by reflection'],
+  [/\bmicrosoft\s*\.\s*visualbasic\b/i, "uses Microsoft.VisualBasic, whose Interaction.Shell runs a command line"],
+  [/\[\s*(?:system\s*\.\s*management\s*\.\s*automation\s*\.\s*)?powershell\s*\]|\.\s*addscript\s*\(|\brunspace(?:factory)?\b/i, 'runs a script in a new PowerShell instance ([powershell]::Create().AddScript)'],
+];
+/**
+ * A PowerShell line with its quoted strings, here-strings and comments blanked, the same length (an
+ * index in it is one in the line). `$(...)` in a double-quoted string is judged by the lexer's subs.
+ */
+function psBlanked(text) {
+  const out = text.split('');
+  const n = text.length;
+  const blank = (from, to) => {
+    for (let k = from; k < to && k < n; k++) if (out[k] !== '\n') out[k] = ' ';
+  };
+  for (let i = 0; i < n; ) {
+    const ch = text[i];
+    if (ch === '@' && (text[i + 1] === "'" || text[i + 1] === '"') && /^[ \t]*\r?\n/.test(text.slice(i + 2, i + 4))) {
+      const close = text.indexOf(`\n${text[i + 1]}@`, i + 2);
+      const end = close < 0 ? n : close + 1;
+      blank(i + 2, end);
+      i = end + 2;
+    } else if (ch === "'") {
+      let j = i + 1;
+      for (; j < n; j++) if (text[j] === "'") { if (text[j + 1] === "'") j++; else break; }
+      blank(i + 1, j);
+      i = j + 1;
+    } else if (ch === '"') {
+      let j = i + 1;
+      for (; j < n; j++) {
+        if (text[j] === '`') j++;
+        else if (text[j] === '"') { if (text[j + 1] === '"') j++; else break; }
+      }
+      blank(i + 1, j);
+      i = j + 1;
+    } else if (ch === '<' && text[i + 1] === '#') {
+      const k = text.indexOf('#>', i + 2);
+      const end = k < 0 ? n : k + 2;
+      blank(i, end);
+      i = end;
+    } else if (ch === '#' && (i === 0 || /\s/.test(text[i - 1]))) {
+      const k = text.indexOf('\n', i);
+      const end = k < 0 ? n : k;
+      blank(i, end);
+      i = end;
+    } else if (ch === '`') i += 2;
+    else i++;
+  }
+  return out.join('');
+}
+/**
+ * The call operator `&` and dot-sourcing `.` run what follows them: for a team agent only a plain
+ * word (`& node`, `. .\x.ps1`), a quoted literal (`& 'C:/Program Files/GitHub CLI/gh.exe'`), such a
+ * path under `$env:NAME\` (`& "$env:ProgramFiles\GitHub CLI\gh.exe"`) or a block `{ ... }` (whose
+ * commands are read) (T-2119, rev-2026-12-01-26): `& ('c'+'md')`, `& $c`, `& $env:ComSpec`,
+ * `& (Get-Command x)` are refused, as what runs cannot be read.
+ */
+const PS_CALL_AT = /(?:^|[;|{(\n=&])[ \t]*([&.])(?=\s*\S)/g;
+const PS_CALL_OK = /^(?:\{|[^\s$('"`@{}[\];|&,+]+(?=\s|$|[;|)}])|'[^']*'|"(?:\$\{?env:\w+\}?[\\/])?[^"$`]*"|\$\{?env:\w+\}?[\\/][^\s$('"`;|&,+]+)/i;
+function checkPsDynamic(text, ctx) {
+  const blanked = psBlanked(String(text));
+  for (const [re, what] of PS_DYNAMIC) {
+    const m = re.exec(blanked);
+    if (m) deny(`${what}, so what runs cannot be read (${String(text).slice(m.index, m.index + 60).trim()}) (T-2119)`);
+  }
+  for (const m of blanked.matchAll(PS_CALL_AT)) {
+    const op = m[1];
+    const at = m.index + m[0].length;
+    // `&&` and a `.` that starts a path (`.\x.ps1`, `..\x`, `.5`) are no call.
+    if (op === '&' && blanked[at] === '&') continue;
+    if (op === '.' && !/^[\s$('"]/.test(blanked[at] ?? '')) continue;
+    const rest = String(text).slice(at).replace(/^\s+/, '');
+    if (!PS_CALL_OK.test(rest)) deny(`runs what follows ${op === '&' ? 'the call operator &' : 'dot-sourcing .'} (${rest.slice(0, 60)}), which is not a plain word or a quoted literal, so what runs cannot be read: name the program or script outright (T-2119)`);
+  }
+}
 /** PowerShell's aliases the guard reads by the cmdlet's name. */
 const PS_ALIAS = { start: 'start-process', saps: 'start-process', tee: 'tee-object', iwr: 'invoke-webrequest', irm: 'invoke-restmethod', curl: 'invoke-webrequest', wget: 'invoke-webrequest', epcsv: 'export-csv', epcli: 'export-clixml', sp: 'set-itemproperty', rp: 'remove-itemproperty', rnp: 'rename-itemproperty', cpp: 'copy-itemproperty', mp: 'move-itemproperty', clp: 'clear-itemproperty', sv: 'set-variable', nv: 'new-variable', set: 'set-variable', gwmi: 'get-wmiobject' };
-/** PowerShell cmdlets that write a file their parameters name: [parameters, the positional index of the target or -1, switches]. */
+/**
+ * PowerShell cmdlets that write a file their parameters name: [parameters, the positional index of
+ * the target or -1, the parameters that fill the positions before it]. A named one of the last
+ * moves the target forward, as PowerShell binds it: `Expand-Archive -Path a.zip docs` writes docs
+ * (rev-2026-12-01-25).
+ */
 const PS_OUT = {
   'tee-object': [['filepath', 'literalpath', 'pspath', 'lp'], 0],
   'invoke-webrequest': [['outfile'], -1],
   'invoke-restmethod': [['outfile'], -1],
   'export-csv': [['path', 'literalpath', 'pspath', 'lp'], 0],
   'export-clixml': [['path', 'literalpath', 'pspath', 'lp'], 0],
-  'expand-archive': [['destinationpath'], 1],
-  'compress-archive': [['destinationpath'], 1],
+  'expand-archive': [['destinationpath'], 1, ['path', 'literalpath', 'lp', 'pspath']],
+  'compress-archive': [['destinationpath'], 1, ['path', 'literalpath', 'lp', 'pspath']],
   'start-transcript': [['path', 'literalpath', 'outputdirectory'], 0],
 };
 const PS_SWITCHES = /^-(append|force|noclobber|notypeinformation|includetypeinformation|usebasicparsing|passthru|confirm|whatif|update|noprofile|useculture|includeinvocationheader|disablekeepalive|skipcertificatecheck|resume)$/i;
 /** `Tee-Object -FilePath docs/x`, `iwr -OutFile:docs/x`, `Expand-Archive a.zip docs`: the file written, judged as `> p` (review of #1011, N3). */
 function checkPsOut(cmdlet, args, c, ctx) {
-  const [names, pos] = PS_OUT[cmdlet];
+  const [names, at, before = []] = PS_OUT[cmdlet];
+  let pos = at;
   const targets = [];
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a.startsWith('-') && a.length > 1) {
       const q = a.slice(1).toLowerCase();
+      if (pos > 0 && before.some((n) => n === q || (q.length >= 2 && n.startsWith(q)))) pos--;
       if (names.some((n) => n === q || (q.length >= 2 && n.startsWith(q)))) {
         const v = args[i + 1];
         if (v === undefined || v.startsWith('-')) deny(`writes a file through ${cmdlet} at a path the guard cannot read (${a} with no plain word after it) (T-2006)`);
@@ -2837,6 +2939,9 @@ function checkWindowsRunners(name, w, args, c, ctx) {
     }
   }
   if (ctx.ps && PS_ITEM_WRITERS.test(name) && (REGISTRY_TEXT.test(w.join(' ')) || lineFacts(String(ctx.full ?? '')).registry)) deny('writes in the registry from PowerShell, which changes what later processes start with (T-2006)');
+  if (ctx.ps && (PS_ITEM_WRITERS.test(name) || ENV_ITEMS.test(name)) && lineFacts(String(ctx.full ?? '')).lost) {
+    deny(`writes through a PowerShell provider (${name}) on a line that moves to, or names, a location the guard cannot read (a Set-Location, -Path, -Root or -PSProvider built from strings or a variable), which may be the registry or the env: drive: give the full path written out (T-2119)`);
+  }
   if (ctx.ps && Object.hasOwn(PS_OUT, PS_ALIAS[name] ?? name)) checkPsOut(PS_ALIAS[name] ?? name, args, c, ctx);
   // certutil's -decode, -encode and -urlcache write their last word (review of #1011, N3).
   if (name === 'certutil' && args.some((a) => /^[-/](decode|encode|decodehex|encodehex|urlcache)$/i.test(a))) {
@@ -3011,7 +3116,7 @@ const PS_PATH_PARAMETER = /^-(p(a(th?)?)?|pspath|lp|li(t(e(r(a(l(p(a(th?)?)?)?)?
 /** Common PowerShell parameters with a value that is no path. */
 const PS_COMMON_VALUES = /^-(inputobject|io|erroraction|ea|warningaction|wa|errorvariable|ev|outvariable|ov|informationaction|infa|informationvariable|iv|outbuffer|ob|pipelinevariable|pv)$/i;
 /** Options of the shell's writers whose value is no file to change. */
-const WRITE_VALUES = { touch: /^(-[dtr]|--date|--reference)$/, truncate: /^(-[sr]|--size|--reference)$/ };
+const WRITE_VALUES = { touch: /^(-[dtr]|--date|--reference)$/, truncate: /^(-[sr]|--size|--reference)$/, mkdir: /^(-m|--mode|-itemtype|-name|-value)$/i, md: /^(-itemtype|-name|-value)$/i };
 
 /**
  * The files a `write` command changes, and the words that are only perhaps paths: Set-Content's

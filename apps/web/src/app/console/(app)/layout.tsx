@@ -14,6 +14,7 @@ const NAV = [
   ['/findings', 'یافته‌ها'],
   ['/reports', 'گزارش‌ها'],
   ['/decisions', 'تصمیم‌ها'],
+  ['/data-decisions', 'منتظر تصمیم مدیر'],
   ['/requests', 'درخواست‌های هم‌تیمی'],
   ['/checklist', 'فهرست راه‌اندازی'],
   ['/canvas', 'بوم کسب‌وکار'],
@@ -33,22 +34,26 @@ const NAV = [
 export default async function ConsoleAppLayout({ children }: { children: ReactNode }) {
   const me = await consoleMe();
   if (!me.ok) redirect(await consoleUrl('/login'));
-  // The open requests' count beside their link (T-1728), none when it cannot be
-  // read; and the computer's heartbeat on every page (T-1906), said as unread
+  // The open requests' count beside their link (T-1728) and the open data
+  // questions' beside theirs (T-2137), none when it cannot be read; and the computer's heartbeat on every page (T-1906), said as unread
   // when it cannot.
   const [counts, heartbeat] = await Promise.all([consoleRequestCounts(), consoleHeartbeat()]);
   const now = new Date();
   const openRequests = counts.ok ? counts.data.open : 0;
+  // T-2137: the open data questions with no answer waiting, from the heartbeat.
+  const openData = heartbeat.ok ? (heartbeat.data.data_decisions ?? 0) : 0;
+  const faCount = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
   const base = await consoleBase();
   const items: ConsoleNavItem[] = await Promise.all(
     NAV.map(async ([path, label]) => ({
       path,
       label,
       href: await consoleUrl(path),
-      badge:
-        path === '/requests' && openRequests > 0
-          ? new Intl.NumberFormat('fa-IR').format(openRequests)
-          : null,
+      ...(path === '/requests' && openRequests > 0
+        ? { badge: faCount(openRequests), badgeLabel: 'درخواست باز' }
+        : path === '/data-decisions' && openData > 0
+          ? { badge: faCount(openData), badgeLabel: 'پرسش منتظر تصمیم' }
+          : { badge: null }),
     })),
   );
   // T-1871: the menu is a column at the inline-start edge (the right, in

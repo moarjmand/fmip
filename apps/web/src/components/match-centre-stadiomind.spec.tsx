@@ -30,7 +30,9 @@ import {
   STATUS_ITEM,
   STATUS_LINE,
   STATUS_STACKED,
+  ownGoalReading,
   scorerFit,
+  scorersOf,
 } from './match-centre-view';
 import { ratingsOf } from './match-stats-panels';
 import { liveSlots } from './match-live-slots';
@@ -1428,7 +1430,7 @@ describe('live', () => {
     expect(classes(SCORER_MINUTES)).not.toContain('shrink-0');
   });
 
-  it('writes each side’s scorers under its name, and none when an own goal is in the list', () => {
+  it('writes each side’s scorers under its name, an own goal under the side it counted for', () => {
     const goals = [
       incident(6, 'goal', 'home', 'N. Jackson'),
       incident(60, 'goal', 'home', 'N. Jackson'),
@@ -1441,9 +1443,19 @@ describe('live', () => {
     // isolated, then its minutes; lines break only between scorers.
     expect(html).toContain(`data-testid="scorers-home">${unit('home', 'N. Jackson', '6′, 60′')}<`);
     expect(html).toContain(`data-testid="scorers-away">${unit('away', 'E. Haaland', '52′')}<`);
+    // 3-1 at full time: the own goal filed under the away side counted for
+    // the home side (T-2122, finding qa-2026-11-03-01).
     const own = view(
       centre(
-        {},
+        {
+          status: 'finished',
+          minute: null,
+          scores: {
+            ...centre().fixture.scores,
+            current: { home: 3, away: 1 },
+            full_time: { home: 3, away: 1 },
+          },
+        },
         {
           timeline: {
             coverage: 'available',
@@ -1453,7 +1465,118 @@ describe('live', () => {
         },
       ),
     );
-    expect(own).not.toContain('data-testid="scorers-');
+    expect(own).toContain(
+      `data-testid="scorers-home">${unit('home', 'N. Jackson', '6′, 60′', true)} ${unit('home', 'R. Dias', '70′\u00a0(og)')}<`,
+    );
+    expect(own).toContain(`data-testid="scorers-away">${unit('away', 'E. Haaland', '52′')}<`);
+    // The Persian page says the marker in its own words.
+    const fa = view(
+      centre(
+        {
+          status: 'finished',
+          minute: null,
+          scores: {
+            ...centre().fixture.scores,
+            current: { home: 0, away: 1 },
+            full_time: { home: 0, away: 1 },
+          },
+        },
+        {
+          timeline: {
+            coverage: 'available',
+            last_updated_at: null,
+            data: [incident(70, 'own_goal', 'away', 'R. Dias')],
+          },
+        },
+      ),
+      undefined,
+      'fa',
+    );
+    expect(fa).toContain('(گ.خ)');
+    expect(fa).not.toContain('data-testid="scorers-home"');
+  });
+});
+
+describe('scorersOf (T-2122, finding qa-2026-11-03-01)', () => {
+  const finished = (home: number, away: number, data: MatchIncident[], over = {}) =>
+    centre(
+      {
+        status: 'finished',
+        minute: null,
+        scores: {
+          ...centre().fixture.scores,
+          current: { home, away },
+          full_time: { home, away },
+        },
+        ...over,
+      },
+      { timeline: { coverage: 'available', last_updated_at: null, data } },
+    );
+  const og = '(og)';
+
+  it('lists a home own goal filed under the side credited', () => {
+    const c = finished(1, 0, [incident(70, 'own_goal', 'home', 'R. Dias')]);
+    expect(ownGoalReading(c.fixture, c.timeline.data!)).toBe('as_filed');
+    expect(scorersOf(c, 'en', og)).toEqual({ home: [['R. Dias', '70′\u00a0(og)']], away: [] });
+  });
+
+  it('lists an away own goal filed under the scorer’s own side under the away side', () => {
+    const c = finished(0, 1, [incident(70, 'own_goal', 'home', 'R. Dias')]);
+    expect(ownGoalReading(c.fixture, c.timeline.data!)).toBe('opposite');
+    expect(scorersOf(c, 'en', og)).toEqual({ home: [], away: [['R. Dias', '70′\u00a0(og)']] });
+  });
+
+  it('keeps an own goal apart from the same player’s goals, beside the other scorers', () => {
+    const c = finished(2, 1, [
+      incident(10, 'goal', 'home', 'A. One'),
+      incident(30, 'goal', 'away', 'B. Two'),
+      incident(80, 'own_goal', 'away', 'B. Two'),
+    ]);
+    expect(scorersOf(c, 'en', og)).toEqual({
+      home: [
+        ['A. One', '10′'],
+        ['B. Two', '80′\u00a0(og)'],
+      ],
+      away: [['B. Two', '30′']],
+    });
+  });
+
+  it('places an own goal when only one reading fits an incomplete timeline', () => {
+    // 2-0 with one goal recorded: filed under away, it can only be the home side's.
+    const c = finished(2, 0, [incident(70, 'own_goal', 'away', 'R. Dias')]);
+    expect(scorersOf(c, 'en', og)).toEqual({ home: [['R. Dias', '70′\u00a0(og)']], away: [] });
+  });
+
+  it('leaves the own goal out, never guessed, when the score cannot tell its side', () => {
+    // 3-3 with two goals recorded: either reading fits.
+    const c = finished(3, 3, [
+      incident(6, 'goal', 'home', 'N. Jackson'),
+      incident(70, 'own_goal', 'home', 'R. Dias'),
+    ]);
+    expect(ownGoalReading(c.fixture, c.timeline.data!)).toBeNull();
+    expect(scorersOf(c, 'en', og)).toEqual({ home: [['N. Jackson', '6′']], away: [] });
+    // More goals than the score: no reading fits.
+    const over = finished(0, 0, [incident(70, 'own_goal', 'home', 'R. Dias')]);
+    expect(scorersOf(over, 'en', og)).toEqual({ home: [], away: [] });
+    // A disputed score is the band's to say, not a reading's (D-347).
+    const disputed = finished(1, 0, [incident(70, 'own_goal', 'home', 'R. Dias')], {
+      score_dispute: { recorded_goals: 2, reported: { home: 1, away: 0 } },
+    });
+    expect(ownGoalReading(disputed.fixture, disputed.timeline.data!)).toBeNull();
+  });
+
+  it('reads a live match against its current score', () => {
+    const c = centre(
+      { scores: { ...centre().fixture.scores, current: { home: 0, away: 1 } } },
+      {
+        timeline: {
+          coverage: 'available',
+          last_updated_at: null,
+          data: [incident(20, 'own_goal', 'away', 'R. Dias')],
+        },
+      },
+    );
+    expect(scorersOf(c, 'en', og).away).toEqual([['R. Dias', '20′\u00a0(og)']]);
   });
 });
 

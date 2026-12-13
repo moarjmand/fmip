@@ -273,7 +273,8 @@ describe('plurals (T-301)', () => {
     // T-2058: one added (the model's record in a match's competition).
     // T-2061: three added (the all-time board's recency rule, on the board,
     // on About and Help, and the rating card's "not on the board now").
-    expect(pluralKeys).toHaveLength(134);
+    // T-2126: one added (the home's "All N competitions").
+    expect(pluralKeys).toHaveLength(135);
     expect(pluralKeys.filter((key) => (EN[key] as PluralForms).type === 'ordinal')).toEqual([
       'team.position',
       'matchNote.minute',

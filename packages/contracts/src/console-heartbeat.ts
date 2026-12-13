@@ -30,6 +30,12 @@ export interface ConsoleHeartbeat {
    * `null` when they could not be counted, which is not "none".
    */
   queued: { commands: number; messages: number } | null;
+  /**
+   * The newest snapshot's open data questions (T-2137) that have no answer
+   * waiting in the queue, for the «منتظر تصمیم مدیر» link's badge; `null`
+   * when they could not be counted. Absent from an API before T-2137.
+   */
+  data_decisions?: number | null;
 }
 
 /** The zone the sync's times are wall-clock times in. */

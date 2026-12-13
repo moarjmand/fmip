@@ -2,6 +2,7 @@ import type {
   CoverageState,
   FixtureStatus,
   SocialAutomationLevel,
+  SocialCardGoal,
   SocialCardPayload,
   SocialCardTeam,
   SocialGate,
@@ -10,6 +11,7 @@ import type {
   SocialPostKind,
   SocialPostOrigin,
   SocialPostState,
+  SocialResultPayload,
   SocialSensitiveReason,
   SocialSensitiveTopic,
 } from '@fmip/contracts';
@@ -19,6 +21,7 @@ import {
   SOCIAL_ELIGIBLE_RUN,
   SOCIAL_POST_KINDS,
   SOCIAL_SENSITIVE_TOPICS,
+  SOCIAL_SHORTLIST_SIZE,
   SOCIAL_SLOT_TIMES,
   SOCIAL_TEMPLATE_VERSIONS,
   SOCIAL_TIME_ZONE,
@@ -397,30 +400,121 @@ const clock = (iso: string): string => {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 };
 
-function lines(payload: SocialCardPayload, name: (team: SocialCardTeam) => string): string[] {
+/** A forecast at or above this share calls its side "clear favourites"; a verdict this sure and wrong is an upset (T-2125). */
+export const CLEAR_FAVOURITE_PERCENT = 60;
+/** The two likeliest outcomes within this many points: "too close to call" (T-2125). */
+export const CLOSE_CALL_POINTS = 5;
+
+/**
+ * A hashtag from a name (T-2125): its Latin letters and digits, accents taken
+ * off, each word capitalised ("Premier League" -> `#PremierLeague`, "Ligue 1"
+ * -> `#Ligue1`); null when no letter is left or it would be over 40 characters.
+ */
+export function hashtagOf(name: string): string | null {
+  const words = name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .split(/[^A-Za-z0-9]+/)
+    .filter((w) => w !== '');
+  const tag = words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join('');
+  return /[A-Za-z]/.test(tag) && tag.length <= 40 ? `#${tag}` : null;
+}
+
+/**
+ * The post's hashtags (T-2125): the competition's, then the match's
+ * (`#ARSCHE`, only when both sides have a code); on Instagram `#football`
+ * besides. X carries at most two.
+ */
+export function hashtags(payload: SocialCardPayload, network: SocialNetwork): string[] {
+  const { home, away } = payload;
+  const match =
+    home.code !== null && away.code !== null ? hashtagOf(`${home.code}${away.code}`) : null;
+  const tags = [hashtagOf(payload.competition.name), match].filter((t): t is string => t !== null);
+  return network === 'x' ? tags.slice(0, 2) : [...tags, '#football'];
+}
+
+/** "Premier League · Matchday 11": the competition with the page's own round label when known. */
+const competitionLine = (payload: SocialCardPayload): string =>
+  payload.round ? `${payload.competition.name} · ${payload.round}` : payload.competition.name;
+
+/**
+ * One plain sentence on the forecast's shape, from its own three shares
+ * (T-2125): a lean to the draw, too close to call, or clear favourites; none
+ * in between. Never a tip: it says what the model's figures say.
+ */
+function leaning(
+  p: { home: number; draw: number; away: number },
+  home: string,
+  away: string,
+): string | null {
+  const ranked = (
+    [
+      ['home', p.home],
+      ['draw', p.draw],
+      ['away', p.away],
+    ] as const
+  )
+    .slice()
+    .sort((a, b) => b[1] - a[1]);
+  const [top, second] = [ranked[0]!, ranked[1]!];
+  if (top[1] - second[1] < CLOSE_CALL_POINTS) return 'Too close to call for the model.';
+  if (top[0] === 'draw') return 'The model leans towards a draw.';
+  if (top[1] >= CLEAR_FAVOURITE_PERCENT) {
+    return `${top[0] === 'home' ? home : away} are clear favourites for the model.`;
+  }
+  return null;
+}
+
+const minuteOf = (g: SocialCardGoal): string =>
+  `${g.minute}${g.added === null ? '' : `+${g.added}`}'${g.kind === 'penalty' ? ' (pen)' : g.kind === 'own_goal' ? ' (og)' : ''}`;
+
+/** The scorers by side, "Arsenal: Saka 12', Rice 45+2'"; none when the payload does not list every goal (rule 3). */
+function scorerLines(payload: SocialResultPayload, home: string, away: string): string[] {
+  const goals = payload.goals;
+  if (goals === null || goals === undefined || goals.length === 0) return [];
+  return (['home', 'away'] as const).flatMap((side) => {
+    const own = goals.filter((g) => g.side === side);
+    if (own.length === 0) return [];
+    return [
+      `${side === 'home' ? home : away}: ${own.map((g) => `${g.player} ${minuteOf(g)}`).join(', ')}`,
+    ];
+  });
+}
+
+function lines(
+  payload: SocialCardPayload,
+  name: (team: SocialCardTeam) => string,
+  detail: boolean,
+): string[] {
   const home = name(payload.home);
   const away = name(payload.away);
-  const competition = payload.competition.name;
   switch (payload.kind) {
     case 'forecast_pre_match': {
       const p = payload.percent;
+      const lean = detail ? leaning(p, home, away) : null;
       return [
         `${home} v ${away}`,
-        `${competition} · Kick-off ${clock(payload.kick_off)} UK time`,
+        `${competitionLine(payload)} · Kick-off ${clock(payload.kick_off)} UK time`,
         '',
         `${payload.model.name} (${payload.model.version}):`,
         `${home} win ${p.home}% · Draw ${p.draw}% · ${away} win ${p.away}%`,
+        ...(lean === null ? [] : [lean]),
       ];
     }
     case 'model_verdict': {
       const pick =
         payload.called === 'draw' ? 'Draw' : `${payload.called === 'home' ? home : away} win`;
+      const verdict = payload.correct
+        ? 'Yes: it got this one right.'
+        : payload.called_percent >= CLEAR_FAVOURITE_PERCENT
+          ? 'No: an upset the model did not see coming.'
+          : 'No: it got this one wrong.';
       return [
         'Did the model get it right?',
-        `${home} ${score(payload.score)} ${away}${payload.after_extra_time ? ' after 90 minutes' : ''} · ${competition}`,
+        `${home} ${score(payload.score)} ${away}${payload.after_extra_time ? ' after 90 minutes' : ''} · ${competitionLine(payload)}`,
         '',
         `${payload.model.name} (${payload.model.version}) pick: ${pick} (${payload.called_percent}%)`,
-        payload.correct ? 'Yes: it got this one right.' : 'No: it got this one wrong.',
+        verdict,
       ];
     }
     case 'result': {
@@ -438,29 +532,56 @@ function lines(payload: SocialCardPayload, name: (team: SocialCardTeam) => strin
             : `${winner} won ${w}–${l} on penalties`,
         );
       }
-      out.push(competition);
+      out.push(competitionLine(payload));
+      if (detail) {
+        const scorers = scorerLines(payload, home, away);
+        if (scorers.length > 0) out.push('', ...scorers);
+      }
       return out;
     }
   }
 }
 
 /**
- * A post's text from its frozen payload: on X with the match page's link
- * (counted as 23), on Instagram with no link. The full names first, the
- * short names when they do not fit; null when even those do not.
+ * A post's text from its frozen payload (template v2, T-2125): the facts,
+ * then the hashtags, then on X the match page's link (counted as 23) and on
+ * Instagram, where a caption's link does not open, the site's name and host.
+ * The fullest version that fits its network: full names with the details
+ * (the forecast's shape, the scorers) and the hashtags; then the short
+ * names; then without the details; then without the hashtags; null when even
+ * that does not fit.
  */
 export function buildBody(
   payload: SocialCardPayload,
   network: SocialNetwork,
   link: string,
 ): { body: string; template_version: string } | null {
-  const namings: ((team: SocialCardTeam) => string)[] = [
-    (t) => t.name,
-    (t) => t.short_name ?? t.name,
+  const full = (t: SocialCardTeam): string => t.name;
+  const short = (t: SocialCardTeam): string => t.short_name ?? t.name;
+  const tags = hashtags(payload, network).join(' ');
+  const host = (() => {
+    try {
+      return new URL(link).host;
+    } catch {
+      return null;
+    }
+  })();
+  const variants: [(t: SocialCardTeam) => string, boolean, boolean][] = [
+    [full, true, true],
+    [short, true, true],
+    [full, false, true],
+    [short, false, true],
+    [full, false, false],
+    [short, false, false],
   ];
-  for (const name of namings) {
-    const text = lines(payload, name).join('\n');
-    const body = network === 'x' ? `${text}\n\n${link}` : text;
+  for (const [name, detail, withTags] of variants) {
+    const text = lines(payload, name, detail).join('\n');
+    const tail =
+      network === 'x'
+        ? [withTags ? tags : '', link]
+        : [host === null ? '' : `Stadiomind · ${host}`, withTags ? tags : ''];
+    const footer = tail.filter((l) => l !== '').join('\n');
+    const body = footer === '' ? text : `${text}\n\n${footer}`;
     if (fitsNetwork(body, network))
       return { body, template_version: templateVersion(payload.kind) };
   }
@@ -607,6 +728,58 @@ export function nextToPublish<T extends SocialCandidate>(
   if (slot === null) return null;
   const [post] = rankCandidates(candidates.filter((c) => Date.parse(c.expires_at) > now.getTime()));
   return post === undefined ? null : { post, ...slot };
+}
+
+/** Statuses that never get a post: they take no place on the shortlist. */
+const OFF_SHORTLIST: readonly FixtureStatus[] = [
+  'postponed',
+  'suspended',
+  'cancelled',
+  'abandoned',
+  'awarded',
+];
+
+export interface ShortlistEntry {
+  fixture_id: string;
+  status: FixtureStatus;
+  /** The product's competition order (T-504); null after every ranked one. */
+  competition_rank: number | null;
+  kick_off: string;
+}
+
+/**
+ * The day's shortlist (T-2125): of each Europe/London day's matches, the
+ * `size` most important -- the product's competition order, then kick-off,
+ * then id, as `rankCandidates` orders posts -- are the only ones drafted. A
+ * postponed, suspended, cancelled, abandoned or awarded match takes no place.
+ * The order is the whole day's, whatever has kicked off, so a match keeps its
+ * place from its forecast to its result and the list does not shift as the
+ * day goes on.
+ */
+export function shortlist(
+  fixtures: readonly ShortlistEntry[],
+  size: number = SOCIAL_SHORTLIST_SIZE,
+): Set<string> {
+  const rank = (f: ShortlistEntry): number => f.competition_rank ?? Number.MAX_SAFE_INTEGER;
+  const byDay = new Map<string, ShortlistEntry[]>();
+  for (const f of fixtures) {
+    if (OFF_SHORTLIST.includes(f.status)) continue;
+    const day = londonDay(new Date(f.kick_off));
+    byDay.set(day, [...(byDay.get(day) ?? []), f]);
+  }
+  const listed = new Set<string>();
+  for (const day of byDay.values()) {
+    day
+      .sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          Date.parse(a.kick_off) - Date.parse(b.kick_off) ||
+          a.fixture_id.localeCompare(b.fixture_id),
+      )
+      .slice(0, size)
+      .forEach((f) => listed.add(f.fixture_id));
+  }
+  return listed;
 }
 
 // ---------------------------------------------------------------------------

@@ -484,6 +484,22 @@ export function MonthFigures({
               })}
             </ul>
           )}
+          {/* T-2126: the rows above are the largest samples, not the best
+              shares; every competition scored this period is one link away. */}
+          {figure.competitionCount > 0 && (
+            <Link
+              href={`/${locale}/model-accuracy#accuracy-competitions-heading`}
+              className={MORE}
+              data-testid="home-month-all"
+            >
+              <Translated
+                locale={l}
+                message="home.month.allLeagues"
+                count={figure.competitionCount}
+              />
+              <Icon name="forward" />
+            </Link>
+          )}
           {limited && (
             <p className="flex flex-wrap items-center gap-2 text-xs text-caption">
               <CoverageBadge

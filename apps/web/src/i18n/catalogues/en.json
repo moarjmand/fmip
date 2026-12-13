@@ -165,6 +165,10 @@
     "one": "{count} match",
     "other": "{count} matches"
   },
+  "home.month.allLeagues": {
+    "one": "All {count} competition",
+    "other": "All {count} competitions"
+  },
   "home.month.link": "Calibration report",
   "home.lead.coverage": "Scores coverage:",
   "home.lead.open": "Open match centre",
@@ -254,7 +258,7 @@
   "about.three.community.body": "Members’ own predictions. Their combined view appears once at least five members have predicted a match, beside a second one weighted only by members whose ratings are established.",
   "about.three.apart": "The three are shown side by side and never blended into one number.",
   "about.rating.title": "A rating you earn by predicting",
-  "about.rating.body": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept. Your rating grows most from being right when it was hard to be right — how hard is the model’s own probability, fixed before kick-off — and also from exact scores, consistency, and confidence that matched the outcome.",
+  "about.rating.body": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept. Your rating grows most from being right when it was hard to be right — how hard is the model’s own probability, fixed before kick-off — and also from exact scores, consistency, and confidence that matched the outcome. A pick on a match the model had no forecast for before kick-off still settles and counts, but right or wrong it does not move the part of the rating that rewards being right.",
   "about.rating.provisional": {
     "one": "A rating is provisional until {count} prediction has been settled.",
     "other": "A rating is provisional until {count} predictions have been settled."
@@ -356,6 +360,9 @@
   "lite.banner.chosen": "Lite mode on",
   "lite.switch": "Lite mode",
   "lite.footnote": "No images or club crests · device fonts only",
+  "lite.offer.text": "Your connection may be slow · Lite mode loads pages faster, without images",
+  "lite.offer.accept": "Turn on",
+  "lite.offer.dismiss": "Not now",
   "account.delete.heading": "Delete my account",
   "account.delete.removed": "Deleting your account signs you out on every device and removes your email address, password, display name, biography, preferences, follows, friendships, blocks, group memberships and invitations, and your push subscriptions.",
   "account.delete.kept": "Your messages and match panel posts stay where they were written, shown as by a deleted member. Your published community analysis is taken down. Your predictions and their settlements stay as records without your name, because other members' ratings were computed against them. Reports you made are kept for the moderation record.",
@@ -3716,6 +3723,7 @@
   "matchCentre.kicksIncomplete": "Kick list incomplete",
   "matchCentre.goalsNotSupplied": "Some goals not supplied.",
   "matchCentre.goalsRecorded": "Recorded: {recorded} of {total}.",
+  "matchCentre.scorers.ownGoal": "(og)",
   "bracket.line.aetPensWinner": "{line} (aet, {team} win on pens)",
   "teamPage.penaltiesWonOnly": "won on penalties",
   "teamPage.penaltiesLostOnly": "lost on penalties",
@@ -3728,7 +3736,7 @@
   "help.predict.how.q": "How does a prediction work?",
   "help.predict.how.a": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept.",
   "help.predict.rating.q": "How is my Performance Rating worked out?",
-  "help.predict.rating.a": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome.",
+  "help.predict.rating.a": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome. A pick on a match the model had no forecast for before kick-off still settles and counts, but right or wrong it does not move the part of the rating that rewards being right.",
   "help.predict.who.q": "Who can predict?",
   "help.predict.betting.q": "Is this betting?",
   "help.predict.betting.a": "No. A prediction here is a record of what you thought and when. It is not betting advice, nothing here is a wager, and no money changes hands.",

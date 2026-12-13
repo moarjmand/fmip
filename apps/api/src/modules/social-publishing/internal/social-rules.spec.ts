@@ -35,8 +35,11 @@ import {
   londonDay,
   nextToPublish,
   publishingOutcome,
+  hashtagOf,
+  hashtags,
   rankCandidates,
   sensitiveTopicsIn,
+  shortlist,
   sensitivity,
   withoutOwnNames,
   slotInstants,
@@ -450,15 +453,99 @@ const payloads = {
 const LINK = 'https://traveltohormuz.ir/en/matches/fx-1';
 
 describe('buildBody, the fixed templates', () => {
-  it('writes each kind for X with the link and for Instagram with none', () => {
+  it('writes each kind for X with the link and for Instagram with the host only (template v2, T-2125)', () => {
     for (const kind of Object.keys(payloads) as SocialPostKind[]) {
       const x = buildBody(payloads[kind], 'x', LINK)!;
       const ig = buildBody(payloads[kind], 'instagram', LINK)!;
-      expect(x.body.endsWith(LINK)).toBe(true);
+      expect(x.body.endsWith(`\n#PremierLeague #ARSCHE\n${LINK}`)).toBe(true);
       expect(ig.body).not.toMatch(/https?:/);
-      expect(x.template_version).toBe(`${kind}@1`);
-      expect(templateVersion(kind)).toBe(`${kind}@1`);
+      expect(
+        ig.body.endsWith('\n\nStadiomind · traveltohormuz.ir\n#PremierLeague #ARSCHE #football'),
+      ).toBe(true);
+      expect(x.template_version).toBe(`${kind}@2`);
+      expect(templateVersion(kind)).toBe(`${kind}@2`);
     }
+  });
+
+  it('makes hashtags from names: Latin letters and digits, accents off, at most two on X', () => {
+    expect(hashtagOf('Premier League')).toBe('#PremierLeague');
+    expect(hashtagOf('Ligue 1')).toBe('#Ligue1');
+    expect(hashtagOf('Süper Lig')).toBe('#SuperLig');
+    expect(hashtagOf('UEFA Champions League')).toBe('#UEFAChampionsLeague');
+    expect(hashtagOf('2026')).toBeNull();
+    expect(hashtagOf('لیگ برتر')).toBeNull();
+    expect(hashtagOf('A'.repeat(41))).toBeNull();
+    expect(hashtags(payloads.result, 'x')).toEqual(['#PremierLeague', '#ARSCHE']);
+    // No match tag unless both sides have a code.
+    const noCode = { ...payloads.result, away: team('Chelsea') };
+    expect(hashtags(noCode, 'x')).toEqual(['#PremierLeague']);
+    expect(hashtags(noCode, 'instagram')).toEqual(['#PremierLeague', '#football']);
+  });
+
+  it("says the forecast's shape from its own shares, never a tip", () => {
+    const shaped = (percent: { home: number; draw: number; away: number }) =>
+      buildBody({ ...payloads.forecast_pre_match, percent }, 'instagram', LINK)!.body;
+    expect(shaped({ home: 64, draw: 21, away: 15 })).toContain(
+      'Arsenal are clear favourites for the model.',
+    );
+    expect(shaped({ home: 15, draw: 21, away: 64 })).toContain(
+      'Chelsea are clear favourites for the model.',
+    );
+    expect(shaped({ home: 36, draw: 33, away: 31 })).toContain('Too close to call for the model.');
+    expect(shaped({ home: 25, draw: 45, away: 30 })).toContain('The model leans towards a draw.');
+    const plain = shaped({ home: 50, draw: 27, away: 23 });
+    expect(plain).not.toMatch(/favourites|close to call|leans/);
+  });
+
+  it('calls a confident miss an upset, and names the round when the page has one', () => {
+    const upset = buildBody(
+      { ...payloads.model_verdict, correct: false, called_percent: 62 },
+      'instagram',
+      LINK,
+    )!.body;
+    expect(upset).toContain('No: an upset the model did not see coming.');
+    const plainMiss = buildBody(
+      { ...payloads.model_verdict, correct: false, called_percent: 59.9 },
+      'instagram',
+      LINK,
+    )!.body;
+    expect(plainMiss).toContain('No: it got this one wrong.');
+    const round = buildBody({ ...payloads.result, round: 'Matchday 11' }, 'x', LINK)!.body;
+    expect(round).toContain('Premier League · Matchday 11');
+  });
+
+  it('lists the scorers by side when the payload lists every goal, and drops them before the names fit', () => {
+    const goals = [
+      { side: 'home' as const, player: 'Saka', minute: 12, added: null, kind: 'goal' as const },
+      { side: 'away' as const, player: 'Palmer', minute: 45, added: 2, kind: 'penalty' as const },
+      {
+        side: 'home' as const,
+        player: 'Colwill',
+        minute: 80,
+        added: null,
+        kind: 'own_goal' as const,
+      },
+    ];
+    const body = buildBody({ ...payloads.result, goals }, 'instagram', LINK)!.body;
+    expect(body).toContain("Arsenal: Saka 12', Colwill 80' (og)");
+    expect(body).toContain("Chelsea: Palmer 45+2' (pen)");
+    // No goals listed (null): no scorer line, never some of them (rule 3).
+    expect(buildBody({ ...payloads.result, goals: null }, 'instagram', LINK)!.body).not.toContain(
+      "'",
+    );
+    // On X, a long scorer list goes before anything else does.
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      side: 'home' as const,
+      player: `Longnamedplayer${i}`,
+      minute: i + 1,
+      added: null,
+      kind: 'goal' as const,
+    }));
+    const x = buildBody({ ...payloads.result, goals: many }, 'x', LINK)!;
+    expect(x.body).not.toContain('Longnamedplayer');
+    expect(x.body).toContain('Full time: Arsenal 2–1 Chelsea');
+    expect(x.body).toContain('#PremierLeague');
+    expect(xLength(x.body)).toBeLessThanOrEqual(X_MAX_LENGTH);
   });
 
   it('words the forecast as the model with its version and kick-off in UK time', () => {
@@ -469,6 +556,9 @@ describe('buildBody, the fixed templates', () => {
         '',
         'The Stadiomind model (v3.2):',
         'Arsenal win 48% · Draw 27% · Chelsea win 25%',
+        '',
+        'Stadiomind · traveltohormuz.ir',
+        '#PremierLeague #ARSCHE #football',
       ].join('\n'),
     );
     const summer = { ...payloads.forecast_pre_match, kick_off: '2026-07-01T19:00:00.000Z' };
@@ -525,6 +615,9 @@ describe('buildBody, the fixed templates', () => {
         'Full time: Arsenal 1–1 Chelsea (aet)',
         'Chelsea won 4–3 on penalties',
         'Premier League',
+        '',
+        'Stadiomind · traveltohormuz.ir',
+        '#PremierLeague #ARSCHE #football',
       ].join('\n'),
     );
   });
@@ -1005,5 +1098,47 @@ describe('automation levels and the run of 14 (the maintainer’s answers, 2026-
       became_eligible: false,
       lowered: null,
     });
+  });
+});
+
+describe("shortlist, the day's most important matches (T-2125)", () => {
+  const entry = (
+    id: string,
+    rank: number | null,
+    kickOff: string,
+    status: 'scheduled' | 'finished' | 'postponed' = 'scheduled',
+  ) => ({ fixture_id: id, status, competition_rank: rank, kick_off: kickOff });
+
+  it('keeps the top matches of each London day by competition order, then kick-off', () => {
+    const day = [
+      entry('minor-early', null, '2026-11-14T12:00:00.000Z'),
+      entry('pl-late', 1, '2026-11-14T20:00:00.000Z', 'finished'),
+      entry('pl-early', 1, '2026-11-14T12:30:00.000Z', 'finished'),
+      entry('ucl', 2, '2026-11-14T19:00:00.000Z'),
+      entry('postponed-top', 0, '2026-11-14T15:00:00.000Z', 'postponed'),
+    ];
+    expect([...shortlist(day, 3)].sort()).toEqual(['pl-early', 'pl-late', 'ucl']);
+    // A postponed match takes no place, whatever its competition.
+    expect(shortlist(day, 10).has('postponed-top')).toBe(false);
+    // Unranked competitions come last but still fill a quiet day.
+    expect(shortlist(day, 4).has('minor-early')).toBe(true);
+  });
+
+  it('counts each London day apart: 23:30 UTC in summer is the next London day', () => {
+    const fixtures = [
+      entry('sat-a', 1, '2026-07-04T12:00:00.000Z'),
+      entry('sat-b', 1, '2026-07-04T14:00:00.000Z'),
+      entry('sun-a', 5, '2026-07-04T23:30:00.000Z'), // 00:30 on Sunday in London
+    ];
+    expect([...shortlist(fixtures, 1)].sort()).toEqual(['sat-a', 'sun-a']);
+  });
+
+  it('defaults to the contract size, six', () => {
+    const many = Array.from({ length: 20 }, (_, i) =>
+      entry(`m-${String(i).padStart(2, '0')}`, i, '2026-11-14T12:00:00.000Z'),
+    );
+    expect(shortlist(many).size).toBe(6);
+    expect(shortlist(many).has('m-05')).toBe(true);
+    expect(shortlist(many).has('m-06')).toBe(false);
   });
 });

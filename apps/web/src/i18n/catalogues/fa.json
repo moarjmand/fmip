@@ -819,6 +819,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "home.month.allLeagues": {
+    "source": {
+      "one": "All {count} competition",
+      "other": "All {count} competitions"
+    },
+    "forms": {
+      "one": "همهٔ {count} رقابت",
+      "other": "همهٔ {count} رقابت"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "home.month.link": {
     "source": "Calibration report",
     "text": "گزارش دقت مدل",
@@ -1329,8 +1341,8 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "about.rating.body": {
-    "source": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept. Your rating grows most from being right when it was hard to be right — how hard is the model’s own probability, fixed before kick-off — and also from exact scores, consistency, and confidence that matched the outcome.",
-    "text": "نتیجه را پیش از شروع بازی پیش‌بینی کنید، همراه با میزان اطمینانتان و اگر خواستید نتیجه‌ی دقیق؛ با شروع بازی پیش‌بینی قفل می‌شود و هر نسخه‌ای که ثبت کرده‌اید نگه داشته می‌شود. امتیاز عملکرد شما بیش از همه با درست گفتن در جایی رشد می‌کند که درست گفتن دشوار بود — میزان این دشواری همان احتمالی است که مدل آماری پیش از شروع بازی تعیین کرده — و همچنین با نتیجه‌های دقیق، ثبات و اطمینانی که با نتیجه‌ی بازی جور درآمد.",
+    "source": "Predict the outcome before kick-off, with how confident you are and, if you like, the exact score; at kick-off the prediction is locked, and every version you submitted is kept. Your rating grows most from being right when it was hard to be right — how hard is the model’s own probability, fixed before kick-off — and also from exact scores, consistency, and confidence that matched the outcome. A pick on a match the model had no forecast for before kick-off still settles and counts, but right or wrong it does not move the part of the rating that rewards being right.",
+    "text": "نتیجه را پیش از شروع بازی پیش‌بینی کنید، همراه با میزان اطمینانتان و اگر خواستید نتیجه‌ی دقیق؛ با شروع بازی پیش‌بینی قفل می‌شود و هر نسخه‌ای که ثبت کرده‌اید نگه داشته می‌شود. امتیاز عملکرد شما بیش از همه با درست گفتن در جایی رشد می‌کند که درست گفتن دشوار بود — میزان این دشواری همان احتمالی است که مدل آماری پیش از شروع بازی تعیین کرده — و همچنین با نتیجه‌های دقیق، ثبات و اطمینانی که با نتیجه‌ی بازی جور درآمد. پیش‌بینیِ بازی‌ای که مدل آماری پیش از شروعش برای آن پیش‌بینی‌ای نداشت، باز هم تسویه و شمرده می‌شود، اما درست یا غلط بودنش بر بخشی از امتیاز که به درست گفتن پاداش می‌دهد اثری ندارد.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -1913,6 +1925,24 @@
   "lite.footnote": {
     "source": "No images or club crests · device fonts only",
     "text": "بدون تصویر و نشان باشگاه · فقط فونت‌های دستگاه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "lite.offer.text": {
+    "source": "Your connection may be slow · Lite mode loads pages faster, without images",
+    "text": "ممکن است اینترنت شما کند باشد · حالت سبک صفحه‌ها را سریع‌تر و بدون تصویر باز می‌کند",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "lite.offer.accept": {
+    "source": "Turn on",
+    "text": "روشن کن",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "lite.offer.dismiss": {
+    "source": "Not now",
+    "text": "فعلاً نه",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -20628,6 +20658,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), for T-2011 (D-481)."
   },
+  "matchCentre.scorers.ownGoal": {
+    "source": "(og)",
+    "text": "(گ.خ)",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175), for T-2122: the marker after an own goal's minute under the score, as the maintainer decided on 2026-12-13."
+  },
   "bracket.line.aetPensWinner": {
     "source": "{line} (aet, {team} win on pens)",
     "text": "{line} (پس از وقت‌های اضافه، پیروزی {team} در پنالتی)",
@@ -20701,8 +20737,8 @@
     "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
   },
   "help.predict.rating.a": {
-    "source": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome.",
-    "text": "امتیاز عملکرد شما بیش از همه با درست گفتن در جایی رشد می‌کند که درست گفتن دشوار بود (میزان این دشواری همان احتمالی است که مدل آماری پیش از شروع بازی تعیین کرده)، و همچنین با نتیجه‌های دقیق، ثبات و اطمینانی که با نتیجه‌ی بازی جور درآمد.",
+    "source": "Your rating grows most from being right when it was hard to be right (how hard is the model’s own probability, fixed before kick-off), and also from exact scores, consistency, and confidence that matched the outcome. A pick on a match the model had no forecast for before kick-off still settles and counts, but right or wrong it does not move the part of the rating that rewards being right.",
+    "text": "امتیاز عملکرد شما بیش از همه با درست گفتن در جایی رشد می‌کند که درست گفتن دشوار بود (میزان این دشواری همان احتمالی است که مدل آماری پیش از شروع بازی تعیین کرده)، و همچنین با نتیجه‌های دقیق، ثبات و اطمینانی که با نتیجه‌ی بازی جور درآمد. پیش‌بینیِ بازی‌ای که مدل آماری پیش از شروعش برای آن پیش‌بینی‌ای نداشت، باز هم تسویه و شمرده می‌شود، اما درست یا غلط بودنش بر بخشی از امتیاز که به درست گفتن پاداش می‌دهد اثری ندارد.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175), T-2034, from the designer's help boards of 2026-12-06; not yet reviewed by a translator."
   },

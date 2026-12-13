@@ -396,6 +396,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
           decided_by: null,
           decided_at: null,
         },
+        // T-2137: a data question, counted by the heartbeat for its page's badge.
+        {
+          id: `d-${RUN}-data`,
+          title: 'Who is at home?',
+          status: 'open',
+          summary: 's',
+          options: [{ key: 'a', label: 'A', detail: 'Lock the sides.' }],
+          answer: null,
+          decided_by: null,
+          decided_at: null,
+          category: 'data',
+          subject: 'match',
+          recommended: 'a',
+          raised: '2099-01-01',
+          from: 'engineering-session',
+          entities: [{ kind: 'match', id: 'm-1', name: 'River v Rosario' }],
+          evidence: [{ label: 'League', url: 'https://www.ligaprofesional.ar' }],
+        },
       ],
     };
     const checked = checkSnapshot(raw);
@@ -467,8 +485,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
     // The spec's snapshot is dated 2099, so it is the newest: its arrival is the heartbeat.
     expect(before.loaded_at).toBe(loaded[0]?.loaded_at.toISOString());
     expect(before.queued).toEqual(await queueRows());
-    // Nothing of the snapshot itself is in the answer.
-    expect(Object.keys(before).sort()).toEqual(['loaded_at', 'queued']);
+    // Nothing of the snapshot itself is in the answer, only its open data questions' count.
+    expect(Object.keys(before).sort()).toEqual(['data_decisions', 'loaded_at', 'queued']);
+    expect(before.data_decisions).toBe(1);
 
     // A queued command and a queued message of this run's person, dated two
     // hours back so the hourly ceilings the later tests count are untouched.
@@ -486,8 +505,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
        VALUES ('data-auditor', $1, 'heartbeat', 'queued', now() - interval '2 hours') RETURNING id`,
       [me[0]?.id],
     );
+    // T-2137: an answer waiting for the computer takes the data question off the badge.
+    const { rows: answer } = await pool.query<{ id: string }>(
+      `INSERT INTO console_command (kind, target, payload, requested_by, requested_at)
+       VALUES ('decision.answer', $1, '{"answer":"a"}', $2, now() - interval '2 hours') RETURNING id`,
+      [`d-${RUN}-data`, me[0]?.id],
+    );
     const after = (await get('heartbeat')).json<ConsoleHeartbeat>();
+    expect(after.data_decisions).toBe(0);
     expect(after.queued).toEqual(await queueRows());
+    await pool.query(`UPDATE console_command SET status = 'cancelled' WHERE id = $1`, [
+      answer[0]?.id,
+    ]);
     expect(after.queued?.commands).toBeGreaterThanOrEqual(1);
     expect(after.queued?.messages).toBeGreaterThanOrEqual(1);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RATING_FORMULA_V1, computeRating } from './internal/formula';
+import { RATING_FORMULA, computeRating } from './internal/formula';
 import { LEADERBOARD_RULES_V1, monthBounds } from './internal/leaderboard';
 import { ratingHistory } from './internal/history';
 import { periodBoard, type PeriodInput } from './internal/period-board';
@@ -57,9 +57,9 @@ describe('periodBoard (T-641)', () => {
     expect(board.length).toBeGreaterThan(0);
     for (const row of board) {
       const own = september.filter((r) => r.userId === row.userId);
-      const expected = computeRating(own, RATING_FORMULA_V1);
+      const expected = computeRating(own, RATING_FORMULA);
       expect(row.result).toEqual(expected);
-      expect(row.result.settledCount).toBe(Math.min(own.length, RATING_FORMULA_V1.window));
+      expect(row.result.settledCount).toBe(Math.min(own.length, RATING_FORMULA.window));
     }
     // And not the all-time rating: August is not in it.
     const annAllTime = computeRating(all.filter((r) => r.userId === ANN));

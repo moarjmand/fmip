@@ -35,9 +35,14 @@ const PHOTO: NewsImage = {
 };
 const PHYSICAL = /\b(?:m|p|border|rounded)-?[lr]-|\b(?:left|right)-\d|text-(?:left|right)\b/;
 
-function within(preference: LitePreference, slow: boolean, node: React.ReactNode): string {
+function within(
+  preference: LitePreference,
+  slow: boolean,
+  node: React.ReactNode,
+  offer = false,
+): string {
   return renderToStaticMarkup(
-    <LiteProvider preference={preference} slow={slow}>
+    <LiteProvider preference={preference} slow={slow} offer={offer}>
       {node}
     </LiteProvider>,
   );
@@ -148,6 +153,42 @@ describe('the lite banner', () => {
   });
 });
 
+describe('the lite offer on a slowish connection (T-2129)', () => {
+  const en = resolveMessages('en', LITE_BANNER_KEYS);
+  const fa = resolveMessages('fa', LITE_BANNER_KEYS);
+
+  it('offers lite mode in the same strip, with a Turn on that posts lite=on and a Not now', () => {
+    const out = within('auto', false, <LiteBanner words={en} />, true);
+    expect(out).toContain('data-reason="offer"');
+    expect(out).toContain('Your connection may be slow · Lite mode loads pages faster');
+    expect(out).toMatch(/type="submit" value="on"[^>]*data-testid="lite-offer-accept" name="lite"/);
+    expect(out).toContain('>Turn on<');
+    expect(out).toMatch(/type="button"[^>]*data-testid="lite-offer-dismiss"/);
+    expect(out).toContain('>Not now<');
+    expect(out).not.toMatch(/role="dialog"|aria-modal|fixed/);
+    expect(out).not.toMatch(PHYSICAL);
+  });
+
+  it('is in Persian on /fa', () => {
+    const out = within('auto', false, <LiteBanner words={fa} />, true);
+    expect(out).toContain('ممکن است اینترنت شما کند باشد');
+    expect(out).toContain('>روشن کن<');
+    expect(out).toContain('>فعلاً نه<');
+  });
+
+  it('is not drawn when lite mode is already on, nor without the offer', () => {
+    expect(within('auto', true, <LiteBanner words={en} />, true)).toContain('data-reason="slow"');
+    expect(within('on', false, <LiteBanner words={en} />, true)).toContain('data-reason="chosen"');
+    expect(within('auto', false, <LiteBanner words={en} />)).toBe('');
+    // The page is not lite: images are drawn under the offer.
+    expect(within('auto', false, IMAGES, true).match(/<img /g)).toHaveLength(5);
+  });
+
+  it('marks the offer as made when drawn, and passes it to the hint', () => {
+    expect(PROVIDER).toContain('if (offer) document.cookie = liteOfferedCookieString(secure);');
+  });
+});
+
 describe('the lite switch', () => {
   const label = resolveMessages('en', LITE_BANNER_KEYS)['lite.switch'];
   const out = renderToStaticMarkup(<LiteOffSwitch label={label} />);
@@ -199,7 +240,9 @@ describe('Settings -> Appearance -> Lite mode', () => {
 describe('the page in lite mode', () => {
   it('is rendered lite by the server, on <html>, inside the provider', () => {
     expect(LAYOUT).toContain("data-lite={lite.on ? 'on' : 'off'}");
-    expect(LAYOUT).toContain('<LiteProvider preference={lite.preference} slow={lite.slow}>');
+    expect(LAYOUT).toContain(
+      '<LiteProvider preference={lite.preference} slow={lite.slow} offer={lite.offer}>',
+    );
     expect(LAYOUT).toContain('banner={<LiteBanner words={liteWords} />}');
   });
 

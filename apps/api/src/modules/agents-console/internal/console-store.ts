@@ -590,6 +590,7 @@ export class PostgresConsoleStore {
       `SELECT loaded_at FROM console_snapshot ORDER BY generated_at DESC, loaded_at DESC LIMIT 1`,
     );
     const loaded_at = rows[0]?.loaded_at.toISOString() ?? null;
+    const data_decisions = await this.openDataDecisions();
     try {
       const counts = await this.pool.query<{ commands: string; messages: string }>(
         `SELECT (SELECT count(*) FROM console_command WHERE status = 'queued') AS commands,
@@ -602,9 +603,43 @@ export class PostgresConsoleStore {
           row === undefined
             ? null
             : { commands: Number(row.commands), messages: Number(row.messages) },
+        data_decisions,
       };
     } catch {
-      return { loaded_at, queued: null };
+      return { loaded_at, queued: null, data_decisions };
+    }
+  }
+
+  /**
+   * The newest snapshot's open data questions (T-2137) with no answer waiting
+   * for the computer (`queued` or `taken`), for the «منتظر تصمیم مدیر» badge.
+   * Counted inside the stored snapshot, so the frame never loads the whole of
+   * it; `null` when it cannot be counted (rule 3).
+   */
+  private async openDataDecisions(): Promise<number | null> {
+    try {
+      const { rows } = await this.pool.query<{ open: string }>(
+        `WITH latest AS (
+           SELECT payload FROM console_snapshot ORDER BY generated_at DESC, loaded_at DESC LIMIT 1
+         )
+         SELECT count(*) AS open
+           FROM latest,
+                jsonb_array_elements(
+                  CASE WHEN jsonb_typeof(latest.payload -> 'decisions') = 'array'
+                       THEN latest.payload -> 'decisions' ELSE '[]'::jsonb END
+                ) AS d
+          WHERE d ->> 'status' = 'open'
+            AND d ->> 'category' = 'data'
+            AND NOT EXISTS (
+              SELECT 1 FROM console_command c
+               WHERE c.kind = 'decision.answer'
+                 AND c.target = d ->> 'id'
+                 AND c.status IN ('queued', 'taken')
+            )`,
+      );
+      return Number(rows[0]?.open ?? 0);
+    } catch {
+      return null;
     }
   }
 

@@ -674,6 +674,45 @@ const SNAPSHOT: ConsoleSnapshot = {
       decided_by: 'maintainer',
       decided_at: '2026-11-02',
     },
+    // T-2137: a data question, open and decided, for «منتظر تصمیم مدیر».
+    {
+      id: 'd-2026-12-13-02',
+      title: 'میزبان فینال را چه ثبت کنیم؟',
+      status: 'open',
+      summary: 'منبع داده جای دو تیم را عوض کرده است. پیش‌بینی‌ها تغییرناپذیرند.',
+      options: [
+        { key: 'lock-sides', label: 'سمت‌ها قفل شوند', detail: 'هیچ پیش‌بینی بازنویسی نمی‌شود.' },
+        { key: 'swap', label: 'جای تیم‌ها عوض شود' },
+      ],
+      answer: null,
+      decided_by: null,
+      decided_at: null,
+      category: 'data',
+      subject: 'match',
+      recommended: 'lock-sides',
+      raised: '2026-12-13',
+      from: 'engineering-session',
+      entities: [
+        { kind: 'match', id: '5480022a-f26d-4134-bf39-d265544b67b2', name: 'River Plate' },
+      ],
+      evidence: [
+        { label: 'لیگ حرفه‌ای آرژانتین', url: 'https://www.ligaprofesional.ar' },
+        { label: 'فهرست جفت‌ها', path: 'E:/FMIP/ops/reports/data-auditor/ask.md' },
+      ],
+    },
+    {
+      id: 'd-2026-12-09-01',
+      title: 'دو صفحه‌ی یک بازیکن یکی شوند؟',
+      status: 'decided',
+      summary: 'دو شناسه برای یک بازیکن.',
+      options: [{ key: 'merge', label: 'یکی شوند' }],
+      answer: 'یکی شوند',
+      decided_by: 'teammate',
+      decided_at: '2026-12-11',
+      category: 'data',
+      subject: 'player',
+      note: 'از سایت باشگاه بررسی شد',
+    },
   ],
   // T-1752: the lab's ledger, a slice of the real file, so its Persian is scanned too.
   model_lab: MODEL_LAB,
@@ -932,6 +971,15 @@ describe('the Persian-only scan', () => {
         ),
     ],
     ['the decisions', async () => render((await import('./(app)/decisions/page')).default())],
+    [
+      'the data decisions',
+      async () =>
+        render(
+          (await import('./(app)/data-decisions/page')).default({
+            searchParams: params({ show: 'all' }),
+          }),
+        ),
+    ],
     ['the board', async () => render((await import('./(app)/board/page')).default())],
     [
       'the teammate requests',
@@ -1222,6 +1270,7 @@ describe('the Persian-only scan', () => {
       './(app)/calendar/subscriptions/page',
       './(app)/canvas/page',
       './(app)/checklist/page',
+      './(app)/data-decisions/page',
       './(app)/decisions/page',
       './(app)/findings/page',
       './(app)/findings/[id]/page',
