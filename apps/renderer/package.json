@@ -1,0 +1,27 @@
+{
+  "name": "@fmip/renderer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The render worker of the social posts' short videos (T-1932, D-454): a BullMQ consumer of `social-video-render` that renders one clip at a time from the bundle built into its image.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@fmip/social-video": "workspace:*",
+    "@remotion/renderer": "4.0.541",
+    "bullmq": "^6.3.4",
+    "ioredis": "^5.11.1"
+  },
+  "devDependencies": {
+    "@fmip/config": "workspace:*",
+    "@types/node": "^22.19.0",
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.0"
+  }
+}

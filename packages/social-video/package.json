@@ -5,6 +5,10 @@
   "description": "Remotion compositions for the social posts' short videos (D-454). T-1931: the render measurement spike; not deployed, not wired into the API or the web.",
   "license": "UNLICENSED",
   "type": "module",
+  "exports": {
+    "./props": "./src/props.ts",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",

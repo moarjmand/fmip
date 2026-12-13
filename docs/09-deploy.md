@@ -758,6 +758,7 @@ share of one core (`docker stats` counts 100 % a core, 200 % both).
 | web | 355 MiB, 7 % | 800m | | 800m | 1.5, `cpu_shares` 512 | 0 | 2.3 x its resting size, from one measurement. Its heap is set, `--max-old-space-size=448` (T-2064, D-502): left to Node it was about 390 MB and ran out in the crawler burst of 2026-12-09. |
 | model | 15 MiB idle | 1536m (`MODEL_MEM_LIMIT`) | | same | 1.0, `cpu_shares` 256 | 300 | It fits its models in process (once a day a division, plus the joint cross-league fit); the fit's peak is not measured yet, so 1.5 GB until it is. The lab's `docker compose run model` (`15-model.md`) inherits the limit; a run that needs more: `MODEL_MEM_LIMIT=3072m docker compose run --rm --no-deps -T model ...`. A run killed for memory exits 137. |
 | redis | 22 MiB (peak 25) | 192m | 64m | (default) | no cap | -300 | `maxmemory 96mb`, `noeviction`: BullMQ must never lose a key, so a full Redis refuses writes with an error the API logs instead of being killed; half the limit, so the fork of an AOF rewrite fits beside it. |
+| renderer (profile `video`, off by default) | 850 MiB at peak, one core for 42 s a 9:16 clip (D-454's server measurement, 2026-11-20); idle, one Redis connection and no browser | 1280m | | 1280m | 1.0, `cpu_shares` 128 | 500 | The social videos' render worker (T-1932, D-454 point 3): one clip at a time, a 180 s timeout, the lightest CPU weight and the first container shed, so the live site is never starved for a clip. On the internal network `render`, which only Redis shares: no route to Postgres, the API or the internet; no secret in its environment (`apps/renderer/src/render.spec.ts` checks both). |
 | caddy | 50 MiB | 256m | 64m | (default) | no cap | -300 | Each SSE stream it proxies holds its own buffers (Cloudflare opens one origin connection per stream); TLS at the front door is the last thing to slow down. |
 
 **CPU.** api and web are capped at 1.5 cores, so neither alone can take both;
@@ -916,6 +917,29 @@ during a match unless the match itself is at risk:
 
 If memory runs out first, the kernel's own order is the `oom_score_adj`
 column above. There is no single "peak mode" switch; that needs code.
+
+### The render worker (T-1932, D-454)
+
+`renderer` is behind the compose profile `video`: `docker compose up -d` and
+`deploy/rollout.sh` neither build nor start it. It is turned on by hand, in
+a quiet window, once `SOCIAL_VIDEO` is to be switched on:
+
+```
+docker compose up -d redis                              # once: joins Redis to the `render` network (recreates it; the queues are on its volume)
+docker compose --profile video build renderer           # about 1.3 GB; Chrome Headless Shell is downloaded into the image
+docker compose --profile video up -d --no-deps renderer
+docker compose --profile video logs --tail 5 renderer   # one `worker.ready` line with the versions
+```
+
+Recreating Redis drops the API's connections for a few seconds (BullMQ
+reconnects by itself); `docker network connect fmip_render <the redis
+container>` joins it without a restart until the next recreation. The worker
+writes `<video_id>.mp4` and `<video_id>.png` into the volume `social-videos`
+(`/data/social-videos`), each renamed into place only when whole; a render
+that fails, times out at 180 s or is killed at the memory limit leaves
+nothing behind and is tried once more (the producer's `attempts: 2`; a killed
+worker's job comes back as stalled, once). Off again:
+`docker compose --profile video stop renderer`.
 
 ## 11. The signed-in smoke after a deploy (T-2023)
 
