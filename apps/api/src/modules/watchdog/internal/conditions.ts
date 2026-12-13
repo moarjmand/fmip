@@ -1691,3 +1691,69 @@ export function restoreDrill(seen: RunRecord | undefined, now: Date): Reading {
     note: 'seconds since the newest restore drill that passed',
   };
 }
+
+/**
+ * The host's data jobs (T-2123, D-517), moved from the maintainer's PC to
+ * systemd timers on the server (scripts/data-jobs/). Each run, pass, skip or
+ * fail, writes a row in `backup_run` under its own kind, so the age measured
+ * is the time since the job last ran to its end, whatever it decided.
+ * `person_adoption` runs daily: `degraded` past two days (one missed run with
+ * slack), `failing` past four. `training_aliases` runs on Mondays: `degraded`
+ * past eight days, `failing` past fifteen. A newest run that failed is at
+ * least `degraded` at once: its note says why.
+ */
+export type DataJobKind = 'person_adoption' | 'training_aliases';
+
+export const DATA_JOB_THRESHOLDS: Record<DataJobKind, WatchdogThreshold> = {
+  person_adoption: { unit: 'seconds', degraded: 2 * DAY, failing: 4 * DAY },
+  training_aliases: { unit: 'seconds', degraded: 8 * DAY, failing: 15 * DAY },
+};
+
+const DATA_JOB_TIMER: Record<DataJobKind, string> = {
+  person_adoption: 'fmip-person-adoption.timer',
+  training_aliases: 'fmip-training-aliases.timer',
+};
+
+export function dataJob(kind: DataJobKind, seen: RunRecord | undefined, now: Date): Reading {
+  const threshold = DATA_JOB_THRESHOLDS[kind];
+  const key = kind;
+  if (seen === undefined) {
+    return {
+      key,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note: 'the job record could not be read',
+    };
+  }
+  if (seen.newest === null) {
+    return {
+      key,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note: `no run has recorded a result on this deployment (is ${DATA_JOB_TIMER[kind]} installed? scripts/data-jobs/)`,
+    };
+  }
+  const observed =
+    seen.lastSucceededAt === null
+      ? null
+      : Math.max(0, Math.round((now.getTime() - seen.lastSucceededAt.getTime()) / 1000));
+  const byAge = observed === null ? 'failing' : levelOf(observed, threshold);
+  if (!seen.newest.ok) {
+    return {
+      key,
+      level: byAge === 'failing' ? 'failing' : 'degraded',
+      observed,
+      threshold,
+      note: `the newest run failed${detailOf(seen.newest.detail)}`,
+    };
+  }
+  return {
+    key,
+    level: byAge,
+    observed,
+    threshold,
+    note: `seconds since the newest run that finished${detailOf(seen.newest.detail)}`,
+  };
+}

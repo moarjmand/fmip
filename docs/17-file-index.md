@@ -1,5 +1,6 @@
 # File index
 
+Every file in the repository (2908), grouped by folder, with one line on
 Every file in the repository (2903), grouped by folder, with one line on
 Every file in the repository (2904), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
@@ -40,6 +41,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
+- [`apps/api/src`](#appsapisrc) — 12
 - [`apps/api/src`](#appsapisrc) — 11
 - [`apps/api/src/cli`](#appsapisrccli) — 14
 - [`apps/api/src/database`](#appsapisrcdatabase) — 10
@@ -298,6 +300,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
 - [`deploy`](#deploy) — 14
+- [`deploy`](#deploy) — 14
 - [`deploy`](#deploy) — 15
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
@@ -316,7 +319,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 86
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 224
+- [`packages/db/migrations`](#packagesdbmigrations) — 225
 - [`packages/db/scripts`](#packagesdbscripts) — 11
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -350,6 +353,7 @@ machine, `docs/18-handover.md`.
 - [`packages/social-video/src/compositions`](#packagessocial-videosrccompositions) — 1
 - [`scripts`](#scripts) — 8
 - [`scripts/backup`](#scriptsbackup) — 12
+- [`scripts/data-jobs`](#scriptsdata-jobs) — 5
 - [`scripts/dev-proxy`](#scriptsdev-proxy) — 1
 
 ## root
@@ -628,7 +632,9 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
+| `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
 | `deploy-console-gate.spec.ts` | Tests for `deploy-console-gate`. |
+| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-console-gate-verdict.spec.ts` | The Console gate line of `deploy/check-setup.sh` (T-2117, arc-2026-11-27-04): the installed gate against the repository's copy, by sha256. |
 | `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
@@ -4583,6 +4589,7 @@ machine, `docs/18-handover.md`.
 | `1765901903300_overturned-removal-restores.sql` | An overturned removal puts the item back (T-2078, D-512). |
 | `1765901903400_watchdog-key-digits.sql` | T-2100: T-2070 added the condition `http_5xx`, and the key check from 1765700000000_watchdog-candidate-key.sql admits only `[a-z_]` before the colon. |
 | `1765901903500_analysis-lock-by-state.sql` | T-2104 (sec-2026-12-06-06, D-493): the founder's analysis and the community analyses lock by the same rule as predictions. |
+| `1765901903600_backup-run-data-jobs.sql` | T-2123 (D-517): the production data jobs that ran only from the maintainer's PC (a Claude desktop scheduled task) now run on the server, from systemd timers like the backup's (scripts/data-jobs/). |
 
 ## packages/db/scripts
 
@@ -4953,6 +4960,16 @@ machine, `docs/18-handover.md`.
 | `pull-copy.sh` | A complete copy of FMIP on the maintainer's own machine (T-1341): bash scripts/backup/pull-copy.sh [destination] destination: the argument, else FMIP_COPY_DIR, else ../fmip-copy. |
 | `restore-drill.sh` | Restores a dump into a throwaway Postgres and proves the copy is whole: checksum, every migration, and the exact row count of every table must match the manifest written at dump time (T-072, D-032). bash scripts/backup/… |
 | `wal-archive.sh` | Postgres's archive_command (T-845, D-157). |
+
+## scripts/data-jobs
+
+| File | What it is |
+|---|---|
+| `data-job.sh` | The production data jobs that ran only from the maintainer's PC, through a Claude desktop scheduled task (fmip-server-followup), now run on the server from systemd timers (T-2123, D-517). |
+| `fmip-person-adoption.service` | systemd unit for the VPS (T-2123, D-517). |
+| `fmip-person-adoption.timer` | Runs fmip-person-adoption.service daily at 05:20 UTC (T-2123, D-517): after the backup (03:30) and outside the European evening's matches. |
+| `fmip-training-aliases.service` | systemd unit for the VPS (T-2123, D-517). |
+| `fmip-training-aliases.timer` | Runs fmip-training-aliases.service on Mondays at 06:10 UTC (T-2123, D-517): after the weekend's matches, the model service's daily reload of the main leagues (T-1770) and the adoption's 05:20 run, which shares its lock. |
 
 ## scripts/dev-proxy
 
