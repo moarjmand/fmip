@@ -576,6 +576,51 @@ describe('an id however it is written (review of #947, rule 3)', () => {
     const text = `- ${persian}: EVIDENCE-MARK`;
     expect(redact(text)).toBe(`- [${ACCEPTED} · security · major] — ${WITHHELD_NOTE}`);
   });
+
+  it('finds an id broken by markdown, escapes, HTML entities or a line break (T-2116)', () => {
+    const stub = `[${ACCEPTED} · security · major] — ${WITHHELD_NOTE}`;
+    for (const typed of [
+      'sec-2026-11-**19**-02',
+      'sec-2026-11-__19__-02',
+      'sec-2026-*11*-19-_02_',
+      '**sec**-2026-11-19-02',
+      'sec-2026-11-19-`02`',
+      'sec\\-2026\\-11\\-19\\-02',
+      'sec&#45;2026&#45;11&#45;19&#45;02',
+      'sec&#x2d;2026&#X2D;11-19-02',
+      'sec&#8208;2026-11-19-02',
+      'sec&hyphen;2026&minus;11&dash;19&ndash;02',
+      'sec&amp;#45;2026-11-19-02',
+      's&#101;c-2026-11-19-02',
+      'sec&shy;-2026-11-19-02',
+      'sec­-2026-11-19-⁠02',
+      'sec－2026-11-19-02',
+      'sec-2026-11-\n19-02',
+      'sec-2026-11-19\n-02',
+      'sec-\n> 2026-11-19-02',
+      'sec-2026-11-  \n  19-02',
+    ]) {
+      expect([typed, withheldIdsIn(`See ${typed}.`, LEDGER)]).toEqual([typed, [ACCEPTED]]);
+      expect([typed, redact(`${typed}: EVIDENCE-MARK`)]).toEqual([typed, stub]);
+    }
+    // A range or list read the same way.
+    expect(securityIdsIn(`${DAY}-**05**..**07**`).sort()).toEqual(ids(5, 6, 7));
+  });
+
+  it('does not redact ordinary text read the new ways (T-2116)', () => {
+    for (const text of [
+      'snake_case and **bold** and `code` and a\\-b stay as written.',
+      'Ampersands &amp; entities &#45; &hyphen; &nbsp; &unknown; and &#0; are text.',
+      'A line that ends with a dash -\n2026 is a year, not an id.',
+      'Version 1-\n19 and sec 2026\n-11 are not ids.',
+      'my_var-2026-11-19-02 and xsec-2026-11-19-02 are not ids.',
+      // A released id however it is typed, next to a list item that starts with a dash.
+      `- ${DAY}-**05** closed: EVIDENCE-OF-CLOSED.\n- 12 other checks passed.`,
+      `${DAY}&#45;05 and ${DAY}-\n06 are released.`,
+    ])
+      expect([text, redact(text)]).toEqual([text, text]);
+    expect(securityIdsIn('snake_case &#45; 2026-11-19\n-05')).toEqual([]);
+  });
 });
 
 describe('fenced code and the section rule (review of #947, rule 3a)', () => {

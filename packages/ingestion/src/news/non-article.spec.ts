@@ -46,6 +46,17 @@ describe('nonArticleKind', () => {
     ['Arsenal vs Spurs prediction and betting tips', 'betting_offer'],
     ['Premier League best bets for the weekend', 'betting_offer'],
     ['Saturday acca: four picks at 12-1', 'betting_offer'],
+    // T-2113 (qa-2026-11-28-01): stored on production between 10 and 12 December 2026.
+    ['Sky Bet free bet offer: get £30 for Arsenal vs Wolves', 'betting_offer'],
+    ['Bet Builder tip: back Haaland and Foden against Brentford', 'betting_offer'],
+    ['Football Bet of the Day: Chelsea vs Everton', 'betting_offer'],
+    ['Premier League bet-builder tips for the weekend', 'betting_offer'],
+    ['Claim a free-bet when Liverpool score', 'betting_offer'],
+    ['Best betting offers for Manchester derby', 'betting_offer'],
+    ['William Hill sign-up offer for Spurs v Newcastle', 'betting_offer'],
+    ['Paddy Power sign up offer: £20 in bonuses', 'betting_offer'],
+    ['Villa vs Juventus: our bet tip at 5-2', 'betting_offer'],
+    ['Five bet tips for the Champions League', 'betting_offer'],
   ])('%s is %s', (headline, kind) => {
     expect(nonArticleKind(headline)).toBe(kind);
   });
@@ -62,6 +73,14 @@ describe('nonArticleKind', () => {
     'Accrington Stanley sign striker on loan',
     'Club 3 report 7 1f2e3acca5-90ab',
     'Arsenal’s best bet up front is Havertz, says Arteta',
+    // T-2113: a ground and a league carry a bookmaker's name; a bet as a figure of speech.
+    'Stoke City 2-1 Sunderland at the bet365 Stadium',
+    'Bet365 Stadium to host Stoke’s FA Cup tie against Leeds',
+    'Sky Bet Championship: Leeds go top after win at Coventry',
+    'Sky Bet League One round-up: Bolton beat Wigan',
+    'Free agent Pogba signs for Monaco on a bet that he stays fit',
+    'Club sign up striker after offer accepted',
+    'Betting firms face new rules on shirt sponsorship in the Premier League',
   ])('%s is an article', (headline) => {
     expect(nonArticleKind(headline)).toBeNull();
   });
