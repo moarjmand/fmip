@@ -21,10 +21,35 @@ echo "== origin certificate expiry"
 for f in deploy/certs/*; do
   end="$(openssl x509 -enddate -noout -in "$f" 2>/dev/null)" && echo "$(basename "$f") | $end"
 done
-echo "== site probes (code seconds)"
+# T-2114: since Cloudflare's Bot Fight Mode (2026-12-11) this server's own curl through Cloudflare
+# gets `403` with `cf-mitigated: challenge` - Cloudflare doing its job, not the site failing (the
+# same answer T-2111 taught check-setup.sh). Such a row says "challenged" and the page is then
+# measured at the origin instead: the web app inside the stack (the upstream Caddy hands every one
+# of these paths to), asked from its own container, status and seconds with the body read, no
+# redirect followed, as curl does. Caddy itself is not asked: it closes a connection that skips
+# Cloudflare (D-112). A 403 without that header is still a 403.
+origin_js='
+const t = performance.now();
+fetch("http://localhost:3000" + process.argv[1], { redirect: "manual", signal: AbortSignal.timeout(20000) })
+  .then(async (r) => { await r.arrayBuffer(); console.log(r.status + " " + ((performance.now() - t) / 1000).toFixed(6)); },
+        () => console.log("no answer"));'
+echo "== site probes (path | code seconds through Cloudflare; when Cloudflare challenged this server's request: challenged | origin code seconds, measured inside the web container)"
 for path in /health /en /fa /en/scores /en/news /en/model-accuracy; do
   printf '%s | ' "$path"
-  curl -s -o /dev/null -m 20 -w '%{http_code} %{time_total}\n' "https://traveltohormuz.ir$path" || echo "no answer"
+  out="$(curl -s -o /dev/null -D - -m 20 -w '\n%{http_code} %{time_total}' "https://traveltohormuz.ir$path" 2>/dev/null | tr -d '\r')"
+  result="$(printf '%s\n' "$out" | tail -1)"
+  case "$result" in
+    000\ *|'') echo "no answer" ;;
+    403\ *)
+      if printf '%s\n' "$out" | grep -qi '^cf-mitigated:'; then
+        # </dev/null: this script arrives on stdin (`bash -s`), which the exec would otherwise eat.
+        origin="$(docker compose exec -T web node -e "$origin_js" "$path" </dev/null 2>/dev/null | tr -d '\r')"
+        echo "challenged | origin ${origin:-no answer}"
+      else
+        echo "$result"
+      fi ;;
+    *) echo "$result" ;;
+  esac
 done
 # The database pools (T-2087, D-508 point 7): the newest minute as the api's /health reports it, then the
 # api's own `database.pool` log lines of the last 24 h by hour, per pool, for the trend. Node in
