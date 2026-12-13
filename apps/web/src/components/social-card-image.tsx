@@ -15,7 +15,6 @@ import {
   SAFFRON,
   SANS,
 } from '@/components/share-card-image';
-import { NIGHT_COLOURS } from '@/lib/brand-colours';
 import { siteUrl } from '@/lib/seo';
 import {
   SOCIAL_CARD_CACHE,
@@ -27,28 +26,40 @@ import {
   type SocialForecastText,
   type SocialResultText,
   type SocialShare,
+  type SocialSides,
   type SocialVerdictText,
 } from '@/lib/social-card';
+import { type SocialPaint, isFaint, needsEdge } from '@/lib/social-card-colours';
 
 /**
  * The social cards (T-1835, D-427 point 11), 1080 x 1350, for `next/og`:
  * inline styles and flexbox only, every box with more than one child
  * `display: flex`, no grid and no logical property (the renderer draws
  * none). Night only (D-351), in the bundled faces. No crest, logo or photo:
- * a team is a lettered badge (`badgeLetters`), and nothing here takes an
- * image address. Turquoise is the model's colour and nothing else's
- * (rule 6). The words come from `lib/social-card.ts`.
+ * a team is a round lettered badge (`badgeLetters`) in its club's own colour
+ * (T-2140; `lib/social-card-colours.ts`), its half of the card washed in that
+ * colour and its share of the model's bar painted with it; nothing here
+ * takes an image address. Turquoise is the model's words and its leading
+ * number, nothing else's (rule 6). The words come from `lib/social-card.ts`.
  */
 
-const PAD = 72;
-const SURFACE = NIGHT_COLOURS.surface;
+const PAD = 64;
+const WIDTH = SOCIAL_CARD_SIZE.width;
 
 const flex = (style: CSSProperties = {}): CSSProperties => ({ display: 'flex', ...style });
 
-/** Opacity of a bar segment by its share's rank (D-368): full, three quarters, a half. */
-const RANK_OPACITY = { 1: 1, 2: 0.75, 3: 0.5 } as const;
-
-function Badge({ badge, size }: { badge: SocialBadge; size: number }): ReactElement {
+/** The round badge: a disc in the club's colour with its code, ringed in the Night ink. Never a shield. */
+function Badge({
+  badge,
+  paint,
+  size,
+  ring = 8,
+}: {
+  badge: SocialBadge;
+  paint: SocialPaint;
+  size: number;
+  ring?: number;
+}): ReactElement {
   const count = Array.from(badge.letters).length;
   return (
     <div
@@ -56,16 +67,16 @@ function Badge({ badge, size }: { badge: SocialBadge; size: number }): ReactElem
         width: size,
         height: size,
         flexShrink: 0,
-        borderRadius: Math.round(size * 0.18),
-        border: `4px solid ${RULE}`,
-        background: SURFACE,
-        color: INK,
+        borderRadius: size / 2,
+        border: `${ring}px solid ${INK}`,
+        background: paint.fill,
+        color: paint.text,
         alignItems: 'center',
         justifyContent: 'center',
-        fontFamily: SANS,
-        fontWeight: 800,
+        fontFamily: BLACK,
+        fontWeight: 900,
         fontSize: Math.round(size * (count > 2 ? 0.3 : 0.36)),
-        letterSpacing: 2,
+        letterSpacing: 1,
       })}
     >
       {badge.letters}
@@ -74,11 +85,21 @@ function Badge({ badge, size }: { badge: SocialBadge; size: number }): ReactElem
 }
 
 /** A badge over its team's name, the name held to two lines. */
-function Team({ badge, size, width }: { badge: SocialBadge; size: number; width: number }) {
-  const lineHeight = 1.12;
+function Team({
+  badge,
+  paint,
+  size,
+  width,
+}: {
+  badge: SocialBadge;
+  paint: SocialPaint;
+  size: number;
+  width: number;
+}) {
+  const lineHeight = 1.1;
   return (
-    <div style={flex({ width, flexDirection: 'column', alignItems: 'center', gap: 24 })}>
-      <Badge badge={badge} size={size} />
+    <div style={flex({ width, flexDirection: 'column', alignItems: 'center', gap: 22 })}>
+      <Badge badge={badge} paint={paint} size={size} />
       <div
         style={flex({
           width,
@@ -94,6 +115,47 @@ function Team({ badge, size, width }: { badge: SocialBadge; size: number; width:
         {badge.name}
       </div>
     </div>
+  );
+}
+
+/**
+ * The two halves behind the teams: each club's colour washed into Night, the
+ * away half cut in by a saffron diagonal. Shapes only, drawn as inline SVG.
+ */
+function Split({
+  sides,
+  width,
+  height,
+  top,
+  bottom,
+  rule = true,
+}: {
+  sides: SocialSides;
+  width: number;
+  height: number;
+  /** Where the cut meets the top and the bottom edge. */
+  top: number;
+  bottom: number;
+  rule?: boolean;
+}): ReactElement {
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      style={{ position: 'absolute', top: 0, left: 0 }}
+    >
+      <rect width={width} height={height} fill={sides.wash.home} />
+      <polygon
+        points={`${top},0 ${width},0 ${width},${height} ${bottom},${height}`}
+        fill={sides.wash.away}
+      />
+      <polygon
+        points={`${top - 5},0 ${top + 5},0 ${bottom + 5},${height} ${bottom - 5},${height}`}
+        fill={SAFFRON}
+      />
+      {rule && <rect y={height - 2} width={width} height={2} fill={RULE} />}
+    </svg>
   );
 }
 
@@ -113,6 +175,7 @@ function Header({ chip, model }: { chip: string; model: boolean }): ReactElement
           padding: '0 24px',
           borderRadius: 28,
           border: `2px solid ${model ? MODEL : RULE}`,
+          background: GROUND,
           color: model ? MODEL : MUTED,
           fontFamily: MONO,
           fontSize: 24,
@@ -145,134 +208,196 @@ function ModelFooter({
       style={flex({
         flexDirection: 'column',
         gap: 10,
-        paddingTop: 28,
+        paddingTop: 26,
         borderTop: `2px solid ${RULE}`,
         fontFamily: MONO,
       })}
     >
-      <div style={flex({ fontSize: 24, color: MODEL })}>{`${model.name} · ${model.version}`}</div>
+      <div style={flex({ fontSize: 26, color: MODEL })}>{`${model.name} · ${model.version}`}</div>
       <div style={flex({ justifyContent: 'space-between', alignItems: 'flex-end' })}>
-        <div style={flex({ fontSize: 22, color: CAPTION })}>{model.computed}</div>
+        <div style={flex({ fontSize: 24, color: CAPTION })}>{model.computed}</div>
         <div style={flex({ fontSize: 28, color: CAPTION })}>{host}</div>
       </div>
     </div>
   );
 }
 
-/** The three shares as one bar, the largest at full strength. */
-function ShareBar({ shares, height }: { shares: SocialShare[]; height: number }): ReactElement {
+/** The three shares as one bar: each club's share in its colour, the draw in the neutral between. */
+function ShareBar({
+  shares,
+  sides,
+  height,
+}: {
+  shares: SocialShare[];
+  sides: SocialSides;
+  height: number;
+}): ReactElement {
   return (
     <div style={flex({ width: '100%', height, gap: 6 })}>
-      {shares.map((share, i) => (
-        <div
-          key={share.outcome}
-          style={flex({
-            flexGrow: share.weight,
-            flexBasis: 0,
-            minWidth: 20,
-            height,
-            background: MODEL,
-            opacity: RANK_OPACITY[share.rank],
-            borderRadius: i === 0 ? '12px 0 0 12px' : i === shares.length - 1 ? '0 12px 12px 0' : 0,
-          })}
-        />
-      ))}
+      {shares.map((share, i) => {
+        const fill = sides.bar[share.outcome];
+        return (
+          <div
+            key={share.outcome}
+            style={flex({
+              flexGrow: share.weight,
+              flexBasis: 0,
+              minWidth: 24,
+              height,
+              background: fill,
+              ...(needsEdge(fill) ? { border: `4px solid ${MUTED}` } : {}),
+              borderRadius:
+                i === 0 ? '14px 0 0 14px' : i === shares.length - 1 ? '0 14px 14px 0' : 0,
+            })}
+          />
+        );
+      })}
     </div>
   );
 }
 
 const ALIGN = ['flex-start', 'center', 'flex-end'] as const;
 
-/** The three numbers under the bar, home at the start, away at the end. */
+/** The three numbers under the bar, home at the start, away at the end, each with its swatch and code. */
 function ShareNumbers({
   shares,
+  sides,
+  codes,
   size,
   marks,
 }: {
   shares: SocialShare[];
+  sides: SocialSides;
+  codes: Record<SocialShare['outcome'], string>;
   size: number;
   /** A line under a share: "Happened", "Model's pick". */
   marks?: Partial<Record<SocialShare['outcome'], ReactElement>>;
 }): ReactElement {
   return (
     <div style={flex({ width: '100%' })}>
-      {shares.map((share, i) => (
-        <div
-          key={share.outcome}
-          style={flex({
-            flexGrow: 1,
-            flexBasis: 0,
-            flexDirection: 'column',
-            alignItems: ALIGN[i],
-            gap: 6,
-          })}
-        >
-          <div style={flex({ alignItems: 'flex-start', color: share.rank === 1 ? MODEL : MUTED })}>
-            <div
-              style={flex({ fontFamily: NARROW, fontWeight: 700, fontSize: size, lineHeight: 1 })}
-            >
-              {share.value}
-            </div>
-            <div
-              style={flex({
-                fontFamily: NARROW,
-                fontWeight: 700,
-                fontSize: Math.round(size * 0.42),
-                marginTop: Math.round(size * 0.08),
-              })}
-            >
-              %
-            </div>
-          </div>
+      {shares.map((share, i) => {
+        const fill = sides.bar[share.outcome];
+        return (
           <div
+            key={share.outcome}
             style={flex({
-              fontFamily: MONO,
-              fontSize: 26,
-              color: CAPTION,
-              textAlign:
-                ALIGN[i] === 'center' ? 'center' : ALIGN[i] === 'flex-end' ? 'right' : 'left',
-              maxWidth: 300,
+              flexGrow: 1,
+              flexBasis: 0,
+              flexDirection: 'column',
+              alignItems: ALIGN[i],
+              gap: 8,
             })}
           >
-            {share.label.toLocaleUpperCase('en')}
+            <div
+              style={flex({ alignItems: 'flex-start', color: share.rank === 1 ? MODEL : MUTED })}
+            >
+              <div
+                style={flex({ fontFamily: NARROW, fontWeight: 700, fontSize: size, lineHeight: 1 })}
+              >
+                {share.value}
+              </div>
+              <div
+                style={flex({
+                  fontFamily: NARROW,
+                  fontWeight: 700,
+                  fontSize: Math.round(size * 0.42),
+                  marginTop: Math.round(size * 0.08),
+                })}
+              >
+                %
+              </div>
+            </div>
+            <div style={flex({ alignItems: 'center', gap: 10 })}>
+              <div
+                style={flex({
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  background: fill,
+                  border: `3px solid ${needsEdge(fill) ? MUTED : fill}`,
+                })}
+              />
+              <div style={flex({ fontFamily: MONO, fontSize: 26, color: CAPTION })}>
+                {codes[share.outcome]}
+              </div>
+            </div>
+            {marks?.[share.outcome] ?? null}
           </div>
-          {marks?.[share.outcome] ?? null}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
 
+const codesOf = (text: SocialCardText): Record<SocialShare['outcome'], string> => ({
+  home: text.home.letters,
+  draw: 'DRAW',
+  away: text.away.letters,
+});
+
+const SPLIT_FORECAST = 800;
+
 function ForecastCard({ text, host }: { text: SocialForecastText; host: string }): ReactElement {
   return (
-    <Page>
-      <div style={flex({ flexDirection: 'column', gap: 40 })}>
+    <Page
+      under={
+        <Split sides={text.sides} width={WIDTH} height={SPLIT_FORECAST} top={640} bottom={440} />
+      }
+    >
+      <div style={flex({ flexDirection: 'column', gap: 34 })}>
         <Header chip={text.chip} model />
         <Eyebrow text={text.eyebrow} />
       </div>
-      <div style={flex({ flexDirection: 'column', alignItems: 'center', gap: 36 })}>
+      <div
+        style={flex({
+          position: 'relative',
+          width: '100%',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+        })}
+      >
+        <Team badge={text.home} paint={text.sides.home} size={300} width={410} />
+        <Team badge={text.away} paint={text.sides.away} size={300} width={410} />
         <div
-          style={flex({ width: '100%', justifyContent: 'space-between', alignItems: 'flex-start' })}
+          style={flex({
+            position: 'absolute',
+            top: 102,
+            left: (WIDTH - 2 * PAD) / 2 - 48,
+            width: 96,
+            height: 96,
+            borderRadius: 48,
+            background: GROUND,
+            border: `4px solid ${SAFFRON}`,
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontFamily: BLACK,
+            fontSize: 40,
+            color: SAFFRON,
+          })}
         >
-          <Team badge={text.home} size={200} width={400} />
-          <div
-            style={flex({
-              height: 200,
-              alignItems: 'center',
-              fontSize: 40,
-              fontWeight: 700,
-              color: CAPTION,
-            })}
-          >
-            v
-          </div>
-          <Team badge={text.away} size={200} width={400} />
+          V
         </div>
-        <div style={flex({ fontSize: 44, fontWeight: 700 })}>{text.kickOff}</div>
       </div>
-      <div style={flex({ flexDirection: 'column', gap: 28 })}>
-        <ShareBar shares={text.shares} height={56} />
-        <ShareNumbers shares={text.shares} size={128} />
+      <div style={flex({ width: '100%', justifyContent: 'center' })}>
+        <div
+          style={flex({
+            fontSize: 42,
+            fontWeight: 800,
+            padding: '12px 34px',
+            borderRadius: 44,
+            background: GROUND,
+            border: `2px solid ${RULE}`,
+          })}
+        >
+          {text.kickOff}
+        </div>
+      </div>
+      <div style={flex({ flexDirection: 'column', gap: 22 })}>
+        <div style={flex({ fontFamily: MONO, fontSize: 24, color: CAPTION, letterSpacing: 1 })}>
+          WHAT THE MODEL EXPECTS, OVER 90 MINUTES
+        </div>
+        <ShareBar shares={text.shares} sides={text.sides} height={76} />
+        <ShareNumbers shares={text.shares} sides={text.sides} codes={codesOf(text)} size={110} />
       </div>
       <ModelFooter model={text.model} host={host} />
     </Page>
@@ -321,64 +446,108 @@ function Mark({ text, colour }: { text: string; colour: string }): ReactElement 
   );
 }
 
+const PANEL = { width: WIDTH - 2 * PAD, height: 320 } as const;
+
 function VerdictCard({ text, host }: { text: SocialVerdictText; host: string }): ReactElement {
   const marks: Partial<Record<SocialShare['outcome'], ReactElement>> = {
     [text.happened]: <Mark text="Happened" colour={INK} />,
   };
   if (text.called !== text.happened)
     marks[text.called] = <Mark text="Model's pick" colour={MODEL} />;
+  const side = (badge: SocialBadge, paint: SocialPaint) => (
+    <div style={flex({ width: 250, flexDirection: 'column', alignItems: 'center', gap: 14 })}>
+      <Badge badge={badge} paint={paint} size={150} ring={6} />
+      <div style={flex({ fontSize: 30, fontWeight: 800, textAlign: 'center' })}>{badge.name}</div>
+    </div>
+  );
   return (
     <Page>
-      <div style={flex({ flexDirection: 'column', gap: 36 })}>
+      <div style={flex({ flexDirection: 'column', gap: 30 })}>
         <Header chip={text.chip} model />
         <Eyebrow text={text.eyebrow} />
       </div>
       <div style={flex({ alignItems: 'center', gap: 32 })}>
-        <Stamp correct={text.correct} size={120} />
-        <div style={flex({ width: 784, fontSize: 80, fontWeight: 800, lineHeight: 1.05 })}>
+        <Stamp correct={text.correct} size={112} />
+        <div style={flex({ width: 790, fontSize: 80, fontWeight: 800, lineHeight: 1.04 })}>
           {text.verdict}
         </div>
       </div>
       <div
         style={flex({
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '28px 32px',
-          borderRadius: 24,
-          background: SURFACE,
+          position: 'relative',
+          width: PANEL.width,
+          height: PANEL.height,
+          borderRadius: 28,
+          overflow: 'hidden',
         })}
       >
-        <div style={flex({ width: 290, flexDirection: 'column', alignItems: 'center', gap: 14 })}>
-          <Badge badge={text.home} size={112} />
-          <div style={flex({ fontSize: 30, fontWeight: 700, textAlign: 'center' })}>
-            {text.home.name}
-          </div>
-        </div>
-        <div style={flex({ flexDirection: 'column', alignItems: 'center', gap: 8 })}>
-          <div style={flex({ fontFamily: NARROW, fontWeight: 700, fontSize: 132, lineHeight: 1 })}>
-            {text.score}
-          </div>
-          {text.scoreNote !== null && (
-            <div style={flex({ fontFamily: MONO, fontSize: 24, color: SAFFRON })}>
-              {text.scoreNote}
+        <Split
+          sides={text.sides}
+          width={PANEL.width}
+          height={PANEL.height}
+          top={560}
+          bottom={392}
+          rule={false}
+        />
+        <div
+          style={flex({
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: PANEL.width,
+            height: PANEL.height,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '0 36px',
+          })}
+        >
+          {side(text.home, text.sides.home)}
+          <div style={flex({ flexDirection: 'column', alignItems: 'center', gap: 6 })}>
+            <div
+              style={flex({
+                fontFamily: NARROW,
+                fontWeight: 700,
+                fontSize: 140,
+                lineHeight: 1,
+                padding: '4px 18px',
+                borderRadius: 18,
+                background: GROUND,
+              })}
+            >
+              {text.score}
             </div>
-          )}
-        </div>
-        <div style={flex({ width: 290, flexDirection: 'column', alignItems: 'center', gap: 14 })}>
-          <Badge badge={text.away} size={112} />
-          <div style={flex({ fontSize: 30, fontWeight: 700, textAlign: 'center' })}>
-            {text.away.name}
+            {text.scoreNote !== null && (
+              <div
+                style={flex({
+                  fontFamily: MONO,
+                  fontSize: 22,
+                  color: SAFFRON,
+                  padding: '2px 12px',
+                  borderRadius: 10,
+                  background: GROUND,
+                })}
+              >
+                {text.scoreNote}
+              </div>
+            )}
           </div>
+          {side(text.away, text.sides.away)}
         </div>
       </div>
-      <div style={flex({ flexDirection: 'column', gap: 20 })}>
+      <div style={flex({ flexDirection: 'column', gap: 16 })}>
         <div style={flex({ fontFamily: MONO, fontSize: 24, color: CAPTION, letterSpacing: 1 })}>
           FORECAST FROZEN BEFORE KICK-OFF
         </div>
         {text.shares !== null ? (
-          <div style={flex({ flexDirection: 'column', gap: 20 })}>
-            <ShareBar shares={text.shares} height={40} />
-            <ShareNumbers shares={text.shares} size={96} marks={marks} />
+          <div style={flex({ flexDirection: 'column', gap: 18 })}>
+            <ShareBar shares={text.shares} sides={text.sides} height={44} />
+            <ShareNumbers
+              shares={text.shares}
+              sides={text.sides}
+              codes={codesOf(text)}
+              size={88}
+              marks={marks}
+            />
           </div>
         ) : (
           <div style={flex({ alignItems: 'flex-end', gap: 20, color: MODEL })}>
@@ -403,16 +572,24 @@ function VerdictCard({ text, host }: { text: SocialVerdictText; host: string }):
   );
 }
 
-function Scorers({ scorers }: { scorers: NonNullable<SocialResultText['scorers']> }) {
+function Scorers({
+  scorers,
+  sides,
+}: {
+  scorers: NonNullable<SocialResultText['scorers']>;
+  sides: SocialSides;
+}) {
   const rows = Math.max(scorers.home.length, scorers.away.length);
-  const size = rows <= 3 ? 32 : rows <= 5 ? 28 : 24;
+  const size = rows <= 3 ? 34 : rows <= 5 ? 28 : 24;
   const column = (list: SocialResultText['scorers'] & object, side: 'home' | 'away') => (
     <div
       style={flex({
-        width: 420,
+        width: 440,
         flexDirection: 'column',
         alignItems: side === 'home' ? 'flex-start' : 'flex-end',
-        gap: 10,
+        gap: rows <= 5 ? 10 : 6,
+        paddingTop: 16,
+        borderTop: `6px solid ${isFaint(sides.bar[side]) ? MUTED : sides.bar[side]}`,
       })}
     >
       {list[side].map((goal, i) => (
@@ -433,31 +610,64 @@ function Scorers({ scorers }: { scorers: NonNullable<SocialResultText['scorers']
   );
 }
 
+const SPLIT_RESULT = 850;
+
 function ResultCard({ text, host }: { text: SocialResultText; host: string }): ReactElement {
+  const rows =
+    text.scorers === null ? 0 : Math.max(text.scorers.home.length, text.scorers.away.length);
+  // Many scorers need the room: the badges and the score step down.
+  const badge = rows > 4 ? 200 : 250;
+  const score = rows > 4 ? 190 : 230;
   return (
-    <Page>
-      <div style={flex({ flexDirection: 'column', gap: 36 })}>
+    <Page
+      under={
+        <Split sides={text.sides} width={WIDTH} height={SPLIT_RESULT} top={640} bottom={440} />
+      }
+    >
+      <div style={flex({ flexDirection: 'column', gap: 34 })}>
         <Header chip={text.chip} model={false} />
         <Eyebrow text={text.eyebrow} />
       </div>
-      <div style={flex({ flexDirection: 'column', alignItems: 'center', gap: 20 })}>
+      <div style={flex({ flexDirection: 'column', alignItems: 'center', gap: 16 })}>
         <div
           style={flex({ width: '100%', justifyContent: 'space-between', alignItems: 'flex-start' })}
         >
-          <Team badge={text.home} size={200} width={400} />
-          <Team badge={text.away} size={200} width={400} />
+          <Team badge={text.home} paint={text.sides.home} size={badge} width={410} />
+          <Team badge={text.away} paint={text.sides.away} size={badge} width={410} />
         </div>
-        <div style={flex({ fontFamily: NARROW, fontWeight: 700, fontSize: 240, lineHeight: 1 })}>
+        <div
+          style={flex({
+            fontFamily: NARROW,
+            fontWeight: 700,
+            fontSize: score,
+            lineHeight: 1,
+            padding: '6px 36px',
+            borderRadius: 28,
+            background: GROUND,
+            border: `4px solid ${SAFFRON}`,
+          })}
+        >
           {text.score}
         </div>
-        <div style={flex({ fontFamily: MONO, fontSize: 28, color: MUTED })}>{text.status}</div>
+        <div
+          style={flex({
+            fontFamily: MONO,
+            fontSize: 30,
+            letterSpacing: 2,
+            padding: '4px 18px',
+            borderRadius: 12,
+            background: GROUND,
+          })}
+        >
+          {text.status}
+        </div>
       </div>
-      {text.scorers !== null && <Scorers scorers={text.scorers} />}
+      {text.scorers !== null && <Scorers scorers={text.scorers} sides={text.sides} />}
       <div
         style={flex({
           justifyContent: 'space-between',
           alignItems: 'flex-end',
-          paddingTop: 28,
+          paddingTop: 26,
           borderTop: `2px solid ${RULE}`,
         })}
       >
@@ -469,24 +679,37 @@ function ResultCard({ text, host }: { text: SocialResultText; host: string }): R
 }
 
 /**
- * The card's ground: its parts spread from top to bottom. Each kind returns
- * one of these itself (the renderer lays a fragment's children out as a row).
+ * The card's ground: its parts spread from top to bottom, over an optional
+ * drawing laid under them (the split halves). Each kind returns one of these
+ * itself (the renderer lays a fragment's children out as a row).
  */
-function Page({ children }: { children: ReactNode }): ReactElement {
+function Page({ children, under }: { children: ReactNode; under?: ReactElement }): ReactElement {
   return (
     <div
       style={flex({
+        position: 'relative',
         width: '100%',
         height: '100%',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        padding: PAD,
         background: GROUND,
         color: INK,
         fontFamily: SANS,
       })}
     >
-      {children}
+      {under ?? null}
+      <div
+        style={flex({
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          padding: PAD,
+        })}
+      >
+        {children}
+      </div>
     </div>
   );
 }

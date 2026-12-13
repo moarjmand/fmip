@@ -11,6 +11,9 @@ import type {
 import { initials } from '@/components/entity-image';
 import { type ApiResult, apiRequest } from '@/lib/api';
 import { cardName } from '@/lib/share-card';
+import { type SocialSides, socialSides } from '@/lib/social-card-colours';
+
+export type { SocialSides };
 
 /**
  * The social cards' words (T-1835, D-427 point 11): what the 1080 x 1350
@@ -183,6 +186,8 @@ interface SocialCardCommon {
   eyebrow: string;
   home: SocialBadge;
   away: SocialBadge;
+  /** The two clubs' colours as the card paints them (T-2140). */
+  sides: SocialSides;
 }
 
 /** The statistical model as the source line names it (rule 6). */
@@ -325,6 +330,7 @@ export function socialCardText(payload: SocialCardPayload): SocialCardText {
     eyebrow: eyebrow(payload),
     home: badge(payload.home),
     away: badge(payload.away),
+    sides: socialSides(payload.home.colour, payload.away.colour),
   };
   const home = common.home.name;
   const away = common.away.name;

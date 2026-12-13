@@ -201,6 +201,11 @@ services:
       - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
       - redis-data:/data
+    # `render` is the render worker's only network (T-1932): Redis is the one
+    # service on both, so the worker reaches the queue and nothing else.
+    networks:
+      - default
+      - render
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -478,6 +483,52 @@ services:
       retries: 6
       start_period: 20s
 
+  # The render worker of the social posts' short videos (T-1932, D-454 point
+  # 3): a BullMQ consumer of `social-video-render`, one clip at a time, Chrome
+  # Headless Shell and FFmpeg inside. Behind the `video` profile, so neither
+  # `docker compose up -d` nor `rollout.sh` builds or starts it; it is turned
+  # on by hand once `SOCIAL_VIDEO` is (docs/09-deploy.md, section 10):
+  #   docker compose --profile video up -d --build renderer
+  # Idle, it holds one Redis connection and no browser.
+  renderer:
+    build:
+      context: ..
+      dockerfile: apps/renderer/Dockerfile
+      target: runtime
+    profiles: ['video']
+    restart: unless-stopped
+    logging: *logging
+    # One core and 1280 MB, as measured (D-454: 42 s and 850 MB for the 9:16
+    # clip on this server). memswap_limit equal to the limit: a runaway render
+    # is killed, it does not swap the server; the job is then handed out once
+    # more and the card post goes out if that fails too. The lightest CPU
+    # weight and the first container shed: the live site is never starved for
+    # a clip.
+    mem_limit: 1280m
+    memswap_limit: 1280m
+    cpus: 1.0
+    cpu_shares: 128
+    oom_score_adj: 500
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # A render in hand may finish before the container stops.
+    stop_grace_period: 200s
+    # No database address and no secret: every value here is a literal.
+    environment:
+      REDIS_URL: redis://redis:6379
+      SOCIAL_VIDEO_DIR: /data/social-videos
+    volumes:
+      - social-videos:/data/social-videos
+    # Redis only: an internal network with no route to Postgres, the API or
+    # the internet.
+    networks:
+      - render
+    depends_on:
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   # Finished WAL segments waiting for fmip-wal-ship.timer (T-845); empty
@@ -490,3 +541,13 @@ volumes:
   # D-177), copied to our own server. Not backed up: crests and photos are
   # re-fetched by their job; a lost news photo leaves its story without one.
   media:
+  # The social posts' rendered clips and their posters (T-1932, D-454): written
+  # by `renderer`, about 1 MB a clip. Not backed up: a clip is rendered again
+  # from its `social_video` row.
+  social-videos:
+
+networks:
+  # The render worker's network (T-1932): internal, so nothing on it reaches
+  # the internet, and joined by Redis alone.
+  render:
+    internal: true
