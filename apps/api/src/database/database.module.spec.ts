@@ -7,6 +7,8 @@ import {
   DEFAULT_JOBS_POOL_WAIT_MS,
   DEFAULT_POOL_MAX,
   DEFAULT_POOL_WAIT_MS,
+  MIN_POOL_MAX,
+  MIN_REQUEST_POOL_MAX,
   poolSettingsFromEnv,
   RoutingPool,
 } from './database.module';
@@ -21,7 +23,7 @@ describe('databaseUrlFromEnv', () => {
   });
 });
 
-describe('poolSettingsFromEnv (T-2063, T-2077)', () => {
+describe('poolSettingsFromEnv (T-2063, T-2077, T-2115)', () => {
   const split = (requests: number, waitMs: number, jobs: number, jobsWaitMs: number) => ({
     requests: { max: requests, waitMs },
     jobs: { max: jobs, waitMs: jobsWaitMs },
@@ -44,41 +46,52 @@ describe('poolSettingsFromEnv (T-2063, T-2077)', () => {
   });
 
   it('never lets the two pools together pass the total', () => {
-    for (let total = 2; total <= 10; total += 1) {
+    for (let total = MIN_POOL_MAX; total <= 10; total += 1) {
       const { requests, jobs } = poolSettingsFromEnv({ DATABASE_POOL_MAX: String(total) });
       expect(requests.max + jobs.max).toBe(total);
-      expect(requests.max).toBeGreaterThanOrEqual(1);
+      expect(requests.max).toBeGreaterThanOrEqual(MIN_REQUEST_POOL_MAX);
       expect(jobs.max).toBeGreaterThanOrEqual(1);
     }
-    // A small total keeps one for requests rather than refusing the default.
-    expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '2' })).toEqual(split(1, 5000, 1, 30_000));
-    expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '3' })).toEqual(split(1, 5000, 2, 30_000));
+  });
+
+  it('keeps two request connections, one for the change feed LISTEN and one for requests (T-2115)', () => {
+    expect(MIN_REQUEST_POOL_MAX).toBe(2);
+    expect(MIN_POOL_MAX).toBe(3);
+    // A small total shrinks the jobs default rather than the request floor.
+    expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '3' })).toEqual(split(2, 5000, 1, 30_000));
+    expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '4' })).toEqual(split(2, 5000, 2, 30_000));
+    expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '5' })).toEqual(split(2, 5000, 3, 30_000));
+    expect(poolSettingsFromEnv({ DATABASE_POOL_MAX: '6' })).toEqual(split(3, 5000, 3, 30_000));
+    // An explicit jobs size that would leave requests one connection is refused.
+    expect(() =>
+      poolSettingsFromEnv({ DATABASE_POOL_MAX: '4', DATABASE_JOBS_POOL_MAX: '3' }),
+    ).toThrow(/DATABASE_JOBS_POOL_MAX must be a whole number from 1 to 2/);
   });
 
   it('reads values inside the bounds', () => {
     expect(
       poolSettingsFromEnv({
-        DATABASE_POOL_MAX: '2',
+        DATABASE_POOL_MAX: '3',
         DATABASE_POOL_WAIT_MS: '100',
         DATABASE_JOBS_POOL_MAX: '1',
         DATABASE_JOBS_POOL_WAIT_MS: '100',
       }),
-    ).toEqual(split(1, 100, 1, 100));
+    ).toEqual(split(2, 100, 1, 100));
     expect(
       poolSettingsFromEnv({
         DATABASE_POOL_MAX: ' 10 ',
         DATABASE_POOL_WAIT_MS: '60000',
-        DATABASE_JOBS_POOL_MAX: '9',
+        DATABASE_JOBS_POOL_MAX: '8',
         DATABASE_JOBS_POOL_WAIT_MS: '120000',
       }),
-    ).toEqual(split(1, 60_000, 9, 120_000));
+    ).toEqual(split(2, 60_000, 8, 120_000));
   });
 
-  it.each(['0', '1', '11', '20', '-3', '2.5', 'twenty', '1e1x'])(
+  it.each(['0', '1', '2', '11', '20', '-3', '2.5', 'twenty', '1e1x'])(
     'refuses DATABASE_POOL_MAX=%s',
     (raw) => {
       expect(() => poolSettingsFromEnv({ DATABASE_POOL_MAX: raw })).toThrow(
-        /DATABASE_POOL_MAX must be a whole number from 2 to 10/,
+        /DATABASE_POOL_MAX must be a whole number from 3 to 10/,
       );
     },
   );
@@ -86,14 +99,16 @@ describe('poolSettingsFromEnv (T-2063, T-2077)', () => {
   it.each([
     ['0', '10'],
     ['10', '10'],
+    ['9', '10'],
     ['5', '5'],
+    ['4', '5'],
     ['1.5', '10'],
     ['three', '10'],
   ])('refuses DATABASE_JOBS_POOL_MAX=%s with a total of %s', (raw, total) => {
     expect(() =>
       poolSettingsFromEnv({ DATABASE_POOL_MAX: total, DATABASE_JOBS_POOL_MAX: raw }),
     ).toThrow(
-      new RegExp(`DATABASE_JOBS_POOL_MAX must be a whole number from 1 to ${Number(total) - 1}`),
+      new RegExp(`DATABASE_JOBS_POOL_MAX must be a whole number from 1 to ${Number(total) - 2}`),
     );
   });
 
