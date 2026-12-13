@@ -188,6 +188,8 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       const videos = await guarded(() => this.social.advanceVideos(now));
       const drafted = await guarded(() => this.social.draftCandidates(now));
       const stale = await guarded(() => this.settleStale(now));
+      // The clips' files past their thirty days (T-1942).
+      await guarded(() => this.social.sweepVideoFiles(now));
       const published: SocialTick['published'] = {};
       for (const network of SOCIAL_NETWORKS) {
         published[network] = await guarded(() => this.publishDue(network, now));

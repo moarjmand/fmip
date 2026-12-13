@@ -25,6 +25,12 @@ import {
 } from './social-publishing.service';
 import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port';
 import {
+  SOCIAL_VIDEO_DIR,
+  SocialVideoController,
+  SocialVideoFiles,
+  socialVideoDirFromEnv,
+} from './social-video.controller';
+import {
   DisabledVideoRenderer,
   VIDEO_RENDERER,
   type VideoRenderer,
@@ -128,10 +134,12 @@ export class SocialPublishingHealthController {
     FailureCountsModule,
     CatalogModule,
   ],
-  controllers: [SocialPublishingHealthController, SocialConsoleController],
+  controllers: [SocialPublishingHealthController, SocialConsoleController, SocialVideoController],
   providers: [
     PostgresSocialPostStore,
     PostgresSocialVideoStore,
+    SocialVideoFiles,
+    { provide: SOCIAL_VIDEO_DIR, useFactory: (): string => socialVideoDirFromEnv() },
     SocialPublishingService,
     SocialPublishingScheduler,
     { provide: SOCIAL_OPTIONS, useFactory: (): SocialOptions => socialOptionsFromEnv() },

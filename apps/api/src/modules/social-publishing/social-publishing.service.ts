@@ -1,3 +1,5 @@
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   ForecastVersion,
@@ -30,6 +32,7 @@ import {
   SOCIAL_VIDEO_KIND_OF,
   SOCIAL_VIDEO_NETWORK_ASPECT,
   SOCIAL_VIDEO_TEMPLATE_VERSIONS,
+  socialVideoFiles,
 } from '@fmip/contracts/console';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { CatalogService } from '../catalog/catalog.service';
@@ -51,6 +54,7 @@ import {
 import { PostgresSocialVideoStore, type SocialVideoRecord } from './internal/social-video-store';
 import { cutBacklog } from './internal/render-window';
 import {
+  VIDEO_FILE_KEPT_MS,
   VIDEO_FORMATS_BUILT,
   VIDEO_FORMAT_OF,
   VIDEO_RENDER_GIVE_UP_MS,
@@ -72,6 +76,7 @@ import {
   shortlist,
 } from './internal/social-rules';
 import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port';
+import { SOCIAL_VIDEO_DIR } from './social-video.controller';
 import { VIDEO_RENDERER, type VideoRenderer } from './video-renderer.port';
 
 /** The site the posts link to (`WEB_BASE_URL`), as the channel post's and the e-mails' links. */
@@ -359,6 +364,7 @@ export class SocialPublishingService {
     private readonly audit: ConsoleAudit,
     private readonly videos: PostgresSocialVideoStore,
     @Inject(VIDEO_RENDERER) private readonly renderer: VideoRenderer,
+    @Inject(SOCIAL_VIDEO_DIR) private readonly videoDir: string,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -702,6 +708,64 @@ export class SocialPublishingService {
       this.log.log('social clips advanced', { ...report });
     }
     return report;
+  }
+
+  /**
+   * Deletes the MP4s that are due (T-1942, D-454 point 7): 30 days after the
+   * last post that carried the clip was final (or, for a clip no post ever
+   * carried, after its render). The poster stays, and so does the row with its
+   * hash: the clip can be rendered again from it. The file goes first, so a
+   * row never says deleted while the file is served; a file already gone is
+   * recorded all the same. Runs on the instance where the video path is on:
+   * the one that shares the volume with the renderer.
+   */
+  async sweepVideoFiles(now: Date = new Date()): Promise<number> {
+    if (!this.renderer.enabled) return 0;
+    let deleted = 0;
+    for (const id of await this.videos.filesDue(new Date(now.getTime() - VIDEO_FILE_KEPT_MS))) {
+      await rm(join(this.videoDir, socialVideoFiles(id).video), { force: true });
+      if (await this.videos.fileDeleted(id, now)) deleted += 1;
+    }
+    if (deleted > 0) this.log.log('social clips deleted', { deleted });
+    return deleted;
+  }
+
+  /**
+   * Renders a clip again from its row, after its MP4 was deleted: the same
+   * job as the first time, the stored props and nothing else. False when the
+   * renderer did not take it (the switch, the window, another render).
+   */
+  async renderAgain(id: string, now: Date = new Date()): Promise<boolean> {
+    const clip = await this.videos.get(id);
+    if (clip === null || clip.sha256 === null || clip.file_deleted_at === null) return false;
+    const start = await this.renderer.start(
+      { videoId: clip.id, composition: clip.format, aspect: clip.aspect, props: clip.props },
+      now,
+    );
+    return start.started;
+  }
+
+  /**
+   * Settles a second render: the file is there again only when its bytes are
+   * the stored ones (the row's hash is never rewritten). Another hash means
+   * the renderer has changed since: the new file is removed and the row stays
+   * as it was.
+   */
+  async settleRenderAgain(
+    id: string,
+    now: Date = new Date(),
+  ): Promise<'restored' | 'pending' | 'failed' | 'different' | 'not_asked'> {
+    const clip = await this.videos.get(id);
+    if (clip === null || clip.sha256 === null || clip.file_deleted_at === null) return 'not_asked';
+    const outcome = await this.renderer.outcome(id);
+    if (outcome.state === 'pending') return 'pending';
+    if (outcome.state !== 'rendered') return outcome.state === 'unknown' ? 'not_asked' : 'failed';
+    if (outcome.result.sha256 !== clip.sha256) {
+      await rm(join(this.videoDir, socialVideoFiles(id).video), { force: true });
+      return 'different';
+    }
+    await this.videos.fileRestored(id, now);
+    return 'restored';
   }
 
   /**

@@ -40,6 +40,9 @@ export const VIDEO_RESULT_WAIT_MS = 2 * 60 * 60 * 1000;
 /** A render handed over this long ago with no answer is given up: twice the worker's 180 s, and a margin. */
 export const VIDEO_RENDER_GIVE_UP_MS = 10 * 60 * 1000;
 
+/** The MP4 is deleted this long after its post was final; the row can render it again (D-454 point 7). */
+export const VIDEO_FILE_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
+
 export interface VideoPlan {
   format: SocialVideoFormat;
   facts: Record<string, unknown>;

@@ -193,6 +193,80 @@ export class PostgresSocialVideoStore {
     );
   }
 
+  /**
+   * The clips whose MP4 is due for deletion (T-1942, D-454 point 7): the file
+   * exists, no post that carries the clip is still in play, and the last of
+   * them (or, with none, the render itself) ended at or before `before`.
+   */
+  async filesDue(before: Date): Promise<string[]> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT v.id
+         FROM social_video v
+        WHERE v.sha256 IS NOT NULL AND v.file_deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM social_post p
+                           WHERE p.video_id = v.id
+                             AND p.state NOT IN ('published', 'rejected', 'expired', 'superseded'))
+          AND coalesce((SELECT max(p.updated_at) FROM social_post p WHERE p.video_id = v.id),
+                       v.finished_at) <= $1
+        ORDER BY v.finished_at`,
+      [before.toISOString()],
+    );
+    return rows.map((r) => r.id);
+  }
+
+  /** The MP4 was deleted: the row keeps its hash and says when. False when it was already recorded. */
+  fileDeleted(id: string, now: Date = new Date()): Promise<boolean> {
+    return this.file(
+      id,
+      true,
+      now,
+      'social.video_file_delete',
+      'the MP4 was deleted, 30 days after its post was final',
+    );
+  }
+
+  /** A new render of the row gave the same bytes: the MP4 is there again. */
+  fileRestored(id: string, now: Date = new Date()): Promise<boolean> {
+    return this.file(
+      id,
+      false,
+      now,
+      'social.video_file_restore',
+      'rendered again from the row: the same bytes',
+    );
+  }
+
+  private file(
+    id: string,
+    deleted: boolean,
+    now: Date,
+    action: string,
+    reason: string,
+  ): Promise<boolean> {
+    return this.tx(async (c) => {
+      const before = await c.query<{ file_deleted_at: Date | null; sha256: string | null }>(
+        `SELECT file_deleted_at, sha256 FROM social_video WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const row = before.rows[0];
+      if (row === undefined || row.sha256 === null) return false;
+      if ((row.file_deleted_at !== null) === deleted) return false;
+      await c.query(`UPDATE social_video SET file_deleted_at = $2 WHERE id = $1`, [
+        id,
+        deleted ? now.toISOString() : null,
+      ]);
+      await this.note(
+        c,
+        id,
+        action,
+        reason,
+        { file_deleted_at: row.file_deleted_at?.toISOString() ?? null },
+        { file_deleted_at: deleted ? now.toISOString() : null },
+      );
+      return true;
+    });
+  }
+
   private async move(
     id: string,
     from: SocialVideoState[],
