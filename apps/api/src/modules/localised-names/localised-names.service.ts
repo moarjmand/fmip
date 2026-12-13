@@ -88,7 +88,9 @@ export class LocalisedNamesService {
 
     // Sorted, so the same entities in another order share the entry; hashed,
     // so a key stays short however many ids an answer names.
-    const key = `${locale}:${createHash('sha256').update([...ids].sort().join(',')).digest('base64url')}`;
+    const key = `${locale}:${createHash('sha256')
+      .update([...ids].sort().join(','))
+      .digest('base64url')}`;
     const pairs = await this.namesCache.get(key, () => this.lookUp(locale, ids, regions));
     if (pairs.length === 0) return payload;
     return withNames(payload, new Map(pairs));
