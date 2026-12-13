@@ -163,6 +163,20 @@ describe("a render job's data", () => {
     expect(jobProblems(job({ props: [] }))).toContain('props: not an object');
   });
 
+  it('takes the full-time result with its own props, and refuses props of another format', () => {
+    const result = JSON.parse(
+      readFileSync(
+        join(ROOT, 'packages', 'social-video', 'fixtures', 'full-time-result.json'),
+        'utf8',
+      ),
+    ) as Record<string, unknown>;
+    expect(jobProblems(job({ composition: 'full-time-result', props: result }))).toEqual([]);
+    expect(jobProblems(job({ composition: 'full-time-result' }))).toEqual([
+      'props.format: not "full-time-result"',
+    ]);
+    expect(jobProblems(job({ props: result }))).toEqual(['props.format: not "matchday-preview"']);
+  });
+
   it('refuses a composition whose format is not built yet', () => {
     expect(jobProblems(job({ composition: 'weekly-model-check' }))).toEqual([
       'composition: "weekly-model-check" is not in this image\'s bundle yet',

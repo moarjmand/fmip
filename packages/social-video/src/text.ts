@@ -1,4 +1,12 @@
-import type { ClipLocale, ClipTeam, Localised, MatchdayPreviewProps, Outcome } from './props.ts';
+import type {
+  ClipGoal,
+  ClipLocale,
+  ClipTeam,
+  FullTimeResultProps,
+  Localised,
+  MatchdayPreviewProps,
+  Outcome,
+} from './props.ts';
 
 /**
  * The preview's words, pure: no clock, no host locale, no host time zone.
@@ -115,6 +123,82 @@ export function countdownText(
   const two = (n: number): string => String(n).padStart(2, '0');
   const clock = `${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`;
   return locale === 'fa' ? persianDigits(clock) : clock;
+}
+
+/** A whole number in the locale's digits. */
+export const numberText = (value: number, locale: ClipLocale): string =>
+  locale === 'fa' ? persianDigits(String(value)) : String(value);
+
+/** "Sun 13 Dec" / "یکشنبه ۲۲ آذر": the day a finished match was played. */
+export function matchDayText(iso: string, locale: ClipLocale): string {
+  const at = new Date(iso);
+  if (locale === 'fa')
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: ZONE.fa,
+    }).format(at);
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: ZONE.en,
+  })
+    .format(at)
+    .replace(',', '');
+}
+
+/** The fixed words of the result in each language; the English ones are the result card's. */
+export const RESULT_WORDS = {
+  en: {
+    chip: 'FULL TIME',
+    fullTime: 'FT',
+    extraTime: 'AET',
+    halfTime: 'HT',
+    penalties: 'Pens',
+    penalty: 'pen.',
+    ownGoal: 'o.g.',
+  },
+  fa: {
+    chip: 'پایان بازی',
+    fullTime: 'پایان',
+    extraTime: 'پس از وقت اضافه',
+    halfTime: 'نیمه‌ی اول',
+    penalties: 'پنالتی‌ها',
+    penalty: 'پنالتی',
+    ownGoal: 'گل به خودی',
+  },
+} as const;
+
+/** "88′ pen.", "45+2′", "12′ o.g.", as the result card marks them. */
+export function goalMinute(
+  goal: Pick<ClipGoal, 'minute' | 'added' | 'kind'>,
+  locale: ClipLocale,
+): string {
+  const words = RESULT_WORDS[locale];
+  const raw = goal.added === null ? `${goal.minute}′` : `${goal.minute}+${goal.added}′`;
+  const minute = locale === 'fa' ? persianDigits(raw) : raw;
+  if (goal.kind === 'penalty') return `${minute} ${words.penalty}`;
+  if (goal.kind === 'own_goal') return `${minute} ${words.ownGoal}`;
+  return minute;
+}
+
+/**
+ * "FT · HT 1–1", "AET", "AET · Pens 4–3", "FT · Pens 4–3" (straight to a
+ * shoot-out), as the result card words them; each part apart, so a frame can
+ * set the home figure at the home side in either direction.
+ */
+export function resultStatus(
+  props: Pick<FullTimeResultProps, 'after_extra_time' | 'half_time' | 'penalties'>,
+  locale: ClipLocale,
+): { label: string; pair: { home: number; away: number } | null }[] {
+  const words = RESULT_WORDS[locale];
+  return [
+    { label: props.after_extra_time ? words.extraTime : words.fullTime, pair: null },
+    ...(props.half_time ? [{ label: words.halfTime, pair: props.half_time }] : []),
+    ...(props.penalties ? [{ label: words.penalties, pair: props.penalties }] : []),
+  ];
 }
 
 /** The fixed words of the preview in each language. */

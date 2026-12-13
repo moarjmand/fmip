@@ -1,0 +1,74 @@
+{
+  "format": "full-time-result",
+  "locale": "en",
+  "fixture_id": "dd001108-e0ca-414b-90c0-6cf67ecbec22",
+  "competition": {
+    "name": {
+      "en": "Premier League"
+    },
+    "round": null
+  },
+  "home": {
+    "name": {
+      "en": "Sunderland"
+    },
+    "code": null,
+    "colour": "#ffffff"
+  },
+  "away": {
+    "name": {
+      "en": "Nottingham Forest"
+    },
+    "code": null,
+    "colour": "#e4232c"
+  },
+  "kickoff_at": "2026-12-13T14:00:00.000Z",
+  "score": {
+    "home": 2,
+    "away": 2
+  },
+  "after_extra_time": false,
+  "penalties": null,
+  "half_time": {
+    "home": 1,
+    "away": 1
+  },
+  "goals": [
+    {
+      "side": "home",
+      "player": {
+        "en": "Wilson Isidor"
+      },
+      "minute": 4,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "away",
+      "player": {
+        "en": "Dan Ndoye"
+      },
+      "minute": 45,
+      "added": 2,
+      "kind": "goal"
+    },
+    {
+      "side": "away",
+      "player": {
+        "en": "Liam Delap"
+      },
+      "minute": 52,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "Luke O'Nien"
+      },
+      "minute": 61,
+      "added": null,
+      "kind": "goal"
+    }
+  ]
+}

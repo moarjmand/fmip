@@ -99,7 +99,11 @@ const isBag = (value: unknown): value is Record<string, unknown> =>
 
 /** The props' own check, by composition; a format joins when its task lands. */
 function propsProblems(composition: CompositionName, props: unknown): string[] {
-  if (composition === 'matchday-preview') return clipProblems(props);
+  if (composition === 'matchday-preview' || composition === 'full-time-result') {
+    const format = isBag(props) ? props.format : undefined;
+    // The props' own `format` picks their check, so it must be this composition's.
+    return format === composition ? clipProblems(props) : [`props.format: not "${composition}"`];
+  }
   return [`composition: "${composition}" is not in this image's bundle yet`];
 }
 
