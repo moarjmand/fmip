@@ -266,10 +266,13 @@ jobs:
       - name: Fetch main for the migration cases
         run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
 
+      # No pnpm here: setup-node would otherwise cache for the packageManager
+      # field and fail looking for pnpm.
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
 
       - name: The checkout at E:/FMIP/fmip
         run: |
