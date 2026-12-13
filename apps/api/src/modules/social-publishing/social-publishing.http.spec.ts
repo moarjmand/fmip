@@ -1528,9 +1528,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(view.body).not.toContain('provider_ref');
       expect(view.body).not.toContain('Social test'); // the fixture's raw round label
       expect(tab.today.networks.map((n) => n.cap)).toEqual([5, 5]);
-      expect(tab.automation.map((a) => a.kind).sort()).toEqual(
-        ['forecast_pre_match', 'model_verdict', 'result'].sort(),
-      );
+      // The cards' kinds first, then the clips' (T-1940): each has its own level and run.
+      expect(tab.automation.map((a) => a.kind)).toEqual([
+        'forecast_pre_match',
+        'model_verdict',
+        'result',
+        'video_full_time_result',
+        'video_matchday_preview',
+        'video_weekly_model_check',
+      ]);
 
       // An approval whose gate fails now is refused, naming the gate.
       const approved = await call('POST', `/console/social/posts/${waiting}/approve`, 'mate', {});

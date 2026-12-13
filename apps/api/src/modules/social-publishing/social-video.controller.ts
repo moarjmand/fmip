@@ -82,6 +82,23 @@ export class SocialVideoFiles {
     @Inject(SOCIAL_VIDEO_DIR) private readonly dir: string,
   ) {}
 
+  /**
+   * A clip's file for a console session (T-1940): any rendered clip, whatever
+   * its post's state, so a person sees it before approving. Never public.
+   */
+  async consoleFile(
+    id: string,
+    file: 'video' | 'poster',
+  ): Promise<{ path: string; size: number } | null> {
+    const { rows } = await this.pool.query<{ file_deleted_at: Date | null }>(
+      `SELECT file_deleted_at FROM social_video WHERE id = $1 AND sha256 IS NOT NULL`,
+      [id],
+    );
+    const row = rows[0];
+    if (row === undefined || (file === 'video' && row.file_deleted_at !== null)) return null;
+    return this.found(id, file);
+  }
+
   async publicFile(
     id: string,
     file: 'video' | 'poster',
@@ -98,6 +115,13 @@ export class SocialVideoFiles {
     const row = rows[0];
     if (row === undefined) return null;
     if (file === 'video' && row.file_deleted_at !== null) return null;
+    return this.found(id, file);
+  }
+
+  private async found(
+    id: string,
+    file: 'video' | 'poster',
+  ): Promise<{ path: string; size: number } | null> {
     // The id is a checked UUID, so the name cannot leave the directory; the
     // worker's unfinished files live under `.partial`, which no id names.
     const path = join(this.dir, socialVideoFiles(id)[file]);
@@ -151,6 +175,22 @@ export class SocialVideoController {
     reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex');
     const found = UUID.test(id) ? await this.files.publicFile(id.toLowerCase(), file) : null;
     if (found === null) throw new NotFoundException(NO_VIDEO);
+    await sendFile(reply, found, type, rangeHeader);
+  }
+}
+
+/** Whether `id` reads as a clip's id. */
+export const isVideoId = (id: string): boolean => UUID.test(id);
+export const NO_SUCH_VIDEO = NO_VIDEO;
+
+/** One file sent whole or in part, as its `Range` asks; the caller has set the caching headers. */
+export async function sendFile(
+  reply: FastifyReply,
+  found: { path: string; size: number },
+  type: string,
+  rangeHeader: string | undefined,
+): Promise<void> {
+  {
     const range = byteRange(rangeHeader, found.size);
     reply
       .header('accept-ranges', 'bytes')

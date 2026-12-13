@@ -1,9 +1,9 @@
 import type { SocialConsoleView } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { SOCIAL_VIEW } from './social.fixture';
-import { SocialTab, queueItems } from './social';
-import { apiErrorWords } from './words';
+import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW, VIDEO_CLIP_IG, VIDEO_CLIP_X } from './social.fixture';
+import { KIND_WORDS, SocialTab, queueItems } from './social';
+import { apiErrorWords, auditActionWords } from './words';
 
 vi.mock('@/lib/console-actions', () => {
   const action = async () => ({ error: null, done: null });
@@ -149,5 +149,82 @@ describe('the social tab (T-1836)', () => {
     expect(apiErrorWords('A kind is raised only after 14 clean posts in a row.', 'x')).toContain(
       '۱۴',
     );
+  });
+});
+
+describe('a video post in the social tab (T-1940)', () => {
+  const html = renderToStaticMarkup(<SocialTab view={SOCIAL_VIDEO_VIEW} base="/agents" />);
+  const videos = [...html.matchAll(/<video[^>]*>/g)].map((m) => m[0]);
+
+  it('plays each network’s clip from the console’s own address, with its poster', () => {
+    expect(queueItems(SOCIAL_VIDEO_VIEW.queue)).toHaveLength(1);
+    expect(videos).toHaveLength(2);
+    for (const id of [VIDEO_CLIP_X, VIDEO_CLIP_IG]) {
+      const tag = videos.find((v) => v.includes(id))!;
+      expect(tag).toContain(`src="/agents/social-video/${id}/video.mp4"`);
+      expect(tag).toContain(`poster="/agents/social-video/${id}/poster.png"`);
+      expect(tag).toContain('controls');
+      expect(tag).toContain('preload="none"');
+    }
+    // Never the public address, which opens only on approval.
+    expect(html).not.toContain('"/social-videos/');
+    expect(html).toContain('۱۵ ثانیه');
+    expect(html).toContain('مگابایت');
+  });
+
+  it('says in words who wrote the script: a template, or the language model', () => {
+    expect(html).toContain('قالب ثابت');
+    expect(html).toContain('نوشته‌ی مدل زبانی');
+    expect(html).toContain('هرگز خودکار منتشر نمی‌شود');
+    // The scenes in Persian; one the page has no word for stays as data, left to right.
+    expect(html).toContain('سه احتمال مدل');
+    expect(html).toMatch(/<bdi dir="ltr" lang="en">crowd<\/bdi>/);
+    // The facts the clip was built from, folded, as data.
+    expect(html).toContain('داده‌هایی که کلیپ از آن ساخته شد');
+    expect(html).toContain('dixon-coles-elo@0.7.0');
+  });
+
+  it('approves, rejects and edits a video post as a card, and names the video kinds’ levels', () => {
+    const posted = forms(html).join('');
+    for (const post of SOCIAL_VIDEO_VIEW.queue) {
+      expect(input(posted, 'type="checkbox"', 'name="id"', `value="${post.id}"`)).toBe(true);
+      expect(input(posted, 'type="hidden"', 'name="id"', `value="${post.id}"`)).toBe(true);
+    }
+    for (const kind of [
+      'video_matchday_preview',
+      'video_full_time_result',
+      'video_weekly_model_check',
+    ] as const) {
+      expect(html).toContain(KIND_WORDS[kind]);
+      expect(input(posted, 'type="hidden"', 'name="kind"', `value="${kind}"`)).toBe(true);
+    }
+    // A clip whose file was deleted says so, and offers no player.
+    expect(html).toContain('فایل این کلیپ سی روز پس از پایان کار پستش پاک شده است');
+  });
+
+  it('has Persian words for every step of a clip the trail may show', () => {
+    for (const step of [
+      'queue',
+      'start',
+      'rendered',
+      'fail',
+      'discard',
+      'file_delete',
+      'file_restore',
+    ]) {
+      const { words, known } = auditActionWords(`social.video_${step}`);
+      expect(known, step).toBe(true);
+      expect(words).not.toMatch(/[A-Za-z]/);
+    }
+  });
+
+  it('draws the same page without the owner’s controls for the teammate', () => {
+    const teammate = renderToStaticMarkup(
+      <SocialTab view={{ ...SOCIAL_VIDEO_VIEW, viewer: { name: 'مریم', owner: false } }} />,
+    );
+    expect(input(forms(teammate).join(''), 'name="kind"', 'value="video_matchday_preview"')).toBe(
+      false,
+    );
+    expect(teammate).toContain(KIND_WORDS.video_matchday_preview);
   });
 });

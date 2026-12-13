@@ -12,11 +12,7 @@ import type {
   SocialSensitiveReason,
   SocialVideoKind,
 } from '@fmip/contracts';
-import {
-  SOCIAL_AUTOMATION_ACTOR,
-  SOCIAL_POST_KINDS,
-  SOCIAL_TIME_ZONE,
-} from '@fmip/contracts/console';
+import { SOCIAL_AUTOMATION_ACTOR, SOCIAL_TIME_ZONE } from '@fmip/contracts/console';
 import { DatabaseError, Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
@@ -134,7 +130,7 @@ const POST_COLUMNS = `id, fixture_id, kind, network, state, origin, template_ver
   last_error, created_at, video_id`;
 
 interface AutomationRow {
-  kind: SocialPostKind;
+  kind: SocialPostKind | SocialVideoKind;
   level: SocialAutomationLevel;
   clean_run: number;
   level_changed_at: Date | null;
@@ -233,15 +229,11 @@ export class PostgresSocialPostStore {
     return rows;
   }
 
-  /**
-   * Every card kind's level and run, as the console shows them. The video
-   * kinds' rows (T-1934) are left out until the console draws them (T-1940).
-   */
+  /** Every kind's level and run, as the console shows them: the cards' first, then the clips' (T-1940). */
   async automation(): Promise<SocialAutomation[]> {
     const { rows } = await this.pool.query<AutomationRow>(
       `SELECT kind, level, clean_run, level_changed_at, level_changed_by, level_changed_by_name, level_reason
-         FROM social_automation WHERE kind = ANY($1::text[]) ORDER BY kind`,
-      [[...SOCIAL_POST_KINDS]],
+         FROM social_automation ORDER BY kind LIKE 'video%', kind`,
     );
     return rows.map((r) => ({
       kind: r.kind,
@@ -264,15 +256,11 @@ export class PostgresSocialPostStore {
   // The console tab's reads (T-1836).
   // -------------------------------------------------------------------------
 
-  /**
-   * The posts still in play -- waiting, approved, publishing, refused, unknown -- oldest first.
-   * A clip's post is left out, here and in the history, until the console draws one (T-1940).
-   */
+  /** The posts still in play -- waiting, approved, publishing, refused, unknown -- oldest first. */
   async consoleQueue(): Promise<(SocialPostRecord & { updated_at: Date })[]> {
     const { rows } = await this.pool.query<SocialPostRecord & { updated_at: Date }>(
       `SELECT ${POST_COLUMNS}, updated_at FROM social_post
         WHERE state IN ('pending_approval', 'approved', 'publishing', 'refused', 'unknown')
-          AND video_id IS NULL
         ORDER BY created_at, network`,
     );
     return rows;
@@ -283,7 +271,6 @@ export class PostgresSocialPostStore {
     const { rows } = await this.pool.query<SocialPostRecord & { updated_at: Date }>(
       `SELECT ${POST_COLUMNS}, updated_at FROM social_post
         WHERE state IN ('published', 'rejected', 'expired', 'superseded')
-          AND video_id IS NULL
         ORDER BY updated_at DESC, network LIMIT $1`,
       [limit],
     );
@@ -750,11 +737,13 @@ export class PostgresSocialPostStore {
         [id, actor.id, actor.name, `edited: ${reason.trim()}`],
       );
       const { rows } = await c.query<{ id: string }>(
+        // A clip's post keeps its clip: only the caption's words change (T-1940).
         `INSERT INTO social_post (fixture_id, kind, network, origin, template_version, body, payload,
                                   inputs, gates, forecast_id, model_version, sensitive, sensitive_reason,
-                                  edited_from, expires_at)
+                                  edited_from, expires_at, video_id, subject, subject_key)
          SELECT fixture_id, kind, network, origin, template_version, $2, payload, inputs, gates,
-                forecast_id, model_version, sensitive, sensitive_reason, id, expires_at
+                forecast_id, model_version, sensitive, sensitive_reason, id, expires_at,
+                video_id, subject, subject_key
            FROM social_post WHERE id = $1
          RETURNING id`,
         [id, body],
@@ -892,7 +881,7 @@ export class PostgresSocialPostStore {
    */
   async setLevel(
     actor: SocialActor,
-    kind: SocialPostKind,
+    kind: SocialPostKind | SocialVideoKind,
     to: SocialAutomationLevel,
     reason: string,
   ): Promise<
@@ -1193,7 +1182,7 @@ export class PostgresSocialPostStore {
    */
   private async backToPerson(
     c: PoolClient,
-    kind: SocialPostKind | null,
+    kind: SocialPostKind | SocialVideoKind | null,
     reason: string,
   ): Promise<void> {
     const { rows } = await c.query<{ id: string; state: SocialPostState }>(

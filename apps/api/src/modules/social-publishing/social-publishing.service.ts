@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   ForecastVersion,
+  SocialAnyPostKind,
   ModelProbabilities,
   ScoreCard,
   ScoresFilters,
@@ -176,11 +177,28 @@ const iso = (d: Date | null): string | null => d?.toISOString() ?? null;
  * -- they hold the provider's raw labels (review of PR #895, round 2) -- as
  * is the publisher's reference to it (provider isolation).
  */
-export function consolePost(row: SocialPostRecord & { updated_at: Date }): SocialConsolePost {
+export function consolePost(
+  row: SocialPostRecord & { updated_at: Date },
+  clip: SocialVideoRecord | null = null,
+): SocialConsolePost {
   return {
     id: row.id,
     fixture_id: row.fixture_id,
     kind: row.kind,
+    video:
+      clip === null
+        ? null
+        : {
+            id: clip.id,
+            format: clip.format,
+            aspect: clip.aspect,
+            origin: clip.origin,
+            duration_ms: clip.duration_ms ?? 0,
+            bytes: clip.bytes ?? 0,
+            script: clip.script,
+            facts: clip.facts,
+            file_deleted: clip.file_deleted_at !== null,
+          },
     network: row.network,
     state: row.state,
     origin: row.origin,
@@ -938,7 +956,7 @@ export class SocialPublishingService {
     return this.store.setSwitch(actor, stop, reason);
   }
 
-  setLevel(actor: SocialActor, kind: SocialPostKind, to: SocialAutomationLevel, reason: string) {
+  setLevel(actor: SocialActor, kind: SocialAnyPostKind, to: SocialAutomationLevel, reason: string) {
     return this.store.setLevel(actor, kind, to, reason);
   }
 
@@ -976,6 +994,11 @@ export class SocialPublishingService {
       this.audit.recent('social', CONSOLE_AUDIT_ROWS),
       Promise.all(SOCIAL_NETWORKS.map((n) => this.store.heldSlots(n, day))),
     ]);
+    // The clips the posts carry (T-1940): what each is, who wrote its script, its facts.
+    const clipIds = [...queue, ...history].flatMap((p) => (p.video_id == null ? [] : [p.video_id]));
+    const clips = new Map((await this.videos.byIds([...new Set(clipIds)])).map((c) => [c.id, c]));
+    const withClip = (row: (typeof queue)[number]): SocialConsolePost =>
+      consolePost(row, row.video_id == null ? null : (clips.get(row.video_id) ?? null));
     return {
       checked_at: now.toISOString(),
       viewer,
@@ -996,8 +1019,8 @@ export class SocialPublishingService {
         })),
       },
       automation,
-      queue: queue.map(consolePost),
-      history: history.map(consolePost),
+      queue: queue.map(withClip),
+      history: history.map(withClip),
       audit: audit.map(consoleAuditRow),
     };
   }

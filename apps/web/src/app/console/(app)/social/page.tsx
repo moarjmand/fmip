@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { consoleSocial } from '@/lib/console-api';
+import { consoleBase } from '@/lib/console-base';
 import { SocialTab } from '../../social';
 import { Card } from '../../ui';
 
@@ -21,5 +22,5 @@ export default async function ConsoleSocialPage() {
       </Card>
     );
   }
-  return <SocialTab view={result.data} />;
+  return <SocialTab view={result.data} base={await consoleBase()} />;
 }

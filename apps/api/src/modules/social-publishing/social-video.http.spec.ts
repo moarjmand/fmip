@@ -14,6 +14,7 @@ import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { IngestRunsService } from '../ingestion/ingest-runs.service';
 import { NewsHeadlines } from '../news/news-headlines.service';
 import { PostgresSocialPostStore } from './internal/social-post-store';
+import { PostgresSocialVideoStore } from './internal/social-video-store';
 import { StandInVideoRenderer } from './internal/stand-in-video-renderer';
 import {
   VIDEO_PREVIEW_LEAD_MS,
@@ -22,7 +23,7 @@ import {
   videoPlan,
 } from './internal/video-facts';
 import { SocialPublishingModule } from './social-publishing.module';
-import { SOCIAL_OPTIONS, SocialPublishingService } from './social-publishing.service';
+import { SOCIAL_OPTIONS, SocialPublishingService, consolePost } from './social-publishing.service';
 import { VIDEO_RENDERER } from './video-renderer.port';
 
 /**
@@ -579,19 +580,42 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       live.inPlay = 0;
     });
 
-    it('leaves a clip’s post out of the console’s lists until the console can show it', async () => {
+    it('shows a clip’s post in the console’s queue with its clip: what it is, its script and its facts (T-1940)', async () => {
       const video = (
-        await pool.query<{ id: string; network: string }>(
-          `SELECT id, network FROM social_post WHERE fixture_id = ANY($1::uuid[]) AND video_id IS NOT NULL`,
+        await pool.query<{ id: string; video_id: string }>(
+          `SELECT id, video_id FROM social_post
+            WHERE fixture_id = ANY($1::uuid[]) AND video_id IS NOT NULL`,
           [fixtures],
         )
       ).rows;
       expect(video.length).toBeGreaterThan(0);
       const store = moduleRef.get(PostgresSocialPostStore);
-      const shown = [...(await store.consoleQueue()), ...(await store.consoleHistory(500))].map(
-        (p) => p.id,
-      );
-      for (const post of video) expect(shown).not.toContain(post.id);
+      const listed = [...(await store.consoleQueue()), ...(await store.consoleHistory(500))];
+      for (const post of video) {
+        const row = listed.find((p) => p.id === post.id)!;
+        expect(row.video_id).toBe(post.video_id);
+        const clip = (await moduleRef.get(PostgresSocialVideoStore).byIds([post.video_id]))[0]!;
+        const shown = consolePost(row, clip);
+        expect(shown.video).toMatchObject({
+          id: post.video_id,
+          origin: 'template',
+          duration_ms: SOCIAL_VIDEO_EXAMPLE_RESULT.duration_ms,
+          bytes: SOCIAL_VIDEO_EXAMPLE_RESULT.bytes,
+          file_deleted: false,
+        });
+        expect(shown.video!.script.caption).toBe(shown.body);
+        expect(shown.video!.facts).toMatchObject({ coverage: 'available' });
+        expect(shown.kind).toMatch(/^video_/);
+      }
+      // Every kind has its level for the console: the cards' first, then the clips'.
+      expect((await store.automation()).map((a) => a.kind)).toEqual([
+        'forecast_pre_match',
+        'model_verdict',
+        'result',
+        'video_full_time_result',
+        'video_matchday_preview',
+        'video_weekly_model_check',
+      ]);
     });
   },
 );

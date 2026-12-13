@@ -12,8 +12,16 @@ import { DatabaseModule } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
 import { CONSOLE_OPTIONS } from '../agents-console/agents-console.controller';
 import { MODEL_CLIENT, ModelClient } from '../forecast/forecast.service';
-import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
+import { consoleTokenText } from '../agents-console/internal/console-rules';
+import { PostgresConsoleStore } from '../agents-console/internal/console-store';
+import {
+  DEFAULT_IDENTITY_OPTIONS,
+  IDENTITY_OPTIONS,
+  hashToken,
+  newToken,
+} from '../identity/identity.service';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
+import { PostgresSocialPostStore } from './internal/social-post-store';
 import { StandInVideoRenderer } from './internal/stand-in-video-renderer';
 import { VIDEO_FILE_KEPT_MS } from './internal/video-facts';
 import { SocialPublishingModule } from './social-publishing.module';
@@ -50,6 +58,7 @@ const SWEEP = new Date(Date.parse(ENDED) + VIDEO_FILE_KEPT_MS + 60_000);
 const BYTES = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251));
 const SHA = createHash('sha256').update(BYTES).digest('hex');
 const POSTER = Buffer.from('not really a png, but bytes all the same');
+const CONSOLE_SECRET = 'social-files-secret-'.repeat(3);
 
 describe('a Range header for one file', () => {
   it('reads a first part, an open end and a suffix', () => {
@@ -78,7 +87,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     let app: NestFastifyApplication;
     let pool: Pool;
     let social: SocialPublishingService;
+    let posts: PostgresSocialPostStore;
     let dir = '';
+    let cookie = '';
+    const person = { id: randomUUID(), name: `sv_${RUN}` };
     const renderer = new StandInVideoRenderer(() => Promise.resolve(0));
     const fixtures = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     // Each clip with the state of the post that carries it (`none`: no post at all).
@@ -221,7 +233,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           cookieSecure: false,
         })
         .overrideProvider(CONSOLE_OPTIONS)
-        .useValue({ secret: 'social-files-secret-'.repeat(3), cookieSecure: false })
+        .useValue({ secret: CONSOLE_SECRET, cookieSecure: false })
         .overrideProvider(MODEL_CLIENT)
         .useValue(
           new ModelClient({
@@ -238,17 +250,36 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await app.init();
       await app.getHttpAdapter().getInstance().ready();
       social = moduleRef.get(SocialPublishingService);
+      posts = moduleRef.get(PostgresSocialPostStore);
+      // A console person with a session, for the preview (T-1940).
+      await pool.query(
+        `INSERT INTO console_user (id, username, display_name, password_hash) VALUES ($1, $2, 'Previewer', 'h')`,
+        [person.id, person.name],
+      );
+      const token = newToken();
+      await moduleRef
+        .get(PostgresConsoleStore)
+        .createSession(person.id, hashToken(consoleTokenText(token), CONSOLE_SECRET));
+      cookie = `fmip_console=${token}`;
     });
 
     afterAll(async () => {
       if (pool === undefined) return;
       const ids = Object.values(clips);
       await withTriggersOff(pool, async (db) => {
-        await db.query(`DELETE FROM console_audit WHERE target_id = ANY($1::text[])`, [ids]);
+        const drafted = await db.query<{ id: string }>(
+          `SELECT id::text FROM social_post WHERE fixture_id = ANY($1::uuid[])`,
+          [fixtures],
+        );
+        await db.query(
+          `DELETE FROM console_audit WHERE target_id = ANY($1::text[]) OR actor_id = $2`,
+          [[...ids, ...drafted.rows.map((r) => r.id)], person.id],
+        );
         await db.query(`DELETE FROM social_post WHERE fixture_id = ANY($1::uuid[])`, [fixtures]);
         await db.query(`DELETE FROM social_video WHERE id = ANY($1::uuid[])`, [ids]);
         await db.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
       });
+      await pool.query(`DELETE FROM console_user WHERE id = $1`, [person.id]);
       await pool.end();
       await app?.close();
       await rm(dir, { recursive: true, force: true });
@@ -324,6 +355,59 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(several.rawPayload.equals(BYTES)).toBe(true);
     });
 
+    it('serves a clip to a console session before its post is approved, and refuses a signed-out request (T-1940)', async () => {
+      const preview = (
+        id: string,
+        name: 'video.mp4' | 'poster.png',
+        headers: Record<string, string>,
+      ) => app.inject({ method: 'GET', url: `/console/social/videos/${id}/${name}`, headers });
+      // Signed out: 401 on both files, whatever the clip.
+      for (const id of [clips.pending_approval, clips.approved, randomUUID()]) {
+        for (const name of ['video.mp4', 'poster.png'] as const) {
+          const answer = await preview(id, name, {});
+          expect(answer.statusCode, `${id} ${name}`).toBe(401);
+          expect(answer.headers['cache-control']).toBe('private, no-store');
+        }
+      }
+      // Signed in: the clip a person is deciding on, which the public address still refuses.
+      expect((await get(clips.pending_approval, 'video.mp4')).statusCode).toBe(404);
+      const video = await preview(clips.pending_approval, 'video.mp4', { cookie });
+      expect(video.statusCode).toBe(200);
+      expect(video.rawPayload.equals(BYTES)).toBe(true);
+      expect(video.headers).toMatchObject({
+        'content-type': 'video/mp4',
+        'accept-ranges': 'bytes',
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex',
+      });
+      const part = await preview(clips.pending_approval, 'video.mp4', {
+        cookie,
+        range: 'bytes=10-19',
+      });
+      expect(part.statusCode).toBe(206);
+      expect(part.rawPayload.equals(BYTES.subarray(10, 20))).toBe(true);
+      expect(part.headers['cache-control']).toBe('private, no-store');
+      const poster = await preview(clips.rejected, 'poster.png', { cookie });
+      expect(poster.statusCode).toBe(200);
+      expect(poster.rawPayload.equals(POSTER)).toBe(true);
+      // No such clip, or not an id: 404 for a console person too.
+      expect((await preview(randomUUID(), 'video.mp4', { cookie })).statusCode).toBe(404);
+      expect((await preview('.partial', 'video.mp4', { cookie })).statusCode).toBe(404);
+    });
+
+    it('lets only the owner set a video kind’s level, and knows the video kinds', async () => {
+      const level = (kind: string, headers: Record<string, string>) =>
+        app.inject({
+          method: 'POST',
+          url: `/console/social/levels/${kind}`,
+          headers,
+          payload: { level: 'automatic', reason: 'fourteen clean clips' },
+        });
+      expect((await level('video_full_time_result', {})).statusCode).toBe(401);
+      // This console person is not the owner: refused before anything else.
+      expect((await level('video_full_time_result', { cookie })).statusCode).toBe(403);
+    });
+
     it('deletes the MP4 30 days after its post was final: the row keeps the hash, the poster stays', async () => {
       // A day short of thirty: nothing is due.
       const early = new Date(SWEEP.getTime() - 2 * 24 * 60 * 60 * 1000);
@@ -394,6 +478,36 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await social.settleRenderAgain(other, SWEEP)).toBe('different');
       expect(existsSync(file(other, 'mp4'))).toBe(false);
       expect((await row(other)).file_deleted_at).not.toBeNull();
+    });
+
+    it('keeps the clip on a post whose caption a person edits (T-1940)', async () => {
+      const before = (
+        await pool.query<{ id: string }>(
+          `SELECT id FROM social_post WHERE video_id = $1 AND state = 'pending_approval'`,
+          [clips.pending_approval],
+        )
+      ).rows[0]!;
+      const edited = await posts.edit(before.id, person, 'Full time, in other words', 'wording');
+      expect(edited.ok).toBe(true);
+      const rows = (
+        await pool.query<{
+          id: string;
+          state: string;
+          kind: string;
+          body: string;
+          edited_from: string | null;
+        }>(
+          `SELECT id, state, kind, body, edited_from FROM social_post WHERE video_id = $1 ORDER BY created_at`,
+          [clips.pending_approval],
+        )
+      ).rows;
+      expect(rows.map((r) => [r.state, r.kind, r.body])).toEqual([
+        ['rejected', 'video_full_time_result', 'Full time'],
+        ['pending_approval', 'video_full_time_result', 'Full time, in other words'],
+      ]);
+      expect(rows[1]!.edited_from).toBe(before.id);
+      // The clip itself is as it was: an edit changes the post's words only.
+      expect((await row(clips.pending_approval)).sha256).toBe(SHA);
     });
   },
 );

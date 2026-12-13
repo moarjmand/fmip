@@ -86,6 +86,16 @@ export class PostgresSocialVideoStore {
     return rows[0] ?? null;
   }
 
+  /** Some clips by id, for the console's view of their posts (T-1940). */
+  async byIds(ids: readonly string[]): Promise<SocialVideoRecord[]> {
+    if (ids.length === 0) return [];
+    const { rows } = await this.pool.query<SocialVideoRecord>(
+      `SELECT ${COLUMNS} FROM social_video WHERE id = ANY($1::uuid[])`,
+      [[...ids]],
+    );
+    return rows;
+  }
+
   /** The clip handed to the renderer, if any: the database lets one row be `rendering`. */
   async rendering(): Promise<SocialVideoRecord | null> {
     const { rows } = await this.pool.query<SocialVideoRecord>(

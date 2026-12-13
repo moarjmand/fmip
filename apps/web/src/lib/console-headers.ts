@@ -70,9 +70,11 @@ export function consoleContentPolicy(nonce: string, development = false): string
  */
 export const CONSOLE_PICTURE_POLICY = "default-src 'none'; sandbox; frame-ancestors 'none'";
 
-/** Whether a console route (`/console/...`) is a request picture's. */
+/** Whether a console route (`/console/...`) is a request picture's, or a social clip's file (T-1940). */
 export function isConsolePicture(pathname: string): boolean {
-  return pathname.startsWith('/console/request-images/');
+  return (
+    pathname.startsWith('/console/request-images/') || pathname.startsWith('/console/social-video/')
+  );
 }
 
 /**

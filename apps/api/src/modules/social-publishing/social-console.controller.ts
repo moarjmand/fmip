@@ -5,26 +5,33 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Headers,
   HttpCode,
   NotFoundException,
   Param,
   Post,
   Req,
+  Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import type {
   ApiError,
   ConsoleMe,
   SocialAutomationLevel,
+  SocialAnyPostKind,
   SocialConsoleView,
-  SocialPostKind,
 } from '@fmip/contracts';
-import { SOCIAL_AUTOMATION_LEVELS, SOCIAL_POST_KINDS } from '@fmip/contracts/console';
-import type { FastifyRequest } from 'fastify';
+import {
+  SOCIAL_AUTOMATION_LEVELS,
+  SOCIAL_POST_KINDS,
+  SOCIAL_VIDEO_KINDS,
+} from '@fmip/contracts/console';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
 import type { SocialActor } from './internal/social-post-store';
 import { SocialPublishingScheduler } from './social-publishing-scheduler.service';
 import { SocialPublishingService } from './social-publishing.service';
+import { NO_SUCH_VIDEO, SocialVideoFiles, isVideoId, sendFile } from './social-video.controller';
 
 /** The longest reason a person writes for an action; the audit row keeps it whole. */
 export const SOCIAL_REASON_MAX = 500;
@@ -117,6 +124,7 @@ export class SocialConsoleController {
     private readonly sessions: ConsoleSessions,
     private readonly social: SocialPublishingService,
     private readonly scheduler: SocialPublishingScheduler,
+    private readonly files: SocialVideoFiles,
   ) {}
 
   @Get()
@@ -192,6 +200,48 @@ export class SocialConsoleController {
     if (!outcome.ok) throw refused(outcome);
   }
 
+  /**
+   * `GET /console/social/videos/:id/video.mp4` (T-1940, D-454 point 9): a
+   * clip's file for the person deciding on its post, whatever the post's
+   * state. A console session only: 401 without one, `private, no-store`,
+   * never indexed. The public address (T-1942) answers 404 until approval.
+   */
+  @Get('videos/:id/video.mp4')
+  async video(
+    @Param('id') id: string,
+    @Headers('range') range: string | undefined,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    await this.preview(id, 'video', 'video/mp4', range, request, reply);
+  }
+
+  /** `GET /console/social/videos/:id/poster.png`: the clip's poster frame, for a console session only. */
+  @Get('videos/:id/poster.png')
+  async poster(
+    @Param('id') id: string,
+    @Headers('range') range: string | undefined,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    await this.preview(id, 'poster', 'image/png', range, request, reply);
+  }
+
+  private async preview(
+    id: string,
+    file: 'video' | 'poster',
+    type: string,
+    range: string | undefined,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<void> {
+    reply.header('cache-control', 'private, no-store').header('x-robots-tag', 'noindex');
+    await this.person(request);
+    const found = isVideoId(id) ? await this.files.consoleFile(id.toLowerCase(), file) : null;
+    if (found === null) throw new NotFoundException(NO_SUCH_VIDEO);
+    await sendFile(reply, found, type, range);
+  }
+
   /** The kill switch: either console person stops or resumes publishing, with a reason. */
   @Post('switch')
   @HttpCode(204)
@@ -213,7 +263,8 @@ export class SocialConsoleController {
   ): Promise<void> {
     const me = await this.person(request);
     if (!(await this.social.isOwner(me.id))) throw REFUSALS.not_owner!();
-    if (!(SOCIAL_POST_KINDS as readonly string[]).includes(kind)) {
+    // The cards' kinds and the clips' (T-1940): each its own level, raised by the owner alone.
+    if (!([...SOCIAL_POST_KINDS, ...SOCIAL_VIDEO_KINDS] as readonly string[]).includes(kind)) {
       throw new NotFoundException({
         error: 'not_found',
         message: 'No such kind.',
@@ -225,7 +276,7 @@ export class SocialConsoleController {
     }
     const outcome = await this.social.setLevel(
       this.actor(me),
-      kind as SocialPostKind,
+      kind as SocialAnyPostKind,
       level as SocialAutomationLevel,
       reasonOf(body),
     );

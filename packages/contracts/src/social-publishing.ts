@@ -10,6 +10,12 @@
  * frozen when it is drafted: its text, its card's payload, its inputs and the
  * gates as checked. A post is never edited in place; an edit is a new row.
  */
+import type {
+  SocialVideoAspect,
+  SocialVideoFormat,
+  SocialVideoKind,
+  SocialVideoScript,
+} from './social-video';
 
 /**
  * Phase 1's three kinds. Each carries at most one prediction product (rule 6):
@@ -18,6 +24,9 @@
  */
 export const SOCIAL_POST_KINDS = ['forecast_pre_match', 'model_verdict', 'result'] as const;
 export type SocialPostKind = (typeof SOCIAL_POST_KINDS)[number];
+
+/** A card kind, or a video kind whose post carries a clip (T-1934, D-454). */
+export type SocialAnyPostKind = SocialPostKind | SocialVideoKind;
 
 export const SOCIAL_NETWORKS = ['x', 'instagram'] as const;
 export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
@@ -253,9 +262,9 @@ export interface SocialCardResponse {
 /** The card's frozen payload. */
 export type SocialCardPayload = SocialForecastPayload | SocialVerdictPayload | SocialResultPayload;
 
-/** A kind's automation level and its run of clean posts, as the console shows it. */
+/** A kind's automation level and its run of clean posts, as the console shows it: the cards' and the clips'. */
 export interface SocialAutomation {
-  kind: SocialPostKind;
+  kind: SocialAnyPostKind;
   level: SocialAutomationLevel;
   clean_run: number;
   /** `clean_run >= SOCIAL_ELIGIBLE_RUN`: only the maintainer may then raise it. */
@@ -315,7 +324,9 @@ export interface SocialSwitchState {
 export interface SocialConsolePost {
   id: string;
   fixture_id: string;
-  kind: SocialPostKind;
+  kind: SocialAnyPostKind;
+  /** The clip a video kind's post carries (T-1940); null for a card. */
+  video: SocialConsoleVideo | null;
   network: SocialNetwork;
   state: SocialPostState;
   origin: SocialPostOrigin;
@@ -340,6 +351,27 @@ export interface SocialConsolePost {
   /** The publisher's last error, the key scrubbed from it. */
   last_error: string | null;
   updated_at: string;
+}
+
+/**
+ * A clip as the console shows it beside its post (T-1940, D-454 point 9): what
+ * it is, who wrote its script (a fixed template, or the language model), and
+ * the facts it was built from. Its file is served to a console session only
+ * (`GET /console/social/videos/:id/video.mp4` and `/poster.png`).
+ */
+export interface SocialConsoleVideo {
+  id: string;
+  format: SocialVideoFormat;
+  aspect: SocialVideoAspect;
+  /** `template`: the format's fixed script. `llm`: the language model directed it; never automatic. */
+  origin: SocialPostOrigin;
+  duration_ms: number;
+  bytes: number;
+  script: SocialVideoScript;
+  /** Every figure and name on a frame or in the caption is in here. */
+  facts: Record<string, unknown>;
+  /** The MP4 was deleted (30 days after its post was final); the poster stays. */
+  file_deleted: boolean;
 }
 
 /** One `social.*` row of the console's audit trail (rule 10). */
