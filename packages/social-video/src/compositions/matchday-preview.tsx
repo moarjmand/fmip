@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { sidesOf } from '../colours.ts';
-import { DISCLOSURE, parseClipProps, type MatchdayPreviewProps, type Outcome } from '../props.ts';
+import { parseClipProps, type MatchdayPreviewProps, type Outcome } from '../props.ts';
 import {
   Block,
   Chip,
@@ -19,6 +19,7 @@ import {
   row,
   type Canvas,
 } from '../scenes/kit.tsx';
+import { LabelScene } from '../scenes/label.tsx';
 import { BAR_SETTLED, BAR_TIMING, ProbabilityBar } from '../scenes/probability-bar.tsx';
 import { SCORE_SCENE, SCORE_SCENE_HEIGHT, ScoreScene } from '../scenes/score.tsx';
 import { WORDS, computedText, countdownText, kickOffText, pick } from '../text.ts';
@@ -273,18 +274,7 @@ export function MatchdayPreviewFrame({
         </div>
       </Block>
 
-      <div
-        style={{
-          position: 'absolute',
-          insetInline: PAD,
-          insetBlockEnd: L.footer + 22,
-          fontFamily: receiptOf(locale),
-          fontSize: fa ? 26 : 22,
-          color: NIGHT.caption,
-        }}
-      >
-        {pick(DISCLOSURE, locale)}
-      </div>
+      <LabelScene canvas={canvas} locale={locale} bottom={L.footer + 22} />
       <RunRule canvas={canvas} bottom={L.footer} />
     </Stage>
   );

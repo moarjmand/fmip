@@ -87,6 +87,8 @@ COPY packages/config/ ./packages/config/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY deploy/docker-compose.prod.yml ./deploy/docker-compose.prod.yml
+# The contract's source, which the spec holds the worker's mirrored names to.
+COPY packages/contracts/src/social-video.ts ./packages/contracts/src/social-video.ts
 COPY --from=runtime /app/apps/renderer/node_modules/.remotion ./apps/renderer/node_modules/.remotion
 RUN chown -R node:node /app/apps/renderer
 WORKDIR /app/apps/renderer
