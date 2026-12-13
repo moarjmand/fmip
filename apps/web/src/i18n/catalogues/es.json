@@ -685,6 +685,14 @@
     "forms": {},
     "status": "untranslated"
   },
+  "home.month.allLeagues": {
+    "source": {
+      "one": "All {count} competition",
+      "other": "All {count} competitions"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "home.month.link": {
     "source": "Calibration report",
     "text": "",

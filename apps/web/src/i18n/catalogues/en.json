@@ -165,6 +165,10 @@
     "one": "{count} match",
     "other": "{count} matches"
   },
+  "home.month.allLeagues": {
+    "one": "All {count} competition",
+    "other": "All {count} competitions"
+  },
   "home.month.link": "Calibration report",
   "home.lead.coverage": "Scores coverage:",
   "home.lead.open": "Open match centre",

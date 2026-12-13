@@ -819,6 +819,18 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "home.month.allLeagues": {
+    "source": {
+      "one": "All {count} competition",
+      "other": "All {count} competitions"
+    },
+    "forms": {
+      "one": "همهٔ {count} رقابت",
+      "other": "همهٔ {count} رقابت"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "home.month.link": {
     "source": "Calibration report",
     "text": "گزارش دقت مدل",
