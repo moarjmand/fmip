@@ -118,7 +118,15 @@ export interface SocialVideoTeam {
   name: SocialVideoName;
   /** The site's three-letter code, where it has one. */
   code: string | null;
+  /**
+   * The club's own colour as the cards paint it (T-2140): `#rrggbb`, lower
+   * case, or null or absent where the site holds none. Text, not an image.
+   */
+  colour?: string | null;
 }
+
+/** A team's colour: `#rrggbb`, lower case. */
+export const SOCIAL_VIDEO_COLOUR = /^#[0-9a-f]{6}$/;
 
 // Type aliases, not interfaces: Remotion's props must fit `Record<string, unknown>`.
 type SocialVideoMatch = {
@@ -208,7 +216,7 @@ export interface SocialVideoShapeBag {
 }
 
 const NAME: SocialVideoShape = { en: true, fa: true };
-const TEAM: SocialVideoShape = { name: NAME, code: true };
+const TEAM: SocialVideoShape = { name: NAME, code: true, colour: true };
 const PAIR: SocialVideoShape = { home: true, away: true };
 const MATCH: SocialVideoShapeBag = {
   format: true,
@@ -291,8 +299,8 @@ function shapeProblems(value: unknown, shape: SocialVideoShape, path: string): s
  * Why these props may not be stored as a clip of `format`; empty when they
  * may. It is the database's own check (`social_video_props_ok`): the format
  * and language named, every key at every depth in the format's shape, no
- * address anywhere, and the model's formats naming the statistical model
- * alone (rule 6). The values' own rules (sums, instants, versions) are the
+ * address anywhere, a team's colour as `#rrggbb`, and the model's formats
+ * naming the statistical model alone (rule 6). The values' own rules (sums, instants, versions) are the
  * composition's check in `packages/social-video`.
  */
 export function socialVideoPropsProblems(format: SocialVideoFormat, props: unknown): string[] {
@@ -317,6 +325,16 @@ export function socialVideoPropsProblems(format: SocialVideoFormat, props: unkno
         : undefined;
     if (product !== 'statistical_model')
       problems.push(`${productAt}.product: this clip is the statistical model's alone (rule 6)`);
+  }
+  for (const side of ['home', 'away'] as const) {
+    const team = bag[side];
+    if (typeof team !== 'object' || team === null || Array.isArray(team)) continue;
+    const colour = (team as Record<string, unknown>)['colour'];
+    if (colour === undefined || colour === null) continue;
+    // A bag or a list here is the shape check's to name.
+    if (typeof colour === 'object') continue;
+    if (typeof colour !== 'string' || !SOCIAL_VIDEO_COLOUR.test(colour))
+      problems.push(`${side}.colour: not #rrggbb in lower case`);
   }
   return [...problems, ...shapeProblems(props, SOCIAL_VIDEO_PROPS_SHAPES[format], '')];
 }
@@ -368,8 +386,8 @@ export const SOCIAL_VIDEO_EXAMPLES = {
     locale: 'en',
     fixture_id: '6f1c2a34-9b7d-4e21-8c55-0a1b2c3d4e5f',
     competition: { name: { en: 'Premier League', fa: 'لیگ برتر' }, round: { en: 'Matchday 16' } },
-    home: { name: { en: 'Arsenal', fa: 'آرسنال' }, code: 'ARS' },
-    away: { name: { en: 'Everton', fa: 'اورتون' }, code: 'EVE' },
+    home: { name: { en: 'Arsenal', fa: 'آرسنال' }, code: 'ARS', colour: '#ef0107' },
+    away: { name: { en: 'Everton', fa: 'اورتون' }, code: 'EVE', colour: null },
     kickoff_at: '2026-12-19T15:00:00.000Z',
     as_of: '2026-12-19T07:00:00.000Z',
     prediction: {

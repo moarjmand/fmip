@@ -247,6 +247,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ['a list in a leaf', 'matchday-preview', (p) => (p['as_of'] = ['x'])],
         ['a value where a bag belongs', 'full-time-result', (p) => (p['home'] = 'Arsenal')],
         ['a bag where a list belongs', 'full-time-result', (p) => (p['goals'] = { side: 'home' })],
+        ['a team colour', 'full-time-result', (p) => (bag(p['home'])['colour'] = '#ef0107')],
+        [
+          'a team colour that is null',
+          'full-time-result',
+          (p) => (bag(p['away'])['colour'] = null),
+        ],
+        ['an upper-case colour', 'matchday-preview', (p) => (bag(p['home'])['colour'] = '#EF0107')],
+        ['a colour name', 'matchday-preview', (p) => (bag(p['away'])['colour'] = 'red')],
+        ['a short colour', 'full-time-result', (p) => (bag(p['home'])['colour'] = '#fff')],
+        ['a number for a colour', 'full-time-result', (p) => (bag(p['away'])['colour'] = 7)],
+        [
+          'a bag for a colour',
+          'matchday-preview',
+          (p) => (bag(p['home'])['colour'] = { hex: '#ef0107' }),
+        ],
+        ['a colour on the week', 'weekly-model-check', (p) => (p['colour'] = '#ef0107')],
         ['no round', 'matchday-preview', (p) => (bag(p['competition'])['round'] = null)],
         ['no timeline', 'full-time-result', (p) => (p['goals'] = null)],
         ['another language', 'full-time-result', (p) => (p['locale'] = 'de')],
@@ -263,7 +279,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         const contract = socialVideoPropsProblems(format, props).length === 0;
         expect(rows[0]!.ok, `${format}, ${name}: the database and the contract`).toBe(contract);
         expect(contract, `${format}, ${name}`).toBe(
-          name === 'as it is' || name.startsWith('no r') || name === 'no timeline',
+          name === 'as it is' ||
+            name.startsWith('no r') ||
+            name === 'no timeline' ||
+            name.startsWith('a team colour'),
         );
       }
       await refuses(

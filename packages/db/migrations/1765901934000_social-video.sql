@@ -92,7 +92,7 @@ IMMUTABLE
 AS $$
 DECLARE
   named jsonb := '{"en": true, "fa": true}';
-  team jsonb := '{"name": {"en": true, "fa": true}, "code": true}';
+  team jsonb := '{"name": {"en": true, "fa": true}, "code": true, "colour": true}';
   pair jsonb := '{"home": true, "away": true}';
   base jsonb;
   shape jsonb;
@@ -141,6 +141,17 @@ BEGIN
     RETURN false;
   END IF;
   IF props ->> 'locale' IS NULL OR props ->> 'locale' NOT IN ('en', 'fa') THEN
+    RETURN false;
+  END IF;
+  -- A team's colour is text, never a picture: absent, null or `#rrggbb` in lower case (T-2140).
+  IF NOT coalesce(
+       jsonb_typeof(props #> '{home,colour}') = 'null'
+       OR (jsonb_typeof(props #> '{home,colour}') = 'string' AND props #>> '{home,colour}' ~ '^#[0-9a-f]{6}$'),
+       true)
+     OR NOT coalesce(
+       jsonb_typeof(props #> '{away,colour}') = 'null'
+       OR (jsonb_typeof(props #> '{away,colour}') = 'string' AND props #>> '{away,colour}' ~ '^#[0-9a-f]{6}$'),
+       true) THEN
     RETURN false;
   END IF;
   RETURN social_video_shape_ok(props, shape);

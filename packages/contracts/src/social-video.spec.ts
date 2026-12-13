@@ -177,6 +177,24 @@ describe('the props check is an allow-list', () => {
     ).toEqual([]);
   });
 
+  it('takes a team’s colour as #rrggbb in lower case, null or absent, and nothing else (T-2140)', () => {
+    for (const colour of ['#ef0107', '#000000', null]) {
+      expect(refused('matchday-preview', (p) => (bag(p['away'])['colour'] = colour))).toEqual([]);
+      expect(refused('full-time-result', (p) => (bag(p['home'])['colour'] = colour))).toEqual([]);
+    }
+    expect(refused('full-time-result', (p) => delete bag(p['home'])['colour'])).toEqual([]);
+    for (const colour of ['#EF0107', '#fff', 'red', 'ef0107', '#ef01070', 'url(#a)', 7, true, '']) {
+      expect(refused('matchday-preview', (p) => (bag(p['home'])['colour'] = colour))).toEqual([
+        'home.colour: not #rrggbb in lower case',
+      ]);
+    }
+    expect(
+      refused('matchday-preview', (p) => (bag(p['home'])['colour'] = { hex: '#ef0107' })),
+    ).toHaveLength(1);
+    // The weekly check names no team, so it has no colour.
+    expect(refused('weekly-model-check', (p) => (p['colour'] = '#ef0107'))).toHaveLength(1);
+  });
+
   it('names the statistical model alone on the model’s clips (rule 6)', () => {
     for (const product of ['founder_analysis', 'community_consensus', undefined]) {
       expect(
