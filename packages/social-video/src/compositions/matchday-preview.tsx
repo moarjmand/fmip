@@ -8,6 +8,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {
+  DISCLOSURE,
   parseClipProps,
   type ClipTeam,
   type MatchdayPreviewProps,
@@ -420,7 +421,7 @@ export function MatchdayPreview(input: MatchdayPreviewProps): ReactElement {
           </div>
         </Rise>
         <div style={{ fontFamily: receipt, fontSize: fa ? 26 : 22, color: NIGHT.caption }}>
-          {pick(props.disclosure, locale)}
+          {pick(DISCLOSURE, locale)}
         </div>
         <div style={row({ blockSize: 4, background: NIGHT.border, borderRadius: 2 })}>
           <div

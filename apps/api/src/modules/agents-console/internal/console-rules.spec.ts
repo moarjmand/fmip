@@ -297,8 +297,6 @@ describe('the command line', () => {
         '00000000-0000-4000-8000-000000000001',
         '--status',
         'done',
-        '--outcome',
-        'paused',
       ]),
     ).toMatchObject({ kind: 'finish-command', status: 'done' });
     expect(parseConsoleArgs(['import-board', '--as', 'Mostafa'])).toEqual({
@@ -344,15 +342,17 @@ describe('the command line', () => {
       kind: 'finish-command',
       id,
       status: 'failed',
-      outcome: null,
     });
-    // The form before, for one release: still read, never empty.
-    expect(
-      parseConsoleArgs(['finish-command', '--id', id, '--status', 'done', '--outcome', 'paused']),
-    ).toEqual({ kind: 'finish-command', id, status: 'done', outcome: 'paused' });
-    expect(
-      parseConsoleArgs(['finish-command', '--id', id, '--status', 'done', '--outcome', ' ']).kind,
-    ).toBe('error');
+    // T-2116: the form before T-1878 is refused, with what to do instead, in any position.
+    for (const argv of [
+      ['finish-command', '--id', id, '--status', 'done', '--outcome', 'paused'],
+      ['finish-command', '--outcome', 'paused', '--id', id, '--status', 'done'],
+      ['finish-command', '--id', id, '--status', 'done', '--outcome', ' '],
+    ])
+      expect(parseConsoleArgs(argv)).toEqual({
+        kind: 'error',
+        message: '--outcome is no longer read (T-1878): give the outcome on standard input.',
+      });
     expect(parseConsoleArgs(['finish-command', '--id', `${id};x`, '--status', 'done']).kind).toBe(
       'error',
     );

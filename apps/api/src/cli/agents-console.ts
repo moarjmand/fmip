@@ -95,7 +95,7 @@ import { leaveWhenWritten } from './leave';
  * only `--with triage`: for a publisher from before it they stay queued); `finish-command` writes one's
  * outcome back, read from standard input (T-1878: never from the arguments, so
  * no shell on the way expands it; `--outcome "text"`, the form before, is
- * still read for one release, for a publisher not yet updated). `import-board` moves the project board's cards from its
+ * refused since T-2116). `import-board` moves the project board's cards from its
  * claude.ai page once (T-1700): a JSON list of cards, each with its old id as
  * `source_ref`, so running it again adds none twice. `import-calendar`
  * (T-1788, D-391) moves the calendar's events from the same page once (each
@@ -198,8 +198,6 @@ export type ConsoleCliArgs =
       kind: 'finish-command';
       id: string;
       status: 'done' | 'failed';
-      /** `--outcome`, the form before T-1878; `null` reads standard input. */
-      outcome: string | null;
     }
   | { kind: 'import-board'; as: string }
   | { kind: 'import-calendar'; as: string }
@@ -347,13 +345,16 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
     case 'finish-command': {
       const id = flags.get('id') ?? '';
       const status = flags.get('status');
-      const given = flags.get('outcome');
+      // T-2116: the form before T-1878 is refused, so no outcome comes through a shell's arguments.
+      if (flags.has('outcome'))
+        return {
+          kind: 'error',
+          message: '--outcome is no longer read (T-1878): give the outcome on standard input.',
+        };
       if (!UUID.test(id)) return { kind: 'error', message: '--id: the command id.' };
       if (status !== 'done' && status !== 'failed')
         return { kind: 'error', message: '--status: done or failed.' };
-      if (given !== undefined && given.trim() === '')
-        return { kind: 'error', message: '--outcome: what happened.' };
-      return { kind: 'finish-command', id, status, outcome: given ?? null };
+      return { kind: 'finish-command', id, status };
     }
     case 'take-messages':
       return { kind: 'take-messages' };
@@ -766,7 +767,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         process.stdout.write(`${JSON.stringify(await store.takeCommands(args.triage))}\n`);
         return 0;
       case 'finish-command': {
-        const outcome = outcomeText(args.outcome ?? (await readStdin()));
+        const outcome = outcomeText(await readStdin());
         if (outcome === '') {
           console.error('An outcome needs its text on standard input.');
           return 1;

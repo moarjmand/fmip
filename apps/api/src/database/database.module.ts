@@ -54,13 +54,18 @@ export interface PoolSettings {
  * for a connection; live scores are never shed, so background work now has
  * connections a request cannot take.
  *
- * - `DATABASE_POOL_MAX`: the process's total, 10 unless set, 2 to
- *   `MAX_POOL_MAX`. Postgres's memory limit is sized for thirty backends, two
+ * - `DATABASE_POOL_MAX`: the process's total, 10 unless set, 3 to
+ *   `MAX_POOL_MAX` (`MIN_POOL_MAX`: one jobs connection plus the request
+ *   pool's floor of two). Postgres's memory limit is sized for thirty backends, two
  *   processes of ten during a rollout plus the rest (`deploy-limits.spec.ts`,
  *   docs/09-deploy.md): a larger total needs `mem_limit` raised with it
  *   (rev-2026-12-09-01).
  * - `DATABASE_JOBS_POOL_MAX`: how many of the total the jobs pool holds, 3
- *   unless set, 1 to total - 1. The request pool holds the rest.
+ *   unless set (at most total - 2), 1 to total - 2. The request pool holds
+ *   the rest, never fewer than `MIN_REQUEST_POOL_MAX` = 2: the score stream's
+ *   change feed holds one request connection for its LISTEN for as long as
+ *   anyone watches (`FixtureChangeFeed`), so a request pool of one would
+ *   leave every HTTP request waiting out its 503 (T-2115, rev-2026-12-11-06).
  * - `DATABASE_POOL_WAIT_MS`: the request pool's wait, 5000 unless set, 100 to
  *   60000; past it the request is answered 503 `busy`.
  * - `DATABASE_JOBS_POOL_WAIT_MS`: the jobs pool's wait, 30000 unless set, 100
@@ -74,6 +79,10 @@ export interface PoolSplit {
 export const DEFAULT_POOL_MAX = 10;
 /** The largest total the Postgres memory budget holds for two processes at once (D-501). */
 export const MAX_POOL_MAX = 10;
+/** The request pool's floor: one connection for the change feed's LISTEN, one for requests (T-2115). */
+export const MIN_REQUEST_POOL_MAX = 2;
+/** The smallest total: the request pool's floor plus one jobs connection. */
+export const MIN_POOL_MAX = MIN_REQUEST_POOL_MAX + 1;
 export const DEFAULT_POOL_WAIT_MS = 5000;
 export const DEFAULT_JOBS_POOL_MAX = 3;
 export const DEFAULT_JOBS_POOL_WAIT_MS = 30_000;
@@ -101,16 +110,16 @@ export function poolSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): PoolS
     'DATABASE_POOL_MAX',
     env.DATABASE_POOL_MAX,
     DEFAULT_POOL_MAX,
-    2,
+    MIN_POOL_MAX,
     MAX_POOL_MAX,
   );
   const jobsMax = boundedInteger(
     'DATABASE_JOBS_POOL_MAX',
     env.DATABASE_JOBS_POOL_MAX,
-    // A total of 2 or 3 still leaves the request pool at least one.
-    Math.min(DEFAULT_JOBS_POOL_MAX, total - 1),
+    // A total of 3 or 4 still leaves the request pool its floor of two.
+    Math.min(DEFAULT_JOBS_POOL_MAX, total - MIN_REQUEST_POOL_MAX),
     1,
-    total - 1,
+    total - MIN_REQUEST_POOL_MAX,
   );
   return {
     requests: {
