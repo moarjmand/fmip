@@ -27,7 +27,8 @@ const PAYLOAD: SocialResultPayload = {
   fixture_id: '',
   competition: { id: randomUUID(), name: 'UEFA Nations League A' },
   kick_off: '2026-11-14T17:00:00.000Z',
-  home: { id: randomUUID(), name: 'Norway', short_name: null, code: 'NOR' },
+  home: { id: randomUUID(), name: 'Norway', short_name: null, code: 'NOR', colour: '#ba0c2f' },
+  // A post drafted before T-2140 holds no colour: the read answers null.
   away: { id: randomUUID(), name: 'Wales', short_name: null, code: 'WAL' },
   score: { home: 3, away: 1 },
   after_extra_time: false,
@@ -126,7 +127,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the social c
       expect(body).toEqual({
         id,
         published: id === posts.published,
-        payload: { ...PAYLOAD, fixture_id: fixture, round: null, half_time: null, goals: null },
+        payload: {
+          ...PAYLOAD,
+          away: { ...PAYLOAD.away, colour: null },
+          fixture_id: fixture,
+          round: null,
+          half_time: null,
+          goals: null,
+        },
       });
     }
     // The id in capitals is the same post.

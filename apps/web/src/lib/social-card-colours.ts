@@ -1,5 +1,5 @@
 import { cardBandColours, contrast, looksLikeDefault } from '@/lib/band-colour';
-import { BRAND_COLOURS, NIGHT_COLOURS } from '@/lib/brand-colours';
+import { BRAND_COLOURS, MARK_COLOURS, NIGHT_COLOURS } from '@/lib/brand-colours';
 
 /**
  * The social cards' team colours (T-2140): how a club's own colour (D-218,
@@ -16,8 +16,8 @@ const SAFFRON = NIGHT_COLOURS.accent;
 const SLATE = NIGHT_COLOURS.border;
 const HEX = /^#[0-9a-f]{6}$/;
 
-/** The draw's share of the bar: a neutral between the two clubs. */
-export const DRAW_FILL = '#56616b';
+/** The draw's share of the bar: the mark's own draw bar, a neutral between the two clubs. */
+export const DRAW_FILL = MARK_COLOURS.night.draw;
 /** Below this distance (CIE76, Lab) two fills read as one colour in a feed. */
 export const CLOSE_COLOURS = 25;
 /** A fill under this contrast on the Night ground gets an edge so its shape is seen. */
@@ -63,7 +63,7 @@ export function mix(a: string, b: string, t: number): string {
   return toHex(channels(a).map((c, i) => c * (1 - t) + to[i]! * t));
 }
 
-function lab(hex: string): [number, number, number] {
+function toLab(hex: string): [number, number, number] {
   const [r, g, b] = channels(hex).map((c) => {
     const s = c / 255;
     return s > 0.04045 ? ((s + 0.055) / 1.055) ** 2.4 : s / 12.92;
@@ -77,8 +77,8 @@ function lab(hex: string): [number, number, number] {
 
 /** The distance between two `#rrggbb` colours in Lab (CIE76). */
 export function colourDistance(a: string, b: string): number {
-  const p = lab(a);
-  const q = lab(b);
+  const p = toLab(a);
+  const q = toLab(b);
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
