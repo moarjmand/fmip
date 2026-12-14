@@ -180,19 +180,38 @@ export class PostgresRunStore {
   }
 
   /**
-   * When the newest run of a job that succeeded in full over its whole scope
-   * (no `scope`: not a scoped schedule pass or a backfill) finished, or null
-   * (T-1838: the social posts' forecast freshness, D-427 point 3).
+   * The newest runs of a job over its whole scope that finished `succeeded`
+   * or `partial`, newest first, with their notes (T-2141).
    */
-  async lastGlobalSuccess(provider: string, job: string): Promise<Date | null> {
-    const { rows } = await this.pool.query<{ finished_at: Date }>(
-      `SELECT finished_at FROM ingest_run
-        WHERE provider = $1 AND job = $2 AND status = 'succeeded'
+  async recentGlobal(
+    provider: string,
+    job: string,
+    limit: number,
+  ): Promise<{ status: 'succeeded' | 'partial'; finished_at: Date; error: string | null }[]> {
+    const { rows } = await this.pool.query<{
+      status: 'succeeded' | 'partial';
+      finished_at: Date;
+      error: string | null;
+    }>(
+      `SELECT status, finished_at, error FROM ingest_run
+        WHERE provider = $1 AND job = $2 AND status IN ('succeeded', 'partial')
+          AND finished_at IS NOT NULL
           AND (scope IS NULL OR btrim(scope) = '')
-        ORDER BY finished_at DESC LIMIT 1`,
-      [provider, job],
+        ORDER BY finished_at DESC LIMIT $3`,
+      [provider, job, limit],
     );
-    return rows[0]?.finished_at ?? null;
+    return rows;
+  }
+
+  /** Our ids of a provider's fixtures, by the provider's id; one not mapped is absent. */
+  async fixtureIds(provider: string, externalIds: readonly string[]): Promise<Map<string, string>> {
+    if (externalIds.length === 0) return new Map();
+    const { rows } = await this.pool.query<{ external_id: string; internal_id: string }>(
+      `SELECT external_id, internal_id FROM provider_mapping
+        WHERE provider = $1 AND entity_type = 'fixture' AND external_id = ANY($2::text[])`,
+      [provider, externalIds],
+    );
+    return new Map(rows.map((r) => [r.external_id, r.internal_id]));
   }
 }
 

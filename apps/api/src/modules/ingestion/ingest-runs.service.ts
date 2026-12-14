@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { IngestRun, IngestRunStatus, IngestionHealth } from '@fmip/contracts';
 import { PostgresRunStore } from './internal/run-store';
+import { heldOnly } from './internal/held-for-review';
 import type { ProviderQuotaReading } from './internal/provider-quota';
 import { withRequestTally, type RequestTally } from './internal/request-meter';
 import { tierOfRun, withBudgetTier } from './internal/budget-tier';
@@ -16,6 +17,16 @@ import {
   type IngestJob,
   type IngestionSources,
 } from './internal/sources';
+
+/** How many of a job's newest whole-scope runs `lastGlobalRead` looks at. */
+export const GLOBAL_READ_LOOKBACK = 12;
+
+/** A job's last read of its whole list (T-2141). */
+export interface GlobalRead {
+  at: Date;
+  /** Our ids of the matches that read held for a person: what it did not write. */
+  heldFixtureIds: string[];
+}
 
 /**
  * One ingestion job's newest completed run (T-801's watchdog). `provider` is
@@ -316,16 +327,26 @@ export class IngestRunsService implements OnModuleInit, BeforeApplicationShutdow
   }
 
   /**
-   * When a job last read everything it reads: the newest run of its serving
-   * provider that `succeeded` with no scope (not partial, not a scoped pass
-   * or a backfill), or null when there is none or no provider serves the job
-   * (T-1838: the social posts' forecast freshness, D-427 point 3). Stricter
-   * than `jobCompletions`, which counts a partial run as movement.
+   * When a job last read its whole list, and the matches that read held for a
+   * person (T-2141, D-427 point 3 amended 2026-12-14): the newest run with no
+   * scope that `succeeded`, or that was `partial` only because matches were
+   * held for review (`heldOnly`) -- every other match of that list was read
+   * and written. A partial run that says anything else, or holds a match we
+   * cannot name, is not a read, and the one before it is looked at. Null when
+   * none of the newest `GLOBAL_READ_LOOKBACK` runs is one (fail closed).
    */
-  async lastGlobalSuccess(job: IngestJob): Promise<Date | null> {
+  async lastGlobalRead(job: IngestJob): Promise<GlobalRead | null> {
     const source = this.sources.forJob(job);
     if (source === null) return null;
-    return this.store.lastGlobalSuccess(source.provider, job);
+    for (const run of await this.store.recentGlobal(source.provider, job, GLOBAL_READ_LOOKBACK)) {
+      if (run.status === 'succeeded') return { at: run.finished_at, heldFixtureIds: [] };
+      const held = heldOnly(run.error);
+      if (held === null) continue;
+      const ids = await this.store.fixtureIds(source.provider, held);
+      if (held.some((external) => !ids.has(external))) continue;
+      return { at: run.finished_at, heldFixtureIds: [...ids.values()] };
+    }
+    return null;
   }
 
   /**
