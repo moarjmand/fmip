@@ -2,7 +2,14 @@ import type { SocialConsoleView } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW, VIDEO_CLIP_IG, VIDEO_CLIP_X } from './social.fixture';
-import { KIND_WORDS, SocialTab, queueItems } from './social';
+import {
+  KIND_WORDS,
+  SOCIAL_TABS,
+  SocialTab,
+  generationWords,
+  queueItems,
+  socialTabOf,
+} from './social';
 import { apiErrorWords, auditActionWords } from './words';
 
 vi.mock('@/lib/console-actions', () => {
@@ -21,8 +28,11 @@ vi.mock('@/lib/console-actions', () => {
   };
 });
 
-const page = (view: SocialConsoleView = SOCIAL_VIEW) =>
-  renderToStaticMarkup(<SocialTab view={view} />);
+/** Every tab of the page (T-2147) as one markup, so each assertion finds its part. */
+const page = (view: SocialConsoleView = SOCIAL_VIEW, base = '') =>
+  SOCIAL_TABS.map(([tab]) =>
+    renderToStaticMarkup(<SocialTab view={view} base={base} tab={tab} />),
+  ).join('');
 
 /** Whether one `<input>` of the markup carries every one of the attributes (in any order). */
 const input = (html: string, ...attrs: string[]) =>
@@ -138,7 +148,7 @@ describe('the social tab (T-1836)', () => {
       consoleSocial: async () => ({ ok: false, status: 0, error: null, setCookie: null }),
     }));
     const { default: Page } = await import('./(app)/social/page');
-    const html = renderToStaticMarkup(await Page());
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
     expect(html).toContain('وضعیت پست‌ها اکنون خوانده نمی‌شود');
     vi.doUnmock('@/lib/console-api');
   });
@@ -155,7 +165,7 @@ describe('the social tab (T-1836)', () => {
 });
 
 describe('a video post in the social tab (T-1940)', () => {
-  const html = renderToStaticMarkup(<SocialTab view={SOCIAL_VIDEO_VIEW} base="/agents" />);
+  const html = page(SOCIAL_VIDEO_VIEW, '/agents');
   const videos = [...html.matchAll(/<video[^>]*>/g)].map((m) => m[0]);
 
   it('plays each network’s clip from the console’s own address, with its poster', () => {
@@ -221,12 +231,43 @@ describe('a video post in the social tab (T-1940)', () => {
   });
 
   it('draws the same page without the owner’s controls for the teammate', () => {
-    const teammate = renderToStaticMarkup(
-      <SocialTab view={{ ...SOCIAL_VIDEO_VIEW, viewer: { name: 'مریم', owner: false } }} />,
-    );
+    const teammate = page({ ...SOCIAL_VIDEO_VIEW, viewer: { name: 'مریم', owner: false } });
     expect(input(forms(teammate).join(''), 'name="kind"', 'value="video_matchday_preview"')).toBe(
       false,
     );
     expect(teammate).toContain(KIND_WORDS.video_matchday_preview);
+  });
+});
+
+describe('the page in tabs (T-2147)', () => {
+  it('shows one tab at a time, the queue by default, with the strip and the kill switch on every tab', () => {
+    const only = (tab?: (typeof SOCIAL_TABS)[number][0]) =>
+      renderToStaticMarkup(<SocialTab view={SOCIAL_VIEW} base="/agents" tab={tab} />);
+    const queue = only();
+    expect(queue).toContain('صف تأیید');
+    expect(queue).not.toContain('چه چیزی ساخته شود');
+    expect(queue).toMatch(/aria-current="page"[^>]*>صف تأیید/);
+    for (const [tab] of SOCIAL_TABS) {
+      const html = only(tab);
+      // The kill switch never hides behind a tab (the maintainer, 2026-12-14).
+      expect(html, tab).toContain('ارسال خودکار:');
+      expect(html, tab).toContain('نوبت امروز (روز لندن)');
+      expect(html, tab).toContain('href="/agents/social?tab=use"');
+    }
+    expect(only('gen')).toContain('چه چیزی ساخته شود');
+    expect(only('use')).toContain('مصرف منابع');
+    expect(only('set')).toContain('سطح خودکارسازی هر نوع');
+    expect(only('log')).toContain('کارنامه');
+  });
+
+  it('words generation in the strip from the two switches and the server key', () => {
+    const gen = (g: Partial<SocialConsoleView['generation']>) =>
+      generationWords({ ...SOCIAL_VIEW, generation: { ...SOCIAL_VIEW.generation, ...g } });
+    expect(gen({})).toEqual({ words: 'کلیپ و کارت', stopped: false });
+    expect(gen({ clips_on: false })).toEqual({ words: 'فقط کارت', stopped: false });
+    expect(gen({ server_video: false })).toEqual({ words: 'فقط کارت', stopped: false });
+    expect(gen({ cards_on: false })).toEqual({ words: 'فقط کلیپ', stopped: false });
+    expect(gen({ clips_on: false, cards_on: false })).toEqual({ words: 'متوقف', stopped: true });
+    expect(socialTabOf('nope')).toBe('queue');
   });
 });

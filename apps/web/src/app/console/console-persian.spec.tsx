@@ -889,6 +889,19 @@ async function render(node: ReactNode | Promise<ReactNode>): Promise<string> {
   return renderToStaticMarkup(<>{await node}</>);
 }
 
+/** The social page's every tab (T-2147), and the usage tab at each range, as one markup. */
+async function socialTabs(): Promise<string> {
+  const page = (await import('./(app)/social/page')).default;
+  const queries = [
+    ...['queue', 'gen', 'set', 'log'].map((tab) => ({ tab })),
+    ...['1', '7', '30'].map((range) => ({ tab: 'use', range })),
+  ];
+  const pages = await Promise.all(
+    queries.map((q) => render(page({ searchParams: Promise.resolve(q) }))),
+  );
+  return pages.join('');
+}
+
 beforeEach(() => {
   fixtures.snapshot = SNAPSHOT;
   fixtures.invitationOk = true;
@@ -1072,12 +1085,12 @@ describe('the Persian-only scan', () => {
       async () => render((await import('./(app)/calendar/subscriptions/page')).default()),
     ],
     ['the forecast model', async () => render((await import('./(app)/model/page')).default())],
-    ['the social posts', async () => render((await import('./(app)/social/page')).default())],
+    ['the social posts', socialTabs],
     [
       'the social posts with video posts waiting and the video kinds’ levels (T-1940)',
       async () => {
         fixtures.social = SOCIAL_VIDEO_VIEW;
-        return render((await import('./(app)/social/page')).default());
+        return socialTabs();
       },
     ],
     [
@@ -1095,7 +1108,7 @@ describe('the Persian-only scan', () => {
           key: { state: 'rejected', set_at: '2026-11-15T20:00:00Z', set_by: 'mostafa' },
           health: { ...SOCIAL_VIEW.health, key: 'rejected', paused_until: '2026-11-16T11:00:00Z' },
         };
-        return render((await import('./(app)/social/page')).default());
+        return socialTabs();
       },
     ],
     [
