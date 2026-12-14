@@ -12,6 +12,8 @@ vi.mock('@/lib/console-actions', () => {
     editSocial: action,
     settleSocial: action,
     setSocialSwitch: action,
+    setSocialGeneration: action,
+    chooseSocialMatch: action,
     setSocialLevel: action,
     setSocialKey: action,
     clearSocialKey: action,

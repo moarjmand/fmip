@@ -1,0 +1,98 @@
+import type { SocialConsoleView } from '@fmip/contracts';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { SOCIAL_VIEW } from './social.fixture';
+import { GenerationPanel, OUTCOMES, clipsRun, drafted } from './social-generation';
+import { apiErrorWords, auditActionWords } from './words';
+
+vi.mock('@/lib/console-actions', () => {
+  const action = async () => ({ error: null, done: null });
+  return { setSocialGeneration: action, chooseSocialMatch: action };
+});
+
+const panel = (view: SocialConsoleView = SOCIAL_VIEW) =>
+  renderToStaticMarkup(<GenerationPanel view={view} />);
+const forms = (html: string) => [...html.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]);
+const withGen = (g: Partial<SocialConsoleView['generation']>): SocialConsoleView => ({
+  ...SOCIAL_VIEW,
+  generation: { ...SOCIAL_VIEW.generation, ...g },
+});
+
+describe('the generation controls (T-2145, D-522)', () => {
+  it('offers stop all, the clip and card switches, the kinds per network and the matches, each with a reason', () => {
+    const html = panel();
+    expect(html).toContain('توقف همه‌ی تولید');
+    expect(html).toContain('ساخت کلیپ ویدیویی');
+    expect(html).toContain('ساخت تصویر (کارت)');
+    const all = forms(html);
+    // Stop all, two switches, the kinds, one form per match.
+    expect(all).toHaveLength(4 + SOCIAL_VIEW.matches.length);
+    for (const form of all) expect(form).toMatch(/<input required=""[^>]*name="reason"/);
+    expect(html).toContain('name="target" value="all"');
+    expect(html).toContain('name="target" value="clips"');
+    expect(html).toContain('name="target" value="cards"');
+  });
+
+  it('ticks every kind on each network except the pairs left out', () => {
+    const html = panel();
+    const boxes = [...html.matchAll(/<input[^>]*name="pair"[^>]*>/g)].map((m) => m[0]);
+    expect(boxes).toHaveLength(6);
+    for (const box of boxes) {
+      expect(box).toContain('role="switch"');
+      expect(box.includes('checked')).toBe(!box.includes('value="result:x"'));
+    }
+    expect(html).toContain('هنوز ساخته نشده');
+  });
+
+  it('says the server key is off, and marks the cards-only state current, when SOCIAL_VIDEO is off', () => {
+    const view = withGen({ server_video: false });
+    const html = panel(view);
+    expect(html).toContain('خاموش روی سرور');
+    expect(html).toMatch(/<bdi dir="ltr"[^>]*>SOCIAL_VIDEO<\/bdi>/);
+    expect(clipsRun(view.generation)).toBe(false);
+    const current = [...html.matchAll(/<li aria-current="true"[\s\S]*?<\/li>/g)];
+    expect(current).toHaveLength(1);
+    expect(current[0]![0]).toContain(OUTCOMES[1]!.words);
+  });
+
+  it('offers resuming all when both media are off, and marks nothing-new current', () => {
+    const html = panel(withGen({ clips_on: false, cards_on: false }));
+    expect(html).toContain('همه‌ی تولید متوقف است');
+    expect(html).toContain('name="on" value="true"');
+    expect(html).toMatch(/aria-current="true"[\s\S]*?هیچ پیش‌نویس تازه‌ای ساخته نمی‌شود/);
+  });
+
+  it('lists the matches drafted (shortlisted and not skipped, or added) apart from the others', () => {
+    const [benfica, hull, gaziantep, naft] = SOCIAL_VIEW.matches;
+    expect([benfica, hull, gaziantep, naft].map((m) => drafted(m!))).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+    const html = panel();
+    // Grouped by London day; the fixture's matches are all on one day.
+    expect(html).toMatch(/برای ۲ بازی ساخته می‌شود/);
+    expect(html).toContain('۲ بازی دیگر این روز (برای افزودن)');
+    // Each match's action: skip a listed one, add another, undo a person's choice.
+    expect(html).toContain(`name="fixture" value="${benfica!.fixture_id}"`);
+    expect(html).toMatch(/حذف از تولید/);
+    expect(html).toMatch(/افزودن به تولید/);
+    expect(html.match(/برگرداندن به فهرست خودکار/g)!.length).toBeGreaterThanOrEqual(2);
+    // Who chose, and why.
+    expect(html).toContain('بازی بزرگ');
+    expect(html).toMatch(/<bdi dir="ltr">Gaziantep v Besiktas<\/bdi>/);
+  });
+
+  it("words the API's new refusals and audit actions in Persian", () => {
+    expect(apiErrorWords('No such match.', 'x')).toBe('این بازی پیدا نشد.');
+    expect(apiErrorWords('A choice is skip, add or null.', 'x')).toBe(
+      'انتخاب بازی درست فرستاده نشد.',
+    );
+    expect(apiErrorWords('pairs_off lists only forecast_pre_match:x.', 'x')).toBe(
+      'نوع یا شبکه‌ی ناشناخته‌ای فرستاده شد.',
+    );
+    expect(auditActionWords('social.generation').words).toBe('کلیدهای تولید');
+    expect(auditActionWords('social.generation_match').words).toBe('انتخاب بازی برای تولید');
+  });
+});
