@@ -22,8 +22,8 @@ import {
 import { LabelScene } from '../scenes/label.tsx';
 import { BAR_SETTLED, BAR_TIMING, ProbabilityBar } from '../scenes/probability-bar.tsx';
 import { SCORE_SCENE, SCORE_SCENE_HEIGHT, ScoreScene } from '../scenes/score.tsx';
-import { WORDS, computedText, countdownText, kickOffText, pick } from '../text.ts';
-import { MONO, NIGHT, PERSIAN } from '../tokens.ts';
+import { WORDS, computedText, kickOffText, pick } from '../text.ts';
+import { MONO, NIGHT } from '../tokens.ts';
 
 /**
  * Format 1, the matchday preview (T-1935): the statistical model's three
@@ -79,8 +79,12 @@ const LAYOUT = {
   },
 } as const;
 
-/** The hero's own height at scale 1: the score scene, the kick-off line and the countdown. */
-const HERO = { kickOff: SCORE_SCENE_HEIGHT + 30, countdown: SCORE_SCENE_HEIGHT + 122 } as const;
+/**
+ * The hero's own height at scale 1: the score scene and the kick-off line. No
+ * countdown (T-2142): a clip is rendered hours before it is published, so a
+ * time left frozen at rendering is wrong when it is seen.
+ */
+const HERO = { kickOff: SCORE_SCENE_HEIGHT + 30 } as const;
 
 export function MatchdayPreviewFrame({
   canvas,
@@ -195,40 +199,6 @@ export function MatchdayPreviewFrame({
             }}
           >
             {kickOffText(props.kickoff_at, locale)}
-          </div>
-          <div
-            style={row({
-              position: 'absolute',
-              insetBlockStart: HERO.countdown,
-              insetInline: 0,
-              alignItems: 'baseline',
-              justifyContent: 'center',
-              gap: 22,
-            })}
-          >
-            <div
-              style={{
-                fontFamily: receiptOf(locale),
-                fontSize: 30,
-                color: NIGHT['text-muted'],
-                letterSpacing: fa ? 0 : 1,
-              }}
-            >
-              {fa ? words.countdown : words.countdown.toLocaleUpperCase('en')}
-            </div>
-            <div
-              dir="ltr"
-              style={{
-                fontFamily: fa ? PERSIAN : MONO,
-                fontSize: 68,
-                fontWeight: fa ? 700 : 400,
-                lineHeight: 1,
-                fontVariantNumeric: 'tabular-nums',
-                color: NIGHT.accent,
-              }}
-            >
-              {countdownText(props, frame, canvas.fps, locale)}
-            </div>
           </div>
         </div>
       </div>

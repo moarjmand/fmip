@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DISCLOSURE, clipProblems, parseClipProps } from './props.ts';
-import { badgeLetters, countdownText, persianDigits, shareRank } from './text.ts';
+import { badgeLetters, persianDigits, shareRank } from './text.ts';
 import { NIGHT } from './tokens.ts';
 
 const fixture = (): Record<string, unknown> =>
@@ -167,14 +167,6 @@ describe('clip props', () => {
 });
 
 describe('clip words', () => {
-  it('counts down from as_of by whole seconds of the clip, never from the clock', () => {
-    const times = { as_of: '2026-11-19T07:00:00Z', kickoff_at: '2026-11-19T13:00:00Z' };
-    expect(countdownText(times, 0, 30, 'en')).toBe('06:00:00');
-    expect(countdownText(times, 29, 30, 'en')).toBe('06:00:00');
-    expect(countdownText(times, 449, 30, 'en')).toBe('05:59:46');
-    expect(countdownText(times, 449, 30, 'fa')).toBe('۰۵:۵۹:۴۶');
-  });
-
   it('letters a badge and ranks the shares as the card does', () => {
     expect(badgeLetters({ name: { en: 'Kheybar Khorramabad' }, code: null })).toBe('KK');
     expect(badgeLetters({ name: { en: 'Esteghlal' }, code: null })).toBe('ES');

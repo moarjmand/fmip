@@ -91,11 +91,12 @@ describe('the matchday preview, frame by frame (T-1935)', () => {
         'Kheybar Khorramabad',
         'Esteghlal',
         'Thu 19 Nov · 13:00 UK time',
-        '06:00:00',
         'dixon-coles-elo@0.7.0',
         DISCLOSURE.en,
       ])
         expect(text, part).toContain(part);
+      // No countdown (T-2142): frozen at rendering, it is wrong when the post is seen.
+      expect(text).not.toMatch(/kick-off in|\d\d:\d\d:\d\d/i);
       // The bar is still to come: its block is there, unseen.
       expect(markup).toMatch(/opacity:0;transform:translateY\(36px\)/);
     }
