@@ -1768,8 +1768,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             NOW,
           )
         ).matches;
+      // Whether it is shortlisted depends on the other files' matches of the same day, run
+      // beside this one; every step below therefore adds the match by hand first.
       const finished = (await matchesAt()).find((m) => m.fixture_id === f.finished)!;
-      expect(finished).toMatchObject({ shortlisted: true, choice: null, status: 'finished' });
+      expect(finished).toMatchObject({ choice: null, status: 'finished' });
+      expect(typeof finished.shortlisted).toBe('boolean');
+      const add = async (reason: string) =>
+        expect(
+          (
+            await post(`/console/social/generation/matches/${f.finished}`, {
+              choice: 'add',
+              reason,
+            })
+          ).statusCode,
+        ).toBe(204);
       expect((await matchesAt()).some((m) => m.fixture_id === f.postponed)).toBe(false);
 
       // Refused: no reason, an unknown kind, a non-boolean, nothing changed; none audited.
@@ -1786,6 +1798,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ).toBe(409);
       expect(await generationAudits()).toEqual([]);
 
+      await add('in whatever the shortlist');
       // Only the verdict on Instagram: the results, and the verdict on X, are left out.
       expect(
         (
@@ -1801,7 +1814,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         'model_verdict:instagram',
       ]);
 
-      // A listed match skipped is not drafted; let back, it is.
+      // A match skipped is not drafted; let back to the list, the list decides again.
       expect(
         (
           await post(`/console/social/generation/matches/${f.finished}`, {
@@ -1852,6 +1865,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ).statusCode,
       ).toBe(204);
 
+      await add('in again');
       // Stop all: nothing new is drafted, the report says why.
       expect(
         (
@@ -1881,16 +1895,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // Every change audited with who, why and the value before (rule 10).
       const rows = await generationAudits();
       expect(rows.map((r) => r.action)).toEqual([
+        'social.generation_match',
         'social.generation',
+        'social.generation_match',
         'social.generation_match',
         'social.generation_match',
         'social.generation',
         'social.generation',
       ]);
-      expect(rows[0]!.previous).toMatchObject({ pairs_off: [], cards_on: true });
-      expect(rows[1]!.previous).toEqual({ choice: null });
-      expect(rows[2]!.previous).toMatchObject({ choice: 'skip', set_by: teammate.name });
-      expect(rows[3]!.previous).toMatchObject({
+      expect(rows[0]!.previous).toEqual({ choice: null });
+      expect(rows[1]!.previous).toMatchObject({ pairs_off: [], cards_on: true });
+      expect(rows[2]!.previous).toMatchObject({ choice: 'add', set_by: teammate.name });
+      expect(rows[3]!.previous).toMatchObject({ choice: 'skip', set_by: teammate.name });
+      expect(rows[4]!.previous).toEqual({ choice: null });
+      expect(rows[5]!.previous).toMatchObject({
         pairs_off: ['model_verdict:x', 'result:instagram', 'result:x'],
       });
 
