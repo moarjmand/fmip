@@ -363,6 +363,19 @@ export interface SocialVideoRenderResult {
    * (`<format>@<n>`): the two differ by design.
    */
   versions: { remotion: string; browser: string; template: string };
+  /**
+   * What the render cost the worker's container (T-2146, D-522), measured from
+   * its cgroup: wall time, CPU time (the browser's included), peak memory. A
+   * figure the container does not expose is null. Absent from a worker built
+   * before T-2146.
+   */
+  measure?: SocialVideoMeasure;
+}
+
+export interface SocialVideoMeasure {
+  render_ms: number;
+  cpu_ms: number | null;
+  peak_memory_bytes: number | null;
 }
 
 /**

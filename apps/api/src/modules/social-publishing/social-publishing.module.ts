@@ -15,6 +15,7 @@ import { type SecretBox, SOCIAL_SECRET_BOX, secretBoxFromEnv } from './internal/
 import { PostgresSocialPostStore } from './internal/social-post-store';
 import { PostgresSocialVideoStore } from './internal/social-video-store';
 import { PostgresSocialGenerationStore } from './internal/social-generation-store';
+import { PostgresSocialUsageStore } from './internal/social-usage-store';
 import { londonDay } from './internal/social-rules';
 import { SocialConsoleController } from './social-console.controller';
 import { SocialPublishingScheduler } from './social-publishing-scheduler.service';
@@ -140,6 +141,7 @@ export class SocialPublishingHealthController {
     PostgresSocialPostStore,
     PostgresSocialVideoStore,
     PostgresSocialGenerationStore,
+    PostgresSocialUsageStore,
     SocialVideoFiles,
     { provide: SOCIAL_VIDEO_DIR, useFactory: (): string => socialVideoDirFromEnv() },
     SocialPublishingService,

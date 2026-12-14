@@ -60,6 +60,7 @@ import {
   type GenerationOutcome,
   PostgresSocialGenerationStore,
 } from './internal/social-generation-store';
+import { PostgresSocialUsageStore } from './internal/social-usage-store';
 import { PostgresSocialVideoStore, type SocialVideoRecord } from './internal/social-video-store';
 import { cutBacklog } from './internal/render-window';
 import {
@@ -413,6 +414,7 @@ export class SocialPublishingService {
     @Inject(VIDEO_RENDERER) private readonly renderer: VideoRenderer,
     @Inject(SOCIAL_VIDEO_DIR) private readonly videoDir: string,
     private readonly generation: PostgresSocialGenerationStore,
+    private readonly usage: PostgresSocialUsageStore,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -1113,17 +1115,19 @@ export class SocialPublishingService {
     now: Date = new Date(),
   ): Promise<SocialConsoleView> {
     const day = londonDay(now);
-    const [queue, history, sw, key, automation, audit, held, gen, matches] = await Promise.all([
-      this.store.consoleQueue(),
-      this.store.consoleHistory(CONSOLE_HISTORY_ROWS),
-      this.store.switchState(),
-      this.keyStatus(),
-      this.store.automation(),
-      this.audit.recent('social', CONSOLE_AUDIT_ROWS),
-      Promise.all(SOCIAL_NETWORKS.map((n) => this.store.heldSlots(n, day))),
-      this.generation.state(),
-      this.generationMatches(now),
-    ]);
+    const [queue, history, sw, key, automation, audit, held, gen, matches, usage] =
+      await Promise.all([
+        this.store.consoleQueue(),
+        this.store.consoleHistory(CONSOLE_HISTORY_ROWS),
+        this.store.switchState(),
+        this.keyStatus(),
+        this.store.automation(),
+        this.audit.recent('social', CONSOLE_AUDIT_ROWS),
+        Promise.all(SOCIAL_NETWORKS.map((n) => this.store.heldSlots(n, day))),
+        this.generation.state(),
+        this.generationMatches(now),
+        this.usage.usage(now),
+      ]);
     // The clips the posts carry (T-1940): what each is, who wrote its script, its facts.
     const clipIds = [...queue, ...history].flatMap((p) => (p.video_id == null ? [] : [p.video_id]));
     const clips = new Map((await this.videos.byIds([...new Set(clipIds)])).map((c) => [c.id, c]));
@@ -1148,6 +1152,7 @@ export class SocialPublishingService {
         reason: gen.reason,
       },
       matches,
+      usage,
       key,
       health,
       today: {

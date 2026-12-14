@@ -1,4 +1,8 @@
-import type { SocialVideoRenderJob, SocialVideoRenderResult } from '@fmip/contracts';
+import type {
+  SocialVideoMeasure,
+  SocialVideoRenderJob,
+  SocialVideoRenderResult,
+} from '@fmip/contracts';
 import { SOCIAL_VIDEO_QUEUE } from '@fmip/contracts/console';
 import { Queue, type ConnectionOptions } from 'bullmq';
 import type {
@@ -87,7 +91,30 @@ export function readRenderResult(value: unknown): SocialVideoRenderResult | null
   if (typeof bytes !== 'number' || !Number.isSafeInteger(bytes) || bytes <= 0) return null;
   if (typeof duration !== 'number' || !Number.isSafeInteger(duration) || duration <= 0) return null;
   if (!text(remotion) || !text(browser) || !text(template)) return null;
-  return { sha256, bytes, duration_ms: duration, versions: { remotion, browser, template } };
+  const result: SocialVideoRenderResult = {
+    sha256,
+    bytes,
+    duration_ms: duration,
+    versions: { remotion, browser, template },
+  };
+  const measure = readMeasure(answer['measure']);
+  return measure === null ? result : { ...result, measure };
+}
+
+const count = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+/**
+ * The render's measure (T-2146), when the worker sent one whole; else null,
+ * and the clip is simply not measured -- a bad measure never fails a render.
+ */
+export function readMeasure(value: unknown): SocialVideoMeasure | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { render_ms, cpu_ms, peak_memory_bytes } = value as Record<string, unknown>;
+  if (!count(render_ms)) return null;
+  if (cpu_ms !== null && !count(cpu_ms)) return null;
+  if (peak_memory_bytes !== null && !count(peak_memory_bytes)) return null;
+  return { render_ms, cpu_ms, peak_memory_bytes };
 }
 
 export class BullmqVideoRenderer implements VideoRenderer {

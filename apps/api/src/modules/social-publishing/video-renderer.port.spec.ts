@@ -12,6 +12,7 @@ import {
   RENDER_ATTEMPTS,
   type RenderQueue,
   bullmqRenderQueue,
+  readMeasure,
   readRenderResult,
 } from './internal/bullmq-video-renderer';
 import { StandInVideoRenderer } from './internal/stand-in-video-renderer';
@@ -256,6 +257,26 @@ describe('the queue adapter alone', () => {
     expect(readRenderResult({ ...SOCIAL_VIDEO_EXAMPLE_RESULT, extra: 1 })).toEqual(
       SOCIAL_VIDEO_EXAMPLE_RESULT,
     );
+  });
+
+  it("keeps the worker's measure when whole, and drops it -- never the render -- when not (T-2146)", () => {
+    const measure = { render_ms: 40_000, cpu_ms: null, peak_memory_bytes: 700_000_000 };
+    expect(readRenderResult({ ...SOCIAL_VIDEO_EXAMPLE_RESULT, measure })).toEqual({
+      ...SOCIAL_VIDEO_EXAMPLE_RESULT,
+      measure,
+    });
+    for (const bad of [
+      null,
+      { render_ms: -1, cpu_ms: 1, peak_memory_bytes: 1 },
+      { render_ms: 1.5, cpu_ms: 1, peak_memory_bytes: 1 },
+      { render_ms: 1, cpu_ms: 'x', peak_memory_bytes: 1 },
+      { render_ms: 1, cpu_ms: 1 },
+    ]) {
+      expect(readMeasure(bad)).toBeNull();
+      expect(readRenderResult({ ...SOCIAL_VIDEO_EXAMPLE_RESULT, measure: bad })).toEqual(
+        SOCIAL_VIDEO_EXAMPLE_RESULT,
+      );
+    }
   });
 
   it('closes its queue on shutdown', async () => {
