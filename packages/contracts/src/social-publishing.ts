@@ -336,6 +336,32 @@ export interface SocialGenerationState {
 /** One content kind on one network, as the generation switches name it. */
 export type SocialGenerationPair = `${SocialPostKind}:${SocialNetwork}`;
 
+/**
+ * One London day of what the social desk used (T-2146, D-522), counted from
+ * what the database records. The clips' cost figures are sums over the clips
+ * that carry a measure (`measured` of them), null when none does: a clip
+ * rendered before T-2146 was not measured, and the page says so.
+ */
+export interface SocialUsageDay {
+  day: string;
+  clips: { rendered: number; discarded: number; failed: number; measured: number };
+  render_ms: number | null;
+  cpu_ms: number | null;
+  peak_memory_bytes: number | null;
+  posts: { card: number; clip: number };
+  /** Post-creation calls sent to the publisher (Buffer), by its answer. */
+  publish_calls: { published: number; refused: number; unanswered: number };
+}
+
+export interface SocialUsage {
+  /** The last 30 London days, newest first; a day with nothing recorded counts zeros. */
+  days: SocialUsageDay[];
+  /** The clips' files still kept on the server (their MP4s; posters are not counted). */
+  disk: { files: number; bytes: number };
+  /** When the first measured render finished; null while none has. */
+  measured_since: string | null;
+}
+
 /** A person's choice for one match: `skip` it though shortlisted, `add` it though not. */
 export const SOCIAL_MATCH_CHOICES = ['skip', 'add'] as const;
 export type SocialMatchChoice = (typeof SOCIAL_MATCH_CHOICES)[number];
@@ -442,6 +468,8 @@ export interface SocialConsoleView {
   /** What is generated, and yesterday's and today's matches with the choices made (T-2144). */
   generation: SocialGenerationState;
   matches: SocialGenerationMatch[];
+  /** What generating and publishing used, from what is recorded (T-2146). */
+  usage: SocialUsage;
   key: SocialKeyStatus;
   health: SocialPublishingHealth;
   /** Today's London day and, per network, the slots held of the daily cap. */

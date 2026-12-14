@@ -24,6 +24,7 @@ import {
   sweepPartials,
   type RenderJobResult,
 } from './render.ts';
+import { startMeasure } from './measure.ts';
 
 const require = createRequire(import.meta.url);
 
@@ -79,18 +80,24 @@ const deps = { dir, engine: remotionEngine(bundle), versions: versions() };
 const worker = new Worker(
   QUEUE,
   async (job) => {
-    const started = performance.now();
     log('render.started', { job: job.id, attempt: job.attemptsMade + 1 });
-    const result = await renderClip(job.data, deps).catch((error: unknown) => {
+    // What the render cost the container (T-2146): beside the contract's result, never in place of it.
+    const measuring = await startMeasure();
+    const result = await renderClip(job.data, deps).catch(async (error: unknown) => {
+      await measuring.stop();
       throw briefError(error);
     });
+    const measure = await measuring.stop();
     log('render.done', {
       job: job.id,
-      seconds: Math.round((performance.now() - started) / 100) / 10,
+      seconds: Math.round(measure.render_ms / 100) / 10,
+      cpu_seconds: measure.cpu_ms === null ? null : Math.round(measure.cpu_ms / 100) / 10,
+      peak_memory_mb:
+        measure.peak_memory_bytes === null ? null : Math.round(measure.peak_memory_bytes / 1048576),
       bytes: result.bytes,
       sha256: result.sha256,
     });
-    return result;
+    return { ...result, measure };
   },
   { connection: redis(process.env.REDIS_URL), concurrency: 1, maxStalledCount: 1 },
 );
