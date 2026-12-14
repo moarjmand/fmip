@@ -4,7 +4,6 @@ import type {
   ClipTeam,
   FullTimeResultProps,
   Localised,
-  MatchdayPreviewProps,
   Outcome,
 } from './props.ts';
 
@@ -108,23 +107,6 @@ export function computedText(iso: string): string {
   return `Computed ${stamp} UK time`;
 }
 
-/**
- * The countdown at a frame: whole seconds from `as_of` plus the frame's time
- * to kick-off, as "05:59:45" (hours may pass 99; never below zero).
- */
-export function countdownText(
-  props: Pick<MatchdayPreviewProps, 'as_of' | 'kickoff_at'>,
-  frame: number,
-  fps: number,
-  locale: ClipLocale,
-): string {
-  const now = Date.parse(props.as_of) + Math.floor(frame / fps) * 1000;
-  const left = Math.max(0, Math.floor((Date.parse(props.kickoff_at) - now) / 1000));
-  const two = (n: number): string => String(n).padStart(2, '0');
-  const clock = `${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`;
-  return locale === 'fa' ? persianDigits(clock) : clock;
-}
-
 /** A whole number in the locale's digits. */
 export const numberText = (value: number, locale: ClipLocale): string =>
   locale === 'fa' ? persianDigits(String(value)) : String(value);
@@ -207,14 +189,12 @@ export const WORDS = {
     chip: 'MODEL FORECAST',
     versus: 'v',
     draw: 'Draw',
-    countdown: 'Kick-off in',
     percent: '%',
   },
   fa: {
     chip: 'پیش‌بینی مدل آماری',
     versus: '–',
     draw: 'مساوی',
-    countdown: 'تا شروع بازی',
     percent: '٪',
   },
 } as const;

@@ -49,7 +49,7 @@ is the template version a rendered clip is stored with (D-454 point 7).
 | Path                                                    | What it is                                                                                                                                                                                                        |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/props.ts`                                          | The clip's props and `clipProblems` / `parseClipProps`: one prediction product a clip (rule 6), the model's version required (rule 5), no picture or address key (D-454 point 5).                                 |
-| `src/text.ts`                                           | The words, pure: London time in English; Tehran time, the Persian calendar and Persian digits in Persian; a countdown that runs from the props' `as_of`, never the clock.                                         |
+| `src/text.ts`                                           | The words, pure: London time in English; Tehran time, the Persian calendar and Persian digits in Persian; no countdown (T-2142: frozen at rendering, wrong when seen).                                           |
 | `src/tokens.ts`, `src/fonts.ts`                         | The social card's Night tokens and faces, and Vazirmatn; every face is loaded before the first frame.                                                                                                             |
 | `src/compositions/matchday-preview.tsx`, `src/root.tsx` | `matchday-preview-9x16` (1080 x 1920) and `matchday-preview-4x5` (1080 x 1350), 15 s at 30 fps (450 frames). Logical properties and `dir` only.                                                                   |
 | `fixtures/matchday-preview-sample-colours.json`         | **Sample data, not a real match:** two made-up teams with codes and colours, for the colour path (the marks, the washed halves, the bar). Never posted.                                                           |
@@ -178,7 +178,7 @@ The same props give the same bytes.
 mirrors (the home side and the wordmark at the right, the bar filling from the right), the letters
 join and the zero-width non-joiners hold (`پیش‌بینی`, `خرم‌آباد`), the day is the Persian calendar's
 in Tehran time with Persian digits and the momayyez, and the Latin islands (the wordmark, the
-model's `name@version`, the countdown's order) stay left-to-right inside the right-to-left frame.
+model's `name@version`, the kick-off time) stay left-to-right inside the right-to-left frame.
 
 Found and fixed in the spike: the three Persian figures overflowed the frame's edge in 9:16.
 Left for T-1935 and the designer: the badges keep their Latin letters in the Persian clip, the

@@ -14,7 +14,7 @@
  *   refused whatever its name, and so is any string that reads as an address.
  * - The on-frame attribution line is a constant (`DISCLOSURE`), never a prop.
  * - Each frame is a pure function of the frame number and these props, so
- *   the countdown's "now" (`as_of`) is a prop, never the clock.
+ *   the clip's "now" (`as_of`) is a prop, never the clock.
  */
 
 export const LOCALES = ['en', 'fa'] as const;
@@ -58,7 +58,7 @@ export type MatchdayPreviewProps = {
   home: ClipTeam;
   away: ClipTeam;
   kickoff_at: string;
-  /** The instant the clip's first frame stands for; the countdown runs from it. */
+  /** The instant the clip was made for; a forecast computed after it is refused. */
   as_of: string;
   prediction: {
     product: 'statistical_model';
