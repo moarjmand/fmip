@@ -6,8 +6,8 @@
 --
 -- `social_generation`, one row: `clips_on` (a clip is planned and rendered;
 -- off, a match gets its card post instead), `cards_on` (a card post is
--- drafted; off, only a rendered clip's post is), the content kinds and the
--- networks left out. Both media off is "stop all": nothing new is drafted and
+-- drafted; off, only a rendered clip's post is), and the (content kind,
+-- network) pairs left out, as `kind:network`. Both media off is "stop all": nothing new is drafted and
 -- no new render starts; the queue already drafted stays. The server's
 -- `SOCIAL_VIDEO` key still gates the clips beneath `clips_on`.
 --
@@ -26,17 +26,19 @@ CREATE TABLE social_generation (
   id               boolean PRIMARY KEY DEFAULT true,
   clips_on         boolean NOT NULL DEFAULT true,
   cards_on         boolean NOT NULL DEFAULT true,
-  kinds_off        text[] NOT NULL DEFAULT '{}',
-  networks_off     text[] NOT NULL DEFAULT '{}',
+  pairs_off        text[] NOT NULL DEFAULT '{}',
   changed_at       timestamptz,
   changed_by       uuid REFERENCES console_user (id) ON DELETE RESTRICT,
   changed_by_name  text,
   reason           text,
   CONSTRAINT social_generation_one_row CHECK (id),
-  CONSTRAINT social_generation_kinds CHECK (
-    kinds_off <@ ARRAY['forecast_pre_match', 'model_verdict', 'result']::text[]
+  CONSTRAINT social_generation_pairs CHECK (
+    pairs_off <@ ARRAY[
+      'forecast_pre_match:x', 'forecast_pre_match:instagram',
+      'model_verdict:x', 'model_verdict:instagram',
+      'result:x', 'result:instagram'
+    ]::text[]
   ),
-  CONSTRAINT social_generation_networks CHECK (networks_off <@ ARRAY['x', 'instagram']::text[]),
   CONSTRAINT social_generation_change_named CHECK (
     (changed_at IS NULL AND changed_by IS NULL AND changed_by_name IS NULL AND reason IS NULL)
     OR (changed_at IS NOT NULL AND changed_by IS NOT NULL AND changed_by_name IS NOT NULL
@@ -47,7 +49,7 @@ CREATE TABLE social_generation (
 INSERT INTO social_generation (id) VALUES (true);
 
 COMMENT ON TABLE social_generation IS
-  'What the social desk generates, one row (T-2144, D-522): clips, cards, the kinds and networks left out. Not the kill switch.';
+  'What the social desk generates, one row (T-2144, D-522): clips, cards, the kind:network pairs left out. Not the kill switch.';
 
 CREATE TABLE social_generation_match (
   fixture_id   uuid PRIMARY KEY REFERENCES fixture (id) ON DELETE RESTRICT,

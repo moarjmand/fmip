@@ -119,8 +119,7 @@ export const SOCIAL_VIEW: SocialConsoleView = {
   generation: {
     clips_on: true,
     cards_on: true,
-    kinds_off: [],
-    networks_off: [],
+    pairs_off: [],
     server_video: true,
     changed_at: null,
     changed_by: null,

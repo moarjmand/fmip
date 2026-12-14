@@ -443,6 +443,7 @@ export type {
   SocialSensitiveTopic,
   SocialSwitchState,
   SocialGenerationState,
+  SocialGenerationPair,
   SocialGenerationMatch,
   SocialGenerationChange,
   SocialMatchChoice,

@@ -21,6 +21,7 @@ import type {
   SocialAnyPostKind,
   SocialConsoleView,
   SocialGenerationChange,
+  SocialGenerationPair,
   SocialMatchChoice,
 } from '@fmip/contracts';
 import {
@@ -95,6 +96,11 @@ function refused(outcome: { refusal: string; gates?: string[] }): Error {
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** Every (content kind, network) pair the generation switches name (T-2144). */
+const GENERATION_PAIRS: readonly SocialGenerationPair[] = SOCIAL_POST_KINDS.flatMap((kind) =>
+  SOCIAL_NETWORKS.map((network) => `${kind}:${network}` as const),
+);
 
 /** A list of known values, each once, or a 400 naming the field. */
 function listOf<T extends string>(value: unknown, known: readonly T[], field: string): T[] {
@@ -282,11 +288,8 @@ export class SocialConsoleController {
       if (typeof b[key] !== 'boolean') throw invalid(`${key} is true or false.`);
       change[key] = b[key];
     }
-    if (b['kinds_off'] !== undefined) {
-      change.kinds_off = listOf(b['kinds_off'], SOCIAL_POST_KINDS, 'kinds_off');
-    }
-    if (b['networks_off'] !== undefined) {
-      change.networks_off = listOf(b['networks_off'], SOCIAL_NETWORKS, 'networks_off');
+    if (b['pairs_off'] !== undefined) {
+      change.pairs_off = listOf(b['pairs_off'], GENERATION_PAIRS, 'pairs_off');
     }
     const outcome = await this.social.setGeneration(actor, change);
     if (!outcome.ok) throw refused(outcome);

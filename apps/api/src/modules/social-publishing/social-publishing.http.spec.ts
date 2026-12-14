@@ -613,13 +613,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ]);
         await c.query(
           `UPDATE social_generation
-              SET clips_on = $1, cards_on = $2, kinds_off = $3, networks_off = $4,
-                  changed_at = $5, changed_by = $6, changed_by_name = $7, reason = $8`,
+              SET clips_on = $1, cards_on = $2, pairs_off = $3,
+                  changed_at = $4, changed_by = $5, changed_by_name = $6, reason = $7`,
           [
             generationBefore.clips_on,
             generationBefore.cards_on,
-            generationBefore.kinds_off,
-            generationBefore.networks_off,
+            generationBefore.pairs_off,
             generationBefore.changed_at,
             generationBefore.changed_by,
             generationBefore.changed_by_name,
@@ -1757,8 +1756,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(before.generation).toMatchObject({
         clips_on: true,
         cards_on: true,
-        kinds_off: [],
-        networks_off: [],
+        pairs_off: [],
         server_video: false,
       });
       // The matches of the spec's own day (the route reads today's, by the clock).
@@ -1777,7 +1775,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // Refused: no reason, an unknown kind, a non-boolean, nothing changed; none audited.
       expect((await post('/console/social/generation', { cards_on: false })).statusCode).toBe(400);
       expect(
-        (await post('/console/social/generation', { kinds_off: ['story'], reason: 'x' }))
+        (await post('/console/social/generation', { pairs_off: ['story:x'], reason: 'x' }))
           .statusCode,
       ).toBe(400);
       expect(
@@ -1788,12 +1786,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ).toBe(409);
       expect(await generationAudits()).toEqual([]);
 
-      // Only the verdicts, only on Instagram: the results and X are left out.
+      // Only the verdict on Instagram: the results, and the verdict on X, are left out.
       expect(
         (
           await post('/console/social/generation', {
-            kinds_off: ['result'],
-            networks_off: ['x'],
+            pairs_off: ['result:x', 'result:instagram', 'model_verdict:x'],
             reason: 'verdicts on Instagram only',
           })
         ).statusCode,
@@ -1872,8 +1869,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // Cards off with the clips on but no renderer on this server: a card post is not drafted.
       await post('/console/social/generation', {
         clips_on: true,
-        kinds_off: [],
-        networks_off: [],
+        pairs_off: [],
         reason: 'clips only',
       });
       const cardsOff = await social.draftCandidates(NOW);
@@ -1891,10 +1887,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         'social.generation',
         'social.generation',
       ]);
-      expect(rows[0]!.previous).toMatchObject({ kinds_off: [], networks_off: [], cards_on: true });
+      expect(rows[0]!.previous).toMatchObject({ pairs_off: [], cards_on: true });
       expect(rows[1]!.previous).toEqual({ choice: null });
       expect(rows[2]!.previous).toMatchObject({ choice: 'skip', set_by: teammate.name });
-      expect(rows[3]!.previous).toMatchObject({ kinds_off: ['result'], networks_off: ['x'] });
+      expect(rows[3]!.previous).toMatchObject({
+        pairs_off: ['model_verdict:x', 'result:instagram', 'result:x'],
+      });
 
       // Everything on again: the match is drafted as before.
       await post('/console/social/generation', { cards_on: true, reason: 'all on' });

@@ -319,20 +319,22 @@ export interface SocialSwitchState {
 /**
  * What the social desk generates (T-2144, D-522), apart from the kill switch
  * that stops publishing. `clips_on` and `cards_on` are the two media; both off
- * is "stop all" (nothing new is drafted, no new render starts). The content
- * kinds and networks listed are left out. `server_video` is the server's
+ * is "stop all" (nothing new is drafted, no new render starts). The
+ * (content kind, network) pairs listed are left out, each `kind:network`. `server_video` is the server's
  * `SOCIAL_VIDEO` key: while it is off no clip is made whatever `clips_on` says.
  */
 export interface SocialGenerationState {
   clips_on: boolean;
   cards_on: boolean;
-  kinds_off: SocialPostKind[];
-  networks_off: SocialNetwork[];
+  pairs_off: SocialGenerationPair[];
   server_video: boolean;
   changed_at: string | null;
   changed_by: string | null;
   reason: string | null;
 }
+
+/** One content kind on one network, as the generation switches name it. */
+export type SocialGenerationPair = `${SocialPostKind}:${SocialNetwork}`;
 
 /** A person's choice for one match: `skip` it though shortlisted, `add` it though not. */
 export const SOCIAL_MATCH_CHOICES = ['skip', 'add'] as const;
@@ -358,8 +360,7 @@ export interface SocialGenerationMatch {
 export interface SocialGenerationChange {
   clips_on?: boolean;
   cards_on?: boolean;
-  kinds_off?: SocialPostKind[];
-  networks_off?: SocialNetwork[];
+  pairs_off?: SocialGenerationPair[];
   reason: string;
 }
 

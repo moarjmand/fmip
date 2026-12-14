@@ -500,7 +500,10 @@ export class SocialPublishingService {
           : card.status === 'finished'
             ? (['model_verdict', 'result'] as SocialPostKind[])
             : []
-      ).filter((k) => !gen.kinds_off.includes(k));
+      ).filter((k) =>
+        // A kind left out on every network is not built at all.
+        SOCIAL_NETWORKS.some((n) => !gen.pairs_off.includes(`${k}:${n}`)),
+      );
       let sensitive: SocialSensitiveReason | null | undefined;
       let colours: { home: string | null; away: string | null } | undefined;
       for (const kind of kinds) {
@@ -520,7 +523,7 @@ export class SocialPublishingService {
           continue;
         }
         for (const network of SOCIAL_NETWORKS) {
-          if (gen.networks_off.includes(network)) continue;
+          if (gen.pairs_off.includes(`${kind}:${network}`)) continue;
           const stands = standing.get(`${card.id}:${kind}:${network}`);
           if (stands !== undefined) {
             // Drafted once: only a forecast post not yet claimed whose forecast the page no
@@ -1138,8 +1141,7 @@ export class SocialPublishingService {
       generation: {
         clips_on: gen.clips_on,
         cards_on: gen.cards_on,
-        kinds_off: gen.kinds_off,
-        networks_off: gen.networks_off,
+        pairs_off: gen.pairs_off,
         server_video: this.renderer.enabled,
         changed_at: gen.changed_at?.toISOString() ?? null,
         changed_by: gen.changed_by_name,
