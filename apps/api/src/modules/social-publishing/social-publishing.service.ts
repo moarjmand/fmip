@@ -17,6 +17,9 @@ import type {
   SocialConsolePost,
   SocialConsoleView,
   SocialGateCheck,
+  SocialGenerationChange,
+  SocialGenerationMatch,
+  SocialMatchChoice,
   SocialKeyStatus,
   SocialOutcome,
   SocialPostKind,
@@ -53,6 +56,10 @@ import {
   type StandingPost,
   type StoreOutcome,
 } from './internal/social-post-store';
+import {
+  type GenerationOutcome,
+  PostgresSocialGenerationStore,
+} from './internal/social-generation-store';
 import { PostgresSocialVideoStore, type SocialVideoRecord } from './internal/social-video-store';
 import { cutBacklog } from './internal/render-window';
 import {
@@ -135,7 +142,7 @@ export type PublishCheck =
 export type { SocialKeyStatus };
 
 /** Why a candidate was not drafted, for the job's log. */
-export type SkipReason = `gates:${string}` | 'too_long';
+export type SkipReason = `gates:${string}` | 'too_long' | 'cards_off';
 
 export interface DraftReport {
   drafted: number;
@@ -150,6 +157,8 @@ export interface DraftReport {
   skipped: { fixture_id: string; kind: SocialPostKind; reason: SkipReason }[];
   /** Only while the video path is on (T-1938): clips stored, and posts held back for a clip not yet rendered. */
   videos?: { queued: number; waiting: number };
+  /** Set when a console person stopped all generation (T-2144): nothing was drafted. */
+  generation?: 'stopped';
 }
 
 /** What one tick did to the clips (T-1938); null while the video path is off. */
@@ -403,6 +412,7 @@ export class SocialPublishingService {
     private readonly videos: PostgresSocialVideoStore,
     @Inject(VIDEO_RENDERER) private readonly renderer: VideoRenderer,
     @Inject(SOCIAL_VIDEO_DIR) private readonly videoDir: string,
+    private readonly generation: PostgresSocialGenerationStore,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -428,8 +438,15 @@ export class SocialPublishingService {
       superseded: 0,
       skipped: [],
     };
+    // What a console person lets the desk make (T-2144, D-522): both media off is "stop all".
+    const gen = await this.generation.state();
+    if (!gen.clips_on && !gen.cards_on) {
+      report.generation = 'stopped';
+      return report;
+    }
     const candidates = await this.candidates(now);
     const ids = candidates.map((c) => c.card.id);
+    const choices = await this.generation.choices(ids);
     // What stands for each (fixture, kind, network): its live post if it has one, else its last.
     const standing = new Map<string, StandingPost>();
     for (const p of await this.store.standingFor(ids)) {
@@ -448,7 +465,7 @@ export class SocialPublishingService {
     const counted = await this.evaluations.countedFor(finished);
     const listRead = await this.fixturesReadAt();
     // The clips of these matches, the last of each (fixture, format, aspect) standing (T-1938).
-    const videoOn = this.renderer.enabled;
+    const videoOn = this.renderer.enabled && gen.clips_on;
     const clips = new Map<string, SocialVideoRecord>();
     if (videoOn) {
       report.videos = { queued: 0, waiting: 0 };
@@ -470,16 +487,20 @@ export class SocialPublishingService {
 
     for (const candidate of candidates) {
       const { card } = candidate;
-      if (!listed.has(card.id)) {
+      // A person's choice wins over the shortlist (T-2144): `skip` keeps a listed match out,
+      // `add` drafts one the list left off; the gates still apply to both.
+      const choice = choices.get(card.id)?.choice ?? null;
+      if (choice === 'skip' || (!listed.has(card.id) && choice !== 'add')) {
         report.not_shortlisted += 1;
         continue;
       }
-      const kinds: SocialPostKind[] =
+      const kinds: SocialPostKind[] = (
         card.status === 'scheduled' && Date.parse(card.kickoff_at) > now.getTime()
-          ? ['forecast_pre_match']
+          ? (['forecast_pre_match'] as SocialPostKind[])
           : card.status === 'finished'
-            ? ['model_verdict', 'result']
-            : [];
+            ? (['model_verdict', 'result'] as SocialPostKind[])
+            : []
+      ).filter((k) => !gen.kinds_off.includes(k));
       let sensitive: SocialSensitiveReason | null | undefined;
       let colours: { home: string | null; away: string | null } | undefined;
       for (const kind of kinds) {
@@ -499,6 +520,7 @@ export class SocialPublishingService {
           continue;
         }
         for (const network of SOCIAL_NETWORKS) {
+          if (gen.networks_off.includes(network)) continue;
           const stands = standing.get(`${card.id}:${kind}:${network}`);
           if (stands !== undefined) {
             // Drafted once: only a forecast post not yet claimed whose forecast the page no
@@ -564,6 +586,11 @@ export class SocialPublishingService {
             report.videos!.waiting += 1;
             continue;
           }
+          // With the cards off only a rendered clip's post is drafted (T-2144).
+          if (clip.step === 'card' && !gen.cards_on) {
+            report.skipped.push({ fixture_id: card.id, kind, reason: 'cards_off' });
+            continue;
+          }
           const post: NewSocialPost = {
             fixtureId: card.id,
             ...(clip.step === 'video'
@@ -604,6 +631,69 @@ export class SocialPublishingService {
       this.log.log('social posts drafted', { ...report, skipped: report.skipped.length });
     }
     return report;
+  }
+
+  // -------------------------------------------------------------------------
+  // What is generated (T-2144, D-522).
+  // -------------------------------------------------------------------------
+
+  /** A console person changes the generation switches, the kinds or the networks, with a reason. */
+  setGeneration(actor: SocialActor, change: SocialGenerationChange): Promise<GenerationOutcome> {
+    return this.generation.change(actor, change);
+  }
+
+  /** A console person skips or adds one match, or (null) lets the shortlist decide again. */
+  chooseMatch(
+    actor: SocialActor,
+    fixtureId: string,
+    choice: SocialMatchChoice | null,
+    reason: string,
+  ): Promise<GenerationOutcome> {
+    return this.generation.choose(actor, fixtureId, choice, reason);
+  }
+
+  /**
+   * Yesterday's and today's matches (London) the drafting looks at, with the
+   * shortlist's verdict and a person's choice: the console's list to choose
+   * from. Matches the shortlist never takes (postponed, cancelled...) are left
+   * out unless a person chose them.
+   */
+  private async generationMatches(now: Date): Promise<SocialGenerationMatch[]> {
+    const candidates = await this.candidates(now);
+    const listed = shortlist(
+      candidates.map((c) => ({
+        fixture_id: c.card.id,
+        status: c.card.status,
+        competition_rank: c.rank,
+        kick_off: c.card.kickoff_at,
+      })),
+      this.options.shortlist,
+    );
+    const choices = await this.generation.choices(candidates.map((c) => c.card.id));
+    return candidates
+      .filter((c) => choices.has(c.card.id) || ['scheduled', 'finished'].includes(c.card.status))
+      .map(({ card }) => {
+        const chosen = choices.get(card.id) ?? null;
+        return {
+          fixture_id: card.id,
+          home: card.home.name,
+          away: card.away.name,
+          competition: card.competition.name,
+          kick_off: card.kickoff_at,
+          status: card.status,
+          shortlisted: listed.has(card.id),
+          choice:
+            chosen === null
+              ? null
+              : {
+                  value: chosen.choice,
+                  by: chosen.set_by_name,
+                  at: chosen.set_at.toISOString(),
+                  reason: chosen.reason,
+                },
+        };
+      })
+      .sort((a, b) => Date.parse(a.kick_off) - Date.parse(b.kick_off));
   }
 
   // -------------------------------------------------------------------------
@@ -689,6 +779,7 @@ export class SocialPublishingService {
   async advanceVideos(now: Date = new Date()): Promise<VideoReport | null> {
     if (!this.renderer.enabled) return null;
     const report: VideoReport = { rendered: 0, failed: 0, late: 0, started: null, refused: null };
+    const { clips_on: clipsOn } = await this.generation.state();
     const inHand = await this.videos.rendering();
     if (inHand !== null) {
       const outcome = await this.renderer.outcome(inHand.id);
@@ -712,6 +803,8 @@ export class SocialPublishingService {
         return report;
       }
     }
+    // With the clips off (T-2144) the render in hand is still collected, but none is started.
+    if (!clipsOn) return report;
     const waiting: SocialVideoRecord[] = [];
     for (const clip of await this.videos.queued()) {
       const kickOff = typeof clip.facts['kick_off'] === 'string' ? clip.facts['kick_off'] : null;
@@ -1017,7 +1110,7 @@ export class SocialPublishingService {
     now: Date = new Date(),
   ): Promise<SocialConsoleView> {
     const day = londonDay(now);
-    const [queue, history, sw, key, automation, audit, held] = await Promise.all([
+    const [queue, history, sw, key, automation, audit, held, gen, matches] = await Promise.all([
       this.store.consoleQueue(),
       this.store.consoleHistory(CONSOLE_HISTORY_ROWS),
       this.store.switchState(),
@@ -1025,6 +1118,8 @@ export class SocialPublishingService {
       this.store.automation(),
       this.audit.recent('social', CONSOLE_AUDIT_ROWS),
       Promise.all(SOCIAL_NETWORKS.map((n) => this.store.heldSlots(n, day))),
+      this.generation.state(),
+      this.generationMatches(now),
     ]);
     // The clips the posts carry (T-1940): what each is, who wrote its script, its facts.
     const clipIds = [...queue, ...history].flatMap((p) => (p.video_id == null ? [] : [p.video_id]));
@@ -1040,6 +1135,17 @@ export class SocialPublishingService {
         changed_by: sw.changed_by_name,
         reason: sw.reason,
       },
+      generation: {
+        clips_on: gen.clips_on,
+        cards_on: gen.cards_on,
+        kinds_off: gen.kinds_off,
+        networks_off: gen.networks_off,
+        server_video: this.renderer.enabled,
+        changed_at: gen.changed_at?.toISOString() ?? null,
+        changed_by: gen.changed_by_name,
+        reason: gen.reason,
+      },
+      matches,
       key,
       health,
       today: {

@@ -442,6 +442,10 @@ export type {
   SocialSensitiveReason,
   SocialSensitiveTopic,
   SocialSwitchState,
+  SocialGenerationState,
+  SocialGenerationMatch,
+  SocialGenerationChange,
+  SocialMatchChoice,
   SocialVerdictPayload,
 } from './social-publishing';
 // The social videos (T-1934, D-454); the runtime values are in './console'.
