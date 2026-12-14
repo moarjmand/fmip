@@ -115,6 +115,17 @@ export const SOCIAL_VIEW: SocialConsoleView = {
   checked_at: '2026-11-16T10:00:00Z',
   viewer: { name: 'مصطفی', owner: true },
   switch: { stopped: false, changed_at: null, changed_by: null, reason: null },
+  // T-2144: everything generated, nothing chosen; the page's controls are T-2145.
+  generation: {
+    clips_on: true,
+    cards_on: true,
+    pairs_off: [],
+    server_video: true,
+    changed_at: null,
+    changed_by: null,
+    reason: null,
+  },
+  matches: [],
   key: { state: 'set', set_at: '2026-11-15T20:00:00Z', set_by: 'mostafa' },
   health: {
     checked_at: '2026-11-16T10:00:00Z',

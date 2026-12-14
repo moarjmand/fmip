@@ -20,9 +20,14 @@ import type {
   SocialAutomationLevel,
   SocialAnyPostKind,
   SocialConsoleView,
+  SocialGenerationChange,
+  SocialGenerationPair,
+  SocialMatchChoice,
 } from '@fmip/contracts';
 import {
   SOCIAL_AUTOMATION_LEVELS,
+  SOCIAL_MATCH_CHOICES,
+  SOCIAL_NETWORKS,
   SOCIAL_POST_KINDS,
   SOCIAL_VIDEO_KINDS,
 } from '@fmip/contracts/console';
@@ -44,6 +49,7 @@ const POST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const SIGNED_OUT: ApiError = { error: 'unauthenticated', message: 'Sign in to the console.' };
 const NO_POST: ApiError = { error: 'not_found', message: 'No such post.' };
+const NO_MATCH: ApiError = { error: 'not_found', message: 'No such match.' };
 
 const invalid = (message: string) =>
   new BadRequestException({ error: 'validation', message } satisfies ApiError);
@@ -90,6 +96,19 @@ function refused(outcome: { refusal: string; gates?: string[] }): Error {
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** Every (content kind, network) pair the generation switches name (T-2144). */
+const GENERATION_PAIRS: readonly SocialGenerationPair[] = SOCIAL_POST_KINDS.flatMap((kind) =>
+  SOCIAL_NETWORKS.map((network) => `${kind}:${network}` as const),
+);
+
+/** A list of known values, each once, or a 400 naming the field. */
+function listOf<T extends string>(value: unknown, known: readonly T[], field: string): T[] {
+  if (!Array.isArray(value) || value.some((v) => !(known as readonly unknown[]).includes(v))) {
+    throw invalid(`${field} lists only ${known.join(', ')}.`);
+  }
+  return [...new Set(value as T[])];
+}
 
 /** A person's reason: required, at most `SOCIAL_REASON_MAX` characters. */
 function reasonOf(body: unknown): string {
@@ -251,6 +270,55 @@ export class SocialConsoleController {
     if (typeof stop !== 'boolean') throw invalid('stop is true or false.');
     const outcome = await this.social.setSwitch(actor, stop, reasonOf(body));
     if (!outcome.ok) throw refused(outcome);
+  }
+
+  /**
+   * What is generated (T-2144, D-522): either console person turns the clips
+   * or the cards off or on (both off is "stop all"), or leaves content kinds
+   * or networks out, with a reason; audited with the previous value.
+   */
+  @Post('generation')
+  @HttpCode(204)
+  async setGeneration(@Body() body: unknown, @Req() request: FastifyRequest): Promise<void> {
+    const actor = this.actor(await this.person(request));
+    const b = (body ?? {}) as Record<string, unknown>;
+    const change: SocialGenerationChange = { reason: reasonOf(body) };
+    for (const key of ['clips_on', 'cards_on'] as const) {
+      if (b[key] === undefined) continue;
+      if (typeof b[key] !== 'boolean') throw invalid(`${key} is true or false.`);
+      change[key] = b[key];
+    }
+    if (b['pairs_off'] !== undefined) {
+      change.pairs_off = listOf(b['pairs_off'], GENERATION_PAIRS, 'pairs_off');
+    }
+    const outcome = await this.social.setGeneration(actor, change);
+    if (!outcome.ok) throw refused(outcome);
+  }
+
+  /** One match skipped or added against the day's shortlist, or (`choice: null`) left to it again. */
+  @Post('generation/matches/:fixtureId')
+  @HttpCode(204)
+  async chooseMatch(
+    @Param('fixtureId') fixtureId: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+  ): Promise<void> {
+    const actor = this.actor(await this.person(request));
+    if (!POST_ID.test(fixtureId)) throw new NotFoundException(NO_MATCH);
+    const choice = (body as { choice?: unknown } | null)?.choice;
+    if (choice !== null && !(SOCIAL_MATCH_CHOICES as readonly unknown[]).includes(choice)) {
+      throw invalid('A choice is skip, add or null.');
+    }
+    const outcome = await this.social.chooseMatch(
+      actor,
+      fixtureId,
+      choice as SocialMatchChoice | null,
+      reasonOf(body),
+    );
+    if (!outcome.ok) {
+      if (outcome.refusal === 'not_found') throw new NotFoundException(NO_MATCH);
+      throw refused(outcome);
+    }
   }
 
   /** A kind's level: the owner's only, a raise only from 14 clean posts and while publishing runs. */

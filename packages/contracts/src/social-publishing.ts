@@ -317,6 +317,54 @@ export interface SocialSwitchState {
 }
 
 /**
+ * What the social desk generates (T-2144, D-522), apart from the kill switch
+ * that stops publishing. `clips_on` and `cards_on` are the two media; both off
+ * is "stop all" (nothing new is drafted, no new render starts). The
+ * (content kind, network) pairs listed are left out, each `kind:network`. `server_video` is the server's
+ * `SOCIAL_VIDEO` key: while it is off no clip is made whatever `clips_on` says.
+ */
+export interface SocialGenerationState {
+  clips_on: boolean;
+  cards_on: boolean;
+  pairs_off: SocialGenerationPair[];
+  server_video: boolean;
+  changed_at: string | null;
+  changed_by: string | null;
+  reason: string | null;
+}
+
+/** One content kind on one network, as the generation switches name it. */
+export type SocialGenerationPair = `${SocialPostKind}:${SocialNetwork}`;
+
+/** A person's choice for one match: `skip` it though shortlisted, `add` it though not. */
+export const SOCIAL_MATCH_CHOICES = ['skip', 'add'] as const;
+export type SocialMatchChoice = (typeof SOCIAL_MATCH_CHOICES)[number];
+
+/**
+ * One of yesterday's or today's matches (London) the drafting looks at, with
+ * whether the day's shortlist holds it and the choice a person made, if any:
+ * what is drafted is `(shortlisted and not skip) or add`.
+ */
+export interface SocialGenerationMatch {
+  fixture_id: string;
+  home: string;
+  away: string;
+  competition: string;
+  kick_off: string;
+  status: string;
+  shortlisted: boolean;
+  choice: { value: SocialMatchChoice; by: string; at: string; reason: string } | null;
+}
+
+/** The change a console person asks for: any of the fields, and a reason. */
+export interface SocialGenerationChange {
+  clips_on?: boolean;
+  cards_on?: boolean;
+  pairs_off?: SocialGenerationPair[];
+  reason: string;
+}
+
+/**
  * A post as the console shows it: its frozen text and card, its state and
  * who decided what. Never its stored inputs (the provider's raw labels live
  * there; review of PR #895, round 2) nor the publisher's reference to it.
@@ -391,6 +439,9 @@ export interface SocialConsoleView {
   /** The person reading it, and whether they are the console's owner (D-427 point 6). */
   viewer: { name: string; owner: boolean };
   switch: SocialSwitchState;
+  /** What is generated, and yesterday's and today's matches with the choices made (T-2144). */
+  generation: SocialGenerationState;
+  matches: SocialGenerationMatch[];
   key: SocialKeyStatus;
   health: SocialPublishingHealth;
   /** Today's London day and, per network, the slots held of the daily cap. */

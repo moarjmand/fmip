@@ -306,6 +306,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     let started = '';
     let automationBefore: Record<string, unknown>[] = [];
     let switchBefore: Record<string, unknown> = {};
+    let generationBefore: Record<string, unknown> = {};
     let credentialBefore: Record<string, unknown>[] = [];
 
     const posts = async (fixture: string): Promise<SocialPostRecord[]> => {
@@ -477,6 +478,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       started = (await pool.query<{ now: string }>(`SELECT now()::text AS now`)).rows[0]!.now;
       automationBefore = (await pool.query(`SELECT * FROM social_automation`)).rows;
       switchBefore = (await pool.query(`SELECT * FROM social_switch`)).rows[0];
+      generationBefore = (await pool.query(`SELECT * FROM social_generation`)).rows[0];
       credentialBefore = (await pool.query(`SELECT * FROM social_credential`)).rows;
       // The fixtures list read in full an hour before "now": forecast posts are fresh.
       await fixturesRun('succeeded', at('12:00'), null);
@@ -604,6 +606,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             switchBefore.changed_by,
             switchBefore.changed_by_name,
             switchBefore.reason,
+          ],
+        );
+        await c.query(`DELETE FROM social_generation_match WHERE fixture_id = ANY($1::uuid[])`, [
+          fixtures,
+        ]);
+        await c.query(
+          `UPDATE social_generation
+              SET clips_on = $1, cards_on = $2, pairs_off = $3,
+                  changed_at = $4, changed_by = $5, changed_by_name = $6, reason = $7`,
+          [
+            generationBefore.clips_on,
+            generationBefore.cards_on,
+            generationBefore.pairs_off,
+            generationBefore.changed_at,
+            generationBefore.changed_by,
+            generationBefore.changed_by_name,
+            generationBefore.reason,
           ],
         );
         // The publisher's key as it was before this file (none, on a test database).
@@ -1546,6 +1565,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ['POST', '/console/social/levels/result'],
         ['POST', '/console/social/key'],
         ['POST', '/console/social/key/clear'],
+        ['POST', '/console/social/generation'],
+        ['POST', `/console/social/generation/matches/${id}`],
       ] as const) {
         const response = await call(method, url, null, method === 'POST' ? {} : undefined);
         expect(response.statusCode, url).toBe(401);
@@ -1693,6 +1714,213 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       for (const text of [...seen, ...keyRows.rows.map((r) => r.row)]) {
         expect(text).not.toContain(NEW_KEY);
       }
+    });
+
+    it('makes only what the generation switches, kinds, networks and match choices allow, each change audited (T-2144)', async () => {
+      const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+      await app.init();
+      await app.getHttpAdapter().getInstance().ready();
+      const sessions = moduleRef.get(PostgresConsoleStore);
+      const token = newToken();
+      await sessions.createSession(teammate.id, hashToken(consoleTokenText(token), CONSOLE_SECRET));
+      const post = (url: string, payload: Record<string, unknown>) =>
+        app.inject({
+          method: 'POST',
+          url,
+          headers: { cookie: `fmip_console=${token}` },
+          payload,
+        });
+      const view = async () =>
+        (
+          await app.inject({
+            method: 'GET',
+            url: '/console/social',
+            headers: { cookie: `fmip_console=${token}` },
+          })
+        ).json<SocialConsoleView>();
+      const forget = (fixture: string) =>
+        withTriggersOff(pool, async (c) => {
+          await c.query(`DELETE FROM social_post WHERE fixture_id = $1`, [fixture]);
+        });
+      const generationAudits = async () =>
+        (
+          await pool.query<{ action: string; previous: Record<string, unknown>; next: unknown }>(
+            `SELECT action, previous, next FROM console_audit
+              WHERE action LIKE 'social.generation%' AND actor_id = $1 ORDER BY created_at, id`,
+            [teammate.id],
+          )
+        ).rows;
+
+      // Everything on, and every match of the window listed, by default.
+      const before = await view();
+      expect(before.generation).toMatchObject({
+        clips_on: true,
+        cards_on: true,
+        pairs_off: [],
+        server_video: false,
+      });
+      // The matches of the spec's own day (the route reads today's, by the clock).
+      const matchesAt = async () =>
+        (
+          await social.consoleView(
+            { name: teammate.name, owner: false },
+            {} as SocialConsoleView['health'],
+            NOW,
+          )
+        ).matches;
+      // Whether it is shortlisted depends on the other files' matches of the same day, run
+      // beside this one; every step below therefore adds the match by hand first.
+      const finished = (await matchesAt()).find((m) => m.fixture_id === f.finished)!;
+      expect(finished).toMatchObject({ choice: null, status: 'finished' });
+      expect(typeof finished.shortlisted).toBe('boolean');
+      const add = async (reason: string) =>
+        expect(
+          (
+            await post(`/console/social/generation/matches/${f.finished}`, {
+              choice: 'add',
+              reason,
+            })
+          ).statusCode,
+        ).toBe(204);
+      expect((await matchesAt()).some((m) => m.fixture_id === f.postponed)).toBe(false);
+
+      // Refused: no reason, an unknown kind, a non-boolean, nothing changed; none audited.
+      expect((await post('/console/social/generation', { cards_on: false })).statusCode).toBe(400);
+      expect(
+        (await post('/console/social/generation', { pairs_off: ['story:x'], reason: 'x' }))
+          .statusCode,
+      ).toBe(400);
+      expect(
+        (await post('/console/social/generation', { clips_on: 'no', reason: 'x' })).statusCode,
+      ).toBe(400);
+      expect(
+        (await post('/console/social/generation', { clips_on: true, reason: 'x' })).statusCode,
+      ).toBe(409);
+      expect(await generationAudits()).toEqual([]);
+
+      await add('in whatever the shortlist');
+      // Only the verdict on Instagram: the results, and the verdict on X, are left out.
+      expect(
+        (
+          await post('/console/social/generation', {
+            pairs_off: ['result:x', 'result:instagram', 'model_verdict:x'],
+            reason: 'verdicts on Instagram only',
+          })
+        ).statusCode,
+      ).toBe(204);
+      await forget(f.finished);
+      await social.draftCandidates(NOW);
+      expect((await posts(f.finished)).map((p) => `${p.kind}:${p.network}`)).toEqual([
+        'model_verdict:instagram',
+      ]);
+
+      // A match skipped is not drafted; let back to the list, the list decides again.
+      expect(
+        (
+          await post(`/console/social/generation/matches/${f.finished}`, {
+            choice: 'skip',
+            reason: 'not this one',
+          })
+        ).statusCode,
+      ).toBe(204);
+      expect((await matchesAt()).find((m) => m.fixture_id === f.finished)!.choice).toMatchObject({
+        value: 'skip',
+        by: teammate.name,
+        reason: 'not this one',
+      });
+      await forget(f.finished);
+      const skipped = await social.draftCandidates(NOW);
+      expect(await posts(f.finished)).toEqual([]);
+      expect(skipped.not_shortlisted).toBeGreaterThanOrEqual(1);
+      expect(
+        (
+          await post(`/console/social/generation/matches/${f.finished}`, {
+            choice: 'skip',
+            reason: 'again',
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await post(`/console/social/generation/matches/${f.finished}`, {
+            choice: 'maybe',
+            reason: 'x',
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await post('/console/social/generation/matches/00000000-0000-4000-8000-000000000000', {
+            choice: 'add',
+            reason: 'x',
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await post(`/console/social/generation/matches/${f.finished}`, {
+            choice: null,
+            reason: 'back to the list',
+          })
+        ).statusCode,
+      ).toBe(204);
+
+      await add('in again');
+      // Stop all: nothing new is drafted, the report says why.
+      expect(
+        (
+          await post('/console/social/generation', {
+            clips_on: false,
+            cards_on: false,
+            reason: 'stop all',
+          })
+        ).statusCode,
+      ).toBe(204);
+      await forget(f.finished);
+      expect((await social.draftCandidates(NOW)).generation).toBe('stopped');
+      expect(await posts(f.finished)).toEqual([]);
+
+      // Cards off with the clips on but no renderer on this server: a card post is not drafted.
+      await post('/console/social/generation', {
+        clips_on: true,
+        pairs_off: [],
+        reason: 'clips only',
+      });
+      const cardsOff = await social.draftCandidates(NOW);
+      expect(await posts(f.finished)).toEqual([]);
+      expect(
+        cardsOff.skipped.some((s) => s.fixture_id === f.finished && s.reason === 'cards_off'),
+      ).toBe(true);
+
+      // Every change audited with who, why and the value before (rule 10).
+      const rows = await generationAudits();
+      expect(rows.map((r) => r.action)).toEqual([
+        'social.generation_match',
+        'social.generation',
+        'social.generation_match',
+        'social.generation_match',
+        'social.generation_match',
+        'social.generation',
+        'social.generation',
+      ]);
+      expect(rows[0]!.previous).toEqual({ choice: null });
+      expect(rows[1]!.previous).toMatchObject({ pairs_off: [], cards_on: true });
+      expect(rows[2]!.previous).toMatchObject({ choice: 'add', set_by: teammate.name });
+      expect(rows[3]!.previous).toMatchObject({ choice: 'skip', set_by: teammate.name });
+      expect(rows[4]!.previous).toEqual({ choice: null });
+      expect(rows[5]!.previous).toMatchObject({
+        pairs_off: ['model_verdict:x', 'result:instagram', 'result:x'],
+      });
+
+      // Everything on again: the match is drafted as before.
+      await post('/console/social/generation', { cards_on: true, reason: 'all on' });
+      await social.draftCandidates(NOW);
+      expect((await posts(f.finished)).map((p) => `${p.kind}:${p.network}`).sort()).toEqual([
+        'model_verdict:instagram',
+        'model_verdict:x',
+        'result:instagram',
+        'result:x',
+      ]);
     });
   },
 );

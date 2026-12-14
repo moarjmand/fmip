@@ -490,6 +490,8 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'POST /console/social/posts/:id/settle': CONSOLE_PERSON,
   'POST /console/social/switch': CONSOLE_PERSON,
   'POST /console/social/levels/:kind': `${CONSOLE_PERSON} The console owner only (403 otherwise).`,
+  'POST /console/social/generation': CONSOLE_PERSON,
+  'POST /console/social/generation/matches/:fixtureId': CONSOLE_PERSON,
   // Either person (D-427 as built in T-1836: the teammate owns the Buffer
   // account and enters its key); only a kind's level is the owner's alone.
   'POST /console/social/key': `${CONSOLE_PERSON} Either of the two; the key is sealed in place, one row, and never returned.`,

@@ -17609,3 +17609,17 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 - What needs a language model or judgement stays on the PC (`docs/18-handover.md` section 6.6): the Iran TV channel listings (a web search of the day's broadcast schedule and a judgement on Persian team names), the European cups' stage additions, the health read-out, the model's promotion watch, the agent team and the console.
 
 **Consequences.** The timers are installed by hand after the merge and the deploy (the units' headers and section 6.6). Once a run of each has recorded `ok`, the adoption and the training reload steps leave the PC task `fmip-server-followup`; until the timers are installed, the watchdog's two conditions read `unknown`.
+
+## D-522 — What the social desk generates: two switches, kinds per network and matches, apart from the kill switch
+
+**Status:** Accepted (2026-12-14, the maintainer: two switches and "stop all", the kill switch in the page's top strip, adding beyond the six of the shortlist free).
+
+**Context.** The maintainer asked on 2026-12-14 to stop the video and image generation from the console's social page, to choose what is still made, and to see what it costs. The kill switch (D-427) stops publishing only; the drafting and the renders went on.
+
+**Decision.**
+1. Two switches, `clips_on` and `cards_on`, either console person, a reason each, audited with the value before (rule 10). Clips off: no clip is planned and no render starts (the one in hand is still collected); a match gets its card post. Cards off: only a rendered clip's post is drafted, so a match whose clip fails or is late gets none. Both off is "stop all": nothing new is drafted. The queue already drafted stays, and the kill switch still governs publishing. The server's `SOCIAL_VIDEO` key stays the gate beneath `clips_on`: off on the server, no clip whatever the page says, and the page says so.
+2. Each content kind (`forecast_pre_match`, `model_verdict`, `result`) can be left out on each network (`x`, `instagram`), as the designer's board draws it: `pairs_off` holds `kind:network`. A clip is a medium of its kind, not a kind of its own here: the matchday-preview clip follows its kind's row and the clip switch.
+3. A match can be skipped though shortlisted, or added though not; the gates still apply, and the five daily slots per network still cap what is published. Adding beyond the shortlist's six is allowed.
+4. One row (`social_generation`) and one table of choices (`social_generation_match`, keyed by fixture), not a day: a choice holds for the match's posts before and after it.
+
+**Consequences.** T-2144 (API, migration), T-2145 (the controls on the page), T-2146 (resource usage), T-2147 (the page redesigned on the designer's boards of 2026-12-14). No new dependency or environment variable.
