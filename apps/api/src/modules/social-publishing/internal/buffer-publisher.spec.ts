@@ -684,6 +684,29 @@ describe('the Buffer publisher with a clip (T-1941)', () => {
     expect(JSON.stringify(createOf(stub))).not.toContain('poster.png');
   });
 
+  it('waits longer for a video post than for a card, while Buffer reads the clip (T-2148)', async () => {
+    // Buffer answers a create-post in 60 ms; the card's limit here is 20 ms, the video's 500.
+    const inner = stubBuffer({ create: [created('buf-slow')] });
+    const slow = (async (url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { query: string };
+      if (/FmipCreatePost/.test(body.query)) {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, 60);
+          init?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+          });
+        });
+      }
+      return inner.fetch(url as string, init);
+    }) as typeof fetch;
+    const options = { timeoutMs: 20, videoTimeoutMs: 500, minGapMs: 0 };
+    expect(await publisher(slow, options).buffer.publish(X_VIDEO)).toEqual({
+      providerRef: 'buf-slow',
+    });
+    expect(await failureOf(publisher(slow, options).buffer.publish(X))).toBeInstanceOf(Error);
+  });
+
   it('sends X the 4:5 clip by its address, with no metadata', async () => {
     const stub = stubBuffer({ create: [created('buf-x-video')] });
     const { buffer } = publisher(stub.fetch);

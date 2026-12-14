@@ -83,6 +83,12 @@ import { fitsNetwork, videoMisfit } from './social-rules';
 
 export const BUFFER_ENDPOINT = 'https://api.buffer.com';
 export const BUFFER_TIMEOUT_MS = 15_000;
+/**
+ * A video post's creation (T-2148): Buffer reads the clip from our origin
+ * before it answers, which took longer than 15 s on 2026-12-14 at 19:00 UTC
+ * (both networks' posts went `unknown` while Buffer was still fetching).
+ */
+export const BUFFER_VIDEO_TIMEOUT_MS = 90_000;
 export const BUFFER_MIN_GAP_MS = 2_000;
 export const BUFFER_CHANNELS_TTL_MS = 60 * 60 * 1000;
 /** A 429 that names no pause: wait out Buffer's shortest window. */
@@ -164,6 +170,8 @@ export interface SocialCredentialReader {
 export interface BufferOptions {
   endpoint?: string;
   timeoutMs?: number;
+  /** A video post's creation; `BUFFER_VIDEO_TIMEOUT_MS` unless a spec says otherwise. */
+  videoTimeoutMs?: number;
   minGapMs?: number;
   channelsTtlMs?: number;
   /** The clock and the wait, for the tests. */
@@ -192,6 +200,7 @@ export class BufferPublisher implements SocialPublisher {
   readonly provider = BUFFER_PROVIDER;
   private readonly endpoint: string;
   private readonly timeoutMs: number;
+  private readonly videoTimeoutMs: number;
   private readonly minGapMs: number;
   private readonly channelsTtlMs: number;
   private readonly clock: () => number;
@@ -218,6 +227,7 @@ export class BufferPublisher implements SocialPublisher {
   ) {
     this.endpoint = options.endpoint ?? BUFFER_ENDPOINT;
     this.timeoutMs = options.timeoutMs ?? BUFFER_TIMEOUT_MS;
+    this.videoTimeoutMs = options.videoTimeoutMs ?? BUFFER_VIDEO_TIMEOUT_MS;
     this.minGapMs = options.minGapMs ?? BUFFER_MIN_GAP_MS;
     this.channelsTtlMs = options.channelsTtlMs ?? BUFFER_CHANNELS_TTL_MS;
     this.clock = options.clock ?? Date.now;
@@ -320,26 +330,31 @@ export class BufferPublisher implements SocialPublisher {
 
     let answer: GraphAnswer;
     try {
-      answer = await this.request(key, CREATE_POST, {
-        input: {
-          channelId,
-          text: post.text,
-          schedulingType: 'automatic',
-          mode: 'shareNow',
-          assets: [assetOf(post)],
-          ...(post.network === 'instagram'
-            ? {
-                metadata: {
-                  instagram: {
-                    // Instagram takes every video as a Reel (T-1941).
-                    type: medium.kind === 'video' ? 'reel' : 'post',
-                    shouldShareToFeed: true,
+      answer = await this.request(
+        key,
+        CREATE_POST,
+        {
+          input: {
+            channelId,
+            text: post.text,
+            schedulingType: 'automatic',
+            mode: 'shareNow',
+            assets: [assetOf(post)],
+            ...(post.network === 'instagram'
+              ? {
+                  metadata: {
+                    instagram: {
+                      // Instagram takes every video as a Reel (T-1941).
+                      type: medium.kind === 'video' ? 'reel' : 'post',
+                      shouldShareToFeed: true,
+                    },
                   },
-                },
-              }
-            : {}),
+                }
+              : {}),
+          },
         },
-      });
+        medium.kind === 'video' ? this.videoTimeoutMs : this.timeoutMs,
+      );
     } catch (error) {
       // No address or no listener: the request never left, so nothing was posted.
       if (NEVER_SENT.has(causeCode(error) ?? '')) {
@@ -524,6 +539,7 @@ export class BufferPublisher implements SocialPublisher {
     key: string,
     query: string,
     variables: Record<string, unknown>,
+    timeoutMs: number = this.timeoutMs,
   ): Promise<GraphAnswer> {
     const wait = this.lastRequestAt + this.minGapMs - this.clock();
     if (wait > 0) await this.sleep(wait);
@@ -532,7 +548,7 @@ export class BufferPublisher implements SocialPublisher {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: JSON.stringify({ query, variables }),
-      signal: AbortSignal.timeout(this.timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const body = (await response.json().catch(() => null)) as GraphAnswer['body'];
     return { status: response.status, headers: response.headers, body };
