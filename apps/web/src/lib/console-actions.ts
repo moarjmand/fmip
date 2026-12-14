@@ -514,6 +514,64 @@ export async function setSocialSwitch(
   return { error: null, done: stop ? 'ارسال متوقف شد.' : 'ارسال از سر گرفته شد.' };
 }
 
+/**
+ * What the social desk generates (T-2145, D-522). One form per change:
+ * `target` names it -- `clips` or `cards` with `on`, `all` (both media) with
+ * `on`, or `pairs` with the ticked `pair` boxes (the ones left on) -- and a
+ * reason always.
+ */
+export async function setSocialGeneration(
+  _: ConsoleFormState,
+  form: FormData,
+): Promise<ConsoleFormState> {
+  const target = field(form, 'target');
+  const on = field(form, 'on') === 'true';
+  const body: Record<string, unknown> = { reason: field(form, 'reason') };
+  if (target === 'clips') body['clips_on'] = on;
+  else if (target === 'cards') body['cards_on'] = on;
+  else if (target === 'all') {
+    body['clips_on'] = on;
+    body['cards_on'] = on;
+  } else if (target === 'pairs') {
+    const kept = new Set(form.getAll('pair').filter((v): v is string => typeof v === 'string'));
+    body['pairs_off'] = field(form, 'pairs')
+      .split(',')
+      .filter((p) => p !== '' && !kept.has(p));
+  } else {
+    return { error: 'این تغییر شناخته نشد.', done: null };
+  }
+  const result = await consoleCall('social/generation', { method: 'POST', body });
+  if (!result.ok) return failed(result.error?.message, 'تغییر ذخیره نشد.');
+  socialChanged();
+  return { error: null, done: 'ذخیره شد.' };
+}
+
+/** One match skipped, added, or (`none`) left to the day's shortlist again (T-2145). */
+export async function chooseSocialMatch(
+  _: ConsoleFormState,
+  form: FormData,
+): Promise<ConsoleFormState> {
+  const id = field(form, 'fixture');
+  if (!POST_ID.test(id)) return { error: 'این بازی شناخته نشد.', done: null };
+  const value = field(form, 'choice');
+  const choice = value === 'skip' || value === 'add' ? value : null;
+  const result = await consoleCall(`social/generation/matches/${encodeURIComponent(id)}`, {
+    method: 'POST',
+    body: { choice, reason: field(form, 'reason') },
+  });
+  if (!result.ok) return failed(result.error?.message, 'انتخاب ذخیره نشد.');
+  socialChanged();
+  return {
+    error: null,
+    done:
+      choice === 'skip'
+        ? 'از امروز حذف شد.'
+        : choice === 'add'
+          ? 'به امروز افزوده شد.'
+          : 'به فهرست خودکار برگشت.',
+  };
+}
+
 /** A kind's automation level: the owner's only, which the API holds whatever this page shows. */
 export async function setSocialLevel(
   _: ConsoleFormState,

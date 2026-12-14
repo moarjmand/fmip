@@ -308,6 +308,11 @@ const API_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^That reference is too long\.$/, () => 'این شناسه خیلی بلند است.'],
   [/^It is already so\.$/, () => 'همین حالا هم همین‌طور است.'],
   [/^stop is true or false\.$/, () => 'فرمان توقف درست فرستاده نشد.'],
+  // What is generated (T-2144, D-522).
+  [/^(clips_on|cards_on) is true or false\.$/, () => 'کلید درست فرستاده نشد.'],
+  [/^pairs_off lists only /, () => 'نوع یا شبکه‌ی ناشناخته‌ای فرستاده شد.'],
+  [/^A choice is skip, add or null\.$/, () => 'انتخاب بازی درست فرستاده نشد.'],
+  [/^No such match\.$/, () => 'این بازی پیدا نشد.'],
   [
     /^Only the console owner changes a level\.$/,
     () => 'فقط مالک کنسول سطح خودکارسازی را عوض می‌کند.',
@@ -486,6 +491,8 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'social.settle': 'تعیین وضعیت پست بی‌پاسخ',
   'social.kill': 'کلید توقف ارسال',
   'social.level': 'تغییر سطح خودکارسازی',
+  'social.generation': 'کلیدهای تولید',
+  'social.generation_match': 'انتخاب بازی برای تولید',
   'social.credential': 'کلید Buffer',
   'social.claim': 'گرفتن نوبت انتشار',
   'social.finish': 'پاسخ شبکه',

@@ -19,6 +19,7 @@ import {
   settleSocial,
 } from '@/lib/console-actions';
 import { ConsoleForm } from './console-form';
+import { GenerationPanel } from './social-generation';
 import { SocialGuide } from './social-guide';
 import { Badge, Card, Stat, fa, inputClass, when } from './ui';
 import { SOCIAL_GATE_WORDS, auditActionWords, auditReasonWords } from './words';
@@ -980,6 +981,12 @@ export function SocialTab({ view, base = '' }: { view: SocialConsoleView; base?:
       <SocialGuide />
       <SocialBanners view={view} />
       <SwitchCard view={view} />
+      <section aria-labelledby="social-generation" className="flex flex-col gap-3">
+        <h2 id="social-generation" className="text-lg font-bold">
+          تولید
+        </h2>
+        <GenerationPanel view={view} />
+      </section>
       <Counters view={view} items={items} />
       <Card title="صف تأیید">
         {items.length === 0 ? (
