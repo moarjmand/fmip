@@ -17622,4 +17622,6 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 3. A match can be skipped though shortlisted, or added though not; the gates still apply, and the five daily slots per network still cap what is published. Adding beyond the shortlist's six is allowed.
 4. One row (`social_generation`) and one table of choices (`social_generation_match`, keyed by fixture), not a day: a choice holds for the match's posts before and after it.
 
+5. Resource use is shown from what is recorded only (rule 3): clips by outcome and their render time, CPU time and peak memory as the worker measures its own container (cgroup v2, from T-2146 on; earlier clips "not measured"), posts by medium, Buffer post-creation calls by answer, the clip files on the disk. Not measured, and said so: the card pictures drawn, the media bytes served, Buffer's channel reads. Zero by design: data-provider requests and LLM tokens.
+
 **Consequences.** T-2144 (API, migration), T-2145 (the controls on the page), T-2146 (resource usage), T-2147 (the page redesigned on the designer's boards of 2026-12-14). No new dependency or environment variable.

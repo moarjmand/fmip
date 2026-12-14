@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
 import type { ModelProbabilities } from '@fmip/contracts';
 import { SOCIAL_VIDEO_EXAMPLE_RESULT } from '@fmip/contracts/console';
+import { PostgresSocialUsageStore } from './internal/social-usage-store';
+
+const MEASURE = { render_ms: 40_123, cpu_ms: 61_500, peak_memory_bytes: 734_003_200 };
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
@@ -442,9 +445,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const job = renderer.started[0]!;
       const fixture = (job.props as { fixture_id: string }).fixture_id;
       const network = job.aspect === '9:16' ? 'instagram' : 'x';
-      renderer.finish(job.videoId, SOCIAL_VIDEO_EXAMPLE_RESULT);
+      // The worker's measure of its container (T-2146) is stored with the outcome.
+      renderer.finish(job.videoId, { ...SOCIAL_VIDEO_EXAMPLE_RESULT, measure: MEASURE });
       const advanced = await social.advanceVideos(later(6));
       expect(advanced).toMatchObject({ rendered: 1 });
+      expect(
+        (await pool.query(`SELECT measure FROM social_video WHERE id = $1`, [job.videoId])).rows[0],
+      ).toEqual({ measure: MEASURE });
+      // What the desk used today (London), as the console shows it: this clip counted and
+      // measured, its file on the disk, its cost summed. Other files' rows may add to it.
+      const usage = await moduleRef.get(PostgresSocialUsageStore).usage(new Date());
+      expect(usage.days).toHaveLength(30);
+      const today = usage.days[0]!;
+      expect(today.clips.rendered).toBeGreaterThanOrEqual(1);
+      expect(today.clips.measured).toBeGreaterThanOrEqual(1);
+      expect(today.render_ms).toBeGreaterThanOrEqual(MEASURE.render_ms);
+      expect(today.cpu_ms).toBeGreaterThanOrEqual(MEASURE.cpu_ms);
+      expect(today.peak_memory_bytes).toBeGreaterThanOrEqual(MEASURE.peak_memory_bytes);
+      expect(usage.disk.files).toBeGreaterThanOrEqual(1);
+      expect(usage.disk.bytes).toBeGreaterThanOrEqual(SOCIAL_VIDEO_EXAMPLE_RESULT.bytes);
+      expect(usage.measured_since).not.toBeNull();
+      // A day with nothing recorded counts zeros, and an unmeasured cost is null, not zero.
+      const quiet = usage.days[29]!;
+      expect(quiet.posts).toEqual({ card: 0, clip: 0 });
+      expect(quiet.render_ms).toBeNull();
       expect(advanced!.started).not.toBeNull(); // the next clip takes its turn
       expect(await actions(job.videoId)).toEqual([
         'social.video_queue',

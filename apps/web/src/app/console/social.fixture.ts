@@ -172,6 +172,26 @@ export const SOCIAL_VIEW: SocialConsoleView = {
       choice: null,
     },
   ],
+  // T-2146: thirty London days, newest first; today's clips measured, the days before not.
+  usage: {
+    days: Array.from({ length: 30 }, (_, i) => ({
+      day: new Date(Date.parse('2026-11-16T12:00:00Z') - i * 86_400_000).toISOString().slice(0, 10),
+      clips:
+        i === 0
+          ? { rendered: 12, discarded: 10, failed: 0, measured: 6 }
+          : { rendered: 0, discarded: 0, failed: 0, measured: 0 },
+      render_ms: i === 0 ? 246_000 : null,
+      cpu_ms: i === 0 ? 372_000 : null,
+      peak_memory_bytes: i === 0 ? 734_003_200 : null,
+      posts: i === 0 ? { card: 4, clip: 12 } : { card: i < 7 ? 30 : 0, clip: 0 },
+      publish_calls:
+        i === 0
+          ? { published: 0, refused: 12, unanswered: 0 }
+          : { published: i === 1 ? 2 : 0, refused: 0, unanswered: 0 },
+    })),
+    disk: { files: 12, bytes: 19_431_475 },
+    measured_since: '2026-11-16T09:00:00Z',
+  },
   key: { state: 'set', set_at: '2026-11-15T20:00:00Z', set_by: 'mostafa' },
   health: {
     checked_at: '2026-11-16T10:00:00Z',
