@@ -93,6 +93,7 @@ export function withoutRepeats(incidents: readonly NormalisedIncident[]): Normal
 import type { SquadMember, SquadStore, SquadTeam } from './squad-sweep';
 import { IN_PLAY_WINDOW_MINUTES, holdsInPlayState } from './state-order';
 import { FIRST_TEAM_ID, holdsSeveralIds } from './team-ids';
+import { swapHeldNote } from './held-for-review';
 
 /** One competition/season pair a job polls, already resolved to our ids. */
 export interface PollTarget {
@@ -933,9 +934,7 @@ export class IngestStore implements SquadStore {
         return {
           changed: 0,
           unresolved,
-          refused:
-            `${fixture.externalId}: home and away swapped by the provider, ` +
-            'and the match already carries forecasts, predictions or detail; left for review',
+          refused: swapHeldNote(fixture.externalId),
         };
       }
       changed += turned;

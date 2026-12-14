@@ -114,7 +114,7 @@ export class SocialPublishingHealthController {
  * and `social_credential`. Reads the scores list, the model's forecasts and
  * their stored evaluations, and the news headlines through their public
  * services only -- no founder's analysis, no consensus (rule 6) -- with when
- * the fixtures list was last read in full (`IngestRunsService.lastGlobalSuccess`,
+ * the fixtures list was last read in full (`IngestRunsService.lastGlobalRead`,
  * the forecast's freshness), and writes its console actions' audit rows
  * through the agents console's exported writer. Publishes through the
  * `SocialPublisher` port, Buffer behind it, on its own job

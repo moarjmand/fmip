@@ -365,6 +365,12 @@ export function shownForecast(
  * The console's actions (T-1836) come through here too, so a person's
  * approval is checked against the gates as they stand at that moment.
  */
+/** The fixtures list's last full read and the matches it held for review (T-2141). */
+interface ListRead {
+  at: Date;
+  held: ReadonlySet<string>;
+}
+
 @Injectable()
 export class SocialPublishingService {
   private readonly log = new Logger(SocialPublishingService.name);
@@ -427,7 +433,7 @@ export class SocialPublishingService {
     }
     const finished = candidates.filter((c) => c.card.status === 'finished').map((c) => c.card.id);
     const counted = await this.evaluations.countedFor(finished);
-    const listReadAt = await this.fixturesReadAt();
+    const listRead = await this.fixturesReadAt();
     // The clips of these matches, the last of each (fixture, format, aspect) standing (T-1938).
     const videoOn = this.renderer.enabled;
     const clips = new Map<string, SocialVideoRecord>();
@@ -468,7 +474,7 @@ export class SocialPublishingService {
           candidate,
           kind,
           counted.get(card.id) ?? null,
-          listReadAt,
+          listRead,
           now,
         );
         if (!built.gates.passed || built.payload === null) {
@@ -1106,15 +1112,16 @@ export class SocialPublishingService {
   // -------------------------------------------------------------------------
 
   /**
-   * When the fixtures list was last read in full: the newest `fixtures` run
-   * that succeeded with no scope (D-427 point 3, amended 2026-11-16: the
-   * production measurement found most fixtures unchanged for days, read
-   * hourly). Null when there is none or it cannot be read: forecast posts
-   * then fail their freshness gate (fail closed).
+   * When the fixtures list was last read in full, and the matches that read
+   * held for a person: `IngestRunsService.lastGlobalRead('fixtures')` (D-427
+   * point 3, amended 2026-11-16 and 2026-12-14, T-2141). Null when there is
+   * no such read or it cannot be told: forecast posts then fail their
+   * freshness gate (fail closed).
    */
-  private async fixturesReadAt(): Promise<Date | null> {
+  private async fixturesReadAt(): Promise<ListRead | null> {
     try {
-      return await this.runs.lastGlobalSuccess('fixtures');
+      const read = await this.runs.lastGlobalRead('fixtures');
+      return read === null ? null : { at: read.at, held: new Set(read.heldFixtureIds) };
     } catch (error) {
       this.log.warn('the fixtures runs are unreadable: no forecast post is fresh', {
         error: error instanceof Error ? error.message : String(error),
@@ -1159,7 +1166,7 @@ export class SocialPublishingService {
     candidate: Candidate,
     kind: SocialPostKind,
     counted: CountedEvaluation | null,
-    listReadAt: Date | null,
+    listRead: ListRead | null,
     now: Date,
   ): Promise<{
     gates: SocialGateCheck;
@@ -1197,7 +1204,8 @@ export class SocialPublishingService {
         kick_off: card.kickoff_at,
         coverage: card.coverage,
         last_updated_at: card.last_updated_at,
-        read_at: listReadAt?.toISOString() ?? null,
+        // A match the read held for a person was not read: never fresh (T-2141).
+        read_at: listRead === null || listRead.held.has(card.id) ? null : listRead.at.toISOString(),
         score_dispute: card.score_dispute !== undefined && card.score_dispute !== null,
       },
       forecast: carried,

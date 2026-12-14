@@ -290,12 +290,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       status: 'succeeded' | 'partial' | 'failed',
       finished: string,
       scope: string | null,
+      note = 'scripted',
     ): Promise<void> {
       const { rows } = await pool.query<{ id: string }>(
         `INSERT INTO ingest_run (provider, job, scope, status, started_at, finished_at, error)
          VALUES ($1, 'fixtures', $2, $3, $4::timestamptz - interval '2 minutes', $4,
-                 CASE WHEN $3 = 'succeeded' THEN NULL ELSE 'scripted' END) RETURNING id`,
-        [RUNS_PROVIDER, scope, status, finished],
+                 CASE WHEN $3 = 'succeeded' THEN NULL ELSE $5 END) RETURNING id`,
+        [RUNS_PROVIDER, scope, status, finished, note],
       );
       runs.push(rows[0]!.id);
     }
@@ -1144,6 +1145,44 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await fixturesRun('succeeded', at('12:30'), 'schedule');
       await fixturesRun('failed', at('12:45'), null);
       expect(await freshness()).toBe(true);
+      // A partial run that only held another match for review read the list: fresh (T-2141).
+      const held = (id: string) =>
+        `2045/46: ${id}: home and away swapped by the provider, ` +
+        'and the match already carries forecasts, predictions or detail; left for review';
+      const mapped = async (external: string, fixtureId: string) =>
+        pool.query(
+          `INSERT INTO provider_mapping (provider, entity_type, external_id, internal_id)
+           VALUES ($1, 'fixture', $2, $3)`,
+          [RUNS_PROVIDER, external, fixtureId],
+        );
+      try {
+        await clearRuns();
+        await mapped('t2141-other', f.byFixture);
+        await fixturesRun('partial', at('12:30'), null, held('t2141-other'));
+        expect(await social.gatesNow(post, NOW)).toMatchObject({ passed: true, failed: [] });
+        // The held match is this one: it was not read, so it is not fresh.
+        await clearRuns();
+        await mapped('t2141-this', f.forecast);
+        await fixturesRun('partial', at('12:30'), null, held('t2141-this'));
+        expect(await freshness()).toBe(true);
+        // A held match we cannot name, or a note that says more: not a read.
+        await clearRuns();
+        await fixturesRun('partial', at('12:30'), null, held('t2141-unmapped'));
+        expect(await freshness()).toBe(true);
+        await clearRuns();
+        await fixturesRun(
+          'partial',
+          at('12:30'),
+          null,
+          `${held('t2141-other')}; 2045/46: provider unavailable`,
+        );
+        expect(await freshness()).toBe(true);
+      } finally {
+        await pool.query(
+          `DELETE FROM provider_mapping WHERE provider = $1 AND external_id LIKE 't2141-%'`,
+          [RUNS_PROVIDER],
+        );
+      }
       // No run at all: fail closed.
       await clearRuns();
       expect(await freshness()).toBe(true);

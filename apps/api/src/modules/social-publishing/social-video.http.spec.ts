@@ -303,9 +303,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await moduleRef.init();
       social = moduleRef.get(SocialPublishingService);
       // The fixtures list read in full an hour before "now": forecast posts are fresh.
-      vi.spyOn(moduleRef.get(IngestRunsService), 'lastGlobalSuccess').mockResolvedValue(
-        new Date(at('12:00')),
-      );
+      vi.spyOn(moduleRef.get(IngestRunsService), 'lastGlobalRead').mockResolvedValue({
+        at: new Date(at('12:00')),
+        heldFixtureIds: [],
+      });
       // No headline touches these matches: nothing is sensitive.
       vi.spyOn(moduleRef.get(NewsHeadlines), 'recent').mockResolvedValue([]);
       pool = new Pool({ connectionString: DATABASE_URL });
