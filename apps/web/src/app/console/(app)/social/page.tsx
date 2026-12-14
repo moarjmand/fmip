@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { consoleSocial } from '@/lib/console-api';
 import { consoleBase } from '@/lib/console-base';
-import { SocialTab } from '../../social';
+import { SocialTab, socialTabOf } from '../../social';
+import { usageRange } from '../../social-usage';
 import { Card } from '../../ui';
 
 export const metadata: Metadata = { title: 'شبکه‌های اجتماعی' };
@@ -11,7 +12,12 @@ export const metadata: Metadata = { title: 'شبکه‌های اجتماعی' };
  * one read of `GET /console/social`. When the API cannot be read, the page
  * says so rather than drawing an empty queue that looks real (rule 3).
  */
-export default async function ConsoleSocialPage() {
+export default async function ConsoleSocialPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; range?: string }>;
+}) {
+  const query = await searchParams;
   const result = await consoleSocial();
   if (!result.ok) {
     return (
@@ -22,5 +28,13 @@ export default async function ConsoleSocialPage() {
       </Card>
     );
   }
-  return <SocialTab view={result.data} base={await consoleBase()} />;
+  // T-2147: one tab at a time (`?tab=`), the usage range by `?range=`.
+  return (
+    <SocialTab
+      view={result.data}
+      base={await consoleBase()}
+      tab={socialTabOf(query.tab)}
+      range={usageRange(query.range)}
+    />
+  );
 }

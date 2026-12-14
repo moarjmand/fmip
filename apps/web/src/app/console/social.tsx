@@ -19,9 +19,10 @@ import {
   settleSocial,
 } from '@/lib/console-actions';
 import { ConsoleForm } from './console-form';
-import { GenerationPanel } from './social-generation';
+import { GenerationPanel, clipsRun } from './social-generation';
+import { UsagePanel, type UsageRange } from './social-usage';
 import { SocialGuide } from './social-guide';
-import { Badge, Card, Stat, fa, inputClass, when } from './ui';
+import { Badge, Card, fa, inputClass, when } from './ui';
 import { SOCIAL_GATE_WORDS, auditActionWords, auditReasonWords } from './words';
 
 /**
@@ -261,42 +262,6 @@ export function SwitchCard({ view }: { view: SocialConsoleView }) {
         </ConsoleForm>
       </div>
     </section>
-  );
-}
-
-export function Counters({ view, items }: { view: SocialConsoleView; items: QueueItem[] }) {
-  const waiting = view.queue.filter((p) => p.state === 'pending_approval');
-  const oldest = waiting[0]?.created_at ?? null;
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {view.today.networks.map((n) => (
-        <div key={n.network} className="rounded-tile bg-surface-raised p-3">
-          <div className="text-xs text-muted">
-            پست‌های امروز در <Ltr>{n.network === 'x' ? 'X' : 'Instagram'}</Ltr> (روز لندن)
-          </div>
-          <div className="mt-1 text-xl font-bold">
-            {fa(n.used)} از {fa(n.cap)}
-          </div>
-          <Meter
-            n={n.used}
-            total={n.cap}
-            tone="bg-brand"
-            label={`${fa(n.used)} از ${fa(n.cap)} نوبت امروز`}
-          />
-        </div>
-      ))}
-      <Stat
-        label="منتظر تأیید"
-        value={
-          <span>
-            {fa(items.filter((i) => i.posts.some((p) => p.state === 'pending_approval')).length)}
-            <span className="ms-2 text-xs font-normal text-muted">
-              {oldest === null ? 'صف خالی است' : `قدیمی‌ترین: ${when(oldest)}`}
-            </span>
-          </span>
-        }
-      />
-    </div>
   );
 }
 
@@ -964,8 +929,125 @@ export function SocialAuditCard({ rows }: { rows: SocialConsoleAuditRow[] }) {
   );
 }
 
-/** The whole tab, in the design's order (phone: the same, one column). */
-export function SocialTab({ view, base = '' }: { view: SocialConsoleView; base?: string }) {
+/** The page's tabs (T-2147, the designer's boards of 2026-12-14), each a link `?tab=`. */
+export const SOCIAL_TABS = [
+  ['queue', 'صف تأیید'],
+  ['gen', 'تولید'],
+  ['use', 'مصرف منابع'],
+  ['set', 'تنظیمات'],
+  ['log', 'تاریخچه و کارنامه'],
+] as const;
+export type SocialTabKey = (typeof SOCIAL_TABS)[number][0];
+export const socialTabOf = (value: string | undefined): SocialTabKey =>
+  SOCIAL_TABS.find(([key]) => key === value)?.[0] ?? 'queue';
+
+/** The address of a tab (and the usage range) under the console's base. */
+const tabHref = (base: string, tab: SocialTabKey, range?: UsageRange): string =>
+  `${base}/social?tab=${tab}${range === undefined || range === 1 ? '' : `&range=${range}`}`;
+
+/** «تولید» in one word for the strip: what the two switches make now. */
+export function generationWords(view: SocialConsoleView): { words: string; stopped: boolean } {
+  const g = view.generation;
+  const clips = clipsRun(g);
+  if (!g.clips_on && !g.cards_on) return { words: 'متوقف', stopped: true };
+  if (clips && g.cards_on) return { words: 'کلیپ و کارت', stopped: false };
+  if (g.cards_on) return { words: 'فقط کارت', stopped: false };
+  return { words: clips ? 'فقط کلیپ' : 'هیچ (کلیپ خاموش روی سرور)', stopped: !clips };
+}
+
+/**
+ * The strip at the top of every tab (T-2147): publishing with its kill switch
+ * -- the maintainer kept it here, never behind a tab (2026-12-14) --,
+ * generation, the waiting count and today's slots.
+ */
+export function SummaryStrip({
+  view,
+  items,
+  base,
+}: {
+  view: SocialConsoleView;
+  items: QueueItem[];
+  base: string;
+}) {
+  const gen = generationWords(view);
+  const waiting = items.filter((i) => i.posts.some((p) => p.state === 'pending_approval')).length;
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <div className="md:col-span-2">
+        <SwitchCard view={view} />
+      </div>
+      <a
+        href={tabHref(base, 'gen')}
+        className={`flex flex-col gap-1 rounded-card bg-surface p-4 ${gen.stopped ? 'border-2 border-danger' : 'border border-default'}`}
+      >
+        <span className="text-xs text-muted">ساخت پیش‌نویس</span>
+        <span className="text-base font-bold">{gen.words}</span>
+        <span className="text-xs text-caption">کلیدها در زبانه‌ی «تولید»</span>
+      </a>
+      <a
+        href={tabHref(base, 'queue')}
+        className="flex flex-col gap-1 rounded-card border border-default bg-surface p-4"
+      >
+        <span className="text-xs text-muted">منتظر تأیید</span>
+        <span className="text-xl font-bold">{fa(waiting)}</span>
+        <span className="text-xs text-caption">گروه پست در صف</span>
+      </a>
+      <div className="flex flex-col gap-2 rounded-card border border-default bg-surface p-4">
+        <span className="text-xs text-muted">نوبت امروز (روز لندن)</span>
+        {view.today.networks.map((n) => (
+          <div key={n.network} className="flex flex-col gap-1">
+            <span className="flex justify-between text-sm">
+              <Ltr>{n.network === 'x' ? 'X' : 'Instagram'}</Ltr>
+              <span>
+                {fa(n.used)} از {fa(n.cap)}
+              </span>
+            </span>
+            <Meter
+              n={n.used}
+              total={n.cap}
+              tone="bg-brand"
+              label={`${fa(n.used)} از ${fa(n.cap)} نوبت امروز`}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The tab links: a bar that scrolls inside itself on a phone, plain links, `aria-current`. */
+export function TabLinks({ base, tab }: { base: string; tab: SocialTabKey }) {
+  return (
+    <nav aria-label="بخش‌های صفحه" className="overflow-x-auto border-b border-default">
+      <ul className="flex min-w-max gap-1">
+        {SOCIAL_TABS.map(([key, words]) => (
+          <li key={key}>
+            <a
+              href={tabHref(base, key)}
+              aria-current={key === tab ? 'page' : undefined}
+              className={`inline-flex min-h-touch items-center border-b-2 px-4 text-sm ${key === tab ? 'border-fg font-bold text-fg' : 'border-transparent text-muted'}`}
+            >
+              {words}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** The whole page (T-2147): heading, guide, alerts, the strip, the tabs and one tab's content. */
+export function SocialTab({
+  view,
+  base = '',
+  tab = 'queue',
+  range = 1,
+}: {
+  view: SocialConsoleView;
+  base?: string;
+  tab?: SocialTabKey;
+  range?: UsageRange;
+}) {
   const items = queueItems(view.queue);
   const stopped = view.switch.stopped;
   return (
@@ -980,42 +1062,50 @@ export function SocialTab({ view, base = '' }: { view: SocialConsoleView; base?:
       </div>
       <SocialGuide />
       <SocialBanners view={view} />
-      <SwitchCard view={view} />
-      <section aria-labelledby="social-generation" className="flex flex-col gap-3">
-        <h2 id="social-generation" className="text-lg font-bold">
-          تولید
-        </h2>
-        <GenerationPanel view={view} />
-      </section>
-      <Counters view={view} items={items} />
-      <Card title="صف تأیید">
-        {items.length === 0 ? (
-          <p className="text-sm text-muted">صف خالی است.</p>
-        ) : (
-          <ul className="flex flex-col gap-4">
-            {items.map((item) => (
-              <QueueItemCard key={item.key} item={item} stopped={stopped} base={base} />
-            ))}
-          </ul>
-        )}
-      </Card>
-      <Card title="سطح خودکارسازی هر نوع">
-        <p className="text-sm text-muted">
-          هر نوع پس از ۱۴ پست پاک پشت‌سرهم (بی‌ویرایش، بی‌رد و بی‌خطای ارسال) آماده‌ی خودکار شدن
-          می‌شود؛ خودکار کردن و برگرداندن فقط با مالک کنسول است. پست حساس هرگز خودکار نمی‌رود.
-          نوع‌های ویدیو هر کدام سطح و شمارش خودشان را دارند و کلیپی که فیلم‌نامه‌اش را مدل زبانی
-          نوشته باشد هیچ‌وقت خودکار منتشر نمی‌شود.
-        </p>
-        <ul className="mt-2">
-          {view.automation.map((auto) => (
-            <LevelRow key={auto.kind} auto={auto} owner={view.viewer.owner} stopped={stopped} />
-          ))}
-        </ul>
-      </Card>
-      <KeyCard view={view} />
-      <HealthCard view={view} />
-      <HistoryCard history={view.history} base={base} />
-      <SocialAuditCard rows={view.audit} />
+      <SummaryStrip view={view} items={items} base={base} />
+      <TabLinks base={base} tab={tab} />
+      {tab === 'queue' && (
+        <Card title="صف تأیید">
+          {items.length === 0 ? (
+            <p className="text-sm text-muted">صف خالی است.</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {items.map((item) => (
+                <QueueItemCard key={item.key} item={item} stopped={stopped} base={base} />
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+      {tab === 'gen' && <GenerationPanel view={view} />}
+      {tab === 'use' && (
+        <UsagePanel usage={view.usage} range={range} rangeHref={(r) => tabHref(base, 'use', r)} />
+      )}
+      {tab === 'set' && (
+        <>
+          <Card title="سطح خودکارسازی هر نوع">
+            <p className="text-sm text-muted">
+              هر نوع پس از ۱۴ پست پاک پشت‌سرهم (بی‌ویرایش، بی‌رد و بی‌خطای ارسال) آماده‌ی خودکار شدن
+              می‌شود؛ خودکار کردن و برگرداندن فقط با مالک کنسول است. پست حساس هرگز خودکار نمی‌رود.
+              نوع‌های ویدیو هر کدام سطح و شمارش خودشان را دارند و کلیپی که فیلم‌نامه‌اش را مدل زبانی
+              نوشته باشد هیچ‌وقت خودکار منتشر نمی‌شود.
+            </p>
+            <ul className="mt-2">
+              {view.automation.map((auto) => (
+                <LevelRow key={auto.kind} auto={auto} owner={view.viewer.owner} stopped={stopped} />
+              ))}
+            </ul>
+          </Card>
+          <KeyCard view={view} />
+          <HealthCard view={view} />
+        </>
+      )}
+      {tab === 'log' && (
+        <>
+          <HistoryCard history={view.history} base={base} />
+          <SocialAuditCard rows={view.audit} />
+        </>
+      )}
     </>
   );
 }
