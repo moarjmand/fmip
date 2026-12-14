@@ -618,5 +618,60 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         'video_weekly_model_check',
       ]);
     });
+
+    it('draws a clip again when its post awaits a person and an older template drew it (T-2143)', async () => {
+      // A clip's post of this file, awaiting a person (the other file's runs may have
+      // expired it by now: it is put back, valid long after this file's clock).
+      const post = (
+        await pool.query<{
+          id: string;
+          video_id: string;
+          fixture_id: string;
+          network: string;
+          template_version: string;
+        }>(
+          `SELECT id, video_id, fixture_id, network, template_version FROM social_post
+            WHERE fixture_id = ANY($1::uuid[]) AND video_id IS NOT NULL
+            ORDER BY created_at LIMIT 1`,
+          [fixtures],
+        )
+      ).rows[0]!;
+      const set = async (template: string) =>
+        withTriggersOff(pool, async (c) => {
+          await c.query(
+            `UPDATE social_post SET state = 'pending_approval', expires_at = '2099-01-01T00:00:00Z',
+                    template_version = $2
+              WHERE id = $1`,
+            [post.id, template],
+          );
+        });
+      const stateOf = async (table: 'social_post' | 'social_video', id: string) =>
+        (await pool.query<{ state: string }>(`SELECT state FROM ${table} WHERE id = $1`, [id]))
+          .rows[0]!.state;
+
+      // The format's current template: another run keeps it.
+      await set(post.template_version);
+      await social.draftCandidates(later(8));
+      expect(await stateOf('social_post', post.id)).toBe('pending_approval');
+
+      // Another template than the format's current one drew it (the number is the format's own).
+      await set(post.template_version.replace(/@\d+$/, '@99'));
+      await social.draftCandidates(later(9));
+      expect(
+        (await pool.query(`SELECT state, last_error FROM social_post WHERE id = $1`, [post.id]))
+          .rows[0],
+      ).toEqual({ state: 'superseded', last_error: "the clip's template changed" });
+      expect(await stateOf('social_video', post.video_id)).toBe('discarded');
+      // A new clip is planned in its place, and nothing is drafted while it waits.
+      const aspect = post.network === 'x' ? '4:5' : '9:16';
+      const again = (await clips(post.fixture_id)).filter(
+        (c) => c.id !== post.video_id && c.state === 'queued' && c.aspect === aspect,
+      );
+      expect(again).toHaveLength(1);
+      const standing = (await posts(post.fixture_id)).filter(
+        (p) => p.network === post.network && p.state !== 'superseded' && p.state !== 'expired',
+      );
+      expect(standing).toHaveLength(0);
+    });
   },
 );

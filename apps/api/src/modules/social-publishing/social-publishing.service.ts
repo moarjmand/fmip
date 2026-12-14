@@ -110,6 +110,19 @@ const LIVE_STATES: readonly SocialPostState[] = [
 ];
 const UNCLAIMED_STATES: readonly SocialPostState[] = ['pending_approval', 'approved', 'refused'];
 
+/**
+ * Whether a clip post's frozen template (`video_<format>@<n>`) is its format's
+ * current one (T-2143): a post awaiting a person whose clip an older template
+ * drew is superseded and drawn again.
+ */
+export function isCurrentVideoTemplate(templateVersion: string): boolean {
+  return SOCIAL_VIDEO_FORMATS.some(
+    (format) =>
+      templateVersion ===
+      `${SOCIAL_VIDEO_KIND_OF[format]}@${SOCIAL_VIDEO_TEMPLATE_VERSIONS[format]}`,
+  );
+}
+
 /** The longest key accepted; Buffer's are far shorter. */
 export const SOCIAL_KEY_MAX_LENGTH = 1024;
 
@@ -489,21 +502,34 @@ export class SocialPublishingService {
           const stands = standing.get(`${card.id}:${kind}:${network}`);
           if (stands !== undefined) {
             // Drafted once: only a forecast post not yet claimed whose forecast the page no
-            // longer shows makes way for a new one. A rejection, an expiry or a publication stands.
-            const stale =
+            // longer shows makes way for a new one, and a clip's post still awaiting a person
+            // whose clip an older template drew (T-2143). A rejection, an expiry or a
+            // publication stands.
+            const staleForecast =
               kind === 'forecast_pre_match' &&
               stands.forecast_id !== built.forecastId &&
               UNCLAIMED_STATES.includes(stands.state);
-            if (!stale) {
+            const oldTemplate =
+              videoOn &&
+              stands.video_id !== null &&
+              stands.state === 'pending_approval' &&
+              !isCurrentVideoTemplate(stands.template_version);
+            if (!staleForecast && !oldTemplate) {
               report.existing += 1;
               continue;
             }
             const ended = await this.store.end(
               stands.id,
               'superseded',
-              'the forecast the match page shows changed',
+              staleForecast
+                ? 'the forecast the match page shows changed'
+                : "the clip's template changed",
             );
             if (ended.ok) report.superseded += 1;
+            if (oldTemplate && ended.ok && stands.video_id !== null) {
+              await this.videos.discard(stands.video_id, "the clip's template changed");
+              for (const [key, clip] of clips) if (clip.id === stands.video_id) clips.delete(key);
+            }
           }
           if (colours === undefined) colours = await this.coloursOf(card);
           // The clubs' own colours, frozen with the post (T-2140): text, never an image.
