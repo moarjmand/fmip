@@ -1814,10 +1814,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ).statusCode,
       ).toBe(204);
       await forget(f.finished);
-      await social.draftCandidates(NOW);
-      expect((await posts(f.finished)).map((p) => `${p.kind}:${p.network}`)).toEqual([
-        'model_verdict:instagram',
-      ]);
+      const onlyVerdicts = await social.draftCandidates(NOW);
+      // Said in full when it fails: it has failed once in CI with nothing drafted (2026-12-15).
+      const why = JSON.stringify({
+        generation: onlyVerdicts.generation ?? null,
+        existing: onlyVerdicts.existing,
+        not_shortlisted: onlyVerdicts.not_shortlisted,
+        skipped: onlyVerdicts.skipped.filter((x) => x.fixture_id === f.finished),
+        matches: (await matchesAt()).filter((m) => m.fixture_id === f.finished),
+      });
+      expect(
+        (await posts(f.finished)).map((p) => `${p.kind}:${p.network}`),
+        why,
+      ).toEqual(['model_verdict:instagram']);
 
       // A match skipped is not drafted; let back to the list, the list decides again.
       expect(
