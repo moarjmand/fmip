@@ -17625,3 +17625,14 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 5. Resource use is shown from what is recorded only (rule 3): clips by outcome and their render time, CPU time and peak memory as the worker measures its own container (cgroup v2, from T-2146 on; earlier clips "not measured"), posts by medium, Buffer post-creation calls by answer, the clip files on the disk. Not measured, and said so: the card pictures drawn, the media bytes served, Buffer's channel reads. Zero by design: data-provider requests and LLM tokens.
 
 **Consequences.** T-2144 (API, migration), T-2145 (the controls on the page), T-2146 (resource usage), T-2147 (the page redesigned on the designer's boards of 2026-12-14). No new dependency or environment variable.
+
+## D-523 — A post Buffer left unanswered is settled from Buffer by the job
+
+**Status:** Accepted (2026-12-15, the maintainer: "no hand work"; the ids and addresses brought in automatically).
+
+**Context.** D-427 left an `unknown` post (no answer, a timeout) for a person to settle from Buffer's page. On 2026-12-14 both 19:00 clip posts went `unknown` (Buffer still fetching the clip at our 15-second limit, T-2148) though they were published.
+
+**Decision.** The job looks each `unknown` post of the last 48 hours up in Buffer (`posts` on the network's channel since the claim, ours by its text without links) every 5 minutes for two hours, then hourly, and records `published` with Buffer's id, address and time when Buffer lists it as sent, or `refused` when Buffer lists it as an error; queued waits. Audited as `automation` with the previous value. A post published normally gets its address the same way. The address and the lookup clock live in `social_post_lookup`, beside the post, so D-427's rule that a published row never changes stands. The console's manual form stays, folded, as the fallback once the 48 hours pass with nothing found. At most four lookups a tick, well inside Buffer's 150 calls a quarter-hour.
+
+**Consequences.** T-2149. No new dependency or environment variable.
+

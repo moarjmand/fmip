@@ -425,6 +425,14 @@ export interface SocialConsolePost {
   /** The publisher's last error, the key scrubbed from it. */
   last_error: string | null;
   updated_at: string;
+  /** The published post's address on the network, as Buffer gave it (T-2149); null until found. */
+  provider_url?: string | null;
+  /**
+   * An `unknown` post's automatic lookup in Buffer (T-2149): when it last
+   * looked, and until when it keeps looking; after that the console's manual
+   * form is the fallback. Null for any other state.
+   */
+  lookup?: { last_at: string | null; until: string } | null;
 }
 
 /**

@@ -8,6 +8,8 @@ import type {
 import { SocialPublishingScheduler } from './social-publishing-scheduler.service';
 import type { PublishCheck, SocialPublishingService } from './social-publishing.service';
 import {
+  type SocialLookup,
+  type SocialLookupQuery,
   type SocialPublication,
   type SocialPublisher,
   type SocialPublisherReadiness,
@@ -42,6 +44,9 @@ interface Row {
   counted: 'error' | 'not_sent' | 'stopped' | null;
   /** The clip a video kind's post carries (T-1941); absent for a card. */
   video?: string;
+  /** T-2149: the post's address, and its lookups. */
+  url?: string | null;
+  lookedUp?: Date[];
 }
 
 function world(clock: { now: Date }) {
@@ -105,6 +110,41 @@ function world(clock: { now: Date }) {
         .filter((r) => r.state === 'publishing' && r.claimed_at! < before)
         .map((r) => r.id),
     lastByNetwork: async () => [],
+    // T-2149: the pacing is the SQL's (social-publishing.http.spec); here every candidate is due.
+    toLookUp: async () =>
+      [...rows.values()]
+        .filter((r) => r.state === 'unknown' || (r.state === 'published' && !r.url))
+        .map((r) => ({
+          id: r.id,
+          state: r.state,
+          network: r.network,
+          body: `body of ${r.id}`,
+          claimed_at: r.claimed_at ?? at('12:00'),
+          provider_ref: r.provider_ref,
+        })),
+    lookedUp: async (id: string, now: Date) => {
+      const row = rows.get(id)!;
+      row.lookedUp = [...(row.lookedUp ?? []), now];
+    },
+    setProviderUrl: async (id: string, url: string) => {
+      const row = rows.get(id)!;
+      if (row.state !== 'published' || row.url) return false;
+      row.url = url;
+      return true;
+    },
+    settleFromProvider: async (
+      id: string,
+      to: { state: 'published' | 'refused'; providerRef: string; url?: string | null },
+    ) => {
+      const row = rows.get(id)!;
+      if (row.state !== 'unknown') return false;
+      if (to.state === 'published') {
+        Object.assign(row, { state: 'published', provider_ref: to.providerRef, url: to.url });
+      } else {
+        Object.assign(row, { state: 'refused', slot: null, post_day: null, claimed_at: null });
+      }
+      return true;
+    },
   } as unknown as PostgresSocialPostStore;
 
   const social = {
@@ -177,6 +217,8 @@ function scriptedPublisher(
   const publisher: SocialPublisher & {
     sent: SocialPublication[];
     ready: SocialPublisherReadiness;
+    lookups: SocialLookupQuery[];
+    found: () => SocialLookup;
   } = {
     provider: 'scripted',
     sent,
@@ -185,6 +227,12 @@ function scriptedPublisher(
     keyState: async () => 'set',
     keyChanged: () => undefined,
     pausedUntil: () => null,
+    lookups: [] as SocialLookupQuery[],
+    found: (): SocialLookup => ({ found: 'none' }),
+    lookup: async (query) => {
+      publisher.lookups.push(query);
+      return publisher.found();
+    },
     publish: async (post) => {
       sent.push(post);
       const answer = answers[Math.min(i, answers.length - 1)];
@@ -340,6 +388,93 @@ describe('the social posts job', () => {
     expect(s.rows.get('a')).toMatchObject({ state: 'unknown', slot: 2 });
     expect(await s.publish('x', at('16:30'))).toEqual({ kind: 'nothing' });
     expect(s.publisher.sent).toHaveLength(1);
+  });
+
+  it('settles an unknown post from what Buffer lists, with no person (T-2149)', async () => {
+    const s = setup([
+      () => {
+        throw new Error('buffer did not answer: TimeoutError');
+      },
+    ]);
+    s.add('a');
+    await s.publish('x', at('12:05'));
+    expect(s.rows.get('a')!.state).toBe('unknown');
+
+    // Still queued in Buffer: it waits.
+    s.publisher.found = () => ({ found: 'pending' });
+    expect(await s.scheduler.reconcile(at('12:10'))).toMatchObject({ waiting: 1, published: 0 });
+    expect(s.publisher.lookups[0]).toMatchObject({ network: 'x', text: 'body of a' });
+    // Looked up from two minutes before the claim.
+    expect(s.publisher.lookups[0]!.createdAfter.getTime()).toBe(
+      s.rows.get('a')!.claimed_at!.getTime() - 120_000,
+    );
+
+    // Sent: published with Buffer's id and the post's address.
+    s.publisher.found = () => ({
+      found: 'sent',
+      providerRef: 'buf-9',
+      url: 'https://x.com/stadiomind/status/1',
+      sentAt: at('12:06'),
+    });
+    expect(await s.scheduler.reconcile(at('12:15'))).toMatchObject({ published: 1 });
+    expect(s.rows.get('a')).toMatchObject({
+      state: 'published',
+      provider_ref: 'buf-9',
+      url: 'https://x.com/stadiomind/status/1',
+    });
+    // Published and addressed: never looked up again.
+    s.publisher.lookups.length = 0;
+    await s.scheduler.reconcile(at('12:20'));
+    expect(s.publisher.lookups).toEqual([]);
+  });
+
+  it('gives back the slot of a post Buffer holds as failed, and stops asking while Buffer cannot answer (T-2149)', async () => {
+    const s = setup([
+      () => {
+        throw new Error('buffer did not answer: TimeoutError');
+      },
+    ]);
+    s.add('a');
+    s.add('b', {
+      network: 'instagram',
+      state: 'unknown',
+      slot: 2,
+      post_day: '2026-11-16',
+      claimed_at: at('12:00'),
+    });
+    await s.publish('x', at('12:05'));
+    s.publisher.found = () => {
+      throw new Error('buffer rate limit');
+    };
+    expect(await s.scheduler.reconcile(at('12:10'))).toMatchObject({ failed: 1 });
+    // The first failure stops the round: one lookup, not two.
+    expect(s.publisher.lookups).toHaveLength(1);
+    s.publisher.found = () => ({ found: 'failed', providerRef: 'buf-err' });
+    expect(await s.scheduler.reconcile(at('12:15'))).toMatchObject({ refused: 2 });
+    expect(s.rows.get('a')).toMatchObject({ state: 'refused', slot: null });
+  });
+
+  it('fills in the address of a post published normally, when Buffer gives it (T-2149)', async () => {
+    const s = setup([() => ({ providerRef: 'buf-1' })]);
+    s.add('a');
+    await s.publish('x', at('12:05'));
+    expect(s.rows.get('a')).toMatchObject({ state: 'published', provider_ref: 'buf-1' });
+    // Another post's address is not this one's.
+    s.publisher.found = () => ({
+      found: 'sent',
+      providerRef: 'buf-2',
+      url: 'https://x.com/s/2',
+      sentAt: null,
+    });
+    expect(await s.scheduler.reconcile(at('12:10'))).toMatchObject({ urls: 0 });
+    s.publisher.found = () => ({
+      found: 'sent',
+      providerRef: 'buf-1',
+      url: 'https://x.com/s/1',
+      sentAt: null,
+    });
+    expect(await s.scheduler.reconcile(at('12:15'))).toMatchObject({ urls: 1 });
+    expect(s.rows.get('a')!.url).toBe('https://x.com/s/1');
   });
 
   it('publishes nothing while stopped, with no key or with an unreadable key', async () => {
