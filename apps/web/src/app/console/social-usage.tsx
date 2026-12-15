@@ -263,14 +263,6 @@ export function UsagePanel({
           kind="not_measured"
         />
       </Group>
-      <Group title="داده و مدل زبانی">
-        <Tile
-          label="درخواست به ارائه‌دهنده‌ی داده"
-          value={fa(0)}
-          sub="ساخت پست فقط از پایگاه‌داده‌ی خود سایت می‌خواند."
-          kind="zero"
-        />
-      </Group>
       <LlmGroup usage={usage} range={range} />
     </div>
   );
