@@ -579,6 +579,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
                    AND actor_name = 'automation' AND created_at >= $3::timestamptz)`,
           [targets.rows.map((r) => r.id), [owner.id, teammate.id], started],
         );
+        await c.query(
+          `DELETE FROM social_post_lookup WHERE post_id IN
+             (SELECT id FROM social_post WHERE fixture_id = ANY($1::uuid[]))`,
+          [fixtures],
+        );
         await c.query(`DELETE FROM social_post WHERE fixture_id = ANY($1::uuid[])`, [fixtures]);
         // The shared rows as they were before this file.
         for (const row of automationBefore) {
@@ -1809,10 +1814,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ).statusCode,
       ).toBe(204);
       await forget(f.finished);
-      await social.draftCandidates(NOW);
-      expect((await posts(f.finished)).map((p) => `${p.kind}:${p.network}`)).toEqual([
-        'model_verdict:instagram',
-      ]);
+      const onlyVerdicts = await social.draftCandidates(NOW);
+      // Said in full when it fails: it has failed once in CI with nothing drafted (2026-12-15).
+      const why = JSON.stringify({
+        generation: onlyVerdicts.generation ?? null,
+        existing: onlyVerdicts.existing,
+        not_shortlisted: onlyVerdicts.not_shortlisted,
+        skipped: onlyVerdicts.skipped.filter((x) => x.fixture_id === f.finished),
+        matches: (await matchesAt()).filter((m) => m.fixture_id === f.finished),
+      });
+      expect(
+        (await posts(f.finished)).map((p) => `${p.kind}:${p.network}`),
+        why,
+      ).toEqual(['model_verdict:instagram']);
 
       // A match skipped is not drafted; let back to the list, the list decides again.
       expect(
@@ -1921,6 +1935,111 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         'result:instagram',
         'result:x',
       ]);
+    });
+
+    it('settles an unknown post from what Buffer lists, by the database’s own rules (T-2149)', async () => {
+      const store = moduleRef.get(PostgresSocialPostStore);
+      // Two posts left unknown at 13:00 on the spec's day, by hand (the slots of a real claim).
+      const [a, b] = [
+        await live(f.byFixture, 'result', 'instagram'),
+        await live(f.late, 'result', 'x'),
+      ];
+      await withTriggersOff(pool, async (c) => {
+        for (const [post, slot] of [
+          [a!, 4],
+          [b!, 5],
+        ] as const) {
+          await c.query(
+            `UPDATE social_post
+                SET state = 'unknown', approved_by = $4, approved_by_name = $5,
+                    approved_at = now(), slot = $2, post_day = DATE '2046-06-10',
+                    claimed_at = $3, last_error = 'buffer did not answer', provider_ref = NULL,
+                    published_at = NULL
+              WHERE id = $1`,
+            [post.id, slot, at('13:00'), owner.id, owner.name],
+          );
+        }
+      });
+      const pace = {
+        since: 48 * 3_600_000,
+        every: 300_000,
+        slowAfter: 7_200_000,
+        slowEvery: 3_600_000,
+        limit: 10,
+      };
+      const due = (when: string) =>
+        store
+          .toLookUp(new Date(at(when)), pace)
+          .then((r) => r.map((p) => p.id).filter((id) => [a!.id, b!.id].includes(id)));
+      expect((await due('13:05')).sort()).toEqual([a!.id, b!.id].sort());
+      await store.lookedUp(a!.id, new Date(at('13:05')));
+      // Looked up a minute ago: not again until five minutes have passed.
+      expect(await due('13:06')).toEqual([b!.id]);
+      expect((await due('13:10')).sort()).toEqual([a!.id, b!.id].sort());
+
+      // Sent: published with Buffer's id, address and time, the old error gone, audited as automation.
+      expect(
+        await store.settleFromProvider(
+          a!.id,
+          {
+            state: 'published',
+            providerRef: `buf-${RUN}`,
+            url: 'https://www.instagram.com/p/x/',
+            at: new Date(at('13:00')),
+          },
+          new Date(at('13:10')),
+        ),
+      ).toBe(true);
+      expect(await social.get(a!.id)).toMatchObject({
+        state: 'published',
+        provider_ref: `buf-${RUN}`,
+        last_error: null,
+      });
+      const settled = (await audits(a!.id)).find(
+        (r) => r.action === 'social.settle' && r.actor_name === 'automation',
+      );
+      expect(settled).toMatchObject({
+        actor_id: null,
+        actor_name: 'automation',
+        action: 'social.settle',
+        previous: { state: 'unknown', slot: 4, last_error: 'buffer did not answer' },
+      });
+      // Settled once: no second time, and no address set again.
+      expect(
+        await store.settleFromProvider(
+          a!.id,
+          { state: 'refused', providerRef: 'x' },
+          new Date(at('13:15')),
+        ),
+      ).toBe(false);
+      expect(await store.setProviderUrl(a!.id, 'https://www.instagram.com/p/y/')).toBe(false);
+      // An address only on a published post, and only https.
+      expect(
+        (
+          await pool.query(`SELECT provider_url FROM social_post_lookup WHERE post_id = $1`, [
+            a!.id,
+          ])
+        ).rows[0],
+      ).toEqual({ provider_url: 'https://www.instagram.com/p/x/' });
+      await expect(
+        pool.query(`UPDATE social_post_lookup SET provider_url = 'http://x' WHERE post_id = $1`, [
+          a!.id,
+        ]),
+      ).rejects.toThrow(/social_post_lookup_url/);
+
+      // Failed: refused, its slot given back.
+      expect(
+        await store.settleFromProvider(
+          b!.id,
+          { state: 'refused', providerRef: 'buf-err' },
+          new Date(at('13:10')),
+        ),
+      ).toBe(true);
+      expect(await social.get(b!.id)).toMatchObject({
+        state: 'refused',
+        slot: null,
+        post_day: null,
+      });
     });
   },
 );
