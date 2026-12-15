@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SocialUsage, SocialUsageDay } from '@fmip/contracts';
+import type { SocialLlmUse, SocialUsage, SocialUsageDay } from '@fmip/contracts';
 import { SOCIAL_TIME_ZONE } from '@fmip/contracts/console';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
@@ -36,7 +36,7 @@ export class PostgresSocialUsageStore {
     const tz = SOCIAL_TIME_ZONE;
     const since = `((($1::timestamptz AT TIME ZONE '${tz}')::date - ${USAGE_DAYS - 1})::timestamp AT TIME ZONE '${tz}')`;
     const day = (column: string) => `to_char(${column} AT TIME ZONE '${tz}', 'YYYY-MM-DD')`;
-    const [clips, posts, calls, disk] = await Promise.all([
+    const [clips, posts, calls, disk, llm] = await Promise.all([
       this.pool.query<ClipRow>(
         `SELECT ${day('created_at')} AS day,
                 count(*) FILTER (WHERE state = 'rendered')::int AS rendered,
@@ -73,7 +73,39 @@ export class PostgresSocialUsageStore {
                 min(finished_at) FILTER (WHERE measure IS NOT NULL) AS since
            FROM social_video`,
       ),
+      this.pool.query<{
+        day: string;
+        purpose: string;
+        model: string;
+        calls: number;
+        failed: number;
+        input_tokens: number;
+        output_tokens: number;
+        since: Date;
+      }>(
+        `SELECT ${day('at')} AS day, purpose, model, count(*)::int AS calls,
+                count(*) FILTER (WHERE outcome = 'failed')::int AS failed,
+                sum(input_tokens)::float8 AS input_tokens, sum(output_tokens)::float8 AS output_tokens,
+                (SELECT min(at) FROM llm_call) AS since
+           FROM llm_call WHERE at >= ${since} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`,
+        [now.toISOString()],
+      ),
     ]);
+    const llmOf = new Map<string, SocialLlmUse[]>();
+    for (const r of llm.rows) {
+      llmOf.set(r.day, [
+        ...(llmOf.get(r.day) ?? []),
+        {
+          purpose: r.purpose,
+          model: r.model,
+          calls: r.calls,
+          failed: r.failed,
+          input_tokens: Math.round(r.input_tokens),
+          output_tokens: Math.round(r.output_tokens),
+        },
+      ]);
+    }
+    const llmSince = llm.rows[0]?.since ?? (await this.firstCall());
     const clipsOf = new Map(clips.rows.map((r) => [r.day, r]));
     const postsOf = new Map(posts.rows.map((r) => [r.day, r]));
     const callsOf = new Map(calls.rows.map((r) => [r.day, r]));
@@ -104,7 +136,16 @@ export class PostgresSocialUsageStore {
       days,
       disk: { files: kept.files, bytes: Math.round(kept.bytes) },
       measured_since: kept.since?.toISOString() ?? null,
+      llm: {
+        since: llmSince?.toISOString() ?? null,
+        days: days.map((d) => ({ day: d.day, purposes: llmOf.get(d.day) ?? [] })),
+      },
     };
+  }
+
+  private async firstCall(): Promise<Date | null> {
+    const { rows } = await this.pool.query<{ at: Date | null }>(`SELECT min(at) AS at FROM llm_call`);
+    return rows[0]?.at ?? null;
   }
 }
 

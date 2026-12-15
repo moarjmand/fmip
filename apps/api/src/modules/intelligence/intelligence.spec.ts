@@ -1,3 +1,4 @@
+import type { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import {
   AbsentIntelligence,
@@ -150,6 +151,47 @@ describe('IntelligenceService', () => {
       language_model: { state: 'configured', provider: 'scripted', model: 'scripted-1' },
       absent: false,
     });
+  });
+
+  it('records each call’s purpose, model, tokens and outcome, never its text, and survives a record that fails (T-2150)', async () => {
+    const rows: unknown[][] = [];
+    let broken = false;
+    const pool = {
+      query: async (_sql: string, values: unknown[]) => {
+        if (broken) throw new Error('database away');
+        rows.push(values);
+        return { rows: [], rowCount: 1 };
+      },
+    } as unknown as Pool;
+    let fail = false;
+    const model: LanguageModel = {
+      provider: 'mistral',
+      model: 'ministral-14b-latest',
+      complete: async () => {
+        if (fail) throw new Error('rate limited');
+        return {
+          text: 'Secret answer text',
+          model: 'ministral-14b-2512',
+          stop: 'end_turn',
+          input_tokens: 812,
+          output_tokens: 57,
+        };
+      },
+    };
+    const service = new IntelligenceService({ model }, pool);
+    await service.complete({ ...request, purpose: 'summary' });
+    fail = true;
+    await service.complete(request);
+    expect(rows.map((r) => r.slice(0, 6))).toEqual([
+      ['summary', 'mistral', 'ministral-14b-2512', 'completed', 812, 57],
+      ['other', 'mistral', 'ministral-14b-latest', 'failed', 0, 0],
+    ]);
+    expect(JSON.stringify(rows)).not.toContain('Secret answer text');
+    expect(JSON.stringify(rows)).not.toContain(request.prompt);
+    // A record that cannot be written never takes the answer away.
+    fail = false;
+    broken = true;
+    expect(await service.complete(request)).toMatchObject({ outcome: 'completed' });
   });
 
   it('turns a model that throws into a failure the caller records', async () => {

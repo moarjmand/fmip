@@ -182,6 +182,7 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
       return { outcome: 'thin_record' };
     }
     const answer = await this.intelligence.complete({
+      purpose: 'summary',
       system: SYSTEM,
       prompt: JSON.stringify(facts),
       maxTokens: MAX_TOKENS,

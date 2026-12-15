@@ -86,6 +86,7 @@ export class ModerationAssistService implements OnModuleInit, OnModuleDestroy {
     const report = await this.store.report(reportId);
     if (report === null) return 'no_report';
     const answer = await this.intelligence.complete({
+      purpose: 'moderation',
       system: ASSIST_SYSTEM,
       prompt: JSON.stringify({ reason: report.reason, detail: report.detail }),
       maxTokens: MAX_TOKENS,

@@ -469,6 +469,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const quiet = usage.days[29]!;
       expect(quiet.posts).toEqual({ card: 0, clip: 0 });
       expect(quiet.render_ms).toBeNull();
+      // The server's language-model calls (T-2150), by purpose, today.
+      const { rows: inserted } = await pool.query<{ id: string }>(
+        `INSERT INTO llm_call (purpose, provider, model, outcome, input_tokens, output_tokens, duration_ms)
+         VALUES ('social_script', 'mistral', 'ministral-14b-latest', 'completed', 700, 90, 1200),
+                ('social_script', 'mistral', 'ministral-14b-latest', 'failed', 0, 0, 300)
+         RETURNING id`,
+      );
+      try {
+        const withLlm = await moduleRef.get(PostgresSocialUsageStore).usage(new Date());
+        expect(withLlm.llm!.since).not.toBeNull();
+        expect(withLlm.llm!.days).toHaveLength(30);
+        const script = withLlm.llm!.days[0]!.purposes.find((u) => u.purpose === 'social_script')!;
+        expect(script.calls).toBeGreaterThanOrEqual(2);
+        expect(script.failed).toBeGreaterThanOrEqual(1);
+        expect(script.input_tokens).toBeGreaterThanOrEqual(700);
+        expect(script.output_tokens).toBeGreaterThanOrEqual(90);
+      } finally {
+        await pool.query(`DELETE FROM llm_call WHERE id = ANY($1::bigint[])`, [
+          inserted.map((r) => r.id),
+        ]);
+      }
       expect(advanced!.started).not.toBeNull(); // the next clip takes its turn
       expect(await actions(job.videoId)).toEqual([
         'social.video_queue',

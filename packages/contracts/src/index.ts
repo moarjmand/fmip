@@ -445,6 +445,7 @@ export type {
   SocialGenerationState,
   SocialUsage,
   SocialUsageDay,
+  SocialLlmUse,
   SocialGenerationPair,
   SocialGenerationMatch,
   SocialGenerationChange,

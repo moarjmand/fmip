@@ -17625,3 +17625,14 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 5. Resource use is shown from what is recorded only (rule 3): clips by outcome and their render time, CPU time and peak memory as the worker measures its own container (cgroup v2, from T-2146 on; earlier clips "not measured"), posts by medium, Buffer post-creation calls by answer, the clip files on the disk. Not measured, and said so: the card pictures drawn, the media bytes served, Buffer's channel reads. Zero by design: data-provider requests and LLM tokens.
 
 **Consequences.** T-2144 (API, migration), T-2145 (the controls on the page), T-2146 (resource usage), T-2147 (the page redesigned on the designer's boards of 2026-12-14). No new dependency or environment variable.
+
+## D-524 — Every language-model call the server makes is recorded, and the usage tab shows its tokens
+
+**Status:** Accepted (2026-12-15, the maintainer: every server call, an estimated cost at the list price, labelled).
+
+**Context.** The maintainer asked for the AI tokens used in making the posts on the usage tab. Today no step of the posts uses a language model (cards and clips are drawn by code, the text is templated); the site's other features (ask, summaries, briefings, moderation help) call Mistral, and the clips' director (T-1939) will.
+
+**Decision.** `llm_call` holds one row per call: purpose, provider, model, outcome, the provider's token counts, duration, and no text. `IntelligenceService.complete` is the one writer. The console's usage tab shows the posts' tokens apart from the site's, by purpose and model, and an estimate in USD at the model's public list price, labelled "estimated, if it were paid" (the plan in use may be free). The Claude sessions on the maintainer's computer are said to be outside the server's sight, with no number.
+
+**Consequences.** T-2150; T-1939 records its calls as `social_script`. Prices are kept in `LLM_LIST_PRICES` with their source and date and must be read again when the model changes.
+

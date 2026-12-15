@@ -360,7 +360,45 @@ export interface SocialUsage {
   disk: { files: number; bytes: number };
   /** When the first measured render finished; null while none has. */
   measured_since: string | null;
+  /**
+   * The server's language-model calls (T-2150, D-524), per London day (the
+   * same thirty, newest first) and purpose: calls and the tokens the provider
+   * counted. `since` is the first recorded call; null while none is. Claude
+   * sessions on the maintainer's computer are not the server's and not here.
+   */
+  llm?: {
+    since: string | null;
+    days: { day: string; purposes: SocialLlmUse[] }[];
+  };
 }
+
+export interface SocialLlmUse {
+  purpose: string;
+  model: string;
+  calls: number;
+  failed: number;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+/**
+ * A model's public list price, USD per million tokens, for an estimate only
+ * (T-2150; the maintainer, 2026-12-15: "estimated, if it were paid").
+ */
+export const LLM_LIST_PRICES: Record<string, { input: number; output: number; source: string; as_of: string }> = {
+  'ministral-14b-latest': {
+    input: 0.2,
+    output: 0.2,
+    source: 'docs.mistral.ai/inference/pricing',
+    as_of: '2026-12-15',
+  },
+  'ministral-14b-2512': {
+    input: 0.2,
+    output: 0.2,
+    source: 'docs.mistral.ai/inference/pricing',
+    as_of: '2026-12-15',
+  },
+};
 
 /** A person's choice for one match: `skip` it though shortlisted, `add` it though not. */
 export const SOCIAL_MATCH_CHOICES = ['skip', 'add'] as const;
