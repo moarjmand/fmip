@@ -178,6 +178,54 @@ function MediaSwitch({ g, target }: { g: SocialGenerationState; target: 'clips' 
   );
 }
 
+/**
+ * The clips' director (T-1939): the language model rewrites a new clip's
+ * caption, the code holding every figure, team, model and link as the
+ * template wrote them; off until a console person turns it on.
+ */
+export function DirectorSwitch({ g }: { g: SocialGenerationState }) {
+  const on = g.llm_captions;
+  const absent = !g.language_model;
+  return (
+    <section
+      aria-labelledby="gen-llm"
+      className="rounded-card border border-default bg-surface p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="gen-llm" className="text-base font-bold">
+          نوشتن متن کلیپ با مدل زبانی
+        </h3>
+        <Badge tone={absent || !on ? OFF : ON}>
+          {absent ? 'مدل زبانی روی سرور نیست' : on ? 'روشن' : 'خاموش'}
+        </Badge>
+      </div>
+      <p className="mt-2 text-sm">
+        اگر روشن باشد، متن هر کلیپ تازه را مدل زبانی بازنویسی می‌کند. کد هر سطری را که عدد، نام تیم،
+        مسابقه، نام مدل یا پیوند دارد عیناً نگه می‌دارد و هر متنی را که پیش‌بینی دیگری، شرط یا موضوع
+        حساس داشته باشد رد می‌کند؛ با هر خطا متن ثابت قالب به کار می‌رود. پست این کلیپ‌ها هرگز
+        خودکار منتشر نمی‌شود و توکن‌هایش در «مصرف منابع» شمرده می‌شود.
+      </p>
+      {!absent && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm font-bold">
+            {on ? 'خاموش کردن با دلیل…' : 'روشن کردن با دلیل…'}
+          </summary>
+          <ConsoleForm
+            action={setSocialGeneration}
+            submit={on ? 'خاموش کردن' : 'روشن کردن'}
+            submitClassName={on ? DANGER : undefined}
+            className="mt-2 flex flex-col gap-2"
+          >
+            <input type="hidden" name="target" value="llm" />
+            <input type="hidden" name="on" value={on ? 'false' : 'true'} />
+            <Reason />
+          </ConsoleForm>
+        </details>
+      )}
+    </section>
+  );
+}
+
 export function OutcomeTable({ g }: { g: SocialGenerationState }) {
   const clips = clipsRun(g);
   const words = (on: boolean) => (on ? 'روشن' : 'خاموش');
@@ -425,6 +473,7 @@ export function GenerationPanel({ view }: { view: SocialConsoleView }) {
         <MediaSwitch g={g} target="cards" />
       </div>
       <LastChange g={g} />
+      <DirectorSwitch g={g} />
       <OutcomeTable g={g} />
       <KindsForm g={g} />
       <MatchesCard matches={view.matches} today={view.today.day} />

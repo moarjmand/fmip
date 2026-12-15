@@ -25,8 +25,8 @@ describe('the generation controls (T-2145, D-522)', () => {
     expect(html).toContain('ساخت کلیپ ویدیویی');
     expect(html).toContain('ساخت تصویر (کارت)');
     const all = forms(html);
-    // Stop all, two switches, the kinds, one form per match.
-    expect(all).toHaveLength(4 + SOCIAL_VIEW.matches.length);
+    // Stop all, two switches, the director, the kinds, one form per match.
+    expect(all).toHaveLength(5 + SOCIAL_VIEW.matches.length);
     for (const form of all) expect(form).toMatch(/<input required=""[^>]*name="reason"/);
     expect(html).toContain('name="target" value="all"');
     expect(html).toContain('name="target" value="clips"');
@@ -94,5 +94,17 @@ describe('the generation controls (T-2145, D-522)', () => {
     );
     expect(auditActionWords('social.generation').words).toBe('کلیدهای تولید');
     expect(auditActionWords('social.generation_match').words).toBe('انتخاب بازی برای تولید');
+  });
+});
+
+describe('the clips’ director’s switch (T-1939)', () => {
+  it('is off by default, turned on with a reason, and says when the server has no model', () => {
+    const html = panel();
+    expect(html).toContain('نوشتن متن کلیپ با مدل زبانی');
+    expect(html).toContain('name="target" value="llm"');
+    expect(html).toMatch(/name="target" value="llm"\/><input type="hidden" name="on" value="true"/);
+    const absent = panel(withGen({ language_model: false }));
+    expect(absent).toContain('مدل زبانی روی سرور نیست');
+    expect(absent).not.toContain('name="target" value="llm"');
   });
 });

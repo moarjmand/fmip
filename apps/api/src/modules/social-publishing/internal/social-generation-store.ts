@@ -13,6 +13,7 @@ export interface GenerationRow {
   clips_on: boolean;
   cards_on: boolean;
   pairs_off: SocialGenerationPair[];
+  llm_captions: boolean;
   changed_at: Date | null;
   changed_by_name: string | null;
   reason: string | null;
@@ -40,6 +41,7 @@ export const ALL_ON: GenerationRow = {
   clips_on: true,
   cards_on: true,
   pairs_off: [],
+  llm_captions: false,
   changed_at: null,
   changed_by_name: null,
   reason: null,
@@ -62,7 +64,7 @@ export class PostgresSocialGenerationStore {
 
   async state(): Promise<GenerationRow> {
     const { rows } = await this.pool.query<GenerationRow>(
-      `SELECT clips_on, cards_on, pairs_off, changed_at, changed_by_name, reason
+      `SELECT clips_on, cards_on, pairs_off, llm_captions, changed_at, changed_by_name, reason
          FROM social_generation`,
     );
     return rows[0] ?? ALL_ON;
@@ -83,7 +85,7 @@ export class PostgresSocialGenerationStore {
     if (reason === '') return { ok: false, refusal: 'reason_required' };
     return this.tx(async (c) => {
       const { rows } = await c.query<GenerationRow>(
-        `SELECT clips_on, cards_on, pairs_off, changed_at, changed_by_name, reason
+        `SELECT clips_on, cards_on, pairs_off, llm_captions, changed_at, changed_by_name, reason
            FROM social_generation FOR UPDATE`,
       );
       const before = rows[0] ?? ALL_ON;
@@ -91,19 +93,29 @@ export class PostgresSocialGenerationStore {
         clips_on: change.clips_on ?? before.clips_on,
         cards_on: change.cards_on ?? before.cards_on,
         pairs_off: [...new Set(change.pairs_off ?? before.pairs_off)].sort(),
+        llm_captions: change.llm_captions ?? before.llm_captions,
       };
       if (
         next.clips_on === before.clips_on &&
         next.cards_on === before.cards_on &&
-        sameSet(next.pairs_off, before.pairs_off)
+        sameSet(next.pairs_off, before.pairs_off) &&
+        next.llm_captions === before.llm_captions
       ) {
         return { ok: false, refusal: 'no_change' };
       }
       await c.query(
         `UPDATE social_generation
-            SET clips_on = $1, cards_on = $2, pairs_off = $3,
+            SET clips_on = $1, cards_on = $2, pairs_off = $3, llm_captions = $7,
                 changed_at = now(), changed_by = $4, changed_by_name = $5, reason = $6`,
-        [next.clips_on, next.cards_on, next.pairs_off, actor.id, actor.name, reason],
+        [
+          next.clips_on,
+          next.cards_on,
+          next.pairs_off,
+          actor.id,
+          actor.name,
+          reason,
+          next.llm_captions,
+        ],
       );
       await this.audit.write(c, {
         actorId: actor.id,
@@ -116,6 +128,7 @@ export class PostgresSocialGenerationStore {
           clips_on: before.clips_on,
           cards_on: before.cards_on,
           pairs_off: before.pairs_off,
+          llm_captions: before.llm_captions,
           changed_at: before.changed_at?.toISOString() ?? null,
           changed_by: before.changed_by_name,
           reason: before.reason,

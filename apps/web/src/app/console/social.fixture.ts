@@ -121,6 +121,8 @@ export const SOCIAL_VIEW: SocialConsoleView = {
     cards_on: true,
     pairs_off: ['result:x'],
     server_video: true,
+    llm_captions: false,
+    language_model: true,
     changed_at: '2026-11-16T09:00:00Z',
     changed_by: 'mostafa',
     reason: 'نتیجه فقط در اینستاگرام',

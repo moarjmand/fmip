@@ -29,6 +29,9 @@ export interface NewSocialVideo {
   facts: Record<string, unknown>;
   props: SocialVideoProps;
   script: SocialVideoScript;
+  /** `llm` with the director's stored call when the model wrote the caption (T-1939); `template` otherwise. */
+  origin?: 'template' | 'llm';
+  generation?: Record<string, unknown> | null;
 }
 
 export interface SocialVideoRecord {
@@ -42,6 +45,8 @@ export interface SocialVideoRecord {
   facts: Record<string, unknown>;
   props: SocialVideoProps;
   script: SocialVideoScript;
+  /** The director's stored call for an `llm` clip (T-1939); null for a template one. */
+  generation: Record<string, unknown> | null;
   sha256: string | null;
   bytes: number | null;
   duration_ms: number | null;
@@ -53,7 +58,7 @@ export interface SocialVideoRecord {
 }
 
 const COLUMNS = `id, format, fixture_id, subject_key, aspect, origin, state, facts, props, script,
-  sha256, bytes::float8 AS bytes, duration_ms, error, started_at, finished_at, file_deleted_at, created_at`;
+  generation, sha256, bytes::float8 AS bytes, duration_ms, error, started_at, finished_at, file_deleted_at, created_at`;
 
 /** An error as the row keeps it: one line, no longer than a log line. */
 const oneLine = (error: string): string => {
@@ -120,8 +125,8 @@ export class PostgresSocialVideoStore {
     return this.tx(async (c) => {
       const { rows } = await c.query<{ id: string }>(
         `INSERT INTO social_video (format, subject, fixture_id, aspect, origin, template_version,
-                                   facts, props, script)
-         VALUES ($1, 'fixture', $2, $3, 'template', $4, $5, $6, $7)
+                                   facts, props, script, generation)
+         VALUES ($1, 'fixture', $2, $3, $8, $4, $5, $6, $7, $9)
          ON CONFLICT (fixture_id, format, aspect, (props ->> 'locale'))
            WHERE fixture_id IS NOT NULL AND state NOT IN ('failed', 'discarded')
          DO NOTHING
@@ -134,6 +139,8 @@ export class PostgresSocialVideoStore {
           JSON.stringify(clip.facts),
           JSON.stringify(clip.props),
           JSON.stringify(clip.script),
+          clip.origin ?? 'template',
+          clip.generation == null ? null : JSON.stringify(clip.generation),
         ],
       );
       const id = rows[0]?.id;

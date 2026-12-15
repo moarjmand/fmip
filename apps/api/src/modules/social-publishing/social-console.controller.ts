@@ -283,7 +283,7 @@ export class SocialConsoleController {
     const actor = this.actor(await this.person(request));
     const b = (body ?? {}) as Record<string, unknown>;
     const change: SocialGenerationChange = { reason: reasonOf(body) };
-    for (const key of ['clips_on', 'cards_on'] as const) {
+    for (const key of ['clips_on', 'cards_on', 'llm_captions'] as const) {
       if (b[key] === undefined) continue;
       if (typeof b[key] !== 'boolean') throw invalid(`${key} is true or false.`);
       change[key] = b[key];
