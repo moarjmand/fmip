@@ -292,7 +292,9 @@ export function llmTotals(usage: SocialUsage, range: UsageRange): SocialLlmUse[]
       totals.set(key, t);
     }
   }
-  return [...totals.values()].sort((a, b) => b.input_tokens + b.output_tokens - (a.input_tokens + a.output_tokens));
+  return [...totals.values()].sort(
+    (a, b) => b.input_tokens + b.output_tokens - (a.input_tokens + a.output_tokens),
+  );
 }
 
 /** USD at the models' list prices; null when a model used has no known price. */
@@ -360,15 +362,21 @@ function LlmGroup({ usage, range }: { usage: SocialUsage; range: UsageRange }) {
       <Tile
         label="هزینه‌ی تخمینی، اگر پولی بود"
         value={
-          !recorded || cost === null ? '—' : <bdi dir="ltr">{`$${cost.toFixed(cost < 1 ? 4 : 2)}`}</bdi>
+          !recorded || cost === null ? (
+            '—'
+          ) : (
+            <bdi dir="ltr">{`$${cost.toFixed(cost < 1 ? 4 : 2)}`}</bdi>
+          )
         }
         sub={
-          cost === null && recorded
-            ? 'قیمت فهرستی مدلی که به کار رفته را نداریم.'
-            : <>
-                از قیمت فهرستی <bdi dir="ltr">Mistral</bdi> (۰٫۲ دلار برای هر میلیون توکن ورودی یا
-                خروجی، ۲۴ آذر ۱۴۰۵)؛ تخمین است، صورت‌حساب نیست.
-              </>
+          cost === null && recorded ? (
+            'قیمت فهرستی مدلی که به کار رفته را نداریم.'
+          ) : (
+            <>
+              از قیمت فهرستی <bdi dir="ltr">Mistral</bdi> (۰٫۲ دلار برای هر میلیون توکن ورودی یا
+              خروجی، ۲۴ آذر ۱۴۰۵)؛ تخمین است، صورت‌حساب نیست.
+            </>
+          )
         }
         kind={recorded && cost !== null ? 'measured' : 'from'}
       />
@@ -390,4 +398,3 @@ function LlmGroup({ usage, range }: { usage: SocialUsage; range: UsageRange }) {
     </Group>
   );
 }
-

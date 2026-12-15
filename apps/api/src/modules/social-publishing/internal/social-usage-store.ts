@@ -144,7 +144,9 @@ export class PostgresSocialUsageStore {
   }
 
   private async firstCall(): Promise<Date | null> {
-    const { rows } = await this.pool.query<{ at: Date | null }>(`SELECT min(at) AS at FROM llm_call`);
+    const { rows } = await this.pool.query<{ at: Date | null }>(
+      `SELECT min(at) AS at FROM llm_call`,
+    );
     return rows[0]?.at ?? null;
   }
 }

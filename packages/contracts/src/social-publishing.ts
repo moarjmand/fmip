@@ -385,7 +385,10 @@ export interface SocialLlmUse {
  * A model's public list price, USD per million tokens, for an estimate only
  * (T-2150; the maintainer, 2026-12-15: "estimated, if it were paid").
  */
-export const LLM_LIST_PRICES: Record<string, { input: number; output: number; source: string; as_of: string }> = {
+export const LLM_LIST_PRICES: Record<
+  string,
+  { input: number; output: number; source: string; as_of: string }
+> = {
   'ministral-14b-latest': {
     input: 0.2,
     output: 0.2,
