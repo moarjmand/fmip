@@ -202,8 +202,15 @@ const iso = (d: Date | null): string | null => d?.toISOString() ?? null;
  * -- they hold the provider's raw labels (review of PR #895, round 2) -- as
  * is the publisher's reference to it (provider isolation).
  */
+/** How long the job keeps looking an `unknown` post up before a person is asked (T-2149). */
+export const RECONCILE_WINDOW_MS = 48 * 60 * 60 * 1000;
+
 export function consolePost(
-  row: SocialPostRecord & { updated_at: Date },
+  row: SocialPostRecord & {
+    updated_at: Date;
+    provider_url?: string | null;
+    looked_up_at?: Date | null;
+  },
   clip: SocialVideoRecord | null = null,
 ): SocialConsolePost {
   return {
@@ -244,6 +251,14 @@ export function consolePost(
     published_at: iso(row.published_at),
     last_error: row.last_error,
     updated_at: row.updated_at.toISOString(),
+    provider_url: row.provider_url ?? null,
+    lookup:
+      row.state === 'unknown' && row.claimed_at !== null
+        ? {
+            last_at: iso(row.looked_up_at ?? null),
+            until: new Date(row.claimed_at.getTime() + RECONCILE_WINDOW_MS).toISOString(),
+          }
+        : null,
   };
 }
 

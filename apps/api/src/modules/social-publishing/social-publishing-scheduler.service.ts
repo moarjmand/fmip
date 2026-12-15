@@ -19,12 +19,18 @@ import { dueSlot, londonDay, rankCandidates, slotInstants } from './internal/soc
 import {
   type DraftReport,
   type VideoReport,
+  RECONCILE_WINDOW_MS,
   SOCIAL_OPTIONS,
   type SocialOptions,
   SocialPublishingService,
   cardKindOf,
 } from './social-publishing.service';
-import { SOCIAL_PUBLISHER, SocialRefusal, type SocialPublisher } from './social-publisher.port';
+import {
+  SOCIAL_PUBLISHER,
+  SocialRefusal,
+  type SocialLookup,
+  type SocialPublisher,
+} from './social-publisher.port';
 
 export const SOCIAL_PUBLISHING_QUEUE = 'social-publishing';
 export const SOCIAL_PUBLISHING_JOB = 'social-tick';
@@ -58,6 +64,7 @@ export interface SocialTick {
   /** Null while `SOCIAL_VIDEO` is off, or when the step threw. */
   videos: VideoReport | null;
   stale: number | null;
+  reconciled?: ReconcileReport | null;
   published: Partial<Record<SocialNetwork, PublishOutcome | null>>;
 }
 
@@ -94,6 +101,26 @@ export interface SocialTick {
  * two instances were ever both told to run the jobs; the claim is what makes
  * that harmless, the lock what keeps the drafting single.
  */
+/** What one tick's lookups did (T-2149). */
+export interface ReconcileReport {
+  published: number;
+  refused: number;
+  urls: number;
+  waiting: number;
+  failed: number;
+}
+
+const MINUTE = 60_000;
+/** The lookups' window and pace (T-2149): four a tick, well under Buffer's 150 a quarter-hour. */
+export const RECONCILE = {
+  since: RECONCILE_WINDOW_MS,
+  every: 5 * MINUTE,
+  slowAfter: 2 * 60 * MINUTE,
+  slowEvery: 60 * MINUTE,
+  limit: 4,
+  createdSlackMs: 2 * MINUTE,
+};
+
 @Injectable()
 export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShutdown {
   private readonly log = new Logger('SocialPublishing');
@@ -189,6 +216,8 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       const videos = await guarded(() => this.social.advanceVideos(now));
       const drafted = await guarded(() => this.social.draftCandidates(now));
       const stale = await guarded(() => this.settleStale(now));
+      // What Buffer left unanswered, settled from what it lists (T-2149).
+      const reconciled = await guarded(() => this.reconcile(now));
       // The clips' files past their thirty days (T-1942).
       await guarded(() => this.social.sweepVideoFiles(now));
       const published: SocialTick['published'] = {};
@@ -196,7 +225,7 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
         published[network] = await guarded(() => this.publishDue(network, now));
       }
       if (errors.length > 0) throw errors[0];
-      return { drafted, stale, published, videos };
+      return { drafted, stale, reconciled, published, videos };
     });
   }
 
@@ -248,6 +277,84 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       return this.send(check.post, claim.value.slot);
     }
     return { kind: 'nothing' };
+  }
+
+  /**
+   * Settles from Buffer what it left unanswered (T-2149, D-523), so no person
+   * has to: each `unknown` post of the last 48 hours is looked up in Buffer
+   * (every 5 minutes for two hours after its claim, then hourly) and recorded
+   * `published` with Buffer's id, address and time, or `refused` when Buffer
+   * holds it as an error. A post Buffer still lists as queued waits. A post
+   * published normally gets its address the same way. After 48 hours with
+   * nothing found the console's form is the fallback.
+   */
+  async reconcile(now = new Date()): Promise<ReconcileReport> {
+    const report: ReconcileReport = { published: 0, refused: 0, urls: 0, waiting: 0, failed: 0 };
+    const due = await this.store.toLookUp(now, RECONCILE);
+    for (const post of due) {
+      await this.store.lookedUp(post.id, now);
+      let found: SocialLookup;
+      try {
+        found = await this.publisher.lookup({
+          network: post.network,
+          text: post.body,
+          createdAfter: new Date(post.claimed_at.getTime() - RECONCILE.createdSlackMs),
+        });
+      } catch (error) {
+        report.failed += 1;
+        this.log.warn('a social post could not be looked up in Buffer', {
+          event: 'social.lookup_failed',
+          post: post.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        // The provider cannot be asked now: the rest wait for the next tick.
+        break;
+      }
+      if (post.state === 'published') {
+        if (
+          found.found === 'sent' &&
+          found.url !== null &&
+          found.providerRef === post.provider_ref &&
+          (await this.store.setProviderUrl(post.id, found.url))
+        ) {
+          report.urls += 1;
+        }
+        continue;
+      }
+      if (found.found === 'sent') {
+        const settled = await this.store.settleFromProvider(
+          post.id,
+          {
+            state: 'published',
+            providerRef: found.providerRef,
+            url: found.url,
+            at: found.sentAt ?? now,
+          },
+          now,
+        );
+        if (settled) {
+          report.published += 1;
+          this.log.log('social post found published in Buffer', {
+            event: 'social.reconciled',
+            post: post.id,
+            provider_ref: found.providerRef,
+          });
+        }
+      } else if (found.found === 'failed') {
+        if (
+          await this.store.settleFromProvider(
+            post.id,
+            { state: 'refused', providerRef: found.providerRef },
+            now,
+          )
+        ) {
+          report.refused += 1;
+        }
+      } else {
+        report.waiting += 1;
+      }
+    }
+    return report;
   }
 
   /** Claims older than `SOCIAL_STALE_CLAIM_MS` with no answer recorded become `unknown`. */

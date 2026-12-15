@@ -59,6 +59,24 @@ export type SocialPublisherReadiness =
   /** The network has no usable channel at the provider, or it could not be looked up. */
   | { ready: false; reason: 'channel'; detail: string };
 
+/** What the job asks the provider about a post it may have published (T-2149). */
+export interface SocialLookupQuery {
+  network: SocialNetwork;
+  text: string;
+  createdAfter: Date;
+}
+
+/**
+ * The provider's word on it: `sent` with its id, address and time; `failed`
+ * (the provider holds it as an error); `pending` (still queued or sending);
+ * `none` (no post of ours there).
+ */
+export type SocialLookup =
+  | { found: 'sent'; providerRef: string; url: string | null; sentAt: Date | null }
+  | { found: 'failed'; providerRef: string }
+  | { found: 'pending' }
+  | { found: 'none' };
+
 export interface SocialPublisher {
   readonly provider: string;
   /**
@@ -73,6 +91,12 @@ export interface SocialPublisher {
   pausedUntil(now?: Date): Date | null;
   /** Posts one publication. Throws `SocialRefusal` when nothing was posted; anything else is unknown. */
   publish(post: SocialPublication): Promise<{ providerRef: string }>;
+  /**
+   * Looks a post up at the provider (T-2149): the network's channel, posts
+   * created after `createdAfter`, the one whose text is ours. Throws when the
+   * provider cannot be asked now; the caller tries again later.
+   */
+  lookup(query: SocialLookupQuery): Promise<SocialLookup>;
   /**
    * The stored key was entered or cleared (T-1836): forget everything learnt
    * with the old one -- the channels, a failed lookup's wait, a rejection --

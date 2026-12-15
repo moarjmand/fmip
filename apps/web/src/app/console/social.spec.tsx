@@ -6,6 +6,7 @@ import {
   KIND_WORDS,
   SOCIAL_TABS,
   SocialTab,
+  UnknownPost,
   generationWords,
   queueItems,
   socialTabOf,
@@ -269,5 +270,51 @@ describe('the page in tabs (T-2147)', () => {
     expect(gen({ cards_on: false })).toEqual({ words: 'فقط کلیپ', stopped: false });
     expect(gen({ clips_on: false, cards_on: false })).toEqual({ words: 'متوقف', stopped: true });
     expect(socialTabOf('nope')).toBe('queue');
+  });
+});
+
+describe('a post Buffer left unanswered (T-2149)', () => {
+  const unknown = SOCIAL_VIEW.queue.find((p) => p.state === 'unknown')!;
+  const now = new Date('2026-11-16T10:00:00Z');
+
+  it('says the system is looking it up, with the manual form folded away, while the window lasts', () => {
+    const html = renderToStaticMarkup(
+      <UnknownPost
+        post={{
+          ...unknown,
+          lookup: { last_at: '2026-11-16T09:55:00Z', until: '2026-11-17T09:00:00Z' },
+        }}
+        now={now}
+      />,
+    );
+    expect(html).toContain('سامانه خودش در');
+    expect(html).toContain('کاری لازم نیست');
+    expect(html).not.toMatch(/<details open/);
+    expect(html).toContain('name="reason"');
+  });
+
+  it('opens the manual form once the window has passed with nothing found', () => {
+    const html = renderToStaticMarkup(
+      <UnknownPost
+        post={{
+          ...unknown,
+          lookup: { last_at: '2026-11-16T09:00:00Z', until: '2026-11-16T09:30:00Z' },
+        }}
+        now={now}
+      />,
+    );
+    expect(html).toContain('چیزی پیدا نکرد');
+    expect(html).toMatch(/<details open/);
+  });
+
+  it('links a published post to its own page on the network when Buffer gave the address', () => {
+    const published = {
+      ...SOCIAL_VIEW.history[0]!,
+      state: 'published' as const,
+      provider_url: 'https://x.com/stadiomind/status/42',
+    };
+    const html = page({ ...SOCIAL_VIEW, history: [published] });
+    expect(html).toContain('href="https://x.com/stadiomind/status/42"');
+    expect(html).toContain('دیدن پست در');
   });
 });
