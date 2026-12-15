@@ -328,6 +328,10 @@ export interface SocialGenerationState {
   cards_on: boolean;
   pairs_off: SocialGenerationPair[];
   server_video: boolean;
+  /** A new clip's caption rewritten by the language model, its figures held (T-1939); off by default. */
+  llm_captions: boolean;
+  /** Whether the server has a language model at all; with none the switch has nothing to drive. */
+  language_model: boolean;
   changed_at: string | null;
   changed_by: string | null;
   reason: string | null;
@@ -425,6 +429,7 @@ export interface SocialGenerationChange {
   clips_on?: boolean;
   cards_on?: boolean;
   pairs_off?: SocialGenerationPair[];
+  llm_captions?: boolean;
   reason: string;
 }
 

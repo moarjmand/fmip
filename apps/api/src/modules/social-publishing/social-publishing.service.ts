@@ -1,6 +1,8 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { IntelligenceService } from '../intelligence/intelligence.service';
+import { directCaption } from './internal/video-director';
 import type {
   ForecastVersion,
   SocialAnyPostKind,
@@ -415,6 +417,8 @@ export class SocialPublishingService {
     @Inject(SOCIAL_VIDEO_DIR) private readonly videoDir: string,
     private readonly generation: PostgresSocialGenerationStore,
     private readonly usage: PostgresSocialUsageStore,
+    /** The clips' director's model (T-1939); absent in specs that build the service by hand. */
+    @Optional() private readonly intelligence?: IntelligenceService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -585,6 +589,7 @@ export class SocialPublishingService {
                   clips,
                   { rank: candidate.rank },
                   now,
+                  gen.llm_captions,
                 );
           if (clip.step === 'wait') {
             if (clip.queued) report.videos!.queued += 1;
@@ -605,6 +610,8 @@ export class SocialPublishingService {
                   templateVersion: `${SOCIAL_VIDEO_KIND_OF[clip.clip.format]}@${SOCIAL_VIDEO_TEMPLATE_VERSIONS[clip.clip.format]}`,
                   // The caption frozen with the clip, so the post says what the clip shows.
                   body: clip.clip.script.caption,
+                  // A directed clip's post is the model's too: never approved by automation.
+                  origin: clip.clip.origin,
                 }
               : { kind, templateVersion: text.template_version, body: text.body }),
             network,
@@ -728,6 +735,7 @@ export class SocialPublishingService {
     clips: Map<string, SocialVideoRecord>,
     facts: { rank: number | null },
     now: Date,
+    direct = false,
   ): Promise<
     | { step: 'video'; clip: SocialVideoRecord }
     | { step: 'wait'; queued: boolean }
@@ -738,10 +746,15 @@ export class SocialPublishingService {
     const plan = videoPlan(payload, caption, now);
     let clip = clips.get(key) ?? null;
     if (clip !== null && ['queued', 'rendering', 'rendered'].includes(clip.state)) {
+      // A directed clip is compared by the template's caption it was written from (T-1939).
+      const templateCaption =
+        clip.origin === 'llm' && typeof clip.generation?.['template_caption'] === 'string'
+          ? clip.generation['template_caption']
+          : clip.script.caption;
       const same =
         plan !== null &&
         propsIdentity(plan.props) === propsIdentity(clip.props) &&
-        plan.script.caption === clip.script.caption;
+        plan.script.caption === templateCaption;
       if (!same) {
         await this.videos.discard(clip.id, 'the match page no longer shows what the clip does');
         clips.delete(key);
@@ -762,6 +775,28 @@ export class SocialPublishingService {
     if (videoDeadline(format, payload.kick_off, now).getTime() <= now.getTime()) {
       return { step: 'card' };
     }
+    // The director (T-1939), when a console person turned it on: the model rewrites the
+    // caption's words; any failure or refusal keeps the template's, and nothing waits.
+    let script = plan.script;
+    let directed: { origin: 'llm'; generation: Record<string, unknown> } | null = null;
+    if (direct && this.intelligence !== undefined) {
+      const outcome = await directCaption(
+        (request) => this.intelligence!.complete(request),
+        { network, caption: plan.script.caption, payload },
+        now,
+      );
+      if (outcome.used) {
+        script = { ...plan.script, caption: outcome.caption };
+        directed = { origin: 'llm', generation: { ...outcome.generation } };
+      } else if (outcome.why !== 'absent') {
+        this.log.log('clip caption kept as the template wrote it', {
+          event: 'social.director_fallback',
+          fixture: payload.fixture_id,
+          network,
+          why: outcome.why,
+        });
+      }
+    }
     const id = await this.videos.queue({
       format,
       fixtureId: payload.fixture_id,
@@ -769,7 +804,8 @@ export class SocialPublishingService {
       // When it was queued, by the job's own clock: what its deadline is counted from.
       facts: { ...plan.facts, competition_rank: facts.rank, queued_at: now.toISOString() },
       props: plan.props,
-      script: plan.script,
+      script,
+      ...(directed ?? {}),
     });
     return { step: 'wait', queued: id !== null };
   }
@@ -1147,6 +1183,8 @@ export class SocialPublishingService {
         cards_on: gen.cards_on,
         pairs_off: gen.pairs_off,
         server_video: this.renderer.enabled,
+        llm_captions: gen.llm_captions,
+        language_model: this.intelligence !== undefined && !this.intelligence.describe(now).absent,
         changed_at: gen.changed_at?.toISOString() ?? null,
         changed_by: gen.changed_by_name,
         reason: gen.reason,

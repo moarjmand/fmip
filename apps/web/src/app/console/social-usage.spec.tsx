@@ -67,7 +67,11 @@ describe('the language model in the usage tab (T-2150)', () => {
     expect(today.map((u) => u.purpose)).toEqual(['summary', 'ask']);
     // 64,500 tokens at $0.2 a million.
     expect(llmCost(today)).toBeCloseTo(0.0129, 6);
-    expect(llmTotals(SOCIAL_VIEW.usage, 7)[0]).toMatchObject({ purpose: 'summary', calls: 22, input_tokens: 88_000 });
+    expect(llmTotals(SOCIAL_VIEW.usage, 7)[0]).toMatchObject({
+      purpose: 'summary',
+      calls: 22,
+      input_tokens: 88_000,
+    });
     const html = panel(1);
     expect(html).toContain('توکن مدل زبانی کل سایت');
     expect(html).toContain('۶۴٬۵۰۰');
@@ -85,8 +89,16 @@ describe('the language model in the usage tab (T-2150)', () => {
 
   it('gives no cost for a model whose price it does not hold', () => {
     expect(
-      llmCost([{ purpose: 'ask', model: 'unknown-model', calls: 1, failed: 0, input_tokens: 1, output_tokens: 1 }]),
+      llmCost([
+        {
+          purpose: 'ask',
+          model: 'unknown-model',
+          calls: 1,
+          failed: 0,
+          input_tokens: 1,
+          output_tokens: 1,
+        },
+      ]),
     ).toBeNull();
   });
 });
-

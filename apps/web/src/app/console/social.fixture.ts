@@ -121,6 +121,8 @@ export const SOCIAL_VIEW: SocialConsoleView = {
     cards_on: true,
     pairs_off: ['result:x'],
     server_video: true,
+    llm_captions: false,
+    language_model: true,
     changed_at: '2026-11-16T09:00:00Z',
     changed_by: 'mostafa',
     reason: 'نتیجه فقط در اینستاگرام',
@@ -195,15 +197,40 @@ export const SOCIAL_VIEW: SocialConsoleView = {
     llm: {
       since: '2026-11-15T08:00:00Z',
       days: Array.from({ length: 30 }, (_, i) => ({
-        day: new Date(Date.parse('2026-11-16T12:00:00Z') - i * 86_400_000).toISOString().slice(0, 10),
+        day: new Date(Date.parse('2026-11-16T12:00:00Z') - i * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
         purposes:
           i === 0
             ? [
-                { purpose: 'summary', model: 'ministral-14b-latest', calls: 12, failed: 1, input_tokens: 48_000, output_tokens: 6_000 },
-                { purpose: 'ask', model: 'ministral-14b-latest', calls: 3, failed: 0, input_tokens: 9_000, output_tokens: 1_500 },
+                {
+                  purpose: 'summary',
+                  model: 'ministral-14b-latest',
+                  calls: 12,
+                  failed: 1,
+                  input_tokens: 48_000,
+                  output_tokens: 6_000,
+                },
+                {
+                  purpose: 'ask',
+                  model: 'ministral-14b-latest',
+                  calls: 3,
+                  failed: 0,
+                  input_tokens: 9_000,
+                  output_tokens: 1_500,
+                },
               ]
             : i === 1
-              ? [{ purpose: 'summary', model: 'ministral-14b-latest', calls: 10, failed: 0, input_tokens: 40_000, output_tokens: 5_000 }]
+              ? [
+                  {
+                    purpose: 'summary',
+                    model: 'ministral-14b-latest',
+                    calls: 10,
+                    failed: 0,
+                    input_tokens: 40_000,
+                    output_tokens: 5_000,
+                  },
+                ]
               : [],
       })),
     },

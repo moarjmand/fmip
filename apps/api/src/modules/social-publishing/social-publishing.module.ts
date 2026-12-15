@@ -14,6 +14,7 @@ import { BullmqVideoRenderer, bullmqRenderQueue } from './internal/bullmq-video-
 import { type SecretBox, SOCIAL_SECRET_BOX, secretBoxFromEnv } from './internal/secret-box';
 import { PostgresSocialPostStore } from './internal/social-post-store';
 import { PostgresSocialVideoStore } from './internal/social-video-store';
+import { IntelligenceModule } from '../intelligence/intelligence.module';
 import { PostgresSocialGenerationStore } from './internal/social-generation-store';
 import { PostgresSocialUsageStore } from './internal/social-usage-store';
 import { londonDay } from './internal/social-rules';
@@ -135,6 +136,7 @@ export class SocialPublishingHealthController {
     IngestionModule,
     FailureCountsModule,
     CatalogModule,
+    IntelligenceModule,
   ],
   controllers: [SocialPublishingHealthController, SocialConsoleController, SocialVideoController],
   providers: [

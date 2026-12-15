@@ -529,6 +529,7 @@ export async function setSocialGeneration(
   const body: Record<string, unknown> = { reason: field(form, 'reason') };
   if (target === 'clips') body['clips_on'] = on;
   else if (target === 'cards') body['cards_on'] = on;
+  else if (target === 'llm') body['llm_captions'] = on;
   else if (target === 'all') {
     body['clips_on'] = on;
     body['cards_on'] = on;

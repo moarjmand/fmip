@@ -28,6 +28,9 @@ import {
 import { SocialPublishingModule } from './social-publishing.module';
 import { SOCIAL_OPTIONS, SocialPublishingService, consolePost } from './social-publishing.service';
 import { VIDEO_RENDERER } from './video-renderer.port';
+import { LANGUAGE_MODEL } from '../intelligence/intelligence.port';
+
+const directorCalls: string[] = [];
 
 /**
  * T-1938 against the real schema (D-454): with the video path on, a match's
@@ -302,6 +305,25 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         })
         .overrideProvider(VIDEO_RENDERER)
         .useValue(renderer)
+        // The clips' director's model (T-1939): adds one plain line to the template's caption.
+        .overrideProvider(LANGUAGE_MODEL)
+        .useValue({
+          model: {
+            provider: 'scripted',
+            model: 'scripted-director',
+            complete: async (request: { prompt: string }) => {
+              directorCalls.push(request.prompt);
+              const template = request.prompt.split('Template caption:\n')[1] ?? '';
+              return {
+                text: JSON.stringify({ caption: `${template}\nBig night ahead.` }),
+                model: 'scripted-director',
+                stop: 'end_turn',
+                input_tokens: 300,
+                output_tokens: 80,
+              };
+            },
+          },
+        })
         .compile();
       await moduleRef.init();
       social = moduleRef.get(SocialPublishingService);
@@ -717,6 +739,74 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         (p) => p.network === post.network && p.state !== 'superseded' && p.state !== 'expired',
       );
       expect(standing).toHaveLength(0);
+    });
+
+    it('lets the director rewrite a new clip’s caption when it is switched on, stored whole and kept stable (T-1939)', async () => {
+      // A match whose clip of one frame is still alive (queued, rendering or rendered).
+      const { fixture_id: fixture, aspect } = (
+        await pool.query<{ fixture_id: string; aspect: string }>(
+          `SELECT fixture_id, aspect FROM social_video WHERE fixture_id = ANY($1::uuid[])
+             AND state IN ('queued', 'rendering', 'rendered') ORDER BY created_at LIMIT 1`,
+          [fixtures],
+        )
+      ).rows[0]!;
+      const network = aspect === '9:16' ? 'instagram' : 'x';
+      const before = (await pool.query(`SELECT llm_captions FROM social_generation`)).rows[0];
+      // That clip and its network's post set aside, so the next run plans a new clip.
+      await withTriggersOff(pool, async (c) => {
+        await c.query(
+          `UPDATE social_video SET state = 'discarded'
+            WHERE fixture_id = $1 AND aspect = $2 AND state IN ('queued', 'rendering', 'rendered')`,
+          [fixture, aspect],
+        );
+        await c.query(
+          `UPDATE social_post SET state = 'superseded', slot = NULL, post_day = NULL, claimed_at = NULL
+            WHERE fixture_id = $1 AND network = $2 AND state NOT IN ('rejected', 'expired', 'superseded')`,
+          [fixture, network],
+        );
+        await c.query(`UPDATE social_generation SET llm_captions = true`);
+      });
+      try {
+        directorCalls.length = 0;
+        await social.draftCandidates(later(10));
+        const [clip] = (await clips(fixture)).filter(
+          (c) => c.aspect === aspect && c.state === 'queued',
+        );
+        expect(clip, 'a new clip is planned').toBeDefined();
+        const row = (
+          await pool.query<{
+            origin: string;
+            script: { caption: string };
+            generation: Record<string, unknown>;
+          }>(`SELECT origin, script, generation FROM social_video WHERE id = $1`, [clip!.id])
+        ).rows[0]!;
+        expect(row.origin).toBe('llm');
+        expect(row.script.caption.endsWith('\nBig night ahead.')).toBe(true);
+        // The stored call reads back whole: the request, the answer, the model, the template.
+        expect(row.generation).toMatchObject({
+          prompt_version: 'director-1',
+          provider_model: 'scripted-director',
+          input_tokens: 300,
+          output_tokens: 80,
+          template_caption: row.script.caption.replace('\nBig night ahead.', ''),
+        });
+        expect(String(row.generation['answer'])).toContain('Big night ahead.');
+        expect(directorCalls.length).toBeGreaterThanOrEqual(1);
+        // Its tokens are recorded as the posts' own (T-2150).
+        expect(
+          (
+            await pool.query(
+              `SELECT count(*)::int AS n FROM llm_call WHERE model = 'scripted-director' AND purpose = 'social_script'`,
+            )
+          ).rows[0].n,
+        ).toBeGreaterThanOrEqual(1);
+        // The next run compares it by the template's caption: it is kept, not planned again.
+        await social.draftCandidates(later(11));
+        expect((await clips(fixture)).find((c) => c.id === clip!.id)!.state).toBe('queued');
+      } finally {
+        await pool.query(`UPDATE social_generation SET llm_captions = $1`, [before.llm_captions]);
+        await pool.query(`DELETE FROM llm_call WHERE model = 'scripted-director'`);
+      }
     });
   },
 );

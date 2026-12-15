@@ -76,6 +76,8 @@ export interface NewSocialPost {
   modelVersion: string | null;
   sensitive: SocialSensitiveReason | null;
   expiresAt: Date;
+  /** `llm` for a directed clip's post (T-1939): never approved by automation. */
+  origin?: 'template' | 'llm';
 }
 
 export interface SocialPostRecord {
@@ -335,7 +337,7 @@ export class PostgresSocialPostStore {
         approver({
           level: auto.level,
           sensitive: post.sensitive !== null,
-          origin: 'template',
+          origin: post.origin ?? 'template',
           edited: false,
           stopped,
         }) === SOCIAL_AUTOMATION_ACTOR;
@@ -344,7 +346,7 @@ export class PostgresSocialPostStore {
                                   payload, inputs, gates, forecast_id, model_version, sensitive,
                                   sensitive_reason, expires_at, approved_by_name, approved_at,
                                   video_id)
-         VALUES ($1, $2, $3, $4, 'template', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+         VALUES ($1, $2, $3, $4, $17, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                  CASE WHEN $15::text IS NULL THEN NULL ELSE now() END, $16)
          ON CONFLICT (fixture_id, kind, network) WHERE state NOT IN ('rejected', 'expired', 'superseded')
          DO NOTHING
@@ -366,6 +368,7 @@ export class PostgresSocialPostStore {
           post.expiresAt.toISOString(),
           automatic ? SOCIAL_AUTOMATION_ACTOR : null,
           post.videoId ?? null,
+          post.origin ?? 'template',
         ],
       );
       const id = rows[0]?.id;
