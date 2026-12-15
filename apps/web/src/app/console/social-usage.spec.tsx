@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SOCIAL_VIEW } from './social.fixture';
-import { UsagePanel, bytesWords, msWords, usageRange } from './social-usage';
+import { UsagePanel, bytesWords, llmCost, llmTotals, msWords, usageRange } from './social-usage';
 
 const panel = (range: 1 | 7 | 30, usage = SOCIAL_VIEW.usage) =>
   renderToStaticMarkup(
@@ -58,5 +58,47 @@ describe('the usage tab (T-2147 over T-2146)', () => {
     const html = panel(1, usage);
     expect(html).toContain('از این پس اندازه‌گیری می‌شود');
     expect(html).not.toContain(msWords(246_000));
+  });
+});
+
+describe('the language model in the usage tab (T-2150)', () => {
+  it('counts the site’s tokens by purpose, posts apart, with an estimated cost', () => {
+    const today = llmTotals(SOCIAL_VIEW.usage, 1);
+    expect(today.map((u) => u.purpose)).toEqual(['summary', 'ask']);
+    // 64,500 tokens at $0.2 a million.
+    expect(llmCost(today)).toBeCloseTo(0.0129, 6);
+    expect(llmTotals(SOCIAL_VIEW.usage, 7)[0]).toMatchObject({
+      purpose: 'summary',
+      calls: 22,
+      input_tokens: 88_000,
+    });
+    const html = panel(1);
+    expect(html).toContain('توکن مدل زبانی کل سایت');
+    expect(html).toContain('۶۴٬۵۰۰');
+    expect(html).toContain('$0.0129');
+    // Posts use none, by design; Claude's sessions are not the server's to see.
+    expect(html).toContain('توکن مدل زبانی برای ساخت پست');
+    expect(html).toContain('صفر، طبق طراحی');
+    expect(html).toMatch(/نشست‌های <bdi dir="ltr">Claude<\/bdi>/);
+  });
+
+  it('says recording has not begun before the first call, never zero', () => {
+    const html = panel(1, { ...SOCIAL_VIEW.usage, llm: { since: null, days: [] } });
+    expect(html).toContain('از این به‌روزرسانی به بعد هر فراخوانی ثبت می‌شود');
+  });
+
+  it('gives no cost for a model whose price it does not hold', () => {
+    expect(
+      llmCost([
+        {
+          purpose: 'ask',
+          model: 'unknown-model',
+          calls: 1,
+          failed: 0,
+          input_tokens: 1,
+          output_tokens: 1,
+        },
+      ]),
+    ).toBeNull();
   });
 });

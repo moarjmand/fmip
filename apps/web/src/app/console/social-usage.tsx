@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import type { SocialUsage, SocialUsageDay } from '@fmip/contracts';
+import type { SocialLlmUse, SocialUsage, SocialUsageDay } from '@fmip/contracts';
+import { LLM_LIST_PRICES } from '@fmip/contracts/console';
 import { Badge, Card, fa, when } from './ui';
 
 /**
@@ -52,7 +53,7 @@ function Tile({
   sub,
   kind,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   sub: ReactNode;
   kind: FigureKind;
@@ -262,20 +263,138 @@ export function UsagePanel({
           kind="not_measured"
         />
       </Group>
-      <Group title="داده و مدل زبانی">
-        <Tile
-          label="درخواست به ارائه‌دهنده‌ی داده"
-          value={fa(0)}
-          sub="ساخت پست فقط از پایگاه‌داده‌ی خود سایت می‌خواند."
-          kind="zero"
-        />
-        <Tile
-          label="توکن مدل زبانی"
-          value={fa(0)}
-          sub="هنوز هیچ مرحله‌ای از ساخت پست مدل زبانی به کار نمی‌برد."
-          kind="zero"
-        />
-      </Group>
+      <LlmGroup usage={usage} range={range} />
     </div>
+  );
+}
+
+/** Each purpose's Persian name (T-2150). */
+export const LLM_PURPOSE_WORDS: Record<string, string> = {
+  ask: 'پرسش و پاسخ',
+  briefing: 'بریفینگ',
+  moderation: 'کمک به نظارت',
+  summary: 'خلاصه‌ها',
+  social_script: 'متن کلیپ‌ها',
+  other: 'دیگر',
+};
+
+/** The tokens of a range, summed per purpose and model. */
+export function llmTotals(usage: SocialUsage, range: UsageRange): SocialLlmUse[] {
+  const totals = new Map<string, SocialLlmUse>();
+  for (const day of (usage.llm?.days ?? []).slice(0, range)) {
+    for (const u of day.purposes) {
+      const key = `${u.purpose}|${u.model}`;
+      const t = totals.get(key) ?? { ...u, calls: 0, failed: 0, input_tokens: 0, output_tokens: 0 };
+      t.calls += u.calls;
+      t.failed += u.failed;
+      t.input_tokens += u.input_tokens;
+      t.output_tokens += u.output_tokens;
+      totals.set(key, t);
+    }
+  }
+  return [...totals.values()].sort(
+    (a, b) => b.input_tokens + b.output_tokens - (a.input_tokens + a.output_tokens),
+  );
+}
+
+/** USD at the models' list prices; null when a model used has no known price. */
+export function llmCost(uses: SocialLlmUse[]): number | null {
+  let cost = 0;
+  for (const u of uses) {
+    const price = LLM_LIST_PRICES[u.model];
+    if (price === undefined) return null;
+    cost += (u.input_tokens * price.input + u.output_tokens * price.output) / 1_000_000;
+  }
+  return cost;
+}
+
+const tokens = (u: SocialLlmUse[]) => u.reduce((n, x) => n + x.input_tokens + x.output_tokens, 0);
+
+/** The language model's tiles (T-2150): what posts used, what the site used, an estimate, and what is not seen. */
+function LlmGroup({ usage, range }: { usage: SocialUsage; range: UsageRange }) {
+  const recorded = usage.llm !== undefined && usage.llm.since !== null;
+  const all = llmTotals(usage, range);
+  const posts = all.filter((u) => u.purpose === 'social_script');
+  const cost = llmCost(all);
+  const notYet = 'از این به‌روزرسانی به بعد هر فراخوانی ثبت می‌شود؛ پیش از آن ثبت نشده است.';
+  return (
+    <Group title="داده و مدل زبانی">
+      <Tile
+        label="درخواست به ارائه‌دهنده‌ی داده"
+        value={fa(0)}
+        sub="ساخت پست فقط از پایگاه‌داده‌ی خود سایت می‌خواند."
+        kind="zero"
+      />
+      <Tile
+        label="توکن مدل زبانی برای ساخت پست"
+        value={recorded ? fa(tokens(posts)) : '—'}
+        sub={
+          !recorded
+            ? notYet
+            : posts.length === 0
+              ? 'کارت‌ها و کلیپ‌ها را کد می‌کشد و متن‌ها از قالب ثابت است؛ مدل زبانی فقط وقتی متن کلیپ را بنویسد که آن را روشن کرده باشید.'
+              : `${fa(posts.reduce((n, u) => n + u.calls, 0))} فراخوانی برای متن کلیپ‌ها.`
+        }
+        kind={recorded ? (posts.length === 0 ? 'zero' : 'measured') : 'from'}
+      />
+      <Tile
+        label="توکن مدل زبانی کل سایت"
+        value={recorded ? fa(tokens(all)) : '—'}
+        sub={
+          !recorded ? (
+            notYet
+          ) : all.length === 0 ? (
+            'در این بازه فراخوانی‌ای نبوده است.'
+          ) : (
+            <>
+              {all.map((u) => (
+                <span key={`${u.purpose}${u.model}`} className="block">
+                  {LLM_PURPOSE_WORDS[u.purpose] ?? u.purpose}: {fa(u.input_tokens)} ورودی و{' '}
+                  {fa(u.output_tokens)} خروجی در {fa(u.calls)} فراخوانی
+                  {u.failed > 0 ? `، ${fa(u.failed)} ناموفق` : ''} (<bdi dir="ltr">{u.model}</bdi>)
+                </span>
+              ))}
+            </>
+          )
+        }
+        kind={recorded ? 'measured' : 'from'}
+      />
+      <Tile
+        label="هزینه‌ی تخمینی، اگر پولی بود"
+        value={
+          !recorded || cost === null ? (
+            '—'
+          ) : (
+            <bdi dir="ltr">{`$${cost.toFixed(cost < 1 ? 4 : 2)}`}</bdi>
+          )
+        }
+        sub={
+          cost === null && recorded ? (
+            'قیمت فهرستی مدلی که به کار رفته را نداریم.'
+          ) : (
+            <>
+              از قیمت فهرستی <bdi dir="ltr">Mistral</bdi> (۰٫۲ دلار برای هر میلیون توکن ورودی یا
+              خروجی، ۲۴ آذر ۱۴۰۵)؛ تخمین است، صورت‌حساب نیست.
+            </>
+          )
+        }
+        kind={recorded && cost !== null ? 'measured' : 'from'}
+      />
+      <Tile
+        label={
+          <>
+            نشست‌های <bdi dir="ltr">Claude</bdi> روی رایانه
+          </>
+        }
+        value="—"
+        sub={
+          <>
+            عامل‌های <bdi dir="ltr">Claude</bdi> (مثل عامل شبکه‌های اجتماعی) روی رایانه‌ی شما کار
+            می‌کنند و مصرفشان در حساب <bdi dir="ltr">Claude</bdi> شماست؛ سرور آن را نمی‌بیند.
+          </>
+        }
+        kind="not_measured"
+      />
+    </Group>
   );
 }

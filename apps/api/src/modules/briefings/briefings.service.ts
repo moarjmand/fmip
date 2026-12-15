@@ -128,6 +128,7 @@ export class BriefingsService implements OnModuleInit {
     if (feed.items.length === 0) return { outcome: 'nothing_to_brief' };
     const document = documentOf(feed);
     const answer = await this.intelligence.complete({
+      purpose: 'briefing',
       system: BRIEFING_SYSTEM,
       prompt: JSON.stringify(document),
       maxTokens: MAX_TOKENS,

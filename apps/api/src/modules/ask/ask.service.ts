@@ -84,6 +84,7 @@ export class AskService {
 
     await beforeModel();
     const answer = await this.intelligence.complete({
+      purpose: 'ask',
       system: INTENT_SYSTEM,
       prompt: question,
       maxTokens: MAX_TOKENS,
