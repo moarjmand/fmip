@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { SocialNetwork } from '@fmip/contracts';
 import {
   type SocialKeyState,
+  type SocialLookup,
+  type SocialLookupQuery,
   type SocialPublication,
   type SocialPublisher,
   type SocialPublisherReadiness,
@@ -133,6 +135,20 @@ const CREATE_POST = `mutation FmipCreatePost($input: CreatePostInput!) {
 
 const ORGANIZATIONS = `query FmipOrganizations { account { organizations { id } } }`;
 
+/** A channel's posts created after a time, newest first (T-2149; developers.buffer.com, Query.posts). */
+const POSTS = `query FmipPosts($input: PostsInput!, $first: Int) {
+  posts(first: $first, input: $input) {
+    edges { node { id status text createdAt sentAt externalLink channelId } }
+  }
+}`;
+
+/** A text compared without its links (Buffer may shorten them) and with its spaces collapsed. */
+export const lookupText = (text: string): string =>
+  text
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 const CHANNELS = `query FmipChannels($input: ChannelsInput!) {
   channels(input: $input) { id service isDisconnected isLocked isQueuePaused }
 }`;
@@ -190,6 +206,7 @@ interface GraphAnswer {
 
 interface BufferChannel {
   id: string;
+  organizationId: string;
   service: string;
   isDisconnected: boolean;
   isLocked: boolean;
@@ -247,6 +264,56 @@ export class BufferPublisher implements SocialPublisher {
   }
 
   /** The key was entered or cleared: the channels, a failed lookup's wait and a rejection are forgotten. */
+  /**
+   * Looks a post up in Buffer (T-2149): the network's channel, its posts
+   * created since `createdAfter`, newest first, the one whose text is ours
+   * (compared by `lookupText`). Throws when Buffer cannot be asked now.
+   */
+  async lookup(query: SocialLookupQuery): Promise<SocialLookup> {
+    const opened = await this.readKey();
+    if (opened.state !== 'set') throw new Error('no readable Buffer key to look the post up with');
+    const key = opened.key;
+    const channelId = await this.channelFor(query.network, key);
+    const organizationId = this.channels?.list.find((c) => c.id === channelId)?.organizationId;
+    if (organizationId === undefined) throw new Error('the channel has no organization');
+    const answer = await this.request(key, POSTS, {
+      first: 50,
+      input: {
+        organizationId,
+        filter: { channelIds: [channelId], createdAt: { start: query.createdAfter.toISOString() } },
+        sort: [{ field: 'createdAt', direction: 'desc' }],
+      },
+    });
+    this.refuseOnRateLimit(answer);
+    this.refuseOnBadKey(answer, key);
+    const data = answer.body?.data ?? null;
+    if (answer.status !== 200 || data === null || (answer.body?.errors?.length ?? 0) > 0) {
+      throw new Error(
+        `buffer refused the post lookup (${answer.status}): ${this.messageOf(answer, key)}`,
+      );
+    }
+    const edges =
+      (data.posts as { edges?: { node?: Record<string, unknown> }[] } | null)?.edges ?? [];
+    const ours = lookupText(query.text);
+    const node = edges
+      .map((e) => e.node)
+      .find((n) => typeof n?.text === 'string' && lookupText(n.text) === ours);
+    if (node === undefined || typeof node.id !== 'string') return { found: 'none' };
+    const status = typeof node.status === 'string' ? node.status.toLowerCase() : '';
+    if (status === 'sent') {
+      const link = typeof node.externalLink === 'string' ? node.externalLink : null;
+      const sentAt = typeof node.sentAt === 'string' ? new Date(node.sentAt) : null;
+      return {
+        found: 'sent',
+        providerRef: node.id,
+        url: link !== null && /^https:\/\/\S+$/.test(link) ? link : null,
+        sentAt: sentAt !== null && !Number.isNaN(sentAt.getTime()) ? sentAt : null,
+      };
+    }
+    if (status === 'error') return { found: 'failed', providerRef: node.id };
+    return { found: 'pending' };
+  }
+
   keyChanged(): void {
     this.channels = null;
     this.lookupFailed = null;
@@ -477,6 +544,7 @@ export class BufferPublisher implements SocialPublisher {
         if (typeof c.id !== 'string' || typeof c.service !== 'string') continue;
         list.push({
           id: c.id,
+          organizationId,
           service: c.service,
           isDisconnected: c.isDisconnected === true,
           isLocked: c.isLocked === true,

@@ -5,6 +5,7 @@ import {
   BufferPublisher,
   type BufferOptions,
   type StoredCredential,
+  lookupText,
   pauseOf,
 } from './buffer-publisher';
 import { SecretBox, credentialAad } from './secret-box';
@@ -68,7 +69,9 @@ const created = (id = 'post-1') =>
   json({ data: { createPost: { __typename: 'PostActionSuccess', post: { id } } } });
 
 /** A stubbed Buffer: answers by operation, records each request. */
-function stubBuffer(replies: { create?: Reply[]; organizations?: Reply; channels?: Reply } = {}): {
+function stubBuffer(
+  replies: { create?: Reply[]; organizations?: Reply; channels?: Reply; posts?: Reply } = {},
+): {
   fetch: typeof fetch;
   seen: Seen[];
 } {
@@ -92,6 +95,9 @@ function stubBuffer(replies: { create?: Reply[]; organizations?: Reply; channels
       return answer(replies.organizations, () =>
         json({ data: { account: { organizations: [{ id: 'org-1' }] } } }),
       );
+    }
+    if (operation === 'FmipPosts') {
+      return answer(replies.posts, () => json({ data: { posts: { edges: [] } } }));
     }
     if (operation === 'FmipChannels') {
       return answer(replies.channels, () => json({ data: { channels: CHANNELS } }));
@@ -770,5 +776,74 @@ describe('the Buffer publisher with a clip (T-1941)', () => {
     const { buffer } = publisher(stub.fetch);
     await buffer.publish({ ...IG, medium: clip(1080, 1350) });
     expect(createOf(stub)).toHaveLength(1);
+  });
+});
+
+describe('looking a post up in Buffer (T-2149)', () => {
+  const node = (over: Record<string, unknown>) => ({
+    node: {
+      id: 'buf-1',
+      status: 'sent',
+      text: X.text,
+      createdAt: '2026-11-16T12:00:05Z',
+      sentAt: '2026-11-16T12:00:40Z',
+      externalLink: 'https://x.com/stadiomind/status/42',
+      channelId: 'ch-x',
+      ...over,
+    },
+  });
+  const posts = (...edges: unknown[]) => json({ data: { posts: { edges } } });
+  const query = {
+    network: 'x' as const,
+    text: X.text,
+    createdAfter: new Date('2026-11-16T11:58:00Z'),
+  };
+
+  it('asks the channel’s posts since the claim, newest first, and finds ours by its text', async () => {
+    const stub = stubBuffer({
+      posts: posts(node({ id: 'other', text: 'Someone else' }), node({})),
+    });
+    const { buffer } = publisher(stub.fetch);
+    expect(await buffer.lookup(query)).toEqual({
+      found: 'sent',
+      providerRef: 'buf-1',
+      url: 'https://x.com/stadiomind/status/42',
+      sentAt: new Date('2026-11-16T12:00:40Z'),
+    });
+    const asked = stub.seen.find((s) => s.operation === 'FmipPosts')!;
+    expect(asked.variables).toEqual({
+      first: 50,
+      input: {
+        organizationId: 'org-1',
+        filter: { channelIds: ['ch-x'], createdAt: { start: '2026-11-16T11:58:00.000Z' } },
+        sort: [{ field: 'createdAt', direction: 'desc' }],
+      },
+    });
+  });
+
+  it('matches a text whose link Buffer shortened, and says failed, pending and none', async () => {
+    const shortened = X.text.replace(/https?:\/\/\S+/g, 'https://buff.ly/abc');
+    for (const [edge, found] of [
+      [node({ text: shortened }), 'sent'],
+      [node({ status: 'error' }), 'failed'],
+      [node({ status: 'sending' }), 'pending'],
+      [node({ status: 'scheduled' }), 'pending'],
+      [node({ text: 'Not ours' }), 'none'],
+    ] as const) {
+      const { buffer } = publisher(stubBuffer({ posts: posts(edge) }).fetch);
+      expect((await buffer.lookup(query)).found, String(found)).toBe(found);
+    }
+    expect(lookupText(' A  b\nhttps://x.y/z c ')).toBe('A b c');
+  });
+
+  it('keeps no address that is not https, and throws when Buffer cannot be asked', async () => {
+    const { buffer } = publisher(
+      stubBuffer({ posts: posts(node({ externalLink: 'javascript:alert(1)' })) }).fetch,
+    );
+    expect(await buffer.lookup(query)).toMatchObject({ found: 'sent', url: null });
+    const failing = publisher(
+      stubBuffer({ posts: json({ errors: [{ message: 'boom' }] }, 500) }).fetch,
+    );
+    await expect(failing.buffer.lookup(query)).rejects.toThrow(/post lookup/);
   });
 });

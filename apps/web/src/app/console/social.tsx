@@ -453,6 +453,37 @@ function EditCaption({ post }: { post: SocialConsolePost }) {
   );
 }
 
+/**
+ * A post Buffer left unanswered (T-2149): the job looks it up in Buffer and
+ * settles it itself; the manual form is folded away as the fallback, open
+ * once the job's window has passed with nothing found.
+ */
+export function UnknownPost({ post, now = new Date() }: { post: SocialConsolePost; now?: Date }) {
+  const lookup = post.lookup ?? null;
+  const searching = lookup !== null && Date.parse(lookup.until) > now.getTime();
+  return (
+    <div className="flex flex-col gap-2 rounded-tile border border-default p-3 text-sm">
+      {searching ? (
+        <p>
+          شبکه دیر جواب داد. سامانه خودش در <Ltr>Buffer</Ltr> می‌گردد و وقتی پست را پیدا کند، شناسه
+          و نشانی‌اش را ثبت می‌کند؛ کاری لازم نیست.
+          <span className="mt-1 block text-xs text-muted">
+            آخرین جست‌وجو: {when(lookup!.last_at)} · تا {when(lookup!.until)} ادامه دارد.
+          </span>
+        </p>
+      ) : (
+        <p className="text-warning">
+          جست‌وجوی خودکار در <Ltr>Buffer</Ltr> چیزی پیدا نکرد؛ وضعیت را خودتان ثبت کنید.
+        </p>
+      )}
+      <details open={!searching}>
+        <summary className="cursor-pointer text-xs text-muted">ثبت دستی (فقط اگر لازم شد)</summary>
+        <SettleForm post={post} />
+      </details>
+    </div>
+  );
+}
+
 function SettleForm({ post }: { post: SocialConsolePost }) {
   return (
     <ConsoleForm action={settleSocial} submit="ثبت وضعیت" className="flex flex-col gap-2 text-sm">
@@ -554,7 +585,7 @@ export function QueueItemCard({
               {post.video !== null && <VideoPreview video={post.video} base={base} />}
               <PostCaption post={post} />
               {post.state === 'pending_approval' && <EditCaption post={post} />}
-              {post.state === 'unknown' && <SettleForm post={post} />}
+              {post.state === 'unknown' && <UnknownPost post={post} />}
             </div>
           ))}
         </div>
@@ -781,6 +812,16 @@ function HistoryLinks({ post, base }: { post: SocialConsolePost; base: string })
             کلیپ
           </a>
         ))}
+      {post.state === 'published' && (post.provider_url ?? null) !== null && (
+        <a
+          href={post.provider_url!}
+          className="text-brand underline"
+          target="_blank"
+          rel="noreferrer"
+        >
+          دیدن پست در <Ltr>{post.network === 'x' ? 'X' : 'Instagram'}</Ltr>
+        </a>
+      )}
       {post.video === null && post.state === 'published' && (
         <a
           href={cardSrc(post.id)}

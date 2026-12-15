@@ -139,6 +139,14 @@ interface AutomationRow {
   level_reason: string | null;
 }
 
+/** What the console reads beside a post (T-2149): its claim, its address, its last lookup. */
+export interface ConsoleExtras {
+  updated_at: Date;
+  claimed_at: Date | null;
+  provider_url: string | null;
+  looked_up_at: Date | null;
+}
+
 export type StoreOutcome<T, R extends string> =
   { ok: true; value: T } | { ok: false; refusal: R; gates?: string[] };
 
@@ -257,9 +265,10 @@ export class PostgresSocialPostStore {
   // -------------------------------------------------------------------------
 
   /** The posts still in play -- waiting, approved, publishing, refused, unknown -- oldest first. */
-  async consoleQueue(): Promise<(SocialPostRecord & { updated_at: Date })[]> {
-    const { rows } = await this.pool.query<SocialPostRecord & { updated_at: Date }>(
-      `SELECT ${POST_COLUMNS}, updated_at FROM social_post
+  async consoleQueue(): Promise<(SocialPostRecord & ConsoleExtras)[]> {
+    const { rows } = await this.pool.query<SocialPostRecord & ConsoleExtras>(
+      `SELECT ${POST_COLUMNS}, updated_at, l.provider_url, l.looked_up_at
+         FROM social_post LEFT JOIN social_post_lookup l ON l.post_id = social_post.id
         WHERE state IN ('pending_approval', 'approved', 'publishing', 'refused', 'unknown')
         ORDER BY created_at, network`,
     );
@@ -267,9 +276,10 @@ export class PostgresSocialPostStore {
   }
 
   /** The posts that are done -- published, rejected, expired, superseded -- newest first. */
-  async consoleHistory(limit: number): Promise<(SocialPostRecord & { updated_at: Date })[]> {
-    const { rows } = await this.pool.query<SocialPostRecord & { updated_at: Date }>(
-      `SELECT ${POST_COLUMNS}, updated_at FROM social_post
+  async consoleHistory(limit: number): Promise<(SocialPostRecord & ConsoleExtras)[]> {
+    const { rows } = await this.pool.query<SocialPostRecord & ConsoleExtras>(
+      `SELECT ${POST_COLUMNS}, updated_at, l.provider_url, l.looked_up_at
+         FROM social_post LEFT JOIN social_post_lookup l ON l.post_id = social_post.id
         WHERE state IN ('published', 'rejected', 'expired', 'superseded')
         ORDER BY updated_at DESC, network LIMIT $1`,
       [limit],
@@ -1005,6 +1015,125 @@ export class PostgresSocialPostStore {
       [before.toISOString()],
     );
     return rows.map((r) => r.id);
+  }
+
+  /**
+   * Posts the job looks up in Buffer now (T-2149), oldest claim first:
+   * `unknown` ones claimed within `since` and not looked up in the last
+   * `every` (a claim older than `slowAfter` only every `slowEvery`), and
+   * `published` ones of the same window that still have no address.
+   */
+  async toLookUp(
+    now: Date,
+    o: { since: number; every: number; slowAfter: number; slowEvery: number; limit: number },
+  ): Promise<
+    {
+      id: string;
+      state: 'unknown' | 'published';
+      network: SocialNetwork;
+      body: string;
+      claimed_at: Date;
+      provider_ref: string | null;
+    }[]
+  > {
+    const { rows } = await this.pool.query(
+      `SELECT p.id, p.state, p.network, p.body, p.claimed_at, p.provider_ref
+         FROM social_post p LEFT JOIN social_post_lookup l ON l.post_id = p.id
+        WHERE p.claimed_at >= $1::timestamptz - make_interval(secs => $2::float8 / 1000.0)
+          AND (p.state = 'unknown' OR (p.state = 'published' AND l.provider_url IS NULL))
+          AND (l.looked_up_at IS NULL OR l.looked_up_at <= $1::timestamptz - make_interval(secs =>
+                 (CASE WHEN p.claimed_at < $1::timestamptz - make_interval(secs => $4::float8 / 1000.0)
+                       THEN $5::float8 ELSE $3::float8 END) / 1000.0))
+        ORDER BY (p.state = 'unknown') DESC, p.claimed_at
+        LIMIT $6`,
+      [now.toISOString(), o.since, o.every, o.slowAfter, o.slowEvery, o.limit],
+    );
+    return rows;
+  }
+
+  /** The time of a lookup, so the next waits (T-2149). */
+  async lookedUp(id: string, now: Date): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO social_post_lookup (post_id, looked_up_at) VALUES ($1, $2)
+       ON CONFLICT (post_id) DO UPDATE SET looked_up_at = EXCLUDED.looked_up_at`,
+      [id, now.toISOString()],
+    );
+  }
+
+  /** A published post's address on the network, once (T-2149). */
+  async setProviderUrl(id: string, url: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `INSERT INTO social_post_lookup AS l (post_id, looked_up_at, provider_url)
+       SELECT id, now(), $2 FROM social_post WHERE id = $1 AND state = 'published'
+       ON CONFLICT (post_id) DO UPDATE SET provider_url = EXCLUDED.provider_url
+        WHERE l.provider_url IS NULL`,
+      [id, url],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  /**
+   * An `unknown` post settled from what Buffer lists (T-2149): `published`
+   * with Buffer's id, address and time, or `refused` (Buffer holds it as an
+   * error; the slot is given back). No person: audited as `automation` with
+   * the previous state. False when the post is no longer `unknown`.
+   */
+  async settleFromProvider(
+    id: string,
+    to:
+      | { state: 'published'; providerRef: string; url: string | null; at: Date }
+      | { state: 'refused'; providerRef: string },
+    now: Date,
+  ): Promise<boolean> {
+    const outcome = await this.tx(async (c) => {
+      const post = await this.lockPost(c, id);
+      if (post?.state !== 'unknown') return false;
+      if (to.state === 'published') {
+        await c.query(
+          `UPDATE social_post
+              SET state = 'published', provider_ref = $2, published_at = $3, last_error = NULL
+            WHERE id = $1`,
+          [id, to.providerRef, to.at.toISOString()],
+        );
+        await c.query(
+          `INSERT INTO social_post_lookup (post_id, looked_up_at, provider_url) VALUES ($1, $2, $3)
+           ON CONFLICT (post_id) DO UPDATE
+             SET looked_up_at = EXCLUDED.looked_up_at, provider_url = EXCLUDED.provider_url`,
+          [id, now.toISOString(), to.url],
+        );
+      } else {
+        await c.query(
+          `UPDATE social_post
+              SET state = 'refused', slot = NULL, post_day = NULL, claimed_at = NULL,
+                  last_error = $2
+            WHERE id = $1`,
+          [id, `buffer lists the post as failed (${to.providerRef})`],
+        );
+      }
+      await this.audit.write(c, {
+        actorId: null,
+        actorName: SOCIAL_AUTOMATION_ACTOR,
+        action: 'social.settle',
+        targetType: 'social_post',
+        targetId: id,
+        reason:
+          to.state === 'published'
+            ? `buffer lists the post as sent (${to.providerRef})`
+            : `buffer lists the post as failed (${to.providerRef})`,
+        previous: {
+          state: post.state,
+          post_day: post.post_day,
+          slot: post.slot,
+          last_error: post.last_error,
+        },
+        next:
+          to.state === 'published'
+            ? { state: 'published', provider_ref: to.providerRef, provider_url: to.url }
+            : { state: 'refused' },
+      });
+      return true;
+    });
+    return outcome.ok ? outcome.value : false;
   }
 
   /** Per network, the newest publication and the newest attempt (a claim or its outcome), for `/health/social`. */
