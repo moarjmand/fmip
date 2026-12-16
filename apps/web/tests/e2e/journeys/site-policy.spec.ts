@@ -86,13 +86,16 @@ function sitePolicy(): { name: string; value: string } {
   return { name: found[1]!.toLowerCase(), value: found[2]! };
 }
 
-/** Every document this context opens answers with the site's policy, unless it already has one. */
+/** Every top-level document this context opens answers with the site's policy, unless it already has one. */
 async function underSitePolicy(
   context: BrowserContext,
   policy: { name: string; value: string } = sitePolicy(),
 ): Promise<void> {
   await context.route('**/*', async (route) => {
     if (!route.request().isNavigationRequest()) return route.fallback();
+    // A framed document (the embedded highlight player, T-2177) is another site's
+    // page under that site's own headers: Caddy never answers it.
+    if (route.request().frame().parentFrame() !== null) return route.fallback();
     // A redirect goes back to the browser as a redirect: its next document is routed here too.
     const response = await route.fetch({ maxRedirects: 0 });
     const headers = response.headers();
