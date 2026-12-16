@@ -30,9 +30,18 @@ done < <(grep -rnE "adapters/(api-football|sportmonks|highlightly)" apps/api/src
           | grep -v "^apps/api/src/modules/ingestion/" | grep -v '\.spec\.ts')
 echo "== $found boundary crossings"
 echo "== modules importing many others (module | modules it imports; 8 or more is worth a look)"
+# T-2166 (TD-03 b): spec files are left out (a test may reach anywhere), and an import counts
+# from any depth -- `../x/` from the module's root and `../../x/` from its internal/ folder --
+# when x is a module folder other than the importer's own.
+known=" $(for d in "$mods"/*/; do basename "$d"; done | tr '\n' ' ')"
 for dir in "$mods"/*/; do
   m="$(basename "$dir")"
-  n="$(grep -rhoE "from ['\"]\.\./[a-z0-9-]+" "$dir" --include=*.ts 2>/dev/null | grep -v "/$m\b" | sed -E "s#.*\.\./##" | sort -u | wc -l)"
+  n="$(grep -rnoE "from ['\"](\.\./)+[a-z0-9-]+/" "$dir" --include=*.ts 2>/dev/null \
+        | grep -vE '\.(spec|test)\.ts:' \
+        | sed -E "s#.*from ['\"](\.\./)+##; s#/\$##" \
+        | while IFS= read -r other; do
+            case "$known" in *" $other "*) [ "$other" != "$m" ] && echo "$other" ;; esac
+          done | sort -u | wc -l)"
   [ "$n" -ge 8 ] && echo "$m | $n"
 done
 echo "== source files over 1,500 lines"
