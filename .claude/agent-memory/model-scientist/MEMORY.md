@@ -1,0 +1,2 @@
+- [Watch baselines](watch-baselines.md) — 2026-12-14: 0.7.0 published; 0.9.0 count 854/1000 (look ~12-21); drift first 12-28; ruled-out alarms; guard quirks
+- [D-450 recalibration](recalibration-d450.md) — adopted; 0.9.0 in shadow from 11-18: temp+draw, half strength, one look at 1,000 paired; goal-level baselines
