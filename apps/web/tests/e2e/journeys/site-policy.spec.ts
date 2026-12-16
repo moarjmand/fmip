@@ -276,6 +276,11 @@ test.describe('the site under its content policy', () => {
     test('a member in a match thread, its chat socket live', async ({ context, page }) => {
       test.setTimeout(120_000);
       await underSitePolicy(context, withChatSocket(sitePolicy()));
+      // A document this spec fulfils loses its loopback address space, so Chromium's
+      // local network access check refuses the socket to the API's port
+      // (net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS); a page Playwright does not
+      // fulfil, and production's same-origin socket, never meet it.
+      await context.grantPermissions(['local-network-access']);
       const refused = await watchPolicy(page);
       const run = Date.now().toString(36);
       await registerAndVerify(page, member(run, 'cspt', 'Thread Walker'));
