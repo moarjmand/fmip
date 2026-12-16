@@ -95,6 +95,16 @@ describe('labels', () => {
     expect(roleLabel('en', { role: 'starter', came_on: false })).toBe('Started');
     expect(roleLabel('en', { role: 'bench', came_on: true })).toBe('Came on');
     expect(roleLabel('en', { role: 'bench', came_on: false })).toBe('Unused sub');
+    // T-2156: a goal or an assist with no substitution supplied (Vietnam 4-0 Myanmar).
+    expect(roleLabel('en', { role: 'bench', came_on: false, goals: 1, assists: 0 })).toBe(
+      'Came on',
+    );
+    expect(roleLabel('en', { role: 'bench', came_on: false, goals: 0, assists: 1 })).toBe(
+      'Came on',
+    );
+    expect(roleLabel('en', { role: 'bench', came_on: false, goals: 0, assists: 0 })).toBe(
+      'Unused sub',
+    );
   });
 });
 

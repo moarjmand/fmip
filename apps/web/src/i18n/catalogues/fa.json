@@ -8970,9 +8970,9 @@
   },
   "status.afterExtraTime": {
     "source": "AET",
-    "text": "وقت اضافه",
+    "text": "پایان در وقت اضافه",
     "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
+    "note": "Written by the agent at the maintainer's request (D-175). T-2156 (qa-2026-11-10-04): a finished match, not the live state «وقت اضافه» read as."
   },
   "status.penalties": {
     "source": "Pens",
