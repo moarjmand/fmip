@@ -753,7 +753,7 @@ share of one core (`docker stats` counts 100 % a core, 200 % both).
 
 | Service | Measured | `mem_limit` | `mem_reservation` | `memswap_limit` | CPU | `oom_score_adj` | Why |
 |---|---|---|---|---|---|---|---|
-| postgres | 934 MiB, 18 % | 2048m | 1024m | (default) | no cap, `cpu_shares` 2048 | -500 | Above its own anonymous peak, 1,854 MB: shared memory 558 MB (`shared_memory_size` on production) + `/dev/shm` 256 MB + 3 autovacuum workers at `autovacuum_work_mem` 64 MB + one `maintenance_work_mem` 128 MB + 30 backends each hashing at `work_mem` 8 MB x `hash_mem_multiplier` 2 and sorting at `work_mem` (`apps/api/src/deploy-limits.spec.ts` checks the sum). The rest is the database's file cache, which the kernel charges to this container and reclaims at the limit instead of killing anything; the reservation keeps 1 GB of it when others press. `stop_grace_period: 60s`: a fast shutdown writes a checkpoint of up to 512 MB of shared buffers, and Docker's default 10 s would SIGKILL it into crash recovery. |
+| postgres | 934 MiB, 18 % | 2048m | 1024m | 2048m (T-2179) | no cap, `cpu_shares` 2048 | -500 | Above its own anonymous peak, 1,854 MB: shared memory 558 MB (`shared_memory_size` on production) + `/dev/shm` 256 MB + 3 autovacuum workers at `autovacuum_work_mem` 64 MB + one `maintenance_work_mem` 128 MB + 30 backends each hashing at `work_mem` 8 MB x `hash_mem_multiplier` 2 and sorting at `work_mem` (`apps/api/src/deploy-limits.spec.ts` checks the sum). The rest is the database's file cache, which the kernel charges to this container and reclaims at the limit instead of killing anything; the reservation keeps 1 GB of it when others press. `stop_grace_period: 60s`: a fast shutdown writes a checkpoint of up to 512 MB of shared buffers, and Docker's default 10 s would SIGKILL it into crash recovery. |
 | api | 155 MiB, 1 % | 800m | | 800m | 1.5, `cpu_shares` 1024 | 0 | 239 MB at 2,000 SSE clients in the load test (`08-load-test.md`), plus ingestion. Its heap is set as the web's, `--max-old-space-size=448` (T-2077, D-508): the read cache at its caps (about 83 MB) and 2,000 streams fit, and a runaway ends in a named heap error. |
 | web | 355 MiB, 7 % | 800m | | 800m | 1.5, `cpu_shares` 512 | 0 | 2.3 x its resting size, from one measurement. Its heap is set, `--max-old-space-size=448` (T-2064, D-502): left to Node it was about 390 MB and ran out in the crawler burst of 2026-12-09. |
 | model | 15 MiB idle | 1536m (`MODEL_MEM_LIMIT`) | | same | 1.0, `cpu_shares` 256 | 300 | It fits its models in process (once a day a division, plus the joint cross-league fit); the fit's peak is not measured yet, so 1.5 GB until it is. The lab's `docker compose run model` (`15-model.md`) inherits the limit; a run that needs more: `MODEL_MEM_LIMIT=3072m docker compose run --rm --no-deps -T model ...`. A run killed for memory exits 137. |
@@ -781,6 +781,31 @@ times. `/health` reports `db_pool` (requests) and `db_jobs_pool` (jobs); the
 log has one `database.pool` line per pool a minute.
 
 **Swap.** With only `mem_limit`, Docker lets a container use as much swap again
+before the kernel kills it. api, web, model and Postgres have `memswap_limit`
+equal to their limit: a runaway is killed at its limit and restarted, instead of
+pushing the server into swap. Redis and Caddy keep the default: they may swap a
+little rather than be killed.
+
+Postgres joined them with T-2179 (D-490 amended, finding ops-2026-12-12-01).
+Its container sits at its limit all the time, because the file cache fills it
+(`memory.events` counted 2,653,220 reclaims at the limit and no OOM kill by
+2026-12-16), and at the limit the kernel swapped out shared buffers, which are
+swap-backed shared memory, rather than only dropping cache: the cgroup read
+on 2026-12-16 a swap peak of 486 MiB (`memory.swap.peak`) against 56 MiB of
+private memory (`anon`), 541 MiB of shared memory (`shmem`) and 1.6 GiB of
+file cache. A swapped-out buffer is a disk read on what Postgres counts as a
+cache hit. Without swap the kernel reclaims the file cache instead; Postgres
+can only be killed when its anonymous peak (above, 1,854 MB) passes 2 GB.
+Read it after a busy evening:
+
+```bash
+cg=/sys/fs/cgroup/system.slice/docker-$(docker compose ps -q postgres).scope
+cat $cg/memory.swap.max $cg/memory.events     # 0, and oom_kill 0
+grep -E '^(anon|shmem|file) ' $cg/memory.stat
+```
+
+If `oom_kill` ever counts, Postgres restarted into crash recovery: lower
+`work_mem` or the API's pools before raising the limit, and say so in D-490.
 before the kernel kills it. api, web and model have `memswap_limit` equal to
 their limit: a runaway is killed at its limit and restarted, instead of
 pushing the server into swap. Postgres, Redis and Caddy keep the default: they
@@ -838,10 +863,12 @@ created from the file. rollout.sh never recreates caddy, postgres or redis.
 
 1. **Their limits, live, no restart.** `docker update` changes a running
    container's memory and CPU limits in place (the values are the file's;
-   `--memory-swap` is the default of twice the limit):
+   `--memory-swap` is the default of twice the limit, except Postgres's,
+   equal to its limit since T-2179; pages already in swap stay there until
+   Postgres reads them, and nothing more is swapped out):
 
    ```bash
-   docker update --memory 2048m --memory-reservation 1024m --memory-swap 4096m --cpu-shares 2048 "$(docker compose ps -q postgres)"
+   docker update --memory 2048m --memory-reservation 1024m --memory-swap 2048m --cpu-shares 2048 "$(docker compose ps -q postgres)"
    docker update --memory 192m --memory-reservation 64m --memory-swap 384m "$(docker compose ps -q redis)"
    docker update --memory 256m --memory-reservation 64m --memory-swap 512m "$(docker compose ps -q caddy)"
    docker compose exec -T redis redis-cli CONFIG SET maxmemory 96mb
@@ -878,8 +905,8 @@ same limit as the old one.
   (about 1.8 GiB left), web about 355 MiB (about 1.6 GiB left), model a few
   tens.
 - At the ceilings: 5,632 MiB plus the extra api or web (800) is 6,432 MiB,
-  against 3,814 MiB of memory and 2,047 MiB of swap, which api, web and model
-  may not use. That is the overcommitted case above, not a state a roll
+  against 3,814 MiB of memory and 2,047 MiB of swap, which api, web, model and
+  Postgres may not use. That is the overcommitted case above, not a state a roll
   reaches: no container is near its limit.
 - The image build happens before any roll, while the old stack serves, and is
   not under these limits (the Next.js build already relies on the swap).
