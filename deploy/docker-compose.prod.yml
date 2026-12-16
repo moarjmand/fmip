@@ -162,6 +162,17 @@ services:
       - effective_io_concurrency=200
       - -c
       - jit=off
+      # Query statistics (T-2181): which statements spend the pool's time
+      # (ops-2026-12-12-01). Top-level statements only, 5,000 kept; about
+      # 7 MB of shared memory. Loaded at start, so it applies at the next
+      # `docker compose up -d postgres`, which rollout.sh never runs; the
+      # migration 1765901941000 creates the extension's view.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+      - -c
+      - pg_stat_statements.max=5000
     # A parallel hash join's memory is a /dev/shm segment; Docker's default
     # 64 MB is too small for two workers at the work_mem above.
     shm_size: 256mb
