@@ -88,10 +88,15 @@ services:
     # this container and reclaims at the limit rather than killing anything;
     # the 1 GB reservation keeps that cache when another container presses.
     # No CPU cap, and twice the CPU weight of any other container when the
-    # two cores are contended. No memswap_limit: Postgres may swap rather than
-    # be killed. The last process the kernel picks in a host-wide shortage.
+    # two cores are contended. memswap_limit equal to the limit (T-2179,
+    # D-490 amended): at its limit the kernel drops file cache instead of
+    # swapping out shared buffers (read 2026-12-16: a swap peak of 486 MiB
+    # against 56 MiB of private memory and 541 MiB of shared memory); the
+    # anonymous peak above fits. The
+    # last process the kernel picks in a host-wide shortage.
     mem_limit: 2048m
     mem_reservation: 1024m
+    memswap_limit: 2048m
     cpu_shares: 2048
     oom_score_adj: -500
     # A fast shutdown writes a checkpoint of up to 512 MB of shared buffers;

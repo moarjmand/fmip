@@ -1,1 +1,2 @@
 - [Sign-up rate limit map](signup-rate-limit-map.md) — client-address chain, auth_rate_window facts, finding.mjs/guard quirks
+- [Weekly check baselines](weekly-check-baselines.md) — normal ports/SSH/logins/reboot pattern, D-332 header stage, guard read shapes, audit and version tricks, decided items

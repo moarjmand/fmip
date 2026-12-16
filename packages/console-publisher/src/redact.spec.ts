@@ -607,6 +607,42 @@ describe('an id however it is written (review of #947, rule 3)', () => {
     expect(securityIdsIn(`${DAY}-**05**..**07**`).sort()).toEqual(ids(5, 6, 7));
   });
 
+  it('finds an id in fullwidth, percent-encoded, with inline tags, spaced or slashed (T-2175)', () => {
+    const stub = `[${ACCEPTED} · security · major] — ${WITHHELD_NOTE}`;
+    for (const typed of [
+      // Fullwidth letters and digits (NFKC).
+      '\uff53\uff45\uff43-\uff12\uff10\uff12\uff16-\uff11\uff11-\uff11\uff19-\uff10\uff12',
+      'SEC-２０２６-１１-１９-０２',
+      // Percent-encoded dashes, once and twice, and an en dash's UTF-8.
+      'sec%2D2026%2d11%2D19%2D02',
+      'sec%252D2026-11-19-02',
+      'sec%E2%80%932026-11-19-02',
+      // Inline HTML tags inside the id.
+      'sec-2026-<b></b>11-19-02',
+      'sec-<span class="x">2026</span>-11-19-02',
+      'sec-2026-11-19-<br/>02',
+      // Spaces around the dashes, and slashes in their place.
+      'sec - 2026 - 11 - 19 - 02',
+      'sec-2026 -11- 19 -02',
+      'sec/2026/11/19/02',
+      'sec / 2026/11 - 19/02',
+    ]) {
+      expect([typed, withheldIdsIn(`See ${typed}.`, LEDGER)]).toEqual([typed, [ACCEPTED]]);
+      expect([typed, redact(`${typed}: EVIDENCE-MARK`)]).toEqual([typed, stub]);
+    }
+    // A list after a slashed id still names every id in it.
+    expect(securityIdsIn(`sec/2026/11/19/05/06`).sort()).toEqual(ids(5, 6));
+  });
+
+  it('does not redact ordinary text read the T-2175 ways', () => {
+    for (const text of [
+      'A <b>bold</b> word, 100%2D and a ２０２６ fullwidth year stay as written.',
+      'Paths like docs/2026/11/19 and a date 2026 - 11 - 19 are not ids.',
+      'section 2026-11-19-02 and xsec/2026/11/19/02 are not ids.',
+    ])
+      expect([text, redact(text)]).toEqual([text, text]);
+  });
+
   it('does not redact ordinary text read the new ways (T-2116)', () => {
     for (const text of [
       'snake_case and **bold** and `code` and a\\-b stay as written.',

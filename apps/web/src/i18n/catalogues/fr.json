@@ -7783,6 +7783,41 @@
     "text": "",
     "status": "untranslated"
   },
+  "scores.filter.stageKind.league": {
+    "source": "League stage",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.filter.stageKind.group": {
+    "source": "Group stage",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.filter.stageKind.knockout": {
+    "source": "Knockout",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.filter.stageKind.playoff": {
+    "source": "Play-off",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.filter.stageKind.qualifying": {
+    "source": "Qualifying",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.filter.international": {
+    "source": "International",
+    "text": "",
+    "status": "untranslated"
+  },
+  "scores.filter.notOnThisDay": {
+    "source": "Not on this day",
+    "text": "",
+    "status": "untranslated"
+  },
   "scores.filter.apply": {
     "source": "Apply",
     "text": "",
