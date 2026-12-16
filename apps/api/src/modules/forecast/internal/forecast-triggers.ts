@@ -56,6 +56,13 @@ export interface FixtureState {
    * or before the fit date (a late score or a correction); null when none.
    */
   newestScoreStoredAt: Date | null;
+  /**
+   * Whether the fixture's competition has a football-data division now
+   * (T-2165, D-528). An early version written `competition_not_mapped`
+   * before the competition was mapped is due once more when it has one.
+   * Absent reads as not mapped.
+   */
+  divisionMapped?: boolean;
 }
 
 /**
@@ -73,6 +80,9 @@ export const NO_MODEL_VERSION = 'none@0.0.0';
 
 /** What a cup match's published version said before D-191 asked the model about it. */
 const NEVER_ASKED = 'cross_competition';
+
+/** What a version says when its competition had no division when it was made (T-2165). */
+const NOT_MAPPED = 'competition_not_mapped';
 
 /**
  * `replaces`: the model version whose newest forecast this one supersedes,
@@ -141,7 +151,11 @@ export function inputsMovedOn(state: FixtureState, now: Date): boolean {
  * version and is never retried. The one `none@0.0.0` it does replace, once,
  * is `cross_competition`: a cup match the published version was never asked
  * about before D-191 put such matches to it; the answer to that question is
- * never `cross_competition` again, so it too is due once.
+ * never `cross_competition` again, so it too is due once. So is
+ * `competition_not_mapped` once the competition has a division (T-2165,
+ * D-528): the version was written before the mapping, the question now has
+ * an answer, and with a division the answer is never that reason again, so
+ * it is due once and cannot loop. Without the mapping it stays as it is.
  *
  * **Newer results** (T-1377, D-195) are the other exception: when the newest
  * published forecast is the published version's own, available, and its fit
@@ -181,7 +195,9 @@ export function dueKind(state: FixtureState, now: Date, publishedModel: string |
     publishedModel !== null &&
     newest !== null &&
     newest.modelVersion !== publishedModel &&
-    (newest.modelVersion !== NO_MODEL_VERSION || newest.reason === NEVER_ASKED)
+    (newest.modelVersion !== NO_MODEL_VERSION ||
+      newest.reason === NEVER_ASKED ||
+      (newest.reason === NOT_MAPPED && state.divisionMapped === true))
   ) {
     // `lineups_predicted` is an operator's judgement, never this function's.
     if (newest.kind === 'lineups_predicted') {

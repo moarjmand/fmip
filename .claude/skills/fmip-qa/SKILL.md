@@ -39,6 +39,25 @@ match page. Walk, in `en` and `fa`:
 | News | `/en/news`, `/fa/news` | the first 30 story headlines are football; a source credit shown alone as a story is a finding |
 | The model | `/en/model-accuracy` | numbers present, a date of the last evaluation |
 
+**Match, competition, team and player pages from inside the server.** Cloudflare's bot challenge
+answers the browser pane on these paths with 403 "Just a moment..." (qa-2026-12-13-01,
+qa-2026-12-15-01). The maintainer keeps that protection (desk d-2026-12-13-01, 2026-12-13: the
+page opens on his phone), so never retry, wait out or work around the challenge. Read those pages
+from the web container instead, behind Cloudflare, read-only:
+
+```bash
+ssh fmip-prod "cd /opt/fmip && docker compose exec -T web wget -qO- 'http://127.0.0.1:3000/en/match/<id>'" |
+  node -e 'let s=require("fs").readFileSync(0,"utf8");
+    s=s.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g," ").replace(/<[^>]+>/g,"\n");
+    console.log(s.split("\n").map(x=>x.trim()).filter(Boolean).join(" | "))'
+```
+
+Find the ids the same way from `/en/scores` (`grep -o '/en/match/[0-9a-f-]*'` on the raw HTML) or
+`/en/competitions`. This checks the rows' facts (score, scorers, stage or round, the table's clubs
+and points, the player's team and season, "not supplied" where data is missing) in `en` and `fa`.
+It cannot check layout, overflow, console errors or speed: say in the report that those were not
+walked on these pages, and walk them in the pane on any that the challenge lets through.
+
 At 375 px wide (`resize_window` preset `mobile`, then `desktop` again) for Home, a match and a
 table. On each page run this once and record what fails:
 
