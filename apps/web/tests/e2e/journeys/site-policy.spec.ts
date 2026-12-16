@@ -288,12 +288,25 @@ test.describe('the site under its content policy', () => {
       });
       expect(made.status()).toBe(201);
 
+      // What the chat socket did, said if it does not go live.
+      const socketLog: string[] = [];
+      page.on('websocket', (socket) => {
+        socketLog.push(`open ${socket.url()}`);
+        socket.on('framereceived', (frame) =>
+          socketLog.push(`in ${String(frame.payload).slice(0, 160)}`),
+        );
+        socket.on('socketerror', (error) => socketLog.push(`error ${error}`));
+        socket.on('close', () => socketLog.push('close'));
+      });
       await walk(page, [`/en/match/${SCHEDULED_MATCH}`]);
       await page.getByTestId(`open-thread-${slug}`).click();
       await expect(page).toHaveURL(/\/en\/messages\/[0-9a-f-]{36}$/);
-      await expect(page.getByTestId('conversation-live')).toHaveAttribute('data-state', 'live', {
-        timeout: 15_000,
-      });
+      await expect
+        .poll(async () => page.getByTestId('conversation-live').getAttribute('data-state'), {
+          timeout: 15_000,
+          message: `the chat socket: ${JSON.stringify(socketLog)}; refused: ${JSON.stringify(await refused())}`,
+        })
+        .toBe('live');
       await page.getByTestId('composer').getByLabel('Your message').fill('Under the policy.');
       await page.getByTestId('composer-send').click();
       await expect(
