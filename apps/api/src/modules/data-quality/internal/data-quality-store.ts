@@ -649,27 +649,34 @@ export class DataQualityStore {
         [param],
       ),
       this.pool.query<GoalsRow>(
-        `WITH timeline AS (
-           SELECT i.fixture_id,
-                  count(*)::int AS incidents,
-                  COALESCE(jsonb_agg(jsonb_build_object('kind', i.kind, 'side', p.side, 'minute', i.minute)
-                                     ORDER BY i.sequence)
-                             FILTER (WHERE i.kind IN ('goal', 'own_goal', 'penalty_goal')
-                                       AND NOT i.in_shootout),
-                           '[]'::jsonb) AS goals
+        // The count and the goals are two aggregates (T-2178): one grouping
+        // that also built every fixture's goals in sequence order read all
+        // 1.1M incidents through the index in fixture order, 7.5 s a full
+        // sweep on production; counted by a hash and with only the goal rows
+        // sorted, about 2 s. A fixture with incidents and no goal gets `[]`.
+        `WITH counted AS (
+           SELECT i.fixture_id, count(*)::int AS incidents
              FROM incident i
-             JOIN fixture f ON f.id = i.fixture_id AND f.status IN ('live', 'finished')
-                           AND ${inScope(1)}
-             LEFT JOIN fixture_participant p ON p.id = i.participant_id
             WHERE ${incidentsIn}
             GROUP BY i.fixture_id
+         ), scored AS (
+           SELECT i.fixture_id,
+                  jsonb_agg(jsonb_build_object('kind', i.kind, 'side', p.side, 'minute', i.minute)
+                            ORDER BY i.sequence) AS goals
+             FROM incident i
+             LEFT JOIN fixture_participant p ON p.id = i.participant_id
+            WHERE ${incidentsIn}
+              AND i.kind IN ('goal', 'own_goal', 'penalty_goal') AND NOT i.in_shootout
+            GROUP BY i.fixture_id
          )
-         SELECT ${REF}, f.status, t.incidents, t.goals,
+         SELECT ${REF}, f.status, t.incidents, COALESCE(g.goals, '[]'::jsonb) AS goals,
                 COALESCE((SELECT jsonb_object_agg(sc.kind, jsonb_build_object('home', sc.home, 'away', sc.away))
                             FROM fixture_score sc WHERE sc.fixture_id = f.id), '{}'::jsonb) AS scores
-           FROM timeline t
-           JOIN fixture f ON f.id = t.fixture_id
-           JOIN season s ON s.id = f.season_id`,
+           FROM counted t
+           JOIN fixture f ON f.id = t.fixture_id AND f.status IN ('live', 'finished')
+                         AND ${inScope(1)}
+           JOIN season s ON s.id = f.season_id
+           LEFT JOIN scored g ON g.fixture_id = f.id`,
         [param],
       ),
       this.pool.query<LiveRow>(
@@ -684,22 +691,33 @@ export class DataQualityStore {
       this.pool.query<LineupRow>(
         // A place the feed names but nobody has identified yet (T-2015,
         // D-485) is a starter the side has: a side of ten named and one
-        // unidentified is eleven, not short.
+        // unidentified is eleven, not short. Each side's places are counted
+        // before the join (T-2178): grouping the 2.9M joined rows by fixture
+        // and side spilled 126 MB to disk every full sweep, 4.3 s on
+        // production; counted by participant first, 1.1 s and 4 MB.
         `WITH places AS (
-           SELECT participant_id, role FROM lineup WHERE ${placesIn}
-           UNION ALL
-           SELECT participant_id, role FROM lineup_unidentified WHERE ${placesIn}
+           SELECT participant_id,
+                  sum(starters)::int AS starters, sum(bench)::int AS bench
+             FROM (SELECT participant_id,
+                          count(*) FILTER (WHERE role = 'starter') AS starters,
+                          count(*) FILTER (WHERE role = 'bench') AS bench
+                     FROM lineup WHERE ${placesIn}
+                    GROUP BY participant_id
+                   UNION ALL
+                   SELECT participant_id,
+                          count(*) FILTER (WHERE role = 'starter'),
+                          count(*) FILTER (WHERE role = 'bench')
+                     FROM lineup_unidentified WHERE ${placesIn}
+                    GROUP BY participant_id) counted
+            GROUP BY participant_id
          )
-         SELECT ${REF}, p.side, p.team_id AS "teamId",
-                (count(*) FILTER (WHERE l.role = 'starter'))::int AS starters,
-                (count(*) FILTER (WHERE l.role = 'bench'))::int AS bench
+         SELECT ${REF}, p.side, p.team_id AS "teamId", l.starters, l.bench
            FROM places l
            JOIN fixture_participant p ON p.id = l.participant_id
            JOIN fixture f ON f.id = p.fixture_id
            JOIN season s ON s.id = f.season_id
           WHERE ${inScope(1)}
-          GROUP BY f.id, s.competition_id, p.id
-         HAVING count(*) FILTER (WHERE l.role = 'starter') <> 11`,
+            AND l.starters <> 11`,
         [param],
       ),
       this.pool.query<MappingRow>(
