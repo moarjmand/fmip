@@ -379,6 +379,16 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
     caseSensitive: false,
     unfiledOnly: true,
   },
+  // T-2155 (D-526): a rugby forward's place in the scrum, which association
+  // football has no word for: Yahoo Sports' soccer feed carried "Castleford
+  // sign free-agent forward Cartwright" ("Castleford sign back-row forward Jed
+  // Cartwright on a one-year deal"), filed to none of ours. Either rugby code
+  // uses them; the code named is the one that reached us.
+  {
+    code: 'rugby_league',
+    pattern: words('back-?row forwards?|second-?row forwards?|front-?row forwards?'),
+    caseSensitive: false,
+  },
   // Its Broncos only beside "rugby" or the NRL or RFL, and on read only for an
   // unfiled search item: London Broncos have shared a football club's ground,
   // Brisbane Broncos' has been the A-League's too, and "Super League" beside
@@ -432,7 +442,10 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
   // "handball": association football's own word for the foul.
   { code: 'other_sport', pattern: words('IPL|EHF|T20|ODI'), caseSensitive: true },
   // T-1841 (D-429): the chess federation and World Table Tennis, in capitals.
-  { code: 'other_sport', pattern: words('FIDE|WTT'), caseSensitive: true },
+  // T-2155 (D-526): and volleyball's federation: Tehran Times' "Foolad lose to
+  // Aluron CMC Warta Zawiercie in FIVB Men's Club World Championship" names no
+  // "volleyball" and was filed to a football Foolad and our Championship.
+  { code: 'other_sport', pattern: words('FIDE|WTT|FIVB'), caseSensitive: true },
   {
     code: 'other_sport',
     pattern: words('cricket|wickets?|volleyball|netball'),
@@ -508,6 +521,11 @@ export const OTHER_CODE_RULES: readonly OtherCodeRule[] = [
         'premier league darts',
         'tennis premier league',
         'table tennis',
+        // T-2155 (D-526): "British table football champion held by ICE" (The
+        // Guardian, three stories in December). Only with the game's own nouns:
+        // "top-of-the-table football" is a league's.
+        'table football (champions?|championships?|players?|world cup|federation)',
+        'foosball',
         'basketball',
         'baseball',
         'softball',
