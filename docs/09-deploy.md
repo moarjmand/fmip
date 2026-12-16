@@ -784,7 +784,21 @@ log has one `database.pool` line per pool a minute.
 before the kernel kills it. api, web and model have `memswap_limit` equal to
 their limit: a runaway is killed at its limit and restarted, instead of
 pushing the server into swap. Postgres, Redis and Caddy keep the default: they
-may swap a little rather than be killed.
+may swap rather than be killed. For Postgres that is not "a little": its file
+cache fills its 2 GB limit by design, and at the limit the kernel pages out
+some of its shared memory too (485 MiB of swap at its peak, read 2026-12-16).
+
+**Measured again (2026-12-16, T-2167).** The snapshot (`ops-check`) now prints
+each container's memory from its cgroup: now, `own` (anon + shmem), the peak
+since it started, the limit, swap, OOM kills and restarts. At 12:30 UTC on a
+Wednesday, in MiB (peak since the container started: postgres 9 days, the
+others 6 hours, so no Saturday evening for web yet): postgres own 604, peak
+2,048 = its limit (file cache; 2.65 million reclaims at the limit, no kill),
+swap peak 485; web own 271, peak 482 of 800; api own 191, peak 320 of 800;
+model peak 178 of 1,536; renderer peak 841 of 1,280; redis peak 66 of 192;
+caddy peak 96 of 256. No container has an OOM kill or a restart. Every peak is
+under its limit, so the limits stand; whether Postgres should rather be killed
+than swap (`memswap_limit: 2048m`) is open in finding `ops-2026-12-12-01`.
 
 The limits are ceilings against a runaway, not what is used: together they
 are 5,632 MiB, more than the server has, on purpose; what the six use today
