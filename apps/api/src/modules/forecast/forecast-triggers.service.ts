@@ -189,6 +189,7 @@ export class ForecastTriggersService {
       newest_fit_date: string | null;
       newest_result_on: string | null;
       newest_score_stored_at: Date | null;
+      division_mapped: boolean;
     }>(
       `SELECT f.id, f.kickoff_at, f.status,
               EXISTS (
@@ -205,7 +206,8 @@ export class ForecastTriggersService {
               newest.model_id AS newest_model, newest.kind AS newest_kind,
               newest.unavailable_reason AS newest_reason,
               newest.computed_at AS newest_computed_at, newest.fit_date AS newest_fit_date,
-              results.newest_result_on, results.newest_score_stored_at
+              results.newest_result_on, results.newest_score_stored_at,
+              c.football_data_division IS NOT NULL AS division_mapped
          FROM fixture f
          JOIN season se ON se.id = f.season_id
          JOIN competition c ON c.id = se.competition_id
@@ -281,6 +283,7 @@ export class ForecastTriggersService {
             },
       newestResultOn: row.newest_result_on,
       newestScoreStoredAt: row.newest_score_stored_at,
+      divisionMapped: row.division_mapped,
     }));
   }
 }

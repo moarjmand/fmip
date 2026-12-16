@@ -1,6 +1,6 @@
 import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { FixturesModule } from '../fixtures/fixtures.module';
-import { FixtureChangeFeed } from '../fixtures/internal/change-feed';
+import { FixturesService } from '../fixtures/fixtures.service';
 import { IdentityModule } from '../identity/identity.module';
 import { IncidentModule } from '../incident/incident.module';
 import { ModerationModule } from '../moderation/moderation.module';
@@ -76,9 +76,9 @@ export function chatOriginsFromEnv(env: NodeJS.ProcessEnv = process.env): string
     // boundary -- the same shape as `FRIENDSHIP_ORACLE` in the profile module.
     {
       provide: FIXTURE_CHANGES,
-      inject: [FixtureChangeFeed],
-      useFactory: (feed: FixtureChangeFeed): FixtureChanges => ({
-        subscribe: (listener) => feed.subscribe((change) => listener(change.fixtureId)),
+      inject: [FixturesService],
+      useFactory: (fixtures: FixturesService): FixtureChanges => ({
+        subscribe: (listener) => fixtures.onFixtureMoved(listener),
       }),
     },
     {

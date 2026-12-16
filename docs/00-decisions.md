@@ -17394,6 +17394,21 @@ A fixed cut of about 300 characters would not do: Yahoo's men's summaries are 20
 
 **Consequences.** `docs/09-deploy.md` section 10 has the table, the steps that reach the server, the rollout arithmetic, how to read `docker stats` and what is shed first at a match-day peak; `apps/api/src/deploy-limits.spec.ts` holds the file to points 1 to 6. The figures are to be revisited after a Saturday's `docker stats` at the :29-:32 post-match run and once the model's fit peak is measured.
 
+**Amended (T-2179, 2026-12-16, finding ops-2026-12-12-01).** Point 3 now
+includes Postgres: `memswap_limit: 2048m`, equal to its limit, and the
+rejected *No swap for Postgres too* is reversed. The swap it took was not "a
+few pages": its container sits at its limit all the time (the file cache
+fills it; `memory.events` counted 2,653,220 reclaims at the limit and no OOM
+kill), and at the limit the kernel swapped out shared buffers, which are
+swap-backed shared memory. The cgroup read on 2026-12-16 a swap peak of
+486 MiB against 56 MiB of private memory, 541 MiB of shared memory and
+1.6 GiB of file cache, in the same weeks the request pool was waiting in
+about half of all minutes. Without swap the kernel reclaims the file cache
+instead, and Postgres can only be killed past its anonymous peak of point 1
+(1,854 MB), which `deploy-limits.spec.ts` keeps under the limit. If an OOM
+kill is ever counted, `work_mem` or the API's pools come down before the
+limit goes up. `docs/09-deploy.md` section 10 has the readings and the check.
+
 ## D-489 — Lite mode turns on by itself for `3g` only when the browser also reports a low downlink and a long round trip
 
 **Status:** Accepted · 2026-12-05 (builder, launch readiness; the QA engineer's `E:/FMIP/ops/reports/qa-engineer/2026-12-05-readiness.md` section 5, finding qa-2026-12-04-04) · **Task:** T-2019 · **Amends:** D-205 point 3
@@ -17656,4 +17671,24 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 **Decision.** The clip draws a week only once the public accuracy page calls it complete (every match scored or past the evaluation window), so its figures never change after it is made; the newest such week of the last three not yet drawn, at least 50 matches (raised from 10 by the maintainer: a holiday week's handful says little). The figures are `GET /model/accuracy?period=week`'s, read, never computed again: matches, the most likely outcome's hits as the page's share of them, the Brier score, the published versions that scored that week. The uniform guess -- one in three right, a Brier score of 2/3 -- is drawn beside them as the reference. Only the statistical model (rule 6). A week's post has no match: it is of the ISO week (`subject = week`), valid three days, approved like any clip.
 
 **Consequences.** T-1937. The clip comes about ten days after its week ends. The match clips' saffron cut bends down the centre below the marks so it never crosses a long name (the same PR; templates raised).
+
+## D-526 — News lists: volleyball's federation, table football and rugby's forwards name another sport
+
+**Status:** Accepted (2026-12-16, engineering session, under D-429's rule that the word lists follow what production lists).
+
+**Context.** Re-checking the open news findings on 2026-12-16, /en/news still listed a volleyball story that names only "FIVB" and is filed to a football club of the same name, a rugby league signing that says only "back-row forward", and three stories about a table football champion. None of the existing markers named them.
+
+**Decision.** Three markers join `OTHER_CODE_RULES`, everywhere (not `unfiledOnly`), since association football writing does not use them: `FIVB` in capitals; `table football` with the game's own nouns, and `foosball`; `back-row`, `second-row` and `front-row forward`. "table football" alone is not a marker ("top-of-the-table football"). Applied on read, as D-290; the GNews job also refuses such an item at write, as for every marker without `unfiledOnly`.
+
+**Consequences.** T-2155. A lifestyle story that only mentions "football legends" (an Essex pub, cnt-2026-11-30-01) is still not caught: no word marks it, and a named-list entry (D-413) for a one-off was not judged worth a rule.
+
+## D-528 — An early forecast written before its league was mapped is asked once more
+
+**Status:** Accepted (2026-12-16, engineering session, from finding `ops-2026-12-06-01`; extends D-191's one exception).
+
+**Context.** D-191 retries no `none@0.0.0` version except `cross_competition`, so an outage is not retried every tick. A match created on 2026-10-11, before Super League Greece had a football-data division, kept its early version `competition_not_mapped` after the mapping and had no model forecast until its line-ups came, about 25 minutes before kick-off; the watchdog's `forecast_gap` was degraded for two days.
+
+**Decision.** A newest published version `competition_not_mapped` is due once more, as the same kind and replacing `none@0.0.0`, when the fixture's competition now has a division and the model service answers. With a division the forecast service never writes that reason, so the retry happens once. Old rows stay (rule 5).
+
+**Consequences.** T-2165. No schema change; the trigger's candidates query reads `competition.football_data_division`.
 
