@@ -17667,3 +17667,13 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 
 **Consequences.** T-2155. A lifestyle story that only mentions "football legends" (an Essex pub, cnt-2026-11-30-01) is still not caught: no word marks it, and a named-list entry (D-413) for a one-off was not judged worth a rule.
 
+## D-528 — An early forecast written before its league was mapped is asked once more
+
+**Status:** Accepted (2026-12-16, engineering session, from finding `ops-2026-12-06-01`; extends D-191's one exception).
+
+**Context.** D-191 retries no `none@0.0.0` version except `cross_competition`, so an outage is not retried every tick. A match created on 2026-10-11, before Super League Greece had a football-data division, kept its early version `competition_not_mapped` after the mapping and had no model forecast until its line-ups came, about 25 minutes before kick-off; the watchdog's `forecast_gap` was degraded for two days.
+
+**Decision.** A newest published version `competition_not_mapped` is due once more, as the same kind and replacing `none@0.0.0`, when the fixture's competition now has a division and the model service answers. With a division the forecast service never writes that reason, so the retry happens once. Old rows stay (rule 5).
+
+**Consequences.** T-2165. No schema change; the trigger's candidates query reads `competition.football_data_division`.
+

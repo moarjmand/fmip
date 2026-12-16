@@ -161,6 +161,26 @@ describe('which version is due', () => {
       expect('skip' in dueKind(askedAndRefused, NOW, NEW)).toBe(true);
     });
 
+    it('asks once about a match written before its competition was mapped (T-2165, D-528)', () => {
+      // On 2026-12-16 a Greek league match kept its 10-11 `competition_not_mapped`
+      // early version after G1 was mapped, and had no forecast until its line-ups.
+      const beforeMapping = fixture({
+        existingKinds: ['early'],
+        newestPublished: newest(NO_MODEL_VERSION, 'early', 'competition_not_mapped'),
+        divisionMapped: true,
+      });
+      expect(dueKind(beforeMapping, NOW, NEW)).toEqual({
+        kind: 'early',
+        replaces: NO_MODEL_VERSION,
+      });
+      // Not while the model service cannot be asked, and never while the
+      // competition still has no division: that would write a row a tick.
+      expect('skip' in dueKind(beforeMapping, NOW, null)).toBe(true);
+      expect('skip' in dueKind({ ...beforeMapping, divisionMapped: false }, NOW, NEW)).toBe(true);
+      const { divisionMapped: _absent, ...unknownMapping } = beforeMapping;
+      expect('skip' in dueKind(unknownMapping, NOW, NEW)).toBe(true);
+    });
+
     it('never writes `lineups_predicted` itself, even to replace an operator’s', () => {
       const predicted = fixture({
         existingKinds: ['early', 'lineups_predicted'],
