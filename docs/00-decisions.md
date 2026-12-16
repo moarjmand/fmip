@@ -17657,3 +17657,13 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 
 **Consequences.** T-1937. The clip comes about ten days after its week ends. The match clips' saffron cut bends down the centre below the marks so it never crosses a long name (the same PR; templates raised).
 
+## D-526 — News lists: volleyball's federation, table football and rugby's forwards name another sport
+
+**Status:** Accepted (2026-12-16, engineering session, under D-429's rule that the word lists follow what production lists).
+
+**Context.** Re-checking the open news findings on 2026-12-16, /en/news still listed a volleyball story that names only "FIVB" and is filed to a football club of the same name, a rugby league signing that says only "back-row forward", and three stories about a table football champion. None of the existing markers named them.
+
+**Decision.** Three markers join `OTHER_CODE_RULES`, everywhere (not `unfiledOnly`), since association football writing does not use them: `FIVB` in capitals; `table football` with the game's own nouns, and `foosball`; `back-row`, `second-row` and `front-row forward`. "table football" alone is not a marker ("top-of-the-table football"). Applied on read, as D-290; the GNews job also refuses such an item at write, as for every marker without `unfiledOnly`.
+
+**Consequences.** T-2155. A lifestyle story that only mentions "football legends" (an Essex pub, cnt-2026-11-30-01) is still not caught: no word marks it, and a named-list entry (D-413) for a one-off was not judged worth a rule.
+
