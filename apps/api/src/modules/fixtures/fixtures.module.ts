@@ -35,9 +35,9 @@ import { STREAM_OPTIONS, StreamController, streamOptionsFromEnv } from './stream
     // read at boot and a value that is not a whole number stops it (T-2045).
     { provide: STREAM_OPTIONS, useFactory: () => streamOptionsFromEnv(process.env) },
   ],
-  // `FixtureChangeFeed` is exported because "a fixture moved" is a fact this
-  // boundary owns and others legitimately need: the chat gateway refreshes a
-  // shared card from it (T-232), through a port of its own.
-  exports: [FixturesService, FixtureChangeFeed],
+  // "A fixture moved" is a fact this boundary owns and others legitimately
+  // need: the chat gateway refreshes a shared card from it (T-232) through
+  // `FixturesService.onFixtureMoved`; the feed itself stays internal (T-2166).
+  exports: [FixturesService],
 })
 export class FixturesModule {}

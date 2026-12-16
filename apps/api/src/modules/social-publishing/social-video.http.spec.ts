@@ -790,7 +790,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(row.script.caption.endsWith('\nBig night ahead.')).toBe(true);
         // The stored call reads back whole: the request, the answer, the model, the template.
         expect(row.generation).toMatchObject({
-          prompt_version: 'director-1',
+          prompt_version: 'director-2',
           provider_model: 'scripted-director',
           input_tokens: 300,
           output_tokens: 80,
