@@ -778,7 +778,8 @@ record can stay.
 
 Since T-2000, CI's journeys run `apps/web/tests/e2e/journeys/site-policy.spec.ts`: the pages a
 guest and a member walk, in English and Persian, under the exact header `deploy/Caddyfile`
-sends, with nothing refused by the browser. Enforcing the same policy:
+sends, with nothing refused by the browser. T-2177 added a match in play with its stream open,
+the embedded highlight player and a match thread with its chat socket. Enforcing the same policy:
 
 1. **When:** that spec green on `main`, and a week of the QA agent's daily walk of production
    with no console error that names `Content Security Policy` (read-only; its report says so).

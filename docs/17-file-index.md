@@ -4045,7 +4045,7 @@ machine, `docs/18-handover.md`.
 | `register-keeps-values.spec.ts` | T-2106: a refused sign-up keeps what the reader typed. |
 | `rtl-content.spec.ts` | The right-to-left audit on real content (T-153, CLAUDE.md rule 7). |
 | `rules-plain.spec.ts` | The community rules in plain words on a phone (T-1969, D-459): at 375 px, in Persian, in the right-to-left pseudo-locale and in English, the plain words open `/rules` above the platform rules they explain, and the page… |
-| `site-policy.spec.ts` | The site's own pages under the content policy production sends (T-2000, D-332): the browser refuses nothing -- no `securitypolicyviolation` event and no console error about the policy -- on the pages a guest and a membe… |
+| `site-policy.spec.ts` | The site's own pages under the content policy production sends (T-2000, D-332; T-2177: a live match, the embedded player, a match thread): the browser refuses nothing -- no `securitypolicyviolation` event and no console error about the policy -- on the pages a guest and a membe… |
 | `social.spec.ts` | Blueprint 19's social list, walked with two members (Phase 3 exit criteria). **Why this file exists at all.** The Phase 3 exit criteria were walked on the public preview on 2026-09-16 and four of them were met. |
 | `target-size.spec.ts` | The team, player and competition pages with the seed behind them, at a desktop width and on a 360px phone: axe finds nothing, `target-size` (WCAG 2.2 AA, 24 x 24) included. |
 
