@@ -1,6 +1,6 @@
 import type { FeedItem, FollowingFeed } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
-import { checkBriefing, documentOf, looksLikeAddress } from './briefing-document';
+import { checkBriefing, documentOf } from './briefing-document';
 
 const HOME = { id: '00000000-0000-4000-8000-000000000001', name: '1.FC Köln' };
 const AWAY = { id: '00000000-0000-4000-8000-000000000002', name: 'Hamburger SV' };
@@ -125,28 +125,5 @@ describe('a club or competition name is set aside only where it stands alone (T-
       ok: false,
       reason: 'a paragraph carries a web or e-mail address',
     });
-  });
-});
-
-describe('looksLikeAddress (T-2000)', () => {
-  it.each([
-    'example.com',
-    'Visit EXAMPLE.co.uk.',
-    'see sub.example.org/path',
-    'mail a@b.cd',
-    'ftp://host',
-    'WWW.example',
-  ])('is an address: %s', (text) => {
-    expect(looksLikeAddress(text)).toBe(true);
-  });
-
-  it.each([
-    'They drew 2.5 goals a game on average.',
-    'A.C. Milan won.',
-    'Arsenal won. Chelsea lost.',
-    'The 1. FC Union side, e.g. at home.',
-    'Terrace Voice (@terrace_voice) posted.',
-  ])('is not an address: %s', (text) => {
-    expect(looksLikeAddress(text)).toBe(false);
   });
 });
