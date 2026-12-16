@@ -14,6 +14,21 @@ echo "== containers"; docker compose ps --format '{{.Service}} | {{.State}} | {{
 echo "== postgres started"; docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q postgres)"
 echo "== disk"; df -h / | tail -1
 echo "== memory MB (total used free shared cache available)"; free -m | awk 'NR==2{print $2,$3,$4,$5,$6,$7}'
+echo "== swap MB (total used free)"; free -m | awk '/^Swap:/{print $2,$3,$4}'
+# T-2167: each container's memory from its cgroup (v2), so the limits of D-490 are read daily.
+# "peak" is the most since the container started and counts the page cache the kernel charges to
+# it (Postgres's own file cache sits at its limit by design); "own" is anon + shmem, what a kill
+# would be about. OOM kills and restarts since the container was created.
+echo "== containers' memory MiB (service | now | own | peak | limit | swap now | swap peak | OOM kills | restarts)"
+for svc in $(docker compose ps --services 2>/dev/null); do
+  id="$(docker compose ps -q "$svc" 2>/dev/null | head -1)"
+  [ -n "$id" ] || continue
+  cg="/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' "$id").scope"
+  mib() { [ -r "$cg/$1" ] && awk '{ if ($1 == "max") print "max"; else printf "%d", $1 / 1048576 }' "$cg/$1" || echo "-"; }
+  own="$(awk '$1 == "anon" || $1 == "shmem" { s += $2 } END { printf "%d", s / 1048576 }' "$cg/memory.stat" 2>/dev/null || echo "-")"
+  kills="$(awk '$1 == "oom_kill" { print $2 }' "$cg/memory.events" 2>/dev/null)"
+  echo "$svc | $(mib memory.current) | $own | $(mib memory.peak) | $(mib memory.max) | $(mib memory.swap.current) | $(mib memory.swap.peak) | ${kills:--} | $(docker inspect -f '{{.RestartCount}}' "$id")"
+done
 echo "== load"; cut -d' ' -f1-3 /proc/loadavg
 echo "== docker disk"; docker system df --format '{{.Type}} | {{.Size}} | reclaimable {{.Reclaimable}}'
 echo "== timers (next | left | last | passed | unit | activates)"; systemctl list-timers --all --no-pager 2>/dev/null | grep -i fmip
