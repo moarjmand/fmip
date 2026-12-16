@@ -301,12 +301,22 @@ test.describe('the site under its content policy', () => {
       await walk(page, [`/en/match/${SCHEDULED_MATCH}`]);
       await page.getByTestId(`open-thread-${slug}`).click();
       await expect(page).toHaveURL(/\/en\/messages\/[0-9a-f-]{36}$/);
-      await expect
-        .poll(async () => page.getByTestId('conversation-live').getAttribute('data-state'), {
-          timeout: 15_000,
-          message: `the chat socket: ${JSON.stringify(socketLog)}; refused: ${JSON.stringify(await refused())}`,
-        })
-        .toBe('live');
+      const live = page.getByTestId('conversation-live');
+      await live.waitFor();
+      await page
+        .waitForFunction(
+          () =>
+            document
+              .querySelector('[data-testid="conversation-live"]')
+              ?.getAttribute('data-state') === 'live',
+          undefined,
+          { timeout: 15_000 },
+        )
+        .catch(async () => {
+          throw new Error(
+            `the chat socket is ${await live.getAttribute('data-state')}: ${JSON.stringify(socketLog)}; refused: ${JSON.stringify(await refused())}`,
+          );
+        });
       await page.getByTestId('composer').getByLabel('Your message').fill('Under the policy.');
       await page.getByTestId('composer-send').click();
       await expect(
