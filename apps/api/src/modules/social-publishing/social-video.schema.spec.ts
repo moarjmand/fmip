@@ -345,7 +345,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         `format = 'matchday-preview'`,
         `aspect = '4:5'`,
         `origin = 'llm', generation = '{}'`,
-        `template_version = 'full-time-result@2'`,
+        `template_version = 'full-time-result@99'`,
         `fixture_id = '${fixtures[2]!}'`,
         `created_at = now() - interval '1 day'`,
         `id = gen_random_uuid()`,
