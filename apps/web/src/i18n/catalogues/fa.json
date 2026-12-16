@@ -9412,6 +9412,48 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "scores.filter.stageKind.league": {
+    "source": "League stage",
+    "text": "مرحله‌ی لیگ",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2156: the scores filter's words, as the catalogue already names them elsewhere."
+  },
+  "scores.filter.stageKind.group": {
+    "source": "Group stage",
+    "text": "مرحله‌ی گروهی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2156: the scores filter's words, as the catalogue already names them elsewhere."
+  },
+  "scores.filter.stageKind.knockout": {
+    "source": "Knockout",
+    "text": "مرحله‌ی حذفی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2156: the scores filter's words, as the catalogue already names them elsewhere."
+  },
+  "scores.filter.stageKind.playoff": {
+    "source": "Play-off",
+    "text": "پلی‌آف",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2156: the scores filter's words, as the catalogue already names them elsewhere."
+  },
+  "scores.filter.stageKind.qualifying": {
+    "source": "Qualifying",
+    "text": "مقدماتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2156: the scores filter's words, as the catalogue already names them elsewhere."
+  },
+  "scores.filter.international": {
+    "source": "International",
+    "text": "بین‌المللی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2156: the scores filter's words, as the catalogue already names them elsewhere."
+  },
+  "scores.filter.notOnThisDay": {
+    "source": "Not on this day",
+    "text": "در این روز نیست",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2156: the scores filter's words, as the catalogue already names them elsewhere."
+  },
   "scores.filter.apply": {
     "source": "Apply",
     "text": "اعمال",
