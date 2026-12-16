@@ -31,6 +31,8 @@ export const VIDEO_FORMAT_OF: Readonly<Partial<Record<SocialPostKind, SocialVide
 export const VIDEO_FORMATS_BUILT: readonly SocialVideoFormat[] = [
   'matchday-preview',
   'full-time-result',
+  // T-1937: the weekly model check, of a week, planned by `weeklyStep`.
+  'weekly-model-check',
 ];
 
 /** A preview not rendered this long before kick-off gives way to its card, which must still find a slot. */

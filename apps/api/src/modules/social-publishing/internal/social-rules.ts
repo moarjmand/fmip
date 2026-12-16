@@ -4,6 +4,7 @@ import type {
   SocialAutomationLevel,
   SocialCardGoal,
   SocialCardPayload,
+  SocialPostPayload,
   SocialCardTeam,
   SocialGate,
   SocialGateCheck,
@@ -29,6 +30,7 @@ import {
   timeToMinutes,
   wallClock,
   wallTimeToInstant,
+  isWeekPayload,
 } from '@fmip/contracts/console';
 import { readShootout } from '@fmip/contracts';
 
@@ -682,16 +684,19 @@ export type CaptionRefusal =
  * own names are taken out.
  */
 export function checkCaptionEdit(
-  post: { network: SocialNetwork; body: string; payload: SocialCardPayload },
+  post: { network: SocialNetwork; body: string; payload: SocialPostPayload },
   edited: string,
 ): Refusal<CaptionRefusal> {
   if (edited.trim() === '') return { ok: false, refusal: 'text_blank' };
   if (!fitsNetwork(edited, post.network)) return { ok: false, refusal: 'too_long' };
   const { payload } = post;
-  const names = [payload.home, payload.away]
-    .flatMap((t) => [t.name, t.short_name, t.code])
-    .concat(payload.competition.name)
-    .filter((n): n is string => n !== null && n.trim() !== '');
+  // A weekly model check names no team (T-1937): its figures, model and link are held all the same.
+  const names = isWeekPayload(payload)
+    ? []
+    : [payload.home, payload.away]
+        .flatMap((t) => [t.name, t.short_name, t.code])
+        .concat(payload.competition.name)
+        .filter((n): n is string => n !== null && n.trim() !== '');
   const namePatterns = names.map(nameIn);
   // A line naming a team or the competition is held as drafted too, so the
   // headline's teams cannot be swapped and no line about a side is added

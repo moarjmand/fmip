@@ -198,3 +198,55 @@ export const WORDS = {
     percent: '٪',
   },
 } as const;
+
+/** A number in the locale's digits with fixed decimals (T-1937). */
+export const digits = (value: number, locale: ClipLocale, decimals = 0): string => {
+  const plain = value.toFixed(decimals);
+  return locale === 'fa' ? persianDigits(plain) : plain;
+};
+
+/** "30 Nov – 6 Dec 2026" / "۹ تا ۱۵ آذر ۱۴۰۵": a week's days, in UTC as the accuracy page buckets them. */
+export function weekRangeText(week: { from: string; to: string }, locale: ClipLocale): string {
+  const day = (d: string, withYear: boolean) =>
+    new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR-u-ca-persian-nu-arabext' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      ...(withYear ? { year: 'numeric' } : {}),
+      timeZone: 'UTC',
+    }).format(new Date(`${d}T12:00:00Z`));
+  return locale === 'fa'
+    ? `${day(week.from, false)} تا ${day(week.to, true)}`
+    : `${day(week.from, false)} – ${day(week.to, true)}`;
+}
+
+/** The weekly model check's fixed words (T-1937); the Persian is a proposal for the translators. */
+export const WEEKLY_WORDS = {
+  en: {
+    chip: 'MODEL CHECK',
+    week: (range: string, key: string) => `The week of ${range} · ${key}`,
+    question: "How often did the model's most likely outcome happen?",
+    of: (matches: string) => `of ${matches} matches`,
+    percent: '%',
+    cells: 'One cell a match',
+    hit: 'Happened',
+    miss: 'Did not',
+    uniform: (n: string) => `A uniform guess: about ${n}`,
+    brier: 'Brier score',
+    brierNote: (uniform: string) => `Lower is better · a uniform guess scores ${uniform}`,
+    source: 'Published forecasts, scored after the final whistle',
+  },
+  fa: {
+    chip: 'بررسی مدل آماری',
+    week: (range: string, key: string) => `هفته‌ی ${range} · ${key}`,
+    question: 'محتمل‌ترین نتیجه‌ی مدل چند بار رخ داد؟',
+    of: (matches: string) => `از ${matches} بازی`,
+    percent: '٪',
+    cells: 'هر خانه یک بازی',
+    hit: 'رخ داد',
+    miss: 'رخ نداد',
+    uniform: (n: string) => `حدس یکسان: حدود ${n}`,
+    brier: 'امتیاز برایر',
+    brierNote: (uniform: string) => `کمتر بهتر است · حدس یکسان ${uniform} می‌گیرد`,
+    source: 'پیش‌بینی‌های منتشرشده، سنجیده پس از سوت پایان',
+  },
+} as const;

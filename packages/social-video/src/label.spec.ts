@@ -24,12 +24,14 @@ const canvas = (frame: number, aspect: Aspect): Canvas => ({
 /** Each format's own fixture, in Persian with the names a Persian clip needs. */
 const propsOf = (format: string, locale: ClipLocale): ClipProps => {
   const raw = JSON.parse(readFileSync(join(ROOT, 'fixtures', `${format}.json`), 'utf8')) as {
-    competition: { name: { fa?: string } };
-    home: { name: { fa?: string } };
-    away: { name: { fa?: string } };
+    competition?: { name: { fa?: string } };
+    home?: { name: { fa?: string } };
+    away?: { name: { fa?: string } };
   };
+  // The weekly model check names no team or competition (T-1937).
   if (locale === 'fa')
-    for (const named of [raw.competition, raw.home, raw.away]) named.name.fa ??= 'نام';
+    for (const named of [raw.competition, raw.home, raw.away])
+      if (named !== undefined) named.name.fa ??= 'نام';
   return parseClipProps<ClipProps>({ ...raw, locale });
 };
 const frameOf = (props: ClipProps, frame: number, aspect: Aspect): string =>

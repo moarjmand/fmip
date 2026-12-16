@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Composition } from 'remotion';
 import resultFixture from '../fixtures/full-time-result.json';
 import previewFixture from '../fixtures/matchday-preview.json';
+import weeklyFixture from '../fixtures/weekly-model-check.json';
 import { COMPOSITIONS } from './compositions/index.tsx';
 import { loadFonts } from './fonts.ts';
 import { FORMATS, parseClipProps, type ClipFormat, type ClipProps } from './props.ts';
@@ -13,6 +14,7 @@ void loadFonts();
 const DEFAULTS: Record<ClipFormat, ClipProps> = {
   'matchday-preview': parseClipProps<ClipProps>(previewFixture),
   'full-time-result': parseClipProps<ClipProps>(resultFixture),
+  'weekly-model-check': parseClipProps<ClipProps>(weeklyFixture),
 };
 
 /** One composition per format and aspect (D-454 point 10): 15 s at 30 frames a second. */

@@ -422,6 +422,8 @@ export type {
   SocialCardGoal,
   SocialCardModel,
   SocialCardPayload,
+  SocialWeekPayload,
+  SocialPostPayload,
   SocialCardResponse,
   SocialCardTeam,
   SocialAnyPostKind,

@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   SocialAutomation,
   SocialAutomationLevel,
-  SocialCardPayload,
+  SocialPostPayload,
   SocialGateCheck,
   SocialNetwork,
   SocialPostKind,
@@ -61,7 +61,9 @@ export interface SocialActor {
 
 /** A post as the job drafts it: everything it publishes, frozen. */
 export interface NewSocialPost {
-  fixtureId: string;
+  /** Null for a weekly model check, which is of `subjectKey`'s ISO week (T-1937). */
+  fixtureId: string | null;
+  subjectKey?: string;
   /** A card kind, or a video kind with its clip (T-1938). */
   kind: SocialPostKind | SocialVideoKind;
   /** The rendered clip a video kind's post publishes; absent for a card. */
@@ -69,7 +71,7 @@ export interface NewSocialPost {
   network: SocialNetwork;
   templateVersion: string;
   body: string;
-  payload: SocialCardPayload;
+  payload: SocialPostPayload;
   inputs: Record<string, unknown>;
   gates: SocialGateCheck;
   forecastId: string | null;
@@ -82,14 +84,16 @@ export interface NewSocialPost {
 
 export interface SocialPostRecord {
   id: string;
-  fixture_id: string;
+  /** Null for a weekly model check (T-1937). */
+  fixture_id: string | null;
+  subject_key: string | null;
   kind: SocialPostKind;
   network: SocialNetwork;
   state: SocialPostState;
   origin: SocialPostOrigin;
   template_version: string;
   body: string;
-  payload: SocialCardPayload;
+  payload: SocialPostPayload;
   inputs: Record<string, unknown>;
   gates: SocialGateCheck;
   forecast_id: string | null;
@@ -129,7 +133,7 @@ const POST_COLUMNS = `id, fixture_id, kind, network, state, origin, template_ver
   payload, inputs, gates, forecast_id, model_version, sensitive, sensitive_reason, edited_from,
   expires_at, approved_by, approved_by_name, approved_at, decided_by, decided_by_name, decided_at,
   decided_reason, post_day::text AS post_day, slot, claimed_at, provider_ref, published_at,
-  last_error, created_at, video_id`;
+  last_error, created_at, video_id, subject_key`;
 
 interface AutomationRow {
   kind: SocialPostKind | SocialVideoKind;
@@ -355,10 +359,16 @@ export class PostgresSocialPostStore {
         `INSERT INTO social_post (fixture_id, kind, network, state, origin, template_version, body,
                                   payload, inputs, gates, forecast_id, model_version, sensitive,
                                   sensitive_reason, expires_at, approved_by_name, approved_at,
-                                  video_id)
+                                  video_id, subject, subject_key)
          VALUES ($1, $2, $3, $4, $17, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
-                 CASE WHEN $15::text IS NULL THEN NULL ELSE now() END, $16)
-         ON CONFLICT (fixture_id, kind, network) WHERE state NOT IN ('rejected', 'expired', 'superseded')
+                 CASE WHEN $15::text IS NULL THEN NULL ELSE now() END, $16,
+                 CASE WHEN $18::text IS NULL THEN 'fixture' ELSE 'week' END, $18)
+         ${
+           post.subjectKey === undefined
+             ? `ON CONFLICT (fixture_id, kind, network) WHERE state NOT IN ('rejected', 'expired', 'superseded')`
+             : `ON CONFLICT (subject_key, kind, network)
+                  WHERE subject_key IS NOT NULL AND state NOT IN ('rejected', 'expired', 'superseded')`
+         }
          DO NOTHING
          RETURNING id`,
         [
@@ -379,6 +389,7 @@ export class PostgresSocialPostStore {
           automatic ? SOCIAL_AUTOMATION_ACTOR : null,
           post.videoId ?? null,
           post.origin ?? 'template',
+          post.subjectKey ?? null,
         ],
       );
       const id = rows[0]?.id;

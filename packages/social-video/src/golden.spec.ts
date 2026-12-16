@@ -31,6 +31,19 @@ const PIXEL_TOLERANCE = 0.002;
 // The real fixture holds no usable colour (one null, one placeholder), so both
 // its sides are the slate; the sample fixture is the colour path.
 const GOLDEN: { composition: string; fixture: string; locale: ClipLocale; frames: number[] }[] = [
+  // T-1937: the weekly model check, both aspects, the poster, the count and the hold.
+  {
+    composition: 'weekly-model-check-9x16',
+    fixture: 'weekly-model-check',
+    locale: 'en',
+    frames: [0, 130, 449],
+  },
+  {
+    composition: 'weekly-model-check-4x5',
+    fixture: 'weekly-model-check',
+    locale: 'en',
+    frames: [0, 130, 449],
+  },
   {
     composition: 'matchday-preview-9x16',
     fixture: 'matchday-preview',
@@ -176,7 +189,7 @@ describe.skipIf(!canRender)('golden frames', () => {
 
   for (const { composition, fixture, locale, frames } of GOLDEN) {
     for (const frame of frames) {
-      const name = `${fixture.replace(/^(matchday-preview|full-time-result)/, composition)}-${locale}-f${String(frame).padStart(3, '0')}.png`;
+      const name = `${fixture.replace(/^(matchday-preview|full-time-result|weekly-model-check)/, composition)}-${locale}-f${String(frame).padStart(3, '0')}.png`;
       it(`${name} is the kept picture`, { timeout: 180_000 }, async () => {
         const drawn = await draw(composition, fixture, locale, frame);
         const kept = join(ROOT, 'golden', name);

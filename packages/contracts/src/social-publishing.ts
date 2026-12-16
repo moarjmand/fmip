@@ -262,6 +262,33 @@ export interface SocialCardResponse {
 /** The card's frozen payload. */
 export type SocialCardPayload = SocialForecastPayload | SocialVerdictPayload | SocialResultPayload;
 
+/**
+ * The weekly model check's frozen payload (T-1937): a week and the
+ * statistical model's record over it, as `/model/accuracy?period=week` counts
+ * it, and no match. `kick_off` is the week's end, which the publishing order
+ * reads as every post's moment.
+ */
+export interface SocialWeekPayload {
+  kind: 'weekly_model_check';
+  week: { key: string; from: string; to: string };
+  record: {
+    product: 'statistical_model';
+    model: { name: string; versions: string[] };
+    matches: number;
+    hits: number;
+    misses: number;
+    brier: number;
+  };
+  kick_off: string;
+}
+
+/** What a post froze: a match's card, or a week's record (T-1937). */
+export type SocialPostPayload = SocialCardPayload | SocialWeekPayload;
+
+/** Whether a frozen payload is a week's, not a match's. */
+export const isWeekPayload = (payload: SocialPostPayload): payload is SocialWeekPayload =>
+  payload.kind === 'weekly_model_check';
+
 /** A kind's automation level and its run of clean posts, as the console shows it: the cards' and the clips'. */
 export interface SocialAutomation {
   kind: SocialAnyPostKind;
@@ -443,7 +470,8 @@ export interface SocialGenerationChange {
  */
 export interface SocialConsolePost {
   id: string;
-  fixture_id: string;
+  /** Null for a weekly model check, which is of a week (T-1937). */
+  fixture_id: string | null;
   kind: SocialAnyPostKind;
   /** The clip a video kind's post carries (T-1940); null for a card. */
   video: SocialConsoleVideo | null;
@@ -451,7 +479,9 @@ export interface SocialConsolePost {
   state: SocialPostState;
   origin: SocialPostOrigin;
   body: string;
-  payload: SocialCardPayload;
+  payload: SocialPostPayload;
+  /** The ISO week a weekly model check is of (T-1937); null for a match's post. */
+  subject_key?: string | null;
   /** The gates that failed when last checked (empty when they passed). */
   failed_gates: SocialGate[];
   sensitive: SocialSensitiveReason | null;

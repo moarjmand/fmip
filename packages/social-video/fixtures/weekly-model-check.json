@@ -1,0 +1,13 @@
+{
+  "format": "weekly-model-check",
+  "locale": "en",
+  "week": { "key": "2026-W49", "from": "2026-11-30", "to": "2026-12-06" },
+  "record": {
+    "product": "statistical_model",
+    "model": { "name": "dixon-coles-elo", "versions": ["0.7.0"] },
+    "matches": 264,
+    "hits": 131,
+    "misses": 133,
+    "brier": 0.602
+  }
+}
