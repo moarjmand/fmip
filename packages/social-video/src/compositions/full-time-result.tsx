@@ -135,6 +135,9 @@ export function FullTimeResultFrame({
         height={heroTop + (SCORE_SCENE_HEIGHT + 4) * scale}
         top={Math.round(width * 0.6)}
         bottom={Math.round(width * 0.4)}
+        // Straight down the centre from just below the marks: never across a name (T-1937).
+        bendAt={heroTop + (SCORE_SCENE.mark + 14) * scale}
+        lineFrom={L.eyebrow + 52}
         locale={locale}
       />
 

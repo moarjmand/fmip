@@ -105,8 +105,28 @@ export type FullTimeResultProps = {
   goals: ClipGoal[] | null;
 };
 
-export type ClipProps = MatchdayPreviewProps | FullTimeResultProps;
-export const FORMATS = ['matchday-preview', 'full-time-result'] as const;
+/**
+ * Format 3, the weekly model check (T-1937): the statistical model's record
+ * over one complete ISO week, as `/model/accuracy?period=week` counts it. Only
+ * the model (rule 6); no match, so no team.
+ */
+export type WeeklyModelCheckProps = {
+  format: 'weekly-model-check';
+  locale: ClipLocale;
+  /** The ISO week and its first and last day (`YYYY-MM-DD`, UTC). */
+  week: { key: string; from: string; to: string };
+  record: {
+    product: 'statistical_model';
+    model: { name: string; versions: string[] };
+    matches: number;
+    hits: number;
+    misses: number;
+    brier: number;
+  };
+};
+
+export type ClipProps = MatchdayPreviewProps | FullTimeResultProps | WeeklyModelCheckProps;
+export const FORMATS = ['matchday-preview', 'full-time-result', 'weekly-model-check'] as const;
 export type ClipFormat = (typeof FORMATS)[number];
 
 /**
@@ -125,7 +145,7 @@ export const DISCLOSURE: Readonly<Required<Localised>> = {
  * is refused at every depth (T-2120), so a picture or a second prediction
  * product cannot ride along under a name nobody thought to forbid.
  */
-type Shape = { readonly [key: string]: true | Shape | readonly [Shape] };
+type Shape = { readonly [key: string]: true | Shape | readonly [Shape] | readonly [true] };
 const LOCALISED: Shape = { en: true, fa: true };
 const TEAM: Shape = { name: LOCALISED, code: true, colour: true };
 const PAIR: Shape = { home: true, away: true };
@@ -143,6 +163,20 @@ const RESULT_SHAPE: Shape = {
   half_time: PAIR,
   // A list of goals, each of this shape.
   goals: [{ side: true, player: LOCALISED, minute: true, added: true, kind: true }],
+};
+const WEEKLY_SHAPE: Shape = {
+  format: true,
+  locale: true,
+  week: { key: true, from: true, to: true },
+  record: {
+    product: true,
+    // A list of plain values: the versions' names.
+    model: { name: true, versions: [true] },
+    matches: true,
+    hits: true,
+    misses: true,
+    brier: true,
+  },
 };
 const PREVIEW_SHAPE: Shape = {
   format: true,
@@ -176,13 +210,21 @@ const instant = (value: unknown): value is string =>
 /** Every key outside the shape, every misplaced bag or list, every address. */
 function shapeProblems(
   value: unknown,
-  shape: true | Shape | readonly [Shape],
+  shape: true | Shape | readonly [Shape] | readonly [true],
   path: string,
   format: string,
 ): string[] {
   if (Array.isArray(shape)) {
     if (value == null) return [];
     if (!Array.isArray(value)) return [`${path}: not a list`];
+    if (shape[0] === true)
+      return value.flatMap((item, i) =>
+        isBag(item) || Array.isArray(item)
+          ? [`${path}[${i}]: an object where a single value belongs`]
+          : typeof item === 'string' && ADDRESS.test(item)
+            ? [`${path}[${i}]: an address is not allowed (D-454 point 5)`]
+            : [],
+      );
     return value.flatMap((item, i) =>
       isBag(item)
         ? shapeProblems(item, (shape as readonly [Shape])[0], `${path}[${i}]`, format)
@@ -320,7 +362,55 @@ function resultProblems(input: Bag): string[] {
 export function clipProblems(input: unknown): string[] {
   if (!isBag(input)) return ['props: not an object'];
   if (input.format === 'full-time-result') return resultProblems(input);
+  if (input.format === 'weekly-model-check') return weeklyProblems(input);
   return previewProblems(input);
+}
+
+const DAY_TEXT = /^\d{4}-\d\d-\d\d$/;
+const WEEK_KEY = /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
+
+/** Every reason these props may not become a weekly model check (T-1937). */
+function weeklyProblems(input: Bag): string[] {
+  const problems = [...shapeProblems(input, WEEKLY_SHAPE, '', 'weekly-model-check')];
+  const need = (ok: boolean, message: string): void => {
+    if (!ok) problems.push(message);
+  };
+  need(LOCALES.includes(input.locale as ClipLocale), 'locale: not "en" or "fa"');
+  const week = isBag(input.week) ? input.week : {};
+  need(typeof week.key === 'string' && WEEK_KEY.test(week.key), 'week.key: not an ISO week');
+  need(typeof week.from === 'string' && DAY_TEXT.test(week.from), 'week.from: not a day');
+  need(typeof week.to === 'string' && DAY_TEXT.test(week.to), 'week.to: not a day');
+  if (typeof week.from === 'string' && typeof week.to === 'string')
+    need(
+      Date.parse(week.to) - Date.parse(week.from) === 6 * 86_400_000,
+      'week: from and to are not one week apart',
+    );
+  const record = isBag(input.record) ? input.record : {};
+  need(
+    record.product === 'statistical_model',
+    "record.product: the weekly check is the statistical model's clip (rule 6)",
+  );
+  const model = isBag(record.model) ? record.model : {};
+  need(text(model.name), 'record.model.name: missing');
+  need(
+    Array.isArray(model.versions) &&
+      model.versions.length > 0 &&
+      model.versions.every((v) => text(v)),
+    'record.model.versions: none named (rule 5)',
+  );
+  const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+  need(whole(record.matches) && record.matches > 0, 'record.matches: not a positive whole number');
+  need(whole(record.hits) && whole(record.misses), 'record.hits, misses: not whole numbers');
+  if (whole(record.matches) && whole(record.hits) && whole(record.misses))
+    need(
+      record.hits + record.misses === record.matches,
+      `record: ${record.hits} + ${record.misses} is not ${record.matches} matches`,
+    );
+  need(
+    typeof record.brier === 'number' && record.brier >= 0 && record.brier <= 2,
+    'record.brier: not a Brier score (0 to 2)',
+  );
+  return problems;
 }
 
 /** Every reason these props may not become a matchday preview. */

@@ -18,6 +18,7 @@ import {
   setSocialSwitch,
   settleSocial,
 } from '@/lib/console-actions';
+import { isWeekPayload } from '@fmip/contracts/console';
 import { ConsoleForm } from './console-form';
 import { GenerationPanel, clipsRun } from './social-generation';
 import { UsagePanel, type UsageRange } from './social-usage';
@@ -129,9 +130,11 @@ const QUIET_BUTTON =
 /** The card's picture, from the post's frozen payload (T-1835): the same route Buffer fetches. */
 export const cardSrc = (id: string): string => `/social-card/${id}/card.png`;
 
-/** The match as the card names it, in English. */
+/** The match as the card names it, in English; a weekly model check names its week (T-1937). */
 export const matchName = (post: SocialConsolePost): string =>
-  `${post.payload.home.name} v ${post.payload.away.name}`;
+  isWeekPayload(post.payload)
+    ? `Model check · ${post.payload.week.key}`
+    : `${post.payload.home.name} v ${post.payload.away.name}`;
 
 /** The match page's address the X caption carries, if it has one. */
 export const linkIn = (body: string): string | null => /https?:\/\/\S+/.exec(body)?.[0] ?? null;
@@ -146,7 +149,7 @@ export interface QueueItem {
 export function queueItems(queue: SocialConsolePost[]): QueueItem[] {
   const items = new Map<string, QueueItem>();
   for (const post of queue) {
-    const key = `${post.fixture_id}:${post.kind}`;
+    const key = `${post.fixture_id ?? post.subject_key ?? post.id}:${post.kind}`;
     const item = items.get(key) ?? { key, kind: post.kind, posts: [] };
     item.posts.push(post);
     items.set(key, item);
@@ -569,8 +572,17 @@ export function QueueItemCard({
             <Ltr>{matchName(first)}</Ltr>
           </p>
           <p className="text-xs text-muted">
-            <Ltr>{first.payload.competition.name}</Ltr> · شروع {when(first.payload.kick_off)} ·
-            پیش‌نویس {when(first.created_at)} · اعتبار تا {when(first.expires_at)}
+            {isWeekPayload(first.payload) ? (
+              <>
+                بررسی هفتگی مدل آماری · هفته‌ی {when(first.payload.week.from, false)} تا{' '}
+                {when(first.payload.week.to, false)}
+              </>
+            ) : (
+              <>
+                <Ltr>{first.payload.competition.name}</Ltr> · شروع {when(first.payload.kick_off)}
+              </>
+            )}{' '}
+            · پیش‌نویس {when(first.created_at)} · اعتبار تا {when(first.expires_at)}
           </p>
           {failed.length > 0 && (
             <p className="mt-1 text-xs text-danger">

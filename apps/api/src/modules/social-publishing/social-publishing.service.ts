@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { IntelligenceService } from '../intelligence/intelligence.service';
 import { directCaption } from './internal/video-director';
+import { weekCaption, weekPayload, weekPlan } from './internal/weekly-plan';
 import type {
   ForecastVersion,
   SocialAnyPostKind,
@@ -28,6 +29,8 @@ import type {
   SocialPostState,
   SocialSensitiveReason,
   SocialVideoFormat,
+  SocialVideoWeeklyModelCheckProps,
+  SocialNetwork,
 } from '@fmip/contracts';
 import {
   SOCIAL_DAILY_CAP,
@@ -40,6 +43,7 @@ import {
   SOCIAL_VIDEO_NETWORK_ASPECT,
   SOCIAL_VIDEO_TEMPLATE_VERSIONS,
   socialVideoFiles,
+  isWeekPayload,
 } from '@fmip/contracts/console';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { CatalogService } from '../catalog/catalog.service';
@@ -216,6 +220,7 @@ export function consolePost(
   return {
     id: row.id,
     fixture_id: row.fixture_id,
+    subject_key: row.subject_key ?? null,
     kind: row.kind,
     video:
       clip === null
@@ -301,6 +306,34 @@ export function consoleAuditRow(row: {
     previous,
   };
 }
+
+/** A weekly model check's post is valid three days: the week is history, not news (T-1937). */
+const WEEK_POST_VALID_MS = 3 * 24 * 60 * 60 * 1000;
+/** The public weekly figures are read at most this often for the weekly check. */
+const WEEK_READ_EVERY_MS = 60 * 60 * 1000;
+
+/** The ISO week keys (`2026-W50`, Monday first, UTC, as `/model/accuracy` buckets) of `now` and the `n - 1` before it. */
+export function recentIsoWeeks(now: Date, n: number): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 7 * i));
+    // The Thursday of that week decides its year (ISO 8601).
+    const thursday = new Date(d.getTime() + (3 - ((d.getUTCDay() + 6) % 7)) * 86_400_000);
+    const year = thursday.getUTCFullYear();
+    const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86_400_000)) + 1;
+    keys.push(`${year}-W${String(week).padStart(2, '0')}`);
+  }
+  return keys;
+}
+
+/** The site's host for the Instagram caption, or null. */
+const hostOf = (origin: string): string | null => {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null;
+  }
+};
 
 /** One match as the scores list gives it to a guest, with its competition's stated place (T-504). */
 interface Candidate {
@@ -654,6 +687,8 @@ export class SocialPublishingService {
         }
       }
     }
+    // The weekly model check (T-1937): its own subject, a week, planned and drafted apart.
+    if (videoOn) await this.weeklyStep(now, report);
     if (report.drafted > 0 || report.expired > 0 || report.superseded > 0) {
       this.log.log('social posts drafted', { ...report, skipped: report.skipped.length });
     }
@@ -1057,9 +1092,18 @@ export class SocialPublishingService {
     post: SocialPostRecord,
     now: Date,
   ): Promise<{ gates: SocialGateCheck; card: Candidate | undefined }> {
+    // A weekly model check (T-1937) is of a complete week, whose figures no longer change:
+    // no match's gate applies to it.
+    if (isWeekPayload(post.payload) || post.fixture_id === null) {
+      return {
+        gates: { checked_at: now.toISOString(), passed: true, failed: [] },
+        card: undefined,
+      };
+    }
+    const fixtureId = post.fixture_id;
     const kickOff = new Date(post.payload.kick_off);
     const card = (await this.candidatesBetween(kickOff, kickOff)).find(
-      (c) => c.card.id === post.fixture_id,
+      (c) => c.card.id === fixtureId,
     );
     if (card === undefined) {
       return {
@@ -1071,7 +1115,7 @@ export class SocialPublishingService {
     const kind = cardKindOf(post.kind);
     const counted =
       kind === 'model_verdict'
-        ? ((await this.evaluations.countedFor([post.fixture_id])).get(post.fixture_id) ?? null)
+        ? ((await this.evaluations.countedFor([fixtureId])).get(fixtureId) ?? null)
         : null;
     const built = await this.build(card, kind, counted, await this.fixturesReadAt(), now);
     if (built.gates.passed && post.forecast_id !== built.forecastId) {
@@ -1319,6 +1363,80 @@ export class SocialPublishingService {
         error: error instanceof Error ? error.message : String(error),
       });
       return null;
+    }
+  }
+
+  /** When the model's weekly record was last read for the weekly check (T-1937): at most hourly. */
+  private weekReadAt = 0;
+
+  /**
+   * The weekly model check (T-1937, D-454 point 11), each tick while the
+   * clips are on: a rendered weekly clip of the last weeks gets its post on
+   * each network (drafted once, never approved by automation unless its kind
+   * is automatic and it is a template's), and at most hourly the public
+   * accuracy page's weekly figures are read for a complete week not yet drawn
+   * (`weekPlan`), whose two clips are queued. Nothing here reads a match.
+   */
+  private async weeklyStep(now: Date, report: DraftReport): Promise<void> {
+    const drawn = this.options.videoFormats ?? VIDEO_FORMATS_BUILT;
+    if (!drawn.includes('weekly-model-check')) return;
+    const keys = recentIsoWeeks(now, 5);
+    const clips = await this.videos.forWeeks(keys);
+    for (const clip of clips) {
+      if (clip.state !== 'rendered' || clip.file_deleted_at !== null || clip.subject_key === null) {
+        continue;
+      }
+      const props = clip.props as SocialVideoWeeklyModelCheckProps;
+      const network: SocialNetwork = clip.aspect === '9:16' ? 'instagram' : 'x';
+      const drafted = await this.store.draft({
+        fixtureId: null,
+        subjectKey: clip.subject_key,
+        kind: 'video_weekly_model_check',
+        videoId: clip.id,
+        network,
+        templateVersion: `video_weekly_model_check@${SOCIAL_VIDEO_TEMPLATE_VERSIONS['weekly-model-check']}`,
+        body: clip.script.caption,
+        payload: weekPayload(props),
+        inputs: { week: clip.subject_key, video: { id: clip.id, sha256: clip.sha256 } },
+        gates: { checked_at: now.toISOString(), passed: true, failed: [] },
+        forecastId: null,
+        modelVersion: props.record.model.versions.join(', '),
+        sensitive: null,
+        expiresAt: new Date(now.getTime() + WEEK_POST_VALID_MS),
+        origin: clip.origin,
+      });
+      if (drafted.kind === 'drafted') {
+        report.drafted += 1;
+        if (drafted.approvedBy !== null) report.automatic += 1;
+      }
+    }
+    if (now.getTime() - this.weekReadAt < WEEK_READ_EVERY_MS) return;
+    this.weekReadAt = now.getTime();
+    // Any clip of a week, even failed or discarded, means it was drawn: never a second time.
+    const had = new Set(clips.map((c) => c.subject_key).filter((k): k is string => k !== null));
+    const plan = weekPlan(
+      await this.evaluations.publicAccuracy('week', now, { calibration: false }),
+      had,
+      now,
+    );
+    if (plan === null) return;
+    for (const aspect of ['9:16', '4:5'] as const) {
+      const network: SocialNetwork = aspect === '9:16' ? 'instagram' : 'x';
+      const caption = weekCaption(
+        plan.props,
+        network,
+        `${this.options.origin}/en/model-accuracy?period=week`,
+        hostOf(this.options.origin),
+      );
+      if (caption === null) continue;
+      const id = await this.videos.queueWeek({
+        key: plan.key,
+        aspect,
+        facts: { ...plan.facts, queued_at: now.toISOString() },
+        props: plan.props,
+        script: { variant: 'fixed', scenes: ['week', 'record', 'model'], emphasis: null, caption },
+      });
+      if (id !== null && report.videos !== undefined) report.videos.queued += 1;
     }
   }
 

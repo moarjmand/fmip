@@ -203,6 +203,8 @@ export function Split({
   height,
   top,
   bottom,
+  bendAt,
+  lineFrom = 0,
   locale,
 }: {
   sides: Sides;
@@ -211,9 +213,50 @@ export function Split({
   /** Where the cut meets the top and the bottom edge, from the home side. */
   top: number;
   bottom: number;
+  /**
+   * T-1937: the height where the cut stops being diagonal and runs straight
+   * down the centre, between the two names, so no name -- however long --
+   * is ever crossed. The bottom edge is then the centre, not `bottom`.
+   */
+  bendAt?: number;
+  /** With `bendAt`: where the saffron line begins, below the eyebrow, so it crosses no words. */
+  lineFrom?: number;
   locale: ClipLocale;
 }): ReactElement {
   const h = Math.round(height);
+  if (bendAt !== undefined) {
+    const cx = Math.round(width / 2);
+    const by = Math.max(0, Math.min(h, Math.round(bendAt)));
+    // Where the 10-pixel saffron band's two edges meet the bend and the foot.
+    return (
+      <svg
+        width={width}
+        height={h}
+        viewBox={`0 0 ${width} ${h}`}
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          insetBlockStart: 0,
+          insetInlineStart: 0,
+          transform: locale === 'fa' ? 'scaleX(-1)' : undefined,
+        }}
+      >
+        <rect width={width} height={h} fill={sides.wash.home} />
+        <polygon
+          points={`${top},0 ${width},0 ${width},${h} ${cx},${h} ${cx},${by}`}
+          fill={sides.wash.away}
+        />
+        <polyline
+          points={`${Math.round(top + ((cx - top) * Math.min(lineFrom, by)) / Math.max(1, by))},${Math.min(lineFrom, by)} ${cx},${by} ${cx},${h}`}
+          fill="none"
+          stroke={NIGHT.accent}
+          strokeWidth={10}
+          strokeLinejoin="round"
+        />
+        <rect y={h - 2} width={width} height={2} fill={NIGHT.border} />
+      </svg>
+    );
+  }
   return (
     <svg
       width={width}

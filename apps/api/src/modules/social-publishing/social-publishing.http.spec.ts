@@ -1746,6 +1746,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const forget = (fixture: string) =>
         withTriggersOff(pool, async (c) => {
           await c.query(`DELETE FROM social_post WHERE fixture_id = $1`, [fixture]);
+          // Settled long before the clock, whatever an earlier case left (its "changed five
+          // minutes ago" picks one of two matches by row order: this flaked in CI).
+          await c.query(`UPDATE fixture SET updated_at = $2 WHERE id = $1`, [fixture, at('00:00')]);
         });
       const generationAudits = async () =>
         (

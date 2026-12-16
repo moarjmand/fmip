@@ -26,7 +26,13 @@ import {
   videoPlan,
 } from './internal/video-facts';
 import { SocialPublishingModule } from './social-publishing.module';
-import { SOCIAL_OPTIONS, SocialPublishingService, consolePost } from './social-publishing.service';
+import { EvaluationService } from '../forecast/evaluation.service';
+import {
+  SOCIAL_OPTIONS,
+  SocialPublishingService,
+  consolePost,
+  recentIsoWeeks,
+} from './social-publishing.service';
 import { VIDEO_RENDERER } from './video-renderer.port';
 import { LANGUAGE_MODEL } from '../intelligence/intelligence.port';
 
@@ -806,6 +812,113 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       } finally {
         await pool.query(`UPDATE social_generation SET llm_captions = $1`, [before.llm_captions]);
         await pool.query(`DELETE FROM llm_call WHERE model = 'scripted-director'`);
+      }
+    });
+
+    it('plans the weekly model check from the page’s own week, drafts its post per network with no match, once (T-1937)', async () => {
+      // The week before the spec's clock, complete, as `/model/accuracy?period=week` would give it.
+      const clock = later(300);
+      const [, key] = recentIsoWeeks(clock, 2);
+      const monday = new Date(clock);
+      monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) - 7);
+      const start = monday.toISOString().slice(0, 10);
+      const end = new Date(monday.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+      const week = {
+        period: key!,
+        period_start: start,
+        period_end: end,
+        complete: true,
+        matches: 120,
+        forecasts: 120,
+        coverage: 'available',
+        log_loss: 1,
+        brier: 0.5912,
+        rps: 0.2,
+        accuracy: 0.525,
+        uniform_rps: 0.23,
+      };
+      const read = vi.spyOn(moduleRef.get(EvaluationService), 'publicAccuracy').mockResolvedValue({
+        period: 'week',
+        overall: { competition: null, points: [week] },
+        versions: [{ model_version: 'dixon-coles-elo@0.7.0', total: week, points: [week] }],
+      } as never);
+      const videos = moduleRef.get(PostgresSocialVideoStore);
+      try {
+        await social.draftCandidates(clock);
+        expect(read).toHaveBeenCalledWith('week', clock, { calibration: false });
+        const planned = await videos.forWeeks([key!]);
+        expect(planned.map((c) => [c.aspect, c.state]).sort()).toEqual([
+          ['4:5', 'queued'],
+          ['9:16', 'queued'],
+        ]);
+        expect(planned[0]!.props).toMatchObject({
+          format: 'weekly-model-check',
+          week: { key, from: start },
+          record: { matches: 120, hits: 63, misses: 57, brier: 0.591 },
+        });
+        expect(planned.every((c) => c.fixture_id === null && c.subject_key === key)).toBe(true);
+        // Read at most hourly: a second tick does not ask again.
+        await social.draftCandidates(later(301));
+        expect(read).toHaveBeenCalledTimes(1);
+
+        // Rendered, each clip's post is drafted on its network, of the week and no match.
+        for (const clip of planned) {
+          await videos.start(clip.id, later(302));
+          await videos.rendered(clip.id, SOCIAL_VIDEO_EXAMPLE_RESULT, later(302));
+        }
+        await social.draftCandidates(later(303));
+        const weekly = (
+          await pool.query<{
+            network: string;
+            fixture_id: string | null;
+            subject_key: string;
+            state: string;
+            body: string;
+            payload: { kind: string };
+          }>(
+            `SELECT network, fixture_id, subject_key, state, body, payload FROM social_post
+              WHERE kind = 'video_weekly_model_check' AND subject_key = $1 ORDER BY network`,
+            [key],
+          )
+        ).rows;
+        expect(weekly.map((p) => p.network)).toEqual(['instagram', 'x']);
+        for (const post of weekly) {
+          expect(post).toMatchObject({
+            fixture_id: null,
+            subject_key: key,
+            state: 'pending_approval',
+          });
+          expect(post.payload.kind).toBe('weekly_model_check');
+          expect(post.body).toContain('63 of 120 matches (52.5%');
+        }
+        // Drafted once.
+        await social.draftCandidates(later(304));
+        expect(
+          (
+            await pool.query(`SELECT count(*)::int AS n FROM social_post WHERE subject_key = $1`, [
+              key,
+            ])
+          ).rows[0].n,
+        ).toBe(2);
+        // The console shows it as the week's, with its key.
+        const listed = (await moduleRef.get(PostgresSocialPostStore).consoleQueue()).filter(
+          (p) => p.subject_key === key,
+        );
+        expect(listed.map((p) => consolePost(p).subject_key)).toEqual([key, key]);
+      } finally {
+        read.mockRestore();
+        await withTriggersOff(pool, async (c) => {
+          await c.query(
+            `DELETE FROM social_post_lookup WHERE post_id IN (SELECT id FROM social_post WHERE subject_key = $1)`,
+            [key],
+          );
+          await c.query(`DELETE FROM social_post WHERE subject_key = $1`, [key]);
+          await c.query(
+            `DELETE FROM console_audit WHERE target_id IN (SELECT id::text FROM social_video WHERE subject_key = $1)`,
+            [key],
+          );
+          await c.query(`DELETE FROM social_video WHERE subject_key = $1`, [key]);
+        });
       }
     });
   },

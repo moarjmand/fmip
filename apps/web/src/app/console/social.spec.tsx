@@ -318,3 +318,37 @@ describe('a post Buffer left unanswered (T-2149)', () => {
     expect(html).toContain('دیدن پست در');
   });
 });
+
+describe('a weekly model check in the queue (T-1937)', () => {
+  it('names the week instead of a match, with no match link, and approves like any clip', () => {
+    const clip = SOCIAL_VIDEO_VIEW.queue[0]!;
+    const weekly = {
+      ...clip,
+      id: '99999999-9999-4999-8999-999999999999',
+      kind: 'video_weekly_model_check' as const,
+      fixture_id: null,
+      subject_key: '2026-W49',
+      payload: {
+        kind: 'weekly_model_check' as const,
+        week: { key: '2026-W49', from: '2026-11-30', to: '2026-12-06' },
+        record: {
+          product: 'statistical_model' as const,
+          model: { name: 'dixon-coles-elo', versions: ['0.7.0'] },
+          matches: 264,
+          hits: 131,
+          misses: 133,
+          brier: 0.602,
+        },
+        kick_off: '2026-12-06T23:59:59.000Z',
+      },
+    };
+    const html = renderToStaticMarkup(
+      <SocialTab view={{ ...SOCIAL_VIDEO_VIEW, queue: [weekly] }} tab="queue" />,
+    );
+    expect(queueItems([weekly])[0]!.key).toBe('2026-W49:video_weekly_model_check');
+    expect(html).toContain('Model check · 2026-W49');
+    expect(html).toContain('بررسی هفتگی مدل آماری');
+    expect(html).not.toContain('/en/match/null');
+    expect(forms(html).some((f) => f.includes('تأیید و ارسال به Buffer'))).toBe(true);
+  });
+});

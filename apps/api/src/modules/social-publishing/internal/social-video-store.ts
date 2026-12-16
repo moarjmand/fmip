@@ -83,6 +83,61 @@ export class PostgresSocialVideoStore {
     return rows;
   }
 
+  /** The weekly model check's clips of these ISO weeks (T-1937), oldest first. */
+  async forWeeks(keys: readonly string[]): Promise<SocialVideoRecord[]> {
+    if (keys.length === 0) return [];
+    const { rows } = await this.pool.query<SocialVideoRecord>(
+      `SELECT ${COLUMNS} FROM social_video WHERE subject_key = ANY($1::text[]) ORDER BY created_at, id`,
+      [[...keys]],
+    );
+    return rows;
+  }
+
+  /**
+   * Stores a weekly model check's clip `queued` (T-1937), subject `week`,
+   * unless its (week, aspect, language) already has a live one: null then.
+   */
+  async queueWeek(clip: {
+    key: string;
+    aspect: SocialVideoAspect;
+    facts: Record<string, unknown>;
+    props: SocialVideoProps;
+    script: SocialVideoScript;
+  }): Promise<string | null> {
+    return this.tx(async (c) => {
+      const { rows } = await c.query<{ id: string }>(
+        `INSERT INTO social_video (format, subject, subject_key, aspect, origin, template_version,
+                                   facts, props, script)
+         VALUES ('weekly-model-check', 'week', $1, $2, 'template', $3, $4, $5, $6)
+         ON CONFLICT (subject_key, format, aspect, (props ->> 'locale'))
+           WHERE subject_key IS NOT NULL AND state NOT IN ('failed', 'discarded')
+         DO NOTHING
+         RETURNING id`,
+        [
+          clip.key,
+          clip.aspect,
+          `weekly-model-check@${SOCIAL_VIDEO_TEMPLATE_VERSIONS['weekly-model-check']}`,
+          JSON.stringify(clip.facts),
+          JSON.stringify(clip.props),
+          JSON.stringify(clip.script),
+        ],
+      );
+      const id = rows[0]?.id;
+      if (id === undefined) return null;
+      await this.note(
+        c,
+        id,
+        'social.video_queue',
+        `weekly-model-check ${clip.aspect} queued`,
+        null,
+        {
+          state: 'queued',
+        },
+      );
+      return id;
+    });
+  }
+
   async get(id: string): Promise<SocialVideoRecord | null> {
     const { rows } = await this.pool.query<SocialVideoRecord>(
       `SELECT ${COLUMNS} FROM social_video WHERE id = $1`,

@@ -17647,3 +17647,13 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 
 **Consequences.** T-2149. No new dependency or environment variable.
 
+## D-525 — The weekly model check: a complete week, at least fifty matches, the page's own figures
+
+**Status:** Accepted (2026-12-16, the maintainer, on the designer's boards).
+
+**Context.** D-454 point 11 named a third clip format, the model's week, with no clip below ten matches. T-1937 builds it.
+
+**Decision.** The clip draws a week only once the public accuracy page calls it complete (every match scored or past the evaluation window), so its figures never change after it is made; the newest such week of the last three not yet drawn, at least 50 matches (raised from 10 by the maintainer: a holiday week's handful says little). The figures are `GET /model/accuracy?period=week`'s, read, never computed again: matches, the most likely outcome's hits as the page's share of them, the Brier score, the published versions that scored that week. The uniform guess -- one in three right, a Brier score of 2/3 -- is drawn beside them as the reference. Only the statistical model (rule 6). A week's post has no match: it is of the ISO week (`subject = week`), valid three days, approved like any clip.
+
+**Consequences.** T-1937. The clip comes about ten days after its week ends. The match clips' saffron cut bends down the centre below the marks so it never crosses a long name (the same PR; templates raised).
+
