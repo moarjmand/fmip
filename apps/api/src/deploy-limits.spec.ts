@@ -96,13 +96,14 @@ describe('the production compose file: limits and log rotation (T-2021)', () => 
     }
   });
 
-  it('lets api, web and model be killed rather than swap; Postgres may swap', () => {
+  it('keeps api, web, model and Postgres out of swap at their limit', () => {
     const all = services();
-    for (const name of ['api', 'web', 'model']) {
+    // Postgres since T-2179 (D-490 amended): swapping at its limit pushed out
+    // shared buffers, not idle pages.
+    for (const name of ['api', 'web', 'model', 'postgres']) {
       const block = all.get(name)!;
       expect(key(block, 'memswap_limit'), name).toBe(key(block, 'mem_limit'));
     }
-    expect(key(all.get('postgres')!, 'memswap_limit')).toBeUndefined();
   });
 
   it("holds Postgres's own anonymous peak inside its limit", () => {

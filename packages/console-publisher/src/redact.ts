@@ -43,7 +43,9 @@ import type { ConsoleSeverity, ConsoleSnapshot } from '@fmip/contracts';
  *    An id is read whatever way it is typed: any case, Persian or Arabic
  *    digits, any dash character, zero-width and direction marks ignored, and
  *    (T-2116) with HTML entities, markdown marks or backslash escapes inside
- *    it, or broken over a line at a dash. A
+ *    it, or broken over a line at a dash, and (T-2175) in fullwidth letters
+ *    or digits, with percent-encoded dashes, with inline HTML tags inside it,
+ *    or with spaces or slashes around its dashes. A
  *    range or a list after an id names every id in it (`-01..03`, `-01–03`,
  *    `-01 to 03`, `-01/02`, `-01, -02`, `-01 and 02`): if ANY of them is
  *    withheld, the block is redacted.
@@ -123,20 +125,37 @@ function decodeEntities(text: string): string {
   return out;
 }
 
+/** An inline HTML tag, opening, closing or empty (`<b>`, `</span>`, `<br/>`, `<b class="x">`). */
+const HTML_TAG = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/gi;
+/** A dash percent-encoded, once or twice: `%2D`, `%252D`, and the UTF-8 of U+2010..2015 and U+2212. */
+const PERCENT_DASH =
+  /%(?:25)?2d|%(?:25)?e2%(?:25)?80%(?:25)?9[0-5]|%(?:25)?e2%(?:25)?88%(?:25)?92/gi;
+/** An id with spaces or slashes around its dashes (T-2175): `sec - 2026 - 11 - 19 - 05`, `sec/2026/11/19/05`. */
+const SPACED_ID =
+  /(?<![a-z0-9])sec[ \t\u00a0]*[-/][ \t\u00a0]*(\d{4})[ \t\u00a0]*[-/][ \t\u00a0]*(\d{2})[ \t\u00a0]*[-/][ \t\u00a0]*(\d{2})[ \t\u00a0]*[-/][ \t\u00a0]*(\d{1,4})(?!\d)/g;
+
 /**
- * Text as ids are looked for in it a second way (T-2116): its HTML entities
- * read, soft hyphens, word joiners and other dashes ignored as in
+ * Text as ids are looked for in it a second way (T-2116, T-2175): NFKC
+ * normalised (fullwidth letters and digits folded), percent-encoded dashes
+ * and inline HTML tags read before and after its HTML entities, soft hyphens, word joiners and other dashes ignored as in
  * `normalText`, the markdown marks `* _ \` \\` dropped where they sit inside
  * an id (between letters, digits, dashes, dots and slashes), and a line break after a dash
- * or before one joined. Ids are looked for in both this and `normalText`,
+ * or before one joined, and spaces or a slash around an id's dashes read as
+ * a plain dash. Ids are looked for in both this and `normalText`,
  * so reading text this way only ever finds more (never shown either).
  */
 export const looseText = (text: string): string =>
-  normalText(decodeEntities(text))
+  normalText(
+    decodeEntities(text.normalize('NFKC').replace(HTML_TAG, '').replace(PERCENT_DASH, '-'))
+      .normalize('NFKC')
+      .replace(HTML_TAG, '')
+      .replace(PERCENT_DASH, '-'),
+  )
     .replace(/[\u00ad\u2060-\u2064]/g, '')
     .replace(/[\ufe58\ufe63\uff0d]/g, '-')
     .replace(/(?<=[a-z0-9./-])[*_`\\]+(?=[a-z0-9./-])/g, '')
-    .replace(/(?<=-)[ \t]*\r?\n[ \t>]*(?=[0-9])|(?<=[a-z0-9])[ \t]*\r?\n[ \t>]*(?=-[0-9])/g, '');
+    .replace(/(?<=-)[ \t]*\r?\n[ \t>]*(?=[0-9])|(?<=[a-z0-9])[ \t]*\r?\n[ \t>]*(?=-[0-9])/g, '')
+    .replace(SPACED_ID, 'sec-$1-$2-$3-$4');
 
 // All of these read normal text.
 const SEC_ID_EXACT = /^(sec-\d{4}-\d{2}-\d{2})-(\d{1,4})$/;

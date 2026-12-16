@@ -46,6 +46,9 @@ WITH one_look(model_id, from_at, look_at) AS (:one_look), counted AS (:counted),
     FROM counted s JOIN counted p ON p.fixture_id = s.fixture_id
     LEFT JOIN one_look o ON o.model_id = s.model_id
    WHERE s.role = 'shadow' AND p.role = 'published' AND p.model_id = :'cur_model'
+     -- T-2157 (mod-2026-11-16-01): after a promotion the published version's own old shadow
+     -- rows are no other version: leave them out, or it is compared with itself.
+     AND s.model_id <> :'cur_model'
      AND (o.model_id IS NULL OR s.kickoff_at >= o.from_at)), g AS (
   SELECT model_id, count(*) AS n, max(look_at) AS look_at, avg(same::int) AS same, avg(pll) AS pll, avg(sll) AS sll,
          avg(diff) AS diff, coalesce(stddev_samp(diff), 0) AS sd, avg(pb) AS pb, avg(sb) AS sb
@@ -66,7 +69,7 @@ SELECT model_id,
 WITH counted AS (:counted)
 SELECT s.model_id, count(*)
   FROM counted s
- WHERE s.role = 'shadow'
+ WHERE s.role = 'shadow' AND s.model_id <> :'cur_model'
    AND NOT EXISTS (SELECT 1 FROM counted p WHERE p.fixture_id = s.fixture_id AND p.role = 'published')
  GROUP BY 1;
 
@@ -101,6 +104,9 @@ SELECT outcome, (width_bucket(p, 0, 1, 10) - 1) * 10 || '-' || width_bucket(p, 0
          || ', ' || round(((avg(seen) + 1.96 * sqrt(avg(seen) * (1 - avg(seen)) / count(*))) * 100)::numeric, 1) || ']'
   FROM x GROUP BY outcome, width_bucket(p, 0, 1, 10) HAVING count(*) >= 20 ORDER BY 1, width_bucket(p, 0, 1, 10);
 
-\echo == extreme draws: forecasts above 45% (role | finished | upcoming)
-SELECT f.role, count(*) FILTER (WHERE fx.status = 'finished'), count(*) FILTER (WHERE fx.status = 'scheduled')
-  FROM forecast f JOIN fixture fx ON fx.id = f.fixture_id WHERE f.p_draw > 0.45 GROUP BY 1;
+\echo == extreme draws: forecasts above 45%, by version (role | version | finished | upcoming)
+SELECT f.role, mv.model_id, count(*) FILTER (WHERE fx.status = 'finished'),
+       count(*) FILTER (WHERE fx.status = 'scheduled')
+  FROM forecast f JOIN fixture fx ON fx.id = f.fixture_id
+  LEFT JOIN model_version mv ON mv.id = f.model_version_id
+ WHERE f.p_draw > 0.45 GROUP BY 1, 2 ORDER BY 1, 2;

@@ -9,6 +9,7 @@ import type {
 import { MediaService } from '../media/media.service';
 import { ProfileService } from '../profile/profile.service';
 import { arrange, onlyFollowed } from './internal/arrange';
+import { FixtureChangeFeed } from './internal/change-feed';
 import {
   absencesCovered,
   covered,
@@ -54,7 +55,19 @@ export class FixturesService {
     private readonly keyPlayers_: PostgresKeyPlayersStore,
     private readonly media: MediaService,
     private readonly notes: PostgresFixtureNoteStore,
+    private readonly changes: FixtureChangeFeed,
   ) {}
+
+  /**
+   * Calls `listener` with a fixture's id each time it moves -- its score,
+   * status, line-up or events change (T-232) -- until the returned function
+   * is called. "A fixture moved" is a fact this boundary owns; the chat
+   * gateway refreshes a shared card from it (T-2166: through this method,
+   * not the feed behind it, so no module imports the fixtures internals).
+   */
+  async onFixtureMoved(listener: (fixtureId: string) => void): Promise<() => void> {
+    return this.changes.subscribe((change) => listener(change.fixtureId));
+  }
 
   /** Each card's crests and competition logo from our own origin (T-1320), in one query. */
   private async withMedia(rows: ScoredRow[]): Promise<ScoredRow[]> {
