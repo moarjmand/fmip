@@ -2107,6 +2107,8 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `address-shape.spec.ts` | T-2000 and T-2174: what is and is not an address, a handle or a hashtag. |
+| `address-shape.ts` | The shapes of an address in model-written text (T-2000, T-2174), shared by the briefing gate and the clip caption director. |
 | `visible-text.spec.ts` | T-2079: text made only of invisible characters is empty. |
 | `visible-text.ts` | Text a member types that must show something (T-2079, qa-2026-12-10-01): a display name, a prediction note. |
 
