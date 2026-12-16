@@ -20,7 +20,7 @@ The method of the `chief-of-staff` agent. Read `.claude/skills/team-charter/SKIL
 - Open tasks: rows starting ``| `[ ]` `` in the two newest phase files
   (`ls docs/04-tasks-phase-*.md | sort -V | tail -2`; the roadmap's "current" marker is not kept up
   to date), and decisions with `**Status:** Proposed` in
-  `docs/00-decisions.md`.
+  `docs/00-decisions.md` and `docs/decisions/*.md` (the log's index and its archive, D-530).
 
 The marketing wing (D-349) is read like the others, with three habits of its own:
 - `mkt`, `seo`, `soc` and `gro` findings go in the brief's items by their severity like any

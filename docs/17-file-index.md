@@ -1,10 +1,6 @@
 # File index
 
-Every file in the repository (2918), grouped by folder, with one line on
-Every file in the repository (2903), grouped by folder, with one line on
-Every file in the repository (2908), grouped by folder, with one line on
-Every file in the repository (2903), grouped by folder, with one line on
-Every file in the repository (2904), grouped by folder, with one line on
+Every file in the repository (3033), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -34,7 +30,7 @@ machine, `docs/18-handover.md`.
 - [`.claude/skills/ops-check`](#claudeskillsops-check) — 3
 - [`.claude/skills/product-strategy`](#claudeskillsproduct-strategy) — 2
 - [`.claude/skills/search-visibility`](#claudeskillssearch-visibility) — 2
-- [`.claude/skills/social-drafts`](#claudeskillssocial-drafts) — 2
+- [`.claude/skills/social-drafts`](#claudeskillssocial-drafts) — 4
 - [`.claude/skills/team-charter`](#claudeskillsteam-charter) — 1
 - [`.claude/skills/team-charter/bin`](#claudeskillsteam-charterbin) — 6
 - [`.claude/skills/teammate-requests`](#claudeskillsteammate-requests) — 1
@@ -43,10 +39,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 11
-- [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src`](#appsapisrc) — 12
-- [`apps/api/src/cli`](#appsapisrccli) — 14
+- [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src/database`](#appsapisrcdatabase) — 10
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
@@ -96,7 +90,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/incident`](#appsapisrcmodulesincident) — 4
 - [`apps/api/src/modules/incident/internal`](#appsapisrcmodulesincidentinternal) — 1
 - [`apps/api/src/modules/ingestion`](#appsapisrcmodulesingestion) — 24
-- [`apps/api/src/modules/ingestion/internal`](#appsapisrcmodulesingestioninternal) — 90
+- [`apps/api/src/modules/ingestion/internal`](#appsapisrcmodulesingestioninternal) — 92
 - [`apps/api/src/modules/intelligence`](#appsapisrcmodulesintelligence) — 4
 - [`apps/api/src/modules/intelligence/internal`](#appsapisrcmodulesintelligenceinternal) — 4
 - [`apps/api/src/modules/locale-holds`](#appsapisrcmoduleslocale-holds) — 3
@@ -135,8 +129,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
 - [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 7
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
-- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 11
-- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 7
+- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 17
+- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 19
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 7
 - [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 2
@@ -171,6 +165,8 @@ machine, `docs/18-handover.md`.
 - [`apps/model/scripts`](#appsmodelscripts) — 1
 - [`apps/model/tests`](#appsmodeltests) — 41
 - [`apps/model/tests/fixtures`](#appsmodeltestsfixtures) — 1
+- [`apps/renderer`](#appsrenderer) — 5
+- [`apps/renderer/src`](#appsrenderersrc) — 5
 - [`apps/web`](#appsweb) — 12
 - [`apps/web/public`](#appswebpublic) — 2
 - [`apps/web/public/fonts/card`](#appswebpublicfontscard) — 10
@@ -264,7 +260,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 57
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 63
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 3
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]/chat`](#appswebsrcappconsoleappagentsnamechat) — 1
@@ -289,27 +285,28 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/request-images`](#appswebsrcappconsolerequest-images) — 1
 - [`apps/web/src/app/console/request-images/[requestId]`](#appswebsrcappconsolerequest-imagesrequestid) — 1
 - [`apps/web/src/app/console/request-images/[requestId]/[imageId]`](#appswebsrcappconsolerequest-imagesrequestidimageid) — 1
+- [`apps/web/src/app/console/social-video/[id]/[file]`](#appswebsrcappconsolesocial-videoidfile) — 1
 - [`apps/web/src/app/health`](#appswebsrcapphealth) — 2
 - [`apps/web/src/app/sitemap.xml`](#appswebsrcappsitemapxml) — 1
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
+- [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
 - [`apps/web/src/components`](#appswebsrccomponents) — 359
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 266
+- [`apps/web/src/lib`](#appswebsrclib) — 268
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
-- [`deploy`](#deploy) — 14
-- [`deploy`](#deploy) — 14
-- [`deploy`](#deploy) — 14
 - [`deploy`](#deploy) — 15
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
 - [`docs`](#docs) — 35
+- [`docs/decisions`](#docsdecisions) — 6
+- [`docs/map`](#docsmap) — 17
 - [`docs/research`](#docsresearch) — 2
 - [`packages/config`](#packagesconfig) — 4
 - [`packages/config/eslint`](#packagesconfigeslint) — 1
@@ -321,10 +318,10 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 86
+- [`packages/contracts/src`](#packagescontractssrc) — 88
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 225
+- [`packages/db/migrations`](#packagesdbmigrations) — 231
 - [`packages/db/scripts`](#packagesdbscripts) — 11
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -352,11 +349,13 @@ machine, `docs/18-handover.md`.
 - [`packages/ingestion/src/news`](#packagesingestionsrcnews) — 19
 - [`packages/ingestion/src/news/_recorded`](#packagesingestionsrcnews-recorded) — 3
 - [`packages/social-video`](#packagessocial-video) — 7
-- [`packages/social-video/fixtures`](#packagessocial-videofixtures) — 1
-- [`packages/social-video/scripts`](#packagessocial-videoscripts) — 4
-- [`packages/social-video/src`](#packagessocial-videosrc) — 7
-- [`packages/social-video/src/compositions`](#packagessocial-videosrccompositions) — 1
-- [`scripts`](#scripts) — 8
+- [`packages/social-video/fixtures`](#packagessocial-videofixtures) — 4
+- [`packages/social-video/golden`](#packagessocial-videogolden) — 21
+- [`packages/social-video/scripts`](#packagessocial-videoscripts) — 5
+- [`packages/social-video/src`](#packagessocial-videosrc) — 12
+- [`packages/social-video/src/compositions`](#packagessocial-videosrccompositions) — 4
+- [`packages/social-video/src/scenes`](#packagessocial-videosrcscenes) — 5
+- [`scripts`](#scripts) — 10
 - [`scripts/backup`](#scriptsbackup) — 12
 - [`scripts/data-jobs`](#scriptsdata-jobs) — 5
 - [`scripts/dev-proxy`](#scriptsdev-proxy) — 1
@@ -367,7 +366,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `.dockerignore` | Files left out of image build contexts. |
 | `.editorconfig` | Editor defaults (indentation, line endings). |
-| `.env.example` | Copy to .env and fill in. Never commit .env. Every variable added here must also be listed in docs/03-project-map.md. |
+| `.env.example` | Copy to .env and fill in. Never commit .env. Every variable added here must also be listed in docs/map/env.md (the project map). |
 | `.gitattributes` | Line endings and file types for git. |
 | `.gitignore` | Files git leaves out. |
 | `.npmrc` | Workspace packages are always linked from the workspace, never from the registry. |
@@ -424,7 +423,7 @@ machine, `docs/18-handover.md`.
 | `qa-engineer.md` | Tests FMIP / Stadiomind - checks a pull request's tests and runs the targeted ones, walks the live site daily in English and Persian at phone and desktop widths (layout, RTL, overflow, console errors, speed, stale or wr… |
 | `security.md` | The FMIP / Stadiomind security engineer - reviews pull requests for authorisation, input handling, SQL, XSS, secrets, rate limits, audited admin actions, dependencies and prompt injection, and checks the server and site… |
 | `seo-search.md` | The FMIP / Stadiomind search specialist - Google and AI-answer visibility: keywords per language (English and Persian first), robots and sitemap, structured data (schema.org SportsEvent, SportsTeam, BreadcrumbList), can… |
-| `social-media.md` | The FMIP / Stadiomind social media editor - writes DRAFTS of Telegram, Instagram and X posts in Persian and English from the site's real data (results, the statistical model's forecasts named as the model's, the founder… |
+| `social-media.md` | The FMIP / Stadiomind social media editor - reviews the agents console's queue of X and Instagram posts against the live match pages and advises which to approve, and writes DRAFTS of the Telegram, Instagram and X posts… |
 
 ## .claude/hooks
 
@@ -546,8 +545,10 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `SKILL.md` | Social media drafts for FMIP / Stadiomind - Telegram, Instagram and X posts in Persian and English built only from what the live site shows (results, the statistical model's forecasts with their version, the founder's a… |
+| `SKILL.md` | Social media desk for FMIP / Stadiomind - reviews the console's queue of X and Instagram posts against the live site, and drafts the Persian and English Telegram, X and Instagram posts the templates do not make (big mat… |
+| `check-drafts.mjs` | X's weighted length: a link 23, most Latin and punctuation 1, anything else 2 (as the API's rules). |
 | `social-drafts.sql` | The social media agent's daily read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to th… |
+| `test-check-drafts.mjs` | Runs check-drafts.mjs on the skill's golden cases (T-2135): `node --test .claude/skills/social-drafts/test-check-drafts.mjs`. |
 
 ## .claude/skills/team-charter
 
@@ -638,10 +639,6 @@ machine, `docs/18-handover.md`.
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
 | `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
-| `deploy-console-gate.spec.ts` | Tests for `deploy-console-gate`. |
-| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
-| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
-| `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-console-gate-verdict.spec.ts` | The Console gate line of `deploy/check-setup.sh` (T-2117, arc-2026-11-27-04): the installed gate against the repository's copy, by sha256. |
 | `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env.spec.ts` | The names .env.example documents: each `NAME=` line. |
@@ -1307,7 +1304,7 @@ machine, `docs/18-handover.md`.
 | `fixture-window.spec.ts` | T-505: a week around now every hour, and the rest of the season once a day. |
 | `incident-repeats.spec.ts` | T-1394 (D-209): a booking, a sending-off or a substitution the provider's list carries twice is written once. |
 | `ingest-runs.http.spec.ts` | Competitions this file created, removed with everything hanging off them. |
-| `ingest-runs.service.ts` | One ingestion job's newest completed run (T-801's watchdog). |
+| `ingest-runs.service.ts` | How many of a job's newest whole-scope runs `lastGlobalRead` looks at. |
 | `ingestion-admin.controller.ts` | `POST /admin/ingestion/backfill` (T-030): the season's fixtures from its start, once. |
 | `ingestion-jobs.service.ts` | How far back and forward the fixtures job looks, in days. |
 | `ingestion-jobs.spec.ts` | The provider ids in the recordings, and the rows we map them to. |
@@ -1356,6 +1353,8 @@ machine, `docs/18-handover.md`.
 | `groups.spec.ts` | Tests for `groups`. |
 | `groups.ts` | Which group each team is in, from the provider's group tables (T-1333). |
 | `half-time-break.spec.ts` | The half-time interval (T-1551): the live list says `HT`, and the match centre showed "LIVE · 45′" through the interval because nothing kept it. |
+| `held-for-review.spec.ts` | Tests for `held-for-review`. |
+| `held-for-review.ts` | The one refusal of a fixtures write that leaves the list read (T-2141): the provider swapped a match's home and away after it gathered forecasts, predictions or detail, so the match is held for a person and every other… |
 | `in-play-follow.spec.ts` | Tests for `in-play-follow`. |
 | `in-play-follow.ts` | Following a match held in play past the live window (T-2022, D-491). |
 | `ingest-store.spec.ts` | An id a reviewer has set aside (`ignored`, T-1338) against one still waiting for review, with no database: the resolver is a table of answers and the pool records what was asked of it. |
@@ -1944,11 +1943,17 @@ machine, `docs/18-handover.md`.
 | `social-console.controller.ts` | The longest reason a person writes for an action; the audit row keeps it whole. |
 | `social-post.schema.spec.ts` | Social posts against the real schema (T-1834, D-427; review of PR #893): what migration `1765901834000_social-post.sql` keeps by itself, before any store exists. |
 | `social-publisher.port.ts` | Where a social post goes out (T-1837, D-427 point 10), behind one port. |
-| `social-publishing-scheduler.service.ts` | The social posts' job (T-1837, D-427): every five minutes, on its own BullMQ queue, on the one instance that runs the jobs (`INGESTION_SCHEDULE=on`). |
+| `social-publishing-scheduler.service.ts` | Every five minutes: the slots (08:30, 12:00, 16:30, 19:00, 21:45 London) fall on a tick. |
 | `social-publishing-scheduler.spec.ts` | The job's publishing step against an in-memory store and a scripted publisher: which post goes out at which slot, and what each answer makes of it. |
 | `social-publishing.http.spec.ts` | T-1838 against the real schema: the candidate job drafts the three kinds from seeded fixtures, forecasts and evaluations, frozen as built; the gates, the sensitive-topic check (headlines linked by UUID, a failed read),… |
-| `social-publishing.module.ts` | `GET /health/social` (T-1837): whether a key is set (never the key), whether publishing is stopped, whether this instance runs the job, any pause the provider asked for, and the last publication per network. |
+| `social-publishing.module.ts` | The matches in play now, as the scores list's own live filter counts them (T-1933): yesterday's London day too, for a match that kicked off before midnight. |
 | `social-publishing.service.ts` | The site the posts link to (`WEB_BASE_URL`), as the channel post's and the e-mails' links. |
+| `social-video-files.http.spec.ts` | T-1942 against the real schema and real files (D-454 point 10): a clip's MP4 and poster are public by the clip's random id only from its post's approval until the file is deleted, with byte ranges and `no-store`; the MP… |
+| `social-video.controller.ts` | Where the render worker writes the clips and the API reads them: the shared volume. |
+| `social-video.http.spec.ts` | T-1938 against the real schema (D-454): with the video path on, a match's forecast and result wait for their clips; a rendered clip's post is drafted with its video, a failed or late one's card instead, never both; a cl… |
+| `social-video.schema.spec.ts` | The social videos against the real schema (T-1934, D-454): what migration `1765901934000_social-video.sql` keeps by itself, before any store exists. |
+| `video-renderer.port.spec.ts` | The `VideoRenderer` port (T-1933, D-454 points 3 and 4): one spec, run against the queue adapter (over a queue held in memory, so no Redis) and against a stand-in with no queue at all. |
+| `video-renderer.port.ts` | Where a stored clip is rendered (T-1933, D-454 point 4), behind one port. |
 
 ## apps/api/src/modules/social-publishing/internal
 
@@ -1956,11 +1961,23 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `buffer-publisher.spec.ts` | The Buffer adapter against a stubbed Buffer (`fetch` injected): no real call, no real key. |
 | `buffer-publisher.ts` | Buffer behind the social publisher port (T-1837, D-427 point 10): the only file in the product that knows Buffer. |
+| `bullmq-video-renderer.ts` | The renderer on our own server (T-1933, D-454 point 3): the `renderer` container consumes `social-video-render` at concurrency 1 (T-1932); this adapter is the queue's only producer. |
+| `render-window.spec.ts` | T-1933 (D-454 point 3): the quiet window at fixed clocks. |
+| `render-window.ts` | When a clip may be rendered, the pure part (T-1933, D-454 point 3). |
 | `secret-box.spec.ts` | Tests for `secret-box`. |
 | `secret-box.ts` | The social publisher's key at rest (T-1837, D-427 point 9): AES-256-GCM with a 32-byte key derived by HKDF-SHA256 from `SESSION_SECRET`, info `fmip/social-credential/v1`, `node:crypto` only -- no new variable, no depend… |
+| `social-generation-store.ts` | The `social_generation` row (T-2144, D-522). |
 | `social-post-store.ts` | The social posts' tables (T-1838, D-427): `social_post`, `social_automation` and `social_switch`, and the publisher's sealed key `social_credential` (T-1837), written only here. |
 | `social-rules.spec.ts` | Tests for `social-rules`. |
 | `social-rules.ts` | Posts to X and Instagram, the pure part (T-1834, D-427): the gates, the sensitive-topic check, the fixed templates of the three kinds, the daily cap as slots of a Europe/London day, the state machine and the automation… |
+| `social-usage-store.ts` | How many London days the console shows (T-2146). |
+| `social-video-store.ts` | The clips' table (T-1938, D-454 point 7): the only writer of `social_video`. |
+| `stand-in-video-renderer.ts` | A renderer with no queue and no Remotion behind it (T-1933): it keeps the port's rules -- the quiet window, one render at a time -- and a spec decides what each render becomes. |
+| `video-director.spec.ts` | A model that answers `text`, recording what it was asked. |
+| `video-director.ts` | The clips' director (T-1939, D-454 point 8, D-524): the language model rewrites a clip's caption, and code decides whether it may be used. |
+| `video-facts.ts` | A clip from a post's frozen card payload, the pure part (T-1938, D-454 points 5 to 7): its facts, its props and its fixed script. |
+| `weekly-plan.spec.ts` | The public weekly answer as `/model/accuracy?period=week` gave it on 2026-12-16 (W49 complete, W50 not). |
+| `weekly-plan.ts` | The weekly model check (T-1937, D-454 point 11): the statistical model's record over one ISO week, exactly as the public accuracy page counts it (`GET /model/accuracy?period=week`, `EvaluationService.publicAccuracy`): m… |
 
 ## apps/api/src/modules/social/internal
 
@@ -2369,6 +2386,26 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `football-data_E0_2425_head.csv` | CSV data (fixture or reference). |
+
+## apps/renderer
+
+| File | What it is |
+|---|---|
+| `Dockerfile` | The render worker's image (T-1932, D-454 point 3): Node 22 on Debian bookworm, the shared libraries Chrome Headless Shell needs, the headless shell itself, the Remotion bundle of `packages/social-video` built here (a re… |
+| `eslint.config.mjs` | Eslint configuration. |
+| `package.json` | Package `@fmip/renderer`: The render worker of the social posts' short videos (T-1932, D-454): a BullMQ consumer of `social-video-render` that renders one clip at a time from the bundle built into its image.: scripts and dependencies. |
+| `tsconfig.json` | TypeScript compiler settings. |
+| `vitest.config.mts` | Vitest configuration. |
+
+## apps/renderer/src
+
+| File | What it is |
+|---|---|
+| `main.ts` | The render worker (T-1932, D-454 point 3): a BullMQ consumer of `social-video-render`, one job at a time. |
+| `measure.spec.ts` | Tests for `measure`. |
+| `measure.ts` | What one render cost the container (T-2146, D-522): its wall time, the CPU time the whole container used meanwhile (`cpu.stat`'s `usage_usec`, so the browser's processes count too), and the most memory it held (`memory.… |
+| `render.spec.ts` | An engine that writes two small files, or misbehaves as told. |
+| `render.ts` | One render job, start to finish (T-1932, D-454 point 3): the job's data checked, the clip rendered by Remotion from the bundle built into the image, the MP4 and its poster moved into the shared volume only when both are… |
 
 ## apps/web
 
@@ -3077,8 +3114,14 @@ machine, `docs/18-handover.md`.
 | `requests.spec.tsx` | Teammate requests (T-1728, D-354): every state of a card, drawn on the server. |
 | `requests.tsx` | Teammate requests (T-1728, D-354), drawn on the server: each request as a card, the request at the start and Claude's result box at the end (stacked on a phone), the question for the teammate with its three answers whil… |
 | `schematic.tsx` | How one agent works, drawn on the server as SVG (T-1725, D-352): what starts it, what it reads, its method's steps and its model, what it may not do, what it leaves and who reads that, with a legend. |
+| `social-generation.spec.tsx` | Tests for `social-generation`. |
+| `social-generation.tsx` | «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the social desk makes, apart from the kill switch that stops publishing. "Stop all", the clip and card switches with what each combination does, each co… |
+| `social-guide.spec.tsx` | Tests for `social-guide`. |
+| `social-guide.tsx` | The «شبکه‌های اجتماعی» tab's own guide (T-2138): what every part of the page does, the one-time set-up, the slots and validity, the gates, the two-person rule, automation and what to do when something goes wrong, for th… |
+| `social-usage.spec.tsx` | Tests for `social-usage`. |
+| `social-usage.tsx` | «مصرف منابع» (T-2147 over T-2146's figures, D-522 point 5): what generating and publishing used, from what the database records only. |
 | `social.fixture.ts` | The social tab's answer (T-1836) for `social.spec.tsx` and the console's Persian scan: the approved design's matches (2026-11-15), one post of each state, with the English the API really sends (captions, the job's reaso… |
-| `social.spec.tsx` | Whether one `<input>` of the markup carries every one of the attributes (in any order). |
+| `social.spec.tsx` | Every tab of the page (T-2147) as one markup, so each assertion finds its part. |
 | `social.tsx` | The agents console's «شبکه‌های اجتماعی» tab (T-1836, D-427, the approved design of 2026-11-15): the queue with each post's card and its English captions inside `dir="ltr"`, approve, reject with a reason, a caption's wor… |
 | `triage.ts` | Finding triage on the findings page (T-1908, D-456 point 2), the pure part: which of the five groups a finding is in, what its page may say of a command not applied yet, the days a snooze may name, and what the publishe… |
 | `ui.tsx` | The agents console's building blocks (D-340): server components only, in Persian for the maintainer and the teammate, with the site's tokens and logical properties (rule 7). |
@@ -3230,6 +3273,12 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `route.ts` | A teammate request's picture (T-1731, D-357), or with `?size=thumb` its thumbnail, for the console's page: asked of the API with the console's cookie and streamed through with its headers (`private`, inline, `nosniff`,… |
 
+## apps/web/src/app/console/social-video/[id]/[file]
+
+| File | What it is |
+|---|---|
+| `route.ts` | The two files a clip has; anything else is not an address here. |
+
 ## apps/web/src/app/health
 
 | File | What it is |
@@ -3254,6 +3303,12 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `route.tsx` | A social post's picture (T-1835, D-427 point 11), 1080 x 1350, drawn from the post's frozen payload alone -- so what a person approved in the console is the picture the publisher sends. |
+
+## apps/web/src/app/social-videos/[id]/[file]
+
+| File | What it is |
+|---|---|
+| `route.ts` | The two files a clip has; anything else is not an address here. |
 
 ## apps/web/src/components
 
@@ -3914,8 +3969,10 @@ machine, `docs/18-handover.md`.
 | `site-url.spec.ts` | The site's public origin is `SITE_URL` alone (T-1974, T-2075, readiness item 421ee96d): moving the site to another domain is a change of that variable, and every address a crawler or a chat app reads follows it -- the c… |
 | `sitemap.spec.ts` | English: two pages (both, then English only); Persian: one page (both, Persian only). |
 | `sitemap.ts` | The sitemap's contents (T-039, T-2004): the static pages, every competition and team, the matches from the last fortnight to a week ahead, and the news stories of the last fortnight, under each indexable locale with the… |
+| `social-card-colours.spec.ts` | T-2140: the clubs' colours on the social cards. |
+| `social-card-colours.ts` | The social cards' team colours (T-2140): how a club's own colour (D-218, frozen in the post's payload) becomes the paint of its badge, its half of the card and its share of the model's bar. |
 | `social-card.spec.ts` | T-1835 (D-427 point 11): a social card's words come from the post's frozen payload alone. |
-| `social-card.ts` | The social cards' words (T-1835, D-427 point 11): what the 1080 x 1350 picture of a post says, from the post's frozen payload alone, so the preview a person approves is the picture the network gets. |
+| `social-card.ts` | A post's id as the route takes it: a UUID, or nothing worth asking the API about. |
 | `stage-label.spec.ts` | Every form the provider sends that the helper knows (T-1339). |
 | `stage-label.ts` | A stage name or a round in the reader's words (T-1339, T-1375). |
 | `story-actions.ts` | Follow or unfollow a team or competition from a story page (T-941). |
@@ -4161,6 +4218,39 @@ machine, `docs/18-handover.md`.
 | `19-launch-runbook.md` | 19 — Launch-day safety runbook (the three invitation weeks) |
 | `product-blueprint.md` | Product blueprint |
 
+## docs/decisions
+
+| File | What it is |
+|---|---|
+| `D-001-D-099.md` | Decisions D-001 to D-099 |
+| `D-100-D-199.md` | Decisions D-100 to D-199 |
+| `D-200-D-299.md` | Decisions D-200 to D-299 |
+| `D-300-D-399.md` | Decisions D-300 to D-399 |
+| `D-400-D-499.md` | Decisions D-400 to D-499 |
+| `D-500-D-599.md` | Decisions D-500 to D-599 |
+
+## docs/map
+
+| File | What it is |
+|---|---|
+| `api-modules-a-f.md` | Project map: apps/api modules a to f |
+| `api-modules-g-n.md` | Project map: apps/api modules g to n |
+| `api-modules-o-z.md` | Project map: apps/api modules o to z |
+| `api.md` | Project map: apps/api (outside the modules) |
+| `apps.md` | Project map: apps/ (overview) |
+| `contracts.md` | Project map: packages/contracts |
+| `db.md` | Project map: packages/db |
+| `docs.md` | Project map: docs/ |
+| `env.md` | Project map: Environment variables |
+| `ingestion.md` | Project map: packages/ingestion |
+| `model.md` | Project map: apps/model |
+| `packages.md` | Project map: packages/ (overview) and packages/config |
+| `top-level.md` | Project map: Top level |
+| `web-components.md` | Project map: apps/web components |
+| `web-lib.md` | Project map: apps/web lib |
+| `web-routes.md` | Project map: apps/web routes |
+| `web.md` | Project map: apps/web (outside routes, components and lib) |
+
 ## docs/research
 
 | File | What it is |
@@ -4353,6 +4443,8 @@ machine, `docs/18-handover.md`.
 | `search.ts` | Search (blueprint 2.2 and 5). Entity search (T-038): teams, competitions and people by name, accent-folded and trigram-matched, and by alias — the spellings, transliterations and abbreviations a name does not carry itse… |
 | `signup-source.spec.ts` | Tests for `signup-source`. |
 | `social-publishing.ts` | Posts to X and Instagram (T-1834, D-427): the kinds, the networks, a post's states, the automation levels and the frozen card payload. |
+| `social-video.spec.ts` | The social videos' contract (T-1934, D-454): its worked examples pass its own check, and the check is an allow-list (rev-2026-11-20-03): a key nobody thought to forbid is refused as surely as `logo`. |
+| `social-video.ts` | Short videos for the social posts (T-1934, D-454): the formats, the aspects, a clip's states, the props each format may carry, and the render queue's job between the API and the render worker. |
 | `social.ts` | The social graph: friends, requests and blocks (blueprint 8.1, T-200). |
 | `team-season-stats.ts` | A team's statistics for one season of one competition as the data provider counts them (T-1437, D-228), shown as the provider's, beside -- never mixed into -- the table and the splits we compute from the matches we inge… |
 | `territory.ts` | The viewer's territory (blueprint 11, T-312). |
@@ -4610,6 +4702,12 @@ machine, `docs/18-handover.md`.
 | `1765901903400_watchdog-key-digits.sql` | T-2100: T-2070 added the condition `http_5xx`, and the key check from 1765700000000_watchdog-candidate-key.sql admits only `[a-z_]` before the colon. |
 | `1765901903500_analysis-lock-by-state.sql` | T-2104 (sec-2026-12-06-06, D-493): the founder's analysis and the community analyses lock by the same rule as predictions. |
 | `1765901903600_backup-run-data-jobs.sql` | T-2123 (D-517): the production data jobs that ran only from the maintainer's PC (a Claude desktop scheduled task) now run on the server, from systemd timers like the backup's (scripts/data-jobs/). |
+| `1765901934000_social-video.sql` | Short videos for the social posts (T-1934, D-454; resumed by D-521's addition of 2026-12-13). |
+| `1765901935000_social-generation.sql` | What the social desk generates (T-2144, D-522). |
+| `1765901936000_social-video-measure.sql` | What each clip's render cost (T-2146, D-522): the worker's own measure of its container -- wall time, CPU time, peak memory -- beside the result it already answers. |
+| `1765901937000_social-post-provider-url.sql` | A post's own address on the network, and the provider lookup's clock (T-2149, D-523). |
+| `1765901938000_llm-call.sql` | Every call the server makes to a language model (T-2150, D-524): what it was for, which provider and model, the tokens the provider counted in and out, how it ended and how long it took. |
+| `1765901939000_social-generation-llm.sql` | The clips' director's switch (T-1939, D-454 point 8): whether a new clip's caption is rewritten by the language model, the code then holding every figure, name and link as the template wrote them. |
 
 ## packages/db/scripts
 
@@ -4914,7 +5012,7 @@ machine, `docs/18-handover.md`.
 | `Dockerfile` | The render image of the T-1931 measurement (D-454): Node 22 on Debian bookworm, the shared libraries Chrome Headless Shell needs, the headless shell itself and the prebuilt Remotion bundle. |
 | `README.md` | @fmip/social-video |
 | `eslint.config.mjs` | ', 'out/**'] }, ...base, { // The compositions run in Remotion's browser, the scripts under plain // Node in the worker image: both sets of globals are real. files: ['src/* |
-| `package.json` | Package `@fmip/social-video`: Remotion compositions for the social posts' short videos (D-454). T-1931: the render measurement spike; not deployed, not wired into the API or the web.: scripts and dependencies. |
+| `package.json` | Package `@fmip/social-video`: Remotion compositions for the social posts' short videos (D-454). The shared scenes, format 1 (the matchday preview, T-1935) format 2 (the full-time result, T-1936) and the label scene every clip ends on (T-1943); `version` is the template version a rendered clip is stored with.: scripts and dependencies. |
 | `tsconfig.json` | TypeScript compiler settings. |
 | `vitest.config.mts` | Vitest configuration. |
 
@@ -4922,13 +5020,43 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `full-time-result.json` | JSON data or settings. |
+| `matchday-preview-sample-colours.json` | JSON data or settings. |
 | `matchday-preview.json` | JSON data or settings. |
+| `weekly-model-check.json` | JSON data or settings. |
+
+## packages/social-video/golden
+
+| File | What it is |
+|---|---|
+| `full-time-result-4x5-en-f000.png` | Image asset. |
+| `full-time-result-4x5-en-f225.png` | Image asset. |
+| `full-time-result-4x5-en-f449.png` | Image asset. |
+| `full-time-result-9x16-en-f000.png` | Image asset. |
+| `full-time-result-9x16-en-f225.png` | Image asset. |
+| `full-time-result-9x16-en-f449.png` | Image asset. |
+| `matchday-preview-4x5-en-f000.png` | Image asset. |
+| `matchday-preview-4x5-en-f225.png` | Image asset. |
+| `matchday-preview-4x5-en-f449.png` | Image asset. |
+| `matchday-preview-4x5-sample-colours-en-f000.png` | Image asset. |
+| `matchday-preview-9x16-en-f000.png` | Image asset. |
+| `matchday-preview-9x16-en-f225.png` | Image asset. |
+| `matchday-preview-9x16-en-f449.png` | Image asset. |
+| `matchday-preview-9x16-fa-f449.png` | Image asset. |
+| `matchday-preview-9x16-sample-colours-en-f449.png` | Image asset. |
+| `weekly-model-check-4x5-en-f000.png` | Image asset. |
+| `weekly-model-check-4x5-en-f130.png` | Image asset. |
+| `weekly-model-check-4x5-en-f449.png` | Image asset. |
+| `weekly-model-check-9x16-en-f000.png` | Image asset. |
+| `weekly-model-check-9x16-en-f130.png` | Image asset. |
+| `weekly-model-check-9x16-en-f449.png` | Image asset. |
 
 ## packages/social-video/scripts
 
 | File | What it is |
 |---|---|
 | `bundle.mjs` | Builds the Remotion bundle into `build/` once, at image build time: a render never bundles (T-1932: "a bundle built into the image, never at run time"), so its seconds and its memory are the renderer's alone. |
+| `golden.sh` | Runs the package's specs, the golden frames included, inside the render worker's `spec` image (apps/renderer/Dockerfile), which holds Chrome Headless Shell and this package's development dependencies. |
 | `measure.sh` | T-1931's measurement, repeatable: renders the matchday preview in the `fmip-social-video:t1931` image under the worker's limits (D-454 point 3) and appends one JSON line per run to <out>/runs.jsonl. bash packages/social… |
 | `prepare-assets.mjs` | Copies the faces into `public/fonts`, which the bundle serves: the social card's static TrueType files from apps/web (one copy in git, there) and Vazirmatn's variable file from its package. |
 | `render.mjs` | Renders one clip (and, with --stills, PNG frames) from the prebuilt bundle and measures it: seconds on the wall clock from process start, and the container's own peak memory from its cgroup. |
@@ -4937,11 +5065,16 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `colours.spec.ts` | Tests for `colours`. |
+| `colours.ts` | The clips' team colours (T-1935), as the social cards paint them (T-2140): how a club's own colour, frozen in the props, becomes the paint of its mark, its half of the frame and its share of the model's bar. |
 | `fonts.ts` | The faces, loaded before the first frame (D-454 point 1): the card's own static TrueType files and Vazirmatn's variable file, all from the bundle's `public/fonts` (copied there by `scripts/prepare-assets.mjs`, never fro… |
+| `frames.spec.ts` | The words of a frame, tags dropped. |
+| `golden.spec.ts` | A channel may differ by this much (font edges across machines) ... |
 | `index.ts` | Re-exports this folder’s public parts. |
+| `label.spec.ts` | Each format's own fixture, in Persian with the names a Persian clip needs. |
 | `props.spec.ts` | Tests for `props`. |
 | `props.ts` | The matchday preview's props (T-1931, the spike's seed of T-1935's `props.ts`): what one clip is drawn from, and the check that refuses a clip the rules forbid before a frame is rendered. - Rule 6, D-454 point 6: one pr… |
-| `root.tsx` | One composition per aspect (D-454 point 10): 15 s at 30 frames a second. |
+| `root.tsx` | One composition per format and aspect (D-454 point 10): 15 s at 30 frames a second. |
 | `text.ts` | The preview's words, pure: no clock, no host locale, no host time zone. |
 | `tokens.ts` | The clips are drawn in the social card's Night tokens (D-454 point 1, D-427 point 11). |
 
@@ -4949,13 +5082,28 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `matchday-preview.tsx` | Format 1, the matchday preview (T-1931's representative composition; the product's own is T-1935): the social card's forecast layout in motion. |
+| `full-time-result.tsx` | Format 2, the full-time result (T-1936): the score, then the scorers' timeline by minute. |
+| `index.tsx` | Every composition of the package, by format (T-1943). |
+| `matchday-preview.tsx` | Format 1, the matchday preview (T-1935): the statistical model's three probabilities for one fixture. |
+| `weekly-model-check.tsx` | Format 3, the weekly model check (T-1937, the designer's boards of 2026-12-16): the statistical model's record over one complete ISO week, as the public accuracy page counts it. |
+
+## packages/social-video/src/scenes
+
+| File | What it is |
+|---|---|
+| `kit.tsx` | What every scene shares (T-1935). A scene is a plain function of a `Canvas` (the frame number and the composition's size) and its props: no hook, no clock, no randomness, so a frame can be drawn to markup in a spec as w… |
+| `label.tsx` | The label scene (T-1943, D-454's open question 2): every clip ends with one line saying what it is. |
+| `probability-bar.tsx` | The probability bar (T-1935): the model's three shares as one bar that fills, each segment in its side's colour with the draw neutral, and under it the three figures counting up with their segment. |
+| `score.tsx` | The score scene, shared by every format with a match in it (T-1935): the two teams, each a mark over its name, and between them whatever the format puts there (the "v" of a preview, the score of a result). |
+| `timeline.tsx` | The scorers' timeline (T-1936): every goal of the match by minute, the home side's at the start of the line and the away side's at its end, the minute between them. |
 
 ## scripts
 
 | File | What it is |
 |---|---|
 | `check-dev-stack.sh` | Brings the local stack up and proves both services actually answer. |
+| `decisions.mjs` | Keeps the decision record readable (T-2173, D-530): `docs/00-decisions.md` holds a one-line index of every decision and the newest ones in full; the older full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.m… |
+| `decisions.test.mjs` | The decision record's index and archive (T-2173, D-530): `node --test scripts/decisions.test.mjs`. |
 | `dependency-audit.mjs` | The dependency audit gate (T-1999, D-477): `pnpm audit --prod` judged in CI, so a pull request that brings a high or critical advisory into the production dependencies fails instead of waiting for the monthly review. no… |
 | `dependency-audit.test.mjs` | Tests of the dependency audit gate (T-1999, D-477), plain `node --test` with no dependency, run by CI's "Dependency audit" step before the audit. |
 | `dev-proxy.sh` | Runs a small forward proxy in Docker so that tooling on the development host can reach registries the host itself cannot. |

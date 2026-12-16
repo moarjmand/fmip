@@ -9,9 +9,10 @@ The method of the `architect` agent. Read `.claude/skills/team-charter/SKILL.md`
 
 ## Before a substantial change
 
-1. **Read what exists, narrowly:** `docs/03-project-map.md` for the files, `docs/02-architecture.md`,
-   and the decisions on the subject (`grep -n "^## D-" docs/00-decisions.md` then the relevant
-   ones). Never scan the whole repository (CLAUDE.md section 3).
+1. **Read what exists, narrowly:** `docs/03-project-map.md` for the files (then its area file
+   under `docs/map/`), `docs/02-architecture.md`, and the decisions on the subject (the one-line
+   index in `docs/00-decisions.md`, or `grep -n "^## D-" docs/00-decisions.md docs/decisions/*.md`,
+   then the relevant ones). Never scan the whole repository (CLAUDE.md section 3).
 2. **State the problem** in two or three sentences with its evidence (a defect, a number, a request).
 3. **Two or three options,** each with: what changes (modules, tables, jobs, contracts), the
    migration and backfill it needs, what it costs in provider requests and server load, how it
@@ -20,8 +21,8 @@ The method of the `architect` agent. Read `.claude/skills/team-charter/SKILL.md`
    audited admin actions).
 4. **A recommendation** and a draft decision in the project's shape: `## D-xxx — <title>`,
    Status (Proposed), Context, Decision, Rejected, Consequences (files). Write it to
-   `E:/FMIP/ops/reports/architect/<date>-<subject>.md`; the engineering session puts it in
-   `docs/00-decisions.md` with the next number once the maintainer agrees.
+   `E:/FMIP/ops/reports/architect/<date>-<subject>.md`; the engineering session appends it to the end of
+   `docs/00-decisions.md` with the next number once the maintainer agrees (D-530).
 5. **What to ask the maintainer:** anything on money, licensing, third-party terms, or a schema
    change needing a backfill (CLAUDE.md section 7), as one question with options.
 

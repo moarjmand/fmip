@@ -83,7 +83,8 @@ real cost to this project.
 - Every module lives under `apps/api/src/modules/<module>/` and exposes only its
   public service; no cross-module imports of internals.
 - Database changes only via migrations. Never edit a shipped migration.
-- New env var → add to `.env.example` and to `docs/03-project-map.md`.
+- New env var → add to `.env.example` and to `docs/map/env.md` (the project map's
+  environment area).
 
 ## 6. Definition of done
 
@@ -91,8 +92,10 @@ A task is not complete until all of these hold:
 
 - [ ] Typecheck passes, lint passes.
 - [ ] Unit tests cover the new logic; integration test if it crosses a boundary.
-- [ ] `docs/03-project-map.md` updated if files were added or responsibilities moved.
-- [ ] `docs/00-decisions.md` updated if a decision was made.
+- [ ] The project map updated if files were added or responsibilities moved: the row
+      goes in its area file under `docs/map/`, listed in `docs/03-project-map.md`.
+- [ ] A decision made is appended, in full, to the end of `docs/00-decisions.md`
+      (its index and archive layout: D-530).
 - [ ] The task's acceptance criteria in `docs/04-tasks-phase-1.md` are checked off.
 - [ ] No new `TODO` without a task ID next to it.
 

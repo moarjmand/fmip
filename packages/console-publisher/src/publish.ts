@@ -196,6 +196,20 @@ const files = (dir: string, suffix: string): string[] =>
         .sort()
     : [];
 const read = (path: string): string => readFileSync(path, 'utf8');
+/**
+ * The decision record's full texts (D-530): the newest in `docs/00-decisions.md`,
+ * the older ones in `docs/decisions/*.md`; the log's one-line index is not a heading.
+ */
+const decisionTexts = (): string =>
+  [
+    join(ROOT, 'docs', '00-decisions.md'),
+    ...files(join(ROOT, 'docs', 'decisions'), '.md').map((name) =>
+      join(ROOT, 'docs', 'decisions', name),
+    ),
+  ]
+    .filter((path) => existsSync(path))
+    .map(read)
+    .join('\n');
 const readJson = <T>(path: string, fallback: T): T => {
   try {
     return JSON.parse(read(path)) as T;
@@ -355,11 +369,7 @@ export function buildSnapshot(state: ConsoleState): ConsoleSnapshot {
           : { date: briefName.slice(0, 10), text: read(join(OPS, 'brief', briefName)) },
       decisions: [
         ...deskDecisions(questions, deskAnswers, state),
-        ...recordedDecisions(
-          existsSync(join(ROOT, 'docs', '00-decisions.md'))
-            ? read(join(ROOT, 'docs', '00-decisions.md'))
-            : '',
-        ),
+        ...recordedDecisions(decisionTexts()),
       ],
       model_lab: lab.lab,
       providers: providers.providers,

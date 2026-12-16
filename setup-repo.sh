@@ -75,7 +75,7 @@ GITIGNORE
 say "Writing .env.example"
 cat > .env.example <<'ENVEXAMPLE'
 # Copy to .env and fill in. Never commit .env.
-# Every variable added here must also be listed in docs/03-project-map.md.
+# Every variable added here must also be listed in docs/map/env.md (the project map).
 
 NODE_ENV=development
 

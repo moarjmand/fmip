@@ -195,7 +195,7 @@ check, because it looks like coverage.
 Before closing a long chat, make sure each of these is true:
 
 - [ ] Any decision reached is written into `docs/00-decisions.md`.
-- [ ] Any file added or responsibility moved is reflected in `docs/03-project-map.md`.
+- [ ] Any file added or responsibility moved is reflected in the project map (its area file under `docs/map/`, D-530).
 - [ ] Task checkboxes in the current phase's `docs/04-tasks-phase-<n>.md` match reality.
 - [ ] Work in progress is pushed to a branch, even if incomplete, with a note in
       the PR description about where it stopped.
