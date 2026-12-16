@@ -124,8 +124,10 @@ export function check(root = '.') {
   for (const [file, text] of readArchives(root)) {
     for (const entry of entriesOf(text).entries) {
       note(entry.label, file);
-      if (rangeFile(entry.id) !== file) problems.push(`${entry.label} is in ${file}, not ${rangeFile(entry.id)}`);
-      if (!indexed.has(entry.label)) problems.push(`${entry.label} (${file}) is missing from the index`);
+      if (rangeFile(entry.id) !== file)
+        problems.push(`${entry.label} is in ${file}, not ${rangeFile(entry.id)}`);
+      if (!indexed.has(entry.label))
+        problems.push(`${entry.label} (${file}) is missing from the index`);
     }
   }
   for (const entry of entriesOf(log.slice(e)).entries) note(entry.label, LOG);

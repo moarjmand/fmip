@@ -1,6 +1,13 @@
 /** The decision record's index and archive (T-2173, D-530): `node --test scripts/decisions.test.mjs`. */
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -43,9 +50,12 @@ test('archiving keeps the newest in full, moves the rest unchanged and indexes e
   assert.match(log, /^- D-001 — Title 1$/m);
   assert.match(log, /^## D-102 — Title 102$/m);
   assert.doesNotMatch(log, /^## D-001 /m);
-  const all = [log, ...readdirSync(join(root, 'docs/decisions')).map((f) =>
-    readFileSync(join(root, 'docs/decisions', f), 'utf8'),
-  )].join('\n');
+  const all = [
+    log,
+    ...readdirSync(join(root, 'docs/decisions')).map((f) =>
+      readFileSync(join(root, 'docs/decisions', f), 'utf8'),
+    ),
+  ].join('\n');
   for (const n of [1, 2, 99, 100, 101, 102]) assert.ok(all.includes(`Text of ${n}.`));
 });
 
