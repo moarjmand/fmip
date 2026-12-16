@@ -101,6 +101,14 @@ jobs:
           node --test scripts/dependency-audit.test.mjs
           node scripts/dependency-audit.mjs
 
+      # T-2173 (D-530): every decision stays reachable from the index in
+      # docs/00-decisions.md, its full text in that file or docs/decisions/.
+      - name: Decision record check
+        if: ${{ !cancelled() }}
+        run: |
+          node --test scripts/decisions.test.mjs
+          node scripts/decisions.mjs --check
+
       # T-1999 (D-477): every migration this change adds, read against the
       # rules of docs/09-deploy.md section 6 (lock_timeout, no drop or rename
       # in the up section without a reasoned marker, shipped files unchanged,

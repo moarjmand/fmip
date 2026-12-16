@@ -52,12 +52,12 @@ missing=""; for v in $newvars; do grep -q "^#\?\s*$v=" .env.example 2>/dev/null 
 flag "env-var-not-in-example" "${missing# }"
 # Added files without a project-map update (section 6).
 addedfiles="$(printf '%s\n' "$changed" | awk '$1=="A"{print $2}' | grep -vE '\.(spec|test)\.|^docs/|__tests__|/tests?/' )"
-if [ -n "$addedfiles" ] && ! printf '%s\n' "$changed" | grep -q 'docs/03-project-map.md'; then
+if [ -n "$addedfiles" ] && ! printf '%s\n' "$changed" | grep -qE 'docs/03-project-map\.md|docs/map/'; then
   flag "project-map-not-updated" "$addedfiles"
 else flag "project-map-not-updated" ""; fi
-# A decision referenced but not written.
-for d in $(added_lines . ':!docs/00-decisions.md' | grep -oE 'D-[0-9]{3}' | sort -u); do
-  grep -q "^## $d " docs/00-decisions.md || echo "decision-missing | FLAG | $d referenced, no '## $d' entry"
+# A decision referenced but not written (the log and its archive files, D-530).
+for d in $(added_lines . ':!docs/00-decisions.md' ':!docs/decisions' | grep -oE 'D-[0-9]{3}' | sort -u); do
+  grep -qs "^## $d[ ,]" docs/00-decisions.md docs/decisions/*.md || echo "decision-missing | FLAG | $d referenced, no '## $d' entry"
 done
 # Secrets that look real.
 flag "secret-like" "$(added_lines . ':!*.lock' ':!pnpm-lock.yaml' | grep -E '(sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|password\s*[:=]\s*["'"'"'][^"'"'"']{6,})')"
