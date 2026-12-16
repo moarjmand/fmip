@@ -218,10 +218,19 @@ export function minutesText(
   return { text: say(locale, 'playerPage.minutesNotSupplied'), note: null };
 }
 
-/** "Started" / "Came on" / "Unused sub". */
-export function roleLabel(locale: string, match: Pick<PlayerMatch, 'role' | 'came_on'>): string {
+/**
+ * "Started" / "Came on" / "Unused sub". A bench player the match's goals name
+ * as scorer or assister came on, whether or not the feed supplied his
+ * substitution (T-2156, qa-2026-11-12-01: "Unused sub" beside "1 goal"). A
+ * card is no such sign: the bench can be booked.
+ */
+export function roleLabel(
+  locale: string,
+  match: Pick<PlayerMatch, 'role' | 'came_on'> & Partial<Pick<PlayerMatch, 'goals' | 'assists'>>,
+): string {
   if (match.role === 'starter') return say(locale, 'playerPage.role.started');
-  return say(locale, match.came_on ? 'playerPage.role.cameOn' : 'playerPage.role.unused');
+  const played = match.came_on || (match.goals ?? 0) > 0 || (match.assists ?? 0) > 0;
+  return say(locale, played ? 'playerPage.role.cameOn' : 'playerPage.role.unused');
 }
 
 /**

@@ -27,6 +27,7 @@ The method of the `ops-release` agent. Read `.claude/skills/team-charter/SKILL.m
 | postgres started | changed since the last snapshot (it should not restart, T-1472) | down |
 | disk | above 80%, or full within 14 days at the week's rate | above 90% |
 | memory available | below 600 MB | below 250 MB |
+| swap and containers' memory (T-2167) | swap used above 1,000 MB; a container's `own` (anon + shmem) above 80% of its `limit`; `swap peak` of postgres above 512 (its shared buffers paged out at its own limit) | any `OOM kills` above 0, or `restarts` up since the last snapshot. A `peak` at the `limit` with no kill is the page cache, not a shortage (postgres sits there by design, D-490) |
 | build cache | reclaimable above 15 GB (`rollout.sh` prunes only what is older than 72 h) | disk red because of it |
 | site probes | any above 2.5 s, or `/en` above 1.5 s (for a `challenged` row, its origin seconds) | any non-200; a `challenged` row (Cloudflare's bot protection answered this server's own request with `403` and `cf-mitigated`, T-2114) is not a failure by itself: judge it by its `origin` code and seconds, measured inside the web container (they leave out Cloudflare and Caddy, so they read a little faster than a visitor's) |
 | watchdog | any condition `degraded`; `data_quality` failing (unreviewed findings of the platform's own checks: a triage task for the data auditor, not an outage) | any other condition `failing` |

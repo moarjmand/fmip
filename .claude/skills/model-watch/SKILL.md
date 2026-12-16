@@ -13,8 +13,10 @@ The method of the `model-scientist` agent. Read `.claude/skills/team-charter/SKI
 1. `bash .claude/skills/data-audit/run.sh .claude/skills/model-watch/model-watch.sql`: versions,
    the paired comparison with its interval and the share of identical matches, the coverage a shadow
    version adds, the current published version's 28-day drift, its competitions with intervals, the
-   calibration of all three outcomes, and extreme draws. The intervals are normal approximations,
-   fine for a watch; a promotion verdict uses D-139's paired bootstrap through the lab's tooling.
+   calibration of all three outcomes, and extreme draws by version. The intervals are normal
+   approximations, fine for a watch; a promotion verdict uses D-139's paired bootstrap through the
+   lab's tooling. The paired and coverage blocks leave out the published version's own shadow rows
+   from before its promotion (T-2157): they are not another version.
 2. Judge, and write findings (prefix `mod`) for:
    - **drift:** the current published version's last-28-day log loss above the previous 28 days'
      by 0.02 or more, with 300 matches or more in *each* window (an empty window: "not judgeable

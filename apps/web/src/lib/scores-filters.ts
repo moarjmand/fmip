@@ -20,6 +20,23 @@ export const STAGE_LABEL: Record<StageKind, string> = {
   qualifying: 'Qualifying',
 };
 
+/**
+ * The filters' own words in the reader's language (T-2156: the Persian page
+ * offered "Group stage" and "International" in English). The page passes
+ * them from its catalogue; the English here is the default the tests read.
+ */
+export interface FilterWords {
+  stages: Record<StageKind, string>;
+  international: string;
+  notOnThisDay: string;
+}
+
+export const ENGLISH_FILTER_WORDS: FilterWords = {
+  stages: STAGE_LABEL,
+  international: 'International',
+  notOnThisDay: 'Not on this day',
+};
+
 /** The country value for continental and international competitions (no country). */
 export const INTERNATIONAL = 'intl';
 
@@ -162,7 +179,10 @@ export interface FilterOptions {
  * international competitions last; competitions in the list's own order
  * (favourites, then the stated order of T-504); stage kinds in catalogue order.
  */
-export function filterOptions(res: ScoresResponse): FilterOptions {
+export function filterOptions(
+  res: ScoresResponse,
+  words: FilterWords = ENGLISH_FILTER_WORDS,
+): FilterOptions {
   const countries = new Map<string, string>();
   let international = false;
   const competitions = new Map<string, string>();
@@ -187,14 +207,14 @@ export function filterOptions(res: ScoresResponse): FilterOptions {
   const countryOptions = [...countries]
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label, 'en'));
-  if (international) countryOptions.push({ value: INTERNATIONAL, label: 'International' });
+  if (international) countryOptions.push({ value: INTERNATIONAL, label: words.international });
 
   return {
     countries: countryOptions,
     competitions: [...competitions].map(([value, label]) => ({ value, label })),
     stages: STAGE_KINDS.filter((k) => stages.has(k)).map((k) => ({
       value: k,
-      label: STAGE_LABEL[k],
+      label: words.stages[k],
     })),
   };
 }
@@ -204,7 +224,11 @@ export function filterOptions(res: ScoresResponse): FilterOptions {
  * from another day that this day does not hold is listed as such, so the
  * select never reads "All" while a filter is in force.
  */
-export function withSelected(options: FilterOption[], selected: string | null): FilterOption[] {
+export function withSelected(
+  options: FilterOption[],
+  selected: string | null,
+  notOnThisDay = ENGLISH_FILTER_WORDS.notOnThisDay,
+): FilterOption[] {
   if (selected === null || options.some((o) => o.value === selected)) return options;
-  return [...options, { value: selected, label: 'Not on this day' }];
+  return [...options, { value: selected, label: notOnThisDay }];
 }

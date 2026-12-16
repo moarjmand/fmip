@@ -47,6 +47,7 @@ import {
   NO_FILTERS,
   nothingToPick,
   withSelected,
+  type FilterWords,
   type FilterOption,
 } from '@/lib/scores-filters';
 import { pendingPickReadable } from '@/lib/prediction-form';
@@ -286,7 +287,19 @@ export default async function ScoresPage({
   const summaryClass = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden';
   const filtered = isFiltered(filters);
   const clearFiltersHref = pageHref(locale, q, { filters: NO_FILTERS });
-  const options = result.ok ? filterOptions(result.data) : null;
+  // T-2156: the filters' own words from the catalogue, each key written out.
+  const filterWords: FilterWords = {
+    stages: {
+      league: say('scores.filter.stageKind.league'),
+      group: say('scores.filter.stageKind.group'),
+      knockout: say('scores.filter.stageKind.knockout'),
+      playoff: say('scores.filter.stageKind.playoff'),
+      qualifying: say('scores.filter.stageKind.qualifying'),
+    },
+    international: say('scores.filter.international'),
+    notOnThisDay: say('scores.filter.notOnThisDay'),
+  };
+  const options = result.ok ? filterOptions(result.data, filterWords) : null;
   const inputClass = controlClasses('sm');
   // What a form must carry besides its own fields, so submitting it keeps the view.
   const hidden = (fields: [string, string | null | false][]) =>
@@ -318,7 +331,7 @@ export default async function ScoresPage({
           data-testid={`filter-${name}`}
         >
           <option value="">{all}</option>
-          {withSelected(list, selected).map((o) => (
+          {withSelected(list, selected, filterWords.notOnThisDay).map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>

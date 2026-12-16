@@ -21,7 +21,9 @@ fi
 echo "== site headers (https://traveltohormuz.ir/en)"
 ssh -o ConnectTimeout=20 fmip-prod 'h="$(curl -sI -m 20 https://traveltohormuz.ir/en)"; printf "%s\n" "$h" | cut -d: -f1 | tr "A-Z" "a-z" | sort -u | tr "\n" " "; echo
 for want in strict-transport-security content-security-policy x-frame-options x-content-type-options referrer-policy permissions-policy; do
-  printf "%s\n" "$h" | grep -qi "^$want:" && echo "present: $want" || echo "MISSING: $want"; done
+  if printf "%s\n" "$h" | grep -qi "^$want:"; then echo "present: $want"
+  elif [ "$want" = content-security-policy ] && printf "%s\n" "$h" | grep -qi "^content-security-policy-report-only:"; then echo "report-only (D-332 stage): $want"
+  else echo "MISSING: $want"; fi; done
 printf "%s\n" "$h" | grep -iE "^(x-powered-by|server):" | cut -c1-120'
 ssh -o ConnectTimeout=20 fmip-prod 'bash -s' <<'REMOTE'
 echo "== listening TCP ports (address:port process)"

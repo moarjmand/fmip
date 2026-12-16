@@ -530,117 +530,26 @@ full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.md`.
 - D-510 — The site declares Archivo, the founder's italic and Markazi Text itself, with o…
 - D-511 — Feed highlights are refused by their title, and a daily link check withdraws a…
 - D-512 — A moderator's decision may remove one named item; an overturned appeal puts it…
+- D-513 — The launch runbook gains section 14 (a failed public launch), and the live comp…
 - D-514 — On the match page the moments rail folds to its one line from 1024px too
 - D-515 — Sign-ups are also held to a daily ceiling per address and per IPv6 /48: 40 a da…
+- D-516 — Performance Rating version 2: a pick on a match the model never forecast adds n…
+- D-521 — Automatic social publishing: what is already built and off, and the person's st…
 
 ### In full below, newest last
 
-- D-513 — The launch runbook gains section 14 (a failed public launch), and the live comp…
-- D-521 — Automatic social publishing: what is already built and off, and the person's st…
-- D-516 — Performance Rating version 2: a pick on a match the model never forecast adds n…
 - D-517 — The production data jobs run on the server, not from the maintainer's PC
 - D-522 — What the social desk generates: two switches, kinds per network and matches, ap…
 - D-524 — Every language-model call the server makes is recorded, and the usage tab shows…
 - D-523 — A post Buffer left unanswered is settled from Buffer by the job
 - D-525 — The weekly model check: a complete week, at least fifty matches, the page's own…
+- D-526 — News lists: volleyball's federation, table football and rugby's forwards name a…
+- D-528 — An early forecast written before its league was mapped is asked once more
+- D-530 — The project map and the decision log become indexes with their detail in per-ar…
 
 <!-- decision-index:end -->
 
 ---
-
-## D-513 — The launch runbook gains section 14 (a failed public launch), and the live competitor pass becomes nine tasks
-
-**Status:** Accepted · 2026-12-11 (the maintainer's approval of both drafts; T-2089)
-
-**Decision.**
-1. Ops-release's recovery plan (`E:/FMIP/ops/reports/ops-release/2026-12-08-recovery-signups-load-fa.md`, section 1) is `docs/19-launch-runbook.md` section 14 as written: the RPO and RTO by situation (measured figures marked apart from estimates), the abort triggers and the rule that the maintainer alone decides, the levers fastest first, the rollback and restore steps, the messages to members in English and Persian, and the table of what is still to be timed on a rehearsal stack, never production. One mismatch it cites is kept and noted in brackets rather than changed: the 30 and 54 hour backup lines are the `ops-check` skill's, the API watchdog's are 26 and 50.
-2. The product strategist's nine proposals from the live competitor pass (`E:/FMIP/ops/reports/product-strategist/2026-12-10-competitor-pass-live.md`) are tasks T-2090 to T-2098 in `docs/04-tasks-launch.md` section F, in the report's priority order. The two rows that rest on a defect seen only through a text summariser (T-2090, T-2094) start with a browser check. Nothing is built by the pull request that records them.
-
-**Why.** The invitation weeks need a written abort and recovery path before members arrive, and the competitor pass's gaps are cheapest to fix while the pages are still being finished.
-
-**Alternatives.** Leaving section 14 in the ops folder (outside the repository, so the engineering session would not find it from the runbook); a provisional live table and a live win probability, which the report itself declines (desk questions Q-L1 and Q-L2, recommended no; rules 3 to 6).
-
-**Consequences.** The Cloudflare lever in 14.3 step 5 stays a proposal until the maintainer tries it and writes the clicks. The blanks in 14.7 are filled on a rehearsal stack. Desk questions Q2 (the "Next" column before the invitation) and Q-L2 still wait for an answer; T-2096 and T-2091's scope follow them.
-
-## D-521 — Automatic social publishing: what is already built and off, and the person's steps and answers that turn it on
-
-**Status:** Accepted in part · 2026-12-13 (the maintainer asked, in Persian, for the site's social posts to run automatically and more professionally; he answered questions 1, 2, 3 and 7 the same day, below; 4 and 5 stay open at their recommendation; 6 answered that evening, see the addition) · **Tasks:** T-2125, T-2135, T-2136 · **Follows:** D-222, D-349, D-427, D-454, D-459
-
-**Context.** Read on production the same day (read-only): the Telegram channel's own posts (D-222) go out automatically every day, Persian, the model's forecasts and the results against them. The X and Instagram path of D-427 is built end to end -- the candidate job, the approval queue in the agents console, the cards, the two-person rule for an edited caption (T-2109), the Buffer publisher, the kill switch, the per-kind automation level -- and is **off**: the switch has been stopped since 2026-11-17 ("we have not started yet"), no Buffer key is set, and no post has ever been approved or published; about 2,700 drafts a network have expired unread (and 616 forecast drafts a network were superseded), because until T-2125 the job drafted every match of the day. No X or Instagram account exists yet. The short videos of D-454 are paused with the rest of phase 15 (D-459). The agent team's `social-media` drafts reach nobody but the maintainer's report.
-
-**What this entry does not change.** Nothing is published, scheduled or signed into by Claude or an agent (D-427 point 12). The switch stays stopped until a console person releases it with a reason. Every kind starts at `approval`; 14 clean posts in a row make it eligible; only the maintainer raises it (D-427 point 6). That is the "switch that is off": it exists already, and no new one is built.
-
-**The maintainer's questions, each with options (recommended first).**
-1. **Accounts and the publisher.** (A) The teammate opens the X and Instagram (business) accounts and the Buffer free plan, reads their terms with the business adviser, puts X's "Automated" label and the operator's name in the X bio, and enters the Buffer key in the console (D-427 points 9 and 12; recommended). (B) X only first, Instagram after a month. (C) Not now: the queue keeps drafting the shortlist for review only.
-2. **How the switch is released.** (A) After the key, a week in which a person approves every post (the levels stay `approval`), then the maintainer raises a kind once the console calls it eligible (recommended; D-427 as approved). (B) Raise `result` alone first, the kind with no prediction product. Automatic from the first day is not offered: D-427 rejected it.
-3. **Persian beyond the channel's posts.** (A) Keep Telegram to the channel's automatic posts plus the `social-media` agent's Persian drafts for big matches, upsets and the founder's analysis, published by hand (recommended for now: no build). (B) A `telegram` network in the queue with Persian templates, published through the channel's existing bot rather than Buffer: a migration (the network CHECK), templates and the channel publisher behind the same approval and switch; one task, about six files.
-4. **The founder's analysis as a post kind.** (A) Agent drafts only, his words, by hand (recommended until 2 is settled). (B) A `founder_analysis` kind: his published headline and a link, one product, never automatic (his words are not a template).
-5. **The community's picks as a post kind.** Not before the community makes enough picks on a match; (A) wait, with the growth analyst naming the number (recommended), (B) a kind gated on at least 50 picks.
-6. **Videos (D-454).** (A) Stay paused until the launch phase ends (D-459; recommended). (B) Resume T-1932 to T-1938 now.
-7. **The new wording and size.** Confirm T-2125's shortlist of six a day and templates v2 (sample texts in the report), or name changes.
-
-**The maintainer's answers (2026-12-13, in chat).**
-- **1:** both accounts (X and Instagram) are already made, and he wants posting to start now. The remaining steps are a person's, in this order: connect both accounts to Buffer's free plan; take the API key from `publish.buffer.com/settings/api`; put X's "Automated" label and the operator's name on the X account; enter the key in the console's social tab (either console person; audited, never shown); after T-2125 is deployed, release the kill switch with a reason. Claude signs in nowhere and enters no key.
-- **2:** option A: for the first week a person approves every post (every kind stays `approval`); after that the maintainer raises a kind only when the console calls it eligible.
-- **3:** English only for now, on every network; Persian accounts will be made later for all networks, and Persian posts wait for them (the channel's own Persian posts carry on unchanged). The `social-media` agent drafts in English until then (T-2135).
-- **7:** the shortlist of six and templates v2 approved on the sample texts.
-
-**Rejected.** *A second, new "automatic" switch*: the kill switch and the per-kind level already are that switch, audited. *Language-model captions for automatic posts*: D-427 point 12 and X's rules on automated content keep automatic posts to fixed templates. *Agents approving*: D-427 point 12.
-
-**Consequences.** Docs only. Each "B" answer becomes a task with its own row before any code. The Persian report for the maintainer: `E:/FMIP/ops/reports/social-media/2026-12-13-automation-plan-fa.md`.
-
-**Addition 2026-12-13, evening (the maintainer's answer to question 6; T-2139).** He asked, in Persian, for video posts to be made "fully automatically" as well, and chose, by interactive answer, «مثل پست‌ها: اول ۱۴ پست پاک (پیشنهادی)»: (B) with the cards' own ladder. So: **D-459's pause on T-1932 to T-1943 is lifted** (T-1944 and T-1945, the later formats, stay paused); D-454 stands as written, the `SOCIAL_VIDEO` switch still off until the path is deployed and he has seen clips from real stored data (each format's own acceptance box). A video kind is its own row of `social_automation`: it starts at `approval`, becomes eligible after 14 clean clips in a row and is raised only by the console's owner; a sensitive post is never automatic; a failed render drafts the card post instead (T-1938). Making and rendering the clip is automatic from the first day; only the publishing waits for a person until the kind is raised. The same evening he asked why the posts carry no club crests: D-427 point 11 and D-454 point 5 are unchanged until the business adviser's report of 2026-12-13 (`ops/reports/business-adviser/2026-12-13-crests-on-social-posts-fa.md`) is read and he decides; a change there is a new decision.
-
-## D-516 — Performance Rating version 2: a pick on a match the model never forecast adds nothing to the result component
-**Status:** Accepted · 2026-12-13 (the maintainer's decision of 2026-12-13, before the public launch) · **Task:** T-2127 · **Finding:** mod-2026-11-30-02 · **Follows:** D-035, D-164, rule 8
-
-**Decision.** `performance-rating@2.0.0` (`RATING_FORMULA_V2`,
-`apps/api/src/modules/reputation/internal/formula.ts`) is version 1 (D-035)
-with one change, `unforecastPicks: 'excluded'`: a settled pick whose match
-had no published forecast with probabilities computed before
-`LEAST(first_live_at, kickoff_at)` (D-035 as amended by T-2062) is in
-neither the result component's credit nor its normaliser. It still settles,
-still shows on the member's history and the match exactly as today, still
-counts for the settled count (provisional, established, the board's floor),
-and still counts in exact score, consistency and confidence. With no
-forecast pick in the window the result component is 0: nothing has been
-earned there yet. Every other number (weights, window, tiers, thresholds)
-is version 1's. Version 1 stays in code unchanged (`RATING_FORMULA_V1`,
-`unforecastPicks: 'neutral'`) and every snapshot names its version, so
-version 1's snapshots remain recomputable (rule 8). Visible: one sentence on
-the about and help pages says such a pick settles and counts but does not
-move the part that rewards being right.
-
-**Why.** Version 1 credited such a pick at the neutral 1/3 (D-035: "the
-rating does not punish members for the model's gaps"). The model forecasts
-leagues it has history for; many cup ties and lower-division matches have
-no forecast. There a correct pick on an obvious favourite earned `2/3`, as
-much as calling an even match, so a member could lift the result component
-by picking favourites where the model was silent: the thing the difficulty
-adjustment exists to stop. Leaving the pick out neither rewards nor punishes
-it, which keeps D-035's intent (no penalty for the model's gaps) without the
-free credit.
-
-**Alternatives considered.** A lower neutral difficulty (say 0.5): still a
-made-up number for a match no one rated, and still gameable at the margin.
-Difficulty from bookmaker odds or another source: not licensed on the
-critical path (D-014). Not settling such picks at all: they are real
-predictions with a real outcome, and the blueprint's history shows them.
-Reweighting the other components when the result has no forecast pick:
-a second formula hidden inside the first; 0 says plainly that nothing has
-been earned there.
-
-**Consequences.** The version is part of the inputs hash, so after the
-deploy every member's next recompute writes one new immutable snapshot under
-2.0.0; old snapshots stay with 1.0.0. The pass is run once by hand, dry run
-first: `docker compose exec -T api node dist/cli/recompute-ratings.js
---dry-run > ratings-plan.tsv`, read it, then `... --apply`
-(`src/cli/recompute-ratings.ts`; the scheduled `recomputeDue` covers only
-the 500 most recent members). The rating history and the period and
-competition boards are computed on read and show version 2's numbers from
-the deploy on. On 2026-12-13 production had one member with settled picks
-(nine), every one with a forecast: no rating moves.
-
 ## D-517 — The production data jobs run on the server, not from the maintainer's PC
 
 **Status:** Accepted · 2026-12-13 (the maintainer's decision on finding arc-2026-11-27-01; T-2123)
@@ -708,6 +617,26 @@ the deploy on. On 2026-12-13 production had one member with settled picks
 **Consequences.** T-1937. The clip comes about ten days after its week ends. The match clips' saffron cut bends down the centre below the marks so it never crosses a long name (the same PR; templates raised).
 
 ---
+
+## D-526 — News lists: volleyball's federation, table football and rugby's forwards name another sport
+
+**Status:** Accepted (2026-12-16, engineering session, under D-429's rule that the word lists follow what production lists).
+
+**Context.** Re-checking the open news findings on 2026-12-16, /en/news still listed a volleyball story that names only "FIVB" and is filed to a football club of the same name, a rugby league signing that says only "back-row forward", and three stories about a table football champion. None of the existing markers named them.
+
+**Decision.** Three markers join `OTHER_CODE_RULES`, everywhere (not `unfiledOnly`), since association football writing does not use them: `FIVB` in capitals; `table football` with the game's own nouns, and `foosball`; `back-row`, `second-row` and `front-row forward`. "table football" alone is not a marker ("top-of-the-table football"). Applied on read, as D-290; the GNews job also refuses such an item at write, as for every marker without `unfiledOnly`.
+
+**Consequences.** T-2155. A lifestyle story that only mentions "football legends" (an Essex pub, cnt-2026-11-30-01) is still not caught: no word marks it, and a named-list entry (D-413) for a one-off was not judged worth a rule.
+
+## D-528 — An early forecast written before its league was mapped is asked once more
+
+**Status:** Accepted (2026-12-16, engineering session, from finding `ops-2026-12-06-01`; extends D-191's one exception).
+
+**Context.** D-191 retries no `none@0.0.0` version except `cross_competition`, so an outage is not retried every tick. A match created on 2026-10-11, before Super League Greece had a football-data division, kept its early version `competition_not_mapped` after the mapping and had no model forecast until its line-ups came, about 25 minutes before kick-off; the watchdog's `forecast_gap` was degraded for two days.
+
+**Decision.** A newest published version `competition_not_mapped` is due once more, as the same kind and replacing `none@0.0.0`, when the fixture's competition now has a division and the model service answers. With a division the forecast service never writes that reason, so the retry happens once. Old rows stay (rule 5).
+
+**Consequences.** T-2165. No schema change; the trigger's candidates query reads `competition.football_data_division`.
 
 ## D-530 — The project map and the decision log become indexes with their detail in per-area and per-range files
 
