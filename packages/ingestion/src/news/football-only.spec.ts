@@ -1195,3 +1195,73 @@ describe('notFootballOf, betting pages (T-1979)', () => {
     ).toBeNull();
   });
 });
+
+/**
+ * T-2155 (D-526): the stories production's /en/news still listed on
+ * 2026-12-16 (findings aud-2026-12-05-02, qa-2026-11-16-01's class), with the
+ * signals each was stored with.
+ */
+describe('notFootballOf, the other sports of December (T-2155)', () => {
+  it('leaves out volleyball named only by its federation, filed to a club and a competition of ours', () => {
+    expect(
+      notFootballOf(
+        item({
+          headline:
+            "Foolad lose to Aluron CMC Warta Zawiercie in FIVB Men's Club World Championship",
+          categories: ['Sports'],
+          feedUrl: TEHRAN_TIMES,
+          url: 'https://www.tehrantimes.com/news/533216/Foolad-lose-to-Aluron-CMC-Warta-Zawiercie-in-FIVB-Men-s-Club',
+          filedTo: ['competition', 'team'],
+        }),
+      ),
+    ).toBe('other_sport');
+    expect(
+      notFootballOf(
+        item({
+          headline: 'Foolad’s Haji determined to reach 2026 FIVB Club World Championship final',
+          categories: ['Sports'],
+          feedUrl: TEHRAN_TIMES,
+          filedTo: ['competition', 'team'],
+        }),
+      ),
+    ).toBe('other_sport');
+  });
+
+  it('leaves out a rugby signing a soccer feed carried, by the forward’s place', () => {
+    expect(
+      notFootballOf(
+        item({
+          headline: 'Castleford sign free-agent forward Cartwright',
+          summary:
+            'Castleford sign back-row forward Jed Cartwright on a one-year deal for the 2027 season.',
+          categories: ['Sports'],
+          feedUrl: YAHOO,
+          url: 'https://sports.yahoo.com/general/articles/castleford-sign-free-agent-forward-231850809.html',
+        }),
+      ),
+    ).toBe('rugby_league');
+  });
+
+  it('leaves out table football, which a search brought', () => {
+    for (const headline of [
+      'Parents of UK table football champion fear for his safety after ‘harrowing’ ICE arrest',
+      'Family of British table football champion held by ICE criticise lack of support from UK',
+      'British table football champion held by ICE likely to be deported by Christmas',
+    ]) {
+      expect(notFootballOf(item({ headline, searched: true }))).toBe('other_sport');
+    }
+  });
+
+  it('keeps football that only borders these words', () => {
+    expect(
+      otherCodeOf('Top-of-the-table football returns as Arsenal host Chelsea', null),
+    ).toBeNull();
+    expect(otherCodeOf('Arsenal sign forward from Lyon on a five-year deal', null)).toBeNull();
+    expect(otherCodeOf('Liverpool’s back four and forward line under scrutiny', null)).toBeNull();
+    expect(
+      notFootballOf(
+        item({ headline: 'Strasbourg sign forward on loan', feedUrl: YAHOO, filedTo: ['team'] }),
+      ),
+    ).toBeNull();
+  });
+});

@@ -48,7 +48,8 @@ def score_matrix(
     total = float(matrix.sum())
     if total <= 0:
         raise ValueError("degenerate score matrix")
-    return matrix / total
+    normalised: NDArray[np.float64] = np.asarray(matrix / total, dtype=np.float64)
+    return normalised
 
 
 @dataclass(frozen=True)

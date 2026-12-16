@@ -1,4 +1,5 @@
 import type { BriefingDay, BriefingDigest, FeedItem, FollowingFeed } from '@fmip/contracts';
+import { looksLikeAddress } from '../../../text/address-shape';
 
 /**
  * The feed's span as a digest (T-430): the items the feed already ranked,
@@ -129,21 +130,6 @@ export function checkBriefing(text: string, digest: BriefingDigest): Grounding {
     }
   }
   return { ok: true };
-}
-
-/**
- * The shapes of an address (T-2000): a scheme (`://`), `www.`, an `@` before
- * a dotted name, or a bare dotted name ending in a suffix of two or more
- * letters (`example.com`, `bit.ly`). Decimals (`2.5`) and initials (`A.C.`)
- * are not addresses.
- */
-export function looksLikeAddress(text: string): boolean {
-  return (
-    text.includes('://') ||
-    /\bwww\./iu.test(text) ||
-    /@\s*[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+/u.test(text) ||
-    /(?<![\p{L}\p{N}_-])(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}(?![\p{L}\p{N}_-])/u.test(text)
-  );
 }
 
 /** A character that joins a name to an address before it: a label's, or `.`, `@`, `/`. */
