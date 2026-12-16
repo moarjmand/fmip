@@ -169,6 +169,29 @@ describe('filterOptions', () => {
     expect(filterOptions(noStages).stages).toEqual([]);
   });
 
+  it('names stages, the international group and a missing selection in the words it is given (T-2156)', () => {
+    const fa = {
+      stages: {
+        league: 'مرحله‌ی لیگ',
+        group: 'مرحله‌ی گروهی',
+        knockout: 'مرحله‌ی حذفی',
+        playoff: 'پلی‌آف',
+        qualifying: 'مقدماتی',
+      },
+      international: 'بین‌المللی',
+      notOnThisDay: 'در این روز نیست',
+    };
+    const options = filterOptions(DAY, fa);
+    expect(options.countries.at(-1)).toEqual({ value: INTERNATIONAL, label: 'بین‌المللی' });
+    expect(options.stages).toEqual([
+      { value: 'league', label: 'مرحله‌ی لیگ' },
+      { value: 'knockout', label: 'مرحله‌ی حذفی' },
+    ]);
+    expect(withSelected([], SPAIN, fa.notOnThisDay)).toEqual([
+      { value: SPAIN, label: 'در این روز نیست' },
+    ]);
+  });
+
   it('keeps a selection the day does not hold visible', () => {
     const list = [{ value: ENGLAND, label: 'England' }];
     expect(withSelected(list, ENGLAND)).toBe(list);
