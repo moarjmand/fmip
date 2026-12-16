@@ -275,3 +275,62 @@ one profile at a time does.
 once the fixture is locked, except to its own author". It is one condition in
 one place. Say so and it changes; until then the member's setting is the whole
 answer, because a second rule would override a choice they have already made.
+
+## 8. Personal data: who processes it and how long we keep it (draft record, T-2168)
+
+**An engineering record, not legal advice.** It lists what the code and the
+server show, so the privacy notice (T-1953) and a lawyer can start from facts.
+Who the controller is, the lawful bases, the transfer safeguards and the
+periods a lawyer may want shorter are not settled here (see the end of the
+section). Refresh it when a processor or a table holding personal data
+changes; the business adviser's licence register
+(`E:/FMIP/ops/licences.md`, section 6) is the monthly baseline.
+
+**Where members' data lives (production schema, read 2026-12-16).** In
+Postgres on the VPS: `user_account` (username, display name, e-mail and its
+canonical form, verification time, country, text size), `session` (browser
+user agent), `push_subscription` (push endpoint, user agent), `message`
+(chat and group messages), `appeal_note`, the community analyses
+(`community_analysis_submission`, `community_analysis_version`), predictions
+and follows by member id, and for the two staff accounts of the agents
+console `console_user`, `console_push_device`, `console_message`. The
+encrypted backup copies all of it (section "Off-provider" of
+`07-backups.md`).
+
+| Processor | What it receives | Where it is stated in the repository | Terms read? |
+|---|---|---|---|
+| VPS host | everything above, the logs | `09-deploy.md` | no |
+| Cloudflare | every request: the visitor's address, headers, the `__cf_bm` cookie | `09-deploy.md` section 8 | no |
+| Backblaze B2 (D-259) | the encrypted nightly backup of the database and media | `07-backups.md` | price read 2026-12-07; terms and region not |
+| Mistral AI (the intelligence port, D-070) | match data for summaries, the text of an `/ask` question, a member briefing when one is made; every call is counted in `llm_call` (T-2150), no text stored there | `IntelligenceService` | yes, 2026-12-07: s.14.13(a) is finding `biz-2026-11-27-01` |
+| An e-mail service | the member's address and the mail's text | `.env.example` (`SMTP_URL`) | not chosen yet (T-1952) |
+| Web push services (the browser maker's) | the push endpoint and the notification's text | `push_subscription` | no |
+
+**The web server's access log (finding `biz-2026-11-27-02`).** Caddy logs every
+request as JSON to its container's output (`deploy/Caddyfile`, `log`), with
+the headers Cloudflare adds: `Cf-Connecting-Ip` and `X-Forwarded-For` carry the
+visitor's address. Docker keeps at most 50 MB of it (`x-logging` in
+`deploy/docker-compose.prod.yml`, 5 files of 10 MB, D-490), in force on the
+server since 2026-12-13 (Caddy's container recreated at 12:59 UTC, `json-file`,
+`max-size 10m`, `max-file 5`, read 2026-12-16). There is no time limit: the
+size limit decides, so the period depends on traffic. On 2026-12-16 the log
+held 37.9 MB, 16,215 requests, the oldest from 07:51 UTC, about four and a
+half hours. A sentence the notice could use once a lawyer agrees: "the web
+server's request log, which includes your IP address, is kept up to a fixed
+size and overwritten as new requests arrive, usually within a day." A time
+cap as well (for example 14 days) would only bite when traffic is very low;
+the slow-query log of Postgres (1 s) and the api's log hold no visitor
+address.
+
+**Still for the maintainer and a lawyer, not engineering:**
+
+1. The controller and the processor agreement (finding `biz-2026-11-27-03`).
+2. Whether the access log's period should be stated as a size, a time cap, or
+   both, and whether Caddy should drop or mask the address headers (a
+   `format filter` in the Caddyfile is one line per header; it costs the
+   security check's view of who sent a burst).
+3. The terms of the VPS host, Cloudflare, Backblaze and the push services,
+   and the e-mail service once chosen.
+4. The lawful basis for each row of the table, and the retention of accounts
+   that are closed, of chat messages, and of the backup copies (90 days by
+   default, `BACKUP_KEEP_REMOTE_DAYS`).
