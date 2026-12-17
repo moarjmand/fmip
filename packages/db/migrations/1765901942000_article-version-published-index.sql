@@ -1,5 +1,7 @@
 -- Up Migration
 
+-- migration-check: allow big-table: article_version holds 66k rows on production; the same build inside a rolled-back transaction there finished within the query's measured run (well under a second), T-2183
+
 -- ---------------------------------------------------------------------------
 -- Reports published since an instant, readable from an index (T-2183,
 -- finding ops-2026-12-12-01). The news list's story pick
