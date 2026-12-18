@@ -108,9 +108,11 @@ const words = (alternatives: string): string => `${START}(${alternatives})${END}
  * not "all-rounder" (said of footballers too; review of #986). T-2184
  * (aud-2026-12-15-01): cricket's board in England, the ECB, which NewsBytes'
  * "Afghanistan players could be banned from English domestic leagues" names
- * beside the Afghanistan Premier League and no other cricket word; only
- * beside one of the shared leagues, so a football story's European Central
- * Bank is untouched.
+ * beside the Afghanistan Premier League and no other cricket word. It counts
+ * only beside one of the shared leagues and only for an unfiled search item,
+ * so a European Central Bank line alone is untouched; one beside, say, the
+ * PSL in an unfiled search item would be read as cricket (rare, and nothing
+ * is deleted: the rule applies on read).
  */
 const CRICKET_WORDS = words(
   [
