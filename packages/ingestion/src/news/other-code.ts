@@ -105,11 +105,17 @@ const words = (alternatives: string): string => `${START}(${alternatives})${END}
  * runs only as scored, "102 runs off 48 balls" (a winger's "14 runs in
  * behind" is football's), an over only as cricket counts them, "in 19.2
  * overs", never at a half (the betting "value in 2.5 overs" is goals), and
- * not "all-rounder" (said of footballers too; review of #986).
+ * not "all-rounder" (said of footballers too; review of #986). T-2184
+ * (aud-2026-12-15-01): cricket's board in England, the ECB, which NewsBytes'
+ * "Afghanistan players could be banned from English domestic leagues" names
+ * beside the Afghanistan Premier League and no other cricket word; only
+ * beside one of the shared leagues, so a football story's European Central
+ * Bank is untouched.
  */
 const CRICKET_WORDS = words(
   [
     'cricketers?',
+    'ECB',
     '[0-9]+-run innings',
     'innings of [0-9]+',
     'bowlers?',

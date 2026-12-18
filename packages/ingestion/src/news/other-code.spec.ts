@@ -440,6 +440,13 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
       'Former Pakistan fast bowler Mohammad Amir joins the Afghanistan Premier League (APL) team Kandahar Warriors, ...',
       'other_sport',
     ],
+    // T-2184: as production stored it (NewsBytes, 2026-12-15): cricket's
+    // board beside the cricket league, no sport named.
+    [
+      'Afghanistan players could be banned from English domestic leagues: Report',
+      "Afghanistan players might be prohibited from participating in English domestic competitions due to the ECB's position on the Afghanistan Premier League.",
+      'other_sport',
+    ],
     // Written for the spec.
     ['Tamim’s 86-run innings lifts Fortune Barishal into the BPL final', null, 'other_sport'],
     ['Shaheen leads Lahore’s bowlers to a PSL win over Karachi', null, 'other_sport'],
@@ -579,6 +586,9 @@ describe('otherCodeOf, the other "Premier Leagues" and codes the lists missed (T
     ['Bashundhara Kings clinch the Bangladesh Premier League title', null],
     ['BPL: Abahani beat Mohammedan in the Dhaka derby', null],
     ['Afghan Premier League final ends in penalties', null],
+    // T-2184: the ECB counts only beside a shared league; a club's finances
+    // name the European Central Bank.
+    ['Club debt grows as the ECB raises interest rates again', null],
     ['ISL: Mohun Bagan beat East Bengal in the Kolkata derby', null],
     ['Chinese Super League: Shanghai Port retain the title', null],
     // Rugby league's look-alikes: Scotland's Challenge Cup at Rugby Park,
