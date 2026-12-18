@@ -189,6 +189,30 @@ describe('the highlight link check (T-2085)', () => {
     expect(many.withdrawn).toEqual([]);
   });
 
+  it('withdraws a refusal by the video’s own title before those by the stored title (T-2185)', async () => {
+    const { fetch } = youtube({
+      debrief0001: {
+        oembed: 200,
+        title: '"We deserved the 3 points" | THE DERBY DEBRIEF | Bristol City (H)',
+      },
+    });
+    const stored = Array.from({ length: 5 }, (_, i) =>
+      clip(`replay${String(i).padStart(5, '0')}`, { title: '[REPLAY] LIVE MATCH' }),
+    );
+    // Stored before the debrief, and its title says nothing wrong.
+    const { check, withdrawn } = checker(
+      [...stored, clip('debrief0001', { title: 'Championship: Derby vs Bristol City' })],
+      fetch,
+    );
+    const run = await check.run(NOW);
+    expect(withdrawn.map(([id]) => id)).toEqual([
+      'debrief0001',
+      ...stored.slice(0, 4).map((c) => c.id),
+    ]);
+    expect(withdrawn[0]?.[1]).toMatch(/^link check: not_highlights \(/);
+    expect(run).toMatchObject({ refused_by_title: 6, withdrawn: 5 });
+  });
+
   it('offers again what it withdrew once the reason no longer holds, and only then', async () => {
     const { fetch } = youtube({
       backagain01: { oembed: 200, title: 'Al Faisaly 1-3 Al Nassr | Highlights' },

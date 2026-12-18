@@ -149,11 +149,17 @@ export class HighlightLinkCheckService implements OnModuleInit, OnApplicationShu
       titles_held_back: false,
     };
     const gone: OfferedClip[] = [];
-    const refused: [OfferedClip, string][] = [];
+    // T-2185: a clip refused by its video's own title is asked about once in
+    // `days`, so it goes before those refused by the stored title, which every
+    // run reads again: on a run that fills `TITLE_WITHDRAWALS_PER_RUN`, the
+    // latter wait a day, the former would have waited a week (the Derby
+    // debrief, refused on 2026-12-12 behind four stored-title refusals).
+    const refusedByVideo: [OfferedClip, string][] = [];
+    const refusedByStored: [OfferedClip, string][] = [];
     for (const clip of clips) {
       const problem = clipProblem(clip.title, clip.facts);
       if (problem !== null) {
-        if (clip.withdrawnByCheck === null) refused.push([clip, problem]);
+        if (clip.withdrawnByCheck === null) refusedByStored.push([clip, problem]);
         continue;
       }
       if (!dueAt(clip, now, this.days)) continue;
@@ -170,7 +176,9 @@ export class HighlightLinkCheckService implements OnModuleInit, OnApplicationShu
       }
       const named = answer.title === null ? null : clipProblem(answer.title, clip.facts);
       if (named !== null) {
-        if (clip.withdrawnByCheck === null) refused.push([clip, `${named} (${answer.title})`]);
+        if (clip.withdrawnByCheck === null) {
+          refusedByVideo.push([clip, `${named} (${answer.title})`]);
+        }
       } else if (clip.withdrawnByCheck !== null && (await this.store.restore(clip.id))) {
         summary.restored += 1;
         this.log.log('highlight offered again by the link check', {
@@ -181,6 +189,7 @@ export class HighlightLinkCheckService implements OnModuleInit, OnApplicationShu
         });
       }
     }
+    const refused = [...refusedByVideo, ...refusedByStored];
     summary.refused_by_title = refused.length;
     if (refused.length >= TITLE_HOLD_MINIMUM) {
       summary.titles_held_back = true;
