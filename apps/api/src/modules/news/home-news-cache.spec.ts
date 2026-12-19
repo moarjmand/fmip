@@ -71,7 +71,7 @@ describe('the homepage news boxes’ read cache (T-2186)', () => {
 });
 
 describe('what the homepage cache leaves alone (T-2186)', () => {
-  it('reads a later page, another time zone and another section on their own', async () => {
+  it('reads a later page and another time zone on their own', async () => {
     const { news, reads } = controller();
     await news.section({ limit: '6', locale: 'en' }, request);
     await news.section({ limit: '6', locale: 'en', tz: 'Asia/Tehran' }, request);
