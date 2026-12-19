@@ -57,6 +57,19 @@ const NO_PLAYER: ApiError = { error: 'not_found', message: 'No such player.' };
 export const ENTITY_NEWS_TTL_MS = 5 * 60_000;
 export const ENTITY_NEWS_CACHE_CAPS = { maxEntries: 1000, maxBytes: 4 * 1024 * 1024 } as const;
 
+/**
+ * The homepage's two news boxes' read cache (T-2186, D-503): the unfiltered
+ * first page of `latest` (`/news?limit=6`) and the breaking strip were each
+ * asked about every 21 s and rebuilt the windowed story pick in Postgres
+ * every time (ops-2026-12-12-01). `latest` keeps a minute (the feeds are
+ * read hourly); the breaking strip keeps 30 s, so an editor's mark or clear
+ * shows within half a minute. `last_updated_at` is the stored fetch time, so
+ * a kept answer still says how old its news is (rule 4).
+ */
+export const HOME_LATEST_TTL_MS = 60_000;
+export const BREAKING_TTL_MS = 30_000;
+export const HOME_NEWS_CACHE_CAPS = { maxEntries: 200, maxBytes: 2 * 1024 * 1024 } as const;
+
 function first(value: unknown): string | undefined {
   const v = Array.isArray(value) ? value[0] : value;
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined;
@@ -171,6 +184,18 @@ export class NewsController {
     ttlMs: () => ENTITY_NEWS_TTL_MS,
   });
 
+  private readonly homeLatestCache = new ReadCache<NewsSectionResponse>({
+    name: 'news.home_latest',
+    ...HOME_NEWS_CACHE_CAPS,
+    ttlMs: () => HOME_LATEST_TTL_MS,
+  });
+
+  private readonly breakingCache = new ReadCache<BreakingNewsResponse>({
+    name: 'news.breaking',
+    ...HOME_NEWS_CACHE_CAPS,
+    ttlMs: () => BREAKING_TTL_MS,
+  });
+
   @Get('news')
   async section(
     @Query() query: Record<string, unknown>,
@@ -201,6 +226,25 @@ export class NewsController {
     const limit = limitOf(query.limit);
     const { time_zone: _zone, ...narrowing } = filters;
     const filtered = Object.values(narrowing).some((f) => f !== null);
+    // The homepage's latest box (T-2186): the unfiltered first page takes no
+    // viewer, so it is shared; the key is every argument left that shapes it.
+    if (wanted === 'latest' && before === null && !filtered) {
+      return this.homeLatestCache.get(JSON.stringify([locale, limit, filters.time_zone]), () =>
+        this.sectionRead(wanted, filters, locale, before, limit, filtered, request),
+      );
+    }
+    return this.sectionRead(wanted, filters, locale, before, limit, filtered, request);
+  }
+
+  private async sectionRead(
+    wanted: NewsSection,
+    filters: NewsFilters,
+    locale: string | null,
+    before: NewsCursor | null,
+    limit: number,
+    filtered: boolean,
+    request: FastifyRequest,
+  ): Promise<NewsSectionResponse> {
     const [last_updated_at, untyped] = await Promise.all([
       this.store.lastFetchedAt(),
       filters.type === null ? Promise.resolve(null) : this.store.untyped(filters),
@@ -307,12 +351,15 @@ export class NewsController {
    * empty; the page draws no strip then, never an empty one.
    */
   @Get('news/breaking')
-  async breaking(@Query('locale') locale: unknown): Promise<BreakingNewsResponse> {
-    const [page, last_updated_at] = await Promise.all([
-      this.store.breaking(localeOf(locale), BREAKING_STRIP_LIMIT),
-      this.store.lastFetchedAt(),
-    ]);
-    return { stories: { coverage: 'available', last_updated_at, data: page.cards } };
+  breaking(@Query('locale') locale: unknown): Promise<BreakingNewsResponse> {
+    const wanted = localeOf(locale);
+    return this.breakingCache.get(JSON.stringify([wanted]), async () => {
+      const [page, last_updated_at] = await Promise.all([
+        this.store.breaking(wanted, BREAKING_STRIP_LIMIT),
+        this.store.lastFetchedAt(),
+      ]);
+      return { stories: { coverage: 'available', last_updated_at, data: page.cards } };
+    });
   }
 
   /**
