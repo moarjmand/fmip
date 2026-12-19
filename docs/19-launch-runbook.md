@@ -1153,7 +1153,7 @@ rating itself stays reproducible from the picks and settlements that remain (CLA
 |---|---|---|---|
 | A bad release | 14.4, `rollout.sh --rollback` | **estimate 2 to 4 minutes** | three zero-downtime rolls, each the new container's first health check (10 s) plus the old one's graceful stop (up to 30 s); laptop stand-in measured 88 s |
 | A bad `.env` value (for example sign-ups) | `.env` line back, `rollout.sh api` | **about 1 minute** | `09-deploy.md`; not yet timed with the switch on production |
-| Posting or one story is the problem | `incident.js pause` / `hide-story` (section 12, step 2a) | **seconds** (every API process reads it within 5 s) | specified; not run on production |
+| Posting or one story is the problem | `incident.js pause` / `hide-story` (section 12, step 2a) | **seconds** (every API process reads it within 5 s); the homepage news boxes keep a story up to 60 s more, entity news lists up to 5 minutes (D-503), so wait rather than restart | specified; not run on production |
 | Data wrong, server fine | `07-backups.md` "Restoring for real": restore beside live, inspect, swap | **estimate 20 to 40 minutes**, of which the site is down about 5 | `pg_restore` alone measured 307 s at 32.1M rows (2026-11-28) |
 | Server lost | rebuild on a new VPS: `09-deploy.md` section 1, `.env` and `rclone.conf` from the password manager, newest dump from the off-site copy, restore, up | **planning figure 4 hours, not measured** | `07-backups.md` says "under an hour" once a VPS and `.env` exist; the VPS, DNS and the off-site download cap are on top; never rehearsed on a fresh host |
 
@@ -1188,7 +1188,7 @@ is not a trigger.
 1. **Pause posting** (**writes**; seconds, no deploy, audited):
    `docker compose exec -T api node dist/cli/incident.js pause --switch chat --by <admin> --reason "<why>"`,
    then `--switch panel`. Reading, reactions, removals and reports keep working. Undo: `resume`.
-2. **Hide one story** (**writes**; seconds): `incident.js hide-story --id <uuid> --by <admin> --reason "<why>"`.
+2. **Hide one story** (**writes**; seconds, but kept news boxes clear within 60 s and entity news lists within 5 minutes, D-503; do not restart the API to hurry it): `incident.js hide-story --id <uuid> --by <admin> --reason "<why>"`.
 3. **Close sign-ups** (**writes**; about a minute, a rollout of `api` only): section 2. During a predicted
    match add `--during-match="closing sign-ups: <why>"`. Members who have an account keep signing in.
    Check: `docker compose logs --since 5m api | grep -c identity.signups_closed` prints 1 or more.
