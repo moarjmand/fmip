@@ -69,3 +69,16 @@ describe('the homepage news boxes’ read cache (T-2186)', () => {
     expect(reads.breaking).toBe(2);
   });
 });
+
+describe('what the homepage cache leaves alone (T-2186)', () => {
+  it('reads a later page, another time zone and another section on their own', async () => {
+    const { news, reads } = controller();
+    await news.section({ limit: '6', locale: 'en' }, request);
+    await news.section({ limit: '6', locale: 'en', tz: 'Asia/Tehran' }, request);
+    expect(reads.latest).toBe(2);
+    const paged = { limit: '6', locale: 'en', before: '2026-12-19T09:00:00.000Z' };
+    await news.section(paged, request);
+    await news.section(paged, request);
+    expect(reads.latest).toBe(4);
+  });
+});
