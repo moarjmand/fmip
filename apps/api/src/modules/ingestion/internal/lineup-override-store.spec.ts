@@ -41,10 +41,29 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       s: randomUUID(),
     };
 
+    /** Five players of each club, each with two earlier line-ups for it (T-2192). */
+    const squads = {
+      home: ['21', '22', '23', '24', '25'],
+      away: ['31', '32', '33', '34', '35'],
+      ids: {} as Record<string, string>,
+    };
+    for (const externalId of [...squads.home, ...squads.away])
+      squads.ids[externalId] = randomUUID();
+    /** Three players of each club with no other line-up anywhere (rev-2026-12-20-14). */
+    const unknowns = { home: ['41', '42', '43'], away: ['51', '52', '53'] };
+    for (const externalId of [...unknowns.home, ...unknowns.away]) {
+      squads.ids[externalId] = randomUUID();
+    }
+
     const resolver: RefResolver = {
       resolve: (ref) => {
         asked.push(ref.externalId);
-        const known: Record<string, string> = { '500': id.w, '11': id.k, '12': id.a };
+        const known: Record<string, string> = {
+          '500': id.w,
+          '11': id.k,
+          '12': id.a,
+          ...squads.ids,
+        };
         const internalId = known[ref.externalId];
         return Promise.resolve(
           internalId === undefined ? { kind: 'queued' } : { kind: 'resolved', internalId },
@@ -196,6 +215,29 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           person,
           `T-2189 ${key} ${RUN}`,
         ]);
+      }
+      for (const [externalId, person] of Object.entries(squads.ids)) {
+        await client.query(`INSERT INTO person (id, full_name) VALUES ($1, $2)`, [
+          person,
+          `T-2192 ${externalId} ${RUN}`,
+        ]);
+      }
+      // Their earlier matches, each club's players on its own side, so
+      // `align_lineup_sides` can tell an answer filed the wrong way round.
+      for (let n = 0; n < 2; n += 1) {
+        const earlier = await match(PL_2024);
+        for (const [participant, keys] of [
+          [earlier.home, squads.home],
+          [earlier.away, squads.away],
+        ] as const) {
+          for (const [index, key] of keys.entries()) {
+            await client.query(
+              `INSERT INTO lineup (participant_id, person_id, role, shirt_number)
+               VALUES ($1, $2, 'starter', $3)`,
+              [participant, squads.ids[key], index + 1],
+            );
+          }
+        }
       }
     });
 
@@ -431,6 +473,206 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           ['away', id.w],
         ].sort(),
       );
+    });
+
+    const oneIncident = (
+      sequence: number,
+      sideOf: Side | null,
+      kind: NormalisedIncident['kind'],
+      playerId: string,
+    ): NormalisedIncident => ({
+      fixtureExternalId: 'x',
+      sequence,
+      minute: 10 + sequence,
+      addedTime: null,
+      kind,
+      side: sideOf,
+      player: { externalId: playerId, name: `Player ${playerId}` },
+      relatedPlayer: null,
+      detail: kind === 'var' ? 'goal_cancelled' : null,
+      inShootout: false,
+    });
+    const incidentPeople = async (fixture: string) =>
+      (
+        await client.query<{ sequence: number; person_id: string | null }>(
+          `SELECT sequence, person_id FROM incident WHERE fixture_id = $1 ORDER BY sequence`,
+          [fixture],
+        )
+      ).rows.map((r) => [r.sequence, r.person_id]);
+
+    it('reads an own goal’s scorer by the rule of his own side, not the side it is filed under (T-2192)', async () => {
+      const m = await match(PL_2024);
+      await rule({ kind: 'person', participant: m.home, externalId: '500', person: id.r });
+      // The feed lists 500 on both sides: R for the home club, W for the away club.
+      await store.saveLineup(
+        'api_football',
+        m.fixture,
+        answer([player('500', 68), player('11', 1)], [player('500', 1)]),
+      );
+      expect(await lineup(m.home)).toEqual([
+        [id.k, 1],
+        [id.r, 68],
+      ]);
+      expect(await lineup(m.away)).toEqual([[id.w, 1]]);
+      await store.saveIncidents('api_football', m.fixture, [
+        // The away goalkeeper's own goal, filed under the home side it counts for.
+        oneIncident(1, 'home', 'own_goal', '500'),
+        // R's own goal, filed under the away side it counts for.
+        oneIncident(2, 'away', 'own_goal', '500'),
+        // An ordinary goal keeps its own side's rule.
+        oneIncident(3, 'home', 'goal', '500'),
+      ]);
+      expect(await incidentPeople(m.fixture)).toEqual([
+        [1, id.w],
+        [2, id.r],
+        [3, id.r],
+      ]);
+      // The incidents stay under the sides the feed filed them under.
+      const { rows } = await client.query<{ sequence: number; participant_id: string }>(
+        `SELECT sequence, participant_id FROM incident WHERE fixture_id = $1 ORDER BY sequence`,
+        [m.fixture],
+      );
+      expect(rows.map((r) => r.participant_id)).toEqual([m.home, m.away, m.home]);
+    });
+
+    it('reads an own goal filed under the scorer’s own side by that side’s rule when the line-ups say so (T-2192)', async () => {
+      const m = await match(PL_2024);
+      await rule({ kind: 'person', participant: m.home, externalId: '500', person: id.r });
+      // Only the home side lists 500: W is not in the away line-up.
+      await store.saveLineup(
+        'api_football',
+        m.fixture,
+        answer([player('500', 68), player('11', 1)], [player('12', 5)]),
+      );
+      await store.saveIncidents('api_football', m.fixture, [
+        oneIncident(1, 'home', 'own_goal', '500'),
+      ]);
+      expect(await incidentPeople(m.fixture)).toEqual([[1, id.r]]);
+    });
+
+    const minutes = (sideOf: Side, keys: string[]): NormalisedPlayerStat[] =>
+      keys.map((key) => ({
+        side: sideOf,
+        player: { externalId: key, name: `Player ${key}` },
+        metric: 'minutes',
+        value: 90,
+      }));
+    const people = (keys: string[]) => keys.map((key) => squads.ids[key]);
+    const statsBySide = async (m: { home: string; away: string }) => {
+      const { rows } = await client.query<{ participant_id: string; person_id: string }>(
+        `SELECT participant_id, person_id FROM fixture_player_stat
+          WHERE participant_id = ANY($1::uuid[])`,
+        [[m.home, m.away]],
+      );
+      const of = (participant: string) =>
+        rows
+          .filter((r) => r.participant_id === participant)
+          .map((r) => r.person_id)
+          .sort();
+      return { home: of(m.home), away: of(m.away) };
+    };
+
+    it('applies a club’s rule to its own players when the feed filed the line-ups and statistics the wrong way round (T-2192)', async () => {
+      const m = await match(PL_2024);
+      await rule({ kind: 'person', participant: m.home, externalId: '500', person: id.r });
+      const homeClub = [...squads.home.map((key, n) => player(key, n + 1)), player('500', 68)];
+      const awayClub = squads.away.map((key, n) => player(key, n + 1));
+      // The answer files the home club's players under the away side and the
+      // away club's under the home side.
+      await store.saveLineup('api_football', m.fixture, answer(awayClub, homeClub));
+      const persons = async (participant: string) =>
+        (await lineup(participant)).map(([person]) => person).sort();
+      expect(await persons(m.home)).toEqual([...people(squads.home), id.r].sort());
+      expect(await persons(m.away)).toEqual(people(squads.away).sort());
+      // The rule is recorded on the side it was applied on, the home club's.
+      const { rows: applied } = await client.query(
+        `SELECT o.participant_id FROM lineup_override_applied o
+           JOIN lineup_override r ON r.id = o.override_id
+          WHERE r.participant_id = $1`,
+        [m.home],
+      );
+      expect(applied).toEqual([{ participant_id: m.home }]);
+      // The same answer again changes nothing.
+      const again = await store.saveLineup('api_football', m.fixture, answer(awayClub, homeClub));
+      expect(again.changed).toBe(0);
+
+      const reversed = [
+        ...minutes('home', squads.away),
+        ...minutes('away', [...squads.home, '500']),
+      ];
+      await store.savePlayerStatistics('api_football', m.fixture, reversed);
+      expect(await statsBySide(m)).toEqual({
+        home: [...people(squads.home), id.r].sort(),
+        away: people(squads.away).sort(),
+      });
+      // The same answer again, as every poll sends it: nothing written, and
+      // no minute on the other side or for W (rev-2026-12-20-12).
+      const statsAgain = await store.savePlayerStatistics('api_football', m.fixture, reversed);
+      expect(statsAgain.changed).toBe(0);
+      expect(await statsBySide(m)).toEqual({
+        home: [...people(squads.home), id.r].sort(),
+        away: people(squads.away).sort(),
+      });
+    });
+
+    it('writes a repeated wrong-way-round statistics answer on its sides without a rule, once (T-1628, rev-2026-12-20-13)', async () => {
+      const m = await match(PL_2024);
+      const homeClub = squads.home.map((key, n) => player(key, n + 1));
+      const awayClub = squads.away.map((key, n) => player(key, n + 1));
+      await store.saveLineup('api_football', m.fixture, answer(homeClub, awayClub));
+      const reversed = [...minutes('home', squads.away), ...minutes('away', squads.home)];
+      for (let ask = 0; ask < 3; ask += 1) {
+        const write = await store.savePlayerStatistics('api_football', m.fixture, reversed);
+        if (ask > 0) expect(write.changed).toBe(0);
+        expect(await statsBySide(m)).toEqual({
+          home: people(squads.home).sort(),
+          away: people(squads.away).sort(),
+        });
+      }
+      // An answer filed the right way round is written as it is.
+      const right = [...minutes('home', squads.home), ...minutes('away', squads.away)];
+      expect((await store.savePlayerStatistics('api_football', m.fixture, right)).changed).toBe(0);
+    });
+
+    it('lets the match’s minutes turn a wrong-way-round line-up of players with no history, then keeps both (D-294, rev-2026-12-20-14)', async () => {
+      const m = await match(PL_2024);
+      const homeClub = unknowns.home.map((key, n) => player(key, n + 1));
+      const awayClub = unknowns.away.map((key, n) => player(key, n + 1));
+      // The line-up filed the wrong way round: nothing on record can tell yet.
+      await store.saveLineup('api_football', m.fixture, answer(awayClub, homeClub));
+      const persons = async (participant: string) =>
+        (await lineup(participant)).map(([person]) => person).sort();
+      expect(await persons(m.home)).toEqual(people(unknowns.away).sort());
+      // The statistics filed the right way round: their minutes turn the line-up.
+      const right = [...minutes('home', unknowns.home), ...minutes('away', unknowns.away)];
+      for (let ask = 0; ask < 2; ask += 1) {
+        const write = await store.savePlayerStatistics('api_football', m.fixture, right);
+        if (ask > 0) expect(write.changed).toBe(0);
+        expect(await persons(m.home)).toEqual(people(unknowns.home).sort());
+        expect(await persons(m.away)).toEqual(people(unknowns.away).sort());
+        expect(await statsBySide(m)).toEqual({
+          home: people(unknowns.home).sort(),
+          away: people(unknowns.away).sort(),
+        });
+      }
+    });
+
+    it('keeps a VAR review whose person a drop rule removes, with no person (T-2192)', async () => {
+      const m = await match(PL_2024);
+      await rule({ kind: 'drop', participant: m.home, externalId: '500' });
+      const write = await store.saveIncidents('api_football', m.fixture, [
+        oneIncident(1, 'home', 'var', '500'),
+        oneIncident(2, 'home', 'goal', '500'),
+      ]);
+      // The goal is not written without its scorer and is named; the review
+      // stands on its own, with no person rather than the dropped id's.
+      expect(write.unresolved).toEqual(['person:500']);
+      expect(await incidentPeople(m.fixture)).toEqual([[1, null]]);
+      const { rows } = await client.query<{ kind: string; detail: string; participant_id: string }>(
+        `SELECT kind, detail, participant_id FROM incident WHERE fixture_id = $1`,
+        [m.fixture],
+      );
+      expect(rows).toEqual([{ kind: 'var', detail: 'goal_cancelled', participant_id: m.home }]);
     });
 
     it('keeps a match rule with its club when the match is turned round (D-531)', async () => {

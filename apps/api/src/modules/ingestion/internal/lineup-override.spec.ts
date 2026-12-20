@@ -4,7 +4,11 @@ import {
   addedShirts,
   applyOverride,
   fixtureOverrides,
+  lineupTurned,
+  otherSide,
+  ownGoalRuleSide,
   squadOverrides,
+  statisticsOnStoredSides,
 } from './lineup-override';
 
 /** An editor's line-up rules (T-2189, D-533): which rule a side takes. Pure. */
@@ -119,6 +123,104 @@ describe('squadOverrides', () => {
       ['1', { kind: 'person', personId: 'p-1', ruleId: 'a' }],
       ['2', { kind: 'drop', ruleId: 'b' }],
       ['4', { kind: 'drop', ruleId: 'f' }],
+    ]);
+  });
+});
+
+describe('ownGoalRuleSide (T-2192)', () => {
+  it('reads an own goal’s scorer on the other side, as the contract files it under the side credited', () => {
+    expect(ownGoalRuleSide('home', { filed: false, other: true })).toBe('away');
+    expect(ownGoalRuleSide('away', { filed: false, other: false })).toBe('home');
+  });
+
+  it('keeps the contract’s reading when the id names a player on both line-ups', () => {
+    expect(ownGoalRuleSide('home', { filed: true, other: true })).toBe('away');
+  });
+
+  it('reads the filed side when only its line-up holds the scorer (a feed filing under the scorer)', () => {
+    expect(ownGoalRuleSide('home', { filed: true, other: false })).toBe('home');
+  });
+
+  it('names the other side of a match', () => {
+    expect(otherSide('home')).toBe('away');
+    expect(otherSide('away')).toBe('home');
+  });
+});
+
+describe('lineupTurned (T-2192)', () => {
+  const place = (externalId: string) => ({
+    externalId,
+    name: `Player ${externalId}`,
+    role: 'starter' as const,
+    shirtNumber: 1,
+    position: null,
+    isCaptain: true,
+    grid: { row: 1, col: 1 },
+  });
+
+  it('exchanges only the players, as align_lineup_sides moves only the rows', () => {
+    const turned = lineupTurned({
+      fixtureExternalId: 'x',
+      home: { formation: '4-4-2', coach: null, kitColour: 'ff0000', players: [place('1')] },
+      away: { formation: '3-5-2', coach: null, kitColour: null, players: [place('2')] },
+    });
+    expect(turned.home.formation).toBe('4-4-2');
+    expect(turned.home.kitColour).toBe('ff0000');
+    expect(turned.away.formation).toBe('3-5-2');
+    expect(turned.home.players).toEqual([{ ...place('2'), isCaptain: false, grid: null }]);
+    expect(turned.away.players).toEqual([{ ...place('1'), isCaptain: false, grid: null }]);
+  });
+});
+
+describe('statisticsOnStoredSides (T-2192)', () => {
+  const stat = (side: 'home' | 'away', id: string) => ({
+    side,
+    player: { externalId: id, name: `P${id}` },
+    metric: 'minutes' as const,
+    value: 90,
+  });
+  const read = (filed: string | null, other: string | null = filed, ruled = false) => ({
+    filed,
+    other,
+    ruled,
+  });
+  const minutes = (home: string[], away: string[]) =>
+    new Map([
+      ['home' as const, new Set(home)],
+      ['away' as const, new Set(away)],
+    ]);
+
+  it('puts a row on the side its person already has minutes on, and leaves the rest as filed', () => {
+    const answer = [stat('home', '1'), stat('away', '2'), stat('home', '3'), stat('away', '4')];
+    expect(
+      statisticsOnStoredSides(
+        answer,
+        [read('p1'), read('p2'), read('p3'), read(null)],
+        minutes(['p2'], ['p1']),
+      ),
+    ).toEqual([stat('away', '1'), stat('home', '2'), stat('home', '3'), stat('away', '4')]);
+  });
+
+  it('keeps a row whose person has minutes on its own side, even on both', () => {
+    expect(
+      statisticsOnStoredSides([stat('home', '1')], [read('p1')], minutes(['p1'], ['p1'])),
+    ).toEqual([stat('home', '1')]);
+  });
+
+  it('reads a ruled id by the person it names on each side', () => {
+    // On the away side 500 is W (no minutes); on the home side the rule's R has them.
+    expect(
+      statisticsOnStoredSides([stat('away', '500')], [read('w', 'r', true)], minutes(['r'], [])),
+    ).toEqual([stat('home', '500')]);
+  });
+
+  it('turns a ruled id’s rows with the block only when asked', () => {
+    const answer = [stat('away', '500')];
+    const readings = [read('w', 'r', true)];
+    const arbitrated = minutes([], ['w']);
+    expect(statisticsOnStoredSides(answer, readings, arbitrated)).toEqual(answer);
+    expect(statisticsOnStoredSides(answer, readings, arbitrated, { turnRuled: true })).toEqual([
+      stat('home', '500'),
     ]);
   });
 });
