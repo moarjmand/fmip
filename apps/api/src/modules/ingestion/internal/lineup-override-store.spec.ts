@@ -49,6 +49,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     };
     for (const externalId of [...squads.home, ...squads.away])
       squads.ids[externalId] = randomUUID();
+    /** Three players of each club with no other line-up anywhere (rev-2026-12-20-14). */
+    const unknowns = { home: ['41', '42', '43'], away: ['51', '52', '53'] };
+    for (const externalId of [...unknowns.home, ...unknowns.away]) {
+      squads.ids[externalId] = randomUUID();
+    }
 
     const resolver: RefResolver = {
       resolve: (ref) => {
@@ -627,6 +632,29 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // An answer filed the right way round is written as it is.
       const right = [...minutes('home', squads.home), ...minutes('away', squads.away)];
       expect((await store.savePlayerStatistics('api_football', m.fixture, right)).changed).toBe(0);
+    });
+
+    it('lets the match’s minutes turn a wrong-way-round line-up of players with no history, then keeps both (D-294, rev-2026-12-20-14)', async () => {
+      const m = await match(PL_2024);
+      const homeClub = unknowns.home.map((key, n) => player(key, n + 1));
+      const awayClub = unknowns.away.map((key, n) => player(key, n + 1));
+      // The line-up filed the wrong way round: nothing on record can tell yet.
+      await store.saveLineup('api_football', m.fixture, answer(awayClub, homeClub));
+      const persons = async (participant: string) =>
+        (await lineup(participant)).map(([person]) => person).sort();
+      expect(await persons(m.home)).toEqual(people(unknowns.away).sort());
+      // The statistics filed the right way round: their minutes turn the line-up.
+      const right = [...minutes('home', unknowns.home), ...minutes('away', unknowns.away)];
+      for (let ask = 0; ask < 2; ask += 1) {
+        const write = await store.savePlayerStatistics('api_football', m.fixture, right);
+        if (ask > 0) expect(write.changed).toBe(0);
+        expect(await persons(m.home)).toEqual(people(unknowns.home).sort());
+        expect(await persons(m.away)).toEqual(people(unknowns.away).sort());
+        expect(await statsBySide(m)).toEqual({
+          home: people(unknowns.home).sort(),
+          away: people(unknowns.away).sort(),
+        });
+      }
     });
 
     it('keeps a VAR review whose person a drop rule removes, with no person (T-2192)', async () => {

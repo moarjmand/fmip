@@ -8,7 +8,7 @@ import {
   otherSide,
   ownGoalRuleSide,
   squadOverrides,
-  statisticsOnTheirSides,
+  statisticsOnStoredSides,
 } from './lineup-override';
 
 /** An editor's line-up rules (T-2189, D-533): which rule a side takes. Pure. */
@@ -172,44 +172,55 @@ describe('lineupTurned (T-2192)', () => {
   });
 });
 
-describe('statisticsOnTheirSides (T-1628, T-2192)', () => {
-  const stat = (side: 'home' | 'away', id: string, metric: 'minutes' | 'goals' = 'minutes') => ({
+describe('statisticsOnStoredSides (T-2192)', () => {
+  const stat = (side: 'home' | 'away', id: string) => ({
     side,
     player: { externalId: id, name: `P${id}` },
-    metric,
+    metric: 'minutes' as const,
     value: 90,
   });
-  const opp = { own: false, opp: true };
-  const own = { own: true, opp: false };
-  const neither = { own: false, opp: false };
-
-  it('turns only the rows read on the other side when both blocks are the wrong way round', () => {
-    const answer = [
-      stat('home', '1'),
-      stat('home', '2'),
-      stat('home', '1', 'goals'),
-      stat('home', '9'),
-      stat('away', '3'),
-      stat('away', '4'),
-    ];
-    expect(statisticsOnTheirSides(answer, [opp, opp, opp, neither, opp, opp])).toEqual([
-      stat('away', '1'),
-      stat('away', '2'),
-      stat('away', '1', 'goals'),
-      stat('home', '9'),
-      stat('home', '3'),
-      stat('home', '4'),
+  const read = (filed: string | null, other: string | null = filed, ruled = false) => ({
+    filed,
+    other,
+    ruled,
+  });
+  const minutes = (home: string[], away: string[]) =>
+    new Map([
+      ['home' as const, new Set(home)],
+      ['away' as const, new Set(away)],
     ]);
+
+  it('puts a row on the side its person already has minutes on, and leaves the rest as filed', () => {
+    const answer = [stat('home', '1'), stat('away', '2'), stat('home', '3'), stat('away', '4')];
+    expect(
+      statisticsOnStoredSides(
+        answer,
+        [read('p1'), read('p2'), read('p3'), read(null)],
+        minutes(['p2'], ['p1']),
+      ),
+    ).toEqual([stat('away', '1'), stat('home', '2'), stat('home', '3'), stat('away', '4')]);
   });
 
-  it('writes an answer as filed when a side reads as its own, or too few rows say otherwise', () => {
-    const answer = [stat('home', '1'), stat('home', '2'), stat('away', '3'), stat('away', '4')];
-    expect(statisticsOnTheirSides(answer, [opp, opp, own, own])).toEqual(answer);
-    expect(statisticsOnTheirSides(answer, [opp, neither, opp, opp])).toEqual(answer);
-    // One own row in five opposite ones is not fewer than a quarter.
-    const five = ['1', '2', '3', '4', '5'];
-    const crowded = [...five.map((id) => stat('home', id)), stat('home', '6')];
-    expect(statisticsOnTheirSides(crowded, [opp, opp, own, opp, opp, neither])).toEqual(crowded);
-    expect(statisticsOnTheirSides([], [])).toEqual([]);
+  it('keeps a row whose person has minutes on its own side, even on both', () => {
+    expect(
+      statisticsOnStoredSides([stat('home', '1')], [read('p1')], minutes(['p1'], ['p1'])),
+    ).toEqual([stat('home', '1')]);
+  });
+
+  it('reads a ruled id by the person it names on each side', () => {
+    // On the away side 500 is W (no minutes); on the home side the rule's R has them.
+    expect(
+      statisticsOnStoredSides([stat('away', '500')], [read('w', 'r', true)], minutes(['r'], [])),
+    ).toEqual([stat('home', '500')]);
+  });
+
+  it('turns a ruled id’s rows with the block only when asked', () => {
+    const answer = [stat('away', '500')];
+    const readings = [read('w', 'r', true)];
+    const arbitrated = minutes([], ['w']);
+    expect(statisticsOnStoredSides(answer, readings, arbitrated)).toEqual(answer);
+    expect(statisticsOnStoredSides(answer, readings, arbitrated, { turnRuled: true })).toEqual([
+      stat('home', '500'),
+    ]);
   });
 });

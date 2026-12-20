@@ -53,6 +53,7 @@ import {
   type Override,
   type OverrideRow,
   type SideOverrides,
+  type StatReading,
   addedShirts,
   applyOverride,
   fixtureOverrides,
@@ -60,7 +61,7 @@ import {
   otherSide,
   ownGoalRuleSide,
   squadOverrides,
-  statisticsOnTheirSides,
+  statisticsOnStoredSides,
 } from './lineup-override';
 import { type PersonPhotoNoter, PersonPhotos } from './person-photo';
 import type { EntityType } from './resolver';
@@ -1829,12 +1830,12 @@ export class IngestStore implements SquadStore {
 
   /**
    * `alignSides` with what it found (T-2192): `turned` the line-ups it
-   * swapped, `moved` every row moved.
+   * swapped, `statRows` the statistics it moved, `moved` every row moved.
    */
   private async alignedSides(
     fixtureId: string,
     db: Db,
-  ): Promise<{ turned: number; moved: number }> {
+  ): Promise<{ turned: number; statRows: number; moved: number }> {
     const { rows } = await db.query<{
       turned: number | null;
       lineup_rows: number | null;
@@ -1846,9 +1847,10 @@ export class IngestStore implements SquadStore {
       [fixtureId],
     );
     const found = rows[0];
-    if (found === undefined) return { turned: 0, moved: 0 };
+    if (found === undefined) return { turned: 0, statRows: 0, moved: 0 };
     return {
       turned: found.turned ?? 0,
+      statRows: found.stat_rows ?? 0,
       moved: (found.lineup_rows ?? 0) + (found.stat_rows ?? 0) + (found.substitutions ?? 0),
     };
   }
@@ -2148,65 +2150,87 @@ export class IngestStore implements SquadStore {
     ]);
     if (statistics.length === 0) return NOTHING;
     const overrides = await this.lineupOverrides(provider, fixtureId, db);
-    // An answer whose two blocks were filed under the wrong teams (T-1628,
-    // T-2192) is put the right way round before anything is written, read
-    // from the answer itself against the stored line-ups: `align_lineup_sides`
-    // only sees the rows already stored, so a repeat of the same answer met
-    // last time's moved rows, moved nothing and left each minute on both
-    // sides. Each club's rule then meets its own players' rows.
-    const placed = statisticsOnTheirSides(
-      statistics,
-      await this.statisticsReadings(db, statistics, participants, overrides, resolved),
-    );
-    return this.writePlayerStatistics(
-      db,
-      provider,
-      fixtureId,
-      placed,
-      participants,
-      overrides,
-      resolved,
+    const readings = this.statisticsReadings(statistics, overrides, resolved);
+    const write = (rows: readonly NormalisedPlayerStat[]) =>
+      this.writePlayerStatistics(db, provider, fixtureId, rows, participants, overrides, resolved);
+    const result = ({ changed, unresolved }: WriteResult): WriteResult => ({ changed, unresolved });
+
+    // A repeat (T-2192, rev-2026-12-20-12 and -14): the match's own stored
+    // minutes, which `align_lineup_sides` arbitrated on the first write, put
+    // each player's rows on the side he already has them on. The function
+    // sees only stored rows, so it could not catch a repeat of a
+    // wrong-way-round answer; without this, each minute stayed on both sides.
+    const stored = await this.storedMinutes(db, fixtureId);
+    if ([...stored.values()].some((persons) => persons.size > 0)) {
+      return result(await write(statisticsOnStoredSides(statistics, readings, stored)));
+    }
+
+    // The first write, as filed, arbitrated by `align_lineup_sides` (D-294),
+    // whose last word -- where the match's minutes put a player -- may turn a
+    // line-up filed the wrong way round. With no rule, that is all.
+    if (overrides.size === 0) return result(await write(statistics));
+    // With a rule, if the function found the answer's blocks the wrong way
+    // round, the write is made again with the rows it moved on their sides
+    // and each ruled id's rows following the turned block, so a club's rule
+    // meets its own player (a ruled id names different people on the two
+    // sides, so its rows are not where the function could find them).
+    await db.query('SAVEPOINT statistics_as_filed');
+    const asFiled = await write(statistics);
+    if (asFiled.statRows === 0) {
+      await db.query('RELEASE SAVEPOINT statistics_as_filed');
+      return result(asFiled);
+    }
+    const arbitrated = await this.storedMinutes(db, fixtureId);
+    await db.query('ROLLBACK TO SAVEPOINT statistics_as_filed');
+    await db.query('RELEASE SAVEPOINT statistics_as_filed');
+    return result(
+      await write(statisticsOnStoredSides(statistics, readings, arbitrated, { turnRuled: true })),
     );
   }
 
-  /**
-   * How each row of a player-statistics answer reads against the stored
-   * line-ups (T-2192): `own` when the id's person on the row's side (that
-   * side's rule, else the person resolved before the lock) is in that side's
-   * line-up; `opp` when it is not, and the id's person on the other side is
-   * in the other side's.
-   */
-  private async statisticsReadings(
+  /** The persons with stored `minutes` in a match, by side (T-2192). */
+  private async storedMinutes(
     db: Db,
+    fixtureId: string,
+  ): Promise<ReadonlyMap<Side, ReadonlySet<string>>> {
+    const { rows } = await db.query<{ side: Side; person_id: string }>(
+      `SELECT p.side, s.person_id
+         FROM fixture_player_stat s
+         JOIN fixture_participant p ON p.id = s.participant_id
+        WHERE p.fixture_id = $1 AND s.metric = 'minutes'`,
+      [fixtureId],
+    );
+    const minutes = new Map<Side, Set<string>>(SIDES.map((side) => [side, new Set<string>()]));
+    for (const row of rows) minutes.get(row.side)?.add(row.person_id);
+    return minutes;
+  }
+
+  /**
+   * Who each row of a player-statistics answer names (T-2192): on its filed
+   * side and on the other, each side's rule else the person resolved before
+   * the lock; and whether a rule of either side names its id.
+   */
+  private statisticsReadings(
     statistics: readonly NormalisedPlayerStat[],
-    participants: ReadonlyMap<Side, string | null>,
     overrides: FixtureOverrides,
     resolved: Resolved,
-  ): Promise<{ own: boolean; opp: boolean }[]> {
-    const listed = new Map<Side, Set<string>>();
-    for (const side of SIDES) {
-      const participantId = participants.get(side) ?? null;
-      const { rows } =
-        participantId === null
-          ? { rows: [] }
-          : await db.query<{ person_id: string }>(
-              `SELECT person_id FROM lineup WHERE participant_id = $1`,
-              [participantId],
-            );
-      listed.set(side, new Set(rows.map((r) => r.person_id)));
-    }
+  ): StatReading[] {
     const personOn = (side: Side, externalId: string): string | null => {
       const ruled = applyOverride(overrides.get(side), externalId);
       if (ruled !== null) return ruled.kind === 'person' ? ruled.personId : null;
       const mapped = resolved.get(externalId);
       return typeof mapped === 'string' ? mapped : null;
     };
-    const holds = (side: Side, person: string | null) =>
-      person !== null && (listed.get(side)?.has(person) ?? false);
     return statistics.map((stat) => {
-      const own = holds(stat.side, personOn(stat.side, stat.player.externalId));
+      const id = stat.player.externalId;
       const other = otherSide(stat.side);
-      return { own, opp: !own && holds(other, personOn(other, stat.player.externalId)) };
+      return {
+        filed: personOn(stat.side, id),
+        other: personOn(other, id),
+        ruled:
+          applyOverride(overrides.get(stat.side), id) !== null ||
+          applyOverride(overrides.get(other), id) !== null,
+      };
     });
   }
 
@@ -2219,7 +2243,7 @@ export class IngestStore implements SquadStore {
     participants: ReadonlyMap<Side, string | null>,
     overrides: FixtureOverrides,
     resolved: Resolved,
-  ): Promise<WriteResult> {
+  ): Promise<WriteResult & { statRows: number }> {
     // By side and id: an editor's rule (T-2189, D-533) is one side's.
     const people = new Map<string, string | null | typeof IGNORED | typeof DROPPED>();
     const applied = new Map<Side, Set<string>>([
@@ -2271,8 +2295,9 @@ export class IngestStore implements SquadStore {
     for (const [sideOf, ruleIds] of applied) {
       await this.noteApplied(db, participants.get(sideOf) ?? null, ruleIds);
     }
-    changed += await this.alignSides(fixtureId, db);
-    return { changed, unresolved: [...unresolved] };
+    const aligned = await this.alignedSides(fixtureId, db);
+    changed += aligned.moved;
+    return { changed, unresolved: [...unresolved], statRows: aligned.statRows };
   }
 
   /**

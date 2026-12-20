@@ -206,34 +206,40 @@ export function lineupTurned(lineup: NormalisedLineup): NormalisedLineup {
   };
 }
 
+/** Who one row of a player-statistics answer names on each side, and whether a rule names its id. */
+export interface StatReading {
+  /** The id's person on the side the row is filed under. */
+  filed: string | null;
+  /** The id's person on the other side. */
+  other: string | null;
+  ruled: boolean;
+}
+
 /**
- * A player-statistics answer put on its sides (T-1628, D-294; T-2192),
- * decided from the answer itself: `readings[i]` says whether row i's player
- * is in its own side's stored line-up (`own`) or only in the other's
- * (`opp`). The answer's blocks are the wrong way round when, on every side
- * with a `minutes` row, at least two of those rows are `opp` and the `own`
- * ones are fewer than a quarter of them (`align_lineup_sides`' own test,
- * applied to this answer's rows rather than to the rows stored). Then only
- * the rows of a player read `opp` go to the other side; a player in neither
- * line-up, or in both, stays where the answer filed him, as that function
- * leaves him. Otherwise the answer is written as filed.
+ * A player-statistics answer put on the sides the match's own stored minutes
+ * give (T-2192): a row stays where it is filed when its person there has
+ * stored minutes on that side, goes to the other side when the id's person
+ * there has them there, and otherwise stays. Nothing else decides here: the
+ * first write is left to `align_lineup_sides` (D-294), and these minutes are
+ * what it arbitrated. `turnRuled` (the redo of a first write the function
+ * found the wrong way round) also turns each row whose id a rule names: such
+ * an id names different people on the two sides, so the function could not
+ * move its rows itself.
  */
-export function statisticsOnTheirSides(
+export function statisticsOnStoredSides(
   statistics: readonly NormalisedPlayerStat[],
-  readings: readonly { own: boolean; opp: boolean }[],
+  readings: readonly StatReading[],
+  minutes: ReadonlyMap<Side, ReadonlySet<string>>,
+  options: { turnRuled?: boolean } = {},
 ): NormalisedPlayerStat[] {
-  const tally = new Map<Side, { own: number; opp: number }>();
-  statistics.forEach((stat, i) => {
-    if (stat.metric !== 'minutes') return;
-    const count = tally.get(stat.side) ?? { own: 0, opp: 0 };
-    if (readings[i]?.own === true) count.own += 1;
-    if (readings[i]?.opp === true) count.opp += 1;
-    tally.set(stat.side, count);
+  const has = (side: Side, person: string | null) =>
+    person !== null && (minutes.get(side)?.has(person) ?? false);
+  return statistics.map((stat, i) => {
+    const reading = readings[i];
+    if (reading === undefined) return stat;
+    const other = otherSide(stat.side);
+    if (options.turnRuled === true && reading.ruled) return { ...stat, side: other };
+    if (has(stat.side, reading.filed)) return stat;
+    return has(other, reading.other) ? { ...stat, side: other } : stat;
   });
-  const reversed =
-    tally.size > 0 && [...tally.values()].every((c) => c.opp >= 2 && c.own * 4 < c.opp);
-  if (!reversed) return [...statistics];
-  return statistics.map((stat, i) =>
-    readings[i]?.opp === true ? { ...stat, side: otherSide(stat.side) } : stat,
-  );
 }
