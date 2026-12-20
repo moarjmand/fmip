@@ -25,7 +25,8 @@ export interface FixtureContextRow {
     kind: CompetitionPage['competition']['kind'];
     scope: CompetitionPage['competition']['scope'];
   };
-  stage: { id: string; name: string; kind: string; legs: 1 | 2 } | null;
+  /** `source`: who linked the match to the stage (`fixture.stage_source`, T-2191, D-480). */
+  stage: { id: string; name: string; kind: string; legs: 1 | 2; source: StageSource } | null;
   homeId: string;
   awayId: string;
 }
@@ -52,6 +53,7 @@ export class PostgresCompetitionStore {
       stage_name: string | null;
       stage_kind: string | null;
       stage_legs: number | null;
+      stage_source: StageSource;
       home_id: string;
       away_id: string;
     }>(
@@ -60,6 +62,7 @@ export class PostgresCompetitionStore {
               c.id AS competition_id, c.name AS competition_name,
               c.kind AS competition_kind, c.scope AS competition_scope,
               st.id AS stage_id, st.name AS stage_name, st.kind AS stage_kind, st.legs AS stage_legs,
+              f.stage_source,
               h.team_id AS home_id, a.team_id AS away_id
          FROM fixture f
          JOIN season se ON se.id = f.season_id
@@ -91,6 +94,7 @@ export class PostgresCompetitionStore {
               name: r.stage_name,
               kind: r.stage_kind,
               legs: r.stage_legs === 2 ? 2 : 1,
+              source: r.stage_source,
             }
           : null,
       homeId: r.home_id,

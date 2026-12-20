@@ -4,6 +4,7 @@ import { stageName } from '@/lib/competition';
 import {
   STAGE_KEYS,
   roundBesideStage,
+  roundText,
   stageAndRound,
   stageAndRoundLabels,
   stageLabel,
@@ -210,6 +211,14 @@ describe("the FA Cup's rounds (T-2191)", () => {
     expect(fa('3rd Round Qualifying Replays')).toBe('دور سوم مقدماتی، بازی‌های تکراری');
     expect(fa('Preliminary Round Replays')).toBe('دور مقدماتی، بازی‌های تکراری');
     expect(en('Something New Replays')).toBeNull();
+  });
+
+  it("gives a single-name place the editor's stage, else the feed's round", () => {
+    const name = 'Third Round Proper';
+    expect(roundText({ name, source: 'editor' }, 'Round of 64')).toBe(name);
+    expect(roundText({ name, source: 'provider' }, 'Round of 64')).toBe('Round of 64');
+    expect(roundText({ name }, 'Round of 64')).toBe('Round of 64');
+    expect(roundText(null, null)).toBeNull();
   });
 
   it("drops the provider's round beside an editor's stage, keeps it beside the feed's", () => {

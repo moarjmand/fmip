@@ -25,6 +25,7 @@ import { type MessageKey, interpolate, message, plural, t } from '@/i18n/message
 import { factorLabel, kindLabel } from '@/lib/forecast';
 import { type HeroMatch, type HeroSlot, type KeyGroup, sharedRound, topFactors } from '@/lib/home';
 import { stageName } from '@/lib/competition';
+import { roundText } from '@/lib/stage-label';
 import { pickCardPath, pickOpen } from '@/lib/pick';
 import type { CardForecast } from '@/lib/score-card-products';
 import { formatKickoff, statusLabel } from '@/lib/scores';
@@ -456,7 +457,8 @@ export function BigMatch({
   const { card, slot } = hero;
   const started = card.status !== 'scheduled';
   const match = `/${locale}/match/${card.id}`;
-  const round = card.round === null ? null : stageName(locale, card.round);
+  const roundOf = roundText(card.stage, card.round);
+  const round = roundOf === null ? null : stageName(locale, roundOf);
   const day =
     slot === 'today' || slot === 'live'
       ? t(l, 'scores.today')

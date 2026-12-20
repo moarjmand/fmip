@@ -17,6 +17,7 @@ import { formatDate } from '@/i18n/format';
 import { awaitingUpdate } from './live';
 import { dateIn, shiftDate } from './scores';
 import { optionsState } from './viewing';
+import { roundText } from './stage-label';
 
 /**
  * What the homepage shows (blueprint 2.3, T-526; the Hybrid front page,
@@ -224,9 +225,12 @@ export function topFactors(version: ForecastVersion, limit = 3): ModelLeadingFac
     .slice(0, limit);
 }
 
-/** The round every match of a group shares, for its heading; `null` when they differ or have none. */
+/**
+ * The round every match of a group shares, for its heading; `null` when they
+ * differ or have none. An editor's stage names the round (`roundText`, T-2191).
+ */
 export function sharedRound(cards: readonly ScoreCard[]): string | null {
-  const rounds = new Set(cards.map((card) => card.round));
+  const rounds = new Set(cards.map((card) => roundText(card.stage, card.round)));
   const [round] = rounds;
   return rounds.size === 1 && round !== undefined ? round : null;
 }

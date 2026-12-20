@@ -238,6 +238,19 @@ export function roundBesideStage(
 }
 
 /**
+ * The one text naming a fixture's round, for a place that shows a single
+ * name (the home page's hero and group headings, the team share card): an
+ * editor's stage is the round's name (T-2191, D-480), else the feed's round.
+ */
+export function roundText(
+  stage: { name: string; source?: StageSource } | null | undefined,
+  round: string | null | undefined,
+): string | null {
+  if (stage?.source === 'editor') return stage.name;
+  return typeof round === 'string' ? round : null;
+}
+
+/**
  * The provider's stage and round to show, each once (T-1343): the stage is
  * left out when the round already names it ("League A" with "League A - 2"
  * is only «لیگ A، هفته‌ی ۲»; "Regular Season" with "Regular Season - 12" is

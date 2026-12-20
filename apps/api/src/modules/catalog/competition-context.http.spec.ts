@@ -23,6 +23,8 @@ const GROUPS = randomUUID();
 const ROUND_OF_16 = randomUUID();
 const HOME_CUP = randomUUID();
 const HOME_CUP_SEASON = randomUUID();
+/** A round an editor added and linked by hand (T-2008, D-480), as the FA Cup's (T-2191). */
+const EDITOR_STAGE = randomUUID();
 const TEAMS = { a: randomUUID(), b: randomUUID(), c: randomUUID(), d: randomUUID() };
 type Side = keyof typeof TEAMS;
 
@@ -112,6 +114,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [LEAGUE_STAGE, GROUPS, ROUND_OF_16, LEAGUE_SEASON, CUP_SEASON],
       );
       await pool.query(
+        `INSERT INTO stage (id, season_id, name, kind, sort_order, legs) VALUES
+           ($1, $2, 'Second Round Proper', 'knockout', 1, 1)`,
+        [EDITOR_STAGE, HOME_CUP_SEASON],
+      );
+      await pool.query(
         `INSERT INTO team (id, name, short_name, kind, gender) VALUES
            ($1, $5, NULL, 'club', 'men'), ($2, $6, NULL, 'club', 'men'),
            ($3, $7, NULL, 'club', 'men'), ($4, $8, NULL, 'club', 'men')`,
@@ -160,6 +167,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         '2087-05-20',
         [1, 0],
       );
+      // The feed calls the round "Round of 128"; the editor linked its stage.
+      await fixture(
+        'editorRound',
+        { season: HOME_CUP_SEASON, stage: EDITOR_STAGE, round: 'Round of 128' },
+        'c',
+        'd',
+        '2086-12-06',
+        [2, 1],
+      );
+      await pool.query(`UPDATE fixture SET stage_source = 'editor' WHERE id = $1`, [
+        ids.editorRound,
+      ]);
     });
 
     afterAll(async () => {
@@ -168,7 +187,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [LEAGUE_SEASON, CUP_SEASON],
       ]);
       await pool.query(`DELETE FROM stage WHERE id = ANY($1::uuid[])`, [
-        [LEAGUE_STAGE, GROUPS, ROUND_OF_16],
+        [LEAGUE_STAGE, GROUPS, ROUND_OF_16, EDITOR_STAGE],
       ]);
       await pool.query(`DELETE FROM season WHERE id = ANY($1::uuid[])`, [
         [LEAGUE_SEASON, CUP_SEASON, HOME_CUP_SEASON],
@@ -303,6 +322,33 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         tie: { winner: null, decided_by: null },
       });
       expect(context.knockout?.tie.legs).toHaveLength(1);
+    });
+
+    it("names a round by the editor's stage, never the feed's round beside it (T-2191, D-480)", async () => {
+      const context = (await get(ids.editorRound!)).json() as CompetitionContext;
+      expect(context.stage).toEqual({ name: 'Second Round Proper', kind: 'knockout' });
+      expect(context.round).toBe('Round of 128');
+      expect(context.knockout).toMatchObject({ round: 'Second Round Proper', round_key: null });
+      // The catalog pages' lists say whose link the stage is.
+      const page = (
+        await app.inject({
+          method: 'GET',
+          url: `/competitions/${HOME_CUP}?season=${HOME_CUP_SEASON}`,
+        })
+      ).json() as CompetitionPage;
+      const listed = [...page.results, ...page.fixtures];
+      expect(listed.find((f) => f.id === ids.editorRound)?.stage).toEqual({
+        id: EDITOR_STAGE,
+        name: 'Second Round Proper',
+        source: 'editor',
+      });
+      expect(listed.find((f) => f.id === ids.final)?.stage).toBeNull();
+      const team = (
+        await app.inject({ method: 'GET', url: `/teams/${TEAMS.c}` })
+      ).json() as TeamPage;
+      expect(
+        [...team.results, ...team.fixtures].find((f) => f.id === ids.editorRound)?.stage,
+      ).toMatchObject({ source: 'editor' });
     });
   },
 );

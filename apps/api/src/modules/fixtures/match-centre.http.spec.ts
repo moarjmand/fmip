@@ -725,4 +725,43 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('GET /fixture
       await pool.query(`DELETE FROM fixture WHERE id = $1`, [resumed]);
     }
   });
+
+  it("says whose link the match's stage is, and keeps the feed's round as data (T-2191, D-480)", async () => {
+    const stage = randomUUID();
+    const linked = randomUUID();
+    const fed = randomUUID();
+    // A sort order no seed or other suite uses in this season.
+    const order = 32000 + Math.floor(Math.random() * 700);
+    await pool.query(
+      `INSERT INTO stage (id, season_id, name, kind, sort_order) VALUES
+         ($1, $2, 'Second Round Proper', 'knockout', $3)`,
+      [stage, PL_2024, order],
+    );
+    try {
+      await pool.query(
+        `INSERT INTO fixture (id, season_id, stage_id, stage_source, round, kickoff_at, status) VALUES
+           ($1, $3, $4, 'editor', 'Round of 128', TIMESTAMPTZ '2086-12-06 15:00:00+00', 'scheduled'),
+           ($2, $3, $4, 'provider', 'Round of 128', TIMESTAMPTZ '2086-12-06 17:30:00+00', 'scheduled')`,
+        [linked, fed, PL_2024, stage],
+      );
+      await pool.query(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side) VALUES
+           ($1, $3, 'home'), ($1, $4, 'away'), ($2, $4, 'home'), ($2, $3, 'away')`,
+        [linked, fed, REAL_MADRID, LIVERPOOL],
+      );
+      const header = async (id: string) => ((await get(id)).json() as MatchCentre).fixture;
+      const editor = await header(linked);
+      expect(editor.stage).toEqual({
+        id: stage,
+        name: 'Second Round Proper',
+        kind: 'knockout',
+        source: 'editor',
+      });
+      expect(editor.round).toBe('Round of 128');
+      expect((await header(fed)).stage?.source).toBe('provider');
+    } finally {
+      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [[linked, fed]]);
+      await pool.query(`DELETE FROM stage WHERE id = $1`, [stage]);
+    }
+  });
 });
