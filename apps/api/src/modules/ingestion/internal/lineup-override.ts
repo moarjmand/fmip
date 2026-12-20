@@ -181,7 +181,9 @@ export function otherSide(side: Side): Side {
  * line-up, `listed.other` the same for the other side. Only a reading found
  * on the filed side and not on the other says the feed filed it under the
  * scorer; otherwise, including the same id on both line-ups, the contract's
- * reading stands.
+ * reading stands. `lineup-fix.mjs` keeps an identical copy,
+ * `ownGoalScorerSide` (T-2194, a plain script cannot import this): change
+ * both together.
  */
 export function ownGoalRuleSide(filed: Side, listed: { filed: boolean; other: boolean }): Side {
   return listed.filed && !listed.other ? filed : otherSide(filed);
