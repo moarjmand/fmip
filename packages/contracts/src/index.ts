@@ -583,6 +583,7 @@ export type {
   ShootoutKick,
   ShootoutReading,
   ScoresAgeFilter,
+  StageSource,
   ScoresFilters,
   ScoresGroup,
   ScoresResponse,

@@ -19,6 +19,7 @@ import type {
   ScoreConflict,
   ScoreDispute,
   ScoreLine,
+  StageSource,
 } from './scores';
 
 export interface MatchTeam extends ScoreCardTeam {
@@ -72,7 +73,13 @@ export interface MatchHeader {
     logo?: EntityMedia;
   };
   season: { id: string; label: string };
-  stage: { id: string; name: string; kind: string } | null;
+  /**
+   * `source`: who linked this match to the stage (`fixture.stage_source`,
+   * T-2008, D-480). `editor`: an administrator did, and the provider's
+   * `round` is not a second name for it (T-2191). Optional: a builder that
+   * does not read it says nothing.
+   */
+  stage: { id: string; name: string; kind: string; source?: StageSource } | null;
   round: string | null;
   group_name: string | null;
   leg: 1 | 2 | null;

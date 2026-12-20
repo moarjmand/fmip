@@ -1154,3 +1154,41 @@ describe('seasonOutlook (T-2009, readiness 846499ba)', () => {
     expect(seasonOutlook({ season: season(), results: [], fixtures: [] }, NOW)).toBeNull();
   });
 });
+
+describe("an editor's stage names the round on the competition page (T-2191, D-480)", () => {
+  const first = { id: 'p1', name: 'First Round Proper', source: 'editor' as const };
+  const second = { id: 'p2', name: 'Second Round Proper', source: 'editor' as const };
+  const r1 = fx({
+    status: 'finished',
+    score: { home: 2, away: 1 },
+    round: '1/128-finals',
+    stage: first,
+    kickoff_at: '2026-11-08T15:00:00.000Z',
+  });
+  const r2 = fx({ round: 'Round of 128', stage: second, kickoff_at: '2026-12-06T15:00:00.000Z' });
+
+  it("labels each round by the editor's stage alone, never the feed's round beside it", () => {
+    const page = { results: [r1], fixtures: [r2] };
+    expect(currentMatchweek('en', page)?.label).toBe('Second Round Proper');
+    expect(currentMatchweek('fa', page)?.label).toBe('دور دوم اصلی');
+    expect(seasonRounds('en', page, 'Europe/London').map((r) => r.label)).toEqual([
+      'First Round Proper',
+      'Second Round Proper',
+    ]);
+    expect(seasonRounds('fa', page, 'Asia/Tehran').map((r) => r.label)).toEqual([
+      'دور اول اصلی',
+      'دور دوم اصلی',
+    ]);
+  });
+
+  it("keeps the feed's round beside a stage the feed linked", () => {
+    const fed = fx({
+      round: 'Round of 128',
+      stage: { id: 'p2', name: 'Second Round Proper', source: 'provider' },
+      kickoff_at: '2026-12-06T15:00:00.000Z',
+    });
+    expect(currentMatchweek('en', { results: [], fixtures: [fed] })?.label).toBe(
+      'Second Round Proper · Round of 128',
+    );
+  });
+});

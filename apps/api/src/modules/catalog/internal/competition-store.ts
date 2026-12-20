@@ -5,6 +5,7 @@ import type {
   SeasonFixture,
   SeasonSummary,
   StageSummary,
+  StageSource,
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
@@ -24,7 +25,8 @@ export interface FixtureContextRow {
     kind: CompetitionPage['competition']['kind'];
     scope: CompetitionPage['competition']['scope'];
   };
-  stage: { id: string; name: string; kind: string; legs: 1 | 2 } | null;
+  /** `source`: who linked the match to the stage (`fixture.stage_source`, T-2191, D-480). */
+  stage: { id: string; name: string; kind: string; legs: 1 | 2; source: StageSource } | null;
   homeId: string;
   awayId: string;
 }
@@ -51,6 +53,7 @@ export class PostgresCompetitionStore {
       stage_name: string | null;
       stage_kind: string | null;
       stage_legs: number | null;
+      stage_source: StageSource;
       home_id: string;
       away_id: string;
     }>(
@@ -59,6 +62,7 @@ export class PostgresCompetitionStore {
               c.id AS competition_id, c.name AS competition_name,
               c.kind AS competition_kind, c.scope AS competition_scope,
               st.id AS stage_id, st.name AS stage_name, st.kind AS stage_kind, st.legs AS stage_legs,
+              f.stage_source,
               h.team_id AS home_id, a.team_id AS away_id
          FROM fixture f
          JOIN season se ON se.id = f.season_id
@@ -90,6 +94,7 @@ export class PostgresCompetitionStore {
               name: r.stage_name,
               kind: r.stage_kind,
               legs: r.stage_legs === 2 ? 2 : 1,
+              source: r.stage_source,
             }
           : null,
       homeId: r.home_id,
@@ -178,6 +183,7 @@ export class PostgresCompetitionStore {
       round: string | null;
       stage_id: string | null;
       stage_name: string | null;
+      stage_source: StageSource;
       home_id: string;
       home_name: string;
       home_short_name: string | null;
@@ -196,7 +202,7 @@ export class PostgresCompetitionStore {
       main_phase: boolean;
       ever_in_play: boolean;
     }>(
-      `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name,
+      `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name, f.stage_source,
               ${mainPhaseSql('f', 'mp.main_from')} AS main_phase,
               -- Ever in play locks picks, even back on the calendar (T-2047, D-493).
               f.first_live_at IS NOT NULL AS ever_in_play,
@@ -235,7 +241,7 @@ export class PostgresCompetitionStore {
         round: r.round,
         stage:
           r.stage_id !== null && r.stage_name !== null
-            ? { id: r.stage_id, name: r.stage_name }
+            ? { id: r.stage_id, name: r.stage_name, source: r.stage_source }
             : null,
         home: { id: r.home_id, name: r.home_name, short_name: r.home_short_name },
         away: { id: r.away_id, name: r.away_name, short_name: r.away_short_name },

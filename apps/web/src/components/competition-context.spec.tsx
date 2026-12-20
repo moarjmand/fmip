@@ -315,6 +315,40 @@ describe('the competition context panel', () => {
     expect(draw('fa')).toContain('مجموع دو بازی نامشخص است');
   });
 
+  it("names an FA Cup tie by its stage when the feed's round cannot be named (T-2191)", () => {
+    const tie = (round: string, stage: string, locale: string) =>
+      renderToStaticMarkup(
+        <CompetitionContextPanel
+          locale={locale}
+          timeZone="UTC"
+          context={{
+            ...base,
+            fixture_id: 'x',
+            competition: { id: 'u', name: 'FA Cup', kind: 'cup' },
+            stage: { name: stage, kind: 'knockout' },
+            round,
+            knockout: {
+              round,
+              round_key: null,
+              legs_expected: 1,
+              tie: {
+                teams: [team('c', 'Gamma'), team('d', 'Delta')],
+                legs: [leg('x', { home: 2, away: 1 }, 1)],
+                aggregate: null,
+                winner: null,
+                decided_by: null,
+              },
+            },
+          }}
+        />,
+      );
+    // The first round's feed label "1/128-finals" is nobody's words: the stage names it.
+    expect(tie('1/128-finals', 'First Round Proper', 'en')).toContain('First Round Proper');
+    expect(tie('1/128-finals', 'First Round Proper', 'en')).not.toContain('Knockout round');
+    // The API sends an editor's stage as the round itself (T-2191, D-480).
+    expect(tie('Second Round Proper', 'Second Round Proper', 'fa')).toContain('دور دوم اصلی');
+  });
+
   it('says so in a sentence when there is neither a table nor a tie', () => {
     const none = renderToStaticMarkup(
       <CompetitionContextPanel

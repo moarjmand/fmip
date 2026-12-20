@@ -46,7 +46,7 @@ import {
 } from '@/lib/moments-rail';
 import type { StatusKey } from '@/lib/scores';
 import { sessionCookieHeader } from '@/lib/session';
-import { stageAndRoundLabels } from '@/lib/stage-label';
+import { roundBesideStage, stageAndRoundLabels } from '@/lib/stage-label';
 import { sharesToPercentages } from '@/lib/triple';
 import { filled } from '@/lib/words';
 
@@ -271,7 +271,7 @@ function MomentPanel({ moment, d }: { moment: Moment; d: Drawing }) {
   const titleId = `moment-${card.id}-title`;
   const rounds = stageAndRoundLabels(
     card.stage?.name,
-    card.round,
+    roundBesideStage(card.stage, card.round),
     (key) => message(d.lang, key).text,
     d.lang,
   );

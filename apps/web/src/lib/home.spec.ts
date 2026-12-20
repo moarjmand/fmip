@@ -262,6 +262,13 @@ describe('the front page (T-1382, D-200; T-1495, D-270)', () => {
     );
     expect(sharedRound([r('Regular Season - 8'), r('Regular Season - 9')])).toBeNull();
     expect(sharedRound([r(null)])).toBeNull();
+    // An editor's stage names the round, not the feed's "Round of 64" (T-2191, D-480).
+    const proper = (round: string) =>
+      ({
+        ...r(round),
+        stage: { id: 'p3', name: 'Third Round Proper', kind: 'knockout', source: 'editor' },
+      }) as ScoreCard;
+    expect(sharedRound([proper('Round of 64'), proper('Round of 64')])).toBe('Third Round Proper');
   });
 
   it('groups the key day by competition in order, the member’s teams first and each match once', () => {

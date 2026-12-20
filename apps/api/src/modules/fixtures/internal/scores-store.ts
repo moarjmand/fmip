@@ -6,6 +6,7 @@ import type {
   ScoreCardIncident,
   ScoreLine,
   ScoresFilters,
+  StageSource,
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
@@ -59,6 +60,8 @@ export interface Row {
   stage_id: string | null;
   stage_name: string | null;
   stage_kind: string | null;
+  /** `fixture.stage_source` (T-2008, D-480); optional for a row built without it. */
+  stage_source?: StageSource;
   venue_id: string | null;
   venue_name: string | null;
   venue_city: string | null;
@@ -116,7 +119,13 @@ export function toRow(row: Row): ScoredRow {
       season: { id: row.season_id, label: row.season_label },
       stage:
         row.stage_id !== null && row.stage_name !== null && row.stage_kind !== null
-          ? { id: row.stage_id, name: row.stage_name, kind: row.stage_kind }
+          ? {
+              id: row.stage_id,
+              name: row.stage_name,
+              kind: row.stage_kind,
+              // Whose link it is (T-2191): an editor's stage drops the provider's round beside it.
+              ...(row.stage_source === undefined ? {} : { source: row.stage_source }),
+            }
           : null,
       round: row.round,
       leg: row.leg === 1 || row.leg === 2 ? row.leg : null,
@@ -191,7 +200,7 @@ export class PostgresScoresStore {
                             WHERE lo.competition_id = c.id AND lo.locale = $10)
                      ELSE c.display_order END AS competition_order,
                 c.country_id, co.name AS country_name, co.code AS country_code,
-                f.stage_id, st.name AS stage_name, st.kind AS stage_kind,
+                f.stage_id, st.name AS stage_name, st.kind AS stage_kind, f.stage_source,
                 f.venue_id, v.name AS venue_name, v.city AS venue_city,
                 cp.state AS scores_coverage
            FROM fixture f
@@ -216,7 +225,7 @@ export class PostgresScoresStore {
               s.season_id, s.season_label,
               s.competition_id, s.competition_name, s.competition_short_name,
               s.competition_order, s.country_id, s.country_name, s.country_code,
-              s.stage_id, s.stage_name, s.stage_kind,
+              s.stage_id, s.stage_name, s.stage_kind, s.stage_source,
               s.venue_id, s.venue_name, s.venue_city, s.scores_coverage,
               h.team_id AS home_id, th.name AS home_name, th.short_name AS home_short_name,
               ${teamCodeSql('th')} AS home_code,

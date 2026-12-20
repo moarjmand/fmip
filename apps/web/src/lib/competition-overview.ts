@@ -10,6 +10,7 @@ import type {
 import { ACCURACY_MINIMUM_MATCHES } from '@fmip/contracts';
 import { formatNumber, intlLocale } from '@/i18n/format';
 import { competitionQuery, stageNames } from '@/lib/competition';
+import { roundBesideStage } from '@/lib/stage-label';
 import { awaitingUpdate } from '@/lib/live';
 
 /**
@@ -159,7 +160,11 @@ export function currentMatchweek(
       return state === 'next' ? t >= at && t - at < WEEK_MS : t <= at && at - t < WEEK_MS;
     });
   }
-  const labels = stageNames(locale, anchor.stage?.name, anchor.round);
+  const labels = stageNames(
+    locale,
+    anchor.stage?.name,
+    roundBesideStage(anchor.stage, anchor.round),
+  );
   return {
     label: anchor.round === null || labels.length === 0 ? null : labels.join(' · '),
     state,
@@ -474,7 +479,9 @@ export function seasonRounds(
     .map(({ part: fixtures, week }, index) => {
       const anchor = fixtures[0]!;
       const labels =
-        anchor.round === null ? [] : stageNames(locale, anchor.stage?.name, anchor.round);
+        anchor.round === null
+          ? []
+          : stageNames(locale, anchor.stage?.name, roundBesideStage(anchor.stage, anchor.round));
       return {
         number: index + 1,
         label: labels.length === 0 ? null : labels.join(' · '),

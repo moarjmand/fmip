@@ -85,7 +85,7 @@ import { matchMetaDescription } from '@/lib/match-meta';
 import { sessionCookieHeader } from '@/lib/session';
 import { readTerritoryQuery } from '@/lib/viewing';
 import { matchWords } from '@/lib/words-server';
-import { stageAndRoundLabels } from '@/lib/stage-label';
+import { roundBesideStage, stageAndRoundLabels } from '@/lib/stage-label';
 import { Translated } from '@/components/translated';
 import { matchNotesHero } from '@/components/match-note';
 import { scoreDisputeHero } from '@/components/score-dispute';
@@ -388,7 +388,7 @@ export default async function MatchPage({
                 zone: zoneWords(locale, timeZone),
                 stage: stageAndRoundLabels(
                   result.data.fixture.stage?.name,
-                  result.data.fixture.round,
+                  roundBesideStage(result.data.fixture.stage, result.data.fixture.round),
                   (key) => words.m[key].text,
                   locale,
                 )

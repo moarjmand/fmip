@@ -1152,7 +1152,9 @@ export class CatalogService {
       });
       if (found !== null) {
         knockout = {
-          round: f.round ?? f.stage?.name ?? null,
+          // An editor's stage is the round's name; the feed's round would be a
+          // second, often different one ("Round of 128", T-2191, D-480).
+          round: f.stage?.source === 'editor' ? f.stage.name : (f.round ?? f.stage?.name ?? null),
           round_key: found.roundKey,
           legs_expected: found.legs,
           tie: found.tie,

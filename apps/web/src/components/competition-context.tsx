@@ -123,6 +123,7 @@ export function CompetitionContextPanel({
       ) : context.knockout !== null ? (
         <Tie
           tie={context.knockout}
+          stage={context.stage?.name ?? null}
           fixtureId={context.fixture_id}
           locale={locale}
           timeZone={timeZone}
@@ -333,11 +334,14 @@ function Table({
 
 function Tie({
   tie,
+  stage,
   fixtureId,
   locale,
   timeZone,
 }: {
   tie: CompetitionContextTie;
+  /** The match's stage, named when the round cannot be (T-2191). */
+  stage: string | null;
   fixtureId: string;
   locale: string;
   timeZone: string;
@@ -346,7 +350,7 @@ function Tie({
   return (
     <div className="flex flex-col gap-2 text-sm" data-testid="competition-context-tie">
       <h3 className="font-medium">
-        {roundName(tie, locale)}
+        {roundName(tie, locale, stage)}
         <span className="ms-2 text-xs font-normal text-muted">{legsNote(tie, locale)}</span>
       </h3>
       <ul className="flex flex-col gap-0.5">

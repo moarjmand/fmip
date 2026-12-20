@@ -12,7 +12,7 @@ import type {
 } from '@fmip/contracts';
 import { percentages } from './forecast';
 import { OUTCOME_LABEL } from './prediction-form';
-import { stageLabel } from './stage-label';
+import { roundText, stageLabel } from './stage-label';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
 import { type MessageKey, plural, t } from '@/i18n/messages';
 
@@ -509,7 +509,8 @@ export function teamCardText(page: TeamPage, now: Date): TeamCardText {
   if (fixture === null) {
     next = { label: 'Next match', match: 'No match scheduled', detail: null, known: false };
   } else {
-    const round = fixture.round === null ? null : stageLabel(fixture.round, say, DEFAULT_LOCALE);
+    const roundOf = roundText(fixture.stage, fixture.round);
+    const round = roundOf === null ? null : stageLabel(roundOf, say, DEFAULT_LOCALE);
     const day =
       fixture.freshness === 'awaiting_update'
         ? 'Awaiting update'

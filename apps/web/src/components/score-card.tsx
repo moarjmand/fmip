@@ -13,7 +13,7 @@ import {
 } from '@/lib/scores';
 import { isOpenForPick } from '@/lib/scores-filters';
 import type { CardCommunity, CardForecast, CardViewing } from '@/lib/score-card-products';
-import { stageAndRoundLabels } from '@/lib/stage-label';
+import { roundBesideStage, stageAndRoundLabels } from '@/lib/stage-label';
 import { NAME_WRAP, ROW_STEPS, longestWord, nameFit, statusFit } from '@/lib/word-fit';
 import { fill, filled, formatMinute, pickPlural } from '@/lib/words';
 import type { ScoresWords } from '@/lib/words-server';
@@ -450,7 +450,12 @@ export function CardDetails({
   const kicksFrom = shootoutStart(card.incidents, card.scores.penalties, card.scores.current);
   const leg = card.leg === null ? null : fill(m['scores.card.leg'].text, { leg: n(card.leg) });
   const stageBits = [
-    ...stageAndRoundLabels(card.stage?.name, card.round, (key) => m[key].text, locale),
+    ...stageAndRoundLabels(
+      card.stage?.name,
+      roundBesideStage(card.stage, card.round),
+      (key) => m[key].text,
+      locale,
+    ),
     leg,
   ].filter((bit): bit is string => typeof bit === 'string' && bit !== '');
   // A freshness time on another day says which (T-1371).

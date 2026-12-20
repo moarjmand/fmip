@@ -15069,6 +15069,61 @@
     "text": "",
     "status": "untranslated"
   },
+  "stage.name.extraPreliminaryRound": {
+    "source": "Extra Preliminary Round",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundQualifying1": {
+    "source": "First Round Qualifying",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundQualifying2": {
+    "source": "Second Round Qualifying",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundQualifying3": {
+    "source": "Third Round Qualifying",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundQualifying4": {
+    "source": "Fourth Round Qualifying",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundProper1": {
+    "source": "First Round Proper",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundProper2": {
+    "source": "Second Round Proper",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundProper3": {
+    "source": "Third Round Proper",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundProper4": {
+    "source": "Fourth Round Proper",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.name.roundProper5": {
+    "source": "Fifth Round Proper",
+    "text": "",
+    "status": "untranslated"
+  },
+  "stage.replays": {
+    "source": "{stage} replays",
+    "text": "",
+    "status": "untranslated"
+  },
   "bracket.leg.match": {
     "source": "Match",
     "text": "",

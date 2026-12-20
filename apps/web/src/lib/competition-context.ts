@@ -8,7 +8,7 @@ import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { interpolate, plural, t } from '@/i18n/messages';
 import { roundLabel, tieOutcome } from '@/lib/bracket';
-import { stageLabel } from '@/lib/stage-label';
+import { stageLabel, type StageKey } from '@/lib/stage-label';
 
 /**
  * The words of the match centre's competition context (T-840). Pure, so what
@@ -108,16 +108,23 @@ export function placesNote(locale = 'en'): string {
 }
 
 /**
- * The round in words: the UEFA round when known, else the competition's own.
+ * The round in words: the UEFA round when known, else the competition's own,
+ * else the match's stage when we can name it ("First Round Proper" over a
+ * feed round we cannot, "1/128-finals", T-2191), else "Knockout round".
  * The round names are `lib/bracket.ts`'s, shared with the competition page.
  */
-export function roundName(tie: CompetitionContextTie, locale = 'en'): string {
-  return tie.round_key !== null
-    ? roundLabel(tie.round_key, locale)
-    : tie.round !== null
-      ? (stageLabel(tie.round, (key) => t(asLocale(locale), key), locale) ??
-        t(asLocale(locale), 'matchCentre.context.knockoutRound'))
-      : t(asLocale(locale), 'matchCentre.context.knockoutRound');
+export function roundName(
+  tie: CompetitionContextTie,
+  locale = 'en',
+  stage: string | null = null,
+): string {
+  if (tie.round_key !== null) return roundLabel(tie.round_key, locale);
+  const say = (key: StageKey): string => t(asLocale(locale), key);
+  return (
+    (tie.round === null ? null : stageLabel(tie.round, say, locale)) ??
+    (stage === null ? null : stageLabel(stage, say, locale)) ??
+    t(asLocale(locale), 'matchCentre.context.knockoutRound')
+  );
 }
 
 /** "Two legs", "One match", or what our records cannot say. */

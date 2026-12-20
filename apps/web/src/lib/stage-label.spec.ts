@@ -3,6 +3,8 @@ import { t } from '@/i18n/messages';
 import { stageName } from '@/lib/competition';
 import {
   STAGE_KEYS,
+  roundBesideStage,
+  roundText,
   stageAndRound,
   stageAndRoundLabels,
   stageLabel,
@@ -171,6 +173,73 @@ describe("MLS's Round One with no stage (T-1946)", () => {
     expect(stageAndRoundLabels(null, 'Round One', sayIn('fa'), 'fa')).toEqual(['دور اول']);
     expect(stageAndRoundLabels('Wild Card', 'Wild Card', sayIn('fa'), 'fa')).toEqual([
       'وایلد کارت',
+    ]);
+  });
+});
+
+describe("the FA Cup's rounds (T-2191)", () => {
+  /** Every name stored for the 2026/27 FA Cup, and the rounds still to come. */
+  const FA_CUP: Record<string, [string, string]> = {
+    'Extra Preliminary Round': ['Extra Preliminary Round', 'دور پیش‌مقدماتی'],
+    'Preliminary Round': ['Preliminary Round', 'دور مقدماتی'],
+    '1st Round Qualifying': ['First Round Qualifying', 'دور اول مقدماتی'],
+    '2nd Round Qualifying': ['Second Round Qualifying', 'دور دوم مقدماتی'],
+    '3rd Round Qualifying': ['Third Round Qualifying', 'دور سوم مقدماتی'],
+    '4th Round Qualifying': ['Fourth Round Qualifying', 'دور چهارم مقدماتی'],
+    'Fourth Round Qualifying': ['Fourth Round Qualifying', 'دور چهارم مقدماتی'],
+    'First Round Proper': ['First Round Proper', 'دور اول اصلی'],
+    'Second Round Proper': ['Second Round Proper', 'دور دوم اصلی'],
+    'Third Round Proper': ['Third Round Proper', 'دور سوم اصلی'],
+    'Fourth Round Proper': ['Fourth Round Proper', 'دور چهارم اصلی'],
+    'Fifth Round Proper': ['Fifth Round Proper', 'دور پنجم اصلی'],
+    'Quarter-Final': ['Quarter-finals', 'یک‌چهارم نهایی'],
+    'Quarter-final': ['Quarter-finals', 'یک‌چهارم نهایی'],
+    'Semi-Final': ['Semi-finals', 'نیمه‌نهایی'],
+    'Semi-final': ['Semi-finals', 'نیمه‌نهایی'],
+    Final: ['Final', 'فینال'],
+  };
+
+  it('names every round, qualifying and proper, in English and Persian', () => {
+    for (const [text, [english, persian]] of Object.entries(FA_CUP)) {
+      expect(en(text)).toBe(english);
+      expect(fa(text)).toBe(persian);
+    }
+  });
+
+  it("names a round's replays after the round, and no replays of a name it cannot read", () => {
+    expect(en('1st Round Qualifying Replays')).toBe('First Round Qualifying replays');
+    expect(fa('3rd Round Qualifying Replays')).toBe('دور سوم مقدماتی، بازی‌های تکراری');
+    expect(fa('Preliminary Round Replays')).toBe('دور مقدماتی، بازی‌های تکراری');
+    expect(en('Something New Replays')).toBeNull();
+  });
+
+  it("gives a single-name place the editor's stage, else the feed's round", () => {
+    const name = 'Third Round Proper';
+    expect(roundText({ name, source: 'editor' }, 'Round of 64')).toBe(name);
+    expect(roundText({ name, source: 'provider' }, 'Round of 64')).toBe('Round of 64');
+    expect(roundText({ name }, 'Round of 64')).toBe('Round of 64');
+    expect(roundText(null, null)).toBeNull();
+  });
+
+  it("drops the provider's round beside an editor's stage, keeps it beside the feed's", () => {
+    const editor = { source: 'editor' as const };
+    expect(roundBesideStage(editor, 'Round of 128')).toBeNull();
+    expect(roundBesideStage({ source: 'provider' as const }, 'Round of 128')).toBe('Round of 128');
+    expect(roundBesideStage({}, 'Round of 128')).toBe('Round of 128');
+    expect(roundBesideStage(null, 'Round of 128')).toBe('Round of 128');
+    expect(roundBesideStage(editor, null)).toBeNull();
+    // Second round proper, linked by the editor: one name, not two.
+    expect(
+      stageAndRoundLabels(
+        'Second Round Proper',
+        roundBesideStage(editor, 'Round of 128'),
+        sayIn('fa'),
+        'fa',
+      ),
+    ).toEqual(['دور دوم اصلی']);
+    expect(stageAndRoundLabels('Second Round Proper', 'Round of 128', sayIn('en'), 'en')).toEqual([
+      'Second Round Proper',
+      'Round of 128',
     ]);
   });
 });
