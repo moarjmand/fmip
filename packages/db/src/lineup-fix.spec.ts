@@ -11,6 +11,7 @@ import * as lineupFix from '../scripts/lineup-fix.mjs';
  */
 type Options = Record<string, unknown>;
 const parse = lineupFix.parseLineupFixArgs as (argv: string[]) => Options & { error?: string };
+const outcome = lineupFix.outcomeLine as (options: Options, result: Options) => string;
 const fix = lineupFix.fixLineup as (
   client: pg.ClientBase,
   options: Options,
@@ -68,6 +69,28 @@ describe('parseLineupFixArgs', () => {
       ]),
     ).toMatchObject({ verb: 'add', shirt: 21, role: 'bench', position: null });
     expect(parse(['--list', '--team', T])).toEqual({ verb: 'list', fixture: null, team: T });
+  });
+
+  it('takes --from-person for --correct, never the same person as --to', () => {
+    const base = [
+      '--correct',
+      '--fixture',
+      F,
+      '--team',
+      T,
+      '--external-id',
+      '500',
+      '--by',
+      'a@example.test',
+      '--reason',
+      'r',
+    ];
+    expect(parse([...base, '--to', P, '--from-person', S])).toMatchObject({ fromPerson: S, to: P });
+    expect(parse([...base, '--to', P, '--from-person', P]).error).toMatch(/same person/);
+    expect(
+      parse(['--add-person', '--name', 'X', '--by', 'a', '--reason', 'r', '--from-person', P])
+        .error,
+    ).toMatch(/does not take --from-person/);
   });
 
   it('refuses what is not a command', () => {
@@ -190,7 +213,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
    * 2024/25. `500` is mapped to W, Al-Wasl's goalkeeper; the feed filed
    * Al-Wahda's R under it on the home side. W also plays for the away side.
    */
-  async function seed(role: 'editor' | 'admin' | null = 'editor') {
+  async function seed(role: 'editor' | 'admin' | null = 'admin') {
     const tag = randomUUID().slice(0, 8);
     const email = `lf${tag}@example.test`;
     const [account] = await one<{ id: string }>(
@@ -473,9 +496,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
     });
   });
 
-  it('refuses --by without an editor or administrator role', async () => {
+  it('refuses --by without the administrator role, an editor included (D-531, D-532)', async () => {
     await inTransaction(async () => {
-      const s = await seed(null);
+      const s = await seed('editor');
       const result = await fix(
         client,
         {
@@ -487,7 +510,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
         },
         () => {},
       );
-      expect(result.refused).toMatch(/not an active editor or administrator/);
+      expect(result.refused).toMatch(/not an active administrator/);
     });
   });
 
@@ -539,52 +562,209 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
     });
   });
 
-  it('--release moves nothing, is audited, and a rule is never rewritten or deleted', async () => {
+  const correctOne = (s: Awaited<ReturnType<typeof seed>>, fixture: string, to: string) => ({
+    verb: 'correct',
+    provider: 'api_football',
+    fixture,
+    season: null,
+    team: s.id.wahda,
+    externalId: s.external,
+    to,
+    fromPerson: null,
+    by: s.email,
+    reason: 'club sheet',
+    dryRun: false,
+  });
+  const releaseOf = (s: Awaited<ReturnType<typeof seed>>, rule: unknown) => ({
+    verb: 'release',
+    override: rule,
+    by: s.email,
+    reason: 'wrong person',
+    dryRun: false,
+  });
+  const incidentsOf = async (fixture: string) =>
+    (
+      await one<{ person_id: string; related_person_id: string | null }>(
+        `SELECT person_id, related_person_id FROM incident WHERE fixture_id = $1 ORDER BY sequence`,
+        [fixture],
+      )
+    ).map((r) => [r.person_id, r.related_person_id]);
+
+  it('--release moves back exactly what the correction moved, audited; a wrong correction is undone and made again', async () => {
     await inTransaction(async () => {
       const s = await seed();
       const [m] = s.matches;
+      const { rule } = await fix(client, correctOne(s, m!.fixture, s.id.a), () => {});
+      expect(await people(m!.home)).toEqual([s.id.k, s.id.a]);
+      const lines: string[] = [];
+      const released = await fix(client, releaseOf(s, rule), (line) => lines.push(line));
+      expect(released).toMatchObject({ moved: 3 });
+      expect(released.note).toMatch(/past the 14-day window/);
+      // Line-up row, statistic and goal are W's again, as before.
+      expect(await people(m!.home)).toEqual([s.id.k, s.id.w]);
+      expect(await stats(m!.home)).toEqual([s.id.w]);
+      expect(await incidentsOf(m!.fixture)).toEqual([
+        [s.id.w, s.id.k],
+        [s.id.w, null],
+      ]);
+      const actions = (await audits(s.actor)).map((r) => r.action);
+      expect(actions).toContain('lineup.restored');
+      expect(actions).toContain('lineup.override_released');
+      // The right correction now finds W's rows through the mapping again.
+      const again = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      expect(again).toMatchObject({ moved: 3 });
+      expect(await people(m!.home)).toEqual([s.id.k, s.id.r]);
+      expect((await fix(client, releaseOf(s, rule), () => {})).refused).toMatch(/was released/);
+    });
+  });
+
+  it('--release is refused, with nothing changed, when a row written since collides', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      const { rule } = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      // Ingestion wrote W's minutes on that side again since.
+      await client.query(
+        `INSERT INTO fixture_player_stat (participant_id, person_id, metric, value)
+         VALUES ($1, $2, 'minutes', 90)`,
+        [m!.home, s.id.w],
+      );
+      const result = await fix(client, releaseOf(s, rule), () => {});
+      expect(result.refused).toMatch(/written since/);
+      expect(await people(m!.home)).toEqual([s.id.k, s.id.r]);
+      const [state] = await one<{ released_at: Date | null }>(
+        `SELECT released_at FROM lineup_override WHERE id = $1`,
+        [rule],
+      );
+      expect(state?.released_at).toBeNull();
+    });
+  });
+
+  it('--release hands back the sides ingestion applied the rule on since', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [, later] = s.matches;
+      // A club-season rule set while the second match held nothing of W ...
+      await client.query(`DELETE FROM lineup WHERE participant_id = $1 AND person_id = $2`, [
+        later!.home,
+        s.id.w,
+      ]);
+      await client.query(
+        `DELETE FROM fixture_player_stat WHERE participant_id = $1 AND person_id = $2`,
+        [later!.home, s.id.w],
+      );
+      await client.query(`UPDATE incident SET person_id = $2 WHERE participant_id = $1`, [
+        later!.home,
+        s.id.k,
+      ]);
       const { rule } = await fix(
         client,
         {
-          verb: 'correct',
-          provider: 'api_football',
-          fixture: m!.fixture,
-          season: null,
-          team: s.id.wahda,
-          externalId: s.external,
-          to: s.id.r,
-          by: s.email,
-          reason: 'club sheet',
-          dryRun: false,
+          ...correctOne(s, '', s.id.r),
+          fixture: null,
+          season: PL_2025,
         },
         () => {},
       );
-      const released = await fix(
+      // ... then ingestion placed R there by the rule, as the next ask would.
+      await client.query(
+        `INSERT INTO lineup (participant_id, person_id, role, shirt_number) VALUES ($1, $2, 'starter', 68)`,
+        [later!.home, s.id.r],
+      );
+      await client.query(
+        `INSERT INTO fixture_player_stat (participant_id, person_id, metric, value) VALUES ($1, $2, 'minutes', 77)`,
+        [later!.home, s.id.r],
+      );
+      await client.query(
+        `INSERT INTO lineup_override_applied (override_id, participant_id) VALUES ($1, $2)`,
+        [rule, later!.home],
+      );
+      const released = await fix(client, releaseOf(s, rule), () => {});
+      expect(released.refused).toBeUndefined();
+      expect(await people(s.matches[0]!.home)).toEqual([s.id.k, s.id.w]);
+      expect(await people(later!.home)).toEqual([s.id.k, s.id.w]);
+      expect(await stats(later!.home)).toEqual([s.id.w]);
+      const squads = await one<{ person_id: string }>(
+        `SELECT person_id FROM team_squad_member WHERE team_id = $1`,
+        [s.id.wahda],
+      );
+      expect(squads).toEqual([{ person_id: s.id.w }]);
+    });
+  });
+
+  it('--correct --from-person finds the rows by person, whatever the mapping says', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      // A hand repair once put A where W was; the mapping still names W.
+      await client.query(
+        `UPDATE lineup SET person_id = $3 WHERE participant_id = $1 AND person_id = $2`,
+        [m!.home, s.id.w, s.id.a],
+      );
+      const viaMapping = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      expect(viaMapping).toMatchObject({ moved: 2 });
+      await fix(client, releaseOf(s, viaMapping.rule), () => {});
+      const result = await fix(
         client,
-        { verb: 'release', override: rule, by: s.email, reason: 'wrong person', dryRun: false },
+        { ...correctOne(s, m!.fixture, s.id.r), fromPerson: s.id.a },
         () => {},
       );
-      expect(released.note).toMatch(/past the 14-day window/);
+      expect(result).toMatchObject({ moved: 1, wrong: s.id.a });
       expect(await people(m!.home)).toEqual([s.id.k, s.id.r]);
-      expect((await audits(s.actor)).map((r) => r.action)).toContain('lineup.override_released');
-      expect(
-        (
-          await fix(
-            client,
-            { verb: 'release', override: rule, by: s.email, reason: 'again', dryRun: false },
-            () => {},
-          )
-        ).refused,
-      ).toMatch(/was released/);
-      await client.query('SAVEPOINT guard');
-      await expect(
-        client.query(`DELETE FROM lineup_override WHERE id = $1`, [rule]),
-      ).rejects.toThrow(/never deleted/);
-      await client.query('ROLLBACK TO SAVEPOINT guard');
-      await expect(
-        client.query(`UPDATE lineup_override SET reason = 'other' WHERE id = $1`, [rule]),
-      ).rejects.toThrow(/never rewritten/);
-      await client.query('ROLLBACK TO SAVEPOINT guard');
+    });
+  });
+
+  it('says plainly when no row was moved, and never prints a bare Done', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      // A holds nothing in this match: the rule is written, no row moves.
+      const options = { ...correctOne(s, s.matches[0]!.fixture, s.id.r), fromPerson: s.id.a };
+      const result = await fix(client, options, () => {});
+      expect(result).toMatchObject({ moved: 0, matches: 0 });
+      const line = outcome(options, result);
+      expect(line).toMatch(/no row was moved/);
+      expect(line).not.toMatch(/Done/);
+      const released = await fix(client, releaseOf(s, result.rule), () => {});
+      expect(outcome({ verb: 'release', dryRun: false }, released)).toMatch(
+        /no row was moved back/,
+      );
+    });
+  });
+
+  it('holds each touched match’s line-up lock until it commits', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      const other = new pg.Client({ connectionString: DATABASE_URL });
+      await other.connect();
+      try {
+        const { rows } = await other.query<{ got: boolean }>(
+          `SELECT pg_try_advisory_lock(hashtext('lineup_write'), hashtext($1::text)) AS got`,
+          [m!.fixture],
+        );
+        expect(rows[0]?.got).toBe(false);
+      } finally {
+        await other.end();
+      }
+    });
+  });
+
+  it('a rule and its records are never rewritten or deleted', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      const { rule } = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      for (const sql of [
+        `DELETE FROM lineup_override WHERE id = $1`,
+        `UPDATE lineup_override SET reason = 'other' WHERE id = $1`,
+        `DELETE FROM lineup_override_moved WHERE override_id = $1`,
+        `UPDATE lineup_override_moved SET row = '{}' WHERE override_id = $1`,
+      ]) {
+        await client.query('SAVEPOINT guard');
+        await expect(client.query(sql, [rule])).rejects.toThrow(/never/);
+        await client.query('ROLLBACK TO SAVEPOINT guard');
+      }
     });
   });
 });

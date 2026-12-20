@@ -1,17 +1,19 @@
 /**
- * A line-up place corrected by an editor, kept by ingestion (T-2189, D-533):
+ * A line-up place corrected by an administrator, kept by ingestion (T-2189, D-533):
  *
  *     node scripts/lineup-fix.mjs --correct --fixture <uuid> --team <uuid> \
- *       --external-id <id> --to <person uuid> --by <e-mail> --reason "<source>" [--dry-run]
+ *       --external-id <id> --to <person uuid> [--from-person <uuid>] \
+ *       --by <admin e-mail> --reason "<source>" [--dry-run]
  *     node scripts/lineup-fix.mjs --correct --team <uuid> --season <uuid> \
- *       --external-id <id> --to <person uuid> --by <e-mail> --reason "<source>" [--dry-run]
+ *       --external-id <id> --to <person uuid> [--from-person <uuid>] \
+ *       --by <admin e-mail> --reason "<source>" [--dry-run]
  *     node scripts/lineup-fix.mjs --drop (--fixture <uuid> | --season <uuid>) --team <uuid> \
- *       --external-id <id> --by <e-mail> --reason "<source>" [--dry-run]
+ *       --external-id <id> [--from-person <uuid>] --by <admin e-mail> --reason "<source>" [--dry-run]
  *     node scripts/lineup-fix.mjs --add --fixture <uuid> --team <uuid> --person <uuid> \
  *       --role starter|bench [--shirt N] [--position goalkeeper|defender|midfielder|forward] \
- *       --by <e-mail> --reason "<source>" [--dry-run]
- *     node scripts/lineup-fix.mjs --add-person --name "<name>" --by <e-mail> --reason "<source>" [--dry-run]
- *     node scripts/lineup-fix.mjs --release --override <uuid> --by <e-mail> --reason "<why>" [--dry-run]
+ *       --by <admin e-mail> --reason "<source>" [--dry-run]
+ *     node scripts/lineup-fix.mjs --add-person --name "<name>" --by <admin e-mail> --reason "<source>" [--dry-run]
+ *     node scripts/lineup-fix.mjs --release --override <uuid> --by <admin e-mail> --reason "<why>" [--dry-run]
  *     node scripts/lineup-fix.mjs --list [--fixture <uuid> | --team <uuid>]
  *
  * The provider sometimes files a player in one side's line-up under another
@@ -20,30 +22,37 @@
  * `lineup_override` for that side -- one match, or every match of a club in
  * a season -- which ingestion applies before it looks the id up, so the next
  * ask keeps it. This command writes the rule and, in the same transaction,
- * moves the rows already written. Before correcting, `--list` shows where an
- * id has appeared: an id wrong on every club is a mapping of ours to fix
- * (`catalog.mjs --map`, or a person merge or split, D-446), not a rule.
+ * moves the rows already written, recording each in `lineup_override_moved`.
+ * Before correcting, `--list` shows where an id has appeared: an id wrong on
+ * every club is a mapping of ours to fix (`catalog.mjs --map`, or a person
+ * merge or split, D-446), not a rule.
  *
- * - `--correct`: the wrong person W is the one the id is mapped to (or, when
- *   nobody is, its unidentified place). On each side the rule covers, W's
- *   line-up row, statistics and every incident of that side naming W move to
- *   R; club-season, W's squad row of that club too. W's rows on the other
- *   side are never touched. Refused when R already has a line-up row or
- *   statistics on that side, or is in the other side's line-up.
+ * - `--correct`: the wrong person W is `--from-person` when given, else the
+ *   one the id is mapped to (or, when nobody is, its unidentified place). On
+ *   each side the rule covers, W's line-up row, statistics and every incident
+ *   of that side naming W move to R; club-season, W's squad row of that club
+ *   too. W's rows on the other side are never touched. Refused when R already
+ *   has a line-up row or statistics on that side, or is in the other side's
+ *   line-up.
  * - `--drop`: W's line-up row and statistics on that side go (club-season,
  *   his squad row of the club too). Refused while an incident of that side
  *   names W: correct the incident's person first.
  * - `--add`: a player the feed left out, written with the rule that keeps
  *   him. Refused when he is on either side, or the shirt is held there.
  * - `--add-person`: a person with no provider id (D-472 point 5's pattern).
- * - `--release`: the rule stops applying. It moves no row: inside the
- *   14-day window the next ask writes the feed's version; outside it the
- *   corrected rows stay until a re-ask (D-110). Rules are never deleted.
+ * - `--release`: the rule stops applying, and its data goes back: every row
+ *   the command moved is moved back exactly as it was, and on every side
+ *   ingestion applied a `person` rule since, the rule's person's rows go back
+ *   to W. Refused, with nothing changed, when a row would collide with one
+ *   written since. Rules are never deleted.
  *
- * Every writing verb takes `--by` (an active editor or administrator) and
- * `--reason`, writes its audit rows (rule 10), and with `--dry-run` runs the
- * whole transaction, prints what it would move, and rolls it back. Entities
- * by UUID only (rule 1).
+ * Every writing verb holds the `lineup_write` advisory lock of each match it
+ * touches, the lock ingestion holds while it writes a line-up, its incidents
+ * or its statistics, so the two never interleave. Every writing verb takes
+ * `--by` (an active administrator, as D-531 and D-532) and `--reason`,
+ * writes its audit rows (rule 10), and with `--dry-run` runs the whole
+ * transaction, prints what it would move, and rolls it back. A verb that
+ * moved no row says so. Entities by UUID only (rule 1).
  */
 import pg from 'pg';
 import { connectionString } from './catalog.mjs';
@@ -52,8 +61,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PROVIDERS = ['api_football', 'football_data_org', 'highlightly'];
 const ROLES = ['starter', 'bench'];
 const POSITIONS = ['goalkeeper', 'defender', 'midfielder', 'forward'];
-/** Who may correct a line-up. */
-export const EDITOR_ROLES = ['editor', 'admin'];
+/** Who may correct a line-up: an administrator, as for every data tool (D-531, D-532). */
+export const FIXER_ROLES = ['admin'];
 /** How long after a match its line-up is asked again (`lineup-asks.ts`). */
 const WINDOW_DAYS = 14;
 
@@ -64,6 +73,7 @@ const VALUED = [
   'season',
   'external-id',
   'to',
+  'from-person',
   'person',
   'role',
   'shirt',
@@ -76,8 +86,18 @@ const VALUED = [
 ];
 /** The flags each verb takes, beside `--dry-run`. */
 const TAKES = {
-  correct: ['fixture', 'team', 'season', 'external-id', 'to', 'provider', 'by', 'reason'],
-  drop: ['fixture', 'team', 'season', 'external-id', 'provider', 'by', 'reason'],
+  correct: [
+    'fixture',
+    'team',
+    'season',
+    'external-id',
+    'to',
+    'from-person',
+    'provider',
+    'by',
+    'reason',
+  ],
+  drop: ['fixture', 'team', 'season', 'external-id', 'from-person', 'provider', 'by', 'reason'],
   add: ['fixture', 'team', 'person', 'role', 'shirt', 'position', 'provider', 'by', 'reason'],
   'add-person': ['name', 'by', 'reason'],
   release: ['override', 'by', 'reason'],
@@ -85,11 +105,11 @@ const TAKES = {
 };
 
 export const USAGE = `Usage:
-  lineup-fix.mjs --correct (--fixture <uuid> | --season <uuid>) --team <uuid> --external-id <id> --to <person uuid> --by <e-mail> --reason "<source>" [--dry-run]
-  lineup-fix.mjs --drop (--fixture <uuid> | --season <uuid>) --team <uuid> --external-id <id> --by <e-mail> --reason "<source>" [--dry-run]
-  lineup-fix.mjs --add --fixture <uuid> --team <uuid> --person <uuid> --role starter|bench [--shirt N] [--position ...] --by <e-mail> --reason "<source>" [--dry-run]
-  lineup-fix.mjs --add-person --name "<name>" --by <e-mail> --reason "<source>" [--dry-run]
-  lineup-fix.mjs --release --override <uuid> --by <e-mail> --reason "<why>" [--dry-run]
+  lineup-fix.mjs --correct (--fixture <uuid> | --season <uuid>) --team <uuid> --external-id <id> --to <person uuid> [--from-person <uuid>] --by <admin e-mail> --reason "<source>" [--dry-run]
+  lineup-fix.mjs --drop (--fixture <uuid> | --season <uuid>) --team <uuid> --external-id <id> [--from-person <uuid>] --by <admin e-mail> --reason "<source>" [--dry-run]
+  lineup-fix.mjs --add --fixture <uuid> --team <uuid> --person <uuid> --role starter|bench [--shirt N] [--position ...] --by <admin e-mail> --reason "<source>" [--dry-run]
+  lineup-fix.mjs --add-person --name "<name>" --by <admin e-mail> --reason "<source>" [--dry-run]
+  lineup-fix.mjs --release --override <uuid> --by <admin e-mail> --reason "<why>" [--dry-run]
   lineup-fix.mjs --list [--fixture <uuid> | --team <uuid>]
   (--provider defaults to api_football)`;
 
@@ -132,7 +152,7 @@ export function parseLineupFixArgs(argv) {
     return value === null || UUID.test(value) ? { value } : { error: `--${key} must be a uuid.` };
   };
   const ids = {};
-  for (const key of ['fixture', 'team', 'season', 'to', 'person', 'override']) {
+  for (const key of ['fixture', 'team', 'season', 'to', 'person', 'override', 'from-person']) {
     const parsed = uuid(key);
     if (parsed.error !== undefined) return { error: parsed.error };
     ids[key] = parsed.value;
@@ -148,8 +168,7 @@ export function parseLineupFixArgs(argv) {
   const reason = get('reason');
   const by = get('by');
   if (reason === null) return { error: '--reason is required: it is kept in the audit log.' };
-  if (by === null)
-    return { error: '--by is required: an active editor’s or administrator’s e-mail.' };
+  if (by === null) return { error: '--by is required: an active administrator’s e-mail.' };
   const common = { verb, by, reason, dryRun: flags.get('dry-run') === true };
 
   if (verb === 'add-person') {
@@ -206,6 +225,9 @@ export function parseLineupFixArgs(argv) {
   if (externalId === null) return { error: `--${verb} needs --external-id <the provider's id>.` };
   if (verb === 'correct' && ids.to === null)
     return { error: '--correct needs --to <person uuid>.' };
+  if (verb === 'correct' && ids['from-person'] !== null && ids['from-person'] === ids.to) {
+    return { error: '--from-person and --to name the same person.' };
+  }
   return {
     ...common,
     provider,
@@ -213,18 +235,19 @@ export function parseLineupFixArgs(argv) {
     fixture: ids.fixture,
     season: ids.season,
     externalId,
+    fromPerson: ids['from-person'],
     ...(verb === 'correct' ? { to: ids.to } : {}),
   };
 }
 
-/** The active editor or administrator `--by` names, or null. */
-async function editor(client, by) {
+/** The active administrator `--by` names, or null. */
+async function administrator(client, by) {
   const { rows } = await client.query(
     `SELECT a.id
        FROM user_account a
       WHERE lower(a.email) = lower($1) AND a.status = 'active'
         AND EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = a.id AND r.role = ANY($2::text[]))`,
-    [by, EDITOR_ROLES],
+    [by, FIXER_ROLES],
   );
   return rows[0]?.id ?? null;
 }
@@ -245,6 +268,27 @@ async function audit(client, actor, action, targetType, targetId, reason, previo
   );
 }
 
+/**
+ * The `lineup_write` lock of each match, in one order: the lock ingestion
+ * holds while it writes a line-up, its incidents or its statistics (T-2189).
+ */
+async function lockFixtures(client, fixtureIds) {
+  for (const fixture of [...new Set(fixtureIds)].sort()) {
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtext('lineup_write'), hashtext($1::text))`,
+      [fixture],
+    );
+  }
+}
+
+/** One row the command moved, as it was, so a release can move it back. */
+async function record(client, ruleId, table, action, row) {
+  await client.query(
+    `INSERT INTO lineup_override_moved (override_id, table_name, action, row) VALUES ($1, $2, $3, $4)`,
+    [ruleId, table, action, JSON.stringify(row)],
+  );
+}
+
 /** A person that exists and is no tombstone, or the refusal. */
 async function livePerson(client, personId) {
   const { rows } = await client.query(
@@ -261,22 +305,32 @@ async function livePerson(client, personId) {
 }
 
 /**
- * The sides a rule covers, locked: the club's participant in one match, or
- * in every match of the season. Each with its fixture, its kick-off and the
- * other side's participant.
+ * The sides a rule covers, each match's line-up lock held first and then the
+ * rows locked: the club's participant in one match, or in every match of the
+ * season. Each with its fixture, its kick-off and the other side.
  */
 async function sidesOf(client, options) {
+  const scope = options.fixture !== null ? 'p.fixture_id = $2' : 'f.season_id = $2';
+  const values = [options.team, options.fixture ?? options.season];
+  const { rows: fixtures } = await client.query(
+    `SELECT DISTINCT p.fixture_id FROM fixture_participant p JOIN fixture f ON f.id = p.fixture_id
+      WHERE p.team_id = $1 AND ${scope}`,
+    values,
+  );
+  await lockFixtures(
+    client,
+    fixtures.map((row) => row.fixture_id),
+  );
   const { rows } = await client.query(
     `SELECT p.id, p.fixture_id, p.side, f.kickoff_at, f.season_id,
             (SELECT o.id FROM fixture_participant o
               WHERE o.fixture_id = p.fixture_id AND o.id <> p.id) AS other_id
        FROM fixture_participant p
        JOIN fixture f ON f.id = p.fixture_id
-      WHERE p.team_id = $1
-        AND ${options.fixture !== null ? 'p.fixture_id = $2' : 'f.season_id = $2'}
+      WHERE p.team_id = $1 AND ${scope}
       ORDER BY f.kickoff_at, p.fixture_id
         FOR UPDATE OF p`,
-    [options.team, options.fixture ?? options.season],
+    values,
   );
   return rows;
 }
@@ -309,37 +363,21 @@ async function activeRule(client, options) {
 
 /** What one side holds of a person (or of an unidentified place), for the audit row. */
 async function heldOnSide(client, participantId, personId, provider, externalId) {
-  const lineup =
-    personId === null
-      ? []
-      : (
-          await client.query(
-            `SELECT id, role, shirt_number, position, is_captain, grid_row, grid_col
-               FROM lineup WHERE participant_id = $1 AND person_id = $2`,
-            [participantId, personId],
-          )
-        ).rows;
-  const stats =
-    personId === null
-      ? []
-      : (
-          await client.query(
-            `SELECT metric, value FROM fixture_player_stat
-              WHERE participant_id = $1 AND person_id = $2 ORDER BY metric`,
-            [participantId, personId],
-          )
-        ).rows;
-  const incidents =
-    personId === null
-      ? []
-      : (
-          await client.query(
-            `SELECT id, sequence, kind, minute, person_id, related_person_id FROM incident
-              WHERE participant_id = $1 AND (person_id = $2 OR related_person_id = $2)
-              ORDER BY sequence`,
-            [participantId, personId],
-          )
-        ).rows;
+  const of = async (sql) =>
+    personId === null ? [] : (await client.query(sql, [participantId, personId])).rows;
+  const lineup = await of(
+    `SELECT id, role, shirt_number, position, is_captain, grid_row, grid_col
+       FROM lineup WHERE participant_id = $1 AND person_id = $2`,
+  );
+  const stats = await of(
+    `SELECT id, metric, value FROM fixture_player_stat
+      WHERE participant_id = $1 AND person_id = $2 ORDER BY metric`,
+  );
+  const incidents = await of(
+    `SELECT id, sequence, kind, minute, person_id, related_person_id FROM incident
+      WHERE participant_id = $1 AND (person_id = $2 OR related_person_id = $2)
+      ORDER BY sequence`,
+  );
   const unidentified = (
     await client.query(
       `SELECT name, role, shirt_number, position FROM lineup_unidentified
@@ -417,11 +455,18 @@ async function prepare(client, options) {
     const { rows } = await client.query(`SELECT id FROM season WHERE id = $1`, [options.season]);
     if (rows.length === 0) return { refused: `No season ${options.season}.` };
   }
+  let wrong;
+  if ((options.fromPerson ?? null) !== null) {
+    const from = await livePerson(client, options.fromPerson);
+    if (from.refused !== undefined) return from;
+    wrong = options.fromPerson;
+  } else {
+    wrong = await mappedPerson(client, options.provider, options.externalId);
+  }
   const sides = await sidesOf(client, options);
   if (options.fixture !== null && sides.length === 0) {
     return { refused: `Team ${options.team} does not play in fixture ${options.fixture}.` };
   }
-  const wrong = await mappedPerson(client, options.provider, options.externalId);
   return { sides, wrong };
 }
 
@@ -433,7 +478,7 @@ async function correct(client, actor, options, say) {
   const { sides, wrong } = prepared;
   if (wrong === options.to) {
     return {
-      refused: `${options.provider} id ${options.externalId} is already mapped to ${options.to}: nothing to correct.`,
+      refused: `${options.provider} id ${options.externalId} is already mapped to ${options.to}: nothing to correct (or pass --from-person).`,
     };
   }
 
@@ -476,68 +521,6 @@ async function correct(client, actor, options, say) {
     plans.push({ side, held });
   }
 
-  for (const { side, held } of plans) {
-    if (wrong !== null) {
-      await client.query(
-        `UPDATE lineup SET person_id = $3 WHERE participant_id = $1 AND person_id = $2`,
-        [side.id, wrong, options.to],
-      );
-      await client.query(
-        `UPDATE fixture_player_stat SET person_id = $3 WHERE participant_id = $1 AND person_id = $2`,
-        [side.id, wrong, options.to],
-      );
-      await client.query(
-        `UPDATE incident SET person_id = $3 WHERE participant_id = $1 AND person_id = $2`,
-        [side.id, wrong, options.to],
-      );
-      await client.query(
-        `UPDATE incident SET related_person_id = $3
-          WHERE participant_id = $1 AND related_person_id = $2`,
-        [side.id, wrong, options.to],
-      );
-    }
-    // An id nobody has mapped: its unidentified place becomes R's row.
-    if (held.lineup.length === 0 && held.unidentified.length > 0) {
-      const place = held.unidentified[0];
-      await client.query(
-        `INSERT INTO lineup (participant_id, person_id, role, shirt_number, position)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [side.id, options.to, place.role, place.shirt_number, place.position],
-      );
-      await client.query(
-        `DELETE FROM lineup_unidentified
-          WHERE participant_id = $1 AND provider = $2 AND external_id = $3`,
-        [side.id, options.provider, options.externalId],
-      );
-    }
-    await audit(
-      client,
-      actor,
-      'lineup.person_corrected',
-      'fixture',
-      side.fixture_id,
-      options.reason,
-      {
-        participant_id: side.id,
-        team_id: options.team,
-        provider: options.provider,
-        external_id: options.externalId,
-        person_id: wrong,
-        ...held,
-      },
-      { participant_id: side.id, person_id: options.to },
-    );
-    say(
-      `  fixture ${side.fixture_id} (${side.side}): ${held.lineup.length} line-up row(s), ` +
-        `${held.stats.length} statistic(s), ${held.incidents.length} incident(s)` +
-        `${held.unidentified.length > 0 ? ', the unidentified place' : ''} ${wrong ?? 'unmapped'} -> ${options.to}`,
-    );
-  }
-
-  let squad = null;
-  if (options.season !== null && wrong !== null)
-    squad = await moveSquadRow(client, actor, options, wrong, options.to);
-
   const rule = await writeRule(
     client,
     actor,
@@ -558,49 +541,162 @@ async function correct(client, actor, options, say) {
         },
     say,
   );
-  if (squad !== null) say(`  squad row of ${wrong} at this club ${squad}`);
-  return { rule: rule.id, matches: plans.length, wrong };
+
+  let moved = 0;
+  for (const { side, held } of plans) {
+    if (wrong !== null) {
+      moved += await repoint(client, rule.id, side.id, wrong, options.to);
+    }
+    // An id nobody has mapped: its unidentified place becomes R's row.
+    if (held.lineup.length === 0 && held.unidentified.length > 0) {
+      const place = held.unidentified[0];
+      const { rows: inserted } = await client.query(
+        `INSERT INTO lineup (participant_id, person_id, role, shirt_number, position)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [side.id, options.to, place.role, place.shirt_number, place.position],
+      );
+      await record(client, rule.id, 'lineup', 'inserted', {
+        id: inserted[0].id,
+        participant_id: side.id,
+        person_id: options.to,
+      });
+      moved += 1 + (await removeUnidentified(client, rule.id, side.id, options));
+    }
+    await audit(
+      client,
+      actor,
+      'lineup.person_corrected',
+      'fixture',
+      side.fixture_id,
+      options.reason,
+      {
+        participant_id: side.id,
+        team_id: options.team,
+        provider: options.provider,
+        external_id: options.externalId,
+        person_id: wrong,
+        ...held,
+      },
+      { participant_id: side.id, person_id: options.to, override_id: rule.id },
+    );
+    say(
+      `  fixture ${side.fixture_id} (${side.side}): ${held.lineup.length} line-up row(s), ` +
+        `${held.stats.length} statistic(s), ${held.incidents.length} incident(s)` +
+        `${held.unidentified.length > 0 ? ', the unidentified place' : ''} ${wrong ?? 'unmapped'} -> ${options.to}`,
+    );
+  }
+
+  if (options.season !== null && wrong !== null) {
+    moved += await moveSquadRow(client, actor, rule.id, options, wrong, options.to, say);
+  }
+  return { rule: rule.id, matches: plans.length, moved, wrong };
 }
 
-/** W's squad row of the club: to R, or gone when R is listed already. Audited with the rule. */
-async function moveSquadRow(client, actor, options, wrong, right) {
+/** W's line-up row, statistics and that side's incidents re-pointed to R, each recorded. */
+async function repoint(client, ruleId, participantId, from, to) {
+  let moved = 0;
+  const { rows: lineup } = await client.query(
+    `UPDATE lineup SET person_id = $3 WHERE participant_id = $1 AND person_id = $2 RETURNING id`,
+    [participantId, from, to],
+  );
+  for (const row of lineup) {
+    await record(client, ruleId, 'lineup', 'repointed', {
+      id: row.id,
+      participant_id: participantId,
+      from,
+      to,
+    });
+  }
+  const { rows: stats } = await client.query(
+    `UPDATE fixture_player_stat SET person_id = $3
+      WHERE participant_id = $1 AND person_id = $2 RETURNING id`,
+    [participantId, from, to],
+  );
+  for (const row of stats) {
+    await record(client, ruleId, 'fixture_player_stat', 'repointed', {
+      id: row.id,
+      participant_id: participantId,
+      from,
+      to,
+    });
+  }
+  moved += lineup.length + stats.length;
+  for (const column of ['person_id', 'related_person_id']) {
+    const { rows } = await client.query(
+      `UPDATE incident SET ${column} = $3 WHERE participant_id = $1 AND ${column} = $2 RETURNING id`,
+      [participantId, from, to],
+    );
+    for (const row of rows) {
+      await record(client, ruleId, 'incident', 'repointed', {
+        id: row.id,
+        participant_id: participantId,
+        column,
+        from,
+        to,
+      });
+    }
+    moved += rows.length;
+  }
+  return moved;
+}
+
+async function removeUnidentified(client, ruleId, participantId, options) {
   const { rows } = await client.query(
-    `SELECT team_id, person_id, provider, shirt_number, position FROM team_squad_member
-      WHERE team_id = $1 AND person_id = $2`,
+    `DELETE FROM lineup_unidentified u
+      WHERE participant_id = $1 AND provider = $2 AND external_id = $3
+      RETURNING to_jsonb(u.*) AS row`,
+    [participantId, options.provider, options.externalId],
+  );
+  for (const { row } of rows) await record(client, ruleId, 'lineup_unidentified', 'removed', row);
+  return rows.length;
+}
+
+/** W's squad row of the club: to R, or gone when R is listed already (or for a drop). */
+async function moveSquadRow(client, actor, ruleId, options, wrong, right, say) {
+  const { rows } = await client.query(
+    `SELECT to_jsonb(m.*) AS row FROM team_squad_member m WHERE team_id = $1 AND person_id = $2`,
     [options.team, wrong],
   );
-  if (rows.length === 0) return null;
+  if (rows.length === 0) return 0;
+  const before = rows[0].row;
   const listed =
-    right === null
-      ? false
-      : (
-          await client.query(
-            `SELECT 1 FROM team_squad_member WHERE team_id = $1 AND person_id = $2`,
-            [options.team, right],
-          )
-        ).rows.length > 0;
+    right !== null &&
+    (
+      await client.query(`SELECT 1 FROM team_squad_member WHERE team_id = $1 AND person_id = $2`, [
+        options.team,
+        right,
+      ])
+    ).rows.length > 0;
   if (right === null || listed) {
     await client.query(`DELETE FROM team_squad_member WHERE team_id = $1 AND person_id = $2`, [
       options.team,
       wrong,
     ]);
+    await record(client, ruleId, 'team_squad_member', 'removed', before);
   } else {
     await client.query(
       `UPDATE team_squad_member SET person_id = $3 WHERE team_id = $1 AND person_id = $2`,
       [options.team, wrong, right],
     );
+    await record(client, ruleId, 'team_squad_member', 'repointed', {
+      team_id: options.team,
+      from: wrong,
+      to: right,
+    });
   }
+  const removed = right === null || listed;
   await audit(
     client,
     actor,
-    right === null ? 'lineup.squad_removed' : 'lineup.squad_corrected',
+    removed ? 'lineup.squad_removed' : 'lineup.squad_corrected',
     'team',
     options.team,
     options.reason,
-    rows[0],
-    right === null || listed ? null : { ...rows[0], person_id: right },
+    before,
+    removed ? null : { ...before, person_id: right },
   );
-  return right === null || listed ? 'removed' : `moved to ${right}`;
+  say(`  squad row of ${wrong} at this club ${removed ? 'removed' : `moved to ${right}`}`);
+  return 1;
 }
 
 async function drop(client, actor, options, say) {
@@ -619,22 +715,34 @@ async function drop(client, actor, options, say) {
     }
     plans.push({ side, held });
   }
+  const rule = await writeRule(
+    client,
+    actor,
+    options,
+    options.fixture !== null
+      ? { kind: 'drop', participantId: sides[0].id, externalId: options.externalId }
+      : {
+          kind: 'drop',
+          teamId: options.team,
+          seasonId: options.season,
+          externalId: options.externalId,
+        },
+    say,
+  );
+  let moved = 0;
   for (const { side, held } of plans) {
     if (wrong !== null) {
-      await client.query(`DELETE FROM lineup WHERE participant_id = $1 AND person_id = $2`, [
-        side.id,
-        wrong,
-      ]);
-      await client.query(
-        `DELETE FROM fixture_player_stat WHERE participant_id = $1 AND person_id = $2`,
-        [side.id, wrong],
-      );
+      for (const table of ['lineup', 'fixture_player_stat']) {
+        const { rows } = await client.query(
+          `DELETE FROM ${table} t WHERE participant_id = $1 AND person_id = $2
+           RETURNING to_jsonb(t.*) AS row`,
+          [side.id, wrong],
+        );
+        for (const { row } of rows) await record(client, rule.id, table, 'removed', row);
+        moved += rows.length;
+      }
     }
-    await client.query(
-      `DELETE FROM lineup_unidentified
-        WHERE participant_id = $1 AND provider = $2 AND external_id = $3`,
-      [side.id, options.provider, options.externalId],
-    );
+    moved += await removeUnidentified(client, rule.id, side.id, options);
     await audit(
       client,
       actor,
@@ -650,32 +758,17 @@ async function drop(client, actor, options, say) {
         person_id: wrong,
         ...held,
       },
-      null,
+      { override_id: rule.id },
     );
     say(
       `  fixture ${side.fixture_id} (${side.side}): ${held.lineup.length} line-up row(s), ` +
         `${held.stats.length} statistic(s)${held.unidentified.length > 0 ? ', the unidentified place' : ''} of ${wrong ?? 'unmapped'} removed`,
     );
   }
-  let squad = null;
-  if (options.season !== null && wrong !== null)
-    squad = await moveSquadRow(client, actor, options, wrong, null);
-  const rule = await writeRule(
-    client,
-    actor,
-    options,
-    options.fixture !== null
-      ? { kind: 'drop', participantId: sides[0].id, externalId: options.externalId }
-      : {
-          kind: 'drop',
-          teamId: options.team,
-          seasonId: options.season,
-          externalId: options.externalId,
-        },
-    say,
-  );
-  if (squad !== null) say(`  squad row of ${wrong} at this club ${squad}`);
-  return { rule: rule.id, matches: plans.length, wrong };
+  if (options.season !== null && wrong !== null) {
+    moved += await moveSquadRow(client, actor, rule.id, options, wrong, null, say);
+  }
+  return { rule: rule.id, matches: plans.length, moved, wrong };
 }
 
 async function add(client, actor, options, say) {
@@ -704,23 +797,6 @@ async function add(client, actor, options, say) {
       return { refused: `Shirt ${options.shirt} is held on this side by ${rows[0].person_id}.` };
     }
   }
-  const { rows: written } = await client.query(
-    `INSERT INTO lineup (participant_id, person_id, role, shirt_number, position)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, participant_id, person_id, role, shirt_number, position`,
-    [side.id, options.person, options.role, options.shirt, options.position],
-  );
-  await audit(
-    client,
-    actor,
-    'lineup.added',
-    'fixture',
-    options.fixture,
-    options.reason,
-    null,
-    written[0],
-  );
-  say(`  ${added.person.full_name} added to the ${side.side} side as ${options.role}`);
   const rule = await writeRule(
     client,
     actor,
@@ -735,7 +811,29 @@ async function add(client, actor, options, say) {
     },
     say,
   );
-  return { rule: rule.id, matches: 1 };
+  const { rows: written } = await client.query(
+    `INSERT INTO lineup (participant_id, person_id, role, shirt_number, position)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, participant_id, person_id, role, shirt_number, position`,
+    [side.id, options.person, options.role, options.shirt, options.position],
+  );
+  await record(client, rule.id, 'lineup', 'inserted', {
+    id: written[0].id,
+    participant_id: side.id,
+    person_id: options.person,
+  });
+  await audit(
+    client,
+    actor,
+    'lineup.added',
+    'fixture',
+    options.fixture,
+    options.reason,
+    null,
+    written[0],
+  );
+  say(`  ${added.person.full_name} added to the ${side.side} side as ${options.role}`);
+  return { rule: rule.id, matches: 1, moved: 1 };
 }
 
 async function addPerson(client, actor, options, say) {
@@ -759,6 +857,127 @@ async function addPerson(client, actor, options, say) {
   return { person: rows[0].id };
 }
 
+/**
+ * Runs one statement under its own savepoint: `'conflict'` when a unique or
+ * check constraint refuses it, so a release can name the row instead of
+ * failing the transaction.
+ */
+async function attempt(client, sql, values) {
+  await client.query('SAVEPOINT lineup_fix_row');
+  try {
+    const result = await client.query(sql, values);
+    await client.query('RELEASE SAVEPOINT lineup_fix_row');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT lineup_fix_row');
+    if (error?.code === '23505' || error?.code === '23514' || error?.code === '23503') {
+      return 'conflict';
+    }
+    throw error;
+  }
+}
+
+/** Moves one recorded row back. Returns `'restored'`, `'gone'` or `{ refused }`. */
+async function undoMoved(client, moved) {
+  const { table_name: table, action, row } = moved;
+  if (action === 'removed') {
+    const result = await attempt(
+      client,
+      `INSERT INTO ${table} SELECT * FROM jsonb_populate_record(NULL::${table}, $1::jsonb)`,
+      [JSON.stringify(row)],
+    );
+    if (result === 'conflict') {
+      return {
+        refused: `A ${table} row removed by the rule cannot come back: a row written since holds its place (${JSON.stringify(row)}).`,
+      };
+    }
+    return 'restored';
+  }
+  if (action === 'inserted') {
+    const { rowCount } = await client.query(`DELETE FROM lineup WHERE id = $1 AND person_id = $2`, [
+      row.id,
+      row.person_id,
+    ]);
+    return rowCount === 0 ? 'gone' : 'restored';
+  }
+  // repointed
+  if (table === 'team_squad_member') {
+    const result = await attempt(
+      client,
+      `UPDATE team_squad_member SET person_id = $3 WHERE team_id = $1 AND person_id = $2`,
+      [row.team_id, row.to, row.from],
+    );
+    if (result === 'conflict') {
+      return { refused: `${row.from} is listed in the squad of ${row.team_id} again since.` };
+    }
+    return result.rowCount === 0 ? 'gone' : 'restored';
+  }
+  const column = table === 'incident' ? row.column : 'person_id';
+  const { rows: now } = await client.query(
+    `SELECT ${column} AS person FROM ${table} WHERE id = $1`,
+    [row.id],
+  );
+  if (now.length === 0) return 'gone';
+  if (now[0].person !== row.to) {
+    return {
+      refused: `${table} row ${row.id} names ${now[0].person} now, not ${row.to}: it was rewritten since; correct it by hand first.`,
+    };
+  }
+  const result = await attempt(client, `UPDATE ${table} SET ${column} = $2 WHERE id = $1`, [
+    row.id,
+    row.from,
+  ]);
+  if (result === 'conflict') {
+    return {
+      refused: `${table} row ${row.id} cannot go back to ${row.from}: a row of ${row.from} written since holds its place on that side.`,
+    };
+  }
+  return 'restored';
+}
+
+/**
+ * On a side ingestion applied a `person` rule on, the rule's person's rows
+ * go back to W: line-up, statistics and that side's incidents. `{ refused }`
+ * when W has a row there that would collide.
+ */
+async function handBack(client, participantId, from, to) {
+  const { rows: clash } = await client.query(
+    `SELECT (SELECT count(*)::int FROM lineup WHERE participant_id = $1 AND person_id = $2) AS lineup,
+            (SELECT count(*)::int FROM fixture_player_stat s
+              WHERE s.participant_id = $1 AND s.person_id = $2
+                AND EXISTS (SELECT 1 FROM fixture_player_stat r
+                             WHERE r.participant_id = $1 AND r.person_id = $3
+                               AND r.metric = s.metric)) AS stats`,
+    [participantId, from, to],
+  );
+  const { rows: held } = await client.query(
+    `SELECT count(*)::int AS n FROM lineup WHERE participant_id = $1 AND person_id = $2`,
+    [participantId, to],
+  );
+  if (held[0].n > 0 && clash[0].lineup > 0) {
+    return { refused: `${from} has a line-up row on side ${participantId} beside ${to}'s.` };
+  }
+  if (clash[0].stats > 0) {
+    return {
+      refused: `${from} has statistics on side ${participantId} that ${to}'s would collide with.`,
+    };
+  }
+  let moved = 0;
+  for (const [table, column] of [
+    ['lineup', 'person_id'],
+    ['fixture_player_stat', 'person_id'],
+    ['incident', 'person_id'],
+    ['incident', 'related_person_id'],
+  ]) {
+    const { rowCount } = await client.query(
+      `UPDATE ${table} SET ${column} = $3 WHERE participant_id = $1 AND ${column} = $2`,
+      [participantId, to, from],
+    );
+    moved += rowCount ?? 0;
+  }
+  return { moved };
+}
+
 async function release(client, actor, options, say) {
   const { rows } = await client.query(
     `SELECT o.*, f.kickoff_at
@@ -776,6 +995,69 @@ async function release(client, actor, options, say) {
       refused: `Rule ${options.override} was released on ${rule.released_at.toISOString()}.`,
     };
   }
+  const { rows: moved } = await client.query(
+    `SELECT id, table_name, action, row FROM lineup_override_moved
+      WHERE override_id = $1 ORDER BY id DESC`,
+    [options.override],
+  );
+  const { rows: applied } = await client.query(
+    `SELECT participant_id FROM lineup_override_applied WHERE override_id = $1`,
+    [options.override],
+  );
+  const participants = [
+    ...moved.map((m) => m.row.participant_id).filter((id) => id !== undefined),
+    ...applied.map((a) => a.participant_id),
+  ];
+  const { rows: fixtures } = await client.query(
+    `SELECT id, fixture_id FROM fixture_participant WHERE id = ANY($1::uuid[])`,
+    [participants],
+  );
+  await lockFixtures(
+    client,
+    fixtures.map((row) => row.fixture_id),
+  );
+  const fixtureOf = new Map(fixtures.map((row) => [row.id, row.fixture_id]));
+
+  // What the command moved, back exactly, newest first.
+  const restored = new Map();
+  const gone = [];
+  const note = (participantId, entry) => {
+    const key = fixtureOf.get(participantId) ?? null;
+    if (!restored.has(key)) restored.set(key, []);
+    restored.get(key).push(entry);
+  };
+  for (const entry of moved) {
+    const outcome = await undoMoved(client, entry);
+    if (typeof outcome === 'object') return outcome;
+    if (outcome === 'gone') gone.push({ table: entry.table_name, row: entry.row });
+    else
+      note(entry.row.participant_id ?? null, {
+        table: entry.table_name,
+        action: entry.action,
+        row: entry.row,
+      });
+  }
+
+  // The sides ingestion applied a `person` rule on: its person's rows go back to W.
+  let handedBack = 0;
+  const unmapped = [];
+  if (rule.kind === 'person' && applied.length > 0) {
+    const repointed = moved.find((m) => m.action === 'repointed' && m.row.from !== undefined);
+    const wrong =
+      repointed?.row.from ?? (await mappedPerson(client, rule.provider, rule.external_id));
+    for (const { participant_id: participantId } of applied) {
+      if (wrong === null) {
+        unmapped.push(participantId);
+        continue;
+      }
+      const outcome = await handBack(client, participantId, wrong, rule.person_id);
+      if (outcome.refused !== undefined) return outcome;
+      handedBack += outcome.moved;
+      if (outcome.moved > 0)
+        note(participantId, { handed_back: outcome.moved, from: rule.person_id, to: wrong });
+    }
+  }
+
   const { rows: released } = await client.query(
     `UPDATE lineup_override
         SET released_at = now(), released_by = $2, release_reason = $3
@@ -784,6 +1066,23 @@ async function release(client, actor, options, say) {
     [options.override, actor, options.reason],
   );
   const { kickoff_at: kickoff, ...previous } = rule;
+  const count = [...restored.values()].reduce((n, list) => n + list.length, 0);
+  for (const [fixture, entries] of restored) {
+    if (fixture === null) continue;
+    await audit(
+      client,
+      actor,
+      'lineup.restored',
+      'fixture',
+      fixture,
+      options.reason,
+      {
+        override_id: options.override,
+        rows: entries,
+      },
+      null,
+    );
+  }
   await audit(
     client,
     actor,
@@ -792,21 +1091,30 @@ async function release(client, actor, options, say) {
     options.override,
     options.reason,
     previous,
-    released[0],
+    { ...released[0], restored: count, handed_back: handedBack, gone, unmapped },
   );
   say(`  rule ${options.override} released: ${describeRule(rule)}`);
-  let note;
-  if (kickoff === null || kickoff === undefined) {
-    note =
-      'No row was moved. Matches of the club still inside the 14-day window get the feed’s version at their next ask; older ones keep the corrected rows until a re-ask (D-110).';
-  } else if (Date.now() - kickoff.getTime() <= WINDOW_DAYS * 24 * 60 * 60 * 1000) {
-    note =
-      'No row was moved. The match is inside the 14-day window: its next ask writes the feed’s version.';
-  } else {
-    note =
-      'No row was moved. The match is past the 14-day window: the corrected rows stay until it is re-asked (D-110).';
+  const rowsBack = moved.length - gone.length + handedBack;
+  say(
+    rowsBack === 0
+      ? '  No row was moved back.'
+      : `  ${moved.length - gone.length} recorded row(s) moved back, ${handedBack} row(s) on sides ingestion applied the rule on handed back.`,
+  );
+  if (gone.length > 0)
+    say(`  ${gone.length} recorded row(s) are no longer there; nothing to move back for them.`);
+  if (unmapped.length > 0) {
+    say(
+      `  The id is mapped to nobody: ${unmapped.length} side(s) keep ${rule.person_id}'s rows until their next ask.`,
+    );
   }
-  return { released: options.override, note };
+  let window = null;
+  if (kickoff instanceof Date) {
+    window =
+      Date.now() - kickoff.getTime() <= WINDOW_DAYS * 24 * 60 * 60 * 1000
+        ? 'The match is inside the 14-day window: its next ask writes the feed’s version.'
+        : 'The match is past the 14-day window: the rows stay as moved back until it is re-asked (D-110).';
+  }
+  return { released: options.override, moved: rowsBack, note: window };
 }
 
 /** Read only: the rules, and where each id has appeared, by club. */
@@ -820,7 +1128,9 @@ export async function listRules(client, options, say = console.log) {
   const { rows } = await client.query(
     `SELECT o.id, o.provider, o.kind, o.participant_id, coalesce(o.team_id, p.team_id) AS team_id,
             o.season_id, p.fixture_id, o.external_id, o.person_id, o.role, o.shirt_number,
-            o.reason, o.created_at, o.released_at, o.release_reason
+            o.reason, o.created_at, o.released_at, o.release_reason,
+            (SELECT count(*)::int FROM lineup_override_moved m WHERE m.override_id = o.id) AS moved,
+            (SELECT count(*)::int FROM lineup_override_applied a WHERE a.override_id = o.id) AS applied
        FROM lineup_override o
        LEFT JOIN fixture_participant p ON p.id = o.participant_id
        ${options.fixture !== null ? 'LEFT JOIN fixture f2 ON f2.id = $1' : ''}
@@ -836,7 +1146,8 @@ export async function listRules(client, options, say = console.log) {
       `${rule.id}  ${state}  ${describeRule(rule)}${rule.fixture_id ? ` (fixture ${rule.fixture_id})` : ''}`,
     );
     say(
-      `    why: ${rule.reason}${rule.release_reason ? `; released: ${rule.release_reason}` : ''}`,
+      `    why: ${rule.reason}${rule.release_reason ? `; released: ${rule.release_reason}` : ''}; ` +
+        `${rule.moved} row(s) moved by the command, applied by ingestion on ${rule.applied} side(s)`,
     );
     if (rule.external_id === null) continue;
     const { rows: seen } = await client.query(
@@ -864,10 +1175,10 @@ export async function listRules(client, options, say = console.log) {
  * what changed.
  */
 export async function fixLineup(client, options, say = console.log) {
-  const actor = await editor(client, options.by);
+  const actor = await administrator(client, options.by);
   if (actor === null) {
     return {
-      refused: `${options.by} is not an active editor or administrator; a correction is recorded under the editor who makes it.`,
+      refused: `${options.by} is not an active administrator; a line-up correction is an administrator's (D-531, D-532, D-533).`,
     };
   }
   await client.query(`SET LOCAL lock_timeout = '5s'`);
@@ -892,6 +1203,26 @@ export async function fixLineup(client, options, say = console.log) {
   return result;
 }
 
+/** The last line a run prints: what it did, in plain words, never a bare "Done". Pure. */
+export function outcomeLine(options, result) {
+  const would = options.dryRun ? 'Dry run, nothing written: it would have ' : '';
+  if (options.verb === 'add-person') {
+    return `${options.dryRun ? 'Dry run, nothing written: it would have added' : 'Added'} person ${result.person}.`;
+  }
+  if (options.verb === 'release') {
+    const verb = options.dryRun ? 'released' : 'Released';
+    const head = `${would}${verb} rule ${result.released}`;
+    return result.moved === 0
+      ? `${head}; no row was moved back.`
+      : `${head} and moved ${result.moved} row(s) back.`;
+  }
+  const where = `${result.matches} match(es)`;
+  if (result.moved === 0) {
+    return `${would}${options.dryRun ? 'written' : 'Wrote'} rule ${result.rule}; no row was moved: nothing stored matched. Ingestion applies the rule from each match's next ask.`;
+  }
+  return `${would}${options.dryRun ? 'written' : 'Wrote'} rule ${result.rule} and moved ${result.moved} row(s) in ${where}, each with its audit row.`;
+}
+
 async function main() {
   const parsed = parseLineupFixArgs(process.argv.slice(2));
   if (parsed.error !== undefined) {
@@ -914,10 +1245,8 @@ async function main() {
       return 1;
     }
     await client.query('COMMIT');
-    if (result.note !== undefined) console.log(result.note);
-    console.log(
-      parsed.dryRun ? 'Dry run: nothing was written.' : 'Done; each change has its audit row.',
-    );
+    if (result.note !== undefined && result.note !== null) console.log(result.note);
+    console.log(outcomeLine(parsed, result));
     return 0;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
