@@ -155,8 +155,27 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       client = new pg.Client({ connectionString: DATABASE_URL });
       await client.connect();
       await client.query('BEGIN');
-      // The store asks only `query` of its pool for these writes.
-      store = new IngestStore(client as unknown as pg.Pool, resolver);
+      // The store's own transaction (the line-up lock, T-2189) becomes a
+      // savepoint of this one, so the whole spec still rolls back.
+      const inner = {
+        query: (text: string, values?: unknown[]) =>
+          client.query(
+            text === 'BEGIN'
+              ? 'SAVEPOINT store'
+              : text === 'COMMIT'
+                ? 'RELEASE SAVEPOINT store'
+                : text === 'ROLLBACK'
+                  ? 'ROLLBACK TO SAVEPOINT store'
+                  : text,
+            values,
+          ),
+        release: () => undefined,
+      };
+      const pool = {
+        query: (text: string, values?: unknown[]) => client.query(text, values),
+        connect: () => Promise.resolve(inner),
+      };
+      store = new IngestStore(pool as unknown as pg.Pool, resolver);
       const RUN = randomUUID().slice(0, 8);
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO user_account
@@ -201,8 +220,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [id.k, 1],
         [id.r, 68],
       ]);
-      // The ruled id never reached the resolver.
+      // The ruled id never reached the resolver, and the side is recorded as one
+      // the rule was applied on (for a release).
       expect(asked).toEqual(['11']);
+      const { rows: applied } = await client.query(
+        `SELECT participant_id FROM lineup_override_applied WHERE override_id = $1`,
+        [rule500],
+      );
+      expect(applied).toEqual([{ participant_id: m.home }]);
       await store.saveLineup('api_football', m.fixture, feed);
       expect(await lineup(m.home)).toEqual([
         [id.k, 1],
@@ -261,12 +286,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [id.k, 1],
         [id.a, 21],
       ]);
-      // The answer gives his shirt to another player: the added row keeps it.
+      // The answer gives his shirt to another player: the added row keeps it,
+      // and the same answer again changes nothing (no shirt changing hands).
       await store.saveLineup('api_football', m.fixture, answer([player('11', 21)]));
       expect(await lineup(m.home)).toEqual([
         [id.a, 21],
         [id.k, null],
       ]);
+      const again = await store.saveLineup('api_football', m.fixture, answer([player('11', 21)]));
+      expect(again.changed).toBe(0);
       // The answer now lists him itself: one row, as the answer gives it.
       await store.saveLineup('api_football', m.fixture, answer([player('11', 1), player('12', 5)]));
       expect(await lineup(m.home)).toEqual([
@@ -305,7 +333,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // The squad reads the club-season rules of the seasons asked, never a match's.
       expect([
         ...(await store.squadOverrides('api_football', id.home, [PL_2025])).entries(),
-      ]).toEqual([['500', { kind: 'person', personId: id.r }]]);
+      ]).toMatchObject([['500', { kind: 'person', personId: id.r }]]);
       expect((await store.squadOverrides('api_football', id.home, [PL_2024])).size).toBe(0);
       expect((await store.squadOverrides('api_football', id.away, [PL_2025])).size).toBe(0);
     });

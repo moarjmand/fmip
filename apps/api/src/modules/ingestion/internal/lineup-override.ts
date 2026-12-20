@@ -17,6 +17,8 @@ import type { Position, Side } from '@fmip/ingestion';
 
 /** One active rule as the store reads it; the person already followed through a merge. */
 export interface OverrideRow {
+  /** The rule's id, recorded where ingestion applies it (`lineup_override_applied`). */
+  id: string;
   side: Side;
   /** `match`: this side of this fixture; `club`: the side's club in the fixture's season. */
   scope: 'match' | 'club';
@@ -29,10 +31,12 @@ export interface OverrideRow {
 }
 
 /** What an id means on one side. */
-export type Override = { kind: 'person'; personId: string } | { kind: 'drop' };
+export type Override =
+  { kind: 'person'; personId: string; ruleId: string } | { kind: 'drop'; ruleId: string };
 
 /** A player the feed left out, kept on the side with the place the editor gave. */
 export interface AddedPlace {
+  ruleId: string;
   personId: string;
   role: 'starter' | 'bench';
   shirtNumber: number | null;
@@ -69,6 +73,7 @@ export function fixtureOverrides(rows: readonly OverrideRow[]): FixtureOverrides
       if (row.personId === null || row.role === null) continue;
       if (side.adds.some((add) => add.personId === row.personId)) continue;
       side.adds.push({
+        ruleId: row.id,
         personId: row.personId,
         role: row.role,
         shirtNumber: row.shirtNumber,
@@ -82,9 +87,9 @@ export function fixtureOverrides(rows: readonly OverrideRow[]): FixtureOverrides
     if (before === 'match' || (before === 'club' && row.scope === 'club')) continue;
     let override: Override;
     if (row.kind === 'drop') {
-      override = { kind: 'drop' };
+      override = { kind: 'drop', ruleId: row.id };
     } else if (row.personId !== null) {
-      override = { kind: 'person', personId: row.personId };
+      override = { kind: 'person', personId: row.personId, ruleId: row.id };
     } else {
       continue;
     }
@@ -114,17 +119,22 @@ export function applyOverride(
  * no rule at all: the listing's own mapping is kept.
  */
 export function squadOverrides(
-  rows: readonly { externalId: string; kind: 'person' | 'drop'; personId: string | null }[],
+  rows: readonly {
+    id: string;
+    externalId: string;
+    kind: 'person' | 'drop';
+    personId: string | null;
+  }[],
 ): ReadonlyMap<string, Override> {
   const rules = new Map<string, Override>();
   const contested = new Set<string>();
   for (const row of rows) {
     const override: Override | null =
       row.kind === 'drop'
-        ? { kind: 'drop' }
+        ? { kind: 'drop', ruleId: row.id }
         : row.personId === null
           ? null
-          : { kind: 'person', personId: row.personId };
+          : { kind: 'person', personId: row.personId, ruleId: row.id };
     if (override === null) continue;
     const before = rules.get(row.externalId);
     if (before !== undefined && !sameOverride(before, override)) contested.add(row.externalId);
@@ -135,5 +145,22 @@ export function squadOverrides(
 }
 
 function sameOverride(a: Override, b: Override): boolean {
-  return a.kind === b.kind && (a.kind === 'drop' || a.personId === (b as typeof a).personId);
+  if (a.kind === 'drop' || b.kind === 'drop') return a.kind === b.kind;
+  return a.personId === b.personId;
+}
+
+/**
+ * The shirts a side's added players hold (T-2189): a feed place given one of
+ * them is written without it, so the shirt does not change hands on every
+ * ask. An add the answer lists itself holds nothing here.
+ */
+export function addedShirts(
+  rules: SideOverrides | undefined,
+  placedByFeed: ReadonlySet<string>,
+): ReadonlySet<number> {
+  const shirts = new Set<number>();
+  for (const add of rules?.adds ?? []) {
+    if (add.shirtNumber !== null && !placedByFeed.has(add.personId)) shirts.add(add.shirtNumber);
+  }
+  return shirts;
 }

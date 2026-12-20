@@ -1,0 +1,168 @@
+import { randomUUID } from 'node:crypto';
+import type { NormalisedIncident, NormalisedPlayerStat, Side } from '@fmip/ingestion';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { IngestStore, type RefResolver } from './ingest-store';
+
+/**
+ * The line-up lock (T-2189, D-533, rev-2026-12-20-08): an editor's correction
+ * and an ingestion write of the same match never interleave. Here a second
+ * connection plays `lineup-fix.mjs`: it holds the fixture's `lineup_write`
+ * lock, writes a rule and commits; statistics and incidents asked for
+ * meanwhile wait for it, then read the rule and write the right person.
+ * Real commits, so the rows are cleaned up by deleting the match (its rules
+ * go with it) and then the rest.
+ */
+const DATABASE_URL = process.env.DATABASE_URL;
+const PL_2025 = '00000000-0000-4000-8000-000000000302';
+const ENGLAND = '00000000-0000-4000-8000-000000000101';
+
+describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
+  'the line-up lock between a correction and ingestion (T-2189)',
+  () => {
+    let pool: Pool;
+    const RUN = randomUUID().slice(0, 8);
+    const id = {
+      editor: '',
+      home: randomUUID(),
+      away: randomUUID(),
+      w: randomUUID(),
+      r: randomUUID(),
+    };
+    const fixtures: string[] = [];
+
+    const resolver: RefResolver = {
+      resolve: (ref) =>
+        Promise.resolve(
+          ref.externalId === '500' ? { kind: 'resolved', internalId: id.w } : { kind: 'queued' },
+        ),
+      link: () => Promise.resolve({ kind: 'linked' }),
+    };
+
+    async function match(): Promise<{ fixture: string; home: string }> {
+      const fixture = randomUUID();
+      fixtures.push(fixture);
+      await pool.query(
+        `INSERT INTO fixture (id, season_id, kickoff_at, status)
+         VALUES ($1, $2, timestamptz '2025-09-20T14:00:00Z', 'finished')`,
+        [fixture, PL_2025],
+      );
+      const { rows } = await pool.query<{ id: string; side: Side }>(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side)
+         VALUES ($1, $2, 'home'), ($1, $3, 'away') RETURNING id, side`,
+        [fixture, id.home, id.away],
+      );
+      return { fixture, home: rows.find((r) => r.side === 'home')?.id ?? '' };
+    }
+
+    /** The command's transaction: lock, rule, then `release()` commits it. */
+    async function correctionHeld(fixture: string, participant: string) {
+      const client = await pool.connect();
+      await client.query('BEGIN');
+      await client.query(
+        `SELECT pg_advisory_xact_lock(hashtext('lineup_write'), hashtext($1::text))`,
+        [fixture],
+      );
+      await client.query(
+        `INSERT INTO lineup_override
+           (provider, kind, participant_id, external_id, person_id, reason, created_by)
+         VALUES ('api_football', 'person', $1, '500', $2, 'T-2189 lock test', $3)`,
+        [participant, id.r, id.editor],
+      );
+      return async () => {
+        await client.query('COMMIT');
+        client.release();
+      };
+    }
+
+    /** Whether the promise is still waiting after a moment. */
+    async function stillWaiting(work: Promise<unknown>): Promise<boolean> {
+      const pending = Symbol('pending');
+      const first = await Promise.race([
+        work.then(() => 'done'),
+        new Promise((resolve) => setTimeout(() => resolve(pending), 300)),
+      ]);
+      return first === pending;
+    }
+
+    beforeAll(async () => {
+      pool = new Pool({ connectionString: DATABASE_URL, max: 4 });
+      const { rows } = await pool.query<{ id: string }>(
+        `INSERT INTO user_account
+           (username, display_name, email, country_id, preferred_language, timezone,
+            accepted_rules_at, email_verified_at)
+         VALUES ($1, 'T-2189 Lock', $2, $3, 'en', 'UTC', now(), now()) RETURNING id`,
+        [`lk${RUN}`, `lk${RUN}@example.test`, ENGLAND],
+      );
+      id.editor = rows[0]?.id ?? '';
+      await pool.query(
+        `INSERT INTO team (id, country_id, name, kind, gender)
+         VALUES ($1, $3, $4, 'club', 'men'), ($2, $3, $5, 'club', 'men')`,
+        [id.home, id.away, ENGLAND, `T-2189 lock home ${RUN}`, `T-2189 lock away ${RUN}`],
+      );
+      await pool.query(`INSERT INTO person (id, full_name) VALUES ($1, $3), ($2, $4)`, [
+        id.w,
+        id.r,
+        `T-2189 W ${RUN}`,
+        `T-2189 R ${RUN}`,
+      ]);
+    });
+
+    afterAll(async () => {
+      if (pool === undefined) return;
+      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
+      await pool.query(`DELETE FROM person WHERE id = ANY($1::uuid[])`, [[id.w, id.r]]);
+      await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[id.home, id.away]]);
+      await pool.query(`DELETE FROM user_account WHERE id = $1`, [id.editor]);
+      await pool.end();
+    });
+
+    it('a stat asked during a correction waits for it and writes the rule’s person', async () => {
+      const m = await match();
+      const store = new IngestStore(pool, resolver);
+      const commit = await correctionHeld(m.fixture, m.home);
+      const stat: NormalisedPlayerStat = {
+        side: 'home',
+        player: { externalId: '500', name: 'Player 500' },
+        metric: 'minutes',
+        value: 90,
+      };
+      const write = store.savePlayerStatistics('api_football', m.fixture, [stat]);
+      expect(await stillWaiting(write)).toBe(true);
+      await commit();
+      await write;
+      const { rows } = await pool.query<{ person_id: string }>(
+        `SELECT person_id FROM fixture_player_stat WHERE participant_id = $1`,
+        [m.home],
+      );
+      expect(rows).toEqual([{ person_id: id.r }]);
+    });
+
+    it('an incident asked during a correction waits for it and names the rule’s person', async () => {
+      const m = await match();
+      const store = new IngestStore(pool, resolver);
+      const commit = await correctionHeld(m.fixture, m.home);
+      const goal: NormalisedIncident = {
+        fixtureExternalId: 'x',
+        sequence: 1,
+        minute: 12,
+        addedTime: null,
+        kind: 'goal',
+        side: 'home',
+        player: { externalId: '500', name: 'Player 500' },
+        relatedPlayer: null,
+        detail: null,
+        inShootout: false,
+      };
+      const write = store.saveIncidents('api_football', m.fixture, [goal]);
+      expect(await stillWaiting(write)).toBe(true);
+      await commit();
+      await write;
+      const { rows } = await pool.query<{ person_id: string }>(
+        `SELECT person_id FROM incident WHERE fixture_id = $1`,
+        [m.fixture],
+      );
+      expect(rows).toEqual([{ person_id: id.r }]);
+    });
+  },
+);

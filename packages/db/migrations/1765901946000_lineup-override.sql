@@ -28,6 +28,15 @@
 -- club or season (the cascades), which production never deletes. Written
 -- only by `packages/db/scripts/lineup-fix.mjs`, which writes the audit rows.
 --
+-- Two records beside them make a release exact (D-533 point 4):
+-- `lineup_override_moved`, each row the command moved when it set the rule
+-- (re-pointed, removed or inserted, with the row as it was), and
+-- `lineup_override_applied`, each side on which ingestion has placed or
+-- dropped an id by the rule. Releasing a rule moves those back. Both are
+-- written once and never changed. Ingestion and the command hold the
+-- per-fixture advisory lock `lineup_write` while they read the rules and
+-- write a line-up, its incidents or its statistics.
+--
 -- Additive: a new table. The foreign keys to existing tables take a brief
 -- lock on each, waited for at most 5 s (`docs/09-deploy.md` section 6).
 -- ---------------------------------------------------------------------------
@@ -152,9 +161,76 @@ CREATE TRIGGER lineup_override_no_truncate
   BEFORE TRUNCATE ON lineup_override
   FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
 
+-- What the command moved when it set a rule: the row as it was before
+-- (`removed`: the whole row; `repointed`: its key, column and the two
+-- persons; `inserted`: its key). Read by `lineup-fix.mjs --release`.
+CREATE TABLE lineup_override_moved (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  override_id uuid NOT NULL REFERENCES lineup_override (id) ON DELETE CASCADE,
+  table_name  text NOT NULL,
+  action      text NOT NULL,
+  row         jsonb NOT NULL,
+  CONSTRAINT lineup_override_moved_table_check CHECK (table_name IN (
+    'lineup', 'fixture_player_stat', 'incident', 'team_squad_member', 'lineup_unidentified')),
+  CONSTRAINT lineup_override_moved_action_check
+    CHECK (action IN ('repointed', 'removed', 'inserted')),
+  CONSTRAINT lineup_override_moved_row_object CHECK (jsonb_typeof(row) = 'object')
+);
+
+CREATE INDEX lineup_override_moved_override_idx ON lineup_override_moved (override_id, id);
+
+COMMENT ON TABLE lineup_override_moved IS
+  'T-2189, D-533: each row lineup-fix.mjs moved when it set a line-up rule, as it was; a release moves them back. Written once.';
+
+-- Each side on which ingestion has applied a rule (placed its person, or
+-- dropped its id): a release also hands those sides back.
+CREATE TABLE lineup_override_applied (
+  override_id     uuid NOT NULL REFERENCES lineup_override (id) ON DELETE CASCADE,
+  participant_id  uuid NOT NULL REFERENCES fixture_participant (id) ON DELETE CASCADE,
+  first_applied_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (override_id, participant_id)
+);
+
+CREATE INDEX lineup_override_applied_participant_idx ON lineup_override_applied (participant_id);
+
+COMMENT ON TABLE lineup_override_applied IS
+  'T-2189, D-533: the sides on which ingestion applied a line-up rule, written once per side; read by lineup-fix.mjs --release.';
+
+-- Written once: no update; a delete only with its rule or side.
+CREATE FUNCTION lineup_override_record_guard() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE'
+     AND (NOT EXISTS (SELECT 1 FROM lineup_override WHERE id = OLD.override_id)
+          OR (TG_TABLE_NAME = 'lineup_override_applied'
+              AND NOT EXISTS (SELECT 1 FROM fixture_participant WHERE id = (to_jsonb(OLD) ->> 'participant_id')::uuid))) THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION '% rows are written once and never changed', TG_TABLE_NAME
+    USING ERRCODE = 'restrict_violation';
+END;
+$$;
+
+CREATE TRIGGER lineup_override_moved_fixed
+  BEFORE UPDATE OR DELETE ON lineup_override_moved
+  FOR EACH ROW EXECUTE FUNCTION lineup_override_record_guard();
+CREATE TRIGGER lineup_override_moved_no_truncate
+  BEFORE TRUNCATE ON lineup_override_moved
+  FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER lineup_override_applied_fixed
+  BEFORE UPDATE OR DELETE ON lineup_override_applied
+  FOR EACH ROW EXECUTE FUNCTION lineup_override_record_guard();
+CREATE TRIGGER lineup_override_applied_no_truncate
+  BEFORE TRUNCATE ON lineup_override_applied
+  FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+
 -- Down Migration
 
 SET LOCAL lock_timeout = '5s';
 
+DROP TABLE IF EXISTS lineup_override_applied;
+DROP TABLE IF EXISTS lineup_override_moved;
 DROP TABLE IF EXISTS lineup_override;
+DROP FUNCTION IF EXISTS lineup_override_record_guard();
 DROP FUNCTION IF EXISTS lineup_override_guard();

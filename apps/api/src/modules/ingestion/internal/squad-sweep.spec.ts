@@ -220,8 +220,11 @@ describe('the squads sweep (T-1324)', () => {
         // 102 is unmapped but an editor says it is this club's person-x;
         // 101 is nobody on this club; another season's rule is not applied.
         'team-10': {
-          s1: { '102': { kind: 'person', personId: 'person-x' }, '101': { kind: 'drop' } },
-          s0: { '103': { kind: 'drop' } },
+          s1: {
+            '102': { kind: 'person', personId: 'person-x', ruleId: 'r1' },
+            '101': { kind: 'drop', ruleId: 'r2' },
+          },
+          s0: { '103': { kind: 'drop', ruleId: 'r3' } },
         },
       },
     });

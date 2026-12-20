@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type OverrideRow,
+  addedShirts,
   applyOverride,
   fixtureOverrides,
   squadOverrides,
@@ -8,6 +9,7 @@ import {
 
 /** An editor's line-up rules (T-2189, D-533): which rule a side takes. Pure. */
 const row = (over: Partial<OverrideRow>): OverrideRow => ({
+  id: 'rule',
   side: 'home',
   scope: 'match',
   kind: 'person',
@@ -22,7 +24,11 @@ const row = (over: Partial<OverrideRow>): OverrideRow => ({
 describe('fixtureOverrides and applyOverride', () => {
   it('maps an id to the rule’s person on its own side only', () => {
     const rules = fixtureOverrides([row({})]);
-    expect(applyOverride(rules.get('home'), '7')).toEqual({ kind: 'person', personId: 'p-right' });
+    expect(applyOverride(rules.get('home'), '7')).toEqual({
+      kind: 'person',
+      personId: 'p-right',
+      ruleId: 'rule',
+    });
     expect(applyOverride(rules.get('away'), '7')).toBeNull();
     expect(applyOverride(rules.get('home'), '8')).toBeNull();
   });
@@ -34,14 +40,14 @@ describe('fixtureOverrides and applyOverride', () => {
       [club, match],
       [match, club],
     ]) {
-      expect(applyOverride(fixtureOverrides(rows).get('home'), '7')).toEqual({
+      expect(applyOverride(fixtureOverrides(rows).get('home'), '7')).toMatchObject({
         kind: 'person',
         personId: 'p-match',
       });
     }
     // A match `drop` wins over a club `person` too.
     const dropped = fixtureOverrides([club, row({ kind: 'drop', personId: null })]);
-    expect(applyOverride(dropped.get('home'), '7')).toEqual({ kind: 'drop' });
+    expect(applyOverride(dropped.get('home'), '7')).toMatchObject({ kind: 'drop' });
   });
 
   it('keeps the same id on the two sides of one match apart', () => {
@@ -49,8 +55,11 @@ describe('fixtureOverrides and applyOverride', () => {
       row({ side: 'home', personId: 'p-home' }),
       row({ side: 'away', kind: 'drop', personId: null }),
     ]);
-    expect(applyOverride(rules.get('home'), '7')).toEqual({ kind: 'person', personId: 'p-home' });
-    expect(applyOverride(rules.get('away'), '7')).toEqual({ kind: 'drop' });
+    expect(applyOverride(rules.get('home'), '7')).toMatchObject({
+      kind: 'person',
+      personId: 'p-home',
+    });
+    expect(applyOverride(rules.get('away'), '7')).toMatchObject({ kind: 'drop' });
   });
 
   it('collects a side’s adds once each, with their place', () => {
@@ -64,7 +73,7 @@ describe('fixtureOverrides and applyOverride', () => {
     });
     const rules = fixtureOverrides([add, add]);
     expect(rules.get('home')?.adds).toEqual([
-      { personId: 'p-added', role: 'bench', shirtNumber: 21, position: 'forward' },
+      { ruleId: 'rule', personId: 'p-added', role: 'bench', shirtNumber: 21, position: 'forward' },
     ]);
     expect(rules.get('home')?.byExternalId.size).toBe(0);
   });
@@ -78,20 +87,38 @@ describe('fixtureOverrides and applyOverride', () => {
   });
 });
 
+describe('addedShirts', () => {
+  it('holds an added player’s shirt unless the answer lists him itself', () => {
+    const rules = fixtureOverrides([
+      row({ kind: 'add', externalId: null, personId: 'p-a', role: 'bench', shirtNumber: 21 }),
+      row({
+        id: 'r2',
+        kind: 'add',
+        externalId: null,
+        personId: 'p-b',
+        role: 'bench',
+        shirtNumber: 22,
+      }),
+    ]).get('home');
+    expect([...addedShirts(rules, new Set(['p-b']))]).toEqual([21]);
+    expect(addedShirts(undefined, new Set()).size).toBe(0);
+  });
+});
+
 describe('squadOverrides', () => {
   it('maps and drops by id, and keeps no rule two seasons contradict', () => {
     const rules = squadOverrides([
-      { externalId: '1', kind: 'person', personId: 'p-1' },
-      { externalId: '2', kind: 'drop', personId: null },
-      { externalId: '3', kind: 'person', personId: 'p-3' },
-      { externalId: '3', kind: 'drop', personId: null },
-      { externalId: '4', kind: 'drop', personId: null },
-      { externalId: '4', kind: 'drop', personId: null },
+      { id: 'a', externalId: '1', kind: 'person', personId: 'p-1' },
+      { id: 'b', externalId: '2', kind: 'drop', personId: null },
+      { id: 'c', externalId: '3', kind: 'person', personId: 'p-3' },
+      { id: 'd', externalId: '3', kind: 'drop', personId: null },
+      { id: 'e', externalId: '4', kind: 'drop', personId: null },
+      { id: 'f', externalId: '4', kind: 'drop', personId: null },
     ]);
     expect([...rules.entries()]).toEqual([
-      ['1', { kind: 'person', personId: 'p-1' }],
-      ['2', { kind: 'drop' }],
-      ['4', { kind: 'drop' }],
+      ['1', { kind: 'person', personId: 'p-1', ruleId: 'a' }],
+      ['2', { kind: 'drop', ruleId: 'b' }],
+      ['4', { kind: 'drop', ruleId: 'f' }],
     ]);
   });
 });
