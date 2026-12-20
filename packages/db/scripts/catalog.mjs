@@ -40,11 +40,23 @@
  * `team-merge.mjs`: two ids of one club merged into one, the loser's page
  * redirected. And the rename verbs (T-2020, D-487), in `person-rename.mjs`:
  * a person's name put right, alone or from a reviewed list, audited.
+ * And an administrator's corrections (T-2188, D-532), in `catalog-editor.mjs`:
+ * a team's display name in a language and its short code, a season's label,
+ * and one match's status or kick-off, which the feed then leaves alone until
+ * they are released.
  */
 
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import pg from 'pg';
+import {
+  EDITOR_OPTIONS,
+  EDITOR_USAGE,
+  EDITOR_VALUED,
+  EDITOR_VERBS,
+  parseEditorArgs,
+  runEditor,
+} from './catalog-editor.mjs';
 import { deriveClubCountries, undoClubCountries } from './club-country.mjs';
 import {
   PERSON_USAGE,
@@ -114,6 +126,8 @@ const VERBS = [
   ...TEAM_VERBS,
   // T-2020 (D-487): a person's name put right, in `person-rename.mjs`.
   ...RENAME_VERBS,
+  // T-2188 (D-532): an administrator's corrections, in `catalog-editor.mjs`.
+  ...EDITOR_VERBS,
 ];
 const SWITCHES = [
   ...VERBS,
@@ -171,6 +185,8 @@ const VALUED = [
   'person',
   'short',
   'expect-from',
+  // T-2188 (D-532): the editor verbs' own.
+  ...EDITOR_VALUED,
 ];
 
 /**
@@ -221,6 +237,7 @@ export const VERB_OPTIONS = {
   'merge-teams': ['from', 'into', 'reason', ...WRITE],
   'unmerge-team': ['merge', 'reason', ...WRITE],
   ...RENAME_OPTIONS,
+  ...EDITOR_OPTIONS,
 };
 
 /**
@@ -303,6 +320,7 @@ const USAGE = `Usage (one verb per call):
 ${PERSON_USAGE}
 ${RENAME_USAGE}
 ${TEAM_USAGE}
+${EDITOR_USAGE}
 
   --provider defaults to api_football. Every write takes --dry-run: it prints what it
   would do and keeps nothing. An option the verb does not read is refused.`;
@@ -366,6 +384,7 @@ function parseVerb(verb, flags) {
   if (PERSON_VERBS.includes(verb)) return parsePersonArgs(verb, flags);
   if (TEAM_VERBS.includes(verb)) return parseTeamArgs(verb, flags);
   if (RENAME_VERBS.includes(verb)) return parseRenameArgs(verb, flags);
+  if (EDITOR_VERBS.includes(verb)) return parseEditorArgs(verb, flags);
 
   if (verb === 'list') {
     const limit = Number(flags.get('limit') ?? '50');
@@ -2693,7 +2712,9 @@ async function dispatch(client, parsed) {
         readFileSync(file === '-' ? 0 : file, 'utf8'),
       );
     default:
-      return await map(client, parsed);
+      return EDITOR_VERBS.includes(parsed.command)
+        ? await runEditor(client, parsed)
+        : await map(client, parsed);
   }
 }
 

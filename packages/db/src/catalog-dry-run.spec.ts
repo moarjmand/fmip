@@ -120,6 +120,24 @@ const WRITES: Record<string, string[]> = {
   'unmerge-team': ['--unmerge-team', '--merge', A, ...by, ...why],
   'rename-person': ['--rename-person', '--person', A, '--name', 'L. Balerdi', ...by, ...why],
   'rename-persons': ['--rename-persons', '--file', 'renames.csv', ...by, ...why],
+  // T-2188 (D-532): the editor verbs, in `catalog-editor.mjs`.
+  'set-team-name': [
+    '--set-team-name',
+    '--team',
+    A,
+    '--language',
+    'en',
+    '--name',
+    'X',
+    ...by,
+    ...why,
+  ],
+  'set-season-label': ['--set-season-label', '--season', A, '--label', '2026', ...by, ...why],
+  'set-status': ['--set-status', '--fixture', A, '--status', 'postponed', ...by, ...why],
+  'release-status': ['--release-status', '--fixture', A, ...by, ...why],
+  'set-kickoff': ['--set-kickoff', '--fixture', A, '--at', '2026-12-20T18:00Z', ...by, ...why],
+  'release-kickoff': ['--release-kickoff', '--fixture', A, ...by, ...why],
+  'set-code': ['--set-code', '--team', A, '--code', 'ARS', ...by, ...why],
 };
 
 describe('every write takes --dry-run, and nothing else it does not read', () => {
