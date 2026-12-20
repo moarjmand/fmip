@@ -206,9 +206,34 @@ export function lineupTurned(lineup: NormalisedLineup): NormalisedLineup {
   };
 }
 
-/** A player-statistics answer filed under the wrong teams, each row on the other side (T-2192). */
-export function statisticsTurned(
+/**
+ * A player-statistics answer put on its sides (T-1628, D-294; T-2192),
+ * decided from the answer itself: `readings[i]` says whether row i's player
+ * is in its own side's stored line-up (`own`) or only in the other's
+ * (`opp`). The answer's blocks are the wrong way round when, on every side
+ * with a `minutes` row, at least two of those rows are `opp` and the `own`
+ * ones are fewer than a quarter of them (`align_lineup_sides`' own test,
+ * applied to this answer's rows rather than to the rows stored). Then only
+ * the rows of a player read `opp` go to the other side; a player in neither
+ * line-up, or in both, stays where the answer filed him, as that function
+ * leaves him. Otherwise the answer is written as filed.
+ */
+export function statisticsOnTheirSides(
   statistics: readonly NormalisedPlayerStat[],
+  readings: readonly { own: boolean; opp: boolean }[],
 ): NormalisedPlayerStat[] {
-  return statistics.map((stat) => ({ ...stat, side: otherSide(stat.side) }));
+  const tally = new Map<Side, { own: number; opp: number }>();
+  statistics.forEach((stat, i) => {
+    if (stat.metric !== 'minutes') return;
+    const count = tally.get(stat.side) ?? { own: 0, opp: 0 };
+    if (readings[i]?.own === true) count.own += 1;
+    if (readings[i]?.opp === true) count.opp += 1;
+    tally.set(stat.side, count);
+  });
+  const reversed =
+    tally.size > 0 && [...tally.values()].every((c) => c.opp >= 2 && c.own * 4 < c.opp);
+  if (!reversed) return [...statistics];
+  return statistics.map((stat, i) =>
+    readings[i]?.opp === true ? { ...stat, side: otherSide(stat.side) } : stat,
+  );
 }

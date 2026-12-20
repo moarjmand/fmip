@@ -60,7 +60,7 @@ import {
   otherSide,
   ownGoalRuleSide,
   squadOverrides,
-  statisticsTurned,
+  statisticsOnTheirSides,
 } from './lineup-override';
 import { type PersonPhotoNoter, PersonPhotos } from './person-photo';
 import type { EntityType } from './resolver';
@@ -1829,12 +1829,12 @@ export class IngestStore implements SquadStore {
 
   /**
    * `alignSides` with what it found (T-2192): `turned` the line-ups it
-   * swapped, `statRows` the statistics it moved, `moved` every row moved.
+   * swapped, `moved` every row moved.
    */
   private async alignedSides(
     fixtureId: string,
     db: Db,
-  ): Promise<{ turned: number; statRows: number; moved: number }> {
+  ): Promise<{ turned: number; moved: number }> {
     const { rows } = await db.query<{
       turned: number | null;
       lineup_rows: number | null;
@@ -1846,10 +1846,9 @@ export class IngestStore implements SquadStore {
       [fixtureId],
     );
     const found = rows[0];
-    if (found === undefined) return { turned: 0, statRows: 0, moved: 0 };
+    if (found === undefined) return { turned: 0, moved: 0 };
     return {
       turned: found.turned ?? 0,
-      statRows: found.stat_rows ?? 0,
       moved: (found.lineup_rows ?? 0) + (found.stat_rows ?? 0) + (found.substitutions ?? 0),
     };
   }
@@ -2149,46 +2148,66 @@ export class IngestStore implements SquadStore {
     ]);
     if (statistics.length === 0) return NOTHING;
     const overrides = await this.lineupOverrides(provider, fixtureId, db);
-    if (overrides.size === 0) {
-      return this.writePlayerStatistics(
-        db,
-        provider,
-        fixtureId,
-        statistics,
-        participants,
-        overrides,
-        resolved,
-      );
-    }
-    // As for a line-up (T-2192): statistics `alignSides` finds filed under
-    // the wrong teams are written again the right way round, so each club's
-    // rule meets its own players' rows.
-    await db.query('SAVEPOINT statistics_as_filed');
-    const asFiled = await this.writePlayerStatistics(
-      db,
-      provider,
-      fixtureId,
+    // An answer whose two blocks were filed under the wrong teams (T-1628,
+    // T-2192) is put the right way round before anything is written, read
+    // from the answer itself against the stored line-ups: `align_lineup_sides`
+    // only sees the rows already stored, so a repeat of the same answer met
+    // last time's moved rows, moved nothing and left each minute on both
+    // sides. Each club's rule then meets its own players' rows.
+    const placed = statisticsOnTheirSides(
       statistics,
-      participants,
-      overrides,
-      resolved,
+      await this.statisticsReadings(db, statistics, participants, overrides, resolved),
     );
-    if (asFiled.statRows === 0) {
-      await db.query('RELEASE SAVEPOINT statistics_as_filed');
-      return asFiled;
-    }
-    await db.query('ROLLBACK TO SAVEPOINT statistics_as_filed');
-    await db.query('RELEASE SAVEPOINT statistics_as_filed');
-    const turned = await this.writePlayerStatistics(
+    return this.writePlayerStatistics(
       db,
       provider,
       fixtureId,
-      statisticsTurned(statistics),
+      placed,
       participants,
       overrides,
       resolved,
     );
-    return { changed: turned.changed, unresolved: turned.unresolved };
+  }
+
+  /**
+   * How each row of a player-statistics answer reads against the stored
+   * line-ups (T-2192): `own` when the id's person on the row's side (that
+   * side's rule, else the person resolved before the lock) is in that side's
+   * line-up; `opp` when it is not, and the id's person on the other side is
+   * in the other side's.
+   */
+  private async statisticsReadings(
+    db: Db,
+    statistics: readonly NormalisedPlayerStat[],
+    participants: ReadonlyMap<Side, string | null>,
+    overrides: FixtureOverrides,
+    resolved: Resolved,
+  ): Promise<{ own: boolean; opp: boolean }[]> {
+    const listed = new Map<Side, Set<string>>();
+    for (const side of SIDES) {
+      const participantId = participants.get(side) ?? null;
+      const { rows } =
+        participantId === null
+          ? { rows: [] }
+          : await db.query<{ person_id: string }>(
+              `SELECT person_id FROM lineup WHERE participant_id = $1`,
+              [participantId],
+            );
+      listed.set(side, new Set(rows.map((r) => r.person_id)));
+    }
+    const personOn = (side: Side, externalId: string): string | null => {
+      const ruled = applyOverride(overrides.get(side), externalId);
+      if (ruled !== null) return ruled.kind === 'person' ? ruled.personId : null;
+      const mapped = resolved.get(externalId);
+      return typeof mapped === 'string' ? mapped : null;
+    };
+    const holds = (side: Side, person: string | null) =>
+      person !== null && (listed.get(side)?.has(person) ?? false);
+    return statistics.map((stat) => {
+      const own = holds(stat.side, personOn(stat.side, stat.player.externalId));
+      const other = otherSide(stat.side);
+      return { own, opp: !own && holds(other, personOn(other, stat.player.externalId)) };
+    });
   }
 
   /** The statistics written with their sides' rules, then `alignSides`. */
@@ -2200,7 +2219,7 @@ export class IngestStore implements SquadStore {
     participants: ReadonlyMap<Side, string | null>,
     overrides: FixtureOverrides,
     resolved: Resolved,
-  ): Promise<WriteResult & { statRows: number }> {
+  ): Promise<WriteResult> {
     // By side and id: an editor's rule (T-2189, D-533) is one side's.
     const people = new Map<string, string | null | typeof IGNORED | typeof DROPPED>();
     const applied = new Map<Side, Set<string>>([
@@ -2252,9 +2271,8 @@ export class IngestStore implements SquadStore {
     for (const [sideOf, ruleIds] of applied) {
       await this.noteApplied(db, participants.get(sideOf) ?? null, ruleIds);
     }
-    const aligned = await this.alignedSides(fixtureId, db);
-    changed += aligned.moved;
-    return { changed, unresolved: [...unresolved], statRows: aligned.statRows };
+    changed += await this.alignSides(fixtureId, db);
+    return { changed, unresolved: [...unresolved] };
   }
 
   /**

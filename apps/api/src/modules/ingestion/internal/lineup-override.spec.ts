@@ -8,7 +8,7 @@ import {
   otherSide,
   ownGoalRuleSide,
   squadOverrides,
-  statisticsTurned,
+  statisticsOnTheirSides,
 } from './lineup-override';
 
 /** An editor's line-up rules (T-2189, D-533): which rule a side takes. Pure. */
@@ -147,7 +147,7 @@ describe('ownGoalRuleSide (T-2192)', () => {
   });
 });
 
-describe('lineupTurned and statisticsTurned (T-2192)', () => {
+describe('lineupTurned (T-2192)', () => {
   const place = (externalId: string) => ({
     externalId,
     name: `Player ${externalId}`,
@@ -170,17 +170,46 @@ describe('lineupTurned and statisticsTurned (T-2192)', () => {
     expect(turned.home.players).toEqual([{ ...place('2'), isCaptain: false, grid: null }]);
     expect(turned.away.players).toEqual([{ ...place('1'), isCaptain: false, grid: null }]);
   });
+});
 
-  it('puts each statistic on the other side', () => {
-    const stat = { player: { externalId: '9', name: 'P' }, metric: 'minutes' as const, value: 90 };
-    expect(
-      statisticsTurned([
-        { ...stat, side: 'home' },
-        { ...stat, side: 'away' },
-      ]),
-    ).toEqual([
-      { ...stat, side: 'away' },
-      { ...stat, side: 'home' },
+describe('statisticsOnTheirSides (T-1628, T-2192)', () => {
+  const stat = (side: 'home' | 'away', id: string, metric: 'minutes' | 'goals' = 'minutes') => ({
+    side,
+    player: { externalId: id, name: `P${id}` },
+    metric,
+    value: 90,
+  });
+  const opp = { own: false, opp: true };
+  const own = { own: true, opp: false };
+  const neither = { own: false, opp: false };
+
+  it('turns only the rows read on the other side when both blocks are the wrong way round', () => {
+    const answer = [
+      stat('home', '1'),
+      stat('home', '2'),
+      stat('home', '1', 'goals'),
+      stat('home', '9'),
+      stat('away', '3'),
+      stat('away', '4'),
+    ];
+    expect(statisticsOnTheirSides(answer, [opp, opp, opp, neither, opp, opp])).toEqual([
+      stat('away', '1'),
+      stat('away', '2'),
+      stat('away', '1', 'goals'),
+      stat('home', '9'),
+      stat('home', '3'),
+      stat('home', '4'),
     ]);
+  });
+
+  it('writes an answer as filed when a side reads as its own, or too few rows say otherwise', () => {
+    const answer = [stat('home', '1'), stat('home', '2'), stat('away', '3'), stat('away', '4')];
+    expect(statisticsOnTheirSides(answer, [opp, opp, own, own])).toEqual(answer);
+    expect(statisticsOnTheirSides(answer, [opp, neither, opp, opp])).toEqual(answer);
+    // One own row in five opposite ones is not fewer than a quarter.
+    const five = ['1', '2', '3', '4', '5'];
+    const crowded = [...five.map((id) => stat('home', id)), stat('home', '6')];
+    expect(statisticsOnTheirSides(crowded, [opp, opp, own, opp, opp, neither])).toEqual(crowded);
+    expect(statisticsOnTheirSides([], [])).toEqual([]);
   });
 });

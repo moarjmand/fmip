@@ -545,6 +545,28 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await incidentPeople(m.fixture)).toEqual([[1, id.r]]);
     });
 
+    const minutes = (sideOf: Side, keys: string[]): NormalisedPlayerStat[] =>
+      keys.map((key) => ({
+        side: sideOf,
+        player: { externalId: key, name: `Player ${key}` },
+        metric: 'minutes',
+        value: 90,
+      }));
+    const people = (keys: string[]) => keys.map((key) => squads.ids[key]);
+    const statsBySide = async (m: { home: string; away: string }) => {
+      const { rows } = await client.query<{ participant_id: string; person_id: string }>(
+        `SELECT participant_id, person_id FROM fixture_player_stat
+          WHERE participant_id = ANY($1::uuid[])`,
+        [[m.home, m.away]],
+      );
+      const of = (participant: string) =>
+        rows
+          .filter((r) => r.participant_id === participant)
+          .map((r) => r.person_id)
+          .sort();
+      return { home: of(m.home), away: of(m.away) };
+    };
+
     it('applies a club’s rule to its own players when the feed filed the line-ups and statistics the wrong way round (T-2192)', async () => {
       const m = await match(PL_2024);
       await rule({ kind: 'person', participant: m.home, externalId: '500', person: id.r });
@@ -553,7 +575,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // The answer files the home club's players under the away side and the
       // away club's under the home side.
       await store.saveLineup('api_football', m.fixture, answer(awayClub, homeClub));
-      const people = (keys: string[]) => keys.map((key) => squads.ids[key]);
       const persons = async (participant: string) =>
         (await lineup(participant)).map(([person]) => person).sort();
       expect(await persons(m.home)).toEqual([...people(squads.home), id.r].sort());
@@ -570,29 +591,42 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const again = await store.saveLineup('api_football', m.fixture, answer(awayClub, homeClub));
       expect(again.changed).toBe(0);
 
-      const minutes = (sideOf: Side, keys: string[]): NormalisedPlayerStat[] =>
-        keys.map((key) => ({
-          side: sideOf,
-          player: { externalId: key, name: `Player ${key}` },
-          metric: 'minutes',
-          value: 90,
-        }));
-      await store.savePlayerStatistics('api_football', m.fixture, [
+      const reversed = [
         ...minutes('home', squads.away),
         ...minutes('away', [...squads.home, '500']),
-      ]);
-      const { rows: stats } = await client.query<{ participant_id: string; person_id: string }>(
-        `SELECT participant_id, person_id FROM fixture_player_stat
-          WHERE participant_id = ANY($1::uuid[])`,
-        [[m.home, m.away]],
-      );
-      const statsOf = (participant: string) =>
-        stats
-          .filter((r) => r.participant_id === participant)
-          .map((r) => r.person_id)
-          .sort();
-      expect(statsOf(m.home)).toEqual([...people(squads.home), id.r].sort());
-      expect(statsOf(m.away)).toEqual(people(squads.away).sort());
+      ];
+      await store.savePlayerStatistics('api_football', m.fixture, reversed);
+      expect(await statsBySide(m)).toEqual({
+        home: [...people(squads.home), id.r].sort(),
+        away: people(squads.away).sort(),
+      });
+      // The same answer again, as every poll sends it: nothing written, and
+      // no minute on the other side or for W (rev-2026-12-20-12).
+      const statsAgain = await store.savePlayerStatistics('api_football', m.fixture, reversed);
+      expect(statsAgain.changed).toBe(0);
+      expect(await statsBySide(m)).toEqual({
+        home: [...people(squads.home), id.r].sort(),
+        away: people(squads.away).sort(),
+      });
+    });
+
+    it('writes a repeated wrong-way-round statistics answer on its sides without a rule, once (T-1628, rev-2026-12-20-13)', async () => {
+      const m = await match(PL_2024);
+      const homeClub = squads.home.map((key, n) => player(key, n + 1));
+      const awayClub = squads.away.map((key, n) => player(key, n + 1));
+      await store.saveLineup('api_football', m.fixture, answer(homeClub, awayClub));
+      const reversed = [...minutes('home', squads.away), ...minutes('away', squads.home)];
+      for (let ask = 0; ask < 3; ask += 1) {
+        const write = await store.savePlayerStatistics('api_football', m.fixture, reversed);
+        if (ask > 0) expect(write.changed).toBe(0);
+        expect(await statsBySide(m)).toEqual({
+          home: people(squads.home).sort(),
+          away: people(squads.away).sort(),
+        });
+      }
+      // An answer filed the right way round is written as it is.
+      const right = [...minutes('home', squads.home), ...minutes('away', squads.away)];
+      expect((await store.savePlayerStatistics('api_football', m.fixture, right)).changed).toBe(0);
     });
 
     it('keeps a VAR review whose person a drop rule removes, with no person (T-2192)', async () => {
