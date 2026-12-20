@@ -48,6 +48,15 @@ import type {
 import { PERIOD_KINDS, isPlaceholderPersonName } from '@fmip/ingestion';
 import type { FollowedFixture } from './in-play-follow';
 import type { LineupCandidate } from './lineup-asks';
+import {
+  type FixtureOverrides,
+  type Override,
+  type OverrideRow,
+  type SideOverrides,
+  applyOverride,
+  fixtureOverrides,
+  squadOverrides,
+} from './lineup-override';
 import { type PersonPhotoNoter, PersonPhotos } from './person-photo';
 import type { EntityType } from './resolver';
 
@@ -197,6 +206,9 @@ export function sighting<T extends object>(ref: T, competitionId: string | null)
 
 /** What `resolveRef` answers for an id a reviewer has set aside (T-1338). */
 const IGNORED = Symbol('ignored');
+
+/** A place an editor's rule says is nobody on that side (T-2189, D-533). */
+const DROPPED = Symbol('dropped');
 
 /** The entity types whose image the media store keeps. */
 const IMAGED = new Set<EntityType>(['team', 'competition', 'person']);
@@ -673,6 +685,69 @@ export class IngestStore implements SquadStore {
   }
 
   /**
+   * A player's place on one side (T-2189, D-533): the editor's rule for the
+   * id on that side if there is one -- a person, or `DROPPED` -- and
+   * otherwise `resolveRef` as before. A ruled id is never resolved, so it
+   * neither adopts nor queues anyone.
+   */
+  private async resolvePlace(
+    provider: Provider,
+    rules: SideOverrides | undefined,
+    player: { externalId: string } | null | undefined,
+  ): Promise<string | null | typeof IGNORED | typeof DROPPED> {
+    const override: Override | null = applyOverride(rules, player?.externalId);
+    if (override !== null) return override.kind === 'drop' ? DROPPED : override.personId;
+    return this.resolveRef(provider, 'person', player?.externalId ?? null, player ?? null);
+  }
+
+  /**
+   * The editors' active line-up rules for a fixture's two sides (T-2189,
+   * D-533): each side's match rules, then the club-season rules of its club
+   * in the fixture's season; a match rule wins (`fixtureOverrides`). A
+   * rule's person is read through a merge (D-446). Read once per write.
+   */
+  async lineupOverrides(provider: Provider, fixtureId: string): Promise<FixtureOverrides> {
+    const { rows } = await this.pool.query<{
+      side: Side;
+      scope: OverrideRow['scope'];
+      kind: OverrideRow['kind'];
+      external_id: string | null;
+      person_id: string | null;
+      role: OverrideRow['role'];
+      shirt_number: number | null;
+      position: OverrideRow['position'];
+    }>(
+      `SELECT p.side, 'match' AS scope, o.kind, o.external_id,
+              COALESCE(person_merged_into(o.person_id), o.person_id) AS person_id,
+              o.role, o.shirt_number, o.position
+         FROM fixture_participant p
+         JOIN lineup_override o ON o.participant_id = p.id
+        WHERE p.fixture_id = $1 AND o.provider = $2 AND o.released_at IS NULL
+       UNION ALL
+       SELECT p.side, 'club' AS scope, o.kind, o.external_id,
+              COALESCE(person_merged_into(o.person_id), o.person_id) AS person_id,
+              o.role, o.shirt_number, o.position
+         FROM fixture_participant p
+         JOIN fixture f ON f.id = p.fixture_id
+         JOIN lineup_override o ON o.team_id = p.team_id AND o.season_id = f.season_id
+        WHERE p.fixture_id = $1 AND o.provider = $2 AND o.released_at IS NULL`,
+      [fixtureId, provider],
+    );
+    return fixtureOverrides(
+      rows.map((r) => ({
+        side: r.side,
+        scope: r.scope,
+        kind: r.kind,
+        externalId: r.external_id,
+        personId: r.person_id,
+        role: r.role,
+        shirtNumber: r.shirt_number,
+        position: r.position,
+      })),
+    );
+  }
+
+  /**
    * The team a provider id names, or `null` if nobody has identified it. Used
    * by the standings check, which has to compare like with like: a provider's
    * spelling of a club is not a key (rule 1).
@@ -1020,6 +1095,7 @@ export class IngestStore implements SquadStore {
                      OR EXISTS (SELECT 1 FROM fixture_player_stat WHERE participant_id = p.id)
                      OR EXISTS (SELECT 1 FROM fixture_absence WHERE participant_id = p.id)
                      OR EXISTS (SELECT 1 FROM power_index WHERE participant_id = p.id)
+                     OR EXISTS (SELECT 1 FROM lineup_override WHERE participant_id = p.id)
                      OR EXISTS (SELECT 1 FROM panel_post WHERE link_participant_id = p.id)))
            AS hanging`,
       [fixtureId],
@@ -1318,24 +1394,28 @@ export class IngestStore implements SquadStore {
       ['home', await this.participantId(fixtureId, 'home')],
       ['away', await this.participantId(fixtureId, 'away')],
     ]);
+    const overrides = incidents.length > 0 ? await this.lineupOverrides(provider, fixtureId) : null;
     let changed = 0;
     const written: number[] = [];
 
     for (const incident of incidents) {
-      const person = await this.resolveRef(
-        provider,
-        'person',
-        incident.player?.externalId ?? null,
-        incident.player,
-      );
-      const related = await this.resolveRef(
-        provider,
-        'person',
-        incident.relatedPlayer?.externalId ?? null,
-        incident.relatedPlayer,
-      );
+      // The editor's rules of the incident's own side (T-2189, D-533); an
+      // incident with no side takes none.
+      const rules = incident.side === null ? undefined : overrides?.get(incident.side);
+      const person = await this.resolvePlace(provider, rules, incident.player);
+      const related = await this.resolvePlace(provider, rules, incident.relatedPlayer);
+      // A dropped person is nobody on that side: the incident is not written
+      // without its person (rule 3), and is named like an unknown one.
+      if (person === DROPPED) {
+        unresolved.push(`person:${incident.player?.externalId ?? 'unnamed'}`);
+        continue;
+      }
+      if (related === DROPPED && incident.kind === 'substitution') {
+        unresolved.push(`person:${incident.relatedPlayer?.externalId ?? 'unnamed'}`);
+        continue;
+      }
       const personId = person === IGNORED ? null : person;
-      const relatedId = related === IGNORED ? null : related;
+      const relatedId = related === IGNORED || related === DROPPED ? null : related;
       // A person a reviewer has set aside (T-1338) is skipped like an unknown
       // one, but is no gap to report.
       if (incident.kind !== 'var' && personId === null) {
@@ -1446,8 +1526,21 @@ export class IngestStore implements SquadStore {
     fixtureId: string,
     lineup: NormalisedLineup,
   ): Promise<WriteResult> {
-    const home = await this.saveSideLineup(provider, fixtureId, 'home', lineup.home);
-    const away = await this.saveSideLineup(provider, fixtureId, 'away', lineup.away);
+    const overrides = await this.lineupOverrides(provider, fixtureId);
+    const home = await this.saveSideLineup(
+      provider,
+      fixtureId,
+      'home',
+      lineup.home,
+      overrides.get('home'),
+    );
+    const away = await this.saveSideLineup(
+      provider,
+      fixtureId,
+      'away',
+      lineup.away,
+      overrides.get('away'),
+    );
     const aligned = await this.alignSides(fixtureId);
     return merge(home, away, { changed: aligned, unresolved: [] });
   }
@@ -1528,6 +1621,7 @@ export class IngestStore implements SquadStore {
     fixtureId: string,
     side: Side,
     lineup: NormalisedSideLineup,
+    rules: SideOverrides | undefined,
   ): Promise<WriteResult> {
     const participantId = await this.participantId(fixtureId, side);
     if (participantId === null) return NOTHING;
@@ -1560,7 +1654,19 @@ export class IngestStore implements SquadStore {
     // D-485): kept by the provider's name in `lineup_unidentified`, never as a
     // person (rule 1), so the side says who is missing instead of showing ten.
     const unidentified: NormalisedSideLineup['players'] = [];
+    const placed = new Set<string>();
     for (const player of lineup.players) {
+      // An editor's rule for the id on this side (T-2189, D-533) comes first:
+      // the id never reaches the placeholder test, the resolver or the review
+      // queue. `drop` leaves no place and no gap.
+      const override = applyOverride(rules, player.externalId);
+      if (override !== null) {
+        if (override.kind === 'person' && !placed.has(override.personId)) {
+          placed.add(override.personId);
+          listed.push({ player, personId: override.personId });
+        }
+        continue;
+      }
       // A slot the feed labels "Trialist", "Unknown", "TBA" (T-1707, D-342)
       // names nobody: it is never resolved, so it can neither reuse the one
       // person its shared provider id was adopted as -- the same "Trialist"
@@ -1576,10 +1682,32 @@ export class IngestStore implements SquadStore {
         }
         continue;
       }
+      if (placed.has(personId)) continue;
+      placed.add(personId);
       listed.push({ player, personId });
     }
     if (lineup.players.length > 0) {
       changed += await this.saveUnidentified(provider, participantId, unidentified);
+    }
+    // Players an editor added because the feed left them out (T-2189): kept
+    // by the "feed is the whole side" delete below, and written after the
+    // feed's places, so an added shirt stays with the added player. One the
+    // answer lists itself is written from the answer.
+    for (const add of rules?.adds ?? []) {
+      if (placed.has(add.personId)) continue;
+      placed.add(add.personId);
+      listed.push({
+        player: {
+          externalId: '',
+          name: '',
+          role: add.role,
+          shirtNumber: add.shirtNumber,
+          position: add.position,
+          isCaptain: false,
+          grid: null,
+        },
+        personId: add.personId,
+      });
     }
 
     // The feed is the whole side (T-539): a player it no longer lists was a
@@ -1699,21 +1827,31 @@ export class IngestStore implements SquadStore {
       ['home', await this.participantId(fixtureId, 'home')],
       ['away', await this.participantId(fixtureId, 'away')],
     ]);
-    const people = new Map<string, string | null | typeof IGNORED>();
+    // By side and id: an editor's rule (T-2189, D-533) is one side's.
+    const people = new Map<string, string | null | typeof IGNORED | typeof DROPPED>();
+    const overrides =
+      statistics.length > 0 ? await this.lineupOverrides(provider, fixtureId) : null;
     const unresolved = new Set<string>();
     let changed = 0;
     for (const stat of statistics) {
       const participantId = participants.get(stat.side) ?? null;
       if (participantId === null) continue;
-      // The same placeholder slot in the per-player block (T-1707, D-342).
-      if (isPlaceholderPersonName(stat.player.name)) continue;
-      if (!people.has(stat.player.externalId)) {
-        people.set(
-          stat.player.externalId,
-          await this.resolveRef(provider, 'person', stat.player.externalId, stat.player),
-        );
+      const rules = overrides?.get(stat.side);
+      const key = `${stat.side}:${stat.player.externalId}`;
+      // The same placeholder slot in the per-player block (T-1707, D-342),
+      // unless an editor's rule names the id.
+      if (
+        applyOverride(rules, stat.player.externalId) === null &&
+        isPlaceholderPersonName(stat.player.name)
+      ) {
+        continue;
       }
-      const personId = people.get(stat.player.externalId) ?? null;
+      if (!people.has(key)) {
+        people.set(key, await this.resolvePlace(provider, rules, stat.player));
+      }
+      const personId = people.get(key) ?? null;
+      // A dropped id is nobody on that side: skipped quietly.
+      if (personId === DROPPED) continue;
       if (personId === null || personId === IGNORED) {
         // Set aside by a reviewer (T-1338): skipped, and no gap to report.
         if (personId === null) unresolved.add(`person:${stat.player.externalId}`);
@@ -1981,6 +2119,34 @@ export class IngestStore implements SquadStore {
       [provider, externalIds],
     );
     return new Map(rows.map((r) => [r.external_id, r.internal_id]));
+  }
+
+  /**
+   * The club-season rules (T-2189, D-533) of a club in the given seasons, by
+   * provider id: what the squad listing's ids mean on this club. A match's
+   * rules never apply to a squad. The person is read through a merge.
+   */
+  async squadOverrides(
+    provider: Provider,
+    teamId: string,
+    seasonIds: string[],
+  ): Promise<ReadonlyMap<string, Override>> {
+    if (seasonIds.length === 0) return new Map();
+    const { rows } = await this.pool.query<{
+      external_id: string;
+      kind: 'person' | 'drop';
+      person_id: string | null;
+    }>(
+      `SELECT o.external_id, o.kind,
+              COALESCE(person_merged_into(o.person_id), o.person_id) AS person_id
+         FROM lineup_override o
+        WHERE o.team_id = $2 AND o.season_id = ANY($3::uuid[]) AND o.provider = $1
+          AND o.released_at IS NULL`,
+      [provider, teamId, seasonIds],
+    );
+    return squadOverrides(
+      rows.map((r) => ({ externalId: r.external_id, kind: r.kind, personId: r.person_id })),
+    );
   }
 
   /**

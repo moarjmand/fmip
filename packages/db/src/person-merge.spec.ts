@@ -35,8 +35,12 @@ const HANDLED_FK_COLUMNS = [
   'transfer_listing.person_id',
   'transfer_listing.subject_person_id',
 ];
-/** Members' writing: stays on the tombstone, never rewritten (D-446 4). */
-const KEPT_ON_TOMBSTONE = ['panel_post.link_person_id'];
+/**
+ * Stays on the tombstone, never rewritten: members' writing (D-446 4), and an
+ * editor's line-up rule, which ingestion reads through `person_merged_into`
+ * (T-2189, D-533).
+ */
+const KEPT_ON_TOMBSTONE = ['lineup_override.person_id', 'panel_post.link_person_id'];
 /** References without a foreign key, filtered by entity type: moved. */
 const POLYMORPHIC = [
   'followed_entity.entity_id',
@@ -60,6 +64,12 @@ const POLYMORPHIC_KEPT = [
   'report',
   'unresolved_entity',
 ];
+
+/**
+ * Tables whose CHECK names 'person' as something other than a referenced
+ * type: a line-up rule's kind (T-2189, D-533), whose person is a foreign key.
+ */
+const NOT_A_REFERENCE = ['lineup_override'];
 
 const AGED = '2025-01-02T03:04:05.678901+00:00';
 
@@ -479,7 +489,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(rows.map((r) => r.col).sort()).toEqual(
         [...HANDLED_FK_COLUMNS, ...KEPT_ON_TOMBSTONE].sort(),
       );
-      expect(HANDLED_FK_COLUMNS.length + KEPT_ON_TOMBSTONE.length).toBe(24);
+      expect(HANDLED_FK_COLUMNS.length + KEPT_ON_TOMBSTONE.length).toBe(25);
     });
 
     it('moves every reference and mapping, keeps collisions aside, audits, and undoes exactly', async () => {
@@ -812,7 +822,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             AND pg_get_constraintdef(oid) ~ '''person'''`,
       );
       const moved = POLYMORPHIC.map((c) => c.split('.')[0]);
-      expect(rows.map((r) => r.tbl).sort()).toEqual([...moved, ...POLYMORPHIC_KEPT].sort());
+      expect(
+        rows
+          .map((r) => r.tbl)
+          .filter((t) => !NOT_A_REFERENCE.includes(t))
+          .sort(),
+      ).toEqual([...moved, ...POLYMORPHIC_KEPT].sort());
       // Of the ones left alone, only message cards and the review queue may
       // name a person at all.
       const { rows: naming } = await pool.query<{ tbl: string }>(
@@ -823,7 +838,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(
         naming
           .map((r) => r.tbl)
-          .filter((t) => !moved.includes(t))
+          .filter((t) => !moved.includes(t) && !NOT_A_REFERENCE.includes(t))
           .sort(),
       ).toEqual(['message', 'unresolved_entity']);
     });

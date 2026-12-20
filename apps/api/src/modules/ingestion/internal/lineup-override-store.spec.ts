@@ -1,0 +1,483 @@
+import { randomUUID } from 'node:crypto';
+import type {
+  NormalisedIncident,
+  NormalisedLineup,
+  NormalisedLineupPlayer,
+  NormalisedPlayerStat,
+  Side,
+} from '@fmip/ingestion';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { IngestStore, type RefResolver } from './ingest-store';
+
+/**
+ * An editor's line-up rules applied by ingestion (T-2189, D-533), against the
+ * database. The provider files Al-Wahda's no. 68 under Al-Wasl's goalkeeper's
+ * id: here `500` names W (the goalkeeper) by our mapping, and a rule says that
+ * on one side it is R. Everything runs in one transaction, rolled back at the
+ * end, so the rules (which are never deleted) and the merge leave nothing.
+ */
+const DATABASE_URL = process.env.DATABASE_URL;
+
+const PL_2024 = '00000000-0000-4000-8000-000000000301';
+const PL_2025 = '00000000-0000-4000-8000-000000000302';
+const ENGLAND = '00000000-0000-4000-8000-000000000101';
+
+describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
+  'line-up overrides in ingestion (T-2189)',
+  () => {
+    let client: pg.Client;
+    let store: IngestStore;
+    const asked: string[] = [];
+    const id = {
+      editor: '',
+      home: randomUUID(),
+      away: randomUUID(),
+      w: randomUUID(),
+      r: randomUUID(),
+      k: randomUUID(),
+      a: randomUUID(),
+      m: randomUUID(),
+      s: randomUUID(),
+    };
+
+    const resolver: RefResolver = {
+      resolve: (ref) => {
+        asked.push(ref.externalId);
+        const known: Record<string, string> = { '500': id.w, '11': id.k, '12': id.a };
+        const internalId = known[ref.externalId];
+        return Promise.resolve(
+          internalId === undefined ? { kind: 'queued' } : { kind: 'resolved', internalId },
+        );
+      },
+      link: () => Promise.resolve({ kind: 'linked' }),
+    };
+
+    const player = (
+      externalId: string,
+      shirtNumber: number | null,
+      role: 'starter' | 'bench' = 'starter',
+    ): NormalisedLineupPlayer => ({
+      externalId,
+      name: `Player ${externalId}`,
+      role,
+      shirtNumber,
+      position: null,
+      isCaptain: false,
+      grid: null,
+    });
+    const side = (players: NormalisedLineupPlayer[]) => ({
+      formation: null,
+      coach: null,
+      kitColour: null,
+      players,
+    });
+    const answer = (
+      home: NormalisedLineupPlayer[],
+      away: NormalisedLineupPlayer[] = [],
+    ): NormalisedLineup => ({ fixtureExternalId: 'x', home: side(home), away: side(away) });
+
+    /** A match of our two clubs, and its participants by side. */
+    async function match(season = PL_2025) {
+      const fixture = randomUUID();
+      await client.query(
+        `INSERT INTO fixture (id, season_id, kickoff_at, status)
+         VALUES ($1, $2, timestamptz '2025-09-20T14:00:00Z', 'finished')`,
+        [fixture, season],
+      );
+      const { rows } = await client.query<{ id: string; side: Side }>(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side)
+         VALUES ($1, $2, 'home'), ($1, $3, 'away') RETURNING id, side`,
+        [fixture, id.home, id.away],
+      );
+      const of = (s: Side) => rows.find((r) => r.side === s)?.id ?? '';
+      return { fixture, home: of('home'), away: of('away') };
+    }
+
+    async function rule(fields: {
+      kind: 'person' | 'drop' | 'add';
+      participant?: string;
+      team?: string;
+      season?: string;
+      externalId?: string;
+      person?: string;
+      role?: 'starter' | 'bench';
+      shirt?: number;
+    }): Promise<string> {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO lineup_override
+           (provider, kind, participant_id, team_id, season_id, external_id, person_id,
+            role, shirt_number, reason, created_by)
+         VALUES ('api_football', $1, $2, $3, $4, $5, $6, $7, $8, 'T-2189 test', $9)
+         RETURNING id`,
+        [
+          fields.kind,
+          fields.participant ?? null,
+          fields.team ?? null,
+          fields.season ?? null,
+          fields.externalId ?? null,
+          fields.person ?? null,
+          fields.role ?? null,
+          fields.shirt ?? null,
+          id.editor,
+        ],
+      );
+      return rows[0]?.id ?? '';
+    }
+
+    async function release(rule: string): Promise<void> {
+      await client.query(
+        `UPDATE lineup_override
+            SET released_at = now(), released_by = $2, release_reason = 'T-2189 test'
+          WHERE id = $1`,
+        [rule, id.editor],
+      );
+    }
+
+    async function lineup(participant: string) {
+      const { rows } = await client.query<{ person_id: string; shirt_number: number | null }>(
+        `SELECT person_id, shirt_number FROM lineup WHERE participant_id = $1
+          ORDER BY shirt_number NULLS LAST, person_id`,
+        [participant],
+      );
+      return rows.map((r) => [r.person_id, r.shirt_number]);
+    }
+
+    async function unidentified(participant: string): Promise<number> {
+      const { rows } = await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM lineup_unidentified WHERE participant_id = $1`,
+        [participant],
+      );
+      return rows[0]?.n ?? -1;
+    }
+
+    beforeAll(async () => {
+      client = new pg.Client({ connectionString: DATABASE_URL });
+      await client.connect();
+      await client.query('BEGIN');
+      // The store asks only `query` of its pool for these writes.
+      store = new IngestStore(client as unknown as pg.Pool, resolver);
+      const RUN = randomUUID().slice(0, 8);
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO user_account
+           (username, display_name, email, country_id, preferred_language, timezone,
+            accepted_rules_at, email_verified_at)
+         VALUES ($1, 'T-2189 Editor', $2, $3, 'en', 'UTC', now(), now()) RETURNING id`,
+        [`lo${RUN}`, `lo${RUN}@example.test`, ENGLAND],
+      );
+      id.editor = rows[0]?.id ?? '';
+      await client.query(
+        `INSERT INTO team (id, country_id, name, kind, gender)
+         VALUES ($1, $3, $4, 'club', 'men'), ($2, $3, $5, 'club', 'men')`,
+        [id.home, id.away, ENGLAND, `T-2189 Al-Wahda ${RUN}`, `T-2189 Al-Wasl ${RUN}`],
+      );
+      for (const [key, person] of Object.entries(id)) {
+        if (key === 'editor' || key === 'home' || key === 'away') continue;
+        await client.query(`INSERT INTO person (id, full_name) VALUES ($1, $2)`, [
+          person,
+          `T-2189 ${key} ${RUN}`,
+        ]);
+      }
+    });
+
+    afterAll(async () => {
+      if (client === undefined) return;
+      await client.query('ROLLBACK');
+      await client.end();
+    });
+
+    it('maps an id by a match rule, keeps it on the next ask, and gives the feed back on release', async () => {
+      const m = await match();
+      const rule500 = await rule({
+        kind: 'person',
+        participant: m.home,
+        externalId: '500',
+        person: id.r,
+      });
+      asked.length = 0;
+      const feed = answer([player('500', 68), player('11', 1)]);
+      await store.saveLineup('api_football', m.fixture, feed);
+      expect(await lineup(m.home)).toEqual([
+        [id.k, 1],
+        [id.r, 68],
+      ]);
+      // The ruled id never reached the resolver.
+      expect(asked).toEqual(['11']);
+      await store.saveLineup('api_football', m.fixture, feed);
+      expect(await lineup(m.home)).toEqual([
+        [id.k, 1],
+        [id.r, 68],
+      ]);
+
+      await release(rule500);
+      await store.saveLineup('api_football', m.fixture, feed);
+      expect(await lineup(m.home)).toEqual([
+        [id.k, 1],
+        [id.w, 68],
+      ]);
+    });
+
+    it('drops an id: no row, no unidentified place, no gap reported', async () => {
+      const m = await match();
+      await rule({ kind: 'drop', participant: m.home, externalId: '500' });
+      const write = await store.saveLineup(
+        'api_football',
+        m.fixture,
+        answer([player('500', 68), player('11', 1)]),
+      );
+      expect(await lineup(m.home)).toEqual([[id.k, 1]]);
+      expect(await unidentified(m.home)).toBe(0);
+      expect(write.unresolved).toEqual([]);
+    });
+
+    it('places an id nobody has mapped, with no queue entry and no unidentified place', async () => {
+      const m = await match();
+      await rule({ kind: 'person', participant: m.home, externalId: '600', person: id.r });
+      asked.length = 0;
+      const write = await store.saveLineup(
+        'api_football',
+        m.fixture,
+        answer([player('600', 68), player('11', 1)]),
+      );
+      expect(await lineup(m.home)).toEqual([
+        [id.k, 1],
+        [id.r, 68],
+      ]);
+      expect(asked).not.toContain('600');
+      expect(write.unresolved).toEqual([]);
+      expect(await unidentified(m.home)).toBe(0);
+    });
+
+    it('keeps an added player through an answer without him and an empty one, with his shirt', async () => {
+      const m = await match();
+      await rule({ kind: 'add', participant: m.home, person: id.a, role: 'bench', shirt: 21 });
+      await store.saveLineup('api_football', m.fixture, answer([player('11', 1)]));
+      expect(await lineup(m.home)).toEqual([
+        [id.k, 1],
+        [id.a, 21],
+      ]);
+      await store.saveLineup('api_football', m.fixture, answer([]));
+      expect(await lineup(m.home)).toEqual([
+        [id.k, 1],
+        [id.a, 21],
+      ]);
+      // The answer gives his shirt to another player: the added row keeps it.
+      await store.saveLineup('api_football', m.fixture, answer([player('11', 21)]));
+      expect(await lineup(m.home)).toEqual([
+        [id.a, 21],
+        [id.k, null],
+      ]);
+      // The answer now lists him itself: one row, as the answer gives it.
+      await store.saveLineup('api_football', m.fixture, answer([player('11', 1), player('12', 5)]));
+      expect(await lineup(m.home)).toEqual([
+        [id.k, 1],
+        [id.a, 5],
+      ]);
+    });
+
+    it('applies a club-season rule to its club in its season only, and a match rule over it', async () => {
+      await rule({
+        kind: 'person',
+        team: id.home,
+        season: PL_2025,
+        externalId: '500',
+        person: id.r,
+      });
+      const m = await match(PL_2025);
+      // The same id on both sides: the rule is the home club's.
+      await store.saveLineup(
+        'api_football',
+        m.fixture,
+        answer([player('500', 68)], [player('500', 1)]),
+      );
+      expect(await lineup(m.home)).toEqual([[id.r, 68]]);
+      expect(await lineup(m.away)).toEqual([[id.w, 1]]);
+
+      const earlier = await match(PL_2024);
+      await store.saveLineup('api_football', earlier.fixture, answer([player('500', 68)]));
+      expect(await lineup(earlier.home)).toEqual([[id.w, 68]]);
+
+      const ruled = await match(PL_2025);
+      await rule({ kind: 'person', participant: ruled.home, externalId: '500', person: id.k });
+      await store.saveLineup('api_football', ruled.fixture, answer([player('500', 68)]));
+      expect(await lineup(ruled.home)).toEqual([[id.k, 68]]);
+
+      // The squad reads the club-season rules of the seasons asked, never a match's.
+      expect([
+        ...(await store.squadOverrides('api_football', id.home, [PL_2025])).entries(),
+      ]).toEqual([['500', { kind: 'person', personId: id.r }]]);
+      expect((await store.squadOverrides('api_football', id.home, [PL_2024])).size).toBe(0);
+      expect((await store.squadOverrides('api_football', id.away, [PL_2025])).size).toBe(0);
+    });
+
+    it('writes the survivor when the rule’s person has been merged', async () => {
+      const m = await match(PL_2024);
+      await rule({ kind: 'person', participant: m.home, externalId: '500', person: id.m });
+      await client.query(`SELECT merge_person($1, $2, $3, 'T-2189 test: one man')`, [
+        id.m,
+        id.s,
+        id.editor,
+      ]);
+      await store.saveLineup('api_football', m.fixture, answer([player('500', 68)]));
+      expect(await lineup(m.home)).toEqual([[id.s, 68]]);
+    });
+
+    it('applies the rule of the incident’s own side to its player and related player; a dropped person is skipped and named', async () => {
+      const m = await match(PL_2024);
+      await rule({ kind: 'person', participant: m.home, externalId: '500', person: id.r });
+      const incident = (
+        sequence: number,
+        sideOf: Side,
+        kind: NormalisedIncident['kind'],
+        playerId: string,
+        relatedId: string | null,
+      ): NormalisedIncident => ({
+        fixtureExternalId: 'x',
+        sequence,
+        minute: 10 + sequence,
+        addedTime: null,
+        kind,
+        side: sideOf,
+        player: { externalId: playerId, name: `Player ${playerId}` },
+        relatedPlayer:
+          relatedId === null ? null : { externalId: relatedId, name: `Player ${relatedId}` },
+        detail: null,
+        inShootout: false,
+      });
+      const incidents = [
+        incident(1, 'home', 'goal', '500', '11'),
+        incident(2, 'home', 'substitution', '11', '500'),
+        incident(3, 'away', 'goal', '500', null),
+      ];
+      const read = async () =>
+        (
+          await client.query<{ sequence: number; person_id: string; related_person_id: string }>(
+            `SELECT sequence, person_id, related_person_id FROM incident
+              WHERE fixture_id = $1 ORDER BY sequence`,
+            [m.fixture],
+          )
+        ).rows.map((r) => [r.sequence, r.person_id, r.related_person_id]);
+
+      await store.saveIncidents('api_football', m.fixture, incidents);
+      expect(await read()).toEqual([
+        [1, id.r, id.k],
+        [2, id.k, id.r],
+        [3, id.w, null],
+      ]);
+
+      await rule({ kind: 'drop', participant: m.away, externalId: '500' });
+      const write = await store.saveIncidents('api_football', m.fixture, incidents);
+      expect(write.unresolved).toEqual(['person:500']);
+      expect(await read()).toEqual([
+        [1, id.r, id.k],
+        [2, id.k, id.r],
+      ]);
+    });
+
+    it('applies the rule of the stat’s side to player statistics; a dropped id is skipped quietly', async () => {
+      const m = await match(PL_2024);
+      await rule({ kind: 'person', participant: m.home, externalId: '500', person: id.r });
+      await rule({ kind: 'drop', participant: m.away, externalId: '11' });
+      const stat = (sideOf: Side, playerId: string): NormalisedPlayerStat => ({
+        side: sideOf,
+        player: { externalId: playerId, name: `Player ${playerId}` },
+        metric: 'minutes',
+        value: 90,
+      });
+      const write = await store.savePlayerStatistics('api_football', m.fixture, [
+        stat('home', '500'),
+        stat('away', '500'),
+        stat('away', '11'),
+      ]);
+      expect(write.unresolved).toEqual([]);
+      const { rows } = await client.query<{ participant_id: string; person_id: string }>(
+        `SELECT participant_id, person_id FROM fixture_player_stat
+          WHERE participant_id = ANY($1::uuid[]) ORDER BY person_id`,
+        [[m.home, m.away]],
+      );
+      expect(
+        rows.map((r) => [r.participant_id === m.home ? 'home' : 'away', r.person_id]).sort(),
+      ).toEqual(
+        [
+          ['home', id.r],
+          ['away', id.w],
+        ].sort(),
+      );
+    });
+
+    it('keeps a match rule with its club when the match is turned round (D-531)', async () => {
+      const m = await match(PL_2024);
+      await rule({ kind: 'person', participant: m.home, externalId: '500', person: id.r });
+      await client.query('SAVEPOINT turn');
+      await client.query(
+        `ALTER TABLE fixture_participant DROP CONSTRAINT fixture_participant_one_per_side`,
+      );
+      await client.query(
+        `UPDATE fixture_participant SET side = CASE side WHEN 'home' THEN 'away' ELSE 'home' END
+          WHERE fixture_id = $1`,
+        [m.fixture],
+      );
+      await client.query(
+        `ALTER TABLE fixture_participant
+           ADD CONSTRAINT fixture_participant_one_per_side UNIQUE (fixture_id, side)`,
+      );
+      // The ruled club is the away side now.
+      await store.saveLineup(
+        'api_football',
+        m.fixture,
+        answer([player('500', 1)], [player('500', 68)]),
+      );
+      expect(await lineup(m.home)).toEqual([[id.r, 68]]);
+      expect(await lineup(m.away)).toEqual([[id.w, 1]]);
+      await client.query('RELEASE SAVEPOINT turn');
+    });
+
+    it('never rewrites or deletes a rule; it is released once', async () => {
+      const m = await match(PL_2024);
+      const kept = await rule({ kind: 'drop', participant: m.home, externalId: '9' });
+      const refused = async (sql: string, values: unknown[]) => {
+        await client.query('SAVEPOINT refusal');
+        try {
+          await client.query(sql, values);
+          return 'allowed';
+        } catch (error) {
+          return (error as Error).message;
+        } finally {
+          await client.query('ROLLBACK TO SAVEPOINT refusal');
+        }
+      };
+      expect(
+        await refused(`UPDATE lineup_override SET reason = 'other' WHERE id = $1`, [kept]),
+      ).toMatch(/never rewritten/);
+      expect(await refused(`DELETE FROM lineup_override WHERE id = $1`, [kept])).toMatch(
+        /never deleted/,
+      );
+      expect(
+        await refused(`UPDATE lineup_override SET released_at = now() WHERE id = $1`, [kept]),
+      ).toMatch(/lineup_override_release_whole/);
+      await release(kept);
+      expect(
+        await refused(`UPDATE lineup_override SET release_reason = 'again' WHERE id = $1`, [kept]),
+      ).toMatch(/never rewritten/);
+      // Two active rules for one id on one side are one too many.
+      await rule({ kind: 'drop', participant: m.home, externalId: '9' });
+      expect(
+        await refused(
+          `INSERT INTO lineup_override (provider, kind, participant_id, external_id, reason, created_by)
+           VALUES ('api_football', 'drop', $1, '9', 'again', $2)`,
+          [m.home, id.editor],
+        ),
+      ).toMatch(/lineup_override_match_id_active/);
+      // An add is a match rule only.
+      expect(
+        await refused(
+          `INSERT INTO lineup_override (provider, kind, team_id, season_id, person_id, role, reason, created_by)
+           VALUES ('api_football', 'add', $1, $2, $3, 'bench', 'club add', $4)`,
+          [id.home, PL_2024, id.a, id.editor],
+        ),
+      ).toMatch(/lineup_override_one_scope/);
+      // A match goes with its rules (the cascade), as production never does.
+      expect(await refused(`DELETE FROM fixture WHERE id = $1`, [m.fixture])).toBe('allowed');
+    });
+  },
+);

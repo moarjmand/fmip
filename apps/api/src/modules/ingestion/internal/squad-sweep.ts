@@ -14,7 +14,10 @@
  *
  * It never creates a person and never queues one for review: a squad lists
  * thirty players and most of them have never played a match we hold, so an
- * unknown id is simply not ours yet. Only `provider_mapping` is read.
+ * unknown id is simply not ours yet. Only `provider_mapping` is read, and an
+ * editor's club-season rules (T-2189, D-533) for the club in the seasons
+ * swept: an id a rule names is that person in the listing, or is left out.
+ * The photo still goes by the mapping: the picture is of the id's own player.
  *
  * Its budget is its own and small: `INGESTION_SQUADS_PER_DAY` requests a UTC
  * day (default 60; 0 turns it off), and none while the day's requests are at
@@ -30,6 +33,7 @@
 
 import type { NormalisedSquadPlayer, Position, Provider, ProviderAdapter } from '@fmip/ingestion';
 import { AskPacer } from './ask-pacer';
+import type { Override } from './lineup-override';
 import type { PersonPhotoNoter } from './person-photo';
 
 /** The default daily cap on squad requests. */
@@ -85,6 +89,15 @@ export interface SquadStore {
   markSquadAsked(provider: Provider, teamId: string, answered: boolean): Promise<void>;
   /** Our person id for each provider id that is already mapped; the rest are absent. */
   mappedPersons(provider: Provider, externalIds: string[]): Promise<Map<string, string>>;
+  /**
+   * The editors' club-season rules (T-2189, D-533) of the club in these
+   * seasons, by provider id. Never a match's rules.
+   */
+  squadOverrides(
+    provider: Provider,
+    teamId: string,
+    seasonIds: string[],
+  ): Promise<ReadonlyMap<string, Override>>;
   /**
    * Replaces the club's listed squad with `members`, and records that the
    * listing named `listed` players in all (T-1428). One transaction.
@@ -204,11 +217,15 @@ export async function sweepSquads(input: {
       result.data.map((p) => p.externalId),
     );
     sweep.noted += await notePhotos(provider, photos, result.data, held);
+    const rules = await store.squadOverrides(provider, team.teamId, input.seasonIds);
+    const seen = new Set<string>();
     const members = result.data.flatMap((p): SquadMember[] => {
-      const personId = held.get(p.externalId);
-      return personId === undefined
-        ? []
-        : [{ personId, shirtNumber: p.shirtNumber, position: p.position }];
+      const rule = rules.get(p.externalId);
+      if (rule?.kind === 'drop') return [];
+      const personId = rule?.kind === 'person' ? rule.personId : held.get(p.externalId);
+      if (personId === undefined || seen.has(personId)) return [];
+      seen.add(personId);
+      return [{ personId, shirtNumber: p.shirtNumber, position: p.position }];
     });
     await store.replaceSquadListing(provider, team.teamId, result.data.length, members);
     sweep.members += members.length;
