@@ -48,8 +48,14 @@ export const PEOPLE_READING_SIDES = [
   { table: 'founder_analysis', label: 'founder analysis' },
   { table: 'community_analysis', label: 'community analysis' },
   { table: 'match_summary', label: 'match summary' },
-  // A pick still pending becomes a member's prediction at kick-off (rule 8).
-  { table: 'pending_pick', label: 'pending member pick(s)', where: `AND status = 'pending'` },
+  // A pick still pending before kick-off becomes a member's prediction then
+  // (rule 8); one left pending after kick-off never will.
+  {
+    table: 'pending_pick',
+    label: 'pending member pick(s)',
+    where: `AND status = 'pending'
+            AND EXISTS (SELECT 1 FROM fixture f WHERE f.id = fixture_id AND f.kickoff_at > now())`,
+  },
 ];
 
 /** The command in these arguments, or the reason there is none. Pure. */

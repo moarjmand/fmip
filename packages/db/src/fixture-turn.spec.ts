@@ -190,6 +190,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
     await client.query('BEGIN');
     try {
       const m = await seed(tag, true);
+      // Picks lock at kick-off (PL023): the match is still to come.
+      await client.query(
+        `UPDATE fixture SET kickoff_at = now() + interval '2 days' WHERE id = $1`,
+        [m.fixture],
+      );
       await client.query(
         `INSERT INTO pending_pick (user_id, fixture_id, outcome, status)
          SELECT id, $1, 'home', 'pending' FROM user_account WHERE email = $2`,
