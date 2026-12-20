@@ -841,6 +841,58 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
     });
   });
 
+  it('--release returns to W an own goal ingestion wrote with R under the scorer’s own side (rev-2026-12-20-16)', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      // Only the home line-up lists W, so after the correction the feed's own
+      // goal filed home is read as filed under its scorer, R (T-2192).
+      await client.query(`DELETE FROM lineup WHERE participant_id = $1 AND person_id = $2`, [
+        m!.away,
+        s.id.w,
+      ]);
+      const { rule } = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      await ownGoal(m!.fixture, m!.home, s.id.r, 3);
+      await client.query(
+        `INSERT INTO lineup_override_applied (override_id, participant_id) VALUES ($1, $2)`,
+        [rule, m!.home],
+      );
+      const released = await fix(client, releaseOf(s, rule), () => {});
+      expect(released.refused).toBeUndefined();
+      expect(released).toMatchObject({ moved: 4 });
+      expect(await bySequence(m!.fixture)).toEqual([
+        [1, s.id.w],
+        [2, s.id.w],
+        [3, s.id.w],
+      ]);
+      expect(await people(m!.home)).toEqual([s.id.k, s.id.w]);
+    });
+  });
+
+  it('reads the other side by its own rule for the id, as ingestion does (T-2194)', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      // The away side's own rule reads the id as A, who is not in its
+      // line-up: only the home line-up lists the scorer, so an own goal filed
+      // home naming W was filed under him, the corrected place.
+      await client.query(
+        `INSERT INTO lineup_override
+           (provider, kind, participant_id, external_id, person_id, reason, created_by)
+         VALUES ('api_football', 'person', $1, $2, $3, 'test', $4)`,
+        [m!.away, s.external, s.id.a, s.actor],
+      );
+      await ownGoal(m!.fixture, m!.home, s.id.w, 3);
+      const result = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      expect(result).toMatchObject({ moved: 4 });
+      expect(await bySequence(m!.fixture)).toEqual([
+        [1, s.id.r],
+        [2, s.id.w],
+        [3, s.id.r],
+      ]);
+    });
+  });
+
   it('--correct --from-person finds the rows by person, whatever the mapping says', async () => {
     await inTransaction(async () => {
       const s = await seed();
