@@ -15,6 +15,8 @@
  *     node scripts/lineup-fix.mjs --add-person --name "<name>" --by <admin e-mail> --reason "<source>" [--dry-run]
  *     node scripts/lineup-fix.mjs --release --override <uuid> --by <admin e-mail> --reason "<why>" [--dry-run]
  *     node scripts/lineup-fix.mjs --list [--fixture <uuid> | --team <uuid>]
+ *     node scripts/lineup-fix.mjs --dedupe-stats --fixture <uuid>[,<uuid>...] \
+ *       --by <admin e-mail> --reason "<source>" [--dry-run]
  *
  * The provider sometimes files a player in one side's line-up under another
  * player's id, or leaves him out. Our mapping is right (the id names the
@@ -45,6 +47,17 @@
  *   ingestion applied a `person` rule since, the rule's person's rows go back
  *   to W. Refused, with nothing changed, when a row would collide with one
  *   written since. Rules are never deleted.
+ * - `--dedupe-stats` (T-2193): a data repair, not a rule. Before T-2192 a
+ *   repeated wrong-way-round player-statistics answer left a player's numbers
+ *   on both sides of a match (rev-2026-12-20-13). For each person with
+ *   statistics on both sides, they end on the side whose line-up holds him:
+ *   per metric the newer value (`updated_at`) is kept there, a metric only
+ *   the other side holds moves over, the other side's rows are removed. A
+ *   person in both line-ups or in neither is left as he is and named. One
+ *   `lineup.stats_deduplicated` audit row per match that changed, its
+ *   `previous` holding every row as it was (the kept rows whose value
+ *   changed, the rows moved, the rows removed, and the persons left), so the
+ *   repair can be read back and undone (D-533 addition, note 4).
  *
  * Every writing verb holds the `lineup_write` advisory lock of each match it
  * touches, the lock ingestion holds while it writes a line-up, its incidents
@@ -66,7 +79,7 @@ export const FIXER_ROLES = ['admin'];
 /** How long after a match its line-up is asked again (`lineup-asks.ts`). */
 const WINDOW_DAYS = 14;
 
-const VERBS = ['correct', 'drop', 'add', 'add-person', 'release', 'list'];
+const VERBS = ['correct', 'drop', 'add', 'add-person', 'release', 'list', 'dedupe-stats'];
 const VALUED = [
   'fixture',
   'team',
@@ -102,6 +115,7 @@ const TAKES = {
   'add-person': ['name', 'by', 'reason'],
   release: ['override', 'by', 'reason'],
   list: ['fixture', 'team'],
+  'dedupe-stats': ['fixture', 'by', 'reason'],
 };
 
 export const USAGE = `Usage:
@@ -111,6 +125,7 @@ export const USAGE = `Usage:
   lineup-fix.mjs --add-person --name "<name>" --by <admin e-mail> --reason "<source>" [--dry-run]
   lineup-fix.mjs --release --override <uuid> --by <admin e-mail> --reason "<why>" [--dry-run]
   lineup-fix.mjs --list [--fixture <uuid> | --team <uuid>]
+  lineup-fix.mjs --dedupe-stats --fixture <uuid>[,<uuid>...] --by <admin e-mail> --reason "<source>" [--dry-run]
   (--provider defaults to api_football)`;
 
 /** The command in these arguments, or the reason there is none. Pure. */
@@ -152,7 +167,33 @@ export function parseLineupFixArgs(argv) {
     return value === null || UUID.test(value) ? { value } : { error: `--${key} must be a uuid.` };
   };
   const ids = {};
-  for (const key of ['fixture', 'team', 'season', 'to', 'person', 'override', 'from-person']) {
+  let fixtures = null;
+  if (verb === 'dedupe-stats') {
+    // A list of matches, comma separated.
+    const text = get('fixture');
+    if (text === null) return { error: '--dedupe-stats needs --fixture <uuid>[,<uuid>...].' };
+    fixtures = [
+      ...new Set(
+        text
+          .split(',')
+          .map((part) => part.trim().toLowerCase())
+          .filter((part) => part !== ''),
+      ),
+    ];
+    if (fixtures.length === 0 || fixtures.some((id) => !UUID.test(id))) {
+      return { error: '--fixture must be a uuid, or uuids separated by commas.' };
+    }
+  }
+  for (const key of [
+    verb === 'dedupe-stats' ? null : 'fixture',
+    'team',
+    'season',
+    'to',
+    'person',
+    'override',
+    'from-person',
+  ]) {
+    if (key === null) continue;
     const parsed = uuid(key);
     if (parsed.error !== undefined) return { error: parsed.error };
     ids[key] = parsed.value;
@@ -180,6 +221,7 @@ export function parseLineupFixArgs(argv) {
     if (ids.override === null) return { error: '--release needs --override <uuid>.' };
     return { ...common, override: ids.override };
   }
+  if (verb === 'dedupe-stats') return { ...common, fixtures };
 
   const provider = get('provider') ?? 'api_football';
   if (!PROVIDERS.includes(provider)) {
@@ -1141,6 +1183,165 @@ async function release(client, actor, options, say) {
   return { released: options.override, moved: rowsBack, note: window };
 }
 
+/**
+ * T-2193: a person's statistics stored on both sides of a match (before
+ * T-2192, rev-2026-12-20-13) end on the side whose line-up holds him. Before
+ * T-2192 a repeat, in-play polls included, updated only the side it was
+ * filed under, so the other side's number may be the newer one: per metric
+ * the newer value (`updated_at`; a tie keeps the line-up side's) is the one
+ * kept, written into the line-up side's row; a metric only the other side
+ * holds moves to the line-up side; every other row there is removed. Each
+ * match's line-up lock first, in fixture-id order; every refusal before
+ * anything changes; one audit row per match that changed, with every row as
+ * it was; one `fixture_change` notification per such match, as the row
+ * triggers raise for a line-up (`fixture_player_stat` has none).
+ */
+async function dedupeStats(client, actor, options, say) {
+  await lockFixtures(client, options.fixtures);
+  const plans = [];
+  for (const fixture of [...options.fixtures].sort()) {
+    // KEY SHARE: the sides must not go away; their own columns are not ours.
+    const { rows: sides } = await client.query(
+      `SELECT id, side, team_id FROM fixture_participant WHERE fixture_id = $1
+        ORDER BY side FOR KEY SHARE`,
+      [fixture],
+    );
+    if (sides.length === 0) return { refused: `No fixture ${fixture}, or it has no sides.` };
+    if (sides.length !== 2) {
+      return { refused: `Fixture ${fixture} has ${sides.length} side(s), not two.` };
+    }
+    const [a, b] = sides;
+    const { rows: persons } = await client.query(
+      `SELECT s.person_id,
+              EXISTS (SELECT 1 FROM lineup l WHERE l.participant_id = $1 AND l.person_id = s.person_id) AS in_a,
+              EXISTS (SELECT 1 FROM lineup l WHERE l.participant_id = $2 AND l.person_id = s.person_id) AS in_b
+         FROM fixture_player_stat s
+        WHERE s.participant_id IN ($1, $2)
+        GROUP BY s.person_id
+       HAVING count(DISTINCT s.participant_id) = 2
+        ORDER BY s.person_id`,
+      [a.id, b.id],
+    );
+    plans.push({ fixture, a, b, persons });
+  }
+
+  const total = { removed: 0, updated: 0, moved: 0, persons: 0, left: 0, matches: 0 };
+  for (const { fixture, a, b, persons } of plans) {
+    const repaired = [];
+    const left = [];
+    const counts = { removed: 0, updated: 0, moved: 0 };
+    for (const person of persons) {
+      if (person.in_a === person.in_b) {
+        const why = person.in_a ? 'in both line-ups' : 'in neither line-up';
+        left.push({ person_id: person.person_id, why });
+        say(`  fixture ${fixture}: ${person.person_id} left on both sides (${why})`);
+        continue;
+      }
+      const [kept, other] = person.in_a ? [a, b] : [b, a];
+      const { rows } = await client.query(
+        `SELECT participant_id, to_jsonb(t.*) AS row FROM fixture_player_stat t
+          WHERE participant_id IN ($1, $2) AND person_id = $3
+          ORDER BY metric FOR UPDATE`,
+        [kept.id, other.id, person.person_id],
+      );
+      const keptRows = new Map(
+        rows.filter((r) => r.participant_id === kept.id).map((r) => [r.row.metric, r.row]),
+      );
+      const entry = {
+        person_id: person.person_id,
+        kept_participant_id: kept.id,
+        removed_participant_id: other.id,
+        // Each as it was before the repair.
+        updated: [],
+        moved: [],
+        removed: [],
+      };
+      for (const { row } of rows.filter((r) => r.participant_id === other.id)) {
+        const mine = keptRows.get(row.metric);
+        if (mine === undefined) {
+          await client.query(`UPDATE fixture_player_stat SET participant_id = $2 WHERE id = $1`, [
+            row.id,
+            kept.id,
+          ]);
+          entry.moved.push(row);
+          continue;
+        }
+        const newer = new Date(row.updated_at).getTime() > new Date(mine.updated_at).getTime();
+        if (newer && Number(row.value) !== Number(mine.value)) {
+          await client.query(`UPDATE fixture_player_stat SET value = $2 WHERE id = $1`, [
+            mine.id,
+            row.value,
+          ]);
+          entry.updated.push({ ...mine, new_value: row.value, from_row: row.id });
+        }
+        await client.query(`DELETE FROM fixture_player_stat WHERE id = $1`, [row.id]);
+        entry.removed.push(row);
+      }
+      repaired.push(entry);
+      counts.removed += entry.removed.length;
+      counts.updated += entry.updated.length;
+      counts.moved += entry.moved.length;
+      say(
+        `  fixture ${fixture}: ${person.person_id} kept on the ${kept.side} side (its line-up): ` +
+          `${entry.updated.length} value(s) taken from the newer ${other.side} row, ` +
+          `${entry.moved.length} metric(s) moved over, ${entry.removed.length} row(s) removed` +
+          (entry.updated.length > 0
+            ? ` (${entry.updated.map((u) => `${u.metric} ${u.value} -> ${u.new_value}`).join(', ')})`
+            : '') +
+          (entry.moved.length > 0
+            ? ` (moved: ${entry.moved.map((m) => m.metric).join(', ')})`
+            : ''),
+      );
+    }
+    total.persons += repaired.length;
+    total.left += left.length;
+    total.removed += counts.removed;
+    total.updated += counts.updated;
+    total.moved += counts.moved;
+    if (repaired.length > 0) {
+      total.matches += 1;
+      await audit(
+        client,
+        actor,
+        'lineup.stats_deduplicated',
+        'fixture',
+        fixture,
+        options.reason,
+        { sides: { [a.side]: a.id, [b.side]: b.id }, repaired, left },
+        {
+          persons: repaired.length,
+          values_updated: counts.updated,
+          metrics_moved: counts.moved,
+          rows_removed: counts.removed,
+          left: left.length,
+        },
+      );
+      await client.query(
+        `SELECT pg_notify('fixture_change', json_build_object(
+                  'fixture_id', $1::uuid,
+                  'table', 'fixture_player_stat',
+                  'at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text)`,
+        [fixture],
+      );
+    }
+    say(
+      `  fixture ${fixture}: ${persons.length} person(s) on both sides, ${repaired.length} repaired ` +
+        `(${counts.updated} value(s) changed, ${counts.moved} metric(s) moved, ${counts.removed} row(s) removed), ` +
+        `${left.length} left`,
+    );
+  }
+  return {
+    matches: total.matches,
+    fixtures: plans.length,
+    persons: total.persons,
+    left: total.left,
+    updated: total.updated,
+    shifted: total.moved,
+    removed: total.removed,
+    moved: total.removed + total.moved + total.updated,
+  };
+}
+
 /** Read only: the rules, and where each id has appeared, by club. */
 export async function listRules(client, options, say = console.log) {
   const where =
@@ -1214,6 +1415,8 @@ export async function fixLineup(client, options, say = console.log) {
     else if (options.verb === 'add') result = await add(client, actor, options, say);
     else if (options.verb === 'add-person') result = await addPerson(client, actor, options, say);
     else if (options.verb === 'release') result = await release(client, actor, options, say);
+    else if (options.verb === 'dedupe-stats')
+      result = await dedupeStats(client, actor, options, say);
     else throw new Error(`Not a writing verb: ${options.verb}`);
   } catch (error) {
     await client.query('ROLLBACK TO SAVEPOINT lineup_fix');
@@ -1239,6 +1442,16 @@ export function outcomeLine(options, result) {
     return result.moved === 0
       ? `${head}; no row was moved back.`
       : `${head} and moved ${result.moved} row(s) back.`;
+  }
+  if (options.verb === 'dedupe-stats') {
+    const left =
+      result.left > 0
+        ? ` ${result.left} person(s) in both line-ups or in neither were left as they are.`
+        : '';
+    if (result.moved === 0) {
+      return `${options.dryRun ? 'Dry run, nothing written: ' : ''}No statistic was changed in ${result.fixtures} match(es): no person on both sides is in only one line-up.${left}`;
+    }
+    return `${would}${options.dryRun ? 'repaired' : 'Repaired'} the statistics of ${result.persons} person(s) onto the side whose line-up holds them, in ${result.matches} of ${result.fixtures} match(es): ${result.updated} value(s) taken from the newer other side, ${result.shifted} metric(s) moved over, ${result.removed} row(s) removed, each match with its audit row.${left}`;
   }
   const where = `${result.matches} match(es)`;
   if (result.moved === 0) {

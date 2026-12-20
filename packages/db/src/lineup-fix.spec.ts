@@ -180,6 +180,26 @@ describe('parseLineupFixArgs', () => {
     expect(parse(['--correct', '--drop']).error).toMatch(/Name one of/);
     expect(parse(['--release', ...write]).error).toMatch(/--override/);
   });
+
+  it('reads --dedupe-stats with one match or several, and nothing else', () => {
+    const G = '55555555-5555-4555-8555-555555555555';
+    expect(parse(['--dedupe-stats', '--fixture', F, ...write, '--dry-run'])).toEqual({
+      verb: 'dedupe-stats',
+      fixtures: [F],
+      by: 'e@example.test',
+      reason: 'official sheet',
+      dryRun: true,
+    });
+    expect(
+      parse(['--dedupe-stats', '--fixture', `${F}, ${G.toUpperCase()},${F}`, ...write]),
+    ).toMatchObject({ fixtures: [F, G] });
+    expect(parse(['--dedupe-stats', ...write]).error).toMatch(/needs --fixture/);
+    expect(parse(['--dedupe-stats', '--fixture', `${F},70f9ca47`, ...write]).error).toMatch(/uuid/);
+    expect(parse(['--dedupe-stats', '--fixture', F, '--team', T, ...write]).error).toMatch(
+      /does not take --team/,
+    );
+    expect(parse(['--dedupe-stats', '--fixture', F, '--reason', 'r']).error).toMatch(/--by/);
+  });
 });
 
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -736,6 +756,204 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
       const s = await seed();
       const [m] = s.matches;
       await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      const other = new pg.Client({ connectionString: DATABASE_URL });
+      await other.connect();
+      try {
+        const { rows } = await other.query<{ got: boolean }>(
+          `SELECT pg_try_advisory_lock(hashtext('lineup_write'), hashtext($1::text)) AS got`,
+          [m!.fixture],
+        );
+        expect(rows[0]?.got).toBe(false);
+      } finally {
+        await other.end();
+      }
+    });
+  });
+
+  /**
+   * T-2193: in the first match K (home line-up) has statistics on both
+   * sides, as a repeat before T-2192 left them: home's minutes are a stale
+   * in-play 45, away's the final 90; home's shots are the newer; passes are
+   * equal (away's written later); the rating only away has. A (in no
+   * line-up) has numbers on both sides; W is in both line-ups by the seed.
+   */
+  async function seedDoubled() {
+    const s = await seed();
+    const [m] = s.matches;
+    await client.query(
+      `INSERT INTO fixture_player_stat (participant_id, person_id, metric, value, updated_at)
+       VALUES ($1, $3, 'minutes', 45, now() - interval '2 hours'),
+              ($1, $3, 'shots', 2, now() - interval '1 hour'),
+              ($1, $3, 'passes', 30, now() - interval '1 hour'),
+              ($2, $3, 'minutes', 90, now() - interval '30 minutes'),
+              ($2, $3, 'shots', 1, now() - interval '3 hours'),
+              ($2, $3, 'passes', 30, now() - interval '10 minutes'),
+              ($2, $3, 'rating', 7.1, now() - interval '30 minutes'),
+              ($1, $4, 'minutes', 12, now()), ($2, $4, 'minutes', 12, now())`,
+      [m!.home, m!.away, s.id.k, s.id.a],
+    );
+    return s;
+  }
+  const dedupe = (s: { email: string }, fixtures: string[], dryRun = false) => ({
+    verb: 'dedupe-stats',
+    fixtures,
+    by: s.email,
+    reason: 'rev-2026-12-20-13',
+    dryRun,
+  });
+  const statRows = async (participant: string, person: string) =>
+    (
+      await one<{ metric: string; value: string }>(
+        `SELECT metric, value FROM fixture_player_stat
+          WHERE participant_id = $1 AND person_id = $2 ORDER BY metric`,
+        [participant, person],
+      )
+    ).map((r) => [r.metric, r.value]);
+
+  it('--dedupe-stats ends a doubled person on his line-up side with the newer values, names the rest, audits every row as it was', async () => {
+    await inTransaction(async () => {
+      const s = await seedDoubled();
+      const [m, second] = s.matches;
+      const before = {
+        home: await statRows(m!.home, s.id.k),
+        away: await statRows(m!.away, s.id.k),
+      };
+      const lines: string[] = [];
+      const options = dedupe(s, [m!.fixture, second!.fixture]);
+      const result = await fix(client, options, (line) => lines.push(line));
+      expect(result).toEqual({
+        matches: 1,
+        fixtures: 2,
+        persons: 1,
+        left: 3,
+        updated: 1,
+        shifted: 1,
+        removed: 3,
+        moved: 5,
+      });
+      // K at home: the final minutes, home's newer shots, the rating moved over.
+      expect(await statRows(m!.home, s.id.k)).toEqual([
+        ['minutes', '90.00'],
+        ['passes', '30.00'],
+        ['rating', '7.10'],
+        ['shots', '2.00'],
+      ]);
+      expect(await statRows(m!.away, s.id.k)).toEqual([]);
+      // W (both line-ups) and A (neither) are left as they are, and named.
+      expect(await statRows(m!.home, s.id.w)).toHaveLength(1);
+      expect(await statRows(m!.away, s.id.w)).toHaveLength(1);
+      expect(await statRows(m!.home, s.id.a)).toHaveLength(1);
+      expect(await statRows(m!.away, s.id.a)).toHaveLength(1);
+      const said = lines.join('\n');
+      expect(said).toMatch(new RegExp(`${s.id.a} left .*in neither line-up`));
+      expect(said).toMatch(new RegExp(`${s.id.w} left .*in both line-ups`));
+      expect(said).toMatch(/minutes 45 -> 90/);
+      expect(said).toMatch(/moved: rating/);
+      expect(said).toMatch(
+        new RegExp(
+          `${m!.fixture}: .* 1 repaired \\(1 value\\(s\\) changed, 1 metric\\(s\\) moved, 3 row\\(s\\) removed\\)`,
+        ),
+      );
+      // One audit row, for the match that changed, holding every row as it was.
+      type Row = Record<string, string>;
+      const log = await one<{
+        action: string;
+        target_id: string;
+        previous: {
+          repaired: {
+            person_id: string;
+            removed_participant_id: string;
+            updated: Row[];
+            moved: Row[];
+            removed: Row[];
+          }[];
+          left: { person_id: string; why: string }[];
+        };
+        next: Record<string, number>;
+      }>(`SELECT action, target_id, previous, next FROM audit_log WHERE actor_id = $1`, [s.actor]);
+      expect(log).toHaveLength(1);
+      expect(log[0]).toMatchObject({
+        action: 'lineup.stats_deduplicated',
+        target_id: m!.fixture,
+        next: { persons: 1, values_updated: 1, metrics_moved: 1, rows_removed: 3, left: 2 },
+      });
+      const [entry] = log[0]!.previous.repaired;
+      expect(entry).toMatchObject({ person_id: s.id.k, removed_participant_id: m!.away });
+      expect(entry!.updated).toEqual([
+        expect.objectContaining({
+          participant_id: m!.home,
+          metric: 'minutes',
+          value: 45,
+          new_value: 90,
+        }),
+      ]);
+      expect(entry!.moved).toEqual([
+        expect.objectContaining({ participant_id: m!.away, metric: 'rating', value: 7.1 }),
+      ]);
+      expect(entry!.removed.map((r) => r.metric)).toEqual(['minutes', 'passes', 'shots']);
+      expect(log[0]!.previous.left.map((l) => l.why).sort()).toEqual([
+        'in both line-ups',
+        'in neither line-up',
+      ]);
+      expect(outcome(options, result)).toMatch(
+        /Repaired the statistics of 1 person\(s\) .* in 1 of 2 match\(es\): 1 value\(s\) .* 1 metric\(s\) moved over, 3 row\(s\) removed.* 3 person\(s\) in both line-ups or in neither/,
+      );
+      // D-533 note 4's recipe puts every row back exactly.
+      const rows = `FROM audit_log a, jsonb_array_elements(a.previous->'repaired') e`;
+      await client.query(
+        `UPDATE fixture_player_stat t SET value = (u->>'value')::numeric
+           ${rows}, jsonb_array_elements(e->'updated') u
+          WHERE a.actor_id = $1 AND t.id = (u->>'id')::uuid`,
+        [s.actor],
+      );
+      await client.query(
+        `UPDATE fixture_player_stat t SET participant_id = (v->>'participant_id')::uuid
+           ${rows}, jsonb_array_elements(e->'moved') v
+          WHERE a.actor_id = $1 AND t.id = (v->>'id')::uuid`,
+        [s.actor],
+      );
+      await client.query(
+        `INSERT INTO fixture_player_stat
+         SELECT (jsonb_populate_record(NULL::fixture_player_stat, r)).*
+           ${rows}, jsonb_array_elements(e->'removed') r
+          WHERE a.actor_id = $1
+         ON CONFLICT DO NOTHING`,
+        [s.actor],
+      );
+      expect(await statRows(m!.home, s.id.k)).toEqual(before.home);
+      expect(await statRows(m!.away, s.id.k)).toEqual(before.away);
+      // Once repaired, a second run changes nothing and writes no audit row.
+      await client.query(
+        `DELETE FROM fixture_player_stat WHERE participant_id = $1 AND person_id = $2`,
+        [m!.away, s.id.k],
+      );
+      const again = await fix(client, options, () => {});
+      expect(again).toMatchObject({ moved: 0, matches: 0 });
+      expect(outcome(options, again)).toMatch(/No statistic was changed/);
+      expect(await one(`SELECT 1 FROM audit_log WHERE actor_id = $1`, [s.actor])).toHaveLength(1);
+    });
+  });
+
+  it('--dedupe-stats: --dry-run writes nothing; refused for a non-administrator or an unknown match; holds the line-up lock', async () => {
+    await inTransaction(async () => {
+      const s = await seedDoubled();
+      const [m] = s.matches;
+      const dry = await fix(client, dedupe(s, [m!.fixture], true), () => {});
+      expect(dry).toMatchObject({ moved: 5, persons: 1, updated: 1, shifted: 1, removed: 3 });
+      expect(outcome(dedupe(s, [m!.fixture], true), dry)).toMatch(/^Dry run, nothing written/);
+      expect(await statRows(m!.away, s.id.k)).toHaveLength(4);
+      expect(await statRows(m!.home, s.id.k)).toContainEqual(['minutes', '45.00']);
+      expect(await one(`SELECT 1 FROM audit_log WHERE actor_id = $1`, [s.actor])).toEqual([]);
+
+      const missing = await fix(client, dedupe(s, [m!.fixture, randomUUID()]), () => {});
+      expect(missing.refused).toMatch(/No fixture/);
+      expect(await statRows(m!.away, s.id.k)).toHaveLength(4);
+
+      const editor = await seed('editor');
+      const refused = await fix(client, dedupe(editor, [m!.fixture]), () => {});
+      expect(refused.refused).toMatch(/not an active administrator/);
+
+      await fix(client, dedupe(s, [m!.fixture]), () => {});
       const other = new pg.Client({ connectionString: DATABASE_URL });
       await other.connect();
       try {
