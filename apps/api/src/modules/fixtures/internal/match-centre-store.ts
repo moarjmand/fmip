@@ -21,6 +21,7 @@ import type {
   MatchStatRow,
   PlayerMatchMetric,
   ScoreLine,
+  StageSource,
   VenueDetails,
   VenueSurface,
 } from '@fmip/contracts';
@@ -71,6 +72,8 @@ interface RawHeader {
   stage_id: string | null;
   stage_name: string | null;
   stage_kind: string | null;
+  /** `fixture.stage_source` (T-2008, D-480); optional for a row built without it. */
+  stage_source?: StageSource;
   venue_id: string | null;
   venue_name: string | null;
   venue_city: string | null;
@@ -165,7 +168,7 @@ export class PostgresMatchCentreStore {
               se.id AS season_id, season_display_label(se.label, se.start_date) AS season_label,
               c.id AS competition_id, c.name AS competition_name,
               c.short_name AS competition_short_name, c.country_id,
-              f.stage_id, st.name AS stage_name, st.kind AS stage_kind,
+              f.stage_id, st.name AS stage_name, st.kind AS stage_kind, f.stage_source,
               f.venue_id, v.name AS venue_name, v.city AS venue_city,
               v.address AS venue_address, v.capacity AS venue_capacity, v.surface AS venue_surface,
               (EXISTS (SELECT 1 FROM venue_detail_fetch vd
@@ -247,7 +250,13 @@ export class PostgresMatchCentreStore {
         season: { id: r.season_id, label: r.season_label },
         stage:
           r.stage_id !== null && r.stage_name !== null && r.stage_kind !== null
-            ? { id: r.stage_id, name: r.stage_name, kind: r.stage_kind }
+            ? {
+                id: r.stage_id,
+                name: r.stage_name,
+                kind: r.stage_kind,
+                // Whose link it is (T-2191): an editor's stage drops the provider's round beside it.
+                ...(r.stage_source === undefined ? {} : { source: r.stage_source }),
+              }
             : null,
         round: r.round,
         group_name: r.group_name,

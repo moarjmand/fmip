@@ -14,6 +14,7 @@ import type {
   PlayerSpell,
   PlayerTeamRef,
   SquadPosition,
+  StageSource,
 } from '@fmip/contracts';
 import { absenceReason } from '@fmip/ingestion';
 import { Pool } from 'pg';
@@ -623,6 +624,7 @@ export class PostgresPlayerStore {
       round: string | null;
       stage_id: string | null;
       stage_name: string | null;
+      stage_source: StageSource;
       competition_id: string;
       competition_name: string;
       competition_short_name: string | null;
@@ -656,7 +658,7 @@ export class PostgresPlayerStore {
       et_away: number | null;
       updated_at: Date;
     }>(
-      `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name,
+      `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name, f.stage_source,
               c.id AS competition_id, c.name AS competition_name, c.short_name AS competition_short_name,
               se.id AS season_id, season_display_label(se.label, se.start_date) AS season_label,
               h.team_id AS home_id, th.name AS home_name, th.short_name AS home_short_name,
@@ -721,7 +723,7 @@ export class PostgresPlayerStore {
           round: r.round,
           stage:
             r.stage_id !== null && r.stage_name !== null
-              ? { id: r.stage_id, name: r.stage_name }
+              ? { id: r.stage_id, name: r.stage_name, source: r.stage_source }
               : null,
           competition: {
             id: r.competition_id,

@@ -10,7 +10,7 @@ import type { Confederation } from './confederation';
 import type { CoverageState, Covered } from './coverage';
 import type { LeagueZones } from './league-zones';
 import type { EntityMedia } from './media';
-import type { Freshness } from './scores';
+import type { Freshness, StageSource } from './scores';
 import type { AbsenceReasonCode, ExpectedGoalsMetric, ExpectedGoalsSource } from './match-centre';
 
 export interface CountrySummary {
@@ -363,7 +363,13 @@ export interface SeasonFixture {
   kickoff_at: string;
   status: string;
   round: string | null;
-  stage: { id: string; name: string } | null;
+  /**
+   * `source`: who linked this match to the stage (`fixture.stage_source`,
+   * T-2008, D-480). `editor`: an administrator did, and the provider's
+   * `round` is not a second name for it (T-2191). Optional: a builder that
+   * does not read it says nothing.
+   */
+  stage: { id: string; name: string; source?: StageSource } | null;
   /**
    * `crest`: from our own origin (T-1617), on the competition, team and
    * player pages' lists; absent where a builder does not attach media.

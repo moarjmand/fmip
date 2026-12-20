@@ -18340,6 +18340,72 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "stage.name.extraPreliminaryRound": {
+    "source": "Extra Preliminary Round",
+    "text": "دور پیش‌مقدماتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundQualifying1": {
+    "source": "First Round Qualifying",
+    "text": "دور اول مقدماتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundQualifying2": {
+    "source": "Second Round Qualifying",
+    "text": "دور دوم مقدماتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundQualifying3": {
+    "source": "Third Round Qualifying",
+    "text": "دور سوم مقدماتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundQualifying4": {
+    "source": "Fourth Round Qualifying",
+    "text": "دور چهارم مقدماتی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundProper1": {
+    "source": "First Round Proper",
+    "text": "دور اول اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundProper2": {
+    "source": "Second Round Proper",
+    "text": "دور دوم اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundProper3": {
+    "source": "Third Round Proper",
+    "text": "دور سوم اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundProper4": {
+    "source": "Fourth Round Proper",
+    "text": "دور چهارم اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.name.roundProper5": {
+    "source": "Fifth Round Proper",
+    "text": "دور پنجم اصلی",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
+  "stage.replays": {
+    "source": "{stage} replays",
+    "text": "{stage}، بازی‌های تکراری",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175); the FA Cup's rounds (T-2191)."
+  },
   "bracket.leg.match": {
     "source": "Match",
     "text": "بازی",

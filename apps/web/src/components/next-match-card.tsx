@@ -5,6 +5,7 @@ import { formatDate } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { interpolate, message } from '@/i18n/messages';
 import { stageNames } from '@/lib/competition';
+import { roundBesideStage } from '@/lib/stage-label';
 import { pickCardPath, pickOpen } from '@/lib/pick';
 import type { CardForecast } from '@/lib/score-card-products';
 import { formatKickoff } from '@/lib/scores';
@@ -72,7 +73,7 @@ export function NextMatchCard({
   const zone = zoneWords(l, timeZone);
   const competition = fixture.competition.short_name ?? fixture.competition.name;
   // The stage and round in our words (D-193), never the feed's text (T-1386).
-  const round = stageNames(l, fixture.stage?.name, fixture.round);
+  const round = stageNames(l, fixture.stage?.name, roundBesideStage(fixture.stage, fixture.round));
   // From the match's own status, not the clock: a render stays pure.
   const started = fixture.status !== 'scheduled';
   const open = pickOpen(fixture, now);

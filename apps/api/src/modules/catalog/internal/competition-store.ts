@@ -5,6 +5,7 @@ import type {
   SeasonFixture,
   SeasonSummary,
   StageSummary,
+  StageSource,
 } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
@@ -178,6 +179,7 @@ export class PostgresCompetitionStore {
       round: string | null;
       stage_id: string | null;
       stage_name: string | null;
+      stage_source: StageSource;
       home_id: string;
       home_name: string;
       home_short_name: string | null;
@@ -196,7 +198,7 @@ export class PostgresCompetitionStore {
       main_phase: boolean;
       ever_in_play: boolean;
     }>(
-      `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name,
+      `SELECT f.id, f.kickoff_at, f.status, f.round, f.stage_id, st.name AS stage_name, f.stage_source,
               ${mainPhaseSql('f', 'mp.main_from')} AS main_phase,
               -- Ever in play locks picks, even back on the calendar (T-2047, D-493).
               f.first_live_at IS NOT NULL AS ever_in_play,
@@ -235,7 +237,7 @@ export class PostgresCompetitionStore {
         round: r.round,
         stage:
           r.stage_id !== null && r.stage_name !== null
-            ? { id: r.stage_id, name: r.stage_name }
+            ? { id: r.stage_id, name: r.stage_name, source: r.stage_source }
             : null,
         home: { id: r.home_id, name: r.home_name, short_name: r.home_short_name },
         away: { id: r.away_id, name: r.away_name, short_name: r.away_short_name },

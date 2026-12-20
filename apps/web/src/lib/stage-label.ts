@@ -1,3 +1,4 @@
+import type { StageSource } from '@fmip/contracts';
 import { formatNumber } from '@/i18n/format';
 import { fill } from '@/lib/words';
 
@@ -45,6 +46,16 @@ export const STAGE_KEYS = [
   'stage.name.conferenceSemifinals',
   'stage.name.conferenceFinals',
   'stage.name.mlsCup',
+  'stage.name.extraPreliminaryRound',
+  'stage.name.roundQualifying1',
+  'stage.name.roundQualifying2',
+  'stage.name.roundQualifying3',
+  'stage.name.roundQualifying4',
+  'stage.name.roundProper1',
+  'stage.name.roundProper2',
+  'stage.name.roundProper3',
+  'stage.name.roundProper4',
+  'stage.name.roundProper5',
   'stage.league',
   'stage.group',
   'stage.round',
@@ -53,6 +64,7 @@ export const STAGE_KEYS = [
   'stage.roundNumber',
   'stage.roundOf',
   'stage.qualifyingNumber',
+  'stage.replays',
 ] as const;
 
 export type StageKey = (typeof STAGE_KEYS)[number];
@@ -92,6 +104,29 @@ const NAMES: ReadonlyMap<string, StageKey> = new Map([
   ['Conference Semifinals', 'stage.name.conferenceSemifinals'],
   ['Conference Finals', 'stage.name.conferenceFinals'],
   ['MLS Cup', 'stage.name.mlsCup'],
+  // The FA Cup's rounds (T-2191), as the provider names its qualifying ones
+  // and as the editor names the rounds proper (`catalog.mjs --add-stage`),
+  // after the FA's own list (thefa.com, "Round dates").
+  ['Extra Preliminary Round', 'stage.name.extraPreliminaryRound'],
+  ['1st Round Qualifying', 'stage.name.roundQualifying1'],
+  ['2nd Round Qualifying', 'stage.name.roundQualifying2'],
+  ['3rd Round Qualifying', 'stage.name.roundQualifying3'],
+  ['4th Round Qualifying', 'stage.name.roundQualifying4'],
+  ['First Round Qualifying', 'stage.name.roundQualifying1'],
+  ['Second Round Qualifying', 'stage.name.roundQualifying2'],
+  ['Third Round Qualifying', 'stage.name.roundQualifying3'],
+  ['Fourth Round Qualifying', 'stage.name.roundQualifying4'],
+  ['First Round Proper', 'stage.name.roundProper1'],
+  ['Second Round Proper', 'stage.name.roundProper2'],
+  ['Third Round Proper', 'stage.name.roundProper3'],
+  ['Fourth Round Proper', 'stage.name.roundProper4'],
+  ['Fifth Round Proper', 'stage.name.roundProper5'],
+  ['Quarter-final', 'stage.name.quarterFinals'],
+  ['Quarter-Final', 'stage.name.quarterFinals'],
+  ['Quarter-Finals', 'stage.name.quarterFinals'],
+  ['Semi-final', 'stage.name.semiFinals'],
+  ['Semi-Final', 'stage.name.semiFinals'],
+  ['Semi-Finals', 'stage.name.semiFinals'],
 ]);
 
 /** A count or a round as the provider writes it: no leading zero. */
@@ -111,6 +146,8 @@ const ROUND_NUMBER = new RegExp(
 );
 /** "4th Qualifying Round": past the three the catalogue spells out. */
 const QUALIFYING_NUMBER = new RegExp(`^${N}(?:st|nd|rd|th) Qualifying Round$`);
+/** "1st Round Qualifying Replays": the replays of a round we can name (T-2191). */
+const REPLAYS = /^(.+) Replays$/;
 
 type Say = (key: StageKey) => string;
 
@@ -133,6 +170,11 @@ function nameOf(text: string, say: Say, locale: string): string | null {
   const numbered = ROUND_NUMBER.exec(text);
   const n = numbered?.[1] ?? numbered?.[2];
   if (n !== undefined) return fill(say('stage.roundNumber'), { round: number(n) });
+  const replays = REPLAYS.exec(text);
+  if (replays?.[1] !== undefined) {
+    const stage = nameOf(replays[1], say, locale);
+    if (stage !== null) return fill(say('stage.replays'), { stage });
+  }
   return null;
 }
 
@@ -178,6 +220,21 @@ export function stageAndRoundLabels(
   return stageAndRound(stage, round)
     .map((text) => stageLabel(text, say, locale))
     .filter((label): label is string => label !== null && label !== '');
+}
+
+/**
+ * The provider's round to show beside a fixture's stage: none when an
+ * administrator linked the stage by hand (`source: 'editor'`, T-2008, D-480),
+ * whose name is the round's own -- the feed's round would be a second, often
+ * different name for it ("Second Round Proper" beside "Round of 128",
+ * T-2191). A stage from the feed, or one whose source is not said, keeps it.
+ */
+export function roundBesideStage(
+  stage: { source?: StageSource } | null | undefined,
+  round: string | null | undefined,
+): string | null {
+  if (stage?.source === 'editor') return null;
+  return typeof round === 'string' ? round : null;
 }
 
 /**
