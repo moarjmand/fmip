@@ -85,6 +85,8 @@ export class PostgresUpsetStore {
               WHERE fc.fixture_id = fin.id
                 AND fc.role = 'published'
                 AND fc.computed_at < fin.kickoff_at
+                -- Set aside when the match was turned round (T-2187, D-531).
+                AND NOT EXISTS (SELECT 1 FROM forecast_exclusion x WHERE x.forecast_id = fc.id)
               ORDER BY fc.version_number DESC
               LIMIT 1
            ) pk ON true

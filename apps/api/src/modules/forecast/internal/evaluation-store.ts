@@ -190,6 +190,8 @@ export class PostgresEvaluationStore {
          FROM forecast f
         WHERE f.fixture_id = $1 AND f.status = 'available'
           AND NOT EXISTS (SELECT 1 FROM evaluation e WHERE e.forecast_id = f.id)
+          -- A version set aside (T-2187, D-531) is never scored.
+          AND NOT EXISTS (SELECT 1 FROM forecast_exclusion x WHERE x.forecast_id = f.id)
         ORDER BY f.version_number`,
       [fixtureId],
     );
@@ -555,7 +557,8 @@ export class PostgresEvaluationStore {
           AND EXISTS (
                 SELECT 1 FROM forecast f
                  WHERE f.fixture_id = fx.id AND f.role = 'published'
-                   AND f.status = 'available' AND f.computed_at < fx.kickoff_at)
+                   AND f.status = 'available' AND f.computed_at < fx.kickoff_at
+                   AND NOT EXISTS (SELECT 1 FROM forecast_exclusion x WHERE x.forecast_id = f.id))
           AND NOT EXISTS (
                 SELECT 1 FROM evaluation e JOIN forecast f2 ON f2.id = e.forecast_id
                  WHERE e.fixture_id = fx.id AND e.pre_kickoff AND f2.role = 'published')`,
