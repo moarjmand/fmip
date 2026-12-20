@@ -979,13 +979,34 @@ async function handBack(client, participantId, from, to) {
 }
 
 async function release(client, actor, options, say) {
+  // The matches of the rule's scope first (rev-2026-12-20-09): their line-up
+  // locks in fixture-id order, before any row is locked or read, as every
+  // other verb and ingestion take them. Ingestion inserts into
+  // `lineup_override_applied` only under such a lock, so what is read below
+  // is complete, and no ingestion write holding a lock waits on this rule.
+  const { rows: scope } = await client.query(
+    `SELECT f.id AS fixture_id
+       FROM lineup_override o
+       JOIN fixture_participant p
+         ON p.id = o.participant_id
+         OR (o.participant_id IS NULL AND p.team_id = o.team_id)
+       JOIN fixture f ON f.id = p.fixture_id
+      WHERE o.id = $1 AND (o.participant_id IS NOT NULL OR f.season_id = o.season_id)`,
+    [options.override],
+  );
+  await lockFixtures(
+    client,
+    scope.map((row) => row.fixture_id),
+  );
+  // NO KEY UPDATE: the release columns are no key, so ingestion's foreign
+  // key checks (KEY SHARE) on this rule are never blocked by it.
   const { rows } = await client.query(
     `SELECT o.*, f.kickoff_at
        FROM lineup_override o
        LEFT JOIN fixture_participant p ON p.id = o.participant_id
        LEFT JOIN fixture f ON f.id = p.fixture_id
       WHERE o.id = $1
-        FOR UPDATE OF o`,
+        FOR NO KEY UPDATE OF o`,
     [options.override],
   );
   const rule = rows[0];
@@ -1012,9 +1033,12 @@ async function release(client, actor, options, say) {
     `SELECT id, fixture_id FROM fixture_participant WHERE id = ANY($1::uuid[])`,
     [participants],
   );
+  // A side outside the scope now (its club merged away since, D-483) is
+  // locked too; none is, unless a merge moved it.
+  const locked = new Set(scope.map((row) => row.fixture_id));
   await lockFixtures(
     client,
-    fixtures.map((row) => row.fixture_id),
+    fixtures.map((row) => row.fixture_id).filter((id) => !locked.has(id)),
   );
   const fixtureOf = new Map(fixtures.map((row) => [row.id, row.fixture_id]));
 
