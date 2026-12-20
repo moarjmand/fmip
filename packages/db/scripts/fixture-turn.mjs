@@ -13,7 +13,7 @@
  *
  * In one transaction:
  * - Refused when a member's prediction, the founder's or the community's
- *   analysis, a match summary or a panel post reads the sides: those are
+ *   analysis, a match summary, a pending member pick or a panel post reads the sides: those are
  *   people's words about one orientation, not ours to set aside.
  * - Refused when a forecast of the match is already evaluated: an evaluation
  *   is history (rule 8), and undoing one is its own decision.
@@ -26,6 +26,8 @@
  *   and cannot be deferred (ingestion's `ON CONFLICT` needs it immediate), so
  *   it is dropped and added again around the swap, under a 5 s lock timeout,
  *   inside the same transaction: nothing outside ever sees it missing.
+ * - Every stored `fixture_score` line swaps its home and away numbers, so
+ *   a kind the provider no longer sends is not left the other way about.
  * - One `fixture.sides_turned` audit row with the previous and new sides
  *   (rule 10).
  *
@@ -46,6 +48,8 @@ export const PEOPLE_READING_SIDES = [
   { table: 'founder_analysis', label: 'founder analysis' },
   { table: 'community_analysis', label: 'community analysis' },
   { table: 'match_summary', label: 'match summary' },
+  // A pick still pending becomes a member's prediction at kick-off (rule 8).
+  { table: 'pending_pick', label: 'pending member pick(s)', where: `AND status = 'pending'` },
 ];
 
 /** The command in these arguments, or the reason there is none. Pure. */
@@ -114,9 +118,9 @@ export async function turnFixture(client, options, say = console.log) {
   if (sides.length !== 2 || home === undefined || away === undefined) {
     return { refused: `Fixture ${options.fixture} does not hold one home and one away side.` };
   }
-  for (const { table, label } of PEOPLE_READING_SIDES) {
+  for (const { table, label, where = '' } of PEOPLE_READING_SIDES) {
     const { rows } = await client.query(
-      `SELECT count(*)::int AS n FROM ${table} WHERE fixture_id = $1`,
+      `SELECT count(*)::int AS n FROM ${table} WHERE fixture_id = $1 ${where}`,
       [options.fixture],
     );
     if (rows[0].n > 0) {
@@ -188,6 +192,14 @@ export async function turnFixture(client, options, say = console.log) {
     `ALTER TABLE fixture_participant
        ADD CONSTRAINT fixture_participant_one_per_side UNIQUE (fixture_id, side)`,
   );
+  // Every stored score line reads home then away: turned with the sides, so
+  // a kind the provider no longer sends is not left the other way about.
+  const { rows: scores } = await client.query(
+    `UPDATE fixture_score SET home = away, away = home
+      WHERE fixture_id = $1
+      RETURNING kind, away AS home, home AS away`,
+    [options.fixture],
+  );
   await client.query(
     `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
      VALUES ($1, 'fixture.sides_turned', 'fixture', $2, $3, $4, $5)`,
@@ -195,11 +207,16 @@ export async function turnFixture(client, options, say = console.log) {
       actor,
       options.fixture,
       options.reason,
-      JSON.stringify({ home: home.team_id, away: away.team_id }),
+      JSON.stringify({
+        home: home.team_id,
+        away: away.team_id,
+        scores: scores.map((row) => ({ kind: row.kind, home: row.home, away: row.away })),
+      }),
       JSON.stringify({
         home: away.team_id,
         away: home.team_id,
         forecasts_excluded: forecasts.length,
+        scores_turned: scores.length,
       }),
     ],
   );

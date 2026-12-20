@@ -265,7 +265,10 @@ export class PostgresEvaluationStore {
       `SELECT fx.id::text AS asked_id,
               EXISTS (SELECT 1 FROM forecast pf
                        WHERE pf.fixture_id = fx.id AND pf.role = 'published'
-                         AND pf.status = 'available' AND pf.computed_at < fx.kickoff_at)
+                         AND pf.status = 'available' AND pf.computed_at < fx.kickoff_at
+                         -- A version set aside is never scored (T-2187, D-531).
+                         AND NOT EXISTS (SELECT 1 FROM forecast_exclusion x
+                                          WHERE x.forecast_id = pf.id))
                 AS has_forecast,
               c.*
          FROM fixture fx

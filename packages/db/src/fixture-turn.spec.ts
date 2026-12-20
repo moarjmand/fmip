@@ -130,6 +130,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
     await client.query('BEGIN');
     try {
       const m = await seed(tag, true);
+      await client.query(
+        `INSERT INTO fixture_score (fixture_id, kind, home, away)
+         VALUES ($1, 'penalties', 4, 2), ($1, 'full_time', 0, 0)`,
+        [m.fixture],
+      );
       const result = await turnFixture(
         client,
         { fixture: m.fixture, reason: 'desk d-2026-12-13-02', by: m.email },
@@ -138,6 +143,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
 
       expect(result.refused).toBeUndefined();
       expect(result.excluded).toBe(1);
+      const scores = await client.query<{ kind: string; home: number; away: number }>(
+        `SELECT kind, home, away FROM fixture_score WHERE fixture_id = $1 ORDER BY kind`,
+        [m.fixture],
+      );
+      expect(scores.rows).toEqual([
+        { kind: 'full_time', home: 0, away: 0 },
+        { kind: 'penalties', home: 2, away: 4 },
+      ]);
       expect(await sides(m.fixture)).toEqual({ home: m.rosario, away: m.river });
       const kept = await client.query<{ side: string; n: number }>(
         `SELECT p.side, count(l.*)::int AS n FROM fixture_participant p
@@ -167,6 +180,32 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
         `SELECT 1 FROM pg_constraint WHERE conname = 'fixture_participant_one_per_side'`,
       );
       expect(constraint.rowCount).toBe(1);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  });
+
+  it('refuses a match with a member pick still pending, writing nothing', async () => {
+    const tag = randomUUID().slice(0, 8);
+    await client.query('BEGIN');
+    try {
+      const m = await seed(tag, true);
+      await client.query(
+        `INSERT INTO pending_pick (user_id, fixture_id, outcome, status)
+         SELECT id, $1, 'home', 'pending' FROM user_account WHERE email = $2`,
+        [m.fixture, m.email],
+      );
+      const result = await turnFixture(
+        client,
+        { fixture: m.fixture, reason: 'r', by: m.email },
+        () => {},
+      );
+      expect(result.refused).toMatch(/pending member pick/);
+      expect(await sides(m.fixture)).toEqual({ home: m.river, away: m.rosario });
+      const set = await client.query(`SELECT 1 FROM forecast_exclusion WHERE forecast_id = $1`, [
+        m.forecast,
+      ]);
+      expect(set.rowCount).toBe(0);
     } finally {
       await client.query('ROLLBACK');
     }
