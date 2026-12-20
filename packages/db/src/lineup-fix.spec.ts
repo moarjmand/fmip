@@ -18,10 +18,27 @@ const fix = lineupFix.fixLineup as (
   say?: (line: string) => void,
 ) => Promise<Record<string, unknown> & { refused?: string }>;
 
+const scorerSide = lineupFix.ownGoalScorerSide as (
+  filed: 'home' | 'away',
+  listed: { filed: boolean; other: boolean },
+) => 'home' | 'away';
+
 const F = '11111111-1111-4111-8111-111111111111';
 const T = '22222222-2222-4222-8222-222222222222';
 const P = '33333333-3333-4333-8333-333333333333';
 const S = '44444444-4444-4444-8444-444444444444';
+
+describe('ownGoalScorerSide', () => {
+  it('is ingestion’s ownGoalRuleSide: the filed side only when only its line-up lists the scorer', () => {
+    // The same table as `ownGoalRuleSide` in apps/api's lineup-override.spec.ts (T-2192).
+    expect(scorerSide('home', { filed: true, other: false })).toBe('home');
+    expect(scorerSide('home', { filed: true, other: true })).toBe('away');
+    expect(scorerSide('home', { filed: false, other: true })).toBe('away');
+    expect(scorerSide('home', { filed: false, other: false })).toBe('away');
+    expect(scorerSide('away', { filed: true, other: false })).toBe('away');
+    expect(scorerSide('away', { filed: false, other: false })).toBe('home');
+  });
+});
 
 describe('parseLineupFixArgs', () => {
   const write = ['--by', 'e@example.test', '--reason', 'official sheet'];
@@ -709,6 +726,170 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
         [s.id.wahda],
       );
       expect(squads).toEqual([{ person_id: s.id.w }]);
+    });
+  });
+
+  const ownGoal = (fixture: string, participant: string, person: string, sequence: number) =>
+    client.query(
+      `INSERT INTO incident (fixture_id, participant_id, person_id, kind, minute, sequence)
+       VALUES ($1, $2, $3, 'own_goal', 60, $4)`,
+      [fixture, participant, person, sequence],
+    );
+  const bySequence = async (fixture: string) =>
+    (
+      await one<{ sequence: number; person_id: string }>(
+        `SELECT sequence, person_id FROM incident WHERE fixture_id = $1 ORDER BY sequence`,
+        [fixture],
+      )
+    ).map((r) => [r.sequence, r.person_id]);
+
+  it('--correct moves an own goal filed under the other side whose scorer is this side’s, and --release moves it back (T-2194)', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      // W is in both line-ups (the feed's wrong W at home, the real W in goal
+      // away), so the contract's reading stands: an own goal's scorer is the
+      // other side's player. 3 is credited to Al-Wasl, scored by Al-Wahda's
+      // no. 68 (the corrected place); 4 is credited to Al-Wahda, scored by
+      // Al-Wasl's goalkeeper.
+      await ownGoal(m!.fixture, m!.away, s.id.w, 3);
+      await ownGoal(m!.fixture, m!.home, s.id.w, 4);
+      const { rule, moved } = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      expect(moved).toBe(4);
+      expect(await bySequence(m!.fixture)).toEqual([
+        [1, s.id.r],
+        [2, s.id.w],
+        [3, s.id.r],
+        [4, s.id.w],
+      ]);
+      const records = await one<{ row: { participant_id: string; column: string } }>(
+        `SELECT row FROM lineup_override_moved WHERE override_id = $1 AND table_name = 'incident'
+          ORDER BY id`,
+        [rule],
+      );
+      expect(records.map((r) => r.row.participant_id).sort()).toEqual([m!.away, m!.home].sort());
+      const [corrected] = (await audits(s.actor)).filter(
+        (r) => r.action === 'lineup.person_corrected',
+      );
+      expect((corrected!.previous!.incidents as unknown[]).length).toBe(2);
+
+      // Ingestion wrote R as the scorer of a later own goal by the rule since.
+      await ownGoal(m!.fixture, m!.away, s.id.r, 5);
+      await client.query(
+        `INSERT INTO lineup_override_applied (override_id, participant_id) VALUES ($1, $2)`,
+        [rule, m!.home],
+      );
+      const released = await fix(client, releaseOf(s, rule), () => {});
+      expect(released.refused).toBeUndefined();
+      expect(released).toMatchObject({ moved: 5 });
+      expect(await bySequence(m!.fixture)).toEqual([
+        [1, s.id.w],
+        [2, s.id.w],
+        [3, s.id.w],
+        [4, s.id.w],
+        [5, s.id.w],
+      ]);
+      expect(await people(m!.home)).toEqual([s.id.k, s.id.w]);
+    });
+  });
+
+  it('an own goal filed under its scorer’s own side stays with that side; --drop reads own goals the same way (T-2194)', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m, other] = s.matches;
+      // Only the away line-up lists W: an own goal filed away naming W was
+      // filed under its scorer, Al-Wasl's goalkeeper, and is not Al-Wahda's.
+      await client.query(`DELETE FROM lineup WHERE participant_id = $1 AND person_id = $2`, [
+        m!.home,
+        s.id.w,
+      ]);
+      await ownGoal(m!.fixture, m!.away, s.id.w, 3);
+      const result = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      expect(result).toMatchObject({ moved: 2 });
+      expect(await bySequence(m!.fixture)).toEqual([
+        [1, s.id.r],
+        [2, s.id.w],
+        [3, s.id.w],
+      ]);
+
+      // --drop: Al-Wahda's own goal filed away blocks it; Al-Wasl's own goal
+      // filed home does not.
+      const dropOf = {
+        verb: 'drop',
+        provider: 'api_football',
+        fixture: other!.fixture,
+        season: null,
+        team: s.id.wahda,
+        externalId: s.external,
+        fromPerson: null,
+        by: s.email,
+        reason: 'not in the squad',
+        dryRun: false,
+      };
+      await client.query(`UPDATE incident SET person_id = $2 WHERE participant_id = $1`, [
+        other!.home,
+        s.id.k,
+      ]);
+      await ownGoal(other!.fixture, other!.away, s.id.w, 3);
+      expect((await fix(client, dropOf, () => {})).refused).toMatch(/correct the incident/);
+      await client.query(`DELETE FROM incident WHERE fixture_id = $1 AND sequence = 3`, [
+        other!.fixture,
+      ]);
+      await ownGoal(other!.fixture, other!.home, s.id.w, 4);
+      expect((await fix(client, dropOf, () => {})).refused).toBeUndefined();
+      expect(await people(other!.home)).toEqual([s.id.k]);
+    });
+  });
+
+  it('--release returns to W an own goal ingestion wrote with R under the scorer’s own side (rev-2026-12-20-16)', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      // Only the home line-up lists W, so after the correction the feed's own
+      // goal filed home is read as filed under its scorer, R (T-2192).
+      await client.query(`DELETE FROM lineup WHERE participant_id = $1 AND person_id = $2`, [
+        m!.away,
+        s.id.w,
+      ]);
+      const { rule } = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      await ownGoal(m!.fixture, m!.home, s.id.r, 3);
+      await client.query(
+        `INSERT INTO lineup_override_applied (override_id, participant_id) VALUES ($1, $2)`,
+        [rule, m!.home],
+      );
+      const released = await fix(client, releaseOf(s, rule), () => {});
+      expect(released.refused).toBeUndefined();
+      expect(released).toMatchObject({ moved: 4 });
+      expect(await bySequence(m!.fixture)).toEqual([
+        [1, s.id.w],
+        [2, s.id.w],
+        [3, s.id.w],
+      ]);
+      expect(await people(m!.home)).toEqual([s.id.k, s.id.w]);
+    });
+  });
+
+  it('reads the other side by its own rule for the id, as ingestion does (T-2194)', async () => {
+    await inTransaction(async () => {
+      const s = await seed();
+      const [m] = s.matches;
+      // The away side's own rule reads the id as A, who is not in its
+      // line-up: only the home line-up lists the scorer, so an own goal filed
+      // home naming W was filed under him, the corrected place.
+      await client.query(
+        `INSERT INTO lineup_override
+           (provider, kind, participant_id, external_id, person_id, reason, created_by)
+         VALUES ('api_football', 'person', $1, $2, $3, 'test', $4)`,
+        [m!.away, s.external, s.id.a, s.actor],
+      );
+      await ownGoal(m!.fixture, m!.home, s.id.w, 3);
+      const result = await fix(client, correctOne(s, m!.fixture, s.id.r), () => {});
+      expect(result).toMatchObject({ moved: 4 });
+      expect(await bySequence(m!.fixture)).toEqual([
+        [1, s.id.r],
+        [2, s.id.w],
+        [3, s.id.r],
+      ]);
     });
   });
 

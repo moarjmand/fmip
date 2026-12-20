@@ -33,12 +33,17 @@
  *   one the id is mapped to (or, when nobody is, its unidentified place). On
  *   each side the rule covers, W's line-up row, statistics and every incident
  *   of that side naming W move to R; club-season, W's squad row of that club
- *   too. W's rows on the other side are never touched. Refused when R already
+ *   too. An own goal is read as ingestion reads it (T-2192, T-2194): its
+ *   scorer is the player of the side `ownGoalScorerSide` gives, so one filed
+ *   under the other side whose scorer is this side's W moves too, and one
+ *   filed under this side whose scorer is the other side's W stays. W's
+ *   other rows on the other side are never touched. Refused when R already
  *   has a line-up row or statistics on that side, or is in the other side's
  *   line-up.
  * - `--drop`: W's line-up row and statistics on that side go (club-season,
  *   his squad row of the club too). Refused while an incident of that side
- *   names W: correct the incident's person first.
+ *   names W (an own goal read as for `--correct`): correct the incident's
+ *   person first.
  * - `--add`: a player the feed left out, written with the rule that keeps
  *   him. Refused when he is on either side, or the shirt is held there.
  * - `--add-person`: a person with no provider id (D-472 point 5's pattern).
@@ -403,8 +408,108 @@ async function activeRule(client, options) {
   return rows[0]?.id ?? null;
 }
 
+/**
+ * The side whose player an own goal's scorer is (T-2192, T-2194): the same
+ * rule as ingestion's `ownGoalRuleSide`
+ * (`apps/api/src/modules/ingestion/internal/lineup-override.ts`), kept
+ * identical; this plain script cannot import it. The contract files an own
+ * goal under the side credited, so its scorer is the other side's player;
+ * only a scorer found in the filed side's line-up and not in the other's says
+ * the feed filed it under the scorer. `listed.filed` / `listed.other`: the
+ * person is in the filed / the other side's line-up. Pure.
+ */
+export function ownGoalScorerSide(filed, listed) {
+  const other = filed === 'home' ? 'away' : 'home';
+  return listed.filed && !listed.other ? filed : other;
+}
+
+/**
+ * How the other side reads a ruled id, as ingestion's `ownGoalSide` does: its
+ * own active rule for the id (a match rule before a club-season one; a
+ * `drop` reads nobody, `null`), else `fallback`, the person the stored row
+ * names. The rule's person is followed through a merge (D-446).
+ */
+async function otherSideReading(client, participantId, provider, externalId, fallback) {
+  if (participantId === null || externalId === null) return fallback;
+  const { rows } = await client.query(
+    `SELECT o.kind, COALESCE(person_merged_into(o.person_id), o.person_id) AS person_id
+       FROM fixture_participant p
+       JOIN fixture f ON f.id = p.fixture_id
+       JOIN lineup_override o
+         ON o.participant_id = p.id
+         OR (o.participant_id IS NULL AND o.team_id = p.team_id AND o.season_id = f.season_id)
+      WHERE p.id = $1 AND o.provider = $2 AND o.external_id = $3
+        AND o.kind IN ('person', 'drop') AND o.released_at IS NULL
+      ORDER BY (o.participant_id IS NULL), o.created_at
+      LIMIT 1`,
+    [participantId, provider, externalId],
+  );
+  if (rows.length === 0) return fallback;
+  return rows[0].kind === 'drop' ? null : rows[0].person_id;
+}
+
+/**
+ * The incidents a side's rule covers for a person, each with the columns
+ * that name him there: an incident filed under the side, as player or
+ * related player, except an own goal whose scorer is the other side's
+ * player; and an own goal filed under the other side whose scorer is this
+ * side's (`ownGoalScorerSide`, read from the line-ups as they stand: this
+ * side reads the id as `personId`, the other side as its own rule, else the
+ * same person, `otherSideReading`). The related player keeps the filed
+ * side's rule, as ingestion reads it. `ruled` is the rule's provider and id.
+ */
+async function incidentsOf(client, side, personId, ruled) {
+  const both = [side.id, side.other_id].filter((id) => id !== null);
+  const otherReads = await otherSideReading(
+    client,
+    side.other_id,
+    ruled.provider,
+    ruled.externalId,
+    personId,
+  );
+  const listedOn = async (participantId, person) => {
+    if (participantId === null || person === null) return false;
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM lineup WHERE participant_id = $1 AND person_id = $2`,
+      [participantId, person],
+    );
+    return (rowCount ?? 0) > 0;
+  };
+  const inLineup = new Set();
+  if (await listedOn(side.id, personId)) inLineup.add(side.id);
+  if (await listedOn(side.other_id, otherReads)) inLineup.add(side.other_id);
+  const { rows } = await client.query(
+    `SELECT id, participant_id, sequence, kind, minute, person_id, related_person_id FROM incident
+      WHERE participant_id = ANY($1::uuid[]) AND (person_id = $2 OR related_person_id = $2)
+      ORDER BY sequence`,
+    [both, personId],
+  );
+  const covered = [];
+  for (const row of rows) {
+    const filedHere = row.participant_id === side.id;
+    const columns = [];
+    if (row.person_id === personId) {
+      let scorerHere = filedHere;
+      if (row.kind === 'own_goal') {
+        const filedSide = filedHere ? side.side : side.side === 'home' ? 'away' : 'home';
+        const otherId = filedHere ? side.other_id : side.id;
+        scorerHere =
+          ownGoalScorerSide(filedSide, {
+            filed: inLineup.has(row.participant_id),
+            other: inLineup.has(otherId),
+          }) === side.side;
+      }
+      if (scorerHere) columns.push('person_id');
+    }
+    if (filedHere && row.related_person_id === personId) columns.push('related_person_id');
+    if (columns.length > 0) covered.push({ ...row, columns });
+  }
+  return covered;
+}
+
 /** What one side holds of a person (or of an unidentified place), for the audit row. */
-async function heldOnSide(client, participantId, personId, provider, externalId) {
+async function heldOnSide(client, side, personId, provider, externalId) {
+  const participantId = side.id;
   const of = async (sql) =>
     personId === null ? [] : (await client.query(sql, [participantId, personId])).rows;
   const lineup = await of(
@@ -415,11 +520,8 @@ async function heldOnSide(client, participantId, personId, provider, externalId)
     `SELECT id, metric, value FROM fixture_player_stat
       WHERE participant_id = $1 AND person_id = $2 ORDER BY metric`,
   );
-  const incidents = await of(
-    `SELECT id, sequence, kind, minute, person_id, related_person_id FROM incident
-      WHERE participant_id = $1 AND (person_id = $2 OR related_person_id = $2)
-      ORDER BY sequence`,
-  );
+  const incidents =
+    personId === null ? [] : await incidentsOf(client, side, personId, { provider, externalId });
   const unidentified = (
     await client.query(
       `SELECT name, role, shirt_number, position FROM lineup_unidentified
@@ -527,7 +629,7 @@ async function correct(client, actor, options, say) {
   // Every refusal first, so a club-season command moves all or nothing.
   const plans = [];
   for (const side of sides) {
-    const held = await heldOnSide(client, side.id, wrong, options.provider, options.externalId);
+    const held = await heldOnSide(client, side, wrong, options.provider, options.externalId);
     if (nothingHeld(held)) continue;
     const { rows: clash } = await client.query(
       `SELECT (SELECT count(*)::int FROM lineup WHERE participant_id = $1 AND person_id = $3) AS lineup,
@@ -587,7 +689,7 @@ async function correct(client, actor, options, say) {
   let moved = 0;
   for (const { side, held } of plans) {
     if (wrong !== null) {
-      moved += await repoint(client, rule.id, side.id, wrong, options.to);
+      moved += await repoint(client, rule.id, side.id, wrong, options.to, held.incidents);
     }
     // An id nobody has mapped: its unidentified place becomes R's row.
     if (held.lineup.length === 0 && held.unidentified.length > 0) {
@@ -634,8 +736,12 @@ async function correct(client, actor, options, say) {
   return { rule: rule.id, matches: plans.length, moved, wrong };
 }
 
-/** W's line-up row, statistics and that side's incidents re-pointed to R, each recorded. */
-async function repoint(client, ruleId, participantId, from, to) {
+/**
+ * W's line-up row, statistics and the incidents the side's rule covers
+ * (`incidentsOf`, read before the line-up row moved) re-pointed to R, each
+ * recorded under the incident's own side, so a release moves it back exactly.
+ */
+async function repoint(client, ruleId, participantId, from, to, incidents) {
   let moved = 0;
   const { rows: lineup } = await client.query(
     `UPDATE lineup SET person_id = $3 WHERE participant_id = $1 AND person_id = $2 RETURNING id`,
@@ -663,21 +769,23 @@ async function repoint(client, ruleId, participantId, from, to) {
     });
   }
   moved += lineup.length + stats.length;
-  for (const column of ['person_id', 'related_person_id']) {
-    const { rows } = await client.query(
-      `UPDATE incident SET ${column} = $3 WHERE participant_id = $1 AND ${column} = $2 RETURNING id`,
-      [participantId, from, to],
-    );
-    for (const row of rows) {
-      await record(client, ruleId, 'incident', 'repointed', {
-        id: row.id,
-        participant_id: participantId,
-        column,
-        from,
-        to,
-      });
+  for (const incident of incidents) {
+    for (const column of incident.columns) {
+      const { rows } = await client.query(
+        `UPDATE incident SET ${column} = $3 WHERE id = $1 AND ${column} = $2 RETURNING id`,
+        [incident.id, from, to],
+      );
+      for (const row of rows) {
+        await record(client, ruleId, 'incident', 'repointed', {
+          id: row.id,
+          participant_id: incident.participant_id,
+          column,
+          from,
+          to,
+        });
+      }
+      moved += rows.length;
     }
-    moved += rows.length;
   }
   return moved;
 }
@@ -748,11 +856,11 @@ async function drop(client, actor, options, say) {
 
   const plans = [];
   for (const side of sides) {
-    const held = await heldOnSide(client, side.id, wrong, options.provider, options.externalId);
+    const held = await heldOnSide(client, side, wrong, options.provider, options.externalId);
     if (nothingHeld(held)) continue;
     if (held.incidents.length > 0) {
       return {
-        refused: `${held.incidents.length} incident(s) of this side of fixture ${side.fixture_id} name ${wrong}: correct the incident's person first; a goal is not removed with a phantom place.`,
+        refused: `${held.incidents.length} incident(s) of fixture ${side.fixture_id} name ${wrong} as this side's player (an own goal by its scorer's side): correct the incident's person first; a goal is not removed with a phantom place.`,
       };
     }
     plans.push({ side, held });
@@ -978,11 +1086,36 @@ async function undoMoved(client, moved) {
 }
 
 /**
- * On a side ingestion applied a `person` rule on, the rule's person's rows
- * go back to W: line-up, statistics and that side's incidents. `{ refused }`
- * when W has a row there that would collide.
+ * The side an applied rule's rows are handed back on, and the incidents its
+ * rule covers for the rule's person there (`incidentsOf`). Read before
+ * anything is moved back (rev-2026-12-20-16): `undoMoved` returns the
+ * corrected line-up row to W, after which the rule's person is in no
+ * line-up and an own goal ingestion wrote with him under his own side would
+ * read as the other side's.
  */
-async function handBack(client, participantId, from, to) {
+async function handBackPlan(client, participantId, rule) {
+  const { rows: sides } = await client.query(
+    `SELECT p.id, p.side,
+            (SELECT o.id FROM fixture_participant o
+              WHERE o.fixture_id = p.fixture_id AND o.id <> p.id) AS other_id
+       FROM fixture_participant p WHERE p.id = $1`,
+    [participantId],
+  );
+  if (sides.length === 0) return [];
+  return incidentsOf(client, sides[0], rule.person_id, {
+    provider: rule.provider,
+    externalId: rule.external_id,
+  });
+}
+
+/**
+ * On a side ingestion applied a `person` rule on, the rule's person's rows
+ * go back to W: line-up, statistics and the incidents the side's rule covers
+ * (`incidents`, from `handBackPlan`, read before the release moved anything:
+ * an own goal by its scorer's side, T-2194). `{ refused }` when W has a row
+ * there that would collide.
+ */
+async function handBack(client, participantId, from, to, incidents) {
   const { rows: clash } = await client.query(
     `SELECT (SELECT count(*)::int FROM lineup WHERE participant_id = $1 AND person_id = $2) AS lineup,
             (SELECT count(*)::int FROM fixture_player_stat s
@@ -1004,15 +1137,21 @@ async function handBack(client, participantId, from, to) {
       refused: `${from} has statistics on side ${participantId} that ${to}'s would collide with.`,
     };
   }
+  // Each incident by id, and only while it still names the rule's person (a
+  // recorded one `undoMoved` already returned is left as it is).
   let moved = 0;
-  for (const [table, column] of [
-    ['lineup', 'person_id'],
-    ['fixture_player_stat', 'person_id'],
-    ['incident', 'person_id'],
-    ['incident', 'related_person_id'],
-  ]) {
+  for (const incident of incidents) {
+    for (const column of incident.columns) {
+      const { rowCount } = await client.query(
+        `UPDATE incident SET ${column} = $3 WHERE id = $1 AND ${column} = $2`,
+        [incident.id, to, from],
+      );
+      moved += rowCount ?? 0;
+    }
+  }
+  for (const table of ['lineup', 'fixture_player_stat']) {
     const { rowCount } = await client.query(
-      `UPDATE ${table} SET ${column} = $3 WHERE participant_id = $1 AND ${column} = $2`,
+      `UPDATE ${table} SET person_id = $3 WHERE participant_id = $1 AND person_id = $2`,
       [participantId, to, from],
     );
     moved += rowCount ?? 0;
@@ -1084,6 +1223,15 @@ async function release(client, actor, options, say) {
   );
   const fixtureOf = new Map(fixtures.map((row) => [row.id, row.fixture_id]));
 
+  // The incidents to hand back on each applied side, read before anything
+  // moves back (rev-2026-12-20-16).
+  const plans = new Map();
+  if (rule.kind === 'person') {
+    for (const { participant_id: participantId } of applied) {
+      plans.set(participantId, await handBackPlan(client, participantId, rule));
+    }
+  }
+
   // What the command moved, back exactly, newest first.
   const restored = new Map();
   const gone = [];
@@ -1116,7 +1264,13 @@ async function release(client, actor, options, say) {
         unmapped.push(participantId);
         continue;
       }
-      const outcome = await handBack(client, participantId, wrong, rule.person_id);
+      const outcome = await handBack(
+        client,
+        participantId,
+        wrong,
+        rule.person_id,
+        plans.get(participantId) ?? [],
+      );
       if (outcome.refused !== undefined) return outcome;
       handedBack += outcome.moved;
       if (outcome.moved > 0)
