@@ -120,6 +120,13 @@ export interface CandidateShadowRow {
 const SHADOW_MATCH_BEFORE = '2 minutes';
 const SHADOW_MATCH_AFTER = '15 minutes';
 
+/**
+ * A version set aside (T-2187, D-531): its home probability belongs to the
+ * side held at home before the match was turned round, so it is not shown.
+ * The row itself is never changed (rule 5).
+ */
+const SHOWN = `NOT EXISTS (SELECT 1 FROM forecast_exclusion x WHERE x.forecast_id = f.id)`;
+
 const SELECT = `
   SELECT f.id, f.fixture_id, f.version_number, s.kind, m.model_id, f.computed_at, f.status,
          f.p_home, f.p_draw, f.p_away, f.expected_home_goals, f.expected_away_goals,
@@ -179,7 +186,7 @@ export class PostgresForecastStore {
   async versions(fixtureId: string): Promise<ForecastVersion[]> {
     // Published versions only: a shadow candidate is never shown (T-531).
     const { rows } = await this.pool.query<ForecastRow>(
-      `${SELECT} WHERE f.fixture_id = $1 AND f.role = 'published' ORDER BY f.version_number`,
+      `${SELECT} WHERE f.fixture_id = $1 AND f.role = 'published' AND ${SHOWN} ORDER BY f.version_number`,
       [fixtureId],
     );
     return rows.map(toVersion);
@@ -199,9 +206,11 @@ export class PostgresForecastStore {
       `${SELECT}
         WHERE f.fixture_id = ANY($1)
           AND f.role = 'published'
+          AND ${SHOWN}
           AND f.version_number = (
             SELECT MAX(later.version_number) FROM forecast later
              WHERE later.fixture_id = f.fixture_id AND later.role = 'published'
+               AND NOT EXISTS (SELECT 1 FROM forecast_exclusion x WHERE x.forecast_id = later.id)
           )`,
       [fixtureIds],
     );
@@ -239,6 +248,7 @@ export class PostgresForecastStore {
         WHERE f.fixture_id = ANY($1)
           AND f.role = 'published'
           AND f.computed_at < fx.kickoff_at
+          AND ${SHOWN}
         ORDER BY f.fixture_id, f.version_number DESC`,
       [fixtureIds],
     );
