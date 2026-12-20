@@ -310,7 +310,7 @@ export class IngestStore implements SquadStore {
          FROM provider_mapping pm
          JOIN competition c ON c.id = pm.internal_id
          JOIN season s ON s.competition_id = c.id
-          AND ($2::text IS NULL AND s.is_current OR s.label = $2)
+          AND ($2::text IS NULL AND s.is_current OR s.label = $2 OR s.provider_label = $2)
         WHERE pm.provider = $1 AND pm.entity_type = 'competition'
         ORDER BY c.name`,
       [provider, seasonLabel],
@@ -878,20 +878,32 @@ export class IngestStore implements SquadStore {
           `SELECT pg_advisory_xact_lock(hashtext('fixture_write'), hashtext($1::text))`,
           [fixtureId],
         );
-        const { rows: storedRows } = await client.query<{ status: string; in_window: boolean }>(
-          `SELECT status,
+        const { rows: storedRows } = await client.query<{
+          status: string;
+          status_source: string;
+          in_window: boolean;
+        }>(
+          `SELECT status, status_source,
                   kickoff_at >= now() - make_interval(mins => $2::int) AS in_window
              FROM fixture WHERE id = $1`,
           [fixtureId, IN_PLAY_WINDOW_MINUTES],
         );
         const stored = storedRows[0];
+        // A status an administrator set by hand (T-2188, D-532: `status_source
+        // = 'editor'`, `catalog.mjs --set-status`) holds the in-play state and
+        // the scores as the live job's window does, until it is released; a
+        // kick-off set by hand (`kickoff_source = 'editor'`) is kept by the
+        // update's guard beside `$4`.
         hold =
           stored !== undefined &&
-          holdsInPlayState(job, stored.status, fixture.status, stored.in_window);
+          (stored.status_source === 'editor' ||
+            holdsInPlayState(job, stored.status, fixture.status, stored.in_window));
         const { rowCount } = await client.query(
           `UPDATE fixture
               SET stage_id = CASE WHEN stage_source = 'editor' THEN stage_id ELSE $2::uuid END,
-                  round = $3, kickoff_at = $4,
+                  round = $3,
+                  kickoff_at = CASE WHEN kickoff_source = 'editor' THEN kickoff_at
+                                    ELSE $4::timestamptz END,
                   status = CASE WHEN $11::boolean THEN status ELSE $5 END,
                   minute = CASE WHEN $11::boolean THEN minute ELSE $6::smallint END,
                   venue_id = CASE WHEN $10::boolean AND venue_source <> 'editor'
@@ -903,7 +915,9 @@ export class IngestStore implements SquadStore {
               AND (stage_id, round, kickoff_at, status, minute, venue_id, referee_name,
                    at_half_time)
                   IS DISTINCT FROM (CASE WHEN stage_source = 'editor' THEN stage_id ELSE $2::uuid END,
-                                    $3, $4::timestamptz,
+                                    $3,
+                                    CASE WHEN kickoff_source = 'editor' THEN kickoff_at
+                                         ELSE $4::timestamptz END,
                                     CASE WHEN $11::boolean THEN status ELSE $5 END,
                                     CASE WHEN $11::boolean THEN minute ELSE $6::smallint END,
                                     CASE WHEN $10::boolean AND venue_source <> 'editor'
@@ -1070,11 +1084,20 @@ export class IngestStore implements SquadStore {
     return changed;
   }
 
-  /** The competition's season with that label, or `null`. Seasons are never created here. */
+  /**
+   * The competition's season with that label, or `null`. Seasons are never
+   * created here. A season an administrator renamed (T-2188, D-532:
+   * `catalog.mjs --set-season-label`, "2026/27" shown as "2026") keeps the
+   * providers' label in `provider_label`, and is found by either; our own
+   * label first, and the two are unique per competition.
+   */
   async seasonId(target: PollTarget, label: string): Promise<string | null> {
     if (label === target.seasonLabel) return target.seasonId;
     const { rows } = await this.pool.query<{ id: string }>(
-      `SELECT id FROM season WHERE competition_id = $1 AND label = $2`,
+      `SELECT id FROM season
+        WHERE competition_id = $1 AND (label = $2 OR provider_label = $2)
+        ORDER BY (label = $2) DESC
+        LIMIT 1`,
       [target.competitionId, label],
     );
     return rows[0]?.id ?? null;
