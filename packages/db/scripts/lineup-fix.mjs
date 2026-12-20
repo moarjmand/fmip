@@ -50,13 +50,14 @@
  * - `--dedupe-stats` (T-2193): a data repair, not a rule. Before T-2192 a
  *   repeated wrong-way-round player-statistics answer left a player's numbers
  *   on both sides of a match (rev-2026-12-20-13). For each person with
- *   statistics on both sides, the side whose line-up holds him keeps them and
- *   his rows on the other side are removed; a person in both line-ups or in
- *   neither is left as he is and named. One `lineup.stats_deduplicated`
- *   audit row per match that changed, its `previous` holding every removed
- *   row whole (and the persons left), so the repair can be read back and, if
- *   need be, undone by inserting those rows again
- *   (`jsonb_populate_record(NULL::fixture_player_stat, row)`).
+ *   statistics on both sides, they end on the side whose line-up holds him:
+ *   per metric the newer value (`updated_at`) is kept there, a metric only
+ *   the other side holds moves over, the other side's rows are removed. A
+ *   person in both line-ups or in neither is left as he is and named. One
+ *   `lineup.stats_deduplicated` audit row per match that changed, its
+ *   `previous` holding every row as it was (the kept rows whose value
+ *   changed, the rows moved, the rows removed, and the persons left), so the
+ *   repair can be read back and undone (D-533 addition, note 4).
  *
  * Every writing verb holds the `lineup_write` advisory lock of each match it
  * touches, the lock ingestion holds while it writes a line-up, its incidents
@@ -1184,18 +1185,25 @@ async function release(client, actor, options, say) {
 
 /**
  * T-2193: a person's statistics stored on both sides of a match (before
- * T-2192, rev-2026-12-20-13) stay only on the side whose line-up holds him.
- * Each match's line-up lock first, in fixture-id order; every refusal before
- * anything is removed; one audit row per match that changed, with every
- * removed row whole.
+ * T-2192, rev-2026-12-20-13) end on the side whose line-up holds him. Before
+ * T-2192 a repeat, in-play polls included, updated only the side it was
+ * filed under, so the other side's number may be the newer one: per metric
+ * the newer value (`updated_at`; a tie keeps the line-up side's) is the one
+ * kept, written into the line-up side's row; a metric only the other side
+ * holds moves to the line-up side; every other row there is removed. Each
+ * match's line-up lock first, in fixture-id order; every refusal before
+ * anything changes; one audit row per match that changed, with every row as
+ * it was; one `fixture_change` notification per such match, as the row
+ * triggers raise for a line-up (`fixture_player_stat` has none).
  */
 async function dedupeStats(client, actor, options, say) {
   await lockFixtures(client, options.fixtures);
   const plans = [];
   for (const fixture of [...options.fixtures].sort()) {
+    // KEY SHARE: the sides must not go away; their own columns are not ours.
     const { rows: sides } = await client.query(
       `SELECT id, side, team_id FROM fixture_participant WHERE fixture_id = $1
-        ORDER BY side FOR UPDATE`,
+        ORDER BY side FOR KEY SHARE`,
       [fixture],
     );
     if (sides.length === 0) return { refused: `No fixture ${fixture}, or it has no sides.` };
@@ -1217,47 +1225,81 @@ async function dedupeStats(client, actor, options, say) {
     plans.push({ fixture, a, b, persons });
   }
 
-  let removedRows = 0;
-  let removedPersons = 0;
-  let leftPersons = 0;
-  let changed = 0;
+  const total = { removed: 0, updated: 0, moved: 0, persons: 0, left: 0, matches: 0 };
   for (const { fixture, a, b, persons } of plans) {
-    const removed = [];
+    const repaired = [];
     const left = [];
+    const counts = { removed: 0, updated: 0, moved: 0 };
     for (const person of persons) {
       if (person.in_a === person.in_b) {
-        left.push({
-          person_id: person.person_id,
-          why: person.in_a ? 'in both line-ups' : 'in neither line-up',
-        });
-        say(
-          `  fixture ${fixture}: ${person.person_id} left on both sides (${person.in_a ? 'in both line-ups' : 'in neither line-up'})`,
-        );
+        const why = person.in_a ? 'in both line-ups' : 'in neither line-up';
+        left.push({ person_id: person.person_id, why });
+        say(`  fixture ${fixture}: ${person.person_id} left on both sides (${why})`);
         continue;
       }
       const [kept, other] = person.in_a ? [a, b] : [b, a];
       const { rows } = await client.query(
-        `DELETE FROM fixture_player_stat t WHERE participant_id = $1 AND person_id = $2
-         RETURNING to_jsonb(t.*) AS row`,
-        [other.id, person.person_id],
+        `SELECT participant_id, to_jsonb(t.*) AS row FROM fixture_player_stat t
+          WHERE participant_id IN ($1, $2) AND person_id = $3
+          ORDER BY metric FOR UPDATE`,
+        [kept.id, other.id, person.person_id],
       );
-      const removedOf = rows.map((r) => r.row).sort((x, y) => (x.metric < y.metric ? -1 : 1));
-      removed.push({
+      const keptRows = new Map(
+        rows.filter((r) => r.participant_id === kept.id).map((r) => [r.row.metric, r.row]),
+      );
+      const entry = {
         person_id: person.person_id,
         kept_participant_id: kept.id,
         removed_participant_id: other.id,
-        rows: removedOf,
-      });
-      removedRows += removedOf.length;
+        // Each as it was before the repair.
+        updated: [],
+        moved: [],
+        removed: [],
+      };
+      for (const { row } of rows.filter((r) => r.participant_id === other.id)) {
+        const mine = keptRows.get(row.metric);
+        if (mine === undefined) {
+          await client.query(`UPDATE fixture_player_stat SET participant_id = $2 WHERE id = $1`, [
+            row.id,
+            kept.id,
+          ]);
+          entry.moved.push(row);
+          continue;
+        }
+        const newer = new Date(row.updated_at).getTime() > new Date(mine.updated_at).getTime();
+        if (newer && Number(row.value) !== Number(mine.value)) {
+          await client.query(`UPDATE fixture_player_stat SET value = $2 WHERE id = $1`, [
+            mine.id,
+            row.value,
+          ]);
+          entry.updated.push({ ...mine, new_value: row.value, from_row: row.id });
+        }
+        await client.query(`DELETE FROM fixture_player_stat WHERE id = $1`, [row.id]);
+        entry.removed.push(row);
+      }
+      repaired.push(entry);
+      counts.removed += entry.removed.length;
+      counts.updated += entry.updated.length;
+      counts.moved += entry.moved.length;
       say(
-        `  fixture ${fixture}: ${person.person_id} kept on the ${kept.side} side (its line-up), ` +
-          `${removedOf.length} statistic(s) removed from the ${other.side} side`,
+        `  fixture ${fixture}: ${person.person_id} kept on the ${kept.side} side (its line-up): ` +
+          `${entry.updated.length} value(s) taken from the newer ${other.side} row, ` +
+          `${entry.moved.length} metric(s) moved over, ${entry.removed.length} row(s) removed` +
+          (entry.updated.length > 0
+            ? ` (${entry.updated.map((u) => `${u.metric} ${u.value} -> ${u.new_value}`).join(', ')})`
+            : '') +
+          (entry.moved.length > 0
+            ? ` (moved: ${entry.moved.map((m) => m.metric).join(', ')})`
+            : ''),
       );
     }
-    removedPersons += removed.length;
-    leftPersons += left.length;
-    if (removed.length > 0) {
-      changed += 1;
+    total.persons += repaired.length;
+    total.left += left.length;
+    total.removed += counts.removed;
+    total.updated += counts.updated;
+    total.moved += counts.moved;
+    if (repaired.length > 0) {
+      total.matches += 1;
       await audit(
         client,
         actor,
@@ -1265,24 +1307,38 @@ async function dedupeStats(client, actor, options, say) {
         'fixture',
         fixture,
         options.reason,
-        { sides: { [a.side]: a.id, [b.side]: b.id }, removed, left },
+        { sides: { [a.side]: a.id, [b.side]: b.id }, repaired, left },
         {
-          persons: removed.length,
-          rows_removed: removed.reduce((n, entry) => n + entry.rows.length, 0),
+          persons: repaired.length,
+          values_updated: counts.updated,
+          metrics_moved: counts.moved,
+          rows_removed: counts.removed,
           left: left.length,
         },
       );
+      await client.query(
+        `SELECT pg_notify('fixture_change', json_build_object(
+                  'fixture_id', $1::uuid,
+                  'table', 'fixture_player_stat',
+                  'at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text)`,
+        [fixture],
+      );
     }
     say(
-      `  fixture ${fixture}: ${persons.length} person(s) on both sides, ${removed.length} deduplicated, ${left.length} left`,
+      `  fixture ${fixture}: ${persons.length} person(s) on both sides, ${repaired.length} repaired ` +
+        `(${counts.updated} value(s) changed, ${counts.moved} metric(s) moved, ${counts.removed} row(s) removed), ` +
+        `${left.length} left`,
     );
   }
   return {
-    matches: changed,
+    matches: total.matches,
     fixtures: plans.length,
-    persons: removedPersons,
-    left: leftPersons,
-    moved: removedRows,
+    persons: total.persons,
+    left: total.left,
+    updated: total.updated,
+    shifted: total.moved,
+    removed: total.removed,
+    moved: total.removed + total.moved + total.updated,
   };
 }
 
@@ -1393,9 +1449,9 @@ export function outcomeLine(options, result) {
         ? ` ${result.left} person(s) in both line-ups or in neither were left as they are.`
         : '';
     if (result.moved === 0) {
-      return `${options.dryRun ? 'Dry run, nothing written: ' : ''}No statistic was removed in ${result.fixtures} match(es): no person on both sides is in only one line-up.${left}`;
+      return `${options.dryRun ? 'Dry run, nothing written: ' : ''}No statistic was changed in ${result.fixtures} match(es): no person on both sides is in only one line-up.${left}`;
     }
-    return `${would}${options.dryRun ? 'removed' : 'Removed'} ${result.moved} statistic(s) of ${result.persons} person(s) from the side whose line-up does not hold them, in ${result.matches} of ${result.fixtures} match(es), each match with its audit row.${left}`;
+    return `${would}${options.dryRun ? 'repaired' : 'Repaired'} the statistics of ${result.persons} person(s) onto the side whose line-up holds them, in ${result.matches} of ${result.fixtures} match(es): ${result.updated} value(s) taken from the newer other side, ${result.shifted} metric(s) moved over, ${result.removed} row(s) removed, each match with its audit row.${left}`;
   }
   const where = `${result.matches} match(es)`;
   if (result.moved === 0) {

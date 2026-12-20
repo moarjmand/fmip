@@ -771,18 +771,25 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
   });
 
   /**
-   * T-2193: in the first match, K (home line-up) and W's stats are also
-   * filed on the away side; A (in no line-up) has numbers on both sides. W
-   * is in both line-ups by the seed (the feed's wrong id at home).
+   * T-2193: in the first match K (home line-up) has statistics on both
+   * sides, as a repeat before T-2192 left them: home's minutes are a stale
+   * in-play 45, away's the final 90; home's shots are the newer; passes are
+   * equal (away's written later); the rating only away has. A (in no
+   * line-up) has numbers on both sides; W is in both line-ups by the seed.
    */
   async function seedDoubled() {
     const s = await seed();
     const [m] = s.matches;
     await client.query(
-      `INSERT INTO fixture_player_stat (participant_id, person_id, metric, value)
-       VALUES ($1, $3, 'minutes', 90), ($1, $3, 'shots', 2), ($2, $3, 'minutes', 90),
-              ($2, $3, 'shots', 2), ($2, $3, 'rating', 7.1),
-              ($1, $4, 'minutes', 12), ($2, $4, 'minutes', 12)`,
+      `INSERT INTO fixture_player_stat (participant_id, person_id, metric, value, updated_at)
+       VALUES ($1, $3, 'minutes', 45, now() - interval '2 hours'),
+              ($1, $3, 'shots', 2, now() - interval '1 hour'),
+              ($1, $3, 'passes', 30, now() - interval '1 hour'),
+              ($2, $3, 'minutes', 90, now() - interval '30 minutes'),
+              ($2, $3, 'shots', 1, now() - interval '3 hours'),
+              ($2, $3, 'passes', 30, now() - interval '10 minutes'),
+              ($2, $3, 'rating', 7.1, now() - interval '30 minutes'),
+              ($1, $4, 'minutes', 12, now()), ($2, $4, 'minutes', 12, now())`,
       [m!.home, m!.away, s.id.k, s.id.a],
     );
     return s;
@@ -794,37 +801,72 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
     reason: 'rev-2026-12-20-13',
     dryRun,
   });
-  const statRows = (participant: string, person: string) =>
-    one<{ metric: string; value: string }>(
-      `SELECT metric, value FROM fixture_player_stat
-        WHERE participant_id = $1 AND person_id = $2 ORDER BY metric`,
-      [participant, person],
-    );
+  const statRows = async (participant: string, person: string) =>
+    (
+      await one<{ metric: string; value: string }>(
+        `SELECT metric, value FROM fixture_player_stat
+          WHERE participant_id = $1 AND person_id = $2 ORDER BY metric`,
+        [participant, person],
+      )
+    ).map((r) => [r.metric, r.value]);
 
-  it('--dedupe-stats keeps a doubled person on his line-up side only, names the rest, audits every removed row', async () => {
+  it('--dedupe-stats ends a doubled person on his line-up side with the newer values, names the rest, audits every row as it was', async () => {
     await inTransaction(async () => {
       const s = await seedDoubled();
       const [m, second] = s.matches;
+      const before = {
+        home: await statRows(m!.home, s.id.k),
+        away: await statRows(m!.away, s.id.k),
+      };
       const lines: string[] = [];
       const options = dedupe(s, [m!.fixture, second!.fixture]);
       const result = await fix(client, options, (line) => lines.push(line));
-      expect(result).toEqual({ matches: 1, fixtures: 2, persons: 1, left: 3, moved: 3 });
-      // K: kept at home, all three away rows gone.
-      expect((await statRows(m!.home, s.id.k)).map((r) => r.metric)).toEqual(['minutes', 'shots']);
+      expect(result).toEqual({
+        matches: 1,
+        fixtures: 2,
+        persons: 1,
+        left: 3,
+        updated: 1,
+        shifted: 1,
+        removed: 3,
+        moved: 5,
+      });
+      // K at home: the final minutes, home's newer shots, the rating moved over.
+      expect(await statRows(m!.home, s.id.k)).toEqual([
+        ['minutes', '90.00'],
+        ['passes', '30.00'],
+        ['rating', '7.10'],
+        ['shots', '2.00'],
+      ]);
       expect(await statRows(m!.away, s.id.k)).toEqual([]);
       // W (both line-ups) and A (neither) are left as they are, and named.
       expect(await statRows(m!.home, s.id.w)).toHaveLength(1);
       expect(await statRows(m!.away, s.id.w)).toHaveLength(1);
       expect(await statRows(m!.home, s.id.a)).toHaveLength(1);
       expect(await statRows(m!.away, s.id.a)).toHaveLength(1);
-      expect(lines.join('\n')).toMatch(new RegExp(`${s.id.a} left .*in neither line-up`));
-      expect(lines.join('\n')).toMatch(new RegExp(`${s.id.w} left .*in both line-ups`));
-      // One audit row, for the match that changed, holding each removed row whole.
+      const said = lines.join('\n');
+      expect(said).toMatch(new RegExp(`${s.id.a} left .*in neither line-up`));
+      expect(said).toMatch(new RegExp(`${s.id.w} left .*in both line-ups`));
+      expect(said).toMatch(/minutes 45 -> 90/);
+      expect(said).toMatch(/moved: rating/);
+      expect(said).toMatch(
+        new RegExp(
+          `${m!.fixture}: .* 1 repaired \\(1 value\\(s\\) changed, 1 metric\\(s\\) moved, 3 row\\(s\\) removed\\)`,
+        ),
+      );
+      // One audit row, for the match that changed, holding every row as it was.
+      type Row = Record<string, string>;
       const log = await one<{
         action: string;
         target_id: string;
         previous: {
-          removed: { person_id: string; removed_participant_id: string; rows: object[] }[];
+          repaired: {
+            person_id: string;
+            removed_participant_id: string;
+            updated: Row[];
+            moved: Row[];
+            removed: Row[];
+          }[];
           left: { person_id: string; why: string }[];
         };
         next: Record<string, number>;
@@ -833,46 +875,61 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
       expect(log[0]).toMatchObject({
         action: 'lineup.stats_deduplicated',
         target_id: m!.fixture,
-        next: { persons: 1, rows_removed: 3, left: 2 },
+        next: { persons: 1, values_updated: 1, metrics_moved: 1, rows_removed: 3, left: 2 },
       });
-      const [entry] = log[0]!.previous.removed;
+      const [entry] = log[0]!.previous.repaired;
       expect(entry).toMatchObject({ person_id: s.id.k, removed_participant_id: m!.away });
-      expect(entry!.rows).toHaveLength(3);
-      expect(entry!.rows[0]).toMatchObject({
-        participant_id: m!.away,
-        person_id: s.id.k,
-        metric: 'minutes',
-      });
+      expect(entry!.updated).toEqual([
+        expect.objectContaining({
+          participant_id: m!.home,
+          metric: 'minutes',
+          value: 45,
+          new_value: 90,
+        }),
+      ]);
+      expect(entry!.moved).toEqual([
+        expect.objectContaining({ participant_id: m!.away, metric: 'rating', value: 7.1 }),
+      ]);
+      expect(entry!.removed.map((r) => r.metric)).toEqual(['minutes', 'passes', 'shots']);
       expect(log[0]!.previous.left.map((l) => l.why).sort()).toEqual([
         'in both line-ups',
         'in neither line-up',
       ]);
       expect(outcome(options, result)).toMatch(
-        /Removed 3 statistic\(s\) of 1 person\(s\) .* in 1 of 2 match\(es\).* 3 person\(s\) in both line-ups or in neither/,
+        /Repaired the statistics of 1 person\(s\) .* in 1 of 2 match\(es\): 1 value\(s\) .* 1 metric\(s\) moved over, 3 row\(s\) removed.* 3 person\(s\) in both line-ups or in neither/,
       );
-      // The audit row is enough to put the rows back exactly.
+      // D-533 note 4's recipe puts every row back exactly.
+      const rows = `FROM audit_log a, jsonb_array_elements(a.previous->'repaired') e`;
+      await client.query(
+        `UPDATE fixture_player_stat t SET value = (u->>'value')::numeric
+           ${rows}, jsonb_array_elements(e->'updated') u
+          WHERE a.actor_id = $1 AND t.id = (u->>'id')::uuid`,
+        [s.actor],
+      );
+      await client.query(
+        `UPDATE fixture_player_stat t SET participant_id = (v->>'participant_id')::uuid
+           ${rows}, jsonb_array_elements(e->'moved') v
+          WHERE a.actor_id = $1 AND t.id = (v->>'id')::uuid`,
+        [s.actor],
+      );
       await client.query(
         `INSERT INTO fixture_player_stat
          SELECT (jsonb_populate_record(NULL::fixture_player_stat, r)).*
-           FROM audit_log a,
-                jsonb_array_elements(a.previous->'removed') e,
-                jsonb_array_elements(e->'rows') r
-          WHERE a.actor_id = $1`,
+           ${rows}, jsonb_array_elements(e->'removed') r
+          WHERE a.actor_id = $1
+         ON CONFLICT DO NOTHING`,
         [s.actor],
       );
-      expect((await statRows(m!.away, s.id.k)).map((r) => [r.metric, r.value])).toEqual([
-        ['minutes', '90.00'],
-        ['rating', '7.10'],
-        ['shots', '2.00'],
-      ]);
-      // A second run finds nothing to remove and writes no audit row.
+      expect(await statRows(m!.home, s.id.k)).toEqual(before.home);
+      expect(await statRows(m!.away, s.id.k)).toEqual(before.away);
+      // Once repaired, a second run changes nothing and writes no audit row.
       await client.query(
         `DELETE FROM fixture_player_stat WHERE participant_id = $1 AND person_id = $2`,
         [m!.away, s.id.k],
       );
       const again = await fix(client, options, () => {});
       expect(again).toMatchObject({ moved: 0, matches: 0 });
-      expect(outcome(options, again)).toMatch(/No statistic was removed/);
+      expect(outcome(options, again)).toMatch(/No statistic was changed/);
       expect(await one(`SELECT 1 FROM audit_log WHERE actor_id = $1`, [s.actor])).toHaveLength(1);
     });
   });
@@ -882,14 +939,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('lineup-fix.m
       const s = await seedDoubled();
       const [m] = s.matches;
       const dry = await fix(client, dedupe(s, [m!.fixture], true), () => {});
-      expect(dry).toMatchObject({ moved: 3, persons: 1 });
+      expect(dry).toMatchObject({ moved: 5, persons: 1, updated: 1, shifted: 1, removed: 3 });
       expect(outcome(dedupe(s, [m!.fixture], true), dry)).toMatch(/^Dry run, nothing written/);
-      expect(await statRows(m!.away, s.id.k)).toHaveLength(3);
+      expect(await statRows(m!.away, s.id.k)).toHaveLength(4);
+      expect(await statRows(m!.home, s.id.k)).toContainEqual(['minutes', '45.00']);
       expect(await one(`SELECT 1 FROM audit_log WHERE actor_id = $1`, [s.actor])).toEqual([]);
 
       const missing = await fix(client, dedupe(s, [m!.fixture, randomUUID()]), () => {});
       expect(missing.refused).toMatch(/No fixture/);
-      expect(await statRows(m!.away, s.id.k)).toHaveLength(3);
+      expect(await statRows(m!.away, s.id.k)).toHaveLength(4);
 
       const editor = await seed('editor');
       const refused = await fix(client, dedupe(editor, [m!.fixture]), () => {});
