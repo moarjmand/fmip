@@ -41,6 +41,12 @@ const HANDLED_FK_COLUMNS = [
 ];
 /** The merge's own table: its loser and survivor columns are the merge itself. */
 const OWN = ['public.team_merge.from_team_id', 'public.team_merge.into_team_id'];
+/**
+ * Left on the loser by a merge: an editor's club-season line-up rule (T-2189,
+ * D-533) is never rewritten; it is re-made on the survivor, and the merge's
+ * "still references the loser" check names it.
+ */
+const KEPT = ['public.lineup_override.team_id'];
 
 const AGED = '2025-01-02T03:04:05.678901+00:00';
 
@@ -420,7 +426,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           WHERE c.contype = 'f' AND c.confrelid = 'public.team'::regclass
           ORDER BY 1`,
       );
-      expect(rows.map((r) => r.col).sort()).toEqual([...HANDLED_FK_COLUMNS, ...OWN].sort());
+      expect(rows.map((r) => r.col).sort()).toEqual(
+        [...HANDLED_FK_COLUMNS, ...OWN, ...KEPT].sort(),
+      );
     });
 
     it('moves everything to the survivor, keeps the loser as an inactive tombstone, and audits it', async () => {

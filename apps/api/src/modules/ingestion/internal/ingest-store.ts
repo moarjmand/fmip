@@ -48,6 +48,16 @@ import type {
 import { PERIOD_KINDS, isPlaceholderPersonName } from '@fmip/ingestion';
 import type { FollowedFixture } from './in-play-follow';
 import type { LineupCandidate } from './lineup-asks';
+import {
+  type FixtureOverrides,
+  type Override,
+  type OverrideRow,
+  type SideOverrides,
+  addedShirts,
+  applyOverride,
+  fixtureOverrides,
+  squadOverrides,
+} from './lineup-override';
 import { type PersonPhotoNoter, PersonPhotos } from './person-photo';
 import type { EntityType } from './resolver';
 
@@ -197,6 +207,15 @@ export function sighting<T extends object>(ref: T, competitionId: string | null)
 
 /** What `resolveRef` answers for an id a reviewer has set aside (T-1338). */
 const IGNORED = Symbol('ignored');
+
+/** A place an editor's rule says is nobody on that side (T-2189, D-533). */
+const DROPPED = Symbol('dropped');
+
+/** The pool, or the client of a transaction the write is in. */
+type Db = Pick<PoolClient, 'query'>;
+
+/** Persons resolved before a write's transaction, by provider id (rev-2026-12-20-10). */
+type Resolved = ReadonlyMap<string, string | null | typeof IGNORED>;
 
 /** The entity types whose image the media store keeps. */
 const IMAGED = new Set<EntityType>(['team', 'competition', 'person']);
@@ -673,6 +692,155 @@ export class IngestStore implements SquadStore {
   }
 
   /**
+   * A player's place on one side (T-2189, D-533): the editor's rule for the
+   * id on that side if there is one -- a person, or `DROPPED` -- and
+   * otherwise `resolveRef` as before. A ruled id is never resolved, so it
+   * neither adopts nor queues anyone.
+   */
+  private async resolvePlace(
+    provider: Provider,
+    rules: SideOverrides | undefined,
+    player: { externalId: string } | null | undefined,
+    resolved: Resolved,
+  ): Promise<string | null | typeof IGNORED | typeof DROPPED> {
+    const override: Override | null = applyOverride(rules, player?.externalId);
+    if (override !== null) return override.kind === 'drop' ? DROPPED : override.personId;
+    const id = player?.externalId;
+    if (id !== undefined && resolved.has(id)) return resolved.get(id) ?? null;
+    // Only an id whose rule was released between the look-ahead and the lock.
+    return this.resolveRef(provider, 'person', id ?? null, player ?? null);
+  }
+
+  /**
+   * The persons a line-up, incidents or statistics answer names, resolved
+   * before the write's transaction (rev-2026-12-20-10), as `saveFixture`
+   * does: the resolver and the image notes take their own connections, so
+   * resolving inside would hold two of the jobs pool's for the write. An id
+   * the fixture's rules name on its side is not resolved (it neither adopts
+   * nor queues anyone, D-533); the rules are read again under the lock, and
+   * an id a rule released meanwhile is resolved there.
+   */
+  private async resolveAhead(
+    provider: Provider,
+    fixtureId: string,
+    refs: readonly {
+      side: Side | null;
+      ref: { externalId: string; name: string } | null | undefined;
+      placeholderSkipped: boolean;
+    }[],
+  ): Promise<Resolved> {
+    const resolved = new Map<string, string | null | typeof IGNORED>();
+    if (refs.length === 0) return resolved;
+    const overrides = await this.lineupOverrides(provider, fixtureId);
+    for (const { side, ref, placeholderSkipped } of refs) {
+      const id = ref?.externalId;
+      if (ref === null || ref === undefined || id === undefined || id === '') continue;
+      if (resolved.has(id)) continue;
+      if (side !== null && applyOverride(overrides.get(side), id) !== null) continue;
+      if (placeholderSkipped && isPlaceholderPersonName(ref.name)) continue;
+      resolved.set(id, await this.resolveRef(provider, 'person', id, ref));
+    }
+    return resolved;
+  }
+
+  /**
+   * Runs a line-up, incidents or player-statistics write of one fixture in a
+   * transaction holding the fixture's `lineup_write` advisory lock (T-2189,
+   * D-533), which `lineup-fix.mjs` holds while it sets or releases a rule
+   * and moves rows. The rules are read inside, after the lock: a correction
+   * is either wholly before the write, and read by it, or wholly after it.
+   */
+  private async inLineupLock<T>(fixtureId: string, work: (db: Db) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `SELECT pg_advisory_xact_lock(hashtext('lineup_write'), hashtext($1::text))`,
+        [fixtureId],
+      );
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * The sides on which a rule was applied, once each (T-2189): a release
+   * hands those sides back (`lineup-fix.mjs --release`).
+   */
+  private async noteApplied(
+    db: Db,
+    participantId: string | null,
+    ruleIds: ReadonlySet<string>,
+  ): Promise<void> {
+    if (participantId === null || ruleIds.size === 0) return;
+    await db.query(
+      `INSERT INTO lineup_override_applied (override_id, participant_id)
+       SELECT unnest($1::uuid[]), $2::uuid
+       ON CONFLICT DO NOTHING`,
+      [[...ruleIds], participantId],
+    );
+  }
+
+  /**
+   * The editors' active line-up rules for a fixture's two sides (T-2189,
+   * D-533): each side's match rules, then the club-season rules of its club
+   * in the fixture's season; a match rule wins (`fixtureOverrides`). A
+   * rule's person is read through a merge (D-446). Read once per write.
+   */
+  async lineupOverrides(
+    provider: Provider,
+    fixtureId: string,
+    db: Db = this.pool,
+  ): Promise<FixtureOverrides> {
+    const { rows } = await db.query<{
+      id: string;
+      side: Side;
+      scope: OverrideRow['scope'];
+      kind: OverrideRow['kind'];
+      external_id: string | null;
+      person_id: string | null;
+      role: OverrideRow['role'];
+      shirt_number: number | null;
+      position: OverrideRow['position'];
+    }>(
+      `SELECT o.id, p.side, 'match' AS scope, o.kind, o.external_id,
+              COALESCE(person_merged_into(o.person_id), o.person_id) AS person_id,
+              o.role, o.shirt_number, o.position
+         FROM fixture_participant p
+         JOIN lineup_override o ON o.participant_id = p.id
+        WHERE p.fixture_id = $1 AND o.provider = $2 AND o.released_at IS NULL
+       UNION ALL
+       SELECT o.id, p.side, 'club' AS scope, o.kind, o.external_id,
+              COALESCE(person_merged_into(o.person_id), o.person_id) AS person_id,
+              o.role, o.shirt_number, o.position
+         FROM fixture_participant p
+         JOIN fixture f ON f.id = p.fixture_id
+         JOIN lineup_override o ON o.team_id = p.team_id AND o.season_id = f.season_id
+        WHERE p.fixture_id = $1 AND o.provider = $2 AND o.released_at IS NULL`,
+      [fixtureId, provider],
+    );
+    return fixtureOverrides(
+      rows.map((r) => ({
+        id: r.id,
+        side: r.side,
+        scope: r.scope,
+        kind: r.kind,
+        externalId: r.external_id,
+        personId: r.person_id,
+        role: r.role,
+        shirtNumber: r.shirt_number,
+        position: r.position,
+      })),
+    );
+  }
+
+  /**
    * The team a provider id names, or `null` if nobody has identified it. Used
    * by the standings check, which has to compare like with like: a provider's
    * spelling of a club is not a key (rule 1).
@@ -1020,6 +1188,7 @@ export class IngestStore implements SquadStore {
                      OR EXISTS (SELECT 1 FROM fixture_player_stat WHERE participant_id = p.id)
                      OR EXISTS (SELECT 1 FROM fixture_absence WHERE participant_id = p.id)
                      OR EXISTS (SELECT 1 FROM power_index WHERE participant_id = p.id)
+                     OR EXISTS (SELECT 1 FROM lineup_override WHERE participant_id = p.id)
                      OR EXISTS (SELECT 1 FROM panel_post WHERE link_participant_id = p.id)))
            AS hanging`,
       [fixtureId],
@@ -1284,8 +1453,12 @@ export class IngestStore implements SquadStore {
     return { changed, unresolved: [] };
   }
 
-  private async participantId(fixtureId: string, side: Side): Promise<string | null> {
-    const { rows } = await this.pool.query<{ id: string }>(
+  private async participantId(
+    fixtureId: string,
+    side: Side,
+    db: Db = this.pool,
+  ): Promise<string | null> {
+    const { rows } = await db.query<{ id: string }>(
       `SELECT id FROM fixture_participant WHERE fixture_id = $1 AND side = $2`,
       [fixtureId, side],
     );
@@ -1311,31 +1484,66 @@ export class IngestStore implements SquadStore {
     fixtureId: string,
     answer: NormalisedIncident[],
   ): Promise<WriteResult> {
+    const resolved = await this.resolveAhead(
+      provider,
+      fixtureId,
+      answer.flatMap((incident) => [
+        { side: incident.side, ref: incident.player, placeholderSkipped: false },
+        { side: incident.side, ref: incident.relatedPlayer, placeholderSkipped: false },
+      ]),
+    );
+    return this.inLineupLock(fixtureId, (db) =>
+      this.saveIncidentsLocked(db, provider, fixtureId, answer, resolved),
+    );
+  }
+
+  private async saveIncidentsLocked(
+    db: Db,
+    provider: Provider,
+    fixtureId: string,
+    answer: NormalisedIncident[],
+    resolved: Resolved,
+  ): Promise<WriteResult> {
     // A repeat is not written, so a copy stored at its place goes (T-1394).
     const incidents = withoutRepeats(answer);
     const unresolved: string[] = [];
     const participants = new Map<Side, string | null>([
-      ['home', await this.participantId(fixtureId, 'home')],
-      ['away', await this.participantId(fixtureId, 'away')],
+      ['home', await this.participantId(fixtureId, 'home', db)],
+      ['away', await this.participantId(fixtureId, 'away', db)],
     ]);
+    const overrides =
+      incidents.length > 0 ? await this.lineupOverrides(provider, fixtureId, db) : null;
     let changed = 0;
     const written: number[] = [];
+    const applied = new Map<Side, Set<string>>([
+      ['home', new Set()],
+      ['away', new Set()],
+    ]);
 
     for (const incident of incidents) {
-      const person = await this.resolveRef(
-        provider,
-        'person',
-        incident.player?.externalId ?? null,
-        incident.player,
-      );
-      const related = await this.resolveRef(
-        provider,
-        'person',
-        incident.relatedPlayer?.externalId ?? null,
-        incident.relatedPlayer,
-      );
+      // The editor's rules of the incident's own side (T-2189, D-533); an
+      // incident with no side takes none.
+      const rules = incident.side === null ? undefined : overrides?.get(incident.side);
+      if (incident.side !== null) {
+        for (const ref of [incident.player, incident.relatedPlayer]) {
+          const ruled = applyOverride(rules, ref?.externalId);
+          if (ruled !== null) applied.get(incident.side)?.add(ruled.ruleId);
+        }
+      }
+      const person = await this.resolvePlace(provider, rules, incident.player, resolved);
+      const related = await this.resolvePlace(provider, rules, incident.relatedPlayer, resolved);
+      // A dropped person is nobody on that side: the incident is not written
+      // without its person (rule 3), and is named like an unknown one.
+      if (person === DROPPED) {
+        unresolved.push(`person:${incident.player?.externalId ?? 'unnamed'}`);
+        continue;
+      }
+      if (related === DROPPED && incident.kind === 'substitution') {
+        unresolved.push(`person:${incident.relatedPlayer?.externalId ?? 'unnamed'}`);
+        continue;
+      }
       const personId = person === IGNORED ? null : person;
-      const relatedId = related === IGNORED ? null : related;
+      const relatedId = related === IGNORED || related === DROPPED ? null : related;
       // A person a reviewer has set aside (T-1338) is skipped like an unknown
       // one, but is no gap to report.
       if (incident.kind !== 'var' && personId === null) {
@@ -1356,7 +1564,7 @@ export class IngestStore implements SquadStore {
       // repeats the same incident without the mark does not take back the
       // one the feed gave earlier or the migration's reading of the score; a
       // different incident at the place takes the answer's mark.
-      const { rowCount } = await this.pool.query(
+      const { rowCount } = await db.query(
         `INSERT INTO incident
            (fixture_id, participant_id, person_id, related_person_id, kind, minute,
             added_time, sequence, detail, in_shootout)
@@ -1408,8 +1616,11 @@ export class IngestStore implements SquadStore {
       changed += rowCount ?? 0;
       written.push(incident.sequence);
     }
+    for (const [sideOf, ruleIds] of applied) {
+      await this.noteApplied(db, participants.get(sideOf) ?? null, ruleIds);
+    }
     if (incidents.length > 0) {
-      const { rowCount } = await this.pool.query(
+      const { rowCount } = await db.query(
         `DELETE FROM incident WHERE fixture_id = $1 AND NOT (sequence = ANY($2::smallint[]))`,
         [fixtureId, written],
       );
@@ -1423,8 +1634,8 @@ export class IngestStore implements SquadStore {
    * `team_kit_colour`, written as `kits` unless an editor set one, which this
    * never overwrites. Not a change to any match, so not counted as one.
    */
-  async refreshTeamColour(teamId: string): Promise<void> {
-    await this.pool.query(
+  async refreshTeamColour(teamId: string, db: Db = this.pool): Promise<void> {
+    await db.query(
       `UPDATE team t
           SET colour = d.colour,
               colour_source = CASE WHEN d.colour IS NULL THEN NULL ELSE 'kits' END
@@ -1446,10 +1657,41 @@ export class IngestStore implements SquadStore {
     fixtureId: string,
     lineup: NormalisedLineup,
   ): Promise<WriteResult> {
-    const home = await this.saveSideLineup(provider, fixtureId, 'home', lineup.home);
-    const away = await this.saveSideLineup(provider, fixtureId, 'away', lineup.away);
-    const aligned = await this.alignSides(fixtureId);
-    return merge(home, away, { changed: aligned, unresolved: [] });
+    const resolved = await this.resolveAhead(provider, fixtureId, [
+      ...(['home', 'away'] as const).flatMap((side) => [
+        { side: null, ref: lineup[side].coach, placeholderSkipped: false },
+        ...lineup[side].players.map((player) => ({
+          side,
+          ref: player,
+          placeholderSkipped: true,
+        })),
+      ]),
+    ]);
+    // Under the fixture's line-up lock, the rules read after it is held
+    // (T-2189): a correction committed meanwhile is never written over.
+    return this.inLineupLock(fixtureId, async (db) => {
+      const overrides = await this.lineupOverrides(provider, fixtureId, db);
+      const home = await this.saveSideLineup(
+        db,
+        provider,
+        fixtureId,
+        'home',
+        lineup.home,
+        overrides.get('home'),
+        resolved,
+      );
+      const away = await this.saveSideLineup(
+        db,
+        provider,
+        fixtureId,
+        'away',
+        lineup.away,
+        overrides.get('away'),
+        resolved,
+      );
+      const aligned = await this.alignSides(fixtureId, db);
+      return merge(home, away, { changed: aligned, unresolved: [] });
+    });
   }
 
   /**
@@ -1459,8 +1701,8 @@ export class IngestStore implements SquadStore {
    * line-ups, a national team's nationality -- and never from the answer alone,
    * whose two parts can each be the wrong one. The rows moved count as changed.
    */
-  async alignSides(fixtureId: string): Promise<number> {
-    const { rows } = await this.pool.query<{
+  async alignSides(fixtureId: string, db: Db = this.pool): Promise<number> {
+    const { rows } = await db.query<{
       lineup_rows: number | null;
       stat_rows: number | null;
       substitutions: number | null;
@@ -1480,12 +1722,13 @@ export class IngestStore implements SquadStore {
    * name is the only thing shown of it; the id stays here.
    */
   private async saveUnidentified(
+    db: Db,
     provider: Provider,
     participantId: string,
     players: NormalisedSideLineup['players'],
   ): Promise<number> {
     const ids = players.map((p) => p.externalId);
-    const { rowCount: removed } = await this.pool.query(
+    const { rowCount: removed } = await db.query(
       `DELETE FROM lineup_unidentified
         WHERE participant_id = $1 AND (provider <> $2 OR NOT (external_id = ANY($3::text[])))`,
       [participantId, provider, ids],
@@ -1494,7 +1737,7 @@ export class IngestStore implements SquadStore {
     for (const player of players) {
       const name = player.name.trim();
       if (player.externalId === '' || name === '') continue;
-      const { rowCount: written } = await this.pool.query(
+      const { rowCount: written } = await db.query(
         `INSERT INTO lineup_unidentified
                 (participant_id, provider, external_id, name, role, shirt_number, position)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -1524,24 +1767,23 @@ export class IngestStore implements SquadStore {
   }
 
   private async saveSideLineup(
+    db: Db,
     provider: Provider,
     fixtureId: string,
     side: Side,
     lineup: NormalisedSideLineup,
+    rules: SideOverrides | undefined,
+    resolved: Resolved,
   ): Promise<WriteResult> {
-    const participantId = await this.participantId(fixtureId, side);
+    const participantId = await this.participantId(fixtureId, side, db);
     if (participantId === null) return NOTHING;
 
     const unresolved: string[] = [];
-    const coachId = await this.resolveId(
-      provider,
-      'person',
-      lineup.coach?.externalId ?? null,
-      lineup.coach,
-    );
+    const coach = await this.resolvePlace(provider, undefined, lineup.coach, resolved);
+    const coachId = coach === IGNORED || coach === DROPPED ? null : coach;
     // The side's shirt in this match (T-1416, D-218). An answer without one
     // keeps the shirt already stored: no colour is not a different colour.
-    const { rows: participant, rowCount } = await this.pool.query<{ team_id: string }>(
+    const { rows: participant, rowCount } = await db.query<{ team_id: string }>(
       `UPDATE fixture_participant
           SET formation = $2, coach_id = $3, kit_colour = COALESCE($4, kit_colour)
         WHERE id = $1
@@ -1552,7 +1794,7 @@ export class IngestStore implements SquadStore {
     let changed = rowCount ?? 0;
     const teamId = participant[0]?.team_id;
     if (side === 'home' && lineup.kitColour !== null && teamId !== undefined) {
-      await this.refreshTeamColour(teamId);
+      await this.refreshTeamColour(teamId, db);
     }
 
     const listed: { player: NormalisedSideLineup['players'][number]; personId: string }[] = [];
@@ -1560,15 +1802,29 @@ export class IngestStore implements SquadStore {
     // D-485): kept by the provider's name in `lineup_unidentified`, never as a
     // person (rule 1), so the side says who is missing instead of showing ten.
     const unidentified: NormalisedSideLineup['players'] = [];
+    const placed = new Set<string>();
+    const applied = new Set<string>();
     for (const player of lineup.players) {
+      // An editor's rule for the id on this side (T-2189, D-533) comes first:
+      // the id never reaches the placeholder test, the resolver or the review
+      // queue. `drop` leaves no place and no gap.
+      const override = applyOverride(rules, player.externalId);
+      if (override !== null) {
+        applied.add(override.ruleId);
+        if (override.kind === 'person' && !placed.has(override.personId)) {
+          placed.add(override.personId);
+          listed.push({ player, personId: override.personId });
+        }
+        continue;
+      }
       // A slot the feed labels "Trialist", "Unknown", "TBA" (T-1707, D-342)
       // names nobody: it is never resolved, so it can neither reuse the one
       // person its shared provider id was adopted as -- the same "Trialist"
       // on both sides of a match -- nor queue a new one. Skipped like an
       // ignored id: no reviewer can say who it was, so it is no gap.
       if (isPlaceholderPersonName(player.name)) continue;
-      const personId = await this.resolveRef(provider, 'person', player.externalId, player);
-      if (personId === null || personId === IGNORED) {
+      const personId = await this.resolvePlace(provider, undefined, player, resolved);
+      if (personId === null || personId === IGNORED || personId === DROPPED) {
         // Set aside by a reviewer (T-1338): skipped, and no gap to report.
         if (personId === null) {
           unresolved.push(`person:${player.externalId}`);
@@ -1576,16 +1832,45 @@ export class IngestStore implements SquadStore {
         }
         continue;
       }
+      if (placed.has(personId)) continue;
+      placed.add(personId);
       listed.push({ player, personId });
     }
     if (lineup.players.length > 0) {
-      changed += await this.saveUnidentified(provider, participantId, unidentified);
+      changed += await this.saveUnidentified(db, provider, participantId, unidentified);
+    }
+    // Players an editor added because the feed left them out (T-2189): kept
+    // by the "feed is the whole side" delete below. An added player's shirt
+    // is his: a feed place given it is written without it, so the shirt does
+    // not change hands on every ask. One the answer lists itself is written
+    // from the answer.
+    const heldByAdds = addedShirts(rules, placed);
+    for (const entry of listed) {
+      if (entry.player.shirtNumber !== null && heldByAdds.has(entry.player.shirtNumber)) {
+        entry.player = { ...entry.player, shirtNumber: null };
+      }
+    }
+    for (const add of rules?.adds ?? []) {
+      if (placed.has(add.personId)) continue;
+      placed.add(add.personId);
+      listed.push({
+        player: {
+          externalId: '',
+          name: '',
+          role: add.role,
+          shirtNumber: add.shirtNumber,
+          position: add.position,
+          isCaptain: false,
+          grid: null,
+        },
+        personId: add.personId,
+      });
     }
 
     // The feed is the whole side (T-539): a player it no longer lists was a
     // provider correction, so their row goes. An empty feed removes nothing.
     if (lineup.players.length > 0) {
-      const { rowCount: removed } = await this.pool.query(
+      const { rowCount: removed } = await db.query(
         `DELETE FROM lineup WHERE participant_id = $1 AND NOT (person_id = ANY($2::uuid[]))`,
         [participantId, listed.map((entry) => entry.personId)],
       );
@@ -1598,7 +1883,7 @@ export class IngestStore implements SquadStore {
     // (2026-10-31 10:30). A feed naming two captains keeps the first it lists.
     const captain = listed.find((entry) => entry.player.isCaptain)?.personId ?? null;
     if (captain !== null) {
-      const { rowCount: uncaptained } = await this.pool.query(
+      const { rowCount: uncaptained } = await db.query(
         `UPDATE lineup SET is_captain = false
           WHERE participant_id = $1 AND is_captain AND person_id <> $2`,
         [participantId, captain],
@@ -1606,11 +1891,13 @@ export class IngestStore implements SquadStore {
       changed += uncaptained ?? 0;
     }
 
+    await this.noteApplied(db, participantId, applied);
+
     for (const { player, personId } of listed) {
       if (player.shirtNumber !== null) {
         // A shirt the provider moved to this player is released by its former
         // holder first, or the unique (participant, shirt) index refuses it.
-        const { rowCount: released } = await this.pool.query(
+        const { rowCount: released } = await db.query(
           `UPDATE lineup SET shirt_number = NULL
             WHERE participant_id = $1 AND shirt_number = $2 AND person_id <> $3`,
           [participantId, player.shirtNumber, personId],
@@ -1619,7 +1906,7 @@ export class IngestStore implements SquadStore {
       }
       // The place in the shape (T-1397, D-212) is compared like every other
       // field, so a fetch that now carries it fills a row stored without one.
-      const { rowCount: written } = await this.pool.query(
+      const { rowCount: written } = await db.query(
         `INSERT INTO lineup (participant_id, person_id, role, shirt_number, position, is_captain,
                              grid_row, grid_col)
          SELECT $1::uuid, $2::uuid, $3::text, $4::smallint, $5::text, $6::boolean,
@@ -1695,31 +1982,64 @@ export class IngestStore implements SquadStore {
     fixtureId: string,
     statistics: NormalisedPlayerStat[],
   ): Promise<WriteResult> {
+    const resolved = await this.resolveAhead(
+      provider,
+      fixtureId,
+      statistics.map((stat) => ({ side: stat.side, ref: stat.player, placeholderSkipped: true })),
+    );
+    return this.inLineupLock(fixtureId, (db) =>
+      this.savePlayerStatisticsLocked(db, provider, fixtureId, statistics, resolved),
+    );
+  }
+
+  private async savePlayerStatisticsLocked(
+    db: Db,
+    provider: Provider,
+    fixtureId: string,
+    statistics: NormalisedPlayerStat[],
+    resolved: Resolved,
+  ): Promise<WriteResult> {
     const participants = new Map<Side, string | null>([
-      ['home', await this.participantId(fixtureId, 'home')],
-      ['away', await this.participantId(fixtureId, 'away')],
+      ['home', await this.participantId(fixtureId, 'home', db)],
+      ['away', await this.participantId(fixtureId, 'away', db)],
     ]);
-    const people = new Map<string, string | null | typeof IGNORED>();
+    // By side and id: an editor's rule (T-2189, D-533) is one side's.
+    const people = new Map<string, string | null | typeof IGNORED | typeof DROPPED>();
+    const overrides =
+      statistics.length > 0 ? await this.lineupOverrides(provider, fixtureId, db) : null;
+    const applied = new Map<Side, Set<string>>([
+      ['home', new Set()],
+      ['away', new Set()],
+    ]);
     const unresolved = new Set<string>();
     let changed = 0;
     for (const stat of statistics) {
       const participantId = participants.get(stat.side) ?? null;
       if (participantId === null) continue;
-      // The same placeholder slot in the per-player block (T-1707, D-342).
-      if (isPlaceholderPersonName(stat.player.name)) continue;
-      if (!people.has(stat.player.externalId)) {
-        people.set(
-          stat.player.externalId,
-          await this.resolveRef(provider, 'person', stat.player.externalId, stat.player),
-        );
+      const rules = overrides?.get(stat.side);
+      const ruled = applyOverride(rules, stat.player.externalId);
+      if (ruled !== null) applied.get(stat.side)?.add(ruled.ruleId);
+      const key = `${stat.side}:${stat.player.externalId}`;
+      // The same placeholder slot in the per-player block (T-1707, D-342),
+      // unless an editor's rule names the id.
+      if (
+        applyOverride(rules, stat.player.externalId) === null &&
+        isPlaceholderPersonName(stat.player.name)
+      ) {
+        continue;
       }
-      const personId = people.get(stat.player.externalId) ?? null;
+      if (!people.has(key)) {
+        people.set(key, await this.resolvePlace(provider, rules, stat.player, resolved));
+      }
+      const personId = people.get(key) ?? null;
+      // A dropped id is nobody on that side: skipped quietly.
+      if (personId === DROPPED) continue;
       if (personId === null || personId === IGNORED) {
         // Set aside by a reviewer (T-1338): skipped, and no gap to report.
         if (personId === null) unresolved.add(`person:${stat.player.externalId}`);
         continue;
       }
-      const { rowCount } = await this.pool.query(
+      const { rowCount } = await db.query(
         `INSERT INTO fixture_player_stat (participant_id, person_id, metric, value)
          SELECT $1::uuid, $2::uuid, $3::text, $4::numeric
           WHERE NOT EXISTS (
@@ -1733,7 +2053,10 @@ export class IngestStore implements SquadStore {
       changed += rowCount ?? 0;
     }
     // Rows the answer filed under the other side follow the line-ups (T-1628).
-    if (statistics.length > 0) changed += await this.alignSides(fixtureId);
+    for (const [sideOf, ruleIds] of applied) {
+      await this.noteApplied(db, participants.get(sideOf) ?? null, ruleIds);
+    }
+    if (statistics.length > 0) changed += await this.alignSides(fixtureId, db);
     return { changed, unresolved: [...unresolved] };
   }
 
@@ -1981,6 +2304,40 @@ export class IngestStore implements SquadStore {
       [provider, externalIds],
     );
     return new Map(rows.map((r) => [r.external_id, r.internal_id]));
+  }
+
+  /**
+   * The club-season rules (T-2189, D-533) of a club in the given seasons, by
+   * provider id: what the squad listing's ids mean on this club. A match's
+   * rules never apply to a squad. The person is read through a merge.
+   */
+  async squadOverrides(
+    provider: Provider,
+    teamId: string,
+    seasonIds: string[],
+  ): Promise<ReadonlyMap<string, Override>> {
+    if (seasonIds.length === 0) return new Map();
+    const { rows } = await this.pool.query<{
+      id: string;
+      external_id: string;
+      kind: 'person' | 'drop';
+      person_id: string | null;
+    }>(
+      `SELECT o.id, o.external_id, o.kind,
+              COALESCE(person_merged_into(o.person_id), o.person_id) AS person_id
+         FROM lineup_override o
+        WHERE o.team_id = $2 AND o.season_id = ANY($3::uuid[]) AND o.provider = $1
+          AND o.released_at IS NULL`,
+      [provider, teamId, seasonIds],
+    );
+    return squadOverrides(
+      rows.map((r) => ({
+        id: r.id,
+        externalId: r.external_id,
+        kind: r.kind,
+        personId: r.person_id,
+      })),
+    );
   }
 
   /**

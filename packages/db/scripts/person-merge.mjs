@@ -507,7 +507,8 @@ export async function personCandidates(client, options) {
  * moved it: each foreign-key column to `person` (read from the catalogue, so
  * a column added later is checked too) but the tombstone's own links
  * (`person_merge`, `person_not_duplicate`) and members' panel links
- * (`panel_post.link_person_id`, D-446 point 5), and the type-and-id tables a
+ * (`panel_post.link_person_id`, D-446 point 5), editors' line-up rules
+ * (`lineup_override.person_id`, read through the merge, D-533), and the type-and-id tables a
  * merge moves. Returns `[{ person, column, rows }]`.
  */
 export async function referencesTo(client, personIds) {
@@ -521,6 +522,9 @@ export async function referencesTo(client, personIds) {
         AND array_length(c.conkey, 1) = 1
         AND NOT (n.nspname = 'public' AND r.relname IN ('person_merge', 'person_not_duplicate'))
         AND NOT (n.nspname = 'public' AND r.relname = 'panel_post' AND a.attname = 'link_person_id')
+        -- An editor's line-up rule stays on the tombstone, read through
+        -- person_merged_into (T-2189, D-533).
+        AND NOT (n.nspname = 'public' AND r.relname = 'lineup_override' AND a.attname = 'person_id')
       ORDER BY 1, 2, 3`,
   );
   const polymorphic = [

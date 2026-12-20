@@ -1,5 +1,6 @@
 import { createApiFootballAdapter, type Provider, type ProviderAdapter } from '@fmip/ingestion';
 import { describe, expect, it } from 'vitest';
+import type { Override } from './lineup-override';
 import {
   MAX_SQUADS_PER_DAY,
   SQUADS_PER_DAY,
@@ -52,7 +53,15 @@ const SQUADS: Record<string, unknown> = {
   ]),
 };
 
-function world(teams: SquadTeam[], options: { askedToday?: number; refuseAll?: boolean } = {}) {
+function world(
+  teams: SquadTeam[],
+  options: {
+    askedToday?: number;
+    refuseAll?: boolean;
+    /** Club-season rules (T-2189) by team, then season, then provider id. */
+    rules?: Record<string, Record<string, Record<string, Override>>>;
+  } = {},
+) {
   const requests: string[] = [];
   const adapter = createApiFootballAdapter(
     {
@@ -95,6 +104,10 @@ function world(teams: SquadTeam[], options: { askedToday?: number; refuseAll?: b
     },
     mappedPersons: async (_p, ids) =>
       new Map(ids.flatMap((id) => (mapped.has(id) ? [[id, mapped.get(id)!] as const] : []))),
+    squadOverrides: async (_p, teamId, seasonIds) =>
+      new Map(
+        seasonIds.flatMap((season) => Object.entries(options.rules?.[teamId]?.[season] ?? {})),
+      ),
     replaceSquadListing: async (_p, teamId, listed, members) => {
       listings.push({ teamId, listed, members });
     },
@@ -199,6 +212,37 @@ describe('the squads sweep (T-1324)', () => {
         members: [{ personId: 'person-201', shirtNumber: 1, position: 'midfielder' }],
       },
     ]);
+  });
+
+  it('maps and drops listed ids by the club’s rules of the seasons swept, photos by the mapping (T-2189)', async () => {
+    const w = world(TEAMS, {
+      rules: {
+        // 102 is unmapped but an editor says it is this club's person-x;
+        // 101 is nobody on this club; another season's rule is not applied.
+        'team-10': {
+          s1: {
+            '102': { kind: 'person', personId: 'person-x', ruleId: 'r1' },
+            '101': { kind: 'drop', ruleId: 'r2' },
+          },
+          s0: { '103': { kind: 'drop', ruleId: 'r3' } },
+        },
+      },
+    });
+    await sweepSquads({ ...base, ...w, perDay: 60, budget: null, requestsToday: 0 });
+    expect(w.listings[0]).toEqual({
+      teamId: 'team-10',
+      listed: 3,
+      members: [
+        { personId: 'person-x', shirtNumber: 2, position: 'midfielder' },
+        { personId: 'person-103', shirtNumber: null, position: 'midfielder' },
+      ],
+    });
+    // The other club's listing takes none of team-10's rules.
+    expect(w.listings[1]?.members).toEqual([
+      { personId: 'person-201', shirtNumber: 1, position: 'midfielder' },
+    ]);
+    // The picture is of the id's own player: still noted by the mapping.
+    expect(w.noted.map((n) => n.entityId)).toEqual(['person-101', 'person-201']);
   });
 
   it('spaces its asks with the pacer, once before each (T-1637)', async () => {
