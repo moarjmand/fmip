@@ -37,8 +37,10 @@ function recordingPool(): { pool: Pool; statements: string[] } {
     statements.push(sql);
     return Promise.resolve({ rows: [{ id: 'participant' }], rowCount: 0 });
   };
+  // A line-up, incidents or statistics write runs in a transaction holding
+  // the fixture's line-up lock (T-2189): the same answers on its client.
   return {
-    pool: { query, connect: () => Promise.reject(new Error('no transaction expected')) } as never,
+    pool: { query, connect: () => Promise.resolve({ query, release: () => undefined }) } as never,
     statements,
   };
 }
@@ -396,7 +398,10 @@ describe('the incident list is the whole truth for its fixture (T-1382)', () => 
       calls.push({ sql, params });
       return Promise.resolve({ rows: [{ id: 'participant' }], rowCount: 0 });
     };
-    return { pool: { query } as never, calls };
+    return {
+      pool: { query, connect: () => Promise.resolve({ query, release: () => undefined }) } as never,
+      calls,
+    };
   }
   const goal = (sequence: number, player: string): NormalisedIncident =>
     ({

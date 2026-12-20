@@ -246,10 +246,22 @@ function sayReferences(loser, { left, error }) {
     console.log('\nNothing references the loser any more (every column checked).');
     return;
   }
-  console.log(
-    '\nRows still naming the loser (an ingestion write that raced the merge): run the same --merge-teams command again; it moves them under this merge.',
-  );
-  for (const row of left) console.log(`  ${row.column}: ${row.rows} row(s)`);
+  // An editor's club-season line-up rule is never moved by a merge (T-2189,
+  // D-533): it is made again on the survivor, not by running the merge again.
+  const rules = left.filter((row) => row.column === 'lineup_override.team_id');
+  const raced = left.filter((row) => row.column !== 'lineup_override.team_id');
+  if (raced.length > 0) {
+    console.log(
+      '\nRows still naming the loser (an ingestion write that raced the merge): run the same --merge-teams command again; it moves them under this merge.',
+    );
+    for (const row of raced) console.log(`  ${row.column}: ${row.rows} row(s)`);
+  }
+  for (const row of rules) {
+    console.log(
+      `\n${row.rows} line-up rule(s) of the loser's club-seasons stay on the loser: a merge never moves them. ` +
+        `List them with lineup-fix.mjs --list --team ${loser}, set each again on the survivor and release the old one.`,
+    );
+  }
 }
 
 /** What a merge moved, from the audit row it wrote. */
