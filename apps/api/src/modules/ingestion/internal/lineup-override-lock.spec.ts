@@ -138,6 +138,55 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(rows).toEqual([{ person_id: id.r }]);
     });
 
+    it('holds one connection a write: the resolver runs before the transaction (rev-2026-12-20-10)', async () => {
+      const m = await match();
+      // A pool of one, and a resolver that needs a connection of it, as the
+      // real one does: resolving inside the transaction would wait forever.
+      const single = new Pool({ connectionString: DATABASE_URL, max: 1 });
+      try {
+        const needy: RefResolver = {
+          resolve: async (ref) => {
+            await single.query('SELECT 1');
+            return resolver.resolve(ref, null);
+          },
+          link: resolver.link,
+        };
+        const store = new IngestStore(single, needy);
+        const write = store.saveLineup('api_football', m.fixture, {
+          fixtureExternalId: 'x',
+          home: {
+            formation: null,
+            coach: null,
+            kitColour: null,
+            players: [
+              {
+                externalId: '500',
+                name: 'Player 500',
+                role: 'starter',
+                shirtNumber: 1,
+                position: null,
+                isCaptain: false,
+                grid: null,
+              },
+            ],
+          },
+          away: { formation: null, coach: null, kitColour: null, players: [] },
+        });
+        const done = await Promise.race([
+          write.then(() => true),
+          new Promise((resolve) => setTimeout(() => resolve(false), 5000)),
+        ]);
+        expect(done).toBe(true);
+      } finally {
+        await single.end();
+      }
+      const { rows } = await pool.query<{ person_id: string }>(
+        `SELECT person_id FROM lineup WHERE participant_id = $1`,
+        [m.home],
+      );
+      expect(rows).toEqual([{ person_id: id.w }]);
+    });
+
     it('an incident asked during a correction waits for it and names the rule’s person', async () => {
       const m = await match();
       const store = new IngestStore(pool, resolver);
