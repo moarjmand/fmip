@@ -110,15 +110,18 @@ describe('the editor verbs, parsed', () => {
     expect(labelYears('2026/28')).toBeNull();
   });
 
-  it('allows every stored status but live, and a kick-off only with its offset', () => {
-    for (const status of ['postponed', 'Cancelled', 'awarded', 'scheduled']) {
+  it('allows only the statuses without a score, and a kick-off only with its offset', () => {
+    for (const status of ['postponed', 'Cancelled', 'abandoned', 'scheduled']) {
       expect(
         parseArgs(['--set-status', '--fixture', ID, '--status', status, ...WHO]),
       ).toMatchObject({ status: status.toLowerCase() });
     }
-    expect(
-      parseArgs(['--set-status', '--fixture', ID, '--status', 'live', ...WHO]).error,
-    ).toContain('clock');
+    // A clock or a score is the feed's (D-532 point 4).
+    for (const status of ['live', 'suspended', 'finished', 'awarded']) {
+      expect(
+        parseArgs(['--set-status', '--fixture', ID, '--status', status, ...WHO]).error,
+      ).toContain('only the feed sends');
+    }
     expect(
       parseArgs(['--set-status', '--fixture', ID, '--status', 'delayed', ...WHO]).error,
     ).toContain('--status');
@@ -174,6 +177,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     const competition = randomUUID();
     const season = randomUUID();
     const other = randomUUID();
+    const divisionCompetition = randomUUID();
+    const divisionSeason = randomUUID();
     const fixture = randomUUID();
     const WRITE = ['--by', email, '--reason', 'T-2188 spec'];
 
@@ -232,6 +237,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [competition],
       );
       await pool.query(
+        `INSERT INTO competition (id, name, kind, scope, gender, football_data_division)
+         VALUES ($1, 'T-2188 Division', 'league', 'continental', 'men', 'Z9')`,
+        [divisionCompetition],
+      );
+      await pool.query(
+        `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+         VALUES ($1, $2, '2026/27', '2026-08-01', '2027-05-30', false)`,
+        [divisionSeason, divisionCompetition],
+      );
+      await pool.query(
         `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
          VALUES ($1, $3, '2026/27', '2026-02-20', '2026-12-06', false),
                 ($2, $3, '2025/26', '2025-02-20', '2025-12-06', false)`,
@@ -257,8 +272,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         client.release();
       }
       await pool.query(`DELETE FROM fixture WHERE id = $1`, [fixture]);
-      await pool.query(`DELETE FROM season WHERE id = ANY($1::uuid[])`, [[season, other]]);
-      await pool.query(`DELETE FROM competition WHERE id = $1`, [competition]);
+      await pool.query(`DELETE FROM season WHERE id = ANY($1::uuid[])`, [
+        [season, other, divisionSeason],
+      ]);
+      await pool.query(`DELETE FROM competition WHERE id = ANY($1::uuid[])`, [
+        [competition, divisionCompetition],
+      ]);
       await pool.query(`DELETE FROM entity_alias WHERE entity_type = 'team' AND entity_id = $1`, [
         team,
       ]);
@@ -373,6 +392,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ]);
       expect(missing.code).toBe(1);
       expect(missing.stderr).toContain('is held');
+    });
+
+    it('keeps a model division’s season as 2026/27, writing nothing', async () => {
+      const out = await catalog([
+        '--set-season-label',
+        '--season',
+        divisionSeason,
+        '--label',
+        '2026',
+        ...WRITE,
+      ]);
+      expect(out.code).toBe(1);
+      expect(out.stderr).toContain('Z9 division');
+      const { rows } = await pool.query<{ label: string; provider_label: string | null }>(
+        `SELECT label, provider_label FROM season WHERE id = $1`,
+        [divisionSeason],
+      );
+      expect(rows[0]).toEqual({ label: '2026/27', provider_label: null });
     });
 
     it('relabels a season, keeps the providers’ label, and refuses another start year', async () => {

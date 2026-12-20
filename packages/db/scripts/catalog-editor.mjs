@@ -50,18 +50,14 @@ export const EDITOR_VALUED = ['language', 'season', 'status', 'at'];
 export const NAME_LANGUAGES = ['en', 'fa'];
 
 /**
- * The statuses an administrator may set: every one `fixture_status_check`
- * allows but `live`, whose running clock only the feed has.
+ * The statuses an administrator may set (D-532 point 4): those that carry no
+ * score. While a status is the editor's the feed's scores are held, so a
+ * result (`finished`, `awarded`) or a match in play (`live`, `suspended`)
+ * set by hand would never get its score: those stay the feed's.
  */
-export const EDITOR_STATUSES = [
-  'scheduled',
-  'postponed',
-  'suspended',
-  'cancelled',
-  'abandoned',
-  'awarded',
-  'finished',
-];
+export const EDITOR_STATUSES = ['scheduled', 'postponed', 'cancelled', 'abandoned'];
+/** The statuses `fixture_status_check` allows that only the feed sets. */
+const FEED_STATUSES = ['live', 'suspended', 'finished', 'awarded'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** "2026", "2026/27" or "2026/2027": the catalogue's season labels. */
@@ -160,7 +156,10 @@ export function parseEditorArgs(verb, flags) {
       return {
         error:
           `--status is one of ${EDITOR_STATUSES.join(', ')}` +
-          (status === 'live' ? ': a live state needs the clock only the feed has.' : '.'),
+          (FEED_STATUSES.includes(status)
+            ? `: ${status} carries a clock or a score, which only the feed sends ` +
+              '(release the status, or ask the match again: POST /admin/data-quality/refetch).'
+            : '.'),
       };
     }
     return { ...base, fixture: fixture.value, status };
@@ -371,6 +370,13 @@ export async function setSeasonLabel(client, options) {
 
 /** A match's status and kick-off as the audit rows hold them, the row locked. */
 async function stateOf(client, fixtureId) {
+  // The lock every write of a fixture holds to its commit (rev-2026-12-20-06):
+  // `IngestStore.saveFixture` takes it before it reads `status_source` and
+  // keeps it through its update and scores, so the two never interleave.
+  await client.query(
+    `SELECT pg_advisory_xact_lock(hashtext('fixture_write'), hashtext($1::text))`,
+    [fixtureId],
+  );
   const { rows } = await client.query(
     `SELECT status, status_source, minute,
             to_char(kickoff_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS kickoff_at,
@@ -391,8 +397,8 @@ const RELEASE_NOTE = [
 /**
  * A match's status, set by an administrator: `status_source = 'editor'`,
  * which `IngestStore.saveFixture` reads as holding the in-play state and the
- * scores until `--release-status`. A minute is kept only for a suspended
- * match (`fixture_minute_only_when_in_play`); the half-time mark is cleared.
+ * scores until `--release-status`. None of these statuses is in play, so the
+ * minute and the half-time mark are cleared (`fixture_minute_only_when_in_play`).
  * Audited `fixture.status`.
  */
 export async function setStatus(client, options) {
@@ -403,7 +409,7 @@ export async function setStatus(client, options) {
       console.log(`${options.fixture}: already ${options.status} by hand; nothing to do.`);
       return 0;
     }
-    const minute = options.status === 'suspended' ? before.minute : null;
+    const minute = null;
     await client.query(
       `UPDATE fixture SET status = $2, status_source = 'editor', minute = $3, at_half_time = false
         WHERE id = $1`,
