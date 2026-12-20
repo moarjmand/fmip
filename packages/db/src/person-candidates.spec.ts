@@ -259,6 +259,234 @@ describe('the person commands, parsed', () => {
     expect(people.refusal('already_undone')).toMatch(/already undone/);
     expect(people.refusal('something new')).toBeNull();
   });
+
+  /** Runs `fn` with console output captured. */
+  async function quietly<T>(fn: () => Promise<T>) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const log = console.log;
+    const error = console.error;
+    console.log = (...args: unknown[]) => void out.push(args.join(' '));
+    console.error = (...args: unknown[]) => void err.push(args.join(' '));
+    try {
+      return { value: await fn(), said: out.join('\n'), warned: err.join('\n') };
+    } finally {
+      console.log = log;
+      console.error = error;
+    }
+  }
+
+  it('audits the survivor answers a merge clears, whole, inside its transaction (T-2190)', async () => {
+    const bio = { person_id: B, provider: 'api_football', outcome: 'name_differs' };
+    const sql: { text: string; values: unknown[] }[] = [];
+    const client = {
+      query: async (text: string, values: unknown[] = []) => {
+        sql.push({ text, values });
+        if (text.includes('FROM user_account')) return { rows: [{ id: A, admin: true }] };
+        if (text.startsWith('SELECT merge_person(')) return { rows: [{ id: C }] };
+        if (text.startsWith('DELETE FROM person_bio_fetch')) return { rows: [{ row: bio }] };
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const { value, said } = await quietly(() =>
+      people.mergePeople(
+        client,
+        {
+          by: 'admin@example.test',
+          reason: 'one man',
+          dryRun: false,
+          file: null,
+          pairs: [{ from: A, into: B }],
+        },
+        () => '',
+      ),
+    );
+    expect(value).toBe(0);
+    expect(said).toMatch(/profile answers asked again: 1/);
+    // Only the survivor's answered, non-written records are cleared.
+    const cleared = sql.filter((q) => q.text.startsWith('DELETE FROM person_'));
+    expect(cleared.map((q) => q.text.split(' ')[2])).toEqual([
+      'person_bio_fetch',
+      'person_name_fetch',
+    ]);
+    for (const q of cleared) {
+      expect(q.values).toEqual([B]);
+      expect(q.text).toMatch(/answered_at IS NOT NULL AND t.outcome <> 'written'/);
+    }
+    const audit = sql.findIndex((q) => q.text.trim().startsWith('INSERT INTO audit_log'));
+    expect(audit).toBeGreaterThan(-1);
+    expect(audit).toBeLessThan(sql.findIndex((q) => q.text === 'COMMIT'));
+    const [actor, target, reason, previous, next] = sql[audit]!.values as string[];
+    expect([actor, target, reason]).toEqual([A, B, 'one man']);
+    expect(JSON.parse(previous!)).toEqual({
+      merge_id: C,
+      cleared: [{ table: 'person_bio_fetch', row: bio }],
+    });
+    expect(JSON.parse(next!)).toEqual({ merge_id: C, cleared: 1 });
+  });
+
+  it('writes no ask audit row when a merge clears nothing (T-2190)', async () => {
+    const sql: string[] = [];
+    const client = {
+      query: async (text: string) => {
+        sql.push(text);
+        if (text.includes('FROM user_account')) return { rows: [{ id: A, admin: true }] };
+        if (text.startsWith('SELECT merge_person(')) return { rows: [{ id: C }] };
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const { value, said } = await quietly(() =>
+      people.mergePeople(
+        client,
+        {
+          by: 'admin@example.test',
+          reason: 'r',
+          dryRun: false,
+          file: null,
+          pairs: [{ from: A, into: B }],
+        },
+        () => '',
+      ),
+    );
+    expect(value).toBe(0);
+    expect(said).not.toMatch(/asked again/);
+    expect(sql.some((t) => t.includes("'person.ask_again'"))).toBe(false);
+  });
+
+  it('an unmerge clears the tombstone strays first, then restores into free slots only answers asked under the same ids, audited (T-2190)', async () => {
+    const merged = '2026-11-18T10:00:00.000Z';
+    const stray = { person_id: A, provider: 'api_football', outcome: 'no_profile' };
+    const during = { person_id: B, provider: 'api_football', outcome: 'nothing_new' };
+    const oldBio = {
+      person_id: B,
+      provider: 'api_football',
+      outcome: 'name_differs',
+      answered_at: '2026-11-01T00:00:00Z',
+    };
+    // Answered while another merge into the survivor was live that is undone
+    // now (or the other way round): asked under other ids, not put back.
+    const oldName = {
+      person_id: B,
+      provider: 'api_football',
+      outcome: 'name_kept',
+      answered_at: '2026-11-02T00:00:00Z',
+    };
+    const foreign = { person_id: C, provider: 'api_football', outcome: 'name_kept' };
+    const sql: { text: string; values: unknown[] }[] = [];
+    const client = {
+      query: async (text: string, values: unknown[] = []) => {
+        sql.push({ text, values });
+        if (text.includes('FROM user_account')) return { rows: [{ id: A, admin: true }] };
+        if (text.includes('FROM person_merge WHERE id')) {
+          return {
+            rows: [{ from_person_id: A, into_person_id: B, merged_at: merged, undone_at: null }],
+          };
+        }
+        if (text.startsWith('DELETE FROM person_bio_fetch') && values[0] === A) {
+          return { rows: [{ row: stray }] };
+        }
+        if (text.startsWith('DELETE FROM person_bio_fetch') && values[0] === B) {
+          return { rows: [{ row: during }] };
+        }
+        if (text.includes("previous -> 'cleared'")) {
+          return {
+            rows: [
+              {
+                cleared: [
+                  { table: 'person_bio_fetch', row: oldBio },
+                  { table: 'person_name_fetch', row: oldName },
+                  // Never put back: another person's row, or another table.
+                  { table: 'person_name_fetch', row: foreign },
+                  { table: 'lineup', row: { person_id: B } },
+                ],
+              },
+            ],
+          };
+        }
+        if (text.includes('FROM person_merge o')) {
+          expect(values.slice(0, 2)).toEqual([B, C]);
+          return { rows: values[2] === oldName.answered_at ? [{ '?column?': 1 }] : [] };
+        }
+        if (text.startsWith('INSERT INTO person_bio_fetch')) return { rows: [], rowCount: 1 };
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const { value, said } = await quietly(() =>
+      people.unmerge(client, {
+        by: 'admin@example.test',
+        reason: 'two men',
+        merge: C,
+        dryRun: false,
+      }),
+    );
+    expect(value).toBe(0);
+    const texts = sql.map((q) => q.text);
+    const undo = texts.findIndex((t) => t.startsWith('SELECT merge_person_undo('));
+    const strayAt = texts.findIndex((t) => t.startsWith('DELETE FROM person_bio_fetch'));
+    expect(strayAt).toBeLessThan(undo);
+    expect(sql[strayAt]!.values).toEqual([A]);
+    // After the undo, the survivor's answers given while merged go.
+    const since = sql.filter(
+      (q, i) => i > undo && q.text.startsWith('DELETE FROM person_') && q.values[0] === B,
+    );
+    expect(since).toHaveLength(2);
+    for (const q of since) {
+      expect(q.text).toMatch(/answered_at >= \$2 AND t.outcome <> 'written'/);
+      expect(q.values).toEqual([B, merged]);
+    }
+    const inserts = sql.filter((q) => q.text.startsWith('INSERT INTO person_'));
+    expect(inserts).toHaveLength(1);
+    for (const q of inserts) expect(q.text).toMatch(/ON CONFLICT DO NOTHING/);
+    const audit = sql.find((q) => q.text.trim().startsWith('INSERT INTO audit_log'))!;
+    expect(texts.indexOf(audit.text)).toBeLessThan(texts.indexOf('COMMIT'));
+    expect(JSON.parse(audit.values[3] as string)).toEqual({
+      merge_id: C,
+      unmerge: true,
+      cleared: [
+        { table: 'person_bio_fetch', row: stray },
+        { table: 'person_bio_fetch', row: during },
+      ],
+    });
+    expect(JSON.parse(audit.values[4] as string)).toEqual({
+      merge_id: C,
+      cleared: 2,
+      restored: [{ table: 'person_bio_fetch', row: oldBio }],
+      held_back: [{ table: 'person_name_fetch', row: oldName }],
+    });
+    expect(said).toMatch(/profile answers asked again: 1/);
+    expect(said).toMatch(/written to the loser since the merge, cleared: 1/);
+    expect(said).toMatch(/from before the merge restored: 1/);
+    expect(said).toMatch(/not restored \(asked under other ids; asked again\): 1/);
+  });
+
+  it('an unmerge of an unknown or undone merge clears nothing before the refusal (T-2190)', async () => {
+    for (const found of [
+      [],
+      [{ from_person_id: A, into_person_id: B, merged_at: 'x', undone_at: 'y' }],
+    ]) {
+      const sql: string[] = [];
+      const client = {
+        query: async (text: string) => {
+          sql.push(text);
+          if (text.includes('FROM user_account')) return { rows: [{ id: A, admin: true }] };
+          if (text.includes('FROM person_merge WHERE id')) return { rows: found };
+          if (text.startsWith('SELECT merge_person_undo(')) {
+            throw Object.assign(new Error('refused'), {
+              code: 'PL024',
+              hint: found.length === 0 ? 'not_found' : 'already_undone',
+            });
+          }
+          return { rows: [], rowCount: 0 };
+        },
+      };
+      const { value } = await quietly(() =>
+        people.unmerge(client, { by: 'admin@example.test', reason: 'r', merge: C, dryRun: false }),
+      );
+      expect(value).toBe(1);
+      expect(sql.some((t) => t.startsWith('DELETE'))).toBe(false);
+      expect(sql).toContain('ROLLBACK');
+    }
+  });
 });
 
 async function cli(
@@ -433,6 +661,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await person('coach', `T1864 ${tag} Neku`, { createdAt: '2024-01-01T00:00Z' });
       // The same name on another day: two men.
       await person('otherDay', `T1864 ${tag} Twin`, { born: '1997-03-04' });
+      // Two merges into one survivor (T-2190, rev-2026-12-20-04); other
+      // birth dates, so never candidates.
+      await person('chainS', `T1864 ${tag} Chain`, { born: '1990-01-01' });
+      await person('chainA', `T1864 ${tag} Chain A`, { born: '1990-01-02' });
+      await person('chainB', `T1864 ${tag} Chain B`, { born: '1990-01-03' });
       // No birth date: never compared.
       await person('unborn', `T1864 ${tag} Stone`, { born: undefined });
       await q(`UPDATE person SET date_of_birth = NULL WHERE id = $1`, [ids.unborn]);
@@ -722,6 +955,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           ids.survivor,
         ]),
       ).toEqual([{ provider: 'highlightly', outcome: null }]);
+      // What was cleared is kept whole in its own audit row (T-2190).
+      const asks = await q(
+        `SELECT previous, next FROM audit_log
+          WHERE action = 'person.ask_again' AND target_id = $1 AND actor_id = $2`,
+        [ids.survivor, admin],
+      );
+      expect(asks).toHaveLength(1);
+      expect(
+        (asks[0].previous.cleared as { table: string; row: { outcome: string } }[])
+          .map((c) => `${c.table}:${c.row.outcome}`)
+          .sort(),
+      ).toEqual(['person_bio_fetch:name_differs', 'person_name_fetch:name_kept']);
+      expect(asks[0].next.cleared).toBe(2);
       // Merged through the shared function: audited as it audits.
       expect(
         await q(
@@ -772,10 +1018,43 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(dry.stdout).toMatch(/lineup \(repointed\): 1 row/);
       expect(await mergedInto(ids.loser!)).toBe(ids.survivor);
 
+      // T-2190: a job wrote to the tombstone after the merge (a stray), and
+      // answered the survivor while merged; its name slot is still free.
+      await q(
+        `INSERT INTO person_bio_fetch (person_id, provider, answered_at, outcome, detail)
+         VALUES ($1, 'api_football', now(), 'no_profile', 'a stray'),
+                ($2, 'api_football', now(), 'nothing_new', 'asked while merged')`,
+        [ids.loser, ids.survivor],
+      );
+
       const out = await cli(['--unmerge', '--merge', merge, ...write]);
       expect(out.stderr).toBe('');
       expect(out.code).toBe(0);
+      expect(out.stdout).toMatch(/written to the loser since the merge, cleared: 1/);
+      expect(out.stdout).toMatch(/from before the merge restored: 2/);
       expect(await mergedInto(ids.loser!)).toBeNull();
+      // The survivor's records are as before the merge; the stray is gone.
+      expect(
+        await q(
+          `SELECT provider, outcome FROM person_bio_fetch WHERE person_id = $1 ORDER BY provider`,
+          [ids.survivor],
+        ),
+      ).toEqual([
+        { provider: 'api_football', outcome: 'name_differs' },
+        { provider: 'highlightly', outcome: 'written' },
+      ]);
+      expect(
+        await q(
+          `SELECT provider, outcome FROM person_name_fetch WHERE person_id = $1 ORDER BY provider`,
+          [ids.survivor],
+        ),
+      ).toEqual([
+        { provider: 'api_football', outcome: 'name_kept' },
+        { provider: 'highlightly', outcome: null },
+      ]);
+      expect(await q(`SELECT 1 FROM person_bio_fetch WHERE person_id = $1`, [ids.loser])).toEqual(
+        [],
+      );
       expect(await candidate(ids.loser!, ids.survivor!)).toMatchObject({
         proposed_into: ids.survivor,
       });
@@ -786,6 +1065,78 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const none = await cli(['--unmerge', '--merge', randomUUID(), ...write]);
       expect(none.code).toBe(1);
       expect(none.stderr).toMatch(/No person merge/);
+    });
+
+    it('a chained merge: an answer is restored on unmerge only while the survivor holds the ids it was asked under (rev-2026-12-20-04)', async () => {
+      const bio = async () =>
+        await q(`SELECT outcome FROM person_bio_fetch WHERE person_id = $1`, [ids.chainS]);
+      const mergeOf = async (from: string) =>
+        (
+          await q(`SELECT id FROM person_merge WHERE from_person_id = $1 AND undone_at IS NULL`, [
+            from,
+          ])
+        )[0].id as string;
+      const answer = async (outcome: string) =>
+        await q(
+          `INSERT INTO person_bio_fetch (person_id, provider, answered_at, outcome, detail)
+           VALUES ($1, 'api_football', clock_timestamp(), $2, 'spec')`,
+          [ids.chainS, outcome],
+        );
+
+      // S answered under its own ids; A merged in (cleared); S answered
+      // again under S+A; B merged in (cleared).
+      await answer('name_differs');
+      const one = await cli([
+        '--merge-people',
+        '--from',
+        ids.chainA!,
+        '--into',
+        ids.chainS!,
+        ...write,
+      ]);
+      expect(one.code).toBe(0);
+      expect(await bio()).toEqual([]);
+      await answer('no_profile');
+      const two = await cli([
+        '--merge-people',
+        '--from',
+        ids.chainB!,
+        '--into',
+        ids.chainS!,
+        ...write,
+      ]);
+      expect(two.code).toBe(0);
+      expect(await bio()).toEqual([]);
+
+      // Undoing A while B, merged later, is live: S's answer from before A
+      // was asked without B's ids, so it is not put back.
+      const undoA = await cli(['--unmerge', '--merge', await mergeOf(ids.chainA!), ...write]);
+      expect(undoA.code).toBe(0);
+      expect(undoA.stdout).toMatch(/not restored \(asked under other ids; asked again\): 1/);
+      expect(await bio()).toEqual([]);
+
+      // Undoing B: S's answer from before B was asked under S+A, and A is
+      // undone now, so it is not put back either; S is asked again.
+      const undoB = await cli(['--unmerge', '--merge', await mergeOf(ids.chainB!), ...write]);
+      expect(undoB.code).toBe(0);
+      expect(undoB.stdout).toMatch(/not restored \(asked under other ids; asked again\): 1/);
+      expect(await bio()).toEqual([]);
+
+      // Merged and undone again with no other merge in between: restored.
+      await answer('name_differs');
+      const three = await cli([
+        '--merge-people',
+        '--from',
+        ids.chainA!,
+        '--into',
+        ids.chainS!,
+        ...write,
+      ]);
+      expect(three.code).toBe(0);
+      const undo = await cli(['--unmerge', '--merge', await mergeOf(ids.chainA!), ...write]);
+      expect(undo.code).toBe(0);
+      expect(undo.stdout).toMatch(/from before the merge restored: 1/);
+      expect(await bio()).toEqual([{ outcome: 'name_differs' }]);
     });
   },
 );

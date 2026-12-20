@@ -30,15 +30,35 @@
  * that read a loser's mapping before the merge committed can still write one
  * row to it (D-446 Consequences).
  *
- * After a merge or an unmerge, every answered profile and name record
- * (`person_bio_fetch`, `person_name_fetch`) of the survivor (and on an
- * unmerge of the restored loser too) is cleared except a `written` one, so
+ * After a merge, every answered profile and name record (`person_bio_fetch`,
+ * `person_name_fetch`) of the survivor is cleared except a `written` one, so
  * the jobs ask again by every id the person now has (rev-2026-11-17-11 and
  * the T-1864 review's m1): those jobs ask only a person with no answer, so a
  * `name_differs`, `name_kept`, `no_profile` or `nothing_new` answer given
- * under the old ids would otherwise stand for ever. The confirmed merge (or
- * its undo) is what settles whether another name under one of the ids was
- * another human. A `written` answer stays: its fields are already stored.
+ * under the old ids would otherwise stand for ever. A `written` answer stays:
+ * its fields are already stored. The loser's own records are not left on the
+ * tombstone: `merge_person` deletes them whole into the merge's undo data
+ * (`person_merge_moved`, `fetch_state`; the log's "kept aside"). What the
+ * survivor's clearing deleted is kept whole in its own `audit_log` row,
+ * `person.ask_again` (rule 10; T-2190), which the undo reads.
+ *
+ * An unmerge (T-2190) puts both persons' records back as they were before
+ * the merge, since each again has only the ids it had then: `merge_person_undo`
+ * restores the loser's, and the survivor's cleared ones come back from the
+ * merge's `person.ask_again` row, each only if the survivor holds the same
+ * ids now as when it was answered (review rev-2026-12-20-04): another merge
+ * into the same survivor that is live now but was not then (made after this
+ * one), or was live then and is undone now, means the record was asked under
+ * other ids, so its slot stays empty and the jobs ask again by every id the
+ * survivor has. Before that, a record a job wrote to the
+ * tombstone after the merge (a transaction that read the loser's mapping
+ * before the merge committed) is cleared, or it would stop the undo on the
+ * primary key. An answer given while the two were merged is cleared unless
+ * `written`: it was asked under ids the survivor no longer has. A `written`
+ * answer or an ask still waiting holds its slot, and the old record is not
+ * put back over it. What the unmerge cleared and restored is audited the same
+ * way. A merge made before T-2190 has no such row: its survivor is simply
+ * asked again.
  *
  * After a merge, a survivor holding coaching spells but no `coach_fetch` row
  * (a player and coach pair: `merge_person` moves the coach id's spells and
@@ -294,24 +314,87 @@ async function personLine(client, id) {
     : `${row.full_name} (${id}, born ${row.born ?? 'unknown'})`;
 }
 
+/** The ask records a merge clears and an unmerge restores (T-2190). */
+const PROFILE_ASKS = ['person_bio_fetch', 'person_name_fetch'];
+
 /**
- * Every answered profile and name record of these persons but a `written`
- * one, cleared so the jobs ask again by every id (rev-2026-11-17-11, review
- * m1). An ask still waiting for its answer is left to its job. Returns the
- * count.
+ * Deletes the profile and name records of `personId` matching `where` (over
+ * alias `t`; $1 is the person, $2 the optional value), each returned whole as
+ * `{ table, row }` for the audit row and the undo.
  */
-async function askProfilesAgain(client, personIds) {
-  const bios = await client.query(
-    `DELETE FROM person_bio_fetch
-      WHERE person_id = ANY($1::uuid[]) AND answered_at IS NOT NULL AND outcome <> 'written'`,
-    [personIds],
+async function clearAsks(client, personId, where, value) {
+  const cleared = [];
+  for (const table of PROFILE_ASKS) {
+    const { rows } = await client.query(
+      `DELETE FROM ${table} t WHERE t.person_id = $1 AND ${where} RETURNING to_jsonb(t) AS row`,
+      value === undefined ? [personId] : [personId, value],
+    );
+    for (const r of rows ?? []) cleared.push({ table, row: r.row });
+  }
+  return cleared;
+}
+
+/**
+ * Every answered profile and name record of the survivor but a `written`
+ * one, cleared so the jobs ask again by every id (rev-2026-11-17-11, review
+ * m1). An ask still waiting for its answer is left to its job.
+ */
+function askProfilesAgain(client, personId) {
+  return clearAsks(client, personId, `t.answered_at IS NOT NULL AND t.outcome <> 'written'`);
+}
+
+/** One `person.ask_again` audit row (rule 10): what was cleared, whole. */
+async function auditAsks(client, actor, personId, reason, previous, next) {
+  await client.query(
+    `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+     VALUES ($1, 'person.ask_again', 'person', $2, $3, $4, $5)`,
+    [actor, personId, reason, JSON.stringify(previous), JSON.stringify(next)],
   );
-  const names = await client.query(
-    `DELETE FROM person_name_fetch
-      WHERE person_id = ANY($1::uuid[]) AND answered_at IS NOT NULL AND outcome <> 'written'`,
-    [personIds],
+}
+
+/**
+ * The survivor's records the merge cleared, put back from the merge's
+ * `person.ask_again` row where the slot is free (T-2190): a `written` answer
+ * or a waiting ask made since keeps it. A record is put back only if the
+ * survivor holds the same ids now as when it was answered
+ * (rev-2026-12-20-04): no other merge into it is live now that was not live
+ * then (a later merge still live: those loser's ids were never asked), or was
+ * live then and is undone now. Such a slot stays empty and the jobs ask
+ * again. Returns the rows restored and the rows held back.
+ */
+async function restoreSurvivorAsks(client, mergeId, personId) {
+  const { rows } = await client.query(
+    `SELECT previous -> 'cleared' AS cleared FROM audit_log
+      WHERE action = 'person.ask_again' AND target_type = 'person' AND target_id = $1
+        AND previous ->> 'merge_id' = $2 AND NOT (previous ? 'unmerge')
+      ORDER BY created_at, id`,
+    [personId, mergeId],
   );
-  return (bios.rowCount ?? 0) + (names.rowCount ?? 0);
+  const restored = [];
+  const heldBack = [];
+  for (const { table, row } of (rows ?? []).flatMap((r) => r.cleared ?? [])) {
+    if (!PROFILE_ASKS.includes(table) || row?.person_id !== personId) continue;
+    const { rows: changed } = await client.query(
+      `SELECT 1 FROM person_merge o
+        WHERE o.into_person_id = $1 AND o.id <> $2
+          AND (o.merged_at <= $3::timestamptz
+               AND (o.undone_at IS NULL OR o.undone_at > $3::timestamptz))
+              IS DISTINCT FROM (o.undone_at IS NULL)
+        LIMIT 1`,
+      [personId, mergeId, row.answered_at],
+    );
+    if ((changed ?? []).length > 0) {
+      heldBack.push({ table, row });
+      continue;
+    }
+    const put = await client.query(
+      `INSERT INTO ${table} SELECT * FROM jsonb_populate_record(NULL::${table}, $1::jsonb)
+       ON CONFLICT DO NOTHING`,
+      [JSON.stringify(row)],
+    );
+    if ((put.rowCount ?? 0) === 1) restored.push({ table, row });
+  }
+  return { restored, heldBack };
 }
 
 /**
@@ -554,7 +637,18 @@ export async function mergePeople(client, options, readFile) {
           options.reason,
         ]);
         mergeId = rows[0].id;
-        asked = await askProfilesAgain(client, [pair.into]);
+        const cleared = await askProfilesAgain(client, pair.into);
+        if (cleared.length > 0) {
+          await auditAsks(
+            client,
+            actor,
+            pair.into,
+            options.reason,
+            { merge_id: mergeId, cleared },
+            { merge_id: mergeId, cleared: cleared.length },
+          );
+        }
+        asked = cleared.length;
         coachTeams = await askCoachTeamsAgain(client, [pair.into]);
         summary = await mergeSummary(client, mergeId);
         if (options.dryRun) await client.query('RELEASE SAVEPOINT pair');
@@ -661,7 +755,7 @@ export async function unmerge(client, options) {
     return 1;
   }
   const { rows: found } = await client.query(
-    `SELECT from_person_id, into_person_id FROM person_merge WHERE id = $1`,
+    `SELECT from_person_id, into_person_id, merged_at, undone_at FROM person_merge WHERE id = $1`,
     [options.merge],
   );
   const merge = found[0];
@@ -672,12 +766,40 @@ export async function unmerge(client, options) {
         WHERE merge_id = $1 GROUP BY 1, 2 ORDER BY 1, 2`,
       [options.merge],
     );
+    // A record a job wrote to the tombstone since the merge would stop the
+    // undo's restore on the primary key (T-2190).
+    const live = merge !== undefined && merge.undone_at === null;
+    const strays = live ? await clearAsks(client, merge.from_person_id, 'true') : [];
     await client.query('SELECT merge_person_undo($1, $2, $3)', [
       options.merge,
       actor,
       options.reason,
     ]);
-    const asked = await askProfilesAgain(client, [merge.from_person_id, merge.into_person_id]);
+    // Answers given while merged were asked under ids the survivor no longer
+    // has; then its records from before the merge come back.
+    const since = await clearAsks(
+      client,
+      merge.into_person_id,
+      `t.answered_at >= $2 AND t.outcome <> 'written'`,
+      merge.merged_at,
+    );
+    const { restored, heldBack } = await restoreSurvivorAsks(
+      client,
+      options.merge,
+      merge.into_person_id,
+    );
+    const cleared = [...strays, ...since];
+    if (cleared.length > 0 || restored.length > 0 || heldBack.length > 0) {
+      await auditAsks(
+        client,
+        actor,
+        merge.into_person_id,
+        options.reason,
+        { merge_id: options.merge, unmerge: true, cleared },
+        { merge_id: options.merge, cleared: cleared.length, restored, held_back: heldBack },
+      );
+    }
+    const asked = since.length;
     await client.query(options.dryRun ? 'ROLLBACK' : 'COMMIT');
     console.log(
       `${options.dryRun ? 'Would undo' : 'Undid'} merge ${options.merge}: ` +
@@ -686,6 +808,21 @@ export async function unmerge(client, options) {
     );
     for (const row of moved) console.log(`  ${row.table_name} (${row.action}): ${row.n} row(s)`);
     if (asked > 0) console.log(`  profile answers asked again: ${asked}`);
+    if (strays.length > 0) {
+      console.log(
+        `  profile answers written to the loser since the merge, cleared: ${strays.length}`,
+      );
+    }
+    if (heldBack.length > 0) {
+      console.log(
+        `  the survivor's profile answers from before the merge not restored (asked under other ids; asked again): ${heldBack.length}`,
+      );
+    }
+    if (restored.length > 0) {
+      console.log(
+        `  the survivor's profile answers from before the merge restored: ${restored.length}`,
+      );
+    }
     console.log(
       options.dryRun
         ? '\nNothing was written. Run again without --dry-run.'
