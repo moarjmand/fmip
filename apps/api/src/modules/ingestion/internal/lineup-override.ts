@@ -13,7 +13,7 @@
  *
  * Pure: the query is in `IngestStore`; this file only decides.
  */
-import type { Position, Side } from '@fmip/ingestion';
+import type { NormalisedLineup, NormalisedPlayerStat, Position, Side } from '@fmip/ingestion';
 
 /** One active rule as the store reads it; the person already followed through a merge. */
 export interface OverrideRow {
@@ -163,4 +163,52 @@ export function addedShirts(
     if (add.shirtNumber !== null && !placedByFeed.has(add.personId)) shirts.add(add.shirtNumber);
   }
   return shirts;
+}
+
+/** The other side of a match. */
+export function otherSide(side: Side): Side {
+  return side === 'home' ? 'away' : 'home';
+}
+
+/**
+ * Whose rules name an own goal's scorer (T-2192): the scorer's own side,
+ * which is not always the side the incident is filed under. The contract
+ * files an incident under the side credited (`NormalisedIncident.side`), so
+ * an own goal's scorer is the other side's player; some feeds file it under
+ * the scorer's own side instead (`goals_disagree` accepts both). The stored
+ * line-ups decide when they can: `listed.filed` says the filed side's reading
+ * of the id (its rule's person, else the mapping) is in the filed side's
+ * line-up, `listed.other` the same for the other side. Only a reading found
+ * on the filed side and not on the other says the feed filed it under the
+ * scorer; otherwise, including the same id on both line-ups, the contract's
+ * reading stands.
+ */
+export function ownGoalRuleSide(filed: Side, listed: { filed: boolean; other: boolean }): Side {
+  return listed.filed && !listed.other ? filed : otherSide(filed);
+}
+
+/**
+ * A line-up answer whose two lists were filed under the wrong teams (T-1628,
+ * D-294), put the right way round so an editor's rules (keyed to a club) are
+ * applied to the club the rows end under (T-2192). Only the players move, as
+ * `align_lineup_sides` moves only the rows: the formation, coach and shirt
+ * colour stay with their half. A moved player is no captain and has no place
+ * in the shape, as that function writes him: the armband and the grid were
+ * the other list's.
+ */
+export function lineupTurned(lineup: NormalisedLineup): NormalisedLineup {
+  const moved = (players: NormalisedLineup['home']['players']) =>
+    players.map((player) => ({ ...player, isCaptain: false, grid: null }));
+  return {
+    ...lineup,
+    home: { ...lineup.home, players: moved(lineup.away.players) },
+    away: { ...lineup.away, players: moved(lineup.home.players) },
+  };
+}
+
+/** A player-statistics answer filed under the wrong teams, each row on the other side (T-2192). */
+export function statisticsTurned(
+  statistics: readonly NormalisedPlayerStat[],
+): NormalisedPlayerStat[] {
+  return statistics.map((stat) => ({ ...stat, side: otherSide(stat.side) }));
 }

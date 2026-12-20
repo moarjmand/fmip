@@ -4,7 +4,11 @@ import {
   addedShirts,
   applyOverride,
   fixtureOverrides,
+  lineupTurned,
+  otherSide,
+  ownGoalRuleSide,
   squadOverrides,
+  statisticsTurned,
 } from './lineup-override';
 
 /** An editor's line-up rules (T-2189, D-533): which rule a side takes. Pure. */
@@ -119,6 +123,64 @@ describe('squadOverrides', () => {
       ['1', { kind: 'person', personId: 'p-1', ruleId: 'a' }],
       ['2', { kind: 'drop', ruleId: 'b' }],
       ['4', { kind: 'drop', ruleId: 'f' }],
+    ]);
+  });
+});
+
+describe('ownGoalRuleSide (T-2192)', () => {
+  it('reads an own goal’s scorer on the other side, as the contract files it under the side credited', () => {
+    expect(ownGoalRuleSide('home', { filed: false, other: true })).toBe('away');
+    expect(ownGoalRuleSide('away', { filed: false, other: false })).toBe('home');
+  });
+
+  it('keeps the contract’s reading when the id names a player on both line-ups', () => {
+    expect(ownGoalRuleSide('home', { filed: true, other: true })).toBe('away');
+  });
+
+  it('reads the filed side when only its line-up holds the scorer (a feed filing under the scorer)', () => {
+    expect(ownGoalRuleSide('home', { filed: true, other: false })).toBe('home');
+  });
+
+  it('names the other side of a match', () => {
+    expect(otherSide('home')).toBe('away');
+    expect(otherSide('away')).toBe('home');
+  });
+});
+
+describe('lineupTurned and statisticsTurned (T-2192)', () => {
+  const place = (externalId: string) => ({
+    externalId,
+    name: `Player ${externalId}`,
+    role: 'starter' as const,
+    shirtNumber: 1,
+    position: null,
+    isCaptain: true,
+    grid: { row: 1, col: 1 },
+  });
+
+  it('exchanges only the players, as align_lineup_sides moves only the rows', () => {
+    const turned = lineupTurned({
+      fixtureExternalId: 'x',
+      home: { formation: '4-4-2', coach: null, kitColour: 'ff0000', players: [place('1')] },
+      away: { formation: '3-5-2', coach: null, kitColour: null, players: [place('2')] },
+    });
+    expect(turned.home.formation).toBe('4-4-2');
+    expect(turned.home.kitColour).toBe('ff0000');
+    expect(turned.away.formation).toBe('3-5-2');
+    expect(turned.home.players).toEqual([{ ...place('2'), isCaptain: false, grid: null }]);
+    expect(turned.away.players).toEqual([{ ...place('1'), isCaptain: false, grid: null }]);
+  });
+
+  it('puts each statistic on the other side', () => {
+    const stat = { player: { externalId: '9', name: 'P' }, metric: 'minutes' as const, value: 90 };
+    expect(
+      statisticsTurned([
+        { ...stat, side: 'home' },
+        { ...stat, side: 'away' },
+      ]),
+    ).toEqual([
+      { ...stat, side: 'away' },
+      { ...stat, side: 'home' },
     ]);
   });
 });
