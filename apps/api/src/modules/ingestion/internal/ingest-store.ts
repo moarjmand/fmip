@@ -214,6 +214,9 @@ const DROPPED = Symbol('dropped');
 /** The pool, or the client of a transaction the write is in. */
 type Db = Pick<PoolClient, 'query'>;
 
+/** Persons resolved before a write's transaction, by provider id (rev-2026-12-20-10). */
+type Resolved = ReadonlyMap<string, string | null | typeof IGNORED>;
+
 /** The entity types whose image the media store keeps. */
 const IMAGED = new Set<EntityType>(['team', 'competition', 'person']);
 
@@ -698,10 +701,46 @@ export class IngestStore implements SquadStore {
     provider: Provider,
     rules: SideOverrides | undefined,
     player: { externalId: string } | null | undefined,
+    resolved: Resolved,
   ): Promise<string | null | typeof IGNORED | typeof DROPPED> {
     const override: Override | null = applyOverride(rules, player?.externalId);
     if (override !== null) return override.kind === 'drop' ? DROPPED : override.personId;
-    return this.resolveRef(provider, 'person', player?.externalId ?? null, player ?? null);
+    const id = player?.externalId;
+    if (id !== undefined && resolved.has(id)) return resolved.get(id) ?? null;
+    // Only an id whose rule was released between the look-ahead and the lock.
+    return this.resolveRef(provider, 'person', id ?? null, player ?? null);
+  }
+
+  /**
+   * The persons a line-up, incidents or statistics answer names, resolved
+   * before the write's transaction (rev-2026-12-20-10), as `saveFixture`
+   * does: the resolver and the image notes take their own connections, so
+   * resolving inside would hold two of the jobs pool's for the write. An id
+   * the fixture's rules name on its side is not resolved (it neither adopts
+   * nor queues anyone, D-533); the rules are read again under the lock, and
+   * an id a rule released meanwhile is resolved there.
+   */
+  private async resolveAhead(
+    provider: Provider,
+    fixtureId: string,
+    refs: readonly {
+      side: Side | null;
+      ref: { externalId: string; name: string } | null | undefined;
+      placeholderSkipped: boolean;
+    }[],
+  ): Promise<Resolved> {
+    const resolved = new Map<string, string | null | typeof IGNORED>();
+    if (refs.length === 0) return resolved;
+    const overrides = await this.lineupOverrides(provider, fixtureId);
+    for (const { side, ref, placeholderSkipped } of refs) {
+      const id = ref?.externalId;
+      if (ref === null || ref === undefined || id === undefined || id === '') continue;
+      if (resolved.has(id)) continue;
+      if (side !== null && applyOverride(overrides.get(side), id) !== null) continue;
+      if (placeholderSkipped && isPlaceholderPersonName(ref.name)) continue;
+      resolved.set(id, await this.resolveRef(provider, 'person', id, ref));
+    }
+    return resolved;
   }
 
   /**
@@ -1445,8 +1484,16 @@ export class IngestStore implements SquadStore {
     fixtureId: string,
     answer: NormalisedIncident[],
   ): Promise<WriteResult> {
+    const resolved = await this.resolveAhead(
+      provider,
+      fixtureId,
+      answer.flatMap((incident) => [
+        { side: incident.side, ref: incident.player, placeholderSkipped: false },
+        { side: incident.side, ref: incident.relatedPlayer, placeholderSkipped: false },
+      ]),
+    );
     return this.inLineupLock(fixtureId, (db) =>
-      this.saveIncidentsLocked(db, provider, fixtureId, answer),
+      this.saveIncidentsLocked(db, provider, fixtureId, answer, resolved),
     );
   }
 
@@ -1455,6 +1502,7 @@ export class IngestStore implements SquadStore {
     provider: Provider,
     fixtureId: string,
     answer: NormalisedIncident[],
+    resolved: Resolved,
   ): Promise<WriteResult> {
     // A repeat is not written, so a copy stored at its place goes (T-1394).
     const incidents = withoutRepeats(answer);
@@ -1482,8 +1530,8 @@ export class IngestStore implements SquadStore {
           if (ruled !== null) applied.get(incident.side)?.add(ruled.ruleId);
         }
       }
-      const person = await this.resolvePlace(provider, rules, incident.player);
-      const related = await this.resolvePlace(provider, rules, incident.relatedPlayer);
+      const person = await this.resolvePlace(provider, rules, incident.player, resolved);
+      const related = await this.resolvePlace(provider, rules, incident.relatedPlayer, resolved);
       // A dropped person is nobody on that side: the incident is not written
       // without its person (rule 3), and is named like an unknown one.
       if (person === DROPPED) {
@@ -1609,6 +1657,16 @@ export class IngestStore implements SquadStore {
     fixtureId: string,
     lineup: NormalisedLineup,
   ): Promise<WriteResult> {
+    const resolved = await this.resolveAhead(provider, fixtureId, [
+      ...(['home', 'away'] as const).flatMap((side) => [
+        { side: null, ref: lineup[side].coach, placeholderSkipped: false },
+        ...lineup[side].players.map((player) => ({
+          side,
+          ref: player,
+          placeholderSkipped: true,
+        })),
+      ]),
+    ]);
     // Under the fixture's line-up lock, the rules read after it is held
     // (T-2189): a correction committed meanwhile is never written over.
     return this.inLineupLock(fixtureId, async (db) => {
@@ -1620,6 +1678,7 @@ export class IngestStore implements SquadStore {
         'home',
         lineup.home,
         overrides.get('home'),
+        resolved,
       );
       const away = await this.saveSideLineup(
         db,
@@ -1628,6 +1687,7 @@ export class IngestStore implements SquadStore {
         'away',
         lineup.away,
         overrides.get('away'),
+        resolved,
       );
       const aligned = await this.alignSides(fixtureId, db);
       return merge(home, away, { changed: aligned, unresolved: [] });
@@ -1713,17 +1773,14 @@ export class IngestStore implements SquadStore {
     side: Side,
     lineup: NormalisedSideLineup,
     rules: SideOverrides | undefined,
+    resolved: Resolved,
   ): Promise<WriteResult> {
     const participantId = await this.participantId(fixtureId, side, db);
     if (participantId === null) return NOTHING;
 
     const unresolved: string[] = [];
-    const coachId = await this.resolveId(
-      provider,
-      'person',
-      lineup.coach?.externalId ?? null,
-      lineup.coach,
-    );
+    const coach = await this.resolvePlace(provider, undefined, lineup.coach, resolved);
+    const coachId = coach === IGNORED || coach === DROPPED ? null : coach;
     // The side's shirt in this match (T-1416, D-218). An answer without one
     // keeps the shirt already stored: no colour is not a different colour.
     const { rows: participant, rowCount } = await db.query<{ team_id: string }>(
@@ -1766,8 +1823,8 @@ export class IngestStore implements SquadStore {
       // on both sides of a match -- nor queue a new one. Skipped like an
       // ignored id: no reviewer can say who it was, so it is no gap.
       if (isPlaceholderPersonName(player.name)) continue;
-      const personId = await this.resolveRef(provider, 'person', player.externalId, player);
-      if (personId === null || personId === IGNORED) {
+      const personId = await this.resolvePlace(provider, undefined, player, resolved);
+      if (personId === null || personId === IGNORED || personId === DROPPED) {
         // Set aside by a reviewer (T-1338): skipped, and no gap to report.
         if (personId === null) {
           unresolved.push(`person:${player.externalId}`);
@@ -1925,8 +1982,13 @@ export class IngestStore implements SquadStore {
     fixtureId: string,
     statistics: NormalisedPlayerStat[],
   ): Promise<WriteResult> {
+    const resolved = await this.resolveAhead(
+      provider,
+      fixtureId,
+      statistics.map((stat) => ({ side: stat.side, ref: stat.player, placeholderSkipped: true })),
+    );
     return this.inLineupLock(fixtureId, (db) =>
-      this.savePlayerStatisticsLocked(db, provider, fixtureId, statistics),
+      this.savePlayerStatisticsLocked(db, provider, fixtureId, statistics, resolved),
     );
   }
 
@@ -1935,6 +1997,7 @@ export class IngestStore implements SquadStore {
     provider: Provider,
     fixtureId: string,
     statistics: NormalisedPlayerStat[],
+    resolved: Resolved,
   ): Promise<WriteResult> {
     const participants = new Map<Side, string | null>([
       ['home', await this.participantId(fixtureId, 'home', db)],
@@ -1966,7 +2029,7 @@ export class IngestStore implements SquadStore {
         continue;
       }
       if (!people.has(key)) {
-        people.set(key, await this.resolvePlace(provider, rules, stat.player));
+        people.set(key, await this.resolvePlace(provider, rules, stat.player, resolved));
       }
       const personId = people.get(key) ?? null;
       // A dropped id is nobody on that side: skipped quietly.
