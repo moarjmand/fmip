@@ -655,7 +655,7 @@ describe('no rail on the pages for a form or a message (T-1755, D-372)', () => {
   it('is marked on the not-found page, and only there among the error pages', () => {
     const ERROR = readFileSync(join(__dirname, 'error-page.tsx'), 'utf8');
     expect(ERROR).toContain("data-no-rail={kind === 'not-found' ? '' : undefined}");
-    const NOT_FOUND = readFileSync(join(APP, 'not-found.tsx'), 'utf8');
+    const NOT_FOUND = readFileSync(join(APP, 'not-found-body.tsx'), 'utf8');
     expect(NOT_FOUND).toContain('kind="not-found"');
   });
 

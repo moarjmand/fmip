@@ -77,6 +77,7 @@ import {
   canonicalUrl,
   matchBreadcrumbJsonLd,
   matchJsonLd,
+  notFoundMetadata,
   pageMetadata,
   readUnavailable,
   unavailableMetadata,
@@ -117,10 +118,12 @@ export async function generateMetadata({
   const { locale, id } = await params;
   const resolved = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const title = `${t(resolved, 'matchCentre.title')} · Stadiomind`;
-  if (!UUID.test(id)) return { title, robots: { index: false, follow: false } };
+  if (!UUID.test(id)) return notFoundMetadata(locale);
   const result = await matchCentre(id);
   // The match has its own card (`opengraph-image.tsx`), never the brand one.
   if (readUnavailable(result)) return unavailableMetadata(title);
+  // A 404 is titled as the page the reader sees (T-2195).
+  if (!result.ok && result.status === 404) return notFoundMetadata(locale);
   if (!result.ok) return pageMetadata({ locale, path: `/match/${id}`, title, card: 'own' });
   const f = result.data.fixture;
   const teams = { home: f.home.name, away: f.away.name };

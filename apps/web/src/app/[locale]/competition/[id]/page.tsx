@@ -82,6 +82,7 @@ import { type CardForecast, cardForecast } from '@/lib/score-card-products';
 import {
   competitionBreadcrumbJsonLd,
   competitionJsonLd,
+  notFoundMetadata,
   pageMetadata,
   readUnavailable,
   unavailableMetadata,
@@ -125,7 +126,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const [{ locale, id }, query] = await Promise.all([params, searchParams]);
   const fallback = `${say(locale, 'competitionPage.title')} · Stadiomind`;
-  if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
+  // A 404 is titled as the page the reader sees (T-2195); Next also applies a page's
+  // own metadata in the browser, after the not-found file's head.
+  if (!UUID.test(id)) return notFoundMetadata(locale);
   const season = readSeasonParam(query);
   const result = await competitionRead(
     id,
@@ -134,6 +137,7 @@ export async function generateMetadata({
   );
   // The competition has its own card (`opengraph-image.tsx`), never the brand one.
   if (readUnavailable(result)) return unavailableMetadata(fallback);
+  if (!result.ok && result.status === 404) return notFoundMetadata(locale);
   if (!result.ok) {
     return pageMetadata({ locale, path: `/competition/${id}`, title: fallback, card: 'own' });
   }

@@ -397,7 +397,7 @@ describe("the story page's alternates (T-2010)", () => {
     // And the English page it 404s on announces nothing either: it is titled
     // as the 404 it is and kept out of the index (T-2019, qa-2026-12-04-07).
     const missing = await meta('en');
-    expect(missing.alternates).toBeUndefined();
+    expect(missing.alternates).toBeNull();
     expect(missing.robots).toEqual({ index: false, follow: false });
     expect(missing.title).toBe('Page not found · Stadiomind');
   });

@@ -1,19 +1,22 @@
-'use client';
-
-import { useParams } from 'next/navigation';
-import { ErrorPageBody, errorPageLocale, useErrorPageMessages } from '@/components/error-page';
+import type { Metadata } from 'next';
+import { notFoundMetadata } from '@/lib/seo';
+import { LocaleNotFoundBody } from './not-found-body';
 
 /**
- * A page that does not exist, inside the locale (T-809): a page's own
- * `notFound()` (a malformed id, an unknown competition) and any unknown path
- * under a locale (`[...missing]/page.tsx`) land here, so the document is the
- * locale layout's and carries its `lang` and `dir`. A client component only
- * because a not-found file receives no props: the locale comes from the
- * router.
+ * The head of a page that does not exist (T-2195, qa-2026-12-04-07): Next
+ * builds a 404's metadata from the layouts and this file only, never from the
+ * page that called `notFound()`, so the page's own `generateMetadata` never
+ * reached the head and the layout's title and `index, follow` stayed. A server
+ * file, because a client file cannot export metadata.
  */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  return notFoundMetadata((await params).locale);
+}
+
 export default function LocaleNotFound() {
-  const params = useParams<{ locale?: string }>();
-  const locale = errorPageLocale(params?.locale);
-  const messages = useErrorPageMessages(locale);
-  return <ErrorPageBody locale={locale} kind="not-found" messages={messages} />;
+  return <LocaleNotFoundBody />;
 }

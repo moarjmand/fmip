@@ -46,7 +46,13 @@ import {
 import { pageLocale, say } from '@/lib/competition';
 import { type CardForecast, cardForecast } from '@/lib/score-card-products';
 import { movedHref } from '@/lib/player';
-import { pageMetadata, readUnavailable, teamJsonLd, unavailableMetadata } from '@/lib/seo';
+import {
+  notFoundMetadata,
+  pageMetadata,
+  readUnavailable,
+  teamJsonLd,
+  unavailableMetadata,
+} from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { type TeamTab, guestFollowHref, readTeamCompetition, readTeamTab } from '@/lib/team';
 import { readStatsSeason } from '@/lib/team-season-stats';
@@ -71,10 +77,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, id } = await params;
   const fallback = `${say(locale, 'teamPage.title')} · Stadiomind`;
-  if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
+  if (!UUID.test(id)) return notFoundMetadata(locale);
   const result = await teamRead(id, locale);
   // The club has its own card (`opengraph-image.tsx`, T-1826), never the brand one.
   if (readUnavailable(result)) return unavailableMetadata(fallback);
+  // A 404 is titled as the page the reader sees (T-2195).
+  if (!result.ok && result.status === 404) return notFoundMetadata(locale);
   if (!result.ok)
     return pageMetadata({ locale, path: `/team/${id}`, title: fallback, card: 'own' });
   const t = result.data.team;
