@@ -38,6 +38,7 @@ test.describe('error pages', () => {
       expect(robots).not.toContain('index, follow');
       expect(head).not.toContain('<title>Stadiomind</title>');
       expect(head).not.toMatch(/<link rel="canonical"/);
+      if (TITLES[lang]) expect(head).toContain(`<title>${TITLES[lang]}</title>`);
       if (TITLES[lang]) await expect(page).toHaveTitle(TITLES[lang]);
 
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
