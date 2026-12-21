@@ -165,6 +165,8 @@ export function notFoundMetadata(locale: string): Metadata {
   return {
     title: `${t(l, 'error.notFound.title')} · Stadiomind`,
     robots: { index: false, follow: false },
+    // No canonical or language alternates from the layout (D-505's rule, review rev-2026-12-21).
+    alternates: null,
   };
 }
 

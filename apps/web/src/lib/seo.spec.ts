@@ -325,6 +325,7 @@ describe('a 404 page (T-2019, qa-2026-12-04-07)', () => {
     expect(notFoundMetadata('en')).toEqual({
       title: 'Page not found · Stadiomind',
       robots: { index: false, follow: false },
+      alternates: null,
     });
     expect(notFoundMetadata('fa').title).toBe('صفحه پیدا نشد · Stadiomind');
     // Not a locale at all (`/xx/scores`): English, still never indexed.
