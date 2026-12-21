@@ -42,7 +42,13 @@ import {
   seasonLabelOf,
   seasonsOf,
 } from '@/lib/player';
-import { pageMetadata, playerJsonLd, readUnavailable, unavailableMetadata } from '@/lib/seo';
+import {
+  notFoundMetadata,
+  pageMetadata,
+  playerJsonLd,
+  readUnavailable,
+  unavailableMetadata,
+} from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
 
@@ -64,9 +70,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, id } = await params;
   const fallback = `${say(locale, 'playerPage.title')} · Stadiomind`;
-  if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
+  if (!UUID.test(id)) return notFoundMetadata(locale);
   const result = await playerRead(id, locale);
   if (readUnavailable(result)) return unavailableMetadata(fallback);
+  // A 404 is titled as the page the reader sees (T-2195).
+  if (!result.ok && result.status === 404) return notFoundMetadata(locale);
   if (!result.ok) return pageMetadata({ locale, path: `/player/${id}`, title: fallback });
   const canonical = result.data.person.known_as ?? result.data.person.full_name;
   const name = result.data.person.localised_name ?? canonical;

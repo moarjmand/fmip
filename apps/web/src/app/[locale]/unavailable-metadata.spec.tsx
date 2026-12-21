@@ -60,10 +60,11 @@ describe.each(Object.entries(pages))('the %s page when its data did not come', (
     90_000,
   );
 
-  it('keeps the page path for any other failure (a 404 is answered by notFound)', async () => {
+  it('titles a 404 as the page not found, never indexed, without a canonical (T-2195)', async () => {
     page.read.mockResolvedValue(failed(404));
     const meta = await metadata();
-    expect(meta.alternates).not.toBeNull();
-    expect(meta.alternates?.canonical).toBeDefined();
+    expect(meta.title).toBe('Page not found · Stadiomind');
+    expect(meta.robots).toEqual({ index: false, follow: false });
+    expect(meta.alternates).toBeNull();
   }, 90_000);
 });
