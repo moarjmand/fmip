@@ -5747,6 +5747,8 @@ function checkUrl(value) {
   const ours = OUR_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
   const local = LOCAL_HOSTS.has(host) || host.endsWith('.localhost');
   if (ours || local) {
+    // The agents console on its own host (D-340; the only one since T-2196).
+    if (host.split('.')[0] === 'agents') deny('opens the agents console');
     let path = url.pathname;
     try {
       path = decodeURIComponent(path);

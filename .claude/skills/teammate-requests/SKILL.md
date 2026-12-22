@@ -1,6 +1,6 @@
 ---
 name: teammate-requests
-description: Read and answer the teammate requests the maintainer keeps on the agents console's «درخواست‌های هم‌تیمی» page (traveltohormuz.ir/agents/requests) - pull them, write the follow-up result in Persian, put a question to the teammate, and run the ones the maintainer says to run. Use when the maintainer mentions the teammate's requests, «درخواست‌ها», «درخواست‌های هم‌تیمی», the requests page, or asks to run the marked («اجرا شود») items.
+description: Read and answer the teammate requests the maintainer keeps on the agents console's «درخواست‌های هم‌تیمی» page (agents.traveltohormuz.ir/requests) - pull them, write the follow-up result in Persian, put a question to the teammate, and run the ones the maintainer says to run. Use when the maintainer mentions the teammate's requests, «درخواست‌ها», «درخواست‌های هم‌تیمی», the requests page, or asks to run the marked («اجرا شود») items.
 ---
 
 # Teammate requests (T-1728, D-354; pictures T-1731, D-357)

@@ -225,9 +225,14 @@ describe('the edge (deploy/Caddyfile)', () => {
     'defer',
   ];
 
-  it('gives the path the compose file serves the console under the console’s headers', () => {
-    const path = /^\s+CONSOLE_PATH: \$\{CONSOLE_PATH-(\/[a-z0-9-]+)\}$/m.exec(compose)?.[1];
-    expect(path).toBe('/agents');
+  it('gives the path the console may be served under the console’s headers', () => {
+    // D-341 ended (T-2196): the compose default is empty, and `/agents` in
+    // .env is the way back, still under the console's headers at the edge.
+    expect(compose).toMatch(/^\s+CONSOLE_PATH: \$\{CONSOLE_PATH-\}$/m);
+    expect(compose).toMatch(
+      /^\s+CONSOLE_URL: \$\{CONSOLE_URL:-https:\/\/agents\.\$\{SITE_HOST\}\}$/m,
+    );
+    const path = '/agents';
     expect(caddyfile).toContain(
       `\t@console path ${path} ${path}/* /console /console/* /console.*\n`,
     );

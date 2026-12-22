@@ -726,6 +726,10 @@ the security agent's report, not in this public file.
 
 ### 11.1 The agents console on its own host (`sec-2026-11-19-04`)
 
+**Done 2026-12-22 (T-2196):** the DNS record since 2026-12-13, both people signed in on the host, and the
+path turned off by the compose default (`CONSOLE_PATH` empty) instead of a line in `.env`. Steps 1-5
+below are kept for a rebuilt server and for the way back.
+
 The code has been ready since D-341: the compose file names `CONSOLE_HOST` `agents.<SITE_HOST>`,
 Caddy has that host's block, the origin certificate names `*.traveltohormuz.ir`, and the web
 answers 404 under the site's `/agents` as soon as `CONSOLE_PATH` is empty.
