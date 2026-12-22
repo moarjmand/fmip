@@ -57,11 +57,11 @@ import cloudflare-ranges.caddy
 	# and sends no referrer.
 	#
 	# `/agents` is the path the web's CONSOLE_PATH names when set (its
-	# compose default is empty since T-2196), written out and not read from the environment: an empty CONSOLE_PATH
-	# (how D-341 ends) would leave a matcher built from it as `/*`, every
-	# path, and the whole site would be DENY and no-store. Changing the
-	# default means changing it here as well; apps/web/src/proxy.spec.ts
-	# reads both files and fails when they differ.
+	# compose default is empty since T-2196), written out and not read from
+	# the environment: an empty CONSOLE_PATH would leave a matcher built from
+	# it as `/*`, every path, and the whole site would be DENY and no-store.
+	# apps/web/src/proxy.spec.ts holds this matcher to `/agents` and the
+	# compose default to empty; a way back by another path changes both.
 	#
 	# `/console` is where the web keeps the console's routes: it is never an
 	# address on this host (404 below, `/console.rsc` and the like included:
