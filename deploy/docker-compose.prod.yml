@@ -323,10 +323,10 @@ services:
       # Links in e-mails point at the public origin; derived from SITE_HOST so
       # there is one place to change the host name.
       WEB_BASE_URL: https://${SITE_HOST}
-      # The agents console's invitation links name its host (D-340), or its
-      # address under the site's host while that has no DNS record (D-341).
+      # The agents console's invitation links name its host (D-340); since
+      # 2026-12-22 (T-2196) it is served there only, D-341's path ended.
       CONSOLE_HOST: ${CONSOLE_HOST:-agents.${SITE_HOST}}
-      CONSOLE_URL: ${CONSOLE_URL:-https://${SITE_HOST}/agents}
+      CONSOLE_URL: ${CONSOLE_URL:-https://agents.${SITE_HOST}}
       MODEL_SERVICE_URL: http://model:8000
       # Crests, logos and player photos (T-1320, D-176), on the `media` volume:
       # every api container of a rollout mounts the same one, so the new
@@ -480,11 +480,11 @@ services:
       API_BASE_URL: http://api:3001
       # Canonical URLs, sitemap, structured data (T-039).
       SITE_URL: https://${SITE_HOST}
-      # The only host the console's routes are served on (D-340), and the
-      # path it is also served under on the site's host (D-341). An empty
-      # CONSOLE_PATH= in .env turns that path off.
+      # The only host the console's routes are served on (D-340). D-341's
+      # path on the site's host ended 2026-12-22 (T-2196): empty by default;
+      # CONSOLE_PATH=/agents in .env brings it back (the way back, runbook 19 section 11.1).
       CONSOLE_HOST: ${CONSOLE_HOST:-agents.${SITE_HOST}}
-      CONSOLE_PATH: ${CONSOLE_PATH-/agents}
+      CONSOLE_PATH: ${CONSOLE_PATH-}
       # Off on a real deployment; on only where the database holds seeded fixtures (D-065).
       DEMONSTRATION_DATA: ${DEMONSTRATION_DATA:-off}
       # The contact mailbox the "Send feedback" link writes to (T-1965); empty = no link.

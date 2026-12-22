@@ -726,6 +726,10 @@ the security agent's report, not in this public file.
 
 ### 11.1 The agents console on its own host (`sec-2026-11-19-04`)
 
+**Done 2026-12-22 (T-2196), once deployed:** the DNS record since 2026-12-13, both people signed in on the host, and the
+path turned off by the compose default (`CONSOLE_PATH` empty) instead of a line in `.env`. Steps 1-5
+below are kept for a rebuilt server and for the way back.
+
 The code has been ready since D-341: the compose file names `CONSOLE_HOST` `agents.<SITE_HOST>`,
 Caddy has that host's block, the origin certificate names `*.traveltohormuz.ir`, and the web
 answers 404 under the site's `/agents` as soon as `CONSOLE_PATH` is empty.
@@ -745,8 +749,8 @@ answers 404 under the site's `/agents` as soon as `CONSOLE_PATH` is empty.
    own browser (the cookie is host-only, so the path's sign-in does not carry over).
 3. **Turn the path off** (**writes**; the maintainer's yes; about a minute, no build, no
    migration, no Postgres restart). In `/opt/fmip/.env`, the line `CONSOLE_PATH=` with nothing
-   after the `=` (add it if there is none; an empty value turns the path off, an absent one
-   keeps the default `/agents`), then:
+   after the `=` (since T-2196 the compose default is already empty, so an absent line also
+   turns the path off; `CONSOLE_PATH=/agents` is the way back), then:
 
    ```bash
    cd /opt/fmip
@@ -765,7 +769,9 @@ answers 404 under the site's `/agents` as soon as `CONSOLE_PATH` is empty.
    curl -s -o /dev/null -w '%{http_code}\n' https://agents.traveltohormuz.ir/login
    ```
 
-   Good result: `/agents 404`, `/agents/login 404`, `/en 200`, then `200` for the console host.
+   Good result: `/agents 307` (the site's locale redirect, to `/en/agents`, which is `404`),
+   `/agents/login 307` (to `/en/agents/login`, `404`), `/en 200`, then `200` for the console host.
+   No console page on the site's host.
 5. **Point everything that opens the console at the new address** (the maintainer's PC, his
    session): every scheduled task text and the bridge that name `traveltohormuz.ir/agents` get
    `agents.traveltohormuz.ir` instead; in the repository, a PR changes the same address where a
