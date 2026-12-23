@@ -294,6 +294,22 @@ WITH x AS (
 SELECT 'S6 in_play_not_asked', 'critical', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- S7 (T-2218, D-535, aud-2026-12-23-02): the newest run of a job that keeps the current season, in
+-- the last 24 hours, was told by the provider that the day's requests are spent or that the plan
+-- does not reach the season. Such a run ends `partial`, so S4 and the `ingest:<job>` conditions
+-- stay quiet while no result moves. The sample is `job started`.
+WITH latest AS (
+  SELECT DISTINCT ON (job) job, started_at, error
+    FROM ingest_run
+   WHERE provider = 'api_football' AND job IN ('fixtures', 'standings', 'post_match', 'lineups')
+     AND requests > 0 AND started_at > now() - interval '24 hours'
+   ORDER BY job, started_at DESC),
+x AS (
+  SELECT job || ' ' || to_char(started_at, 'MM-DD HH24:MI') AS label
+    FROM latest WHERE error ~ '(quota: requests|unsupported: plan)')
+SELECT 'S7 provider_refusing_current_data', 'critical', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
 -- T1 (D-325): in an ended league season, every club played as many regular-season matches.
 WITH played AS (
   SELECT f.season_id, fp.team_id, count(*) AS n

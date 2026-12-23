@@ -550,6 +550,7 @@ full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.md`.
 - D-532 — An administrator's corrections: a team's name and code, a season's label, a mat…
 - D-533 — A line-up place corrected by an editor: a provider id overridden per match or…
 - D-534 — While the provider refuses every request, what it owes says delayed at once
+- D-535 — While the provider reports a day too small for the live job, no bulk work is sent
 
 <!-- decision-index:end -->
 
@@ -741,3 +742,20 @@ full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.md`.
 **Rejected.** *Every table of a current season delayed*: a league with no match since is not behind. *Shortening D-343's three hours for everyone*: a late kick-off on a working feed would read as our failure. *Writing `delayed` into `coverage_profile`*: that is what a season's feed supplies, not today's outage.
 
 **Consequences.** When the provider answers a few requests at the start of a UTC day the refusal is cleared, and pages read as before until the next refusal, about 46 minutes on 2026-12-22. An open page keeps its words until its next snapshot or reload. A restarted process knows nothing until its first refused request, about a minute with the live job. The provider's "plan" error alone is not read as a refusal; the daily limit is.
+
+## D-535 — While the provider reports a day too small for the live job, no bulk work is sent (T-2218)
+
+Date: 2026-12-23. Extends D-183 (the budget's tiers). Status: accepted.
+
+**Context.** Since 2026-12-21 20:32 UTC API-Football serves about 100 requests a day (finding ops-2026-12-22-01). Our ceiling (`API_FOOTBALL_DAILY_BUDGET`, 70,000) is ours, not the plan's, so the tiers' shares held nothing back: in the first hour of 2026-12-23 the backfills (`player_seasons`, `transfers`) spent part of the day while live and finished matches waited.
+
+**Decision.**
+
+1. While the allowance the provider last reported with an answer is under 1,440 a day (`SMALL_ALLOWANCE`: the live job alone asks once a minute), a `bulk` request is not sent. It is answered as our own budget's refusal, so the run says why.
+2. `standard` and `critical` are as they were. The live job goes on asking, so the first answer under a restored plan lifts the hold without a restart or an environment change.
+3. An allowance not reported yet holds nothing back.
+4. The auditor's invariant S7 reads the runs refused for the day or for the plan.
+
+**Rejected.** *The shares taken of the reported allowance* (70 of 100 for bulk): bulk would still spend most of so small a day. *Lowering `API_FOOTBALL_DAILY_BUDGET` on the server*: a person must then raise it again when the plan returns (S120 stays the maintainer's).
+
+**Consequences.** It does not bring results back: the free plan does not reach the current seasons ("Free plans do not have access to this season"). It keeps what is served for the work a reader sees. A plan of 1,440 or more a day is under the ordinary tiers.

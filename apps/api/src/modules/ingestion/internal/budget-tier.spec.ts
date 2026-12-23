@@ -170,6 +170,31 @@ describe('the tiered budget', () => {
     expect(transport.remaining).toBe(2);
   });
 
+  it('sends no bulk request while the provider reports a day too small for it (T-2218)', async () => {
+    const inner = counting();
+    let reported: number | null = null;
+    const transport = new BudgetedTransport(
+      inner.transport,
+      70_000,
+      undefined,
+      DEFAULT_TIER_SHARES,
+      () => reported,
+    );
+
+    // Not reported yet: nothing is held back on a guess.
+    expect(await send(transport, 'bulk')).toBe(200);
+    reported = 100;
+    expect(await send(transport, 'bulk')).toBe(429);
+    expect(await send(transport, 'standard')).toBe(200);
+    expect(await send(transport, 'critical')).toBe(200);
+    expect(inner.calls()).toBe(3);
+    // The refused request is not counted as spent.
+    expect(transport.remaining).toBe(69_997);
+    // A restored plan, heard on the live job's next answer, lifts it.
+    reported = 75_000;
+    expect(await send(transport, 'bulk')).toBe(200);
+  });
+
   it('applies the default shares to the api_football ceiling and seeds it', async () => {
     const inner = counting();
     const sources = resolveSources(
