@@ -1170,6 +1170,14 @@ describe('the Persian-only scan', () => {
     },
   );
 
+  it('keeps its smallest sizes under the utilities, so a 44 px summary stays 44 (T-2206)', () => {
+    const css = readFileSync(join(__dirname, 'console.css'), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
+    expect(css.trim()).toMatch(/^@layer base \{[\s\S]*\}$/);
+  });
+
   it('never writes text in the brand’s fill colour, which light mode cannot read', () => {
     const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(
       (file) => file.endsWith('.tsx') && !file.endsWith('.spec.tsx'),

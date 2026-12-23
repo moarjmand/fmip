@@ -293,7 +293,6 @@ export function KindsForm({ g }: { g: SocialGenerationState }) {
                         name="pair"
                         value={pair}
                         defaultChecked={!g.pairs_off.includes(pair)}
-                        className="size-5"
                       />
                       <bdi dir="ltr">{net}</bdi>
                     </label>
