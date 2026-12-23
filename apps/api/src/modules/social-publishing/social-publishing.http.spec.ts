@@ -1562,6 +1562,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       // Every route refuses without a console session.
       for (const [method, url] of [
         ['GET', '/console/social'],
+        ['GET', '/console/social/waiting'],
         ['POST', `/console/social/posts/${id}/approve`],
         ['POST', `/console/social/posts/${id}/reject`],
         ['POST', `/console/social/posts/${id}/edit`],
@@ -1585,6 +1586,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(tab.viewer).toEqual({ name: 'Teammate', owner: false });
       expect((await call('GET', '/console/social', 'owner')).json()).toMatchObject({
         viewer: { name: 'Owner', owner: true },
+      });
+      // The overview's line counts what the tab's queue holds, a match and kind once (T-2209).
+      const live = tab.queue.filter(
+        (p) => p.state === 'pending_approval' && Date.parse(p.expires_at) > Date.now(),
+      );
+      expect((await call('GET', '/console/social/waiting', 'mate')).json()).toEqual({
+        posts: new Set(live.map((p) => `${p.fixture_id ?? p.subject_key ?? p.id}:${p.kind}`)).size,
+        deadline: live.map((p) => p.expires_at).sort()[0] ?? null,
       });
       const queued = tab.queue.find((p) => p.id === waiting)!;
       expect(queued).toMatchObject({ state: 'pending_approval', kind: 'result', network: 'x' });
