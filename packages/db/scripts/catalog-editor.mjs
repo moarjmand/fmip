@@ -53,11 +53,13 @@ export const NAME_LANGUAGES = ['en', 'fa'];
  * The statuses an administrator may set (D-532 point 4): those that carry no
  * score. While a status is the editor's the feed's scores are held, so a
  * result (`finished`, `awarded`) or a match in play (`live`, `suspended`)
- * set by hand would never get its score: those stay the feed's.
+ * set by hand would never get its score: those stay the feed's. `awarded` is
+ * the exception (T-2219, D-536): only on a match held `finished` whose
+ * awarded score is stored already, so nothing is left for the feed to send.
  */
-export const EDITOR_STATUSES = ['scheduled', 'postponed', 'cancelled', 'abandoned'];
+export const EDITOR_STATUSES = ['scheduled', 'postponed', 'cancelled', 'abandoned', 'awarded'];
 /** The statuses `fixture_status_check` allows that only the feed sets. */
-const FEED_STATUSES = ['live', 'suspended', 'finished', 'awarded'];
+const FEED_STATUSES = ['live', 'suspended', 'finished'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** "2026", "2026/27" or "2026/2027": the catalogue's season labels. */
@@ -408,6 +410,17 @@ export async function setStatus(client, options) {
     if (before.status === options.status && before.status_source === 'editor') {
       console.log(`${options.fixture}: already ${options.status} by hand; nothing to do.`);
       return 0;
+    }
+    if (options.status === 'awarded') {
+      if (before.status !== 'finished') {
+        return `The match is ${before.status}: only a finished match is marked awarded.`;
+      }
+      const { rows: scores } = await client.query(
+        `SELECT home, away FROM fixture_score WHERE fixture_id = $1 AND kind = 'current'`,
+        [options.fixture],
+      );
+      if (scores[0] === undefined) return 'The match has no result stored to call awarded.';
+      console.log(`  The awarded result is the one stored: ${scores[0].home}-${scores[0].away}.`);
     }
     const minute = null;
     await client.query(

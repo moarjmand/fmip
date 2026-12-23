@@ -244,6 +244,41 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('player page'
     expect(provider.record.data![0]).toMatchObject({ starts: 2, goals: 0, assists: 1 });
   });
 
+  it('counts a match only its events prove, apart from the line-ups (T-2220, D-537)', async () => {
+    // Three matches with no line-up: a goal and coming on prove he played, a card does not.
+    const [goal, on, card] = [
+      await fixture('2025-10-01T15:00:00Z', [1, 0]),
+      await fixture('2025-10-08T15:00:00Z', [0, 0]),
+      await fixture('2025-10-15T15:00:00Z', [0, 0]),
+    ];
+    try {
+      await pool.query(
+        `INSERT INTO incident (fixture_id, participant_id, person_id, related_person_id, kind, minute, sequence) VALUES
+           ($1, $2, $7, NULL, 'goal', 10, 1), ($1, $2, $7, NULL, 'yellow_card', 20, 2),
+           ($3, $4, $8, $7, 'substitution', 60, 1),
+           ($5, $6, $7, NULL, 'yellow_card', 80, 1)`,
+        [goal!.id, goal!.alpha, on!.id, on!.alpha, card!.id, card!.alpha, BYSTANDER, PROVIDER],
+      );
+      const page = (
+        await app.inject({ method: 'GET', url: `/players/${BYSTANDER}` })
+      ).json() as PlayerPage;
+      expect(page.record.data).toHaveLength(1);
+      expect(page.record.data![0]).toMatchObject({
+        starts: 0,
+        sub_appearances: 0,
+        events_only: 2,
+        goals: 1,
+        yellow_cards: 1,
+        minutes: { coverage: 'not_supplied', total: null, matches: 2, matches_with_minutes: 0 },
+      });
+      expect(page.record.coverage).toBe('limited');
+    } finally {
+      await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [
+        [goal!.id, on!.id, card!.id],
+      ]);
+    }
+  });
+
   it('is honest about a person with no line-ups, and answers 404 for an unknown id', async () => {
     const page = (
       await app.inject({ method: 'GET', url: `/players/${BYSTANDER}` })

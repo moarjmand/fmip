@@ -938,6 +938,15 @@ export interface PlayerSeasonRecord {
   starts: number;
   /** Named on the bench and brought on. */
   sub_appearances: number;
+  /**
+   * Matches in which no line-up we hold names the player, but an event
+   * proves he played: a goal of his, or his coming on (T-2220, D-537). A
+   * card alone proves nothing (the bench is booked too). In neither count
+   * above, so with any the appearances are "at least"; the row's goals,
+   * assists and cards include theirs, their minutes are not known. Absent
+   * is zero.
+   */
+  events_only?: number;
   goals: number;
   assists: number;
   yellow_cards: number;

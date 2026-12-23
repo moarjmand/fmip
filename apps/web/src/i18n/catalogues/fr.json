@@ -7437,6 +7437,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "status.onPitch": {
+    "source": "On the pitch",
+    "text": "",
+    "status": "untranslated"
+  },
   "status.aggregate": {
     "source": "Agg",
     "text": "",
@@ -13879,6 +13884,22 @@
   "playerPage.minutesNote": {
     "source": "Minutes are recorded per match: “at least” marks a season where some matches have none, “not supplied” one where none do. Advanced statistics are not held for this player and are not shown.",
     "text": "",
+    "status": "untranslated"
+  },
+  "playerPage.tile.appearancesAtLeast": {
+    "source": {
+      "one": "at least {count} appearance",
+      "other": "at least {count} appearances"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
+  "playerPage.eventsOnly": {
+    "source": {
+      "one": "+{count} match without a line-up, from its events",
+      "other": "+{count} matches without a line-up, from their events"
+    },
+    "forms": {},
     "status": "untranslated"
   },
   "playerPage.minutesAtLeast": {

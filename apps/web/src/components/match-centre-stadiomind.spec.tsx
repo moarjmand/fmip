@@ -1231,6 +1231,37 @@ describe('live', () => {
     expect(scoreDisputeHero('en', { status: 'live', score_dispute })).toBeUndefined();
   });
 
+  it('says the score played on the pitch beside an awarded result (T-2219, D-536)', () => {
+    const scores = {
+      ...centre({ status: 'finished' }).fixture.scores,
+      current: { home: 3, away: 0 },
+      full_time: { home: 0, away: 2 },
+      half_time: { home: 0, away: 0 },
+      extra_time: null,
+      penalties: null,
+    };
+    const band = (c: MatchCentre, locale: string) =>
+      renderToStaticMarkup(
+        <MatchCentreView
+          words={matchWords(locale)}
+          centre={c}
+          timeZone="Europe/London"
+          locale={locale}
+        />,
+      );
+    const awarded = band(centre({ status: 'awarded', minute: null, scores }), 'en');
+    expect(awarded).toContain('data-testid="on-pitch"');
+    expect(awarded.replace(/<[^>]+>/g, '')).toMatch(/Awarded.*On the pitch.*0.*2/s);
+    // The decision's own score, or a match played out, says nothing more.
+    const same = { ...scores, full_time: scores.current };
+    expect(band(centre({ status: 'awarded', minute: null, scores: same }), 'en')).not.toContain(
+      'on-pitch',
+    );
+    expect(band(centre({ status: 'finished', minute: null, scores: same }), 'en')).not.toContain(
+      'on-pitch',
+    );
+  });
+
   it('prints no score when the stored scores contradict each other (T-1819, D-414)', () => {
     // "2–0 · 90′ 4–0": the API has withheld the three lines in conflict.
     const scores = {

@@ -92,6 +92,7 @@ describe('labels', () => {
 
   it('sums appearances and names the role', () => {
     expect(appearances({ starts: 3, sub_appearances: 2 })).toBe(5);
+    expect(appearances({ starts: 3, sub_appearances: 2, events_only: 1 })).toBe(6);
     expect(roleLabel('en', { role: 'starter', came_on: false })).toBe('Started');
     expect(roleLabel('en', { role: 'bench', came_on: true })).toBe('Came on');
     expect(roleLabel('en', { role: 'bench', came_on: false })).toBe('Unused sub');

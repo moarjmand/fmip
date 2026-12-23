@@ -574,11 +574,11 @@ export function SeasonTilesPanel({ page, locale }: { page: PlayerPage; locale: s
               label={say(locale, 'playerPage.tile.allCompetitions')}
               goals={seasonTotals(rows).goals}
               parts={[
-                plural(
-                  pageLocale(locale),
-                  'competition.leaders.appearances',
+                appearancesPart(
+                  locale,
                   seasonTotals(rows).appearances,
-                ).text,
+                  rows.some((row) => (row.events_only ?? 0) > 0),
+                ),
               ]}
             />
           )}
@@ -592,8 +592,7 @@ export function SeasonTilesPanel({ page, locale }: { page: PlayerPage; locale: s
               }
               goals={row.goals}
               parts={[
-                plural(pageLocale(locale), 'competition.leaders.appearances', appearances(row))
-                  .text,
+                appearancesPart(locale, appearances(row), (row.events_only ?? 0) > 0),
                 minutesPart(locale, row),
                 ...per90Part(locale, row),
               ]}
@@ -610,6 +609,15 @@ function competitionName(row: {
   competition: { name: string; short_name: string | null };
 }): string {
   return row.competition.short_name ?? row.competition.name;
+}
+
+/** "4 appearances", or "at least 4 appearances" where an event alone proves one (T-2220). */
+function appearancesPart(locale: string, count: number, atLeast: boolean): string {
+  return plural(
+    pageLocale(locale),
+    atLeast ? 'playerPage.tile.appearancesAtLeast' : 'competition.leaders.appearances',
+    count,
+  ).text;
 }
 
 /** "551 min", "at least 450 min", or "minutes not supplied" (T-823). */
@@ -793,6 +801,17 @@ export function RecordPanel({
                       >
                         {competitionName(row)}
                       </Link>
+                      {(row.events_only ?? 0) > 0 && (
+                        <span className="block text-xs text-caption" data-testid="events-only">
+                          {
+                            plural(
+                              pageLocale(locale),
+                              'playerPage.eventsOnly',
+                              row.events_only ?? 0,
+                            ).text
+                          }
+                        </span>
+                      )}
                     </td>
                     <td className={numeric}>{formatNumber(locale, row.starts)}</td>
                     <td className={numeric}>{formatNumber(locale, row.sub_appearances)}</td>

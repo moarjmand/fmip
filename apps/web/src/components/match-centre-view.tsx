@@ -534,6 +534,16 @@ function Hero({
   const disputed = state.disputed ? hero.disputed : undefined;
   // After extra time the band also says the ninety minutes (D-317).
   const ninety = f.scores.extra_time !== null && !disputed ? f.scores.full_time : null;
+  // A result given by a decision (T-2219, D-536): the score played out on the
+  // pitch is said beside it where the two differ, never in place of it.
+  const onPitch =
+    f.status === 'awarded' &&
+    f.scores.current !== null &&
+    f.scores.full_time !== null &&
+    (f.scores.full_time.home !== f.scores.current.home ||
+      f.scores.full_time.away !== f.scores.current.away)
+      ? f.scores.full_time
+      : null;
   // Every freshness time on the page says its day when it is not today (T-1371).
   const at = (iso: string) => <time dateTime={iso}>{formatStamp(locale, iso, timeZone, now)}</time>;
   // The fixture lists re-ask hourly; a check after the last change is the
@@ -632,7 +642,7 @@ function Hero({
   );
   const scorers = scorersOf(centre, locale, m['matchCentre.scorers.ownGoal'].text);
   // More than "FT · HT 1-0" under the score: stacked on a phone (T-1947).
-  const statusStacked = f.scores.penalties !== null || ninety !== null;
+  const statusStacked = f.scores.penalties !== null || ninety !== null || onPitch !== null;
   const statusSeparator = (
     <span className={cx(statusStacked && 'max-md:hidden')} data-status-separator="">
       {' · '}
@@ -780,6 +790,15 @@ function Hero({
                     </>
                   )}
                 </span>
+                {onPitch !== null && (
+                  <>
+                    {statusSeparator}
+                    <span className={STATUS_ITEM} data-status-item="" data-testid="on-pitch">
+                      <MessageText message={m['status.onPitch']} />{' '}
+                      <Score home={onPitch.home} away={onPitch.away} locale={locale} />
+                    </span>
+                  </>
+                )}
                 {ninety !== null && (
                   <>
                     {statusSeparator}

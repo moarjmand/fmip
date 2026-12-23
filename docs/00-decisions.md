@@ -551,6 +551,8 @@ full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.md`.
 - D-533 — A line-up place corrected by an editor: a provider id overridden per match or…
 - D-534 — While the provider refuses every request, what it owes says delayed at once
 - D-535 — While the provider reports a day too small for the live job, no bulk work is sent
+- D-536 — An administrator may mark a finished match awarded, over the result it holds
+- D-537 — A match a goal or a coming-on proves counts on the player page, as "at least"
 
 <!-- decision-index:end -->
 
@@ -759,3 +761,34 @@ Date: 2026-12-23. Extends D-183 (the budget's tiers). Status: accepted.
 **Rejected.** *The shares taken of the reported allowance* (70 of 100 for bulk): bulk would still spend most of so small a day. *Lowering `API_FOOTBALL_DAILY_BUDGET` on the server*: a person must then raise it again when the plan returns (S120 stays the maintainer's).
 
 **Consequences.** It does not bring results back: the free plan does not reach the current seasons ("Free plans do not have access to this season"). It keeps what is served for the work a reader sees. A plan of 1,440 or more a day is under the ordinary tiers.
+
+## D-536 — An administrator may mark a finished match awarded, over the result it holds
+
+**Date:** 2026-12-23 · **Task:** T-2219 · **Status:** accepted · Extends D-532 point 4
+
+**Context.** Kocaelispor v Sivasspor (Turkish Cup, 2025-02-04) was played 0-2 and given 3-0 by a decision. The feed sent both scores and the status `finished`, so the page called the score unclear (D-414). The teammate's answer (d-2026-12-21-04): the result is awarded, and the score played is named.
+
+**Decision.**
+
+1. `catalog.mjs --set-status` also takes `awarded`, only on a match held `finished` with a `current` score stored: that score is the awarded one, printed by the command. Audited and held from the feed as every status set by hand (D-532). No score is typed.
+2. The match page of an awarded match says "On the pitch 0–2" beside the status where the ninety minutes differ from the result.
+
+**Rejected.** *A new column for the played score*: `full_time` holds it already, so there is nothing to migrate or backfill. *Typing the awarded score in the command*: a result by hand is what D-532 refused.
+
+**Consequences.** `scoreConflictOf` reads finished matches only, so an awarded one is never in conflict.
+
+## D-537 — A match a goal or a coming-on proves counts on the player page, as "at least"
+
+**Date:** 2026-12-23 · **Task:** T-2220 · **Status:** accepted
+
+**Context.** The player page counted appearances from line-ups alone, so a match with no line-up was missing even where the player scored in it (finding qa-2026-11-09-04; 69 such matches in 60 days). The teammate's answer (d-2026-12-20-15): count it, labelled "at least".
+
+**Decision.**
+
+1. A match where no line-up names the player and he scored (not an own goal, not a shoot-out kick) or came on as a substitute is counted in `events_only`, apart from starts and substitute appearances. A card alone is not: the bench is booked too.
+2. The appearances are then "at least N", the table's row says how many matches came from events, the record is `limited`, and the minutes of those matches are not known. Goals, assists and cards include theirs.
+3. Read at request time; nothing is stored.
+
+**Rejected.** *Counting it as a start or a substitute appearance*: the goal does not say which. *Listing it under recent matches only*: the season's total and the list would disagree.
+
+**Consequences.** The squad and leaders' minutes (`minutesByPerson`) still count line-ups only.

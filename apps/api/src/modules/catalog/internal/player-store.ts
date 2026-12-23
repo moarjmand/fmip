@@ -409,6 +409,11 @@ export class PostgresPlayerStore {
    * events cannot be the whole match -- none at all, or fewer goals than the
    * score. Their goals, assists and cards are counted from what is stored,
    * so the page must not read the totals as complete.
+   *
+   * `events_only` (T-2220, D-537): the matches where no line-up names the
+   * player and a goal of his or his coming on proves he played. Played, with
+   * no minutes on record, so they also leave the season's minutes partial,
+   * and they count in `eventsShort`: the record is `limited`.
    */
   async record(personId: string): Promise<{ rows: PlayerSeasonRecord[]; eventsShort: number }> {
     const { rows } = await this.pool.query<{
@@ -423,6 +428,7 @@ export class PostgresPlayerStore {
       team_name: string;
       starts: string;
       sub_appearances: string;
+      events_only: string;
       goals: string;
       assists: string;
       yellow_cards: string;
@@ -484,14 +490,31 @@ export class PostgresPlayerStore {
               WHERE e.fixture_id = f.id
            ) ev
           WHERE l.person_id = $1
+       ), proved AS (
+         SELECT DISTINCT i.participant_id
+           FROM mine i
+          WHERE i.participant_id IS NOT NULL
+            AND ((i.person_id = $1 AND i.kind IN ('goal', 'penalty_goal') AND NOT i.in_shootout)
+                 OR (i.related_person_id = $1 AND i.kind = 'substitution'))
+            AND NOT EXISTS (SELECT 1 FROM lined WHERE lined.fixture_id = i.fixture_id)
        ), named AS (
          SELECT lined.*,
                 (lined.role = 'starter' OR lined.came_on OR COALESCE(lined.minutes, 0) > 0) AS played
            FROM lined
+         UNION ALL
+         -- No role: neither a start nor from a bench we hold (T-2220).
+         SELECT f.id, f.season_id, p.id, p.team_id, NULL, true, NULL, false,
+                COALESCE(ta.goals, 0), COALESCE(ta.assists, 0),
+                COALESCE(ta.yellow_cards, 0), COALESCE(ta.red_cards, 0), true
+           FROM proved pr
+           JOIN fixture_participant p ON p.id = pr.participant_id
+           JOIN fixture f ON f.id = p.fixture_id
+           LEFT JOIN tallies ta ON ta.participant_id = p.id
        ), counted AS (
          SELECT n.season_id, n.team_id,
                 count(*) FILTER (WHERE n.role = 'starter') AS starts,
                 count(*) FILTER (WHERE n.role = 'bench' AND n.came_on) AS sub_appearances,
+                count(*) FILTER (WHERE n.role IS NULL) AS events_only,
                 sum(n.goals) AS goals,
                 sum(n.assists) AS assists,
                 sum(n.yellow_cards) AS yellow_cards,
@@ -507,7 +530,8 @@ export class PostgresPlayerStore {
               c.id AS competition_id, c.name AS competition_name, c.short_name AS competition_short_name,
               c.kind AS competition_kind, c.scope AS competition_scope,
               t.id AS team_id, t.name AS team_name,
-              k.starts::text, k.sub_appearances::text, k.goals::text, k.assists::text,
+              k.starts::text, k.sub_appearances::text, k.events_only::text,
+              k.goals::text, k.assists::text,
               k.yellow_cards::text, k.red_cards::text, k.matches_played::text,
               k.matches_with_minutes::text, k.supplied_minutes::text, k.events_short::text
          FROM counted k
@@ -517,7 +541,10 @@ export class PostgresPlayerStore {
         ORDER BY se.start_date DESC, c.name, t.name`,
       [personId],
     );
-    const eventsShort = rows.reduce((sum, r) => sum + Number(r.events_short), 0);
+    const eventsShort = rows.reduce(
+      (sum, r) => sum + Number(r.events_short) + Number(r.events_only),
+      0,
+    );
     const records = rows.map((r) => ({
       season: { id: r.season_id, label: r.season_label },
       competition: {
@@ -530,6 +557,7 @@ export class PostgresPlayerStore {
       team: { id: r.team_id, name: r.team_name },
       starts: Number(r.starts),
       sub_appearances: Number(r.sub_appearances),
+      ...(Number(r.events_only) > 0 ? { events_only: Number(r.events_only) } : {}),
       goals: Number(r.goals),
       assists: Number(r.assists),
       yellow_cards: Number(r.yellow_cards),

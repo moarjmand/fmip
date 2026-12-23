@@ -62,6 +62,7 @@ const STATUS_KEYS = [
   'status.penalties',
   'status.halfTime',
   'status.regularTime',
+  'status.onPitch',
   'status.aggregate',
   'status.postponed',
   'status.suspended',
