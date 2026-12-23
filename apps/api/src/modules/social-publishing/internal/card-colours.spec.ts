@@ -8,7 +8,7 @@ describe('the colour a card paints a club in (T-2222, D-541)', () => {
     expect(cardColour(SHAMS_AZAR, null)).toBe('#007a53');
   });
 
-  it('gives way to a stored colour, once one is confirmed', () => {
+  it('gives way to a stored colour, whoever stored it', () => {
     expect(cardColour(SHAMS_AZAR, '#123456')).toBe('#123456');
   });
 
