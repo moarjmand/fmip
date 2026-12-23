@@ -119,7 +119,8 @@ export interface MatchHeader {
   live_answered_at?: string | null;
   /**
    * `stale` when live and unchanged for `STALE_LIVE_AFTER_MS` (T-083, see `liveFreshnessFrom`);
-   * `awaiting_update` when still scheduled over three hours after kick-off (T-1708, D-343); else `null`.
+   * `awaiting_update` when still scheduled over three hours after kick-off (T-1708, D-343),
+   * or at once while the provider refuses every request (T-2198, D-534); else `null`.
    */
   freshness: Freshness | null;
   /**
