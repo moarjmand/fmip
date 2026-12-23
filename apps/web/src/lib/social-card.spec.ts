@@ -8,15 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/api', () => ({ apiRequest: vi.fn() }));
 
-const {
-  badgeLetters,
-  goalMinute,
-  isSocialPostId,
-  kickOffText,
-  shareTexts,
-  socialCardText,
-  socialNameSize,
-} = await import('./social-card');
+const { goalMinute, isSocialPostId, kickOffText, shareTexts, socialCardText, socialNameSize } =
+  await import('./social-card');
 
 /**
  * T-1835 (D-427 point 11): a social card's words come from the post's frozen
@@ -83,32 +76,14 @@ const RESULT: SocialResultPayload = {
   ],
 };
 
-describe('the badge', () => {
-  it('is the three-letter code where the site has one, so two "N"s become NEW and NOR', () => {
-    expect(badgeLetters(team('Newcastle', 'NEW'))).toBe('NEW');
-    expect(badgeLetters(team('Norway', 'nor'))).toBe('NOR');
-  });
-
-  it('is two initials without a code, the first two letters of a one-word name', () => {
-    expect(badgeLetters(team('Salamanca UDS', null))).toBe('SU');
-    expect(badgeLetters(team('Real Ávila', null))).toBe('RÁ');
-    expect(badgeLetters(team('Arsenal', null))).toBe('AR');
-    // A code that is not three letters is not a code.
-    expect(badgeLetters(team('Celta Vigo', 'CELTA'))).toBe('CV');
-    expect(badgeLetters(team('Celta Vigo', ''))).toBe('CV');
-  });
-});
-
 describe('the words', () => {
-  it('takes the short name for a long one, sized to stay within two lines', () => {
+  it('takes the short name for a long one, sized to stay on one line', () => {
     const text = socialCardText(VERDICT);
-    expect(text.away.name).toBe('Unionistas');
-    expect(text.home.name).toBe('Real Ávila');
-    expect(socialNameSize('Arsenal')).toBe(56);
-    expect(socialNameSize('Unionistas de Salamanca')).toBe(42);
-    expect(socialNameSize('Wolverhampton')).toBe(42);
-    expect(socialNameSize('Celta Vigo B')).toBe(48);
-    expect(socialNameSize('Mönchengladbach Borussia')).toBe(36);
+    expect(text.away).toBe('Unionistas');
+    expect(text.home).toBe('Real Ávila');
+    expect(socialNameSize('Arsenal', 790, 78)).toBe(78);
+    // The longest a card prints without a short name still fits its line.
+    expect(socialNameSize('Unionistas de Salamanca', 790, 78) * 23 * 0.68).toBeLessThanOrEqual(790);
   });
 
   it('prints the shares as the payload holds them: one decimal when any has one, else whole', () => {
@@ -144,33 +119,27 @@ describe('the words', () => {
 });
 
 describe('the forecast card', () => {
-  it('names the model and its version, and the largest share is the one in its colour', () => {
+  it('names the model and its version, and shares a hundred squares as the figures say', () => {
     const text = socialCardText(FORECAST);
     if (text.kind !== 'forecast_pre_match') throw new Error(text.kind);
     expect(text.chip).toBe('Model forecast');
-    expect(text.eyebrow).toBe('PREMIER LEAGUE · MATCHDAY 11');
+    expect([text.competition, text.round]).toEqual(['Premier League', 'Matchday 11']);
     expect(text.kickOff).toBe('Sat 21 Nov · 17:30 UK time');
     expect(text.model).toEqual({
       name: 'The Stadiomind model',
       version: 'dixon-coles-elo@0.7.0',
       computed: 'Computed 14 Nov · 17:32 UK time',
     });
-    expect(text.shares.map((s) => [s.label, s.value, s.rank])).toEqual([
-      ['Newcastle', '17.7', 3],
-      ['Draw', '25.3', 2],
-      ['Arsenal', '57.0', 1],
+    expect(text.shares.map((s) => [s.label, s.value, s.squares])).toEqual([
+      ['Newcastle', '17.7', 18],
+      ['Draw', '25.3', 25],
+      ['Arsenal', '57.0', 57],
     ]);
-    expect(text.home.letters).toBe('NEW');
-  });
-
-  it('gives equal shares the same rank', () => {
-    const text = socialCardText({ ...FORECAST, percent: { home: 33, draw: 34, away: 33 } });
-    if (text.kind !== 'forecast_pre_match') throw new Error(text.kind);
-    expect(text.shares.map((s) => s.rank)).toEqual([2, 1, 2]);
   });
 
   it('names the competition alone when the payload has no round', () => {
-    expect(socialCardText({ ...FORECAST, round: null }).eyebrow).toBe('PREMIER LEAGUE');
+    for (const round of [null, ' '])
+      expect(socialCardText({ ...FORECAST, round }).round).toBeNull();
   });
 });
 
@@ -184,7 +153,7 @@ describe('the model check', () => {
     expect(text.scoreNote).toBe('After 90 minutes');
     expect(text.happened).toBe('draw');
     expect(text.called).toBe('away');
-    expect(text.pickLine).toBe('Its pick: Unionistas win, 44.4%');
+    expect(text.pick).toEqual({ label: 'Unionistas win', value: '44.4' });
     expect(text.outcomeLine).toBe('After 90 minutes: Draw');
     expect(text.model.version).toBe('dixon-coles-elo@0.6.0');
   });
@@ -230,13 +199,15 @@ describe('the result card', () => {
         'away',
         'chip',
         'date',
-        'eyebrow',
+        'competition',
         'home',
         'kind',
+        'round',
         'score',
         'scorers',
         'sides',
         'status',
+        'story',
       ].sort(),
     );
     expect(JSON.stringify(text)).not.toMatch(/model|forecast|pick|%/i);
@@ -246,8 +217,8 @@ describe('the result card', () => {
     const text = socialCardText(RESULT);
     if (text.kind !== 'result') throw new Error(text.kind);
     expect(text.chip).toBe('Full time');
-    expect(text.score).toBe('3–1');
-    expect(text.status).toBe('FT · HT 0–0');
+    expect(text.score).toEqual({ home: 3, away: 1 });
+    expect(text.status).toBe('HT 0–0');
     expect(text.date).toBe('Sat 14 Nov 2026');
     expect(text.scorers).toEqual({
       home: [
@@ -257,6 +228,16 @@ describe('the result card', () => {
       ],
       away: [{ player: 'Brooks', minute: '79′' }],
     });
+    // The steps are the same goals, whole: whose and when, and no more.
+    expect(text.story).toEqual({
+      goals: [
+        { side: 'home', minute: 59, added: null },
+        { side: 'home', minute: 68, added: null },
+        { side: 'away', minute: 79, added: null },
+        { side: 'home', minute: 88, added: null },
+      ],
+      extraTime: false,
+    });
   });
 
   it('lists no scorer rather than some of them (rule 3)', () => {
@@ -265,18 +246,21 @@ describe('the result card', () => {
     for (const text of [partial, absent]) {
       if (text.kind !== 'result') throw new Error(text.kind);
       expect(text.scorers).toBeNull();
+      expect(text.story).toBeNull();
     }
-    if (absent.kind === 'result') expect(absent.status).toBe('FT');
+    if (absent.kind === 'result') expect(absent.status).toBeNull();
   });
 
-  const status = (over: Partial<SocialResultPayload>): string => {
+  const status = (over: Partial<SocialResultPayload>): string | null => {
     const text = socialCardText({ ...RESULT, goals: null, half_time: null, ...over });
     if (text.kind !== 'result') throw new Error(text.kind);
     return text.status;
   };
 
   it('says extra time only when it was played', () => {
-    expect(status({ score: { home: 2, away: 1 }, after_extra_time: true })).toBe('AET');
+    expect(status({ score: { home: 2, away: 1 }, after_extra_time: true })).toBe(
+      'After extra time',
+    );
   });
 
   it('says extra time and the shoot-out after it', () => {
@@ -286,7 +270,7 @@ describe('the result card', () => {
         after_extra_time: true,
         penalties: { home: 4, away: 3 },
       }),
-    ).toBe('AET · Pens 4–3');
+    ).toBe('After extra time · Pens 4–3');
   });
 
   it('says a shoot-out straight after 90 minutes without inventing extra time', () => {
@@ -296,8 +280,8 @@ describe('the result card', () => {
       after_extra_time: false,
       penalties: { home: 4, away: 3 },
     };
-    expect(status(straight)).toBe('FT · Pens 4–3');
-    expect(status({ ...straight, half_time: { home: 1, away: 0 } })).toBe('FT · HT 1–0 · Pens 4–3');
-    expect(status(straight)).not.toMatch(/AET/);
+    expect(status(straight)).toBe('Pens 4–3');
+    expect(status({ ...straight, half_time: { home: 1, away: 0 } })).toBe('Pens 4–3 · HT 1–0');
+    expect(status(straight)).not.toMatch(/extra/i);
   });
 });

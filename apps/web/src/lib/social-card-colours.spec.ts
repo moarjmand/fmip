@@ -1,25 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { contrast } from '@/lib/band-colour';
-import { NIGHT_COLOURS } from '@/lib/brand-colours';
+import { BRAND_COLOURS } from '@/lib/brand-colours';
 import {
   CLOSE_COLOURS,
   DRAW_FILL,
-  WASH_TEXT_CONTRAST,
+  INK_CONTRAST,
+  clubInk,
   colourDistance,
+  deepen,
   mix,
-  needsEdge,
-  socialPaint,
   socialSides,
-  washOf,
 } from './social-card-colours';
 
-/** T-2140: the clubs' colours on the social cards. Every contrast is computed, none assumed. */
+/** T-2140, T-2215: the clubs' colours on the social cards. Every contrast is computed, none assumed. */
 
+const INK = BRAND_COLOURS.text;
+const GREY = BRAND_COLOURS['text-muted'];
 const KITS = [
   '#ef0107',
-  '#241f20',
-  '#ffffff',
-  '#000000',
   '#fdb913',
   '#0057b8',
   '#8ac3ee',
@@ -30,40 +28,27 @@ const KITS = [
   '#f5f500',
 ];
 
-describe('a club’s paint', () => {
-  it('keeps the code readable on every badge (WCAG AA)', () => {
+describe('a club’s ink', () => {
+  it('reads on the light ground, whatever the kit (WCAG AA)', () => {
     for (const kit of KITS) {
-      const paint = socialPaint(kit);
-      expect(paint.known, kit).toBe(true);
-      expect(contrast(paint.fill, paint.text), kit).toBeGreaterThanOrEqual(4.5);
+      const ink = clubInk(kit);
+      expect(ink, kit).not.toBeNull();
+      expect(contrast(ink!, BRAND_COLOURS.canvas), kit).toBeGreaterThanOrEqual(INK_CONTRAST);
     }
   });
 
-  it('is the slate for no colour, a malformed one and a placeholder (D-420)', () => {
-    for (const colour of [null, undefined, '', 'red', '#FFF', '#EF0107', '#0000ff', '#ff0000']) {
-      const paint = socialPaint(colour);
-      expect(paint, String(colour)).toEqual({
-        fill: NIGHT_COLOURS.border,
-        text: NIGHT_COLOURS.text,
-        known: false,
-      });
-    }
+  it('keeps a colour that already reads, and the hue of one that does not', () => {
+    expect(clubInk('#0057b8')).toBe('#0057b8');
+    // Sky blue goes to a blue, not a grey: its blue stays well above its red.
+    const sky = clubInk('#8ac3ee')!;
+    expect(parseInt(sky.slice(5, 7), 16) - parseInt(sky.slice(1, 3), 16)).toBeGreaterThan(90);
+    expect(deepen('#808080', 0.1)).toBe('#676767');
   });
-});
 
-describe('the halves', () => {
-  it('keep the words on them readable: ink, muted and the saffron eyebrow', () => {
-    for (const kit of [...KITS, null]) {
-      const wash = washOf(socialPaint(kit));
-      expect(contrast(wash, NIGHT_COLOURS.text), String(kit)).toBeGreaterThanOrEqual(
-        WASH_TEXT_CONTRAST,
-      );
-      if (kit === null) continue;
-      expect(contrast(wash, NIGHT_COLOURS['text-muted']), kit).toBeGreaterThanOrEqual(
-        WASH_TEXT_CONTRAST,
-      );
-      expect(contrast(wash, NIGHT_COLOURS.accent), kit).toBeGreaterThanOrEqual(WASH_TEXT_CONTRAST);
-    }
+  it('is none for no colour, a malformed one, a placeholder (D-420) and a kit with no hue', () => {
+    for (const colour of [null, undefined, '', 'red', '#FFF', '#EF0107', '#0000ff', '#ffffff'])
+      expect(clubInk(colour), String(colour)).toBeNull();
+    expect(clubInk('#241f20')).toBeNull();
   });
 
   it('mixes linearly between two colours', () => {
@@ -73,33 +58,35 @@ describe('the halves', () => {
 });
 
 describe('two clubs side by side', () => {
-  it('paints each side of the bar in its own colour, the draw in the neutral', () => {
-    const sides = socialSides('#ef0107', '#0057b8');
-    expect(sides.close).toBe(false);
-    // The fills are the badges' own (a colour may be darkened a step so its code reads).
-    expect(sides.bar).toEqual({ home: sides.home.fill, draw: DRAW_FILL, away: sides.away.fill });
-    expect(sides.bar.away).toBe('#0057b8');
+  it('draws each in its own ink, the draw in the neutral', () => {
+    expect(socialSides('#7a263a', '#0057b8')).toEqual({
+      home: '#7a263a',
+      away: '#0057b8',
+      draw: DRAW_FILL,
+      close: false,
+    });
   });
 
-  it('leaves the away side neutral when the two are too alike, the badges keeping their colours', () => {
+  it('leaves the away side in the page’s ink when the two are too alike', () => {
     expect(colourDistance('#ba0c2f', '#c8102e')).toBeLessThan(CLOSE_COLOURS);
-    const sides = socialSides('#ba0c2f', '#c8102e');
-    expect(sides.close).toBe(true);
-    expect(sides.away.fill).toBe('#c8102e');
-    expect(sides.bar.away).toBe(NIGHT_COLOURS['text-muted']);
-    expect(sides.bar.home).toBe('#ba0c2f');
-    expect(sides.wash.away).not.toBe(sides.wash.home);
+    expect(socialSides('#ba0c2f', '#c8102e')).toMatchObject({
+      home: '#ba0c2f',
+      away: INK,
+      close: true,
+    });
   });
 
-  it('never calls two slates alike: an unknown side is not a colour', () => {
-    expect(socialSides(null, null).close).toBe(false);
-    expect(socialSides(null, '#ef0107').close).toBe(false);
-  });
-
-  it('edges a segment too dark to be seen on Night, and not a bright one', () => {
-    expect(needsEdge('#241f20')).toBe(true);
-    expect(needsEdge('#000000')).toBe(true);
-    expect(needsEdge('#ffffff')).toBe(false);
-    expect(needsEdge('#fdb913')).toBe(false);
+  it('never draws the two sides, or a side and the draw, alike', () => {
+    for (const home of [...KITS, null, '#ffffff', '#241f20'])
+      for (const away of [...KITS, null, '#ffffff', '#241f20']) {
+        const sides = socialSides(home, away);
+        const name = `${home} v ${away}`;
+        expect(colourDistance(sides.home, sides.away), name).toBeGreaterThanOrEqual(CLOSE_COLOURS);
+        expect(colourDistance(sides.home, sides.draw), name).toBeGreaterThanOrEqual(CLOSE_COLOURS);
+        expect(colourDistance(sides.away, sides.draw), name).toBeGreaterThanOrEqual(CLOSE_COLOURS);
+        for (const ink of [sides.home, sides.away])
+          expect(contrast(ink, BRAND_COLOURS.canvas), name).toBeGreaterThanOrEqual(INK_CONTRAST);
+      }
+    expect(socialSides(null, null)).toMatchObject({ home: INK, away: GREY, close: false });
   });
 });

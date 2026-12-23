@@ -15,9 +15,13 @@ export const metadata: Metadata = { title: 'شبکه‌های اجتماعی' };
 export default async function ConsoleSocialPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; range?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
+  const one = (key: string): string | undefined => {
+    const value = query[key];
+    return typeof value === 'string' ? value : undefined;
+  };
   const result = await consoleSocial();
   if (!result.ok) {
     return (
@@ -36,8 +40,10 @@ export default async function ConsoleSocialPage({
     <SocialTab
       view={result.data}
       base={await consoleBase()}
-      tab={socialTabOf(query.tab)}
-      range={usageRange(query.range)}
+      tab={socialTabOf(one('tab'))}
+      range={usageRange(one('range'))}
+      item={one('item')}
+      show={one('show')}
     />
   );
 }

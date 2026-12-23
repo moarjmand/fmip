@@ -2,40 +2,39 @@ import type { ReactElement } from 'react';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { sidesOf } from '../colours.ts';
 import { parseClipProps, type MatchdayPreviewProps, type Outcome } from '../props.ts';
+import { HUNDRED_SETTLED, Hundred } from '../scenes/hundred.tsx';
 import {
   Block,
-  Chip,
   EASE_IN_OUT,
+  Header,
   PAD,
   RunRule,
-  Split,
   Stage,
-  Wordmark,
+  Where,
   column,
+  heavyOf,
   isTall,
   lerp,
+  nameSize,
   progress,
-  receiptOf,
-  row,
   type Canvas,
 } from '../scenes/kit.tsx';
 import { LabelScene } from '../scenes/label.tsx';
-import { BAR_SETTLED, BAR_TIMING, ProbabilityBar } from '../scenes/probability-bar.tsx';
-import { SCORE_SCENE, SCORE_SCENE_HEIGHT, ScoreScene } from '../scenes/score.tsx';
 import { WORDS, computedText, kickOffText, pick } from '../text.ts';
-import { MONO, NIGHT } from '../tokens.ts';
+import { MONO, PAPER } from '../tokens.ts';
 
 /**
- * Format 1, the matchday preview (T-1935): the statistical model's three
- * probabilities for one fixture. Type, numbers, a bar, the clubs' colours and
- * the wordmark -- no crest, logo or photo (D-454 point 5). Turquoise is the
- * model's colour and nothing else's (rule 6), and the model is named on the
+ * Format 1, the matchday preview (T-1935; «قصه‌ی بازی» since T-2216, D-540):
+ * the statistical model's three probabilities for one fixture, as a hundred
+ * squares shared between them. Type, numbers and the clubs' colours on the
+ * light ground -- no crest, logo or photo (D-454 point 5). Turquoise is the
+ * model's words and nothing else's (rule 6), and the model is named on the
  * frame with its version from the first frame to the last.
  *
  * The clip in three beats. The first frame is already a whole poster: the two
  * teams, the competition, the kick-off and what the clip is. Then the teams
- * rise to make room and the model's bar fills, the figures counting up with
- * it. Then the largest share takes the model's colour and the frame holds.
+ * rise to make room and the squares fill, the figures counting up with them.
+ * Then the frame holds.
  *
  * `MatchdayPreviewFrame` is a plain function of the canvas (the frame number
  * and the size) and the props; `MatchdayPreview` only hands it Remotion's
@@ -47,44 +46,37 @@ export const PREVIEW_TIMING = {
   settle: 24,
   rise: 78,
   riseFrames: 34,
-  bar: 100,
+  squares: 100,
 } as const;
 /** The first frame on which the three figures are the stored forecast's. */
-export const PREVIEW_SETTLED = PREVIEW_TIMING.bar + BAR_SETTLED;
+export const PREVIEW_SETTLED = PREVIEW_TIMING.squares + HUNDRED_SETTLED;
 
 /** Where the parts stand, by aspect: every number a distance from the top in pixels. */
 const LAYOUT = {
   tall: {
     header: 200,
-    eyebrow: 300,
-    hero: 392,
-    /** The hero as a poster: lower and larger. */
-    poster: { drop: 150, scale: 1 },
-    compact: { drop: 0, scale: 0.74 },
-    forecast: 1010,
-    bar: 1.15,
-    receipt: 1400,
+    where: 324,
+    names: 384,
+    /** The names as a poster stand this much lower, and larger. */
+    drop: 240,
+    size: { poster: 128, compact: 104 },
+    kickOff: 46,
+    squares: 830,
+    receipt: 1392,
     footer: 300,
   },
   wide: {
     header: 64,
-    eyebrow: 152,
-    hero: 222,
-    poster: { drop: 150, scale: 0.86 },
-    compact: { drop: 0, scale: 0.56 },
-    forecast: 668,
-    bar: 0.96,
-    receipt: 1040,
+    where: 182,
+    names: 236,
+    drop: 200,
+    size: { poster: 120, compact: 88 },
+    kickOff: 42,
+    squares: 556,
+    receipt: 1050,
     footer: 64,
   },
 } as const;
-
-/**
- * The hero's own height at scale 1: the score scene and the kick-off line. No
- * countdown (T-2142): a clip is rendered hours before it is published, so a
- * time left frozen at rendering is wrong when it is seen.
- */
-const HERO = { kickOff: SCORE_SCENE_HEIGHT + 30 } as const;
 
 export function MatchdayPreviewFrame({
   canvas,
@@ -101,126 +93,60 @@ export function MatchdayPreviewFrame({
   const sides = sidesOf(props.home.colour, props.away.colour);
   const { model } = props.prediction;
 
-  // The poster eases a touch closer over the first second, then rises.
+  // The poster eases a touch closer over the first second, then rises. No
+  // countdown (T-2142): a clip is rendered hours before it is published.
   const settle = progress(frame, 0, PREVIEW_TIMING.settle);
   const rise = progress(frame, PREVIEW_TIMING.rise, PREVIEW_TIMING.riseFrames, EASE_IN_OUT);
-  const scale = lerp(rise, L.poster.scale, L.compact.scale) * lerp(settle, 1.035, 1);
-  const drop = lerp(rise, L.poster.drop, L.compact.drop);
-  const heroTop = L.hero + drop;
 
   const names: Record<Outcome, string> = {
     home: pick(props.home.name, locale),
     draw: words.draw,
     away: pick(props.away.name, locale),
   };
-  const eyebrow = [
-    props.competition.name,
-    ...(props.competition.round ? [props.competition.round] : []),
-  ]
-    .map((part) => pick(part, locale))
-    .join(' · ');
+  const size = nameSize(
+    [names.home, names.away],
+    width - 2 * PAD,
+    lerp(rise, L.size.poster, L.size.compact),
+  );
 
   return (
     <Stage locale={locale}>
-      <Split
-        sides={sides}
-        width={width}
-        height={heroTop + (SCORE_SCENE_HEIGHT + 4) * scale}
-        top={Math.round(width * 0.6)}
-        bottom={Math.round(width * 0.4)}
-        // Straight down the centre from just below the marks: never across a name (T-1937).
-        bendAt={heroTop + (SCORE_SCENE.mark + 14) * scale}
-        lineFrom={L.eyebrow + 52}
+      <Header top={L.header} chip={words.chip} colour={PAPER.model} locale={locale} />
+      <Where
+        top={L.where}
+        parts={[props.competition.name, props.competition.round]
+          .filter((part) => part !== null)
+          .map((part) => pick(part, locale))}
         locale={locale}
       />
 
-      <Block top={L.header} style={row({ alignItems: 'center', justifyContent: 'space-between' })}>
-        <Wordmark />
-        <Chip text={words.chip} colour={NIGHT.model} locale={locale} />
-      </Block>
       <Block
-        top={L.eyebrow}
-        style={{
-          fontFamily: receiptOf(locale),
-          fontSize: fa ? 34 : 28,
-          color: NIGHT.accent,
-          letterSpacing: fa ? 0 : 1,
-          textTransform: 'uppercase',
-        }}
+        top={L.names + lerp(rise, L.drop, 0)}
+        style={column({ gap: 24, opacity: lerp(settle, 0.94, 1) })}
       >
-        {eyebrow}
-      </Block>
-
-      <div
-        style={column({
-          position: 'absolute',
-          insetBlockStart: heroTop,
-          insetInline: 0,
-          alignItems: 'center',
-        })}
-      >
-        <div
-          style={{
-            position: 'relative',
-            inlineSize: SCORE_SCENE.width,
-            transform: `scale(${scale})`,
-            transformOrigin: '50% 0%',
-          }}
-        >
-          <ScoreScene
-            home={props.home}
-            away={props.away}
-            sides={sides}
-            locale={locale}
-            centre={
-              <div
-                style={row({
-                  inlineSize: 96,
-                  blockSize: 96,
-                  borderRadius: '50%',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: NIGHT.canvas,
-                  border: `3px solid ${NIGHT.accent}`,
-                  fontSize: 44,
-                  fontWeight: 800,
-                  color: NIGHT.text,
-                })}
-              >
-                {words.versus}
-              </div>
-            }
-          />
-          <div
-            style={{
-              position: 'absolute',
-              insetBlockStart: HERO.kickOff,
-              insetInline: 0,
-              textAlign: 'center',
-              fontSize: 52,
-              fontWeight: 700,
-            }}
-          >
-            {kickOffText(props.kickoff_at, locale)}
-          </div>
+        <div style={{ ...heavyOf(locale), fontSize: size, lineHeight: 1.12 }}>
+          <div style={{ color: sides.home }}>{names.home}</div>
+          <div style={{ color: sides.away }}>{names.away}</div>
         </div>
-      </div>
+        <div style={{ fontSize: L.kickOff, fontWeight: 700 }}>
+          {kickOffText(props.kickoff_at, locale)}
+        </div>
+      </Block>
 
       <Block
-        top={L.forecast}
+        top={L.squares}
         style={{
-          opacity: progress(frame, PREVIEW_TIMING.bar + BAR_TIMING.track, 14),
-          transform: `translateY(${lerp(progress(frame, PREVIEW_TIMING.bar, 20), 36, 0)}px)`,
+          opacity: progress(frame, PREVIEW_TIMING.squares, 14),
+          transform: `translateY(${lerp(progress(frame, PREVIEW_TIMING.squares, 20), 36, 0)}px)`,
         }}
       >
-        <ProbabilityBar
-          frame={frame - PREVIEW_TIMING.bar}
+        <Hundred
+          frame={frame - PREVIEW_TIMING.squares}
           percent={props.prediction.percent}
           sides={sides}
           names={names}
           locale={locale}
           width={width - 2 * PAD}
-          scale={L.bar}
         />
       </Block>
 
@@ -228,20 +154,20 @@ export function MatchdayPreviewFrame({
         top={L.receipt}
         style={column({
           gap: 10,
-          paddingBlockStart: 26,
-          borderBlockStart: `2px solid ${NIGHT.border}`,
+          paddingBlockStart: 22,
+          borderBlockStart: `2px solid ${PAPER.border}`,
           fontFamily: MONO,
         })}
       >
         <div
           dir="ltr"
-          style={{ fontSize: 32, color: NIGHT.model, textAlign: fa ? 'end' : 'start' }}
+          style={{ fontSize: 32, color: PAPER.model, textAlign: fa ? 'end' : 'start' }}
         >
           {`${model.name}@${model.version}`}
         </div>
         <div
           dir="ltr"
-          style={{ fontSize: 23, color: NIGHT.caption, textAlign: fa ? 'end' : 'start' }}
+          style={{ fontSize: 23, color: PAPER['text-muted'], textAlign: fa ? 'end' : 'start' }}
         >
           {computedText(model.computed_at)}
         </div>

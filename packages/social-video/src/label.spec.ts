@@ -69,9 +69,9 @@ describe('the label scene (T-1943)', () => {
             // By the last frame the line has grown to the frame's ink under its saffron rule.
             const last = frameOf(props, FRAMES - 1, aspect);
             const label = last.slice(last.indexOf(LABEL_MARK));
-            expect(label).toMatch(/inline-size:100%;background:#eba53c/);
+            expect(label).toMatch(/inline-size:100%;background:#8a5300/);
             expect(label).toMatch(
-              /font-size:(31|36)px;line-height:1\.2;color:rgba\(238, 240, 241, 1\)/,
+              /font-size:(31|36)px;line-height:1\.2;color:rgba\(18, 21, 24, 1\)/,
             );
             expect(label).toContain(DISCLOSURE[locale]);
           }

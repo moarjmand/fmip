@@ -17,6 +17,7 @@ export const BRAND_COLOURS = {
   'text-muted': '#4c5660',
   border: '#dce0e2',
   accent: '#8a5300',
+  model: '#0e7a75',
   'on-accent': '#ffffff',
 } as const;
 

@@ -88,8 +88,21 @@ const SECTIONS: { id: string; title: string }[] = [
  * snapshot's. A version in shadow now is never given a figure of its
  * promotion conditions here: that look is the weekly watch's, once.
  */
-export default async function ConsoleModelPage() {
-  const [result, snapshot] = await Promise.all([consoleModel(), consoleSnapshot()]);
+export default async function ConsoleModelPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ part?: string | string[] }>;
+}) {
+  const [query, result, snapshot] = await Promise.all([
+    searchParams,
+    consoleModel(),
+    consoleSnapshot(),
+  ]);
+  // One part at a time (T-2213): the eight together were 1.5 MB and, on a
+  // phone, seventy screens. `?part=all` is still the whole page, to print or search.
+  const part =
+    query.part === 'all' ? 'all' : (SECTIONS.find((s) => s.id === query.part)?.id ?? 'now');
+  const shows = (id: string) => part === 'all' || part === id;
   const reports = snapshot.ok ? (snapshot.data.snapshot?.reports ?? []) : [];
   const weekly = reports
     .filter((r) => r.agent === 'model-scientist')
@@ -112,41 +125,39 @@ export default async function ConsoleModelPage() {
   return (
     <>
       <PageTitle>مدل پیش‌بینی</PageTitle>
-      <PageNav />
-      <NowSection report={report} lab={lab} />
-      <ModelSection report={report} />
-      <RecordsSection report={report} />
-      <CompareSection report={report} lab={lab} weekly={weekly} />
-      <CalibrationSection report={report} />
-      <LedgerSection lab={lab} />
-      <UnknownSection report={report} />
-      <Glossary />
+      <PageNav part={part} />
+      {shows('now') && <NowSection report={report} lab={lab} />}
+      {shows('model') && <ModelSection report={report} />}
+      {shows('records') && <RecordsSection report={report} />}
+      {shows('compare') && <CompareSection report={report} lab={lab} weekly={weekly} />}
+      {shows('calibration') && <CalibrationSection report={report} />}
+      {shows('ledger') && <LedgerSection lab={lab} />}
+      {shows('unknown') && <UnknownSection report={report} />}
+      {shows('words') && <Glossary />}
     </>
   );
 }
 
 // --- Navigation -------------------------------------------------------------------
 
-function PageNav() {
-  const links = SECTIONS.map((s) => (
-    <li key={s.id}>
-      <a
-        href={`#${s.id}`}
-        className="inline-flex min-h-touch items-center rounded-pill border border-default bg-surface px-3 text-sm text-fg hover:border-strong"
-      >
-        {s.title}
-      </a>
-    </li>
-  ));
+/** The parts of the page; a query alone, so the link holds under any base path. */
+function PageNav({ part }: { part: string }) {
+  const parts = [...SECTIONS, { id: 'all', title: 'همه با هم' }];
   return (
-    <nav aria-label="بخش‌های صفحه" data-testid="page-nav">
-      <ul className="hidden flex-wrap gap-2 lg:flex">{links}</ul>
-      <details className="lg:hidden">
-        <summary className="min-h-touch cursor-pointer rounded-tile bg-surface px-3 py-2 text-sm text-fg">
-          فهرست بخش‌ها
-        </summary>
-        <ul className="mt-2 grid grid-cols-2 gap-2">{links}</ul>
-      </details>
+    <nav aria-label="بخش‌های صفحه" data-testid="page-nav" className="-mx-1 overflow-x-auto px-1">
+      <ul className="flex w-max gap-2 py-1 lg:w-auto lg:flex-wrap">
+        {parts.map((s) => (
+          <li key={s.id}>
+            <a
+              href={`?part=${s.id}`}
+              aria-current={part === s.id ? 'page' : undefined}
+              className={`inline-flex min-h-touch items-center rounded-pill border px-3 text-sm whitespace-nowrap ${part === s.id ? 'border-fg bg-fg text-canvas' : 'border-default bg-surface text-fg hover:border-strong'}`}
+            >
+              {s.title}
+            </a>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }
@@ -530,7 +541,7 @@ function RecordsSection({ report }: { report: ConsoleModelReport }) {
         </span>{' '}
         ردیف‌ها روی مسابقه‌های متفاوت‌اند و فاصله‌ی آخرین پیش‌بینی تا سوت آغاز هم فرق دارد؛ مستقیم
         با هم مقایسه نکنید. مقایسه‌ی درست، جفتی است:{' '}
-        <a href="#compare" className="text-accent underline">
+        <a href="?part=compare" className="text-accent underline">
           بخش بعد
         </a>
         .
