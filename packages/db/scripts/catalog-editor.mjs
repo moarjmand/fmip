@@ -85,7 +85,8 @@ export const EDITOR_USAGE = `  --set-team-name --team <team uuid> --language ${N
   --set-code --team <team uuid> --code <2 to 4 letters or digits, or none> --by <admin>
               --reason "<why>"   (the short name shown where the full one does not fit)
   --add-search-name --team <team uuid> --language ${NAME_LANGUAGES.join('|')} --name "<another spelling>"
-              --by <admin> --reason "<why>"   (search finds the team by it; it is never displayed)`;
+              --by <admin> --reason "<why>"   (search finds the team by it, and from
+              five letters on the news linker reads it as the team; never shown in place of its name)`;
 
 /** A name as a row stores it (T-1711): spaces collapsed, trimmed. */
 const tidy = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
@@ -302,9 +303,10 @@ export async function setTeamName(client, options) {
 
 /**
  * Another spelling a team is searched by (T-2221): an `entity_alias` row of
- * kind `alias`, never displayed ("ام‌کی دانز" beside the name "میلتون کینز
+ * kind `alias`, never shown in place of its name ("ام‌کی دانز" beside the name "میلتون کینز
  * دانز"). A spelling search already reads for the team writes nothing.
- * Audited `team.search_name`.
+ * One another team is already found by is refused: the news linker would file
+ * a story under both. Audited `team.search_name`.
  */
 export async function addSearchName(client, options) {
   return decided(client, options, async (actor) => {
@@ -320,6 +322,19 @@ export async function addSearchName(client, options) {
     if (held[0] !== undefined) {
       console.log(`${teams[0].name}: already found by "${held[0].alias}" (${held[0].kind}).`);
       return 0;
+    }
+    const { rows: others } = await client.query(
+      `SELECT t.id, t.name FROM team t
+        WHERE t.id <> $1
+          AND (search_key(t.name) = search_key($2)
+               OR EXISTS (SELECT 1 FROM entity_alias e
+                           WHERE e.entity_type = 'team' AND e.entity_id = t.id
+                             AND search_key(e.alias) = search_key($2)))
+        LIMIT 1`,
+      [options.team, options.name],
+    );
+    if (others[0] !== undefined) {
+      return `"${options.name}" already finds another team, ${others[0].name} (${others[0].id}).`;
     }
     await client.query(
       `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)

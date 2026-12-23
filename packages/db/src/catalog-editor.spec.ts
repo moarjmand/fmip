@@ -400,6 +400,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ]);
       const shown = await pool.query(`SELECT localised_name('team', $1, 'fa') AS name`, [team]);
       expect(shown.rows[0]).toEqual({ name: null });
+      // A spelling that finds another team is refused.
+      const other = await pool.query<{ name: string }>(
+        `SELECT name FROM team WHERE id <> $1 ORDER BY name LIMIT 1`,
+        [team],
+      );
+      const taken = await add(other.rows[0]!.name);
+      expect(taken.code).toBe(1);
+      expect(taken.stderr).toContain('already finds another team');
       expect(await audits('team.search_name')).toEqual([
         {
           target_id: team,
