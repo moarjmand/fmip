@@ -680,7 +680,7 @@ export class PostgresNewsReadStore {
     q.pick(`s0.id IN (SELECT m.story_id FROM article m JOIN article_entity e ON e.article_id = m.id
        WHERE (e.entity_type = 'fixture' AND e.entity_id = ${match}::uuid)
           OR (e.entity_type = 'team' AND e.entity_id = ANY(${teams}::uuid[])))`);
-    q.publishedSince(`${from}::timestamptz`);
+    q.reportedSince(`${from}::timestamptz`);
     const page = await this.page(
       q,
       `SELECT sc.*, NULL::int AS participants, NULL::timestamptz AS debate_selected_at, NULL::text AS debate_note,
@@ -1174,6 +1174,23 @@ class Query {
       UNION
       SELECT pa.story_id FROM article_version pv JOIN article pa ON pa.id = pv.article_id ${shown}
        WHERE pv.published_at >= ${since})`);
+  }
+
+  /**
+   * `publishedSince` for a section that already picks its stories by what they
+   * are linked to (T-2260): the instant is asked of each picked story, not of
+   * every report since `since`. A match's two sides have some 1,800 stories
+   * and the window tens of thousands of reports, so on production the pick
+   * took 15 ms this way and 140 ms the other (57 ms for the two clubs with the
+   * most news, 6,000 stories). It leaves the reader's language and dropped
+   * sources to the card, so it is a wider superset, never a narrower one.
+   * Written as a value compared, not an EXISTS, which the planner turns back
+   * into one join over every report.
+   */
+  reportedSince(since: string): void {
+    this.pick(`(SELECT max(GREATEST(pa.fetched_at,
+                  (SELECT max(pv.published_at) FROM article_version pv WHERE pv.article_id = pa.id)))
+         FROM article pa WHERE pa.story_id = s0.id) >= ${since}`);
   }
 
   /**

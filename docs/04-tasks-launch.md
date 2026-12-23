@@ -299,3 +299,14 @@ instructions. The report for him is outside the repository, in the team's own fo
 | ID | Task | Depends | Acceptance |
 |---|---|---|---|
 | `[x]` T-2240 | **The agents' broken and slow scripts work** (not visible; findings ops-2026-11-02-02, soc-2026-11-05-01, arc-2026-10-31-03). An apostrophe in a psql `\echo` heading cut the heading and printed "unterminated quoted string" in the daily ops snapshot, the social read and the growth read. `boundary-check.sh` read the tree once per module (134 s on the maintainer's computer) and saw only imports of `internal/`. The social agent could not review the console's queue, since a match page answers its browser with Cloudflare's challenge. | none | `- [x]` no heading of a skill's SQL holds a quote psql trips on, held by a test CI runs; `- [x]` the three reads run on production without the error (2026-12-24, read-only); `- [x]` the boundary check takes under 5 s, prints what the old one printed and also names an import of another module's file that is not its service, module or port (two today, `delivery/push-endpoint`); `- [x]` `social-drafts.sql` compares each waiting post's score, forecast and model version with our records and says `agrees` or what differs. |
+
+## H. The databases' review (2026-12-24)
+
+The maintainer asked on 2026-12-24 for a deep review of the databases' structure and for what evidence
+shows needs correcting to be corrected. The schema on production equals the migrations line for line and
+no broken reference was found; the rows below are what the measurements did support. The report for him is
+outside the repository.
+
+| ID | Task | Depends | Acceptance |
+|---|---|---|---|
+| `[ ]` T-2260 | **Two reads of the match page ask the database for less** (not visible). A match's related news asked for every report of the window, tens of thousands, to keep the few linked to its two sides: it now asks each linked story for its newest instant (production, read-only, warm: 130 to 175 ms before, 14 to 22 ms after). A match's player statistics started a parallel worker for some 750 rows; the two sides' rows are now read first and named after (44 ms a call on average before, 3 ms after) | T-2217, T-2227 | `- [x]` `news-fixture.http.spec.ts`: a story in the window by its publication alone, by its fetch alone, and by neither; `match-centre.http.spec.ts`; `- [ ]` deployed and measured |

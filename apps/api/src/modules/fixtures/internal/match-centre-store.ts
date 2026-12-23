@@ -503,14 +503,22 @@ export class PostgresMatchCentreStore {
       value: number;
       updated_at: Date;
     }>(
-      `SELECT s.person_id, COALESCE(pe.known_as, pe.full_name) AS name, fp.side,
+      // The two sides' rows first, then the names (T-2260): joined in one
+      // step, Postgres started a parallel worker for some 750 rows, and the
+      // worker's start was most of the read (44 ms a call on production in
+      // December 2026, against 3 ms this way).
+      `WITH s AS MATERIALIZED (
+         SELECT participant_id, person_id, metric, value, updated_at
+           FROM fixture_player_stat
+          WHERE participant_id IN ($1, $2)
+            -- A 0 stored before T-1618 is the provider's "not rated" (D-289).
+            AND NOT (metric = 'rating' AND value <= 0)
+       )
+       SELECT s.person_id, COALESCE(pe.known_as, pe.full_name) AS name, fp.side,
               s.metric, s.value::float8 AS value, s.updated_at
-         FROM fixture_player_stat s
+         FROM s
          JOIN fixture_participant fp ON fp.id = s.participant_id
-         JOIN person pe ON pe.id = s.person_id
-        WHERE s.participant_id IN ($1, $2)
-          -- A 0 stored before T-1618 is the provider's "not rated" (D-289).
-          AND NOT (s.metric = 'rating' AND s.value <= 0)`,
+         JOIN person pe ON pe.id = s.person_id`,
       [homeParticipantId, awayParticipantId],
     );
     const players = new Map<string, MatchPlayerStats>();
