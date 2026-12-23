@@ -29,6 +29,7 @@ web="$(docker ps --format '{{.Names}}' | grep -E '^fmip-web-[0-9]+$' | tail -1)"
 ip="$([ -n "$web" ] && docker exec "$web" hostname -i | cut -d' ' -f1)"
 [ -n "$ip" ] || { echo "NOT MEASURED: no web container answers"; exit 3; }
 get() { local u="${1#"$S"}"; shift; curl -s -m 30 -H 'Host: traveltohormuz.ir' -H 'X-Forwarded-Proto: https' "$@" "http://$ip:3000$u"; }
+echo "== public route (through Cloudflare): /robots.txt $(curl -s -m 20 -o /dev/null -w "%{http_code}" "$S/robots.txt"), /en $(curl -s -m 20 -o /dev/null -w "%{http_code}" "$S/en")"
 echo "== robots.txt"; get /robots.txt | head -14
 sm="$(get /sitemap.xml)"
 # An index since T-2004: read every file it names. The files belong at the site root
@@ -36,9 +37,9 @@ sm="$(get /sitemap.xml)"
 files=""
 case "$sm" in *"<sitemapindex"*)
   files="$(printf "%s" "$sm" | grep -o "<loc>[^<]*" | sed 's/<loc>//')"
-  sm="$(for u in $files; do get "$u"; done)";; esac
+  sm="$(for u in $files; do get "$u" -f || echo "<failed>"; done)";; esac
 echo "== sitemap"; [ -n "$files" ] && echo "files: $(printf "%s\n" "$files" | sed "s#$S##" | tr '\n' ' ')"
-echo "urls: $(printf "%s" "$sm" | grep -o "<loc>" | wc -l)"
+case "$sm" in *"<failed>"*) echo "NOT MEASURED: a sitemap file did not load";; *) echo "urls: $(printf "%s" "$sm" | grep -o "<loc>" | wc -l)";; esac
 for kind in team competition match news/story; do echo "$kind: $(printf "%s" "$sm" | grep -o "<loc>[^<]*/$kind/[^<]*" | wc -l)"; done
 team="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/team/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
 comp="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/competition/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"

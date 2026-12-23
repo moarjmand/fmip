@@ -33,6 +33,9 @@ comp="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/competition/[^<]*" | head -1 
 match="$(get /en/scores | grep -oE '/en/match/[0-9a-f-]{36}' | head -1)"
 player=""
 [ -n "$team" ] && player="$(get "$team" | grep -oE '/en/player/[0-9a-f-]{36}' | head -1)"
+for kind in "team:$team" "competition:$comp" "match:$match" "player:$player"; do
+  [ -n "${kind#*:}" ] || echo "=== ${kind%%:*} | NOT MEASURED: no page found to read"
+done
 for path in /en /fa "$team" "$comp" "$match" "${match/\/en\//\/fa\/}" "$player"; do
   [ -z "$path" ] && continue
   h="$(get "$path" -w '\n%{http_code} %{time_total}')"
