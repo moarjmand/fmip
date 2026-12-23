@@ -124,6 +124,7 @@ vi.mock('@/lib/console-api', () => {
     consoleModel: () => ok(MODEL_REPORT),
     // T-1836: the social tab, with the English the API really sends (captions inside dir=ltr).
     consoleSocial: () => ok(fixtures.social),
+    consoleSocialWaiting: () => ok({ posts: 2, deadline: '2026-11-16T10:00:00.000Z' }),
     // T-1840: the pre-launch checklist, the seed's Persian text.
     consoleChecklist: () => ok(CHECKLIST),
     // T-1856: the business model canvas in its Persian view, with a card written in English only.
