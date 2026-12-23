@@ -554,6 +554,7 @@ full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.md`.
 - D-536 — An administrator may mark a finished match awarded, over the result it holds
 - D-537 — A match a goal or a coming-on proves counts on the player page, as "at least"
 - D-540 — The console's social page is a publishing desk, and the posts tell the match: «میز انتشار» and «قصه‌ی بازی»
+- D-541 — A colour for the social cards alone, where a club's official one is not confirmed
 
 <!-- decision-index:end -->
 
@@ -809,3 +810,15 @@ Accepted · 2026-12-23 · T-2214, T-2215, T-2216
 **Rejected.** *The page as a week's calendar* and *as a feed*: both answer "what went out", while the daily work is "may this go out". *Posts 1 and 3* (a poster and a data sheet): the first says no more than today's card, the second is too small to read in a phone's feed.
 
 **Consequences.** Posts already published keep the picture the network holds; a post still in the queue is drawn in the new design from the day it ships. A published clip keeps its file; one still waiting for approval was drawn by the older template, so the job drafts a match's clip again in the new one (T-2143; the weekly check is made once a week and is not), which is why each format's version in `SOCIAL_VIDEO_TEMPLATE_VERSIONS` goes up with this change.
+
+## D-541 — A colour for the social cards alone, where a club's official one is not confirmed
+
+Accepted · 2026-12-23 · T-2222
+
+**Context.** The teammate proposed colours for three clubs on the console (d-2026-12-20-18) that are not confirmed as the clubs' official ones: Shams Azar `#007A53`, Sanat Naft `#fff200`, Fajr Sepasi `#f6ff00`. A club with no stored colour is drawn on a card in the page's own ink.
+
+**Decision.** The maintainer chose, on cards of three real matches drawn before and after: Shams Azar's green only. It lives in code (`social-publishing/internal/card-colours.ts`), keyed by our team UUID, and is used only when a social post or clip freezes its clubs' colours. `team.colour` stays empty, so no page of the site shows it, and a stored colour wins once one is confirmed.
+
+**Rejected.** *Writing it into `team.colour`*: that column is the club's own colour (D-218) and feeds the site. *The two yellows*: darkened until they read on the light ground (4.5 to 1), they turn olive and no longer say yellow; those clubs keep the page's ink. *A table or a console field*: one club does not earn it.
+
+**Consequences.** Posts drafted before the deploy keep the colour they froze.
