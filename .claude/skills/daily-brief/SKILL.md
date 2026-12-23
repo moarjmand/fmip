@@ -11,7 +11,7 @@ The method of the `chief-of-staff` agent. Read `.claude/skills/team-charter/SKIL
 
 - **First, the counted inputs**, one command instead of a dozen (T-2241):
   `node .claude/skills/daily-brief/brief-inputs.mjs`. It gives the open questions with their age, the
-  answers since yesterday, the findings that changed, the severe ones gone quiet, the open task rows of
+  answers since yesterday, two people's answers that differ, the findings that changed, what waits, the severe ones gone quiet, the open task rows of
   every phase file, each agent's last report and the registers' age. Quote its numbers; do not count
   again. A source it lists under "Could not read" goes in the brief as not read.
 - Every report written today, for the detail behind a finding you put in the brief:
@@ -79,7 +79,7 @@ reports. If two sentences do not explain an item, the item is not understood yet
 2. **مهم امروز** (today's important): at most five items, critical and visible first, each one
    line with its evidence and its owner. Only what is new or changed since the last brief. The rest
    is one line, «در انتظار» ("waiting"): how many, how many are major, and the one that has waited
-   longest. The console lists them all; the brief does not repeat them.
+   longest (the inputs give all three, and never a `sec-` id, which would take the line off the console). The console lists them all; the brief does not repeat them.
 3. **تصمیم‌ها** (decisions): each decision the maintainer must make, in one sentence. Each comes
    with 2–3 options, your recommendation first and marked «پیشنهادی» ("recommended"), and what
    happens if nothing is decided. At most three a day; the rest wait in the list.
@@ -94,7 +94,7 @@ naming both.
 
 ## Saturday: the weekly (in the same file, after a `---` separator)
 
-- **Fixed but never re-checked:** the count by agent, and the three oldest named to their finders
+- **Fixed but never re-checked:** the count by agent, and the three oldest named to their finders, as the inputs give them
   (the charter's queue rule, D-550).
 - **The week's review:** what was done (merged PRs, closed findings), what slipped and why.
 - **Next week's plan:** three to five priorities from the open tasks and findings, with a cap on

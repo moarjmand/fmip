@@ -85,7 +85,8 @@ It prints your findings that a fix has shipped for and nobody has re-checked, th
   language, errors and speed: qa-engineer. The server, the jobs and the provider's allowance: ops-release.
 
 A run for one question or one pull request skips the queue, but a second round on a pull request
-begins with your own findings of the first: close or reopen each.
+begins with your own findings of the first: close or reopen each. code-reviewer and designer have no
+scheduled run, so each of theirs ends with one re-check from the queue, after the work asked for.
 
 ## Folders (outside the repository)
 
@@ -195,9 +196,10 @@ maintainer and the teammate (never the security agent's, T-1879).
   explains it), `quoted` (outside text, word for word, kept out of `title` and `proposal`), `task`
   (the task id it joined), `public` (a security finding's detail may show on the console: true only
   on the maintainer's word, D-455), `written_by` (who wrote the line, from `--as`).
-- **Give a fix you can prove a `verify`** when you file it (`add --verify "..."`) or later. After each
-  deploy the coordinator's verifier re-runs it and closes or reopens the finding for you; without one
-  it waits in your queue. **`lacks` on a list proves nothing**: `/en/news lacks "..."` passes once the
+- **Give a fix you can prove a `verify`** when you file it (`add --verify "..."`), or later with
+  `seen <id> --status fixed-unverified --verify "..." --as <you>` (without that status `seen` reopens it).
+  After each deploy the coordinator's verifier re-runs it and closes or reopens the finding for you, a
+  security finding apart; without one it waits in your queue. **`lacks` on a list proves nothing**: `/en/news lacks "..."` passes once the
   story has scrolled off, fixed or not; name the item's own page or an invariant. How the verifier and
   the scripts' fixture mode work, for the engineering session: `reference.md` beside this file.
 - **Writing as yourself** (`--as`, D-463): `seen ... --as <your agent name>` puts `written_by` on the

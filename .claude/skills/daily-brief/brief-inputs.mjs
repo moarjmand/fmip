@@ -5,16 +5,14 @@
 //   node .claude/skills/daily-brief/brief-inputs.mjs [--day YYYY-MM-DD] [--root <checkout>]
 //
 // It prints: the open questions with their age, the answers of the last two days, the findings that
-// changed since yesterday, counts by severity, the open task rows, each agent's last report, and
+// changed since yesterday, what waits and since when, the open task rows, each agent's last report, and
 // how old each register is. The brief is still the agent's judgement; this is only its arithmetic.
-import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OPS, readFindings } from '../team-charter/bin/read-findings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FINDING = join(HERE, '..', 'team-charter', 'bin', 'finding.mjs');
-const OPS = process.env.OPS_ROOT || 'E:/FMIP/ops';
 const AUDIT = process.env.OPS_ROOT ? join(OPS, 'data-audit') : join(OPS, '..', 'data-audit');
 const AGENTS = [
   ...['ops-release', 'data-auditor', 'qa-engineer', 'content-community', 'social-media'],
@@ -63,18 +61,27 @@ const files = (dir, end) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.
 
 // ---------- questions and answers ----------
 const answers = {};
+/** Two people, two different answers: the brief puts the question back on the desk with both named. */
+const split = [];
+const answered = (id, a) => {
+  const before = answers[id];
+  if (before !== undefined && before.answer !== a.answer) split.push([id, before, a]);
+  answers[id] = a;
+};
+if (!existsSync(join(OPS, 'desk/answers'))) missing.push(`${join(OPS, 'desk/answers')}: ENOENT`);
 for (const f of files(join(OPS, 'desk/answers'), '.json')) {
   for (const [id, a] of Object.entries(json(join(OPS, 'desk/answers', f)) ?? {})) {
-    answers[id] = { answer: a.choice, note: a.note, by: f.slice(0, -5), at: a.at };
+    answered(id, { answer: a.choice, note: a.note, by: f.slice(0, -5), at: a.at });
   }
 }
-Object.assign(answers, json(join(OPS, 'console/state.json'))?.answers ?? {});
+for (const [id, a] of Object.entries(json(join(OPS, 'console/state.json'))?.answers ?? {})) answered(id, a);
 
 const questionDir = join(OPS, 'desk/decisions');
 if (!existsSync(questionDir)) missing.push(`${questionDir}: ENOENT`);
 const questions = files(questionDir, '.json')
   .map((f) => ({ id: f.slice(0, -5), ...json(join(questionDir, f)) }))
-  .filter((q) => q.status === 'open' && !answers[q.id])
+  // As the console does: a question with no answer is open, whether or not its file says so.
+  .filter((q) => !['closed', 'decided', 'answered'].includes(q.status) && !answers[q.id])
   .sort((a, b) => daysSince(b.raised) - daysSince(a.raised));
 out.push(`## Open questions: ${questions.length}`);
 for (const q of questions) {
@@ -85,11 +92,22 @@ out.push('', `## Answers since ${yesterday}: ${fresh.length}`);
 for (const [id, a] of fresh) {
   out.push(`- ${id} | ${a.answer} | ${a.by ?? '?'} | ${String(a.at).slice(0, 10)}${a.note ? ` | ${cut(a.note, 160)}` : ''}`);
 }
+// Only while it is news: a pair settled long ago would come back every morning.
+const unsettled = split.filter(([, a, b]) => [a.at, b.at].some((at) => String(at ?? '').slice(0, 10) >= yesterday));
+if (unsettled.length > 0) {
+  out.push('', `## Two different answers: ${unsettled.length}`);
+  for (const [id, a, b] of unsettled) out.push(`- ${id} | ${a.by ?? '?'}: ${a.answer} | ${b.by ?? '?'}: ${b.answer}`);
+}
 
 // ---------- findings ----------
-const run = spawnSync(process.execPath, [FINDING, 'list'], { encoding: 'utf8', maxBuffer: 1 << 28 });
-if (run.status !== 0) fail(`finding.mjs list failed: ${(run.stderr || '').trim()}`);
-const all = JSON.parse(run.stdout);
+let read;
+try {
+  read = readFindings();
+} catch (error) {
+  fail(error.message);
+}
+const all = read.findings;
+missing.push(...read.unread);
 const CLOSED = new Set(['resolved', 'accepted', 'rejected', 'duplicate', 'stale']);
 const live = all.filter((f) => !CLOSED.has(f.status));
 const count = (list, key) => {
@@ -110,6 +128,20 @@ const order = (a, b) =>
 const line = (f) =>
   `- ${f.id} | ${f.severity} | ${f.status}${f.visible_to_users ? ' | visible' : ''} | ${f.owner}` +
   (f.id.startsWith('sec-') || f.agent === 'security' ? '' : ` | ${cut(f.title, 120)}`);
+// A withheld id takes its whole line off the console, so the lines below name no security finding.
+const longest = (list, n) =>
+  list
+    .filter((f) => !f.id.startsWith('sec-') && f.agent !== 'security')
+    .sort((a, b) => b.age_days - a.age_days)
+    .slice(0, n)
+    .map((f) => `${f.id} (${f.age_days} days, ${f.severity})`)
+    .join(', ');
+const waiting = live.filter((f) => f.last_line < yesterday);
+const severe = waiting.filter((f) => f.severity === 'critical' || f.severity === 'major');
+out.push(`- waiting (nothing said since ${yesterday}): ${waiting.length}, ${severe.length} of them critical or major`);
+out.push(`- longest waiting, security apart: ${longest(severe.length > 0 ? severe : waiting, 1) || 'none'}`);
+const shipped = live.filter((f) => f.status === 'fixed-unverified');
+out.push(`- fixed but never re-checked: ${shipped.length} (${count(shipped, 'agent') || 'none'}); oldest: ${longest(shipped, 3) || 'none'}`);
 const changed = all.filter((f) => f.last_line >= yesterday && f.last_line <= day).sort(order);
 const news = changed.filter((f) => !CLOSED.has(f.status));
 out.push('', `## Changed since ${yesterday}: ${news.length} live, ${changed.length - news.length} closed`);
@@ -147,7 +179,7 @@ for (const agent of AGENTS) {
   const last = dates.at(-1);
   const filed = all.filter((f) => f.agent === agent && f.last_line >= yesterday).length;
   out.push(
-    `- ${agent}: ${last ? `${last} (${daysSince(last)} days)` : 'none'}, ${filed} finding lines since ${yesterday}`,
+    `- ${agent}: ${last ? `${last} (${daysSince(last)} days)` : 'none'}, ${filed} of its findings changed since ${yesterday}, by anyone`,
   );
 }
 
