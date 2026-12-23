@@ -1,4 +1,5 @@
 import { MemberWords } from '@/components/member-words';
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from '@/components/ui/link';
 import { notFound } from 'next/navigation';
@@ -39,12 +40,15 @@ import { PICKS_PATH } from '@/lib/shell-nav';
 import { floorProgress, ratingLabel, statusLabel, tierLabel } from '@/lib/leaderboard';
 import { inviteUrl } from '@/lib/invite';
 import { historyQuery, readHistoryPage } from '@/lib/prediction-history';
-import { pageMetadata } from '@/lib/seo';
+import { notFoundMetadata, pageMetadata, unavailableMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { Notice } from '@/components/ui';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
 
 export const dynamic = 'force-dynamic';
+
+/** One read for the head and the page. */
+const readProfile = cache(async (name: string) => fetchProfile(name, await sessionCookieHeader()));
 
 export async function generateMetadata({
   params,
@@ -53,12 +57,19 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, username } = await params;
   const name = decodeURIComponent(username);
+  const title = `${memberName(locale, { username: name })} · Stadiomind`;
+  // A member who does not exist is titled as the 404 the reader sees (T-2224);
+  // a read that failed is never indexed (D-505).
+  const result = await readProfile(name);
+  if (!result.ok) {
+    return result.status === 404 ? notFoundMetadata(locale) : unavailableMetadata(title);
+  }
   return pageMetadata({
     locale,
     // The member's own card (`opengraph-image.tsx`), never the brand one.
     card: 'own',
     path: `/u/${encodeURIComponent(name)}`,
-    title: `${memberName(locale, { username: name })} · Stadiomind`,
+    title,
   });
 }
 
@@ -80,7 +91,7 @@ export default async function ProfilePage({
   const cookie = await sessionCookieHeader();
   const name = decodeURIComponent(username);
   const [result, friendStatus] = await Promise.all([
-    fetchProfile(name, cookie),
+    readProfile(name),
     // The controls belong on both branches below: a friends-only profile the
     // viewer cannot see is exactly the profile they may want to ask about.
     fetchFriendStatus(name, cookie),

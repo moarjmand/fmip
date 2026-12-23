@@ -12,7 +12,7 @@ import { Translated } from '@/components/translated';
 import { Notice } from '@/components/ui';
 import { say } from '@/lib/competition';
 import { movedHref } from '@/lib/player';
-import { pageMetadata } from '@/lib/seo';
+import { notFoundMetadata, pageMetadata, unavailableMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { pageTimeZone } from '@/lib/reader-time-zone-server';
 
@@ -27,9 +27,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, id } = await params;
   const fallback = `${say(locale, 'coachPage.title')} · Stadiomind`;
-  if (!UUID.test(id)) return { title: fallback, robots: { index: false, follow: false } };
+  if (!UUID.test(id)) return notFoundMetadata(locale);
   const result = await fetchCoach(id, locale);
-  if (!result.ok) return pageMetadata({ locale, path: `/coach/${id}`, title: fallback });
+  // A 404 is titled as the page the reader sees (T-2224); any other failure is
+  // never indexed (D-505).
+  if (!result.ok) {
+    return result.status === 404 ? notFoundMetadata(locale) : unavailableMetadata(fallback);
+  }
   const name = result.data.coach.name;
   return pageMetadata({
     locale,

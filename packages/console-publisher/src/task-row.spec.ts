@@ -154,6 +154,12 @@ describe('a task row, on strings', () => {
   });
 });
 
+it('names the git command that failed, not the options before it (T-2225)', () => {
+  expect(() => run('git', ['-c', 'gc.auto=0', 'no-such-command'], tmpdir())).toThrow(
+    /^git no-such-command failed: /,
+  );
+});
+
 describe('the task-row step, on a temp checkout', () => {
   let home = '';
   let work = '';
@@ -270,6 +276,9 @@ describe('the task-row step, on a temp checkout', () => {
     git(work, 'config', 'user.name', 'Task Row Spec');
     git(work, 'config', 'user.email', 'task-row@example.test');
     git(work, 'config', 'commit.gpgsign', 'false');
+    // No housekeeping behind the set-up's own commits either (T-2225).
+    git(work, 'config', 'maintenance.auto', 'false');
+    git(work, 'config', 'gc.auto', '0');
     git(work, 'checkout', '--quiet', '-b', 'main');
     mkdirSync(join(work, 'docs'));
     writeFileSync(

@@ -444,8 +444,11 @@ export type Run = (program: string, args: readonly string[], cwd: string) => str
 export const run: Run = (program, args, cwd) => {
   const result = spawnSync(program, [...args], { cwd, encoding: 'utf8', timeout: 120_000 });
   if (result.status !== 0) {
+    // The command's own name, past any `-c key=value` before it.
+    let at = 0;
+    while (args[at] === '-c') at += 2;
     throw new Error(
-      `${program} ${args[0] ?? ''} failed: ${(result.stderr || result.error?.message || String(result.status)).trim().slice(0, 400)}`,
+      `${program} ${args[at] ?? ''} failed: ${(result.stderr || result.error?.message || String(result.status)).trim().slice(0, 400)}`,
     );
   }
   return result.stdout;
@@ -495,7 +498,16 @@ export function checkout(
     open?: (branch: string, title: string, body: string, cwd: string) => string;
   } = {},
 ): Checkout {
-  const exec = options.exec ?? run;
+  const program = options.exec ?? run;
+  // Git's own housekeeping runs behind a fetch or a commit, and its `worktree
+  // prune` deletes a worktree that `worktree add` has only half made (CI,
+  // 2026-12-21: "could not open '.git/worktrees/checkout/locked'"). Off here.
+  const exec: Run = (name, args, cwd) =>
+    program(
+      name,
+      name === 'git' ? ['-c', 'maintenance.auto=false', '-c', 'gc.auto=0', ...args] : args,
+      cwd,
+    );
   const open =
     options.open ??
     ((branch, title, body, cwd) => {
