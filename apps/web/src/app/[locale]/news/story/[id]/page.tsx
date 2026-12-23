@@ -656,8 +656,12 @@ function modelExpected(
   const conflicted =
     (centre.ok && centre.data.fixture.score_conflict != null) ||
     (evaluations !== null && evaluations.ok && evaluations.data.score_conflict != null);
+  // An awarded match has no played result to set the forecast against
+  // (T-2219, D-536): the match page says the decision and the pitch's score.
+  const awarded = centre.ok && centre.data.fixture.status === 'awarded';
   const evaluation =
     conflicted ||
+    awarded ||
     summary === null ||
     summary === 'unreachable' ||
     evaluations === null ||
@@ -669,13 +673,9 @@ function modelExpected(
   return {
     summary,
     evaluation,
-    // An awarded match has no played result to set the forecast against
-    // (T-2219, D-536): the match page says the decision and the pitch's score.
-    result:
-      centre.ok && !conflicted && centre.data.fixture.status !== 'awarded'
-        ? centre.data.fixture.scores.full_time
-        : null,
+    result: centre.ok && !conflicted && !awarded ? centre.data.fixture.scores.full_time : null,
     scoreUnclear: conflicted,
+    awarded,
     home: centre.ok ? centre.data.fixture.home.name : t(l, 'matchCentre.home'),
     away: centre.ok ? centre.data.fixture.away.name : t(l, 'matchCentre.away'),
   };

@@ -1025,6 +1025,7 @@
   "story.expected.rps": "Ranked probability score for this forecast: {rps} (0 is perfect, lower is better).",
   "story.expected.notScored": "This forecast has not been scored against the result yet.",
   "story.expected.noResult": "No result has been recorded for this match yet.",
+  "story.expected.awarded": "This match’s result was awarded off the pitch, so the forecast is not set against it.",
   "story.sources": "Sources",
   "story.sources.words": "Text: {source} (publisher)",
   "story.attribution": "The story’s words are the publisher’s, not ours; the original is at the source.",

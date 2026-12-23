@@ -72,6 +72,21 @@ describe('ModelExpected in a match report', () => {
     expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/4\s*–\s*0/);
   });
 
+  it('sets the forecast against nothing when the result was awarded (T-2228, D-536)', () => {
+    // An evaluation made before the decision still holds the score of the pitch.
+    const html = expected({
+      result: null,
+      evaluation: { rps: 0.2, actual: { home: 0, away: 2 } } as ForecastEvaluation,
+      awarded: true,
+    });
+    expect(html).toContain('awarded off the pitch');
+    expect(html).not.toContain('No result has been recorded');
+    expect(html).not.toContain('data-testid="story-model-rps"');
+    expect(html).not.toContain('has not been scored against the result yet');
+    expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/0\s*–\s*2/);
+    expect(expected({ result: null, awarded: true }, 'fa')).toContain('با رأی اعلام شده');
+  });
+
   it('is Persian on /fa, with Persian digits', () => {
     const html = expected({}, 'fa');
     expect(html).toContain('مدل چه انتظاری داشت');
