@@ -36,6 +36,8 @@ export interface ConsoleHeartbeat {
    * when they could not be counted. Absent from an API before T-2137.
    */
   data_decisions?: number | null;
+  /** The other open questions, the decision desk's, counted the same way (T-2207). */
+  decisions?: number | null;
 }
 
 /** The zone the sync's times are wall-clock times in. */
