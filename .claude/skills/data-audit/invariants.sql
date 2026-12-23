@@ -312,6 +312,20 @@ x AS (
 SELECT 'S7 provider_refusing_current_data', 'critical', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
   FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
 
+-- S8 (T-2223, aud-2026-12-14-01): a match the provider turned round after it gathered forecasts,
+-- predictions or detail is held for a person, and neither its state nor its score is written until
+-- `fixture-turn.mjs` settles it (D-531). S2 sees it only six hours after kick-off; the newest
+-- `fixtures` runs name it from the day it is turned. The sample is the provider's fixture ids.
+WITH runs AS (
+  SELECT error FROM ingest_run
+   WHERE job = 'fixtures' AND started_at > now() - interval '24 hours'
+     AND error LIKE '%left for review%'),
+x AS (
+  SELECT DISTINCT m[1] AS label
+    FROM runs, regexp_matches(error, '([0-9]+): home and away swapped by the provider', 'g') AS m)
+SELECT 'S8 match_held_for_review', 'major', count(*), string_agg(label, '; ') FILTER (WHERE rn <= 5)
+  FROM (SELECT x.*, row_number() OVER () AS rn FROM x) y;
+
 -- T1 (D-325): in an ended league season, every club played as many regular-season matches.
 WITH played AS (
   SELECT f.season_id, fp.team_id, count(*) AS n
