@@ -108,7 +108,7 @@ export function TriageRow({
       <h3 id={titleId} className="text-sm font-bold text-fg">
         <Link
           href={findingHref(finding.id)}
-          className="flex min-h-9 items-center underline decoration-transparent underline-offset-4 hover:decoration-current"
+          className="flex min-h-9 items-center underline decoration-transparent underline-offset-4 hover:decoration-fg"
         >
           <FindingTitle finding={finding} />
         </Link>
