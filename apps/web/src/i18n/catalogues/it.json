@@ -13896,8 +13896,8 @@
   },
   "playerPage.eventsOnly": {
     "source": {
-      "one": "+{count} match without a line-up, from its events",
-      "other": "+{count} matches without a line-up, from their events"
+      "one": "+{count} match not in our line-ups, from its events",
+      "other": "+{count} matches not in our line-ups, from their events"
     },
     "forms": {},
     "status": "untranslated"
