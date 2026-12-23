@@ -240,6 +240,19 @@ describe('the publishing desk (T-2214)', () => {
     expect(lastDecision([{ ...mine, approved_by: null, approved_at: null }], now)).toBeNull();
   });
 
+  it('says an edit as an edit, and the last decision over an empty queue too', () => {
+    const post = {
+      ...SOCIAL_VIEW.queue[0]!,
+      state: 'rejected' as const,
+      approved_by: null,
+      decided_at: new Date().toISOString(),
+    };
+    const empty = (decided_reason: string) =>
+      desk({ ...SOCIAL_VIEW, queue: [], history: [{ ...post, decided_reason }] });
+    expect(empty('edited: shorter')).toContain('متن ویرایش شد');
+    expect(empty('داده‌ی نادرست')).toMatch(/data-testid="last-decision"[\s\S]*رد شد/);
+  });
+
   it('says what is left before a post lapses, and never a time that has passed as left', () => {
     const now = new Date('2026-12-23T12:00:00Z');
     expect(timeLeft('2026-12-23T16:50:00Z', now)).toEqual({

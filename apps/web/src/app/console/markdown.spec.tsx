@@ -55,6 +55,11 @@ describe("the agents' Markdown (T-2212)", () => {
     expect(under).toContain('value="2"');
   });
 
+  it('runs a Persian line right to left though it opens with an identifier', () => {
+    expect(html('- qa-2026-12-15 باز است')).toMatch(/<li[^>]*dir="rtl"/);
+    expect(html('- all English')).toMatch(/<li[^>]*dir="auto"/);
+  });
+
   it('loses no word, and ends, on text that is not quite Markdown', () => {
     for (const text of [
       'a | b\nc',
