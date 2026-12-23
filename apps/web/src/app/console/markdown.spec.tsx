@@ -36,6 +36,25 @@ describe("the agents' Markdown (T-2212)", () => {
     expect(html('https://example.org/a.')).toContain('href="https://example.org/a"');
   });
 
+  it('keeps the number a point was written with, across what stands between two', () => {
+    expect(html('1. one\n\nbetween\n\n2. two\n3. three').match(/value="\d+"/g)).toEqual([
+      'value="1"',
+      'value="2"',
+      'value="3"',
+    ]);
+    expect(html('۴. چهار')).toContain('value="4"');
+    expect(html('- a')).not.toContain('value=');
+  });
+
+  it('keeps a fence closed on its line in the text, and one under a point as code', () => {
+    const after = html('```pnpm test``` runs\nnext **bold**');
+    expect(after).toContain('pnpm test');
+    expect(after).toContain('<strong');
+    const under = html('1. run\n   ```\n   a  b\n   ```\n2. then');
+    expect(under).toMatch(/<pre[^>]*> {3}a {2}b<\/pre>/);
+    expect(under).toContain('value="2"');
+  });
+
   it('loses no word, and ends, on text that is not quite Markdown', () => {
     for (const text of [
       'a | b\nc',
@@ -45,7 +64,8 @@ describe("the agents' Markdown (T-2212)", () => {
       '> ',
       '|\n|-|',
     ])
-      expect(html(text).replace(/<[^>]*>/g, '').length, text).toBeGreaterThanOrEqual(0);
+      for (const word of text.match(/[a-z]+/g) ?? [])
+        expect(html(text).replace(/<[^>]*>/g, ''), text).toContain(word);
     expect(html('```\nopen fence')).toContain('open fence');
     expect(html('**open')).toContain('**open');
     expect(html('یک\nدو')).toContain('یک\nدو');
