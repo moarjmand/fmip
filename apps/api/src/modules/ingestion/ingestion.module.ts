@@ -1,6 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
 import { DataQualityModule } from '../data-quality/data-quality.module';
 import { FailureCountsModule } from '../failure-counts/failure-counts.module';
+import { FeedStateModule } from '../feed-state/feed-state.module';
+import { FeedStateService } from '../feed-state/feed-state.service';
 import { ForecastModule } from '../forecast/forecast.module';
 import { IdentityModule } from '../identity/identity.module';
 import { MatchAlertsModule } from '../match-alerts/match-alerts.module';
@@ -39,6 +41,7 @@ import { INGESTION_SOURCES, resolveSources } from './internal/sources';
   // Match alerts (T-830): the live and post-match jobs hand it each match's
   // state before and after a write; it imports nothing of ingestion's.
   imports: [
+    FeedStateModule,
     StandingsModule,
     ForecastModule,
     IdentityModule,
@@ -68,4 +71,14 @@ import { INGESTION_SOURCES, resolveSources } from './internal/sources';
     AbsenceHistoryService,
   ],
 })
-export class IngestionModule {}
+export class IngestionModule implements OnModuleInit {
+  constructor(
+    private readonly runs: IngestRunsService,
+    private readonly feed: FeedStateService,
+  ) {}
+
+  /** The pages say it when the provider refuses every request (T-2198, D-534). */
+  onModuleInit(): void {
+    this.feed.connect(() => this.runs.providerQuota()?.refusedSince ?? null);
+  }
+}
