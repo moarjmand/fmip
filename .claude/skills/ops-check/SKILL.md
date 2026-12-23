@@ -43,7 +43,7 @@ The method of the `ops-release` agent. Read `.claude/skills/team-charter/SKILL.m
 Runs failed with "interrupted: the process running it was stopped" were cut by a deploy or a
 restart: count them as info, not as failures. `partial` ingest runs are runs that worked and found disagreements (the standings check, line-ups
 not yet announced): count them, do not flag them, unless their share jumps against the last week. But
-while `api_football_refused` is not ok, a `partial` run hides an outage: the refused calls end it that
+while `api_football_refused` is `degraded` or `failing`, a `partial` run hides an outage: the refused calls end it that
 way, and the ingest watchdogs stay green (2026-12-22). Say red, with how many matches wait for a result.
 
 **The traffic light is what a visitor gets,** not the sum of the rows: green needs the probes, the
