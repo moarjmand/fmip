@@ -160,7 +160,9 @@ it('names the git command that failed, not the options before it (T-2225)', () =
   );
 });
 
-describe('the task-row step, on a temp checkout', () => {
+// Each test starts dozens of real `git` and `node` processes, one after another:
+// the 5 s default is a limit on the machine's load, not on the step.
+describe('the task-row step, on a temp checkout', { timeout: 60_000 }, () => {
   let home = '';
   let work = '';
   let origin = '';
