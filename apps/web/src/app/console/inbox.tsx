@@ -2,7 +2,7 @@ import type {
   ConsoleCommand,
   ConsoleRequestCounts,
   ConsoleSnapshot,
-  SocialConsoleView,
+  SocialConsoleWaiting,
 } from '@fmip/contracts';
 import { ConsoleLink as Link } from './console-link';
 import { isDataDecision, pendingAnswer } from './data-decisions';
@@ -30,15 +30,12 @@ export interface InboxRow {
 }
 
 /** The rows, from what the page read; a source that could not be read gives a row without a count. */
-export function inboxRows(
-  sources: {
-    snapshot: ConsoleSnapshot;
-    commands: readonly ConsoleCommand[];
-    counts: ConsoleRequestCounts | null;
-    social: Pick<SocialConsoleView, 'queue'> | null;
-  },
-  now: Date,
-): InboxRow[] {
+export function inboxRows(sources: {
+  snapshot: ConsoleSnapshot;
+  commands: readonly ConsoleCommand[];
+  counts: ConsoleRequestCounts | null;
+  social: SocialConsoleWaiting | null;
+}): InboxRow[] {
   const { snapshot, commands, counts, social } = sources;
   const unanswered = snapshot.decisions.filter(
     (d) => d.status === 'open' && pendingAnswer(d, commands) === null,
@@ -49,11 +46,6 @@ export function inboxRows(
   );
   const desk = oldest.filter((d) => !isDataDecision(d));
   const data = oldest.filter(isDataDecision);
-  const posts = (social?.queue ?? [])
-    .filter(
-      (post) => post.state === 'pending_approval' && Date.parse(post.expires_at) > now.getTime(),
-    )
-    .sort((a, b) => a.expires_at.localeCompare(b.expires_at));
   const critical = snapshot.findings.filter(
     (f) => f.severity === 'critical' && f.pending == null && triageGroup(f) === 'needs',
   );
@@ -62,9 +54,9 @@ export function inboxRows(
       key: 'social',
       href: '/social',
       label: 'پست منتظر تأیید',
-      count: social === null ? null : posts.length,
+      count: social?.posts ?? null,
       first: null,
-      deadline: posts[0]?.expires_at ?? null,
+      deadline: social?.deadline ?? null,
     },
     {
       key: 'findings',

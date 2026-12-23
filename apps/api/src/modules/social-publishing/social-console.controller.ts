@@ -20,6 +20,7 @@ import type {
   SocialAutomationLevel,
   SocialAnyPostKind,
   SocialConsoleView,
+  SocialConsoleWaiting,
   SocialGenerationChange,
   SocialGenerationPair,
   SocialMatchChoice,
@@ -151,6 +152,13 @@ export class SocialConsoleController {
     const me = await this.person(request);
     const owner = await this.social.isOwner(me.id);
     return this.social.consoleView({ name: me.display_name, owner }, await this.scheduler.health());
+  }
+
+  /** What waits for approval, as a count and a deadline (T-2209). */
+  @Get('waiting')
+  async waiting(@Req() request: FastifyRequest): Promise<SocialConsoleWaiting> {
+    await this.person(request);
+    return this.social.consoleWaiting();
   }
 
   @Post('posts/:id/approve')

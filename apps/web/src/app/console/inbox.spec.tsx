@@ -42,37 +42,27 @@ const snapshot = (over: Partial<ConsoleSnapshot> = {}): ConsoleSnapshot =>
     ...over,
   }) as unknown as ConsoleSnapshot;
 type Sources = Parameters<typeof inboxRows>[0];
-const post = (state: string, expires_at: string) => ({ state, expires_at });
-const social = (...queue: ReturnType<typeof post>[]) => ({ queue }) as unknown as Sources['social'];
 const NONE = {
   snapshot: snapshot(),
   commands: [],
   counts: { open: 0 },
-  social: social(),
+  social: { posts: 0, deadline: null },
 } as unknown as Sources;
 
 describe('«منتظر شما» (T-2209)', () => {
   it('has a row for each kind that waits, the one with a deadline first', () => {
-    const rows = inboxRows(
-      {
-        ...NONE,
-        snapshot: snapshot({
-          decisions: [
-            decision('new', { raised: '2026-12-20' }),
-            decision('old', { raised: '2026-12-01' }),
-            decision('data', { category: 'data' }),
-            decision('done', { status: 'decided' }),
-          ],
-        }),
-        social: social(
-          post('pending_approval', '2026-12-23T18:00:00Z'),
-          post('pending_approval', '2026-12-23T16:30:00Z'),
-          post('approved', '2026-12-23T13:00:00Z'),
-          post('pending_approval', '2026-12-23T11:00:00Z'),
-        ),
-      },
-      NOW,
-    );
+    const rows = inboxRows({
+      ...NONE,
+      snapshot: snapshot({
+        decisions: [
+          decision('new', { raised: '2026-12-20' }),
+          decision('old', { raised: '2026-12-01' }),
+          decision('data', { category: 'data' }),
+          decision('done', { status: 'decided' }),
+        ],
+      }),
+      social: { posts: 2, deadline: '2026-12-23T16:30:00Z' },
+    });
     expect(rows.map((r) => [r.key, r.count])).toEqual([
       ['social', 2],
       ['decisions', 2],
@@ -84,23 +74,20 @@ describe('«منتظر شما» (T-2209)', () => {
 
   it('leaves out what a person has answered already', () => {
     const commands = [{ kind: 'decision.answer', target: 'a', status: 'queued' }];
-    const rows = inboxRows(
-      {
-        ...NONE,
-        snapshot: snapshot({
-          decisions: [decision('a')],
-          findings: [finding({ status: 'planned' }), finding({ severity: 'major' })],
-        }),
-        commands: commands as unknown as Sources['commands'],
-      },
-      NOW,
-    );
+    const rows = inboxRows({
+      ...NONE,
+      snapshot: snapshot({
+        decisions: [decision('a')],
+        findings: [finding({ status: 'planned' }), finding({ severity: 'major' })],
+      }),
+      commands: commands as unknown as Sources['commands'],
+    });
     expect(rows).toEqual([]);
     expect(renderToStaticMarkup(<Inbox rows={rows} now={NOW} />)).toContain('چیزی منتظر شما نیست.');
   });
 
   it('says a count it could not read is not known, never none (rule 3)', () => {
-    const rows = inboxRows({ ...NONE, social: null, counts: null }, NOW);
+    const rows = inboxRows({ ...NONE, social: null, counts: null });
     expect(rows.map((r) => [r.key, r.count])).toEqual([
       ['social', null],
       ['requests', null],
@@ -115,7 +102,7 @@ describe('«منتظر شما» (T-2209)', () => {
       detail: null,
       title: 'Open port',
     });
-    const rows = inboxRows({ ...NONE, snapshot: snapshot({ findings: [secret] }) }, NOW);
+    const rows = inboxRows({ ...NONE, snapshot: snapshot({ findings: [secret] }) });
     expect(rows).toMatchObject([{ key: 'findings', count: 1, first: null }]);
   });
 });
