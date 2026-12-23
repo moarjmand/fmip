@@ -65,6 +65,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('append-only 
     expect(await unguarded()).toEqual([]);
   });
 
+  it('are named here as they are in the database', async () => {
+    const { rows } = await client.query<{ table: string }>(
+      `SELECT relname AS table FROM pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname = ANY ($1)`,
+      [NAMED],
+    );
+    expect(rows.map((row) => row.table).sort()).toEqual(NAMED);
+  });
+
   it('keep the text of the platform rules as it was accepted', async () => {
     await client.query('BEGIN');
     try {
