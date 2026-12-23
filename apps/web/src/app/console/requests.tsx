@@ -390,7 +390,7 @@ export function RequestCard({
   return (
     <article
       id={`r-${request.id}`}
-      className={`flex scroll-mt-4 flex-col gap-4 rounded-card border bg-surface p-4 md:p-5 ${
+      className={`flex scroll-mt-20 flex-col gap-4 rounded-card border bg-surface p-4 md:p-5 ${
         request.status === 'waiting_decision' ? 'border-warning' : 'border-default'
       }`}
       aria-labelledby={`request-${request.id}`}

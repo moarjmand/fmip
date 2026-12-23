@@ -179,7 +179,7 @@ function Comparison({
         </p>
       )}
 
-      <section id="summary" className="grid scroll-mt-4 gap-4 lg:grid-cols-3">
+      <section id="summary" className="grid scroll-mt-20 gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-2 rounded-card border-2 border-brand bg-surface p-4 md:p-5 lg:col-span-2">
           <h2 className="text-base font-bold text-fg">پیشنهاد پژوهش</h2>
           <p className="max-w-measure text-sm leading-7 text-fg">
@@ -226,7 +226,7 @@ function Comparison({
 
       <section
         id="matrix"
-        className="flex scroll-mt-4 flex-col gap-3 rounded-card border border-default bg-surface p-4 md:p-5"
+        className="flex scroll-mt-20 flex-col gap-3 rounded-card border border-default bg-surface p-4 md:p-5"
       >
         <h2 className="text-base font-bold text-fg">جدول مقایسه</h2>
         <Filters view={view} counts={counts} total={comparison.providers.length} />
@@ -347,7 +347,7 @@ function Comparison({
         </p>
       </section>
 
-      <section id="plans" className="scroll-mt-4">
+      <section id="plans" className="scroll-mt-20">
         <Card title="پلن‌ها و قیمت‌ها">
           <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
             <table className="w-full min-w-[36rem] text-sm" data-testid="plans">
@@ -431,7 +431,7 @@ function Comparison({
         </Card>
       </section>
 
-      <section id="providers" className="flex scroll-mt-4 flex-col gap-4">
+      <section id="providers" className="flex scroll-mt-20 flex-col gap-4">
         <h2 className="text-base font-bold text-fg">جزئیات هر ارائه‌دهنده</h2>
         {shown.map((p) => (
           <ProviderCard
@@ -443,7 +443,7 @@ function Comparison({
         ))}
       </section>
 
-      <section id="next" className="scroll-mt-4">
+      <section id="next" className="scroll-mt-20">
         <Card title="گام‌های بعد">
           {comparison.next_steps_fa.length === 0 ? (
             <p className="text-sm text-muted">پژوهش گام بعدی ننوشته است.</p>

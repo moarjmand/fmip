@@ -346,7 +346,7 @@ export function ProviderCard({
   return (
     <article
       id={`p-${provider.key}`}
-      className="flex scroll-mt-4 flex-col gap-4 rounded-card border border-default bg-surface p-4 md:p-5"
+      className="flex scroll-mt-20 flex-col gap-4 rounded-card border border-default bg-surface p-4 md:p-5"
       data-testid="provider-card"
     >
       <header className="flex flex-col gap-2">
