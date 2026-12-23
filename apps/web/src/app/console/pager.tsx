@@ -18,12 +18,15 @@ export function Pager({
   pages,
   hrefOf,
   label,
+  total = true,
 }: {
   page: number;
   pages: number;
   hrefOf: (page: number) => string;
   /** What the pages are of, for a screen reader. */
   label: string;
+  /** Whether `pages` is the whole count; false when only "an older page follows" is known. */
+  total?: boolean;
 }) {
   if (pages <= 1) return null;
   const step = (to: number, words: string) =>
@@ -41,7 +44,8 @@ export function Pager({
     <nav aria-label={label} className="flex items-center justify-between gap-3 pt-4">
       {step(page - 1, 'قبلی')}
       <p className="text-sm text-muted">
-        صفحه‌ی {fa(page)} از {fa(pages)}
+        صفحه‌ی {fa(page)}
+        {total && ` از ${fa(pages)}`}
       </p>
       {step(page + 1, 'بعدی')}
     </nav>

@@ -21,7 +21,7 @@ import {
 import type {
   ApiError,
   ConsoleAcceptInvitationRequest,
-  ConsoleAuditEntry,
+  ConsoleAuditPage,
   ConsoleBoardCard,
   ConsoleCommand,
   ConsoleConversation,
@@ -722,10 +722,18 @@ export class AgentsConsoleController {
       .send(file.stream);
   }
 
+  /** Newest first, 50 to a page; `by` keeps to people or to the server's own jobs (T-2211). */
   @Get('audit')
-  async audit(@Req() request: FastifyRequest): Promise<{ entries: ConsoleAuditEntry[] }> {
+  async audit(
+    @Req() request: FastifyRequest,
+    @Query('by') by?: string,
+    @Query('page') page?: string,
+  ): Promise<ConsoleAuditPage> {
     await this.person(request);
-    return { entries: await this.store.auditTrail() };
+    return this.store.auditTrail(
+      by === 'people' || by === 'automation' ? by : null,
+      typeof page === 'string' && /^[1-9]\d{0,3}$/.test(page) ? Number(page) : 1,
+    );
   }
 
   /** A request store's outcome as the answer: the request, or 429, 404 or 409. */

@@ -8,6 +8,7 @@ import {
   consoleSocialWaiting,
 } from '@/lib/console-api';
 import { Inbox, inboxRows } from '../inbox';
+import { Markdown } from '../markdown';
 import { Badge, Card, FindingRow, PageTitle, SCHEDULE_WORDS, agentTitle, fa, when } from '../ui';
 
 const RANK = { critical: 0, major: 1, minor: 2, info: 3 } as const;
@@ -156,9 +157,7 @@ export default async function ConsoleOverviewPage() {
           {snapshot.brief === null ? (
             <p className="text-sm text-muted">مدیر دفتر هنوز خلاصه‌ای ننوشته.</p>
           ) : (
-            <div className="text-sm leading-7 whitespace-pre-wrap text-muted">
-              {snapshot.brief.text}
-            </div>
+            <Markdown text={snapshot.brief.text} />
           )}
         </Card>
       </div>

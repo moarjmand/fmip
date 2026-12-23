@@ -12,6 +12,7 @@ import {
 import { decideRequest, editRequest, requestAction } from '@/lib/console-actions';
 import { ConsoleForm } from './console-form';
 import { CardImages } from './request-images';
+import { Markdown } from './markdown';
 import { Badge, fa, inputClass, when } from './ui';
 
 /**
@@ -119,9 +120,7 @@ function ResultBox({ request }: { request: ConsoleRequestDetail }) {
         <p className="text-sm text-caption">هنوز نتیجه‌ای ثبت نشده</p>
       ) : (
         <>
-          <p className="whitespace-pre-wrap break-words text-sm text-fg" dir="auto">
-            {request.result}
-          </p>
+          <Markdown text={request.result} />
           <p className="mt-auto text-xs text-caption">Claude · {when(request.result_at)}</p>
         </>
       )}
