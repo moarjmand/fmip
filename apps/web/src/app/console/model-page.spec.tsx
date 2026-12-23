@@ -71,7 +71,9 @@ async function render(report: ConsoleModelReport, lab: ConsoleModelLab | null = 
   state.report = report;
   state.lab = lab;
   const page = (await import('./(app)/model/page')).default;
-  return renderToStaticMarkup(<>{await page()}</>);
+  return renderToStaticMarkup(
+    <>{await page({ searchParams: Promise.resolve({ part: 'all' }) })}</>,
+  );
 }
 
 const section = (html: string, id: string): string => {
@@ -83,6 +85,23 @@ const count = (html: string, needle: string): number => html.split(needle).lengt
 
 beforeEach(() => {
   state.ok = true;
+});
+
+describe('the parts (T-2213)', () => {
+  it('opens on the summary alone, and on one part when it is asked for', async () => {
+    await render(MODEL_REPORT);
+    const page = (await import('./(app)/model/page')).default;
+    const of = async (part?: string) => {
+      const html = renderToStaticMarkup(
+        <>{await page({ searchParams: Promise.resolve({ part }) })}</>,
+      );
+      return [...html.matchAll(/data-testid="section-(\w+)"/g)].map((m) => m[1]);
+    };
+    expect(await of()).toEqual(['now']);
+    expect(await of('ledger')).toEqual(['ledger']);
+    expect(await of('nonsense')).toEqual(['now']);
+    expect(await of('all')).toHaveLength(8);
+  });
 });
 
 describe('now', () => {

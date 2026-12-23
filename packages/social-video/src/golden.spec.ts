@@ -74,6 +74,26 @@ const GOLDEN: { composition: string; fixture: string; locale: ClipLocale; frames
     locale: 'en',
     frames: [0],
   },
+  // T-2216: sample matches at the edges -- extra time, a shoot-out and goals minutes apart
+  // (the poster's longest line), nine goals to one side, and the Persian frame mirrored.
+  {
+    composition: 'full-time-result-9x16',
+    fixture: 'full-time-result-sample-shoot-out',
+    locale: 'en',
+    frames: [0, 449],
+  },
+  {
+    composition: 'full-time-result-9x16',
+    fixture: 'full-time-result-sample-shoot-out',
+    locale: 'fa',
+    frames: [449],
+  },
+  {
+    composition: 'full-time-result-4x5',
+    fixture: 'full-time-result-sample-nine',
+    locale: 'en',
+    frames: [449],
+  },
   {
     composition: 'full-time-result-9x16',
     fixture: 'full-time-result',

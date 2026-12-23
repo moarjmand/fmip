@@ -32,7 +32,7 @@ export interface ConsoleHeartbeat {
   queued: { commands: number; messages: number } | null;
   /**
    * The newest snapshot's open data questions (T-2137) that have no answer
-   * waiting in the queue, for the «منتظر تصمیم مدیر» link's badge; `null`
+   * waiting in the queue, for the «تصمیم‌های داده» link's badge; `null`
    * when they could not be counted. Absent from an API before T-2137.
    */
   data_decisions?: number | null;

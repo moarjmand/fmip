@@ -1,67 +1,53 @@
-import { cardBandColours, contrast, looksLikeDefault } from '@/lib/band-colour';
-import { BRAND_COLOURS, MARK_COLOURS, NIGHT_COLOURS } from '@/lib/brand-colours';
+import { contrast, looksLikeDefault } from '@/lib/band-colour';
+import { BRAND_COLOURS } from '@/lib/brand-colours';
 
 /**
- * The social cards' team colours (T-2140): how a club's own colour (D-218,
- * frozen in the post's payload) becomes the paint of its badge, its half of
- * the card and its share of the model's bar. Pure, so a spec computes every
- * contrast. A club without a colour, or with a placeholder (D-420), is the
- * Night slate; two clubs too alike to tell apart leave the away side neutral
- * in the bar and the halves, while each badge keeps its own colour and code.
+ * The social cards' team colours on the light ground (T-2140; T-2215, D-540):
+ * how a club's own colour (D-218, frozen in the post's payload) becomes the
+ * ink of its name, its steps and its squares. Pure, so a spec computes every
+ * contrast. A club without a colour, with a placeholder (D-420) or with a
+ * pale or white kit is drawn in the page's own ink; two clubs too alike to
+ * tell apart leave the away side in that ink, or in the grey when the home
+ * side already holds it.
  */
 
-const GROUND = NIGHT_COLOURS.canvas;
-const MUTED = NIGHT_COLOURS['text-muted'];
-const SAFFRON = NIGHT_COLOURS.accent;
-const SLATE = NIGHT_COLOURS.border;
+const GROUND = BRAND_COLOURS.canvas;
+const INK = BRAND_COLOURS.text;
+const GREY = BRAND_COLOURS['text-muted'];
 const HEX = /^#[0-9a-f]{6}$/;
 
-/** The draw's share of the bar: the mark's own draw bar, a neutral between the two clubs. */
-export const DRAW_FILL = MARK_COLOURS.night.draw;
-/** Below this distance (CIE76, Lab) two fills read as one colour in a feed. */
+/** Below this distance (CIE76, Lab) two inks read as one colour in a feed. */
 export const CLOSE_COLOURS = 25;
-/** A fill under this contrast on the Night ground gets an edge so its shape is seen. */
-export const EDGE_CONTRAST = 3;
-/** How much of a club's colour the half of a card holds at most. */
-export const WASH_MAX = 0.34;
-/** Text on a washed half (muted words, the saffron eyebrow) keeps at least this. */
-export const WASH_TEXT_CONTRAST = 4.6;
-
-export interface SocialPaint {
-  fill: string;
-  text: string;
-  /** False for the slate: no colour held, or one that looks like a placeholder. */
-  known: boolean;
-}
+/** Every word and line in a club's ink keeps at least this on the ground (WCAG AA). */
+export const INK_CONTRAST = 4.5;
+/** A colour with less of a hue than this is a grey: the page's ink says it better. */
+export const GREY_CHROMA = 12;
 
 export interface SocialSides {
-  home: SocialPaint;
-  away: SocialPaint;
-  /** True when the two fills are too alike: the away side is neutral outside its badge. */
+  home: string;
+  away: string;
+  draw: string;
+  /** True when the away side does not hold its own colour, the two being too alike. */
   close: boolean;
-  /** The fills of the bar's three segments and of their swatches. */
-  bar: { home: string; draw: string; away: string };
-  /** The grounds of the two halves. */
-  wash: { home: string; away: string };
 }
 
 const channels = (hex: string): [number, number, number] =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 
-const toHex = (values: number[]): string =>
-  `#${values
-    .map((c) =>
-      Math.round(Math.max(0, Math.min(255, c)))
+/** `a` moved `t` (0 to 1) of the way to `b`. */
+export function mix(a: string, b: string, t: number): string {
+  const to = channels(b);
+  return `#${channels(a)
+    .map((c, i) =>
+      Math.round(c * (1 - t) + to[i]! * t)
         .toString(16)
         .padStart(2, '0'),
     )
     .join('')}`;
-
-/** `a` moved `t` (0 to 1) of the way to `b`. */
-export function mix(a: string, b: string, t: number): string {
-  const to = channels(b);
-  return toHex(channels(a).map((c, i) => c * (1 - t) + to[i]! * t));
 }
+
+/** The draw's squares: a neutral between the two clubs, lighter than either. */
+export const DRAW_FILL = mix(GREY, GROUND, 0.5);
 
 function toLab(hex: string): [number, number, number] {
   const [r, g, b] = channels(hex).map((c) => {
@@ -82,50 +68,51 @@ export function colourDistance(a: string, b: string): number {
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
-/** A club's paint: its colour with readable text on it (the club band's rule), or the slate. */
-export function socialPaint(colour: string | null | undefined): SocialPaint {
-  const known =
-    colour !== null && colour !== undefined && HEX.test(colour) && !looksLikeDefault(colour);
-  return { ...cardBandColours(known ? colour : null), known };
+/** `#rrggbb` with its lightness lowered by `by` (0 to 1), its hue and saturation kept: a sky blue goes blue, not grey. */
+export function deepen(hex: string, by: number): string {
+  const [r, g, b] = channels(hex).map((c) => c / 255) as [number, number, number];
+  const hi = Math.max(r, g, b);
+  const lo = Math.min(r, g, b);
+  const l = (hi + lo) / 2;
+  const s = hi === lo ? 0 : (hi - lo) / (1 - Math.abs(2 * l - 1));
+  const to = Math.max(0, l - by);
+  const spread = s * (1 - Math.abs(2 * to - 1));
+  // Each channel keeps its place between the lowest and the highest.
+  const at = (c: number) => to - spread / 2 + (hi === lo ? 0 : ((c - lo) / (hi - lo)) * spread);
+  return `#${[r, g, b]
+    .map((c) =>
+      Math.round(at(c) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
-/** The ground of a club's half: its colour mixed into Night as far as the words on it allow. */
-export function washOf(paint: SocialPaint): string {
-  if (!paint.known) return SLATE;
-  for (let t = WASH_MAX; t > 0.04; t -= 0.02) {
-    const c = mix(GROUND, paint.fill, t);
-    if (
-      contrast(c, MUTED) >= WASH_TEXT_CONTRAST &&
-      contrast(c, SAFFRON) >= WASH_TEXT_CONTRAST &&
-      contrast(c, BRAND_COLOURS['on-accent']) >= WASH_TEXT_CONTRAST
-    ) {
-      return c;
-    }
-  }
-  return GROUND;
+/** A club's ink: its colour, darkened until it reads on the ground; `null` when it holds none. */
+export function clubInk(colour: string | null | undefined): string | null {
+  if (colour === null || colour === undefined || !HEX.test(colour) || looksLikeDefault(colour))
+    return null;
+  const [, a, b] = toLab(colour);
+  if (Math.hypot(a, b) < GREY_CHROMA) return null;
+  let ink = colour;
+  for (let step = 1; contrast(ink, GROUND) < INK_CONTRAST; step += 1)
+    ink = deepen(colour, step * 0.02);
+  return ink;
 }
 
-/** Whether a fill needs an edge to be seen on the Night ground. */
-export const needsEdge = (fill: string): boolean => contrast(fill, GROUND) < EDGE_CONTRAST;
-
-/** Whether a fill is too near the Night ground for even a rule in it to be seen. */
-export const isFaint = (fill: string): boolean => contrast(fill, GROUND) < 1.6;
-
-/** Both clubs' paints and what the card draws with them. */
+/** Both clubs' inks and the draw's grey. */
 export function socialSides(
   homeColour: string | null | undefined,
   awayColour: string | null | undefined,
 ): SocialSides {
-  const home = socialPaint(homeColour);
-  const away = socialPaint(awayColour);
-  const close = home.known && away.known && colourDistance(home.fill, away.fill) < CLOSE_COLOURS;
-  const neutral: SocialPaint = { fill: MUTED, text: BRAND_COLOURS.text, known: true };
-  const awayOutside = close ? neutral : away;
+  const home = clubInk(homeColour) ?? INK;
+  const own = clubInk(awayColour);
+  if (own !== null && colourDistance(home, own) >= CLOSE_COLOURS)
+    return { home, away: own, draw: DRAW_FILL, close: false };
   return {
     home,
-    away,
-    close,
-    bar: { home: home.fill, draw: DRAW_FILL, away: awayOutside.fill },
-    wash: { home: washOf(home), away: washOf(awayOutside) },
+    away: colourDistance(home, INK) >= CLOSE_COLOURS ? INK : GREY,
+    draw: DRAW_FILL,
+    close: own !== null,
   };
 }

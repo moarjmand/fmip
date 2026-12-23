@@ -89,12 +89,12 @@ const page = (
 
 const forms = (html: string) => [...html.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]);
 
-describe('the «منتظر تصمیم مدیر» tab (T-2137)', () => {
+describe('the «تصمیم‌های داده» tab (T-2137)', () => {
   it('lists only the data questions, each as a card with its title, kind, raised day and raiser', () => {
     const html = page();
     expect(DATA_DECISIONS.every(isDataDecision)).toBe(true);
     expect(isDataDecision(PRODUCT)).toBe(false);
-    expect(html).toContain('منتظر تصمیم مدیر');
+    expect(html).toContain('تصمیم‌های داده');
     for (const decision of DATA_DECISIONS) {
       expect(html).toContain(`data-decision="${decision.id}"`);
       // The tab says who it is for; the title carries no addressee prefix.

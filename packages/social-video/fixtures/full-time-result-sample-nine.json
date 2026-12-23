@@ -1,0 +1,131 @@
+{
+  "format": "full-time-result",
+  "locale": "en",
+  "fixture_id": "00000000-0000-4000-8000-000000002216",
+  "competition": {
+    "name": {
+      "en": "Sample Cup",
+      "fa": "جام نمونه"
+    },
+    "round": null
+  },
+  "home": {
+    "name": {
+      "en": "Sample Reds",
+      "fa": "قرمزهای نمونه"
+    },
+    "code": null,
+    "colour": "#c8102e"
+  },
+  "away": {
+    "name": {
+      "en": "Sample Blues",
+      "fa": "آبی‌های نمونه"
+    },
+    "code": null,
+    "colour": "#1d4e9e"
+  },
+  "kickoff_at": "2026-12-13T14:00:00.000Z",
+  "score": {
+    "home": 9,
+    "away": 1
+  },
+  "after_extra_time": false,
+  "penalties": null,
+  "half_time": {
+    "home": 4,
+    "away": 1
+  },
+  "goals": [
+    {
+      "side": "home",
+      "player": {
+        "en": "A. Sample"
+      },
+      "minute": 4,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "B. Sample"
+      },
+      "minute": 12,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "C. Sample"
+      },
+      "minute": 20,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "away",
+      "player": {
+        "en": "X. Sample"
+      },
+      "minute": 31,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "D. Sample"
+      },
+      "minute": 45,
+      "added": 1,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "E. Sample"
+      },
+      "minute": 55,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "F. Sample"
+      },
+      "minute": 63,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "G. Sample"
+      },
+      "minute": 64,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "H. Sample"
+      },
+      "minute": 77,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "I. Sample"
+      },
+      "minute": 90,
+      "added": 3,
+      "kind": "goal"
+    }
+  ]
+}

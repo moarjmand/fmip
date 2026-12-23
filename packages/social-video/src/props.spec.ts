@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DISCLOSURE, clipProblems, parseClipProps } from './props.ts';
-import { badgeLetters, persianDigits, shareRank } from './text.ts';
-import { NIGHT } from './tokens.ts';
+import { persianDigits, shareDecimals } from './text.ts';
+import { PAPER } from './tokens.ts';
 
 const fixture = (): Record<string, unknown> =>
   JSON.parse(
@@ -167,25 +167,22 @@ describe('clip props', () => {
 });
 
 describe('clip words', () => {
-  it('letters a badge and ranks the shares as the card does', () => {
-    expect(badgeLetters({ name: { en: 'Kheybar Khorramabad' }, code: null })).toBe('KK');
-    expect(badgeLetters({ name: { en: 'Esteghlal' }, code: null })).toBe('ES');
-    expect(badgeLetters({ name: { en: 'Newcastle United' }, code: 'new' })).toBe('NEW');
-    expect(shareRank({ home: 24.8, draw: 35.2, away: 40 }, 'away')).toBe(1);
-    expect(shareRank({ home: 40, draw: 20, away: 40 }, 'home')).toBe(1);
+  it('writes the shares as the card does, and Persian figures in Persian digits', () => {
+    expect(shareDecimals({ home: 24.8, draw: 35.2, away: 40 })).toBe(1);
+    expect(shareDecimals({ home: 25, draw: 35, away: 40 })).toBe(0);
     expect(persianDigits('24.8')).toBe('۲۴٫۸');
   });
 });
 
 describe('tokens', () => {
-  it("are the social card's Night values", () => {
+  it("are the social card's light values", () => {
     const source = readFileSync(
       new URL('../../../apps/web/src/lib/brand-colours.ts', import.meta.url),
       'utf8',
     );
-    const night = /export const NIGHT_COLOURS = \{([^}]*)\}/.exec(source)?.[1] ?? '';
-    for (const [name, value] of Object.entries(NIGHT)) {
-      expect(night, name).toMatch(new RegExp(`['"]?${name}['"]?: '${value}'`));
+    const light = /export const BRAND_COLOURS = \{([^}]*)\}/.exec(source)?.[1] ?? '';
+    for (const [name, value] of Object.entries(PAPER)) {
+      expect(light, name).toMatch(new RegExp(`['"]?${name}['"]?: '${value}'`));
     }
   });
 });

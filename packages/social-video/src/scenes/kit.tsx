@@ -1,9 +1,7 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { AbsoluteFill, Easing, interpolate } from 'remotion';
-import type { Paint, Sides } from '../colours.ts';
-import type { ClipLocale, ClipTeam } from '../props.ts';
-import { badgeLetters } from '../text.ts';
-import { BLACK, MARK_BARS, MARK_NIGHT, MONO, NIGHT, PERSIAN, SANS } from '../tokens.ts';
+import type { ClipLocale } from '../props.ts';
+import { BLACK, MARK_BARS, MARK_DAY, MONO, PAPER, PERSIAN, SANS } from '../tokens.ts';
 
 /**
  * What every scene shares (T-1935). A scene is a plain function of a
@@ -49,7 +47,7 @@ export const faceOf = (locale: ClipLocale): string => (locale === 'fa' ? PERSIAN
 /** The small receipt lines: the mono face in English, Vazirmatn in Persian. */
 export const receiptOf = (locale: ClipLocale): string => (locale === 'fa' ? PERSIAN : MONO);
 
-/** The frame's ground: Night, the locale's direction and face. */
+/** The frame's ground: the light one, the locale's direction and face. */
 export function Stage({
   locale,
   children,
@@ -62,8 +60,8 @@ export function Stage({
       dir={locale === 'fa' ? 'rtl' : 'ltr'}
       lang={locale}
       style={{
-        background: NIGHT.canvas,
-        color: NIGHT.text,
+        background: PAPER.canvas,
+        color: PAPER.text,
         fontFamily: faceOf(locale),
         overflow: 'hidden',
       }}
@@ -96,15 +94,7 @@ export function Wordmark({ size = 64 }: { size?: number }): ReactElement {
     <div dir="ltr" style={row({ alignItems: 'center', gap: Math.round(size * 0.3) })}>
       <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
         {MARK_BARS.map(({ y, width, colour }) => (
-          <rect
-            key={colour}
-            x={3}
-            y={y}
-            width={width}
-            height={4}
-            rx={2}
-            fill={MARK_NIGHT[colour]}
-          />
+          <rect key={colour} x={3} y={y} width={width} height={4} rx={2} fill={MARK_DAY[colour]} />
         ))}
       </svg>
       <div
@@ -121,165 +111,74 @@ export function Wordmark({ size = 64 }: { size?: number }): ReactElement {
   );
 }
 
-/** The pill that says what the clip is, in the colour of what it names. */
-export function Chip({
-  text,
+/** The product's name, what the clip is, and the rule under them: the model's colour on its clips. */
+export function Header({
+  top,
+  chip,
   colour,
   locale,
 }: {
-  text: string;
+  top: number;
+  chip: string;
   colour: string;
   locale: ClipLocale;
 }): ReactElement {
   return (
-    <div
+    <Block
+      top={top}
       style={row({
-        blockSize: 56,
         alignItems: 'center',
-        paddingInline: 24,
-        borderRadius: 28,
-        border: `2px solid ${colour}`,
-        background: NIGHT.canvas,
-        color: colour,
-        fontFamily: receiptOf(locale),
-        fontSize: 24,
-        letterSpacing: locale === 'fa' ? 0 : 1,
+        justifyContent: 'space-between',
+        paddingBlockEnd: 22,
+        borderBlockEnd: `8px solid ${colour}`,
       })}
     >
-      {text}
-    </div>
+      <Wordmark />
+      <div style={{ fontFamily: faceOf(locale), fontSize: 34, fontWeight: 700, color: colour }}>
+        {chip}
+      </div>
+    </Block>
   );
 }
 
-/**
- * A team's mark: the one slot a team's sign is drawn in. Today a round disc
- * in the club's colour with its code, ringed in the Night ink; never a crest,
- * a shield or a picture (D-454 point 5). A later decision about what stands
- * for a team changes this component and nothing around it.
- */
-export function TeamMark({
-  team,
-  paint,
-  size,
-}: {
-  team: ClipTeam;
-  paint: Paint;
-  size: number;
-}): ReactElement {
-  const letters = badgeLetters(team);
-  return (
-    <div
-      dir="ltr"
-      style={row({
-        inlineSize: size,
-        blockSize: size,
-        flexShrink: 0,
-        boxSizing: 'border-box',
-        borderRadius: '50%',
-        border: `${Math.max(4, Math.round(size * 0.032))}px solid ${NIGHT.text}`,
-        background: paint.fill,
-        color: paint.text,
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontFamily: BLACK,
-        fontWeight: 900,
-        fontSize: Math.round(size * (Array.from(letters).length > 2 ? 0.3 : 0.36)),
-        letterSpacing: 1,
-      })}
-    >
-      {letters}
-    </div>
-  );
-}
-
-/**
- * The two halves behind the teams: each club's colour washed into Night, the
- * away half cut in by a saffron diagonal. Shapes only. Mirrored for a
- * right-to-left frame, where the home side is at the right.
- */
-export function Split({
-  sides,
-  width,
-  height,
+/** Where the match belongs: the competition and its round. */
+export function Where({
   top,
-  bottom,
-  bendAt,
-  lineFrom = 0,
+  parts,
   locale,
 }: {
-  sides: Sides;
-  width: number;
-  height: number;
-  /** Where the cut meets the top and the bottom edge, from the home side. */
   top: number;
-  bottom: number;
-  /**
-   * T-1937: the height where the cut stops being diagonal and runs straight
-   * down the centre, between the two names, so no name -- however long --
-   * is ever crossed. The bottom edge is then the centre, not `bottom`.
-   */
-  bendAt?: number;
-  /** With `bendAt`: where the saffron line begins, below the eyebrow, so it crosses no words. */
-  lineFrom?: number;
+  parts: string[];
   locale: ClipLocale;
 }): ReactElement {
-  const h = Math.round(height);
-  if (bendAt !== undefined) {
-    const cx = Math.round(width / 2);
-    const by = Math.max(0, Math.min(h, Math.round(bendAt)));
-    // Where the 10-pixel saffron band's two edges meet the bend and the foot.
-    return (
-      <svg
-        width={width}
-        height={h}
-        viewBox={`0 0 ${width} ${h}`}
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          insetBlockStart: 0,
-          insetInlineStart: 0,
-          transform: locale === 'fa' ? 'scaleX(-1)' : undefined,
-        }}
-      >
-        <rect width={width} height={h} fill={sides.wash.home} />
-        <polygon
-          points={`${top},0 ${width},0 ${width},${h} ${cx},${h} ${cx},${by}`}
-          fill={sides.wash.away}
-        />
-        <polyline
-          points={`${Math.round(top + ((cx - top) * Math.min(lineFrom, by)) / Math.max(1, by))},${Math.min(lineFrom, by)} ${cx},${by} ${cx},${h}`}
-          fill="none"
-          stroke={NIGHT.accent}
-          strokeWidth={10}
-          strokeLinejoin="round"
-        />
-        <rect y={h - 2} width={width} height={2} fill={NIGHT.border} />
-      </svg>
-    );
-  }
   return (
-    <svg
-      width={width}
-      height={h}
-      viewBox={`0 0 ${width} ${h}`}
-      aria-hidden="true"
+    <Block
+      top={top}
       style={{
-        position: 'absolute',
-        insetBlockStart: 0,
-        insetInlineStart: 0,
-        transform: locale === 'fa' ? 'scaleX(-1)' : undefined,
+        fontFamily: faceOf(locale),
+        fontSize: 32,
+        fontWeight: 700,
+        lineHeight: 1.3,
+        color: PAPER['text-muted'],
       }}
     >
-      <rect width={width} height={h} fill={sides.wash.home} />
-      <polygon points={`${top},0 ${width},0 ${width},${h} ${bottom},${h}`} fill={sides.wash.away} />
-      <polygon
-        points={`${top - 5},0 ${top + 5},0 ${bottom + 5},${h} ${bottom - 5},${h}`}
-        fill={NIGHT.accent}
-      />
-      <rect y={h - 2} width={width} height={2} fill={NIGHT.border} />
-    </svg>
+      {parts.join(' · ')}
+    </Block>
   );
 }
+
+/** A club's name on one line of `width`, at most `most`: Archivo Black runs about 0.68 em a letter. */
+export const nameSize = (names: string[], width: number, most: number): number =>
+  Math.min(
+    most,
+    Math.floor(width / (Math.max(1, ...names.map((n) => Array.from(n).length)) * 0.68)),
+  );
+
+/** The face of the names and the figures: Archivo Black, and Vazirmatn at its heaviest. */
+export const heavyOf = (locale: ClipLocale): CSSProperties => ({
+  fontFamily: locale === 'fa' ? PERSIAN : BLACK,
+  fontWeight: 900,
+});
 
 /** The saffron hairline at the foot of the frame: how far the clip has run. */
 export function RunRule({ canvas, bottom }: { canvas: Canvas; bottom: number }): ReactElement {
@@ -291,11 +190,11 @@ export function RunRule({ canvas, bottom }: { canvas: Canvas; bottom: number }):
         insetInline: PAD,
         insetBlockEnd: bottom,
         blockSize: 4,
-        background: NIGHT.border,
+        background: PAPER.border,
         borderRadius: 2,
       })}
     >
-      <div style={{ inlineSize: `${run * 100}%`, background: NIGHT.accent, borderRadius: 2 }} />
+      <div style={{ inlineSize: `${run * 100}%`, background: PAPER.accent, borderRadius: 2 }} />
     </div>
   );
 }

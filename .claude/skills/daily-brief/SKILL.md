@@ -52,7 +52,7 @@ first:
   "raised", "from", "status": "open"}`, in Persian; the daily run files each one in
   `E:/FMIP/ops/desk/decisions/` after you, and the console shows it from the next publish. A
   question on the site's data or content adds `"category": "data"` and its `subject`, `entities`
-  and `evidence` (team charter, rule 9) and shows on the console's «منتظر تصمیم مدیر» page.
+  and `evidence` (team charter, rule 9) and shows on the console's «تصمیم‌های داده» page.
   Keep the brief's decisions section as well (the brief is sent to the maintainer as a file).
 
 ## The decisions ledger: `E:/FMIP/ops/decisions.md`

@@ -53,10 +53,11 @@ describe("the social tab's guide (T-2138)", () => {
     ]);
   });
 
-  it('sits at the top of the tab, before the switch', () => {
+  it('sits under the work of the tab, a link to it at the top (T-2214)', () => {
     const html = renderToStaticMarkup(<SocialTab view={SOCIAL_VIEW} />);
     expect(html.indexOf('راهنمای کامل این صفحه')).toBeGreaterThan(-1);
-    expect(html.indexOf('راهنمای کامل این صفحه')).toBeLessThan(html.indexOf('ارسال خودکار:'));
+    expect(html.indexOf('href="#social-guide"')).toBeLessThan(html.indexOf('ارسال خودکار:'));
+    expect(html.indexOf('راهنمای کامل این صفحه')).toBeGreaterThan(html.indexOf('publish-desk'));
   });
 
   it('uses logical properties only', () => {

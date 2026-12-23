@@ -553,6 +553,7 @@ full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.md`.
 - D-535 — While the provider reports a day too small for the live job, no bulk work is sent
 - D-536 — An administrator may mark a finished match awarded, over the result it holds
 - D-537 — A match a goal or a coming-on proves counts on the player page, as "at least"
+- D-540 — The console's social page is a publishing desk, and the posts tell the match: «میز انتشار» and «قصه‌ی بازی»
 
 <!-- decision-index:end -->
 
@@ -792,3 +793,21 @@ Date: 2026-12-23. Extends D-183 (the budget's tiers). Status: accepted.
 **Rejected.** *Counting it as a start or a substitute appearance*: the goal does not say which. *Listing it under recent matches only*: the season's total and the list would disagree.
 
 **Consequences.** The squad and leaders' minutes (`minutesByPerson`) still count line-ups only.
+||||||| 39df3097
+
+||||||| 176a9878
+
+## D-540 — The console's social page is a publishing desk, and the posts tell the match: «میز انتشار» and «قصه‌ی بازی»
+
+Accepted · 2026-12-23 · T-2214, T-2215, T-2216
+
+**Context.** The maintainer asked for the agents console to be reviewed page by page and for more attractive designs for the social page. Three directions for the page and three for the posts were drawn on real matches of 21 and 22 December 2026 and shown on the design canvas. The queue drew every post in full at once (593 KB, both captions, both forms and a full-size card each), and the approval stood below them; the cards had two lettered discs, a diagonal and a number, the same for a 0–0 and a 5–2.
+
+**Decision.** The maintainer chose, on 2026-12-23:
+1. **The page: «الف · میز انتشار».** One post at a time, in three parts: the queue, the post as the network shows it, and what was checked beside the approval. The kill switch stays on every tab (his word of 2026-12-14). Who may approve, reject, edit, settle, stop or raise a level is unchanged, and so is every server action.
+2. **The posts: «۲ · قصه‌ی بازی».** On a light ground, a result draws the score as it grew, a step a goal at its minute for each side; the model's forecast and its check draw a hundred squares shared between the three outcomes. This supersedes, for the social cards and clips only, the Night-only ground of D-351 as applied by D-427 point 11 and the badges and split halves of T-2140; the site's own share cards stay as they are.
+3. **What does not change.** The facts come from the post's frozen payload alone; a goal with no minute is never placed (the steps are then left out and the score stands alone); a goal is drawn for the side it counted for; the statistical model is named with its version on every card with its numbers (rule 6); no crest, logo or photo; English captions (D-521).
+
+**Rejected.** *The page as a week's calendar* and *as a feed*: both answer "what went out", while the daily work is "may this go out". *Posts 1 and 3* (a poster and a data sheet): the first says no more than today's card, the second is too small to read in a phone's feed.
+
+**Consequences.** Posts already published keep the picture the network holds; a post still in the queue is drawn in the new design from the day it ships. A published clip keeps its file; one still waiting for approval was drawn by the older template, so the job drafts a match's clip again in the new one (T-2143; the weekly check is made once a week and is not), which is why each format's version in `SOCIAL_VIDEO_TEMPLATE_VERSIONS` goes up with this change.

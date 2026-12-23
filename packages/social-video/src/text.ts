@@ -1,11 +1,4 @@
-import type {
-  ClipGoal,
-  ClipLocale,
-  ClipTeam,
-  FullTimeResultProps,
-  Localised,
-  Outcome,
-} from './props.ts';
+import type { ClipGoal, ClipLocale, FullTimeResultProps, Localised, Outcome } from './props.ts';
 
 /**
  * The preview's words, pure: no clock, no host locale, no host time zone.
@@ -28,20 +21,6 @@ export function persianDigits(value: string): string {
     .replace(/(?<=[۰-۹])\.(?=[۰-۹])/g, '٫');
 }
 
-/** A team's badge as the card letters it: the code, else two initials. */
-export function badgeLetters(team: ClipTeam): string {
-  const code = team.code?.trim() ?? '';
-  if (/^[\p{L}\p{N}]{3}$/u.test(code)) return code.toLocaleUpperCase('en');
-  const words = team.name.en.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    words.length >= 2
-      ? `${Array.from(words[0] ?? '')[0] ?? ''}${Array.from(words[1] ?? '')[0] ?? ''}`
-      : Array.from(words[0] ?? '')
-          .slice(0, 2)
-          .join('');
-  return letters.toLocaleUpperCase('en');
-}
-
 /** One decimal when any share has one, as the card prints them. */
 export function shareDecimals(percent: Record<Outcome, number>): 0 | 1 {
   return [percent.home, percent.draw, percent.away].some((p) => !Number.isInteger(p)) ? 1 : 0;
@@ -51,12 +30,6 @@ export function shareDecimals(percent: Record<Outcome, number>): 0 | 1 {
 export function shareText(value: number, decimals: 0 | 1, locale: ClipLocale): string {
   const fixed = value.toFixed(decimals);
   return locale === 'fa' ? persianDigits(fixed) : fixed;
-}
-
-/** Equal shares share a rank: two equal largest are both the model's colour. */
-export function shareRank(percent: Record<Outcome, number>, outcome: Outcome): 1 | 2 | 3 {
-  const above = (['home', 'draw', 'away'] as const).filter((o) => percent[o] > percent[outcome]);
-  return (1 + above.length) as 1 | 2 | 3;
 }
 
 /** "Thu 19 Nov · 13:00 UK time" / "پنجشنبه ۲۸ آبان · ۱۶:۳۰ به وقت تهران". */
@@ -134,9 +107,8 @@ export function matchDayText(iso: string, locale: ClipLocale): string {
 /** The fixed words of the result in each language; the English ones are the result card's. */
 export const RESULT_WORDS = {
   en: {
-    chip: 'FULL TIME',
-    fullTime: 'FT',
-    extraTime: 'AET',
+    chip: 'Full time',
+    extraTime: 'After extra time',
     halfTime: 'HT',
     penalties: 'Pens',
     penalty: 'pen.',
@@ -144,7 +116,6 @@ export const RESULT_WORDS = {
   },
   fa: {
     chip: 'پایان بازی',
-    fullTime: 'پایان',
     extraTime: 'پس از وقت اضافه',
     halfTime: 'نیمه‌ی اول',
     penalties: 'پنالتی‌ها',
@@ -167,9 +138,9 @@ export function goalMinute(
 }
 
 /**
- * "FT · HT 1–1", "AET", "AET · Pens 4–3", "FT · Pens 4–3" (straight to a
- * shoot-out), as the result card words them; each part apart, so a frame can
- * set the home figure at the home side in either direction.
+ * What the score needs said beside "Full time", as the result card words it:
+ * extra time, a shoot-out, the half-time score; each part apart, so a frame
+ * can set the home figure at the home side in either direction.
  */
 export function resultStatus(
   props: Pick<FullTimeResultProps, 'after_extra_time' | 'half_time' | 'penalties'>,
@@ -177,23 +148,23 @@ export function resultStatus(
 ): { label: string; pair: { home: number; away: number } | null }[] {
   const words = RESULT_WORDS[locale];
   return [
-    { label: props.after_extra_time ? words.extraTime : words.fullTime, pair: null },
-    ...(props.half_time ? [{ label: words.halfTime, pair: props.half_time }] : []),
+    ...(props.after_extra_time ? [{ label: words.extraTime, pair: null }] : []),
     ...(props.penalties ? [{ label: words.penalties, pair: props.penalties }] : []),
+    ...(props.half_time ? [{ label: words.halfTime, pair: props.half_time }] : []),
   ];
 }
 
 /** The fixed words of the preview in each language. */
 export const WORDS = {
   en: {
-    chip: 'MODEL FORECAST',
-    versus: 'v',
+    chip: 'Model forecast',
+    hundred: 'If this match were played 100 times, over 90 minutes:',
     draw: 'Draw',
     percent: '%',
   },
   fa: {
     chip: 'پیش‌بینی مدل آماری',
-    versus: '–',
+    hundred: 'اگر این بازی ۱۰۰ بار برگزار می‌شد، در ۹۰ دقیقه:',
     draw: 'مساوی',
     percent: '٪',
   },
@@ -222,7 +193,7 @@ export function weekRangeText(week: { from: string; to: string }, locale: ClipLo
 /** The weekly model check's fixed words (T-1937); the Persian is a proposal for the translators. */
 export const WEEKLY_WORDS = {
   en: {
-    chip: 'MODEL CHECK',
+    chip: 'Model check',
     week: (range: string, key: string) => `The week of ${range} · ${key}`,
     question: "How often did the model's most likely outcome happen?",
     of: (matches: string) => `of ${matches} matches`,

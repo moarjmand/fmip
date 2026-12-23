@@ -131,96 +131,46 @@ export default async function ConsoleSubscriptionsPage() {
             </li>
           </ul>
 
-          <div className="hidden overflow-x-auto rounded-card border border-default bg-surface lg:block">
-            <table className="w-full min-w-[2000px] border-collapse text-sm">
-              <thead className="bg-surface-raised text-xs text-muted">
-                <tr>
-                  <th
-                    scope="col"
-                    className="sticky start-0 z-10 bg-surface-raised px-3 py-2.5 text-start"
-                  >
-                    سرویس
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-start">
-                    وضعیت
-                  </th>
-                  {COLUMNS.map(([key, words]) => (
-                    <th key={key} scope="col" className="px-3 py-2.5 text-start">
-                      {words}
-                    </th>
-                  ))}
-                  <th scope="col" className="px-3 py-2.5 text-start">
-                    محل مدیریت
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-start">
-                    یادآور
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {subscriptions.map((s) => (
-                  <tr
-                    key={s.key}
-                    className={`border-t border-default align-top ${s.status === 'failing' ? 'event-row-failing' : 'bg-surface'}`}
-                  >
-                    <th
-                      scope="row"
-                      className="sticky start-0 bg-inherit px-3 py-2.5 text-start font-bold"
-                      dir="auto"
-                    >
-                      {s.name}
-                    </th>
-                    <td className="min-w-48 px-3 py-2.5">
-                      <SubscriptionStatus subscription={s} />
-                    </td>
-                    {COLUMNS.map(([key]) => (
-                      <td key={key} className="min-w-44 px-3 py-2.5 leading-6" dir="auto">
-                        {s[key] || '—'}
-                      </td>
-                    ))}
-                    <td className="min-w-52 px-3 py-2.5">
-                      <ManageLink subscription={s} />
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <CalendarLink subscription={s} event={eventOf(s.key)} today={today} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <ul className="flex flex-col gap-3 lg:hidden">
+          {/* A line a service, the rest behind it (T-2213): the table was 2,000 px wide and hid its last columns. */}
+          <ul className="grid items-start gap-3 xl:grid-cols-2">
             {subscriptions.map((s) => (
               <li
                 key={s.key}
-                className={`flex flex-col gap-3 rounded-tile border p-4 ${
-                  s.status === 'failing' ? 'border-danger' : 'border-default'
-                } bg-surface`}
+                className={`rounded-tile border bg-surface ${s.status === 'failing' ? 'border-danger' : 'border-default'}`}
               >
-                <div className="flex flex-wrap items-start gap-2">
-                  <h2 className="me-auto text-base font-bold" dir="auto">
-                    {s.name}
-                  </h2>
-                  <SubscriptionStatus subscription={s} />
-                </div>
-                <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1.5 text-sm">
-                  {COLUMNS.map(([key, words]) => (
-                    <div key={key} className="contents">
-                      <dt className="text-xs font-bold text-muted">{words}</dt>
-                      <dd className="min-w-0 break-words" dir="auto">
-                        {s[key] || '—'}
-                      </dd>
-                    </div>
-                  ))}
-                  <dt className="text-xs font-bold text-muted">محل مدیریت</dt>
-                  <dd className="min-w-0 break-words">
-                    <ManageLink subscription={s} />
-                  </dd>
-                </dl>
-                <div>
-                  <CalendarLink subscription={s} event={eventOf(s.key)} today={today} />
-                </div>
+                <details open={s.status === 'failing'}>
+                  <summary className="cursor-pointer list-none rounded-tile p-4 [&::-webkit-details-marker]:hidden">
+                    <span className="flex flex-wrap items-start gap-2">
+                      <h2 className="me-auto text-base font-bold" dir="auto">
+                        {s.name}
+                      </h2>
+                      <SubscriptionStatus subscription={s} />
+                    </span>
+                    <span className="mt-1 line-clamp-2 text-sm text-muted" dir="auto">
+                      {s.purpose || '—'}
+                    </span>
+                    <span className="mt-2 inline-block text-xs font-semibold text-accent">
+                      جزئیات
+                    </span>
+                  </summary>
+                  <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1.5 border-t border-default p-4 text-sm">
+                    {COLUMNS.map(([key, words]) => (
+                      <div key={key} className="contents">
+                        <dt className="text-xs font-bold text-muted">{words}</dt>
+                        <dd className="min-w-0 break-words" dir="auto">
+                          {s[key] || '—'}
+                        </dd>
+                      </div>
+                    ))}
+                    <dt className="text-xs font-bold text-muted">محل مدیریت</dt>
+                    <dd className="min-w-0 break-words">
+                      <ManageLink subscription={s} />
+                    </dd>
+                  </dl>
+                  <div className="px-4 pb-4">
+                    <CalendarLink subscription={s} event={eventOf(s.key)} today={today} />
+                  </div>
+                </details>
               </li>
             ))}
           </ul>

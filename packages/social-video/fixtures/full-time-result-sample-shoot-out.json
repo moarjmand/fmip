@@ -1,0 +1,80 @@
+{
+  "format": "full-time-result",
+  "locale": "en",
+  "fixture_id": "00000000-0000-4000-8000-000000002216",
+  "competition": {
+    "name": {
+      "en": "Sample Cup",
+      "fa": "جام نمونه"
+    },
+    "round": null
+  },
+  "home": {
+    "name": {
+      "en": "Sample Reds",
+      "fa": "قرمزهای نمونه"
+    },
+    "code": null,
+    "colour": "#c8102e"
+  },
+  "away": {
+    "name": {
+      "en": "Sample Blues",
+      "fa": "آبی‌های نمونه"
+    },
+    "code": null,
+    "colour": "#1d4e9e"
+  },
+  "kickoff_at": "2026-12-13T14:00:00.000Z",
+  "score": {
+    "home": 2,
+    "away": 2
+  },
+  "after_extra_time": true,
+  "penalties": {
+    "home": 4,
+    "away": 3
+  },
+  "half_time": {
+    "home": 0,
+    "away": 0
+  },
+  "goals": [
+    {
+      "side": "home",
+      "player": {
+        "en": "A. Sample"
+      },
+      "minute": 60,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "away",
+      "player": {
+        "en": "B. Sample"
+      },
+      "minute": 62,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "home",
+      "player": {
+        "en": "C. Sample"
+      },
+      "minute": 98,
+      "added": null,
+      "kind": "goal"
+    },
+    {
+      "side": "away",
+      "player": {
+        "en": "D. Sample"
+      },
+      "minute": 101,
+      "added": null,
+      "kind": "goal"
+    }
+  ]
+}

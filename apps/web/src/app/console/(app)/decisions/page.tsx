@@ -1,121 +1,101 @@
 import type { Metadata } from 'next';
-import { queueCommand } from '@/lib/console-actions';
 import { consoleCommands, consoleSnapshot } from '@/lib/console-api';
+import { siteUrl } from '@/lib/seo';
 import { ConsoleLink as Link } from '../../console-link';
-import { ConsoleForm } from '../../console-form';
-import { isDataDecision } from '../../data-decisions';
-import { Badge, Card, PageTitle, STATUS_WORDS, fa, inputClass, when } from '../../ui';
+import { OpenDecision, isDataDecision, pendingAnswer } from '../../data-decisions';
+import { Pager, pageOf } from '../../pager';
+import { Badge, Card, PageTitle, fa, when } from '../../ui';
 import { deciderWords } from '../../words';
 
 export const metadata: Metadata = { title: 'تصمیم‌ها' };
 
+type Search = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+/** How many decided ones a page holds (T-2210). */
+const PAGE_SIZE = 25;
+
 /**
- * The decision desk inside the console (T-1698, D-340): open questions, each
- * answered with a choice, a note and a reason; then what is already decided,
- * on the desk and in the record (D-xxx).
+ * The decision desk inside the console (T-1698, D-340): the open questions,
+ * a line each that opens to its context and its answer, the same as on
+ * «تصمیم‌های داده» (T-2210); then what is already decided, on the desk and in
+ * the record (D-xxx).
  */
-export default async function ConsoleDecisionsPage() {
-  const [snapshotResult, commandsResult] = await Promise.all([
+export default async function ConsoleDecisionsPage({ searchParams }: Search) {
+  const [query, snapshotResult, commandsResult] = await Promise.all([
+    searchParams,
     consoleSnapshot(),
     consoleCommands(),
   ]);
-  // T-2137: questions on the site's data have their own page, «منتظر تصمیم مدیر».
-  const all = snapshotResult.ok ? (snapshotResult.data.snapshot?.decisions ?? []) : [];
+  if (!snapshotResult.ok) {
+    return (
+      <>
+        <PageTitle>تصمیم‌ها</PageTitle>
+        <Card>
+          <p role="alert" className="text-sm text-danger">
+            تصمیم‌ها اکنون خوانده نمی‌شوند؛ این یعنی نمی‌دانیم، نه این‌که تصمیمی نیست. کمی بعد صفحه
+            را دوباره باز کنید.
+          </p>
+        </Card>
+      </>
+    );
+  }
+  // T-2137: questions on the site's data have their own page, «تصمیم‌های داده».
+  const all = snapshotResult.data.snapshot?.decisions ?? [];
   const decisions = all.filter((d) => !isDataDecision(d));
+  const commands = commandsResult.ok ? commandsResult.data.commands : [];
   const openData = all.filter((d) => isDataDecision(d) && d.status === 'open').length;
-  const answers = (commandsResult.ok ? commandsResult.data.commands : []).filter(
-    (c) => c.kind === 'decision.answer',
-  );
   const open = decisions.filter((d) => d.status === 'open');
   const decided = decisions.filter((d) => d.status === 'decided');
+  const { page, pages } = pageOf(
+    typeof query.page === 'string' ? query.page : '',
+    decided.length,
+    PAGE_SIZE,
+  );
+  const shown = decided.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <>
       <PageTitle>تصمیم‌ها</PageTitle>
-      <Card title={`منتظر تصمیم · ${fa(open.length)}`}>
-        {openData > 0 && (
-          <p className="mb-4 text-sm text-muted">
-            {fa(openData)} پرسش درباره‌ی داده و محتوای سایت در{' '}
-            <Link href="/data-decisions" className="font-semibold text-accent underline">
-              منتظر تصمیم مدیر
-            </Link>{' '}
-            است.
-          </p>
-        )}
-        {open.length === 0 ? (
-          <p className="text-sm text-muted">تصمیم بازی نمانده.</p>
-        ) : (
-          <ul className="flex flex-col gap-6">
-            {open.map((decision) => {
-              const pending = answers.find(
-                (a) => a.target === decision.id && a.status !== 'failed',
-              );
-              return (
-                <li
+      {openData > 0 && (
+        <p className="text-sm text-muted">
+          {fa(openData)} پرسش درباره‌ی داده و محتوای سایت در{' '}
+          <Link
+            href="/data-decisions"
+            className="font-semibold text-accent underline underline-offset-4"
+          >
+            تصمیم‌های داده
+          </Link>{' '}
+          است.
+        </p>
+      )}
+      {/* The first page of the history shows the questions; a later one is the history alone. */}
+      {page === 1 && (
+        <section aria-labelledby="open-title" className="flex flex-col gap-3">
+          <h2 id="open-title" className="text-base font-bold text-fg">
+            منتظر تصمیم ({fa(open.length)})
+          </h2>
+          {open.length === 0 ? (
+            <p className="rounded-card border border-default bg-surface p-4 text-sm text-muted">
+              تصمیم بازی نمانده.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {open.map((decision) => (
+                <OpenDecision
                   key={decision.id}
-                  id={decision.id}
-                  className="border-b border-default pb-6 last:border-b-0 last:pb-0"
-                >
-                  <h3 className="font-bold text-fg">{decision.title}</h3>
-                  {decision.summary !== '' && (
-                    <p className="mt-1 text-sm text-muted">{decision.summary}</p>
-                  )}
-                  {pending !== undefined ? (
-                    <p className="mt-3 text-sm text-success">
-                      پاسخ <span dir="ltr">{pending.requested_by}</span> ثبت شده (
-                      {STATUS_WORDS[pending.status]})؛ در اجرای بعدی اعمال می‌شود.
-                    </p>
-                  ) : (
-                    <div className="mt-3">
-                      <ConsoleForm action={queueCommand} submit="ثبت تصمیم">
-                        <input type="hidden" name="kind" value="decision.answer" />
-                        <input type="hidden" name="target" value={decision.id} />
-                        <fieldset className="flex flex-col gap-2">
-                          <legend className="sr-only">گزینه‌ها</legend>
-                          {decision.options.map((option) => (
-                            <label
-                              key={option.key}
-                              className="flex items-start gap-2 rounded-control border border-default p-3 text-sm has-[:checked]:border-brand"
-                            >
-                              <input
-                                type="radio"
-                                name="answer"
-                                value={option.key}
-                                required
-                                className="mt-1"
-                              />
-                              <span>{option.label}</span>
-                            </label>
-                          ))}
-                        </fieldset>
-                        <input
-                          name="note"
-                          maxLength={500}
-                          aria-label="یادداشت (اختیاری)"
-                          placeholder="یادداشت (اختیاری)"
-                          className={inputClass}
-                        />
-                        <input
-                          name="reason"
-                          required
-                          maxLength={500}
-                          aria-label="دلیل تصمیم"
-                          placeholder="چرا؟ (در کارنامه ثبت می‌شود)"
-                          className={inputClass}
-                        />
-                      </ConsoleForm>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+                  decision={decision}
+                  pending={pendingAnswer(decision, commands)}
+                  site={siteUrl()}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
-      <Card title="تصمیم‌های گرفته‌شده">
+      <Card title={`تصمیم‌های گرفته‌شده (${fa(decided.length)})`}>
         <ul className="flex flex-col">
-          {decided.map((decision) => (
+          {shown.map((decision) => (
             <li
               key={decision.id}
               className="flex flex-col gap-1 border-b border-default py-3 last:border-b-0"
@@ -134,6 +114,12 @@ export default async function ConsoleDecisionsPage() {
             </li>
           ))}
         </ul>
+        <Pager
+          page={page}
+          pages={pages}
+          hrefOf={(to) => (to === 1 ? '/decisions' : `/decisions?page=${to}`)}
+          label="صفحه‌های تصمیم‌ها"
+        />
       </Card>
     </>
   );
