@@ -124,10 +124,10 @@ export function FullTimeResultFrame({
         goals.filter((goal) => goal.side === 'away').length,
       )
     : 0;
-  const scorerSize = rows <= 3 ? 36 : rows <= 5 ? 31 : 27;
+  const scorerSize = rows <= 3 ? 36 : rows <= 5 ? 31 : rows <= 8 ? 27 : 23;
   const scorers = rows * (scorerSize * 1.2 + 6);
   const height = Math.round(
-    Math.max(200, Math.min(L.tallest, L.end - L.steps - stepsHeight(0) - 18 - scorers)),
+    Math.max(120, Math.min(L.tallest, L.end - L.steps - stepsHeight(0) - 18 - scorers)),
   );
 
   return (
@@ -150,7 +150,9 @@ export function FullTimeResultFrame({
         <div
           style={row({
             alignItems: 'baseline',
-            gap: 14,
+            // Extra time, a shoot-out and the half-time score together take a second line on the poster.
+            flexWrap: 'wrap',
+            gap: '0 14px',
             marginBlockStart: lerp(rise, 30, 4),
             fontSize: lerp(rise, 44, 34),
             fontWeight: 700,

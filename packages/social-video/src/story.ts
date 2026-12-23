@@ -23,11 +23,8 @@ export interface StoryDot extends StoryPoint {
   side: 'home' | 'away';
   /** "37′", "45+2′". */
   label: string;
-  /**
-   * Where the minute is written: over the dot; before it when the side's next
-   * step stands too near; under it when the other side's line passes over it.
-   */
-  place: 'over' | 'before' | 'under';
+  /** Where the minute is written, clear of every other minute and dot, and of the lines where it can be. */
+  place: StoryPlace;
 }
 
 export interface Story {
@@ -41,10 +38,37 @@ export interface Story {
 
 /** Two lines at the same score stand this far apart, so neither hides the other. */
 const APART = 5;
-/** How high over its dot a minute reaches, and how far to each side. */
-const REACH = { up: 62, across: 44 };
-/** Below this a goal's minute, over its dot, would touch the side's next riser. */
-const NEAR = 52;
+
+/** Where a goal's minute may stand from its dot, the first choice first. */
+const PLACES = ['over', 'before', 'after', 'under'] as const;
+export type StoryPlace = (typeof PLACES)[number];
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** The box a minute takes at a place, at the widest either drawing sets it. */
+export function minuteBox(dot: StoryPoint & { label: string }, place: StoryPlace): Box {
+  const w = dot.label.length * 19;
+  const [left, top, tall] = {
+    over: [-w / 2, -60, 40],
+    before: [-18 - w, -44, 34],
+    after: [18, -44, 34],
+    under: [18, 14, 36],
+  }[place] as [number, number, number];
+  return {
+    left: dot.x + left,
+    right: dot.x + left + w,
+    top: dot.y + top,
+    bottom: dot.y + top + tall,
+  };
+}
+
+export const boxesMeet = (a: Box, b: Box): boolean =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /**
  * Where a goal stands: its minute, and in a period's added time that period's
@@ -78,13 +102,12 @@ export function storyOf(
     mine.forEach((goal, i) => {
       const at = x(goal.at);
       corners.push({ x: at, y: y(i, side) }, { x: at, y: y(i + 1, side) });
-      const next = mine[i + 1];
       dots.push({
         side,
         x: at,
         y: y(i + 1, side),
         label: goal.added === null ? `${goal.minute}′` : `${goal.minute}+${goal.added}′`,
-        place: next !== undefined && x(next.at) - at < NEAR ? 'before' : 'over',
+        place: 'over',
       });
     });
     corners.push({ x: width, y: y(mine.length, side) });
@@ -92,27 +115,49 @@ export function storyOf(
   };
   const home = line('home');
   const away = line('away');
-  // A corner line crosses the minute's box when any of its segments does.
-  const crosses = (corners: readonly StoryPoint[], dot: StoryDot) =>
-    corners.slice(1).some((b, i) => {
+  const dots = [...home.dots, ...away.dots];
+  // Every stretch of both lines as a box as thick as it is drawn.
+  const stretches = [home.corners, away.corners].flatMap((corners) =>
+    corners.slice(1).map((b, i) => {
       const a = corners[i]!;
-      return (
-        Math.max(a.x, b.x) >= dot.x - REACH.across &&
-        Math.min(a.x, b.x) <= dot.x + REACH.across &&
-        Math.max(a.y, b.y) >= dot.y - REACH.up &&
-        Math.min(a.y, b.y) <= dot.y - 12
-      );
-    });
-  const placed = (dots: StoryDot[], other: readonly StoryPoint[]) =>
-    dots.map((dot) =>
-      dot.place === 'over' && crosses(other, dot) ? { ...dot, place: 'under' as const } : dot,
-    );
+      return {
+        left: Math.min(a.x, b.x) - 5,
+        right: Math.max(a.x, b.x) + 5,
+        top: Math.min(a.y, b.y) - 5,
+        bottom: Math.max(a.y, b.y) + 5,
+      };
+    }),
+  );
+  // Another minute or a dot under a minute makes both unreadable; a line only crosses it.
+  const cost = (dot: StoryDot, place: StoryPlace): number => {
+    const box = minuteBox(dot, place);
+    const others = dots.filter((other) => other !== dot);
+    const minutes = others.filter((o) => boxesMeet(box, minuteBox(o, o.place))).length;
+    const covered = others.filter((o) =>
+      boxesMeet(box, { left: o.x - 14, right: o.x + 14, top: o.y - 14, bottom: o.y + 14 }),
+    ).length;
+    // The page's own margin takes a little of a minute at either end, never most of it.
+    const outside = Math.max(0, -box.left - 40, box.right - width - 40);
+    const crossed = stretches.filter((stretch) => boxesMeet(box, stretch)).length;
+    return minutes * 1000 + covered * 200 + outside * 10 + crossed * 10 + PLACES.indexOf(place);
+  };
+  // Each in turn takes its best place among the others', until none moves.
+  for (let round = 0, moved = true; moved && round < 6; round += 1) {
+    moved = false;
+    for (const dot of dots) {
+      const best = PLACES.reduce((a, b) => (cost(dot, b) < cost(dot, a) ? b : a));
+      if (best !== dot.place) {
+        dot.place = best;
+        moved = true;
+      }
+    }
+  }
   const minutes = extraTime ? [0, 45, 90, 105, 120] : [0, 15, 30, 45, 60, 75, 90];
   return {
     ticks: minutes.map((minute) => ({ minute, x: x(minute), half: minute === 45 })),
     home: home.corners,
     away: away.corners,
-    dots: [...placed(home.dots, away.corners), ...placed(away.dots, home.corners)],
+    dots,
   };
 }
 

@@ -99,11 +99,14 @@ export const SOCIAL_VIDEO_CARD_KIND: Readonly<Record<SocialVideoFormat, SocialPo
 /** The current template of each format; stored on the clip as `<format>@<n>`. */
 export const SOCIAL_VIDEO_TEMPLATE_VERSIONS: Readonly<Record<SocialVideoFormat, number>> = {
   // 2: no countdown (T-2142). 3: the cut bends down the centre, never across a name (T-1937).
-  'matchday-preview': 3,
+  // 4: the hundred squares on the light ground (T-2216, D-540).
+  'matchday-preview': 4,
   // 2: the same bend (T-1937).
-  'full-time-result': 2,
+  // 3: the score as it grew, step by step (T-2216, D-540).
+  'full-time-result': 3,
   // 1: first drawn (T-1937).
-  'weekly-model-check': 1,
+  // 2: the light ground (T-2216, D-540).
+  'weekly-model-check': 2,
 };
 
 /** English first (D-454 point 11); `fa` is ready and waits for the maintainer's answer. */

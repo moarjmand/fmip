@@ -26,10 +26,11 @@ const AXIS = 54;
 /** The height of the drawing with its words, for steps `height` tall. */
 export const stepsHeight = (height: number): number => TOP + height + AXIS;
 
-/** A minute's box from its dot: 140 wide, over it, before it, or under it past the riser. */
+/** A minute's box from its dot: 140 wide, over it, before or after it, or under it past the riser. */
 const MINUTE = {
   over: [-70, -58, 'center'],
   before: [-158, -42, 'flex-end'],
+  after: [18, -42, 'flex-start'],
   under: [18, 18, 'flex-start'],
 } as const;
 
