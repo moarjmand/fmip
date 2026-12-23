@@ -5674,6 +5674,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "story.expected.awarded": {
+    "source": "This match’s result was awarded off the pitch, so the forecast is not set against it.",
+    "text": "نتیجه‌ی این بازی با رأی اعلام شده، نه در زمین؛ برای همین پیش‌بینی با آن سنجیده نمی‌شود.",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "story.sources": {
     "source": "Sources",
     "text": "منابع",

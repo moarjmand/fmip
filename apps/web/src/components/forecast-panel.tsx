@@ -349,6 +349,7 @@ export function ModelExpected({
   evaluation,
   result,
   scoreUnclear = false,
+  awarded = false,
   home,
   away,
   timeZone,
@@ -366,6 +367,12 @@ export function ModelExpected({
    * unclear rather than not yet recorded.
    */
   scoreUnclear?: boolean;
+  /**
+   * The result was awarded off the pitch (T-2228, D-536): the forecast is set
+   * against nothing, not even an evaluation made before the decision, and the
+   * line says so rather than "no result yet".
+   */
+  awarded?: boolean;
   home: string;
   away: string;
   timeZone: string;
@@ -375,8 +382,9 @@ export function ModelExpected({
   const forecast: CardForecast =
     summary === 'unreachable' ? { state: 'unreachable' } : cardForecast(summary);
   // Never a number scored against one of two contradicting lines (D-414).
-  const scored = scoreUnclear ? null : evaluation;
-  const score = scoreUnclear ? null : (result ?? evaluation?.actual ?? null);
+  const unset = scoreUnclear || awarded;
+  const scored = unset ? null : evaluation;
+  const score = unset ? null : (result ?? evaluation?.actual ?? null);
   return (
     <ModelVoice locale={l}>
       <section className="flex flex-col gap-3" data-testid="story-model-expected">
@@ -408,6 +416,8 @@ export function ModelExpected({
         <p className="text-sm" data-testid="story-model-result">
           {scoreUnclear ? (
             <Translated locale={l} message="matchCentre.scoreUnclear" />
+          ) : awarded ? (
+            <Translated locale={l} message="story.expected.awarded" />
           ) : score === null ? (
             <Translated locale={l} message="story.expected.noResult" />
           ) : (

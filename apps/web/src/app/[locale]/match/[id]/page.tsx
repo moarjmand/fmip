@@ -161,9 +161,9 @@ export default async function MatchPage({
   // The match and every read that needs only the match and the reader's
   // cookie (T-1536): asked together, so the page waits for the slowest answer
   // instead of the member, then the match, then the rest. An unknown match
-  // 404s below, and these answers are then dropped. Five at a time, the
-  // slowest first (T-2227): the API has seven database connections for every
-  // reader, and fourteen reads at once filled them for one page.
+  // 404s below, and these answers are then dropped. These go five at
+  // a time, the slowest first (T-2227): the API has seven database connections
+  // for every reader, and fourteen reads at once filled them for one page.
   const lane = readLanes();
   const centre = lane(() => matchCentre(id));
   // The key players (T-841), awaited where their section is placed.

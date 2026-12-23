@@ -4686,6 +4686,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "story.expected.awarded": {
+    "source": "This match’s result was awarded off the pitch, so the forecast is not set against it.",
+    "text": "",
+    "status": "untranslated"
+  },
   "story.sources": {
     "source": "Sources",
     "text": "",
