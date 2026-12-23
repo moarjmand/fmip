@@ -180,7 +180,8 @@ export function stillToPlay(status: FixtureStatus | string): boolean {
  * kick-off was more than three hours ago -- longer than ninety minutes,
  * half-time, added time, extra time and a shoot-out together -- so the match's
  * state is not known and it is never shown as still to come. The API derives
- * it when it answers (`freshnessOf`, `AWAITING_UPDATE_AFTER_MS`); nothing is
+ * it when it answers, and at once from the kick-off while the provider refuses
+ * every request (T-2198, D-534) (`freshnessOf`, `AWAITING_UPDATE_AFTER_MS`); nothing is
  * stored. The rule lives there, not here: this package is in every page's
  * JavaScript, and a reader only needs the word.
  */
@@ -326,7 +327,8 @@ export interface ScoreCard {
   live_answered_at?: string | null;
   /**
    * `stale` when live and unchanged for `STALE_LIVE_AFTER_MS` (see `liveFreshnessFrom`);
-   * `awaiting_update` when still scheduled over three hours after kick-off (T-1708); else `null`.
+   * `awaiting_update` when still scheduled over three hours after kick-off (T-1708),
+   * or at once while the provider refuses every request (T-2198, D-534); else `null`.
    */
   freshness: Freshness | null;
   /** The recorded goals disagree with the result (T-1717, D-347); see `ScoreDispute`. */

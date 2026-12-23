@@ -341,6 +341,24 @@ export class PostgresCompetitionStore {
     }));
   }
 
+  /**
+   * Which of these seasons have a match kicked off before `before` that is not
+   * finished in our rows (T-2198, D-534): the ones whose table is behind while
+   * the provider refuses every request. A knockout or play-off match changes no
+   * table; one without a stage may, so it counts.
+   */
+  async seasonsOwedAResult(seasonIds: string[], before: Date): Promise<Set<string>> {
+    const { rows } = await this.pool.query<{ season_id: string }>(
+      `SELECT DISTINCT f.season_id
+         FROM fixture f LEFT JOIN stage st ON st.id = f.stage_id
+        WHERE f.season_id = ANY($1::uuid[]) AND f.status IN ('scheduled', 'live', 'suspended')
+          AND f.kickoff_at < $2
+          AND (st.kind IS NULL OR st.kind IN ('league', 'group'))`,
+      [seasonIds, before],
+    );
+    return new Set(rows.map((r) => r.season_id));
+  }
+
   async coverage(seasonId: string): Promise<Record<string, CoverageState>> {
     const { rows } = await this.pool.query<{ module: string; state: CoverageState }>(
       `SELECT module, state FROM coverage_profile WHERE season_id = $1 ORDER BY module`,
