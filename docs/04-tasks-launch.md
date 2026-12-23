@@ -292,3 +292,24 @@ From the product strategist's third competitor pass, `E:/FMIP/ops/reports/produc
 | `[ ]` T-2096 | **A "Next" column in the league table** (VISIBLE; [30]; report ز5, the 2026-12-06 pass's G4 and the 2026-12-07 pass's م4; 365Scores has it). Each row shows its next opponent's crest with a link to the match, from our own fixtures; "—" when there is none. | Desk question Q2 of the earlier passes (Next before the invitation, Home/Away later; recommended yes) is still unanswered | `- [ ]` every La Liga row has the correct Next, checked against the stored fixtures in a spec; `- [ ]` the table's figures are unchanged; `- [ ]` no overflow at 375 px (the column collapses); `- [ ]` `en` and `fa`. |
 | `[ ]` T-2097 | **Small texts on the match page** (VISIBLE; [24]; report §2, L3, L4, L5 and L7). (a) Version v4's "Confirmed line-ups" label, while the model does not read line-ups, removed or changed to "Line-ups confirmed; the model does not use them"; (b) the stray string "04590" in the events legend found and removed; (c) the absences' "as last checked" time explained beside the page's "checked HH:MM" in one short sentence. | none | `- [ ]` a spec on a match with v4; `- [ ]` no meaningless number string in the legend; `- [ ]` `en` and `fa`. |
 | `[ ]` T-2098 | **"No broadcaster data" before the territory list** (VISIBLE; [6]; report §2, L9: "Where to watch" is a long territory list with no broadcaster, FotMob lists broadcasters by region). Text only: when a match has no broadcaster data, "No broadcaster data for this match" at the top of the list. Broadcaster data itself needs a licence (D-014) and is not this task: the business adviser first, then the desk. | none for the text; any broadcaster data waits for the business adviser | `- [ ]` a page without broadcaster data does not show the territory list first; `- [ ]` the sentence in `en` and `fa`. |
+
+## G. The agents' review (2026-12-24)
+
+The maintainer asked on 2026-12-24 for a deep review of the sixteen agents and their improvement. Each
+was judged by what it produced (738 findings, 290 runs since 2026-12-07) and not only by its
+instructions. The report for him is outside the repository, in the team's own folder.
+
+| ID | Task | Depends | Acceptance |
+|---|---|---|---|
+| `[x]` T-2240 | **The agents' broken and slow scripts work** (not visible; findings ops-2026-11-02-02, soc-2026-11-05-01, arc-2026-10-31-03). An apostrophe in a psql `\echo` heading cut the heading and printed "unterminated quoted string" in the daily ops snapshot, the social read and the growth read. `boundary-check.sh` read the tree once per module (134 s on the maintainer's computer) and saw only imports of `internal/`. The social agent could not review the console's queue, since a match page answers its browser with Cloudflare's challenge. | none | `- [x]` no heading of a skill's SQL holds a quote psql trips on, held by a test CI runs; `- [x]` the three reads run on production without the error (2026-12-24, read-only); `- [x]` the boundary check takes under 5 s, prints what the old one printed and also names an import of another module's file that is not its service, module or port (two today, `delivery/push-endpoint`); `- [x]` `social-drafts.sql` compares each waiting post's score, forecast and model version with our records and says `agrees` or what differs. |
+
+## H. The databases' review (2026-12-24)
+
+The maintainer asked on 2026-12-24 for a deep review of the databases' structure and for what evidence
+shows needs correcting to be corrected. The schema on production equals the migrations line for line and
+no broken reference was found; the rows below are what the measurements did support. The report for him is
+outside the repository.
+
+| ID | Task | Depends | Acceptance |
+|---|---|---|---|
+| `[ ]` T-2260 | **Two reads of the match page ask the database for less** (not visible). A match's related news asked for every report of the window, tens of thousands, to keep the few linked to its two sides: it now asks each linked story for its newest instant (production, read-only, warm: 130 to 175 ms before, 14 to 22 ms after). A match's player statistics started a parallel worker for some 750 rows; the two sides' rows are now read first and named after (44 ms a call on average before, 3 ms after) | T-2217, T-2227 | `- [x]` `news-fixture.http.spec.ts`: a story in the window by its publication alone, by its fetch alone, and by neither; `match-centre.http.spec.ts`; `- [ ]` deployed and measured |

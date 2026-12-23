@@ -36,8 +36,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('related news
 
   async function story(
     headline: string,
-    publishedAt: string,
+    publishedAt: string | null,
     links: { type: string; id: string }[],
+    fetchedAt: string | null = null,
   ): Promise<string> {
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO story DEFAULT VALUES RETURNING id`,
@@ -45,13 +46,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('related news
     const storyId = rows[0]!.id;
     stories.push(storyId);
     const article = await pool.query<{ id: string }>(
-      `INSERT INTO article (source_id, story_id, external_id, url)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
+      `INSERT INTO article (source_id, story_id, external_id, url, fetched_at)
+       VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, now())) RETURNING id`,
       [
         source,
         storyId,
         `${headline}-${RUN}`,
         `https://scripted.test/${encodeURIComponent(headline)}`,
+        fetchedAt,
       ],
     );
     const articleId = article.rows[0]!.id;
@@ -132,10 +134,31 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('related news
     await story(`Newsville sign a keeper ${RUN}`, '2026-09-08T09:00:00Z', [
       { type: 'team', id: HOME },
     ]);
-    // Outside the window: a fortnight before is not "current" for this match.
+    // In the window by its publication alone, and, undated, by its fetch alone
+    // (T-2260: the pick asks each linked story for either instant).
+    await story(
+      `Quietford reopen a stand ${RUN}`,
+      '2026-09-10T09:00:00Z',
+      [{ type: 'team', id: AWAY }],
+      '2026-08-20T09:00:00Z',
+    );
+    await story(
+      `Newsville training notes ${RUN}`,
+      null,
+      [{ type: 'team', id: HOME }],
+      '2026-09-11T09:00:00Z',
+    );
+    // Outside the window: a fortnight before is not "current" for this match,
+    // whether the feed still carries it (fetched now) or not.
     await story(`Newsville pre-season ${RUN}`, '2026-08-28T09:00:00Z', [
       { type: 'team', id: HOME },
     ]);
+    await story(
+      `Newsville summer tour ${RUN}`,
+      '2026-08-27T09:00:00Z',
+      [{ type: 'team', id: HOME }],
+      '2026-08-27T10:00:00Z',
+    );
     await story(`Somebody else entirely ${RUN}`, '2026-09-13T09:00:00Z', []);
   });
 
@@ -164,6 +187,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('related news
     expect(body.stories.data?.map((c) => c.headline)).toEqual([
       `Newsville beat Quietford ${RUN}`,
       `Quietford name a new captain ${RUN}`,
+      `Newsville training notes ${RUN}`,
+      `Quietford reopen a stand ${RUN}`,
       `Newsville sign a keeper ${RUN}`,
     ]);
     // The same card the news page shows: the publisher, the link, the entities by id.

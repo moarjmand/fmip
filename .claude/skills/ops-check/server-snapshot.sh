@@ -117,7 +117,7 @@ psql_ro <<'SQL'
 \echo == watchdog conditions not ok (key | level | since | observed unit | note)
 SELECT key, level, to_char(since, 'MM-DD HH24:MI'), coalesce(observed::text, '') || ' ' || unit, note
   FROM watchdog_condition WHERE level <> 'ok' ORDER BY level DESC, key;
-\echo == watchdog: request budget, the provider's own allowance and refusal, live feed, model, forecasts, moderation, backup size, jobs failed waiting for a database connection
+\echo == watchdog: request budget, the allowance and refusal the provider reports, live feed, model, forecasts, moderation, backup size, jobs failed waiting for a database connection
 SELECT key, level, note FROM watchdog_condition
  WHERE key IN ('request_budget', 'api_football_refused', 'live_feed', 'model_service', 'forecast_gap',
                'moderation_waiting', 'backup_size', 'db_pool_wait')
