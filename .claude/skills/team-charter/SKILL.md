@@ -60,6 +60,40 @@ code, put it in your scratchpad
 (no other tool, no script, no rewording): write "blocked by guard" and the refused action in your
 report, as a proposal for the engineering session.
 
+**Shapes the guard accepts** (327 refusals in 290 runs before 2026-12-24 were mostly these, T-2241):
+
+- Write the scratchpad's path out in full in every command. A path behind a variable (`$S/x.txt`,
+  `"$SP/pr"`) is refused, because the guard cannot see where it lands.
+- `cat > "<full path>" <<'EOF'` and Write both work in your folders. A relative path after `cd` does not.
+- Never `git checkout`, `git switch`, `git merge` or `git merge-tree`. Read another branch with
+  `MSYS_NO_PATHCONV=1 git show <ref>:<path>` (Git Bash rewrites the path without it) and `git diff origin/main...<ref>`; whether a PR conflicts is
+  `gh pr view <n> --json mergeable,mergeStateStatus`.
+- `finding.mjs add` takes `--agent`, `seen` takes `--as`; neither takes the other's.
+
+## Every run: your own queue first (T-2241, D-550)
+
+```bash
+node .claude/skills/team-charter/bin/queue.mjs <your agent name>
+```
+
+It prints your findings that a fix has shipped for and nobody has re-checked, then the ones still open.
+
+- **Re-check what it lists before you look for anything new**, up to five a run, and close or reopen
+  each with what you saw (`seen <id> --status resolved|open --as <you> --evidence-file "<file>"`). The
+  fix note, a merged PR or a green test is not a re-check: look at the page, the row or the command
+  that showed the fault. If you cannot look (a blocked page, a day with no such match), leave it and say so.
+- **The finder closes.** A finding you filed is yours until it is `resolved`, `accepted` or `duplicate`.
+- **One finding per fault, not per example.** A new case of a fault already in the list (another
+  off-topic headline, another club with a Latin name) is `seen <id>` with the new example in the evidence.
+- **One owner per subject.** The owner files; another agent who meets the fault says so in its report
+  only. Scores, names, stages, line-ups and news stories that are not football: data-auditor. The news
+  sources, their licences and the filter's rules, and moderation: content-community. A page's layout,
+  language, errors and speed: qa-engineer. The server, the jobs and the provider's allowance: ops-release.
+
+A run for one question or one pull request skips the queue, but a second round on a pull request
+begins with your own findings of the first: close or reopen each. code-reviewer and designer have no
+scheduled run, so each of theirs ends with one re-check from the queue, after the work asked for.
+
 ## Folders (outside the repository)
 
 ```
@@ -142,9 +176,13 @@ maintainer and the teammate (never the security agent's, T-1879).
 - `id`: `<agent prefix>-<date first seen>-<nn>`. A finding seen again keeps its id: append a
   line with the same id, today's evidence and `"status": "open"`, so the brief shows only
   what is new or changed.
-- `severity`: `critical` (a visitor sees something wrong, or the site or a pipeline is down),
-  `major` (wrong but rarely seen, or a failure coming), `minor`. `info` is no longer filed: it
-  goes in the report, and an "all green" line is never a finding (D-457 point 7); old lines carry it.
+- `severity` is the harm now, not the effort or the rule broken. `critical`: visitors see something
+  wrong on a main page, or the site, a pipeline or the backups are down. `major`: wrong for a visitor
+  on some pages, or a failure you can date or reproduce (say when, or how). `minor`: everything else,
+  including "could happen if", a missing test, a stale document or a tidier way. A fault in a change not yet
+  merged is judged by the harm it would do once merged. In doubt, `minor`: when most findings are major,
+  none is. `info` is no longer filed: it goes in the report, and an
+  "all green" line is never a finding (D-457 point 7); old lines carry it.
 - `owner`: `maintainer` (a decision), `engineering-session` (a code or data fix), or an agent.
 - `status` (the whole vocabulary, D-457 point 2): `new`, `open`, `decide` (judged by the agent's
   default rule, but the owner may weigh it otherwise: say which rule and why in `evidence`);
@@ -165,28 +203,18 @@ maintainer and the teammate (never the security agent's, T-1879).
   explains it), `quoted` (outside text, word for word, kept out of `title` and `proposal`), `task`
   (the task id it joined), `public` (a security finding's detail may show on the console: true only
   on the maintainer's word, D-455), `written_by` (who wrote the line, from `--as`).
-- **The verifier** (`bin/verify.mjs`, T-1896, D-463) is run by the coordinator after each deploy, never
-  by an agent (the guard refuses it): it re-runs the `verify` of every `fixed-unverified` finding and
-  appends `resolved` or `open` with what it saw. Give a fix you can prove a `verify` when you file it
-  (`add --verify "..."`) or later (`seen <id> --status fixed-unverified --verify "..." --as <you>
-  --evidence-file ...`, keeping the status); a finding without one waits for its owner to re-check it
-  by hand. Whoever sets the check chooses the proof, so the verifier judges only a check set by the
-  finding's own agent or the engineering session, and never a security finding. **`lacks` on a list
-  proves nothing**: `/en/news lacks "..."` passes once the story has scrolled off, fixed or not; name
-  the item's own page or an invariant (the verifier refuses `lacks` on a path of fewer than three
-  segments).
+- **Give a fix you can prove a `verify`** when you file it (`add --verify "..."`), or later with
+  `seen <id> --status fixed-unverified --verify "..." --as <you>` (without that status `seen` reopens it).
+  After each deploy the coordinator's verifier re-runs it and closes or reopens the finding for you, a
+  security finding apart; without one it waits in your queue. **`lacks` on a list proves nothing**: `/en/news lacks "..."` passes once the
+  story has scrolled off, fixed or not; name the item's own page or an invariant. How the verifier and
+  the scripts' fixture mode work, for the engineering session: `reference.md` beside this file.
 - **Writing as yourself** (`--as`, D-463): `seen ... --as <your agent name>` puts `written_by` on the
   line, and is needed with `--verify`. The guard refuses an agent an `--as` or an `add --agent` that
   is not its own name, `--by` and `--public` (a person's word: propose it in your report), a word
   with `$`, `{` or a backtick (put such text in a `--*-file`), and finding.mjs run through xargs.
   **Only the security agent resolves a security finding**, with `seen <sec-id> --status resolved --as
   security`: that line is what lets its detail leave this computer, and the script refuses any other.
-- **Fixture mode** (T-1895): with `FMIP_FIXTURE=<dir>` and `FMIP_FIXTURE_OK=1` the five read-only
-  scripts print `<dir>/<script name>.txt` (run.sh: `run-<query name>.txt` for a query other than
-  the invariants) between two `FIXTURE REPLAY ... not the server` lines and exit with
-  `<dir>/<script name>.exit` instead of reaching the server; `FMIP_FIXTURE` alone is refused, so one
-  left over never passes for the server. `OPS_ROOT=<dir>` moves every folder they and `finding.mjs`
-  write; the evals set all three.
 - **Every agent writes its findings to the day's file**, not only to its report: the chief of
   staff works from the findings first and the reports for detail. Prefixes: `ops` (ops-release),
   `qa` (qa-engineer), `rev` (code-reviewer), `aud` (data-auditor), `des` (designer), `sec` (security),

@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3154), grouped by folder, with one line on
+Every file in the repository (3163), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -26,9 +26,9 @@ machine, `docs/18-handover.md`.
 - [`.claude/hooks`](#claudehooks) — 5
 - [`.claude/skills/business-advice`](#claudeskillsbusiness-advice) — 1
 - [`.claude/skills/content-watch`](#claudeskillscontent-watch) — 2
-- [`.claude/skills/daily-brief`](#claudeskillsdaily-brief) — 1
+- [`.claude/skills/daily-brief`](#claudeskillsdaily-brief) — 2
 - [`.claude/skills/data-audit`](#claudeskillsdata-audit) — 5
-- [`.claude/skills/fmip-architecture`](#claudeskillsfmip-architecture) — 2
+- [`.claude/skills/fmip-architecture`](#claudeskillsfmip-architecture) — 3
 - [`.claude/skills/fmip-design`](#claudeskillsfmip-design) — 1
 - [`.claude/skills/fmip-qa`](#claudeskillsfmip-qa) — 1
 - [`.claude/skills/fmip-review`](#claudeskillsfmip-review) — 2
@@ -40,8 +40,8 @@ machine, `docs/18-handover.md`.
 - [`.claude/skills/product-strategy`](#claudeskillsproduct-strategy) — 2
 - [`.claude/skills/search-visibility`](#claudeskillssearch-visibility) — 2
 - [`.claude/skills/social-drafts`](#claudeskillssocial-drafts) — 4
-- [`.claude/skills/team-charter`](#claudeskillsteam-charter) — 1
-- [`.claude/skills/team-charter/bin`](#claudeskillsteam-charterbin) — 6
+- [`.claude/skills/team-charter`](#claudeskillsteam-charter) — 2
+- [`.claude/skills/team-charter/bin`](#claudeskillsteam-charterbin) — 10
 - [`.claude/skills/teammate-requests`](#claudeskillsteammate-requests) — 1
 - [`.github`](#github) — 1
 - [`.github/workflows`](#githubworkflows) — 2
@@ -316,7 +316,7 @@ machine, `docs/18-handover.md`.
 - [`deploy`](#deploy) — 15
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
-- [`docs`](#docs) — 35
+- [`docs`](#docs) — 37
 - [`docs/decisions`](#docsdecisions) — 6
 - [`docs/map`](#docsmap) — 17
 - [`docs/research`](#docsresearch) — 2
@@ -566,6 +566,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `SKILL.md` | Write the maintainer's one-page Persian brief for FMIP / Stadiomind from the team's findings and reports, the open pull requests, the task tables and pending decisions; keep the weekly plan and review and the risk log (… |
+| `brief-inputs.mjs` | What could not be read is said, never skipped: a missing file must not look like "nothing open". |
 
 ## .claude/skills/data-audit
 
@@ -582,7 +583,8 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `SKILL.md` | Architecture advice for FMIP / Stadiomind - the options and trade-offs for a substantial change, a draft decision in the project's format, module and provider boundaries (boundary-check.sh), the tech-debt register, and… |
-| `boundary-check.sh` | Module boundaries of the API (CLAUDE.md section 5: a module exposes only its public service, no cross-module imports of internals) and the provider boundary (rule 2), for the architect (T-1684). bash .claude/skills/fmip… |
+| `boundary-check.mjs` | Every file under a folder (posix paths from the root), without dependencies and build output. |
+| `boundary-check.sh` | The module and provider boundaries, read-only, for the architect (T-1684); the check itself, and what counts as a crossing, are in boundary-check.mjs beside this file (T-2240). bash .claude/skills/fmip-architecture/boun… |
 
 ## .claude/skills/fmip-design
 
@@ -607,7 +609,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `SKILL.md` | Security for FMIP / Stadiomind - a pull request's security review (authorisation, input handling, SQL, XSS, secrets, rate limits, audit of admin actions, dependencies) and a weekly read-only check of the server and site… |
+| `SKILL.md` | Security for FMIP / Stadiomind - a pull request's security review (authorisation, input handling, SQL, XSS, secrets, rate limits, audit of admin actions, dependencies) and a monthly read-only check of the server and sit… |
 | `server-hardening.sh` | Read-only security snapshot of the production server and site (T-1684, D-328), for the security agent. bash .claude/skills/fmip-security/server-hardening.sh Lists listening ports, the SSH daemon's effective settings, th… |
 
 ## .claude/skills/growth-funnel
@@ -668,6 +670,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `SKILL.md` | The shared rules, finding format and folders of the Stadiomind agent team (D-328). |
+| `reference.md` | The team's tools, for the engineering session |
 
 ## .claude/skills/team-charter/bin
 
@@ -675,8 +678,12 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `finding.mjs` | Agent -> id prefix (the charter's list). The chief of staff coordinates and files none. |
 | `fixture-replay.sh` | Fixture mode of the five read-only scripts (T-1895): sourced by data-audit/run.sh, ops-check/ops-check.sh, fmip-security/server-hardening.sh, product-strategy/seo-check.sh and search-visibility/structured-data.sh only w… |
+| `queue.mjs` | An agent's own queue (T-2241, D-550): what it filed that still waits for somebody, the shipped fixes nobody has re-checked first. |
+| `read-findings.mjs` | @returns {{ findings: object[], unread: string[] }}; throws when finding.mjs itself refuses. |
 | `test-finding.mjs` | A fresh ops folder; `seed` maps a findings file name to its lines (objects or raw text). |
 | `test-fixture-mode.mjs` | name -> the script, by the fixture name it reads (`<name>.txt`, `<name>.exit`). |
+| `test-queue.mjs` | The two read-only helpers of T-2241: an agent's own queue, and the chief of staff's inputs. |
+| `test-skill-scripts.mjs` | psql reads a quote in `\echo` as the start of a quoted string, so a heading with one apostrophe is cut there and "unterminated quoted string" is printed (ops-2026-11-02-02, soc-2026-11-05-01); a backtick would run a com… |
 | `test-verify.mjs` | A fresh ops folder seeded with findings, and a fixture folder with `files`. |
 | `verify.mjs` | Below this a page is an error or an empty shell: its lacking a text proves nothing. |
 
@@ -4348,6 +4355,8 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `00-decisions.md` | Decision log |
+| `00-decisions.md` | Decision log |
 | `00-decisions.md` | Decision log |
 | `01-roadmap.md` | Roadmap |
 | `02-architecture.md` | Architecture |
