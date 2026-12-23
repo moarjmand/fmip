@@ -138,6 +138,17 @@ const WRITES: Record<string, string[]> = {
   'set-kickoff': ['--set-kickoff', '--fixture', A, '--at', '2026-12-20T18:00Z', ...by, ...why],
   'release-kickoff': ['--release-kickoff', '--fixture', A, ...by, ...why],
   'set-code': ['--set-code', '--team', A, '--code', 'ARS', ...by, ...why],
+  'add-search-name': [
+    '--add-search-name',
+    '--team',
+    A,
+    '--language',
+    'fa',
+    '--name',
+    'X',
+    ...by,
+    ...why,
+  ],
 };
 
 describe('every write takes --dry-run, and nothing else it does not read', () => {

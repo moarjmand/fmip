@@ -10,6 +10,7 @@
  *     node scripts/catalog.mjs --set-kickoff --fixture <uuid> --at 2026-12-20T18:00Z ...
  *     node scripts/catalog.mjs --release-status | --release-kickoff --fixture <uuid> ...
  *     node scripts/catalog.mjs --set-code --team <uuid> --code ARS ...
+ *     node scripts/catalog.mjs --add-search-name --team <uuid> --language fa --name "<name>" ...
  *
  * The shape of `--set-venue` (T-1986, D-472) and `--link-stage` (T-2008,
  * D-480): every row named by its UUID only (rule 1), a decision an active
@@ -29,6 +30,7 @@ export const EDITOR_VERBS = [
   'set-kickoff',
   'release-kickoff',
   'set-code',
+  'add-search-name',
 ];
 
 /** The options each verb reads, for `catalog.mjs`'s `VERB_OPTIONS`. */
@@ -41,6 +43,7 @@ export const EDITOR_OPTIONS = {
   'set-kickoff': ['fixture', 'at', ...WRITE],
   'release-kickoff': ['fixture', ...WRITE],
   'set-code': ['team', 'code', ...WRITE],
+  'add-search-name': ['team', 'language', 'name', ...WRITE],
 };
 
 /** The options this file adds to `catalog.mjs`'s valued ones. */
@@ -80,7 +83,9 @@ export const EDITOR_USAGE = `  --set-team-name --team <team uuid> --language ${N
   --release-status | --release-kickoff --fixture <fixture uuid> --by <admin> --reason "<why>"
               (hands the field back: the value stays until the feed's next answer for the match)
   --set-code --team <team uuid> --code <2 to 4 letters or digits, or none> --by <admin>
-              --reason "<why>"   (the short name shown where the full one does not fit)`;
+              --reason "<why>"   (the short name shown where the full one does not fit)
+  --add-search-name --team <team uuid> --language ${NAME_LANGUAGES.join('|')} --name "<another spelling>"
+              --by <admin> --reason "<why>"   (search finds the team by it; it is never displayed)`;
 
 /** A name as a row stores it (T-1711): spaces collapsed, trimmed. */
 const tidy = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
@@ -118,7 +123,7 @@ export function parseEditorArgs(verb, flags) {
   };
   const base = { command: verb, by, reason };
 
-  if (verb === 'set-team-name' || verb === 'set-code') {
+  if (verb === 'set-team-name' || verb === 'set-code' || verb === 'add-search-name') {
     const team = uuid('team', 'the team');
     if (team.error !== undefined) return team;
     if (verb === 'set-code') {
@@ -291,6 +296,47 @@ export async function setTeamName(client, options) {
       `${teams[0].name} (${options.language}): ${before === null ? 'no name' : `"${before.alias}"`}` +
         ` -> "${options.name}".`,
     );
+    return 0;
+  });
+}
+
+/**
+ * Another spelling a team is searched by (T-2221): an `entity_alias` row of
+ * kind `alias`, never displayed ("ام‌کی دانز" beside the name "میلتون کینز
+ * دانز"). A spelling search already reads for the team writes nothing.
+ * Audited `team.search_name`.
+ */
+export async function addSearchName(client, options) {
+  return decided(client, options, async (actor) => {
+    const { rows: teams } = await client.query(`SELECT name FROM team WHERE id = $1 FOR UPDATE`, [
+      options.team,
+    ]);
+    if (teams[0] === undefined) return `No team ${options.team} is held.`;
+    const { rows: held } = await client.query(
+      `SELECT alias, kind FROM entity_alias
+        WHERE entity_type = 'team' AND entity_id = $1 AND search_key(alias) = search_key($2)`,
+      [options.team, options.name],
+    );
+    if (held[0] !== undefined) {
+      console.log(`${teams[0].name}: already found by "${held[0].alias}" (${held[0].kind}).`);
+      return 0;
+    }
+    await client.query(
+      `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)
+       VALUES ('team', $1, $2, $3, 'alias', 'admin')`,
+      [options.team, options.name, options.language],
+    );
+    await writeAudit(
+      client,
+      actor,
+      'team.search_name',
+      'team',
+      options.team,
+      options.reason,
+      {},
+      { language: options.language, alias: options.name, source: 'admin' },
+    );
+    console.log(`${teams[0].name}: also found by "${options.name}" (${options.language}).`);
     return 0;
   });
 }
@@ -554,6 +600,8 @@ export function runEditor(client, options) {
       return setKickoff(client, options);
     case 'set-code':
       return setCode(client, options);
+    case 'add-search-name':
+      return addSearchName(client, options);
     default:
       return releaseField(client, options);
   }

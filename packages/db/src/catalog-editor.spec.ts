@@ -373,6 +373,42 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(clash.stderr).toContain('"BSC Spec" (alias)');
     });
 
+    it('adds a spelling search finds the team by, never its displayed name (T-2221)', async () => {
+      const add = (name: string) =>
+        catalog([
+          '--add-search-name',
+          '--team',
+          team,
+          '--language',
+          'fa',
+          '--name',
+          name,
+          ...WRITE,
+        ]);
+      const first = await add('هرتا اسپک');
+      expect(first.code, first.stderr).toBe(0);
+      const again = await add('هرتا  اسپک');
+      expect(again.code, again.stderr).toBe(0);
+      expect(again.stdout).toContain('already found');
+      const { rows } = await pool.query(
+        `SELECT alias, language, kind, source FROM entity_alias
+          WHERE entity_type = 'team' AND entity_id = $1 AND language = 'fa'`,
+        [team],
+      );
+      expect(rows).toEqual([
+        { alias: 'هرتا اسپک', language: 'fa', kind: 'alias', source: 'admin' },
+      ]);
+      const shown = await pool.query(`SELECT localised_name('team', $1, 'fa') AS name`, [team]);
+      expect(shown.rows[0]).toEqual({ name: null });
+      expect(await audits('team.search_name')).toEqual([
+        {
+          target_id: team,
+          previous: {},
+          next: { language: 'fa', alias: 'هرتا اسپک', source: 'admin' },
+        },
+      ]);
+    });
+
     it('sets a team’s code, refuses none that is not held, and clears it', async () => {
       const set = await catalog(['--set-code', '--team', team, '--code', 'bsc', ...WRITE]);
       expect(set.code, set.stderr).toBe(0);
