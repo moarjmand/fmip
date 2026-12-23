@@ -73,6 +73,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     });
   }
 
+  // A clip's file is the console's alone (T-2205). Anywhere else it is no
+  // address: Next's 404, not a redirect to a page that does not exist either.
+  if (pathname.startsWith('/social-video/')) return NextResponse.next();
+
   const locale = localeFromPathname(pathname);
   if (locale !== undefined) {
     // The page's language, for the API client to ask for names in (T-1312).
@@ -122,5 +126,9 @@ export const config = {
     // `/console.rsc` and `/console.segments/...` are the route `/console`
     // under Next's other addresses for it, so `/console.` is taken as well.
     '/console((?:/|\\.).*)',
+    // And a post's clip on the console (T-2205), on its own host or under
+    // `CONSOLE_PATH`: `/social-video/<id>/video.mp4` has an extension, so the
+    // first rule left it to Next, which knows it only as `/console/social-video`.
+    '/((?:[a-z0-9-]+/)?social-video/.*)',
   ],
 };

@@ -110,6 +110,16 @@ export {
   SOCIAL_TEMPLATE_VERSIONS,
   SOCIAL_TIME_ZONE,
 } from './social-publishing';
+
+export {
+  INSTAGRAM_MAX_LENGTH,
+  X_LINK_LENGTH,
+  X_MAX_LENGTH,
+  fitsNetwork,
+  instagramLength,
+  networkLength,
+  xLength,
+} from './social-length';
 // The social videos (T-1934, D-454): the formats, the render queue and the props' allow-list.
 export {
   SOCIAL_VIDEO_ASPECTS,

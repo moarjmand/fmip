@@ -17,6 +17,7 @@ import type {
   SocialSensitiveTopic,
 } from '@fmip/contracts';
 import {
+  INSTAGRAM_MAX_LENGTH,
   SOCIAL_AUTOMATION_ACTOR,
   SOCIAL_DAILY_CAP,
   SOCIAL_ELIGIBLE_RUN,
@@ -26,11 +27,15 @@ import {
   SOCIAL_SLOT_TIMES,
   SOCIAL_TEMPLATE_VERSIONS,
   SOCIAL_TIME_ZONE,
+  X_MAX_LENGTH,
+  fitsNetwork,
+  instagramLength,
   isoToDay,
   timeToMinutes,
   wallClock,
   wallTimeToInstant,
   isWeekPayload,
+  xLength,
 } from '@fmip/contracts/console';
 import { readShootout } from '@fmip/contracts';
 
@@ -350,31 +355,9 @@ export function sensitivity(
 // The fixed templates (D-427 point 12: automatic posts are templates only).
 // ---------------------------------------------------------------------------
 
-/** X counts any link as 23 characters. */
-export const X_LINK_LENGTH = 23;
-export const X_MAX_LENGTH = 280;
-/**
- * Instagram through Buffer: 2,196 characters, counted in UTF-16 units with
- * every line break counting 2 (Buffer's guides/character-limits, read
- * 2026-11-16; review of PR #896, finding 1). Instagram's own 2,200 is not
- * the limit that answers.
- */
-export const INSTAGRAM_MAX_LENGTH = 2196;
-
-const LINK = /https?:\/\/\S+/g;
-
-/** Buffer's Instagram length: UTF-16 units, a line break (`\n` or `\r\n`) counting 2. */
-export function instagramLength(text: string): number {
-  const normalised = text.replace(/\r\n/g, '\n');
-  return normalised.length + (normalised.match(/\n/g)?.length ?? 0);
-}
-
-/** Whether a text fits its network as Buffer will count it. */
-export function fitsNetwork(text: string, network: SocialNetwork): boolean {
-  return network === 'x'
-    ? xLength(text) <= X_MAX_LENGTH
-    : instagramLength(text) <= INSTAGRAM_MAX_LENGTH;
-}
+// How long a text is on each network: the contract's own file (T-2205), so the
+// console counts what this module checks.
+export { INSTAGRAM_MAX_LENGTH, X_MAX_LENGTH, fitsNetwork, instagramLength, xLength };
 
 /**
  * A clip as a network's limits read it (T-1941). The figures are Buffer's own
@@ -433,22 +416,6 @@ export function videoMisfit(video: VideoFacts, network: SocialNetwork): string |
   if (aspect < INSTAGRAM_VIDEO.minAspect - 1e-6 || aspect > INSTAGRAM_VIDEO.maxAspect + 1e-6)
     return 'the clip is not between 9:16 and 4:5';
   return null;
-}
-
-/** X's weighted length: a link 23, most Latin and punctuation 1, anything else 2 (twitter-text's ranges). */
-export function xLength(text: string): number {
-  const links = text.match(LINK) ?? [];
-  let length = links.length * X_LINK_LENGTH;
-  for (const char of text.replace(LINK, '')) {
-    const cp = char.codePointAt(0)!;
-    const light =
-      cp <= 4351 ||
-      (cp >= 8192 && cp <= 8205) ||
-      (cp >= 8208 && cp <= 8223) ||
-      (cp >= 8242 && cp <= 8247);
-    length += light ? 1 : 2;
-  }
-  return length;
 }
 
 export const templateVersion = (kind: SocialPostKind): string =>

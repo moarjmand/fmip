@@ -18,7 +18,7 @@ import {
   setSocialSwitch,
   settleSocial,
 } from '@/lib/console-actions';
-import { isWeekPayload } from '@fmip/contracts/console';
+import { isWeekPayload, networkLength } from '@fmip/contracts/console';
 import { ConsoleForm } from './console-form';
 import { GenerationPanel, clipsRun } from './social-generation';
 import { UsagePanel, type UsageRange } from './social-usage';
@@ -116,8 +116,6 @@ export const SENSITIVE_WORDS: Record<string, string> = {
 };
 
 export const LEVEL_WORDS = { approval: 'تأیید دستی', automatic: 'خودکار' } as const;
-
-const NETWORK_LIMITS = { x: 280, instagram: 2200 } as const;
 
 /** Why a post is rejected: the design's chips; the person's note follows. */
 export const REJECT_REASONS = ['داده‌ی نادرست', 'متن یا لحن', 'بازی مهم نیست', 'تکراری', 'دیگر'];
@@ -304,8 +302,8 @@ export function HealthCard({ view }: { view: SocialConsoleView }) {
 }
 
 function PostCaption({ post }: { post: SocialConsolePost }) {
-  const count = [...post.body].length;
-  const limit = NETWORK_LIMITS[post.network];
+  // As the network counts it, which is what the API checks (T-2205).
+  const { count, limit } = networkLength(post.body, post.network);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2 text-xs">
