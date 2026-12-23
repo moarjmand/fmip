@@ -43,6 +43,14 @@ describe('match cards while the provider refuses every request (T-2198, D-534)',
     expect(withFeedDelay(past, null, NOW)).toBe(past);
   });
 
+  it('never turns a score that was never supplied into a late one', () => {
+    const none = {
+      ...card('scheduled', '2026-12-21T20:45:00Z'),
+      coverage: 'not_supplied' as const,
+    };
+    expect(withFeedDelay(none, REFUSED, NOW).coverage).toBe('not_supplied');
+  });
+
   it('gives the lists of a competition or team page the same word', () => {
     expect(listFreshnessOf('scheduled', '2026-12-21T20:45:00Z', NOW, REFUSED)).toBe(
       'awaiting_update',

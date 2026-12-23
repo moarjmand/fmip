@@ -37,7 +37,7 @@ import { Pool } from 'pg';
 import { PG_POOL } from '../../database/database.module';
 import { ReadCache } from '../../observability/read-cache';
 import { FeedStateService } from '../feed-state/feed-state.service';
-import { OWED_RESULT_WINDOW_MS, derived, listFreshnessOf } from '../fixtures/fixtures.service';
+import { derived, listFreshnessOf } from '../fixtures/fixtures.service';
 import { MediaService, type MediaIndex } from '../media/media.service';
 import { LEADERS_LIMIT, StandingsService } from '../standings/standings.service';
 import { bounded } from './internal/bounded';
@@ -139,17 +139,16 @@ export class CatalogService {
 
   /**
    * What the provider's refusal does to these seasons' tables now (T-2198,
-   * D-534): since when it refuses, and which of them wait for a result. No
+   * D-534): since when it refuses, and which wait for a result from before `before`. No
    * query while it serves. Read after the cache, on every read (rule 4).
    */
   private async refusal(
     seasonIds: string[],
-    now: Date,
+    before: Date,
   ): Promise<{ since: Date | null; owed: ReadonlySet<string> }> {
     const since = this.feed.refusedSince();
     if (since === null || seasonIds.length === 0) return { since, owed: new Set() };
-    const from = new Date(now.getTime() - OWED_RESULT_WINDOW_MS);
-    return { since, owed: await this.competitions_.seasonsOwedAResult(seasonIds, from, now) };
+    return { since, owed: await this.competitions_.seasonsOwedAResult(seasonIds, before) };
   }
 
   // The public pages' reads, kept briefly and shared by every reader (T-2065,
@@ -1189,13 +1188,13 @@ export class CatalogService {
       }
     }
 
-    // A match the provider's refusal reached reads a table that waits too
-    // (T-2198, D-534); one played before it keeps its own.
+    // The table before kick-off lacks the results the refusing provider owes
+    // from earlier matches, never this one's or a later one's (T-2198, D-534).
     if (table !== null) {
-      const { since, owed } = await this.refusal([f.season.id], new Date());
-      if (since !== null && owed.has(f.season.id) && new Date(f.kickoffAt) > since) {
-        table = behind(table);
-      }
+      const now = new Date();
+      const kickoff = new Date(f.kickoffAt);
+      const { owed } = await this.refusal([f.season.id], kickoff < now ? kickoff : now);
+      if (owed.has(f.season.id)) table = behind(table);
     }
 
     return {

@@ -3,12 +3,6 @@ import type { CoverageState, FixtureStatus, Freshness } from '@fmip/contracts';
 /** A match that has not reached its end: its row still waits for the feed. */
 const UNFINISHED: ReadonlySet<string> = new Set(['scheduled', 'live', 'suspended']);
 
-/**
- * How far back a match without a result makes its season's table late (T-2198,
- * D-534): a week. An older one is a data question of its own, not this outage.
- */
-export const OWED_RESULT_WINDOW_MS = 7 * 24 * 60 * 60_000;
-
 interface Dated {
   status: FixtureStatus;
   kickoff_at: string;
@@ -40,7 +34,7 @@ export function withFeedDelay<C extends Dated>(card: C, refusedSince: Date | nul
   if (!owedByFeed(card, refusedSince, now)) return card;
   return {
     ...card,
-    coverage: 'delayed',
+    coverage: card.coverage === 'not_supplied' ? card.coverage : 'delayed',
     freshness: card.status === 'scheduled' ? 'awaiting_update' : card.freshness,
   };
 }

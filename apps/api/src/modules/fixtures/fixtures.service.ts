@@ -36,7 +36,6 @@ export {
   type ParsedScoresQuery,
 } from './internal/scores-query';
 export { covered, derived } from './internal/covered';
-export { OWED_RESULT_WINDOW_MS } from './internal/feed-delay';
 export { AWAITING_UPDATE_AFTER_MS, listFreshnessOf } from './internal/freshness';
 export { FORM_WINDOW } from './internal/match-centre-store';
 
@@ -287,7 +286,7 @@ export class FixturesService {
       coverage:
         conflict !== null
           ? { ...coverage, scores: conflict.coverage }
-          : refused
+          : refused && coverage.scores !== 'not_supplied'
             ? { ...coverage, scores: 'delayed' as const }
             : coverage,
       // An editor's sourced statements (T-1987, D-473): beside the feed's
