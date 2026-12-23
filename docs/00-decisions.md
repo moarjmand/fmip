@@ -555,6 +555,7 @@ full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.md`.
 - D-537 — A match a goal or a coming-on proves counts on the player page, as "at least"
 - D-540 — The console's social page is a publishing desk, and the posts tell the match: «میز انتشار» and «قصه‌ی بازی»
 - D-541 — A colour for the social cards alone, where a club's official one is not confirmed
+- D-550 — An agent starts with its own queue, the finder closes, and each subject has one owner
 
 <!-- decision-index:end -->
 
@@ -822,3 +823,20 @@ Accepted · 2026-12-23 · T-2222
 **Rejected.** *Writing it into `team.colour`*: that column is the club's own colour (D-218) and feeds the site. *The two yellows*: darkened until they read on the light ground (4.5 to 1), they turn olive and no longer say yellow; those clubs keep the page's ink. *A table or a console field*: one club does not earn it.
 
 **Consequences.** Posts drafted before the deploy keep the colour they froze; a clip still queued or rendered with no post yet is planned again with the new colour. A colour later read from the shirts replaces the green without asking.
+
+## D-550 — An agent starts with its own queue, the finder closes, and each subject has one owner
+
+**Date:** 2026-12-24 · **Task:** T-2241 · **Status:** accepted · Extends D-457
+
+**Context.** The review of the sixteen agents (2026-12-24) read 738 findings and 290 runs. 62 findings were `fixed-unverified`, three of them with a `verify`, with a median age of 17 days; most closing lines were the engineering session's own. About 35 findings were one fault, a story on the news page that is not football, filed one by one by three agents from the same thirty headlines. 208 of the code reviewer's 247 findings were `major`. The chief of staff read the two newest phase files and so missed the launch file, where 134 of the open rows are, and its "one page" ran to 10–19 KB. In 290 runs the guard refused 327 calls, mostly a path behind a shell variable.
+
+**Decision.**
+
+1. Every scheduled run starts with `team-charter/bin/queue.mjs <agent>`: up to five shipped fixes re-checked and closed or reopened with what was seen, before anything new is looked for. The finder closes; a merged PR is not a re-check. A run for one pull request skips it, but its second round closes the findings of the first.
+2. One finding per fault, a new example being `seen`; one owner per subject. News stories that are not football and match data: data-auditor. News sources, licences, the filter's rules and moderation: content-community. A page's layout, language, errors and speed: qa-engineer. The server, jobs and the provider's allowance: ops-release.
+3. `severity` is the harm now: `major` needs a visitor harmed on some pages or a failure that can be dated or reproduced; in doubt, `minor`.
+4. The chief of staff's counts come from `daily-brief/brief-inputs.mjs`, over every task file; the brief is at most 6 KB, and what waits is one line.
+
+**Rejected.** *Closing a finding when its PR merges*: a fix that did not work would read as done, which is what `fixed-unverified` exists for. *One agent that re-checks for all*: it would learn sixteen subjects to look at each once. *A longer guard allow-list*: the refused shapes have accepted equivalents, now listed in the charter.
+
+**Consequences.** Runs cost a few calls more until the queue of 62 is worked off. No schedule, model or guard changed. Existing findings were not rewritten.
