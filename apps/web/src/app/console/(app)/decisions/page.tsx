@@ -4,7 +4,7 @@ import { consoleCommands, consoleSnapshot } from '@/lib/console-api';
 import { ConsoleLink as Link } from '../../console-link';
 import { ConsoleForm } from '../../console-form';
 import { isDataDecision } from '../../data-decisions';
-import { Badge, Card, STATUS_WORDS, fa, inputClass, when } from '../../ui';
+import { Badge, Card, PageTitle, STATUS_WORDS, fa, inputClass, when } from '../../ui';
 import { deciderWords } from '../../words';
 
 export const metadata: Metadata = { title: 'تصمیم‌ها' };
@@ -31,6 +31,7 @@ export default async function ConsoleDecisionsPage() {
 
   return (
     <>
+      <PageTitle>تصمیم‌ها</PageTitle>
       <Card title={`منتظر تصمیم · ${fa(open.length)}`}>
         {openData > 0 && (
           <p className="mb-4 text-sm text-muted">
@@ -90,6 +91,7 @@ export default async function ConsoleDecisionsPage() {
                         <input
                           name="note"
                           maxLength={500}
+                          aria-label="یادداشت (اختیاری)"
                           placeholder="یادداشت (اختیاری)"
                           className={inputClass}
                         />
@@ -97,6 +99,7 @@ export default async function ConsoleDecisionsPage() {
                           name="reason"
                           required
                           maxLength={500}
+                          aria-label="دلیل تصمیم"
                           placeholder="چرا؟ (در کارنامه ثبت می‌شود)"
                           className={inputClass}
                         />

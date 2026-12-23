@@ -183,11 +183,11 @@ describe('the five counts', () => {
     expect(html.match(/<li class="flex flex-col gap-2 border-b/g)).toHaveLength(4);
     // The page opens on what needs a decision; the older links still land where they did.
     const first = renderToStaticMarkup(<>{await page({ searchParams: Promise.resolve({}) })}</>);
-    expect(first).toContain('یافته‌ها · ۵');
+    expect(first).toContain('۵ یافته');
     const fixed = renderToStaticMarkup(
       <>{await page({ searchParams: Promise.resolve({ status: 'fixed' }) })}</>,
     );
-    expect(fixed).toContain('یافته‌ها · ۳');
+    expect(fixed).toContain('۳ یافته');
   });
 });
 

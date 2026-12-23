@@ -129,7 +129,7 @@ export function SectionCard({
       )}
       {!filtered && (
         <details className="mt-3 group">
-          <summary className="inline-flex min-h-touch cursor-pointer items-center gap-1 rounded-control px-2 text-sm font-bold text-brand hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+          <summary className="inline-flex min-h-touch cursor-pointer items-center gap-1 rounded-control px-2 text-sm font-bold text-accent hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
             <span aria-hidden="true">+</span> افزودن مورد به این بخش
           </summary>
           <ConsoleForm

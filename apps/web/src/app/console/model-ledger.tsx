@@ -556,8 +556,9 @@ function FamilyCard({ family }: { family: Family }) {
         <summary className="cursor-pointer text-sm text-muted">هر مورد با عدد و حکمش</summary>
         <GroupTable entries={family.entries} />
         <ul className="mt-2 flex flex-col gap-1 text-xs text-caption">
-          {family.entries.map((entry) => (
-            <li key={entry.key} id={anchor(entry.key)}>
+          {/* The first entry's address is the card's own, so no id is written twice. */}
+          {family.entries.map((entry, i) => (
+            <li key={entry.key} id={i === 0 ? undefined : anchor(entry.key)}>
               <span className="text-fg">{entry.title}</span>: {entry.reason}{' '}
               <span className="whitespace-nowrap">{entry.decisions.join('، ')}</span>
             </li>

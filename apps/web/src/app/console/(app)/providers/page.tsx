@@ -114,7 +114,7 @@ function Heading({
       {report !== undefined && (
         <Link
           href={`/reports?path=${encodeURIComponent(report.path)}`}
-          className="self-start text-sm text-brand underline underline-offset-2"
+          className="self-start text-sm text-accent underline underline-offset-2"
           data-testid="full-report"
         >
           گزارش کامل پژوهش ({when(report.date, false)})

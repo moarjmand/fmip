@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { consoleHeartbeat, consoleMe, consoleSnapshot } from '@/lib/console-api';
 import { TriageCounts, TriageRow } from '../../findings';
 import { TRIAGE_GROUPS, type TriageGroup, triageCounts, triageGroup } from '../../triage';
-import { Card, SEVERITY_WORDS, agentTitle, fa } from '../../ui';
+import { Card, PageTitle, SEVERITY_WORDS, agentTitle, fa } from '../../ui';
 
 export const metadata: Metadata = { title: 'یافته‌ها' };
 
@@ -64,33 +64,36 @@ export default async function ConsoleFindingsPage({ searchParams }: Search) {
   };
 
   return (
-    <Card title={`یافته‌ها · ${fa(shown.length)}`}>
-      <div className="mb-4 flex flex-col gap-3">
-        <TriageCounts
-          counts={triageCounts(inScope)}
-          current={group}
-          hrefOf={(status) => href({ status })}
-        />
-        <div className="flex flex-wrap gap-2">
-          {chip('همه‌ی عامل‌ها', { agent: '' }, filter.agent === '')}
-          {agents.map((agent) => chip(agentTitle(agent), { agent }, filter.agent === agent))}
+    <>
+      <PageTitle>یافته‌ها</PageTitle>
+      <Card title={`${fa(shown.length)} یافته`}>
+        <div className="mb-4 flex flex-col gap-3">
+          <TriageCounts
+            counts={triageCounts(inScope)}
+            current={group}
+            hrefOf={(status) => href({ status })}
+          />
+          <div className="flex flex-wrap gap-2">
+            {chip('همه‌ی عامل‌ها', { agent: '' }, filter.agent === '')}
+            {agents.map((agent) => chip(agentTitle(agent), { agent }, filter.agent === agent))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {chip('همه‌ی شدت‌ها', { severity: '' }, filter.severity === '')}
+            {(['critical', 'major', 'minor', 'info'] as const).map((s) =>
+              chip(SEVERITY_WORDS[s], { severity: s }, filter.severity === s),
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {chip('همه‌ی شدت‌ها', { severity: '' }, filter.severity === '')}
-          {(['critical', 'major', 'minor', 'info'] as const).map((s) =>
-            chip(SEVERITY_WORDS[s], { severity: s }, filter.severity === s),
-          )}
-        </div>
-      </div>
-      {shown.length === 0 ? (
-        <p className="text-sm text-muted">با این فیلترها یافته‌ای نیست.</p>
-      ) : (
-        <ul>
-          {shown.map((finding) => (
-            <TriageRow key={finding.id} finding={finding} context={context} />
-          ))}
-        </ul>
-      )}
-    </Card>
+        {shown.length === 0 ? (
+          <p className="text-sm text-muted">با این فیلترها یافته‌ای نیست.</p>
+        ) : (
+          <ul>
+            {shown.map((finding) => (
+              <TriageRow key={finding.id} finding={finding} context={context} />
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
   );
 }

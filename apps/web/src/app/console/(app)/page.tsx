@@ -1,7 +1,17 @@
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import type { ConsoleSnapshot } from '@fmip/contracts';
 import { consoleCommands, consoleHeartbeat, consoleSnapshot } from '@/lib/console-api';
-import { Badge, Card, FindingRow, SCHEDULE_WORDS, Stat, agentTitle, fa, when } from '../ui';
+import {
+  Badge,
+  Card,
+  FindingRow,
+  PageTitle,
+  SCHEDULE_WORDS,
+  Stat,
+  agentTitle,
+  fa,
+  when,
+} from '../ui';
 
 const RANK = { critical: 0, major: 1, minor: 2, info: 3 } as const;
 
@@ -20,13 +30,16 @@ export default async function ConsoleOverviewPage() {
 
   if (snapshot === null) {
     return (
-      <Card title={snapshotResult.ok ? 'هنوز چیزی نرسیده' : 'داده‌ی کنسول خوانده نشد'}>
-        <p className="text-sm text-muted">
-          {snapshotResult.ok
-            ? 'عامل‌ها، یافته‌ها و گزارش‌ها با نخستین هم‌گام‌سازی رایانه اینجا دیده می‌شوند.'
-            : 'سرور پاسخ نداد؛ این یعنی نمی‌دانیم، نه این‌که چیزی نیست. صفحه را دوباره باز کنید.'}
-        </p>
-      </Card>
+      <>
+        <PageTitle>نمای کلی</PageTitle>
+        <Card title={snapshotResult.ok ? 'هنوز چیزی نرسیده' : 'داده‌ی کنسول خوانده نشد'}>
+          <p className="text-sm text-muted">
+            {snapshotResult.ok
+              ? 'عامل‌ها، یافته‌ها و گزارش‌ها با نخستین هم‌گام‌سازی رایانه اینجا دیده می‌شوند.'
+              : 'سرور پاسخ نداد؛ این یعنی نمی‌دانیم، نه این‌که چیزی نیست. صفحه را دوباره باز کنید.'}
+          </p>
+        </Card>
+      </>
     );
   }
 
@@ -38,6 +51,7 @@ export default async function ConsoleOverviewPage() {
 
   return (
     <>
+      <PageTitle>نمای کلی</PageTitle>
       {arrived !== null && (
         <p className="text-sm text-muted" data-testid="snapshot-arrived">
           آنچه در این صفحه می‌بینید در {when(arrived)} از رایانه رسیده است.
@@ -57,7 +71,7 @@ export default async function ConsoleOverviewPage() {
         <Stat
           label="تصمیم‌های منتظر شما"
           value={fa(openDecisions.length)}
-          tone={openDecisions.length > 0 ? 'text-brand' : 'text-fg'}
+          tone={openDecisions.length > 0 ? 'text-accent' : 'text-fg'}
         />
         <Stat label="دستورهای در صف" value={fa(waiting.length)} />
       </div>
@@ -66,7 +80,7 @@ export default async function ConsoleOverviewPage() {
         <Card
           title="منتظر تصمیم شما"
           action={
-            <Link href="/decisions" className="text-sm text-brand">
+            <Link href="/decisions" className="text-sm text-accent">
               همه‌ی تصمیم‌ها
             </Link>
           }
@@ -127,7 +141,7 @@ export default async function ConsoleOverviewPage() {
         <Card
           title="یافته‌های باز، مهم‌ترها اول"
           action={
-            <Link href="/findings" className="text-sm text-brand">
+            <Link href="/findings" className="text-sm text-accent">
               همه
             </Link>
           }

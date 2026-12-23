@@ -283,7 +283,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
               <p className="text-sm text-muted">شاید هم‌تیمی آن را حذف کرده باشد.</p>
               <Link
                 href={closeHref}
-                className="mt-2 inline-flex min-h-touch items-center text-sm text-brand"
+                className="mt-2 inline-flex min-h-touch items-center text-sm text-accent"
               >
                 بازگشت به تقویم
               </Link>
@@ -311,7 +311,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
                 >
                   {weekdayWords(query.day)} {dateWords(query.basis, query.day)}
                   {query.day === today && (
-                    <span className="ms-2 text-xs font-normal text-brand">امروز</span>
+                    <span className="ms-2 text-xs font-normal text-accent">امروز</span>
                   )}
                 </h2>
                 <p className="text-xs text-muted">{dateWords(other(query.basis), query.day)}</p>

@@ -531,7 +531,7 @@ export function Agenda({
           <h3 className="mb-1 flex flex-wrap items-baseline gap-x-2 text-sm font-bold">
             <span
               className={
-                day === today ? 'text-brand' : weekday(day) === FRIDAY ? 'text-danger' : 'text-fg'
+                day === today ? 'text-accent' : weekday(day) === FRIDAY ? 'text-danger' : 'text-fg'
               }
             >
               {weekdayWords(day)} {dateWords(query.basis, day)}
@@ -587,7 +587,7 @@ export function ManageLink({ subscription }: { subscription: ConsoleSubscription
         target="_blank"
         rel="noopener noreferrer"
         dir="ltr"
-        className="text-brand underline-offset-2 hover:underline"
+        className="text-accent underline-offset-2 hover:underline"
       >
         {subscription.manage_label || subscription.manage_url.replace(/^https:\/\//, '')}
       </a>

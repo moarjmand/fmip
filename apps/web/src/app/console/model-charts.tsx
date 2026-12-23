@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   type AccuracyPoint,
   type ConsoleModelCalibrationBand,
@@ -815,7 +816,7 @@ export function DifferenceStrip({
  */
 export function WithheldStrip({ width, words }: { width: number; words: string }) {
   const pad = 16;
-  const id = `withheld-${width}`;
+  const id = useId();
   return (
     <svg
       viewBox={`0 0 ${width} 46`}

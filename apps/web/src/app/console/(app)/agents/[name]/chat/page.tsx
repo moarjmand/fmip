@@ -39,7 +39,7 @@ export default async function ConsoleAgentChatPage({ params, searchParams }: Pro
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href={`/agents/${encodeURIComponent(name)}`} className="text-sm text-brand">
+        <Link href={`/agents/${encodeURIComponent(name)}`} className="text-sm text-accent">
           → {agentTitle(name)}
         </Link>
         <h1 className="text-xl font-bold">گفتگو با {agentTitle(name)}</h1>
@@ -54,7 +54,7 @@ export default async function ConsoleAgentChatPage({ params, searchParams }: Pro
       <Card
         title="گفتگو"
         action={
-          <Link href={`/agents/${encodeURIComponent(name)}/chat`} className="text-sm text-brand">
+          <Link href={`/agents/${encodeURIComponent(name)}/chat`} className="text-sm text-accent">
             تازه کن
           </Link>
         }
@@ -68,7 +68,7 @@ export default async function ConsoleAgentChatPage({ params, searchParams }: Pro
             {conversation.has_older && first !== undefined && (
               <Link
                 href={`/agents/${encodeURIComponent(name)}/chat?before=${encodeURIComponent(first.id)}`}
-                className="mb-3 inline-block text-sm text-brand"
+                className="mb-3 inline-block text-sm text-accent"
               >
                 پیام‌های قدیمی‌تر
               </Link>
@@ -77,7 +77,7 @@ export default async function ConsoleAgentChatPage({ params, searchParams }: Pro
             {before !== undefined && (
               <Link
                 href={`/agents/${encodeURIComponent(name)}/chat`}
-                className="mt-3 inline-block text-sm text-brand"
+                className="mt-3 inline-block text-sm text-accent"
               >
                 تازه‌ترین پیام‌ها
               </Link>

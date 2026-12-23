@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 // Stadiomind, without the site's header, rail or footer.
 import '@fontsource-variable/vazirmatn';
 import '../globals.css';
+import './console.css';
 
 /**
  * The agents console's root (D-340): its own `<html>`, apart from the site's
@@ -21,7 +22,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 export default function ConsoleRootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
-      <body className="min-h-dvh bg-canvas text-fg">{children}</body>
+      <body className="console-root min-h-dvh bg-canvas text-fg">{children}</body>
     </html>
   );
 }

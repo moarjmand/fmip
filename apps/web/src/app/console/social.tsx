@@ -815,7 +815,7 @@ function HistoryLinks({ post, base }: { post: SocialConsolePost; base: string })
         ) : (
           <a
             href={videoSrc(base, post.video.id, 'video.mp4')}
-            className="text-brand underline"
+            className="text-accent underline"
             target="_blank"
             rel="noreferrer"
           >
@@ -825,7 +825,7 @@ function HistoryLinks({ post, base }: { post: SocialConsolePost; base: string })
       {post.state === 'published' && (post.provider_url ?? null) !== null && (
         <a
           href={post.provider_url!}
-          className="text-brand underline"
+          className="text-accent underline"
           target="_blank"
           rel="noreferrer"
         >
@@ -835,7 +835,7 @@ function HistoryLinks({ post, base }: { post: SocialConsolePost; base: string })
       {post.video === null && post.state === 'published' && (
         <a
           href={cardSrc(post.id)}
-          className="text-brand underline"
+          className="text-accent underline"
           target="_blank"
           rel="noreferrer"
         >
@@ -843,7 +843,7 @@ function HistoryLinks({ post, base }: { post: SocialConsolePost; base: string })
         </a>
       )}
       {link !== null && (
-        <a href={link} className="text-brand underline" target="_blank" rel="noreferrer">
+        <a href={link} className="text-accent underline" target="_blank" rel="noreferrer">
           صفحه‌ی بازی
         </a>
       )}

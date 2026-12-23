@@ -273,7 +273,7 @@ export function OpenDataDecision({
       >
         <header className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="border-brand text-brand">{SUBJECT_WORDS[subject]}</Badge>
+            <Badge tone="border-accent text-accent">{SUBJECT_WORDS[subject]}</Badge>
             {pending === null ? (
               <Badge tone="border-warning text-warning">منتظر تصمیم</Badge>
             ) : (
