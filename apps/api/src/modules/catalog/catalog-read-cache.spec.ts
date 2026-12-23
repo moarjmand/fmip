@@ -147,9 +147,15 @@ describe('a member’s follow on a kept team page (T-2065)', () => {
     let service: CatalogService;
     try {
       service = new CatalogService(
-        ...([null, null, teams, null, null, null] as unknown as ConstructorParameters<
-          typeof CatalogService
-        >),
+        ...([
+          null,
+          null,
+          teams,
+          null,
+          null,
+          null,
+          { refusedSince: () => null },
+        ] as unknown as ConstructorParameters<typeof CatalogService>),
       );
     } finally {
       if (before === undefined) delete process.env.API_READ_CACHE;

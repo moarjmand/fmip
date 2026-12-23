@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FeedStateModule } from '../feed-state/feed-state.module';
 import { MediaModule } from '../media/media.module';
 import { StandingsModule } from '../standings/standings.module';
 import { CatalogController } from './catalog.controller';
@@ -13,7 +14,7 @@ import { PostgresTeamStore } from './internal/team-store';
  * come from the standings boundary.
  */
 @Module({
-  imports: [StandingsModule, MediaModule],
+  imports: [FeedStateModule, StandingsModule, MediaModule],
   controllers: [CatalogController],
   providers: [CatalogService, PostgresCompetitionStore, PostgresTeamStore, PostgresPlayerStore],
   exports: [CatalogService],

@@ -6,6 +6,7 @@ import type {
   ScoresFilters,
   ScoresResponse,
 } from '@fmip/contracts';
+import { FeedStateService } from '../feed-state/feed-state.service';
 import { MediaService } from '../media/media.service';
 import { ProfileService } from '../profile/profile.service';
 import { arrange, onlyFollowed } from './internal/arrange';
@@ -17,6 +18,7 @@ import {
   expectedGoalsCovered,
   lineupsDeclared,
 } from './internal/covered';
+import { owedByFeed, withFeedDelay } from './internal/feed-delay';
 import { PostgresFixtureNoteStore } from './internal/fixture-note-store';
 import { availabilityOf, keyPlayersSide, pickKeyPlayers } from './internal/key-players';
 import { PostgresKeyPlayersStore, type TeamSeason } from './internal/key-players-store';
@@ -34,6 +36,7 @@ export {
   type ParsedScoresQuery,
 } from './internal/scores-query';
 export { covered, derived } from './internal/covered';
+export { OWED_RESULT_WINDOW_MS } from './internal/feed-delay';
 export { AWAITING_UPDATE_AFTER_MS, listFreshnessOf } from './internal/freshness';
 export { FORM_WINDOW } from './internal/match-centre-store';
 
@@ -56,6 +59,7 @@ export class FixturesService {
     private readonly media: MediaService,
     private readonly notes: PostgresFixtureNoteStore,
     private readonly changes: FixtureChangeFeed,
+    private readonly feed: FeedStateService,
   ) {}
 
   /**
@@ -67,6 +71,14 @@ export class FixturesService {
    */
   async onFixtureMoved(listener: (fixtureId: string) => void): Promise<() => void> {
     return this.changes.subscribe((change) => listener(change.fixtureId));
+  }
+
+  /** The cards as they read while the provider refuses every request (T-2198, D-534). */
+  private withFeedState(rows: ScoredRow[]): ScoredRow[] {
+    const refusedSince = this.feed.refusedSince();
+    if (refusedSince === null) return rows;
+    const now = new Date();
+    return rows.map((row) => ({ ...row, card: withFeedDelay(row.card, refusedSince, now) }));
   }
 
   /** Each card's crests and competition logo from our own origin (T-1320), in one query. */
@@ -102,7 +114,7 @@ export class FixturesService {
     const prefs = viewerId === null ? null : await this.profiles.favouriteIds(viewerId);
     let rows = await this.store.list(filters, locale);
     if (filters.favourites && prefs !== null) rows = onlyFollowed(rows, prefs);
-    rows = await this.withMedia(rows);
+    rows = await this.withMedia(this.withFeedState(rows));
 
     const { pinned, groups } = arrange(rows, prefs);
     return {
@@ -128,7 +140,7 @@ export class FixturesService {
     filters: ScoresFilters,
     locale: string | null = null,
   ): Promise<{ response: ScoresResponse; statedOrder: ReadonlyMap<string, number | null> }> {
-    const rows = await this.withMedia(await this.store.list(filters, locale));
+    const rows = await this.withMedia(this.withFeedState(await this.store.list(filters, locale)));
     const { pinned, groups } = arrange(rows, null);
     return {
       response: {
@@ -189,8 +201,12 @@ export class FixturesService {
     // conflict are withheld and the score is `limited`; the goals-against-result
     // dispute (D-347) has no result left to judge then.
     const conflict = scoreConflictOf(header.status, header.scores);
+    // The provider refusing every request owes this match its news (T-2198, D-534).
+    const refused = owedByFeed(header, this.feed.refusedSince(), new Date());
     const fixture = {
       ...header,
+      freshness:
+        refused && header.status === 'scheduled' ? ('awaiting_update' as const) : header.freshness,
       scores: withheld(header.scores, conflict),
       // The recorded goals against the result, from the rows loaded above (T-1717, D-347).
       score_dispute:
@@ -267,7 +283,13 @@ export class FixturesService {
       },
       head_to_head: derived(meetings, FORM_WINDOW, meetings[0]?.kickoff_at ?? null),
       // This match's score is limited whatever the season declares (D-414).
-      coverage: conflict === null ? coverage : { ...coverage, scores: conflict.coverage },
+      // Nor is it on time while the provider refuses every request (D-534).
+      coverage:
+        conflict !== null
+          ? { ...coverage, scores: conflict.coverage }
+          : refused
+            ? { ...coverage, scores: 'delayed' as const }
+            : coverage,
       // An editor's sourced statements (T-1987, D-473): beside the feed's
       // facts, never merged into them; the score and the status are as above.
       notes,

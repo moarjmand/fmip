@@ -341,6 +341,21 @@ export class PostgresCompetitionStore {
     }));
   }
 
+  /**
+   * Which of these seasons have a match kicked off since `from` that is not
+   * finished in our rows (T-2198, D-534): the ones whose table is behind while
+   * the provider refuses every request.
+   */
+  async seasonsOwedAResult(seasonIds: string[], from: Date, now: Date): Promise<Set<string>> {
+    const { rows } = await this.pool.query<{ season_id: string }>(
+      `SELECT DISTINCT season_id FROM fixture
+        WHERE season_id = ANY($1::uuid[]) AND status IN ('scheduled', 'live', 'suspended')
+          AND kickoff_at BETWEEN $2 AND $3`,
+      [seasonIds, from, now],
+    );
+    return new Set(rows.map((r) => r.season_id));
+  }
+
   async coverage(seasonId: string): Promise<Record<string, CoverageState>> {
     const { rows } = await this.pool.query<{ module: string; state: CoverageState }>(
       `SELECT module, state FROM coverage_profile WHERE season_id = $1 ORDER BY module`,

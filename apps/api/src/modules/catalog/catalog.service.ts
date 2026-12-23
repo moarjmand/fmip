@@ -36,7 +36,8 @@ import {
 import { Pool } from 'pg';
 import { PG_POOL } from '../../database/database.module';
 import { ReadCache } from '../../observability/read-cache';
-import { derived, listFreshnessOf } from '../fixtures/fixtures.service';
+import { FeedStateService } from '../feed-state/feed-state.service';
+import { OWED_RESULT_WINDOW_MS, derived, listFreshnessOf } from '../fixtures/fixtures.service';
 import { MediaService, type MediaIndex } from '../media/media.service';
 import { LEADERS_LIMIT, StandingsService } from '../standings/standings.service';
 import { bounded } from './internal/bounded';
@@ -133,7 +134,23 @@ export class CatalogService {
     private readonly players_: PostgresPlayerStore,
     private readonly standings: StandingsService,
     private readonly media: MediaService,
+    private readonly feed: FeedStateService,
   ) {}
+
+  /**
+   * What the provider's refusal does to these seasons' tables now (T-2198,
+   * D-534): since when it refuses, and which of them wait for a result. No
+   * query while it serves. Read after the cache, on every read (rule 4).
+   */
+  private async refusal(
+    seasonIds: string[],
+    now: Date,
+  ): Promise<{ since: Date | null; owed: ReadonlySet<string> }> {
+    const since = this.feed.refusedSince();
+    if (since === null || seasonIds.length === 0) return { since, owed: new Set() };
+    const from = new Date(now.getTime() - OWED_RESULT_WINDOW_MS);
+    return { since, owed: await this.competitions_.seasonsOwedAResult(seasonIds, from, now) };
+  }
 
   // The public pages' reads, kept briefly and shared by every reader (T-2065,
   // D-503). None of these reads takes a viewer: the key is every argument.
@@ -589,7 +606,11 @@ export class CatalogService {
     const selected = pickSeason(seasons, seasonId);
     if (selected === undefined)
       return { kind: seasons.length === 0 ? 'no_seasons' : 'unknown_season' };
-    const table = await this.standings.table(selected.id);
+    const [stored, { owed }] = await Promise.all([
+      this.standings.table(selected.id),
+      this.refusal([selected.id], new Date()),
+    ]);
+    const table = owed.has(selected.id) ? behind(stored) : stored;
     const media = await this.media.index({
       competition: [competition.id],
       team: (table.data ?? []).map((r) => r.team.id),
@@ -632,9 +653,10 @@ export class CatalogService {
       JSON.stringify([id, seasonId, locale, minMinutes]),
       () => this.competitionRead(id, seasonId, locale, minMinutes),
     );
-    return outcome.kind === 'ok'
-      ? { kind: 'ok', page: competitionPageAt(outcome.page, new Date()) }
-      : outcome;
+    if (outcome.kind !== 'ok') return outcome;
+    const now = new Date();
+    const { since, owed } = await this.refusal([outcome.page.season.id], now);
+    return { kind: 'ok', page: competitionPageAt(outcome.page, now, since, owed) };
   }
 
   private async competitionRead(
@@ -935,7 +957,12 @@ export class CatalogService {
     // read, so a follow shows at once (one indexed count; T-2065, D-503).
     // The page's team is the survivor's for a merged-away id.
     const followers = await this.teams_.followers(outcome.page.team.id);
-    return { kind: 'ok', page: { ...teamPageAt(outcome.page, new Date()), followers } };
+    const now = new Date();
+    const { since, owed } = await this.refusal(
+      outcome.page.competitions.map((c) => c.season.id),
+      now,
+    );
+    return { kind: 'ok', page: { ...teamPageAt(outcome.page, now, since, owed), followers } };
   }
 
   private async teamRead(id: string, locale: string | null): Promise<TeamOutcome> {
@@ -1162,6 +1189,15 @@ export class CatalogService {
       }
     }
 
+    // A match the provider's refusal reached reads a table that waits too
+    // (T-2198, D-534); one played before it keeps its own.
+    if (table !== null) {
+      const { since, owed } = await this.refusal([f.season.id], new Date());
+      if (since !== null && owed.has(f.season.id) && new Date(f.kickoffAt) > since) {
+        table = behind(table);
+      }
+    }
+
     return {
       fixture_id: f.id,
       competition: { id: f.competition.id, name: f.competition.name, kind: f.competition.kind },
@@ -1228,10 +1264,15 @@ function wholeOnlyIfEventsStored<T>(module: Covered<T[]>, eventsShort: number): 
  *   after its kick-off is not to come (T-1710, D-343) -- it stays on the
  *   list, labelled, and the card names the match after it.
  */
-export function teamPageAt(page: TeamPage, now: Date): TeamPage {
+export function teamPageAt(
+  page: TeamPage,
+  now: Date,
+  refusedSince: Date | null = null,
+  owed: ReadonlySet<string> = new Set(),
+): TeamPage {
   const at = <F extends { status: string; kickoff_at: string }>(f: F) => ({
     ...f,
-    freshness: listFreshnessOf(f.status, f.kickoff_at, now),
+    freshness: listFreshnessOf(f.status, f.kickoff_at, now, refusedSince),
   });
   const results = page.results.map(at);
   const upcoming = page.fixtures
@@ -1246,6 +1287,9 @@ export function teamPageAt(page: TeamPage, now: Date): TeamPage {
     previous_match: results[0] ?? null,
     fixtures: upcoming,
     results,
+    competitions: page.competitions.map((c) =>
+      owed.has(c.season.id) ? { ...c, context: behind(c.context) } : c,
+    ),
   };
 }
 
@@ -1253,14 +1297,33 @@ export function teamPageAt(page: TeamPage, now: Date): TeamPage {
  * The competition page as of `now` (T-2065, D-503): the listed matches'
  * freshness (T-1710, D-343), derived after the read cache (rule 4).
  */
-export function competitionPageAt(page: CompetitionPage, now: Date): CompetitionPage {
+export function competitionPageAt(
+  page: CompetitionPage,
+  now: Date,
+  refusedSince: Date | null = null,
+  owed: ReadonlySet<string> = new Set(),
+): CompetitionPage {
+  const late = owed.has(page.season.id);
+  const at = <T>(table: Covered<T>): Covered<T> => (late ? behind(table) : table);
   return {
     ...page,
+    table: at(page.table),
+    group_tables: page.group_tables === null ? null : at(page.group_tables),
+    conference_tables: page.conference_tables === null ? null : at(page.conference_tables),
     fixtures: page.fixtures.map((f) => ({
       ...f,
-      freshness: listFreshnessOf(f.status, f.kickoff_at, now),
+      freshness: listFreshnessOf(f.status, f.kickoff_at, now, refusedSince),
     })),
   };
+}
+
+/**
+ * A table that waits for results the refusing provider owes (T-2198, D-534):
+ * its rows and `last_updated_at` as stored, its coverage `delayed`. One the
+ * provider never supplied stays `not_supplied`.
+ */
+export function behind<T>(table: Covered<T>): Covered<T> {
+  return table.coverage === 'not_supplied' ? table : { ...table, coverage: 'delayed' };
 }
 
 /** Matches that will not be played to a result (T-1578). */
