@@ -155,6 +155,18 @@ describe('a question on a decision desk (T-2137, T-2230)', () => {
     expect(html).toContain('یادداشت: go');
   });
 
+  it('draws the code an agent writes as code, in a title too', () => {
+    const html = renderToStaticMarkup(
+      <OpenDecision
+        decision={{ ...CLAUSURA, title: 'فایل `.env` بماند؟', summary: 'با `fmip` وارد شود.' }}
+        pending={null}
+        site={SITE}
+      />,
+    );
+    expect(html).toMatch(/فایل <code dir="ltr"[^>]*>\.env<\/code> بماند؟/);
+    expect(html).toMatch(/با <code dir="ltr"[^>]*>fmip<\/code> وارد شود\./);
+  });
+
   it('cuts a long context into readable paragraphs after a sentence', () => {
     const long = `${'الف '.repeat(60)}. ${'ب '.repeat(60)}. ${'ج '.repeat(60)}.`;
     const parts = paragraphs(long);

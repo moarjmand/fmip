@@ -179,9 +179,6 @@ function Evidence({ evidence }: { evidence: readonly ConsoleDecisionEvidence[] }
 
 const sectionLabel = 'text-xs font-bold text-caption';
 
-/** A title as text: an agent writes `code` in backticks, which a heading would print. */
-const plainTitle = (title: string): string => title.replaceAll('`', '');
-
 /**
  * One open question: its title on one line, and behind it its
  * context, what it names, its sources and its answer (T-2210). An address
@@ -216,7 +213,7 @@ export function OpenDecision({
         <summary className="flex min-h-touch cursor-pointer list-none items-center gap-3 rounded-card p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <h3 id={titleId} className="text-sm leading-relaxed font-bold text-fg md:text-base">
-              {plainTitle(decision.title)}
+              {inline(decision.title)}
             </h3>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
               <Badge tone="border-accent text-accent">{TOPIC_WORDS[decisionTopic(decision)]}</Badge>
@@ -334,7 +331,7 @@ export function DecidedDecision({ decision, site }: { decision: ConsoleDecision;
               {/^D-\d+$/.test(decision.id) ? decision.id : TOPIC_WORDS[decisionTopic(decision)]}
             </Badge>
             <span className="text-sm font-bold text-fg" dir={direction(decision.title)}>
-              {plainTitle(decision.title)}
+              {inline(decision.title)}
             </span>
           </span>
           <span className="text-xs text-muted">

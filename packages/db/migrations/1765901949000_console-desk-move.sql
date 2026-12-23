@@ -13,6 +13,9 @@
 -- New table only; nothing to backfill.
 -- ---------------------------------------------------------------------------
 
+-- The key to console_user takes a lock on it: a busy table fails this fast.
+SET LOCAL lock_timeout = '5s';
+
 CREATE TABLE console_desk_move (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   item_kind   text NOT NULL,
@@ -41,6 +44,9 @@ CREATE INDEX console_desk_move_actor ON console_desk_move (moved_by, moved_at);
 
 CREATE TRIGGER console_desk_move_immutable
   BEFORE UPDATE OR DELETE ON console_desk_move FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER console_desk_move_no_truncate
+  BEFORE TRUNCATE ON console_desk_move
+  FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
 
 COMMENT ON TABLE console_desk_move IS
   'An open question or finding handed from one decision desk of the agents console to the other (T-2229, D-542); the newest row of an item wins over its topic. Immutable, and audited in console_audit.';

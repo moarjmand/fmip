@@ -502,6 +502,7 @@ describe("a finding's triage (T-1907, D-456 point 2)", () => {
     // One line, and nothing that reorders or hides text: it is quoted on the finding's line.
     expect(triageReason('a\n\nb\u202Ec\u202C \u2066d\u2069\u200B\te')).toBe('a bc d e');
     expect(triageReason('a\u061Cb\u{E0001}\u{E0041}\u{E007F}c')).toBe('abc');
+    expect(triageReason('a\u00ADb\uFE0Fc\u{E0100}d')).toBe('abcd');
     // Persian's half-space is spelling between two of its letters, and nowhere else.
     expect(triageReason('می\u200Cشود')).toBe('می\u200Cشود');
     expect(triageReason('\u200Cمی\u200C \u200Cشود\u200C\u200Cا a\u200Cb')).toBe('می شودا ab');
@@ -696,6 +697,7 @@ describe("a finding's triage (T-1907, D-456 point 2)", () => {
         detail: 'how to use it',
         related: 'sec-0, dat-1',
         pending: { command_id: 'x' },
+        topic: 'members' as const,
       };
       const checked = checkSnapshot({
         ...base,
@@ -728,6 +730,14 @@ describe("a finding's triage (T-1907, D-456 point 2)", () => {
       const withheld = checked.snapshot.findings.filter((f) => f.detail === null);
       expect(JSON.stringify(withheld).toLowerCase()).not.toMatch(/quokka|login|bypass/);
       expect(checked.snapshot.findings.some((f) => 'pending' in f)).toBe(false);
+      // T-2229: nor which area a withheld one is about.
+      expect(checked.snapshot.findings.map((f) => f.topic ?? null)).toEqual([
+        null,
+        null,
+        'members',
+        null,
+        'members',
+      ]);
     }
   });
 });

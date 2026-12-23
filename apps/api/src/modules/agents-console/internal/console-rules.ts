@@ -168,10 +168,11 @@ export function checkSnapshot(
       // loses its detail and its related ids, in every status, new and closed alike,
       // and its title (T-1948): the fixed phrase is stored over whatever an older
       // publisher sent, so the title is in no stored snapshot and no answer.
-      findings: snapshot.findings.map(({ pending: _pending, ...finding }) =>
+      // Its topic too (T-2229): «members» would say where the weakness is.
+      findings: snapshot.findings.map(({ pending: _pending, topic, ...finding }) =>
         isSecurityFinding(finding) && finding.releasable !== true
           ? { ...finding, title: CONSOLE_WITHHELD_FINDING_TITLE, detail: null, related: null }
-          : finding,
+          : { ...finding, ...(topic === undefined ? {} : { topic }) },
       ),
       reports: snapshot.reports.map((report) =>
         report.agent === WITHHELD_AGENT
@@ -209,16 +210,16 @@ export const snoozeMaxDays = (severity: string): number =>
 /**
  * A triage reason as stored: one line. Line ends become spaces and the
  * characters that only reorder or hide text (the bidirectional controls, the
- * Arabic letter mark included, the zero-width ones and the tag characters)
- * are removed, so what a person typed cannot dress
- * itself as something else on the finding's line, where agents read it. The
- * one kept is Persian's half-space between two letters of its script: it is
- * spelling there («می‌شود»), and it is seen (T-2229).
+ * Arabic letter mark included, the zero-width ones, the tag characters, the
+ * variation selectors and the soft hyphen) are removed, so what a person
+ * typed cannot dress itself as something else on the finding's line, where
+ * agents read it. The one kept is Persian's half-space between two letters of
+ * its script: it is spelling there («می‌شود»), and it is seen (T-2229).
  */
 export function triageReason(raw: string): string {
   return cleanText(raw)
     .replace(
-      /[\u061C\u200B\u200D-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/gu,
+      /[\u00AD\u061C\u200B\u200D-\u200F\uFE00-\uFE0F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E01EF}]/gu,
       '',
     )
     .replace(/(?<!\p{Script=Arabic})\u200C|\u200C(?!\p{Script=Arabic})/gu, '')
