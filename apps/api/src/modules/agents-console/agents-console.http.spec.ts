@@ -14,6 +14,7 @@ import {
   type ConsoleBoardCard,
   type ConsoleCommand,
   type ConsoleConversation,
+  type ConsoleDeskMove,
   type ConsoleHeartbeat,
   type ConsoleMessage,
   type ConsoleRequestDetail,
@@ -137,6 +138,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
     await pool.query(`DELETE FROM console_board_card WHERE created_by = ANY($1::uuid[])`, [ids]);
     await pool.query(`DELETE FROM console_snapshot WHERE generated_at = $1`, [GENERATED]);
     await withTriggersOff(pool, async (client) => {
+      // The moves between the desks are immutable too (T-2229).
+      await client.query(`DELETE FROM console_desk_move WHERE moved_by = ANY($1::uuid[])`, [ids]);
       // Replica mode runs no cascade, so the pictures go first (T-1731).
       await client.query(
         `DELETE FROM console_request_image WHERE request_id IN
@@ -486,15 +489,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
     // The spec's snapshot is dated 2099, so it is the newest: its arrival is the heartbeat.
     expect(before.loaded_at).toBe(loaded[0]?.loaded_at.toISOString());
     expect(before.queued).toEqual(await queueRows());
-    // Nothing of the snapshot itself is in the answer, only its open questions' two counts.
-    expect(Object.keys(before).sort()).toEqual([
-      'data_decisions',
-      'decisions',
-      'loaded_at',
-      'queued',
-    ]);
-    expect(before.data_decisions).toBe(1);
-    expect(before.decisions).toBeGreaterThanOrEqual(0);
+    // Nothing of the snapshot itself is in the answer, only what waits on each desk.
+    expect(Object.keys(before).sort()).toEqual(['desks', 'loaded_at', 'queued']);
+    // T-2229: the question about a match is on Mohammad's desk; the other's
+    // answer waits, so on the owner's there is the security finding alone.
+    expect(before.desks).toEqual({ mostafa: 1, mohammad: 1 });
 
     // A queued command and a queued message of this run's person, dated two
     // hours back so the hourly ceilings the later tests count are untouched.
@@ -512,16 +511,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
        VALUES ('data-auditor', $1, 'heartbeat', 'queued', now() - interval '2 hours') RETURNING id`,
       [me[0]?.id],
     );
-    // T-2137: an answer waiting for the computer takes the data question off the badge.
+    // T-2137: an answer waiting for the computer takes the question off its desk's badge.
     const { rows: answer } = await pool.query<{ id: string }>(
       `INSERT INTO console_command (kind, target, payload, requested_by, requested_at)
        VALUES ('decision.answer', $1, '{"answer":"a"}', $2, now() - interval '2 hours') RETURNING id`,
       [`d-${RUN}-data`, me[0]?.id],
     );
     const after = (await get('heartbeat')).json<ConsoleHeartbeat>();
-    expect(after.data_decisions).toBe(0);
-    // The desk's own count is apart from it (T-2207).
-    expect(after.decisions).toBe(before.decisions);
+    expect(after.desks).toEqual({ mostafa: 1, mohammad: 0 });
     expect(after.queued).toEqual(await queueRows());
     await pool.query(`UPDATE console_command SET status = 'cancelled' WHERE id = $1`, [
       answer[0]?.id,
@@ -2317,6 +2314,196 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
           err: `No console account ${closed}_none.\n`,
         });
       }
+    });
+  });
+
+  describe('the two decision desks (T-2229, D-542)', () => {
+    const QUESTION = `d-${RUN}-desk`;
+    const LEGAL = `d-${RUN}-legal`;
+    const FINDING = `qa-${RUN}-desk`;
+    const SECRET_FINDING = 'sec-2099-01-01-01';
+    let mate = '';
+
+    const question = (id: string, more: Record<string, unknown> = {}) => ({
+      id,
+      title: 'A question',
+      status: 'open',
+      summary: 's',
+      options: [{ key: 'a', label: 'A' }],
+      answer: null,
+      decided_by: null,
+      decided_at: null,
+      from: 'engineering-session',
+      ...more,
+    });
+    const found = (id: string, agent: string, severity: string, status = 'open') => ({
+      id,
+      agent,
+      severity,
+      status,
+      title: 'Seen',
+      opened_at: GENERATED,
+      detail: 'evidence',
+      related: null,
+    });
+    const read = async (who = cookie) => {
+      const { snapshot } = (await get('snapshot', who)).json<ConsoleSnapshotResponse>();
+      return [...snapshot!.decisions, ...snapshot!.findings];
+    };
+    const item = async (id: string, who = cookie) => (await read(who)).find((i) => i.id === id);
+    const waiting = async () => (await get('heartbeat')).json<ConsoleHeartbeat>().desks;
+    const moveTo = (to: string, body: Record<string, unknown> = {}, who: string | null = cookie) =>
+      send('POST', 'desk-moves', { kind: 'decision', target: QUESTION, to, ...body }, who);
+
+    beforeAll(async () => {
+      const token = await invite(`AC ${RUN} desk mate`);
+      const accepted = await send(
+        'POST',
+        'invitations/accept',
+        { token, username: `${name}_dsk`, password: PASSWORD },
+        null,
+      );
+      mate = cookieOf(accepted.headers['set-cookie']);
+      const latest = await store.latestSnapshot();
+      const checked = checkSnapshot({
+        ...latest!.snapshot,
+        decisions: [
+          question(QUESTION),
+          // Filed as data by an older publisher: its topic says whose it is.
+          question(LEGAL, { category: 'data', subject: 'other', topic: 'legal' }),
+          question(`d-${RUN}-done`, { status: 'decided', answer: 'A' }),
+        ],
+        findings: [
+          found(FINDING, 'qa-engineer', 'major'),
+          found(`aud-${RUN}`, 'data-auditor', 'critical'),
+          found(`aud-${RUN}-small`, 'data-auditor', 'minor'),
+          found(`aud-${RUN}-planned`, 'data-auditor', 'major', 'planned'),
+          found(SECRET_FINDING, 'security', 'major'),
+        ],
+      });
+      if (!checked.ok) throw new Error(checked.reason);
+      await store.loadSnapshot(checked.snapshot);
+    });
+
+    it('puts every question and finding on a desk, and counts what waits there', async () => {
+      const desks = Object.fromEntries((await read()).map((i) => [i.id, i.desk]));
+      expect(desks).toEqual({
+        [QUESTION]: 'mostafa',
+        [LEGAL]: 'mohammad',
+        [`d-${RUN}-done`]: 'mostafa',
+        [FINDING]: 'mostafa',
+        [`aud-${RUN}`]: 'mohammad',
+        [`aud-${RUN}-small`]: 'mohammad',
+        [`aud-${RUN}-planned`]: 'mohammad',
+        [SECRET_FINDING]: 'mostafa',
+      });
+      // The minor and the accepted findings are not on the badge.
+      expect(await waiting()).toEqual({ mostafa: 3, mohammad: 2 });
+    });
+
+    it('needs a session, an open item and a desk', async () => {
+      expect((await moveTo('mohammad', {}, null)).statusCode).toBe(401);
+      expect((await moveTo('nobody')).statusCode).toBe(400);
+      expect((await moveTo('mohammad', { target: `d-${RUN}-done` })).statusCode).toBe(400);
+      const secret = await moveTo('mohammad', { kind: 'finding', target: SECRET_FINDING });
+      expect(secret.statusCode).toBe(400);
+      expect(secret.json<ApiError>().message).toBe('A security finding stays with the owner.');
+      expect((await moveTo('mostafa')).statusCode).toBe(409);
+      const { rows } = await pool.query(`SELECT 1 FROM console_desk_move WHERE item_id = $1`, [
+        QUESTION,
+      ]);
+      expect(rows).toHaveLength(0);
+    });
+
+    it('hands a question over with a note, and back, each move kept and audited', async () => {
+      const moved = await moveTo('mohammad', { note: 'You know the club.' });
+      expect(moved.statusCode).toBe(201);
+      expect(moved.json<ConsoleDeskMove>()).toMatchObject({
+        from: 'mostafa',
+        to: 'mohammad',
+        by: name,
+        note: 'You know the club.',
+      });
+      expect(await item(QUESTION, mate)).toMatchObject({
+        topic: 'web',
+        desk: 'mohammad',
+        moved: { from: 'mostafa', by: name, note: 'You know the club.' },
+      });
+      expect(await waiting()).toEqual({ mostafa: 2, mohammad: 3 });
+      // A second click, or the other person's at the same moment, writes nothing.
+      expect((await moveTo('mohammad')).statusCode).toBe(409);
+
+      // The other account may hand it back; the newest move wins.
+      expect((await moveTo('mostafa', {}, mate)).statusCode).toBe(201);
+      expect(await item(QUESTION)).toMatchObject({
+        desk: 'mostafa',
+        moved: { from: 'mohammad', by: `${name}_dsk`, note: null },
+      });
+      const { rows } = await pool.query(
+        `SELECT actor_name, target_type, reason, previous, next FROM console_audit
+          WHERE action = 'desk.moved' AND target_id = $1 ORDER BY created_at`,
+        [QUESTION],
+      );
+      expect(rows).toEqual([
+        {
+          actor_name: name,
+          target_type: 'decision',
+          reason: 'You know the club.',
+          previous: { desk: 'mostafa' },
+          next: { desk: 'mohammad' },
+        },
+        {
+          actor_name: `${name}_dsk`,
+          target_type: 'decision',
+          reason: 'moved to the other desk',
+          previous: { desk: 'mohammad' },
+          next: { desk: 'mostafa' },
+        },
+      ]);
+    });
+
+    it('writes one row when both people move the same finding at once', async () => {
+      const body = { kind: 'finding', target: FINDING };
+      const answers = await Promise.all([moveTo('mohammad', body), moveTo('mohammad', body, mate)]);
+      expect(answers.map((a) => a.statusCode).sort()).toEqual([201, 409]);
+      expect((await item(FINDING))?.desk).toBe('mohammad');
+    });
+
+    it('keeps an answered question where it is until the computer has taken the answer', async () => {
+      const { rows: me } = await pool.query<{ id: string }>(
+        `SELECT id FROM console_user WHERE username = $1`,
+        [name],
+      );
+      // Dated back, so the hourly ceiling of the commands is not touched.
+      await pool.query(
+        `INSERT INTO console_command (kind, target, payload, requested_by, requested_at)
+         VALUES ('decision.answer', $1, '{"answer":"a"}', $2, now() - interval '2 hours')`,
+        [LEGAL, me[0]?.id],
+      );
+      const refused = await moveTo('mostafa', { target: LEGAL });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json<ApiError>().message).toMatch(/^It is answered already/);
+    });
+
+    it('holds a person to the hourly ceiling, with Retry-After', async () => {
+      const { rows } = await pool.query<{ per_hour: number }>(
+        `SELECT per_hour FROM rate_limit WHERE action = 'console_desk_move'`,
+      );
+      expect(rows[0]?.per_hour).toBe(120);
+      try {
+        await pool.query(`UPDATE rate_limit SET per_hour = 1 WHERE action = 'console_desk_move'`);
+        const over = await moveTo('mohammad');
+        expect(over.statusCode).toBe(429);
+        expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
+      } finally {
+        await pool.query(`UPDATE rate_limit SET per_hour = 120 WHERE action = 'console_desk_move'`);
+      }
+      expect((await item(QUESTION))?.desk).toBe('mostafa');
+    });
+
+    it('refuses to change or delete a move', async () => {
+      await expect(pool.query(`UPDATE console_desk_move SET note = 'x'`)).rejects.toThrow();
+      await expect(pool.query(`DELETE FROM console_desk_move`)).rejects.toThrow();
     });
   });
 

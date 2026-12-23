@@ -38,6 +38,17 @@ export {
   CONSOLE_MODEL_PAIRED_MINIMUM,
 } from './console-model';
 export {
+  CONSOLE_DESKS,
+  CONSOLE_DESK_ITEM_KINDS,
+  CONSOLE_DESK_NOTE_MAX,
+  CONSOLE_DESK_OF_TOPIC,
+  CONSOLE_DESK_TOPICS,
+  isDesk,
+  isDeskTopic,
+  topicOfDecision,
+  topicOfFinding,
+} from './console-desks';
+export {
   CONSOLE_LAB_ENTRIES_MAX,
   CONSOLE_LAB_GROUPS_MAX,
   CONSOLE_LAB_JUDGEMENTS_MAX,

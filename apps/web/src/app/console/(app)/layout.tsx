@@ -5,6 +5,7 @@ import { signOut } from '@/lib/console-actions';
 import { consoleHeartbeat, consoleMe, consoleRequestCounts } from '@/lib/console-api';
 import { consoleBase, consoleUrl } from '@/lib/console-base';
 import { ConsoleNav, type ConsoleNavGroup } from '@/app/console/console-nav';
+import { DESK_TITLE } from '@/app/console/desks';
 import { LiveHeartbeat } from '@/app/console/heartbeat-clock';
 import { fa } from '@/app/console/ui';
 
@@ -19,8 +20,9 @@ const NAV = [
     title: 'کارهای شما',
     links: [
       ['/', 'نمای کلی'],
-      ['/decisions', 'تصمیم‌ها'],
-      ['/data-decisions', 'تصمیم‌های داده'],
+      // T-2230 (D-542): one desk a person, in place of «تصمیم‌ها» and «تصمیم‌های داده».
+      ['/desk/mostafa', DESK_TITLE.mostafa],
+      ['/desk/mohammad', DESK_TITLE.mohammad],
       ['/requests', 'درخواست‌های هم‌تیمی'],
       ['/social', 'شبکه‌های اجتماعی'],
       ['/findings', 'یافته‌ها'],
@@ -63,14 +65,14 @@ export default async function ConsoleAppLayout({ children }: { children: ReactNo
   // heartbeat on every page (T-1906), said as unread when it cannot be read.
   const [counts, heartbeat] = await Promise.all([consoleRequestCounts(), consoleHeartbeat()]);
   const now = new Date();
-  // What waits behind a link: the requests' count, and the open questions of
-  // the two desks with no answer waiting (T-2137, T-2207), from the heartbeat.
+  // What waits behind a link: the requests' count, and each desk's questions
+  // and important findings with no answer waiting (T-2230), from the heartbeat.
   // None where it could not be read: no badge is "not known", never zero.
   const beat = heartbeat.ok ? heartbeat.data : null;
   const waiting: Record<string, { count: number; label: string }> = {
     '/requests': { count: counts.ok ? counts.data.open : 0, label: 'درخواست باز' },
-    '/decisions': { count: beat?.decisions ?? 0, label: 'تصمیم منتظر شما' },
-    '/data-decisions': { count: beat?.data_decisions ?? 0, label: 'پرسش منتظر تصمیم' },
+    '/desk/mostafa': { count: beat?.desks?.mostafa ?? 0, label: 'مورد منتظر تصمیم' },
+    '/desk/mohammad': { count: beat?.desks?.mohammad ?? 0, label: 'مورد منتظر تصمیم' },
   };
   const base = await consoleBase();
   const groups: ConsoleNavGroup[] = await Promise.all(

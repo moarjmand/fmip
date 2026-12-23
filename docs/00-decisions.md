@@ -555,6 +555,7 @@ full texts live, unchanged, in `docs/decisions/D-<n>00-D-<n>99.md`.
 - D-537 — A match a goal or a coming-on proves counts on the player page, as "at least"
 - D-540 — The console's social page is a publishing desk, and the posts tell the match: «میز انتشار» and «قصه‌ی بازی»
 - D-541 — A colour for the social cards alone, where a club's official one is not confirmed
+- D-542 — Two decision desks on the console, one a person, sorted by what the decision is about
 
 <!-- decision-index:end -->
 
@@ -822,3 +823,20 @@ Accepted · 2026-12-23 · T-2222
 **Rejected.** *Writing it into `team.colour`*: that column is the club's own colour (D-218) and feeds the site. *The two yellows*: darkened until they read on the light ground (4.5 to 1), they turn olive and no longer say yellow; those clubs keep the page's ink. *A table or a console field*: one club does not earn it.
 
 **Consequences.** Posts drafted before the deploy keep the colour they froze; a clip still queued or rendered with no post yet is planned again with the new colour. A colour later read from the shirts replaces the green without asking.
+
+## D-542 — Two decision desks on the console, one a person, sorted by what the decision is about
+
+Accepted · 2026-12-24 · T-2229, T-2230, T-2231
+
+**Context.** The console had «تصمیم‌ها» for product questions and «تصمیم‌های داده» for questions on football data (T-2137), and the findings nobody had decided on were on a third page. Neither page said whose answer was awaited, and a question on the wrong one could not be moved. The maintainer asked for one page a person.
+
+**Decision.** The maintainer's answers, topic by topic, on 2026-12-24:
+1. **Two desks replace the two pages:** «منتظر تصمیم مصطفی» and «منتظر تصمیم محمد». Each holds the open questions and the findings still open, the critical ones first, the minor ones folded. «یافته‌ها» stays, for search and history.
+2. **The topic says whose it is.** Mostafa: `web` (development and bugs), `feature` (new features, visual design), `server` (security, server, backup, deploy), `search` (Google). Mohammad: `matches` (matches, players, their data), `names` (Persian names, club colours), `news`, `social`, `marketing` (invitations, growth), `members`, `model`, `costs`, `legal`, `licences`. The map is `CONSOLE_DESK_OF_TOPIC`, in one place.
+3. **An item's topic** is the one it was filed with; else `matches` for a question about a match, a team, a player or a competition; else the usual topic of the agent that raised it.
+4. **Either person hands an open item to the other's desk,** with a note if they like. Who, when, from where and the note are kept (`console_desk_move`, insert only) and shown on the item; moving it back is another row. A security finding is not moved: only the owner may triage it (D-456).
+5. **Either person may answer on either desk.** The answer carries the name of who gave it.
+
+**Rejected.** *Two views of the old pages by a filter*: the reader would still have to know which category is theirs. *Storing the desk on the snapshot*: it is replaced at every publish, and a move would be lost. *An agent naming the person*: a topic stays true when who decides it changes.
+
+**Consequences.** `category` stays in the snapshot for what was filed before, and no longer sorts anything. A change of who decides a topic is one line in the contract, and moves everything of it that nobody moved by hand. This supersedes the two tabs of T-2137.

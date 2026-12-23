@@ -15,7 +15,8 @@ const INLINE =
  * Which way a line runs. `dir="auto"` goes by the first letter, so a Persian
  * point that opens with an identifier would run left to right among the others.
  */
-const direction = (text: string): 'rtl' | 'auto' => (/[\u0600-\u06ff]/.test(text) ? 'rtl' : 'auto');
+export const direction = (text: string): 'rtl' | 'auto' =>
+  /[\u0600-\u06ff]/.test(text) ? 'rtl' : 'auto';
 
 /** A line's bold, code and links. */
 export function inline(text: string): ReactNode[] {

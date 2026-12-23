@@ -2,10 +2,11 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { type ConsoleFormState, queueCommand } from '@/lib/console-actions';
+import { inline } from './markdown';
 import { inputClass } from './ui';
 
 /** One option as the form draws it: a radio card with its label, what it does, and the asker's mark. */
-export interface DataDecisionOption {
+export interface DecisionOption {
   key: string;
   label: string;
   detail: string | null;
@@ -18,21 +19,21 @@ const SECONDARY =
   'min-h-touch rounded-control border border-strong px-4 text-sm text-fg disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /**
- * A data question's answer (T-2137): a radio card an option, a note and a
+ * A question's answer (T-2137): a radio card an option, a note and a
  * reason, then a confirmation that repeats the choice before anything is
  * sent. It posts the console's one answer command (`decision.answer`, through
  * `queueCommand`): the API checks and audits it, and the computer applies it
- * at the next sync, as on «تصمیم‌ها». The outcome is said in a live region;
+ * at the next sync. The outcome is said in a live region;
  * once recorded, the form gives way to the recorded state.
  */
-export function DataDecisionForm({
+export function DecisionForm({
   id,
   labelledBy,
   options,
 }: {
   id: string;
   labelledBy: string;
-  options: readonly DataDecisionOption[];
+  options: readonly DecisionOption[];
 }) {
   const [confirming, setConfirming] = useState(false);
   // A refusal closes the confirmation, so the person can change the choice and try again.
@@ -65,7 +66,7 @@ export function DataDecisionForm({
         tabIndex={-1}
         role="status"
         aria-live="polite"
-        data-testid="data-decision-done"
+        data-testid="decision-done"
         className="rounded-tile border border-success bg-surface-raised p-3 text-sm text-fg focus-visible:outline-2 focus-visible:outline-focus"
       >
         <p className="font-bold text-success">تصمیم ثبت شد{chosen ? `: ${chosen.label}` : ''}</p>
@@ -121,7 +122,7 @@ export function DataDecisionForm({
               </span>
               {option.detail !== null && (
                 <span className="text-sm leading-6 text-muted" dir="auto">
-                  {option.detail}
+                  {inline(option.detail)}
                 </span>
               )}
             </span>
@@ -165,7 +166,7 @@ export function DataDecisionForm({
       {confirming && chosen !== null ? (
         <div
           className="flex flex-col gap-3 rounded-tile border border-brand bg-surface-raised p-3"
-          data-testid="data-decision-confirm"
+          data-testid="decision-confirm"
         >
           <p ref={confirmHeading} tabIndex={-1} className="text-sm font-bold text-fg">
             این تصمیم ثبت شود؟

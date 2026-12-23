@@ -87,6 +87,28 @@ const API_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
     (m) =>
       `این یافته بسته است (${CLOSED_WORDS[m[1]!] ?? 'بسته'}) و از کنسول تصمیم تازه‌ای نمی‌گیرد.`,
   ],
+  // T-2230: the refusals of a move between the two decision desks.
+  [
+    /^It is on that desk already\.$/,
+    () => 'از پیش در همان صفحه است؛ شاید نفر دیگر زودتر آن را منتقل کرده.',
+  ],
+  [
+    /^It is answered already; the answer waits for the computer\.$/,
+    () => 'پاسخ این مورد ثبت شده و منتظر رایانه است؛ دیگر منتقل نمی‌شود.',
+  ],
+  [
+    /^A security finding stays with the owner\.$/,
+    () => 'یافته‌ی امنیتی منتقل نمی‌شود: تصمیمش فقط با مالک کنسول است.',
+  ],
+  [
+    /^This finding no longer waits for a decision\.$/,
+    () => 'این یافته دیگر منتظر تصمیم نیست؛ صفحه را تازه کنید.',
+  ],
+  [/^No such desk\.$/, () => 'چنین صفحه‌ی تصمیمی نیست.'],
+  [
+    /^That is the most moves between the desks an hour allows/,
+    () => 'به سقف انتقال‌های یک ساعت رسیده‌اید؛ کمی بعد دوباره امتحان کنید.',
+  ],
   [/^No such finding\.$/, () => 'این یافته در آخرین هم‌گام‌سازی نیست؛ صفحه را تازه کنید.'],
   [
     /^Say why it is rejected, in (\d+) characters or more\.$/,
@@ -445,12 +467,13 @@ export function outcomeWords(outcome: string): string {
   return outcome;
 }
 
-/** Who decided: a console person's name as it is, the desk, the maintainer, the teammate or an agent in Persian. */
+/** Who decided: the desk, either console person by name, or an agent in Persian; anything else as it is. */
 export function deciderWords(by: string | null): string {
   if (by === null || by === '') return '';
   if (/^the decision desk$/i.test(by)) return 'میز تصمیم';
-  if (/^maintainer\b/i.test(by)) return 'نگهدارنده';
-  if (/^teammate\b/i.test(by)) return 'هم‌تیمی';
+  // The two people by name, as their desks are (T-2230); the snapshot has the account's display name.
+  if (/^(maintainer\b|mostafa$)/i.test(by)) return 'مصطفی';
+  if (/^(teammate\b|mohammad$|هم‌تیمی$)/i.test(by)) return 'محمد';
   if (/^agent\b/i.test(by)) return 'یک عامل';
   return by;
 }
@@ -462,6 +485,7 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'console.sign_in_failed': 'ورود ناموفق',
   'console.locked': 'قفل شدن نام',
   'console.invitation_accepted': 'باز کردن حساب با دعوت',
+  'desk.moved': 'انتقال میان دو صفحه‌ی تصمیم',
   'board.card_created': 'کارت تازه',
   'board.card_changed': 'تغییر کارت',
   'board.card_archived': 'بایگانی کارت',

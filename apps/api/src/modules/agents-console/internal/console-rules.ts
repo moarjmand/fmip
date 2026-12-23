@@ -211,11 +211,17 @@ export const snoozeMaxDays = (severity: string): number =>
  * characters that only reorder or hide text (the bidirectional controls, the
  * Arabic letter mark included, the zero-width ones and the tag characters)
  * are removed, so what a person typed cannot dress
- * itself as something else on the finding's line, where agents read it.
+ * itself as something else on the finding's line, where agents read it. The
+ * one kept is Persian's half-space between two letters of its script: it is
+ * spelling there («می‌شود»), and it is seen (T-2229).
  */
 export function triageReason(raw: string): string {
   return cleanText(raw)
-    .replace(/[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/gu, '')
+    .replace(
+      /[\u061C\u200B\u200D-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/gu,
+      '',
+    )
+    .replace(/(?<!\p{Script=Arabic})\u200C|\u200C(?!\p{Script=Arabic})/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

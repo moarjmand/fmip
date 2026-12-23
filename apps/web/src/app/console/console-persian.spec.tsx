@@ -70,6 +70,7 @@ vi.mock('@/lib/console-actions', () => {
     acceptInvitation: action,
     queueCommand: action,
     triageFinding: action,
+    moveDeskItem: action,
     postMessage: action,
     addCard: action,
     moveCard: async () => undefined,
@@ -988,20 +989,18 @@ describe('the Persian-only scan', () => {
           }),
         ),
     ],
-    [
-      'the decisions',
-      async () =>
-        render((await import('./(app)/decisions/page')).default({ searchParams: params({}) })),
-    ],
-    [
-      'the data decisions',
-      async () =>
-        render(
-          (await import('./(app)/data-decisions/page')).default({
-            searchParams: params({ show: 'all' }),
-          }),
-        ),
-    ],
+    ...(['mostafa', 'mohammad'] as const).flatMap((desk) =>
+      ['open', 'decided'].map((show): [string, () => Promise<string>] => [
+        `the desk of ${desk}, ${show}`,
+        async () =>
+          render(
+            (await import('./(app)/desk/[desk]/page')).default({
+              params: params({ desk }),
+              searchParams: params({ show }),
+            }),
+          ),
+      ]),
+    ),
     ['the board', async () => render((await import('./(app)/board/page')).default())],
     [
       'the teammate requests',
@@ -1299,10 +1298,13 @@ describe('the Persian-only scan', () => {
     expect(audit).toContain('وارد شد');
     expect(audit).toContain('بایگانی کارت');
     const decisions = await render(
-      (await import('./(app)/decisions/page')).default({ searchParams: params({}) }),
+      (await import('./(app)/desk/[desk]/page')).default({
+        params: params({ desk: 'mostafa' }),
+        searchParams: params({ show: 'decided' }),
+      }),
     );
     expect(decisions).toContain('میز تصمیم');
-    expect(decisions).toContain('نگهدارنده');
+    expect(decisions).toContain('· مصطفی');
   });
 
   it("words the server's account commands in the audit trail (T-1880)", async () => {
@@ -1349,8 +1351,6 @@ describe('the Persian-only scan', () => {
       './(app)/calendar/subscriptions/page',
       './(app)/canvas/page',
       './(app)/checklist/page',
-      './(app)/data-decisions/page',
-      './(app)/decisions/page',
       './(app)/findings/page',
       './(app)/findings/[id]/page',
       './(app)/model/page',
@@ -1364,6 +1364,14 @@ describe('the Persian-only scan', () => {
       const { metadata } = (await import(path)) as { metadata: { title: string } };
       expect(englishWords(`<p>${metadata.title}</p>`), path).toEqual([]);
     }
+  });
+
+  it('names each desk in its title (T-2230)', async () => {
+    const { generateMetadata } = await import('./(app)/desk/[desk]/page');
+    const title = async (desk: string) =>
+      (await generateMetadata({ params: params({ desk }) })).title;
+    expect(await title('mostafa')).toBe('منتظر تصمیم مصطفی');
+    expect(await title('mohammad')).toBe('منتظر تصمیم محمد');
   });
 
   it('lays the menu out as a sticky, scrolling column at the inline-start edge (T-1871)', async () => {

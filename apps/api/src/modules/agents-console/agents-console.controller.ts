@@ -25,6 +25,7 @@ import type {
   ConsoleBoardCard,
   ConsoleCommand,
   ConsoleConversation,
+  ConsoleDeskMove,
   ConsoleHeartbeat,
   ConsoleInvitationView,
   ConsoleMe,
@@ -70,6 +71,8 @@ import {
 } from './internal/console-rules';
 import { ConsoleRequestEvents } from './console-request-events.service';
 import { PostgresConsoleStore } from './internal/console-store';
+import { checkDeskMove, withDesks } from './internal/desk-rules';
+import { PostgresDeskStore } from './internal/desk-store';
 import {
   REQUEST_ID,
   checkDecision,
@@ -142,6 +145,7 @@ export class AgentsConsoleController {
     @Inject(CONSOLE_OPTIONS) private readonly options: ConsoleOptions,
     @Inject(REQUEST_IMAGE_FILES) private readonly imageFiles: RequestImageFiles,
     private readonly requestEvents: ConsoleRequestEvents,
+    private readonly desks: PostgresDeskStore,
   ) {}
 
   @Post('session')
@@ -237,20 +241,60 @@ export class AgentsConsoleController {
     const latest = await this.store.latestSnapshot();
     if (latest === null) return { snapshot: null, loaded_at: null };
     // T-1907: each finding with the triage command still waiting for the computer.
+    // T-2229: every question and finding with the desk it is on.
+    const [triage, moves] = await Promise.all([this.store.openTriage(), this.desks.moves()]);
     return {
-      snapshot: withPendingTriage(latest.snapshot, await this.store.openTriage()),
+      snapshot: withDesks(withPendingTriage(latest.snapshot, triage), moves),
       loaded_at: latest.loaded_at.toISOString(),
     };
   }
 
   /**
    * The computer's heartbeat for the bar on every page (T-1906, D-456): the
-   * newest snapshot's arrival and the queue's counts, without the snapshot.
+   * newest snapshot's arrival, the queue's counts and what waits on each
+   * decision desk (T-2229), without the snapshot.
    */
   @Get('heartbeat')
   async heartbeat(@Req() request: FastifyRequest): Promise<ConsoleHeartbeat> {
     await this.person(request);
-    return this.store.heartbeat();
+    const [beat, desks] = await Promise.all([this.store.heartbeat(), this.desks.waiting()]);
+    return { ...beat, desks };
+  }
+
+  /**
+   * Hands an open question or an undecided finding to the other decision desk
+   * (T-2229, D-542), with an optional note. Either console person may; the
+   * mover and the time are kept and audited. 400 for an item the newest
+   * snapshot does not hold open and for a security finding (the owner alone
+   * decides on one), 409 when it is on that desk already or its answer waits
+   * for the computer, 429 past the `console_desk_move` ceiling.
+   */
+  @Post('desk-moves')
+  async moveDesk(
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<ConsoleDeskMove> {
+    const actor = await this.person(request);
+    const latest = await this.store.latestSnapshot();
+    const checked = checkDeskMove(body, latest?.snapshot ?? null);
+    if (!checked.ok) throw invalid(checked.reason);
+    const outcome = await this.desks.move(checked.move, checked.place, actor);
+    if (outcome.kind === 'limited')
+      return refuseOverRate(
+        reply,
+        { ok: false, retryAfterSeconds: outcome.retryAfterSeconds },
+        'That is the most moves between the desks an hour allows.',
+      );
+    if (outcome.kind !== 'ok')
+      throw new ConflictException({
+        error: 'conflict',
+        message:
+          outcome.kind === 'there'
+            ? 'It is on that desk already.'
+            : 'It is answered already; the answer waits for the computer.',
+      } satisfies ApiError);
+    return outcome.move;
   }
 
   @Get('commands')
