@@ -303,6 +303,22 @@ function About({ item }: { item: QueueItem }) {
   );
 }
 
+/** An edit closes the post it was made from as rejected, with this before the reason (T-1836). */
+const EDITED = 'edited: ';
+
+function LastDecision({ post }: { post: SocialConsolePost | null }) {
+  if (post === null) return null;
+  const edited = post.decided_reason?.startsWith(EDITED) === true;
+  return (
+    <p className="rounded-tile bg-canvas p-3 text-xs text-muted" data-testid="last-decision">
+      آخرین تصمیم: <Ltr>{matchName(post)}</Ltr> (<Ltr>{NETWORKS[post.network]}</Ltr>) ·{' '}
+      <b className="text-fg">
+        {edited ? 'متن ویرایش شد؛ متن تازه در صف است' : STATE_WORDS[post.state]}
+      </b>
+    </p>
+  );
+}
+
 export function PublishDesk({
   items: given,
   stopped,
@@ -324,9 +340,10 @@ export function PublishDesk({
   const item = items.find((i) => i.key === asked) ?? items[0];
   if (item === undefined)
     return (
-      <p className="rounded-card border border-default bg-surface p-5 text-sm text-muted">
-        صف خالی است. پیش‌نویس‌های تازه خودشان اینجا می‌آیند.
-      </p>
+      <div className="flex flex-col gap-3 rounded-card border border-default bg-surface p-5">
+        <p className="text-sm text-muted">صف خالی است. پیش‌نویس‌های تازه خودشان اینجا می‌آیند.</p>
+        <LastDecision post={decided} />
+      </div>
     );
   const at = items.indexOf(item);
   const waiting = item.posts.filter((post) => post.state === 'pending_approval');
@@ -434,15 +451,7 @@ export function PublishDesk({
           aria-labelledby="desk-checks"
           className="flex flex-col gap-3 rounded-card border border-default bg-surface p-4 lg:border-0 lg:p-0"
         >
-          {decided !== null && (
-            <p
-              className="rounded-tile bg-canvas p-3 text-xs text-muted"
-              data-testid="last-decision"
-            >
-              آخرین تصمیم: <Ltr>{matchName(decided)}</Ltr> (<Ltr>{NETWORKS[decided.network]}</Ltr>)
-              · <b className="text-fg">{STATE_WORDS[decided.state]}</b>
-            </p>
-          )}
+          <LastDecision post={decided} />
           <h2 id="desk-checks" className="text-base font-bold">
             {waiting.length > 0 ? 'پیش از تأیید' : 'آنچه بررسی شد'}
           </h2>
