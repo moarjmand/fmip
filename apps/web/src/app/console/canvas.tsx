@@ -50,7 +50,7 @@ export function CanvasBoard({
   const w = CANVAS_WORDS[lang];
   return (
     <div className="canvas-sheet overflow-hidden rounded-card border border-strong bg-surface">
-      <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-strong px-3 py-1.5 text-xs text-caption">
+      <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-strong px-3 py-1.5 text-xs text-muted">
         <span>
           {w.sheetHead} · {CANVAS_NAMES[canvas][lang]}
         </span>
@@ -81,13 +81,13 @@ export function CanvasBoard({
                   <h2 id={headingId} className="text-sm font-bold leading-5 text-fg">
                     {blockName(block, lang)}
                   </h2>
-                  <p className="text-xs leading-4 text-caption">
+                  <p className="text-xs leading-4 text-muted">
                     {lang === 'fa' ? meta.qfa : meta.qen}
                   </p>
                 </div>
               </div>
               {shown.length === 0 ? (
-                <p className="text-xs text-caption">
+                <p className="text-xs text-muted">
                   {tag === undefined ? w.emptyBlock : w.emptyFiltered}
                 </p>
               ) : (
@@ -138,10 +138,10 @@ export function CanvasBin({
             <span className="ms-2 text-sm font-normal text-muted">{num(removed.length, lang)}</span>
           )}
         </h2>
-        <p className="text-xs text-caption">{w.binNote}</p>
+        <p className="text-xs text-muted">{w.binNote}</p>
       </div>
       {removed.length === 0 ? (
-        <p className="text-sm text-caption">{w.binEmpty}</p>
+        <p className="text-sm text-muted">{w.binEmpty}</p>
       ) : (
         <ol className="flex flex-col gap-2">
           {removed.map((card) => {
@@ -164,7 +164,7 @@ export function CanvasBin({
                     {shown.text}
                   </p>
                   {card.removed_at !== null && (
-                    <p className="text-xs text-caption">
+                    <p className="text-xs text-muted">
                       {w.removedBy} <span dir="auto">{card.removed_by ?? '—'}</span> ·{' '}
                       {at(card.removed_at, lang)}
                     </p>
@@ -202,10 +202,10 @@ export function CanvasHistory({
         <h2 id="canvas-history" className="text-base font-bold text-fg">
           {w.history}
         </h2>
-        <p className="text-xs text-caption">{w.historyNote}</p>
+        <p className="text-xs text-muted">{w.historyNote}</p>
       </div>
       {history.length === 0 ? (
-        <p className="text-sm text-caption">
+        <p className="text-sm text-muted">
           {canvas === 'claude' ? w.historyEmpty : w.historyEmptyTeammate}
         </p>
       ) : (
@@ -236,7 +236,7 @@ export function CanvasHistory({
                     {event.next === '' ? '—' : cut(event.next, 120)}
                   </span>
                 )}
-                <span className="block text-xs text-caption">{at(event.created_at, lang)}</span>
+                <span className="block text-xs text-muted">{at(event.created_at, lang)}</span>
               </li>
             );
           })}

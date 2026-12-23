@@ -18,7 +18,7 @@ export const MESSAGE_STATUS_WORDS: Record<ConsoleMessageStatus, string> = {
 
 const STATUS_TONE: Record<ConsoleMessageStatus, string> = {
   queued: 'border-default text-muted',
-  answering: 'border-brand text-brand',
+  answering: 'border-accent text-accent',
   answered: 'border-success text-success',
   failed: 'border-danger text-danger',
 };

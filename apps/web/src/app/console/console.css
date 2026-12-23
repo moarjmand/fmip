@@ -1,0 +1,19 @@
+/*
+ * What every console page shares (T-2206): the smallest thing a finger must
+ * hit. A radio, a checkbox and a disclosure's summary are 24px or more (WCAG
+ * 2.2, 2.5.8), where the browser's own are 13 to 16. In the base layer, so a
+ * summary that asks for more (`min-h-touch`) still gets it: a rule outside
+ * every layer beats Tailwind's utilities.
+ */
+@layer base {
+  .console-root :is(input[type='radio'], input[type='checkbox']) {
+    flex: none;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    accent-color: var(--token-accent);
+  }
+
+  .console-root summary {
+    min-block-size: 1.5rem;
+  }
+}

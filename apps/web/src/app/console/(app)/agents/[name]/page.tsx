@@ -46,6 +46,7 @@ function Reason() {
   return (
     <input
       name="reason"
+      aria-label="دلیل"
       required
       maxLength={500}
       placeholder="چرا؟ (در کارنامه ثبت می‌شود)"
@@ -80,7 +81,7 @@ export default async function ConsoleAgentPage({ params }: Params) {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-sm text-brand">
+        <Link href="/" className="text-sm text-accent">
           → همه‌ی عامل‌ها
         </Link>
         <div className="flex flex-wrap items-center gap-3">
@@ -99,7 +100,7 @@ export default async function ConsoleAgentPage({ params }: Params) {
         <p className="max-w-measure text-sm text-muted">{agentDescription(agent.name)}</p>
         <Link
           href={`/agents/${encodeURIComponent(agent.name)}/chat`}
-          className="inline-flex min-h-touch w-fit items-center rounded-control border border-brand px-4 text-sm font-bold text-brand"
+          className="inline-flex min-h-touch w-fit items-center rounded-control border border-brand px-4 text-sm font-bold text-accent"
         >
           گفتگو با این عامل
         </Link>

@@ -523,7 +523,7 @@ export function NewRequestForm({ base }: { base: string }) {
         <Problems problems={problems} />
       </fieldset>
       <label className="flex items-center gap-2 text-sm text-fg">
-        <input type="checkbox" name="priority" value="high" className="size-4 accent-brand" />
+        <input type="checkbox" name="priority" value="high" />
         فوری
       </label>
       <div className="flex flex-wrap items-center gap-2">
@@ -632,7 +632,7 @@ export function CardImages({
       {open && (
         <details className="group" open={pending.length > 0 || dragging || undefined}>
           <summary
-            className={`inline-flex min-h-touch cursor-pointer items-center rounded-control px-2 text-sm text-brand ${FOCUS}`}
+            className={`inline-flex min-h-touch cursor-pointer items-center rounded-control px-2 text-sm text-accent ${FOCUS}`}
           >
             افزودن تصویر
           </summary>

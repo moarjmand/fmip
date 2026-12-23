@@ -28,7 +28,7 @@ export const STATUS_WORDS: Record<ConsoleProviderStatus, string> = {
 };
 
 const STATUS_TONE: Record<ConsoleProviderStatus, string> = {
-  current: 'border-brand text-brand',
+  current: 'border-accent text-accent',
   candidate: 'border-accent text-fg',
   'not-suitable': 'border-default text-caption',
 };
@@ -239,7 +239,7 @@ export function ScoreCell({
       {fa(fact.score)}
       {!fact.verified && (
         <>
-          <span aria-hidden="true" className="ms-0.5 text-xs text-warning">
+          <span aria-hidden="true" className="ms-0.5 text-xs text-fg">
             ؟
           </span>
           <span className="sr-only"> {UNVERIFIED}</span>
@@ -320,7 +320,7 @@ function Source({ fact }: { fact: ConsoleProviderFact }) {
         href={fact.source_url}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        className="text-brand underline underline-offset-2"
+        className="text-accent underline underline-offset-2"
         dir="ltr"
       >
         {hostOf(fact.source_url)}
@@ -367,7 +367,7 @@ export function ProviderCard({
             href={provider.url}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="self-start text-sm text-brand underline underline-offset-2"
+            className="self-start text-sm text-accent underline underline-offset-2"
             dir="ltr"
           >
             {hostOf(provider.url)}

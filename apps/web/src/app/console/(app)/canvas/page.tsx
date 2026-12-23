@@ -200,7 +200,7 @@ export default async function ConsoleCanvasPage({ searchParams }: Props) {
           {tag !== undefined && (
             <p className="text-sm text-muted" role="status" data-print="hide">
               {w.filtered(num(shown, lang), num(cards.length, lang))}{' '}
-              <Link href={href({})} className={`font-bold text-brand underline ${FOCUS}`}>
+              <Link href={href({})} className={`font-bold text-accent underline ${FOCUS}`}>
                 {w.clear}
               </Link>
             </p>

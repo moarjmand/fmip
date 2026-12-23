@@ -44,7 +44,7 @@ import {
   ModelSchematic,
   VersionDeltas,
 } from '../../model-schematic';
-import { Badge, Card, fa, when } from '../../ui';
+import { Badge, Card, PageTitle, fa, when } from '../../ui';
 
 export const metadata: Metadata = { title: 'مدل پیش‌بینی' };
 
@@ -98,16 +98,20 @@ export default async function ConsoleModelPage() {
 
   if (!result.ok || !Array.isArray(result.data.versions)) {
     return (
-      <Card title="مدل پیش‌بینی">
-        <p className="text-sm text-danger">
-          اعداد مدل از API نرسید. چند دقیقه‌ی دیگر دوباره سر بزنید.
-        </p>
-      </Card>
+      <>
+        <PageTitle>مدل پیش‌بینی</PageTitle>
+        <Card>
+          <p className="text-sm text-danger">
+            اعداد مدل از API نرسید. چند دقیقه‌ی دیگر دوباره سر بزنید.
+          </p>
+        </Card>
+      </>
     );
   }
   const report = result.data;
   return (
     <>
+      <PageTitle>مدل پیش‌بینی</PageTitle>
       <PageNav />
       <NowSection report={report} lab={lab} />
       <ModelSection report={report} />

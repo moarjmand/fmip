@@ -32,7 +32,7 @@ export const REQUEST_STATUS_WORDS: Record<ConsoleRequestStatus, string> = {
 };
 
 const STATUS_TONE: Record<ConsoleRequestStatus, string> = {
-  new: 'border-brand text-brand',
+  new: 'border-accent text-accent',
   in_progress: 'border-accent text-fg',
   waiting_decision: 'border-warning text-warning',
   decided: 'border-brand text-fg',
@@ -270,7 +270,7 @@ function EditForm({ request }: { request: ConsoleRequestDetail }) {
   return (
     <details className="group">
       <summary
-        className={`inline-flex min-h-touch cursor-pointer items-center rounded-control px-2 text-sm text-brand ${FOCUS}`}
+        className={`inline-flex min-h-touch cursor-pointer items-center rounded-control px-2 text-sm text-accent ${FOCUS}`}
       >
         ویرایش
       </summary>
@@ -304,7 +304,6 @@ function EditForm({ request }: { request: ConsoleRequestDetail }) {
             name="priority"
             value="high"
             defaultChecked={request.priority === 'high'}
-            className="size-4 accent-brand"
           />
           فوری
         </label>

@@ -1132,6 +1132,10 @@ describe('the Persian-only scan', () => {
     ],
     ['a page that is not there', async () => render((await import('./not-found')).default())],
     [
+      'a page that is not there, inside the menu (T-2206)',
+      async () => render((await import('./(app)/not-found')).default()),
+    ],
+    [
       'a page that failed',
       async () =>
         render(
@@ -1149,6 +1153,38 @@ describe('the Persian-only scan', () => {
     expect(englishWords(html)).toEqual([]);
     // T-1906: «هم‌گام‌سازی» is written with its half-space on every page.
     expect(html).not.toContain('همگام');
+  });
+
+  // T-2206: a heading that says where one is, and ids that name one thing each.
+  // The frame has no heading of its own; the social rows draw every tab at once.
+  it.each(pages.filter(([name]) => name !== 'the header'))(
+    'gives %s its own h1, and no id twice',
+    async (name, page) => {
+      const html = await page();
+      const social = name.startsWith('the social posts');
+      const headings = html.match(/<h1[ >]/g) ?? [];
+      if (social) expect(headings.length).toBeGreaterThan(0);
+      else expect(headings).toHaveLength(1);
+      const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+      if (!social) expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    },
+  );
+
+  it('keeps its smallest sizes under the utilities, so a 44 px summary stays 44 (T-2206)', () => {
+    const css = readFileSync(join(__dirname, 'console.css'), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
+    expect(css.trim()).toMatch(/^@layer base \{[\s\S]*\}$/);
+  });
+
+  it('never writes text in the brand’s fill colour, which light mode cannot read', () => {
+    const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(
+      (file) => file.endsWith('.tsx') && !file.endsWith('.spec.tsx'),
+    );
+    expect(files.length).toBeGreaterThan(20);
+    for (const file of files)
+      expect(readFileSync(join(__dirname, file), 'utf8'), file).not.toMatch(/\btext-brand\b(?!-)/);
   });
 
   it('renders an empty console, an expired invitation and a missing agent in Persian', async () => {

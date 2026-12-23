@@ -3,7 +3,7 @@ import { CONSOLE_BOARD_COLUMNS, type ConsoleBoardColumn } from '@fmip/contracts'
 import { addCard, archiveCard, moveCard } from '@/lib/console-actions';
 import { consoleBoard } from '@/lib/console-api';
 import { ConsoleForm } from '../../console-form';
-import { Badge, Card, fa, inputClass, when } from '../../ui';
+import { Badge, Card, PageTitle, fa, inputClass, when } from '../../ui';
 
 export const metadata: Metadata = { title: 'تابلوی پروژه' };
 
@@ -25,7 +25,14 @@ export default async function ConsoleBoardPage() {
 
   return (
     <>
-      <div className="flex gap-3 overflow-x-auto pb-2" data-testid="board">
+      <PageTitle>تابلوی پروژه</PageTitle>
+      <div
+        className="flex gap-3 overflow-x-auto pb-2 focus-visible:outline-2 focus-visible:outline-focus"
+        data-testid="board"
+        role="group"
+        aria-label="ستون‌های تابلو؛ برای دیدن همه به پهلو بلغزانید"
+        tabIndex={0}
+      >
         {CONSOLE_BOARD_COLUMNS.map((column) => {
           const all = cards.filter((card) => card.column === column);
           const mine =
@@ -50,7 +57,9 @@ export default async function ConsoleBoardPage() {
                     </p>
                     {card.body !== '' && (
                       <details>
-                        <summary className="cursor-pointer text-xs text-muted">شرح</summary>
+                        <summary className="inline-flex min-h-6 cursor-pointer items-center text-xs text-muted">
+                          شرح
+                        </summary>
                         <p className="mt-1 whitespace-pre-wrap text-xs text-muted" dir="auto">
                           {card.body}
                         </p>
@@ -64,7 +73,7 @@ export default async function ConsoleBoardPage() {
                         <Badge tone="border-accent text-fg">{card.assignee}</Badge>
                       )}
                     </div>
-                    <p className="mt-2 text-[0.625rem] text-caption">
+                    <p className="mt-2 text-xs text-caption">
                       <span dir="ltr">{card.updated_by ?? ''}</span> · {when(card.updated_at)}
                     </p>
                     <div className="mt-2 flex items-center gap-2">
@@ -114,7 +123,14 @@ export default async function ConsoleBoardPage() {
 
       <Card title="کارت تازه">
         <ConsoleForm action={addCard} submit="اضافه کن" className="grid gap-3 md:grid-cols-2">
-          <input name="title" required maxLength={200} placeholder="عنوان" className={inputClass} />
+          <input
+            name="title"
+            required
+            maxLength={200}
+            aria-label="عنوان"
+            placeholder="عنوان"
+            className={inputClass}
+          />
           <select name="column" defaultValue="backlog" aria-label="ستون" className={inputClass}>
             {CONSOLE_BOARD_COLUMNS.map((c) => (
               <option key={c} value={c}>
@@ -125,10 +141,16 @@ export default async function ConsoleBoardPage() {
           <textarea
             name="body"
             rows={3}
+            aria-label="شرح (اختیاری)"
             placeholder="شرح (اختیاری)"
             className={`${inputClass} py-2 md:col-span-2`}
           />
-          <input name="labels" placeholder="برچسب‌ها، با ویرگول" className={inputClass} />
+          <input
+            name="labels"
+            aria-label="برچسب‌ها، با ویرگول"
+            placeholder="برچسب‌ها، با ویرگول"
+            className={inputClass}
+          />
         </ConsoleForm>
       </Card>
     </>

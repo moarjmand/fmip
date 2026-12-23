@@ -82,8 +82,11 @@ for (const form of FORMS) {
       expect(expectConsoleHeaders(picture)['content-security-policy']).toBe(
         "default-src 'none'; sandbox; frame-ancestors 'none'",
       );
-      const unknown = await request.get(`${base}/no-such-page`, { headers });
-      expect(unknown.status()).toBe(404);
+      // An unknown page asks for a sign-in like every other (T-2206): its own
+      // "not here" stands inside the menu, and says nothing to a visitor.
+      const unknown = await request.get(`${base}/no-such-page`, { headers, maxRedirects: 0 });
+      expect(unknown.status()).toBe(307);
+      expect(unknown.headers()['location']).toBe(form.login);
       expectConsoleHeaders(unknown);
       // A server action's answer (here: an action that does not exist).
       const action = await request.post(form.login, {

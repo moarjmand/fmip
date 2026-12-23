@@ -13,7 +13,7 @@ export default function ConsoleNotFound() {
         <p className="mt-2 text-sm text-muted">
           شاید نشانی اشتباه است، یا عاملی با این نام هنوز در داده‌ی رسیده از رایانه نیست.
         </p>
-        <Link href="/" className="mt-4 inline-block text-sm text-brand">
+        <Link href="/" className="mt-4 inline-block text-sm text-accent">
           بازگشت به نمای کلی
         </Link>
       </div>

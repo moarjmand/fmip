@@ -214,7 +214,7 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
           {filtered && (
             <p className="text-sm text-muted" role="status">
               {fa(shownCount)} مورد از {fa(listItems.length)} با این فیلتر.{' '}
-              <Link href={href({})} className={`font-bold text-brand underline ${FOCUS}`}>
+              <Link href={href({})} className={`font-bold text-accent underline ${FOCUS}`}>
                 برداشتن فیلترها
               </Link>
             </p>

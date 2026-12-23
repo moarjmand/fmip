@@ -391,7 +391,7 @@ export function MonthGrid({
                   >
                     {faInt(p.d)}
                   </b>
-                  <small className="truncate text-[10px] text-caption sm:text-[11px]">
+                  <small className="truncate text-xs text-caption">
                     {faInt(q.d)}
                     {(q.d === 1 || day === start) && (
                       <span className="hidden sm:inline"> {monthName(second, q.m)}</span>
@@ -406,14 +406,14 @@ export function MonthGrid({
                       title={
                         event.time !== null ? `${faTime(event.time)} ${event.title}` : event.title
                       }
-                      className={`line-clamp-2 break-words rounded-[6px] px-1.5 py-0.5 text-[11.5px] font-bold leading-4 ${TINT}`}
+                      className={`line-clamp-2 break-words rounded-[6px] px-1.5 py-0.5 text-xs font-bold leading-4 ${TINT}`}
                       style={colorStyle(event.color)}
                     >
                       {event.title}
                     </span>
                   ))}
                   {on.length > 3 && (
-                    <span className="px-1 text-[11px] text-muted">+{faInt(on.length - 3)}</span>
+                    <span className="px-1 text-xs text-muted">+{faInt(on.length - 3)}</span>
                   )}
                 </span>
                 {on.length > 0 && (
@@ -531,7 +531,7 @@ export function Agenda({
           <h3 className="mb-1 flex flex-wrap items-baseline gap-x-2 text-sm font-bold">
             <span
               className={
-                day === today ? 'text-brand' : weekday(day) === FRIDAY ? 'text-danger' : 'text-fg'
+                day === today ? 'text-accent' : weekday(day) === FRIDAY ? 'text-danger' : 'text-fg'
               }
             >
               {weekdayWords(day)} {dateWords(query.basis, day)}
@@ -587,7 +587,7 @@ export function ManageLink({ subscription }: { subscription: ConsoleSubscription
         target="_blank"
         rel="noopener noreferrer"
         dir="ltr"
-        className="text-brand underline-offset-2 hover:underline"
+        className="text-accent underline-offset-2 hover:underline"
       >
         {subscription.manage_label || subscription.manage_url.replace(/^https:\/\//, '')}
       </a>

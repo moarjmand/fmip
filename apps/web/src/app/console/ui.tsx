@@ -462,6 +462,19 @@ export function PcHeartbeat({
   );
 }
 
+/**
+ * A page's own heading (T-2206): one `h1` on every page, so a screen reader's
+ * list of headings starts with where it is, and what the page is for beside it.
+ */
+export function PageTitle({ children, note }: { children: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <h1 className="text-xl font-bold text-fg">{children}</h1>
+      {note !== undefined && <p className="max-w-measure text-sm text-muted">{note}</p>}
+    </div>
+  );
+}
+
 export function Card({
   title,
   children,
@@ -555,7 +568,7 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
               style={{ blockSize: `${Math.max(4, (run.findings / most) * 64)}px` }}
               title={`${when(run.at, false)}: ${fa(run.findings)} یافته`}
             />
-            <span className="text-[0.625rem] text-caption">{when(run.at, false)}</span>
+            <span className="text-xs text-caption">{when(run.at, false)}</span>
           </div>
         ))}
       </div>

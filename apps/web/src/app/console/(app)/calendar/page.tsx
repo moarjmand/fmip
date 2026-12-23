@@ -30,7 +30,7 @@ import {
 import { EventEditor, type EventDraft, blankDraft } from '../../calendar-editor';
 import { CalendarPush } from '../../calendar-push';
 import { CalendarTabs } from '../../calendar-tabs';
-import { Card, when } from '../../ui';
+import { Card, PageTitle, when } from '../../ui';
 
 export const metadata: Metadata = { title: 'تقویم و یادآورها' };
 
@@ -90,11 +90,14 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
   ]);
   if (!result.ok)
     return (
-      <Card title="تقویم و یادآورها">
-        <p className="text-sm text-danger">
-          تقویم خوانده نشد. چند لحظهٔ دیگر صفحه را دوباره باز کنید.
-        </p>
-      </Card>
+      <>
+        <PageTitle>تقویم و یادآورها</PageTitle>
+        <Card>
+          <p className="text-sm text-danger">
+            تقویم خوانده نشد. چند لحظهٔ دیگر صفحه را دوباره باز کنید.
+          </p>
+        </Card>
+      </>
     );
   const data = result.data;
   const today = isoToDay(data.today) ?? 0;
@@ -283,7 +286,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
               <p className="text-sm text-muted">شاید هم‌تیمی آن را حذف کرده باشد.</p>
               <Link
                 href={closeHref}
-                className="mt-2 inline-flex min-h-touch items-center text-sm text-brand"
+                className="mt-2 inline-flex min-h-touch items-center text-sm text-accent"
               >
                 بازگشت به تقویم
               </Link>
@@ -311,7 +314,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
                 >
                   {weekdayWords(query.day)} {dateWords(query.basis, query.day)}
                   {query.day === today && (
-                    <span className="ms-2 text-xs font-normal text-brand">امروز</span>
+                    <span className="ms-2 text-xs font-normal text-accent">امروز</span>
                   )}
                 </h2>
                 <p className="text-xs text-muted">{dateWords(other(query.basis), query.day)}</p>

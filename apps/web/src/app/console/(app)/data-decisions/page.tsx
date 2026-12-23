@@ -3,7 +3,7 @@ import { consoleCommands, consoleSnapshot } from '@/lib/console-api';
 import { consoleBase } from '@/lib/console-base';
 import { siteUrl } from '@/lib/seo';
 import { DataDecisionsTab, dataFilterOf } from '../../data-decisions';
-import { Card } from '../../ui';
+import { Card, PageTitle } from '../../ui';
 
 export const metadata: Metadata = { title: 'منتظر تصمیم مدیر' };
 
@@ -27,12 +27,15 @@ export default async function ConsoleDataDecisionsPage({ searchParams }: Search)
   ]);
   if (!snapshotResult.ok) {
     return (
-      <Card title="منتظر تصمیم مدیر">
-        <p role="alert" className="text-sm text-danger">
-          پرسش‌ها اکنون خوانده نمی‌شوند؛ این یعنی نمی‌دانیم، نه این‌که پرسشی نیست. کمی بعد صفحه را
-          دوباره باز کنید.
-        </p>
-      </Card>
+      <>
+        <PageTitle>منتظر تصمیم مدیر</PageTitle>
+        <Card>
+          <p role="alert" className="text-sm text-danger">
+            پرسش‌ها اکنون خوانده نمی‌شوند؛ این یعنی نمی‌دانیم، نه این‌که پرسشی نیست. کمی بعد صفحه را
+            دوباره باز کنید.
+          </p>
+        </Card>
+      </>
     );
   }
   return (
