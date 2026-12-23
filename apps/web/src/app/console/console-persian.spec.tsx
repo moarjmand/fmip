@@ -1340,7 +1340,8 @@ describe('the Persian-only scan', () => {
   it('lays the menu out as a sticky, scrolling column at the inline-start edge (T-1871)', async () => {
     const html = await render((await import('./(app)/layout')).default({ children: <p>بدنه</p> }));
     const header = /<header [^>]*>/.exec(html)?.[0] ?? '';
-    expect(header).toContain('lg:sticky');
+    // One row that stays at the top on a phone, a column from 1024px (T-2207).
+    expect(header).toContain('sticky top-0');
     expect(header).toContain('lg:h-dvh');
     expect(header).toContain('lg:w-64');
     expect(header).toContain('lg:border-e');

@@ -485,9 +485,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
     // The spec's snapshot is dated 2099, so it is the newest: its arrival is the heartbeat.
     expect(before.loaded_at).toBe(loaded[0]?.loaded_at.toISOString());
     expect(before.queued).toEqual(await queueRows());
-    // Nothing of the snapshot itself is in the answer, only its open data questions' count.
-    expect(Object.keys(before).sort()).toEqual(['data_decisions', 'loaded_at', 'queued']);
+    // Nothing of the snapshot itself is in the answer, only its open questions' two counts.
+    expect(Object.keys(before).sort()).toEqual([
+      'data_decisions',
+      'decisions',
+      'loaded_at',
+      'queued',
+    ]);
     expect(before.data_decisions).toBe(1);
+    expect(before.decisions).toBeGreaterThanOrEqual(0);
 
     // A queued command and a queued message of this run's person, dated two
     // hours back so the hourly ceilings the later tests count are untouched.
@@ -513,6 +519,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
     );
     const after = (await get('heartbeat')).json<ConsoleHeartbeat>();
     expect(after.data_decisions).toBe(0);
+    // The desk's own count is apart from it (T-2207).
+    expect(after.decisions).toBe(before.decisions);
     expect(after.queued).toEqual(await queueRows());
     await pool.query(`UPDATE console_command SET status = 'cancelled' WHERE id = $1`, [
       answer[0]?.id,
