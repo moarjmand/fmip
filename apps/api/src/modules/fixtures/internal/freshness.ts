@@ -4,6 +4,7 @@ import {
   STALE_LIVE_AFTER_MS,
   liveFreshnessFrom,
 } from '@fmip/contracts';
+import { owedByFeed } from './feed-delay';
 
 /**
  * The freshness rule (rule 4, T-083, D-045), pure so it is tested without a
@@ -73,14 +74,17 @@ export function freshnessOf(
  * and team pages' lists, and the team page's next match. Only
  * `awaiting_update`, by the same rule as `freshnessOf`; never `stale`, which
  * needs the provider's live answers that only the scores answer and the
- * match centre read.
+ * match centre read. While the provider refuses every request
+ * (`refusedSince`), a match past its kick-off says so at once (T-2198, D-534).
  */
 export function listFreshnessOf(
   status: string,
   kickoffAt: string,
   now: Date,
+  refusedSince: Date | null = null,
 ): 'awaiting_update' | null {
   if (status !== 'scheduled') return null;
+  if (owedByFeed({ status, kickoff_at: kickoffAt }, refusedSince, now)) return 'awaiting_update';
   return freshnessOf('scheduled', now, now, undefined, { kickoffAt: new Date(kickoffAt) }) ===
     'awaiting_update'
     ? 'awaiting_update'
