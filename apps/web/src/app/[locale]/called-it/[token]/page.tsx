@@ -7,7 +7,7 @@ import { Translated } from '@/components/translated';
 import { DEFAULT_LOCALE, type Locale, isLocale } from '@/i18n/locales';
 import { interpolate, message, t } from '@/i18n/messages';
 import { fetchPredictionShare } from '@/lib/api';
-import { siteUrl } from '@/lib/seo';
+import { notFoundMetadata, siteUrl } from '@/lib/seo';
 import { calledItText, CARD_SIZE } from '@/lib/share-card';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +29,10 @@ export async function generateMetadata({
   const { locale, token } = await params;
   const resolved: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const result = await fetchPredictionShare(token);
-  if (!result.ok) return { robots: { index: false, follow: false }, referrer: 'no-referrer' };
+  if (!result.ok) {
+    const missing = result.status === 404 ? notFoundMetadata(locale) : {};
+    return { ...missing, robots: { index: false, follow: false }, referrer: 'no-referrer' };
+  }
   const handle = `@${result.data.card.username}`;
   const title = interpolate(t(resolved, 'calledIt.title'), { handle });
   const image = {

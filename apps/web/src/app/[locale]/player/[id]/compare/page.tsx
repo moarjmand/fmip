@@ -34,7 +34,7 @@ import {
   scopesOf,
 } from '@/lib/player-compare';
 import { MIN_QUERY_LENGTH, readSearchTerm } from '@/lib/search';
-import { pageMetadata } from '@/lib/seo';
+import { notFoundMetadata, pageMetadata } from '@/lib/seo';
 import { Button, Notice, controlClasses, inlineTargetClasses } from '@/components/ui';
 import { Stamp } from '@/components/stamp';
 
@@ -57,9 +57,12 @@ export async function generateMetadata({
     title: `${say(locale, 'compare.title')} · Stadiomind`,
     robots: { index: false, follow: false },
   };
-  if (!UUID.test(id) || other.state !== 'id' || other.id === id.toLowerCase()) return noindex;
+  // What the page answers with a 404 is titled as one (T-2224).
+  if (!UUID.test(id) || other.state === 'malformed') return notFoundMetadata(locale);
+  if (other.state !== 'id' || other.id === id.toLowerCase()) return noindex;
   const [a, b] = await Promise.all([fetchPlayer(id, locale), fetchPlayer(other.id, locale)]);
   // Indexed only when both players exist: a picker, an error or a 404 is not a page.
+  if ((!a.ok && a.status === 404) || (!b.ok && b.status === 404)) return notFoundMetadata(locale);
   if (!a.ok || !b.ok) return noindex;
   return pageMetadata({
     locale,
