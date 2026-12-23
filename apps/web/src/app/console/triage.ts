@@ -88,6 +88,22 @@ export const WITHHELD_TITLE = CONSOLE_WITHHELD_FINDING_TITLE;
 export const titleWithheld = (finding: Pick<ConsoleFinding, 'id' | 'agent' | 'detail'>): boolean =>
   isSecurityFinding(finding) && finding.detail === null;
 
+/**
+ * Whether a finding answers a search (T-2208): every word typed is in its id,
+ * its title or its detail. A withheld finding is looked for by its id alone:
+ * a hit on words the page does not show would tell what they are.
+ */
+export function matchesSearch(
+  finding: Pick<ConsoleFinding, 'id' | 'agent' | 'title' | 'detail'>,
+  query: string,
+): boolean {
+  const typed = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const text = (
+    titleWithheld(finding) ? finding.id : `${finding.id} ${finding.title} ${finding.detail ?? ''}`
+  ).toLowerCase();
+  return typed.every((word) => text.includes(word));
+}
+
 /** The publisher's `detail` (`findingsFrom`): evidence, then labelled paragraphs. */
 export interface FindingParts {
   evidence: string;

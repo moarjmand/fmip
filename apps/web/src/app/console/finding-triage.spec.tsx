@@ -67,6 +67,8 @@ vi.mock('@/lib/console-api', () => {
 
 const { TriageCounts, TriageRow, OWNER_ONLY_WORDS, triageView } = await import('./findings');
 const { FindingTriage, snoozeDayOptions } = await import('./finding-triage');
+const { Pager, pageOf } = await import('./pager');
+const { inputClass } = await import('./ui');
 const {
   TRIAGE_GROUPS,
   WITHHELD_TITLE,
@@ -77,6 +79,7 @@ const {
   snoozeDays,
   triageCounts,
   triageGroup,
+  matchesSearch,
 } = await import('./triage');
 const { apiErrorWords, outcomeWords, auditActionWords } = await import('./words');
 const { triageFinding } = await import('@/lib/console-actions');
@@ -180,7 +183,7 @@ describe('the five counts', () => {
       '۱',
       '۴',
     ]);
-    expect(html.match(/<li class="flex flex-col gap-2 border-b/g)).toHaveLength(4);
+    expect(html.match(/<li class="flex flex-col gap-1 border-b/g)).toHaveLength(4);
     // The page opens on what needs a decision; the older links still land where they did.
     const first = renderToStaticMarkup(<>{await page({ searchParams: Promise.resolve({}) })}</>);
     expect(first).toContain('۵ یافته');
@@ -188,6 +191,53 @@ describe('the five counts', () => {
       <>{await page({ searchParams: Promise.resolve({ status: 'fixed' }) })}</>,
     );
     expect(fixed).toContain('۳ یافته');
+  });
+});
+
+describe('the list (T-2208)', () => {
+  it('is searched by every word typed, and a withheld finding by its id alone', () => {
+    const finding = {
+      id: 'qa-2026-11-21-02',
+      agent: 'qa-engineer',
+      title: 'Table scrolls',
+      detail: 'At 375 px',
+    };
+    expect(matchesSearch(finding, '')).toBe(true);
+    expect(matchesSearch(finding, 'TABLE 375')).toBe(true);
+    expect(matchesSearch(finding, 'table 414')).toBe(false);
+    const secret = { id: 'sec-2026-11-21-01', agent: 'security', title: 'Open port', detail: null };
+    expect(matchesSearch(secret, 'port')).toBe(false);
+    expect(matchesSearch(secret, 'sec-2026-11-21')).toBe(true);
+  });
+
+  it('keeps the page asked for inside the list', () => {
+    expect(pageOf('', 0, 25)).toEqual({ page: 1, pages: 1 });
+    expect(pageOf('2', 26, 25)).toEqual({ page: 2, pages: 2 });
+    expect(pageOf('9', 26, 25)).toEqual({ page: 2, pages: 2 });
+    expect(pageOf('-1', 26, 25)).toEqual({ page: 1, pages: 2 });
+  });
+
+  it('keeps the search and the group in the form and in the link to the next page', async () => {
+    const page = (await import('./(app)/findings/page')).default;
+    const html = renderToStaticMarkup(
+      <>{await page({ searchParams: Promise.resolve({ q: 'no-such-words', status: 'all' }) })}</>,
+    );
+    expect(html).toContain('name="q" value="no-such-words"');
+    expect(html).toContain('name="status" value="all"');
+    expect(html).toContain('با این جست‌وجو و فیلترها یافته‌ای نیست.');
+    const pager = renderToStaticMarkup(
+      <Pager page={2} pages={3} hrefOf={(to) => `/findings?page=${to}`} label="صفحه‌ها" />,
+    );
+    expect(pager).toContain('href="/findings?page=1"');
+    expect(pager).toContain('href="/findings?page=3"');
+    expect(pager).toContain('صفحه‌ی ۲ از ۳');
+  });
+
+  it('says what was decided on one line, with the rest behind it', () => {
+    const html = row(SNOOZED);
+    const line = html.slice(html.indexOf('<summary'), html.indexOf('</summary>'));
+    expect(line).toContain('به تعویق افتاده · تا ۸ آذر');
+    expect(row(NEEDS)).not.toContain('<details');
   });
 });
 
@@ -692,10 +742,12 @@ describe('the markup rules', () => {
     for (const [file, source] of SOURCES)
       for (const tag of source.matchAll(/<(?:button|select)\s[\s\S]*?>/g)) {
         const sized =
-          /className=\{(?:PRIMARY|SECONDARY|QUIET|`\$\{(?:QUIET|FIELD)\}[^`]*`)\}/.test(tag[0]) ||
+          /className=\{(?:PRIMARY|SECONDARY|QUIET|inputClass|`\$\{(?:QUIET|FIELD)\}[^`]*`)\}/.test(tag[0]) ||
           /min-h-(?:touch|9)/.test(tag[0]);
         expect(sized, `${file}: ${tag[0]}`).toBe(true);
       }
+    // The console's one field class, which `ui.tsx` gives 44 px.
+    expect(inputClass).toContain('min-h-touch');
     const client = SOURCES[0]![1];
     expect(client).toMatch(/const BUTTON =\s*'[^']*min-h-touch/);
     expect(client).toMatch(/const QUIET =\s*'[^']*min-h-9/);

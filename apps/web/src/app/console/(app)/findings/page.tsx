@@ -1,9 +1,17 @@
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import type { Metadata } from 'next';
 import { consoleHeartbeat, consoleMe, consoleSnapshot } from '@/lib/console-api';
+import { consoleUrl } from '@/lib/console-base';
 import { TriageCounts, TriageRow } from '../../findings';
-import { TRIAGE_GROUPS, type TriageGroup, triageCounts, triageGroup } from '../../triage';
-import { Card, PageTitle, SEVERITY_WORDS, agentTitle, fa } from '../../ui';
+import { Pager, pageOf } from '../../pager';
+import {
+  TRIAGE_GROUPS,
+  type TriageGroup,
+  matchesSearch,
+  triageCounts,
+  triageGroup,
+} from '../../triage';
+import { Card, PageTitle, SEVERITY_WORDS, agentTitle, fa, inputClass } from '../../ui';
 
 export const metadata: Metadata = { title: 'یافته‌ها' };
 
@@ -18,45 +26,52 @@ function groupOf(status: string): TriageGroup | 'all' {
   return TRIAGE_GROUPS.find((group) => group === status) ?? 'needs';
 }
 
+/** How many findings a page of the list holds (T-2208): the whole list was over a megabyte. */
+const PAGE_SIZE = 25;
+const SEVERITIES = ['critical', 'major', 'minor', 'info'] as const;
+
 /**
- * Every agent's findings (T-1698, D-340), filtered by agent and severity, and
- * settled here (T-1908, D-456 point 2): the five counts, and on each finding
- * its triage. The list is the whole list, not yet paged (T-1916).
+ * Every agent's findings (T-1698, D-340), and settled here (T-1908, D-456
+ * point 2): the five counts, and on each finding its triage. Searched and
+ * filtered by one form that works without a script, 25 to a page (T-2208).
  */
 export default async function ConsoleFindingsPage({ searchParams }: Search) {
   const query = await searchParams;
-  const filter = { agent: one(query.agent), severity: one(query.severity) };
+  const filter = {
+    q: one(query.q).trim().slice(0, 100),
+    agent: one(query.agent),
+    severity: one(query.severity),
+  };
   const group = groupOf(one(query.status));
-  const [result, heartbeat, me] = await Promise.all([
+  const [result, heartbeat, me, action] = await Promise.all([
     consoleSnapshot(),
     consoleHeartbeat(),
     consoleMe(),
+    consoleUrl('/findings'),
   ]);
   const snapshot = result.ok ? result.data.snapshot : null;
   const all = snapshot?.findings ?? [];
-  // The counts are of what the agent and severity filters leave, so they sum to that total.
+  // The counts are of what the search and the filters leave, so they sum to that total.
   const inScope = all.filter(
     (f) =>
       (filter.agent === '' || f.agent === filter.agent) &&
-      (filter.severity === '' || f.severity === filter.severity),
+      (filter.severity === '' || f.severity === filter.severity) &&
+      matchesSearch(f, filter.q),
   );
-  const shown = group === 'all' ? inScope : inScope.filter((f) => triageGroup(f) === group);
-  const href = (change: Partial<typeof filter & { status: string }>) => {
-    const next = { ...filter, status: group, ...change };
+  const found = group === 'all' ? inScope : inScope.filter((f) => triageGroup(f) === group);
+  const { page, pages } = pageOf(one(query.page), found.length, PAGE_SIZE);
+  const shown = found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const href = (change: { status?: string; page?: number }) => {
+    const next = {
+      ...filter,
+      status: change.status ?? group,
+      page: change.page !== undefined && change.page > 1 ? String(change.page) : '',
+    };
     const params = new URLSearchParams(Object.entries(next).filter(([, v]) => v !== ''));
     return `/findings?${params.toString()}`;
   };
-  const chip = (label: string, change: Partial<typeof filter>, active: boolean) => (
-    <Link
-      key={label}
-      href={href(change)}
-      aria-current={active ? 'true' : undefined}
-      className={`inline-flex min-h-9 items-center rounded-pill border px-3 text-xs ${active ? 'border-fg bg-fg text-canvas' : 'border-default text-muted hover:border-strong'}`}
-    >
-      {label}
-    </Link>
-  );
   const agents = [...new Set(all.map((f) => f.agent))].sort();
+  const filtered = Object.values(filter).some((value) => value !== '');
   const context = {
     heartbeat: heartbeat.ok ? heartbeat.data : null,
     me: me.ok ? me.data : null,
@@ -66,26 +81,66 @@ export default async function ConsoleFindingsPage({ searchParams }: Search) {
   return (
     <>
       <PageTitle>یافته‌ها</PageTitle>
-      <Card title={`${fa(shown.length)} یافته`}>
-        <div className="mb-4 flex flex-col gap-3">
-          <TriageCounts
-            counts={triageCounts(inScope)}
-            current={group}
-            hrefOf={(status) => href({ status })}
-          />
-          <div className="flex flex-wrap gap-2">
-            {chip('همه‌ی عامل‌ها', { agent: '' }, filter.agent === '')}
-            {agents.map((agent) => chip(agentTitle(agent), { agent }, filter.agent === agent))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {chip('همه‌ی شدت‌ها', { severity: '' }, filter.severity === '')}
-            {(['critical', 'major', 'minor', 'info'] as const).map((s) =>
-              chip(SEVERITY_WORDS[s], { severity: s }, filter.severity === s),
-            )}
-          </div>
-        </div>
-        {shown.length === 0 ? (
-          <p className="text-sm text-muted">با این فیلترها یافته‌ای نیست.</p>
+      <TriageCounts
+        counts={triageCounts(inScope)}
+        current={group}
+        hrefOf={(status) => href({ status })}
+      />
+      <form
+        action={action}
+        method="get"
+        role="search"
+        className="grid grid-cols-2 items-end gap-2 md:grid-cols-[2fr_1fr_1fr_auto_auto]"
+      >
+        <input type="hidden" name="status" value={group} />
+        <label className="col-span-2 flex flex-col gap-1 text-xs text-muted md:col-span-1">
+          جست‌وجو در شناسه، عنوان و شواهد
+          <input type="search" name="q" defaultValue={filter.q} dir="auto" className={inputClass} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          عامل
+          <select name="agent" defaultValue={filter.agent} className={inputClass}>
+            <option value="">همه‌ی عامل‌ها</option>
+            {agents.map((agent) => (
+              <option key={agent} value={agent}>
+                {agentTitle(agent)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          شدت
+          <select name="severity" defaultValue={filter.severity} className={inputClass}>
+            <option value="">همه‌ی شدت‌ها</option>
+            {SEVERITIES.map((severity) => (
+              <option key={severity} value={severity}>
+                {SEVERITY_WORDS[severity]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="submit"
+          className="min-h-touch rounded-control border border-strong px-4 text-sm font-bold text-fg hover:bg-surface-raised"
+        >
+          نمایش
+        </button>
+        {filtered && (
+          <Link
+            href={`/findings?status=${group}`}
+            className="inline-flex min-h-touch items-center justify-center px-2 text-sm text-muted underline underline-offset-4"
+          >
+            پاک کردن
+          </Link>
+        )}
+      </form>
+      <Card title={`${fa(found.length)} یافته`}>
+        {!result.ok ? (
+          <p className="text-sm text-muted">یافته‌ها خوانده نشد؛ کمی بعد دوباره باز کنید.</p>
+        ) : found.length === 0 ? (
+          <p className="text-sm text-muted">
+            {filtered ? 'با این جست‌وجو و فیلترها یافته‌ای نیست.' : 'در این دسته یافته‌ای نیست.'}
+          </p>
         ) : (
           <ul>
             {shown.map((finding) => (
@@ -93,6 +148,12 @@ export default async function ConsoleFindingsPage({ searchParams }: Search) {
             ))}
           </ul>
         )}
+        <Pager
+          page={page}
+          pages={pages}
+          hrefOf={(to) => href({ page: to })}
+          label="صفحه‌های یافته‌ها"
+        />
       </Card>
     </>
   );
