@@ -279,6 +279,32 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console cale
       paid: true,
     });
     expect(page.body.events.filter((e) => e.title === `Renew ${RUN}`)).toHaveLength(1);
+
+    // T-2226: the computer moves it to another day; what it was not told stays.
+    const id = page.body.events.find((e) => e.title === `Renew ${RUN}`)!.id;
+    expect(await store.editFromComputer(id, { date: '2026-12-23' }, me)).toMatchObject({
+      kind: 'ok',
+      event: { date: '2026-12-23', repeat: 'monthly', basis: 'g', remind_minutes: 1440 },
+    });
+    expect(await store.editFromComputer(id, { day: 23 }, me)).toMatchObject({ kind: 'refused' });
+    expect(
+      await store.editFromComputer('00000000-0000-4000-8000-000000000000', { note: 'x' }, me),
+    ).toEqual({
+      kind: 'missing',
+    });
+    const { rows } = await pool.query(
+      `SELECT actor_id, reason, previous->>'date' AS was, next->>'date' AS now
+         FROM console_audit WHERE target_id = $1 AND action = 'calendar.event_changed'`,
+      [id],
+    );
+    expect(rows).toEqual([
+      {
+        actor_id: null,
+        reason: `edit-event, filed for ${username}`,
+        was: '2026-11-21',
+        now: '2026-12-23',
+      },
+    ]);
   });
 
   it('switches a browser on, and sends a due reminder once', async () => {

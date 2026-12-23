@@ -728,3 +728,17 @@ describe("a finding's triage (T-1907, D-456 point 2)", () => {
     }
   });
 });
+
+describe('edit-event arguments (T-2226)', () => {
+  const id = '8ec1e357-e896-4f6a-b663-395e21bd687c';
+
+  it('needs the event and the account it is filed under', () => {
+    expect(parseConsoleArgs(['edit-event', '--id', id, '--as', 'Mostafa'])).toEqual({
+      kind: 'edit-event',
+      id,
+      as: 'mostafa',
+    });
+    expect(parseConsoleArgs(['edit-event', '--id', 'x', '--as', 'mostafa']).kind).toBe('error');
+    expect(parseConsoleArgs(['edit-event', '--id', id]).kind).toBe('error');
+  });
+});

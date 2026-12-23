@@ -6,9 +6,27 @@ import {
   checkImport,
   checkSubscription,
   dueReminders,
+  editedEvent,
 } from './calendar-rules';
 
 const day = (iso: string): number => isoToDay(iso)!;
+
+describe('editedEvent (T-2226)', () => {
+  const checked = checkEvent({ title: 'Renewal', date: '2026-11-09', time: '09:00', note: 'x' });
+  const before = checked.ok ? checked.value : (undefined as never);
+
+  it('replaces the fields given and keeps the rest', () => {
+    expect(editedEvent(before, { date: '2026-12-26', note: '' })).toEqual({
+      ok: true,
+      value: { ...before, date: '2026-12-26', note: '' },
+    });
+  });
+
+  it('refuses an unknown field, no field, no object and a day that is not one', () => {
+    for (const changes of [{ starts_on: '2026-12-26' }, {}, null, [], { date: '2026-02-30' }])
+      expect(editedEvent(before, changes).ok).toBe(false);
+  });
+});
 
 describe('checkEvent (T-1788)', () => {
   it('takes a title and a day, and defaults the rest', () => {
