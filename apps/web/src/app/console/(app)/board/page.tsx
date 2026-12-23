@@ -27,7 +27,7 @@ export default async function ConsoleBoardPage() {
     <>
       <PageTitle>تابلوی پروژه</PageTitle>
       <div
-        className="flex gap-3 overflow-x-auto pb-2 focus-visible:outline-2 focus-visible:outline-focus"
+        className="flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-focus lg:flex-row lg:overflow-x-auto lg:pb-2"
         data-testid="board"
         role="group"
         aria-label="ستون‌های تابلو؛ برای دیدن همه به پهلو بلغزانید"
@@ -42,14 +42,19 @@ export default async function ConsoleBoardPage() {
                   .slice(0, DONE_SHOWN)
               : all;
           return (
-            <section
+            // On a phone a column folds under its name and only what is in hand is
+            // open (T-2213); from 1024px the five stand side by side, all open.
+            <details
               key={column}
-              className="flex w-72 shrink-0 flex-col gap-2 rounded-card bg-surface-raised p-3"
+              open={column === 'doing' || column === 'review'}
+              className="board-column rounded-card bg-surface-raised p-3 lg:w-72 lg:shrink-0"
             >
-              <h2 className="text-sm font-bold">
-                {COLUMN_WORDS[column]} <span className="text-caption">· {fa(all.length)}</span>
-              </h2>
-              <ul className="flex flex-col gap-2">
+              <summary className="flex min-h-touch cursor-pointer items-center text-sm font-bold lg:min-h-9">
+                <h2>
+                  {COLUMN_WORDS[column]} <span className="text-caption">({fa(all.length)})</span>
+                </h2>
+              </summary>
+              <ul className="mt-2 flex flex-col gap-2">
                 {mine.map((card) => (
                   <li key={card.id} className="rounded-tile border border-default bg-surface p-3">
                     <p className="text-sm font-bold text-fg" dir="auto">
@@ -116,7 +121,7 @@ export default async function ConsoleBoardPage() {
                   و {fa(all.length - mine.length)} کارت قدیمی‌تر
                 </p>
               )}
-            </section>
+            </details>
           );
         })}
       </div>

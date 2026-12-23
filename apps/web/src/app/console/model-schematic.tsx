@@ -354,14 +354,14 @@ function parts(inputs: readonly ConsoleModelInputState[], shown: readonly string
       details: [item.detail, inputWords(byKey.get(item.input))],
       pills: shown.map((version) => ({ version, state: 'not' as const })),
       tone: 'outside' as const,
-      href: '#ledger',
+      href: '?part=ledger',
     })),
     {
       label: 'و هر عامل دیگری که آزموده شد',
       details: ['استراحت، مربی، انگیزه، سابقه‌ی رودررو، … → دفتر آزمایش‌ها'],
       pills: [],
       tone: 'outside' as const,
-      href: '#ledger',
+      href: '?part=ledger',
     },
   ];
   return { inputItems, stepItems, outputItems, outsideItems };

@@ -17,3 +17,23 @@
     min-block-size: 1.5rem;
   }
 }
+
+/*
+ * The board's columns (T-2213) fold on a phone; from 1024px the five stand
+ * side by side, all open, and their names are headings, not switches. A
+ * browser without `::details-content` keeps the folds.
+ */
+@layer base {
+  @media (width >= 64rem) {
+    @supports selector(::details-content) {
+      .board-column::details-content {
+        content-visibility: visible;
+      }
+
+      .board-column > summary {
+        pointer-events: none;
+        list-style: none;
+      }
+    }
+  }
+}

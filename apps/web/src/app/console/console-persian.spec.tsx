@@ -1094,7 +1094,13 @@ describe('the Persian-only scan', () => {
       'the subscriptions',
       async () => render((await import('./(app)/calendar/subscriptions/page')).default()),
     ],
-    ['the forecast model', async () => render((await import('./(app)/model/page')).default())],
+    [
+      'the forecast model',
+      async () =>
+        render(
+          (await import('./(app)/model/page')).default({ searchParams: params({ part: 'all' }) }),
+        ),
+    ],
     ['the social posts', socialTabs],
     [
       'the social posts with video posts waiting and the video kinds’ levels (T-1940)',
