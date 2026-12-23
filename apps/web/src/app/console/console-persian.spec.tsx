@@ -676,7 +676,7 @@ const SNAPSHOT: ConsoleSnapshot = {
       decided_by: 'maintainer',
       decided_at: '2026-11-02',
     },
-    // T-2137: a data question, open and decided, for «منتظر تصمیم مدیر».
+    // T-2137: a data question, open and decided, for «تصمیم‌های داده».
     {
       id: 'd-2026-12-13-02',
       title: 'میزبان فینال را چه ثبت کنیم؟',
@@ -985,7 +985,11 @@ describe('the Persian-only scan', () => {
           }),
         ),
     ],
-    ['the decisions', async () => render((await import('./(app)/decisions/page')).default())],
+    [
+      'the decisions',
+      async () =>
+        render((await import('./(app)/decisions/page')).default({ searchParams: params({}) })),
+    ],
     [
       'the data decisions',
       async () =>
@@ -1279,7 +1283,9 @@ describe('the Persian-only scan', () => {
     const audit = await render((await import('./(app)/audit/page')).default());
     expect(audit).toContain('وارد شد');
     expect(audit).toContain('بایگانی کارت');
-    const decisions = await render((await import('./(app)/decisions/page')).default());
+    const decisions = await render(
+      (await import('./(app)/decisions/page')).default({ searchParams: params({}) }),
+    );
     expect(decisions).toContain('میز تصمیم');
     expect(decisions).toContain('نگهدارنده');
   });

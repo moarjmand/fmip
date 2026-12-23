@@ -11,7 +11,7 @@ import { Badge, Card, STATUS_WORDS, agentTitle, fa, when } from './ui';
 import { deciderWords } from './words';
 
 /**
- * «منتظر تصمیم مدیر» (T-2137): the desk's questions on the site's football
+ * «تصمیم‌های داده» (T-2137): the desk's questions on the site's football
  * data and content -- a team, a player, a match, a competition -- apart from
  * the product decisions. Each open one is a card with its context, the
  * entities it names (linked to their pages on the site), its sources, and
@@ -243,8 +243,12 @@ function Evidence({ evidence }: { evidence: readonly ConsoleDecisionEvidence[] }
 
 const sectionLabel = 'text-xs font-bold text-caption';
 
-/** One open data question: what it is, its context, what it names, its sources, and its answer. */
-export function OpenDataDecision({
+/**
+ * One open question of either desk: its title on one line, and behind it its
+ * context, what it names, its sources and its answer (T-2210). An address
+ * with its id opens it, since the browser reveals what a fragment points at.
+ */
+export function OpenDecision({
   decision,
   pending,
   site,
@@ -265,97 +269,113 @@ export function OpenDataDecision({
         '');
   return (
     <li>
-      <article
-        id={decision.id}
-        aria-labelledby={titleId}
+      <details
         data-decision={decision.id}
-        className={`flex flex-col gap-4 rounded-card border bg-surface p-4 md:p-5 ${pending === null ? 'border-default' : 'border-dashed border-strong'}`}
+        className={`group rounded-card border bg-surface ${pending === null ? 'border-default' : 'border-dashed border-strong'}`}
       >
-        <header className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="border-accent text-accent">{SUBJECT_WORDS[subject]}</Badge>
-            {pending === null ? (
-              <Badge tone="border-warning text-warning">منتظر تصمیم</Badge>
-            ) : (
-              <Badge tone="border-success text-success">پاسخ ثبت شد · منتظر رایانه</Badge>
-            )}
-            <span className="text-xs text-caption" dir="ltr">
-              {decision.id}
+        <summary className="flex min-h-touch cursor-pointer list-none items-center gap-3 rounded-card p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <h3 id={titleId} className="text-sm leading-relaxed font-bold text-fg md:text-base">
+              {decision.title}
+            </h3>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+              {isDataDecision(decision) && (
+                <Badge tone="border-accent text-accent">{SUBJECT_WORDS[subject]}</Badge>
+              )}
+              {pending !== null && (
+                <Badge tone="border-success text-success">پاسخ ثبت شد · منتظر رایانه</Badge>
+              )}
+              <span>
+                مطرح‌شده {decision.raised ? when(decision.raised, false) : 'در تاریخ نامشخص'} · از{' '}
+                {raiserWords(decision.from)}
+              </span>
             </span>
-          </div>
-          <h2 id={titleId} className="text-base leading-relaxed font-bold text-fg md:text-lg">
-            {decision.title}
-          </h2>
-          <p className="text-xs text-muted">
-            مطرح‌شده {decision.raised ? when(decision.raised, false) : 'در تاریخ نامشخص'} · از{' '}
-            {raiserWords(decision.from)}
-          </p>
-        </header>
-
-        {decision.summary !== '' && (
-          <section aria-label="زمینه" className="flex flex-col gap-2">
-            <h3 className={sectionLabel}>زمینه</h3>
-            <div className="flex max-w-measure flex-col gap-2 text-sm leading-7 text-fg">
-              {paragraphs(decision.summary).map((paragraph, i) => (
-                <p key={i} dir="auto">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {entities.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h3 className={sectionLabel}>در سایت</h3>
-            <Entities entities={entities} site={site} />
-          </section>
-        )}
-
-        {evidence.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h3 className={sectionLabel}>منابع و شواهد</h3>
-            <Evidence evidence={evidence} />
-          </section>
-        )}
-
-        <section className="flex flex-col gap-2 border-t border-default pt-4">
-          <h3 className={sectionLabel}>تصمیم</h3>
-          {pending !== null ? (
-            <div role="status" className="rounded-tile bg-surface-raised p-3 text-sm text-fg">
-              <p>
-                <span className="font-bold text-success">پاسخ ثبت شد: </span>
-                <span dir="auto">{chosen}</span>
-              </p>
-              <p className="mt-1 text-xs text-muted">
-                <span dir="auto">{pending.requested_by}</span> · {when(pending.requested_at)} ·{' '}
-                {STATUS_WORDS[pending.status] ?? pending.status}. در هم‌گام‌سازی بعدی رایانه اعمال
-                می‌شود.
-              </p>
-              {pending.payload.note ? (
-                <p className="mt-1 text-xs text-muted" dir="auto">
-                  یادداشت: {pending.payload.note}
-                </p>
-              ) : null}
-            </div>
-          ) : decision.options.length === 0 ? (
-            <p className="text-sm text-muted">
-              این پرسش گزینه‌ای ندارد؛ پاسخ را در گفت‌وگو با جلسه‌ی مهندسی بدهید.
-            </p>
-          ) : (
-            <DataDecisionForm
-              id={decision.id}
-              labelledBy={titleId}
-              options={decision.options.map((o) => ({
-                key: o.key,
-                label: o.label,
-                detail: o.detail ?? null,
-                recommended: o.key === decision.recommended,
-              }))}
-            />
+          </span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="size-5 flex-none text-muted group-open:rotate-180"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M5 8l5 5 5-5" />
+          </svg>
+        </summary>
+        <div
+          id={decision.id}
+          className="flex scroll-mt-44 flex-col gap-4 border-t border-default p-4 md:p-5"
+        >
+          {decision.summary !== '' && (
+            <section aria-label="زمینه" className="flex flex-col gap-2">
+              <h3 className={sectionLabel}>زمینه</h3>
+              <div className="flex max-w-measure flex-col gap-2 text-sm leading-7 text-fg">
+                {paragraphs(decision.summary).map((paragraph, i) => (
+                  <p key={i} dir="auto">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            </section>
           )}
-        </section>
-      </article>
+
+          {entities.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h3 className={sectionLabel}>در سایت</h3>
+              <Entities entities={entities} site={site} />
+            </section>
+          )}
+
+          {evidence.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h3 className={sectionLabel}>منابع و شواهد</h3>
+              <Evidence evidence={evidence} />
+            </section>
+          )}
+
+          <section className="flex flex-col gap-2 border-t border-default pt-4">
+            <h3 className={sectionLabel}>تصمیم</h3>
+            {pending !== null ? (
+              <div role="status" className="rounded-tile bg-surface-raised p-3 text-sm text-fg">
+                <p>
+                  <span className="font-bold text-success">پاسخ ثبت شد: </span>
+                  <span dir="auto">{chosen}</span>
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  <span dir="auto">{pending.requested_by}</span> · {when(pending.requested_at)} ·{' '}
+                  {STATUS_WORDS[pending.status] ?? pending.status}. در هم‌گام‌سازی بعدی رایانه اعمال
+                  می‌شود.
+                </p>
+                {pending.payload.note ? (
+                  <p className="mt-1 text-xs text-muted" dir="auto">
+                    یادداشت: {pending.payload.note}
+                  </p>
+                ) : null}
+              </div>
+            ) : decision.options.length === 0 ? (
+              <p className="text-sm text-muted">
+                این پرسش گزینه‌ای ندارد؛ پاسخ را در گفت‌وگو با جلسه‌ی مهندسی بدهید.
+              </p>
+            ) : (
+              <DataDecisionForm
+                id={decision.id}
+                labelledBy={titleId}
+                options={decision.options.map((o) => ({
+                  key: o.key,
+                  label: o.label,
+                  detail: o.detail ?? null,
+                  recommended: o.key === decision.recommended,
+                }))}
+              />
+            )}
+          </section>
+          <p className="text-xs text-caption" dir="ltr">
+            {decision.id}
+          </p>
+        </div>
+      </details>
     </li>
   );
 }
@@ -471,7 +491,7 @@ export function DataDecisionsTab({
       >
         <div className="flex flex-col gap-1">
           <h1 id="data-decisions-title" className="text-xl font-bold text-fg">
-            منتظر تصمیم مدیر
+            تصمیم‌های داده
           </h1>
           <p className="max-w-measure text-sm leading-7 text-muted">
             پرسش‌هایی درباره‌ی داده و محتوای سایت: تیم‌ها، بازیکنان، بازی‌ها و رقابت‌ها. هر گزینه
@@ -479,7 +499,7 @@ export function DataDecisionsTab({
             رایانه به جلسه‌ی مهندسی سپرده می‌شود.
           </p>
         </div>
-        <dl className="grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="data-counts">
+        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm" data-testid="data-counts">
           {(
             [
               ['منتظر تصمیم', counts.open, counts.open > 0 ? 'text-warning' : 'text-fg'],
@@ -488,9 +508,9 @@ export function DataDecisionsTab({
               ['همه‌ی تصمیم‌ها', counts.decided, 'text-fg'],
             ] as const
           ).map(([label, value, tone]) => (
-            <div key={label} className="rounded-tile bg-surface-raised p-3">
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className={`mt-1 text-xl font-bold ${tone}`}>{fa(value)}</dd>
+            <div key={label} className="flex items-baseline gap-1.5">
+              <dt className="text-muted">{label}</dt>
+              <dd className={`font-bold ${tone}`}>{fa(value)}</dd>
             </div>
           ))}
         </dl>
@@ -532,9 +552,9 @@ export function DataDecisionsTab({
                 : `پرسش بازی با موضوع «${SUBJECT_WORDS[filter.subject]}» نمانده.`}
             </p>
           ) : (
-            <ul className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-2">
               {open.map((decision) => (
-                <OpenDataDecision
+                <OpenDecision
                   key={decision.id}
                   decision={decision}
                   pending={pendingAnswer(decision, commands)}

@@ -295,7 +295,7 @@ export interface ConsoleDecisionOption {
 /**
  * What a desk question is about (T-2137): `data` is a question on the site's
  * football data or content (a team, a player, a match, a competition), shown
- * on the console's «منتظر تصمیم مدیر» page; `product` is every other one,
+ * on the console's «تصمیم‌های داده» page; `product` is every other one,
  * shown on the decisions page. Absent in a snapshot from before T-2137.
  */
 export type ConsoleDecisionCategory = 'data' | 'product';

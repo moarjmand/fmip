@@ -34,7 +34,7 @@ of roles: `docs/00-decisions.md` D-328.
    a team, a player, a match, a competition or any football data or content the site shows carries
    `"category": "data"`, a `subject` (`match`, `player`, `team`, `competition` or `other`), and where
    known `entities` (`[{"kind", "id" (our UUID), "name"}]`) and `evidence` (`[{"label", "url"}]` or
-   `{"label", "path"}`); the console shows it on «منتظر تصمیم مدیر», so the title needs no
+   `{"label", "path"}`); the console shows it on «تصمیم‌های داده», so the title needs no
    addressee prefix and the label no «(پیشنهادی)» (`recommended` marks it). Every other question is
    a product decision, on «تصمیم‌ها».
 

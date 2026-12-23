@@ -5,14 +5,14 @@ import { siteUrl } from '@/lib/seo';
 import { DataDecisionsTab, dataFilterOf } from '../../data-decisions';
 import { Card, PageTitle } from '../../ui';
 
-export const metadata: Metadata = { title: 'منتظر تصمیم مدیر' };
+export const metadata: Metadata = { title: 'تصمیم‌های داده' };
 
 type Search = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 const one = (value: string | string[] | undefined): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
 /**
- * «منتظر تصمیم مدیر» (T-2137): the desk's questions on the site's football
+ * «تصمیم‌های داده» (T-2137): the desk's questions on the site's football
  * data and content, filtered by `?show=` (open, decided, all) and `?kind=`
  * (match, player, team, competition, other). When the snapshot cannot be
  * read the page says so, never an empty list that looks real (rule 3).
@@ -28,7 +28,7 @@ export default async function ConsoleDataDecisionsPage({ searchParams }: Search)
   if (!snapshotResult.ok) {
     return (
       <>
-        <PageTitle>منتظر تصمیم مدیر</PageTitle>
+        <PageTitle>تصمیم‌های داده</PageTitle>
         <Card>
           <p role="alert" className="text-sm text-danger">
             پرسش‌ها اکنون خوانده نمی‌شوند؛ این یعنی نمی‌دانیم، نه این‌که پرسشی نیست. کمی بعد صفحه را
