@@ -543,6 +543,16 @@ export interface SocialConsoleAuditRow {
   previous: Record<string, string | number | boolean | null> | null;
 }
 
+/**
+ * `GET /console/social/waiting` (T-2209): how many posts wait for approval and
+ * the nearest deadline, without the tab. A match's post of one kind is one,
+ * whichever networks it is for, as the queue shows it; a lapsed one is none.
+ */
+export interface SocialConsoleWaiting {
+  posts: number;
+  deadline: string | null;
+}
+
 /** `GET /console/social`: the whole tab in one read (T-1836). */
 export interface SocialConsoleView {
   checked_at: string;
