@@ -281,6 +281,18 @@ export class PostgresSocialPostStore {
     return rows;
   }
 
+  /** What waits for a person's approval and has not lapsed: each match and kind once, and the first to lapse. */
+  async consoleWaiting(now: Date): Promise<{ posts: number; deadline: Date | null }> {
+    const { rows } = await this.pool.query<{ posts: number; deadline: Date | null }>(
+      `SELECT count(DISTINCT (coalesce(fixture_id::text, subject_key, id::text), kind))::int AS posts,
+              min(expires_at) AS deadline
+         FROM social_post
+        WHERE state = 'pending_approval' AND expires_at > $1`,
+      [now],
+    );
+    return rows[0]!;
+  }
+
   /** The posts that are done -- published, rejected, expired, superseded -- newest first. */
   async consoleHistory(limit: number): Promise<(SocialPostRecord & ConsoleExtras)[]> {
     const { rows } = await this.pool.query<SocialPostRecord & ConsoleExtras>(
