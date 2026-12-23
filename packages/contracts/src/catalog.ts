@@ -393,7 +393,8 @@ export interface SeasonFixture {
   qualifying?: boolean;
   /**
    * `awaiting_update` when the match is still `scheduled` more than three
-   * hours after its kick-off (T-1710, D-343), derived by the API when it
+   * hours after its kick-off (T-1710, D-343), or at once while the provider
+   * refuses every request (T-2198, D-534), derived by the API when it
    * answers, as on a score card; else `null`. Only that word is set on these
    * lists: a live match's staleness is the scores answer's. Absent where a
    * builder does not derive it.
