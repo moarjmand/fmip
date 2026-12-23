@@ -60,7 +60,7 @@ report, as a proposal for the engineering session.
   `"$SP/pr"`) is refused, because the guard cannot see where it lands.
 - `cat > "<full path>" <<'EOF'` and Write both work in your folders. A relative path after `cd` does not.
 - Never `git checkout`, `git switch`, `git merge` or `git merge-tree`. Read another branch with
-  `git show <ref>:<path>` and `git diff origin/main...<ref>`; whether a PR conflicts is
+  `MSYS_NO_PATHCONV=1 git show <ref>:<path>` (Git Bash rewrites the path without it) and `git diff origin/main...<ref>`; whether a PR conflicts is
   `gh pr view <n> --json mergeable,mergeStateStatus`.
 - `finding.mjs add` takes `--agent`, `seen` takes `--as`; neither takes the other's.
 
