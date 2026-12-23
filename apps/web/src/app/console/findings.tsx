@@ -102,29 +102,49 @@ export function TriageRow({
 }) {
   const titleId = `finding-${finding.id.replace(/[^A-Za-z0-9-]/g, '')}`;
   const view = triageView(finding, context);
+  const settled = view.pending === null && view.group !== 'needs' && view.group !== 'closed';
   return (
-    <li className="flex flex-col gap-2 border-b border-default py-4 last:border-b-0">
-      <FindingMeta finding={finding} />
+    <li className="flex flex-col gap-1 border-b border-default py-3 last:border-b-0">
       <h3 id={titleId} className="text-sm font-bold text-fg">
-        <Link href={findingHref(finding.id)} className="flex min-h-9 items-center hover:underline">
+        <Link
+          href={findingHref(finding.id)}
+          className="flex min-h-9 items-center underline decoration-transparent underline-offset-4 hover:decoration-fg"
+        >
           <FindingTitle finding={finding} />
         </Link>
       </h3>
-      {titleWithheld(finding) ? (
+      <FindingMeta finding={finding} />
+      {titleWithheld(finding) && (
         <p className="text-xs text-caption">
           عنوان و جزئیات این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود؛ تصمیم با شناسه ثبت می‌شود.
         </p>
-      ) : (
-        <p className="text-xs">
-          <Link
-            href={findingHref(finding.id)}
-            className="inline-flex min-h-9 items-center font-semibold text-accent underline underline-offset-4"
-          >
-            شواهد، علت و پیشنهاد
-          </Link>
-        </p>
       )}
-      {view.group !== 'closed' && <FindingTriage view={view} labelledBy={titleId} />}
+      {settled ? (
+        // Decided already: one line, with what was decided and by whom behind it (T-2208).
+        <details className="mt-1">
+          <summary className="w-fit cursor-pointer text-sm font-semibold text-accent">
+            {GROUP_WORDS[view.group]}
+            {view.group === 'snoozed' && view.until !== null && ` · تا ${view.until}`}
+            {view.group === 'accepted' && view.task !== null && (
+              <>
+                {' · '}
+                <bdi dir="ltr" className="font-mono">
+                  {view.task}
+                </bdi>
+              </>
+            )}
+          </summary>
+          <div className="mt-2">
+            <FindingTriage view={view} labelledBy={titleId} />
+          </div>
+        </details>
+      ) : (
+        view.group !== 'closed' && (
+          <div className="mt-1.5">
+            <FindingTriage view={view} labelledBy={titleId} />
+          </div>
+        )
+      )}
     </li>
   );
 }

@@ -150,20 +150,27 @@ export const STATUS_WORDS: Record<string, string> = {
 
 const TEHRAN = 'Asia/Tehran';
 
+// Made once (T-2208): a formatter costs far more to make than to use, and a
+// list made one or two for every date and number on it.
+const DAY = new Intl.DateTimeFormat('fa-IR', { timeZone: TEHRAN, day: 'numeric', month: 'long' });
+const DAY_TIME = new Intl.DateTimeFormat('fa-IR', {
+  timeZone: TEHRAN,
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const NUMBER = new Intl.NumberFormat('fa-IR');
+
 /** A time in Persian, in Tehran time. */
 export function when(iso: string | null, withTime = true): string {
   if (iso === null || iso === '') return '—';
   const date = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('fa-IR', {
-    timeZone: TEHRAN,
-    day: 'numeric',
-    month: 'long',
-    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
-  }).format(date);
+  return (withTime ? DAY_TIME : DAY).format(date);
 }
 
-export const fa = (n: number): string => new Intl.NumberFormat('fa-IR').format(n);
+export const fa = (n: number): string => NUMBER.format(n);
 
 export const inputClass =
   'min-h-touch w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus';
@@ -176,12 +183,7 @@ const faClock = (time: string): string => time.replace(/\d/g, (d) => FA_DIGITS[N
 
 /** An instant's day and time in Tehran, «۲۸ آبان ۰۱:۵۴». */
 function dayAndClock(date: Date): string {
-  const day = new Intl.DateTimeFormat('fa-IR', {
-    timeZone: CONSOLE_SYNC_TIME_ZONE,
-    day: 'numeric',
-    month: 'long',
-  }).format(date);
-  return `${day} ${clock(date)}`;
+  return `${DAY.format(date)} ${clock(date)}`;
 }
 
 const sameDay = (a: Date, b: Date): boolean =>

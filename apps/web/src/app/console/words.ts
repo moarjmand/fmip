@@ -9,16 +9,20 @@ import { CONSOLE_SYNC_TIME_ZONE, consolePcState } from '@fmip/contracts/console'
  * kind, never to the English (the console is Persian only).
  */
 
-const fa = (n: string) => new Intl.NumberFormat('fa-IR').format(Number(n));
+// Made once (T-2208): a list words a time or a number on every row.
+const NUMBER = new Intl.NumberFormat('fa-IR');
+const CLOCK = new Intl.DateTimeFormat('fa-IR', {
+  timeZone: CONSOLE_SYNC_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+const fa = (n: string) => NUMBER.format(Number(n));
 
 /** An instant's time on Tehran's wall clock, «۰۹:۲۵». */
 export function tehranClock(date: Date): string {
-  return new Intl.DateTimeFormat('fa-IR', {
-    timeZone: CONSOLE_SYNC_TIME_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(date);
+  return CLOCK.format(date);
 }
 
 /**
