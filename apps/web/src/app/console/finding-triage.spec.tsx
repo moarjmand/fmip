@@ -742,8 +742,9 @@ describe('the markup rules', () => {
     for (const [file, source] of SOURCES)
       for (const tag of source.matchAll(/<(?:button|select)\s[\s\S]*?>/g)) {
         const sized =
-          /className=\{(?:PRIMARY|SECONDARY|QUIET|inputClass|`\$\{(?:QUIET|FIELD)\}[^`]*`)\}/.test(tag[0]) ||
-          /min-h-(?:touch|9)/.test(tag[0]);
+          /className=\{(?:PRIMARY|SECONDARY|QUIET|inputClass|`\$\{(?:QUIET|FIELD)\}[^`]*`)\}/.test(
+            tag[0],
+          ) || /min-h-(?:touch|9)/.test(tag[0]);
         expect(sized, `${file}: ${tag[0]}`).toBe(true);
       }
     // The console's one field class, which `ui.tsx` gives 44 px.
