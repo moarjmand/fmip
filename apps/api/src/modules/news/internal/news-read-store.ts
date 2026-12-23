@@ -1181,10 +1181,11 @@ class Query {
    * are linked to (T-2260): the instant is asked of each picked story, not of
    * every report since `since`. A match's two sides have some 1,800 stories
    * and the window tens of thousands of reports, so on production the pick
-   * took 15 ms this way and 140 ms the other. It leaves the reader's language
-   * to the card, so it is a wider superset, never a narrower one. Written as a
-   * value compared, not an EXISTS, which the planner turns back into one join
-   * over every report.
+   * took 15 ms this way and 140 ms the other (57 ms for the two clubs with the
+   * most news, 6,000 stories). It leaves the reader's language and dropped
+   * sources to the card, so it is a wider superset, never a narrower one.
+   * Written as a value compared, not an EXISTS, which the planner turns back
+   * into one join over every report.
    */
   reportedSince(since: string): void {
     this.pick(`(SELECT max(GREATEST(pa.fetched_at,
