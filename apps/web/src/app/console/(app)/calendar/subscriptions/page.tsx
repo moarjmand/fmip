@@ -8,7 +8,7 @@ import { ConsoleLink as Link } from '@/app/console/console-link';
 import { consoleCalendar } from '@/lib/console-api';
 import { ManageLink, SubscriptionStatus, bothDates, faInt } from '../../../calendar';
 import { CalendarTabs } from '../../../calendar-tabs';
-import { Card, when } from '../../../ui';
+import { Card, PageTitle, when } from '../../../ui';
 
 export const metadata: Metadata = { title: 'خریدها و اشتراک‌ها' };
 
@@ -68,11 +68,14 @@ export default async function ConsoleSubscriptionsPage() {
   const result = await consoleCalendar();
   if (!result.ok)
     return (
-      <Card title="خریدها و اشتراک‌ها">
-        <p className="text-sm text-danger">
-          فهرست خوانده نشد. چند لحظهٔ دیگر صفحه را دوباره باز کنید.
-        </p>
-      </Card>
+      <>
+        <PageTitle>خریدها و اشتراک‌ها</PageTitle>
+        <Card>
+          <p className="text-sm text-danger">
+            فهرست خوانده نشد. چند لحظهٔ دیگر صفحه را دوباره باز کنید.
+          </p>
+        </Card>
+      </>
     );
   const { subscriptions, events, today } = result.data;
   const eventOf = (key: string) => events.find((e) => e.subscription_key === key);

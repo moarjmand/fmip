@@ -103,7 +103,7 @@ export function DataDecisionForm({
                 setChoice(option.key);
                 setConfirming(false);
               }}
-              className="mt-1 size-4 shrink-0 accent-brand"
+              className="mt-1"
             />
             <span className="flex min-w-0 flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">

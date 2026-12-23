@@ -5,7 +5,15 @@ import { consoleHeartbeat, consoleMe, consoleSnapshot } from '@/lib/console-api'
 import { FindingTriage, TriageBar } from '../../../finding-triage';
 import { FindingMeta, findingHref, triageView } from '../../../findings';
 import { GROUP_WORDS, findingParts, similarFindings, titleWithheld } from '../../../triage';
-import { Badge, Card, FindingTitle, STATUS_WORDS, SeverityBadge, when } from '../../../ui';
+import {
+  Badge,
+  Card,
+  PageTitle,
+  FindingTitle,
+  STATUS_WORDS,
+  SeverityBadge,
+  when,
+} from '../../../ui';
 
 export const metadata: Metadata = { title: 'یافته' };
 
@@ -62,14 +70,17 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
   );
   if (finding === undefined)
     return (
-      <Card title="این یافته پیدا نشد">
-        <p className="text-sm text-muted">
-          {result.ok
-            ? 'یافته‌ای با این شناسه در آخرین هم‌گام‌سازی نیست؛ شاید شناسه درست نیست یا هنوز از رایانه نرسیده است.'
-            : 'یافته‌ها خوانده نشدند؛ کمی بعد دوباره امتحان کنید.'}
-        </p>
-        {back}
-      </Card>
+      <>
+        <PageTitle>این یافته پیدا نشد</PageTitle>
+        <Card>
+          <p className="text-sm text-muted">
+            {result.ok
+              ? 'یافته‌ای با این شناسه در آخرین هم‌گام‌سازی نیست؛ شاید شناسه درست نیست یا هنوز از رایانه نرسیده است.'
+              : 'یافته‌ها خوانده نشدند؛ کمی بعد دوباره امتحان کنید.'}
+          </p>
+          {back}
+        </Card>
+      </>
     );
 
   const view = triageView(finding, {

@@ -3,7 +3,7 @@ import { consoleSocial } from '@/lib/console-api';
 import { consoleBase } from '@/lib/console-base';
 import { SocialTab, socialTabOf } from '../../social';
 import { usageRange } from '../../social-usage';
-import { Card } from '../../ui';
+import { Card, PageTitle } from '../../ui';
 
 export const metadata: Metadata = { title: 'شبکه‌های اجتماعی' };
 
@@ -21,11 +21,14 @@ export default async function ConsoleSocialPage({
   const result = await consoleSocial();
   if (!result.ok) {
     return (
-      <Card title="شبکه‌های اجتماعی">
-        <p role="alert" className="text-sm text-danger">
-          وضعیت پست‌ها اکنون خوانده نمی‌شود؛ کمی بعد صفحه را دوباره باز کنید.
-        </p>
-      </Card>
+      <>
+        <PageTitle>شبکه‌های اجتماعی</PageTitle>
+        <Card>
+          <p role="alert" className="text-sm text-danger">
+            وضعیت پست‌ها اکنون خوانده نمی‌شود؛ کمی بعد صفحه را دوباره باز کنید.
+          </p>
+        </Card>
+      </>
     );
   }
   // T-2147: one tab at a time (`?tab=`), the usage range by `?range=`.

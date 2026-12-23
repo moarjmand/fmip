@@ -30,7 +30,7 @@ import {
 import { EventEditor, type EventDraft, blankDraft } from '../../calendar-editor';
 import { CalendarPush } from '../../calendar-push';
 import { CalendarTabs } from '../../calendar-tabs';
-import { Card, when } from '../../ui';
+import { Card, PageTitle, when } from '../../ui';
 
 export const metadata: Metadata = { title: 'تقویم و یادآورها' };
 
@@ -90,11 +90,14 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
   ]);
   if (!result.ok)
     return (
-      <Card title="تقویم و یادآورها">
-        <p className="text-sm text-danger">
-          تقویم خوانده نشد. چند لحظهٔ دیگر صفحه را دوباره باز کنید.
-        </p>
-      </Card>
+      <>
+        <PageTitle>تقویم و یادآورها</PageTitle>
+        <Card>
+          <p className="text-sm text-danger">
+            تقویم خوانده نشد. چند لحظهٔ دیگر صفحه را دوباره باز کنید.
+          </p>
+        </Card>
+      </>
     );
   const data = result.data;
   const today = isoToDay(data.today) ?? 0;
