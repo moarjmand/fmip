@@ -5,7 +5,7 @@ import {
   consoleHeartbeat,
   consoleRequestCounts,
   consoleSnapshot,
-  consoleSocial,
+  consoleSocialWaiting,
 } from '@/lib/console-api';
 import { Inbox, inboxRows } from '../inbox';
 import { Markdown } from '../markdown';
@@ -24,7 +24,7 @@ export default async function ConsoleOverviewPage() {
       consoleCommands(),
       consoleHeartbeat(),
       consoleRequestCounts(),
-      consoleSocial(),
+      consoleSocialWaiting(),
     ]);
   // The frame's bar says «نامعلوم» when the heartbeat was not read; the
   // snapshot this page did read still has its own arrival time (rule 4).
@@ -50,15 +50,12 @@ export default async function ConsoleOverviewPage() {
   const now = new Date();
   const open = snapshot.findings.filter((f) => f.status === 'open');
   const waiting = commands.filter((c) => c.status === 'queued' || c.status === 'taken').length;
-  const rows = inboxRows(
-    {
-      snapshot,
-      commands,
-      counts: countsResult.ok ? countsResult.data : null,
-      social: socialResult.ok ? socialResult.data : null,
-    },
-    now,
-  );
+  const rows = inboxRows({
+    snapshot,
+    commands,
+    counts: countsResult.ok ? countsResult.data : null,
+    social: socialResult.ok ? socialResult.data : null,
+  });
   // An agent asks for a look when it is paused or its last run did not end well.
   const trouble = snapshot.agents.filter((a) => a.paused || agentFailed(a));
   const agentCard = (agent: ConsoleAgent) => {
@@ -109,7 +106,7 @@ export default async function ConsoleOverviewPage() {
           >
             {trouble.length === 0 ? (
               <p className="text-sm text-muted">
-                هر {fa(snapshot.agents.length)} عامل فعال‌اند و اجرای آخرشان درست تمام شده است.
+                هیچ‌یک از {fa(snapshot.agents.length)} عامل متوقف نیست.
               </p>
             ) : (
               <ul className="grid gap-3 md:grid-cols-2">{trouble.map(agentCard)}</ul>

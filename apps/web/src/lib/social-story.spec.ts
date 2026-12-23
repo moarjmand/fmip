@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type StoryGoal, goalAt, hundred, storyOf } from './social-story';
+import { type StoryGoal, boxesMeet, goalAt, hundred, minuteBox, storyOf } from './social-story';
 
 /** T-2215 (D-540): what the social cards draw is the match, minute by minute, and nothing else. */
 
@@ -41,6 +41,38 @@ describe('the steps of a match', () => {
     const none = storyOf([], box);
     expect(none.dots).toEqual([]);
     expect(none.home[0]!.y).not.toBe(none.away[0]!.y);
+  });
+
+  it('never writes two minutes over each other, and none off the page', () => {
+    for (const [goals, extraTime] of [
+      [[goal('home', 60), goal('away', 62)], false],
+      [[goal('away', 60), goal('home', 60)], false],
+      [[goal('home', 98), goal('away', 101)], true],
+      [[goal('home', 88), goal('away', 90, 3)], false],
+      [[goal('away', 1), goal('home', 3)], false],
+      [
+        [10, 30, 50, 70]
+          .map((m) => goal('home', m))
+          .concat([12, 55, 58].map((m) => goal('away', m))),
+        false,
+      ],
+      [
+        [4, 45, 62].map((m) => goal('home', m)).concat([goal('away', 45, 2), goal('away', 64)]),
+        false,
+      ],
+    ] as const) {
+      const { dots } = storyOf([...goals], { ...box, extraTime });
+      const boxes = dots.map((dot) => minuteBox(dot, dot.place));
+      boxes.forEach((a, i) => {
+        expect(a.left, dots[i]!.label).toBeGreaterThanOrEqual(-40);
+        expect(a.right, dots[i]!.label).toBeLessThanOrEqual(box.width + 40);
+        boxes
+          .slice(i + 1)
+          .forEach((b, k) =>
+            expect(boxesMeet(a, b), `${dots[i]!.label} and ${dots[i + 1 + k]!.label}`).toBe(false),
+          );
+      });
+    }
   });
 
   it('names the extra time’s minutes', () => {

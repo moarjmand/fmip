@@ -55,7 +55,10 @@ interface Item {
   /** `[x]`, `[ ]`, or no box. */
   box: boolean | null;
   children: Item[];
-  ordered: boolean;
+  /** The number it was written with, kept: a report refers to its points by it. `null` for a bullet. */
+  number: number | null;
+  /** A fenced block under the item, as it stands. */
+  code: string[];
 }
 
 type Block =
@@ -69,7 +72,8 @@ type Block =
 const BULLET = /^(\s*)(?:([-*+•])|([0-9۰-۹]{1,3})[.)])\s+(.*)$/;
 const HEADING = /^(#{1,6})\s+(\S.*)$/;
 const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
-const FENCE = /^\s*```/;
+/** A fence opens a block; one closed on its own line is code within the text. */
+const FENCE = /^\s*```(?!.*```)/;
 const DIVIDER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /** A table row's cells; an escaped pipe, or one inside code, does not divide. */
@@ -82,6 +86,10 @@ function cells(line: string): string[] {
     .slice(0, parts !== null && parts.at(-1) === '' ? -1 : undefined)
     .map((cell) => cell.replace(/\|$/, '').replaceAll('\\|', '|').trim());
 }
+
+/** A list's number, in either digits. */
+const numberOf = (digits: string): number =>
+  Number(digits.replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0)));
 
 /** The text's blocks, in order; every line of it lands in exactly one. */
 export function blocks(source: string): Block[] {
@@ -136,11 +144,16 @@ export function blocks(source: string): Block[] {
             text: box === null ? bullet[4]! : box[2]!,
             box: box === null ? null : box[1] !== ' ',
             children: [],
-            ordered: bullet[3] !== undefined,
+            number: bullet[3] === undefined ? null : numberOf(bullet[3]),
+            code: [],
           };
           while (open.length > 0 && open.at(-1)!.indent >= indent) open.pop();
           (open.at(-1)?.item.children ?? items).push(item);
           open.push({ indent, item });
+        } else if (/^\s/.test(here) && FENCE.test(here) && open.length > 0) {
+          const body: string[] = [];
+          for (i += 1; i < lines.length && !FENCE.test(lines[i]!); i += 1) body.push(lines[i]!);
+          open.at(-1)!.item.code.push(body.join('\n'));
         } else if (here.trim() !== '' && /^\s/.test(here) && open.length > 0) {
           // A wrapped line belongs to the item above it.
           open.at(-1)!.item.text += ` ${here.trim()}`;
@@ -159,12 +172,29 @@ export function blocks(source: string): Block[] {
   return out;
 }
 
+function Code({ text }: { text: string }) {
+  return (
+    <pre
+      dir="ltr"
+      tabIndex={0}
+      className="overflow-x-auto rounded-tile bg-canvas p-3 text-start text-xs leading-6 text-fg"
+    >
+      {text}
+    </pre>
+  );
+}
+
 function List({ items }: { items: Item[] }) {
-  const Tag = items[0]?.ordered === true ? 'ol' : 'ul';
+  const Tag = items[0] !== undefined && items[0].number !== null ? 'ol' : 'ul';
   return (
     <Tag className={`flex flex-col gap-1.5 ps-5 ${Tag === 'ol' ? 'list-decimal' : 'list-disc'}`}>
       {items.map((item, i) => (
-        <li key={i} dir="auto" className="marker:text-caption">
+        <li
+          key={i}
+          dir="auto"
+          value={Tag === 'ol' ? (item.number ?? undefined) : undefined}
+          className="marker:text-caption"
+        >
           {item.box !== null && (
             <span className="text-fg">
               <span aria-hidden="true">{item.box ? '☑ ' : '☐ '}</span>
@@ -172,6 +202,9 @@ function List({ items }: { items: Item[] }) {
             </span>
           )}
           {inline(item.text)}
+          {item.code.map((code, c) => (
+            <Code key={c} text={code} />
+          ))}
           {item.children.length > 0 && (
             <div className="mt-1.5">
               <List items={item.children} />
@@ -206,16 +239,7 @@ export function Markdown({ text }: { text: string }) {
           case 'rule':
             return <hr key={i} className="border-default" />;
           case 'code':
-            return (
-              <pre
-                key={i}
-                dir="ltr"
-                tabIndex={0}
-                className="overflow-x-auto rounded-tile bg-canvas p-3 text-start text-xs leading-6 text-fg"
-              >
-                {block.text}
-              </pre>
-            );
+            return <Code key={i} text={block.text} />;
           case 'quote':
             return (
               <blockquote

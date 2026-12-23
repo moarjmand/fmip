@@ -175,6 +175,23 @@ const EDGES = {
       goal('home', 'Bobb', 90, { added: 4 }),
     ],
   },
+  // The review's cases (T-2215): two goals two minutes apart, and two names with no short one.
+  'edge-quick-equaliser-result': {
+    ...NORWAY_WALES,
+    score: { home: 2, away: 2 },
+    goals: [
+      goal('home', 'Haaland', 60),
+      goal('away', 'Brooks', 62),
+      goal('home', 'Nusa', 88),
+      goal('away', 'James', 90, { added: 3 }),
+    ],
+  },
+  'edge-long-names-check': {
+    ...AVILA_UNIONISTAS,
+    score: { home: 1, away: 1 },
+    home: team('Borussia Mönchengladbach', null),
+    away: team('Unionistas de Salamanca CF', null),
+  },
   'edge-check-no-bar': {
     ...AVILA_UNIONISTAS,
     percent: null,

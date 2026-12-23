@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW, VIDEO_CLIP_IG, VIDEO_CLIP_X } from './social.fixture';
 import { SOCIAL_TABS, SocialTab, generationWords, historyDays, socialTabOf } from './social';
-import { deskOrder, timeLeft } from './social-desk';
+import { deskOrder, lastDecision, timeLeft } from './social-desk';
 import { KIND_WORDS, UnknownPost, queueItems } from './social-parts';
 import { apiErrorWords, auditActionWords } from './words';
 
@@ -30,12 +30,10 @@ const page = (view: SocialConsoleView = SOCIAL_VIEW, base = '') =>
       renderToStaticMarkup(<SocialTab view={view} base={base} tab={tab} />),
     ),
     // The desk shows one post at a time (T-2214): each one, by its address.
-    ...queueItems(view.queue).flatMap((item) =>
-      item.posts.map((post) => desk(view, base, item.key, post.network)),
-    ),
+    ...queueItems(view.queue).map((item) => desk(view, base, item.key)),
   ].join('');
-const desk = (view: SocialConsoleView, base = '', item?: string, network?: string) =>
-  renderToStaticMarkup(<SocialTab view={view} base={base} item={item} network={network} />);
+const desk = (view: SocialConsoleView, base = '', item?: string) =>
+  renderToStaticMarkup(<SocialTab view={view} base={base} item={item} />);
 
 /** Whether one `<input>` of the markup carries every one of the attributes (in any order). */
 const input = (html: string, ...attrs: string[]) =>
@@ -205,6 +203,41 @@ describe('the publishing desk (T-2214)', () => {
         made('soon', 'pending_approval', '2026-11-16T10:00:00Z'),
       ]).map((i) => i.key),
     ).toEqual(['soon', 'late', 'done']);
+  });
+
+  it('shows every network its approval sends, and each one’s own state in the list', () => {
+    const post = SOCIAL_VIEW.queue.find((p) => p.state === 'pending_approval')!;
+    const pair = [
+      { ...post, id: 'a', network: 'x' as const, body: 'On X.' },
+      { ...post, id: 'b', network: 'instagram' as const, body: 'On Instagram.' },
+    ];
+    const view = (second: object) => ({
+      ...SOCIAL_VIEW,
+      queue: [pair[0]!, { ...pair[1]!, ...second }],
+    });
+    const both = desk(view({}));
+    for (const words of ['On X.', 'On Instagram.']) expect(both).toContain(words);
+    // The same frozen card on both is drawn once in the post; the list has its own small one.
+    expect(both.match(/src="\/social-card\/[ab]\/card\.png/g)).toHaveLength(2);
+    const failed = desk(view({ state: 'unknown', last_error: 'no answer' }));
+    expect(failed).toContain('no answer');
+    expect(failed).toMatch(/text-danger"><bdi[^>]*>Instagram<\/bdi>: بی‌پاسخ از شبکه/);
+    expect(input(failed, 'type="checkbox"', 'value="b"')).toBe(false);
+  });
+
+  it('says the newest decision for a few minutes, the job’s own never', () => {
+    const post = SOCIAL_VIEW.queue[0]!;
+    const now = new Date('2026-12-23T12:00:00Z');
+    const by = (approved_by: string, approved_at: string) => ({
+      ...post,
+      approved_by,
+      approved_at,
+      decided_at: null,
+    });
+    const mine = by('Owner', '2026-12-23T11:55:00Z');
+    expect(lastDecision([by('automation', '2026-12-23T11:59:00Z'), mine], now)).toBe(mine);
+    expect(lastDecision([by('Owner', '2026-12-23T11:00:00Z')], now)).toBeNull();
+    expect(lastDecision([{ ...mine, approved_by: null, approved_at: null }], now)).toBeNull();
   });
 
   it('says what is left before a post lapses, and never a time that has passed as left', () => {

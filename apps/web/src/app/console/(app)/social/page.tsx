@@ -43,7 +43,6 @@ export default async function ConsoleSocialPage({
       tab={socialTabOf(one('tab'))}
       range={usageRange(one('range'))}
       item={one('item')}
-      network={one('net')}
       show={one('show')}
     />
   );

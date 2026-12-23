@@ -431,6 +431,7 @@ export type {
   SocialConsolePost,
   SocialConsoleVideo,
   SocialConsoleView,
+  SocialConsoleWaiting,
   SocialForecastPayload,
   SocialGate,
   SocialGateCheck,
