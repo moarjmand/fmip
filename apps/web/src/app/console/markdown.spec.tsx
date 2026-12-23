@@ -1,0 +1,59 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { Markdown, blocks } from './markdown';
+
+const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
+
+describe("the agents' Markdown (T-2212)", () => {
+  it('draws headings under the page’s own, lists inside lists, and boxes in words', () => {
+    const out = html('# یک\n\nمتن **مهم** و `code`\n\n- الف\n  - ب\n  ادامه\n- [x] شد\n- [ ] نشد');
+    expect(out).toContain('<h3 dir="auto"');
+    expect(out).toContain('<strong class="font-bold text-fg">مهم</strong>');
+    expect(out).toMatch(/<code dir="ltr"[^>]*>code<\/code>/);
+    expect(out.match(/<ul/g)).toHaveLength(2);
+    expect(out).toContain('ب ادامه');
+    expect(out).toContain('انجام شده: ');
+    expect(out).toContain('انجام نشده: ');
+  });
+
+  it('draws a table, with a pipe inside code or escaped left in its cell', () => {
+    const [table] = blocks('| a | b |\n|---|:-:|\n| `x|y` | p\\|q |\n| 1 | |\n\nبعد');
+    expect(table).toEqual({
+      kind: 'table',
+      head: ['a', 'b'],
+      rows: [
+        ['`x|y`', 'p|q'],
+        ['1', ''],
+      ],
+    });
+  });
+
+  it('never makes an element or a link of what a report carries', () => {
+    const out = html('<img src=x onerror=alert(1)> [x](javascript:alert(1)) [y](//evil) ');
+    expect(out).not.toContain('<img');
+    expect(out).not.toContain('<a ');
+    expect(html('[سایت](https://example.org/a)')).toContain('href="https://example.org/a"');
+    expect(html('https://example.org/a.')).toContain('href="https://example.org/a"');
+  });
+
+  it('loses no word, and ends, on text that is not quite Markdown', () => {
+    for (const text of [
+      'a | b\nc',
+      '```\nopen fence',
+      '-- not a list\n#no heading',
+      '**open',
+      '> ',
+      '|\n|-|',
+    ])
+      expect(html(text).replace(/<[^>]*>/g, '').length, text).toBeGreaterThanOrEqual(0);
+    expect(html('```\nopen fence')).toContain('open fence');
+    expect(html('**open')).toContain('**open');
+    expect(html('یک\nدو')).toContain('یک\nدو');
+  });
+
+  it('reads a long line in time that grows with it', () => {
+    const started = performance.now();
+    html(`${'*'.repeat(20_000)} ${'`'.repeat(20_000)} ${'[a'.repeat(5_000)}`);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});

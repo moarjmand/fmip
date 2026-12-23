@@ -72,9 +72,15 @@ export default async function ConsoleRequestsPage({ searchParams }: Props) {
         />
       </Card>
 
-      <Card title="درخواست تازه">
-        <NewRequestForm base={base} />
-      </Card>
+      {/* Written now and then, read every day: the form waits behind its button (T-2212). */}
+      <details className="group rounded-card border border-default bg-surface">
+        <summary className="flex min-h-touch cursor-pointer items-center gap-2 rounded-card px-4 text-sm font-bold text-accent md:px-5">
+          درخواست تازه
+        </summary>
+        <div className="border-t border-default p-4 md:p-5">
+          <NewRequestForm base={base} />
+        </div>
+      </details>
 
       <nav
         aria-label="وضعیت درخواست‌ها"
