@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FeedStateModule } from '../feed-state/feed-state.module';
 import { IdentityModule } from '../identity/identity.module';
 import { MediaModule } from '../media/media.module';
 import { ProfileModule } from '../profile/profile.module';
@@ -22,7 +23,7 @@ import { STREAM_OPTIONS, StreamController, streamOptionsFromEnv } from './stream
  * and carried by the match centre.
  */
 @Module({
-  imports: [IdentityModule, ProfileModule, LocalisedNamesModule, MediaModule],
+  imports: [FeedStateModule, IdentityModule, ProfileModule, LocalisedNamesModule, MediaModule],
   controllers: [ScoresController, MatchCentreController, StreamController, FixtureNoteController],
   providers: [
     FixturesService,
