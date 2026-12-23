@@ -822,3 +822,20 @@ Accepted · 2026-12-23 · T-2222
 **Rejected.** *Writing it into `team.colour`*: that column is the club's own colour (D-218) and feeds the site. *The two yellows*: darkened until they read on the light ground (4.5 to 1), they turn olive and no longer say yellow; those clubs keep the page's ink. *A table or a console field*: one club does not earn it.
 
 **Consequences.** Posts drafted before the deploy keep the colour they froze; a clip still queued or rendered with no post yet is planned again with the new colour. A colour later read from the shirts replaces the green without asking.
+
+
+## D-560 — Rows the feeds write get ids that rise with time; every other id stays random
+
+Accepted · 2026-12-24 · T-2261
+
+**Context.** Every table's id is `gen_random_uuid()` (T-010). In a B-tree a random id lands on a random page, so in a large table each new row reads a page of the primary key from the disk and, once per checkpoint, writes that whole page to the write-ahead log. `fixture_player_stat` has 21.3 million rows and a primary key of 847 MB against 512 MB of shared buffers: from 2026-12-18 to 24 its inserts logged 3.3 GB of the database's 7.8 GB, 621,000 full pages for 578,000 rows. PostgreSQL 18, which we run, has `uuidv7()`: a UUID that begins with the time.
+
+**Decision.**
+1. `fixture_player_stat`, `fixture_stat`, `lineup`, `incident` and `ingest_run` take `uuidv7()` as the default of `id`. Only the default changes; no stored id is rewritten, and rule 1 of CLAUDE.md is untouched: an id is an internal UUID that means nothing.
+2. Everything else keeps `gen_random_uuid()`. In particular whatever belongs to a member, a session, a link or an invitation never takes `uuidv7()`: it tells when the row was made and is easier to guess.
+3. No code may read a time out of an id or order by one instead of `created_at` or `started_at`.
+4. A new table that a feed fills by the thousand a day may take `uuidv7()` under this decision; its migration says so.
+
+**Rejected.** *Dropping the surrogate id of `fixture_player_stat`*, whose real key is (participant, person, metric): it would free 847 MB, but merging two persons and undoing it name rows by that id (T-1863), and the table would be locked for the change. *Rewriting the stored ids*: hours of locks and write-ahead log for rows that are never touched again. *A `bigint`*: a second kind of id for a gain of the same order.
+
+**Consequences.** On a copy of the table's shape (1.5 million rows), 20,000 new rows after a checkpoint logged 13 MB against 50 MB. The gain on production is measured after the deploy (T-2261). The old part of each index stays as it is and is read only for old rows.
