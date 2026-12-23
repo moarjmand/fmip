@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Read-only structured-data and indexing check of the live site (T-1721, D-349), for the seo-search agent.
 #     bash .claude/skills/search-visibility/structured-data.sh
-# Fetches key pages from the server (the PC's own link is unreliable) and prints, per page: status,
+# Fetches key pages from the web container on the server (times are the origin's own, without
+# Cloudflare), and prints, per page: status,
 # time, <html lang> and dir, the robots meta, the number of <h1>, and each JSON-LD block's @type with
 # the fields a rich result needs that are missing. A team, a competition, a match and a player are
 # picked from the sitemap and the pages themselves, in English and Persian. Changes nothing.
@@ -18,18 +19,26 @@ if [ -n "${FMIP_FIXTURE:-}" ]; then
 fi
 raw="$(ssh -o ConnectTimeout=20 fmip-prod 'bash -s' <<'REMOTE'
 S=https://traveltohormuz.ir
-sm="$(curl -s -m 30 "$S/sitemap.xml")"
+# From the web container itself, behind Cloudflare: its challenge answers a script with a 403
+# (T-2223; the maintainer keeps the challenge, d-2026-12-13-01). Read-only GETs.
+web="$(docker ps --format '{{.Names}}' | grep -E '^fmip-web-[0-9]+$' | tail -1)"
+ip="$([ -n "$web" ] && docker exec "$web" hostname -i | cut -d' ' -f1)"
+[ -n "$ip" ] || { echo "NOT MEASURED: no web container answers"; exit 3; }
+get() { local u="${1#"$S"}"; shift; curl -s -m 30 -H 'Host: traveltohormuz.ir' -H 'X-Forwarded-Proto: https' "$@" "http://$ip:3000$u"; }
+sm="$(get /sitemap.xml)"
 # An index since T-2004: read every file it names.
-case "$sm" in *"<sitemapindex"*) sm="$(for u in $(printf "%s" "$sm" | grep -o "<loc>[^<]*" | sed 's/<loc>//'); do curl -s -m 30 "$u"; done)";; esac
+case "$sm" in *"<sitemapindex"*) sm="$(for u in $(printf "%s" "$sm" | grep -o "<loc>[^<]*" | sed 's/<loc>//'); do get "$u"; done)";; esac
 team="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/team/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
 comp="$(printf "%s" "$sm" | grep -o "<loc>[^<]*/en/competition/[^<]*" | head -1 | sed 's/<loc>//; s#https://traveltohormuz.ir##')"
-match="$(curl -s -m 25 "$S/en/scores" | grep -oE '/en/match/[0-9a-f-]{36}' | head -1)"
+match="$(get /en/scores | grep -oE '/en/match/[0-9a-f-]{36}' | head -1)"
 player=""
-[ -n "$team" ] && player="$(curl -s -m 25 "$S$team" | grep -oE '/en/player/[0-9a-f-]{36}' | head -1)"
+[ -n "$team" ] && player="$(get "$team" | grep -oE '/en/player/[0-9a-f-]{36}' | head -1)"
 for path in /en /fa "$team" "$comp" "$match" "${match/\/en\//\/fa\/}" "$player"; do
   [ -z "$path" ] && continue
-  h="$(curl -s -m 25 -w '\n%{http_code} %{time_total}' "$S$path")"
+  h="$(get "$path" -w '\n%{http_code} %{time_total}')"
   meta="$(printf "%s" "$h" | tail -1)"; body="$(printf "%s" "$h" | sed '$d')"
+  code="${meta% *}"
+  [ "$code" = 200 ] || { echo "=== $path | NOT MEASURED: status $code"; continue; }
   echo "=== $path | $meta"
   printf "%s" "$body" | grep -oE '<html[^>]*>' | head -1 | sed 's/^/HTML /'
   printf "%s" "$body" | grep -oE '<meta name="robots" content="[^"]*' | head -1 | sed 's/.*content="/ROBOTS /'
