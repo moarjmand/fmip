@@ -397,7 +397,7 @@ export function PcHeartbeat({
     fresh?.detail ??
     'زمان آخرین هم‌گام‌سازی از سرور خوانده نشد؛ این یعنی نمی‌دانیم، نه این‌که رایانه خاموش است. صفحه را دوباره باز کنید.';
   const heading = (
-    <p className="text-[0.9375rem] font-bold text-fg">
+    <span className="block text-[0.9375rem] font-bold text-fg">
       <span role={compact ? undefined : 'status'}>
         <span className="me-2 inline-flex align-middle">
           <Badge tone={tone.badge}>{word}</Badge>
@@ -405,7 +405,7 @@ export function PcHeartbeat({
         {title}
       </span>
       {since !== '' && ` ${since}`}
-    </p>
+    </span>
   );
   if (compact)
     return (
@@ -421,6 +421,67 @@ export function PcHeartbeat({
       </div>
     );
   const queued = heartbeat?.queued ?? null;
+  const more = (
+    <>
+      <p className="mt-0.5 text-[0.8125rem] text-muted">{detail}</p>
+      {fresh !== null && (
+        <>
+          <ul className="mt-2 flex flex-wrap gap-x-2 gap-y-1.5">
+            {fresh.state !== 'never' && queued !== null && (
+              <>
+                <li className={HEARTBEAT_CHIP}>{fa(queued.commands)} دستور در صف</li>
+                <li className={HEARTBEAT_CHIP}>{fa(queued.messages)} پیام در صف</li>
+              </>
+            )}
+            <li className={HEARTBEAT_CHIP}>مدل، تقویم و یادآورها بدون رایانه کار می‌کنند</li>
+          </ul>
+          <p className="mt-1.5 hidden text-xs text-caption md:block">
+            <SyncSchedule />
+          </p>
+          <details className="mt-1.5 md:hidden">
+            <summary className="min-h-6 cursor-pointer text-[0.8125rem] leading-6 font-semibold text-accent">
+              برنامه‌ی هم‌گام‌سازی
+            </summary>
+            <p className="mt-1 text-xs text-caption">
+              <SyncSchedule />
+            </p>
+          </details>
+        </>
+      )}
+    </>
+  );
+  // T-2207: nothing is wrong and nothing is asked of the person, so it takes
+  // one line, with the rest behind it. Every other state keeps its whole box.
+  if (look === 'fresh')
+    return (
+      <div
+        data-testid="pc-heartbeat"
+        data-state={look}
+        className={`rounded-tile border border-s-[5px] px-3 ${tone.box}`}
+      >
+        <details className="group">
+          <summary className="flex min-h-touch cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+            <span className={tone.icon}>
+              <HeartbeatIcon look={look} />
+            </span>
+            <span className="min-w-0 flex-1">{heading}</span>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="size-4 flex-none text-muted group-open:rotate-180"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M5 8l5 5 5-5" />
+            </svg>
+          </summary>
+          <div className="pb-3 ps-8">{more}</div>
+        </details>
+      </div>
+    );
   return (
     <div
       data-testid="pc-heartbeat"
@@ -432,31 +493,7 @@ export function PcHeartbeat({
       </span>
       <div className="min-w-0 flex-1">
         {heading}
-        <p className="mt-0.5 text-[0.8125rem] text-muted">{detail}</p>
-        {fresh !== null && (
-          <>
-            <ul className="mt-2 flex flex-wrap gap-x-2 gap-y-1.5">
-              {fresh.state !== 'never' && queued !== null && (
-                <>
-                  <li className={HEARTBEAT_CHIP}>{fa(queued.commands)} دستور در صف</li>
-                  <li className={HEARTBEAT_CHIP}>{fa(queued.messages)} پیام در صف</li>
-                </>
-              )}
-              <li className={HEARTBEAT_CHIP}>مدل، تقویم و یادآورها بدون رایانه کار می‌کنند</li>
-            </ul>
-            <p className="mt-1.5 hidden text-xs text-caption md:block">
-              <SyncSchedule />
-            </p>
-            <details className="mt-1.5 md:hidden">
-              <summary className="min-h-6 cursor-pointer text-[0.8125rem] leading-6 font-semibold text-accent">
-                برنامه‌ی هم‌گام‌سازی
-              </summary>
-              <p className="mt-1 text-xs text-caption">
-                <SyncSchedule />
-              </p>
-            </details>
-          </>
-        )}
+        {more}
       </div>
     </div>
   );

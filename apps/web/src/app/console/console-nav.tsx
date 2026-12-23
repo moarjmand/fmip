@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import Link from '@/components/ui/link';
 
 /** One menu entry: the console path, its link under the base, its Persian label. */
@@ -13,6 +13,12 @@ export interface ConsoleNavItem {
   badge?: string | null;
   /** What the badge counts, for a screen reader (T-2137); «درخواست باز» when not given. */
   badgeLabel?: string;
+}
+
+/** Links that answer one question, under a heading (T-2207). */
+export interface ConsoleNavGroup {
+  title: string;
+  items: readonly ConsoleNavItem[];
 }
 
 /**
@@ -117,14 +123,19 @@ const WIDE = '(width >= 64rem)';
  * is a column at the inline-start edge (the right, in Persian) that scrolls
  * by itself; a browser that cannot style a closed `<details>` keeps the
  * summary there instead. The page shown is marked `aria-current="page"`.
+ * The links are in groups (T-2207), and what waits behind the closed menu is
+ * a dot on its button, said in words to a screen reader.
  */
 export function ConsoleNav({
-  items,
+  groups,
   base,
   renderedAt,
+  children,
 }: {
-  items: readonly ConsoleNavItem[];
+  groups: readonly ConsoleNavGroup[];
   base: string;
+  /** The account line, at the menu's foot (T-2207). */
+  children?: ReactNode;
   /** When the server drew the layout; a new value means a new render arrived. */
   renderedAt?: number;
 }) {
@@ -184,10 +195,12 @@ export function ConsoleNav({
     summary.current?.focus();
   };
 
+  const waits = groups.some((group) => group.items.some((item) => item.badge));
+
   return (
     <nav
       aria-label="منوی کنسول"
-      className="order-last basis-full lg:order-none lg:min-h-0 lg:flex-1 lg:basis-auto lg:overflow-y-auto lg:px-3"
+      className="order-first lg:order-none lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
     >
       <details
         open={open}
@@ -197,12 +210,12 @@ export function ConsoleNav({
       >
         <summary
           ref={summary}
-          className="inline-flex min-h-touch min-w-touch cursor-pointer list-none items-center justify-center gap-2 rounded-control border border-strong px-3 text-sm text-fg [&::-webkit-details-marker]:hidden"
+          className="relative inline-flex min-h-touch min-w-touch cursor-pointer list-none items-center justify-center rounded-control border border-strong text-fg [&::-webkit-details-marker]:hidden"
         >
           <svg
             aria-hidden="true"
             viewBox="0 0 20 20"
-            className="size-4"
+            className="size-5"
             fill="none"
             stroke="currentColor"
           >
@@ -219,31 +232,53 @@ export function ConsoleNav({
               strokeLinecap="round"
             />
           </svg>
-          فهرست
+          {waits && (
+            <span
+              aria-hidden="true"
+              className="absolute -end-1 -top-1 size-3 rounded-pill border-2 border-surface bg-accent"
+            />
+          )}
+          <span className="sr-only">{waits ? 'فهرست؛ کارهایی منتظر شماست' : 'فهرست'}</span>
         </summary>
-        <ul className="mt-2 flex max-h-[60dvh] flex-col gap-0.5 overflow-y-auto overscroll-contain border-t border-default py-2 lg:mt-0 lg:max-h-none lg:overflow-visible lg:border-t-0 lg:pt-0">
-          {items.map((item) => {
-            const here = isCurrent(item.path, current);
-            return (
-              <li key={item.path}>
-                <Link
-                  href={item.href}
-                  aria-current={here ? 'page' : undefined}
-                  onClick={() => setOpen(false)}
-                  className="flex min-h-touch items-center gap-2 rounded-control border-s-2 border-transparent px-3 text-sm text-muted hover:bg-surface-raised hover:text-fg aria-[current=page]:border-brand aria-[current=page]:bg-surface-raised aria-[current=page]:font-bold aria-[current=page]:text-fg"
+        <div className="absolute start-0 end-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-strong bg-surface px-4 pb-3 shadow-lg md:px-8 lg:static lg:flex lg:max-h-none lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-visible lg:border-b-0 lg:px-0 lg:pb-0 lg:shadow-none">
+          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-3">
+            {groups.map((group) => (
+              <div key={group.title} className="pt-3 first:pt-2">
+                <p className="px-3 pb-1 text-xs text-caption" aria-hidden="true">
+                  {group.title}
+                </p>
+                <ul
+                  aria-label={group.title}
+                  className="grid grid-cols-2 gap-0.5 md:grid-cols-3 lg:grid-cols-1"
                 >
-                  <span className="min-w-0 flex-1">{item.label}</span>
-                  {item.badge && (
-                    <span className="rounded-pill bg-brand px-1.5 text-xs font-bold text-on-brand">
-                      {item.badge}
-                      <span className="sr-only"> {item.badgeLabel ?? 'درخواست باز'}</span>
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                  {group.items.map((item) => (
+                    <li key={item.path}>
+                      <Link
+                        href={item.href}
+                        aria-current={isCurrent(item.path, current) ? 'page' : undefined}
+                        onClick={() => setOpen(false)}
+                        className="flex min-h-touch items-center gap-2 rounded-control border-s-2 lg:min-h-9 border-transparent px-3 text-sm text-muted hover:bg-surface-raised hover:text-fg aria-[current=page]:border-brand aria-[current=page]:bg-surface-raised aria-[current=page]:font-bold aria-[current=page]:text-fg"
+                      >
+                        <span className="min-w-0 flex-1">{item.label}</span>
+                        {item.badge && (
+                          <span className="rounded-pill bg-brand px-1.5 text-xs font-bold text-on-brand">
+                            {item.badge}
+                            <span className="sr-only"> {item.badgeLabel ?? 'درخواست باز'}</span>
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {children !== undefined && (
+            <div className="mt-3 flex items-center gap-3 border-t border-default pt-3 text-sm lg:mt-0 lg:px-6">
+              {children}
+            </div>
+          )}
+        </div>
       </details>
     </nav>
   );

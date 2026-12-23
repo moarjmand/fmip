@@ -385,7 +385,7 @@ describe("the computer's heartbeat (T-1906)", () => {
       expect(html.split('role="status"'), fresh.state).toHaveLength(2);
       const region = html.slice(html.indexOf('<span role="status">'));
       // The region closes right after the state sentence; "… ago" follows it, outside.
-      const tail = fresh.since === '' ? '</span></p>' : `</span> ${fresh.since}</p>`;
+      const tail = fresh.since === '' ? '</span></span>' : `</span> ${fresh.since}</span>`;
       expect(region.indexOf(`${fresh.title}${tail}`), fresh.state).toBeGreaterThan(0);
       expect(region.slice(0, region.indexOf(fresh.title)), fresh.state).toContain(fresh.word);
     }
@@ -397,6 +397,16 @@ describe("the computer's heartbeat (T-1906)", () => {
     expect(freshness(LOADED, at('2026-11-19T08:56:00Z')).title).toBe(
       freshness(LOADED, at('2026-11-19T06:56:00Z')).title,
     );
+  });
+
+  it('is one line that opens while all is well, and a whole box otherwise (T-2207)', () => {
+    const well = bar({ loaded_at: '2026-11-19T05:58:00Z', queued }, '2026-11-19T08:00:00Z');
+    const line = well.slice(well.indexOf('<summary'), well.indexOf('</summary>'));
+    expect(line).toContain('۲ ساعت پیش (امروز ۰۹:۲۸)');
+    expect(line).not.toContain('در صف</li>');
+    expect(well).toContain('۲ دستور در صف');
+    const late = bar({ loaded_at: LOADED, queued }, '2026-11-19T06:56:00Z');
+    expect(late.slice(0, late.indexOf('<details'))).toContain('نرسیده است');
   });
 
   it("shows the queue's counts, and drops the chips, not the sentences, when they cannot be read", () => {
@@ -674,9 +684,17 @@ describe('the console menu (T-1871)', () => {
     { path: '/requests', href: '/agents/requests', label: 'درخواست‌های هم‌تیمی', badge: '۳' },
     { path: '/audit', href: '/agents/audit', label: 'کارنامه‌ی کنسول' },
   ];
+  const GROUPS = [
+    { title: 'کارهای شما', items: ITEMS.slice(0, 3) },
+    { title: 'سامانه', items: ITEMS.slice(3) },
+  ];
   const menu = (pathname: string, base = '/agents') => {
     nav.pathname = pathname;
-    return renderToStaticMarkup(<ConsoleNav items={ITEMS} base={base} />);
+    return renderToStaticMarkup(
+      <ConsoleNav groups={GROUPS} base={base}>
+        <span>مصطفی</span>
+      </ConsoleNav>,
+    );
   };
   const currentLinks = (html: string) =>
     [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>(.*?)<\/a>/g)].map((m) => m[1]);
@@ -720,7 +738,8 @@ describe('the console menu (T-1871)', () => {
     const summary = /<summary [^>]*>/.exec(html)?.[0] ?? '';
     expect(summary).toContain('min-h-touch');
     expect(summary).toContain('min-w-touch');
-    expect(html).toMatch(/<summary [^>]*>.*فهرست<\/summary>/);
+    // What waits behind the closed menu is a dot, and words for a screen reader (T-2207).
+    expect(html).toMatch(/<summary [^>]*>.*>فهرست؛ کارهایی منتظر شماست<\/span><\/summary>/);
     expect(html).not.toContain('<button');
     // The links are inside the <details>, so they are there before any script runs.
     const inside = html.slice(html.indexOf('<details'), html.indexOf('</details>'));
@@ -730,13 +749,16 @@ describe('the console menu (T-1871)', () => {
   it('is a column with its own scroll from 1024px, and a panel with its own scroll below', () => {
     const html = menu('/agents/findings');
     const navTag = /<nav [^>]*>/.exec(html)?.[0] ?? '';
-    const list = /<ul [^>]*>/.exec(html)?.[0] ?? '';
-    expect(navTag).toContain('lg:overflow-y-auto');
+    const panel = /<div [^>]*>/.exec(html.slice(html.indexOf('</summary>')))?.[0] ?? '';
     expect(navTag).toContain('lg:flex-1');
     expect(navTag).toContain('lg:min-h-0');
-    expect(list).toContain('max-h-[60dvh]');
-    expect(list).toContain('overflow-y-auto');
-    expect(list).toContain('lg:max-h-none');
+    expect(panel).toContain('max-h-[calc(100dvh-4rem)]');
+    expect(panel).toContain('overflow-y-auto');
+    expect(panel).toContain('lg:max-h-none');
+    expect(html).toContain('lg:min-h-0 lg:flex-1 lg:overflow-y-auto');
+    // Each group is a named list, and the account is at the menu's foot (T-2207).
+    expect(html).toContain('<ul aria-label="کارهای شما"');
+    expect(html.indexOf('مصطفی')).toBeGreaterThan(html.lastIndexOf('<ul'));
     // From 1024px the <details> is no box and its summary is hidden.
     const css = readFileSync(join(__dirname, '..', 'globals.css'), 'utf8');
     const rule = css.slice(css.indexOf('.console-menu,'));
