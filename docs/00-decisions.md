@@ -753,7 +753,7 @@ Date: 2026-12-23. Extends D-183 (the budget's tiers). Status: accepted.
 
 1. While the allowance the provider last reported with an answer is under 1,440 a day (`SMALL_ALLOWANCE`: the live job alone asks once a minute), a `bulk` request is not sent. It is answered as our own budget's refusal, so the run says why.
 2. `standard` and `critical` are as they were. The live job goes on asking, so the first answer under a restored plan lifts the hold without a restart or an environment change.
-3. An allowance not reported yet holds nothing back.
+3. An allowance not reported yet holds nothing back. The hold is part of our budget (`BudgetedTransport`), so a deployment that sets no `API_FOOTBALL_DAILY_BUDGET` has none.
 4. The auditor's invariant S7 reads the runs refused for the day or for the plan.
 
 **Rejected.** *The shares taken of the reported allowance* (70 of 100 for bulk): bulk would still spend most of so small a day. *Lowering `API_FOOTBALL_DAILY_BUDGET` on the server*: a person must then raise it again when the plan returns (S120 stays the maintainer's).

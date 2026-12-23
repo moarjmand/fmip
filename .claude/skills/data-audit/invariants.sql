@@ -297,12 +297,14 @@ SELECT 'S6 in_play_not_asked', 'critical', count(*), string_agg(label, '; ') FIL
 -- S7 (T-2218, D-535, aud-2026-12-23-02): the newest run of a job that keeps the current season, in
 -- the last 24 hours, was told by the provider that the day's requests are spent or that the plan
 -- does not reach the season. Such a run ends `partial`, so S4 and the `ingest:<job>` conditions
--- stay quiet while no result moves. The sample is `job started`.
+-- stay quiet while no result moves. A scoped standings run is a past season's, as in S4: the plan
+-- may not reach it while the current ones are served. The sample is `job started`.
 WITH latest AS (
   SELECT DISTINCT ON (job) job, started_at, error
     FROM ingest_run
    WHERE provider = 'api_football' AND job IN ('fixtures', 'standings', 'post_match', 'lineups')
      AND requests > 0 AND started_at > now() - interval '24 hours'
+     AND (job <> 'standings' OR scope IS NULL OR btrim(scope) = '')
    ORDER BY job, started_at DESC),
 x AS (
   SELECT job || ' ' || to_char(started_at, 'MM-DD HH24:MI') AS label

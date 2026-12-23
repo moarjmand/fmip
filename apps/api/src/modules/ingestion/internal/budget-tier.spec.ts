@@ -195,6 +195,41 @@ describe('the tiered budget', () => {
     expect(await send(transport, 'bulk')).toBe(200);
   });
 
+  it('reads the allowance from the provider’s own answers', async () => {
+    let limit = '100';
+    let calls = 0;
+    const sources = resolveSources(
+      {
+        INGESTION_SOURCE: 'api_football',
+        API_FOOTBALL_KEY: 'paid',
+        API_FOOTBALL_DAILY_BUDGET: '70000',
+      },
+      {
+        transport: () => ({
+          async request(): Promise<TransportResponse> {
+            calls += 1;
+            return {
+              status: 200,
+              body: { response: [], errors: [] },
+              headers: { 'x-ratelimit-requests-limit': limit },
+              receivedAt: new Date().toISOString(),
+            };
+          },
+        }),
+      },
+    );
+    const adapter = sources.forJob('fixtures')!.adapter;
+    const ask = (tier: BudgetTier) => withBudgetTier(tier, () => adapter.getLineup('1'));
+
+    await ask('critical');
+    await ask('bulk'); // Held: 100 a day.
+    expect(calls).toBe(1);
+    limit = '75000';
+    await ask('critical');
+    await ask('bulk');
+    expect(calls).toBe(3);
+  });
+
   it('applies the default shares to the api_football ceiling and seeds it', async () => {
     const inner = counting();
     const sources = resolveSources(
