@@ -56,7 +56,8 @@ put('ops/desk/decisions/d-2026-12-13-01.json', JSON.stringify({ q: 'still open?'
 put('ops/desk/decisions/d-2026-12-14-01.json', JSON.stringify({ q: 'answered in the console', raised: '2026-12-14', status: 'open' }));
 put('ops/desk/decisions/d-2026-12-15-01.json', JSON.stringify({ q: 'answered on the old desk', raised: '2026-12-15', status: 'open' }));
 put('ops/desk/answers/teammate.json', JSON.stringify({ 'd-2026-12-15-01': { choice: 'a', at: '2026-12-16T00:00:00Z' } }));
-put('ops/console/state.json', JSON.stringify({ answers: { 'd-2026-12-14-01': { answer: 'keep', by: 'teammate', at: '2026-12-22T10:00:00Z' } } }));
+put('ops/desk/decisions/d-2026-12-16-01.json', JSON.stringify({ q: 'no status in the file', raised: '2026-12-16' }));
+put('ops/console/state.json', JSON.stringify({ answers: { 'd-2026-12-15-01': { answer: 'b', by: 'maintainer', at: '2026-12-22T09:00:00Z' }, 'd-2026-12-14-01': { answer: 'keep', by: 'teammate', at: '2026-12-22T10:00:00Z' } } }));
 put('ops/reports/ops-release/2026-12-20.md', 'report');
 put('repo/docs/04-tasks-launch.md', '| `[ ]` T-1 | a |\n| `[x]` T-2 | b |\n| `[~]` T-3 | c |\n| `[ ]` T-4 | d |\n');
 
@@ -101,13 +102,17 @@ test("the chief's inputs: only unanswered questions, with their age", () => {
   const { status, stdout, stderr } = run(INPUTS, ['--day', DAY, '--root', join(root, 'repo')]);
   assert.equal(status, 0, stderr);
   const open = section(stdout, 'Open questions');
-  assert.match(open, /Open questions: 1/);
+  assert.match(open, /Open questions: 2/);
+  assert.match(open, /d-2026-12-16-01/, 'a question whose file gives no status is open, as on the console');
+  assert.match(section(stdout, 'Two different answers: 1'), /d-2026-12-15-01 \| teammate: a \| maintainer: b/);
   assert.match(open, /d-2026-12-13-01 \| 10 days/);
   assert.match(section(stdout, 'Answers since 2026-12-22'), /d-2026-12-14-01 \| keep \| teammate/);
 });
 
 test("the chief's inputs: changes, stale majors, tasks and reports", () => {
   const { stdout } = run(INPUTS, ['--day', DAY, '--root', join(root, 'repo')]);
+  assert.match(section(stdout, 'Findings not closed'), /waiting .*: 4, 3 of them critical or major/);
+  assert.match(section(stdout, 'Findings not closed'), /never re-checked: 2 \(qa-engineer 2\)/);
   assert.match(section(stdout, 'Changed since'), /1 live, 1 closed/);
   assert.match(section(stdout, 'Critical or major'), /ops-2026-12-10-01 \| critical/);
   assert.match(section(stdout, 'Open task rows'), /04-tasks-launch\.md: 2/);
@@ -129,4 +134,17 @@ test('files that cannot be read are named, not passed off as nothing open', () =
   assert.match(unread, /desk\/decisions|desk\\decisions/);
   assert.match(unread, /state\.json/);
   assert.match(unread, /04-tasks/);
+});
+
+test('findings that cannot be read are never shown as none', () => {
+  put('empty/desk/x', '');
+  put('bad/findings/2026-12-23.jsonl', `${JSON.stringify(finding('qa-2026-12-23-01', 'qa-engineer'))}\n{"id": "qa-\n`);
+  for (const [ops, said] of [['empty', /findings: missing/], ['bad', /2026-12-23\.jsonl:2: not JSON/]]) {
+    const queue = run(QUEUE, ['qa-engineer'], ops);
+    assert.equal(queue.status, 1);
+    assert.match(queue.stdout, /^## COULD NOT READ/);
+    assert.match(queue.stdout, said);
+    const inputs = run(INPUTS, ['--day', DAY, '--root', join(root, 'repo')], ops);
+    assert.match(section(inputs.stdout, 'Could not read'), said);
+  }
 });

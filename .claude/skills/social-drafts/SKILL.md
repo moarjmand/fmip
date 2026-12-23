@@ -37,7 +37,9 @@ Never draft again what the channel or the queue already carries, in any wording.
    model version and probabilities with what we hold, since a match page answers your browser with
    Cloudflare's challenge. `agrees` is «درست»; `score differs`, `model differs` or `no score held` is a
    mismatch; `forecast differs` means the post was
-   drawn before a newer forecast: say by how much, and leave it to the person. In the report, a table «صف تأیید» with one line a post: fixture,
+   drawn before a newer forecast: say by how much, and leave it to the person (read the two model columns too: another
+   version is named). `no forecast held` means the page shows none: «رد: wrong data». `nothing to compare`
+   is a post with neither score nor percentages: say it was not checked. In the report, a table «صف تأیید» with one line a post: fixture,
    kind, network, «درست» or the mismatch, and your advice — «اول تأیید شود» (the strongest of
    the day: a derby, a top-league leader, an upset), «تأیید» or «رد: <reason chip>» with the
    console's chips (wrong data, wording, minor match, duplicate, other). A mismatch between a

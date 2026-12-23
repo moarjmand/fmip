@@ -59,6 +59,7 @@ WITH waiting AS (
       SELECT CASE WHEN o.status = 'available' THEN o.p_home END AS p_home, o.p_draw, o.p_away, v.model_id AS model
         FROM forecast o JOIN model_version v ON v.id = o.model_version_id
        WHERE o.fixture_id = w.fixture_id AND o.role = 'published'
+         AND NOT EXISTS (SELECT 1 FROM forecast_exclusion x WHERE x.forecast_id = o.id)
          AND o.computed_at < f.kickoff_at
        ORDER BY o.computed_at DESC LIMIT 1) l ON true
 )

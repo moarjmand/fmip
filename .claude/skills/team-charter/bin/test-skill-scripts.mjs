@@ -109,7 +109,7 @@ const texts = ['agents', 'skills'].flatMap((folder) =>
     .map((name) => [name, readFileSync(join(repo, '.claude', folder, name), 'utf8')]),
 );
 const STALE = [
-  [/FMIP\/dashboard\//, 'the dashboard was retired on 2026-11-27 (D-458)'],
+  [/FMIP\/dashboard\/|dashboard's snapshot/, 'the dashboard was retired on 2026-11-27 (D-458)'],
   [/append(ed)?\s+(with|by)\s+Bash|append\s+one\s+finding/i, 'findings go through finding.mjs (D-457)'],
   [/severity: info/, 'info is no longer filed (D-457 point 7)'],
   [/compose exec -T web/, 'the team guard refuses it: only the read-only scripts reach the server'],

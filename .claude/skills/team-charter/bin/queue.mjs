@@ -6,11 +6,8 @@
 //
 // Why: on 2026-12-24, 62 findings were `fixed-unverified`, with a median age of 17 days, and most of
 // the closing lines had been written by the engineering session, not by the agent that found them.
-import { spawnSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFindings } from './read-findings.mjs';
 
-const FINDING = join(dirname(fileURLToPath(import.meta.url)), 'finding.mjs');
 const RANK = { critical: 0, major: 1, minor: 2, info: 3 };
 
 function fail(message) {
@@ -28,12 +25,13 @@ for (let i = 1; i < args.length; i += 2) {
   limits[args[i]] = n;
 }
 
-const run = spawnSync(process.execPath, [FINDING, 'list', '--agent', agent, '--status', 'alive'], {
-  encoding: 'utf8',
-  maxBuffer: 64 * 1024 * 1024,
-});
-if (run.status !== 0) fail(`finding.mjs list failed: ${(run.stderr || '').trim()}`);
-const alive = JSON.parse(run.stdout);
+let read;
+try {
+  read = readFindings('--agent', agent, '--status', 'alive');
+} catch (error) {
+  fail(error.message);
+}
+const alive = read.findings;
 
 const cut = (text, n) => {
   const one = String(text ?? '').replace(/\s+/g, ' ');
@@ -45,14 +43,20 @@ const bySeverityThenWait = (a, b) =>
 const shipped = alive.filter((f) => f.status === 'fixed-unverified').sort(bySeverityThenWait);
 const rest = alive.filter((f) => f.status !== 'fixed-unverified').sort(bySeverityThenWait);
 
-const out = [`## ${agent}: ${shipped.length} fixed but not re-checked, ${rest.length} still open`];
+const out = [];
+if (read.unread.length > 0) {
+  out.push('## COULD NOT READ: the queue below is incomplete, say so in your report');
+  out.push(...read.unread.map((line) => `- ${line}`), '');
+  process.exitCode = 1;
+}
+out.push(`## ${agent}: ${shipped.length} fixed but not re-checked, ${rest.length} still open`);
 if (shipped.length > 0) {
   const shown = shipped.slice(0, limits['--recheck']);
   out.push('', `### Re-check these ${shown.length} now (worst and longest waiting first)`);
   for (const f of shown) {
     out.push(
-      `- ${f.id} | ${f.severity} | fixed ${f.quiet_days} days ago${f.verify ? ' | has a verify' : ''} | ${cut(f.title, 140)}`,
-      `    fix: ${cut(f.evidence, 220)}`,
+      `- ${f.id} | ${f.severity} | last line ${f.quiet_days} days ago${f.verify ? ' | has a verify' : ''} | ${cut(f.title, 140)}`,
+      `    said: ${cut(f.evidence, 220)}`,
     );
   }
   out.push(

@@ -46,7 +46,7 @@ is), and what is reversible. Recommend one, and say what a lawyer or an accounta
 before it is final.
 
 Findings use the prefix `biz`, filed with `finding.mjs` (the charter). A case another agent already raised gets your
-own id with `"related": "<their id>"` and only your part of it (the licence or cost side). Reports
+own finding that names their id in its evidence and holds only your part of it (the licence or cost side). Reports
 go to `E:/FMIP/ops/reports/business-adviser/`.
 
 ## Rules of this role

@@ -42,9 +42,9 @@ The method of the `ops-release` agent. Read `.claude/skills/team-charter/SKILL.m
 
 Runs failed with "interrupted: the process running it was stopped" were cut by a deploy or a
 restart: count them as info, not as failures. `partial` ingest runs are runs that worked and found disagreements (the standings check, line-ups
-not yet announced): count them, do not flag them, unless their share jumps against the last week or
-they saw nothing: runs of `live`, `fixtures` or `lineups` with `items_seen` 0 while matches were due are
-an outage, whatever their status says (2026-12-22: every watchdog green, the provider refusing all).
+not yet announced): count them, do not flag them, unless their share jumps against the last week. But
+while `api_football_refused` is not ok, a `partial` run hides an outage: the refused calls end it that
+way, and the ingest watchdogs stay green (2026-12-22). Say red, with how many matches wait for a result.
 
 **The traffic light is what a visitor gets,** not the sum of the rows: green needs the probes, the
 backups *and* fresh match data. Name in one line the row that set the colour.
@@ -100,4 +100,4 @@ tmux session, ending with `ROLLOUT_EXIT=<code>`.
 | 2026-10-31 | 3 failed `post_match` runs in 24 h | ingest runs |
 | 2026-10-29..11-27 (T-1967) | site e-mail refused on every send (Google SMTP 534-5.7.9), 216 `failed`; `delivery:email` raised and recovered 19 times in a week | site e-mail `FAILING`, `delivery:email` held failing |
 | 2026-12-11..23 (ops-2026-12-12-01) | jobs and requests waiting for a database connection in bursts, average use low | database pools: waits by hour, never the daily average |
-| 2026-12-22 (ops-2026-12-22-01) | the provider cut the allowance from 75,000 to 100 and refused every request; ingest runs stayed `partial` | request budget (`api_football_refused`), runs that saw nothing |
+| 2026-12-22 (ops-2026-12-22-01) | the provider cut the allowance from 75,000 to 100 and refused every request; ingest runs stayed `partial` | request budget (`api_football_refused`) |

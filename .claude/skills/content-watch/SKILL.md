@@ -39,8 +39,8 @@ like), some of them general sports feeds whose other sports the filter removes.
 3. Write findings (prefix `cnt`) for:
    - a source failing all day;
    - a feed silent for a week;
-   - a class of non-football item that keeps coming (`finding.mjs list --status alive --search news`
-     gives the week's): the word or the source that lets it through, the word that would stop it
+   - a class of non-football item that keeps coming (`finding.mjs list --agent data-auditor --search news`:
+     the closed ones too, since a class closed story by story is the one to report): the word or the source that lets it through, the word that would stop it
      (T-1669's list is `packages/ingestion/src/news/other-code.ts`), and two football headlines that
      word would wrongly stop. One proposal for the class, never a finding for a story;
    - a report open for more than 48 hours;
