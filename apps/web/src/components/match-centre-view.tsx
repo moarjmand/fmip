@@ -535,9 +535,13 @@ function Hero({
   // After extra time the band also says the ninety minutes (D-317).
   const ninety = f.scores.extra_time !== null && !disputed ? f.scores.full_time : null;
   // A result given by a decision (T-2219, D-536): the score played out on the
-  // pitch is said beside it where the two differ, never in place of it.
+  // pitch is said beside it where the two differ, never in place of it. Not
+  // after extra time or a shoot-out: `full_time` is then the ninety minutes'
+  // score, not how the match ended.
   const onPitch =
     f.status === 'awarded' &&
+    f.scores.extra_time === null &&
+    f.scores.penalties === null &&
     f.scores.current !== null &&
     f.scores.full_time !== null &&
     (f.scores.full_time.home !== f.scores.current.home ||

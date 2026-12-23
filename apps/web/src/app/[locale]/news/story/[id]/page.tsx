@@ -669,7 +669,12 @@ function modelExpected(
   return {
     summary,
     evaluation,
-    result: centre.ok && !conflicted ? centre.data.fixture.scores.full_time : null,
+    // An awarded match has no played result to set the forecast against
+    // (T-2219, D-536): the match page says the decision and the pitch's score.
+    result:
+      centre.ok && !conflicted && centre.data.fixture.status !== 'awarded'
+        ? centre.data.fixture.scores.full_time
+        : null,
     scoreUnclear: conflicted,
     home: centre.ok ? centre.data.fixture.home.name : t(l, 'matchCentre.home'),
     away: centre.ok ? centre.data.fixture.away.name : t(l, 'matchCentre.away'),

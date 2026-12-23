@@ -776,7 +776,7 @@ Date: 2026-12-23. Extends D-183 (the budget's tiers). Status: accepted.
 
 **Rejected.** *A new column for the played score*: `full_time` holds it already, so there is nothing to migrate or backfill. *Typing the awarded score in the command*: a result by hand is what D-532 refused.
 
-**Consequences.** `scoreConflictOf` reads finished matches only, so an awarded one is never in conflict.
+**Consequences.** `scoreConflictOf` reads finished matches only, so an awarded one is never in conflict. Like the feed's own awarded matches, it leaves the clubs' and competitions' results lists, the form and the head-to-head. After extra time or a shoot-out nothing is said of the pitch: `full_time` is then only the ninety minutes.
 
 ## D-537 — A match a goal or a coming-on proves counts on the player page, as "at least"
 
@@ -793,9 +793,7 @@ Date: 2026-12-23. Extends D-183 (the budget's tiers). Status: accepted.
 **Rejected.** *Counting it as a start or a substitute appearance*: the goal does not say which. *Listing it under recent matches only*: the season's total and the list would disagree.
 
 **Consequences.** The squad and leaders' minutes (`minutesByPerson`) still count line-ups only.
-||||||| 39df3097
 
-||||||| 176a9878
 
 ## D-540 — The console's social page is a publishing desk, and the posts tell the match: «میز انتشار» and «قصه‌ی بازی»
 

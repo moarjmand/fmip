@@ -16920,12 +16920,12 @@
   },
   "playerPage.eventsOnly": {
     "source": {
-      "one": "+{count} match without a line-up, from its events",
-      "other": "+{count} matches without a line-up, from their events"
+      "one": "+{count} match not in our line-ups, from its events",
+      "other": "+{count} matches not in our line-ups, from their events"
     },
     "forms": {
-      "one": "+{count} بازی بدون ترکیب، از رویدادهای بازی",
-      "other": "+{count} بازی بدون ترکیب، از رویدادهای بازی"
+      "one": "+{count} بازی خارج از ترکیب‌های ما، از رویدادهای بازی",
+      "other": "+{count} بازی خارج از ترکیب‌های ما، از رویدادهای بازی"
     },
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175). T-2220."

@@ -1252,6 +1252,15 @@ describe('live', () => {
     const awarded = band(centre({ status: 'awarded', minute: null, scores }), 'en');
     expect(awarded).toContain('data-testid="on-pitch"');
     expect(awarded.replace(/<[^>]+>/g, '')).toMatch(/Awarded.*On the pitch.*0.*2/s);
+    // After extra time the ninety minutes are not how it ended.
+    const extra = {
+      ...scores,
+      full_time: { home: 1, away: 1 },
+      extra_time: { home: 1, away: 0 },
+    };
+    expect(band(centre({ status: 'awarded', minute: null, scores: extra }), 'en')).not.toContain(
+      'on-pitch',
+    );
     // The decision's own score, or a match played out, says nothing more.
     const same = { ...scores, full_time: scores.current };
     expect(band(centre({ status: 'awarded', minute: null, scores: same }), 'en')).not.toContain(

@@ -412,14 +412,15 @@ const UNMARKED: ReadonlySet<string> = new Set(['yellow_cards', 'red_cards']);
  * row's larger figure, and which side is ahead (`null` on a tie). Null -- no
  * bar, no mark -- for the cards, where more is not better; when either side
  * has no figure, since a coverage state is not a comparison; and when either
- * side's minutes are partial ("at least"), since the true total could be
- * either side's.
+ * side's figure is "at least" (partial minutes, or appearances with a match
+ * only its events prove), since the true total could be either side's.
  */
 export function rowBars(row: CompareRow): { a: number; b: number; ahead: 'a' | 'b' | null } | null {
   if (UNMARKED.has(row.key)) return null;
   const { a, b } = row;
   if (a.value === null || b.value === null) return null;
   if (a.partial !== undefined || b.partial !== undefined) return null;
+  if (a.atLeast !== undefined || b.atLeast !== undefined) return null;
   const top = Math.max(a.value, b.value);
   return {
     a: top === 0 ? 0 : a.value / top,

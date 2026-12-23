@@ -197,7 +197,7 @@ describe('the player page’s helpers', () => {
     const table = renderToStaticMarkup(
       <RecordPanel page={proved} rows={rows} locale="en" full={false} testId="career" />,
     );
-    expect(text(table)).toContain('+2 matches without a line-up, from their events');
+    expect(text(table)).toContain('+2 matches not in our line-ups, from their events');
   });
 
   it('rates goals per 90 only over whole minutes, never "at least" or a few off the bench', () => {
