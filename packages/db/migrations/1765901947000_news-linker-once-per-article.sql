@@ -1,3 +1,4 @@
+-- Up Migration
 -- The news linker's two slow reads, rewritten without changing what they answer
 -- (T-2197, finding ops-2026-12-12-01).
 --
