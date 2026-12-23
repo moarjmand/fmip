@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3163), grouped by folder, with one line on
+Every file in the repository (3161), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -316,7 +316,7 @@ machine, `docs/18-handover.md`.
 - [`deploy`](#deploy) — 15
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
-- [`docs`](#docs) — 37
+- [`docs`](#docs) — 35
 - [`docs/decisions`](#docsdecisions) — 6
 - [`docs/map`](#docsmap) — 17
 - [`docs/research`](#docsresearch) — 2
@@ -4355,8 +4355,6 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `00-decisions.md` | Decision log |
-| `00-decisions.md` | Decision log |
 | `00-decisions.md` | Decision log |
 | `01-roadmap.md` | Roadmap |
 | `02-architecture.md` | Architecture |
