@@ -40,14 +40,14 @@ SELECT p.fixture_id, p.kind, p.network, p.template_version, coalesce(p.sensitive
 
 -- T-2240: the review of the queue against our own records, since a match page answers this team's
 -- browser with Cloudflare's challenge. A verdict is judged on the 90 minutes, a result on the score
--- after play (D-317); a forecast against the last one published before kick-off. One row a fixture
--- and kind (the networks share a payload). "differs" is a lead to report, never a correction.
-\echo == the waiting posts against our records (fixture | kind | home v away | status | score in the post | score we hold | home-draw-away % in the post | % we hold | model in the post | model we hold | verdict)
+-- after play (D-317); a forecast against the last one published before kick-off, whatever its
+-- status, as the page takes it: an unavailable one holds no forecast. One row a fixture, kind and network. "differs" is a lead to report, never a correction.
+\echo == the waiting posts against our records (fixture | kind | network | home v away | status | score in the post | score we hold | home-draw-away % in the post | % we hold | model in the post | model we hold | verdict)
 WITH waiting AS (
-  SELECT DISTINCT ON (p.fixture_id, p.kind) p.fixture_id, p.kind, p.payload, p.model_version
+  SELECT DISTINCT ON (p.fixture_id, p.kind, p.network) p.fixture_id, p.kind, p.network, p.payload, p.model_version
     FROM social_post p
    WHERE p.state = 'pending_approval' AND p.expires_at > now() AND p.fixture_id IS NOT NULL
-   ORDER BY p.fixture_id, p.kind, p.created_at DESC
+   ORDER BY p.fixture_id, p.kind, p.network, p.created_at DESC
 ), held AS (
   SELECT w.*, f.status, s.home AS s_home, s.away AS s_away,
          l.model, l.p_home, l.p_draw, l.p_away
@@ -56,13 +56,13 @@ WITH waiting AS (
     LEFT JOIN fixture_score s ON s.fixture_id = w.fixture_id
          AND s.kind = CASE w.kind WHEN 'model_verdict' THEN 'full_time' ELSE 'current' END
     LEFT JOIN LATERAL (
-      SELECT o.p_home, o.p_draw, o.p_away, v.model_id AS model
+      SELECT CASE WHEN o.status = 'available' THEN o.p_home END AS p_home, o.p_draw, o.p_away, v.model_id AS model
         FROM forecast o JOIN model_version v ON v.id = o.model_version_id
-       WHERE o.fixture_id = w.fixture_id AND o.role = 'published' AND o.status = 'available'
+       WHERE o.fixture_id = w.fixture_id AND o.role = 'published'
          AND o.computed_at < f.kickoff_at
        ORDER BY o.computed_at DESC LIMIT 1) l ON true
 )
-SELECT fixture_id, kind, (payload->'home'->>'name') || ' v ' || (payload->'away'->>'name'), status,
+SELECT fixture_id, kind, network, (payload->'home'->>'name') || ' v ' || (payload->'away'->>'name'), status,
        coalesce((payload->'score'->>'home') || '-' || (payload->'score'->>'away'), '-'),
        coalesce(s_home || '-' || s_away, '-'),
        coalesce((payload->'percent'->>'home') || '-' || (payload->'percent'->>'draw') || '-' || (payload->'percent'->>'away'), '-'),
@@ -80,7 +80,7 @@ SELECT fixture_id, kind, (payload->'home'->>'name') || ' v ' || (payload->'away'
             WHEN model_version IS NOT NULL AND model IS NOT NULL AND model_version <> model THEN 'model differs'
             WHEN payload->'score'->>'home' IS NULL AND payload->'percent'->>'home' IS NULL THEN 'nothing to compare'
             ELSE 'agrees' END
-  FROM held ORDER BY 1, 2;
+  FROM held ORDER BY 1, 2, 3;
 
 \echo == publishing: the switch and whether a key is set (never the key)
 SELECT stopped, changed_at::date, reason,

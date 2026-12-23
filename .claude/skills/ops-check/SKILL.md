@@ -17,7 +17,7 @@ The method of the `ops-release` agent. Read `.claude/skills/team-charter/SKILL.m
    **On a first run, or when the last snapshot is older than 3 days,** judge levels only and say so;
    rules that need a baseline ("restarted since", "full within 14 days") are reported as not judged.
 3. Judge each section against the thresholds below; one finding per problem, in the charter's
-   format, appended to `E:/FMIP/ops/findings/<date>.jsonl`; a finding seen before keeps its id.
+   format, filed with `finding.mjs`; a finding seen before keeps its id (`seen`).
 4. Write `E:/FMIP/ops/reports/ops-release/<date>.md` in Persian: a traffic light (green, amber,
    red) first, then the findings, then what was not checked.
 
@@ -42,7 +42,12 @@ The method of the `ops-release` agent. Read `.claude/skills/team-charter/SKILL.m
 
 Runs failed with "interrupted: the process running it was stopped" were cut by a deploy or a
 restart: count them as info, not as failures. `partial` ingest runs are runs that worked and found disagreements (the standings check, line-ups
-not yet announced): count them, do not flag them, unless their share jumps against the last week.
+not yet announced): count them, do not flag them, unless their share jumps against the last week or
+they saw nothing: runs of `live`, `fixtures` or `lineups` with `items_seen` 0 while matches were due are
+an outage, whatever their status says (2026-12-22: every watchdog green, the provider refusing all).
+
+**The traffic light is what a visitor gets,** not the sum of the rows: green needs the probes, the
+backups *and* fresh match data. Name in one line the row that set the colour.
 
 ## Practicalities
 
@@ -94,3 +99,5 @@ tmux session, ending with `ROLLOUT_EXIT=<code>`.
 | 2026-10-31 | 25.6 GB of build cache, 23.9 GB reclaimable, on a 75 GB disk at 71% | build cache, disk |
 | 2026-10-31 | 3 failed `post_match` runs in 24 h | ingest runs |
 | 2026-10-29..11-27 (T-1967) | site e-mail refused on every send (Google SMTP 534-5.7.9), 216 `failed`; `delivery:email` raised and recovered 19 times in a week | site e-mail `FAILING`, `delivery:email` held failing |
+| 2026-12-11..23 (ops-2026-12-12-01) | jobs and requests waiting for a database connection in bursts, average use low | database pools: waits by hour, never the daily average |
+| 2026-12-22 (ops-2026-12-22-01) | the provider cut the allowance from 75,000 to 100 and refused every request; ingest runs stayed `partial` | request budget (`api_football_refused`), runs that saw nothing |

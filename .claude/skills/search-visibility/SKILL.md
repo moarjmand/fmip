@@ -54,7 +54,7 @@ strategist monthly; the strategist reads this agent's reports instead of running
 5. Write findings (prefix `seo`) with the exact URL in `evidence`: a 4xx or 5xx in the sitemap,
    a canonical pointing elsewhere, missing alternates, a title shared by two pages, a
    description out of range, a page of a kind without its JSON-LD, a drop of more than 5% in the
-   sitemap count against last week's line. A name with stray spaces is the data auditor's.
+   sitemap count against last week's line (a `0` line is the script's old fault of 2026-12-14, never a drop). A name with stray spaces is the data auditor's.
 
 Report: `E:/FMIP/ops/reports/seo-search/<YYYY-MM-DD>.md`, Persian, with a table of the pages
 checked (URL, status, time, title length, description length, canonical, alternates, image,

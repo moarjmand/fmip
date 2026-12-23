@@ -172,8 +172,9 @@ maintainer and the teammate (never the security agent's, T-1879).
 - `severity` is the harm now, not the effort or the rule broken. `critical`: visitors see something
   wrong on a main page, or the site, a pipeline or the backups are down. `major`: wrong for a visitor
   on some pages, or a failure you can date or reproduce (say when, or how). `minor`: everything else,
-  including "could happen if", a missing test, a stale document or a tidier way. In doubt, `minor`:
-  when most findings are major, none is. `info` is no longer filed: it goes in the report, and an
+  including "could happen if", a missing test, a stale document or a tidier way. A fault in a change not yet
+  merged is judged by the harm it would do once merged. In doubt, `minor`: when most findings are major,
+  none is. `info` is no longer filed: it goes in the report, and an
   "all green" line is never a finding (D-457 point 7); old lines carry it.
 - `owner`: `maintainer` (a decision), `engineering-session` (a code or data fix), or an agent.
 - `status` (the whole vocabulary, D-457 point 2): `new`, `open`, `decide` (judged by the agent's

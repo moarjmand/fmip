@@ -45,7 +45,7 @@ contract it relies on, the risk (what happens if a provider changes terms, and h
 is), and what is reversible. Recommend one, and say what a lawyer or an accountant should confirm
 before it is final.
 
-Findings use the prefix `biz`, appended with Bash. A case another agent already raised gets your
+Findings use the prefix `biz`, filed with `finding.mjs` (the charter). A case another agent already raised gets your
 own id with `"related": "<their id>"` and only your part of it (the licence or cost side). Reports
 go to `E:/FMIP/ops/reports/business-adviser/`.
 
