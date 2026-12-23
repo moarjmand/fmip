@@ -9,19 +9,36 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  */
 const DATABASE_URL = process.env['DATABASE_URL'];
 
+/** Records the rule cannot see: their rows may go one by one, never all at once. */
+const NAMED = [
+  'campaign_send',
+  'contributor_flag',
+  'group_rules_version',
+  'match_alert',
+  'platform_rules_acceptance',
+  'platform_rules_version',
+  'retired_username',
+  'sanction',
+  'story_label',
+  'user_prediction',
+];
+
 // A guard refuses BEFORE the delete; the AFTER triggers announce a change or
 // check what is left. `pg_trigger.tgtype`: 1 row, 2 before, 8 delete, 32 truncate.
 const UNGUARDED = `
-  SELECT DISTINCT c.relname AS table
-    FROM pg_trigger t
-    JOIN pg_class c ON c.oid = t.tgrelid
+  SELECT c.relname AS table
+    FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
-   WHERE NOT t.tgisinternal
-     AND (t.tgtype & 1) <> 0 AND (t.tgtype & 2) <> 0 AND (t.tgtype & 8) <> 0
+   WHERE c.relkind = 'r'
+     AND (c.relname = ANY ($1) OR EXISTS (
+       SELECT 1 FROM pg_trigger t
+        WHERE t.tgrelid = c.oid AND NOT t.tgisinternal
+          AND (t.tgtype & 1) <> 0 AND (t.tgtype & 2) <> 0 AND (t.tgtype & 8) <> 0))
      AND NOT EXISTS (
        SELECT 1 FROM pg_trigger s
-        WHERE s.tgrelid = t.tgrelid AND NOT s.tgisinternal
-          AND s.tgenabled = 'O' AND (s.tgtype & 2) <> 0 AND (s.tgtype & 32) <> 0)
+        WHERE s.tgrelid = c.oid AND NOT s.tgisinternal AND s.tgenabled = 'O'
+          AND s.tgfoid = 'refuse_change'::regproc AND s.tgqual IS NULL
+          AND (s.tgtype & 2) <> 0 AND (s.tgtype & 32) <> 0)
    ORDER BY 1`;
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('append-only tables', () => {
@@ -37,7 +54,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('append-only 
   });
 
   async function unguarded(): Promise<string[]> {
-    const { rows } = await client.query<{ table: string }>(UNGUARDED);
+    const { rows } = await client.query<{ table: string }>(UNGUARDED, [NAMED]);
     return rows.map((row) => row.table);
   }
 
@@ -46,6 +63,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('append-only 
     // TRUNCATE ... EXECUTE FUNCTION refuse_change()` in the migration that
     // made it append-only.
     expect(await unguarded()).toEqual([]);
+  });
+
+  it('keep the text of the platform rules as it was accepted', async () => {
+    await client.query('BEGIN');
+    try {
+      await expect(
+        client.query(`UPDATE platform_rules_version SET body = body || ' '`),
+      ).rejects.toMatchObject({ code: '23001' });
+    } finally {
+      await client.query('ROLLBACK');
+    }
   });
 
   it('are found by the rule when one has no guard', async () => {

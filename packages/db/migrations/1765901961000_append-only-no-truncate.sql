@@ -81,9 +81,42 @@ CREATE TRIGGER translation_check_override_no_truncate
 CREATE TRIGGER watchdog_event_no_truncate
   BEFORE TRUNCATE ON watchdog_event FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
 
+-- Eight records whose rows may go one by one (a member's erasure, a cascade)
+-- and that nothing kept from being emptied at once.
+CREATE TRIGGER campaign_send_no_truncate
+  BEFORE TRUNCATE ON campaign_send FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER contributor_flag_no_truncate
+  BEFORE TRUNCATE ON contributor_flag FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER group_rules_version_no_truncate
+  BEFORE TRUNCATE ON group_rules_version FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER match_alert_no_truncate
+  BEFORE TRUNCATE ON match_alert FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER platform_rules_acceptance_no_truncate
+  BEFORE TRUNCATE ON platform_rules_acceptance FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER platform_rules_version_no_truncate
+  BEFORE TRUNCATE ON platform_rules_version FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER retired_username_no_truncate
+  BEFORE TRUNCATE ON retired_username FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER story_label_no_truncate
+  BEFORE TRUNCATE ON story_label FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();
+
+-- The text a member accepted is never rewritten (T-931 published it as
+-- insert-only, and nothing held it to that); a new version is a new row.
+CREATE TRIGGER platform_rules_version_immutable
+  BEFORE UPDATE ON platform_rules_version FOR EACH ROW EXECUTE FUNCTION refuse_change();
+
 -- Down Migration
 
 SET LOCAL lock_timeout = '5s';
+DROP TRIGGER platform_rules_version_immutable ON platform_rules_version;
+DROP TRIGGER story_label_no_truncate ON story_label;
+DROP TRIGGER retired_username_no_truncate ON retired_username;
+DROP TRIGGER platform_rules_version_no_truncate ON platform_rules_version;
+DROP TRIGGER platform_rules_acceptance_no_truncate ON platform_rules_acceptance;
+DROP TRIGGER match_alert_no_truncate ON match_alert;
+DROP TRIGGER group_rules_version_no_truncate ON group_rules_version;
+DROP TRIGGER contributor_flag_no_truncate ON contributor_flag;
+DROP TRIGGER campaign_send_no_truncate ON campaign_send;
 DROP TRIGGER watchdog_event_no_truncate ON watchdog_event;
 DROP TRIGGER translation_check_override_no_truncate ON translation_check_override;
 DROP TRIGGER team_merge_moved_no_truncate ON team_merge_moved;
