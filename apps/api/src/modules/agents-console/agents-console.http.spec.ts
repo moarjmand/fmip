@@ -10,6 +10,7 @@ import {
   CONSOLE_SNAPSHOT_SCHEMA,
   type ApiError,
   type ConsoleAuditEntry,
+  type ConsoleAuditPage,
   type ConsoleBoardCard,
   type ConsoleCommand,
   type ConsoleConversation,
