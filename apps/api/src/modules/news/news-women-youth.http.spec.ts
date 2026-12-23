@@ -191,6 +191,56 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.end();
     });
 
+    it('judges women’s and youth football once for an article, however many sides it names', async () => {
+      // A ticker page of 65 versions naming 17 clubs asked both questions 17
+      // times, each a read of every person per version: 19 minutes (T-2197).
+      const { id, links: filedUnder } = await filed(
+        'Chelsea, Barcelona and Borussia Dortmund wait for news',
+        'Written for the spec.',
+      );
+      expect(filedUnder).toEqual(sorted(ids.chelsea, ids.barcelona, ids.dortmund));
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL track_functions = 'all'`);
+        await client.query(`SELECT * FROM news_named_entities($1, $2, false)`, [
+          id,
+          MINIMUM_NAME_LENGTH,
+        ]);
+        const { rows } = await client.query<{ women: string; youth: string }>(
+          `SELECT pg_stat_get_xact_function_calls('news_womens_evidence(uuid)'::regprocedure) AS women,
+                  pg_stat_get_xact_function_calls('news_youth_evidence(uuid)'::regprocedure) AS youth`,
+        );
+        expect({ women: Number(rows[0]!.women), youth: Number(rows[0]!.youth) }).toEqual({
+          women: 1,
+          youth: 1,
+        });
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+    });
+
+    it('keeps a man’s own surname from reading as a listed woman’s, by either of his names', async () => {
+      // The same rule as Reece James below, through `known_as` (T-2197 reads the
+      // two names apart); written for the spec.
+      const known = randomUUID();
+      await pool.query(
+        `INSERT INTO person (id, full_name, known_as) VALUES ($1, 'Zzq Testperson', 'Colin Fowler')`,
+        [known],
+      );
+      try {
+        const story = await filed(
+          'Fowler sends Chelsea top',
+          'Colin Fowler scored twice while Mary Fowler watched from the stands.',
+        );
+        expect((await evidence(story.id)).women).toEqual([]);
+        expect(story.links).toEqual([ids.chelsea]);
+      } finally {
+        await pool.query(`DELETE FROM person WHERE id = $1`, [known]);
+      }
+    });
+
     it('files no men’s side from a story that names only a women’s player or coach', async () => {
       // PerthNow and The Canberra Times, 2026-11-10: filed under the UEFA
       // Champions League. No word of D-215's list in either.

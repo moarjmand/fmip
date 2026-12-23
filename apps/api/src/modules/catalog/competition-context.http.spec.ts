@@ -5,6 +5,7 @@ import type { CompetitionContext, CompetitionPage, TeamPage } from '@fmip/contra
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
+import { FeedStateService } from '../feed-state/feed-state.service';
 import { CatalogModule } from './catalog.module';
 
 // T-840 against the real schema: a temporary league, a continental cup with a
@@ -242,6 +243,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         coverage: 'available',
         data: { matches_counted: 0, teams: 4, leader: null, home: null, away: null },
       });
+    });
+
+    it('says delayed while the provider refuses and owes an earlier league result (T-2198, D-534)', async () => {
+      const feed = app.get(FeedStateService, { strict: false });
+      const coverage = async (id: string) =>
+        ((await get(id)).json() as CompetitionContext).table?.coverage;
+      const kickoff = (id: string, at: string) =>
+        pool.query(`UPDATE fixture SET kickoff_at = $2 WHERE id = $1`, [id, at]);
+      // Years old and still without a result: what is owed does not expire.
+      await kickoff(ids.opener!, '2020-12-01T15:00:00Z');
+      await kickoff(ids.r16b!, '2020-12-01T15:00:00Z');
+      try {
+        expect(await coverage(ids.match!)).toBe('available'); // the provider serves
+        feed.connect(() => new Date());
+        expect(await coverage(ids.match!)).toBe('delayed');
+        // Its own missing result is not in the table before its kick-off.
+        expect(await coverage(ids.opener!)).toBe('available');
+        // A knockout leg without a result changes no group table.
+        expect(await coverage(ids.g1!)).toBe('available');
+      } finally {
+        feed.connect(() => null);
+        await kickoff(ids.opener!, '2085-12-01T15:00:00Z');
+        await kickoff(ids.r16b!, '2087-02-08T15:00:00Z');
+      }
     });
 
     it('ranks a group stage match within its own group', async () => {
