@@ -7,7 +7,7 @@ const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
 describe("the agents' Markdown (T-2212)", () => {
   it('draws headings under the page’s own, lists inside lists, and boxes in words', () => {
     const out = html('# یک\n\nمتن **مهم** و `code`\n\n- الف\n  - ب\n  ادامه\n- [x] شد\n- [ ] نشد');
-    expect(out).toContain('<h3 dir="auto"');
+    expect(out).toContain('<h3 dir="rtl"');
     expect(out).toContain('<strong class="font-bold text-fg">مهم</strong>');
     expect(out).toMatch(/<code dir="ltr"[^>]*>code<\/code>/);
     expect(out.match(/<ul/g)).toHaveLength(2);
