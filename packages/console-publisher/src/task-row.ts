@@ -444,8 +444,11 @@ export type Run = (program: string, args: readonly string[], cwd: string) => str
 export const run: Run = (program, args, cwd) => {
   const result = spawnSync(program, [...args], { cwd, encoding: 'utf8', timeout: 120_000 });
   if (result.status !== 0) {
+    // The command's own name, past any `-c key=value` before it.
+    let at = 0;
+    while (args[at] === '-c') at += 2;
     throw new Error(
-      `${program} ${args[0] ?? ''} failed: ${(result.stderr || result.error?.message || String(result.status)).trim().slice(0, 400)}`,
+      `${program} ${args[at] ?? ''} failed: ${(result.stderr || result.error?.message || String(result.status)).trim().slice(0, 400)}`,
     );
   }
   return result.stdout;
