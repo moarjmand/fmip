@@ -109,6 +109,13 @@ jobs:
           node --test scripts/decisions.test.mjs
           node scripts/decisions.mjs --check
 
+      # T-2240: the agent team's own scripts, without a server: the headings of
+      # their SQL, the boundary check and the draft checker. The findings tools'
+      # tests need Git for Windows and are run by hand.
+      - name: Agent skill scripts
+        if: ${{ !cancelled() }}
+        run: node --test .claude/skills/team-charter/bin/test-skill-scripts.mjs .claude/skills/social-drafts/test-check-drafts.mjs
+
       # T-1999 (D-477): every migration this change adds, read against the
       # rules of docs/09-deploy.md section 6 (lock_timeout, no drop or rename
       # in the up section without a reasoned marker, shipped files unchanged,
