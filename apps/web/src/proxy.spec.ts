@@ -157,6 +157,35 @@ describe('the console’s routes on the site’s host', () => {
   });
 });
 
+describe('a post’s clip (T-2205)', () => {
+  const file = '/social-video/0b6f0a53-6a51-4a5e-9d0c-1d2f7f1f7a11/video.mp4';
+
+  it.each([
+    [CONSOLE, file],
+    [CONSOLE, file.replace('video.mp4', 'poster.png')],
+    [SITE, `/agents${file}`],
+  ])('is the console’s file on %s%s', async (host, path) => {
+    expect(matched(path)).toBe(true);
+    const response = await ask(host, path);
+    expect(new URL(response.headers.get('x-middleware-rewrite')!).pathname).toBe(
+      `/console${path.replace(/^\/agents/, '')}`,
+    );
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('is left to Next’s 404 on the site’s host, and never redirected', async () => {
+    const response = await ask(SITE, file);
+    expect(response.headers.has('x-middleware-rewrite')).toBe(false);
+    expect(response.headers.has('location')).toBe(false);
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+  });
+
+  it('leaves the public card and the approved clips’ route as they were', () => {
+    expect(matched('/social-card/a/card.png')).toBe(false);
+    expect(matched('/social-videos/a/video.mp4')).toBe(false);
+  });
+});
+
 describe('the matcher', () => {
   it('hands the proxy every path under /console, with an extension or without', () => {
     for (const path of [
@@ -220,7 +249,8 @@ describe('the edge (deploy/Caddyfile)', () => {
     'X-Frame-Options "DENY"',
     'Referrer-Policy "no-referrer"',
     'X-Robots-Tag "noindex, nofollow"',
-    'Cache-Control "private, no-store"',
+    // `no-transform` only here (T-2205): Next would stop compressing for it.
+    'Cache-Control "private, no-store, no-transform"',
     `+Content-Security-Policy "frame-ancestors 'none'"`,
     'defer',
   ];

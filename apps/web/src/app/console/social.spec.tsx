@@ -165,6 +165,22 @@ describe('the social tab (T-1836)', () => {
   });
 });
 
+describe('a caption’s length (T-2205)', () => {
+  const link = `https://traveltohormuz.ir/en/match/${'a'.repeat(80)}`;
+  const captioned = (network: 'x' | 'instagram', body: string) => {
+    const item = SOCIAL_VIEW.queue[0]!;
+    return page({ ...SOCIAL_VIEW, queue: [{ ...item, network, body }] });
+  };
+
+  it('counts a link as X does, so a valid post never reads as over the limit', () => {
+    expect(captioned('x', `${'b'.repeat(200)} ${link}`)).toContain('۲۲۴ از ۲۸۰ نویسه');
+  });
+
+  it('counts a line break as two on Instagram, of the 2,196 the API checks', () => {
+    expect(captioned('instagram', 'ab\ncd')).toContain('۶ از ۲٬۱۹۶ نویسه');
+  });
+});
+
 describe('a video post in the social tab (T-1940)', () => {
   const html = page(SOCIAL_VIDEO_VIEW, '/agents');
   const videos = [...html.matchAll(/<video[^>]*>/g)].map((m) => m[0]);
