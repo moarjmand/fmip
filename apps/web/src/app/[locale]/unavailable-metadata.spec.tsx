@@ -14,6 +14,9 @@ const api = vi.hoisted(() => ({
   fetchTeam: vi.fn(),
   fetchMatchCentre: vi.fn(),
   fetchCompetition: vi.fn(),
+  fetchCoach: vi.fn(),
+  fetchProfile: vi.fn(),
+  fetchPredictionShare: vi.fn(),
 }));
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof Api>()),
@@ -26,6 +29,8 @@ const pages = {
   team: { load: () => import('./team/[id]/page'), read: api.fetchTeam },
   match: { load: () => import('./match/[id]/page'), read: api.fetchMatchCentre },
   competition: { load: () => import('./competition/[id]/page'), read: api.fetchCompetition },
+  coach: { load: () => import('./coach/[id]/page'), read: api.fetchCoach },
+  member: { load: () => import('./u/[username]/page'), read: api.fetchProfile },
 };
 
 let id = 0;
@@ -42,7 +47,7 @@ describe.each(Object.entries(pages))('the %s page when its data did not come', (
   const metadata = async () => {
     const { generateMetadata } = await page.load();
     return generateMetadata({
-      params: Promise.resolve({ locale: 'en', id: nextId() }),
+      params: Promise.resolve({ locale: 'en', id: nextId(), username: `member_${id}` }),
       searchParams: Promise.resolve({}),
     } as never);
   };
@@ -67,4 +72,41 @@ describe.each(Object.entries(pages))('the %s page when its data did not come', (
     expect(meta.robots).toEqual({ index: false, follow: false });
     expect(meta.alternates).toBeNull();
   }, 90_000);
+});
+
+describe('the pages that keep their own rule beside the 404 title (T-2224)', () => {
+  it('titles an unknown shared pick as not found and still sends no referrer', async () => {
+    api.fetchPredictionShare.mockResolvedValue(failed(404));
+    const { generateMetadata } = await import('./called-it/[token]/page');
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', token: 'unknown' }),
+    });
+    expect(meta.title).toBe('Page not found · Stadiomind');
+    expect(meta.robots).toEqual({ index: false, follow: false });
+    expect(meta.referrer).toBe('no-referrer');
+  }, 90_000);
+
+  it.each([
+    ['a malformed player', 'nobody', {}],
+    ['a malformed second player', '00000000-0000-4000-8000-00000000aaaa', { with: 'nobody' }],
+    [
+      'a second player who does not exist',
+      '00000000-0000-4000-8000-00000000aaaa',
+      { with: '00000000-0000-4000-8000-00000000bbbb' },
+    ],
+  ])(
+    'titles a comparison with %s as not found',
+    async (_, player, query) => {
+      api.fetchPlayer.mockReset();
+      api.fetchPlayer.mockResolvedValue(failed(404));
+      const { generateMetadata } = await import('./player/[id]/compare/page');
+      const meta = await generateMetadata({
+        params: Promise.resolve({ locale: 'en', id: player }),
+        searchParams: Promise.resolve(query),
+      });
+      expect(meta.title).toBe('Page not found · Stadiomind');
+      expect(meta.robots).toEqual({ index: false, follow: false });
+    },
+    90_000,
+  );
 });
