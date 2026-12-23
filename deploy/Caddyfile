@@ -73,12 +73,18 @@ import cloudflare-ranges.caddy
 	# referrer policy; `+` adds a second, enforced policy beside the one the
 	# web sends with its nonce (apps/web/src/lib/console-headers.ts), so
 	# framing is refused even on an answer that carries none.
+	#
+	# `no-transform` (T-2205) keeps Cloudflare's Email Obfuscation off the
+	# console: it read `dixon-coles-elo@0.7.0` as an address, wrote "[email
+	# protected]" over it and broke the page's hydration. It is added here and
+	# not in the web, whose own compression it would turn off; Cloudflare then
+	# passes the web's gzip on as it is.
 	@console path /agents /agents/* /console /console/* /console.*
 	header @console {
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
 		X-Robots-Tag "noindex, nofollow"
-		Cache-Control "private, no-store"
+		Cache-Control "private, no-store, no-transform"
 		+Content-Security-Policy "frame-ancestors 'none'"
 		defer
 	}
@@ -314,7 +320,7 @@ p { margin: 0; line-height: 1.7; }
 		Referrer-Policy "no-referrer"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		X-Robots-Tag "noindex, nofollow"
-		Cache-Control "private, no-store"
+		Cache-Control "private, no-store, no-transform"
 		# Beside the web's own policy with its nonce (T-1881): a second,
 		# enforced one, so framing is refused on every answer.
 		+Content-Security-Policy "frame-ancestors 'none'"
