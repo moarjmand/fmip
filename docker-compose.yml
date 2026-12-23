@@ -141,12 +141,16 @@ services:
       api:
         condition: service_healthy
     healthcheck:
+      # The first probe that passes renders the home page, so a release that
+      # cannot render is never put in service. The later ones, every ten
+      # seconds for the container's life, ask for a light dynamic route: the
+      # home page's reads were 345 of every API path's requests an hour (T-2217).
       test:
         [
           'CMD',
           'node',
           '-e',
-          "fetch('http://127.0.0.1:3000/en').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+          "const fs=require('fs'),done='/tmp/page-rendered',seen=fs.existsSync(done);fetch('http://127.0.0.1:3000'+(seen?'/robots.txt':'/en')).then((r)=>{if(r.ok&&!seen)fs.writeFileSync(done,'');process.exit(r.ok?0:1)}).catch(()=>process.exit(1))",
         ]
       interval: 10s
       timeout: 5s
