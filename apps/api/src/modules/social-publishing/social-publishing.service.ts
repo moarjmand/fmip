@@ -19,6 +19,7 @@ import type {
   SocialConsoleAuditRow,
   SocialConsolePost,
   SocialConsoleView,
+  SocialConsoleWaiting,
   SocialGateCheck,
   SocialGenerationChange,
   SocialGenerationMatch,
@@ -1196,6 +1197,12 @@ export class SocialPublishingService {
   /** Whether a console person is the console's owner (`console_user.owner`, set only by the CLI). */
   isOwner(personId: string): Promise<boolean> {
     return this.store.isOwner(personId);
+  }
+
+  /** The overview's one line of the queue (T-2209): one small count, never the tab's whole read. */
+  async consoleWaiting(now: Date = new Date()): Promise<SocialConsoleWaiting> {
+    const { posts, deadline } = await this.store.consoleWaiting(now);
+    return { posts, deadline: deadline?.toISOString() ?? null };
   }
 
   /**
