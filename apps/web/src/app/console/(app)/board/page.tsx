@@ -30,7 +30,7 @@ export default async function ConsoleBoardPage() {
         className="flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-focus lg:flex-row lg:overflow-x-auto lg:pb-2"
         data-testid="board"
         role="group"
-        aria-label="ستون‌های تابلو؛ برای دیدن همه به پهلو بلغزانید"
+        aria-label="ستون‌های تابلو"
         tabIndex={0}
       >
         {CONSOLE_BOARD_COLUMNS.map((column) => {

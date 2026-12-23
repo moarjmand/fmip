@@ -16,6 +16,15 @@
   .console-root summary {
     min-block-size: 1.5rem;
   }
+
+  /*
+   * A sideways scroller holds what is absolutely placed in it (T-2213). A
+   * score's `sr-only` words otherwise stand where the unscrolled table would,
+   * and a phone's whole page grows as wide as the table.
+   */
+  .console-root .overflow-x-auto {
+    position: relative;
+  }
 }
 
 /*
