@@ -12,7 +12,7 @@ import {
   setSocialSwitch,
 } from '@/lib/console-actions';
 import { ConsoleForm } from './console-form';
-import { PublishDesk } from './social-desk';
+import { PublishDesk, lastDecision } from './social-desk';
 import { GenerationPanel, clipsRun } from './social-generation';
 import {
   DANGER_BUTTON,
@@ -357,11 +357,10 @@ function HistoryLinks({ post, base }: { post: SocialConsolePost; base: string })
 const historyTime = (post: SocialConsolePost) =>
   post.published_at ?? post.decided_at ?? post.updated_at;
 
-/** The history's filters: what went out, what a person turned down, what failed, what lapsed. */
+/** The history's filters: what went out, what a person turned down, what lapsed. A failed one is still in the queue. */
 const HISTORY_SHOWS: { key: string; words: string; states: readonly SocialPostState[] }[] = [
   { key: 'published', words: 'منتشرشده', states: ['published'] },
   { key: 'rejected', words: 'ردشده', states: ['rejected'] },
-  { key: 'failed', words: 'ناموفق یا بی‌پاسخ', states: ['refused', 'unknown'] },
   { key: 'lapsed', words: 'منقضی یا جایگزین', states: ['expired', 'superseded'] },
 ];
 
@@ -445,11 +444,13 @@ export function HistoryCard({
                           </Ltr>{' '}
                           · {when(historyTime(first))}
                         </p>
-                        {first.decided_reason !== null && (
-                          <p className="text-xs text-muted">
-                            <Reason text={first.decided_reason} />
-                          </p>
-                        )}
+                        {[...new Set(posts.map((p) => p.decided_reason))]
+                          .filter((reason) => reason !== null)
+                          .map((reason) => (
+                            <p key={reason} className="text-xs text-muted">
+                              <Reason text={reason} />
+                            </p>
+                          ))}
                       </div>
                       <Badge tone={STATE_TONE[first.state] ?? undefined}>
                         {STATE_WORDS[first.state]}
@@ -640,7 +641,6 @@ export function SocialTab({
   tab = 'queue',
   range = 1,
   item,
-  network,
   show,
 }: {
   view: SocialConsoleView;
@@ -649,7 +649,6 @@ export function SocialTab({
   range?: UsageRange;
   /** The queue's chosen item and network, and the history's filter, from the address (T-2214). */
   item?: string;
-  network?: string;
   show?: string;
 }) {
   const items: QueueItem[] = queueItems(view.queue);
@@ -675,7 +674,7 @@ export function SocialTab({
           stopped={stopped}
           base={base}
           item={item}
-          network={network}
+          decided={lastDecision([...view.queue, ...view.history], new Date())}
           now={new Date()}
         />
       )}

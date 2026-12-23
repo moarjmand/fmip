@@ -15,7 +15,6 @@ import {
   type QueueItem,
   REJECT_REASONS,
   SENSITIVE_WORDS,
-  STATE_TONE,
   STATE_WORDS,
   UnknownPost,
   VideoPreview,
@@ -29,20 +28,36 @@ import { SOCIAL_GATE_WORDS } from './words';
  * «میز انتشار» (T-2214, the maintainer's choice of 2026-12-23): the approval
  * queue as a desk of three parts, the queue, the post as it will be seen, and
  * what was checked beside the decision. One item at a time, chosen by the
- * address (`?item=`), so it works without a script; once it is decided it
- * leaves the queue and the next one stands in its place.
+ * address (`?item=`), so it works without a script, with every network's
+ * words and clip on the page: one approval sends them all.
  */
 
 const NETWORKS = { x: 'X', instagram: 'Instagram' } as const;
 
 const isWaiting = (item: QueueItem): boolean =>
   item.posts.some((post) => post.state === 'pending_approval');
-/** The earliest of the item's posts to lapse. */
-const lapses = (item: QueueItem): string =>
-  item.posts.reduce(
-    (first, post) => (post.expires_at < first ? post.expires_at : first),
-    item.posts[0]!.expires_at,
-  );
+/** The earliest of the item's posts to lapse, of those still waiting where any is. */
+const lapses = (item: QueueItem): string => {
+  const waiting = item.posts.filter((post) => post.state === 'pending_approval');
+  return (waiting.length > 0 ? waiting : item.posts).map((post) => post.expires_at).sort()[0]!;
+};
+
+/** How long a decision stays said on the desk. */
+const DECIDED_MS = 15 * 60_000;
+
+/** The newest thing a person decided a few minutes ago, approved or rejected. */
+export function lastDecision(
+  posts: readonly SocialConsolePost[],
+  now: Date,
+): SocialConsolePost | null {
+  const at = (post: SocialConsolePost): string => post.decided_at ?? post.approved_at ?? '';
+  const newest = [...posts]
+    .filter((post) => post.approved_by !== 'automation')
+    .sort((a, b) => at(b).localeCompare(at(a)))[0];
+  return newest !== undefined && now.getTime() - Date.parse(at(newest)) < DECIDED_MS
+    ? newest
+    : null;
+}
 
 /** What waits on a person first, the nearest deadline before the rest. */
 export function deskOrder(items: readonly QueueItem[]): QueueItem[] {
@@ -69,8 +84,8 @@ export function timeLeft(until: string, now: Date): { words: string; urgent: boo
   return { words: `${words} مانده`, urgent: minutes < 120 };
 }
 
-const itemHref = (base: string, key: string, network?: string): string =>
-  `${base}/social?item=${encodeURIComponent(key)}${network === undefined ? '' : `&net=${network}`}`;
+const itemHref = (base: string, key: string): string =>
+  `${base}/social?item=${encodeURIComponent(key)}`;
 
 /** Where an item's picture is: the card, or a clip's poster. */
 const thumb = (item: QueueItem, base: string): string => {
@@ -118,13 +133,21 @@ function Queue({
                   <Ltr>{matchName(first)}</Ltr>
                 </span>
                 <span className="text-xs text-muted">{KIND_WORDS[item.kind]}</span>
-                {isWaiting(item) ? (
+                {isWaiting(item) && (
                   <span className={`text-xs ${left.urgent ? 'text-warning' : 'text-muted'}`}>
                     {left.words}
                   </span>
-                ) : (
-                  <span className="text-xs text-muted">{STATE_WORDS[first.state]}</span>
                 )}
+                {item.posts
+                  .filter((post) => post.state !== 'pending_approval')
+                  .map((post) => (
+                    <span
+                      key={post.id}
+                      className={`text-xs ${post.state === 'refused' || post.state === 'unknown' ? 'text-danger' : 'text-muted'}`}
+                    >
+                      <Ltr>{NETWORKS[post.network]}</Ltr>: {STATE_WORDS[post.state]}
+                    </span>
+                  ))}
               </span>
             </a>
           </li>
@@ -285,7 +308,7 @@ export function PublishDesk({
   stopped,
   base = '',
   item: asked,
-  network,
+  decided = null,
   now = new Date(),
 }: {
   items: readonly QueueItem[];
@@ -293,8 +316,8 @@ export function PublishDesk({
   base?: string;
   /** The queue key in the address; gone or unknown, the first item is shown. */
   item?: string;
-  /** Which network's post is on show; the item's first when it has no such post. */
-  network?: string;
+  /** The newest decision, said beside the next one: its own form left the page with its post. */
+  decided?: SocialConsolePost | null;
   now?: Date;
 }) {
   const items = deskOrder(given);
@@ -307,7 +330,9 @@ export function PublishDesk({
     );
   const at = items.indexOf(item);
   const waiting = item.posts.filter((post) => post.state === 'pending_approval');
-  const post = item.posts.find((p) => p.network === network) ?? item.posts[0]!;
+  // One card on both networks is drawn once: the payload is all a card is made of.
+  const newCard = (post: SocialConsolePost): boolean =>
+    item.posts.find((p) => JSON.stringify(p.payload) === JSON.stringify(post.payload)) === post;
   const left = timeLeft(lapses(item), now);
   const beside = (index: number, words: string) => {
     const to = items[index];
@@ -359,7 +384,7 @@ export function PublishDesk({
         </div>
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-bold text-fg">
-            <Ltr>{matchName(post)}</Ltr>
+            <Ltr>{matchName(item.posts[0]!)}</Ltr>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <Badge
@@ -371,44 +396,37 @@ export function PublishDesk({
             >
               {KIND_WORDS[item.kind]}
             </Badge>
-            <Badge tone={STATE_TONE[post.state] ?? 'border-default text-muted'}>
-              {STATE_WORDS[post.state]}
-            </Badge>
           </div>
           <About item={item} />
         </div>
-        {item.posts.length > 1 && (
-          <nav aria-label="شبکه‌ی پیش‌نمایش" className="flex gap-2">
-            {item.posts.map((p) => (
-              <a
-                key={p.id}
-                href={itemHref(base, item.key, p.network)}
-                aria-current={p === post ? 'true' : undefined}
-                className={`inline-flex min-h-touch items-center rounded-pill border px-4 text-sm ${p === post ? 'border-fg bg-fg text-canvas' : 'border-default text-muted hover:border-strong'}`}
-              >
-                <Ltr>{NETWORKS[p.network]}</Ltr>
-              </a>
-            ))}
-          </nav>
-        )}
-        <div className="flex flex-col gap-3 rounded-tile bg-canvas p-3 md:p-5">
-          {post.video !== null ? (
-            <VideoPreview video={post.video} base={base} />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- the card as published, drawn from the frozen post (T-1835), not an optimisable asset
-            <img
-              src={cardSrc(post.id)}
-              alt={`کارت ${KIND_WORDS[item.kind]}`}
-              width={1080}
-              height={1350}
-              className="mx-auto block h-auto w-full max-w-[27rem] rounded-tile"
-              style={{ aspectRatio: '4 / 5' }}
-            />
-          )}
-          <PostCaption post={post} />
-          {post.state === 'pending_approval' && <EditCaption post={post} />}
-          {post.state === 'unknown' && <UnknownPost post={post} now={now} />}
-        </div>
+        {/* Every network's words and clip, never one behind a tab: the approval below sends them all. */}
+        {item.posts.map((post) => (
+          <section
+            key={post.id}
+            aria-label={NETWORKS[post.network]}
+            data-post={post.id}
+            className="flex flex-col gap-3 rounded-tile bg-canvas p-3 md:p-5"
+          >
+            {post.video !== null ? (
+              <VideoPreview video={post.video} base={base} />
+            ) : (
+              newCard(post) && (
+                // eslint-disable-next-line @next/next/no-img-element -- the card as published, drawn from the frozen post (T-1835), not an optimisable asset
+                <img
+                  src={cardSrc(post.id)}
+                  alt={`کارت ${KIND_WORDS[item.kind]}`}
+                  width={1080}
+                  height={1350}
+                  className="mx-auto block h-auto w-full max-w-[27rem] rounded-tile"
+                  style={{ aspectRatio: '4 / 5' }}
+                />
+              )
+            )}
+            <PostCaption post={post} />
+            {post.state === 'pending_approval' && <EditCaption post={post} />}
+            {post.state === 'unknown' && <UnknownPost post={post} now={now} />}
+          </section>
+        ))}
       </section>
 
       <div className="contents lg:sticky lg:top-5 lg:flex lg:flex-col lg:gap-4 lg:rounded-card lg:border lg:border-default lg:bg-surface lg:p-5">
@@ -416,6 +434,15 @@ export function PublishDesk({
           aria-labelledby="desk-checks"
           className="flex flex-col gap-3 rounded-card border border-default bg-surface p-4 lg:border-0 lg:p-0"
         >
+          {decided !== null && (
+            <p
+              className="rounded-tile bg-canvas p-3 text-xs text-muted"
+              data-testid="last-decision"
+            >
+              آخرین تصمیم: <Ltr>{matchName(decided)}</Ltr> (<Ltr>{NETWORKS[decided.network]}</Ltr>)
+              · <b className="text-fg">{STATE_WORDS[decided.state]}</b>
+            </p>
+          )}
           <h2 id="desk-checks" className="text-base font-bold">
             {waiting.length > 0 ? 'پیش از تأیید' : 'آنچه بررسی شد'}
           </h2>
@@ -429,7 +456,7 @@ export function PublishDesk({
           >
             <Approve waiting={waiting} stopped={stopped} />
             <p className="mt-2 hidden text-xs text-caption lg:block">
-              پس از تصمیم، پست بعدی خودش باز می‌شود.
+              نتیجه‌ی تصمیم بالای همین ستون می‌ماند.
             </p>
           </section>
         )}
