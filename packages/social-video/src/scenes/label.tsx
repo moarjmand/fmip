@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { interpolateColors } from 'remotion';
 import { DISCLOSURE, type ClipLocale } from '../props.ts';
 import { pick } from '../text.ts';
-import { NIGHT } from '../tokens.ts';
+import { PAPER } from '../tokens.ts';
 import { PAD, lerp, progress, receiptOf, row, type Canvas } from './kit.tsx';
 
 /**
@@ -54,7 +54,7 @@ export function LabelScene({
         <div
           style={{
             inlineSize: `${lerp(closing, 0, 100)}%`,
-            background: NIGHT.accent,
+            background: PAPER.accent,
             borderRadius: 2,
           }}
         />
@@ -64,7 +64,7 @@ export function LabelScene({
           fontFamily: receiptOf(locale),
           fontSize: lerp(closing, fa ? 26 : 22, fa ? 36 : 31),
           lineHeight: 1.2,
-          color: interpolateColors(closing, [0, 1], [NIGHT.caption, NIGHT.text]),
+          color: interpolateColors(closing, [0, 1], [PAPER['text-muted'], PAPER.text]),
         }}
       >
         {pick(DISCLOSURE, locale)}

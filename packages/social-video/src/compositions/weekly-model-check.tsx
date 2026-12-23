@@ -3,12 +3,11 @@ import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { parseClipProps, type WeeklyModelCheckProps } from '../props.ts';
 import {
   Block,
-  Chip,
   EASE_IN_OUT,
   PAD,
   RunRule,
   Stage,
-  Wordmark,
+  Header,
   column,
   isTall,
   lerp,
@@ -19,7 +18,7 @@ import {
 } from '../scenes/kit.tsx';
 import { LabelScene } from '../scenes/label.tsx';
 import { WEEKLY_WORDS, digits, weekRangeText } from '../text.ts';
-import { BLACK, MONO, NARROW, NIGHT } from '../tokens.ts';
+import { BLACK, MONO, NARROW, PAPER } from '../tokens.ts';
 
 /**
  * Format 3, the weekly model check (T-1937, the designer's boards of
@@ -54,8 +53,8 @@ const UNIFORM_BRIER = 2 / 3;
 const LAYOUT = {
   tall: {
     header: 200,
-    eyebrow: 300,
-    title: 372,
+    eyebrow: 322,
+    title: 388,
     grid: 640,
     maxRows: 12,
     maxCell: 64,
@@ -65,9 +64,9 @@ const LAYOUT = {
   },
   wide: {
     header: 64,
-    eyebrow: 152,
-    title: 214,
-    grid: 500,
+    eyebrow: 176,
+    title: 236,
+    grid: 512,
     maxRows: 6,
     maxCell: 40,
     brier: 730,
@@ -112,18 +111,13 @@ export function WeeklyModelCheckFrame({
 
   return (
     <Stage locale={locale}>
-      <Block top={L.header} style={row({ alignItems: 'center', justifyContent: 'space-between' })}>
-        <Wordmark />
-        <Chip text={words.chip} colour={NIGHT.model} locale={locale} />
-      </Block>
+      <Header top={L.header} chip={words.chip} colour={PAPER.model} locale={locale} />
       <Block
         top={L.eyebrow}
         style={{
-          fontFamily: receiptOf(locale),
-          fontSize: fa ? 34 : 28,
-          color: NIGHT.accent,
-          letterSpacing: fa ? 0 : 1,
-          textTransform: 'uppercase',
+          fontSize: 32,
+          fontWeight: 700,
+          color: PAPER['text-muted'],
         }}
       >
         {words.week(weekRangeText(props.week, locale), props.week.key)}
@@ -140,19 +134,19 @@ export function WeeklyModelCheckFrame({
               fontSize: 120,
               fontWeight: 800,
               lineHeight: 1,
-              color: settled ? NIGHT.model : NIGHT.text,
+              color: settled ? PAPER.model : PAPER.text,
             }}
           >
             {digits(shownHits, locale)}
           </span>
-          <span style={{ fontSize: 40, color: NIGHT['text-muted'] }}>
+          <span style={{ fontSize: 40, color: PAPER['text-muted'] }}>
             {words.of(digits(record.matches, locale))}
           </span>
           <span
             style={{
               fontFamily: MONO,
               fontSize: 34,
-              color: NIGHT['text-muted'],
+              color: PAPER['text-muted'],
               opacity: settled ? 1 : 0,
             }}
           >
@@ -182,23 +176,23 @@ export function WeeklyModelCheckFrame({
                   inlineSize: grid.cell,
                   blockSize: grid.cell,
                   borderRadius: Math.min(6, grid.cell / 4),
-                  background: hit ? NIGHT.model : 'transparent',
-                  border: `2px ${uniform ? 'dashed' : 'solid'} ${uniform ? NIGHT.accent : NIGHT.caption}`,
+                  background: hit ? PAPER.model : 'transparent',
+                  border: `2px ${uniform ? 'dashed' : 'solid'} ${uniform ? PAPER.accent : PAPER['text-muted']}`,
                   boxSizing: 'border-box',
                 }}
               />
             );
           })}
         </div>
-        <div style={row({ gap: 28, fontSize: 24, color: NIGHT['text-muted'], flexWrap: 'wrap' })}>
+        <div style={row({ gap: 28, fontSize: 24, color: PAPER['text-muted'], flexWrap: 'wrap' })}>
           <span style={row({ alignItems: 'center', gap: 10 })}>
-            <Swatch fill={NIGHT.model} border={NIGHT.model} /> {words.hit}
+            <Swatch fill={PAPER.model} border={PAPER.model} /> {words.hit}
           </span>
           <span style={row({ alignItems: 'center', gap: 10 })}>
-            <Swatch fill="transparent" border={NIGHT.caption} /> {words.miss}
+            <Swatch fill="transparent" border={PAPER['text-muted']} /> {words.miss}
           </span>
           <span style={row({ alignItems: 'center', gap: 10 })}>
-            <Swatch fill="transparent" border={NIGHT.accent} dashed />{' '}
+            <Swatch fill="transparent" border={PAPER.accent} dashed />{' '}
             {words.uniform(digits(uniformCells, locale))}
           </span>
         </div>
@@ -214,13 +208,13 @@ export function WeeklyModelCheckFrame({
         <div style={row({ alignItems: 'baseline', justifyContent: 'space-between' })}>
           <span style={{ fontSize: 34, fontWeight: 700 }}>{words.brier}</span>
           <span
-            style={{ fontFamily: BLACK, fontSize: 56, color: settled ? NIGHT.model : NIGHT.text }}
+            style={{ fontFamily: BLACK, fontSize: 56, color: settled ? PAPER.model : PAPER.text }}
           >
             {digits(Number(shownBrier.toFixed(3)), locale, 3)}
           </span>
         </div>
         <div
-          style={{ position: 'relative', blockSize: 18, background: NIGHT.border, borderRadius: 9 }}
+          style={{ position: 'relative', blockSize: 18, background: PAPER.border, borderRadius: 9 }}
         >
           <div
             style={{
@@ -228,12 +222,12 @@ export function WeeklyModelCheckFrame({
               insetBlock: 0,
               insetInlineStart: 0,
               inlineSize: `${Math.min(1, shownBrier / UNIFORM_BRIER) * 100}%`,
-              background: NIGHT.model,
+              background: PAPER.model,
               borderRadius: 9,
             }}
           />
         </div>
-        <div style={{ fontSize: 24, color: NIGHT['text-muted'] }}>
+        <div style={{ fontSize: 24, color: PAPER['text-muted'] }}>
           {words.brierNote(digits(Number(UNIFORM_BRIER.toFixed(3)), locale, 3))}
         </div>
       </Block>
@@ -243,17 +237,17 @@ export function WeeklyModelCheckFrame({
         style={column({
           gap: 10,
           paddingBlockStart: 26,
-          borderBlockStart: `2px solid ${NIGHT.border}`,
+          borderBlockStart: `2px solid ${PAPER.border}`,
           fontFamily: MONO,
         })}
       >
         <div
           dir="ltr"
-          style={{ fontSize: 32, color: NIGHT.model, textAlign: fa ? 'end' : 'start' }}
+          style={{ fontSize: 32, color: PAPER.model, textAlign: fa ? 'end' : 'start' }}
         >
           {version}
         </div>
-        <div style={{ fontSize: 23, color: NIGHT.caption, fontFamily: receiptOf(locale) }}>
+        <div style={{ fontSize: 23, color: PAPER['text-muted'], fontFamily: receiptOf(locale) }}>
           {words.source}
         </div>
       </Block>

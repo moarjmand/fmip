@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { FullTimeResultFrame, resultSettled } from './compositions/full-time-result.tsx';
+import { FullTimeResultFrame, RESULT_SETTLED } from './compositions/full-time-result.tsx';
 import { MatchdayPreviewFrame, PREVIEW_SETTLED } from './compositions/matchday-preview.tsx';
 import {
   DISCLOSURE,
@@ -86,7 +86,7 @@ describe('the matchday preview, frame by frame (T-1935)', () => {
       const text = words(markup);
       for (const part of [
         'STADIOMIND',
-        'MODEL FORECAST',
+        'Model forecast',
         'Persian Gulf Pro League · Matchweek 13',
         'Kheybar Khorramabad',
         'Esteghlal',
@@ -97,7 +97,7 @@ describe('the matchday preview, frame by frame (T-1935)', () => {
         expect(text, part).toContain(part);
       // No countdown (T-2142): frozen at rendering, it is wrong when the post is seen.
       expect(text).not.toMatch(/kick-off in|\d\d:\d\d:\d\d/i);
-      // The bar is still to come: its block is there, unseen.
+      // The squares are still to come: its block is there, unseen.
       expect(markup).toMatch(/opacity:0;transform:translateY\(36px\)/);
     }
   });
@@ -150,17 +150,25 @@ describe('the matchday preview, frame by frame (T-1935)', () => {
         );
   });
 
-  it("paints a club's colour on its mark and its share of the bar, and the slate without one", () => {
+  it("draws a club's name, squares and figure in its colour, and in the page's ink without one", () => {
     const coloured = fixture('en');
     coloured.home.colour = '#1d4e9e';
     const markup = renderToStaticMarkup(
       createElement(MatchdayPreviewFrame, { canvas: canvas(LAST), props: coloured }),
     );
-    // The mark (white text reads on this blue) and the bar's home segment.
-    expect(markup).toMatch(/border-radius:50%;[^"]*background:#1d4e9e;color:#ffffff/);
-    expect(markup.match(/background:#1d4e9e/g)!.length).toBeGreaterThanOrEqual(3);
-    // The away side's stored colour is a pure blue, a placeholder (D-420): the Night slate.
-    expect(markup).toMatch(/border-radius:50%;[^"]*background:#2a3037;color:#eef0f1/);
+    expect(markup).toContain('<div style="color:#1d4e9e">Kheybar Khorramabad</div>');
+    // 24.8 / 35.2 / 40.0: twenty-five squares, thirty-five and forty.
+    expect(markup.match(/background:#1d4e9e/g)).toHaveLength(25);
+    expect(markup.match(/background:#121518/g)).toHaveLength(40);
+    // The away side's stored colour is a pure blue, a placeholder (D-420): the page's ink.
+    expect(markup).toContain('<div style="color:#121518">Esteghlal</div>');
+  });
+
+  it('fills no square before its outcome’s turn, and a hundred by the end', () => {
+    const empty = (frame: number) =>
+      preview(frame).match(/border-radius:7px;background:#dce0e2/g)?.length ?? 0;
+    expect(empty(0)).toBe(100);
+    expect(empty(PREVIEW_SETTLED)).toBe(0);
   });
 });
 
@@ -183,13 +191,12 @@ describe('the full-time result, frame by frame (T-1936)', () => {
       const text = words(result(0, real(), aspect));
       for (const part of [
         'STADIOMIND',
-        'FULL TIME',
+        'Full time',
         'Premier League',
         'Sunderland',
         'Nottingham Forest',
-        ' 2 – 2 ',
-        'FT · HT 1 – 1',
-        'Sun 13 Dec',
+        'Sunderland 2 Nottingham Forest 2 ',
+        'Sun 13 Dec · HT 1 – 1',
         DISCLOSURE.en,
       ])
         expect(text, part).toContain(part);
@@ -200,29 +207,56 @@ describe('the full-time result, frame by frame (T-1936)', () => {
     const props = real();
     const goals = props.goals!;
     for (const aspect of ['9x16', '4x5'] as const) {
-      for (const frame of [resultSettled(goals.length), LAST]) {
-        const text = words(result(frame, props, aspect));
-        expect(text).toContain("Wilson Isidor 4′ 45+2′ Dan Ndoye 52′ Liam Delap Luke O'Nien 61′");
-        // Every figure with a minute mark is a goal's, every goal's is there once.
-        expect([...text.matchAll(/(\d+(?:\+\d+)?)′/g)].map((m) => m[1])).toEqual(
-          goals.map((g) => (g.added === null ? `${g.minute}` : `${g.minute}+${g.added}`)),
+      for (const frame of [RESULT_SETTLED, LAST]) {
+        const markup = result(frame, props, aspect);
+        const from = markup.indexOf('data-scene="scorers"');
+        const list = markup.slice(from, markup.indexOf('data-scene="label"'));
+        const scorers = words(list);
+        expect(scorers).toContain(
+          "Wilson Isidor 4′ Luke O'Nien 61′ Dan Ndoye 45+2′ Liam Delap 52′",
         );
+        // Every goal's minute is on its dot too, and the axis names only the match's quarters.
+        const drawn = words(markup.slice(0, from));
+        expect([...drawn.matchAll(/(\d+(?:\+\d+)?)′/g)].map((m) => m[1])).toEqual([
+          ...['0', '15', '30', '45', '60', '75', '90'],
+          ...['4', '61', '45+2', '52'],
+        ]);
+        // Nothing on the settled frame is still on its way.
+        expect(markup.slice(0, from) + list).not.toMatch(/opacity:0(\.\d+)?[;"]/);
       }
     }
+    expect(goals).toHaveLength(4);
+  });
+
+  it('brings each scorer with the line, never before its minute', () => {
+    const seen = (frame: number) =>
+      [
+        ...result(frame, real())
+          .split('data-scene="scorers"')[1]!
+          .matchAll(/opacity:([\d.]+)/g),
+      ]
+        .map((m) => Number(m[1]))
+        .filter((opacity) => opacity > 0).length;
+    expect(seen(0)).toBe(0);
+    expect(seen(RESULT_SETTLED)).toBe(4);
+    const counts = SAMPLED.map(seen);
+    expect([...counts].sort((a, b) => a - b)).toEqual(counts);
+    expect(counts).toContain(2);
   });
 
   it('keeps the final score on every frame while the goals arrive', () => {
-    for (const frame of SAMPLED) expect(words(result(frame, real()))).toContain(' 2 – 2 ');
+    for (const frame of SAMPLED)
+      expect(words(result(frame, real()))).toContain('Sunderland 2 Nottingham Forest 2 ');
   });
 
   it('renders the score alone when the scorers are not all held (goals null)', () => {
     const props = { ...real(), goals: null };
     for (const frame of SAMPLED) {
       const text = words(result(frame, props));
-      expect(text).toContain(' 2 – 2 ');
+      expect(text).toContain('Sunderland 2 Nottingham Forest 2 ');
       expect(text).not.toMatch(/′|Isidor|Ndoye|Delap|Nien/);
     }
-    // Nothing moves aside for a timeline that is not there.
+    // Nothing moves aside for steps that are not there.
     const still = (frame: number): string =>
       result(frame, props).replace(/inline-size:[\d.]+%/g, 'inline-size:run');
     expect(still(300)).toBe(still(100));
@@ -259,11 +293,13 @@ describe('the full-time result, frame by frame (T-1936)', () => {
     };
     expect(clipProblems(cup)).toEqual([]);
     const text = words(result(LAST, cup));
-    expect(text).toContain('AET · Pens 4 – 3');
+    expect(text).toContain('After extra time · Pens 4 – 3');
     expect(text).toContain('A. Keeper 12′ o.g.');
-    expect(text).toContain('88′ pen. B. Taker');
-    expect(text).toContain('90+4′ C. Late');
-    expect(words(result(LAST, { ...cup, after_extra_time: false }))).toContain('FT · Pens 4 – 3');
+    expect(text).toContain('B. Taker 88′ pen.');
+    expect(text).toContain('C. Late 90+4′');
+    const straight = words(result(LAST, { ...cup, goals: null, after_extra_time: false }));
+    expect(straight).toContain('Pens 4 – 3');
+    expect(straight).not.toMatch(/extra/i);
     expect(clipProblems({ ...cup, penalties: { home: 3, away: 3 } }).join('\n')).toMatch(
       /a shoot-out has a winner/,
     );
@@ -305,8 +341,8 @@ describe('the full-time result, frame by frame (T-1936)', () => {
     const markup = result(LAST, fa);
     expect(markup.slice(0, 600)).toMatch(/^<div style="[^"]*" dir="rtl" lang="fa">/);
     const text = words(markup);
-    expect(text).toContain(' ۲ – ۲ ');
-    expect(text).toContain('پایان · نیمه‌ی اول ۱ – ۱');
+    expect(text).toContain('ساندرلند ۲ ناتینگهام فارست ۲ ');
+    expect(text).toContain(' · نیمه‌ی اول ۱ – ۱');
     expect(text).toContain('۴۵+۲′');
     // A player without a Persian name keeps the name that is held.
     expect(text).toContain('Dan Ndoye');
