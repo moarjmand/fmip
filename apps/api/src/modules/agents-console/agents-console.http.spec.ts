@@ -2343,9 +2343,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
     const cards = (await get('board')).json<{ cards: ConsoleBoardCard[] }>().cards;
     expect(cards.some((c) => c.id === card.id)).toBe(false);
 
-    const actions = (await get('audit'))
-      .json<{ entries: ConsoleAuditEntry[] }>()
-      .entries.map((e) => e.action);
+    // This run's entries may stand past the first page: read people's until they end.
+    const people: ConsoleAuditEntry[] = [];
+    for (let page = 1, more = true; more && page <= 20; page += 1) {
+      const answer = (await get(`audit?by=people&page=${page}`)).json<ConsoleAuditPage>();
+      expect(answer.page).toBe(page);
+      expect(answer.entries.length).toBeLessThanOrEqual(50);
+      people.push(...answer.entries);
+      more = answer.more;
+    }
+    // Newest first, and none of the server's own jobs among them (T-2211).
+    expect(people.map((e) => e.at)).toEqual(
+      people
+        .map((e) => e.at)
+        .sort()
+        .reverse(),
+    );
+    expect(people.some((e) => e.actor === 'automation')).toBe(false);
+    const jobs = (await get('audit?by=automation')).json<ConsoleAuditPage>().entries;
+    expect(jobs.every((e) => e.actor === 'automation')).toBe(true);
+    const actions = people.map((e) => e.action);
     for (const action of [
       'console.invitation_accepted',
       'console.sign_in',

@@ -175,6 +175,8 @@ vi.mock('@/lib/console-api', () => {
       }),
     consoleAudit: () =>
       ok({
+        page: 1,
+        more: true,
         entries: [
           {
             actor: 'maryam',
@@ -1014,7 +1016,11 @@ describe('the Persian-only scan', () => {
           }),
         ),
     ],
-    ['the audit trail', async () => render((await import('./(app)/audit/page')).default())],
+    [
+      'the audit trail',
+      async () =>
+        render((await import('./(app)/audit/page')).default({ searchParams: params({}) })),
+    ],
     [
       'the pre-launch checklist',
       async () =>
@@ -1280,7 +1286,9 @@ describe('the Persian-only scan', () => {
     expect(agentPage).toContain('متوقف شد: اجرای روزانه از آن می‌گذرد.');
     expect(agentPage).toContain('از اجرای بعدی با opus کار می‌کند.');
     expect(agentPage).toContain('توقف');
-    const audit = await render((await import('./(app)/audit/page')).default());
+    const audit = await render(
+      (await import('./(app)/audit/page')).default({ searchParams: params({}) }),
+    );
     expect(audit).toContain('وارد شد');
     expect(audit).toContain('بایگانی کارت');
     const decisions = await render(

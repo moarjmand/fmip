@@ -4,7 +4,8 @@ import { cookies } from 'next/headers';
 import { cache } from 'react';
 import type {
   ApiError,
-  ConsoleAuditEntry,
+  ConsoleAuditBy,
+  ConsoleAuditPage,
   ConsoleBoardCard,
   ConsoleCalendar,
   ConsoleCalendarPush,
@@ -158,7 +159,8 @@ export const consoleSnapshot = () => consoleCall<ConsoleSnapshotResponse>('snaps
 export const consoleHeartbeat = cache(() => consoleCall<ConsoleHeartbeat>('heartbeat'));
 export const consoleCommands = () => consoleCall<{ commands: ConsoleCommand[] }>('commands');
 export const consoleBoard = () => consoleCall<{ cards: ConsoleBoardCard[] }>('board');
-export const consoleAudit = () => consoleCall<{ entries: ConsoleAuditEntry[] }>('audit');
+export const consoleAudit = (by: ConsoleAuditBy, page: number) =>
+  consoleCall<ConsoleAuditPage>(`audit?by=${by}&page=${page}`);
 /** The forecast model's page (T-1729): the published version, its accuracy, and shadow. */
 export const consoleModel = () => consoleCall<ConsoleModelReport>('model');
 /** An agent's conversation (T-1722): the newest page, or the one before `before`. */

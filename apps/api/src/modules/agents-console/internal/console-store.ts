@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
-  ConsoleAuditEntry,
+  ConsoleAuditBy,
+  ConsoleAuditPage,
   ConsoleBoardCard,
   ConsoleBoardCardInput,
   ConsoleBoardColumn,
@@ -196,6 +197,9 @@ export const DISABLED_MESSAGE_FAILURE = 'حساب فرستنده غیرفعال 
 
 export type PostMessageOutcome =
   { kind: 'ok'; message: ConsoleMessage } | { kind: 'limited'; retryAfterSeconds: number };
+
+/** The audit's page (T-2211). */
+const AUDIT_PAGE_SIZE = 50;
 
 /**
  * The agents console's tables (T-1696, T-1697, D-340). Every change a person
@@ -1178,7 +1182,12 @@ export class PostgresConsoleStore {
 
   // --- Audit ---------------------------------------------------------------
 
-  async auditTrail(limit = 200): Promise<ConsoleAuditEntry[]> {
+  /**
+   * One page of the audit, newest first. The server's own jobs write as
+   * `automation`, about nine entries in ten, so people's are asked for apart
+   * (T-2211). One row past the page says whether an older page follows.
+   */
+  async auditTrail(by: ConsoleAuditBy | null, page: number): Promise<ConsoleAuditPage> {
     const { rows } = await this.pool.query<{
       actor_name: string;
       action: string;
@@ -1188,16 +1197,23 @@ export class PostgresConsoleStore {
       created_at: Date;
     }>(
       `SELECT actor_name, action, target_type, target_id, reason, created_at
-         FROM console_audit ORDER BY created_at DESC LIMIT $1`,
-      [limit],
+         FROM console_audit
+        WHERE $1::text IS NULL OR (actor_name = 'automation') = ($1::text = 'automation')
+        ORDER BY created_at DESC, id DESC
+        LIMIT $2 OFFSET $3`,
+      [by, AUDIT_PAGE_SIZE + 1, (page - 1) * AUDIT_PAGE_SIZE],
     );
-    return rows.map((r) => ({
-      actor: r.actor_name,
-      action: r.action,
-      target: `${r.target_type}:${r.target_id}`,
-      reason: r.reason,
-      at: r.created_at.toISOString(),
-    }));
+    return {
+      entries: rows.slice(0, AUDIT_PAGE_SIZE).map((r) => ({
+        actor: r.actor_name,
+        action: r.action,
+        target: `${r.target_type}:${r.target_id}`,
+        reason: r.reason,
+        at: r.created_at.toISOString(),
+      })),
+      page,
+      more: rows.length > AUDIT_PAGE_SIZE,
+    };
   }
 
   /** One account by name, locked for the transaction, disabled or not. */

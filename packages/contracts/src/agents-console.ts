@@ -469,6 +469,16 @@ export interface ConsoleAuditEntry {
   at: string;
 }
 
+/** Whose entries: people's (and agents'), or the ones the server's own jobs write (T-2211). */
+export type ConsoleAuditBy = 'people' | 'automation';
+
+/** `GET /console/audit?by=&page=`: one page, newest first, and whether an older one follows. */
+export interface ConsoleAuditPage {
+  entries: ConsoleAuditEntry[];
+  page: number;
+  more: boolean;
+}
+
 // --- Chat with an agent (T-1722, D-350) ------------------------------------
 
 /** The longest message a console person may write to an agent, in characters. */
