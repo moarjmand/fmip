@@ -11,6 +11,12 @@ import type { ReactNode } from 'react';
 const INLINE =
   /(?<!`)(`{1,3})(?!`)([^`]+)\1(?!`)|\*\*([^*\s](?:[^*]|\*(?!\*))*)\*\*|(?<!\w)__([^_\s][^_]*)__(?!\w)|\[([^[\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()«»"'`]*[^\s<>()«»"'`.,;:!?،؛؟])/g;
 
+/**
+ * Which way a line runs. `dir="auto"` goes by the first letter, so a Persian
+ * point that opens with an identifier would run left to right among the others.
+ */
+const direction = (text: string): 'rtl' | 'auto' => (/[\u0600-\u06ff]/.test(text) ? 'rtl' : 'auto');
+
 /** A line's bold, code and links. */
 export function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -191,7 +197,7 @@ function List({ items }: { items: Item[] }) {
       {items.map((item, i) => (
         <li
           key={i}
-          dir="auto"
+          dir={direction(item.text)}
           value={Tag === 'ol' ? (item.number ?? undefined) : undefined}
           className="marker:text-caption"
         >
@@ -227,7 +233,7 @@ export function Markdown({ text }: { text: string }) {
             return (
               <Tag
                 key={i}
-                dir="auto"
+                dir={direction(block.text)}
                 className={`font-bold text-fg ${block.level <= 2 ? 'mt-3 text-base first:mt-0' : 'mt-1 text-sm'}`}
               >
                 {inline(block.text)}
@@ -244,7 +250,7 @@ export function Markdown({ text }: { text: string }) {
             return (
               <blockquote
                 key={i}
-                dir="auto"
+                dir={direction(block.text)}
                 className="border-s-2 border-strong ps-3 whitespace-pre-line"
               >
                 {inline(block.text)}
@@ -257,7 +263,11 @@ export function Markdown({ text }: { text: string }) {
                   <thead>
                     <tr>
                       {block.head.map((cell, c) => (
-                        <th key={c} dir="auto" className="p-2 text-start font-bold text-fg">
+                        <th
+                          key={c}
+                          dir={direction(cell)}
+                          className="p-2 text-start font-bold text-fg"
+                        >
                           {inline(cell)}
                         </th>
                       ))}
@@ -267,7 +277,7 @@ export function Markdown({ text }: { text: string }) {
                     {block.rows.map((row, r) => (
                       <tr key={r} className="border-t border-default align-top">
                         {row.map((cell, c) => (
-                          <td key={c} dir="auto" className="p-2">
+                          <td key={c} dir={direction(cell)} className="p-2">
                             {inline(cell)}
                           </td>
                         ))}
@@ -279,7 +289,7 @@ export function Markdown({ text }: { text: string }) {
             );
           default:
             return (
-              <p key={i} dir="auto" className="whitespace-pre-line">
+              <p key={i} dir={direction(block.text)} className="whitespace-pre-line">
                 {inline(block.text)}
               </p>
             );
