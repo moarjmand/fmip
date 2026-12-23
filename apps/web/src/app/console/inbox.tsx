@@ -126,7 +126,7 @@ export function Inbox({ rows, now }: { rows: readonly InboxRow[]; now: Date }) {
                     {row.count === null ? '؟' : fa(row.count)}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-sm font-bold text-fg underline decoration-transparent underline-offset-4 group-hover:decoration-current">
+                    <span className="text-sm font-bold text-fg underline decoration-transparent underline-offset-4 group-hover:decoration-fg">
                       {row.label}
                     </span>
                     {row.count === null && (
