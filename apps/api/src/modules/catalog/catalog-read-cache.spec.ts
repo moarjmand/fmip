@@ -20,6 +20,7 @@ function teamPage(fixtures: ReturnType<typeof match>[], results: ReturnType<type
     previous_match: null,
     fixtures,
     results,
+    competitions: [],
   } as unknown as TeamPage;
 }
 
@@ -127,6 +128,10 @@ describe('freshness after the cache (rule 4, T-2065)', () => {
 
   it('derives a competition page’s fixture freshness from the reading clock, not the kept one', () => {
     const page = {
+      season: { id: 's' },
+      table: { coverage: 'available', last_updated_at: null, data: [] },
+      group_tables: null,
+      conference_tables: null,
       fixtures: [{ ...match('late', 'scheduled', KICKOFF), freshness: null }],
     } as unknown as CompetitionPage;
     expect(competitionPageAt(page, new Date(KICKOFF + HOUR)).fixtures[0]?.freshness).toBeNull();
@@ -147,9 +152,15 @@ describe('a member’s follow on a kept team page (T-2065)', () => {
     let service: CatalogService;
     try {
       service = new CatalogService(
-        ...([null, null, teams, null, null, null] as unknown as ConstructorParameters<
-          typeof CatalogService
-        >),
+        ...([
+          null,
+          null,
+          teams,
+          null,
+          null,
+          null,
+          { refusedSince: () => null },
+        ] as unknown as ConstructorParameters<typeof CatalogService>),
       );
     } finally {
       if (before === undefined) delete process.env.API_READ_CACHE;
