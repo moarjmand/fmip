@@ -762,10 +762,10 @@ Accepted · 2026-12-23 · T-2214, T-2215, T-2216
 
 Accepted · 2026-12-23 · T-2222
 
-**Context.** The teammate proposed colours for three clubs on the console (d-2026-12-20-18) that are not confirmed as the clubs' official ones: Shams Azar `#007A53`, Sanat Naft `#fff200`, Fajr Sepasi `#f6ff00`. A club with no stored colour is drawn on a card in the page's own ink.
+**Context.** On the console (d-2026-12-20-18, answered 2026-12-22) the teammate gave three clubs a colour for the cards only, not as the clubs' official ones: Shams Azar `#007A53` in place of the proposed `#233342`, Sanat Naft `#fff200`, Fajr Sepasi `#f6ff00`. A club with no stored colour is drawn on a card in the page's own ink.
 
-**Decision.** The maintainer chose, on cards of three real matches drawn before and after: Shams Azar's green only. It lives in code (`social-publishing/internal/card-colours.ts`), keyed by our team UUID, and is used only when a social post or clip freezes its clubs' colours. `team.colour` stays empty, so no page of the site shows it, and a stored colour wins once one is confirmed.
+**Decision.** The maintainer chose, on cards of three real matches drawn before and after: Shams Azar's green only. It lives in code (`social-publishing/internal/card-colours.ts`), keyed by our team UUID, and is used only when a social post or clip freezes its clubs' colours. `team.colour` stays empty, so no page of the site shows it, and any stored colour wins: an editor's, or one read from the shirts (`refreshTeamColour`).
 
 **Rejected.** *Writing it into `team.colour`*: that column is the club's own colour (D-218) and feeds the site. *The two yellows*: darkened until they read on the light ground (4.5 to 1), they turn olive and no longer say yellow; those clubs keep the page's ink. *A table or a console field*: one club does not earn it.
 
-**Consequences.** Posts drafted before the deploy keep the colour they froze.
+**Consequences.** Posts drafted before the deploy keep the colour they froze; a clip still queued or rendered with no post yet is planned again with the new colour. A colour later read from the shirts replaces the green without asking.
