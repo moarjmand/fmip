@@ -2,15 +2,9 @@ import type { SocialConsoleView } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW, VIDEO_CLIP_IG, VIDEO_CLIP_X } from './social.fixture';
-import {
-  KIND_WORDS,
-  SOCIAL_TABS,
-  SocialTab,
-  UnknownPost,
-  generationWords,
-  queueItems,
-  socialTabOf,
-} from './social';
+import { SOCIAL_TABS, SocialTab, generationWords, historyDays, socialTabOf } from './social';
+import { deskOrder, timeLeft } from './social-desk';
+import { KIND_WORDS, UnknownPost, queueItems } from './social-parts';
 import { apiErrorWords, auditActionWords } from './words';
 
 vi.mock('@/lib/console-actions', () => {
@@ -31,9 +25,17 @@ vi.mock('@/lib/console-actions', () => {
 
 /** Every tab of the page (T-2147) as one markup, so each assertion finds its part. */
 const page = (view: SocialConsoleView = SOCIAL_VIEW, base = '') =>
-  SOCIAL_TABS.map(([tab]) =>
-    renderToStaticMarkup(<SocialTab view={view} base={base} tab={tab} />),
-  ).join('');
+  [
+    ...SOCIAL_TABS.map(([tab]) =>
+      renderToStaticMarkup(<SocialTab view={view} base={base} tab={tab} />),
+    ),
+    // The desk shows one post at a time (T-2214): each one, by its address.
+    ...queueItems(view.queue).flatMap((item) =>
+      item.posts.map((post) => desk(view, base, item.key, post.network)),
+    ),
+  ].join('');
+const desk = (view: SocialConsoleView, base = '', item?: string, network?: string) =>
+  renderToStaticMarkup(<SocialTab view={view} base={base} item={item} network={network} />);
 
 /** Whether one `<input>` of the markup carries every one of the attributes (in any order). */
 const input = (html: string, ...attrs: string[]) =>
@@ -165,6 +167,83 @@ describe('the social tab (T-1836)', () => {
   });
 });
 
+describe('the publishing desk (T-2214)', () => {
+  const [first, second] = deskOrder(queueItems(SOCIAL_VIEW.queue)) as [
+    ReturnType<typeof queueItems>[number],
+    ReturnType<typeof queueItems>[number],
+  ];
+
+  it('shows one post at a time, and the first one when the address names none or a decided one', () => {
+    const open = desk(SOCIAL_VIEW, '/agents');
+    expect(open.match(/data-testid="publish-desk"/g)).toHaveLength(1);
+    expect(open).toContain(`۱ از ۲`);
+    expect(desk(SOCIAL_VIEW, '/agents', 'gone:result')).toBe(open);
+    const next = desk(SOCIAL_VIEW, '/agents', second.key);
+    expect(next).toContain('۲ از ۲');
+    // Both stand in the list, the one on show marked, each a link under the console's base.
+    for (const item of [first, second])
+      expect(next).toContain(`href="/agents/social?item=${encodeURIComponent(item.key)}"`);
+    expect(next).toMatch(new RegExp(`aria-current="true" data-queue="${second.key}"`));
+  });
+
+  it('sends only what is on show, and puts what waits, nearest its end, first', () => {
+    const approve = forms(desk(SOCIAL_VIEW, '', first.key)).find((f) =>
+      f.includes('تأیید و ارسال'),
+    )!;
+    const ids = [...approve.matchAll(/name="id"[^>]* value="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toEqual(first.posts.filter((p) => p.state === 'pending_approval').map((p) => p.id));
+    const [a, b] = SOCIAL_VIEW.queue.filter((p) => p.state === 'pending_approval');
+    const made = (key: string, state: string, expires_at: string) => ({
+      key,
+      kind: 'result' as const,
+      posts: [{ ...(b ?? a)!, state: state as 'approved', expires_at }],
+    });
+    expect(
+      deskOrder([
+        made('done', 'approved', '2026-11-16T08:00:00Z'),
+        made('late', 'pending_approval', '2026-11-16T12:00:00Z'),
+        made('soon', 'pending_approval', '2026-11-16T10:00:00Z'),
+      ]).map((i) => i.key),
+    ).toEqual(['soon', 'late', 'done']);
+  });
+
+  it('says what is left before a post lapses, and never a time that has passed as left', () => {
+    const now = new Date('2026-12-23T12:00:00Z');
+    expect(timeLeft('2026-12-23T16:50:00Z', now)).toEqual({
+      words: '۴ ساعت و ۵۰ دقیقه مانده',
+      urgent: false,
+    });
+    expect(timeLeft('2026-12-23T12:45:00Z', now)).toEqual({
+      words: '۴۵ دقیقه مانده',
+      urgent: true,
+    });
+    expect(timeLeft('2026-12-26T12:00:00Z', now).words).toBe('۳ روز مانده');
+    expect(timeLeft('2026-12-23T11:59:00Z', now)).toEqual({ words: 'مهلت گذشته', urgent: true });
+  });
+
+  it('puts the networks of one post on one line of the history, and filters it by outcome', () => {
+    const post = SOCIAL_VIEW.history[0]!;
+    const pair = [
+      { ...post, id: 'a', network: 'x' as const },
+      { ...post, id: 'b', network: 'instagram' as const },
+      { ...post, id: 'c', network: 'x' as const },
+    ];
+    expect(historyDays(pair).map((d) => d.rows.map((row) => row.map((p) => p.id)))).toEqual([
+      [['a', 'b'], ['c']],
+    ]);
+    const log = (show?: string) =>
+      renderToStaticMarkup(
+        <SocialTab
+          view={{ ...SOCIAL_VIEW, history: [{ ...post, state: 'expired' }] }}
+          tab="log"
+          show={show}
+        />,
+      );
+    expect(log()).toContain('منقضی شد');
+    expect(log('published')).toContain('در تاریخچه‌ی اخیر پست «منتشرشده» نیست.');
+  });
+});
+
 describe('a caption’s length (T-2205)', () => {
   const link = `https://traveltohormuz.ir/en/match/${'a'.repeat(80)}`;
   const captioned = (network: 'x' | 'instagram', body: string) => {
@@ -187,7 +266,7 @@ describe('a video post in the social tab (T-1940)', () => {
 
   it('plays each network’s clip from the console’s own address, with its poster', () => {
     expect(queueItems(SOCIAL_VIDEO_VIEW.queue)).toHaveLength(1);
-    expect(videos).toHaveLength(2);
+    expect(new Set(videos).size).toBe(2);
     for (const id of [VIDEO_CLIP_X, VIDEO_CLIP_IG]) {
       const tag = videos.find((v) => v.includes(id))!;
       expect(tag).toContain(`src="/agents/social-video/${id}/video.mp4"`);
