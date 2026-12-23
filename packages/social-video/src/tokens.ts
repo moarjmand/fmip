@@ -1,24 +1,23 @@
 /**
- * The clips are drawn in the social card's Night tokens (D-454 point 1,
- * D-427 point 11). `packages/*` may not import from `apps/web`, so the values
- * are written here a second time; `tokens.spec.ts` reads
- * `apps/web/src/lib/brand-colours.ts` and fails if one of them differs.
+ * The clips are drawn in the social card's light tokens (D-454 point 1; the
+ * light ground since T-2216, D-540). `packages/*` may not import from
+ * `apps/web`, so the values are written here a second time;
+ * `colours.spec.ts` reads `apps/web/src/lib/brand-colours.ts` and fails if
+ * one of them differs.
  *
  * `model` is the turquoise only the statistical model's words wear (rule 6).
  */
-export const NIGHT = {
-  canvas: '#0f1215',
-  surface: '#171b1f',
-  text: '#eef0f1',
-  'text-muted': '#a3acb5',
-  caption: '#828c96',
-  border: '#2a3037',
-  accent: '#eba53c',
-  model: '#3cc4be',
+export const PAPER = {
+  canvas: '#f2f3f1',
+  text: '#121518',
+  'text-muted': '#4c5660',
+  border: '#dce0e2',
+  accent: '#8a5300',
+  model: '#0e7a75',
 } as const;
 
-/** The Stadiomind mark's Night bars (D-262), never recoloured. */
-export const MARK_NIGHT = { home: '#2bb3ad', draw: '#56616b', away: '#eba53c' } as const;
+/** The Stadiomind mark's Day bars (D-262), never recoloured. */
+export const MARK_DAY = { home: '#0e7a75', draw: '#626c76', away: '#b87818' } as const;
 
 /** The logo's bars on its 24-unit grid, as `apps/web`'s `BrandMark` draws them. */
 export const MARK_BARS = [
@@ -26,9 +25,6 @@ export const MARK_BARS = [
   { y: 10, width: 11, colour: 'draw' },
   { y: 16, width: 7, colour: 'away' },
 ] as const;
-
-/** Opacity of a bar segment by its share's rank (D-368): full, three quarters, a half. */
-export const RANK_OPACITY = { 1: 1, 2: 0.75, 3: 0.5 } as const;
 
 /** The card's faces (`apps/web/src/lib/card-fonts.ts`) and the Persian one. */
 export const FACES = {

@@ -4,81 +4,73 @@ import { sidesOf } from '../colours.ts';
 import { parseClipProps, type FullTimeResultProps, type Side } from '../props.ts';
 import {
   Block,
-  Chip,
   EASE_IN_OUT,
+  Header,
   PAD,
   RunRule,
-  Split,
   Stage,
-  Wordmark,
+  Where,
   column,
+  heavyOf,
   isTall,
   lerp,
+  nameSize,
   progress,
-  receiptOf,
   row,
   type Canvas,
 } from '../scenes/kit.tsx';
 import { LabelScene } from '../scenes/label.tsx';
-import { SCORE_SCENE, SCORE_SCENE_HEIGHT, ScoreScene } from '../scenes/score.tsx';
-import { Timeline, timelineSettled, timelineStep } from '../scenes/timeline.tsx';
+import { STEPS_SETTLED, Scorers, Steps, stepsHeight } from '../scenes/steps.tsx';
 import { RESULT_WORDS, matchDayText, numberText, pick, resultStatus } from '../text.ts';
-import { MONO, NARROW, NIGHT, PERSIAN } from '../tokens.ts';
+import { PAPER } from '../tokens.ts';
 
 /**
- * Format 2, the full-time result (T-1936): the score, then the scorers'
- * timeline by minute. The first frame is already the whole result: the two
- * teams, the final score and how the match ended, worded as the result card
- * words it ("FT · HT 1–1", "AET · Pens 4–3"). When every goal's scorer is
- * held, the teams rise and the goals arrive one by one, each with its minute
- * and its mark ("pen.", "o.g."); otherwise the score stands alone and nothing
- * else is drawn. No prediction of any product is on a frame (rule 6), and no
- * crest, logo or photo (D-454 point 5).
+ * Format 2, the full-time result (T-1936; «قصه‌ی بازی» since T-2216, D-540).
+ * The first frame is already the whole result: the two teams, the final score
+ * and how the match ended, worded as the result card words it. When every
+ * goal's scorer is held, the teams rise and the match runs under them: each
+ * side's line climbs a step a goal at its minute, with its scorer; otherwise
+ * the score stands alone and nothing else is drawn. No prediction of any
+ * product is on a frame (rule 6), and no crest, logo or photo (D-454 point 5).
  *
- * The score on every frame is the final one: the timeline adds the goals
- * beside it, it never counts the score up through states the match is no
- * longer in.
+ * The score on every frame is the final one: the steps tell how it grew
+ * beside it, the score itself is never counted up through states the match is
+ * no longer in.
  */
 
-export const RESULT_TIMING = { settle: 24, rise: 70, riseFrames: 34, timeline: 100 } as const;
-/** The first frame on which every goal of `goals` is on the frame. */
-export const resultSettled = (goals: number): number =>
-  RESULT_TIMING.timeline + timelineSettled(goals);
+export const RESULT_TIMING = { settle: 24, rise: 70, riseFrames: 34, steps: 100 } as const;
+/** The first frame on which every goal is on the frame. */
+export const RESULT_SETTLED = RESULT_TIMING.steps + STEPS_SETTLED;
 
 const LAYOUT = {
   tall: {
     header: 200,
-    eyebrow: 300,
-    hero: 392,
-    poster: { drop: 260, scale: 1 },
-    compact: { drop: 0, scale: 0.74 },
-    status: 40,
-    timeline: { top: 940, height: 580 },
+    where: 324,
+    names: 380,
+    drop: 250,
+    row: { poster: 230, compact: 148 },
+    name: { poster: 104, compact: 82 },
+    figure: { poster: 240, compact: 150 },
+    steps: 760,
+    /** The steps and the scorers end above this. */
+    end: 1510,
+    tallest: 460,
     footer: 300,
   },
   wide: {
     header: 64,
-    eyebrow: 152,
-    hero: 222,
-    poster: { drop: 170, scale: 0.92 },
-    compact: { drop: 0, scale: 0.56 },
-    // 50 at 0.56 is 28 px on the frame: the compact status line stays readable on a phone.
-    status: 50,
-    timeline: { top: 668, height: 500 },
+    where: 182,
+    names: 234,
+    drop: 160,
+    row: { poster: 200, compact: 122 },
+    name: { poster: 100, compact: 74 },
+    figure: { poster: 210, compact: 124 },
+    steps: 552,
+    end: 1192,
+    tallest: 400,
     footer: 64,
   },
 } as const;
-
-/** The hero's lines under the score scene, at scale 1. */
-const HERO = { status: SCORE_SCENE_HEIGHT + 26, day: SCORE_SCENE_HEIGHT + 108 } as const;
-/** How far the day line steps down when the status line above it is the larger one. */
-const DAY_STEP = 1.3;
-
-/** A lift of the scoring side's figure as its goal lands: up and back in 16 frames. */
-const bump = (frame: number, at: number): number => {
-  const t = (frame - at) / 16;
-  return t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t);
-};
 
 export function FullTimeResultFrame({
   canvas,
@@ -89,183 +81,121 @@ export function FullTimeResultFrame({
 }): ReactElement {
   const { frame, width } = canvas;
   const locale = props.locale;
-  const fa = locale === 'fa';
-  const words = RESULT_WORDS[locale];
   const L = isTall(canvas) ? LAYOUT.tall : LAYOUT.wide;
+  const inner = width - 2 * PAD;
   const sides = sidesOf(props.home.colour, props.away.colour);
   // The whole list or none: the props have refused anything in between.
   const goals = props.goals !== null && props.goals.length > 0 ? props.goals : null;
 
   const settle = progress(frame, 0, RESULT_TIMING.settle);
-  // With no timeline to make room for, the result stays where the poster put it.
+  // With no steps to make room for, the result stays where the poster put it.
   const rise = goals
     ? progress(frame, RESULT_TIMING.rise, RESULT_TIMING.riseFrames, EASE_IN_OUT)
     : 0;
-  const scale = lerp(rise, L.poster.scale, L.compact.scale) * lerp(settle, 1.035, 1);
-  const heroTop = L.hero + lerp(rise, L.poster.drop, L.compact.drop);
-
-  const step = goals ? timelineStep(goals.length) : 0;
-  const lift = (side: Side): number =>
-    goals
-      ? Math.max(
-          0,
-          ...goals.map((goal, i) =>
-            goal.side === side ? bump(frame, RESULT_TIMING.timeline + i * step) : 0,
-          ),
-        )
-      : 0;
+  const figure = lerp(rise, L.figure.poster, L.figure.compact);
+  const names = { home: pick(props.home.name, locale), away: pick(props.away.name, locale) };
   const double = props.score.home > 9 || props.score.away > 9;
-  const figure = (side: Side): ReactElement => (
-    <div style={{ transform: `scale(${1 + 0.14 * lift(side)})`, transformOrigin: '50% 60%' }}>
-      {numberText(props.score[side], locale)}
+  const size = nameSize(
+    [names.home, names.away],
+    inner - figure * (double ? 1.6 : 0.9),
+    lerp(rise, L.name.poster, L.name.compact),
+  );
+  const side = (which: Side): ReactElement => (
+    <div
+      style={row({
+        blockSize: lerp(rise, L.row.poster, L.row.compact),
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        color: sides[which],
+        lineHeight: 1,
+        whiteSpace: 'nowrap',
+        ...heavyOf(locale),
+      })}
+    >
+      <div style={{ fontSize: size }}>{names[which]}</div>
+      <div style={{ fontSize: figure }}>{numberText(props.score[which], locale)}</div>
     </div>
   );
-  const eyebrow = [
-    props.competition.name,
-    ...(props.competition.round ? [props.competition.round] : []),
-  ]
-    .map((part) => pick(part, locale))
-    .join(' · ');
+  const status = resultStatus(props, locale);
+
+  const rows = goals
+    ? Math.max(
+        goals.filter((goal) => goal.side === 'home').length,
+        goals.filter((goal) => goal.side === 'away').length,
+      )
+    : 0;
+  const scorerSize = rows <= 3 ? 36 : rows <= 5 ? 31 : 27;
+  const scorers = rows * (scorerSize * 1.2 + 6);
+  const height = Math.round(
+    Math.max(200, Math.min(L.tallest, L.end - L.steps - stepsHeight(0) - 18 - scorers)),
+  );
 
   return (
     <Stage locale={locale}>
-      <Split
-        sides={sides}
-        width={width}
-        height={heroTop + (SCORE_SCENE_HEIGHT + 4) * scale}
-        top={Math.round(width * 0.6)}
-        bottom={Math.round(width * 0.4)}
-        // Straight down the centre from just below the marks: never across a name (T-1937).
-        bendAt={heroTop + (SCORE_SCENE.mark + 14) * scale}
-        lineFrom={L.eyebrow + 52}
+      <Header top={L.header} chip={RESULT_WORDS[locale].chip} colour={PAPER.text} locale={locale} />
+      <Where
+        top={L.where}
+        parts={[props.competition.name, props.competition.round]
+          .filter((part) => part !== null)
+          .map((part) => pick(part, locale))}
         locale={locale}
       />
 
-      <Block top={L.header} style={row({ alignItems: 'center', justifyContent: 'space-between' })}>
-        <Wordmark />
-        <Chip text={words.chip} colour={NIGHT.text} locale={locale} />
-      </Block>
       <Block
-        top={L.eyebrow}
-        style={{
-          fontFamily: receiptOf(locale),
-          fontSize: fa ? 34 : 28,
-          color: NIGHT.accent,
-          letterSpacing: fa ? 0 : 1,
-          textTransform: 'uppercase',
-        }}
+        top={L.names + lerp(rise, L.drop, 0)}
+        style={column({ opacity: lerp(settle, 0.94, 1) })}
       >
-        {eyebrow}
-      </Block>
-
-      <div
-        style={column({
-          position: 'absolute',
-          insetBlockStart: heroTop,
-          insetInline: 0,
-          alignItems: 'center',
-        })}
-      >
+        {side('home')}
+        {side('away')}
         <div
-          style={{
-            position: 'relative',
-            inlineSize: SCORE_SCENE.width,
-            transform: `scale(${scale})`,
-            transformOrigin: '50% 0%',
-          }}
+          style={row({
+            alignItems: 'baseline',
+            gap: 14,
+            marginBlockStart: lerp(rise, 30, 4),
+            fontSize: lerp(rise, 44, 34),
+            fontWeight: 700,
+            lineHeight: 1.3,
+          })}
         >
-          <ScoreScene
-            home={props.home}
-            away={props.away}
-            sides={sides}
-            locale={locale}
-            centre={
-              <div
-                style={row({
-                  alignItems: 'center',
-                  gap: 8,
-                  paddingInline: 16,
-                  paddingBlock: 4,
-                  borderRadius: 24,
-                  background: NIGHT.canvas,
-                  border: `4px solid ${NIGHT.accent}`,
-                  fontFamily: fa ? PERSIAN : NARROW,
-                  fontWeight: 700,
-                  fontSize: double ? 84 : fa ? 100 : 120,
-                  lineHeight: 1.08,
-                  fontVariantNumeric: 'tabular-nums',
-                })}
-              >
-                {figure('home')}
-                <div style={{ color: NIGHT['text-muted'] }}>–</div>
-                {figure('away')}
-              </div>
-            }
-          />
-          <div
-            style={row({
-              position: 'absolute',
-              insetBlockStart: HERO.status,
-              insetInline: 0,
-              justifyContent: 'center',
-            })}
-          >
-            <div
-              style={row({
-                alignItems: 'center',
-                gap: 16,
-                paddingInline: 22,
-                paddingBlock: 6,
-                borderRadius: 12,
-                background: NIGHT.canvas,
-                fontFamily: fa ? PERSIAN : MONO,
-                fontSize: lerp(rise, 40, L.status),
-                letterSpacing: fa ? 0 : 2,
-              })}
-            >
-              {resultStatus(props, locale).map((part, i) => (
-                <div key={part.label} style={row({ alignItems: 'center', gap: 16 })}>
-                  {i > 0 && <div style={{ color: NIGHT.caption }}>·</div>}
-                  <div>{part.label}</div>
-                  {part.pair && (
-                    <div style={row({ gap: 2 })}>
-                      <div>{numberText(part.pair.home, locale)}</div>
-                      <div>–</div>
-                      <div>{numberText(part.pair.away, locale)}</div>
-                    </div>
-                  )}
+          <div>{matchDayText(props.kickoff_at, locale)}</div>
+          {status.map((part) => (
+            <div key={part.label} style={row({ alignItems: 'baseline', gap: 14 })}>
+              <div style={{ color: PAPER['text-muted'] }}>·</div>
+              <div>{part.label}</div>
+              {part.pair && (
+                <div style={row({ gap: 2 })}>
+                  <div>{numberText(part.pair.home, locale)}</div>
+                  <div>–</div>
+                  <div>{numberText(part.pair.away, locale)}</div>
                 </div>
-              ))}
+              )}
             </div>
-          </div>
-          <div
-            style={{
-              position: 'absolute',
-              insetBlockStart: HERO.day + (lerp(rise, 40, L.status) - 40) * DAY_STEP,
-              insetInline: 0,
-              textAlign: 'center',
-              fontSize: 40,
-              fontWeight: 700,
-              color: NIGHT['text-muted'],
-            }}
-          >
-            {matchDayText(props.kickoff_at, locale)}
-          </div>
+          ))}
         </div>
-      </div>
+      </Block>
 
       {goals && (
         <Block
-          top={L.timeline.top}
-          style={{ opacity: progress(frame, RESULT_TIMING.timeline - 6, 12) }}
+          top={L.steps}
+          style={column({ gap: 18, opacity: progress(frame, RESULT_TIMING.steps - 6, 12) })}
         >
-          <Timeline
-            frame={frame - RESULT_TIMING.timeline}
+          <Steps
+            frame={frame - RESULT_TIMING.steps}
             goals={goals}
+            extraTime={props.after_extra_time}
             sides={sides}
             locale={locale}
-            width={width - 2 * PAD}
-            height={L.timeline.height}
+            width={inner}
+            height={height}
+          />
+          <Scorers
+            frame={frame - RESULT_TIMING.steps}
+            goals={goals}
+            extraTime={props.after_extra_time}
+            sides={sides}
+            locale={locale}
+            width={inner}
+            size={scorerSize}
           />
         </Block>
       )}
