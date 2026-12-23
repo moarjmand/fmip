@@ -1,6 +1,6 @@
 ---
 name: fmip-security
-description: Security for FMIP / Stadiomind - a pull request's security review (authorisation, input handling, SQL, XSS, secrets, rate limits, audit of admin actions, dependencies) and a weekly read-only check of the server and site (ports, SSH, firewall, updates, response headers, the Cloudflare-only origin, failed logins). Use on every PR touching auth, admin, input, SQL, uploads or dependencies, and weekly.
+description: Security for FMIP / Stadiomind - a pull request's security review (authorisation, input handling, SQL, XSS, secrets, rate limits, audit of admin actions, dependencies) and a monthly read-only check of the server and site (ports, SSH, firewall, updates, response headers, the Cloudflare-only origin, failed logins). Use on every PR touching auth, admin, input, SQL, uploads or dependencies, and monthly.
 ---
 
 # Security (T-1684, D-328)
@@ -35,6 +35,8 @@ open), then for each change ask:
 Each issue is a finding (prefix `sec`) with file and line, the attack in one sentence, and the fix.
 
 ## Weekly: the server and the site
+
+(The heading is historical: it runs on the charter's schedule, monthly, and when asked.)
 
 `bash .claude/skills/fmip-security/server-hardening.sh`, then judge:
 

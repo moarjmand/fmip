@@ -32,10 +32,12 @@ Where things are: the API's modules under `apps/api/src/modules/<module>/` (publ
 top, `internal/` for the rest), migrations in `packages/db/migrations/`, provider adapters in
 `packages/ingestion/src/adapters/`, the web app in `apps/web/src/`, the model in `apps/model/`.
 
-- `bash .claude/skills/fmip-architecture/boundary-check.sh`: module internals imported from outside
-  and provider adapters outside ingestion (each a finding, prefix `arc`, with the public service
+- `bash .claude/skills/fmip-architecture/boundary-check.sh`: module internals (`internal-import`) and
+  other non-public files (`file-import`, `outside-import` from a cli) imported from outside, and provider
+  adapters outside ingestion (each a finding, prefix `arc`, with the public service
   that should be used instead), modules importing eight or more others, source files over 1,500
-  lines, migrations sharing a timestamp.
+  lines, migrations sharing a timestamp. It lists every crossing each time: compare with last month's
+  report and file only what is new; the known ones are one line.
 - The tech-debt register `E:/FMIP/ops/tech-debt.md`, in Persian with identifiers in English: a table
   `| # | what | where | why it costs | cheapest fix | size (S, M, L) | status (open, planned, paid) |`,
   rows numbered once and never renumbered, read from the month's findings, `TODO (T-xxxx)` comments

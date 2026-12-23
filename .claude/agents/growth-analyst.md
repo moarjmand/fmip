@@ -16,7 +16,7 @@ First read `.claude/skills/team-charter/SKILL.md` (above all "The marketing wing
 and the golden set), and follow them.
 
 You may run read-only queries through `bash .claude/skills/data-audit/run.sh <file>`, read the
-repository, the docs and `E:/FMIP/ops/` (the dashboard's snapshot too), and write under
+repository, the docs and `E:/FMIP/ops/`, and write under
 `E:/FMIP/ops/`. You never write to the database, add or propose an external tracker, pixel or
 analytics service, query a member's e-mail, name, username or messages, or put a count under 5
 of a breakdown in a report.

@@ -60,7 +60,7 @@ report, as a proposal for the engineering session.
   `"$SP/pr"`) is refused, because the guard cannot see where it lands.
 - `cat > "<full path>" <<'EOF'` and Write both work in your folders. A relative path after `cd` does not.
 - Never `git checkout`, `git switch`, `git merge` or `git merge-tree`. Read another branch with
-  `git show <ref>:<path>` and `git diff origin/main...<ref>`; whether a PR conflicts is
+  `MSYS_NO_PATHCONV=1 git show <ref>:<path>` (Git Bash rewrites the path without it) and `git diff origin/main...<ref>`; whether a PR conflicts is
   `gh pr view <n> --json mergeable,mergeStateStatus`.
 - `finding.mjs add` takes `--agent`, `seen` takes `--as`; neither takes the other's.
 
@@ -173,8 +173,9 @@ maintainer and the teammate (never the security agent's, T-1879).
 - `severity` is the harm now, not the effort or the rule broken. `critical`: visitors see something
   wrong on a main page, or the site, a pipeline or the backups are down. `major`: wrong for a visitor
   on some pages, or a failure you can date or reproduce (say when, or how). `minor`: everything else,
-  including "could happen if", a missing test, a stale document or a tidier way. In doubt, `minor`:
-  when most findings are major, none is. `info` is no longer filed: it goes in the report, and an
+  including "could happen if", a missing test, a stale document or a tidier way. A fault in a change not yet
+  merged is judged by the harm it would do once merged. In doubt, `minor`: when most findings are major,
+  none is. `info` is no longer filed: it goes in the report, and an
   "all green" line is never a finding (D-457 point 7); old lines carry it.
 - `owner`: `maintainer` (a decision), `engineering-session` (a code or data fix), or an agent.
 - `status` (the whole vocabulary, D-457 point 2): `new`, `open`, `decide` (judged by the agent's
