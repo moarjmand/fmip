@@ -92,7 +92,7 @@ UNION ALL
 SELECT 'fewer than 5 each (' || count(*) || ' kinds)', coalesce(sum(n), 0) FROM c WHERE n < 5 HAVING count(*) > 0
 ORDER BY 2 DESC;
 
-\echo == the channel's own posts, last 28 days (kind | sent | refused or failed); output, not reach: subscribers are not stored
+\echo == posts of the channel itself, last 28 days (kind | sent | refused or failed); output, not reach: subscribers are not stored
 SELECT kind, count(*) FILTER (WHERE state = 'sent') AS sent, count(*) FILTER (WHERE state IN ('refused', 'failed')) AS not_sent
   FROM channel_post WHERE day > current_date - 28 GROUP BY 1 ORDER BY 1;
 
