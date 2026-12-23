@@ -11,10 +11,15 @@ import type {
 } from '@fmip/contracts';
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
-import type { EventFields, RemindableEvent } from './calendar-rules';
+import {
+  type Checked,
+  editedEvent,
+  type EventFields,
+  type RemindableEvent,
+} from './calendar-rules';
 import { writeConsoleAudit } from './console-store';
 
-/** The person who writes from the computer (`import-calendar`): no console account. */
+/** The person who writes from the computer (`import-calendar`, `edit-event`): no console account. */
 const COMPUTER = 'claude';
 
 const EVENT_COLUMNS = `e.id, e.title, to_char(e.starts_on, 'YYYY-MM-DD') AS date,
@@ -129,9 +134,39 @@ export class PostgresCalendarStore {
   }
 
   async updateEvent(id: string, input: EventFields, actor: ConsoleMe): Promise<EventOutcome> {
+    return this.change(id, () => ({ ok: true, value: input }), actor, {
+      actorId: actor.id,
+      actorName: actor.username,
+      reason: 'event edited',
+    });
+  }
+
+  /**
+   * An edit from the computer (`edit-event`, T-2226): `changes` over the
+   * event's own fields, checked as a person's edit is. Audited as the
+   * computer's, with `as` the console person it is filed under.
+   */
+  async editFromComputer(id: string, changes: unknown, as: ConsoleMe): Promise<EventOutcome> {
+    return this.change(id, (before) => editedEvent(before, changes), as, {
+      actorId: null,
+      actorName: COMPUTER,
+      reason: `edit-event, filed for ${as.username}`,
+    });
+  }
+
+  private async change(
+    id: string,
+    next: (before: EventFields) => Checked<EventFields>,
+    by: ConsoleMe,
+    audit: { actorId: string | null; actorName: string; reason: string },
+  ): Promise<EventOutcome> {
     return this.transaction(async (client) => {
-      const before = await this.liveForUpdate(client, id);
-      if (before === null) return { kind: 'missing' };
+      const row = await this.liveForUpdate(client, id);
+      if (row === null) return { kind: 'missing' };
+      const before = fieldsOf(row);
+      const checked = next(before);
+      if (!checked.ok) return { kind: 'refused', reason: checked.reason };
+      const input = checked.value;
       if (!(await this.subscriptionExists(client, input.subscription_key)))
         return { kind: 'refused', reason: 'No such subscription.' };
       await client.query(
@@ -139,16 +174,14 @@ export class PostgresCalendarStore {
             SET title = $1, starts_on = $2, at_time = $3, repeat = $4, basis = $5, repeat_until = $6,
                 remind_minutes = $7, note = $8, color = $9, subscription_key = $10, updated_by = $11
           WHERE id = $12`,
-        [...this.values(input), actor.id, id],
+        [...this.values(input), by.id, id],
       );
       await writeConsoleAudit(client, {
-        actorId: actor.id,
-        actorName: actor.username,
+        ...audit,
         action: 'calendar.event_changed',
         targetType: 'calendar_event',
         targetId: id,
-        reason: 'event edited',
-        previous: fieldsOf(before),
+        previous: before,
         next: input,
       });
       return { kind: 'ok', event: await this.eventById(client, id) };

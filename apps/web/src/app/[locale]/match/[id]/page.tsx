@@ -70,6 +70,7 @@ import {
 } from '@/lib/api';
 import { readPick } from '@/lib/pick';
 import { retryUnreachable } from '@/lib/live-modules';
+import { readLanes } from '@/lib/read-lanes';
 import { canonicalZone, serverInstance } from '@/lib/live-modules-server';
 import { isTimeZone } from '@/lib/scores';
 import { inPlayHero } from '@/components/in-play-notice';
@@ -155,47 +156,52 @@ export default async function MatchPage({
   const [{ locale, id }, query] = await Promise.all([params, searchParams]);
   if (!UUID.test(id)) notFound();
   const resolved = isLocale(locale) ? locale : DEFAULT_LOCALE;
-  // The key players (T-841): asked at once, beside everything below, and
-  // awaited where their section is placed. An unknown match 404s below.
-  const keyPlayers = fetchKeyPlayers(id);
-
   const cookie = await sessionCookieHeader();
   const territory = readTerritoryQuery(query);
   // The match and every read that needs only the match and the reader's
   // cookie (T-1536): asked together, so the page waits for the slowest answer
   // instead of the member, then the match, then the rest. An unknown match
-  // 404s below, and these answers are then dropped.
-  const centre = matchCentre(id);
+  // 404s below, and these answers are then dropped. Five at a time, the
+  // slowest first (T-2227): the API has seven database connections for every
+  // reader, and fourteen reads at once filled them for one page.
+  const lane = readLanes();
+  const centre = lane(() => matchCentre(id));
+  // The key players (T-841), awaited where their section is placed.
+  const keyPlayers = lane(() => fetchKeyPlayers(id));
+  // Related news (T-145): the news page's cards, for this match and its sides.
+  const relatedNews = lane(() => fetchFixtureNews(id, locale));
+  // No cookie: the discussion is the same document for everybody, and a
+  // session here would make a public read viewer-specific for nothing
+  // (T-251). The permission beside it is the only viewer-specific half.
+  const discussion = lane(() => fetchMatchPanel(id));
+  // The competition context (T-840), awaited where its section is placed.
+  const context = lane(() => fetchCompetitionContext(id));
   const reads = Promise.all([
-    fetchForecasts(id),
+    lane(() => fetchForecasts(id)),
     centre.then((r) =>
-      r.ok && r.data.fixture.status === 'finished' ? fetchEvaluations(id) : null,
+      r.ok && r.data.fixture.status === 'finished' ? lane(() => fetchEvaluations(id)) : null,
     ),
-    fetchOwnPrediction(id, cookie),
-    fetchPowerIndex(id),
-    fetchFounderAnalysis(id),
-    fetchConsensus(id),
-    // No cookie: the discussion is the same document for everybody, and a
-    // session here would make a public read viewer-specific for nothing
-    // (T-251). The permission beside it is the only viewer-specific half.
-    fetchMatchPanel(id),
-    fetchPanelPermission(id, cookie),
+    lane(() => fetchOwnPrediction(id, cookie)),
+    lane(() => fetchPowerIndex(id)),
+    lane(() => fetchFounderAnalysis(id)),
+    lane(() => fetchConsensus(id)),
+    discussion,
+    lane(() => fetchPanelPermission(id, cookie)),
     // No cookie: a published analysis is meant to be read (T-263).
-    fetchCommunityAnalyses(id),
+    lane(() => fetchCommunityAnalyses(id)),
     // Where to watch (T-314): the member's stored territory, or the one a
     // guest chose on this page.
-    fetchMatchViewing(id, territory, cookie),
-    // Related news (T-145): the news page's cards, for this match and its sides.
-    fetchFixtureNews(id, locale),
+    lane(() => fetchMatchViewing(id, territory, cookie)),
+    relatedNews,
     // The match summary (E41): a stored row, never a model call on this request.
-    fetchMatchSummary(id),
+    lane(() => fetchMatchSummary(id)),
   ]);
-  // The competition context (T-840), awaited where its section is placed.
-  const context = fetchCompetitionContext(id);
   // The model's record by competition (T-2058), one answer for every match
   // page for five minutes; the same light read the home page makes.
   const accuracy = sharedModelAccuracy(() =>
-    fetchModelAccuracy('month', { calibration: false }).then((r) => (r.ok ? r.data : null)),
+    lane(() => fetchModelAccuracy('month', { calibration: false })).then((r) =>
+      r.ok ? r.data : null,
+    ),
   );
 
   const me = await fetchMe(cookie);

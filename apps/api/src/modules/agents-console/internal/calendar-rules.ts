@@ -119,6 +119,29 @@ export function checkEvent(body: unknown): Checked<EventFields> {
   };
 }
 
+const EVENT_FIELDS: readonly (keyof EventFields)[] = [
+  'title',
+  'date',
+  'time',
+  'repeat',
+  'basis',
+  'repeat_until',
+  'remind_minutes',
+  'note',
+  'color',
+  'subscription_key',
+];
+
+/** `changes` over an event's own fields, checked whole (T-2226); an unknown or no field is refused. */
+export function editedEvent(before: EventFields, changes: unknown): Checked<EventFields> {
+  if (!isObject(changes)) return { ok: false, reason: 'The changes are an object.' };
+  const given = Object.keys(changes);
+  if (given.length === 0) return { ok: false, reason: 'No field to change.' };
+  const unknown = given.find((key) => !(EVENT_FIELDS as readonly string[]).includes(key));
+  if (unknown !== undefined) return { ok: false, reason: `${unknown} is not a field of an event.` };
+  return checkEvent({ ...before, ...changes });
+}
+
 const text = (value: unknown): string | null =>
   value === undefined || value === null
     ? ''

@@ -67,6 +67,7 @@ import { leaveWhenWritten } from './leave';
  *     ... finish-command --id <uuid> --status done|failed < outcome.txt
  *     ... import-board --as <username> < cards.json
  *     ... import-calendar --as <username> < calendar.json
+ *     ... edit-event --id <uuid> --as <username> < changes.json
  *     ... take-messages
  *     ... post-reply --message <uuid> --status answered|failed < reply.txt
  *     ... list-requests [--status <status>]
@@ -102,6 +103,8 @@ import { leaveWhenWritten } from './leave';
  * by its old id, `source_ref`, never added twice or overwritten) and writes
  * the subscriptions list by key, which is also how a later change to a
  * renewal reaches the console: `{ events: [...], subscriptions: [...] }`.
+ * `edit-event` (T-2226) changes a calendar event already there: the fields
+ * given replace its own, the rest stay, and the audit keeps the previous ones.
  *
  * The chat with the agents (T-1722, D-350): `take-messages` prints the queued
  * messages, each with its conversation, as JSON and marks them answering;
@@ -201,6 +204,7 @@ export type ConsoleCliArgs =
     }
   | { kind: 'import-board'; as: string }
   | { kind: 'import-calendar'; as: string }
+  | { kind: 'edit-event'; id: string; as: string }
   | { kind: 'take-messages' }
   | { kind: 'post-reply'; id: string; status: 'answered' | 'failed' }
   | { kind: 'list-requests'; status: ConsoleRequestStatus | null }
@@ -341,6 +345,14 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
       if (as === '')
         return { kind: 'error', message: '--as: the console account the events are filed under.' };
       return { kind: 'import-calendar', as };
+    }
+    case 'edit-event': {
+      const id = flags.get('id') ?? '';
+      const as = flags.get('as')?.trim().toLowerCase() ?? '';
+      if (!UUID.test(id)) return { kind: 'error', message: '--id: the event id.' };
+      if (as === '')
+        return { kind: 'error', message: '--as: the console account the edit is filed under.' };
+      return { kind: 'edit-event', id, as };
     }
     case 'finish-command': {
       const id = flags.get('id') ?? '';
@@ -505,7 +517,7 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
       return {
         kind: 'error',
         message:
-          'invite | load-snapshot | take-commands | finish-command | import-board | import-calendar | take-messages | post-reply | list-requests | request-result | request-ask | request-image | set-owner | disable-user | enable-user | end-sessions | checklist-export | checklist-set | checklist-add-section | checklist-add-item | checklist-apply',
+          'invite | load-snapshot | take-commands | finish-command | import-board | import-calendar | edit-event | take-messages | post-reply | list-requests | request-result | request-ask | request-image | set-owner | disable-user | enable-user | end-sessions | checklist-export | checklist-set | checklist-add-section | checklist-add-item | checklist-apply',
       };
   }
 }
@@ -761,6 +773,26 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
             `events: ${counts.events.added} added, ${counts.events.skipped} already there
 `,
         );
+        return 0;
+      }
+      case 'edit-event': {
+        const user = await store.userByName(args.as);
+        if (user === null) {
+          console.error(`No console account ${args.as}.`);
+          return 1;
+        }
+        const outcome = await app
+          .get(PostgresCalendarStore)
+          .editFromComputer(args.id, JSON.parse(await readStdin()) as unknown, {
+            id: user.id,
+            username: user.username,
+            display_name: user.display_name,
+          });
+        if (outcome.kind !== 'ok') {
+          console.error(outcome.kind === 'missing' ? `No event ${args.id}.` : outcome.reason);
+          return 1;
+        }
+        process.stdout.write(`event changed: ${outcome.event.title}, ${outcome.event.date}\n`);
         return 0;
       }
       case 'take-commands':
