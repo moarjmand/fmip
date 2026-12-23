@@ -86,6 +86,20 @@ describe('the pages that keep their own rule beside the 404 title (T-2224)', () 
     expect(meta.referrer).toBe('no-referrer');
   }, 90_000);
 
+  it('gives a profile its owner hides the title of its address, nothing more', async () => {
+    api.fetchProfile.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { kind: 'restricted', username: 'hidden_one' },
+      setCookie: null,
+    });
+    const { generateMetadata } = await import('./u/[username]/page');
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', username: 'hidden_one' }),
+    });
+    expect(meta.title).toBe('@hidden_one · Stadiomind');
+  }, 90_000);
+
   it.each([
     ['a malformed player', 'nobody', {}],
     ['a malformed second player', '00000000-0000-4000-8000-00000000aaaa', { with: 'nobody' }],
