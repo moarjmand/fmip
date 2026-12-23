@@ -65,5 +65,5 @@ like), some of them general sports feeds whose other sports the filter removes.
 | Cricket and tennis stories on the news page (2026-10-31) | non-football items, with the word that let them through |
 | A wrestling story from Tehran Times (2026-10-31) | the same, and that wrestling's nouns were missing |
 | "kicker (Quelle www.kicker.de)" shown as a story (2026-10-31) | a source credit alone as an item |
-| Some 35 findings on single stories by three agents in seven weeks (2026-12-24) | one proposal per class of story, with the filter rule that covers it and what it would wrongly stop |
+| 21 findings on single stories by three agents in seven weeks (2026-12-24) | one proposal per class of story, with the filter rule that covers it and what it would wrongly stop |
 | Seven directly fetched feeds without an image licence record (2026-11-01) | the licence gap, for the business adviser |
