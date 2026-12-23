@@ -8,19 +8,19 @@ import type {
   SocialResultPayload,
   SocialVerdictPayload,
 } from '@fmip/contracts';
-import { initials } from '@/components/entity-image';
 import { type ApiResult, apiRequest } from '@/lib/api';
 import { cardName } from '@/lib/share-card';
 import { type SocialSides, socialSides } from '@/lib/social-card-colours';
+import { type StoryGoal, hundred } from '@/lib/social-story';
 
 export type { SocialSides };
 
 /**
  * The social cards' words (T-1835, D-427 point 11): what the 1080 x 1350
  * picture of a post says, from the post's frozen payload alone, so the
- * preview a person approves is the picture the network gets. English, Night,
- * no crest, logo or photo -- a team's badge is its three-letter code where
- * the site has one, else two initials. One product a card (rule 6): the
+ * preview a person approves is the picture the network gets. English, on the
+ * light ground (T-2215, D-540), no crest, logo or photo: a club is its name in
+ * its own colour. One product a card (rule 6): the
  * forecast and the check name the statistical model and its version and
  * nothing of the founder or the community; the result names no prediction.
  */
@@ -60,34 +60,17 @@ export function fetchSocialCard(id: string): Promise<ApiResult<SocialCardRespons
   return apiRequest<SocialCardResponse>(`/social-posts/${encodeURIComponent(id)}/card`);
 }
 
-/**
- * A team's badge: its three-letter code where the site has one (so Newcastle
- * and Norway are NEW and NOR, never two "N"s), else two initials -- the first
- * letters of the first two words, or the first two letters of a one-word name.
- */
-export function badgeLetters(team: SocialCardTeam): string {
-  const code = team.code?.trim() ?? '';
-  if (/^[\p{L}\p{N}]{3}$/u.test(code)) return code.toLocaleUpperCase('en');
-  const letters = initials(team.name, 'crest');
-  if (Array.from(letters).length >= 2) return letters;
-  const word = Array.from(team.name.trim().replace(/[^\p{L}\p{N}]/gu, ''));
-  return word.slice(0, 2).join('').toLocaleUpperCase('en');
-}
-
 /** The name a card prints: the short name past 18 characters, as the share cards do. */
 export function socialName(team: SocialCardTeam): string {
   return cardName(team);
 }
 
 /**
- * The type size of a team's name under its badge (two lines at most in the
- * column's 400 px). Archivo 800 runs about 0.6 em a letter.
+ * The type size of a club's name on one line of `width`, at most `most`:
+ * Archivo Black runs about 0.68 em a letter.
  */
-export function socialNameSize(name: string): number {
-  const longest = Math.max(...name.split(/\s+/).map((word) => word.length));
-  if (name.length <= 10 && longest <= 10) return 56;
-  if (name.length <= 14 && longest <= 12) return 48;
-  return longest <= 14 ? 42 : 36;
+export function socialNameSize(name: string, width: number, most: number): number {
+  return Math.min(most, Math.floor(width / (Math.max(name.length, 1) * 0.68)));
 }
 
 /**
@@ -163,29 +146,22 @@ export function goalMinute(goal: SocialCardGoal): string {
   return minute;
 }
 
-export interface SocialBadge {
-  letters: string;
-  name: string;
-  nameSize: number;
-}
-
 export interface SocialShare {
   outcome: SocialOutcome;
   label: string;
   value: string;
-  /** The bar segment's width, in hundredths. */
-  weight: number;
-  /** 1 for the largest share: its number is the model's colour, the others muted. */
-  rank: 1 | 2 | 3;
+  /** How many of the hundred squares are its own. */
+  squares: number;
 }
 
 interface SocialCardCommon {
-  /** The chip at the top right. */
+  /** What the card is, at the top: "Full time", "Model forecast", "Model check". */
   chip: string;
-  /** The competition, and the round when known, in capitals. */
-  eyebrow: string;
-  home: SocialBadge;
-  away: SocialBadge;
+  /** The competition, and the round when known. */
+  competition: string;
+  round: string | null;
+  home: string;
+  away: string;
   /** The two clubs' colours as the card paints them (T-2140). */
   sides: SocialSides;
 }
@@ -218,8 +194,6 @@ export interface SocialVerdictText extends SocialCardCommon {
   /** The outcome the model gave the most. */
   called: SocialOutcome;
   pick: { label: string; value: string };
-  /** "Its pick: Celta Vigo win, 85.5%". */
-  pickLine: string;
   /** "Result: Celta Vigo win", or "After 90 minutes: Draw" when the match went further. */
   outcomeLine: string;
   model: SocialModelLine;
@@ -232,26 +206,17 @@ export interface SocialScorer {
 
 export interface SocialResultText extends SocialCardCommon {
   kind: 'result';
-  score: string;
-  /** "FT · HT 0–0", "AET", "AET · Pens 4–3". */
-  status: string;
+  score: { home: number; away: number };
+  /** "HT 0–0", "After extra time", "After extra time · Pens 4–3"; null when there is nothing to add. */
+  status: string | null;
   /** Null when the payload does not carry every goal: then no scorer is listed (rule 3). */
   scorers: { home: SocialScorer[]; away: SocialScorer[] } | null;
+  /** The same goals as the steps place them; null with the scorers. */
+  story: { goals: StoryGoal[]; extraTime: boolean } | null;
   date: string;
 }
 
 export type SocialCardText = SocialForecastText | SocialVerdictText | SocialResultText;
-
-function badge(team: SocialCardTeam): SocialBadge {
-  const name = socialName(team);
-  return { letters: badgeLetters(team), name, nameSize: socialNameSize(name) };
-}
-
-function eyebrow(payload: SocialCardPayload): string {
-  const round = payload.round?.trim() ?? '';
-  const parts = [payload.competition.name, ...(round === '' ? [] : [round])];
-  return parts.join(' · ').toLocaleUpperCase('en');
-}
 
 function outcomeLabel(outcome: SocialOutcome, home: string, away: string): string {
   if (outcome === 'draw') return 'Draw';
@@ -266,13 +231,12 @@ function resultWords(outcome: SocialOutcome, home: string, away: string): string
 function shares(percent: Record<SocialOutcome, number>, home: string, away: string): SocialShare[] {
   const values = shareTexts(percent);
   const outcomes = ['home', 'draw', 'away'] as const;
+  const squares = hundred(percent);
   return outcomes.map((outcome) => ({
     outcome,
     label: outcomeLabel(outcome, home, away),
     value: values[outcome],
-    weight: Math.max(percent[outcome], 0),
-    // Equal shares share a rank: two equal largest are both the model's colour.
-    rank: (1 + outcomes.filter((o) => percent[o] > percent[outcome]).length) as 1 | 2 | 3,
+    squares: squares[outcome],
   }));
 }
 
@@ -296,12 +260,14 @@ function checkVerdict(payload: SocialVerdictPayload, happened: SocialOutcome): v
   }
 }
 
-/** "FT · HT 0–0", "AET", "AET · Pens 4–3", "FT · Pens 4–3" (straight to a shoot-out). */
-export function resultStatus(payload: SocialResultPayload): string {
-  const parts = [payload.after_extra_time ? 'AET' : 'FT'];
-  if (payload.half_time != null) parts.push(`HT ${score(payload.half_time)}`);
-  if (payload.penalties !== null) parts.push(`Pens ${score(payload.penalties)}`);
-  return parts.join(' · ');
+/** What the score needs said beside "Full time": extra time, a shoot-out, the half-time score. */
+export function resultStatus(payload: SocialResultPayload): string | null {
+  const parts = [
+    ...(payload.after_extra_time ? ['After extra time'] : []),
+    ...(payload.penalties !== null ? [`Pens ${score(payload.penalties)}`] : []),
+    ...(payload.half_time != null ? [`HT ${score(payload.half_time)}`] : []),
+  ];
+  return parts.length === 0 ? null : parts.join(' · ');
 }
 
 function outcomeOf(s: { home: number; away: number }): SocialOutcome {
@@ -327,13 +293,13 @@ function scorers(
 /** A card's words from the post's frozen payload. */
 export function socialCardText(payload: SocialCardPayload): SocialCardText {
   const common = {
-    eyebrow: eyebrow(payload),
-    home: badge(payload.home),
-    away: badge(payload.away),
+    competition: payload.competition.name,
+    round: (payload.round?.trim() ?? '') || null,
+    home: socialName(payload.home),
+    away: socialName(payload.away),
     sides: socialSides(payload.home.colour, payload.away.colour),
   };
-  const home = common.home.name;
-  const away = common.away.name;
+  const { home, away } = common;
   switch (payload.kind) {
     case 'forecast_pre_match':
       return {
@@ -362,19 +328,26 @@ export function socialCardText(payload: SocialCardPayload): SocialCardText {
         happened,
         called: payload.called,
         pick: { label: resultWords(payload.called, home, away), value: pickValue },
-        pickLine: `Its pick: ${resultWords(payload.called, home, away)}, ${pickValue}%`,
         outcomeLine: `${payload.after_extra_time ? 'After 90 minutes' : 'Result'}: ${resultWords(happened, home, away)}`,
         model: modelLine(payload.model),
       };
     }
     case 'result': {
+      const listed = scorers(payload.goals, payload.score);
       return {
         ...common,
         kind: payload.kind,
         chip: 'Full time',
-        score: score(payload.score),
+        score: payload.score,
         status: resultStatus(payload),
-        scorers: scorers(payload.goals, payload.score),
+        scorers: listed,
+        story:
+          listed === null || payload.goals == null
+            ? null
+            : {
+                goals: payload.goals.map(({ side, minute, added }) => ({ side, minute, added })),
+                extraTime: payload.after_extra_time,
+              },
         date: matchDayText(payload.kick_off),
       };
     }
