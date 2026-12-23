@@ -908,82 +908,93 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       );
     }
 
-    it("ends one member's open sessions or everyone's, audited; nothing without an administrator", async () => {
-      await client.query('BEGIN');
-      try {
-        const admin = await member('adm', true);
-        const plain = await member('usr');
-        const other = await member('oth');
-        await sessions(admin, 'adm');
-        await sessions(plain, 'usr');
-        await sessions(other, 'oth');
-        const by = `ds_${RUN}_adm`;
+    // '*' locks every suite's sessions, so a suite writing at that moment can
+    // deadlock with it: that error alone is tried again, nothing else.
+    const onDeadlock = { retry: { count: 2, condition: /deadlock detected/ } };
+    it(
+      "ends one member's open sessions or everyone's, audited; nothing without an administrator",
+      onDeadlock,
+      async () => {
+        await client.query('BEGIN');
+        try {
+          const admin = await member('adm', true);
+          const plain = await member('usr');
+          const other = await member('oth');
+          await sessions(admin, 'adm');
+          await sessions(plain, 'usr');
+          await sessions(other, 'oth');
+          const by = `ds_${RUN}_adm`;
 
-        // Not an administrator, or a member who does not exist: nothing.
-        expect(await end(`ds_${RUN}_usr`, '*', 'test')).toEqual([
-          `NOTHING CHANGED: ds_${RUN}_usr is not an active administrator; no session was ended, nothing was written.`,
-        ]);
-        expect(await end(by, `ds_${RUN}_nobody`, 'test')).toEqual([
-          `NOTHING CHANGED: no member is named ds_${RUN}_nobody; no session was ended, nothing was written.`,
-        ]);
-        // A blank reason is refused by the audit table, and nothing is ended.
-        await client.query('SAVEPOINT blank');
-        await expect(end(by, '*', '  ')).rejects.toThrow(/audit_log_reason_not_blank/);
-        await client.query('ROLLBACK TO SAVEPOINT blank');
-        expect(await liveSessions(plain)).toBe(2);
+          // Not an administrator, or a member who does not exist: nothing.
+          expect(await end(`ds_${RUN}_usr`, '*', 'test')).toEqual([
+            `NOTHING CHANGED: ds_${RUN}_usr is not an active administrator; no session was ended, nothing was written.`,
+          ]);
+          expect(await end(by, `ds_${RUN}_nobody`, 'test')).toEqual([
+            `NOTHING CHANGED: no member is named ds_${RUN}_nobody; no session was ended, nothing was written.`,
+          ]);
+          // A blank reason is refused by the audit table, and nothing is ended.
+          // One member, not '*': locking every suite's sessions here deadlocked
+          // with a suite writing its own (CI, 2026-12-23).
+          await client.query('SAVEPOINT blank');
+          await expect(end(by, `ds_${RUN}_usr`, '  ')).rejects.toThrow(
+            /audit_log_reason_not_blank/,
+          );
+          await client.query('ROLLBACK TO SAVEPOINT blank');
+          expect(await liveSessions(plain)).toBe(2);
 
-        // One member.
-        const [one = ''] = await end(by, `ds_${RUN}_usr`, 'stolen cookie reported');
-        expect(one).toMatch(/^ENDED 2 session\(s\) of 1 member\(s\); audit_log [0-9a-f-]{36}$/);
-        expect(await liveSessions(plain)).toBe(0);
-        expect(await liveSessions(other)).toBe(2);
-        const { rows: oneRow } = await client.query(
-          `SELECT actor_id, action, target_type, target_id, reason, previous, next
+          // One member.
+          const [one = ''] = await end(by, `ds_${RUN}_usr`, 'stolen cookie reported');
+          expect(one).toMatch(/^ENDED 2 session\(s\) of 1 member\(s\); audit_log [0-9a-f-]{36}$/);
+          expect(await liveSessions(plain)).toBe(0);
+          expect(await liveSessions(other)).toBe(2);
+          const { rows: oneRow } = await client.query(
+            `SELECT actor_id, action, target_type, target_id, reason, previous, next
              FROM audit_log WHERE id = $1`,
-          [one.slice(-36)],
-        );
-        expect(oneRow[0]).toEqual({
-          actor_id: admin,
-          action: 'session.revoked',
-          target_type: 'user',
-          target_id: plain,
-          reason: 'stolen cookie reported',
-          previous: { open_sessions: 2, members: 1 },
-          next: { open_sessions: 0 },
-        });
+            [one.slice(-36)],
+          );
+          expect(oneRow[0]).toEqual({
+            actor_id: admin,
+            action: 'session.revoked',
+            target_type: 'user',
+            target_id: plain,
+            reason: 'stolen cookie reported',
+            previous: { open_sessions: 2, members: 1 },
+            next: { open_sessions: 0 },
+          });
 
-        // Everyone, the administrator too (other suites' sessions as well, until the rollback).
-        const [all = ''] = await end(by, '*', 'server key may be out');
-        const { rows: done } = await client.query<{ sessions: number; members: number }>(
-          `SELECT count(*)::int AS sessions, count(DISTINCT user_id)::int AS members
+          // Everyone, the administrator too (other suites' sessions as well, until the rollback).
+          const [all = ''] = await end(by, '*', 'server key may be out');
+          const { rows: done } = await client.query<{ sessions: number; members: number }>(
+            `SELECT count(*)::int AS sessions, count(DISTINCT user_id)::int AS members
              FROM session WHERE revoked_at = now() AND user_id <> $1`,
-          [plain],
-        );
-        expect(all).toBe(
-          `ENDED ${String(done[0]!.sessions)} session(s) of ${String(done[0]!.members)} member(s); audit_log ${all.slice(-36)}`,
-        );
-        expect(done[0]!.sessions).toBeGreaterThanOrEqual(4);
-        expect(await liveSessions(admin)).toBe(0);
-        expect(await liveSessions(other)).toBe(0);
-        const { rows: allRow } = await client.query<{ target: string }>(
-          `SELECT target_type || '/' || target_id AS target FROM audit_log WHERE id = $1`,
-          [all.slice(-36)],
-        );
-        expect(allRow[0]!.target).toBe('session/all');
+            [plain],
+          );
+          expect(all).toBe(
+            `ENDED ${String(done[0]!.sessions)} session(s) of ${String(done[0]!.members)} member(s); audit_log ${all.slice(-36)}`,
+          );
+          expect(done[0]!.sessions).toBeGreaterThanOrEqual(4);
+          expect(await liveSessions(admin)).toBe(0);
+          expect(await liveSessions(other)).toBe(0);
+          const { rows: allRow } = await client.query<{ target: string }>(
+            `SELECT target_type || '/' || target_id AS target FROM audit_log WHERE id = $1`,
+            [all.slice(-36)],
+          );
+          expect(allRow[0]!.target).toBe('session/all');
 
-        // What had expired was not touched; what was revoked a day ago keeps its time.
-        const { rows: kept } = await client.query<{ tag: string; revoked: string | null }>(
-          `SELECT right(token_hash, 1) AS tag,
+          // What had expired was not touched; what was revoked a day ago keeps its time.
+          const { rows: kept } = await client.query<{ tag: string; revoked: string | null }>(
+            `SELECT right(token_hash, 1) AS tag,
                   CASE WHEN revoked_at IS NULL THEN NULL
                        WHEN revoked_at = now() THEN 'now' ELSE 'before' END AS revoked
              FROM session WHERE token_hash LIKE $1 AND token_hash ~ '-[cd]$'`,
-          [`deploy-safety-${RUN}-%`],
-        );
-        expect(kept).toHaveLength(6);
-        for (const k of kept) expect(k.revoked).toBe(k.tag === 'c' ? null : 'before');
-      } finally {
-        await client.query('ROLLBACK');
-      }
-    });
+            [`deploy-safety-${RUN}-%`],
+          );
+          expect(kept).toHaveLength(6);
+          for (const k of kept) expect(k.revoked).toBe(k.tag === 'c' ? null : 'before');
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      },
+    );
   },
 );

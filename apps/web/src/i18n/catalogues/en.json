@@ -1592,6 +1592,7 @@
   "status.penalties": "Pens",
   "status.halfTime": "HT",
   "status.regularTime": "90′",
+  "status.onPitch": "On the pitch",
   "status.aggregate": "Agg",
   "status.postponed": "Postponed",
   "status.suspended": "Suspended",
@@ -3056,6 +3057,14 @@
   "playerPage.col.yellow": "Yellow",
   "playerPage.col.red": "Red",
   "playerPage.minutesNote": "Minutes are recorded per match: “at least” marks a season where some matches have none, “not supplied” one where none do. Advanced statistics are not held for this player and are not shown.",
+  "playerPage.tile.appearancesAtLeast": {
+    "one": "at least {count} appearance",
+    "other": "at least {count} appearances"
+  },
+  "playerPage.eventsOnly": {
+    "one": "+{count} match not in our line-ups, from its events",
+    "other": "+{count} matches not in our line-ups, from their events"
+  },
   "playerPage.minutesAtLeast": "at least {minutes}",
   "playerPage.minutesCovers": {
     "one": "{with} of {count} matches",

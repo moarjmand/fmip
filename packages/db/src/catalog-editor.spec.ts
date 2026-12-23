@@ -111,13 +111,13 @@ describe('the editor verbs, parsed', () => {
   });
 
   it('allows only the statuses without a score, and a kick-off only with its offset', () => {
-    for (const status of ['postponed', 'Cancelled', 'abandoned', 'scheduled']) {
+    for (const status of ['postponed', 'Cancelled', 'abandoned', 'scheduled', 'awarded']) {
       expect(
         parseArgs(['--set-status', '--fixture', ID, '--status', status, ...WHO]),
       ).toMatchObject({ status: status.toLowerCase() });
     }
     // A clock or a score is the feed's (D-532 point 4).
-    for (const status of ['live', 'suspended', 'finished', 'awarded']) {
+    for (const status of ['live', 'suspended', 'finished']) {
       expect(
         parseArgs(['--set-status', '--fixture', ID, '--status', status, ...WHO]).error,
       ).toContain('only the feed sends');
@@ -373,6 +373,50 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(clash.stderr).toContain('"BSC Spec" (alias)');
     });
 
+    it('adds a spelling search finds the team by, never its displayed name (T-2221)', async () => {
+      const add = (name: string) =>
+        catalog([
+          '--add-search-name',
+          '--team',
+          team,
+          '--language',
+          'fa',
+          '--name',
+          name,
+          ...WRITE,
+        ]);
+      const first = await add('هرتا اسپک');
+      expect(first.code, first.stderr).toBe(0);
+      const again = await add('هرتا  اسپک');
+      expect(again.code, again.stderr).toBe(0);
+      expect(again.stdout).toContain('already found');
+      const { rows } = await pool.query(
+        `SELECT alias, language, kind, source FROM entity_alias
+          WHERE entity_type = 'team' AND entity_id = $1 AND language = 'fa'`,
+        [team],
+      );
+      expect(rows).toEqual([
+        { alias: 'هرتا اسپک', language: 'fa', kind: 'alias', source: 'admin' },
+      ]);
+      const shown = await pool.query(`SELECT localised_name('team', $1, 'fa') AS name`, [team]);
+      expect(shown.rows[0]).toEqual({ name: null });
+      // A spelling that finds another team is refused.
+      const other = await pool.query<{ name: string }>(
+        `SELECT name FROM team WHERE id <> $1 ORDER BY name LIMIT 1`,
+        [team],
+      );
+      const taken = await add(other.rows[0]!.name);
+      expect(taken.code).toBe(1);
+      expect(taken.stderr).toContain('already finds another team');
+      expect(await audits('team.search_name')).toEqual([
+        {
+          target_id: team,
+          previous: {},
+          next: { language: 'fa', alias: 'هرتا اسپک', source: 'admin' },
+        },
+      ]);
+    });
+
     it('sets a team’s code, refuses none that is not held, and clears it', async () => {
       const set = await catalog(['--set-code', '--team', team, '--code', 'bsc', ...WRITE]);
       expect(set.code, set.stderr).toBe(0);
@@ -511,6 +555,44 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           next: { kickoff_at: '2026-12-27T15:00:00Z', kickoff_source: 'provider' },
         },
       ]);
+    });
+
+    it('marks a finished match awarded only over the result it already holds (T-2219, D-536)', async () => {
+      const award = () =>
+        catalog(['--set-status', '--fixture', fixture, '--status', 'awarded', ...WRITE]);
+      const early = await award();
+      expect(early.code).toBe(1);
+      expect(early.stderr).toContain('only a finished match');
+      await pool.query(`UPDATE fixture SET status = 'finished' WHERE id = $1`, [fixture]);
+      try {
+        const bare = await award();
+        expect(bare.code).toBe(1);
+        expect(bare.stderr).toContain('no result stored');
+        await pool.query(
+          `INSERT INTO fixture_score (fixture_id, kind, home, away)
+           VALUES ($1, 'current', 3, 0), ($1, 'full_time', 0, 2)`,
+          [fixture],
+        );
+        const done = await award();
+        expect(done.code, done.stderr).toBe(0);
+        expect(done.stdout).toContain('3-0');
+        expect(await fixtureState()).toMatchObject({ status: 'awarded', status_source: 'editor' });
+        // Both scores stay as they were.
+        const { rows } = await pool.query(
+          `SELECT kind, home, away FROM fixture_score WHERE fixture_id = $1 ORDER BY kind`,
+          [fixture],
+        );
+        expect(rows).toEqual([
+          { kind: 'current', home: 3, away: 0 },
+          { kind: 'full_time', home: 0, away: 2 },
+        ]);
+      } finally {
+        await pool.query(`DELETE FROM fixture_score WHERE fixture_id = $1`, [fixture]);
+        await pool.query(
+          `UPDATE fixture SET status = 'scheduled', status_source = 'provider' WHERE id = $1`,
+          [fixture],
+        );
+      }
     });
   },
 );

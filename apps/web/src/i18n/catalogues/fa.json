@@ -8992,6 +8992,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "status.onPitch": {
+    "source": "On the pitch",
+    "text": "در زمین",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2219."
+  },
   "status.aggregate": {
     "source": "Agg",
     "text": "مجموع",
@@ -16899,6 +16905,30 @@
     "text": "دقیقه‌ها برای هر بازی جداگانه ثبت می‌شوند: «دست‌کم» یعنی فصلی که برخی بازی‌هایش بی‌دقیقه آمده‌اند، و «ارائه نشده» یعنی فصلی که هیچ بازی‌اش دقیقه نداشته است. آمار پیشرفته‌ی این بازیکن در اختیار ما نیست و نشان داده نمی‌شود.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "playerPage.tile.appearancesAtLeast": {
+    "source": {
+      "one": "at least {count} appearance",
+      "other": "at least {count} appearances"
+    },
+    "forms": {
+      "one": "دست‌کم {count} بازی",
+      "other": "دست‌کم {count} بازی"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2220."
+  },
+  "playerPage.eventsOnly": {
+    "source": {
+      "one": "+{count} match not in our line-ups, from its events",
+      "other": "+{count} matches not in our line-ups, from their events"
+    },
+    "forms": {
+      "one": "+{count} بازی خارج از ترکیب‌های ما، از رویدادهای بازی",
+      "other": "+{count} بازی خارج از ترکیب‌های ما، از رویدادهای بازی"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175). T-2220."
   },
   "playerPage.minutesAtLeast": {
     "source": "at least {minutes}",

@@ -162,6 +162,8 @@ export type CompareCell =
       coverage: Exclude<CoverageState, 'not_supplied'>;
       value: number;
       partial?: { counted: number; of: number };
+      /** The number is "at least" (T-2220): appearances with a match only its events prove. */
+      atLeast?: true;
     }
   | { coverage: 'not_supplied'; value: null; reason: MessageKey };
 
@@ -175,7 +177,7 @@ export const REASON = {
 type Totals = Pick<
   PlayerSeasonRecord,
   'starts' | 'sub_appearances' | 'goals' | 'assists' | 'yellow_cards' | 'red_cards'
->;
+> & { events_only: number };
 
 /** Minutes over the scope (T-823): matches played, how many carry minutes, and their sum. */
 export interface MinutesTotals {
@@ -212,6 +214,7 @@ export function sideTotals(record: PlayerPage['record'], scope: CompareScope | n
   const totals: Totals = {
     starts: 0,
     sub_appearances: 0,
+    events_only: 0,
     goals: 0,
     assists: 0,
     yellow_cards: 0,
@@ -224,6 +227,7 @@ export function sideTotals(record: PlayerPage['record'], scope: CompareScope | n
     minutes.supplied += r.minutes.supplied_minutes;
     totals.starts += r.starts;
     totals.sub_appearances += r.sub_appearances;
+    totals.events_only += r.events_only ?? 0;
     totals.goals += r.goals;
     totals.assists += r.assists;
     totals.yellow_cards += r.yellow_cards;
@@ -249,7 +253,7 @@ const FIGURES: readonly {
   {
     key: 'appearances',
     label: 'compare.figure.appearances',
-    read: (t) => t.starts + t.sub_appearances,
+    read: (t) => t.starts + t.sub_appearances + t.events_only,
   },
   { key: 'starts', label: 'compare.figure.starts', read: (t) => t.starts },
   { key: 'sub_appearances', label: 'compare.figure.offTheBench', read: (t) => t.sub_appearances },
@@ -261,10 +265,19 @@ const FIGURES: readonly {
   { key: 'red_cards', label: 'compare.figure.redCards', read: (t) => t.red_cards },
 ];
 
-function cell(side: Side, read: ((t: Totals) => number) | null): CompareCell {
+function cell(key: string, side: Side, read: ((t: Totals) => number) | null): CompareCell {
   if (!side.held) return { coverage: 'not_supplied', value: null, reason: side.reason };
   if (read === null) return minutesCell(side.coverage, side.minutes);
-  return { coverage: side.coverage, value: read(side.totals) };
+  const value = read(side.totals);
+  // A sum with a match only its events prove is "at least" (T-2220, D-537).
+  if (key === 'appearances' && side.totals.events_only > 0) {
+    return {
+      coverage: 'limited',
+      value,
+      atLeast: true,
+    };
+  }
+  return { coverage: side.coverage, value };
 }
 
 /**
@@ -294,8 +307,8 @@ export function compareRows(
   const sideA = sideTotals(a, scope);
   const sideB = sideTotals(b, scope);
   return FIGURES.map(({ key, label, read }) => {
-    const ca = cell(sideA, read);
-    const cb = cell(sideB, read);
+    const ca = cell(key, sideA, read);
+    const cb = cell(key, sideB, read);
     const missA = ca.value === null;
     const missB = cb.value === null;
     return {
@@ -312,7 +325,7 @@ export function compareRows(
 export function cellText(locale: string, c: CompareCell): string {
   if (c.value === null) return coverageText(locale, c.coverage);
   const value = formatNumber(locale, c.value);
-  return c.partial === undefined
+  return c.partial === undefined && c.atLeast === undefined
     ? value
     : say(locale, 'playerPage.minutesAtLeast', { minutes: value });
 }
@@ -399,14 +412,15 @@ const UNMARKED: ReadonlySet<string> = new Set(['yellow_cards', 'red_cards']);
  * row's larger figure, and which side is ahead (`null` on a tie). Null -- no
  * bar, no mark -- for the cards, where more is not better; when either side
  * has no figure, since a coverage state is not a comparison; and when either
- * side's minutes are partial ("at least"), since the true total could be
- * either side's.
+ * side's figure is "at least" (partial minutes, or appearances with a match
+ * only its events prove), since the true total could be either side's.
  */
 export function rowBars(row: CompareRow): { a: number; b: number; ahead: 'a' | 'b' | null } | null {
   if (UNMARKED.has(row.key)) return null;
   const { a, b } = row;
   if (a.value === null || b.value === null) return null;
   if (a.partial !== undefined || b.partial !== undefined) return null;
+  if (a.atLeast !== undefined || b.atLeast !== undefined) return null;
   const top = Math.max(a.value, b.value);
   return {
     a: top === 0 ? 0 : a.value / top,

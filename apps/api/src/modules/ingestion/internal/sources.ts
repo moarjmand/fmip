@@ -39,6 +39,7 @@ import {
 import {
   NO_RESERVE,
   currentBudgetTier,
+  isSmallAllowance,
   parseTierShares,
   tierCeiling,
   type TierShares,
@@ -150,6 +151,11 @@ export const HIGHLIGHTLY_DEFAULT_BUDGET = 2000;
  * request is refused once the day's count reaches its share of the ceiling,
  * a `standard` one at its own, and only a `critical` one may spend the rest.
  * The tier is the one the run sending the request set (`withBudgetTier`).
+ *
+ * While the provider reports a daily allowance under `SMALL_ALLOWANCE`
+ * (T-2218, D-535) `bulk` requests are not sent at all: on 2026-12-23 the
+ * backfills took part of a day of 100. The live job, `critical`, still
+ * asks, so the first answer under a restored plan lifts it.
  */
 export class BudgetedTransport implements Transport {
   private day: string;
@@ -160,6 +166,8 @@ export class BudgetedTransport implements Transport {
     private readonly perDay: number,
     private readonly now: () => Date = () => new Date(),
     private readonly shares: TierShares = NO_RESERVE,
+    /** The daily allowance the provider last reported; null when it has not. */
+    private readonly allowance: () => number | null = () => null,
   ) {
     this.day = this.today();
   }
@@ -183,6 +191,14 @@ export class BudgetedTransport implements Transport {
   async request(url: string, init?: TransportInit): Promise<TransportResponse> {
     this.roll();
     const tier = currentBudgetTier();
+    const reported = this.allowance();
+    if (tier === 'bulk' && isSmallAllowance(reported)) {
+      const message =
+        `the provider's daily allowance is ${String(reported)} requests: bulk requests wait, ` +
+        'what there is is kept for live scores and results';
+      noteBudgetRefusal(message);
+      return { status: 429, body: { message }, receivedAt: this.now().toISOString() };
+    }
     const ceiling = tierCeiling(this.perDay, tier, this.shares);
     if (this.spent >= ceiling) {
       const message =
@@ -269,7 +285,13 @@ export function resolveSources(
       }
       const shares = parseTierShares(env);
       if ('error' in shares) return off(shares.error);
-      budget = new BudgetedTransport(transport, perDay, undefined, shares);
+      budget = new BudgetedTransport(
+        transport,
+        perDay,
+        undefined,
+        shares,
+        () => quota.reading().dailyLimit,
+      );
       transport = budget;
     }
     const source: JobSource = {

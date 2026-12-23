@@ -185,6 +185,21 @@ describe('the player page’s helpers', () => {
     });
   });
 
+  it('says "at least" where only its events prove a match (T-2220, D-537)', () => {
+    const p = page();
+    const rows = [row({ starts: 1, sub_appearances: 0, events_only: 2 })];
+    const proved = { ...p, record: { ...p.record, data: rows } } as PlayerPage;
+    const text = (html: string) => html.replace(/<[^>]+>/g, '');
+    const tiles = (locale: string) =>
+      text(renderToStaticMarkup(<SeasonTilesPanel page={proved} locale={locale} />));
+    expect(tiles('en')).toContain('at least 3 appearances');
+    expect(tiles('fa')).toContain('دست‌کم ۳ بازی');
+    const table = renderToStaticMarkup(
+      <RecordPanel page={proved} rows={rows} locale="en" full={false} testId="career" />,
+    );
+    expect(text(table)).toContain('+2 matches not in our line-ups, from their events');
+  });
+
   it('rates goals per 90 only over whole minutes, never "at least" or a few off the bench', () => {
     expect(goalsPer90(4, WHOLE)?.toFixed(2)).toBe('0.65');
     expect(goalsPer90(1, { ...WHOLE, total: 30, supplied_minutes: 30 })).toBeNull();

@@ -66,6 +66,21 @@ export function tierOfRun(job: string, scope: string | null): BudgetTier {
   }
 }
 
+/**
+ * The daily allowance under which the provider's plan is too small for bulk
+ * work (T-2218, D-535): the live job alone asks once a minute, 1,440 a day.
+ */
+export const SMALL_ALLOWANCE = 1_440;
+
+/**
+ * True while the provider itself reports so small a day (a plan that lapsed
+ * to the free one). Null, not reported yet, is not small: nothing is held
+ * back on a guess.
+ */
+export function isSmallAllowance(reported: number | null): boolean {
+  return reported !== null && reported < SMALL_ALLOWANCE;
+}
+
 /** The highest count of today's requests at which a request of `tier` is still sent. */
 export function tierCeiling(perDay: number, tier: BudgetTier, shares: TierShares): number {
   if (tier === 'critical') return perDay;

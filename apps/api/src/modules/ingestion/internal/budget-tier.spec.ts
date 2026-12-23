@@ -170,6 +170,66 @@ describe('the tiered budget', () => {
     expect(transport.remaining).toBe(2);
   });
 
+  it('sends no bulk request while the provider reports a day too small for it (T-2218)', async () => {
+    const inner = counting();
+    let reported: number | null = null;
+    const transport = new BudgetedTransport(
+      inner.transport,
+      70_000,
+      undefined,
+      DEFAULT_TIER_SHARES,
+      () => reported,
+    );
+
+    // Not reported yet: nothing is held back on a guess.
+    expect(await send(transport, 'bulk')).toBe(200);
+    reported = 100;
+    expect(await send(transport, 'bulk')).toBe(429);
+    expect(await send(transport, 'standard')).toBe(200);
+    expect(await send(transport, 'critical')).toBe(200);
+    expect(inner.calls()).toBe(3);
+    // The refused request is not counted as spent.
+    expect(transport.remaining).toBe(69_997);
+    // A restored plan, heard on the live job's next answer, lifts it.
+    reported = 75_000;
+    expect(await send(transport, 'bulk')).toBe(200);
+  });
+
+  it('reads the allowance from the provider’s own answers', async () => {
+    let limit = '100';
+    let calls = 0;
+    const sources = resolveSources(
+      {
+        INGESTION_SOURCE: 'api_football',
+        API_FOOTBALL_KEY: 'paid',
+        API_FOOTBALL_DAILY_BUDGET: '70000',
+      },
+      {
+        transport: () => ({
+          async request(): Promise<TransportResponse> {
+            calls += 1;
+            return {
+              status: 200,
+              body: { response: [], errors: [] },
+              headers: { 'x-ratelimit-requests-limit': limit },
+              receivedAt: new Date().toISOString(),
+            };
+          },
+        }),
+      },
+    );
+    const adapter = sources.forJob('fixtures')!.adapter;
+    const ask = (tier: BudgetTier) => withBudgetTier(tier, () => adapter.getLineup('1'));
+
+    await ask('critical');
+    await ask('bulk'); // Held: 100 a day.
+    expect(calls).toBe(1);
+    limit = '75000';
+    await ask('critical');
+    await ask('bulk');
+    expect(calls).toBe(3);
+  });
+
   it('applies the default shares to the api_football ceiling and seeds it', async () => {
     const inner = counting();
     const sources = resolveSources(

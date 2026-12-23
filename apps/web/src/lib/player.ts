@@ -187,9 +187,14 @@ export function filterMatches(
     : matches.filter((m) => m.fixture.season.label === seasonLabel);
 }
 
-/** Appearances as the sum of starts and substitute appearances. */
-export function appearances(row: Pick<PlayerSeasonRecord, 'starts' | 'sub_appearances'>): number {
-  return row.starts + row.sub_appearances;
+/**
+ * Appearances: starts, substitute appearances, and the matches only an event
+ * proves (`events_only`, T-2220). With any of those the sum is "at least".
+ */
+export function appearances(
+  row: Pick<PlayerSeasonRecord, 'starts' | 'sub_appearances' | 'events_only'>,
+): number {
+  return row.starts + row.sub_appearances + (row.events_only ?? 0);
 }
 
 /**

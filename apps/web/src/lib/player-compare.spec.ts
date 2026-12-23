@@ -349,6 +349,16 @@ describe('the folded filter and the bars (T-1804, D-402)', () => {
     expect(rowBars(of('goals'))).toEqual({ a: 1, b: 1 / 3, ahead: 'a' });
   });
 
+  it('counts a match only its events prove as "at least", with no bar (T-2220, D-537)', () => {
+    const proved = record([row(S25, LEAGUE, { events_only: 2 })]);
+    const own = compareRows(proved, b, resolveScope(null, scopesOf(proved, b)));
+    const appearances = own.find((r) => r.key === 'appearances')!;
+    expect(appearances.a).toMatchObject({ coverage: 'limited', atLeast: true });
+    expect(cellText('en', appearances.a)).toMatch(/^at least /);
+    expect(rowBars(appearances)).toBeNull();
+    expect(rowNote('en', appearances, 'Ann', 'Bea')).toBeNull();
+  });
+
   it('marks no side on a tie, and draws no bar for nothing', () => {
     expect(rowBars(of('assists'))).toEqual({ a: 0, b: 0, ahead: null });
     expect(rowBars(of('appearances'))).toEqual({ a: 1, b: 1, ahead: null });

@@ -10,6 +10,7 @@
  *     node scripts/catalog.mjs --set-kickoff --fixture <uuid> --at 2026-12-20T18:00Z ...
  *     node scripts/catalog.mjs --release-status | --release-kickoff --fixture <uuid> ...
  *     node scripts/catalog.mjs --set-code --team <uuid> --code ARS ...
+ *     node scripts/catalog.mjs --add-search-name --team <uuid> --language fa --name "<name>" ...
  *
  * The shape of `--set-venue` (T-1986, D-472) and `--link-stage` (T-2008,
  * D-480): every row named by its UUID only (rule 1), a decision an active
@@ -29,6 +30,7 @@ export const EDITOR_VERBS = [
   'set-kickoff',
   'release-kickoff',
   'set-code',
+  'add-search-name',
 ];
 
 /** The options each verb reads, for `catalog.mjs`'s `VERB_OPTIONS`. */
@@ -41,6 +43,7 @@ export const EDITOR_OPTIONS = {
   'set-kickoff': ['fixture', 'at', ...WRITE],
   'release-kickoff': ['fixture', ...WRITE],
   'set-code': ['team', 'code', ...WRITE],
+  'add-search-name': ['team', 'language', 'name', ...WRITE],
 };
 
 /** The options this file adds to `catalog.mjs`'s valued ones. */
@@ -53,11 +56,13 @@ export const NAME_LANGUAGES = ['en', 'fa'];
  * The statuses an administrator may set (D-532 point 4): those that carry no
  * score. While a status is the editor's the feed's scores are held, so a
  * result (`finished`, `awarded`) or a match in play (`live`, `suspended`)
- * set by hand would never get its score: those stay the feed's.
+ * set by hand would never get its score: those stay the feed's. `awarded` is
+ * the exception (T-2219, D-536): only on a match held `finished` whose
+ * awarded score is stored already, so nothing is left for the feed to send.
  */
-export const EDITOR_STATUSES = ['scheduled', 'postponed', 'cancelled', 'abandoned'];
+export const EDITOR_STATUSES = ['scheduled', 'postponed', 'cancelled', 'abandoned', 'awarded'];
 /** The statuses `fixture_status_check` allows that only the feed sets. */
-const FEED_STATUSES = ['live', 'suspended', 'finished', 'awarded'];
+const FEED_STATUSES = ['live', 'suspended', 'finished'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** "2026", "2026/27" or "2026/2027": the catalogue's season labels. */
@@ -78,7 +83,10 @@ export const EDITOR_USAGE = `  --set-team-name --team <team uuid> --language ${N
   --release-status | --release-kickoff --fixture <fixture uuid> --by <admin> --reason "<why>"
               (hands the field back: the value stays until the feed's next answer for the match)
   --set-code --team <team uuid> --code <2 to 4 letters or digits, or none> --by <admin>
-              --reason "<why>"   (the short name shown where the full one does not fit)`;
+              --reason "<why>"   (the short name shown where the full one does not fit)
+  --add-search-name --team <team uuid> --language ${NAME_LANGUAGES.join('|')} --name "<another spelling>"
+              --by <admin> --reason "<why>"   (search finds the team by it, and from
+              five letters on the news linker reads it as the team; never shown in place of its name)`;
 
 /** A name as a row stores it (T-1711): spaces collapsed, trimmed. */
 const tidy = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
@@ -116,7 +124,7 @@ export function parseEditorArgs(verb, flags) {
   };
   const base = { command: verb, by, reason };
 
-  if (verb === 'set-team-name' || verb === 'set-code') {
+  if (verb === 'set-team-name' || verb === 'set-code' || verb === 'add-search-name') {
     const team = uuid('team', 'the team');
     if (team.error !== undefined) return team;
     if (verb === 'set-code') {
@@ -294,6 +302,61 @@ export async function setTeamName(client, options) {
 }
 
 /**
+ * Another spelling a team is searched by (T-2221): an `entity_alias` row of
+ * kind `alias`, never shown in place of its name ("ام‌کی دانز" beside the name "میلتون کینز
+ * دانز"). A spelling search already reads for the team writes nothing.
+ * One another team is already found by is refused: the news linker would file
+ * a story under both. Audited `team.search_name`.
+ */
+export async function addSearchName(client, options) {
+  return decided(client, options, async (actor) => {
+    const { rows: teams } = await client.query(`SELECT name FROM team WHERE id = $1 FOR UPDATE`, [
+      options.team,
+    ]);
+    if (teams[0] === undefined) return `No team ${options.team} is held.`;
+    const { rows: held } = await client.query(
+      `SELECT alias, kind FROM entity_alias
+        WHERE entity_type = 'team' AND entity_id = $1 AND search_key(alias) = search_key($2)`,
+      [options.team, options.name],
+    );
+    if (held[0] !== undefined) {
+      console.log(`${teams[0].name}: already found by "${held[0].alias}" (${held[0].kind}).`);
+      return 0;
+    }
+    const { rows: others } = await client.query(
+      `SELECT t.id, t.name FROM team t
+        WHERE t.id <> $1
+          AND (search_key(t.name) = search_key($2)
+               OR EXISTS (SELECT 1 FROM entity_alias e
+                           WHERE e.entity_type = 'team' AND e.entity_id = t.id
+                             AND search_key(e.alias) = search_key($2)))
+        LIMIT 1`,
+      [options.team, options.name],
+    );
+    if (others[0] !== undefined) {
+      return `"${options.name}" already finds another team, ${others[0].name} (${others[0].id}).`;
+    }
+    await client.query(
+      `INSERT INTO entity_alias (entity_type, entity_id, alias, language, kind, source)
+       VALUES ('team', $1, $2, $3, 'alias', 'admin')`,
+      [options.team, options.name, options.language],
+    );
+    await writeAudit(
+      client,
+      actor,
+      'team.search_name',
+      'team',
+      options.team,
+      options.reason,
+      {},
+      { language: options.language, alias: options.name, source: 'admin' },
+    );
+    console.log(`${teams[0].name}: also found by "${options.name}" (${options.language}).`);
+    return 0;
+  });
+}
+
+/**
  * A season's label (`season.label`), unique in its competition. The
  * ingestion finds a season by the label the providers give it ("2026/27"),
  * so the first rename keeps that label in `provider_label`, which
@@ -408,6 +471,17 @@ export async function setStatus(client, options) {
     if (before.status === options.status && before.status_source === 'editor') {
       console.log(`${options.fixture}: already ${options.status} by hand; nothing to do.`);
       return 0;
+    }
+    if (options.status === 'awarded') {
+      if (before.status !== 'finished') {
+        return `The match is ${before.status}: only a finished match is marked awarded.`;
+      }
+      const { rows: scores } = await client.query(
+        `SELECT home, away FROM fixture_score WHERE fixture_id = $1 AND kind = 'current'`,
+        [options.fixture],
+      );
+      if (scores[0] === undefined) return 'The match has no result stored to call awarded.';
+      console.log(`  The awarded result is the one stored: ${scores[0].home}-${scores[0].away}.`);
     }
     const minute = null;
     await client.query(
@@ -541,6 +615,8 @@ export function runEditor(client, options) {
       return setKickoff(client, options);
     case 'set-code':
       return setCode(client, options);
+    case 'add-search-name':
+      return addSearchName(client, options);
     default:
       return releaseField(client, options);
   }
