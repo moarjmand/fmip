@@ -69,6 +69,7 @@ import {
 } from './internal/social-generation-store';
 import { PostgresSocialUsageStore } from './internal/social-usage-store';
 import { PostgresSocialVideoStore, type SocialVideoRecord } from './internal/social-video-store';
+import { cardColour } from './internal/card-colours';
 import { cutBacklog } from './internal/render-window';
 import {
   VIDEO_FILE_KEPT_MS,
@@ -1649,15 +1650,15 @@ export class SocialPublishingService {
    */
   /**
    * The two clubs' colours from the catalogue's own record (D-218), for the
-   * card's badges (T-2140). A club without one, or a read that fails, gives
-   * null and the card its neutral slate: a colour never holds a post back.
+   * cards and clips (T-2140), else the card-only one (D-541). A club with
+   * neither, or a read that fails, gives null and the page's own ink: a
+   * colour never holds a post back.
    */
   private async coloursOf(card: ScoreCard): Promise<{ home: string | null; away: string | null }> {
     const one = async (id: string): Promise<string | null> => {
       try {
         const outcome = await this.catalog.team(id);
-        const colour = outcome.kind === 'ok' ? (outcome.page.team.colour ?? null) : null;
-        return colour !== null && /^#[0-9a-f]{6}$/.test(colour) ? colour : null;
+        return cardColour(id, outcome.kind === 'ok' ? (outcome.page.team.colour ?? null) : null);
       } catch (error) {
         this.log.warn(`social card colour of team ${id} not read: ${String(error)}`);
         return null;
