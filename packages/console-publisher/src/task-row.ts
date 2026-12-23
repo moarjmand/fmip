@@ -495,7 +495,16 @@ export function checkout(
     open?: (branch: string, title: string, body: string, cwd: string) => string;
   } = {},
 ): Checkout {
-  const exec = options.exec ?? run;
+  const program = options.exec ?? run;
+  // Git's own housekeeping runs behind a fetch or a commit, and its `worktree
+  // prune` deletes a worktree that `worktree add` has only half made (CI,
+  // 2026-12-21: "could not open '.git/worktrees/checkout/locked'"). Off here.
+  const exec: Run = (name, args, cwd) =>
+    program(
+      name,
+      name === 'git' ? ['-c', 'maintenance.auto=false', '-c', 'gc.auto=0', ...args] : args,
+      cwd,
+    );
   const open =
     options.open ??
     ((branch, title, body, cwd) => {

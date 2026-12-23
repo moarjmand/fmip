@@ -261,6 +261,7 @@ Method for every test: run it as a real person on the live site with two fresh t
 | `[ ]` T-2220 | **Matches only the events prove count on the player page** (visible; D-537, d-2026-12-20-15, S126, finding qa-2026-11-09-04) | T-823, T-2118 | `- [x]` `player.http.spec.ts`: a goal and a coming-on count, a card does not, minutes not supplied; `- [x]` `player-page.spec.tsx`: "at least 3 appearances" in both languages; `- [ ]` the maintainer's yes on the screenshots; `- [ ]` deployed |
 | `[ ]` T-2221 | **A spelling a team is searched by, set by an administrator** (not visible; d-2026-12-20-17, S122). `catalog.mjs --add-search-name`: Milton Keynes Dons is also found by «ام‌کی دانز» | T-2188 | `- [x]` `catalog-editor.spec.ts`: found, never displayed, audited, twice writes once; `- [ ]` deployed and written |
 | `[ ]` T-2222 | **Shams Azar's green on the social cards** (VISIBLE in the posts; D-541; the teammate's d-2026-12-20-18). A card-only colour, by team UUID, where the catalogue holds none; the two proposed yellows were seen and declined | T-2215 | `- [x]` `internal/card-colours.spec.ts`; real-match cards shown and approved 2026-12-23; `- [ ]` deployed |
+| `[ ]` T-2225 | **Git's housekeeping no longer deletes the task-row step's half-made worktree** (not visible; finding rev-2026-12-21-03: a flaky CI run and, on the maintainer's computer, a pull request not opened). `checkout()` in the console publisher runs its git commands with automatic maintenance off | T-1907 | `- [x]` `task-row.spec.ts`; `- [ ]` CI |
 
 ## E. What is paused
 
