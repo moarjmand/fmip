@@ -12,8 +12,9 @@
 -- new ids side by side at the end of the index: the same 20,000 rows into a
 -- copy of its shape logged 13 MB against 50 MB.
 --
--- Only the default changes: no row is rewritten, an id stays a `uuid`, and
--- nothing orders by these ids or shows when a row was written.
+-- Only the default changes: no row is rewritten and an id stays a `uuid`. An
+-- `incident` id is public (the match centre returns it) and now tells when the
+-- event was written, which is no secret; none of the five is a member's.
 -- ---------------------------------------------------------------------------
 SET LOCAL lock_timeout = '5s';
 
