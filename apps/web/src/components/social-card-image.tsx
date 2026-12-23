@@ -245,7 +245,8 @@ function VerdictCard({ text, host }: { text: SocialVerdictText; host: string }):
           <div
             style={flex({
               gap: 14,
-              fontSize: match.join(' ').length > 34 ? 38 : 46,
+              // One line whatever the names: about 0.58 em a letter.
+              fontSize: Math.min(46, Math.floor((INNER - 28) / (match.join('').length * 0.58))),
               fontWeight: 700,
             })}
           >
@@ -329,10 +330,11 @@ function Side({
 const SIDE = 22;
 const TOP = 58;
 const AXIS = 50;
-/** A minute's box from its dot: 120 wide, over it, before it, or under it past the riser. */
+/** A minute's box from its dot: 120 wide, over it, before or after it, or under it past the riser. */
 const MINUTE = {
   over: [-60, -54, 'center'],
   before: [-138, -40, 'flex-end'],
+  after: [18, -40, 'flex-start'],
   under: [18, 18, 'flex-start'],
 } as const;
 
