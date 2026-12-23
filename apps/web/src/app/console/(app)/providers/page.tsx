@@ -23,7 +23,7 @@ import {
   viewHref,
   weightedTotal,
 } from '../../providers';
-import { Card, fa, when } from '../../ui';
+import { Card, PageTitle, fa, when } from '../../ui';
 
 export const metadata: Metadata = { title: 'مقایسه‌ی ارائه‌دهنده‌های داده' };
 
@@ -60,11 +60,14 @@ export default async function ConsoleProvidersPage({ searchParams }: Props) {
 
   if (!snapshot.ok) {
     return (
-      <Card title="مقایسه‌ی ارائه‌دهنده‌های داده">
-        <p className="text-sm text-danger" role="alert">
-          داده‌ی کنسول خوانده نشد. چند دقیقه‌ی دیگر دوباره سر بزنید.
-        </p>
-      </Card>
+      <>
+        <PageTitle>مقایسه‌ی ارائه‌دهنده‌های داده</PageTitle>
+        <Card>
+          <p className="text-sm text-danger" role="alert">
+            داده‌ی کنسول خوانده نشد. چند دقیقه‌ی دیگر دوباره سر بزنید.
+          </p>
+        </Card>
+      </>
     );
   }
   if (comparison === null) {

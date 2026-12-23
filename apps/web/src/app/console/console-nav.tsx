@@ -257,7 +257,7 @@ export function ConsoleNav({
                         href={item.href}
                         aria-current={isCurrent(item.path, current) ? 'page' : undefined}
                         onClick={() => setOpen(false)}
-                        className="flex min-h-touch items-center gap-2 rounded-control border-s-2 border-transparent px-3 text-sm text-muted hover:bg-surface-raised hover:text-fg aria-[current=page]:border-brand aria-[current=page]:bg-surface-raised aria-[current=page]:font-bold aria-[current=page]:text-fg"
+                        className="flex min-h-touch items-center gap-2 rounded-control border-s-2 lg:min-h-9 border-transparent px-3 text-sm text-muted hover:bg-surface-raised hover:text-fg aria-[current=page]:border-brand aria-[current=page]:bg-surface-raised aria-[current=page]:font-bold aria-[current=page]:text-fg"
                       >
                         <span className="min-w-0 flex-1">{item.label}</span>
                         {item.badge && (

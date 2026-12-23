@@ -391,7 +391,7 @@ export function MonthGrid({
                   >
                     {faInt(p.d)}
                   </b>
-                  <small className="truncate text-[10px] text-caption sm:text-[11px]">
+                  <small className="truncate text-xs text-caption">
                     {faInt(q.d)}
                     {(q.d === 1 || day === start) && (
                       <span className="hidden sm:inline"> {monthName(second, q.m)}</span>
@@ -406,14 +406,14 @@ export function MonthGrid({
                       title={
                         event.time !== null ? `${faTime(event.time)} ${event.title}` : event.title
                       }
-                      className={`line-clamp-2 break-words rounded-[6px] px-1.5 py-0.5 text-[11.5px] font-bold leading-4 ${TINT}`}
+                      className={`line-clamp-2 break-words rounded-[6px] px-1.5 py-0.5 text-xs font-bold leading-4 ${TINT}`}
                       style={colorStyle(event.color)}
                     >
                       {event.title}
                     </span>
                   ))}
                   {on.length > 3 && (
-                    <span className="px-1 text-[11px] text-muted">+{faInt(on.length - 3)}</span>
+                    <span className="px-1 text-xs text-muted">+{faInt(on.length - 3)}</span>
                   )}
                 </span>
                 {on.length > 0 && (
