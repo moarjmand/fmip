@@ -74,6 +74,7 @@ import {
   type ReportFile,
   agentOf,
   deskDecisions,
+  deskTopicList,
   emptyState,
   findingsFrom,
   parseAgentFile,
@@ -349,6 +350,7 @@ export function buildSnapshot(state: ConsoleState): ConsoleSnapshot {
   for (const name of files(join(OPS, 'desk', 'answers'), '.json')) {
     Object.assign(deskAnswers, readJson(join(OPS, 'desk', 'answers', name), {}));
   }
+  const topics = deskTopicList(readJson<unknown>(join(OPS, 'desk', 'topics.json'), {}));
   const briefName = files(join(OPS, 'brief'), '.md').at(-1);
   const lab = readLab();
   for (const problem of lab.problems) process.stderr.write(`model lab ledger: ${problem}\n`);
@@ -361,14 +363,14 @@ export function buildSnapshot(state: ConsoleState): ConsoleSnapshot {
     {
       generated_at: new Date().toISOString(),
       agents,
-      findings: findingsFrom(findingLines),
+      findings: findingsFrom(findingLines, undefined, topics),
       reports: reportsFrom(reportFiles),
       brief:
         briefName === undefined
           ? null
           : { date: briefName.slice(0, 10), text: read(join(OPS, 'brief', briefName)) },
       decisions: [
-        ...deskDecisions(questions, deskAnswers, state),
+        ...deskDecisions(questions, deskAnswers, state, topics),
         ...recordedDecisions(decisionTexts()),
       ],
       model_lab: lab.lab,

@@ -16,6 +16,7 @@ import { PostgresCalendarStore } from './internal/calendar-store';
 import { PostgresCanvasStore } from './internal/canvas-store';
 import { PostgresChecklistStore } from './internal/checklist-store';
 import { PostgresConsoleStore } from './internal/console-store';
+import { PostgresDeskStore } from './internal/desk-store';
 import { PostgresRequestStore } from './internal/request-store';
 import { ImageBodyParser } from './internal/image-body';
 import {
@@ -39,6 +40,8 @@ import {
   providers: [
     PostgresConsoleStore,
     PostgresRequestStore,
+    // T-2229 (D-542): the two decision desks and the moves between them.
+    PostgresDeskStore,
     // T-1788 (D-391): the calendar and its reminders' devices.
     PostgresCalendarStore,
     ConsoleCalendarService,

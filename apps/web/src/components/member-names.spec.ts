@@ -50,6 +50,9 @@ const FIELDS: Record<string, Rule> = {
   // accounts an item can be given to; shown only in the agents console.
   'console-checklist.ts:ConsoleChecklistNote.author': { exempt: CONSOLE },
   'console-checklist.ts:ConsoleChecklistPerson.display_name': { exempt: CONSOLE },
+  // Who handed an item to the other decision desk (T-2229): one of the console's
+  // accounts, shown only in the agents console.
+  'console-desks.ts:ConsoleDeskMove.by': { exempt: CONSOLE },
   // The business model canvas (T-1856): the console accounts that change it, shown
   // only in the agents console; a card's source is a document or a decision, never a person.
   'console-canvas.ts:ConsoleCanvasPerson.display_name': { exempt: CONSOLE },

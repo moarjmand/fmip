@@ -30,13 +30,19 @@ of roles: `docs/00-decisions.md` D-328.
    check names, commands, paths and URLs stay in English.
 7. **CLAUDE.md is the bar,** above all section 4's non-negotiable rules.
 8. **The team board artifact is off limits** until the maintainer says otherwise (2026-10-19).
-9. **A question on the site's data or content is a data decision (T-2137).** A desk question about
-   a team, a player, a match, a competition or any football data or content the site shows carries
-   `"category": "data"`, a `subject` (`match`, `player`, `team`, `competition` or `other`), and where
-   known `entities` (`[{"kind", "id" (our UUID), "name"}]`) and `evidence` (`[{"label", "url"}]` or
-   `{"label", "path"}`); the console shows it on «تصمیم‌های داده», so the title needs no
-   addressee prefix and the label no «(پیشنهادی)» (`recommended` marks it). Every other question is
-   a product decision, on «تصمیم‌ها».
+9. **Every desk question names its `topic` (D-542).** The console has one desk a person: «منتظر
+   تصمیم مصطفی» for `web` (a bug, development), `feature` (a new feature, visual design), `server`
+   (security, server, backup, deploy) and `search` (Google); «منتظر تصمیم محمد» for `matches`
+   (matches, teams, players, competitions, their data), `names` (Persian names, club colours),
+   `news`, `social`, `marketing` (invitations, growth), `members` (members, community), `model`,
+   `costs` (spend, subscriptions, contracts), `legal` (law, privacy) and `licences` (terms of data,
+   photographs, services). The topic is what the decision is about, never who asks; never address a
+   person in the title (no `"for"`, no name). Each person can hand a question to the other. A question
+   about a match, a team, a player or a competition also carries `"category": "data"`, a `subject`
+   (`match`, `player`, `team`, `competition` or `other`), and where known `entities` (`[{"kind", "id"
+   (our UUID), "name"}]`); any question may carry `evidence` (`[{"label", "url"}]` or `{"label",
+   "path"}`). `recommended` marks the option you propose, so no label says «(پیشنهادی)». A finding
+   lands by its agent; `finding.mjs --topic` says so when yours is about something else.
 
 **A guard holds rule 3 (T-1885, D-457).** `.claude/hooks/team-guard.mjs` judges every call the
 sixteen make: writes only under `E:/FMIP/ops/`, `E:/FMIP/data-audit/`, your scratchpad and your

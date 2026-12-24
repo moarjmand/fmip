@@ -729,6 +729,17 @@ describe('the console menu (T-1871)', () => {
     expect(html).toContain('۳<span class="sr-only"> درخواست باز</span>');
   });
 
+  it('says something waits for a count, never for one that was not read (T-2230)', () => {
+    nav.pathname = '/agents';
+    const closed = (badge: string) =>
+      renderToStaticMarkup(
+        <ConsoleNav groups={[{ title: 'x', items: [{ ...ITEMS[0]!, badge }] }]} base="/agents">
+          x
+        </ConsoleNav>,
+      ).includes('کارهایی منتظر شماست');
+    expect([closed('۳'), closed('؟')]).toEqual([true, false]);
+  });
+
   it('opens below 1024px as a <details>, with every link in the server HTML', () => {
     const html = menu('/agents/findings');
     // A disclosure the browser opens without JavaScript, closed at first.

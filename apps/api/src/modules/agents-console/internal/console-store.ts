@@ -589,12 +589,11 @@ export class PostgresConsoleStore {
    * arrived, and how many commands and messages still wait for the computer.
    * Counts that cannot be read are `null`, never zero (rule 3).
    */
-  async heartbeat(): Promise<ConsoleHeartbeat> {
+  async heartbeat(): Promise<Pick<ConsoleHeartbeat, 'loaded_at' | 'queued'>> {
     const { rows } = await this.pool.query<{ loaded_at: Date }>(
       `SELECT loaded_at FROM console_snapshot ORDER BY generated_at DESC, loaded_at DESC LIMIT 1`,
     );
     const loaded_at = rows[0]?.loaded_at.toISOString() ?? null;
-    const { data_decisions, decisions } = await this.openDecisions();
     try {
       const counts = await this.pool.query<{ commands: string; messages: string }>(
         `SELECT (SELECT count(*) FROM console_command WHERE status = 'queued') AS commands,
@@ -607,51 +606,9 @@ export class PostgresConsoleStore {
           row === undefined
             ? null
             : { commands: Number(row.commands), messages: Number(row.messages) },
-        data_decisions,
-        decisions,
       };
     } catch {
-      return { loaded_at, queued: null, data_decisions, decisions };
-    }
-  }
-
-  /**
-   * The newest snapshot's open questions with no answer waiting for the
-   * computer (`queued` or `taken`), for the menu's two badges: those on the
-   * site's data (T-2137) and the rest, the decision desk's (T-2207).
-   * Counted inside the stored snapshot, so the frame never loads the whole of
-   * it; `null` when it cannot be counted (rule 3).
-   */
-  private async openDecisions(): Promise<{
-    data_decisions: number | null;
-    decisions: number | null;
-  }> {
-    try {
-      const { rows } = await this.pool.query<{ data: string; desk: string }>(
-        `WITH latest AS (
-           SELECT payload FROM console_snapshot ORDER BY generated_at DESC, loaded_at DESC LIMIT 1
-         )
-         SELECT count(*) FILTER (WHERE d ->> 'category' = 'data') AS data,
-                count(*) FILTER (WHERE d ->> 'category' IS DISTINCT FROM 'data') AS desk
-           FROM latest,
-                jsonb_array_elements(
-                  CASE WHEN jsonb_typeof(latest.payload -> 'decisions') = 'array'
-                       THEN latest.payload -> 'decisions' ELSE '[]'::jsonb END
-                ) AS d
-          WHERE d ->> 'status' = 'open'
-            AND NOT EXISTS (
-              SELECT 1 FROM console_command c
-               WHERE c.kind = 'decision.answer'
-                 AND c.target = d ->> 'id'
-                 AND c.status IN ('queued', 'taken')
-            )`,
-      );
-      return {
-        data_decisions: Number(rows[0]?.data ?? 0),
-        decisions: Number(rows[0]?.desk ?? 0),
-      };
-    } catch {
-      return { data_decisions: null, decisions: null };
+      return { loaded_at, queued: null };
     }
   }
 

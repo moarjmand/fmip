@@ -1042,7 +1042,11 @@ describe('what the computer tells the server it released (T-1907)', () => {
         generated_at: '2026-11-21T12:00:00.000Z',
         agents: [],
         // A flag that came from anywhere else is not kept.
-        findings: findingsFrom(lines, '2026-11-21').map((f) => ({ ...f, releasable: true })),
+        findings: findingsFrom(lines, '2026-11-21').map((f) => ({
+          ...f,
+          releasable: true,
+          topic: 'members' as const,
+        })),
         reports: [],
         brief: null,
         decisions: [],
@@ -1059,5 +1063,12 @@ describe('what the computer tells the server it released (T-1907)', () => {
       'sec-2026-11-21-04': [true, true],
       'ops-2026-11-21-01': [undefined, true],
     });
+    // T-2231: a withheld finding's topic would say where the weakness is.
+    expect(
+      snapshot.findings
+        .filter((f) => f.topic === undefined)
+        .map((f) => f.id)
+        .sort(),
+    ).toEqual(['sec-2026-11-21-01', 'sec-2026-11-21-03']);
   });
 });
