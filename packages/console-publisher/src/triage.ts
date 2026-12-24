@@ -53,7 +53,7 @@ export function quotedReason(reason: string): string {
       // eslint-disable-next-line no-control-regex
       .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
       .replace(
-        /[\u00AD\u061C\u200B-\u200F\uFE00-\uFE0F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E01EF}]/gu,
+        /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]|\p{Variation_Selector}/gu,
         '',
       )
       .replace(/[«»]/g, '"')
