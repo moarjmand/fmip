@@ -108,6 +108,11 @@ The site is `https://traveltohormuz.ir/{en|fa}/...`: `match/<fixture uuid>`,
 `competition/<competition uuid>`, `team/<team uuid>`, `news`. Use the built-in browser and
 read pages as text. Each audit, check:
 
+**A challenged page** (Cloudflare answers "Just a moment...", 403) is never retried or worked round.
+Read the same facts from the database instead, with a query in your scratchpad through `run.sh`
+(`fixture_score`, `incident`, `stage`, the schema below), compare those with the official source, and
+write in the report «صفحه دیده نشد، داده بررسی شد»: the data is checked, what the page shows is not.
+
 - **P1 Results.** Three matches finished in the last two days, one of them a cup match if any:
   the score shown, extra time and shoot-out lines, the scorers, against the competition's
   official site or a major outlet.
@@ -116,16 +121,18 @@ read pages as text. Each audit, check:
   points and the zone marks against the league's official standings.
 - **P4 News.** The first 30 items of `/en/news` and `/fa/news`: each is about football (men's,
   women's or youth; not cricket, tennis, wrestling, basketball, American football or school
-  sport). Read the headlines with `javascript_tool` (the headings' text), not the whole page.
+  sport). Read the headlines with `javascript_tool` (the headings' text), not the whole page. This
+  check is yours alone (D-550). One finding stands for one way through the filter, not for one story:
+  look for an open one first (`finding.mjs list --status alive --search news`) and add the headline
+  to it with `seen`; file a new one only for a sport or a kind of story none of them covers.
 
 A page check that fails is a finding with a screenshot or the page text quoted (one line).
 
 ### 4. Findings and report
 
-Append one finding per critical or major check, and per failed page check, to
-`E:/FMIP/ops/findings/<YYYY-MM-DD>.jsonl` in the team charter's format (prefix `aud`; read
-`.claude/skills/team-charter/SKILL.md` for the format and the append-only rule), and name each
-finding's id in the report.
+File one finding per critical or major check, and per failed page check, with `finding.mjs` (prefix
+`aud`; the format is in `.claude/skills/team-charter/SKILL.md`), and name each finding's id in the
+report. A clean audit files nothing: "all green" is the report's first line.
 
 Write the report in Persian (the maintainer's language), from `report-template.md`, to
 `E:/FMIP/data-audit/reports/<YYYY-MM-DD>.md`. Code identifiers, check names and URLs stay in

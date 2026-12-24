@@ -9,7 +9,12 @@ The method of the `chief-of-staff` agent. Read `.claude/skills/team-charter/SKIL
 
 ## Inputs (read, never change)
 
-- `E:/FMIP/ops/findings/<today and yesterday>.jsonl`, and every report written today:
+- **First, the counted inputs**, one command instead of a dozen (T-2241):
+  `node .claude/skills/daily-brief/brief-inputs.mjs`. It gives the open questions with their age, the
+  answers since yesterday, two people's answers that differ, the findings that changed, what waits, the severe ones gone quiet, the open task rows of
+  every phase file, each agent's last report and the registers' age. Quote its numbers; do not count
+  again. A source it lists under "Could not read" goes in the brief as not read.
+- Every report written today, for the detail behind a finding you put in the brief:
   `E:/FMIP/ops/reports/*/<today>*.md` (the code reviewer names its reviews `<date>-<branch>.md`).
 - `E:/FMIP/data-audit/reports/<today>.md` (the data auditor).
 - `E:/FMIP/ops/brief/` (the last brief: what you said is open), `E:/FMIP/ops/raid.md`.
@@ -17,9 +22,8 @@ The method of the `chief-of-staff` agent. Read `.claude/skills/team-charter/SKIL
   (on this machine `gh` is `"/c/Program Files/GitHub CLI/gh.exe"`, run with
   `env -u HTTPS_PROXY -u HTTP_PROXY -u NO_PROXY`).
 - Work done: `git log --since=24.hours --oneline origin/main` after `git fetch -q origin`.
-- Open tasks: rows starting ``| `[ ]` `` in the two newest phase files
-  (`ls docs/04-tasks-phase-*.md | sort -V | tail -2`; the roadmap's "current" marker is not kept up
-  to date), and decisions with `**Status:** Proposed` in
+- Open tasks: rows starting ``| `[ ]` `` in `docs/04-tasks-launch.md` first (the launch, where most
+  open work is), then the phase files the inputs name; and decisions with `**Status:** Proposed` in
   `docs/00-decisions.md` and `docs/decisions/*.md` (the log's index and its archive, D-530).
 
 The marketing wing (D-349) is read like the others, with three habits of its own:
@@ -57,17 +61,25 @@ first:
 
 ## The decisions ledger: `E:/FMIP/ops/decisions.md`
 
-One row per decision put to the maintainer: the date first raised, the question, the options, the
+One row per decision put to the maintainer, for its whole life: when its state changes, edit that
+row, never add another (by 2026-12-23 the file was 58 KB of the same rows repeated daily). A row holds
+the date first raised, the question, the options, the
 recommendation, and the answer with its date once given. The brief takes each open decision's age
 from here («۳ روز در انتظار», "3 days pending"); a decision is never dropped from it unanswered.
 
 ## The brief: `E:/FMIP/ops/brief/<YYYY-MM-DD>.md`, Persian, one page
 
+**Five minutes to read: at most 6 KB** (December's ran to 10–19 KB). Each item says, in plain Persian a
+person who does not write code understands, what is wrong for whom and what happens next; the finding's
+id goes once, in brackets at the end, and command output, commit hashes and table names stay in the
+reports. If two sentences do not explain an item, the item is not understood yet.
+
 1. **وضعیت** (status): one line, a traffic light for the site (from ops-release), the data
    (from the data auditor) and the work in progress.
 2. **مهم امروز** (today's important): at most five items, critical and visible first, each one
    line with its evidence and its owner. Only what is new or changed since the last brief. The rest
-   go, one line each, under «در انتظار» ("waiting") at the end, never dropped.
+   is one line, «در انتظار» ("waiting"): how many, how many are major, and the one that has waited
+   longest (the inputs give all three, and never a `sec-` id, which would take the line off the console). The console lists them all; the brief does not repeat them.
 3. **تصمیم‌ها** (decisions): each decision the maintainer must make, in one sentence. Each comes
    with 2–3 options, your recommendation first and marked «پیشنهادی» ("recommended"), and what
    happens if nothing is decided. At most three a day; the rest wait in the list.
@@ -82,13 +94,17 @@ naming both.
 
 ## Saturday: the weekly (in the same file, after a `---` separator)
 
+- **Fixed but never re-checked:** the count by agent, and the three oldest named to their finders, as the inputs give them
+  (the charter's queue rule, D-550).
 - **The week's review:** what was done (merged PRs, closed findings), what slipped and why.
 - **Next week's plan:** three to five priorities from the open tasks and findings, with a cap on
   work in progress (no more than two changes open at once).
 - **RAID:** update `E:/FMIP/ops/raid.md`. It has four tables (Risks, Assumptions, Issues,
   Dependencies), each row with an owner and a next step; close rows that are done.
-- **The team's scorecard** (monthly, the first Saturday): for each agent, findings confirmed vs
-  false alarms, and its cost if known; propose retiring an agent nobody acted on for a month.
+- **The team's scorecard** (monthly, the first Saturday, or the next brief if that one missed it):
+  `E:/FMIP/ops/reports/chief-of-staff/<YYYY-MM>-scorecard.md`, one row an agent: findings filed,
+  closed as real, closed as false (`rejected`, `duplicate`), still unverified, and its cost if known;
+  propose retiring an agent nobody acted on for a month.
 
 ## The golden set: what the brief must not miss
 
@@ -98,4 +114,6 @@ naming both.
 | A PR green and waiting | say so, with the next step (merge, deploy, screenshots) |
 | A decision pending for days (e.g. the Watch section) | keep it in the list, aged ("۳ روز در انتظار" = "3 days pending") |
 | The same fault from two agents | one item, both named |
+| The provider refuses every request while the watchdogs stay green (2026-12-22) | site and data red, with the matches at risk today; a green probe is not a green site |
+| A question answered in the console since yesterday | close it in the ledger and name the work it releases; never ask it again |
 | Nothing new | say «چیز تازه‌ای نیست» ("nothing new") in one line, not a padded page |

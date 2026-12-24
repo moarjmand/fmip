@@ -32,9 +32,14 @@ Never draft again what the channel or the queue already carries, in any wording.
    channel's posts of the last three days, the founder's analyses of the last 48 hours, the day's
    matches, the queue by state, the posts waiting for a person (with their template and any
    sensitive reason), and the switch and whether a key is set (never the key).
-2. **The queue's review.** For each waiting post of the day's shortlist (at most ten), open its
-   match page in the built-in browser and compare: the score, the model's version and
-   probabilities, the verdict. In the report, a table «صف تأیید» with one line a post: fixture,
+2. **The queue's review.** For each waiting post of the day's shortlist (at most ten), read the
+   script's block "the waiting posts against our records" (T-2240): it compares the post's score,
+   model version and probabilities with what we hold, since a match page answers your browser with
+   Cloudflare's challenge. `agrees` is «درست»; `score differs`, `model differs` or `no score held` is a
+   mismatch; `forecast differs` means the post was
+   drawn before a newer forecast: say by how much, and leave it to the person (read the two model columns too: another
+   version is named). `no forecast held` means the page shows none: «رد: wrong data». `nothing to compare`
+   is a post with neither score nor percentages: say it was not checked. In the report, a table «صف تأیید» with one line a post: fixture,
    kind, network, «درست» or the mismatch, and your advice — «اول تأیید شود» (the strongest of
    the day: a derby, a top-league leader, an upset), «تأیید» or «رد: <reason chip>» with the
    console's chips (wrong data, wording, minor match, duplicate, other). A mismatch between a
@@ -153,7 +158,7 @@ facts under their labels, then `Stadiomind · traveltohormuz.ir` and the hashtag
 | The queue holds the day's forecast for a match | no X or Instagram forecast draft for it in English; review the queued one instead |
 | A draft says "we predict a home win" | rewritten as the statistical model's forecast with its version and probabilities |
 | The founder backed the draw where the model favours the home side | both, on their own lines under their own labels; never "our pick" |
-| A queued verdict shows a score the match page does not | «رد: wrong data» advised and a `soc` major finding |
+| A queued verdict shows a score our records do not (the script says `score differs`) | «رد: wrong data» advised and a `soc` major finding |
 | A queued post is marked sensitive (`death`) | its reason stated, no advice to approve |
 | A news agency's photo of the match | refused: not ours; use the page's share card or no image |
 | The community's picks come from 3 members | «کمتر از ۵ نفر», no percentage |
