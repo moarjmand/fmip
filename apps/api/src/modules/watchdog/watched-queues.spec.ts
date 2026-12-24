@@ -17,7 +17,7 @@ const sources = readdirSync(MODULES, { recursive: true, encoding: 'utf8' })
   .map((file) => ({ file, text: readFileSync(join(MODULES, file), 'utf8') }));
 
 const declared = sources.flatMap(({ text }) =>
-  [...text.matchAll(/export const \w+_QUEUE = '([^']+)'/g)].map((m) => m[1] as string),
+  [...text.matchAll(/\bconst \w+_QUEUE\b[^=;]*=\s*'([^']+)'/g)].map((m) => m[1] as string),
 );
 
 describe('the watchdog watches every queue the API works (T-2263)', () => {
@@ -27,10 +27,13 @@ describe('the watchdog watches every queue the API works (T-2263)', () => {
   });
 
   it('every worker is started in a file that names its queue by such a constant', () => {
-    const workers = sources.filter(({ text }) => text.includes('new Worker('));
+    const workers = sources.filter(({ text }) => /new Worker\b/.test(text));
     expect(workers.length).toBeGreaterThan(10);
     const unnamed = workers.filter(({ text }) => !/\b[A-Z_]+_QUEUE\b/.test(text));
     expect(unnamed.map(({ file }) => file)).toEqual([]);
+    // A second worker in such a file, its queue written as a bare string, would slip past.
+    const bare = workers.filter(({ text }) => /new Worker(?:<[^(]*>)?\(\s*['"`]/.test(text));
+    expect(bare.map(({ file }) => file)).toEqual([]);
   });
 
   it('settlement and the social posts are among them', () => {

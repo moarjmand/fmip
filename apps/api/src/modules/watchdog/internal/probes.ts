@@ -71,7 +71,7 @@ export const WATCHED_QUEUES = [
 const HOUR_MS = 60 * 60 * 1000;
 /** The forecast tick's early window (T-120): the note's gaps run to its end. */
 const EARLY_WINDOW_MS = EARLY_WINDOW_DAYS * 24 * HOUR_MS;
-/** Each queue keeps its newest 50 failed jobs (`removeOnFail: 50`); read them all. */
+/** Each queue keeps its newest 20 to 50 failed jobs (`removeOnFail`); read them all. */
 const FAILED_READ = 100;
 
 /** What a tick reads. A port so the queue test can hand the service fixed observations. */
