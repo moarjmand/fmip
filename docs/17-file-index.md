@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3161), grouped by folder, with one line on
+Every file in the repository (3167), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -333,11 +333,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 90
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 241
+- [`packages/db/migrations`](#packagesdbmigrations) — 246
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 29
+- [`packages/db/src`](#packagesdbsrc) — 30
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -4893,6 +4893,11 @@ machine, `docs/18-handover.md`.
 | `1765901947000_news-linker-once-per-article.sql` | The news linker's two slow reads, rewritten without changing what they answer (T-2197, finding ops-2026-12-12-01). |
 | `1765901948000_ingest-run-newest-index.sql` | migration-check: allow big-table: ingest_run holds 206k rows (56 MB with its indexes) on production; a full scan and top-50 sort of it took 37 ms (2026-12-23), T-2217 |
 | `1765901949000_console-desk-move.sql` | The agents console's two decision desks (T-2229, D-542): «منتظر تصمیم مصطفی» and «منتظر تصمیم محمد». |
+| `1765901960000_news-language-statistics.sql` | What the planner believes about a news source's language (T-2261). |
+| `1765901960100_unresolved-pending-index.sql` | The review queue's index follows how the queue is asked (T-2261). |
+| `1765901960200_fixture-checks-validated.sql` | Four checks on `fixture` were added NOT VALID, so that the table was not scanned under their lock, and were never validated (T-2261). |
+| `1765901960300_time-ordered-row-ids.sql` | New rows of the five tables the feeds fill get ids that rise with time (T-2261, D-560). |
+| `1765901961000_append-only-no-truncate.sql` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262). |
 
 ## packages/db/scripts
 
@@ -4936,6 +4941,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `append-only-guards.spec.ts` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262, after T-2059 and T-2069): a TRUNCATE fires no row trigger, so without its own guard one statement empties a record that is otherwise append-only. |
 | `catalog-club-country.spec.ts` | `catalog.mjs --derive-club-country` (T-2014, D-484): a club with no country takes the one country of the domestic competitions it plays in; the exception list by provider id overrides or holds it; two countries, or inte… |
 | `catalog-colour.spec.ts` | `catalog.mjs --set-colour` (T-1416, D-218): an editor's club colour, which the shirts' derivation never overwrites, and `none` to hand the club back to it -- audited with the reason and the colour before (rule 10). |
 | `catalog-dry-run.spec.ts` | `--dry-run` on every catalogue write, and options a verb does not read refused (T-2008, aud-2026-12-02-02: `--add-stage --dry-run` parsed, the flag was dropped, and the stage and its matches were written). |
