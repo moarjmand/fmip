@@ -12,6 +12,7 @@ import type {
   CONSOLE_REQUEST_PRIORITIES,
   CONSOLE_REQUEST_STATUSES,
 } from './console-requests';
+import type { ConsoleDesk, ConsoleDeskMove, ConsoleDeskTopic } from './console-desks';
 import type { ConsoleModelLab } from './console-model-lab';
 import type { ConsoleProviders } from './console-providers';
 
@@ -274,6 +275,12 @@ export interface ConsoleFinding {
    * every security finding, whatever its status.
    */
   releasable?: boolean;
+  /** T-2229: the topic the computer gave it, if any; the server fills in the rest. */
+  topic?: ConsoleDeskTopic;
+  /** Added by the server, never by the computer: whose desk it is on. */
+  desk?: ConsoleDesk;
+  /** Added by the server: the move that put it on that desk; null when its topic did. */
+  moved?: ConsoleDeskMove | null;
 }
 
 export interface ConsoleReport {
@@ -293,10 +300,9 @@ export interface ConsoleDecisionOption {
 }
 
 /**
- * What a desk question is about (T-2137): `data` is a question on the site's
- * football data or content (a team, a player, a match, a competition), shown
- * on the console's «تصمیم‌های داده» page; `product` is every other one,
- * shown on the decisions page. Absent in a snapshot from before T-2137.
+ * What a desk question was filed as before it had a topic (T-2137). Kept as
+ * the computer sends it; whose desk a question is on is its topic's to say
+ * (T-2229, `console-desks.ts`).
  */
 export type ConsoleDecisionCategory = 'data' | 'product';
 
@@ -342,6 +348,12 @@ export interface ConsoleDecision {
   entities?: ConsoleDecisionEntity[];
   /** The note given with the answer, or null. */
   note?: string | null;
+  /** T-2229: the topic the computer gave it, if any; the server fills in the rest. */
+  topic?: ConsoleDeskTopic;
+  /** Added by the server, never by the computer: whose desk it is on. */
+  desk?: ConsoleDesk;
+  /** Added by the server: the move that put it on that desk; null when its topic did. */
+  moved?: ConsoleDeskMove | null;
 }
 
 export interface ConsoleSnapshot {

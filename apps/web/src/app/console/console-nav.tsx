@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import Link from '@/components/ui/link';
+import { UNREAD_BADGE } from './desks';
 
 /** One menu entry: the console path, its link under the base, its Persian label. */
 export interface ConsoleNavItem {
@@ -195,7 +196,10 @@ export function ConsoleNav({
     summary.current?.focus();
   };
 
-  const waits = groups.some((group) => group.items.some((item) => item.badge));
+  // A count that was not read («؟») is not work that waits.
+  const waits = groups.some((group) =>
+    group.items.some((item) => item.badge && item.badge !== UNREAD_BADGE),
+  );
 
   return (
     <nav

@@ -3,10 +3,13 @@ import type { ConsoleAgent, ConsoleSnapshot } from '@fmip/contracts';
 import {
   consoleCommands,
   consoleHeartbeat,
+  consoleMe,
   consoleRequestCounts,
   consoleSnapshot,
   consoleSocialWaiting,
 } from '@/lib/console-api';
+import { AnswersUnread } from '../desk-parts';
+import { deskOfPerson } from '../desks';
 import { Inbox, inboxRows } from '../inbox';
 import { Markdown } from '../markdown';
 import { Badge, Card, FindingRow, PageTitle, SCHEDULE_WORDS, agentTitle, fa, when } from '../ui';
@@ -18,13 +21,14 @@ const agentFailed = (agent: ConsoleAgent): boolean => agent.runs[0]?.status === 
 
 /** The console's first page (T-1698, D-340): what waits on a person, then the day's brief and how the team is (T-2209). */
 export default async function ConsoleOverviewPage() {
-  const [snapshotResult, commandsResult, heartbeatResult, countsResult, socialResult] =
+  const [snapshotResult, commandsResult, heartbeatResult, countsResult, socialResult, me] =
     await Promise.all([
       consoleSnapshot(),
       consoleCommands(),
       consoleHeartbeat(),
       consoleRequestCounts(),
       consoleSocialWaiting(),
+      consoleMe(),
     ]);
   // The frame's bar says «نامعلوم» when the heartbeat was not read; the
   // snapshot this page did read still has its own arrival time (rule 4).
@@ -55,6 +59,7 @@ export default async function ConsoleOverviewPage() {
     commands,
     counts: countsResult.ok ? countsResult.data : null,
     social: socialResult.ok ? socialResult.data : null,
+    desk: deskOfPerson(me.ok ? me.data : null),
   });
   // An agent asks for a look when it is paused or its last run did not end well.
   const trouble = snapshot.agents.filter((a) => a.paused || agentFailed(a));
@@ -97,6 +102,7 @@ export default async function ConsoleOverviewPage() {
 
       <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
         <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+          {!commandsResult.ok && <AnswersUnread />}
           <Inbox rows={rows} now={now} />
           <Card
             title="عامل‌ها"

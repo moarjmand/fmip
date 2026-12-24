@@ -527,11 +527,13 @@ export function withholdSecurity(
             : agent.memory.entries.map((entry) => ({ ...entry, text: clean(entry.text) })),
       },
     })),
-    findings: parts.findings.map(({ releasable: _releasable, ...finding }) =>
+    // A withheld finding loses its topic too (T-2231): it would say where the weakness is.
+    findings: parts.findings.map(({ releasable: _releasable, topic, ...finding }) =>
       withholds(ledger, finding.id, finding.agent)
         ? { ...finding, title: WITHHELD_TITLE, detail: null, related: null }
         : {
             ...finding,
+            ...(topic === undefined ? {} : { topic }),
             // Another finding's title can name a withheld one ("duplicate of sec-...: its title").
             title: clean(finding.title),
             detail: finding.detail === null ? null : clean(finding.detail),

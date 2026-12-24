@@ -93,6 +93,27 @@ const REQUIRED = [
   'status',
   'first_seen',
 ];
+/**
+ * What a finding is about, when it is not what its agent usually files: it says on whose desk of the
+ * agents console the finding waits (D-542). The console's own list is `CONSOLE_DESK_OF_TOPIC` in
+ * packages/contracts/src/console-desks.ts; the test holds the two together.
+ */
+const TOPICS = [
+  'web',
+  'feature',
+  'server',
+  'search',
+  'matches',
+  'names',
+  'news',
+  'social',
+  'marketing',
+  'members',
+  'model',
+  'costs',
+  'legal',
+  'licences',
+];
 const TEXT_FIELDS = ['title', 'evidence', 'likely_cause', 'proposal'];
 /** Optional fields a line may carry (D-457 point 2), plus the two a status needs. */
 const OPTIONAL_TEXT = [
@@ -106,7 +127,7 @@ const OPTIONAL_TEXT = [
   'by',
   'written_by',
 ];
-const CARRIED = ['verify', 'verify_by', 'report', 'quoted', 'task', 'public'];
+const CARRIED = ['verify', 'verify_by', 'report', 'quoted', 'task', 'public', 'topic'];
 /** Who a line is by, when a person decided it: one short word that is not an agent's name. */
 const BY_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
 
@@ -452,6 +473,8 @@ function lineProblems(o) {
     if (key in o && (typeof o[key] !== 'string' || o[key].trim() === ''))
       error('bad-value', `\`${key}\` must be a text that is not empty`);
   }
+  if ('topic' in o && !TOPICS.includes(o.topic))
+    error('bad-value', `\`topic\` must be one of ${TOPICS.join(', ')}`);
   if ('public' in o && typeof o.public !== 'boolean')
     error('bad-value', '`public` must be true or false');
   if (o.status === 'duplicate' && typeof o.duplicate_of !== 'string')
@@ -682,6 +705,8 @@ function optionalFields(options, line, setter) {
   }
   const quoted = text(options, 'quoted');
   if (quoted !== undefined) line.quoted = quoted;
+  const topic = oneOf(options, 'topic', TOPICS, false);
+  if (topic !== undefined) line.topic = topic;
 }
 
 /** Key order of the charter, then the optional fields. */
@@ -694,6 +719,7 @@ function ordered(line) {
     'report',
     'quoted',
     'task',
+    'topic',
     'public',
     'duplicate_of',
     'until',
@@ -739,6 +765,7 @@ const ADD_OPTIONS = [
   'quoted',
   'quoted-file',
   'task',
+  'topic',
   'new',
 ];
 
@@ -851,6 +878,7 @@ const SEEN_OPTIONS = [
   'quoted',
   'quoted-file',
   'task',
+  'topic',
   'public',
   'by',
   'as',
@@ -1165,6 +1193,9 @@ Folder: $OPS_ROOT/findings (default E:/FMIP/ops/findings), one file a UTC day.
             --title "..." --evidence-file <file> --cause "..." --proposal "..."
             --owner maintainer|engineering-session|<agent> --confidence high|medium|low
             [--status new|decide] [--verify "..."] [--report <path>] [--quoted-file <file>] [--task T-n]
+            [--topic ${TOPICS.join('|')}]
+                      what it is about, when that is not what your agent usually files: it says on
+                      whose desk of the console it waits
             [--new]   file it although an open finding has a similar title
   seen      <id> a finding seen again, or its status changed; one new line, same id
             [--status ${STATUSES.filter((s) => s !== 'new').join('|')}]   (default open; fixed = fixed-unverified)
@@ -1176,7 +1207,7 @@ Folder: $OPS_ROOT/findings (default E:/FMIP/ops/findings), one file a UTC day.
                       for resolved on a security finding (only the security agent resolves one)
             stale: only a minor finding whose last line is ${STALE_AFTER_DAYS} days old or more
             [--title --severity --visible --cause --proposal --owner --confidence --verify --report
-             --quoted-file --task]   anything not given is carried from the last line
+             --quoted-file --task --topic]   anything not given is carried from the last line
             [--public true|false]    a security finding only
   validate  [<file or date>...] [--agent <agent>] [--json]   names each bad line; exit 1 on an error
   check     [--json]            validate on every file of the folder

@@ -11,6 +11,7 @@ import {
   agentOf,
   applyCommand,
   deskDecisions,
+  deskTopicList,
   emptyState,
   findingsFrom,
   parseAgentFile,
@@ -200,6 +201,47 @@ describe('reports and decisions', () => {
       ['d-2', 'decided', 'Later', 'Teammate'],
       ['d-1', 'decided', 'Yes', 'the decision desk'],
     ]);
+  });
+
+  it("says a question's and a finding's topic, the list's word before the item's own (T-2231)", () => {
+    const list = deskTopicList({ 'd-1': 'legal', 'qa-2026-12-02-01': 'news', 'd-3': 'gossip' });
+    expect([...list.keys()]).toEqual(['d-1', 'qa-2026-12-02-01']);
+    expect(deskTopicList(null).size).toBe(0);
+    const questions = deskDecisions(
+      [
+        { id: 'd-1', q: 'A', topic: 'web' },
+        { id: 'd-2', q: 'B', topic: 'costs' },
+        { id: 'd-3', q: 'C', topic: 'constructor' },
+      ],
+      {},
+      emptyState(),
+      list,
+    );
+    expect(Object.fromEntries(questions.map((q) => [q.id, q.topic]))).toEqual({
+      'd-1': 'legal',
+      'd-2': 'costs',
+      'd-3': undefined,
+    });
+    const line = (id: string, more: Record<string, unknown> = {}) => ({
+      file: '2026-12-02.jsonl',
+      record: { id, agent: 'qa-engineer', status: 'open', title: id, ...more },
+    });
+    const findings = findingsFrom(
+      [
+        line('qa-2026-12-02-01', { topic: 'web' }),
+        line('qa-2026-12-02-02', { topic: 'matches' }),
+        // A later line written without it keeps the topic, as `finding.mjs` carries it.
+        line('qa-2026-12-02-02'),
+        line('qa-2026-12-02-03'),
+      ],
+      '2026-12-03',
+      list,
+    );
+    expect(Object.fromEntries(findings.map((f) => [f.id, f.topic]))).toEqual({
+      'qa-2026-12-02-01': 'news',
+      'qa-2026-12-02-02': 'matches',
+      'qa-2026-12-02-03': undefined,
+    });
   });
 
   it("carries a data question's category, details, entities, evidence and the answer's note (T-2137)", () => {

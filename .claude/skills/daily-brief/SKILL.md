@@ -53,10 +53,10 @@ first:
   answers make it a decision to settle, put back on the desk with both named;
 - a new decision you raise is written to `E:/FMIP/ops/desk-new.json`, a JSON array of objects
   `{"id": "d-<date>-<nn>", "q", "context", "options": [{"key", "label", "detail"}], "recommended",
-  "raised", "from", "status": "open"}`, in Persian; the daily run files each one in
+  "raised", "from", "topic", "status": "open"}`, in Persian; the daily run files each one in
   `E:/FMIP/ops/desk/decisions/` after you, and the console shows it from the next publish. A
-  question on the site's data or content adds `"category": "data"` and its `subject`, `entities`
-  and `evidence` (team charter, rule 9) and shows on the console's «تصمیم‌های داده» page.
+  `topic` says whose desk it waits on, Mostafa's or Mohammad's, and a question on the site's football
+  data adds `"category": "data"` and its `subject`, `entities` and `evidence` (team charter, rule 9).
   Keep the brief's decisions section as well (the brief is sent to the maintainer as a file).
 
 ## The decisions ledger: `E:/FMIP/ops/decisions.md`

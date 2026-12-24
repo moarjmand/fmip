@@ -1,5 +1,6 @@
 import type { ConsoleFinding, ConsoleHeartbeat, ConsoleMe } from '@fmip/contracts';
 import { ConsoleLink as Link } from './console-link';
+import { DESK_PERSON, findingDesk } from './desks';
 import { FindingTriage, type TriageView } from './finding-triage';
 import {
   GROUP_WORDS,
@@ -78,6 +79,7 @@ export function FindingMeta({ finding }: { finding: ConsoleFinding }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SeverityBadge severity={finding.severity} />
+      {triageGroup(finding) === 'needs' && <Badge>منتظر {DESK_PERSON[findingDesk(finding)]}</Badge>}
       <Badge>{STATUS_WORDS[finding.status] ?? finding.status}</Badge>
       {finding.pending != null && (
         <Badge tone="border-dashed border-strong text-fg">در انتظار رایانه</Badge>

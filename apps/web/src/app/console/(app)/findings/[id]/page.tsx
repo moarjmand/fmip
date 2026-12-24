@@ -2,9 +2,18 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import { consoleHeartbeat, consoleMe, consoleSnapshot } from '@/lib/console-api';
+import { DeskMoveButton, DeskMoves } from '../../../desk-move';
+import { MovedLine } from '../../../desk-parts';
+import { DESK_TITLE, deskHref, findingDesk, findingTopic, moveToSay } from '../../../desks';
 import { FindingTriage, TriageBar } from '../../../finding-triage';
 import { FindingMeta, findingHref, triageView } from '../../../findings';
-import { GROUP_WORDS, findingParts, similarFindings, titleWithheld } from '../../../triage';
+import {
+  GROUP_WORDS,
+  findingParts,
+  isSecurityFinding,
+  similarFindings,
+  titleWithheld,
+} from '../../../triage';
 import {
   Badge,
   Card,
@@ -91,6 +100,7 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
   const withheld = titleWithheld(finding);
   const parts = findingParts(finding.detail);
   const similar = similarFindings(finding, all);
+  const moved = moveToSay(finding.moved, findingTopic(finding));
   // Something to decide or to wait for: on a phone the triage stays in reach at the bottom.
   const fixed = view.pending !== null || view.group === 'needs' || view.group === 'snoozed';
 
@@ -178,6 +188,30 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
               <FindingTriage view={view} labelledBy="triage-title" />
             )}
           </TriageBar>
+
+          {view.group === 'needs' && (
+            <Card title="صفحه‌ی تصمیم">
+              <DeskMoves floating={false}>
+                <div className="flex flex-col gap-3">
+                  {moved !== null && <MovedLine moved={moved} />}
+                  <Link
+                    href={deskHref(findingDesk(finding))}
+                    className="inline-flex min-h-9 w-fit items-center text-sm font-semibold text-accent underline underline-offset-4"
+                  >
+                    {DESK_TITLE[findingDesk(finding)]}
+                  </Link>
+                  {view.pending === null && !isSecurityFinding(finding) && (
+                    <DeskMoveButton
+                      // The item stays on this page when it moves: a new desk is a new, closed form.
+                      key={findingDesk(finding)}
+                      item={{ kind: 'finding', id: finding.id, title: finding.title }}
+                      desk={findingDesk(finding)}
+                    />
+                  )}
+                </div>
+              </DeskMoves>
+            </Card>
+          )}
 
           <Card title="شبیه‌ها">
             {similar.length === 0 ? (

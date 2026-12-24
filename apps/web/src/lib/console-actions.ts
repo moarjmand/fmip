@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { ConsoleCanvasKey } from '@fmip/contracts';
+import type { ConsoleCanvasKey, ConsoleDeskMoveRequest } from '@fmip/contracts';
 import { dayToIso, isoToDay, jalaliMonthLength, jalaliToDay } from '@fmip/contracts/console';
 import { nextSyncWords } from '@/app/console/triage';
 import { apiErrorWords, queuedWords } from '@/app/console/words';
@@ -92,6 +92,23 @@ export async function queueCommand(_: ConsoleFormState, form: FormData): Promise
   // time at all while the computer is silent.
   const heartbeat = await consoleHeartbeat();
   return { error: null, done: queuedWords(heartbeat.ok ? heartbeat.data : null, new Date()) };
+}
+
+/**
+ * An open question or finding handed to the other decision desk (T-2230,
+ * D-542). It takes effect at once on the server; the API checks the item,
+ * the desk and the ceiling, and audits it. Called by `desk-move.tsx`, which
+ * says what happened, since the item leaves the list it was in.
+ */
+export async function moveDeskItem(move: ConsoleDeskMoveRequest): Promise<ConsoleFormState> {
+  const result = await consoleCall('desk-moves', {
+    method: 'POST',
+    body: { kind: move.kind, target: move.target, to: move.to, note: move.note },
+  });
+  // Also after a refusal: «it is on that desk already» means this page is old.
+  revalidatePath('/console', 'layout');
+  if (!result.ok) return failed(result.error?.message, 'انتقال ثبت نشد.');
+  return { error: null, done: 'منتقل شد.' };
 }
 
 const TRIAGE_DONE: Record<string, string> = {

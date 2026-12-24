@@ -1,12 +1,13 @@
 import type {
   ConsoleCommand,
+  ConsoleDesk,
   ConsoleRequestCounts,
   ConsoleSnapshot,
   SocialConsoleWaiting,
 } from '@fmip/contracts';
 import { ConsoleLink as Link } from './console-link';
-import { isDataDecision, pendingAnswer } from './data-decisions';
-import { titleWithheld, triageGroup } from './triage';
+import { DESK_TITLE, deskHref, deskView, deskWaiting, otherDesk } from './desks';
+import { WITHHELD_TITLE, titleWithheld } from './triage';
 import { Card, fa, when } from './ui';
 
 /**
@@ -19,13 +20,15 @@ import { Card, fa, when } from './ui';
 const SOON_MS = 6 * 60 * 60 * 1000;
 
 export interface InboxRow {
-  key: 'social' | 'decisions' | 'data' | 'requests' | 'findings';
+  key: 'social' | 'requests' | ConsoleDesk;
   href: string;
   label: string;
   /** `null` when it could not be read: said as such, never as none (rule 3). */
   count: number | null;
   /** The first thing waiting, in its own words; `null` where there are none to show. */
   first: string | null;
+  /** How many of them are critical findings. */
+  critical?: number;
   deadline: string | null;
 }
 
@@ -35,20 +38,30 @@ export function inboxRows(sources: {
   commands: readonly ConsoleCommand[];
   counts: ConsoleRequestCounts | null;
   social: SocialConsoleWaiting | null;
+  /** The desk of the person who reads: theirs comes before the other's (T-2230). */
+  desk: ConsoleDesk;
 }): InboxRow[] {
   const { snapshot, commands, counts, social } = sources;
-  const unanswered = snapshot.decisions.filter(
-    (d) => d.status === 'open' && pendingAnswer(d, commands) === null,
-  );
-  // The oldest question first: it has waited longest.
-  const oldest = [...unanswered].sort((a, b) =>
-    (a.raised ?? '9999').localeCompare(b.raised ?? '9999'),
-  );
-  const desk = oldest.filter((d) => !isDataDecision(d));
-  const data = oldest.filter(isDataDecision);
-  const critical = snapshot.findings.filter(
-    (f) => f.severity === 'critical' && f.pending == null && triageGroup(f) === 'needs',
-  );
+  const deskRow = (desk: ConsoleDesk): InboxRow => {
+    const view = deskView(snapshot, commands, desk);
+    const critical = view.important.filter((f) => f.severity === 'critical');
+    // A critical finding is said before the question that has waited longest.
+    const [finding, question] = [critical[0], view.questions[0]];
+    return {
+      key: desk,
+      href: deskHref(desk),
+      label: DESK_TITLE[desk],
+      count: deskWaiting(view),
+      first:
+        finding !== undefined
+          ? titleWithheld(finding)
+            ? WITHHELD_TITLE
+            : finding.title
+          : (question?.title ?? view.important[0]?.title ?? null),
+      deadline: null,
+      critical: critical.length,
+    };
+  };
   const rows: InboxRow[] = [
     {
       key: 'social',
@@ -58,30 +71,8 @@ export function inboxRows(sources: {
       first: null,
       deadline: social?.deadline ?? null,
     },
-    {
-      key: 'findings',
-      href: '/findings?severity=critical',
-      label: 'یافته‌ی بحرانی بی‌تصمیم',
-      count: critical.length,
-      first: critical[0] === undefined || titleWithheld(critical[0]) ? null : critical[0].title,
-      deadline: null,
-    },
-    {
-      key: 'decisions',
-      href: '/decisions',
-      label: 'تصمیم',
-      count: desk.length,
-      first: desk[0]?.title ?? null,
-      deadline: null,
-    },
-    {
-      key: 'data',
-      href: '/data-decisions',
-      label: 'پرسش درباره‌ی داده',
-      count: data.length,
-      first: data[0]?.title ?? null,
-      deadline: null,
-    },
+    deskRow(sources.desk),
+    deskRow(otherDesk(sources.desk)),
     {
       key: 'requests',
       href: '/requests',
@@ -125,6 +116,9 @@ export function Inbox({ rows, now }: { rows: readonly InboxRow[]; now: Date }) {
                       <span className="text-xs text-warning">
                         شمارش خوانده نشد؛ یعنی نمی‌دانیم، نه این‌که چیزی نیست.
                       </span>
+                    )}
+                    {row.critical !== undefined && row.critical > 0 && (
+                      <span className="text-xs text-danger">{fa(row.critical)} یافته‌ی بحرانی</span>
                     )}
                     {row.first !== null && (
                       <bdi dir="auto" className="line-clamp-1 text-xs text-muted">

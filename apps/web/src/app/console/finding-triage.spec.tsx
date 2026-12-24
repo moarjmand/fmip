@@ -647,7 +647,11 @@ describe("a finding's own page", () => {
       expect(html, heading).toMatch(new RegExp(`<h2[^>]*>${heading}</h2>`));
     expect(html).toContain('The form column keeps five fixed-width badges');
     expect(html).toContain('نخستین بار دیده شد: ۳۰ آبان');
-    expect(buttons(html)).toEqual(['قبول', 'رد…', 'به تعویق…']);
+    expect(buttons(html).slice(0, 3)).toEqual(['قبول', 'رد…', 'به تعویق…']);
+    // T-2230: which desk it is on, and the way to the other.
+    expect(buttons(html)).toHaveLength(4);
+    expect(html).toContain('منتظر تصمیم مصطفی');
+    expect(html).toContain('انتقال به محمد');
     // The triage is a bar fixed to the bottom of a phone's window, a card from 768 px, by logical edges.
     expect(html).toMatch(
       /<section aria-labelledby="triage-title" class="fixed start-0 end-0 bottom-0 [^"]*md:static[^"]*" data-triage-card="fixed"/,

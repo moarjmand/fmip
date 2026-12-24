@@ -94,6 +94,7 @@ describe("a triage line's words", () => {
     expect(quotedReason(' \u202E \n ')).toBe('');
     // The Arabic letter mark and the tag characters hide text too.
     expect(quotedReason('a\u061Cb\u{E0001}\u{E0041}\u{E007F}c')).toBe('abc');
+    expect(quotedReason('a\u00ADb\uFE0Fc\u{E0100}d')).toBe('abcd');
   });
 
   it('holds the snooze limits to the contract', () => {
