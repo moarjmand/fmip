@@ -3356,7 +3356,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | «تصمیم‌ها» until T-2230 (D-542): now the desk of whoever opens it. |
+| `page.tsx` | «تصمیم‌ها» until T-2230 (D-542): now the desk of whoever opens it, with the search it was asked for. |
 
 ## apps/web/src/app/console/(app)/desk/[desk]
 
