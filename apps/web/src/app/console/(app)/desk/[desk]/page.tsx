@@ -9,7 +9,7 @@ import { consoleUrl } from '@/lib/console-base';
 import { siteUrl } from '@/lib/seo';
 import { DecidedDecision, OpenDecision } from '../../../decision-view';
 import { DeskMoves } from '../../../desk-move';
-import { DeskFinding, DeskSwitch } from '../../../desk-parts';
+import { AnswersUnread, DeskFinding, DeskSwitch } from '../../../desk-parts';
 import {
   DESK_PERSON,
   DESK_TITLE,
@@ -75,7 +75,19 @@ export default async function ConsoleDeskPage({ params, searchParams }: Props) {
       </>
     );
   }
-  const snapshot = snapshotResult.data.snapshot ?? { decisions: [], findings: [] };
+  const { snapshot } = snapshotResult.data;
+  if (snapshot === null) {
+    return (
+      <>
+        <PageTitle>{DESK_TITLE[desk]}</PageTitle>
+        <Card title="هنوز چیزی نرسیده">
+          <p className="text-sm text-muted">
+            پرسش‌ها و یافته‌ها با نخستین هم‌گام‌سازی رایانه اینجا دیده می‌شوند.
+          </p>
+        </Card>
+      </>
+    );
+  }
   const commands = commandsResult.ok ? commandsResult.data.commands : [];
   const whole = deskView(snapshot, commands, desk);
   const other = deskView(snapshot, commands, otherDesk(desk));
@@ -98,6 +110,8 @@ export default async function ConsoleDeskPage({ params, searchParams }: Props) {
       >
         {DESK_TITLE[desk]}
       </PageTitle>
+
+      {!commandsResult.ok && <AnswersUnread />}
 
       <div className="flex flex-col gap-3">
         <ul className="flex gap-4 border-b border-default text-sm" aria-label="وضعیت">

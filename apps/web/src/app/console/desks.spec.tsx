@@ -12,6 +12,7 @@ import {
   deskView,
   deskWaiting,
   historyDesk,
+  menuBadge,
   moveToSay,
   topicCounts,
   topicsOf,
@@ -155,6 +156,16 @@ describe('what a desk holds (T-2230, D-542)', () => {
     expect(deskOfPerson({ username: 'mohammad' })).toBe('mohammad');
     expect(deskOfPerson({ username: 'mostafa' })).toBe('mostafa');
     expect(deskOfPerson(null)).toBe('mostafa');
+  });
+
+  it('says a menu count it could not read is not known, never none (rule 3)', () => {
+    expect(menuBadge(3, 'مورد')).toEqual({ badge: '۳', badgeLabel: 'مورد' });
+    expect(menuBadge(0, 'مورد').badge).toBeNull();
+    for (const unread of [null, undefined])
+      expect(menuBadge(unread, 'مورد')).toEqual({
+        badge: '؟',
+        badgeLabel: 'تعداد مورد خوانده نشد',
+      });
   });
 
   it('says a move until the item is back where its topic puts it', () => {

@@ -5,9 +5,8 @@ import { signOut } from '@/lib/console-actions';
 import { consoleHeartbeat, consoleMe, consoleRequestCounts } from '@/lib/console-api';
 import { consoleBase, consoleUrl } from '@/lib/console-base';
 import { ConsoleNav, type ConsoleNavGroup } from '@/app/console/console-nav';
-import { DESK_TITLE } from '@/app/console/desks';
+import { DESK_TITLE, menuBadge } from '@/app/console/desks';
 import { LiveHeartbeat } from '@/app/console/heartbeat-clock';
-import { fa } from '@/app/console/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,12 +66,12 @@ export default async function ConsoleAppLayout({ children }: { children: ReactNo
   const now = new Date();
   // What waits behind a link: the requests' count, and each desk's questions
   // and important findings with no answer waiting (T-2230), from the heartbeat.
-  // None where it could not be read: no badge is "not known", never zero.
+  // «؟» where it could not be read: no badge would look like nothing waiting.
   const beat = heartbeat.ok ? heartbeat.data : null;
-  const waiting: Record<string, { count: number; label: string }> = {
-    '/requests': { count: counts.ok ? counts.data.open : 0, label: 'درخواست باز' },
-    '/desk/mostafa': { count: beat?.desks?.mostafa ?? 0, label: 'مورد منتظر تصمیم' },
-    '/desk/mohammad': { count: beat?.desks?.mohammad ?? 0, label: 'مورد منتظر تصمیم' },
+  const waiting: Record<string, { count: number | null | undefined; label: string }> = {
+    '/requests': { count: counts.ok ? counts.data.open : null, label: 'درخواست باز' },
+    '/desk/mostafa': { count: beat?.desks?.mostafa, label: 'مورد منتظر تصمیم' },
+    '/desk/mohammad': { count: beat?.desks?.mohammad, label: 'مورد منتظر تصمیم' },
   };
   const base = await consoleBase();
   const groups: ConsoleNavGroup[] = await Promise.all(
@@ -85,8 +84,7 @@ export default async function ConsoleAppLayout({ children }: { children: ReactNo
             path,
             label,
             href: await consoleUrl(path),
-            badge: badge !== undefined && badge.count > 0 ? fa(badge.count) : null,
-            badgeLabel: badge?.label,
+            ...(badge === undefined ? {} : menuBadge(badge.count, badge.label)),
           };
         }),
       ),

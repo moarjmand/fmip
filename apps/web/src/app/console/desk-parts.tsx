@@ -24,6 +24,16 @@ import { Badge, Chevron, FindingTitle, SeverityBadge, agentTitle, fa, when } fro
  * who sent an item over.
  */
 
+/** Said when the sent answers were not read: what is answered may still be listed as waiting (rule 3). */
+export function AnswersUnread() {
+  return (
+    <p role="status" className="rounded-card border border-warning p-3 text-sm text-fg">
+      پاسخ‌هایی که ثبت شده‌اند اکنون خوانده نشدند. شاید موردی که پاسخ گرفته هنوز اینجا «منتظر» دیده
+      شود. کمی بعد صفحه را دوباره باز کنید.
+    </p>
+  );
+}
+
 /** The two desks side by side: which is shown, and how much waits on each. */
 export function DeskSwitch({
   current,

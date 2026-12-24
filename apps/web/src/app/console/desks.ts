@@ -172,6 +172,15 @@ export function deskView(
 export const deskWaiting = (view: DeskView): number =>
   view.questions.length + view.important.length;
 
+/** A count beside a menu link: none at zero, and «؟» where it could not be read, never none (rule 3). */
+export const menuBadge = (
+  count: number | null | undefined,
+  label: string,
+): { badge: string | null; badgeLabel: string } =>
+  count == null
+    ? { badge: '؟', badgeLabel: `تعداد ${label} خوانده نشد` }
+    : { badge: count > 0 ? count.toLocaleString('fa-IR') : null, badgeLabel: label };
+
 /**
  * Each topic with something on the desk, most first. The counts are of what
  * `deskWaiting` counts, so the topics add up to the number beside the desk's

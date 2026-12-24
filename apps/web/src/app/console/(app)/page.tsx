@@ -8,6 +8,7 @@ import {
   consoleSnapshot,
   consoleSocialWaiting,
 } from '@/lib/console-api';
+import { AnswersUnread } from '../desk-parts';
 import { deskOfPerson } from '../desks';
 import { Inbox, inboxRows } from '../inbox';
 import { Markdown } from '../markdown';
@@ -101,6 +102,7 @@ export default async function ConsoleOverviewPage() {
 
       <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
         <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+          {!commandsResult.ok && <AnswersUnread />}
           <Inbox rows={rows} now={now} />
           <Card
             title="عامل‌ها"
