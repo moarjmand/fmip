@@ -93,7 +93,7 @@ describe("a triage line's words", () => {
     expect(evidence).not.toMatch(/[\u0000-\u001f\u200B-\u200F\u202A-\u202E\u2066-\u2069]/);
     expect(quotedReason(' \u202E \n ')).toBe('');
     // The Arabic letter mark and the tag characters hide text too.
-    expect(quotedReason('a\u061Cb\u{E0001}\u{E0041}\u{E007F}c')).toBe('abc');
+    expect(quotedReason('a\u061Cb\u{E0001}\u{E0041}\u{E007F}\u{E0080}\u{E00FF}c')).toBe('abc');
     expect(quotedReason('a\u00ADb\uFE0Fc\u{E0100}d')).toBe('abcd');
   });
 
@@ -238,7 +238,8 @@ describe('triage with stand-ins', () => {
   });
 });
 
-describe('triage through finding.mjs, on a temp folder', () => {
+// Each test starts several node processes: 3 s alone, past the default 5 s on a busy computer.
+describe('triage through finding.mjs, on a temp folder', { timeout: 60_000 }, () => {
   let ops = '';
   const env = () => ({ ...process.env, OPS_ROOT: ops, FINDING_TODAY: TODAY });
   const add = (agent: string, title: string): string => {

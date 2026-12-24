@@ -219,7 +219,7 @@ export const snoozeMaxDays = (severity: string): number =>
 export function triageReason(raw: string): string {
   return cleanText(raw)
     .replace(
-      /[\u00AD\u061C\u200B\u200D-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]|\p{Variation_Selector}/gu,
+      /[\u00AD\u061C\u200B\u200D-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E00FF}]|\p{Variation_Selector}/gu,
       '',
     )
     .replace(/(?<!\p{Script=Arabic})\u200C|\u200C(?!\p{Script=Arabic})/gu, '')
