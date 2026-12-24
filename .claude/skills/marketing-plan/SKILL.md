@@ -17,8 +17,7 @@ above all "The marketing wing".
   predictions, none in 7 days) and str-2026-11-01-01 (no share image on most pages).
 - `docs/product-blueprint.md` (who the product is for, what it promises) and the
   decisions on the three prediction products (CLAUDE.md rule 6).
-- The dashboard's snapshot `E:/FMIP/dashboard/out/snapshot.json` and the channel's own record,
-  the growth analyst's `channel_post` lines (posts sent by kind).
+- The channel's own record: the growth analyst's `channel_post` lines (posts sent by kind).
 - The last plan: `E:/FMIP/ops/marketing/plan.md`, and the decision ledger
   `E:/FMIP/ops/decisions.md` (what the maintainer already chose on the brand and spend).
 
@@ -62,8 +61,8 @@ above all "The marketing wing".
    first-party measure of sign-ups by entry page), as task rows in `E:/FMIP/ops/handoffs/<date>.md`
    with the finding ids they close.
 
-Findings use the prefix `mkt`, appended with Bash (the charter). A plan that changed is a
-finding with `severity: info`; a channel whose measure fell two weeks running is `minor`.
+Findings use the prefix `mkt`, filed with `finding.mjs` (the charter). A plan that changed is one line
+in the report, never a finding; a channel whose measure fell two weeks running is `minor`.
 
 ## Setting the wing's priorities
 

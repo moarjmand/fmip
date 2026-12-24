@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +57,11 @@ test('the boundary check names each kind of crossing and nothing else', () => {
     );
     put(`${mods}/chat/internal/deep.ts`, "import {\n  e,\n} from '../../fixtures/internal/store.js';\n");
     put(`${mods}/chat/chat.service.spec.ts`, "import { f } from '../fixtures/internal/store';\n");
+    put(
+      'apps/api/src/cli/job.ts',
+      "import { b } from '../modules/fixtures/internal/store';\nimport { g } from '../modules/fixtures/internal/other';\n",
+    );
+    put('apps/api/src/app.module.ts', "import { F } from './modules/fixtures/fixtures.module';\n");
     put('apps/web/src/lib/x.ts', "import y from '@fmip/ingestion/adapters/highlightly';\n");
     put('packages/db/migrations/100_a.sql', '');
     put('packages/db/migrations/100_b.sql', '');
@@ -72,9 +77,10 @@ test('the boundary check names each kind of crossing and nothing else', () => {
         ['file-import', `${mods}/chat/chat.service.ts`],
         ['internal-import', `${mods}/chat/chat.service.ts`],
         ['internal-import', `${mods}/chat/internal/deep.ts`],
+        ['outside-import', 'apps/api/src/cli/job.ts'],
       ],
     );
-    assert.match(run.stdout, /== 4 boundary crossings/);
+    assert.match(run.stdout, /== 5 boundary crossings/);
     assert.match(run.stdout, /shared: 100/);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -92,4 +98,34 @@ test('the boundary check says so when it is not run on the repository', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// T-2242: what the review of 2026-12-24 found stale in the instructions, so it does not come back.
+const repo = join(skills, '..', '..');
+const texts = ['agents', 'skills'].flatMap((folder) =>
+  readdirSync(join(repo, '.claude', folder), { recursive: true })
+    .map(String)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => [name, readFileSync(join(repo, '.claude', folder, name), 'utf8')]),
+);
+const STALE = [
+  [/FMIP\/dashboard\/|dashboard's snapshot/, 'the dashboard was retired on 2026-11-27 (D-458)'],
+  [/append(ed)?\s+(with|by)\s+Bash|append\s+one\s+finding/i, 'findings go through finding.mjs (D-457)'],
+  [/severity: info/, 'info is no longer filed (D-457 point 7)'],
+  [/compose exec -T web/, 'the team guard refuses it: only the read-only scripts reach the server'],
+];
+const staleIn = (text) => STALE.filter(([pattern]) => pattern.test(text)).map(([, why]) => why);
+
+test('no instruction tells an agent to use what is gone or refused', () => {
+  assert.ok(texts.length >= 30, `only ${texts.length} instruction files found`);
+  for (const [name, text] of texts) assert.deepEqual(staleIn(text), [], name);
+  assert.equal(staleIn('read E:/FMIP/dashboard/out/snapshot.json; filed, appended\nwith Bash').length, 2);
+});
+
+test('every script an instruction names is in the repository', () => {
+  const named = new Set(
+    texts.flatMap(([, text]) => text.match(/\.claude\/(?:skills|hooks)\/[\w./-]+\.(?:mjs|sh|sql|json)\b/g) ?? []),
+  );
+  assert.ok(named.size >= 15, `only ${named.size} scripts named`);
+  assert.deepEqual([...named].filter((path) => !existsSync(join(repo, path))), []);
 });
