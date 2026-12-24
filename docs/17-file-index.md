@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3167), grouped by folder, with one line on
+Every file in the repository (3168), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -148,7 +148,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/summaries/internal`](#appsapisrcmodulessummariesinternal) — 4
 - [`apps/api/src/modules/viewing`](#appsapisrcmodulesviewing) — 19
 - [`apps/api/src/modules/viewing/internal`](#appsapisrcmodulesviewinginternal) — 10
-- [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 13
+- [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 14
 - [`apps/api/src/modules/watchdog/internal`](#appsapisrcmoduleswatchdoginternal) — 7
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
@@ -2222,6 +2222,7 @@ machine, `docs/18-handover.md`.
 | `watchdog.module.ts` | The watchdog (T-801, E80): a scheduled job over the health views that keeps each condition's state and logs a transition only when a level changes. |
 | `watchdog.service.ts` | One tick a minute: an outage reaches an administrator within minutes (Phase 8's exit criteria). |
 | `watchdog.spec.ts` | A match unchanged for `unchanged` seconds, whose live list answered 30 seconds ago. |
+| `watched-queues.spec.ts` | T-2263: a queue added to the API and forgotten here fails unseen. |
 
 ## apps/api/src/modules/watchdog/internal
 
