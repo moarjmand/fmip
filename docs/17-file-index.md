@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3157), grouped by folder, with one line on
+Every file in the repository (3167), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -56,7 +56,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 7
 - [`apps/api/src/modules/admin/internal`](#appsapisrcmodulesadmininternal) — 2
 - [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 12
-- [`apps/api/src/modules/agents-console/internal`](#appsapisrcmodulesagents-consoleinternal) — 24
+- [`apps/api/src/modules/agents-console/internal`](#appsapisrcmodulesagents-consoleinternal) — 27
 - [`apps/api/src/modules/analysis`](#appsapisrcmodulesanalysis) — 5
 - [`apps/api/src/modules/analysis/internal`](#appsapisrcmodulesanalysisinternal) — 1
 - [`apps/api/src/modules/ask`](#appsapisrcmodulesask) — 5
@@ -270,7 +270,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 71
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 75
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -283,6 +283,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/checklist`](#appswebsrcappconsoleappchecklist) — 1
 - [`apps/web/src/app/console/(app)/data-decisions`](#appswebsrcappconsoleappdata-decisions) — 1
 - [`apps/web/src/app/console/(app)/decisions`](#appswebsrcappconsoleappdecisions) — 1
+- [`apps/web/src/app/console/(app)/desk/[desk]`](#appswebsrcappconsoleappdeskdesk) — 1
 - [`apps/web/src/app/console/(app)/findings`](#appswebsrcappconsoleappfindings) — 1
 - [`apps/web/src/app/console/(app)/findings/[id]`](#appswebsrcappconsoleappfindingsid) — 1
 - [`apps/web/src/app/console/(app)/model`](#appswebsrcappconsoleappmodel) — 1
@@ -329,10 +330,10 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 89
+- [`packages/contracts/src`](#packagescontractssrc) — 90
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 245
+- [`packages/db/migrations`](#packagesdbmigrations) — 246
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -875,6 +876,9 @@ machine, `docs/18-handover.md`.
 | `console-rules.spec.ts` | Tests for `console-rules`. |
 | `console-rules.ts` | The agents console's rules (T-1696, T-1697, D-340), pure so they are tested without a database: the session cookie, the lock after wrong passwords, the snapshot's shape and what is withheld from it, and what a command o… |
 | `console-store.ts` | Read only where the computer takes the commands. |
+| `desk-rules.spec.ts` | Tests for `desk-rules`. |
+| `desk-rules.ts` | The two decision desks (T-2229, D-542), pure: whose desk an item is on, by its topic or its newest move, and what a move may say. |
+| `desk-store.ts` | The moves between the two decision desks (T-2229, D-542): `console_desk_move`. |
 | `image-body.ts` | The raw body of a picture upload (T-1731, D-357). |
 | `model-lab-rules.spec.ts` | The model lab's ledger at the server's edge (T-1752, D-371): a ledger that is not one is dropped whole, an entry the console cannot name is dropped, and nothing is repaired -- a figure that is not a number is null. |
 | `model-lab-rules.ts` | The model lab's ledger as it arrives inside a snapshot (T-1752, D-371), checked at the server's edge, pure. |
@@ -3227,10 +3231,14 @@ machine, `docs/18-handover.md`.
 | `console-persian.spec.tsx` | The console is Persian only (T-1725, D-352), and each agent page draws how the agent works. |
 | `console.css` | — |
 | `console.spec.tsx` | The agents console's web side (T-1698, D-340): served on its own host only, its cookie read back from the API's, and an open security finding shown without its detail. |
-| `data-decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
-| `data-decisions.fixture.ts` | The three data questions of 2026-12-13 (T-2137), as the publisher's `deskDecisions` turns the desk files `E:/FMIP/ops/desk/decisions/ d-2026-12-13-0{2,3,4}.json` into the snapshot: real questions, for the page's spec an… |
-| `data-decisions.spec.tsx` | Tests for `data-decisions`. |
-| `data-decisions.tsx` | «تصمیم‌های داده» (T-2137): the desk's questions on the site's football data and content -- a team, a player, a match, a competition -- apart from the product decisions. |
+| `decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
+| `decision-view.fixture.ts` | The three data questions of 2026-12-13 (T-2137), as the publisher's `deskDecisions` turns the desk files `E:/FMIP/ops/desk/decisions/ d-2026-12-13-0{2,3,4}.json` into the snapshot: real questions, for the page's spec an… |
+| `decision-view.spec.tsx` | Tests for `decision-view`. |
+| `decision-view.tsx` | A decision desk's question (T-2137, T-2210, T-2230): each open one is one line that opens to its context, the entities it names (linked to their pages on the site), its sources, its options as radio cards and the way to… |
+| `desk-move.tsx` | Handing an item to the other desk (T-2230, D-542). |
+| `desk-parts.tsx` | The decision desks' server pieces (T-2230, D-542): the switch between the two, a finding as a line that opens to its proposal and its triage, and who sent an item over. |
+| `desks.spec.tsx` | Every item is on exactly one desk, whatever the API says of it. |
+| `desks.ts` | The two decision desks (T-2230, D-542), the pure part: «منتظر تصمیم مصطفی» and «منتظر تصمیم محمد», what each holds, and the address of a filtered view. |
 | `finding-triage.spec.tsx` | Finding triage on the findings page (T-1908, D-456 point 2 and its addition of 2026-11-21): the five counts, the three buttons, the waiting state that never reads as finished, an accept's task id only when the snapshot… |
 | `finding-triage.tsx` | A finding's triage, on its row and on its own page (T-1908, D-456 point 2). |
 | `findings.fixture.ts` | Findings in every state the findings page draws (T-1908), for `finding-triage.spec.tsx` and local screenshots. |
@@ -3342,13 +3350,19 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | «تصمیم‌های داده» (T-2137): the desk's questions on the site's football data and content, filtered by `?show=` (open, decided, all) and `?kind=` (match, player, team, competition, other). |
+| `page.tsx` | «تصمیم‌های داده» until T-2230 (D-542): the site's data is Mohammad's desk. |
 
 ## apps/web/src/app/console/(app)/decisions
 
 | File | What it is |
 |---|---|
-| `page.tsx` | The decision desk inside the console (T-1698, D-340): the open questions, a line each that opens to its context and its answer, the same as on «تصمیم‌های داده» (T-2210); then what is already decided, on the desk and in… |
+| `page.tsx` | «تصمیم‌ها» until T-2230 (D-542): now the desk of whoever opens it, with the search it was asked for. |
+
+## apps/web/src/app/console/(app)/desk/[desk]
+
+| File | What it is |
+|---|---|
+| `page.tsx` | «منتظر تصمیم مصطفی» and «منتظر تصمیم محمد» (T-2230, D-542), in place of «تصمیم‌ها» and «تصمیم‌های داده»: one person's open questions and the findings nobody has decided on, sorted by topic, each answered where it is and… |
 
 ## apps/web/src/app/console/(app)/findings
 
@@ -4544,6 +4558,7 @@ machine, `docs/18-handover.md`.
 | `console-calendar.ts` | The agents console's calendar and reminders (T-1788, D-391), moved from the team board's claude.ai page: notes and reminders on a shared calendar, read in the Solar Hijri or the Gregorian calendar, repeated daily, weekl… |
 | `console-canvas.ts` | The agents console's business model canvas (T-1856, D-441): nine fixed blocks, each with its cards in order; every card in Persian and English, with a tag, a note in each language and its source; soft removal with a bin… |
 | `console-checklist.ts` | The agents console's pre-launch checklist (T-1840, D-428): three lists (the family-and-friends launch, the public launch and, T-1994 / D-475, the agents' team's own pre-launch review), each in sections, every item with… |
+| `console-desks.ts` | The two decision desks of the agents console (T-2229, D-542): every open question and every finding nobody has decided on waits on one person's page, «منتظر تصمیم مصطفی» or «منتظر تصمیم محمد». |
 | `console-heartbeat.spec.ts` | T-1906 (D-456): the four states of the computer's heartbeat at fixed clocks. |
 | `console-heartbeat.ts` | The maintainer's computer as the agents console sees it (T-1906, D-456): nothing but the model page, the calendar and the reminders works while it is off, so every console page says when it last synced and what follows… |
 | `console-model-lab.ts` | The model lab's ledger (T-1752, D-371): everything ever tested on the forecast model -- an input, a set of constants, a whole version -- with why it was tried, on what data, the measured effect, the verdict and the deci… |
@@ -4877,6 +4892,7 @@ machine, `docs/18-handover.md`.
 | `1765901946000_lineup-override.sql` | A line-up place corrected by an editor (T-2189, D-533). |
 | `1765901947000_news-linker-once-per-article.sql` | The news linker's two slow reads, rewritten without changing what they answer (T-2197, finding ops-2026-12-12-01). |
 | `1765901948000_ingest-run-newest-index.sql` | migration-check: allow big-table: ingest_run holds 206k rows (56 MB with its indexes) on production; a full scan and top-50 sort of it took 37 ms (2026-12-23), T-2217 |
+| `1765901949000_console-desk-move.sql` | The agents console's two decision desks (T-2229, D-542): «منتظر تصمیم مصطفی» and «منتظر تصمیم محمد». |
 | `1765901960000_news-language-statistics.sql` | What the planner believes about a news source's language (T-2261). |
 | `1765901960100_unresolved-pending-index.sql` | The review queue's index follows how the queue is asked (T-2261). |
 | `1765901960200_fixture-checks-validated.sql` | Four checks on `fixture` were added NOT VALID, so that the table was not scanned under their lock, and were never validated (T-2261). |

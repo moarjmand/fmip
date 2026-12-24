@@ -246,6 +246,7 @@ const BROKEN = [
       /unknown option --evidence_file/,
     ],
     ['a title of two lines', args({ title: 'one\ntwo' }), /--title is one line/],
+    ['a topic it does not know', [...args(), '--topic', 'gossip'], /topic/],
     ['public on a new finding', [...args(), '--public', 'true'], /unknown option --public/],
   ];
   for (const [name, argv, reason] of refusals) {
@@ -1141,6 +1142,26 @@ const BROKEN = [
   const lint = JSON.parse(run(lintRoot, ['validate', '2026-11-10', '--json']).out);
   check('validate: verify_by without verify, and an unknown verify_by or written_by, are errors', lint.errors.filter((e) => e.code === 'bad-value').map((e) => e.line).join() === '1,2,3', JSON.stringify(lint.errors));
   rmSync(lintRoot, { recursive: true, force: true });
+}
+
+// ---------- 8b. the topic of a finding (T-2231, D-542) ----------
+{
+  const root = ops({});
+  const added = run(root, ['add', ...args({ title: 'a cricket story among the news' }), '--topic', 'news']);
+  check('add --topic writes the topic', added.code === 0 && parsed(root).at(-1).topic === 'news', added.err);
+  const id = parsed(root).at(-1).id;
+  run(root, ['seen', id, '--status', 'open', '--evidence', 'seen again']);
+  check('a later line carries the topic', parsed(root).length === 2 && parsed(root).at(-1).topic === 'news');
+  run(root, ['seen', id, '--status', 'open', '--evidence', 'it is a bug', '--topic', 'web']);
+  check('a later line can change it', parsed(root).at(-1).topic === 'web');
+  rmSync(root, { recursive: true, force: true });
+
+  const contract = readFileSync(join(here, '../../../../packages/contracts/src/console-desks.ts'), 'utf8');
+  const map = /CONSOLE_DESK_OF_TOPIC = \{([^}]+)\}/.exec(contract)[1];
+  const theirs = [...map.matchAll(/^\s*(\w+): '/gm)].map((m) => m[1]);
+  const tool = readFileSync(join(here, 'finding.mjs'), 'utf8');
+  const ours = [.../const TOPICS = \[([^\]]+)\]/.exec(tool)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  check('the topics are the console\'s own', theirs.length > 0 && ours.join() === theirs.join(), `${ours} / ${theirs}`);
 }
 
 // ---------- 9. the charter no longer shows a heredoc ----------

@@ -47,6 +47,7 @@ const NONE = {
   commands: [],
   counts: { open: 0 },
   social: { posts: 0, deadline: null },
+  desk: 'mostafa',
 } as unknown as Sources;
 
 describe('«منتظر شما» (T-2209)', () => {
@@ -57,7 +58,7 @@ describe('«منتظر شما» (T-2209)', () => {
         decisions: [
           decision('new', { raised: '2026-12-20' }),
           decision('old', { raised: '2026-12-01' }),
-          decision('data', { category: 'data' }),
+          decision('data', { subject: 'match' }),
           decision('done', { status: 'decided' }),
         ],
       }),
@@ -65,11 +66,20 @@ describe('«منتظر شما» (T-2209)', () => {
     });
     expect(rows.map((r) => [r.key, r.count])).toEqual([
       ['social', 2],
-      ['decisions', 2],
-      ['data', 1],
+      ['mostafa', 2],
+      ['mohammad', 1],
     ]);
     expect(rows[0]?.deadline).toBe('2026-12-23T16:30:00Z');
     expect(rows[1]?.first).toBe('پرسش old');
+  });
+
+  it("puts the reader's own desk before the other's (T-2230)", () => {
+    const decisions = [decision('a'), decision('b', { subject: 'team' })];
+    const rows = inboxRows({ ...NONE, snapshot: snapshot({ decisions }), desk: 'mohammad' });
+    expect(rows.map((r) => [r.key, r.label, r.href])).toEqual([
+      ['mohammad', 'منتظر تصمیم محمد', '/desk/mohammad'],
+      ['mostafa', 'منتظر تصمیم مصطفی', '/desk/mostafa'],
+    ]);
   });
 
   it('leaves out what a person has answered already', () => {
@@ -78,7 +88,7 @@ describe('«منتظر شما» (T-2209)', () => {
       ...NONE,
       snapshot: snapshot({
         decisions: [decision('a')],
-        findings: [finding({ status: 'planned' }), finding({ severity: 'major' })],
+        findings: [finding({ status: 'planned' }), finding({ id: 'qa-2', severity: 'minor' })],
       }),
       commands: commands as unknown as Sources['commands'],
     });
@@ -103,6 +113,9 @@ describe('«منتظر شما» (T-2209)', () => {
       title: 'Open port',
     });
     const rows = inboxRows({ ...NONE, snapshot: snapshot({ findings: [secret] }) });
-    expect(rows).toMatchObject([{ key: 'findings', count: 1, first: null }]);
+    expect(rows).toMatchObject([{ key: 'mostafa', count: 1, critical: 1 }]);
+    const html = renderToStaticMarkup(<Inbox rows={rows} now={NOW} />);
+    expect(html).not.toContain('Open port');
+    expect(html).toContain('۱ یافته‌ی بحرانی');
   });
 });

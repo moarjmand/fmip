@@ -233,6 +233,16 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     what: "Immediate runs asked from the agents console (`agent.run`): each starts an agent on the maintainer's computer at its next sync; also counted as a command.",
     routes: ['POST /console/commands'],
   },
+  // T-2229 (D-542): an open question or finding handed to the other decision
+  // desk. Counted from the person's own `console_desk_move` rows this hour,
+  // before the insert.
+  {
+    action: 'console_desk_move',
+    subject: 'console_user',
+    enforced: 'api',
+    what: 'Moves of an open question or finding from one decision desk of the agents console to the other.',
+    routes: ['POST /console/desk-moves'],
+  },
   // T-1880: a test message is a request from the API to a push service for each
   // of the caller's browsers. Counted from the person's own `calendar.push_test`
   // audit rows this hour, before anything is sent.

@@ -8,6 +8,7 @@ import type {
   ConsoleDecisionEntity,
   ConsoleDecisionEntityKind,
   ConsoleDecisionEvidence,
+  ConsoleDeskTopic,
   ConsoleFinding,
   ConsoleFindingCommandKind,
   ConsoleFindingStatus,
@@ -255,6 +256,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 export function findingsFrom(
   lines: readonly FindingLine[],
   today: string = new Date().toISOString().slice(0, 10),
+  topics: DeskTopicList = new Map(),
 ): ConsoleFinding[] {
   const byId = new Map<string, ConsoleFinding>();
   /** What the agent last saw, per id: a person's triage line says who decided, not what was seen. */
@@ -289,6 +291,7 @@ export function findingsFrom(
       task: text(record.task) || null,
       until: status === 'snoozed' ? until : null,
       triaged_by: TRIAGED.includes(status) ? text(record.by) || null : null,
+      ...topicFor(id, record.topic ?? previous?.topic, topics),
     });
   }
   return [...byId.values()].sort(
@@ -353,7 +356,53 @@ export interface DeskQuestion {
   from?: string;
   evidence?: unknown;
   entities?: unknown;
+  /** T-2231 (D-542): what it is about, which says whose desk it goes to. */
+  topic?: string;
 }
+
+/**
+ * The contract's `CONSOLE_DESK_TOPICS`, repeated as `ENTITY_KINDS` below is;
+ * the record's type fails the typecheck when the two part ways.
+ */
+const DESK_TOPICS: Record<ConsoleDeskTopic, true> = {
+  web: true,
+  feature: true,
+  server: true,
+  search: true,
+  matches: true,
+  names: true,
+  news: true,
+  social: true,
+  marketing: true,
+  members: true,
+  model: true,
+  costs: true,
+  legal: true,
+  licences: true,
+};
+export const deskTopic = (value: unknown): ConsoleDeskTopic | null =>
+  typeof value === 'string' && Object.hasOwn(DESK_TOPICS, value)
+    ? (value as ConsoleDeskTopic)
+    : null;
+
+/**
+ * Topics given to questions and findings filed without one, by id
+ * (`E:/FMIP/ops/desk/topics.json`): the files themselves are never rewritten.
+ */
+export type DeskTopicList = ReadonlyMap<string, ConsoleDeskTopic>;
+export function deskTopicList(raw: unknown): DeskTopicList {
+  const out = new Map<string, ConsoleDeskTopic>();
+  for (const [id, value] of Object.entries(record(raw) ?? {})) {
+    const topic = deskTopic(value);
+    if (topic !== null) out.set(id, topic);
+  }
+  return out;
+}
+/** A topic as the snapshot carries it: the list's word, else the item's own, else nothing said. */
+const topicFor = (id: string, own: unknown, list: DeskTopicList): { topic?: ConsoleDeskTopic } => {
+  const topic = list.get(id) ?? deskTopic(own);
+  return topic === null ? {} : { topic };
+};
 
 /**
  * The contract's `CONSOLE_DECISION_ENTITY_KINDS`, repeated: the publisher runs
@@ -420,6 +469,7 @@ export function deskDecisions(
   questions: readonly DeskQuestion[],
   deskAnswers: Record<string, { choice: string; at: string; note?: string }>,
   state: ConsoleState,
+  topics: DeskTopicList = new Map(),
 ): ConsoleDecision[] {
   const seen = new Set<string>();
   const out: ConsoleDecision[] = [];
@@ -454,6 +504,7 @@ export function deskDecisions(
       evidence: deskEvidence(question.evidence),
       entities,
       note: filled(fromConsole?.note) ?? filled(fromDesk?.note),
+      ...topicFor(question.id, question.topic, topics),
     });
   }
   return out.sort((a, b) =>

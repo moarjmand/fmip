@@ -696,3 +696,21 @@ export function FindingRow({ finding }: { finding: ConsoleFinding }) {
     </li>
   );
 }
+
+/** The arrow of a card that opens; `className` turns it when it is open. */
+export function Chevron({ className }: { className: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      className={`size-5 flex-none text-muted ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M5 8l5 5 5-5" />
+    </svg>
+  );
+}

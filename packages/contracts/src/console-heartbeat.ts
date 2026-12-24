@@ -20,6 +20,7 @@ import {
   wallClock,
   wallTimeToInstant,
 } from './console-calendar';
+import type { ConsoleDesk } from './console-desks';
 
 /** `GET /console/heartbeat`: what the bar on every console page is drawn from. */
 export interface ConsoleHeartbeat {
@@ -31,13 +32,11 @@ export interface ConsoleHeartbeat {
    */
   queued: { commands: number; messages: number } | null;
   /**
-   * The newest snapshot's open data questions (T-2137) that have no answer
-   * waiting in the queue, for the «تصمیم‌های داده» link's badge; `null`
-   * when they could not be counted. Absent from an API before T-2137.
+   * What waits on each decision desk for the menu's badges (T-2229): the open
+   * questions and the critical and major findings with no answer in the
+   * queue. `null` when it could not be counted; absent from an older API.
    */
-  data_decisions?: number | null;
-  /** The other open questions, the decision desk's, counted the same way (T-2207). */
-  decisions?: number | null;
+  desks?: Record<ConsoleDesk, number> | null;
 }
 
 /** The zone the sync's times are wall-clock times in. */
