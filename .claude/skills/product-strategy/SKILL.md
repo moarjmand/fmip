@@ -41,11 +41,9 @@ The method of the `product-strategist` agent. Read `.claude/skills/team-charter/
   A title or name with stray spaces is a data finding for the data auditor.
 - **The product's numbers.** Read the month's reports: `E:/FMIP/ops/reports/model-scientist/`
   (the model's live record), `E:/FMIP/data-audit/reports/` (data), `E:/FMIP/ops/brief/` (what
-  happened), and the dashboard's snapshot `E:/FMIP/dashboard/out/snapshot.json` (members,
-  predictions, forecasts evaluated). Say what moved.
+  happened), and `E:/FMIP/ops/reports/growth-analyst/` (members, predictions). Say what moved.
 
-Findings use the prefix `str`, appended with Bash (the charter: never Write to the findings
-file). Reports go to `E:/FMIP/ops/reports/product-strategist/`, in Persian.
+Findings use the prefix `str`, filed with `finding.mjs` (the charter). Reports go to `E:/FMIP/ops/reports/product-strategist/`, in Persian.
 
 ## Rules of this role
 

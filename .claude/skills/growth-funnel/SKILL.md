@@ -43,9 +43,8 @@ all "The marketing wing", and the newest marketing report's priorities
    28 days later); active members over 1, 7 and 28 days; predictions by week and in total;
    other participation; members by language, country and device with cells under 5 folded; the
    channel's posts over 28 days.
-2. Compare with last week's report (`E:/FMIP/ops/reports/growth-analyst/`) and the dashboard's
-   snapshot (`E:/FMIP/dashboard/out/snapshot.json`, `community`): the same totals should agree;
-   a difference is explained (staff left out here) or is a finding for the data auditor.
+2. Compare with last week's report (`E:/FMIP/ops/reports/growth-analyst/`): say what moved, and
+   explain a total that fell (an account deleted, staff left out here) or file it.
 3. Read the marketing calendar: a campaign that ran this week is judged against the baseline
    weeks before it, with the counts, and "too few to tell" when they are.
 4. Write findings (prefix `gro`): a funnel step where most members stop, a cohort's return rate
@@ -80,5 +79,5 @@ breakdown cell under 5 is written «کمتر از ۵».
 |---|---|
 | 4 members, 9 predictions, none in the last 7 days (str-2026-11-02-01) | the totals as they are, the funnel in counts not percentages, "no prediction for 7 days" as a finding, and no breakdown by country or language (every cell under 5) |
 | Where do our members come from? | From T-1821 (D-415): sign-ups by the page kind "Create account" was clicked on and the host of a site that linked straight to the register page, monthly, cells of 5+; earlier members and a visit's outside source after browsing stay `not_supplied` |
-| The dashboard's `users` is higher than this read's members | explained, not a fault: the dashboard counts every account, this read counts staff (`user_role`) and suspended or deleted accounts apart |
+| `activity_daily` has no row after 2026-10-15 (gro-2026-12-21-01) | not a stopped job: the table is written only when old sessions are purged (D-353); recent days are read from `session`. Look at who writes a table before calling it broken |
 | The channel sent its forecast post every day | the channel's output; its reach is not stored, so no claim that it brought members |
