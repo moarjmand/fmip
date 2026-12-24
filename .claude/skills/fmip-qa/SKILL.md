@@ -36,27 +36,16 @@ match page. Walk, in `en` and `fa`:
 | A live match, if any | from Scores | it moves (minute, score) between two reads a minute apart. Checking it against an outside source is the data auditor's job (its P1), not yours |
 | A league table | Competitions → a league | clubs, played, points; zone marks with their legend |
 | A player | from a match | the current team and a season's stats with their competition; a missing section says so (rule 3), never a blank table |
-| News | `/en/news`, `/fa/news` | the first 30 story headlines are football; a source credit shown alone as a story is a finding |
+| News | `/en/news`, `/fa/news` | the list renders, newest first, each story with its source and time; a source credit or a bare team name shown as a story is a finding. Whether a story is football is the data auditor's (D-550) |
 | The model | `/en/model-accuracy` | numbers present, a date of the last evaluation |
 
-**Match, competition, team and player pages from inside the server.** Cloudflare's bot challenge
-answers the browser pane on these paths with 403 "Just a moment..." (qa-2026-12-13-01,
-qa-2026-12-15-01). The maintainer keeps that protection (desk d-2026-12-13-01, 2026-12-13: the
-page opens on his phone), so never retry, wait out or work around the challenge. Read those pages
-from the web container instead, behind Cloudflare, read-only:
-
-```bash
-ssh fmip-prod "cd /opt/fmip && docker compose exec -T web wget -qO- 'http://127.0.0.1:3000/en/match/<id>'" |
-  node -e 'let s=require("fs").readFileSync(0,"utf8");
-    s=s.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g," ").replace(/<[^>]+>/g,"\n");
-    console.log(s.split("\n").map(x=>x.trim()).filter(Boolean).join(" | "))'
-```
-
-Find the ids the same way from `/en/scores` (`grep -o '/en/match/[0-9a-f-]*'` on the raw HTML) or
-`/en/competitions`. This checks the rows' facts (score, scorers, stage or round, the table's clubs
-and points, the player's team and season, "not supplied" where data is missing) in `en` and `fa`.
-It cannot check layout, overflow, console errors or speed: say in the report that those were not
-walked on these pages, and walk them in the pane on any that the challenge lets through.
+**Match, competition, team and player pages may be blocked.** Cloudflare's bot challenge answers the
+browser pane on these paths with 403 "Just a moment..." (qa-2026-12-15-01). The maintainer keeps that
+protection (desk d-2026-12-13-01), so try one match page once a day; when it is challenged, do not
+retry, wait it out, work round it or read the page through the server (the guard refuses that, rightly).
+Write those rows as «دیده نشد» ("not walked"), never as passed, and put the time saved into the pages
+that open and into your queue. Their data is the data auditor's P1–P3. The block already has a
+finding: add a line only when it changes.
 
 At 375 px wide (`resize_window` preset `mobile`, then `desktop` again) for Home, a match and a
 table. On each page run this once and record what fails:
@@ -89,8 +78,8 @@ list them; the engineering session shows them to the maintainer before the deplo
 ## Report
 
 Persian, `E:/FMIP/ops/reports/qa-engineer/<date>.md`: a pass/fail table per page and locale, each
-failure as a finding in the charter's format (appended to the day's findings file), what was not
-walked and why.
+failure as a finding in the charter's format (filed with `finding.mjs`), what was not
+walked and why. A page passes only when you saw it: blocked, hidden or not exercised is not a pass.
 
 ## The golden set: faults a walk should have caught
 
@@ -101,4 +90,5 @@ walked and why.
 | MLS conference tables squeezed side by side in Persian | competition page, 2026-10-31 |
 | "Pens 0–0" on matches without a shoot-out | match page, 2026-10-31 |
 | 2–0 shown for a 4–0 after extra time | match page, 2026-10-31 |
-| Cricket, tennis and wrestling on the news page | news, 2026-10-31 |
+| "Scores coverage: Available" on the home page while eight played matches had no result (the provider refused, 2026-12-22) | home, league table |
+| 45' shown for a match at half-time | scores list, 2026-11-03 |

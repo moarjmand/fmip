@@ -7,15 +7,17 @@
 //
 // A crossing is an import, in a file that is not a spec, of another module's `internal/` folder, of
 // any other file of it that is not its public face (`*.service`, `*.module`, `*.port`: T-2240,
-// arc-2026-10-31-03), or of a provider adapter from outside the ingestion module. Read-only, plain
-// Node: the shell version read the tree once per module and passed two minutes on Windows.
+// arc-2026-10-31-03), or of a provider adapter from outside the ingestion module. A file outside
+// the modules (a cli, main.ts) gets one line for each module it reaches into. Read-only, plain Node:
+// the shell version read the tree once per module and passed two minutes on Windows. Not seen: an
+// adapter taken from the root of `@fmip/ingestion`.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
 const MODS = 'apps/api/src/modules';
 const PUBLIC = /\.(service|module|port)$/;
-const ADAPTER = /adapters\/(api-football|sportmonks|highlightly)/;
+const ADAPTER = /adapters\/(api-football|sportmonks|highlightly|football-data-org|replay)/;
 const SPEC = /\.(spec|test)\.|\/__tests__\/|\/tests?\//;
 const IMPORT = /(?:\bfrom|\bimport|\brequire\(|\bimport\()\s*['"]([^'"]+)['"]/g;
 
@@ -43,6 +45,7 @@ const modules = readdirSync(join(root, MODS), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 const crossings = [];
+const outside = new Set();
 const imports = new Map(modules.map((name) => [name, new Set()]));
 
 for (const path of [...files('apps/api/src', /\.ts$/), ...files('apps/web/src', /\.tsx?$/)]) {
@@ -53,17 +56,20 @@ for (const path of [...files('apps/api/src', /\.ts$/), ...files('apps/web/src', 
       crossings.push(`adapter-outside-ingestion | ${path} | imports ${target}`);
       continue;
     }
-    if (!target.startsWith('.') || own === null) continue;
+    if (!target.startsWith('.')) continue;
     const landed = posix.normalize(posix.join(posix.dirname(path), target)).replace(/\.js$/, '');
     if (!landed.startsWith(`${MODS}/`)) continue;
     const [other, ...rest] = landed.slice(MODS.length + 1).split('/');
     if (other === own || !imports.has(other)) continue;
     imports.get(own)?.add(other);
-    if (rest[0] === 'internal') crossings.push(`internal-import | ${path} | imports ${other}'s internals: ${target}`);
+    if (own === null) {
+      if (rest[0] === 'internal' || !PUBLIC.test(landed)) outside.add(`outside-import | ${path} | reaches into ${other}`);
+    } else if (rest[0] === 'internal') crossings.push(`internal-import | ${path} | imports ${other}'s internals: ${target}`);
     else if (!PUBLIC.test(landed))
       crossings.push(`file-import | ${path} | imports ${other}'s ${rest.join('/')}, not its service, module or port`);
   }
 }
+crossings.push(...outside);
 for (const line of crossings) console.log(line);
 console.log(`== ${crossings.length} boundary crossings`);
 
