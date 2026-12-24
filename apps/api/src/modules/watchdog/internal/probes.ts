@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { isConnectionWaitMessage } from '../../../observability/http-observability';
 import { CHANNEL_POST_QUEUE } from '../../channel-post/channel-post.service';
+import { CONSOLE_REMINDER_QUEUE } from '../../console-reminders/console-reminders-scheduler.service';
 import { DATA_QUALITY_QUEUE } from '../../data-quality/data-quality-scheduler.service';
 import { DataQualityService } from '../../data-quality/data-quality.service';
 import { DeliveryService } from '../../delivery/delivery.service';
@@ -12,10 +13,17 @@ import { ForecastService } from '../../forecast/forecast.service';
 import { IngestRunsService } from '../../ingestion/ingest-runs.service';
 import { INGESTION_LIVE_QUEUE, INGESTION_QUEUE } from '../../ingestion/ingestion-scheduler.service';
 import { MATCH_ALERTS_QUEUE } from '../../match-alerts/match-alerts.service';
+import { MEDIA_QUEUE } from '../../media/media-scheduler.service';
 import { NEWS_QUEUE } from '../../news/news-scheduler.service';
+import { CONTRIBUTOR_FLAG_QUEUE } from '../../reputation/contributor-flag-scheduler.service';
+import { SETTLEMENT_QUEUE } from '../../reputation/settlement-scheduler.service';
+import { RETENTION_QUEUE } from '../../retention/retention-scheduler.service';
+import { SOCIAL_PUBLISHING_QUEUE } from '../../social-publishing/social-publishing-scheduler.service';
 import { BOX_SCORE_QUEUE } from '../../viewing/box-score-feed.service';
 import { HIGHLIGHT_FEED_QUEUE } from '../../viewing/highlight-feed.service';
+import { HIGHLIGHT_LINK_CHECK_QUEUE } from '../../viewing/highlight-link-check.service';
 import { HighlightlyQuota } from '../../viewing/highlightly-quota.service';
+import { VIEWING_DEFAULTS_QUEUE } from '../../viewing/viewing-defaults-scheduler.service';
 import { WeeklyRangesCheck } from './cloudflare-ranges';
 import {
   DELIVERY_RECENT_KEPT,
@@ -35,7 +43,11 @@ import { WatchdogStore } from './watchdog-store';
 /** The watchdog's own queue; its failures are watched like any other's. */
 export const WATCHDOG_QUEUE = 'watchdog';
 
-/** Every BullMQ queue this API runs a worker for. */
+/**
+ * Every BullMQ queue this API runs a worker for; `watched-queues.spec.ts`
+ * fails when one is missing (T-2263). The clips' render queue is not among
+ * them: its worker is the renderer's, and a failed render is kept on the clip.
+ */
 export const WATCHED_QUEUES = [
   INGESTION_QUEUE,
   INGESTION_LIVE_QUEUE,
@@ -45,13 +57,21 @@ export const WATCHED_QUEUES = [
   MATCH_ALERTS_QUEUE,
   HIGHLIGHT_FEED_QUEUE,
   BOX_SCORE_QUEUE,
+  HIGHLIGHT_LINK_CHECK_QUEUE,
+  VIEWING_DEFAULTS_QUEUE,
+  SETTLEMENT_QUEUE,
+  CONTRIBUTOR_FLAG_QUEUE,
+  SOCIAL_PUBLISHING_QUEUE,
+  MEDIA_QUEUE,
+  CONSOLE_REMINDER_QUEUE,
+  RETENTION_QUEUE,
   WATCHDOG_QUEUE,
 ];
 
 const HOUR_MS = 60 * 60 * 1000;
 /** The forecast tick's early window (T-120): the note's gaps run to its end. */
 const EARLY_WINDOW_MS = EARLY_WINDOW_DAYS * 24 * HOUR_MS;
-/** Each queue keeps its newest 50 failed jobs (`removeOnFail: 50`); read them all. */
+/** Each queue keeps its newest 20 to 50 failed jobs (`removeOnFail`); read them all. */
 const FAILED_READ = 100;
 
 /** What a tick reads. A port so the queue test can hand the service fixed observations. */
