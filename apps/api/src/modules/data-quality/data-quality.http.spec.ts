@@ -812,9 +812,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('data-quality
     const due = await dataQuality.refetchesDue('api_football', [COMPETITION], 10);
     expect(due.map((d) => d.fixtureId).sort()).toEqual([fixtures.first, fixtures.lineup].sort());
     expect(await dataQuality.refetchesDue('api_football', [randomUUID()], 10)).toEqual([]);
-    const before = await dataQuality.refetchedSince();
     for (const d of due) await dataQuality.recordRefetch(d.id, false);
-    expect(await dataQuality.refetchedSince()).toBe(before + 2);
+    const { rows: recorded } = await pool.query<{ fetched: boolean; changed: boolean }>(
+      `SELECT fetched_at IS NOT NULL AS fetched, changed
+         FROM fixture_refetch_request WHERE id = ANY($1)`,
+      [due.map((d) => d.id)],
+    );
+    expect(recorded).toEqual([
+      { fetched: true, changed: false },
+      { fetched: true, changed: false },
+    ]);
+    // The day's count is every season's, and another suite's requests come and
+    // go beside this one: at least our two today, and none for a day to come.
+    expect(await dataQuality.refetchedSince()).toBeGreaterThanOrEqual(2);
+    expect(await dataQuality.refetchedSince(new Date(Date.now() + 86_400_000))).toBe(0);
     expect(await dataQuality.refetchesDue('api_football', [COMPETITION], 10)).toEqual([]);
     const asked = (await lineup())?.asked_again;
     expect(asked?.changed).toBe(false);
