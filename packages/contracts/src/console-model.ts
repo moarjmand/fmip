@@ -1,5 +1,5 @@
 import type { CoverageState } from './coverage';
-import type { AccuracyPoint, AccuracyReference } from './forecast';
+import type { AccuracyPoint, AccuracyReference, ForecastUnavailableReason } from './forecast';
 
 /**
  * The agents console's forecast-model page (T-1729, D-355): what the
@@ -17,6 +17,12 @@ export const CONSOLE_MODEL_NEW_DIVISIONS_MINIMUM = 100;
 export const CONSOLE_MODEL_NO_WORSE_MARGIN = 0.002;
 /** A calibration band is drawn from this many forecasts (the model watch's rule). */
 export const CONSOLE_MODEL_CALIBRATION_MINIMUM = 20;
+/** The model watch's drift rule: each of its two windows is this many days of kick-offs. */
+export const CONSOLE_MODEL_DRIFT_DAYS = 28;
+/** The rule's alarm: the last window's log loss this much above the one before it, or more. */
+export const CONSOLE_MODEL_DRIFT_THRESHOLD = 0.02;
+/** The fewest matches in EACH window the rule is judged on. */
+export const CONSOLE_MODEL_DRIFT_MINIMUM = 300;
 
 /**
  * A mean with its 95% interval: normal (mean ± 1.96 sd/√n) for a score,
@@ -206,11 +212,20 @@ export interface ConsoleModelInputState {
   /** How many divisions or competitions it spans, or null where that is not counted. */
   groups: number | null;
   /**
-   * Of those, how many the site has finished matches for played more than
+   * How many of the published version's leagues the site has finished matches for played more than
    * three days after the store's newest result: where the input runs behind
    * the matches played. Null where that is not counted.
    */
   late_groups: number | null;
+  /**
+   * What `late_groups` is a part of (T-2275): the leagues the published
+   * version forecasts, which are fewer than the store holds.
+   */
+  late_of: number | null;
+  /** The late ones by name. */
+  late_names: string[];
+  /** Competitions kept out of the input on purpose (`model_training` off, D-304), by name. */
+  left_out: string[];
   /** The newest row's own time (a kick-off, a rating date). */
   newest_at: string | null;
 }
@@ -242,6 +257,55 @@ export interface ConsoleModelCandidate {
   new_divisions: { matches: number };
 }
 
+/** The published version's matches in one of the drift rule's two windows (T-2275). */
+export interface ConsoleModelDriftWindow {
+  /** Kick-offs after `from`, up to and including `to`. */
+  from: string;
+  to: string;
+  matches: number;
+  /** Null with no match in the window. */
+  log_loss: ConsoleModelEstimate | null;
+  accuracy: ConsoleModelEstimate | null;
+}
+
+/**
+ * The published version's last 28 days against the 28 before (T-2275), by
+ * the model watch's rule: an alarm when the last window's log loss is
+ * `CONSOLE_MODEL_DRIFT_THRESHOLD` or more above the earlier one's, with
+ * `CONSOLE_MODEL_DRIFT_MINIMUM` matches or more in each. An alarm is a point
+ * estimate past a line; whether the change is more than chance is what
+ * `difference`'s interval says.
+ */
+export interface ConsoleModelDrift {
+  last: ConsoleModelDriftWindow;
+  previous: ConsoleModelDriftWindow;
+  /**
+   * Last minus previous in log loss, positive is worse, with the normal 95%
+   * interval for two separate samples. Null when a window is empty.
+   */
+  difference: ConsoleModelEstimate | null;
+  state: 'raised' | 'quiet' | 'not_judgeable';
+}
+
+/**
+ * Why a finished match has no published forecast that was scored: the
+ * refusal's own reason, or `not_scored` (made in time, never evaluated),
+ * `after_kickoff` (made only after the start), `no_forecast` (none stored).
+ */
+export type ConsoleModelMissingReason =
+  ForecastUnavailableReason | 'not_scored' | 'after_kickoff' | 'no_forecast';
+
+/** One competition's finished matches the published record does not cover (T-2275). */
+export interface ConsoleModelMissing {
+  competition: { id: string; name: string };
+  finished: number;
+  without: number;
+  /** False: its results are kept out of the training store on purpose (D-304). */
+  in_training: boolean;
+  /** By matches, most first; they add up to `without`. */
+  reasons: { reason: ConsoleModelMissingReason; matches: number }[];
+}
+
 /** `GET /console/model` (T-1729). */
 export interface ConsoleModelReport {
   /** Whether the model service answered; when silent, the versions are read from the store. */
@@ -257,7 +321,25 @@ export interface ConsoleModelReport {
      * how many of them no published forecast was scored for (a refusal, or
      * none made in time): what the record does not cover. Null when not counted.
      */
-    unscored: { finished: number; without: number } | null;
+    unscored: {
+      finished: number;
+      without: number;
+      /** Those with any missing, most first (T-2275); null when not broken down. */
+      competitions: ConsoleModelMissing[] | null;
+    } | null;
+    /**
+     * What always naming the home side scores on the record's own matches:
+     * the share of them the home side won (T-2275). Null when not counted.
+     */
+    always_home: ConsoleModelEstimate | null;
+    /**
+     * The record's matches forecast on the fit across leagues (cups and
+     * continental competitions), and how many of those the model itself
+     * called `limited`. Null when not counted.
+     */
+    cross_league: { matches: number; limited: number } | null;
+    /** Its last 28 days against the 28 before; null when not counted. */
+    drift: ConsoleModelDrift | null;
   } | null;
   reference: AccuracyReference;
   /** A competition row below this many matches is `limited` and shows its count only. */

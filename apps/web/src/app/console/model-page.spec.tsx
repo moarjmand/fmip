@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MODEL_LAB,
+  MODEL_LAB_DECEMBER,
   MODEL_REPORT,
+  MODEL_REPORT_DECEMBER,
   MODEL_REPORT_EMPTY,
   MODEL_REPORT_THIN,
 } from './model-report.fixture';
@@ -18,7 +20,12 @@ import {
  * `console-persian.spec.tsx` with every other console page.
  */
 
-const state = vi.hoisted(() => ({ report: null as unknown, ok: true, lab: null as unknown }));
+const state = vi.hoisted(() => ({
+  report: null as unknown,
+  ok: true,
+  lab: null as unknown,
+  decisions: [] as unknown[],
+}));
 
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined, set: () => undefined }),
@@ -51,7 +58,7 @@ vi.mock('@/lib/console-api', () => ({
           agents: [],
           findings: [],
           brief: null,
-          decisions: [],
+          decisions: state.decisions,
           reports: [
             {
               agent: 'model-scientist',
@@ -85,6 +92,7 @@ const count = (html: string, needle: string): number => html.split(needle).lengt
 
 beforeEach(() => {
   state.ok = true;
+  state.decisions = [];
 });
 
 describe('the parts (T-2213)', () => {
@@ -160,7 +168,8 @@ describe('the model', () => {
     expect(count(model, '+0.5')).toBeGreaterThanOrEqual(2);
     expect(model).toContain('data-testid="makeup-matrix"');
     for (const number of ['0.2.0', '0.3.0', '0.4.0', '0.8.0']) expect(model).toContain(number);
-    expect(model).toContain('هرگز اجرا نشد');
+    // 0.8.0 ran, in the lab, and was refused there.
+    expect(model).toContain('فقط در آزمایشگاه؛ رد شد');
     expect(model).toContain('data-testid="version-deltas"');
     expect(model).toContain('۲۳٬۹۰۴ مسابقه');
     expect(model).toContain('هنوز نیامده');
@@ -266,9 +275,8 @@ describe('what is not known', () => {
     expect(unknown).toContain('data-testid="unknown-list"');
     expect(unknown).toContain('۳۵۴ مسابقه از ۷۱۵');
     expect(unknown).toContain('۱۰۰ مسابقه از ۸۱۵');
-    const results = MODEL_REPORT.inputs.find((i) => i.key === 'results')!;
-    const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
-    expect(unknown).toContain(`${fa(results.late_groups!)} لیگ از ${fa(results.groups!)}`);
+    // An answer that does not say of how many: the count alone.
+    expect(unknown).toContain('در ۲۰ لیگ، سایت');
   });
 });
 
@@ -311,5 +319,219 @@ describe('a version being judged', () => {
     expect(judged.record.matches).toBeGreaterThan(0);
     expect(judged.calibration).toEqual([]);
     expect(judged.trend.every((p) => p.log_loss === null)).toBe(true);
+  });
+});
+
+/** The page as it stood on 2026-12-25: 0.7.0 on the site, 0.9.0 judged and refused (T-2275). */
+describe('a version whose one look is taken', () => {
+  const december = () => render(MODEL_REPORT_DECEMBER, MODEL_LAB_DECEMBER);
+
+  it('reads judged and refused on every part, never under judgement', async () => {
+    const html = await december();
+    for (const id of ['now', 'model', 'records', 'compare', 'calibration', 'unknown'])
+      expect(section(html, id), id).not.toContain('در حال داوری');
+    expect(section(html, 'records')).toContain('داوری شد: رد شد');
+    expect(section(html, 'calibration')).toContain('داوری شد: رد شد');
+    expect(section(html, 'model')).toContain('در shadow؛ رد شد');
+    const judged = section(html, 'compare')
+      .split('data-testid="pair"')
+      .find((b) => b.startsWith(' data-kind="judging"')) as string;
+    expect(judged).toContain('داوری شد: رد شد');
+    // Its reference is on the site today, not a former version.
+    expect(judged).toContain('منتشرشده‌ی الان');
+    expect(judged).not.toContain('منتشرشده‌ی پیشین');
+    expect(judged).toContain('حکم گرفته شده؛ عددهای بعد از آن نشان داده نمی‌شود');
+    // The recorded verdict, and no figure of the matches since (D-450).
+    expect(judged).toContain('data-testid="judgements"');
+    expect(judged).not.toContain('data-testid="pair-figures"');
+    expect(judged).not.toContain('data-testid="difference-strip"');
+  });
+
+  it("counts toward the decision's own thousand, not 300, and says the look was taken", async () => {
+    const now = section(await december(), 'now');
+    expect(now).toContain('data-testid="look-taken"');
+    expect(now).toContain('۱٬۰۲۷ مسابقه');
+    expect(now).toContain('هدف ۱٬۰۰۰، D-450');
+    expect(now).toContain('۱٬۰۵۴ مسابقه‌ی مشترک');
+    expect(now).not.toContain('— رسید');
+    const before = section(
+      await render(
+        { ...MODEL_REPORT_DECEMBER, generated_at: '2026-12-20T20:00:00.000Z' },
+        { ...MODEL_LAB_DECEMBER, judgements: [] },
+      ),
+      'now',
+    );
+    expect(before).toContain('۱٬۰۵۴ از ۱٬۰۰۰');
+    expect(before).toContain('قاعده‌ی این نسخه: D-139');
+  });
+
+  it('keeps the dated verdict when the ledger does not arrive', async () => {
+    const html = await render(MODEL_REPORT_DECEMBER, null);
+    expect(section(html, 'now')).toContain('داوری شد: رد شد');
+    expect(html).not.toContain('در حال داوری');
+  });
+
+  it('keeps the verdict beside the live figures of an earlier pair', async () => {
+    const compare = section(await december(), 'compare');
+    expect(count(compare, 'data-testid="pair-verdict"')).toBe(1);
+    const pair = compare.slice(compare.indexOf('data-testid="pair-verdict"'));
+    expect(pair).toContain('حکم را عوض نمی‌کند');
+    expect(pair).toContain('۴۹۶ مسابقه');
+  });
+
+  it('says one condition of two is not a verdict', async () => {
+    const [first] = MODEL_LAB_DECEMBER.judgements;
+    const html = await render(MODEL_REPORT, { ...MODEL_LAB, judgements: [first!] });
+    expect(section(html, 'compare')).toContain('بخشی از شرط‌ها داوری شده است');
+    expect(section(html, 'compare')).toContain('در حال داوری');
+  });
+});
+
+describe('what a reader needs first (T-2275)', () => {
+  it('opens with a plain summary computed from the answer', async () => {
+    const now = section(await render(MODEL_REPORT_DECEMBER, MODEL_LAB_DECEMBER), 'now');
+    const summary = now.slice(now.indexOf('data-testid="summary"'), now.indexOf('</ul>'));
+    expect(count(summary, '<li>')).toBe(5);
+    expect(summary).toContain('نسخه‌ی 0.7.0');
+    expect(summary).toContain('۱٬۱۴۲ مسابقه');
+    expect(summary).toContain('حدود ۵۲ تا');
+    expect(summary).toContain('حدود ۳۳ تا');
+    expect(summary).toContain('۴۴ تا');
+    expect(summary).toContain('از حدس یک‌سوم بهتر است');
+    expect(summary).toContain('الان هیچ نسخه‌ای نامزد ارتقا نیست');
+  });
+
+  it('says too little is known on a thin record, and that nothing is published on none', async () => {
+    const thin = section(await render(MODEL_REPORT_THIN), 'now');
+    expect(thin).toContain('هنوز برای نتیجه‌گیری کم است');
+    expect(thin).not.toContain('data-testid="drift"');
+    expect(thin).not.toContain('data-testid="always-home"');
+    const none = section(await render(MODEL_REPORT_EMPTY, null), 'now');
+    expect(none).toContain('هیچ نسخه‌ای از مدل روی سایت پیش‌بینی نمی‌کند');
+  });
+
+  it('raises the 28-day alarm with its rule, and says the interval includes zero', async () => {
+    const now = section(await render(MODEL_REPORT_DECEMBER, MODEL_LAB_DECEMBER), 'now');
+    const drift = now.slice(
+      now.indexOf('data-testid="drift"'),
+      now.indexOf('data-testid="missing"'),
+    );
+    expect(drift).toContain('زنگ هشدار روشن');
+    expect(drift).toContain('۸۳۷');
+    expect(drift).toContain('۳۰۵');
+    expect(drift).toContain('۰٫۰۲');
+    expect(drift).toContain('بازه صفر را در بر می‌گیرد');
+    expect(drift).toContain('ثابت نشده است');
+    expect(drift).toContain('پنجره‌ی پیشین کامل نیست');
+  });
+
+  it('judges no drift under 300, and claims no interval where there is none', async () => {
+    const published = MODEL_REPORT_DECEMBER.published!;
+    const now = section(
+      await render(
+        {
+          ...MODEL_REPORT_DECEMBER,
+          published: {
+            ...published,
+            drift: {
+              last: published.drift!.last,
+              previous: { ...published.drift!.previous, matches: 1 },
+              difference: { mean: 0.2, low: null, high: null },
+              state: 'not_judgeable',
+            },
+          },
+        },
+        MODEL_LAB_DECEMBER,
+      ),
+      'now',
+    );
+    expect(now).toContain('هنوز سنجیدنی نیست');
+    expect(now).toContain('بازه‌ای در کار نیست');
+    expect(now).not.toContain('زنگ هشدار روشن');
+  });
+
+  it('gives the missing matches by competition and reason, and the cups that are limited', async () => {
+    const now = section(await render(MODEL_REPORT_DECEMBER, MODEL_LAB_DECEMBER), 'now');
+    const missing = now.slice(now.indexOf('data-testid="missing"'));
+    expect(missing).toContain('۱۱۰ مسابقه از ۱٬۲۵۲');
+    expect(missing).toContain('علت ۱۰۸ تا');
+    expect(missing).toContain('Türkiye Kupası');
+    expect(missing).toContain('عمداً وارد انبار آموزش نمی‌شود (D-304)');
+    expect(missing).toContain('سنجیده نشد');
+    expect(now).toContain('همه‌ی ۲۶۱ مسابقه‌ی جامی');
+  });
+
+  it('lists what comes next: the scheduled look, the open question about the shadow version', async () => {
+    state.decisions = [
+      {
+        id: 'd-1',
+        title: 'نسخهٔ 0.9.0 رد شد؛ بازنشسته شود؟',
+        status: 'open',
+        from: 'chief-of-staff',
+      },
+      { id: 'd-2', title: 'پرسشی دیگر', status: 'open', from: 'marketing-manager' },
+    ];
+    const now = section(await render(MODEL_REPORT_DECEMBER, MODEL_LAB_DECEMBER), 'now');
+    const next = now.slice(now.indexOf('data-testid="next"'));
+    // The ledger's day, 2027-01-05, in the console's calendar.
+    expect(next).toContain('۱۵ دی');
+    expect(next).toContain('D-334');
+    expect(next).toContain('بازنشسته شود؟');
+    expect(next).not.toContain('پرسشی دیگر');
+    const without = section(await render(MODEL_REPORT_DECEMBER, null), 'now');
+    expect(without.slice(without.indexOf('data-testid="next"'))).toContain('D-334');
+  });
+
+  it("puts every version's verdict in one table", async () => {
+    const records = section(await render(MODEL_REPORT_DECEMBER, MODEL_LAB_DECEMBER), 'records');
+    const rows = records.split('data-testid="verdict-row"').slice(1);
+    expect(rows).toHaveLength(9);
+    const of = (n: string) => rows.find((r) => r.startsWith(` data-version="${n}"`)) as string;
+    expect(of('0.9.0')).toContain('رد شد');
+    expect(of('0.9.0')).toContain('۱٬۰۲۷ مسابقه');
+    expect(of('0.8.0')).toContain('فقط در آزمایشگاه؛ رد شد');
+    expect(of('0.7.0')).toContain('الان روی سایت');
+    expect(of('0.6.0')).toContain('روی سایت بود؛ بازنشسته');
+    expect(of('0.3.0')).toContain('بدون حکم');
+  });
+
+  it('shows no market figure anywhere', async () => {
+    const html = await render(MODEL_REPORT_DECEMBER, { ...MODEL_LAB_DECEMBER, entries: [] });
+    expect(html).not.toContain('بازار');
+    expect(html).not.toContain('ضریب پایانی');
+  });
+});
+
+describe('the corrections of 2026-12-25 (T-2275)', () => {
+  const december = () => render(MODEL_REPORT_DECEMBER, MODEL_LAB_DECEMBER);
+
+  it('names the ends of the competitions from 50 matches on, and never as a verdict', async () => {
+    const records = section(await december(), 'records');
+    const row = (name: string) =>
+      (records.split('<tr').find((r) => r.includes(`>${name}</span>`)) ?? '') as string;
+    // Greece has the lowest log loss of all, on 36 matches: no label.
+    expect(row('Super League Greece')).not.toContain('تا اینجا');
+    expect(row('UEFA Conference League')).toContain('کمترین تا اینجا');
+    expect(row('Championship')).toContain('بیشترین تا اینجا');
+    expect(records).toContain('این ترتیب حکم نیست');
+    expect(records).not.toContain('بهترین');
+  });
+
+  it('builds the calibration sentence from the live bands', async () => {
+    const unknown = section(await december(), 'unknown');
+    expect(unknown).toContain('مدل در ۱ باند');
+    expect(unknown).toContain('مدل ۵۴٫۰٪ گفته و ۴۵٫۱٪ رخ داده (۱۰۲ مسابقه)');
+    expect(unknown).toContain('۵ لیگ از ۲۳ لیگی');
+    expect(unknown).toContain('Swiss Super League');
+    expect(unknown).toContain('0.7.0 (منتشرشده‌ی الان)');
+    expect(unknown).not.toContain('mod-2026-11-06');
+  });
+
+  it("measures a short test against the bar's 300, not the window's total", async () => {
+    const ledger = section(await december(), 'ledger');
+    expect(ledger).toContain('۲۳۲ از ۳۰۰ مسابقه‌ی لازم');
+    expect(ledger).toContain('۲۸۹ از ۳۰۰ مسابقه‌ی لازم');
+    expect(ledger).toContain('در برابر حدس یک‌سوم');
+    expect(ledger).toContain('بدتر در ۲ از ۳ رقابت');
   });
 });

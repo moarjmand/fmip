@@ -293,6 +293,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console mode
     // one only the shadow forecast and the one forecast late have no scored forecast.
     expect(body.published?.unscored?.finished).toBeGreaterThanOrEqual(3);
     expect(body.published?.unscored?.without).toBeGreaterThanOrEqual(2);
+    // By competition, and why: one never forecast on the site, one only after its start (T-2275).
+    const missing = body.published?.unscored?.competitions?.find(
+      (c) => c.competition.id === COMPETITION,
+    );
+    expect(missing?.without).toBe(body.published?.unscored?.without);
+    expect(missing?.reasons.reduce((sum, r) => sum + r.matches, 0)).toBe(missing?.without);
+    const why = (reason: string) => missing?.reasons.find((r) => r.reason === reason)?.matches ?? 0;
+    expect(why('no_forecast')).toBeGreaterThanOrEqual(1);
+    expect(why('after_kickoff')).toBeGreaterThanOrEqual(1);
+
+    // The home side won one of the two; the league has its own fit; 2032 is in neither window.
+    expect(body.published?.always_home?.mean).toBe(0.5);
+    expect(body.published?.cross_league).toEqual({ matches: 0, limited: 0 });
+    expect(body.published?.drift).toMatchObject({
+      state: 'not_judgeable',
+      difference: null,
+      last: { matches: 0, log_loss: null, accuracy: null },
+    });
 
     // Every version of this run, in each role: the one on the site, the one in shadow, the earlier one.
     const mine = body.versions.filter((v) => v.model_version.startsWith(`cm-${RUN}@`));
@@ -412,5 +430,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console mode
       expect(['available', 'limited', 'not_supplied', 'delayed']).toContain(input.coverage);
       expect(input.count).toBeGreaterThanOrEqual(0);
     }
+    // Late leagues are counted among those this version has forecast: here at most one.
+    const results = body.inputs.find((i) => i.key === 'results');
+    expect(results?.late_of).toBeLessThanOrEqual(1);
+    expect(results?.late_names).toHaveLength(results?.late_groups ?? -1);
+
+    // The drift read itself, as of a day when both matches are in the last window, then the one before.
+    const store = new PostgresEvaluationStore(pool);
+    expect(await store.drift(PUBLISHED, new Date('2032-03-20T00:00:00Z'))).toMatchObject({
+      last: { matches: 2, correct: 1 },
+      previous: { matches: 0, logLoss: null },
+    });
+    expect(await store.drift(PUBLISHED, new Date('2032-04-20T00:00:00Z'))).toMatchObject({
+      last: { matches: 0 },
+      previous: { matches: 2, correct: 1 },
+    });
   });
 });

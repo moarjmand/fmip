@@ -4,6 +4,8 @@ import {
   type ConsoleModelCalibrationBand,
   type ConsoleModelCandidate,
   type ConsoleModelComparison,
+  type ConsoleModelDrift,
+  type ConsoleModelDriftWindow,
   type ConsoleModelCompetition,
   type ConsoleModelEstimate,
   type ConsoleModelInputState,
@@ -13,9 +15,16 @@ import {
   type ConsoleModelVersion,
   type ConsoleModelVersionState,
 } from '@fmip/contracts';
-import { CONSOLE_MODEL_PAIRED_MINIMUM } from '@fmip/contracts/console';
+import {
+  CONSOLE_MODEL_DRIFT_DAYS,
+  CONSOLE_MODEL_DRIFT_MINIMUM,
+  CONSOLE_MODEL_DRIFT_THRESHOLD,
+  CONSOLE_MODEL_PAIRED_MINIMUM,
+} from '@fmip/contracts/console';
 import type {
   CalibrationRow,
+  DriftWindowRow,
+  MissingRow,
   ModelInputRow,
   ModelRecordRow,
   PairedRow,
@@ -511,7 +520,59 @@ export function inputState(row: ModelInputRow, now: Date): ConsoleModelInputStat
     of: row.of,
     groups: row.groups,
     late_groups: row.lateGroups ?? null,
+    late_of: row.lateOf ?? null,
+    late_names: row.lateNames ?? [],
+    left_out: row.leftOut ?? [],
     newest_at: row.newestAt?.toISOString() ?? null,
+  };
+}
+
+/**
+ * The published version's last 28 days against the 28 before (T-2275), by the
+ * model watch's rule. Two separate samples, so the difference's interval adds
+ * their variances; the alarm is the point estimate's, as the rule is written,
+ * and the interval beside it says whether it could be chance.
+ */
+export function modelDrift(
+  rows: { last: DriftWindowRow; previous: DriftWindowRow },
+  now: Date,
+): ConsoleModelDrift {
+  const start = (back: number) =>
+    new Date(now.getTime() - back * CONSOLE_MODEL_DRIFT_DAYS * DAY_MS).toISOString();
+  const windowOf = (row: DriftWindowRow, back: number): ConsoleModelDriftWindow => ({
+    from: start(back + 1),
+    to: start(back),
+    matches: row.matches,
+    log_loss: row.logLoss === null ? null : normalEstimate(row.logLoss, row.logLossSd, row.matches),
+    accuracy: row.matches === 0 ? null : wilsonEstimate(row.correct, row.matches),
+  });
+  const { last, previous } = rows;
+  const change =
+    last.logLoss === null || previous.logLoss === null ? null : last.logLoss - previous.logLoss;
+  const error =
+    last.logLossSd === null || previous.logLossSd === null
+      ? null
+      : Math.sqrt(last.logLossSd ** 2 / last.matches + previous.logLossSd ** 2 / previous.matches);
+  const judgeable =
+    change !== null &&
+    last.matches >= CONSOLE_MODEL_DRIFT_MINIMUM &&
+    previous.matches >= CONSOLE_MODEL_DRIFT_MINIMUM;
+  return {
+    last: windowOf(last, 0),
+    previous: windowOf(previous, 1),
+    difference:
+      change === null
+        ? null
+        : {
+            mean: round(change, 6),
+            low: error === null ? null : round(change - Z * error, 6),
+            high: error === null ? null : round(change + Z * error, 6),
+          },
+    state: !judgeable
+      ? 'not_judgeable'
+      : change >= CONSOLE_MODEL_DRIFT_THRESHOLD
+        ? 'raised'
+        : 'quiet',
   };
 }
 
@@ -523,7 +584,9 @@ export interface ReportInput extends VersionsInput {
   newDivisions: ReadonlyMap<string, number>;
   pairs: readonly VersionPairRow[];
   /** What the published version's record does not cover; null when not counted. */
-  unscored: { finished: number; without: number } | null;
+  unscored: { finished: number; without: number; competitions?: MissingRow[] } | null;
+  /** The published version's two drift windows; null when not counted. */
+  drift?: { last: DriftWindowRow; previous: DriftWindowRow } | null;
   inputs: readonly ConsoleModelInputState[];
   now: Date;
 }
@@ -532,6 +595,9 @@ export function consoleModelReport(input: ReportInput): ConsoleModelReport {
   const versions = versionRecords(input);
   const site = versions.find((v) => v.state === 'published_now');
   const overall = input.records.filter((row) => row.competition === null);
+  const siteRow = overall.find(
+    (row) => row.role === 'published' && row.modelVersion === input.published,
+  );
   const lastEvaluated = overall.reduce<Date | null>(
     (last, row) =>
       row.lastEvaluatedAt !== null && (last === null || row.lastEvaluatedAt > last)
@@ -548,7 +614,27 @@ export function consoleModelReport(input: ReportInput): ConsoleModelReport {
             model_version: input.published,
             since: site?.first_forecast_at ?? null,
             record: site?.record ?? modelRecord(undefined),
-            unscored: input.unscored,
+            unscored:
+              input.unscored === null
+                ? null
+                : {
+                    finished: input.unscored.finished,
+                    without: input.unscored.without,
+                    competitions:
+                      input.unscored.competitions?.map((row) => ({
+                        competition: row.competition,
+                        finished: row.finished,
+                        without: row.without,
+                        in_training: row.inTraining,
+                        reasons: row.reasons,
+                      })) ?? null,
+                  },
+            always_home:
+              siteRow?.homeWins === undefined || siteRow.matches === 0
+                ? null
+                : wilsonEstimate(siteRow.homeWins, siteRow.matches),
+            cross_league: siteRow?.crossLeague ?? null,
+            drift: input.drift == null ? null : modelDrift(input.drift, input.now),
           },
     reference: ACCURACY_REFERENCE,
     minimum_matches: ACCURACY_MINIMUM_MATCHES,

@@ -1,7 +1,6 @@
 import type { ConsoleModelInputState, ConsoleModelVersion } from '@fmip/contracts';
 import type { ReactNode } from 'react';
 import {
-  FATE_WORDS,
   MODEL_MATRIX,
   MODEL_NAME,
   MODEL_VERSIONS,
@@ -48,11 +47,17 @@ export function inputWords(state: ConsoleModelInputState | undefined): string {
     case 'results':
       return `${fa(state.count)} مسابقه در پنجره‌ی ۱۱۰۰ روزه، ${fa(state.groups ?? 0)} لیگ${
         (state.late_groups ?? 0) > 0
-          ? `؛ در ${fa(state.late_groups ?? 0)} لیگ نتیجه‌ی بازی‌های اخیر هنوز نیامده`
+          ? `؛ در ${fa(state.late_groups ?? 0)} لیگ${
+              state.late_of == null ? '' : ` از ${fa(state.late_of)} لیگ این نسخه`
+            } نتیجه‌ی بازی‌های اخیر هنوز نیامده`
           : ''
       }${newest} — ${word}`;
     case 'cross_league':
-      return `${fa(state.count)} مسابقه در پنجره${newest} — ${word}`;
+      return `${fa(state.count)} مسابقه در پنجره${newest}${
+        (state.left_out ?? []).length > 0
+          ? `؛ ${fa(state.left_out.length)} رقابت عمداً در این شمار نیست (D-304)`
+          : ''
+      } — ${word}`;
     case 'own_elo':
       return `${fa(state.count)} باشگاه${newest} — ${word}`;
     case 'expected_goals':
@@ -118,7 +123,7 @@ const PILL_WORDS: Record<Pill, string> = {
   used: 'به‌کار می‌رود',
   new: 'از این نسخه به‌کار می‌رود',
   not: 'به‌کار نمی‌رود',
-  silent: 'نام برده، ولی چیزی از آن نگرفت',
+  silent: 'به مدل می‌رسد یا نام برده شده، ولی اثری ندارد',
 };
 
 function PillRow({ pills, right, y }: { pills: Box['pills']; right: number; y: number }) {
@@ -352,7 +357,10 @@ function parts(inputs: readonly ConsoleModelInputState[], shown: readonly string
     ...PIPELINE_OUTSIDE.map((item) => ({
       label: item.title,
       details: [item.detail, inputWords(byKey.get(item.input))],
-      pills: shown.map((version) => ({ version, state: 'not' as const })),
+      pills: shown.map((version) => ({
+        version,
+        state: item.silent === true ? ('silent' as const) : ('not' as const),
+      })),
       tone: 'outside' as const,
       href: '?part=ledger',
     })),
@@ -371,7 +379,7 @@ const LEGEND: { kind: 'used' | 'new' | 'not' | 'silent' | 'outside' | 'arrow'; l
   { kind: 'used', label: 'این نسخه به‌کارش می‌برد' },
   { kind: 'new', label: 'نخستین نسخه‌ی ذخیره‌شده که به‌کارش برد' },
   { kind: 'not', label: 'به‌کار نمی‌برد' },
-  { kind: 'silent', label: 'نام برده، ولی ساکت بود' },
+  { kind: 'silent', label: 'می‌رسد یا نام برده شده، ولی اثری ندارد' },
   { kind: 'outside', label: 'بیرون از مدل' },
   { kind: 'arrow', label: 'جهت کار' },
 ];
@@ -673,7 +681,7 @@ export function ModelSchematic({
 const MARK: Record<'used' | 'not' | 'silent', string> = { used: '●', not: '○', silent: '◐' };
 
 /** Every version as a column, oldest at the inline start; a changed cell says so in a word. */
-export function MakeupMatrix() {
+export function MakeupMatrix({ place }: { place: (number: VersionNumber) => string }) {
   return (
     <div className="overflow-x-auto" data-testid="makeup-matrix">
       <table className="w-full min-w-[40rem] text-sm">
@@ -699,7 +707,7 @@ export function MakeupMatrix() {
                   <span className="block font-bold text-fg" dir="ltr">
                     {number}
                   </span>
-                  <span className="block">{FATE_WORDS[note.fate]}</span>
+                  <span className="block">{place(number)}</span>
                 </th>
               );
             })}
@@ -737,7 +745,7 @@ export function MakeupMatrix() {
                           cell.use === 'used'
                             ? 'دارد'
                             : cell.use === 'silent'
-                              ? 'نام برده، ساکت'
+                              ? 'به مدل می‌رسد، ولی اثری ندارد'
                               : 'ندارد'
                         }
                       >
@@ -756,9 +764,8 @@ export function MakeupMatrix() {
   );
 }
 
-/** What each version changed from the one before it, in one line each. */
-export function VersionDeltas({ versions }: { versions: readonly ConsoleModelVersion[] }) {
-  const stored = new Set(versions.map((v) => versionNumber(v.model_version)));
+/** What each version changed from the one it was made from, in one line each. */
+export function VersionDeltas({ place }: { place: (number: VersionNumber) => string }) {
   return (
     <ol className="flex flex-col gap-1.5 text-sm leading-7" data-testid="version-deltas">
       {VERSION_ORDER.map((number) => {
@@ -769,13 +776,7 @@ export function VersionDeltas({ versions }: { versions: readonly ConsoleModelVer
               {number}
             </span>{' '}
             <span className="text-xs text-caption">
-              {FATE_WORDS[note.fate]}
-              {!stored.has(number) &&
-              note.fate !== 'shadow_unstored' &&
-              note.fate !== 'never_shipped'
-                ? '؛ پیش‌بینی ذخیره‌شده‌ای ندارد'
-                : ''}{' '}
-              · {note.decision}
+              {place(number)} · {note.decision}
             </span>
             <span className="text-fg">: {note.delta}</span>
           </li>
