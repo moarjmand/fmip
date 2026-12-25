@@ -36,6 +36,8 @@ import {
   sweptAtOf,
   tableDisagreements,
 } from './internal/checks';
+import type { Pool } from 'pg';
+import { DataQualityStore } from './internal/data-quality-store';
 import { type CoverageCandidateRow, coverageProposal } from './internal/coverage-proposals';
 
 // Each check against the row shapes the store reads, recorded from the feed's
@@ -766,5 +768,25 @@ describe('recent and full sweeps', () => {
     await scheduler.process(DATA_QUALITY_JOB, NOW);
     await scheduler.process(DATA_QUALITY_FULL_JOB, NOW);
     expect(called).toEqual(['recent', 'full:all']);
+  });
+
+  // T-2268: asked together, the reads took all three connections of the jobs pool.
+  it('asks its reads one after another, so one connection is held and not all', async () => {
+    let running = 0;
+    let most = 0;
+    let asked = 0;
+    const pool = {
+      query: async () => {
+        asked += 1;
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setImmediate(resolve));
+        running -= 1;
+        return { rows: [] };
+      },
+    } as unknown as Pool;
+    await new DataQualityStore(pool).read(NOW, { kind: 'all' }, true);
+    expect(asked).toBe(7);
+    expect(most).toBe(1);
   });
 });
