@@ -1,0 +1,165 @@
+import type { ConsoleServerReport } from '@fmip/contracts';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { linePaths } from './server-chart';
+import { NOW, condition, serverReport as report } from './server-report.fixture';
+import { conditionWords, duration, groupOf } from './server-words';
+
+/**
+ * The console's server page (T-2274, D-566): what it says when all is well,
+ * when something is not, and when a part did not answer, which is never shown
+ * as a zero or as healthy (rules 3 and 4).
+ */
+
+const state = vi.hoisted(() => ({ report: null as unknown, ok: true, asked: '' }));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+vi.mock('@/app/console/console-link', () => ({
+  ConsoleLink: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('@/lib/console-api', () => ({
+  consoleServer: (range: string) => {
+    state.asked = range;
+    return Promise.resolve(
+      state.ok
+        ? { ok: true, status: 200, data: state.report, setCookie: null }
+        : { ok: false, status: 0, error: null, setCookie: null },
+    );
+  },
+}));
+
+async function page(range?: string): Promise<string> {
+  const { default: Page } = await import('./(app)/server/page');
+  return renderToStaticMarkup(
+    await Page({ searchParams: Promise.resolve(range === undefined ? {} : { range }) }),
+  );
+}
+
+beforeEach(() => {
+  state.ok = true;
+  state.report = report();
+});
+
+describe('the server page', () => {
+  it('says in one sentence that all is well, with the four things that run out', async () => {
+    const html = await page();
+    expect(html).toContain('همه‌چیز روبه‌راه است.');
+    for (const text of ['۲۳٪', '۴۶٪', '۵۲٪', '۲ هسته', '۱۴۲ روز', '۲ ساعت و ۴۷ دقیقه']) {
+      expect(html, text).toContain(text);
+    }
+    expect(html).toContain('۶۴٫۵٪ از ۱۰ گیگابایت');
+    expect(html).toContain('۱۶ ساعت پیش');
+  });
+
+  it('names what needs attention, with its figure and since when', async () => {
+    state.report = report({
+      watchdog: {
+        freshness: 'current',
+        checked_at: NOW,
+        conditions: [condition('server_memory', 'failing', 95.2), condition('live_feed')],
+        events: [],
+      },
+    });
+    const html = await page();
+    expect(html).toContain('۱ مورد به توجه نیاز دارد.');
+    expect(html).toContain('حافظه (ماندگار، ده دقیقه)');
+    expect(html).toContain('۹۵٫۲٪');
+    expect(html).not.toContain('همه‌چیز روبه‌راه است.');
+  });
+
+  it('never calls the server well when the watchdog is silent', async () => {
+    state.report = report({ watchdog: null });
+    expect(await page()).toContain('نگهبان سرور کار نمی‌کند');
+    state.report = report({
+      watchdog: { ...report().watchdog!, freshness: 'stale' },
+    } as Partial<ConsoleServerReport>);
+    expect(await page()).not.toContain('همه‌چیز روبه‌راه است.');
+  });
+
+  it('says a part did not answer, and shows no zero in its place', async () => {
+    const now = report().now;
+    state.report = report({
+      database: null,
+      redis: null,
+      now: { ...now, cpu_percent: null, disk: null },
+      disk_trend: null,
+    });
+    const html = await page();
+    expect(html.split('پاسخ نداد.').length - 1).toBeGreaterThanOrEqual(3);
+    expect(html).toContain('خوانده نشد');
+    expect(html).toContain('۲ مورد به توجه نیاز دارد.');
+    expect(html).not.toContain('همه‌چیز روبه‌راه است.');
+    expect(html).toContain('<p class="text-3xl font-bold tabular-nums text-fg">—</p>');
+    expect(html).not.toContain('<p class="text-3xl font-bold tabular-nums text-fg">۰٪</p>');
+  });
+
+  it('is honest before the first samples, and when sampling stopped', async () => {
+    state.report = report({ points: [], newest_sample_at: null, oldest_sample_at: null });
+    expect(await page()).toContain('هنوز نمونه‌ای ثبت نشده است');
+    state.report = report({ newest_sample_at: '2026-12-25T19:00:00.000Z' });
+    expect(await page()).toContain('نمونه‌برداری ایستاده');
+    state.report = report({ oldest_sample_at: '2026-12-25T18:00:00.000Z' });
+    expect(await page()).toContain('پیش از آن داده‌ای نیست');
+  });
+
+  it('asks for the chosen range, and for a day when the address holds anything else', async () => {
+    await page('week');
+    expect(state.asked).toBe('week');
+    await page('<script>');
+    expect(state.asked).toBe('day');
+  });
+
+  it('says the site did not answer when the API does not', async () => {
+    state.ok = false;
+    expect(await page()).toContain('سرویس سایت پاسخ نداد');
+  });
+});
+
+describe('the words', () => {
+  it('names every kind of condition in Persian and puts it in a group', () => {
+    for (const key of [
+      'server_cpu',
+      'ingest:live',
+      'jobs:social-publishing',
+      'backlog:news',
+      'delivery:email',
+      'delivery:push',
+      'candidate:dixon-coles-elo@0.9.0',
+      'http_5xx',
+      'db_pool_wait',
+      'backup',
+      'cloudflare_ranges',
+      'elo_source',
+    ]) {
+      expect(conditionWords(key), key).toMatch(/[آ-ی]/);
+    }
+    expect(groupOf('server_disk')).toBe('server');
+    expect(groupOf('ingest:live')).toBe('data');
+    expect(groupOf('backlog:news')).toBe('jobs');
+    expect(groupOf('restore_drill')).toBe('backup');
+    expect(groupOf('model_service')).toBe('site');
+  });
+
+  it('says a length of time in its two largest units', () => {
+    expect(duration(42)).toBe('۴۲ ثانیه');
+    expect(duration(3600)).toBe('۱ ساعت');
+    expect(duration(93_600)).toBe('۱ روز و ۲ ساعت');
+  });
+});
+
+describe('a line over time', () => {
+  const x = (at: number) => at;
+  const y = (v: number) => v;
+
+  it('breaks where samples are missing instead of joining over the gap', () => {
+    const at = (value: number | null, i: number) => ({ at: i * 10, value });
+    expect(linePaths([at(1, 0), at(2, 1), at(3, 5)], x, y, 10).runs).toHaveLength(2);
+    expect(linePaths([at(1, 0), at(null, 1), at(3, 2)], x, y, 10).runs).toHaveLength(2);
+    expect(linePaths([at(1, 0), at(2, 1), at(3, 2)], x, y, 10).runs).toHaveLength(1);
+  });
+});

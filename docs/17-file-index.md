@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3178), grouped by folder, with one line on
+Every file in the repository (3196), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -72,6 +72,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
 - [`apps/api/src/modules/console-reminders`](#appsapisrcmodulesconsole-reminders) — 7
+- [`apps/api/src/modules/console-server`](#appsapisrcmodulesconsole-server) — 3
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -138,6 +139,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/retention/internal`](#appsapisrcmodulesretentioninternal) — 1
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
 - [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 7
+- [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
+- [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
 - [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 17
 - [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 21
@@ -270,7 +273,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 75
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 80
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -290,6 +293,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/providers`](#appswebsrcappconsoleappproviders) — 1
 - [`apps/web/src/app/console/(app)/reports`](#appswebsrcappconsoleappreports) — 1
 - [`apps/web/src/app/console/(app)/requests`](#appswebsrcappconsoleapprequests) — 1
+- [`apps/web/src/app/console/(app)/server`](#appswebsrcappconsoleappserver) — 1
 - [`apps/web/src/app/console/(app)/social`](#appswebsrcappconsoleappsocial) — 1
 - [`apps/web/src/app/console/(open)/invite/[token]`](#appswebsrcappconsoleopeninvitetoken) — 1
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
@@ -307,7 +311,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 272
+- [`apps/web/src/lib`](#appswebsrclib) — 273
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -330,10 +334,10 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 90
+- [`packages/contracts/src`](#packagescontractssrc) — 91
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 247
+- [`packages/db/migrations`](#packagesdbmigrations) — 248
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -1079,6 +1083,14 @@ machine, `docs/18-handover.md`.
 | `console-reminders.service.ts` | The calendar's reminder run (T-1788, D-391): each due reminder claimed once and sent by Web Push to every console browser switched on. |
 | `console-request-alerts.service.ts` | New teammate requests by browser notification (T-1832, D-425): the same Web Push channel and console browsers as the calendar's reminders. |
 | `console-request-alerts.spec.ts` | New-request notifications (T-1832, D-425), without a database: what the notification says and where it opens, that the filer is never sent one, that a gone browser is removed and a failing one does not stop the rest, th… |
+
+## apps/api/src/modules/console-server
+
+| File | What it is |
+|---|---|
+| `console-server.controller.ts` | One reading serves everybody who looks within it: the page renews itself each minute. |
+| `console-server.http.spec.ts` | T-2274 against the real schema: `GET /console/server` refuses without a console session and an unknown range, answers its live parts, and draws the stored samples in buckets, a gap staying a gap. |
+| `console-server.module.ts` | The agents console's server page (T-2274, D-566), apart from the console's own module for the reason `console-model` is: the console's command-line tool imports that one and needs none of this. |
 
 ## apps/api/src/modules/conversations
 
@@ -2066,6 +2078,22 @@ machine, `docs/18-handover.md`.
 | `search-store.ts` | How close a query must come to a name or alias to count (pg_trgm `word_similarity`, 0–1). |
 | `team-context.spec.ts` | Each team result's league and ground (T-1803, D-401): teams only, none invented. |
 | `team-context.ts` | Each team result's context (T-1803, D-401): its domestic league and its home ground, read in one query for the whole page of results (`PostgresSearchStore.teamContexts`), so four teams called "Arsenal" can be told apart. |
+
+## apps/api/src/modules/server-metrics
+
+| File | What it is |
+|---|---|
+| `host-figures.spec.ts` | Tests for `host-figures`. |
+| `server-metrics.module.ts` | What the server uses, a sample a minute (T-2274, D-566). |
+| `server-metrics.service.ts` | What the server uses (T-2274, D-566): a sample a minute into `server_sample`, in the process with `INGESTION_SCHEDULE=on`, and the reading of now and of the past for the console's page and the watchdog. |
+
+## apps/api/src/modules/server-metrics/internal
+
+| File | What it is |
+|---|---|
+| `host-figures.ts` | The host's figures as the kernel states them (T-2274, D-566). |
+| `redis-figures.ts` | Redis's own account of itself (`INFO`), and how long it took to answer. |
+| `server-sample-store.ts` | One minute's row; `null` is "could not be read". |
 
 ## apps/api/src/modules/social
 
@@ -3273,6 +3301,11 @@ machine, `docs/18-handover.md`.
 | `requests.spec.tsx` | Teammate requests (T-1728, D-354): every state of a card, drawn on the server. |
 | `requests.tsx` | Teammate requests (T-1728, D-354), drawn on the server: each request as a card, the request at the start and Claude's result box at the end (stacked on a phone), the question for the teammate with its three answers whil… |
 | `schematic.tsx` | How one agent works, drawn on the server as SVG (T-1725, D-352): what starts it, what it reads, its method's steps and its model, what it may not do, what it leaves and who reads that, with a legend. |
+| `server-chart.tsx` | One measure over time (T-2274, D-566): a line for the mean of each bucket, a pale band up to its highest sample, the warning line where the measure has one, and a crosshair that says a point's time and values under the… |
+| `server-page.spec.tsx` | The console's server page (T-2274, D-566): what it says when all is well, when something is not, and when a part did not answer, which is never shown as a zero or as healthy (rules 3 and 4). |
+| `server-refresh.tsx` | «به‌روز شد … پیش», the button, and the renewal each minute while the tab is seen. |
+| `server-report.fixture.ts` | An answer of `GET /console/server` for the page's specs (T-2274), near the real figures of 2026-12-25. |
+| `server-words.ts` | The words of the server page (T-2274, D-566): Persian for every key the watchdog writes. |
 | `social-desk.tsx` | «میز انتشار» (T-2214, the maintainer's choice of 2026-12-23): the approval queue as a desk of three parts, the queue, the post as it will be seen, and what was checked beside the decision. |
 | `social-generation.spec.tsx` | Tests for `social-generation`. |
 | `social-generation.tsx` | «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the social desk makes, apart from the kill switch that stops publishing. "Stop all", the clip and card switches with what each combination does, each co… |
@@ -3404,6 +3437,12 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | Teammate requests (T-1728, D-354): what the teammate asks for, written down by the maintainer; Claude's result in front of each one; a question for the teammate with its answers. |
+
+## apps/web/src/app/console/(app)/server
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The web server's own memory, read here: it is this process's container. |
 
 ## apps/web/src/app/console/(app)/social
 
@@ -4105,6 +4144,7 @@ machine, `docs/18-handover.md`.
 | `reader-time-zone-server.ts` | The reader's zone for a page (T-1391, D-207): the member's, else the one a guest chose in the first run, else the locale's default (UK time on `/en`, Tehran time on `/fa` (D-337), UTC elsewhere). |
 | `reader-time-zone.spec.ts` | One reader zone on every page (T-1391, D-207). |
 | `reader-time-zone.ts` | The reader's time zone, the same on every page (T-1391, D-207): the member's zone, else the one a guest chose in the first run (T-620), else the locale's default. |
+| `register-action.spec.ts` | A refused registration names every field to fix at once (T-2273). |
 | `register.spec.ts` | Tests for `register`. |
 | `register.ts` | What the register form no longer asks (T-1737, D-358) and registration still stores (blueprint 7.1): a display name and a preferred language. |
 | `report-actions.spec.ts` | The report and the appeal as the web sends them (T-1973). |
@@ -4573,6 +4613,7 @@ machine, `docs/18-handover.md`.
 | `console-model.ts` | The agents console's forecast-model page (T-1729, D-355): what the published model version is, what is in shadow, and how accurate the published version is now -- every figure from the stored pre-kick-off evaluations (T… |
 | `console-providers.ts` | The football data providers' comparison on the agents console (T-1830, D-423): which data API the project could buy from, measured on the project's own criteria. |
 | `console-requests.ts` | The teammate requests' runtime constants (T-1728, D-354; pictures T-1731, D-357), on the console's entry point only (`./console`). |
+| `console-server.ts` | The agents console's server page (T-2274, D-566): what the machine under the site uses, now and over time. |
 | `console.ts` | The agents console's runtime constants (T-1728, T-1729, T-1752, T-1830), on their own entry point `@fmip/contracts/console`: the main barrel is in every public page's first-load bundle, and these are only the console's… |
 | `contributor.ts` | Approval to post on a public match panel (blueprint 9.4 and 10.2, T-250). |
 | `conversations.ts` | Conversations (blueprint 8.3, T-220). **Order is a sequence, not a time.** Every message carries `seq`, unique and increasing within its conversation, and every question a client asks about order is asked in those terms. |
@@ -4907,6 +4948,7 @@ machine, `docs/18-handover.md`.
 | `1765901960300_time-ordered-row-ids.sql` | New rows of the five tables the feeds fill get ids that rise with time (T-2261, D-560). |
 | `1765901961000_append-only-no-truncate.sql` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262). |
 | `1765901962000_news-idle-club-names.sql` | T-2264 (D-561): a story is not filed under a club that is not playing when the club's name is a word, a surname or a stadium, or belongs to a club that is playing. |
+| `1765901963000_server-sample.sql` | T-2274 (D-566): what the server uses, one row a minute, kept 90 days. |
 
 ## packages/db/scripts
 

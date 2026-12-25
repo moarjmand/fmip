@@ -46,6 +46,11 @@ const RANGE_WORDS: Record<ConsoleServerRange, string> = {
 };
 const EVENTS_SHOWN = 12;
 const HOUR_MS = 3_600_000;
+const HOUR = new Intl.DateTimeFormat('fa-IR', {
+  timeZone: 'Asia/Tehran',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 
 const share = (amount: ServerAmount | null): number | null =>
   amount === null || amount.total === 0 ? null : (100 * amount.used) / amount.total;
@@ -159,12 +164,10 @@ function charts(report: ConsoleServerReport): ServerChartProps[] {
   const to = Date.parse(report.generated_at);
   const from = to - window.hours * HOUR_MS;
   const long = window.hours > 24;
+  // Over a day the hour says it; over a week or more, the day does.
   const at = (ms: number) => {
-    const words = when(new Date(ms).toISOString());
-    // «۴ دی، ساعت ۱۲:۳۰»: over a day the hour alone says it, over a week the day does.
-    return long
-      ? when(new Date(ms).toISOString(), false)
-      : (words.split(/[،,] ?(?:ساعت )?/).at(-1) ?? words);
+    const iso = new Date(ms).toISOString();
+    return long ? when(iso, false) : HOUR.format(new Date(ms));
   };
   const base = {
     from,
@@ -194,7 +197,11 @@ function charts(report: ConsoleServerReport): ServerChartProps[] {
   };
   const scaled = (values: (number | null)[], words: (v: number) => string) => {
     const top = roundTop(Math.max(0, ...values.map((v) => v ?? 0)));
-    return { top, ticks: [0, top / 2, top].map((v) => ({ at: v, label: words(v) })) };
+    // Half of one answer or one connection is no figure.
+    return {
+      top,
+      ticks: (top === 1 ? [0, 1] : [0, top / 2, top]).map((v) => ({ at: v, label: words(v) })),
+    };
   };
   const { now } = report;
   const last = report.points.at(-1);
@@ -380,14 +387,21 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
   const conditions = watchdog?.conditions ?? [];
   const of = (key: string) => conditions.find((c) => c.key === key);
   const bad = conditions.filter((c) => c.level === 'failing' || c.level === 'degraded');
+  // What did not answer this very page counts, whatever the watchdog said last.
+  const silent = [
+    ...(database === null ? ['پایگاه داده پاسخ نداد'] : []),
+    ...(redis === null ? ['Redis پاسخ نداد'] : []),
+  ];
   const worst: WatchdogLevel =
-    watchdog === null || watchdog.freshness !== 'current'
-      ? 'unknown'
-      : bad.some((c) => c.level === 'failing')
-        ? 'failing'
-        : bad.length > 0
-          ? 'degraded'
-          : 'ok';
+    silent.length > 0
+      ? 'failing'
+      : watchdog === null || watchdog.freshness !== 'current'
+        ? 'unknown'
+        : bad.some((c) => c.level === 'failing')
+          ? 'failing'
+          : bad.length > 0
+            ? 'degraded'
+            : 'ok';
   const sampleAge =
     report.newest_sample_at === null
       ? null
@@ -419,10 +433,16 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
             ? 'همه‌چیز روبه‌راه است.'
             : worst === 'unknown'
               ? 'نگهبان سرور کار نمی‌کند؛ وضعیت کامل معلوم نیست.'
-              : `${fa(bad.length)} مورد به توجه نیاز دارد.`}
+              : `${fa(bad.length + silent.length)} مورد به توجه نیاز دارد.`}
         </p>
-        {bad.length > 0 && (
+        {bad.length + silent.length > 0 && (
           <ul className="mt-2 flex flex-col gap-1.5">
+            {silent.map((words) => (
+              <li key={words} className="flex flex-wrap items-center gap-2 text-sm text-fg">
+                <Badge tone={LEVEL_TONE.failing}>{LEVEL_WORDS.failing}</Badge>
+                {words}
+              </li>
+            ))}
             {bad.map((c) => (
               <li key={c.key} className="flex flex-wrap items-center gap-2 text-sm text-fg">
                 <Badge tone={LEVEL_TONE[c.level]}>{LEVEL_WORDS[c.level]}</Badge>
@@ -459,7 +479,7 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
               ? ' · رو به پرشدن نیست'
               : ` · روزی ${bytes(report.disk_trend.bytes_per_day)}؛ حدود ${fa(report.disk_trend.days_left)} روز تا مرز ${fa(SERVER_THRESHOLDS.disk.failing)}٪`}
         </Meter>
-        <Meter title="حافظه‌ی کمکی (swap)" percent={share(now.swap)}>
+        <Meter title="حافظه‌ی کمکی" percent={share(now.swap)}>
           {amountWords(now.swap)} · به‌تنهایی نشانه‌ی خرابی نیست
         </Meter>
       </div>

@@ -204,7 +204,9 @@ export function ServerChart({
               <span
                 key={t.at}
                 aria-hidden="true"
-                className="pointer-events-none absolute start-0 -translate-y-full bg-surface/80 pe-1 text-xs text-caption tabular-nums"
+                className={`pointer-events-none absolute start-0 pe-1 text-xs text-caption tabular-nums ${
+                  t.at === floor ? '-translate-y-full' : ''
+                }`}
                 style={{ insetBlockStart: `${String((y(t.at) / H) * 100)}%` }}
               >
                 {t.label}
@@ -214,7 +216,8 @@ export function ServerChart({
               <span
                 aria-hidden="true"
                 dir="rtl"
-                className="pointer-events-none absolute end-0 -translate-y-full bg-surface/80 px-1 text-xs text-warning"
+                // Its own direction is right to left, so its start is the plot's right edge.
+                className="pointer-events-none absolute start-0 -translate-y-full bg-surface/80 px-1 text-xs text-warning"
                 style={{ insetBlockStart: `${String((y(limit.at) / H) * 100)}%` }}
               >
                 {limit.label}

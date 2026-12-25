@@ -125,12 +125,15 @@ export const LEVEL_WORDS: Record<WatchdogLevel, string> = {
   unknown: 'نامعلوم',
 };
 
-/** `unknown` stays neutral: not knowing is neither good nor bad (rule 3). */
+/**
+ * A healthy state is quiet, so what needs a person stands out; `unknown` is
+ * dashed: not knowing is neither good nor bad (rule 3).
+ */
 export const LEVEL_TONE: Record<WatchdogLevel, string> = {
-  ok: 'border-success text-success',
+  ok: 'border-default text-muted',
   degraded: 'border-warning text-warning',
   failing: 'border-danger text-danger',
-  unknown: 'border-strong text-muted',
+  unknown: 'border-dashed border-strong text-muted',
 };
 
 export const EVENT_WORDS: Record<WatchdogEventKind, string> = {

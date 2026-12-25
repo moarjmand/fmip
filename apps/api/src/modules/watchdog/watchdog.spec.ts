@@ -52,6 +52,7 @@ import {
   requestBudget,
   restoreDrill,
   dataJob,
+  serverReadings,
 } from './internal/conditions';
 import { type Observations, readingsOf, retiredConditions } from './internal/readings';
 import { type StoredCondition, isAlert, step } from './internal/transition';
@@ -671,6 +672,49 @@ describe('backup_size (T-1997)', () => {
       level: 'unknown',
       note: 'connection refused',
     });
+  });
+});
+
+describe('server_cpu, server_memory, server_disk (T-2274)', () => {
+  const seen = (over = {}) => ({
+    samples: 10,
+    newestAt: ago(30),
+    cpuFloor: 40,
+    memoryFloor: 60,
+    disk: 52.44,
+    ...over,
+  });
+  const levels = (over = {}) =>
+    Object.fromEntries(serverReadings(seen(over), NOW).map((r) => [r.key, r.level]));
+
+  it('judges the share that lasted ten minutes, and the disk as it is now', () => {
+    expect(levels()).toEqual({ server_cpu: 'ok', server_memory: 'ok', server_disk: 'ok' });
+    expect(levels({ cpuFloor: 96, memoryFloor: 86, disk: 90 })).toEqual({
+      server_cpu: 'failing',
+      server_memory: 'degraded',
+      server_disk: 'failing',
+    });
+    expect(serverReadings(seen(), NOW).find((r) => r.key === 'server_disk')?.observed).toBe(52.4);
+  });
+
+  it('is unknown, never healthy, without fresh or enough samples', () => {
+    const none = { server_cpu: 'unknown', server_memory: 'unknown', server_disk: 'unknown' };
+    expect(levels({ newestAt: null })).toEqual(none);
+    expect(levels({ newestAt: ago(181) })).toEqual(none);
+    expect(levels({ samples: 7 })).toEqual({ ...none, server_disk: 'ok' });
+    expect(levels({ cpuFloor: null })).toMatchObject({
+      server_cpu: 'unknown',
+      server_memory: 'ok',
+    });
+    expect(serverReadings({ unreadable: 'connection refused' }, NOW)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: 'server_cpu',
+          level: 'unknown',
+          note: 'connection refused',
+        }),
+      ]),
+    );
   });
 });
 
