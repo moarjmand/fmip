@@ -72,7 +72,7 @@ export interface Observations {
    * `failedLastHour`; absent reads as none.
    */
   queues: (
-    | { queue: string; failedLastHour: number; poolWaitLastHour?: number }
+    | { queue: string; failedLastHour: number; poolWaitLastHour?: number; standing?: number | null }
     | { queue: string; unreadable: string }
   )[];
   model:
@@ -241,6 +241,7 @@ export function readingsOf(
         : queueFailures(q.queue, {
             failedLastHour: q.failedLastHour,
             poolWaitLastHour: q.poolWaitLastHour ?? 0,
+            standing: q.standing ?? null,
           }),
     );
   }

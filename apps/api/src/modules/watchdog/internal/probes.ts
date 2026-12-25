@@ -36,6 +36,7 @@ import {
   type QueueBacklogSeen,
   type QueueBacklogSettings,
   queueBacklogFromEnv,
+  standingFailures,
 } from './conditions';
 import type { Observations, Unreadable } from './readings';
 import { WatchdogStore } from './watchdog-store';
@@ -69,6 +70,18 @@ export const WATCHED_QUEUES = [
 ];
 
 const HOUR_MS = 60 * 60 * 1000;
+/**
+ * The queues whose job runs less often than hourly, and how long a failure
+ * there stands if no run completes after it: the time between two runs and an
+ * hour (T-2266). `watched-queues.spec.ts` holds it to the schedules.
+ */
+export const SLOW_QUEUES: ReadonlyMap<string, number> = new Map([
+  [HIGHLIGHT_FEED_QUEUE, 3 * HOUR_MS],
+  [BOX_SCORE_QUEUE, 3 * HOUR_MS],
+  [HIGHLIGHT_LINK_CHECK_QUEUE, 25 * HOUR_MS],
+  [CONTRIBUTOR_FLAG_QUEUE, 25 * HOUR_MS],
+  [RETENTION_QUEUE, 25 * HOUR_MS],
+]);
 /** The forecast tick's early window (T-120): the note's gaps run to its end. */
 const EARLY_WINDOW_MS = EARLY_WINDOW_DAYS * 24 * HOUR_MS;
 /** Each queue keeps its newest 20 to 50 failed jobs (`removeOnFail`); read them all. */
@@ -151,7 +164,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
         const health = await this.runs.ingestionHealth(now);
         return { requestsToday: health.requests_today, budget: health.request_budget };
       }),
-      Promise.all(WATCHED_QUEUES.map((name) => this.failedSince(name, hourAgo))),
+      Promise.all(WATCHED_QUEUES.map((name) => this.failedSince(name, hourAgo, now))),
       this.model(now),
       Promise.all(WATCHED_QUEUES.map((name) => this.depth(name, now))),
       orUnreadable(async () => {
@@ -324,8 +337,9 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
   private async failedSince(
     name: string,
     since: Date,
+    now: Date,
   ): Promise<
-    | { queue: string; failedLastHour: number; poolWaitLastHour: number }
+    | { queue: string; failedLastHour: number; poolWaitLastHour: number; standing: number | null }
     | { queue: string; unreadable: string }
   > {
     try {
@@ -339,10 +353,22 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       // is the pool's saturation, not the job's own failure (T-2087, D-508
       // point 7): counted apart, under `db_pool_wait`.
       const poolWait = recent.filter((job) => isConnectionWaitMessage(job.failedReason)).length;
+      const standsMs = SLOW_QUEUES.get(name);
+      const standing =
+        standsMs === undefined
+          ? null
+          : standingFailures(
+              failed.filter((job) => job !== undefined),
+              // Newest first, as `getFailed`; each of these queues keeps 20 to 50.
+              (await queue.getCompleted(0, FAILED_READ - 1)).filter((job) => job !== undefined),
+              now,
+              standsMs,
+            );
       return {
         queue: name,
         failedLastHour: recent.length - poolWait,
         poolWaitLastHour: poolWait,
+        standing,
       };
     } catch (error: unknown) {
       return { queue: name, unreadable: why(error).unreadable };

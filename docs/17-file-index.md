@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3171), grouped by folder, with one line on
+Every file in the repository (3173), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -50,7 +50,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/scripts`](#appsapiscripts) — 3
 - [`apps/api/src`](#appsapisrc) — 13
 - [`apps/api/src/cli`](#appsapisrccli) — 16
-- [`apps/api/src/database`](#appsapisrcdatabase) — 10
+- [`apps/api/src/database`](#appsapisrcdatabase) — 12
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
 - [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 7
@@ -798,6 +798,8 @@ machine, `docs/18-handover.md`.
 | `database.module.spec.ts` | Tests for `database.module`. |
 | `database.module.ts` | Injection token for the process's `pg.Pool`. |
 | `main-phase.ts` | The main competition of a season, as SQL (T-1394, D-209): what a reader means by "the Champions League" -- the league or group stage and every round after it -- and not the qualifying rounds before it. |
+| `pool-waits.spec.ts` | T-2265: how long callers wait for a connection, and what holds the pool meanwhile. |
+| `pool-waits.ts` | How long callers waited for a database connection, and what held the connections meanwhile (T-2265, finding ops-2026-12-12-01). |
 | `request-scope.spec.ts` | T-2077 (D-508): the request scope must reach the route handler on every path a request takes, or its queries fall to the jobs pool and a page burst can take the connections the live run needs again. |
 | `request-scope.ts` | Which of the api's two database pools a query belongs to (T-2077, D-508). |
 | `shown-article-drift.spec.ts` | `shownArticleSql` is `story_shown_article()`'s body written out (T-2068), and nothing ties the two but this test (T-2071): it reads the newest definition of the function in `packages/db/migrations` (each file's up part,… |

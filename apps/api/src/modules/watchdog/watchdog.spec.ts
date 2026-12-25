@@ -48,6 +48,7 @@ import {
   modelService,
   poolWait,
   queueFailures,
+  standingFailures,
   requestBudget,
   restoreDrill,
   dataJob,
@@ -690,6 +691,28 @@ describe('jobs:<queue>', () => {
       level: 'unknown',
       note: 'REDIS_URL is not set',
     });
+  });
+
+  // T-2266: a daily job that failed read "recovered" an hour later, with nothing run since.
+  it('keeps a slow schedule failed until a later run works', () => {
+    const now = new Date('2026-12-22T12:00:00Z');
+    const day = 25 * 3600_000;
+    const at = (iso: string, name = 'flags') => ({ name, finishedOn: Date.parse(iso) });
+    const failure = at('2026-12-22T04:20:09Z');
+    const before = at('2026-12-21T04:20:05Z');
+    expect(standingFailures([failure], [before], now, day)).toBe(1);
+    expect(standingFailures([failure], [at('2026-12-22T09:00:00Z'), before], now, day)).toBe(0);
+    // Another job's success says nothing of this one; nothing stands past its time.
+    expect(standingFailures([failure], [at('2026-12-22T09:00:00Z', 'other')], now, day)).toBe(1);
+    expect(standingFailures([failure], [], new Date('2026-12-23T06:00:00Z'), day)).toBe(0);
+
+    expect(queueFailures('contributor-flags', { failedLastHour: 0, standing: 1 })).toMatchObject({
+      level: 'degraded',
+      observed: 1,
+    });
+    expect(queueFailures('contributor-flags', { failedLastHour: 0, standing: 0 }).level).toBe('ok');
+    // An hourly or busier queue is judged by its last hour, as before.
+    expect(queueFailures('news', { failedLastHour: 0, standing: null }).level).toBe('ok');
   });
 });
 

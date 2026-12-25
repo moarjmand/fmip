@@ -9,6 +9,7 @@ import {
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import type { DatabasePoolLoad, EventLoopDelay, HealthReport } from '@fmip/contracts';
 import { PG_JOBS_POOL, PG_REQUEST_POOL } from '../../database/database.module';
+import { LONG_WAIT_MS, waitsOf } from '../../database/pool-waits';
 import { takeReadCacheCounts } from '../../observability/read-cache';
 import { RESOLUTION_MS, WINDOW_SECONDS, closeWindow } from './internal/event-loop';
 import { POOL_SAMPLE_SECONDS, PoolSampler, type PoolCounts } from './internal/pool-load';
@@ -48,6 +49,10 @@ interface PoolWatch {
  * T-2077 (D-508): for each of the two pools, `db_pool` the request pool and
  * `db_jobs_pool` the jobs pool, one `database.pool` line each with `pool`
  * `requests` or `jobs`.
+ *
+ * T-2265: with each pool's minute the waits that ended in it, timed; and when
+ * the longest reached `LONG_WAIT_MS`, a `database.pool_wait` line with what
+ * held the connections during it (never in `/health`, which is public).
  *
  * T-2065 (D-503): the read caches' counts over the same minute (hits,
  * requests that joined a running read, misses, entries and bytes held),
@@ -103,12 +108,30 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
       this.logger.log('event loop delay', { event: 'process.event_loop', ...this.lastWindow });
     }
     for (const watch of this.pools) {
-      watch.last = watch.sampler.close(watch.pool, WINDOW_SECONDS, now);
+      const counts = watch.sampler.close(watch.pool, WINDOW_SECONDS, now);
+      const waited = waitsOf(watch.pool)?.take();
+      watch.last =
+        counts === null
+          ? null
+          : {
+              ...counts,
+              waits: waited?.waits ?? null,
+              wait_total_ms: waited?.wait_total_ms ?? null,
+              wait_longest_ms: waited?.wait_longest_ms ?? null,
+            };
       if (watch.last !== null) {
         this.logger.log('database pool', {
           event: 'database.pool',
           pool: watch.name,
           ...watch.last,
+        });
+      }
+      if (waited !== undefined && (waited.wait_longest_ms ?? 0) >= LONG_WAIT_MS) {
+        this.logger.warn('a long wait for a database connection', {
+          event: 'database.pool_wait',
+          pool: watch.name,
+          ...waited,
+          measured_at: now.toISOString(),
         });
       }
     }

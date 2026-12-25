@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { WATCHED_QUEUES } from './internal/probes';
+import { SLOW_QUEUES, WATCHED_QUEUES } from './internal/probes';
 
 /**
  * T-2263: a queue added to the API and forgotten here fails unseen. Eight of
@@ -34,6 +34,23 @@ describe('the watchdog watches every queue the API works (T-2263)', () => {
     // A second worker in such a file, its queue written as a bare string, would slip past.
     const bare = workers.filter(({ text }) => /new Worker(?:<[^(]*>)?\(\s*['"`]/.test(text));
     expect(bare.map(({ file }) => file)).toEqual([]);
+  });
+
+  it('knows each queue whose only schedule is slower than hourly (T-2266)', () => {
+    // An hour field other than `*` runs less often than hourly.
+    const slow = sources.flatMap(({ text }) => {
+      const hours = [...text.matchAll(/\bconst \w+_SCHEDULE\b[^=;]*=\s*'\S+ (\S+) [^']+'/g)].map(
+        (m) => m[1] as string,
+      );
+      const queue = /\bconst \w+_QUEUE\b[^=;]*=\s*'([^']+)'/.exec(text)?.[1];
+      return queue !== undefined && hours.length > 0 && hours.every((h) => h !== '*')
+        ? [{ queue, hours: hours[0]!.startsWith('*/') ? Number(hours[0]!.slice(2)) : 24 }]
+        : [];
+    });
+    expect(slow.length).toBeGreaterThan(3);
+    expect([...SLOW_QUEUES].sort()).toEqual(
+      slow.map((s) => [s.queue, (s.hours + 1) * 3600_000]).sort(),
+    );
   });
 
   it('settlement and the social posts are among them', () => {

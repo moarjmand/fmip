@@ -13,6 +13,10 @@ echo "== deployed commit"; git log --oneline -1
 echo "== containers"; docker compose ps --format '{{.Service}} | {{.State}} | {{.Status}}'
 echo "== postgres started"; docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q postgres)"
 echo "== disk"; df -h / | tail -1
+# T-2267: the WAL spool (T-1472). Archiving off, only old segments lie there; on, a growing spool means they are not being shipped.
+echo "== wal spool (size | files | archive_mode)"
+docker compose exec -T postgres sh -c '[ -r /wal-spool ] && printf "%s | %s | " "$(du -sh /wal-spool | cut -f1)" "$(ls /wal-spool | wc -l)"' </dev/null 2>/dev/null || printf 'unreadable | '
+echo 'SHOW archive_mode;' | psql_ro 2>/dev/null || echo "unreadable"
 echo "== memory MB (total used free shared cache available)"; free -m | awk 'NR==2{print $2,$3,$4,$5,$6,$7}'
 echo "== swap MB (total used free)"; free -m | awk '/^Swap:/{print $2,$3,$4}'
 # T-2167: each container's memory from its cgroup (v2), so the limits of D-490 are read daily.
@@ -72,7 +76,24 @@ done
 pool_js='
 const mode = process.argv[1];
 const row = (p) => [p.size ?? "?", p.in_use_max, p.waiting_max, p.waiting_samples, p.samples].join(" | ");
-if (mode === "health") {
+if (mode === "holders") {
+  let text = "";
+  process.stdin.on("data", (c) => { text += c; });
+  process.stdin.on("end", () => {
+    const rows = [];
+    for (const line of text.split("\n")) {
+      let r;
+      try { r = JSON.parse(line.slice(line.indexOf("{"))); } catch { continue; }
+      if (r.event === "database.pool_wait") rows.push(r);
+    }
+    if (rows.length === 0) console.log("none");
+    rows.sort((a, b) => b.wait_longest_ms - a.wait_longest_ms);
+    for (const r of rows.slice(0, 5)) {
+      console.log([r.measured_at, r.pool, r.wait_longest_ms, r.waits].join(" | "));
+      for (const h of r.holders ?? []) console.log("    " + h.held_ms + " ms | " + (h.statement ?? "between two statements"));
+    }
+  });
+} else if (mode === "health") {
   // The api answers its own /health on the compose network, as its healthcheck asks it.
   fetch("http://127.0.0.1:3001/health", { signal: AbortSignal.timeout(10000) })
     .then((r) => r.json())
@@ -94,25 +115,29 @@ process.stdin.on("end", () => {
     try { r = JSON.parse(line.slice(at)); } catch { continue; }
     if (r.event !== "database.pool" || typeof r.measured_at !== "string") continue;
     const k = r.measured_at.slice(0, 13) + " | " + (r.pool ?? "requests");
-    const s = hours.get(k) ?? { size: r.size, inUse: 0, waiting: 0, minutes: 0, waited: 0 };
+    const s = hours.get(k) ?? { size: r.size, inUse: 0, waiting: 0, minutes: 0, waited: 0, longest: null };
     s.inUse = Math.max(s.inUse, r.in_use_max ?? 0);
     s.waiting = Math.max(s.waiting, r.waiting_max ?? 0);
     s.minutes += 1;
     if ((r.waiting_samples ?? 0) > 0) s.waited += 1;
+    if (typeof r.wait_longest_ms === "number") s.longest = Math.max(s.longest ?? 0, r.wait_longest_ms);
     hours.set(k, s);
   }
   if (hours.size === 0) { console.log("none (no database.pool line in the last 24 h)"); return; }
   for (const k of [...hours.keys()].sort()) {
     const s = hours.get(k);
-    console.log([k, s.size ?? "?", s.inUse, s.waiting, s.waited, s.minutes].join(" | "));
+    console.log([k, s.size ?? "?", s.inUse, s.waiting, s.waited, s.minutes, s.longest ?? "-"].join(" | "));
   }
 });
 }'
 echo "== database pools, newest minute from the api's /health (pool | size | in use max | waiting max | seconds waiting | seconds read | measured at)"
 docker compose exec -T api node -e "$pool_js" health </dev/null 2>/dev/null || echo "no answer"
-echo "== database pools by hour, last 24 h (UTC hour | pool | size | in use max | waiting max | minutes with a wait | minutes logged)"
+echo "== database pools by hour, last 24 h (UTC hour | pool | size | in use max | waiting max | minutes with a wait | minutes logged | longest wait ms)"
 docker compose logs --no-log-prefix --no-color --since 24h api 2>/dev/null | grep -F 'database.pool' \
   | docker compose exec -T api node -e "$pool_js" hours 2>/dev/null || echo "unreadable"
+echo "== database pools, the five longest waits of 24 h of 250 ms or more, and what held the connections (minute UTC | pool | longest ms | waits)"
+docker compose logs --no-log-prefix --no-color --since 24h api 2>/dev/null | grep -F 'database.pool_wait' \
+  | docker compose exec -T api node -e "$pool_js" holders 2>/dev/null || echo "unreadable"
 psql_ro <<'SQL'
 \echo == watchdog conditions not ok (key | level | since | observed unit | note)
 SELECT key, level, to_char(since, 'MM-DD HH24:MI'), coalesce(observed::text, '') || ' ' || unit, note

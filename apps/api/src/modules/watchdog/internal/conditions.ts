@@ -517,6 +517,8 @@ export function apiFootballRefused(
  * Failed jobs on one BullMQ queue in the last hour: one is worth a look, three
  * is a job that keeps failing. An hour's window is also the hysteresis: the
  * condition recovers an hour after the last failure, not on the next tick.
+ * A queue whose job runs less often than hourly is judged by
+ * `standingFailures` instead (T-2266), given as `standing`.
  */
 export const QUEUE_FAILURE_THRESHOLD: WatchdogThreshold = {
   unit: 'count',
@@ -526,12 +528,28 @@ export const QUEUE_FAILURE_THRESHOLD: WatchdogThreshold = {
 
 export function queueFailures(
   queue: string,
-  seen: { failedLastHour: number; poolWaitLastHour?: number } | { unreadable: string },
+  seen:
+    | { failedLastHour: number; poolWaitLastHour?: number; standing?: number | null }
+    | { unreadable: string },
 ): Reading {
   const key = `jobs:${queue}`;
   const threshold = QUEUE_FAILURE_THRESHOLD;
   if ('unreadable' in seen) {
     return { key, level: 'unknown', observed: null, threshold, note: seen.unreadable };
+  }
+  // `null` for a queue that runs hourly or oftener.
+  const standing = seen.standing ?? null;
+  if (standing !== null) {
+    return {
+      key,
+      level: levelOf(standing, threshold),
+      observed: standing,
+      threshold,
+      note:
+        standing > 0
+          ? `failed ${queue} jobs that no later run has made good (it runs only every few hours, or once a day)`
+          : `failed ${queue} jobs that no later run has made good`,
+    };
   }
   const waited = seen.poolWaitLastHour ?? 0;
   return {
@@ -544,6 +562,36 @@ export function queueFailures(
         ? `failed ${queue} jobs in the last hour (and ${String(waited)} more that only waited too long for a database connection, counted under ${POOL_WAIT_KEY})`
         : `failed ${queue} jobs in the last hour`,
   };
+}
+
+/** What `standingFailures` reads of a BullMQ job. */
+export interface FinishedJob {
+  readonly name: string;
+  readonly finishedOn?: number | undefined;
+}
+
+/**
+ * The failures a slow schedule has not made good (T-2266). A daily job that
+ * failed at 04:20 used to read "recovered" at 05:20, an hour without another
+ * failure, though nothing had run since and the day's work was not done. Such
+ * a failure stands until a later run of the same job completes, for whatever
+ * reason it failed (a run lost to a full pool is lost all the same), and no
+ * longer than `standsMs`: by then the next run is due and is judged itself.
+ */
+export function standingFailures(
+  failed: readonly FinishedJob[],
+  completed: readonly FinishedJob[],
+  now: Date,
+  standsMs: number,
+): number {
+  const lastGood = new Map<string, number>();
+  for (const job of completed) {
+    lastGood.set(job.name, Math.max(lastGood.get(job.name) ?? 0, job.finishedOn ?? 0));
+  }
+  return failed.filter((job) => {
+    const at = job.finishedOn ?? 0;
+    return at >= now.getTime() - standsMs && at > (lastGood.get(job.name) ?? 0);
+  }).length;
 }
 
 /**
