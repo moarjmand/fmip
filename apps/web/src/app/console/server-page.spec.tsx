@@ -81,6 +81,48 @@ describe('the server page', () => {
     expect(await page()).not.toContain('همه‌چیز روبه‌راه است.');
   });
 
+  it('says the watchdog stopped beside a Redis that is down, and shows none of its levels as today’s', async () => {
+    const old = '2026-12-23T20:00:00.000Z';
+    state.report = report({
+      redis: null,
+      watchdog: {
+        freshness: 'stale',
+        checked_at: old,
+        conditions: [{ ...condition('backup', 'ok', 57_600), checked_at: old }],
+        events: [],
+      },
+    });
+    const html = await page();
+    expect(html).toContain('Redis پاسخ نداد');
+    expect(html).toContain('data-testid="watchdog-stopped"');
+    expect(html).not.toContain('هر دقیقه سنجیده می‌شود');
+    // Sixteen hours when it looked, two days ago.
+    expect(html).toContain('۲ روز و ۱۶ ساعت پیش');
+    expect(html).toContain('۱ نامعلوم');
+  });
+
+  it('does not read an unknown condition as a healthy one', async () => {
+    state.report = report({
+      watchdog: {
+        freshness: 'current',
+        checked_at: NOW,
+        conditions: [condition('server_cpu', 'unknown', null), condition('live_feed')],
+        events: [],
+      },
+    });
+    const html = await page();
+    expect(html).not.toContain('همه‌چیز روبه‌راه است.');
+    expect(html).toContain('خطایی دیده نمی‌شود، ولی ۱ مورد نامعلوم است.');
+  });
+
+  it('tells samples that could not be read from none, and counts no error as zero without them', async () => {
+    state.report = report({ points: [], history_read: false });
+    const html = await page();
+    expect(html).toContain('نمونه‌های ثبت‌شده خوانده نشد.');
+    expect(html).not.toContain('هنوز نمونه‌ای ثبت نشده است');
+    expect(html).toMatch(/خطاهای سرور<\/span><span[^>]*>—/);
+  });
+
   it('says a part did not answer, and shows no zero in its place', async () => {
     const now = report().now;
     state.report = report({

@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3196), grouped by folder, with one line on
+Every file in the repository (3222), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -143,7 +143,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
 - [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 17
-- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 21
+- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 22
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 7
 - [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 3
@@ -273,7 +273,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 80
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 86
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -297,6 +297,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/social`](#appswebsrcappconsoleappsocial) — 1
 - [`apps/web/src/app/console/(open)/invite/[token]`](#appswebsrcappconsoleopeninvitetoken) — 1
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
+- [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 16
 - [`apps/web/src/app/console/reminders-worker`](#appswebsrcappconsolereminders-worker) — 1
 - [`apps/web/src/app/console/request-images`](#appswebsrcappconsolerequest-images) — 1
 - [`apps/web/src/app/console/request-images/[requestId]`](#appswebsrcappconsolerequest-imagesrequestid) — 1
@@ -311,7 +312,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 273
+- [`apps/web/src/lib`](#appswebsrclib) — 275
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -337,7 +338,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 91
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 248
+- [`packages/db/migrations`](#packagesdbmigrations) — 249
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -2140,6 +2141,7 @@ machine, `docs/18-handover.md`.
 | `render-window.ts` | When a clip may be rendered, the pure part (T-1933, D-454 point 3). |
 | `secret-box.spec.ts` | Tests for `secret-box`. |
 | `secret-box.ts` | The social publisher's key at rest (T-1837, D-427 point 9): AES-256-GCM with a 32-byte key derived by HKDF-SHA256 from `SESSION_SECRET`, info `fmip/social-credential/v1`, `node:crypto` only -- no new variable, no depend… |
+| `social-day-store.ts` | How long a day's order is kept; written and pruned here only. |
 | `social-generation-store.ts` | The `social_generation` row (T-2144, D-522). |
 | `social-post-store.ts` | The social posts' tables (T-1838, D-427): `social_post`, `social_automation` and `social_switch`, and the publisher's sealed key `social_credential` (T-1837), written only here. |
 | `social-rules.spec.ts` | Tests for `social-rules`. |
@@ -3240,6 +3242,10 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `agent-portrait.spec.tsx` | The agents' portraits (T-2278): one for every agent, and drawings only. |
+| `agent-portrait.tsx` | Each agent's drawn portrait (T-2278). The tile's colour is the agent's group and the thing in its hand its work; neither says anything the name beside it does not. Not drawn under 48 px, where the hands cannot be read. |
+| `board-words.ts` | The project board's words and order (T-2277): pure, so its rules are tested once. |
+| `board.spec.tsx` | The project board (T-2277): its order, its filters, and what it says of an old or late card. |
 | `calendar-editor.tsx` | The calendar event's form in the console's side panel (T-1788, D-391): add, edit, and a guarded delete. |
 | `calendar-push.tsx` | Reminders on this browser (T-1788, D-391): the console's own service worker, scoped to the console (`reminders-worker` under its base), subscribes with the site's VAPID key and the subscription is kept for this person. |
 | `calendar-tabs.tsx` | The calendar's two pages (T-1788, D-391): the calendar, and the subscriptions it reminds of. |
@@ -3284,8 +3290,10 @@ machine, `docs/18-handover.md`.
 | `markdown.tsx` | The Markdown the agents write their briefs and reports in, drawn as what it means (T-2212). |
 | `model-charts.tsx` | The console's model charts (T-1729, D-355; every version, T-1752, D-371): server-rendered SVG, no client code and no library, as the schematic (D-352). |
 | `model-ledger.tsx` | The model lab's ledger on the console (T-1752, D-371): everything ever tested, as the snapshot carries it from the model scientist's file. |
+| `model-notes.spec.ts` | The model page's closed facts against the version files themselves (T-2275): a version shipped without its note, or a half-life the sentence no longer covers, fails here instead of reading wrong on the page. |
 | `model-notes.ts` | What each forecast-model version is made of, in Persian (T-1729, D-355; every version, T-1752, D-371): the console's model page reads the figures from the API and the make-up from here, written from the version files in… |
 | `model-page.spec.tsx` | The console's forecast-model page (T-1729, D-355; every version, T-1752, D-371): each section on the API's real answer of 2026-11-06, then the states with too little to show -- nothing published, a version just promoted… |
+| `model-reading.ts` | What the model page says about the answer, in words (T-2275): the plain summary at its top, what each version is now and how it was judged, and why a match has no forecast. |
 | `model-report.fixture.ts` | Stand-in answers for the console's model page (T-1729; every version, T-1752): `MODEL_REPORT` is `GET /console/model` as the API of this branch answered it on 2026-11-06 over a read-only copy of production's forecasts a… |
 | `model-schematic.tsx` | The forecast model as a drawing (T-1752, D-371), server-rendered SVG as the agent schematic (D-352): what goes in, with what the store holds of it now; the steps of one forecast; what comes out; and, apart in a dashed b… |
 | `not-found.tsx` | A console page that is not there (T-1725, D-352): an agent the snapshot does not have, or a path the console does not know. |
@@ -3358,7 +3366,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | The project board, moved here from its claude.ai page (T-1698, T-1700, D-340). |
+| `page.tsx` | The done list shows its newest; `?done=all` shows more, and a search reaches every card. |
 
 ## apps/web/src/app/console/(app)/calendar
 
@@ -3461,6 +3469,27 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | Signing in to the console (T-1696, D-340): the console's own name and password. |
+
+## apps/web/src/app/console/portraits
+
+| File | What it is |
+|---|---|
+| `architect.svg` | Image asset. |
+| `business-adviser.svg` | Image asset. |
+| `chief-of-staff.svg` | Image asset. |
+| `code-reviewer.svg` | Image asset. |
+| `content-community.svg` | Image asset. |
+| `data-auditor.svg` | Image asset. |
+| `designer.svg` | Image asset. |
+| `growth-analyst.svg` | Image asset. |
+| `marketing-manager.svg` | Image asset. |
+| `model-scientist.svg` | Image asset. |
+| `ops-release.svg` | Image asset. |
+| `product-strategist.svg` | Image asset. |
+| `qa-engineer.svg` | Image asset. |
+| `security.svg` | Image asset. |
+| `seo-search.svg` | Image asset. |
+| `social-media.svg` | Image asset. |
 
 ## apps/web/src/app/console/reminders-worker
 
@@ -4000,6 +4029,8 @@ machine, `docs/18-handover.md`.
 | `competitions-menu-state.ts` | The competitions menu's client side (T-1643, D-301): whether it is open, who opened it, and the shape of what it draws. |
 | `competitions-menu.spec.ts` | The competitions menu's rules (T-1643, D-301): which group each competition is filed under, its order there, its status, and what the filter and the toggles keep. |
 | `competitions-menu.ts` | The competitions menu's rules (T-1643, D-301), pure so they are unit-tested (`competitions-menu.spec.ts`); `components/competitions-menu.tsx` fetches and draws. |
+| `console-actions.ts` | The agents console's forms (D-340), as server actions: each posts to the API with the console's cookie and comes back to the page with what happened. |
+| `console-actions.ts` | The agents console's forms (D-340), as server actions: each posts to the API with the console's cookie and comes back to the page with what happened. |
 | `console-actions.ts` | The agents console's forms (D-340), as server actions: each posts to the API with the console's cookie and comes back to the page with what happened. |
 | `console-api.ts` | The agents console's calls to the API (D-340), made by the web server with the console's own cookie, `fmip_console`, which lives on the console's host only. |
 | `console-base.ts` | The agents console's base path for this request (D-341): '' on its own host, `CONSOLE_PATH` (e.g. |
@@ -4949,6 +4980,7 @@ machine, `docs/18-handover.md`.
 | `1765901961000_append-only-no-truncate.sql` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262). |
 | `1765901962000_news-idle-club-names.sql` | T-2264 (D-561): a story is not filed under a club that is not playing when the club's name is a word, a surname or a stadium, or belongs to a club that is playing. |
 | `1765901963000_server-sample.sql` | T-2274 (D-566): what the server uses, one row a minute, kept 90 days. |
+| `1765901964000_social-daily-limit.sql` | T-2276 (D-567): how many social posts go out a day, chosen by a person. |
 
 ## packages/db/scripts
 

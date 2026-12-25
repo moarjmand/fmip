@@ -42,6 +42,7 @@ export const condition = (
     threshold: { degraded: 85, failing: 95, unit },
     detail: null,
     since: '2026-12-25T18:00:00.000Z',
+    checked_at: NOW,
   }) as unknown as WatchdogCondition;
 
 export function serverReport(over: Partial<ConsoleServerReport> = {}): ConsoleServerReport {
@@ -51,6 +52,7 @@ export function serverReport(over: Partial<ConsoleServerReport> = {}): ConsoleSe
     bucket_seconds: 600,
     newest_sample_at: '2026-12-25T19:59:30.000Z',
     oldest_sample_at: '2026-12-20T00:00:00.000Z',
+    history_read: true,
     now: {
       at: NOW,
       cores: 2,

@@ -10,6 +10,7 @@ import {
   jalaliMonthLength,
   jalaliToDay,
 } from '@fmip/contracts/console';
+import { labelsFromWords } from '@/app/console/board-words';
 import { nextSyncWords } from '@/app/console/triage';
 import { apiErrorWords, queuedWords } from '@/app/console/words';
 import { applyConsoleCookie, consoleCall, consoleHeartbeat } from './console-api';
@@ -304,23 +305,31 @@ export async function refreshRequests(): Promise<void> {
   requestsChanged();
 }
 
+/** A card's fields as its form sends them; an empty name or date is none (T-2277). */
+const cardOf = (form: FormData) => ({
+  title: field(form, 'title'),
+  body: field(form, 'body'),
+  column: field(form, 'column'),
+  labels: labelsFromWords(field(form, 'labels')),
+  assignee: field(form, 'assignee') || null,
+  due_on: field(form, 'due_on') || null,
+});
+
 export async function addCard(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
-  const labels = field(form, 'labels')
-    .split(/[,،]/)
-    .map((label) => label.trim())
-    .filter((label) => label !== '');
-  const result = await consoleCall('board', {
-    method: 'POST',
-    body: {
-      title: field(form, 'title'),
-      body: field(form, 'body'),
-      column: field(form, 'column'),
-      labels,
-    },
-  });
+  const result = await consoleCall('board', { method: 'POST', body: cardOf(form) });
   if (!result.ok) return failed(result.error?.message, 'کارت اضافه نشد.');
   revalidatePath('/console/board');
   return { error: null, done: 'کارت اضافه شد.' };
+}
+
+export async function editCard(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const result = await consoleCall(`board/${encodeURIComponent(field(form, 'id'))}`, {
+    method: 'PATCH',
+    body: { ...cardOf(form), updated_at: field(form, 'updated_at') },
+  });
+  if (!result.ok) return failed(result.error?.message, 'کارت ذخیره نشد.');
+  revalidatePath('/console/board');
+  return { error: null, done: 'ذخیره شد.' };
 }
 
 export async function moveCard(form: FormData): Promise<void> {

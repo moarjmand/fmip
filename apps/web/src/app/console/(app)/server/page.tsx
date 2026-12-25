@@ -170,6 +170,9 @@ function charts(report: ConsoleServerReport): ServerChartProps[] {
     return long ? when(iso, false) : HOUR.format(new Date(ms));
   };
   const base = {
+    empty: report.history_read
+      ? 'در این بازه هنوز نمونه‌ای ثبت نشده است.'
+      : 'نمونه‌های ثبت‌شده خوانده نشد.',
     from,
     to,
     bucketMs: window.bucketSeconds * 1000,
@@ -278,7 +281,9 @@ function charts(report: ConsoleServerReport): ServerChartProps[] {
         whole,
       ),
       title: 'خطاهای سرور',
-      now: fa(report.points.reduce((sum, p) => sum + (p.errors ?? 0), 0)),
+      now: report.points.some((p) => p.errors !== null)
+        ? fa(report.points.reduce((sum, p) => sum + (p.errors ?? 0), 0))
+        : '—',
       note: 'جمع پاسخ‌های ناموفق در هر نقطه؛ عدد بالا جمع کل بازه است',
       points: series((p) => p.errors, whole),
       tone: 'danger' as const,
@@ -384,9 +389,16 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
   const report = result.data;
   const { now, database, redis, api, watchdog } = report;
   const generated = Date.parse(report.generated_at);
-  const conditions = watchdog?.conditions ?? [];
+  // A watchdog that stopped knows nothing of now: its last levels are not shown
+  // as today's (rule 4), and a Redis that is down stops it too.
+  const stopped = watchdog === null || watchdog.freshness !== 'current';
+  const checkedAt = watchdog?.checked_at ?? null;
+  const conditions = (watchdog?.conditions ?? []).map((c) =>
+    stopped ? { ...c, level: 'unknown' as const } : c,
+  );
   const of = (key: string) => conditions.find((c) => c.key === key);
   const bad = conditions.filter((c) => c.level === 'failing' || c.level === 'degraded');
+  const unsure = conditions.filter((c) => c.level === 'unknown');
   // What did not answer this very page counts, whatever the watchdog said last.
   const silent = [
     ...(database === null ? ['پایگاه داده پاسخ نداد'] : []),
@@ -395,12 +407,12 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
   const worst: WatchdogLevel =
     silent.length > 0
       ? 'failing'
-      : watchdog === null || watchdog.freshness !== 'current'
-        ? 'unknown'
-        : bad.some((c) => c.level === 'failing')
-          ? 'failing'
-          : bad.length > 0
-            ? 'degraded'
+      : bad.some((c) => c.level === 'failing')
+        ? 'failing'
+        : bad.length > 0
+          ? 'degraded'
+          : stopped || unsure.length > 0
+            ? 'unknown'
             : 'ok';
   const sampleAge =
     report.newest_sample_at === null
@@ -411,8 +423,11 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
   const backup = of('backup');
   const drill = of('restore_drill');
   const remote = of('backup_size');
+  // An age was measured when the watchdog looked; it has grown since.
   const ago = (c: WatchdogCondition | undefined) =>
-    c === undefined || c.observed === null ? 'نامعلوم' : `${duration(c.observed)} پیش`;
+    c === undefined || c.observed === null
+      ? 'نامعلوم'
+      : `${duration(c.observed + Math.max(0, (generated - Date.parse(c.checked_at)) / 1000))} پیش`;
   const biggest = database?.tables[0]?.bytes ?? 1;
 
   return (
@@ -432,7 +447,9 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
           {worst === 'ok'
             ? 'همه‌چیز روبه‌راه است.'
             : worst === 'unknown'
-              ? 'نگهبان سرور کار نمی‌کند؛ وضعیت کامل معلوم نیست.'
+              ? stopped
+                ? 'وضعیت کامل معلوم نیست.'
+                : `خطایی دیده نمی‌شود، ولی ${fa(unsure.length)} مورد نامعلوم است.`
               : `${fa(bad.length + silent.length)} مورد به توجه نیاز دارد.`}
         </p>
         {bad.length + silent.length > 0 && (
@@ -454,8 +471,16 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
             ))}
           </ul>
         )}
+        {stopped && (
+          <p className="mt-2 text-sm font-semibold text-fg" data-testid="watchdog-stopped">
+            نگهبان سرور کار نمی‌کند.{' '}
+            {checkedAt === null ? 'زمان آخرین سنجش معلوم نیست.' : `آخرین سنجش: ${when(checkedAt)}.`}
+          </p>
+        )}
         <p className="mt-1 text-sm text-muted">
-          {conditions.length > 0 && `${fa(conditions.length)} مورد هر دقیقه سنجیده می‌شود. `}
+          {!stopped &&
+            checkedAt !== null &&
+            `${fa(conditions.length)} مورد هر دقیقه سنجیده می‌شود؛ آخرین بار ${when(checkedAt)}. `}
           {now.uptime_seconds !== null && `سرور ${duration(now.uptime_seconds)} است که روشن است.`}
         </p>
       </section>
@@ -581,7 +606,7 @@ export default async function ConsoleServerPage({ searchParams }: Props) {
       <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
         <Card title="سرویس‌ها">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Service name="API سایت" level={of('http_5xx')?.level ?? 'ok'}>
+            <Service name="API سایت" level={of('http_5xx')?.level ?? 'unknown'}>
               <Fact label="حافظه">{amountWords(api.memory)}</Fact>
               <Fact label="روشن از">{when(api.started_at)}</Fact>
               <Fact label="پاسخ در یک ساعت">{fa(api.answers_last_hour)}</Fact>

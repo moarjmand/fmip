@@ -24,6 +24,7 @@ import {
   MESSAGE_ID,
   REASON_MAX,
   SNAPSHOT_MAX_BYTES,
+  checkBoardChanges,
   checkCard,
   checkSnapshot,
   consoleTokenText,
@@ -66,6 +67,7 @@ import { leaveWhenWritten } from './leave';
  *     ... take-commands [--with triage]
  *     ... finish-command --id <uuid> --status done|failed < outcome.txt
  *     ... import-board --as <username> < cards.json
+ *     ... update-board --as <username> < changes.json
  *     ... import-calendar --as <username> < calendar.json
  *     ... edit-event --id <uuid> --as <username> < changes.json
  *     ... take-messages
@@ -202,7 +204,7 @@ export type ConsoleCliArgs =
       id: string;
       status: 'done' | 'failed';
     }
-  | { kind: 'import-board'; as: string }
+  | { kind: 'import-board' | 'update-board'; as: string }
   | { kind: 'import-calendar'; as: string }
   | { kind: 'edit-event'; id: string; as: string }
   | { kind: 'take-messages' }
@@ -334,11 +336,12 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
     case 'take-commands':
       // T-1907: a finding's triage is handed over only to a publisher that asks for it.
       return { kind: 'take-commands', triage: flags.get('with') === 'triage' };
-    case 'import-board': {
+    case 'import-board':
+    case 'update-board': {
       const as = flags.get('as')?.trim().toLowerCase() ?? '';
       if (as === '')
-        return { kind: 'error', message: '--as: the console account the cards are moved as.' };
-      return { kind: 'import-board', as };
+        return { kind: 'error', message: '--as: the console account the cards are changed as.' };
+      return { kind: command, as };
     }
     case 'import-calendar': {
       const as = flags.get('as')?.trim().toLowerCase() ?? '';
@@ -517,7 +520,7 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
       return {
         kind: 'error',
         message:
-          'invite | load-snapshot | take-commands | finish-command | import-board | import-calendar | edit-event | take-messages | post-reply | list-requests | request-result | request-ask | request-image | set-owner | disable-user | enable-user | end-sessions | checklist-export | checklist-set | checklist-add-section | checklist-add-item | checklist-apply',
+          'invite | load-snapshot | take-commands | finish-command | import-board | update-board | import-calendar | edit-event | take-messages | post-reply | list-requests | request-result | request-ask | request-image | set-owner | disable-user | enable-user | end-sessions | checklist-export | checklist-set | checklist-add-section | checklist-add-item | checklist-apply',
       };
   }
 }
@@ -749,6 +752,28 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
           [`${added} card(s) added, ${refused.length} refused`, ...refused].join('\n') + '\n',
         );
         return refused.length === 0 ? 0 : 1;
+      }
+      // T-2277: cards corrected in one go, each by the reference it was moved in with
+      // or its id, each change audited with its reason: all of them, or none.
+      case 'update-board': {
+        const user = await store.userByName(args.as);
+        if (user === null) {
+          console.error(`No console account ${args.as}.`);
+          return 1;
+        }
+        const plan = checkBoardChanges(JSON.parse(await readStdin()) as unknown);
+        if (!plan.ok) {
+          console.error(plan.reason);
+          return 1;
+        }
+        const actor = { id: user.id, username: user.username, display_name: user.display_name };
+        const { missing } = await store.updateCards(plan.changes, actor);
+        if (missing.length > 0) {
+          console.error(`Nothing changed; not on the board: ${missing.join(', ')}`);
+          return 1;
+        }
+        process.stdout.write(`${plan.changes.length} card(s) changed\n`);
+        return 0;
       }
       case 'import-calendar': {
         const user = await store.userByName(args.as);

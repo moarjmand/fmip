@@ -88,6 +88,7 @@ export class ConsoleServerController {
       newest_sample_at: history?.newest?.toISOString() ?? null,
       oldest_sample_at: history?.oldest?.toISOString() ?? null,
       now: live.now,
+      history_read: history !== null,
       points: history?.points ?? [],
       disk_trend:
         trend === null

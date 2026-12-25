@@ -8,6 +8,7 @@ import {
   competitionRecords,
   consoleModelReport,
   inputState,
+  modelDrift,
   modelRecord,
   normalEstimate,
   pairedOf,
@@ -16,6 +17,7 @@ import {
   wilsonEstimate,
 } from './internal/console-model';
 import type {
+  DriftWindowRow,
   ModelInputRow,
   ModelRecordRow,
   PairedRow,
@@ -576,7 +578,13 @@ describe('the whole answer', () => {
       since: '2026-10-08T09:00:00.000Z',
     });
     expect(report.published?.record.matches).toBe(517);
-    expect(report.published?.unscored).toEqual({ finished: 814, without: 100 });
+    // Not broken down, not counted: null, never an empty list or a zero (rule 3).
+    expect(report.published?.unscored).toEqual({
+      finished: 814,
+      without: 100,
+      competitions: null,
+    });
+    expect(report.published).toMatchObject({ always_home: null, cross_league: null, drift: null });
     expect(report.versions).toHaveLength(4);
     expect(report.comparisons).toHaveLength(1);
     expect(report.candidates[0]).toMatchObject({
@@ -612,6 +620,107 @@ describe('the whole answer', () => {
   });
 });
 
+describe('what the record is read against (T-2275)', () => {
+  const now = new Date('2026-12-25T20:00:00Z');
+  const window = (overrides: Partial<DriftWindowRow> = {}): DriftWindowRow => ({
+    matches: 837,
+    logLoss: 0.98864,
+    logLossSd: 0.5,
+    correct: 424,
+    ...overrides,
+  });
+  const before = window({ matches: 305, logLoss: 0.93959, logLossSd: 0.5, correct: 174 });
+
+  it('raises the alarm on the point estimate, and gives the interval that includes zero', () => {
+    const drift = modelDrift({ last: window(), previous: before }, now);
+    expect(drift.state).toBe('raised');
+    expect(drift.difference?.mean).toBe(0.04905);
+    // 1.96 · √(0.25/837 + 0.25/305): two separate samples.
+    expect(drift.difference?.low).toBeCloseTo(0.04905 - 0.06554, 4);
+    expect(drift.difference?.high).toBeCloseTo(0.04905 + 0.06554, 4);
+    expect(drift.last).toMatchObject({
+      from: '2026-11-27T20:00:00.000Z',
+      to: '2026-12-25T20:00:00.000Z',
+      matches: 837,
+      accuracy: { mean: 0.5066 },
+    });
+    expect(drift.previous).toMatchObject({
+      from: '2026-10-30T20:00:00.000Z',
+      to: '2026-11-27T20:00:00.000Z',
+      matches: 305,
+    });
+  });
+
+  it('is quiet under the threshold and when the last window is the better one', () => {
+    const under = window({ logLoss: 0.9594 });
+    expect(modelDrift({ last: under, previous: before }, now).state).toBe('quiet');
+    const better = window({ logLoss: 0.9 });
+    expect(modelDrift({ last: better, previous: before }, now).state).toBe('quiet');
+  });
+
+  it('judges nothing under 300 matches in either window, whatever the difference', () => {
+    const few = window({ matches: 299 });
+    expect(modelDrift({ last: few, previous: before }, now).state).toBe('not_judgeable');
+    expect(modelDrift({ last: window(), previous: few }, now).state).toBe('not_judgeable');
+    const none = window({ matches: 0, logLoss: null, logLossSd: null, correct: 0 });
+    expect(modelDrift({ last: window(), previous: none }, now)).toMatchObject({
+      state: 'not_judgeable',
+      difference: null,
+      previous: { matches: 0, log_loss: null, accuracy: null },
+    });
+  });
+
+  it("carries always-home, the cups' limited share and the missing matches by reason", () => {
+    const base = versions();
+    const report = consoleModelReport({
+      ...base,
+      records: base.records.map((r) =>
+        r.role === 'published' && r.modelVersion === V6 && r.competition === null
+          ? { ...r, homeWins: 227, crossLeague: { matches: 61, limited: 61 } }
+          : r,
+      ),
+      service: 'answered',
+      inService: () => true,
+      newDivisions: new Map(),
+      pairs: [],
+      unscored: {
+        finished: 814,
+        without: 43,
+        competitions: [
+          {
+            competition: { id: 'tr', name: 'Türkiye Kupası' },
+            finished: 44,
+            without: 43,
+            inTraining: false,
+            reasons: [
+              { reason: 'no_history', matches: 42 },
+              { reason: 'no_forecast', matches: 1 },
+            ],
+          },
+        ],
+      },
+      drift: { last: window(), previous: before },
+      inputs: [],
+      now,
+    });
+    expect(report.published?.always_home?.mean).toBe(0.4391);
+    expect(report.published?.cross_league).toEqual({ matches: 61, limited: 61 });
+    expect(report.published?.drift?.state).toBe('raised');
+    expect(report.published?.unscored?.competitions).toEqual([
+      {
+        competition: { id: 'tr', name: 'Türkiye Kupası' },
+        finished: 44,
+        without: 43,
+        in_training: false,
+        reasons: [
+          { reason: 'no_history', matches: 42 },
+          { reason: 'no_forecast', matches: 1 },
+        ],
+      },
+    ]);
+  });
+});
+
 describe("the inputs' data", () => {
   const now = new Date('2026-11-06T12:00:00Z');
   const input = (overrides: Partial<ModelInputRow>): ModelInputRow => ({
@@ -631,6 +740,9 @@ describe("the inputs' data", () => {
       of: 56361,
       groups: 27,
       late_groups: 0,
+      late_of: null,
+      late_names: [],
+      left_out: [],
       newest_at: '2026-11-05T12:00:00.000Z',
     });
   });

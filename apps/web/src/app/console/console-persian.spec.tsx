@@ -19,7 +19,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CALENDAR, CALENDAR_PUSH } from './calendar.fixture';
 import { CANVAS, TEAMMATE_EMPTY } from './canvas.fixture';
 import { CHECKLIST } from './checklist.fixture';
-import { MODEL_LAB, MODEL_REPORT } from './model-report.fixture';
+import {
+  MODEL_LAB,
+  MODEL_LAB_DECEMBER,
+  MODEL_REPORT,
+  MODEL_REPORT_DECEMBER,
+} from './model-report.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
@@ -77,6 +82,7 @@ const fixtures = vi.hoisted(() => ({
   social: null as unknown,
   // T-1906: `undefined` is the API not answering.
   heartbeat: undefined as unknown,
+  model: undefined as unknown,
 }));
 
 vi.mock('next/headers', () => ({
@@ -111,6 +117,7 @@ vi.mock('@/lib/console-actions', () => {
     moveDeskItem: action,
     postMessage: action,
     addCard: action,
+    editCard: action,
     moveCard: async () => undefined,
     archiveCard: async () => undefined,
     createRequest: action,
@@ -161,7 +168,7 @@ vi.mock('@/lib/console-api', () => {
         ? Promise.resolve({ ok: false as const, status: 0, error: null, setCookie: null })
         : ok(fixtures.heartbeat),
     // T-1729, T-1752: the model page, on the API's real answer of 2026-11-06.
-    consoleModel: () => ok(MODEL_REPORT),
+    consoleModel: () => ok(fixtures.model ?? MODEL_REPORT),
     // T-2274: the server page, with one condition of every kind the watchdog writes.
     consoleServer: () =>
       ok(
@@ -864,6 +871,9 @@ const TECHNICAL_TERMS = new Set([
   // T-1856: the canvas's download and print buttons name the file kinds.
   'JSON',
   'PDF',
+  // T-2275: a recorded verdict's own words: the calibration error, and the resampling's seed.
+  'ECE',
+  'seed',
 ]);
 
 const isTechnical = (word: string) =>
@@ -962,6 +972,7 @@ async function socialTabs(): Promise<string> {
 }
 
 beforeEach(() => {
+  fixtures.model = undefined;
   fixtures.snapshot = SNAPSHOT;
   fixtures.invitationOk = true;
   fixtures.social = SOCIAL_VIEW;
@@ -1061,7 +1072,11 @@ describe('the Persian-only scan', () => {
       async () =>
         render((await import('./(app)/server/page')).default({ searchParams: params({}) })),
     ],
-    ['the board', async () => render((await import('./(app)/board/page')).default())],
+    [
+      'the board',
+      async () =>
+        render((await import('./(app)/board/page')).default({ searchParams: params({}) })),
+    ],
     [
       'the teammate requests',
       async () =>
@@ -1160,6 +1175,19 @@ describe('the Persian-only scan', () => {
         render(
           (await import('./(app)/model/page')).default({ searchParams: params({ part: 'all' }) }),
         ),
+    ],
+    [
+      'the forecast model with a version judged and refused, a drift alarm and missing matches (T-2275)',
+      async () => {
+        fixtures.model = MODEL_REPORT_DECEMBER;
+        fixtures.snapshot = {
+          ...SNAPSHOT,
+          model_lab: { ...MODEL_LAB, judgements: MODEL_LAB_DECEMBER.judgements },
+        };
+        return render(
+          (await import('./(app)/model/page')).default({ searchParams: params({ part: 'all' }) }),
+        );
+      },
     ],
     ['the social posts', socialTabs],
     [

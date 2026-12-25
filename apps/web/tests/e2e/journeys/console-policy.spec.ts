@@ -227,8 +227,7 @@ test.describe('the agents console under its enforced content policy', () => {
       consoleCli(['load-snapshot'], {}, JSON.stringify(SNAPSHOT));
       await page.reload();
     }
-    // The team is folded under what waits on a person (T-2209).
-    await page.locator('#agents > summary').click();
+    // The whole team is on the first page, under what waits on a person (T-2278).
     await expect(page.locator(`a[href="/agents/agents/${AGENT}"]`).first()).toBeVisible();
 
     await walk(page, '/agents', refused);
