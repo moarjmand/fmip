@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3196), grouped by folder, with one line on
+Every file in the repository (3198), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -273,7 +273,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 80
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 82
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -3240,6 +3240,8 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `board-words.ts` | The project board's words and order (T-2277): pure, so its rules are tested once. |
+| `board.spec.tsx` | The project board (T-2277): its order, its filters, and what it says of an old or late card. |
 | `calendar-editor.tsx` | The calendar event's form in the console's side panel (T-1788, D-391): add, edit, and a guarded delete. |
 | `calendar-push.tsx` | Reminders on this browser (T-1788, D-391): the console's own service worker, scoped to the console (`reminders-worker` under its base), subscribes with the site's VAPID key and the subscription is kept for this person. |
 | `calendar-tabs.tsx` | The calendar's two pages (T-1788, D-391): the calendar, and the subscriptions it reminds of. |
@@ -3358,7 +3360,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | The project board, moved here from its claude.ai page (T-1698, T-1700, D-340). |
+| `page.tsx` | The done list shows its newest; `?done=all` shows more, and a search reaches every card. |
 
 ## apps/web/src/app/console/(app)/calendar
 

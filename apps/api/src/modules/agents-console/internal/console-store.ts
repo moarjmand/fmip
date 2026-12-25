@@ -869,6 +869,16 @@ export class PostgresConsoleStore {
     return (rowCount ?? 0) > 0;
   }
 
+  /** A card on the board by its id or the reference it was moved in with (T-2277). */
+  async cardIdOf(ref: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT id FROM console_board_card
+        WHERE (source_ref = $1 OR id::text = $1) AND archived_at IS NULL`,
+      [ref],
+    );
+    return rows[0]?.id ?? null;
+  }
+
   async createCard(
     input: ConsoleBoardCardInput,
     actor: ConsoleMe,
@@ -909,6 +919,7 @@ export class PostgresConsoleStore {
     id: string,
     input: ConsoleBoardCardInput,
     actor: ConsoleMe,
+    reason = 'card changed',
   ): Promise<ConsoleBoardCard | null> {
     return this.transaction(async (client) => {
       const before = await client.query<CardRow>(
@@ -946,7 +957,7 @@ export class PostgresConsoleStore {
         action: 'board.card_changed',
         targetType: 'board_card',
         targetId: id,
-        reason: 'card changed',
+        reason,
         previous: card(previous),
         next: input,
       });

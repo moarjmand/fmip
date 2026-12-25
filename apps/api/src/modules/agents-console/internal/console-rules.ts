@@ -447,6 +447,32 @@ export function outcomeText(raw: string): string {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** `update-board`'s list (T-2277): each a card's reference, the fields to change, and why. */
+export function checkBoardChanges(
+  body: unknown,
+):
+  | { ok: true; changes: { ref: string; card: ConsoleBoardCardInput; reason: string }[] }
+  | { ok: false; reason: string } {
+  if (!Array.isArray(body) || body.length === 0) {
+    return { ok: false, reason: 'The changes are not a JSON list.' };
+  }
+  const changes: { ref: string; card: ConsoleBoardCardInput; reason: string }[] = [];
+  for (const raw of body as unknown[]) {
+    const row = isObject(raw) ? raw : {};
+    const ref = isString(row.card) ? row.card : '';
+    const why = isString(row.reason) ? row.reason.trim() : '';
+    const checked = checkCard(row.set, false);
+    if (ref === '') return { ok: false, reason: 'Each change names its card.' };
+    if (why.length < 3) return { ok: false, reason: `${ref}: say why, in 3 characters or more.` };
+    if (!checked.ok) return { ok: false, reason: `${ref}: ${checked.reason}` };
+    if (Object.keys(checked.card).length === 0) {
+      return { ok: false, reason: `${ref}: nothing to change.` };
+    }
+    changes.push({ ref, card: checked.card, reason: why });
+  }
+  return { ok: true, changes };
+}
+
 /** A board card's fields as sent, or the reason they are wrong. `creating` needs a title and a column. */
 export function checkCard(
   body: unknown,
