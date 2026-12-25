@@ -424,6 +424,11 @@ export class AgentsConsoleController {
       : null;
     if (changed === null)
       throw new NotFoundException({ error: 'not_found', message: 'No such card.' });
+    if (changed === 'changed')
+      throw new ConflictException({
+        error: 'conflict',
+        message: 'This card was changed after you opened it.',
+      });
     return changed;
   }
 

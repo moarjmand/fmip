@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { Metadata } from 'next';
 import {
   CONSOLE_BOARD_COLUMNS,
@@ -172,7 +173,11 @@ function BoardCard({
           <div className="mt-2 flex flex-col gap-3 border-t border-default pt-3">
             <ConsoleForm action={editCard} submit="ذخیره">
               <input type="hidden" name="id" value={card.id} />
-              <Fields card={card} people={people} />
+              {/* Drawn afresh for each version of the card, so what is sent is what was read. */}
+              <Fragment key={card.updated_at}>
+                <input type="hidden" name="updated_at" value={card.updated_at} />
+                <Fields card={card} people={people} />
+              </Fragment>
             </ConsoleForm>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-caption">
               <span>

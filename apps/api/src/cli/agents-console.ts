@@ -754,7 +754,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         return refused.length === 0 ? 0 : 1;
       }
       // T-2277: cards corrected in one go, each by the reference it was moved in with
-      // or its id, each change audited with its reason. All are checked before any is written.
+      // or its id, each change audited with its reason: all of them, or none.
       case 'update-board': {
         const user = await store.userByName(args.as);
         if (user === null) {
@@ -767,20 +767,13 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
           return 1;
         }
         const actor = { id: user.id, username: user.username, display_name: user.display_name };
-        const missing: string[] = [];
-        let changed = 0;
-        for (const { ref, card, reason } of plan.changes) {
-          const id = await store.cardIdOf(ref);
-          if (id === null || (await store.updateCard(id, card, actor, reason)) === null) {
-            missing.push(ref);
-          } else changed += 1;
+        const { missing } = await store.updateCards(plan.changes, actor);
+        if (missing.length > 0) {
+          console.error(`Nothing changed; not on the board: ${missing.join(', ')}`);
+          return 1;
         }
-        process.stdout.write(
-          [`${changed} card(s) changed`, ...missing.map((ref) => `not on the board: ${ref}`)].join(
-            '\n',
-          ) + '\n',
-        );
-        return missing.length === 0 ? 0 : 1;
+        process.stdout.write(`${plan.changes.length} card(s) changed\n`);
+        return 0;
       }
       case 'import-calendar': {
         const user = await store.userByName(args.as);

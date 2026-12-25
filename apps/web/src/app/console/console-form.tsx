@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useActionState } from 'react';
+import { type ReactNode, startTransition, useActionState, useEffect, useRef } from 'react';
 import type { ConsoleFormState } from '@/lib/console-actions';
 
 const PRIMARY =
@@ -14,11 +14,22 @@ export interface ConsoleFormButton {
   className?: string;
 }
 
+/** A form's `reset`, but a list keeps its choice: a reset would show the one it opened with. */
+function emptied(form: HTMLFormElement) {
+  const lists = [...form.querySelectorAll('select')].map((list) => [list, list.value] as const);
+  form.reset();
+  for (const [list, value] of lists) list.value = value;
+}
+
 /**
  * A console form whose action answers with what happened (D-340): the
  * outcome is said under the button, in a live region, and the button waits
  * while the action runs. `buttons` puts several submit buttons in place of
  * the one (a decision's three answers); `submitClassName` restyles the one.
+ *
+ * React empties a form after its action, whatever the answer. Here a refused
+ * form keeps what was written, and an accepted one is emptied while its lists
+ * keep the choice that was just saved (T-2277).
  */
 export function ConsoleForm({
   action,
@@ -36,8 +47,24 @@ export function ConsoleForm({
   submitClassName?: string;
 }) {
   const [state, run, pending] = useActionState(action, { error: null, done: null });
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.done !== null && form.current !== null) emptied(form.current);
+  }, [state]);
   return (
-    <form action={run} className={className}>
+    <form
+      ref={form}
+      action={run}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const sent = new FormData(
+          event.currentTarget,
+          (event.nativeEvent as SubmitEvent).submitter,
+        );
+        startTransition(() => run(sent));
+      }}
+      className={className}
+    >
       {children}
       <div className="flex flex-wrap items-center gap-2">
         {buttons === undefined ? (
