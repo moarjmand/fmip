@@ -150,8 +150,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console serv
   });
 
   it('gives the watchdog the lowest of what lasted and the newest disk', async () => {
+    await put(row(minute(50), { disk_used: 75 * GB, disk_total: 100 * GB }));
     const seen = await store.lasting(minute(0));
     expect(seen.samples).toBeGreaterThanOrEqual(3);
     expect(seen.memoryFloor).toBeLessThanOrEqual(50);
+    expect(seen.disk).toBe(75);
   });
 });
