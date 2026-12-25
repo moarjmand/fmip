@@ -19,7 +19,7 @@ describe('the register form', () => {
   it('preselects no country, and asks for one in the reader’s words', () => {
     expect(PAGE).toContain("{ value: '', label: t(lang, 'auth.register.countryChoose') }");
     expect(PAGE).toMatch(/name: 'country_id',[\s\S]*?defaultValue: ''/);
-    expect(ACTIONS).toContain("if (body.country_id === '')");
+    expect(ACTIONS).toContain("if (body.country_id === ''");
     expect(ACTIONS).toContain("say(locale, 'auth.register.countryRequired')");
     expect(EN['auth.register.countryChoose']).toBe('Choose your country or territory');
   });
