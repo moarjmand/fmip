@@ -122,6 +122,7 @@
   "home.hero.xg": "Expected goals",
   "home.hero.scorelines": "Likeliest scores",
   "home.hero.factors": "What moved it",
+  "home.hero.details": "What the model expects",
   "home.hero.favours": "towards {team}",
   "home.hero.receipt": "Version {version} · {kind} · fitted on {matches} matches",
   "home.hero.nextVersion": "A new version follows when line-ups are confirmed.",

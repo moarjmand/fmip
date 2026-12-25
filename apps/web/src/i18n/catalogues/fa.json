@@ -655,6 +655,12 @@
     "text": "آنچه پیش‌بینی را جابه‌جا کرد",
     "status": "translated"
   },
+  "home.hero.details": {
+    "source": "What the model expects",
+    "text": "مدل چه انتظاری دارد",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "home.hero.favours": {
     "source": "towards {team}",
     "text": "به سود {team}",

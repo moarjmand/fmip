@@ -208,6 +208,13 @@ describe('the brand line strap (T-1827, D-421)', () => {
     expect(html).not.toMatch(/border-l|border-r|<script/);
   });
 
+  it('is drawn twice, each hidden where the other shows (T-2272)', () => {
+    expect(renderToStaticMarkup(<BrandLineStrap locale="en" />)).toContain('max-md:hidden');
+    const phone = renderToStaticMarkup(<BrandLineStrap locale="en" placement="phone" />);
+    expect(phone).toMatch(/class="[^"]* md:hidden"/);
+    expect(phone).toContain('data-testid="brand-line-strap-phone"');
+  });
+
   it('speaks Persian on /fa', () => {
     const html = renderToStaticMarkup(<BrandLineStrap locale="fa" />);
     expect(html).toContain('مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد.');
@@ -290,6 +297,17 @@ describe('the big match', () => {
     expect(html).toContain('A new version follows when line-ups are confirmed.');
   });
 
+  it('folds the model’s figures on a phone, never its bar or its receipt (T-2272)', () => {
+    const html = big({});
+    const fold = html.match(/<details class="phone-fold"[^]*?<\/details>/)?.[0] ?? '';
+    expect(fold).toContain('What the model expects');
+    expect(fold).toContain('data-testid="home-hero-xg"');
+    expect(fold).toContain('data-testid="home-hero-factor"');
+    expect(fold).not.toContain('home-hero-receipt');
+    expect(fold).not.toContain('data-testid="forecast-bar"');
+    expect(html).toContain('data-testid="home-hero-receipt"');
+  });
+
   it('names its slot: in play, tomorrow, or the next big one', () => {
     expect(big({ hero: { card: card(), slot: 'tomorrow' } })).toContain('Tomorrow’s big one');
     expect(big({ hero: { card: card(), slot: 'later' } })).toContain('The next big one');
@@ -342,7 +360,10 @@ describe('the big match', () => {
     expect(rows[1]).toContain('data-testid="community-brief"');
     expect(rows[1]).toContain('data-voice="community"');
     // The state word is on the line, the reason behind the tap (rule 3).
-    const summaries = [...html.matchAll(/<summary[^>]*>([^]*?)<\/summary>/g)].map((m) => m[1]);
+    // (The first fold is the model's own figures on a phone, T-2272.)
+    const summaries = [...html.matchAll(/<summary[^>]*>([^]*?)<\/summary>/g)]
+      .map((m) => m[1])
+      .slice(1);
     expect(summaries[0]).toContain('Founder’s analysis');
     expect(summaries[0]).toContain('None yet');
     expect(summaries[0]).not.toContain('has not written');

@@ -935,3 +935,18 @@ Accepted · 2026-12-25 · T-2271
 **Rejected.** *A list written by hand*: it ages, needs one for each language, and is an opinion. *Followers*: tens of members say nothing yet. *Table position*: a small league's leader is not a club a stranger looks for.
 
 **Consequences.** A club in a scandal rises, one whose league our sources do not cover never appears; the search beside it finds every team. A language without news of its own is offered the English order.
+
+## D-565 — On a phone, today's matches come before the main match
+
+Accepted · 2026-12-25 · T-2272 · Replaces D-373's order of the home page on a phone, and D-377's "every column" on the competition overview
+
+**Context.** The UI review of 2026-12-25 measured the home page on a phone: the day's list began at 1,976 px, 2.3 screens down, under the brand line and the whole model card of a match that may be tomorrow's. On the overview of a league the Persian table's points, goal difference and form, and the English one's points at 360 px, were outside the screen. The maintainer approved both changes from pictures on 2026-12-25.
+
+**Decision.**
+1. Below 768 px the home page's order is: what is in play, today by competition, the brand line (guests), the main match, the rest. From 768 px nothing moves.
+2. The main match keeps the model's bar and its receipt in sight on a phone; expected goals, likely scores and factors open with a tap (`phone-fold`).
+3. The competition overview's league table shows played, goal difference, points and form on a phone and links to the Table tab. That tab keeps every column, sliding sideways, as D-377 has it.
+
+**Rejected.** *The same order on a desktop*: both are in the first screen there. *A shorter main match*: who and when the forecast is of must stay beside its bar (rule 6).
+
+**Consequences.** The order is CSS, so a screen reader and the keyboard still meet the main match first on a phone; each block is a section of its own with a heading, and none refers to its place.

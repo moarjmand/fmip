@@ -327,43 +327,50 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             )}
             {offerFirstRun && <FirstRunOffer locale={locale} />}
             {live.length > 0 && (
-              <LiveNow
-                cards={live.slice(0, LIVE_STRIP)}
-                total={live.length}
-                checkedAt={liveCheckedAt(live)}
-                scoresHref={scoresHref}
-                locale={lang}
-                timeZone={timeZone}
-              />
+              <div className="max-md:-order-2">
+                <LiveNow
+                  cards={live.slice(0, LIVE_STRIP)}
+                  total={live.length}
+                  checkedAt={liveCheckedAt(live)}
+                  scoresHref={scoresHref}
+                  locale={lang}
+                  timeZone={timeZone}
+                />
+              </div>
             )}
             {/* After the hero on a phone, as HomePhone has it; in the side column on a desktop. */}
             <UpsetCard answer={upsetAnswer} placement="main" locale={lang} timeZone={timeZone} />
-            {!scores.ok || day === null ? (
-              <section aria-labelledby="home-today" data-testid="home-matches-none">
-                <RuleHeading
-                  id="home-today"
-                  title={<Translated locale={lang} message="home.today.title" />}
-                />
-                <p className="text-sm text-muted">
-                  <Translated
-                    locale={lang}
-                    message={scores.ok ? 'home.key.empty' : 'home.key.unreachable'}
+            {/* First on a phone, after what is in play (T-2272): the day's
+                list stood two screens down, under the main match. */}
+            <div className="flex flex-col gap-6 max-md:-order-1">
+              {!scores.ok || day === null ? (
+                <section aria-labelledby="home-today" data-testid="home-matches-none">
+                  <RuleHeading
+                    id="home-today"
+                    title={<Translated locale={lang} message="home.today.title" />}
                   />
-                </p>
-              </section>
-            ) : (
-              <TodayByCompetition
-                groups={groups}
-                isToday={day === today}
-                day={day}
-                total={matchesOn(scores.data, day, timeZone)}
-                scoresHref={`${scoresHref}${day === today ? '' : `?date=${day}`}`}
-                locale={lang}
-                timeZone={timeZone}
-                forecasts={forecasts}
-                now={now.getTime()}
-              />
-            )}
+                  <p className="text-sm text-muted">
+                    <Translated
+                      locale={lang}
+                      message={scores.ok ? 'home.key.empty' : 'home.key.unreachable'}
+                    />
+                  </p>
+                </section>
+              ) : (
+                <TodayByCompetition
+                  groups={groups}
+                  isToday={day === today}
+                  day={day}
+                  total={matchesOn(scores.data, day, timeZone)}
+                  scoresHref={`${scoresHref}${day === today ? '' : `?date=${day}`}`}
+                  locale={lang}
+                  timeZone={timeZone}
+                  forecasts={forecasts}
+                  now={now.getTime()}
+                />
+              )}
+              {!member && <BrandLineStrap locale={lang} placement="phone" />}
+            </div>
             {member && (
               <FriendPredictionsSection
                 locale={locale}

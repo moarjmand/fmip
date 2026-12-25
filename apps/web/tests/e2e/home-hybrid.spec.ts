@@ -368,16 +368,19 @@ test.describe('the home page with the scores', () => {
           locale === 'fa' ? '۲–۰' : '2–0',
         );
         if (width === 390) {
-          // HomePhone's order: the hero, then the card, then today.
+          // T-2272 (D-565): what is in play, the day's matches, the main match, the upset.
           const hero = await box(page, '[data-testid="home-hero"]');
           const card = await box(page, '[data-testid="home-upset"][data-placement="main"]');
           const today = await box(page, '[data-testid="home-matches"]');
           expect(card.y).toBeGreaterThan(hero.y);
-          expect(today.y).toBeGreaterThan(card.y);
-          // T-1756 (D-373): the main match comes before "Live now".
+          expect(hero.y).toBeGreaterThan(today.y);
           const live = await box(page, '[data-testid="home-live"]');
-          expect(live.y).toBeGreaterThan(hero.y);
+          expect(today.y).toBeGreaterThan(live.y);
+          // The model's figures are one tap away; its bar and receipt are not.
+          await expect(page.getByTestId('home-hero-xg')).toBeHidden();
+          await page.getByTestId('home-hero-details').locator('summary').click();
         }
+        await expect(page.getByTestId('home-hero-xg')).toBeVisible();
         // T-1540: the league on a full sample first; the limited one after
         // it, with its count.
         const leagues = page.getByTestId('home-month-league');

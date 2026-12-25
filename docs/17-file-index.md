@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3177), grouped by folder, with one line on
+Every file in the repository (3178), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -64,7 +64,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/briefings/internal`](#appsapisrcmodulesbriefingsinternal) — 3
 - [`apps/api/src/modules/campaigns`](#appsapisrcmodulescampaigns) — 6
 - [`apps/api/src/modules/campaigns/internal`](#appsapisrcmodulescampaignsinternal) — 1
-- [`apps/api/src/modules/catalog`](#appsapisrcmodulescatalog) — 34
+- [`apps/api/src/modules/catalog`](#appsapisrcmodulescatalog) — 35
 - [`apps/api/src/modules/catalog/internal`](#appsapisrcmodulescataloginternal) — 18
 - [`apps/api/src/modules/channel-post`](#appsapisrcmoduleschannel-post) — 5
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
@@ -983,6 +983,7 @@ machine, `docs/18-handover.md`.
 | `player-position.spec.ts` | T-1603: a player's position from what our records say, never a guess. |
 | `player-provider-seasons.http.spec.ts` | `GET /players/:id/provider-seasons` (T-1431, D-223) against the real schema: nothing until the provider was asked, the latest season's lines with the ones our own record counts marked so, the career team by team, and `l… |
 | `player.http.spec.ts` | Tests for `player.http`. |
+| `popular-teams.http.spec.ts` | One article about `team`, in `language`, in a story of its own unless given one. |
 | `postponed-shell.http.spec.ts` | T-2012 (aud-2026-12-02-04, D-482) against the real schema: a postponed fixture whose meeting the same season holds under another fixture (same round, same home club, same away club; scheduled, live, finished or awarded)… |
 | `provider-leaders.spec.ts` | Tests for `provider-leaders`. |
 | `team-order.http.spec.ts` | `GET /teams/:id` lists a club's competitions in the page's order (T-1764, D-379) against the real schema: one club plays a domestic league, a continental competition with a league phase and a domestic cup in knockout ro… |
