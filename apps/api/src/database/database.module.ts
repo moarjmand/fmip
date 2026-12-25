@@ -47,6 +47,10 @@ export interface PoolSettings {
   readonly max: number;
   /** pg's `connectionTimeoutMillis`. */
   readonly waitMs: number;
+  /** Postgres's `statement_timeout` for this pool's connections (T-2269, D-562); none when absent. */
+  readonly statementMs?: number;
+  /** Postgres's `idle_in_transaction_session_timeout`, likewise. */
+  readonly idleInTransactionMs?: number;
 }
 
 /**
@@ -71,6 +75,22 @@ export interface PoolSettings {
  *   60000; past it the request is answered 503 `busy`.
  * - `DATABASE_JOBS_POOL_WAIT_MS`: the jobs pool's wait, 30000 unless set, 100
  *   to 120000. Jobs are not users: they wait longer rather than fail.
+ *
+ * How long one statement may run (T-2269, D-562), enforced by Postgres itself.
+ * Before, nothing ended a statement that had gone wrong: one news-linking
+ * statement held a jobs connection for 20 minutes.
+ *
+ * - `DATABASE_STATEMENT_TIMEOUT_MS`: a request's, 30000 unless set, 1000 to
+ *   120000; past it the request is answered 503 `busy` and logged as an error.
+ * - `DATABASE_JOBS_STATEMENT_TIMEOUT_MS`: a job's or a CLI's, 600000 unless
+ *   set, 10000 to 3600000; past it that run fails and the next repeat runs
+ *   as usual (a news item whose linking was cut stays unlinked until
+ *   `relink-news`, rev-2026-12-25-01).
+ *
+ * A transaction left open with nothing running is ended after
+ * `IDLE_IN_TRANSACTION_MS` / `JOBS_IDLE_IN_TRANSACTION_MS`: it holds its locks
+ * and keeps vacuum from cleaning. The migrations, the scripts of
+ * `packages/db` and the backups connect by themselves and have no limit.
  */
 export interface PoolSplit {
   readonly requests: PoolSettings;
@@ -87,6 +107,10 @@ export const MIN_POOL_MAX = MIN_REQUEST_POOL_MAX + 1;
 export const DEFAULT_POOL_WAIT_MS = 5000;
 export const DEFAULT_JOBS_POOL_MAX = 3;
 export const DEFAULT_JOBS_POOL_WAIT_MS = 30_000;
+export const DEFAULT_STATEMENT_TIMEOUT_MS = 30_000;
+export const DEFAULT_JOBS_STATEMENT_TIMEOUT_MS = 600_000;
+export const IDLE_IN_TRANSACTION_MS = 60_000;
+export const JOBS_IDLE_IN_TRANSACTION_MS = 300_000;
 
 function boundedInteger(
   name: string,
@@ -132,6 +156,14 @@ export function poolSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): PoolS
         100,
         60_000,
       ),
+      statementMs: boundedInteger(
+        'DATABASE_STATEMENT_TIMEOUT_MS',
+        env.DATABASE_STATEMENT_TIMEOUT_MS,
+        DEFAULT_STATEMENT_TIMEOUT_MS,
+        1000,
+        120_000,
+      ),
+      idleInTransactionMs: IDLE_IN_TRANSACTION_MS,
     },
     jobs: {
       max: jobsMax,
@@ -142,6 +174,14 @@ export function poolSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): PoolS
         100,
         120_000,
       ),
+      statementMs: boundedInteger(
+        'DATABASE_JOBS_STATEMENT_TIMEOUT_MS',
+        env.DATABASE_JOBS_STATEMENT_TIMEOUT_MS,
+        DEFAULT_JOBS_STATEMENT_TIMEOUT_MS,
+        10_000,
+        3_600_000,
+      ),
+      idleInTransactionMs: JOBS_IDLE_IN_TRANSACTION_MS,
     },
   };
 }
@@ -166,11 +206,33 @@ export function createPool(
     connectionString,
     max: settings.max,
     connectionTimeoutMillis: settings.waitMs,
+    ...(settings.statementMs === undefined ? {} : { statement_timeout: settings.statementMs }),
+    ...(settings.idleInTransactionMs === undefined
+      ? {}
+      : { idle_in_transaction_session_timeout: settings.idleInTransactionMs }),
   });
   pool.on('error', (error: Error) => {
     log.warn('an idle database connection was closed; the pool will reconnect', {
       event: 'database.idle_client_error',
       error: error.message,
+    });
+  });
+  // `pg` takes its own listener off a connection while a caller holds it, so one
+  // the server ends then (a transaction idle past its limit, T-2269, or a
+  // restart) would throw here and stop the process. The holder still learns of
+  // it: its next statement fails, and the pool drops the connection.
+  // An idle connection is the pool's own `error` above, not logged twice.
+  const held = new WeakSet<object>();
+  pool.on('acquire', (client) => held.add(client));
+  pool.on('release', (_error, client) => held.delete(client));
+  pool.on('connect', (client) => {
+    client.on('error', (error: Error) => {
+      // Once: `pg` reports the server's message and then the closed socket.
+      if (!held.delete(client)) return;
+      log.warn('a database connection was closed', {
+        event: 'database.client_error',
+        error: error.message,
+      });
     });
   });
   // How long a caller waits for a connection is read each minute by /health (T-2265).
