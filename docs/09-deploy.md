@@ -778,7 +778,8 @@ work (`DATABASE_JOBS_POOL_MAX`; the BullMQ workers, ingestion, the schedulers'
 ticks; a 30 s wait). A page burst can exhaust the first and never the second:
 on 2026-12-10 one shared pool let a burst fail `live` 74 times and line-ups 20
 times. `/health` reports `db_pool` (requests) and `db_jobs_pool` (jobs); the
-log has one `database.pool` line per pool a minute.
+log has one `database.pool` line per pool a minute. Since T-2265 it carries the longest
+wait, and a `database.pool_wait` line names what held the connections during a wait of 250 ms or more.
 
 **Swap.** With only `mem_limit`, Docker lets a container use as much swap again
 before the kernel kills it. api, web, model and Postgres have `memswap_limit`
