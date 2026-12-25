@@ -4,6 +4,8 @@ import {
   type WatchdogThreshold,
   liveFreshnessFrom,
 } from '@fmip/contracts';
+import { SERVER_STALE_SECONDS, SERVER_THRESHOLDS } from '@fmip/contracts/console';
+import type { LastingFigures } from '../../server-metrics/server-metrics.service';
 
 /**
  * The watchdog's conditions (T-801), each a pure function from what the
@@ -1804,4 +1806,63 @@ export function dataJob(kind: DataJobKind, seen: RunRecord | undefined, now: Dat
     threshold,
     note: `seconds since the newest run that finished${detailOf(seen.newest.detail)}`,
   };
+}
+
+/**
+ * The server itself (T-2274, D-566): the shares `SERVER_THRESHOLDS` names,
+ * the same numbers the console's page colours by. Processor and memory are
+ * the lowest of the last `SERVER_LASTING_MINUTES`, so a deploy's or a
+ * backup's peak wakes nobody; the disk is the newest, since a disk does not
+ * empty by itself. `unknown` when no sample was written lately (rule 4) or
+ * too few to say that it lasted.
+ */
+export const SERVER_LASTING_MINUTES = 10;
+/** Of the window's ten samples, how many must be there. */
+export const SERVER_LASTING_MIN_SAMPLES = 8;
+
+export function serverReadings(
+  seen: LastingFigures | { unreadable: string },
+  now: Date,
+): Reading[] {
+  const resources = [
+    ['server_cpu', SERVER_THRESHOLDS.cpu, 'the processor'],
+    ['server_memory', SERVER_THRESHOLDS.memory, 'the memory'],
+    ['server_disk', SERVER_THRESHOLDS.disk, 'the disk'],
+  ] as const;
+  return resources.map(([key, limit, name]) => {
+    const threshold: WatchdogThreshold = { unit: 'percent', ...limit };
+    const unknown = (note: string): Reading => ({
+      key,
+      level: 'unknown',
+      observed: null,
+      threshold,
+      note,
+    });
+    if ('unreadable' in seen) return unknown(seen.unreadable);
+    if (
+      seen.newestAt === null ||
+      now.getTime() - seen.newestAt.getTime() > SERVER_STALE_SECONDS * 1000
+    ) {
+      return unknown('no server sample in the last three minutes');
+    }
+    const lasting = key !== 'server_disk';
+    if (lasting && seen.samples < SERVER_LASTING_MIN_SAMPLES) {
+      return unknown(
+        `${String(seen.samples)} samples in the last ${String(SERVER_LASTING_MINUTES)} minutes, too few to say what lasted`,
+      );
+    }
+    const value =
+      key === 'server_cpu' ? seen.cpuFloor : key === 'server_memory' ? seen.memoryFloor : seen.disk;
+    if (value === null) return unknown(`${name} could not be read on this machine`);
+    const observed = Math.round(value * 10) / 10;
+    return {
+      key,
+      level: levelOf(observed, threshold),
+      observed,
+      threshold,
+      note: lasting
+        ? `${name} never fell below this share in the last ${String(SERVER_LASTING_MINUTES)} minutes`
+        : `the share of ${name} in use`,
+    };
+  });
 }

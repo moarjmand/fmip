@@ -6,6 +6,7 @@ import { ForecastModule } from '../forecast/forecast.module';
 import { IdentityModule } from '../identity/identity.module';
 import { IngestionModule } from '../ingestion/ingestion.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ServerMetricsModule } from '../server-metrics/server-metrics.module';
 import { ViewingModule } from '../viewing/viewing.module';
 import { ALERT_CURSOR, AdminAlertsService } from './admin-alerts.service';
 import { PostgresAlertCursor } from './internal/alert-cursor';
@@ -36,6 +37,7 @@ import { WatchdogService } from './watchdog.service';
     NotificationsModule,
     DataQualityModule,
     ViewingModule,
+    ServerMetricsModule,
   ],
   controllers: [WatchdogController],
   providers: [

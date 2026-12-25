@@ -187,6 +187,12 @@ export function conditionName(key: string): string {
       return 'Matches within 48 hours without a forecast';
     case 'moderation_waiting':
       return 'Reports waiting for a moderator';
+    case 'server_cpu':
+      return 'Server: processor (lasting ten minutes)';
+    case 'server_memory':
+      return 'Server: memory (lasting ten minutes)';
+    case 'server_disk':
+      return 'Server: disk';
     case 'backup_size':
       return 'Backup size on the remote';
     default:

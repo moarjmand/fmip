@@ -1,4 +1,5 @@
 import type { CandidateShadowHealth } from '@fmip/contracts';
+import type { LastingFigures } from '../../server-metrics/server-metrics.service';
 import {
   type ApiFootballQuotaSeen,
   type BackupSizeRecord,
@@ -36,6 +37,7 @@ import {
   requestBudget,
   restoreDrill,
   type RunRecord,
+  serverReadings,
   type WalArchiveRecord,
 } from './conditions';
 import type { StoredCondition } from './transition';
@@ -147,6 +149,8 @@ export interface Observations {
    * (T-1997). Optional like `elo`; absent reads as not this deployment's source.
    */
   apiFootball?: ApiFootballQuotaSeen | Unreadable;
+  /** The server's own figures over the last minutes (T-2274). Optional; absent is not listed. */
+  server?: LastingFigures | Unreadable;
   /** Covered matches ahead with no forecast the model made (T-1997). Optional; absent is unknown. */
   forecastGap?: ForecastGapSeen | Unreadable;
   /** The open member reports (T-1997). Optional; absent is unknown. */
@@ -320,6 +324,8 @@ export function readingsOf(
     out.push(dataJob('person_adoption', seen.backups.adoption, now));
     out.push(dataJob('training_aliases', seen.backups.aliases, now));
   }
+
+  if (seen.server !== undefined) out.push(...serverReadings(seen.server, now));
 
   out.push(...candidateReadings(seen.candidates, previous));
 

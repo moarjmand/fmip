@@ -526,6 +526,18 @@ export type {
   ConsoleModelVersionCounts,
   ConsoleModelVersionState,
 } from './console-model';
+// The agents console's server page (T-2274, D-566); its runtime constants are in './console'.
+export type {
+  ConsoleServerApi,
+  ConsoleServerDatabase,
+  ConsoleServerNow,
+  ConsoleServerPoint,
+  ConsoleServerRange,
+  ConsoleServerRedis,
+  ConsoleServerReport,
+  ServerAmount,
+  ServerLevel,
+} from './console-server';
 export type {
   ForecastKind,
   ForecastListEntry,
