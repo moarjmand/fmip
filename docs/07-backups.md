@@ -562,6 +562,8 @@ cp .env.example .env            # or the real one from the password manager
 docker compose up -d postgres
 docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   --no-owner --no-privileges --exit-on-error < <copy>/db/fmip-<stamp>.dump
+# With an .env that names the API's role: a dump brings neither it nor its grants (T-2270).
+if grep -q '^APP_DB_USER=.' .env; then bash deploy/app-role.sh; fi
 docker compose up -d
 mkdir media && tar -xf <copy>/media.tar -C media
 docker compose cp media/. api:/data/media/

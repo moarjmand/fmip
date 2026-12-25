@@ -24,7 +24,7 @@ SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'app_ro
 \gexec
 
 -- Rows, not structure: no CREATE, TRUNCATE, TRIGGER or ownership, so the
--- append-only guards (D-560) cannot be taken off from here.
+-- append-only guards (T-2262) cannot be taken off from here.
 GRANT USAGE ON SCHEMA public, training TO :"app_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app_role";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_role";

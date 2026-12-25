@@ -28,12 +28,12 @@ const STUB = `#!/usr/bin/env bash
 sql=$(cat)
 printf '%s | %s\\n' "$*" "$(printf '%s' "$sql" | head -n 1)" >> "$STUB_LOG"
 printf 'ENV %s %s\\n' "$APP_DB_USER" "$APP_DB_PASSWORD" >> "$STUB_LOG"
-case "$*" in *' -U "$APP_DB_USER"'*) exit 0 ;; esac
+case "$*" in *' -U "$APP_DB_USER"'*) exit "\${STUB_CHECK:-0}" ;; esac
 exit "\${STUB_CODE:-0}"
 `;
 
 let n = 0;
-function run(env: string, args = '', stubCode = '0') {
+function run(env: string, args = '', stubCode = '0', stubCheck = '0') {
   n += 1;
   const dir = join(base, `t${String(n)}`);
   for (const sub of ['deploy', 'bin']) mkdirSync(join(dir, sub), { recursive: true });
@@ -50,7 +50,7 @@ function run(env: string, args = '', stubCode = '0') {
       '-c',
       [
         `export PATH="$(cd "${posix(join(dir, 'bin'))}" && pwd):$PATH"`,
-        `export STUB_LOG="${posix(log)}" STUB_CODE=${stubCode}`,
+        `export STUB_LOG="${posix(log)}" STUB_CODE=${stubCode} STUB_CHECK=${stubCheck}`,
         `bash "${posix(join(dir, 'deploy/app-role.sh'))}" ${args}`,
       ].join('\n'),
     ],
@@ -88,6 +88,14 @@ describe('deploy/app-role.sh (T-2270)', { timeout: 60_000 }, () => {
     expect(r.env).not.toContain('APP_DB_');
   });
 
+  it('leaves .env as it was when the role did not pass its check', () => {
+    const r = run('', '', '0', '3');
+    expect(r.status).not.toBe(0);
+    expect(r.log).toContain('-U fmip -d fmip');
+    expect(r.env).not.toContain('APP_DB_');
+    expect(r.leftover).toBe(false);
+  });
+
   it('renews the grants of a role already named, keeping its password', () => {
     const r = run('APP_DB_USER=fmip_app\nAPP_DB_PASSWORD=abc123\n');
     expect(r.status).toBe(0);
@@ -98,6 +106,7 @@ describe('deploy/app-role.sh (T-2270)', { timeout: 60_000 }, () => {
   it.each([
     ['only one of the two names', 'APP_DB_USER=fmip_app\n', '', 'go together'],
     ['the owner as the role', 'APP_DB_USER=fmip\nAPP_DB_PASSWORD=abc\n', '', 'owner itself'],
+    ['a name a URL would break on', 'APP_DB_USER=a@b\nAPP_DB_PASSWORD=abc\n', '', 'plain'],
     ['a password a URL would break on', 'APP_DB_USER=a\nAPP_DB_PASSWORD=a/b\n', '', 'letters'],
     ['a check with no role set up', '', '--check', 'not set up'],
   ])('refuses %s', (_name, env, args, says) => {

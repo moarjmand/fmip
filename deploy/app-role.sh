@@ -42,24 +42,14 @@ elif [ -z "$APP_DB_USER" ] || [ -z "$APP_DB_PASSWORD" ]; then
   die 'APP_DB_USER and APP_DB_PASSWORD go together: .env has only one of them'
 fi
 [ "$APP_DB_USER" != "$POSTGRES_USER" ] || die 'APP_DB_USER is the owner itself'
+[[ $APP_DB_USER =~ ^[a-z_][a-z0-9_]*$ ]] || die 'APP_DB_USER must be a plain lower-case name'
 [[ $APP_DB_PASSWORD =~ ^[A-Za-z0-9]+$ ]] || die 'APP_DB_PASSWORD must be letters and digits (it goes into a URL)'
 export APP_DB_USER APP_DB_PASSWORD
 
 if [ "$check_only" -eq 0 ]; then
   docker compose exec -T -e APP_DB_USER -e APP_DB_PASSWORD postgres \
     psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" < deploy/app-role.sql
-  if [ "$new" -eq 1 ]; then
-    # Written only once the role exists, so .env never names one that does not.
-    # Compose must not read half a file: a whole copy takes its place.
-    umask 077
-    cp -p .env .env.app-role
-    printf '\n# The API'"'"'s own database role (deploy/app-role.sh, T-2270)\nAPP_DB_USER=%s\nAPP_DB_PASSWORD=%s\n' \
-      "$APP_DB_USER" "$APP_DB_PASSWORD" >> .env.app-role
-    mv .env.app-role .env
-    echo 'made the role; APP_DB_USER and APP_DB_PASSWORD are in .env'
-  else
-    echo 'the role is there and its grants are renewed'
-  fi
+  echo 'the role is there and its grants are set'
 fi
 
 # As the role itself, over the network name the API uses, so the password is
@@ -67,3 +57,16 @@ fi
 docker compose exec -T -e APP_DB_USER -e APP_DB_PASSWORD -e APP_DB_NAME="$POSTGRES_DB" postgres \
   sh -c 'PGPASSWORD="$APP_DB_PASSWORD" exec psql -X -q -t -A -h "$(hostname -i | cut -d" " -f1)" -U "$APP_DB_USER" -d "$APP_DB_NAME"' \
   < deploy/app-role-check.sql
+
+if [ "$new" -eq 1 ]; then
+  # Written only once the role exists and has passed its check, so no later
+  # rollout can put the API on one that did not. Compose must not read half a
+  # file: a whole copy takes its place.
+  trap 'rm -f .env.app-role' EXIT
+  cp -p .env .env.app-role
+  chmod 600 .env.app-role
+  printf '\n# The API'"'"'s own database role (deploy/app-role.sh, T-2270)\nAPP_DB_USER=%s\nAPP_DB_PASSWORD=%s\n' \
+    "$APP_DB_USER" "$APP_DB_PASSWORD" >> .env.app-role
+  mv .env.app-role .env
+  echo 'APP_DB_USER and APP_DB_PASSWORD are in .env'
+fi
