@@ -874,3 +874,20 @@ Accepted · 2026-12-24 · T-2261
 **Rejected.** *Dropping the surrogate id of `fixture_player_stat`*, whose real key is (participant, person, metric): it would free 847 MB, but merging two persons and undoing it name rows by that id (T-1863), and the table would be locked for the change. *Rewriting the stored ids*: hours of locks and write-ahead log for rows that are never touched again. *A `bigint`*, as ten internal tables have: it would change the type of a stored column, a rewrite of the whole table, for a gain of the same order.
 
 **Consequences.** On a copy of the table's shape (1.5 million rows), 20,000 new rows after a checkpoint logged 13 MB against 50 MB. The gain on production is measured after the deploy (T-2261). The old part of each index stays as it is and is read only for old rows.
+
+## D-561 — A club that is not playing gives way to its namesake, and a headline that came cut is not listed
+
+Accepted · 2026-12-25 · T-2264 · Extends D-211, D-215 and D-429
+
+**Context.** Two faults read on production on 2026-12-25. (a) The news linker files a story under every club whose name the headline writes, whatever that club is: 182 stories about Rangers of Glasgow were also filed under another "Rangers" whose last match we hold is of 2023, 92 of Lille's and 84 of Valencia's under a second club of that name, 63 about Andy Burnham, a politician, under Burnham FC (which is what let UK politics onto the football news), 45 about the police under "Police", 48 under «هوادار», the Persian word for a fan. (b) GNews keeps only the longest part of a title around a hyphen, so "10-man Aston Villa stun Chelsea with 2-0 win" is stored as "man Aston Villa stun Chelsea with 2": some 90 of 6,283 items in thirty days.
+
+**Decision.**
+1. A club is *idle* at an article's time when we hold no match of it within 180 days on either side (`news_club_idle`). Idleness alone refuses nothing.
+2. An idle club is not linked when a club of the same written name, gender and age group is not idle, or when it is in `news_ambiguous_club`, the clubs whose name a headline usually writes as something else. The table's rows come from migrations, each club found by the provider's id.
+3. Stored links the rule refuses are removed (some 615 of 52,035 team links), as D-211 and D-215 did: the linker's own function judges each one.
+4. A search's item whose headline starts with a lower-case word that is not a name's ("van", "ex", "al"), or ends in a number that its own address continues (the other half of a score, or the noun it counts), is left out of the lists on read (`cutHeadline`). Nothing is deleted, and the lost words are never written back.
+5. A publisher's shopping pages (`SHOPPING_SECTIONS`) and an advert for its own magazine are left out too.
+
+**Rejected.** *Refusing every idle one-word club*: it would have removed some 90 right links, Saipa's, Rosenborg's and Havelse's among them, whose leagues we do not carry. *A list alone, without the namesake rule*: every new provider duplicate would need an entry. *Merging the namesakes*: they are different clubs. *Rebuilding a cut headline from its address*: letter case and punctuation would be ours, not the publisher's.
+
+**Consequences.** A merge of two clubs leaves the loser's row in `news_ambiguous_club`, which is about its own name, and the merge says so. Havadar's own reports, a few a month, are filed to nobody until we carry its league again. A cut headline that ends in a word and not a number is not recognised. A story whose first report came cut is not listed even when another publisher's copy of it, filed as a story of its own, is.

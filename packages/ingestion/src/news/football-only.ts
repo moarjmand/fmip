@@ -31,6 +31,7 @@
  * centre's founder "on the football field" and US politics' "global soccer"
  * came in.
  */
+import { cutHeadline } from './cut-headline';
 import {
   otherCodeOf,
   otherSportEventOf,
@@ -392,16 +393,28 @@ function directoriesOf(url: string | null): { host: string; dirs: string[] } | n
  */
 const TV_SHOW_HEADLINE = /(^|[^A-Za-z])I['’]m a celeb(rity)?([^A-Za-z]|$)/i;
 
+/**
+ * The sections of a publisher's site that sell (T-2264, D-561), as a whole
+ * directory of the article's URL path: "derbytelegraph.co.uk/whats-on/shopping/..."
+ * ("'Perfect for football' TV now £170 off"), 28 items in the 30 days to
+ * 2026-12-25. Not FourFourTwo's "products-kit": its gift list stands there
+ * beside its features on shirts and sponsors.
+ */
+export const SHOPPING_SECTIONS: readonly string[] = ['shopping'];
+
+const SHOPPING = new Set(SHOPPING_SECTIONS);
+
 /** Why a page is not football news by its address or a show's name, or `null`. */
-export type NotFootballPage = 'entertainment_section' | 'school_sport_section' | 'tv_show';
+export type NotFootballPage =
+  'entertainment_section' | 'school_sport_section' | 'shopping_section' | 'tv_show';
 
 /**
  * Whether the publisher's own section in an article's URL path, or a TV
  * show's name in its headline, says the page is not football news (T-1874,
  * D-449): a television, showbiz, culture or lifestyle section
  * (`ENTERTAINMENT_SECTIONS`, but not a `VIDEO_SECTIONS` directory), a school
- * or college sport section (`SCHOOL_SPORT_SECTIONS`), or I'm A Celebrity in
- * the headline. Like `sectionOf`, the publisher's section decides whatever the
+ * or college sport section (`SCHOOL_SPORT_SECTIONS`), a shopping section
+ * (`SHOPPING_SECTIONS`, T-2264), or I'm A Celebrity in the headline. Like `sectionOf`, the publisher's section decides whatever the
  * item is filed to. The GNews job skips such an item before writing; the lists
  * leave one stored before out (`notFootballOf`).
  */
@@ -414,6 +427,7 @@ export function notFootballPageOf(url: string | null, headline: string): NotFoot
     if (page.dirs.some((d) => SCHOOL_SPORT.has(d) || SCHOOL_SPORT_SECTION.test(d))) {
       return 'school_sport_section';
     }
+    if (page.dirs.some((d) => SHOPPING.has(d))) return 'shopping_section';
     if (
       page.dirs.some((d, depth) => ENTERTAINMENT.has(d) && !(depth === 0 && d === video?.section))
     ) {
@@ -794,6 +808,7 @@ export type NotFootball =
   | OtherCode
   | NotFootballPage
   | BettingPage
+  | 'cut_headline'
   | 'other_sport_event'
   | 'other_sport_section'
   | 'not_football_section'
@@ -823,7 +838,9 @@ export interface NewsItemSignals {
  *      sport section in the article's URL path, or a TV show's name in the
  *      headline (`notFootballPageOf`, T-1874, D-449), filed or not; and a
  *      betting publisher's page or a publisher's betting section
- *      (`bettingPageOf`, T-1979, D-469), filed or not;
+ *      (`bettingPageOf`, T-1979, D-469), filed or not; and a search's item
+ *      whose headline came cut at a hyphen (`cutHeadline`, T-2264, D-561):
+ *      not another sport, but not a headline we can print either;
  *   1. another sport's own event in the headline (`otherSportEventOf`, D-426),
  *      or another sport named in a Persian headline, filed or not;
  *   2. a category that is another sport's section or tag, filed or not;
@@ -847,6 +864,7 @@ export interface NewsItemSignals {
 export function notFootballOf(item: NewsItemSignals): NotFootball | null {
   const page = notFootballPageOf(item.url, item.headline) ?? bettingPageOf(item.url);
   if (page !== null) return page;
+  if (item.searched && cutHeadline(item.headline, item.url)) return 'cut_headline';
   if (otherSportEventOf(item.headline) || persianOtherSportHeadline(item.headline)) {
     return 'other_sport_event';
   }

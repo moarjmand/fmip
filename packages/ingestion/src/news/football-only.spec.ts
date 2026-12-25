@@ -828,7 +828,8 @@ describe('notFootballOf, a search’s item filed to none of ours (T-1978)', () =
       'https://www.chicagotribune.com/2026/11/16/chicago-stars-say-illinois-bears-stadium-push-leaves-them-out-state-officials-say-bill-could-help-womens-team/',
     ],
     [
-      'Green Lions roar again in 5',
+      // Stored cut, as "... again in 5" (T-2264); whole here, for the evidence rule.
+      'Green Lions roar again in 5-1 win over East Grinstead',
       '‘Everyone was electric,’ was manager Tony Vance’s assessment of his side’s performance, as Guernsey beat play-off rivals East Grinstead 5-1 in another dominant Southern Combination Premier League ...',
       'https://guernseypress.com/sport/2026/11/16/green-lions-roar-again-in-5-1-win-over-east-grinstead',
     ],
