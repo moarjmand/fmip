@@ -301,7 +301,9 @@ services:
       # the read cache (about 83 MB at its caps) and 2,000 SSE streams (about
       # 240 MB) fit, and a runaway ends in a named heap error, not the cgroup.
       NODE_OPTIONS: --max-old-space-size=448
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # The API's own role, which holds rows and not structure (T-2270, D-563);
+      # the owner's until deploy/app-role.sh has written both names to .env.
+      DATABASE_URL: postgresql://${APP_DB_USER:-${POSTGRES_USER}}:${APP_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/${POSTGRES_DB}
       # The pools (T-2063, D-501; T-2077, D-508): 10 connections in all (at
       # most 10), 3 of them the jobs pool's, which requests cannot take. A
       # request waits 5000 ms, then is a 503 with Retry-After; a job waits

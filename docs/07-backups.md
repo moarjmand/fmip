@@ -522,6 +522,7 @@ docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d fmip_restore \
   --no-owner --no-privileges --exit-on-error < backups/fmip-<stamp>.dump
 # inspect fmip_restore; when satisfied, stop api/model, then in psql:
 #   ALTER DATABASE fmip RENAME TO fmip_broken; ALTER DATABASE fmip_restore RENAME TO fmip;
+bash deploy/app-role.sh        # the API's role: a restore brings no grants (T-2270)
 docker compose up -d
 ```
 
@@ -529,8 +530,9 @@ docker compose up -d
 and `rclone.conf` from the password manager, `docker compose up -d postgres`,
 fetch the newest dump and manifest from the remote, run the drill against
 them first (it is the same restore, minus the risk), then restore into the
-real database with the `pg_restore` line above targeting `fmip`, and bring
-the stack up. Expect this to take under an hour; the drill is the rehearsal
+real database with the `pg_restore` line above targeting `fmip`, run
+`bash deploy/app-role.sh` (the API's role and its grants are not in a dump,
+T-2270), and bring the stack up. Expect this to take under an hour; the drill is the rehearsal
 of exactly these steps.
 
 ## A copy on the maintainer's machine (T-1341)
@@ -560,6 +562,8 @@ cp .env.example .env            # or the real one from the password manager
 docker compose up -d postgres
 docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   --no-owner --no-privileges --exit-on-error < <copy>/db/fmip-<stamp>.dump
+# With an .env that names the API's role: a dump brings neither it nor its grants (T-2270).
+if grep -q '^APP_DB_USER=.' .env; then bash deploy/app-role.sh; fi
 docker compose up -d
 mkdir media && tar -xf <copy>/media.tar -C media
 docker compose cp media/. api:/data/media/

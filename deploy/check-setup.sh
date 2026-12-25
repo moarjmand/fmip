@@ -193,6 +193,15 @@ if [ -n "${POSTGRES_PASSWORD:-}" ]; then
   esac
 fi
 
+# One of the pair alone would join one role's name to the other's password.
+if [ -n "${APP_DB_USER:-}${APP_DB_PASSWORD:-}" ]; then
+  if [ -n "${APP_DB_USER:-}" ] && [ -n "${APP_DB_PASSWORD:-}" ]; then
+    require "The API's database role" 'ok'
+  else
+    require "The API's database role" 'FAILED' 'APP_DB_USER and APP_DB_PASSWORD go together: set both (deploy/app-role.sh) or neither'
+  fi
+fi
+
 # ---------------------------------------------------------------------------
 # Optional: each one off until someone turns it on, and the product says so.
 

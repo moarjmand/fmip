@@ -907,3 +907,19 @@ Accepted · 2026-12-25 · T-2269 · Extends D-501 and D-508
 **Rejected.** *A limit on the database role or in `postgresql.conf`*: it would end the nightly dump, whose largest table takes 90 s, and a long migration. *A limit in the web's proxy alone*: the page gives up, the statement goes on and holds its connection.
 
 **Consequences.** A job whose single statement needs more than ten minutes fails until the statement is split or the variable raised; none does today.
+
+## D-563 — The API has its own database role
+
+Accepted · 2026-12-25 · T-2270
+
+**Context.** One role, the database's superuser, served the API, the model service, the migrations and the backups. A fault in the API that let somebody run SQL would have let them take off the guards of the append-only tables (T-2059, T-2069, T-2262), drop a table or read the server's files. The database review of 2026-12-24 proposed a limited role; the maintainer approved it on 2026-12-25.
+
+**Decision.**
+1. The API connects as `APP_DB_USER` (`fmip_app`): it reads and writes the rows of `public`, reads `training`, and owns nothing. It cannot create, alter, empty or drop a table, nor write the migrations' record.
+2. `deploy/app-role.sh` makes the role, its password and its grants, checks them as the role itself, and writes both names to `.env` only when the check passed. A table or sequence a later migration creates in `public`, and a table it creates in `training`, is granted by default privileges; a new schema needs its own line in `deploy/app-role.sql`. After a restore the script is run again, because a dump is restored without its grants.
+3. Without the two names in `.env` the API connects as the owner, as before; taking them out is the way back.
+4. The migrations, the model service, `packages/db`'s scripts and the backups stay on the owner: none of them answers a visitor.
+
+**Rejected.** *`SET ROLE` on the owner's connection*: whoever can run SQL can also run `RESET ROLE`. *A role made by a migration*: a role belongs to the server and not to one database, needs a password, and the test databases would share it. *Finer grants, table by table*: every new table would need its own, and a forgotten one is an outage.
+
+**Consequences.** The API can no longer do anything that needs an owner; a feature that wants to must do it in a migration. Rotating the password needs a rollout at once.
