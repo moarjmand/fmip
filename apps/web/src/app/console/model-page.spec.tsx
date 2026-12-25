@@ -297,6 +297,9 @@ describe('with too little to show', () => {
     expect(section(html, 'now')).toContain('رکورد اولیه');
     expect(section(html, 'records')).toContain('رکورد اولیه');
     expect(count(html, 'data-testid="version-row"')).toBe(1);
+    // No band has its hundred matches: the calibration is not known, not good.
+    expect(section(html, 'unknown')).toContain('هنوز سنجیدنی نیست');
+    expect(section(html, 'unknown')).not.toContain('نشانه‌ی بدی ندارد');
   });
 
   it('says the figures did not arrive when the API fails or answers an older shape', async () => {
@@ -332,7 +335,7 @@ describe('a version whose one look is taken', () => {
       expect(section(html, id), id).not.toContain('در حال داوری');
     expect(section(html, 'records')).toContain('داوری شد: رد شد');
     expect(section(html, 'calibration')).toContain('داوری شد: رد شد');
-    expect(section(html, 'model')).toContain('در shadow؛ رد شد');
+    expect(section(html, 'model')).toContain('در shadow الان؛ رد شد');
     const judged = section(html, 'compare')
       .split('data-testid="pair"')
       .find((b) => b.startsWith(' data-kind="judging"')) as string;
@@ -345,6 +348,35 @@ describe('a version whose one look is taken', () => {
     expect(judged).toContain('data-testid="judgements"');
     expect(judged).not.toContain('data-testid="pair-figures"');
     expect(judged).not.toContain('data-testid="difference-strip"');
+  });
+
+  it('says a version the service stopped is stopped, on every part alike', async () => {
+    const [candidate] = MODEL_REPORT_DECEMBER.candidates;
+    const stopped = {
+      ...MODEL_REPORT_DECEMBER,
+      candidates: [{ ...candidate!, in_service: false }],
+    };
+    for (const lab of [MODEL_LAB_DECEMBER, null]) {
+      const html = await render(stopped, lab);
+      expect(html).not.toContain('در shadow الان');
+      expect(html).not.toContain('در shadow آزموده می‌شود');
+      expect(section(html, 'model')).toContain('دیگر در shadow اجرا نمی‌شود');
+      expect(section(html, 'records')).toContain('دیگر در shadow اجرا نمی‌شود');
+    }
+  });
+
+  it('does not say what runs in shadow when the model service did not answer', async () => {
+    const [candidate] = MODEL_REPORT_DECEMBER.candidates;
+    const silent = { ...MODEL_REPORT_DECEMBER, service: 'unreachable' as const };
+    const none = await render({ ...silent, candidates: [] }, MODEL_LAB_DECEMBER);
+    expect(section(none, 'now')).toContain('معلوم نیست الان نسخه‌ای در shadow اجرا می‌شود یا نه');
+    expect(none).not.toContain('چیزی در shadow اجرا نمی‌شود');
+    const one = await render(
+      { ...silent, candidates: [{ ...candidate!, in_service: null }] },
+      MODEL_LAB_DECEMBER,
+    );
+    expect(one).not.toContain('در shadow الان');
+    expect(section(one, 'model')).toContain('در shadow (سرویس مدل پاسخ نداد)؛ رد شد');
   });
 
   it("counts toward the decision's own thousand, not 300, and says the look was taken", async () => {
