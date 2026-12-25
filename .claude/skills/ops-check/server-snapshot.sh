@@ -15,7 +15,7 @@ echo "== postgres started"; docker inspect -f '{{.State.StartedAt}}' "$(docker c
 echo "== disk"; df -h / | tail -1
 # T-2267: the WAL spool (T-1472). Archiving off, only old segments lie there; on, a growing spool means they are not being shipped.
 echo "== wal spool (size | files | archive_mode)"
-docker compose exec -T postgres sh -c 'printf "%s | %s | " "$(du -sh /wal-spool | cut -f1)" "$(ls /wal-spool | wc -l)"' </dev/null 2>/dev/null || printf 'unreadable | '
+docker compose exec -T postgres sh -c '[ -r /wal-spool ] && printf "%s | %s | " "$(du -sh /wal-spool | cut -f1)" "$(ls /wal-spool | wc -l)"' </dev/null 2>/dev/null || printf 'unreadable | '
 echo 'SHOW archive_mode;' | psql_ro 2>/dev/null || echo "unreadable"
 echo "== memory MB (total used free shared cache available)"; free -m | awk 'NR==2{print $2,$3,$4,$5,$6,$7}'
 echo "== swap MB (total used free)"; free -m | awk '/^Swap:/{print $2,$3,$4}'
