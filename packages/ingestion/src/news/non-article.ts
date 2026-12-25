@@ -1,13 +1,14 @@
 /**
  * Items a feed carries that are not articles (T-1396, D-211): a page whose
  * headline says it is a running ticker, a guide to where a match can be
- * watched or heard, or a betting offer. Each is told by words the publisher
+ * watched or heard, a betting offer, or an advert for the publisher's own
+ * magazine. Each is told by words the publisher
  * put in its own headline, never by a guess about its body, so the rule is
  * one a reader can check against the headline. The job does not write such
  * an item, and the read side does not list one stored before: the same
  * function on both sides.
  */
-export type NonArticleKind = 'live_ticker' | 'watch_guide' | 'betting_offer';
+export type NonArticleKind = 'live_ticker' | 'watch_guide' | 'betting_offer' | 'magazine_advert';
 
 export interface NonArticleRule {
   kind: NonArticleKind;
@@ -51,6 +52,14 @@ export const NON_ARTICLE_RULES: readonly NonArticleRule[] = [
   {
     kind: 'betting_offer',
     pattern: `${WORD_START}(promo code|bonus bets|betting tips|bet tips?|accumulator tips|acca|best bets|free[- ]bets?|bet[- ]?builders?|bet of the day|betting offers?|sign[- ]?up offers?|odds boost)${WORD_END}`,
+    caseSensitive: false,
+  },
+  // T-2264: "Buy Women's Football News - January 2027 edition", which one publisher's
+  // eleven regional sites carried on the same day. Only a headline that opens with the
+  // offer and ends with the magazine's issue: "Buy the hype: ..." stays an article.
+  {
+    kind: 'magazine_advert',
+    pattern: '^(buy|order|subscribe to) .+ (edition|issue|magazine)$',
     caseSensitive: false,
   },
 ];

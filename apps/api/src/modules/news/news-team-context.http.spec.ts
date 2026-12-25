@@ -40,6 +40,11 @@ const ids = {
   junior: randomUUID(),
   arsenal: randomUUID(),
   watford: randomUUID(),
+  // T-2264: two clubs of one name, a club named as a politician is, one we hold no match of.
+  rangers: randomUUID(),
+  rangersIdle: randomUUID(),
+  burnham: randomUUID(),
+  saipa: randomUUID(),
 };
 const fixtures: string[] = [];
 
@@ -114,6 +119,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [ids.junior, 'Junior', 'club', 'men'],
         [ids.arsenal, 'Arsenal', 'club', 'men'],
         [ids.watford, 'Watford', 'club', 'men'],
+        [ids.rangers, 'Rangers', 'club', 'men'],
+        [ids.rangersIdle, 'Rangers', 'club', 'men'],
+        [ids.burnham, 'Burnham', 'club', 'men'],
+        [ids.saipa, 'Saipa', 'club', 'men'],
       ];
       for (const [id, name, kind, gender] of teams) {
         await pool.query(
@@ -433,6 +442,59 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         MINIMUM_NAME_LENGTH,
       ]);
       expect(rows).toEqual([]);
+    });
+
+    describe('a club that is not playing (T-2264, D-561)', () => {
+      const linked = async (id: string): Promise<string[]> => {
+        const { rows } = await pool.query<{ entity_id: string }>(
+          `SELECT entity_id FROM news_named_entities($1, $2, true) WHERE entity_type = 'team'`,
+          [id, MINIMUM_NAME_LENGTH],
+        );
+        return rows.map((r) => r.entity_id).sort();
+      };
+
+      beforeAll(async () => {
+        await fixture('2026-10-03T14:00:00Z', ids.rangers, ids.watford);
+        await fixture('2023-08-15T18:00:00Z', ids.rangersIdle, ids.watford);
+        await pool.query(
+          `INSERT INTO news_ambiguous_club (team_id, reads_as) VALUES ($1, 'a politician''s surname')`,
+          [ids.burnham],
+        );
+      });
+
+      it('gives a name two clubs have to the one that is playing', async () => {
+        expect(await filed("'Right place for me' - winger Gassama extends Rangers stay")).toEqual([
+          ids.rangers,
+        ]);
+      });
+
+      it('leaves both when neither is playing: idleness alone says nothing', async () => {
+        const { id } = await store.upsertArticle(
+          source,
+          randomUUID(),
+          `https://context.test/${randomUUID()}`,
+        );
+        stories.push(await store.storyOf(id));
+        await store.addVersion(id, 'en', 1, {
+          headline: 'Winger extends Rangers stay',
+          summary: null,
+          byline: null,
+          published_at: '2019-10-04T12:00:00Z',
+        });
+        await store.linkEntities(id, RULE);
+        expect(await linked(id)).toEqual(sorted(ids.rangers, ids.rangersIdle));
+      });
+
+      it('keeps a club whose league we do not carry', async () => {
+        expect(await filed('Saipa win again to stay in the promotion places')).toEqual([ids.saipa]);
+      });
+
+      it('files a listed name only while the club plays', async () => {
+        const headline = 'Burnham and Man City chairman cross paths at G20';
+        expect(await filed(headline)).toEqual([]);
+        await fixture('2026-11-07T15:00:00Z', ids.burnham, ids.watford);
+        expect(await filed(headline)).toEqual([ids.burnham]);
+      });
     });
   },
 );
