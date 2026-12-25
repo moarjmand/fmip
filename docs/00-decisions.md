@@ -884,7 +884,7 @@ Accepted · 2026-12-25 · T-2264 · Extends D-211, D-215 and D-429
 **Decision.**
 1. A club is *idle* at an article's time when we hold no match of it within 180 days on either side (`news_club_idle`). Idleness alone refuses nothing.
 2. An idle club is not linked when a club of the same written name, gender and age group is not idle, or when it is in `news_ambiguous_club`, the clubs whose name a headline usually writes as something else. The table's rows come from migrations, each club found by the provider's id.
-3. Stored links the rule refuses are removed (some 615 of 52,035 team links), as D-211 and D-215 did: the linker's own function judges each one.
+3. Stored links the rule refuses are removed (615 of 52,035 team links, 2026-12-25), as D-211 and D-215 did: the linker's own function judges each one.
 4. A search's item whose headline starts with a lower-case word that is not a name's ("van", "ex", "al"), or ends in a number that its own address continues (the other half of a score, or the noun it counts), is left out of the lists on read (`cutHeadline`). Nothing is deleted, and the lost words are never written back.
 5. A publisher's shopping pages (`SHOPPING_SECTIONS`) and an advert for its own magazine are left out too.
 
