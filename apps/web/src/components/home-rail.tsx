@@ -864,7 +864,9 @@ export function ColumnAndPicks({
           }
         />
       ) : (
-        <FounderVoice locale={l}>
+        // Named for the coming matches here too (T-2273): beside the main
+        // match's own analysis, two regions said the same name.
+        <FounderVoice locale={l} coming>
           <FounderAnalysisFeed
             analyses={analyses}
             locale={locale}

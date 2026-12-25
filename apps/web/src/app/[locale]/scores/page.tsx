@@ -387,13 +387,17 @@ export default async function ScoresPage({
       />
     );
 
+  // Nothing is left to pick on a past day, so "Choose Pick on a match" is not
+  // said there and the list takes the column (T-2273).
+  const preview = previewCard !== null || q.date >= q.today;
+
   // The founder's section is drawn last, in faces nothing above it uses (T-2112).
   const lite = liveNone ? null : (await readLite()).on;
 
   return (
     // `scores-main` and `scores-flat`: under 1024px the list's "Last checked"
     // stamp stands in the title row (globals.css, T-1757, D-374).
-    <main className="scores-main mx-auto flex w-full max-w-[85rem] flex-col gap-4 px-4 py-4 sm:px-6 lg:py-5">
+    <main className="scores-main page-frame flex flex-col gap-4 py-4 lg:py-5">
       {lite !== null && (
         <FounderFacesPreload
           locale={locale}
@@ -411,7 +415,13 @@ export default async function ScoresPage({
       )}
       {firstPick !== null && <FirstPick locale={locale} href={firstPick} />}
 
-      <div className="scores-flat grid items-start gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_21.25rem] xl:grid-cols-[13.75rem_minmax(0,1fr)_21.25rem]">
+      <div
+        className={`scores-flat grid items-start gap-6 lg:grid-rows-[auto_1fr] ${
+          preview
+            ? 'lg:grid-cols-[minmax(0,1fr)_21.25rem] xl:grid-cols-[13.75rem_minmax(0,1fr)_21.25rem]'
+            : 'lg:grid-cols-[minmax(0,1fr)] xl:grid-cols-[13.75rem_minmax(0,1fr)]'
+        }`}
+      >
         {result.ok && (
           <nav
             aria-label={railNav.text}
@@ -692,10 +702,11 @@ export default async function ScoresPage({
             scrolls; below that a bottom sheet over the list, and only once a
             Pick asked for it (T-1738). The sheet and its scrim are fixed, so
             under 1024px this box is `contents`: it takes no row of the grid
-            and the list does not move when the sheet opens or closes. It sticks
+            and the list does not move when the sheet opens or closes. A past
+            day with no match chosen has none (T-2273). It sticks
             1rem under the sticky site header, whose height the header sets
             (`--site-header-height`, T-1755), and is that much shorter (T-1757). */}
-        {result.ok && (
+        {result.ok && preview && (
           <aside
             className={`min-w-0 flex-col gap-4 lg:sticky lg:top-[calc(var(--site-header-height,0px)+1rem)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex lg:max-h-[calc(100dvh-2rem-var(--site-header-height,0px))] lg:overflow-y-auto xl:col-start-3 ${
               chosen === null ? 'max-lg:hidden' : 'max-lg:contents'

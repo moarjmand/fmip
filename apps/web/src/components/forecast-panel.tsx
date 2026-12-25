@@ -12,6 +12,7 @@ import { formatVersionStamp } from '@/i18n/format';
 import { interpolate, message, t } from '@/i18n/messages';
 import {
   describeChange,
+  distinctFactors,
   factorLabel,
   factorNote,
   formatOutcomePercent,
@@ -75,7 +76,7 @@ export function ForecastPanel({
   const version = about === undefined ? (forecasts?.latest ?? null) : about;
   if (forecasts === null || version === null || version.probabilities === null) return null;
   const prior = priorNote(version, l);
-  const factors = version.leading_factors ?? [];
+  const factors = distinctFactors(version.leading_factors);
 
   return (
     // Its own lane, colour and name (T-1388, rule 6): the model's, and only the model's.

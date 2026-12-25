@@ -2100,6 +2100,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "auth.verify.pick": {
+    "source": "Make your first pick",
+    "text": "",
+    "status": "untranslated"
+  },
   "auth.verify.unreachable": {
     "source": "The service is unreachable right now. Open the link again in a moment.",
     "text": "",

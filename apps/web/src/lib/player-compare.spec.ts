@@ -161,6 +161,24 @@ describe('scopes', () => {
       expect(resolveScope(null, scopesOf(a, b))?.key).toBe(`${S25}:${CUP}`);
     });
 
+    it('opens two players of different leagues where both played most (T-2273)', () => {
+      const cup = (season: string, starts: number) => ({ ...efl(season), starts });
+      const friendly = (starts: number) => ({ ...friendlies(S25), starts });
+      const a = record([friendly(3), cup(S24, 9), pl(S25)]);
+      const b = record([friendly(4), cup(S24, 7), ucl(S25)]);
+      const scopes = scopesOf(a, b);
+      expect(scopes.find((s) => s.shared)?.competition.name).toBe('Friendlies');
+      expect(resolveScope(null, scopes)?.key).toBe(`${S24}:${CUP}`);
+    });
+
+    it('stays on this season’s league though last season’s has more matches (T-2273)', () => {
+      const now = { ...pl(S25), starts: 5, sub_appearances: 0 };
+      const last = { ...pl(S24), starts: 34 };
+      expect(resolveScope(null, scopesOf(record([now, last]), record([now, last])))?.key).toBe(
+        `${S25}:${LEAGUE}`,
+      );
+    });
+
     it('puts a competition without our kind and scope after every one with them', () => {
       const bare = row(S25, UCL, {
         competition: { id: UCL, name: 'A Cup', short_name: null },

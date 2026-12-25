@@ -2528,6 +2528,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "auth.verify.pick": {
+    "source": "Make your first pick",
+    "text": "اولین پیش‌بینی‌تان را ثبت کنید",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "auth.verify.unreachable": {
     "source": "The service is unreachable right now. Open the link again in a moment.",
     "text": "این سرویس در حال حاضر در دسترس نیست. کمی بعد دوباره پیوند را باز کنید.",

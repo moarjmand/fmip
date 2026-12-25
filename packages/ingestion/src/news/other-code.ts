@@ -765,6 +765,28 @@ export function unfiledSearchOtherCodeOf(
 }
 
 /**
+ * Cricket's leagues whose name ends in one football also has, so the linker
+ * files the story to the Premier League (T-2273: "Moeen Ali ... rejects appeals
+ * over Afghanistan Premier League", filed there and shown on the news page).
+ * Read only for an item filed to no club or person of ours: a club owner's
+ * line can name one.
+ */
+const CRICKET_LEAGUES = new RegExp(
+  words(
+    '(afghanistan|lanka|nepal|caribbean|bangladesh|indian) premier league|pakistan super league',
+  ),
+  'i',
+);
+
+/** Cricket named as itself, in a headline. */
+const CRICKET = new RegExp(words('cricket|cricketers?'), 'i');
+
+/** Whether an item is cricket's by its league's name or by its headline's own word (T-2273). */
+export function cricketOf(headline: string, summary: string | null): boolean {
+  return CRICKET_LEAGUES.test(`${headline}\n${summary ?? ''}`) || CRICKET.test(headline);
+}
+
+/**
  * Other sports whose own events a headline can name (T-1833): polo,
  * wrestling, weightlifting and the rest of a general sports feed's sports.
  * Not futsal or beach soccer, which are football's family (D-321). Not

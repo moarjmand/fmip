@@ -1,5 +1,4 @@
 import Link from '@/components/ui/link';
-import type { ReactNode } from 'react';
 import type {
   CompetitionContext,
   CompetitionContextTable,
@@ -139,8 +138,8 @@ export function CompetitionContextPanel({
 
 /**
  * The table context as a compact two-team table (T-1746, D-367; board P2-5):
- * a row per side -- position, played, won-drawn-lost, goal difference,
- * points -- then each side's form in this competition as squares that carry
+ * a row per side -- position, played, goal difference, points (won-drawn-lost
+ * left in T-2273: it pushed the points out of the side column) -- then each side's form in this competition as squares that carry
  * their letter and differ in shape (filled, outlined, dashed), never in
  * colour alone; the leader; and the gaps the table supports behind a native
  * `<details>`. Two rows, not the neighbours: the page's data holds the two
@@ -167,16 +166,6 @@ function Table({
       <Translated locale={l} message={short} />
     </abbr>
   );
-  /** Three figures in reading order, each its own box so a right-to-left page keeps the order. */
-  const triple = (a: ReactNode, b: ReactNode, c: ReactNode) => (
-    <span className="inline-flex gap-0.5">
-      <span>{a}</span>
-      <span aria-hidden="true">-</span>
-      <span>{b}</span>
-      <span aria-hidden="true">-</span>
-      <span>{c}</span>
-    </span>
-  );
   const head = 'py-1 text-xs font-semibold text-muted';
   return (
     <div className="flex flex-col gap-3 text-sm" data-testid="competition-context-table">
@@ -187,7 +176,7 @@ function Table({
             <caption className="sr-only">{tableHeading(table, locale)}</caption>
             <thead>
               <tr>
-                <th scope="col" className={`${head} w-7 text-start`}>
+                <th scope="col" className={`${head} w-7 pe-2 text-start`}>
                   #
                 </th>
                 <th scope="col" className={`${head} text-start`}>
@@ -195,13 +184,6 @@ function Table({
                 </th>
                 <th scope="col" className={`${head} ps-2 text-end`}>
                   {column('competitionPage.col.played', 'competitionPage.col.playedTitle')}
-                </th>
-                <th scope="col" className={`${head} ps-2 text-end`}>
-                  {triple(
-                    column('competitionPage.col.won', 'competitionPage.col.wonTitle'),
-                    column('competitionPage.col.drawn', 'competitionPage.col.drawnTitle'),
-                    column('competitionPage.col.lost', 'competitionPage.col.lostTitle'),
-                  )}
                 </th>
                 <th scope="col" className={`${head} ps-2 text-end`}>
                   {column(
@@ -221,16 +203,13 @@ function Table({
                   className="border-t border-default"
                   data-testid="competition-context-side"
                 >
-                  <td className="py-2 text-caption">{n(side.position)}</td>
+                  <td className="py-2 pe-2 text-caption">{n(side.position)}</td>
                   <th scope="row" className="py-2 text-start font-semibold break-words">
                     <Link href={`/${locale}/team/${side.team.id}`} className="underline">
                       {side.team.name}
                     </Link>
                   </th>
                   <td className="py-2 ps-2 text-end">{n(side.played)}</td>
-                  <td className="py-2 ps-2 text-end whitespace-nowrap">
-                    {triple(n(side.won), n(side.drawn), n(side.lost))}
-                  </td>
                   <td className="py-2 ps-2 text-end">
                     <LtrNumeric>{signedGap(l, side.goal_difference)}</LtrNumeric>
                   </td>

@@ -33,6 +33,7 @@
  */
 import { cutHeadline } from './cut-headline';
 import {
+  cricketOf,
   otherCodeOf,
   otherSportEventOf,
   unfiledSearchOtherCodeOf,
@@ -876,6 +877,11 @@ export function notFootballOf(item: NewsItemSignals): NotFootball | null {
     if (!football || otherCodeOf(item.headline, item.summary) !== null) {
       return 'not_football_section';
     }
+  }
+  // T-2273: cricket by its league's name or its own, for an item filed to no
+  // club or person of ours, unless the headline says football too.
+  if (!ours && cricketOf(item.headline, item.summary) && !footballEvidence(item.headline)) {
+    return 'other_sport';
   }
   const general = !item.searched && isGeneralSportsFeed(item.feedUrl);
   if (!general) {

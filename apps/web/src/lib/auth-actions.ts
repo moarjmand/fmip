@@ -134,13 +134,6 @@ export async function registerAction(
       referrer_host: text(formData, SIGNUP_REFERRER_FIELD) || null,
     }),
   };
-  // The list has no preselected country (T-1480): an unchosen one is said in
-  // the reader's words, not the API's schema message.
-  if (body.country_id === '') {
-    const choose = say(locale, 'auth.register.countryRequired');
-    return { ok: false, message: choose, fields: { country_id: choose } };
-  }
-
   const result = await apiRequest<SessionResponse>('/auth/register', {
     method: 'POST',
     body,
@@ -151,7 +144,20 @@ export async function registerAction(
     // above the form, with no field marked as wrong.
     const refusal = registrationRefusal(result.error);
     if (refusal !== null) return { ok: false, message: say(locale, refusal) };
-    return failure(locale, result);
+    const refused = failure(locale, result);
+    // The list has no preselected country (T-1480): an unchosen one is said in
+    // our words, not the API's. The API is asked all the same, so every field
+    // to fix is named at once and not one a time (T-2273).
+    if (body.country_id === '' && refused?.ok === false && refused.fields !== undefined) {
+      const choose = say(locale, 'auth.register.countryRequired');
+      const only = Object.keys(refused.fields).every((name) => name === 'country_id');
+      return {
+        ...refused,
+        ...(only ? { message: choose } : {}),
+        fields: { ...refused.fields, country_id: choose },
+      };
+    }
+    return refused;
   }
 
   await applyApiSetCookie(result.setCookie);

@@ -72,7 +72,9 @@ export function ProductRow({
           <summary className="flex min-h-[2.875rem] cursor-pointer list-none items-center gap-x-3 px-4 md:px-6 [&::-webkit-details-marker]:hidden">
             <div className="min-w-0 flex-1">{name}</div>
             {hasStatus && (
-              <div className="shrink-0" data-row-status="">
+              // At most three fifths of the line, so several badges wrap and
+              // never cover the name (T-2273).
+              <div className="max-w-3/5 shrink-0" data-row-status="">
                 {status}
               </div>
             )}

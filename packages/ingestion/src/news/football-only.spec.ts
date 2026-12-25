@@ -1243,6 +1243,37 @@ describe('notFootballOf, the other sports of December (T-2155)', () => {
     ).toBe('rugby_league');
   });
 
+  it('leaves out cricket filed to the Premier League by its league’s name (T-2273)', () => {
+    const cricket = [
+      'Moeen Ali, Alex Hales face setback as ECB rejects appeals over Afghanistan Premier League',
+      'Why has the Afghanistan Premier League been pushed back by 11 days? New dates explained',
+      'Irfan Pathan officially joins Afghanistan Premier League team',
+    ];
+    for (const headline of cricket) {
+      expect(
+        notFootballOf(item({ headline, searched: true, filedTo: ['competition'] })),
+        headline,
+      ).toBe('other_sport');
+    }
+    // A general feed's and an unfiled story that name the sport itself.
+    for (const headline of [
+      'India and Iran explore cooperation to develop cricket in Iran',
+      'KPCL opens digital trial platform for young cricketers',
+    ]) {
+      expect(notFootballOf(item({ headline })), headline).toBe('other_sport');
+    }
+    // A club's story that names a cricket league in passing stays.
+    expect(
+      notFootballOf(
+        item({
+          headline: 'Portuguese club sells a stake to a Pakistan Super League franchise owner',
+          searched: true,
+          filedTo: ['team'],
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it('leaves out table football, which a search brought', () => {
     for (const headline of [
       'Parents of UK table football champion fear for his safety after ‘harrowing’ ICE arrest',
