@@ -52,8 +52,6 @@ export interface CompareScope {
   competition: PlayerSeasonRecord['competition'];
   /** Whether both players have a record here; a scope only one of them has is still offered. */
   shared: boolean;
-  /** Matches both of them played here: the smaller of the two counts, 0 when not shared. */
-  matches: number;
 }
 
 function scopeKey(seasonId: string, competitionId: string): string {
@@ -93,15 +91,8 @@ function groupOf(competition: PlayerSeasonRecord['competition']): number {
  * "EFL Cup" came before "Premier League" and `resolveScope` opened on it.
  */
 export function scopesOf(a: PlayerPage['record'], b: PlayerPage['record']): CompareScope[] {
-  const played = (rows: readonly PlayerSeasonRecord[]) =>
-    new Map(
-      rows.map((r) => [
-        scopeKey(r.season.id, r.competition.id),
-        r.starts + r.sub_appearances + (r.events_only ?? 0),
-      ]),
-    );
-  const playedA = played(rowsOf(a));
-  const playedB = played(rowsOf(b));
+  const keysA = new Set(rowsOf(a).map((r) => scopeKey(r.season.id, r.competition.id)));
+  const keysB = new Set(rowsOf(b).map((r) => scopeKey(r.season.id, r.competition.id)));
   const scopes = new Map<string, CompareScope>();
   for (const row of [...rowsOf(a), ...rowsOf(b)]) {
     const key = scopeKey(row.season.id, row.competition.id);
@@ -110,8 +101,7 @@ export function scopesOf(a: PlayerPage['record'], b: PlayerPage['record']): Comp
       key,
       season: row.season,
       competition: row.competition,
-      shared: playedA.has(key) && playedB.has(key),
-      matches: Math.min(playedA.get(key) ?? 0, playedB.get(key) ?? 0),
+      shared: keysA.has(key) && keysB.has(key),
     });
   }
   return [...scopes.values()].sort(
@@ -125,11 +115,10 @@ export function scopesOf(a: PlayerPage['record'], b: PlayerPage['record']): Comp
 
 /**
  * The scope the page shows: the one asked for when either player has it,
- * else the domestic league of the newest season they share, when they share
- * it (T-1857, D-379; the blueprint compares within a competition), else the
- * shared season and competition where both played most, the earlier in
- * `scopesOf`'s order on a tie (T-2273: two players of different leagues
- * opened on "Friendlies 2026"), else everything on record (`null`).
+ * else the first they share in `scopesOf`'s order (T-1857, D-379; the
+ * blueprint compares within a competition), a friendly only when they share
+ * nothing else (T-2273: two players of different leagues opened on
+ * "Friendlies 2026"), else everything on record (`null`).
  */
 export function resolveScope(
   requested: string | null,
@@ -140,11 +129,7 @@ export function resolveScope(
     if (asked !== undefined) return asked;
   }
   const shared = scopes.filter((s) => s.shared);
-  const newest = shared[0];
-  if (newest === undefined) return null;
-  if (newest.competition.kind === 'league' && newest.competition.scope === 'domestic')
-    return newest;
-  return shared.reduce((best, s) => (s.matches > best.matches ? s : best), newest);
+  return shared.find((s) => s.competition.kind !== 'friendly') ?? shared[0] ?? null;
 }
 
 /** The query string that selects a scope on the compare page. */

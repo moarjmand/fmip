@@ -161,7 +161,7 @@ describe('scopes', () => {
       expect(resolveScope(null, scopesOf(a, b))?.key).toBe(`${S25}:${CUP}`);
     });
 
-    it('opens two players of different leagues where both played most (T-2273)', () => {
+    it('passes over a friendly for an older competition both played (T-2273)', () => {
       const cup = (season: string, starts: number) => ({ ...efl(season), starts });
       const friendly = (starts: number) => ({ ...friendlies(S25), starts });
       const a = record([friendly(3), cup(S24, 9), pl(S25)]);
@@ -177,6 +177,19 @@ describe('scopes', () => {
       expect(resolveScope(null, scopesOf(record([now, last]), record([now, last])))?.key).toBe(
         `${S25}:${LEAGUE}`,
       );
+    });
+
+    it('stays in the newest season though an older one has more matches (T-2273)', () => {
+      const now = { ...ucl(S25), starts: 6 };
+      const then = { ...pl(S24), starts: 24 };
+      expect(resolveScope(null, scopesOf(record([now, then]), record([now, then])))?.key).toBe(
+        `${S25}:${UCL}`,
+      );
+    });
+
+    it('opens on friendlies when nothing else is shared', () => {
+      const only = record([friendlies(S25)]);
+      expect(resolveScope(null, scopesOf(only, only))?.key).toBe(`${S25}:${FRIENDLIES}`);
     });
 
     it('puts a competition without our kind and scope after every one with them', () => {

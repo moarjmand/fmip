@@ -1262,6 +1262,13 @@ describe('notFootballOf, the other sports of December (T-2155)', () => {
     ]) {
       expect(notFootballOf(item({ headline })), headline).toBe('other_sport');
     }
+    // A football feed's own story that names a cricket ground stays.
+    for (const headline of [
+      'A-League derby moved to Melbourne Cricket Ground',
+      'World Cup 2026: New York cricket stadium turned into fan park',
+    ]) {
+      expect(notFootballOf(item({ headline, filedTo: ['competition'] })), headline).toBeNull();
+    }
     // A club's story that names a cricket league in passing stays.
     expect(
       notFootballOf(
