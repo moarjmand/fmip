@@ -6274,6 +6274,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "firstRun.teams.popular": {
+    "source": "Most in the news",
+    "text": "پرخبرترین‌ها",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "firstRun.teams.search": {
     "source": "Search teams",
     "text": "جست‌وجوی تیم‌ها",

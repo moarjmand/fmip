@@ -1133,6 +1133,7 @@
   "firstRun.timezone.confirm": "It is selected below: save to confirm it, or choose another.",
   "firstRun.teams.question": "Which teams are your favourites?",
   "firstRun.teams.hint": "Favourites are pinned first on the scores page and followed on your Following page.",
+  "firstRun.teams.popular": "Most in the news",
   "firstRun.teams.search": "Search teams",
   "firstRun.teams.searchButton": "Search",
   "firstRun.teams.none": "No team matches that search.",

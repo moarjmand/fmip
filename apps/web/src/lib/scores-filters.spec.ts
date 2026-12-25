@@ -2,6 +2,7 @@ import type { ScoreCard, ScoresGroup, ScoresResponse } from '@fmip/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   applyFilters,
+  pinTeams,
   filterOptions,
   INTERNATIONAL,
   isFiltered,
@@ -228,5 +229,28 @@ describe('isOpenForPick (T-2043)', () => {
     expect(
       isOpenForPick({ status: 'scheduled', kickoff_at: kickoff, ever_in_play: true }, before),
     ).toBe(false);
+  });
+});
+
+describe("a guest's own teams on top (T-2271)", () => {
+  const guest: ScoresResponse = { ...DAY, total: 4, pinned: [] };
+
+  it('lifts their matches out of the groups, home or away, and drops nothing', () => {
+    const res = pinTeams(guest, ['f3a', 'f1h']);
+    expect(res.pinned.map((c) => c.id)).toEqual(['f1', 'f3']);
+    expect(res.pinned.every((c) => c.pinned)).toBe(true);
+    expect(ids(res)).toEqual(['f1', 'f3', 'f2', 'f4']);
+    expect(res.total).toBe(4);
+  });
+
+  it('drops a competition whose every match was lifted', () => {
+    expect(pinTeams(guest, ['f1h', 'f2h']).groups.map((g) => g.competition.id)).toEqual([
+      CHAMPIONS.id,
+    ]);
+  });
+
+  it('is the same day for a guest with no team, or with none that plays', () => {
+    expect(pinTeams(guest, [])).toBe(guest);
+    expect(pinTeams(guest, ['nobody'])).toBe(guest);
   });
 });

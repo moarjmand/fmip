@@ -1,13 +1,20 @@
 import type { Metadata } from 'next';
 import Link from '@/components/ui/link';
-import type { TeamSummary } from '@fmip/contracts';
+import { EntityImage } from '@/components/entity-image';
 import { FeedbackLink, feedbackAddress } from '@/components/feedback-link';
 import { TimeZoneField } from '@/components/time-zone-field';
 import { Translated } from '@/components/translated';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
 import { attribute, message, t, type MessageKey } from '@/i18n/messages';
-import { fetchFollowing, fetchMe, fetchOwnProfile, fetchTeams, fetchTerritories } from '@/lib/api';
-import { STEPS, type Step, readStep, stepHref, teamMatches } from '@/lib/first-run';
+import {
+  fetchFollowing,
+  fetchMe,
+  fetchOwnProfile,
+  fetchPopularTeams,
+  fetchTeams,
+  fetchTerritories,
+} from '@/lib/api';
+import { STEPS, type Step, pickTeams, readStep, stepHref } from '@/lib/first-run';
 import { finishFirstRunAction, saveFirstRunStepAction } from '@/lib/first-run-actions';
 import { readGuestChoices } from '@/lib/first-run-cookie';
 import { offeredNow } from '@/lib/language-hold';
@@ -345,9 +352,21 @@ async function TeamsStep({
   next: string | undefined;
   save: Save;
 }) {
-  const teams = await fetchTeams();
   const resolved = isLocale(locale) ? locale : DEFAULT_LOCALE;
-  const listed: TeamSummary[] = teams === null ? [] : teamMatches(teams, search, chosen);
+  const searching = search.trim() !== '';
+  const popular = await fetchPopularTeams(resolved);
+  // The whole list only when it is needed: for a search, for a chosen team the
+  // popular ones do not name, or when there are no popular ones to show.
+  const known = new Set((popular ?? []).map((team) => team.id));
+  const needAll = searching || known.size === 0 || [...chosen].some((id) => !known.has(id));
+  const all = needAll ? await fetchTeams({ crests: true }) : [];
+  const unreachable = all === null && (searching || known.size === 0);
+  const { teams: listed, popular: showsPopular } = pickTeams(
+    popular ?? [],
+    all ?? [],
+    search,
+    chosen,
+  );
   const placeholder = attribute(resolved, 'firstRun.teams.search');
 
   return (
@@ -356,7 +375,7 @@ async function TeamsStep({
       <p className="text-sm text-muted">
         <Translated locale={locale} message="firstRun.teams.hint" />
       </p>
-      {teams === null ? (
+      {unreachable ? (
         <Notice tone="danger" data-testid="first-run-teams-unreachable">
           <Translated locale={locale} message="firstRun.teams.unreachable" />
         </Notice>
@@ -388,23 +407,35 @@ async function TeamsStep({
             </p>
           ) : (
             <form action={save} className="flex flex-col gap-3">
-              <fieldset className="flex flex-col gap-1" data-testid="first-run-teams">
-                <legend className="sr-only">
-                  <Translated locale={locale} message="firstRun.step.teams" />
+              <fieldset data-testid="first-run-teams">
+                <legend className="mb-3 text-sm font-semibold">
+                  <Translated
+                    locale={locale}
+                    message={showsPopular ? 'firstRun.teams.popular' : 'firstRun.step.teams'}
+                  />
                 </legend>
-                {listed.map((team) => (
-                  <label key={team.id} className="flex items-center gap-2">
-                    <input type="hidden" name="shown" value={team.id} />
-                    {chosen.has(team.id) && <input type="hidden" name="was" value={team.id} />}
-                    <input
-                      type="checkbox"
-                      name="team"
-                      value={team.id}
-                      defaultChecked={chosen.has(team.id)}
-                    />
-                    {team.name}
-                  </label>
-                ))}
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {listed.map((team) => (
+                    <label
+                      key={team.id}
+                      className="relative flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-tile border border-default bg-surface px-2 py-3 text-center text-sm hover:border-strong has-[:checked]:border-accent has-[:checked]:bg-surface-raised has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
+                    >
+                      <input type="hidden" name="shown" value={team.id} />
+                      {chosen.has(team.id) && <input type="hidden" name="was" value={team.id} />}
+                      <input
+                        type="checkbox"
+                        name="team"
+                        value={team.id}
+                        defaultChecked={chosen.has(team.id)}
+                        className="absolute start-2 top-2"
+                      />
+                      <EntityImage media={team.crest} kind="crest" name={team.name} size={40} />
+                      <span className="w-full break-words" dir="auto">
+                        {team.name}
+                      </span>
+                    </label>
+                  ))}
+                </div>
               </fieldset>
               <SaveButton locale={locale} />
             </form>

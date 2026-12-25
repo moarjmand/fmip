@@ -19,6 +19,7 @@ import type {
   PlayerPage,
   PlayerProviderSeasons,
   PlayerTransfers,
+  PopularTeamsResponse,
   TeamPage,
   TeamSeasonStats,
   TeamTransfers,
@@ -80,8 +81,17 @@ export class CatalogController {
   }
 
   @Get('teams')
-  async teams(): Promise<TeamsResponse> {
-    return { teams: await this.catalog.teams() };
+  async teams(@Query('crests') crests: unknown): Promise<TeamsResponse> {
+    return { teams: await this.catalog.teams(first(crests) === '1') };
+  }
+
+  /**
+   * The clubs the news is most about, for the first run's pick step (T-2271,
+   * D-564). Public. Declared before `teams/:id`.
+   */
+  @Get('teams/popular')
+  popularTeams(@Query('locale') locale: unknown): Promise<PopularTeamsResponse> {
+    return this.catalog.popularTeams(localeOf(locale));
   }
 
   @Get('competitions')

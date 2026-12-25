@@ -923,3 +923,15 @@ Accepted · 2026-12-25 · T-2270
 **Rejected.** *`SET ROLE` on the owner's connection*: whoever can run SQL can also run `RESET ROLE`. *A role made by a migration*: a role belongs to the server and not to one database, needs a password, and the test databases would share it. *Finer grants, table by table*: every new table would need its own, and a forgotten one is an outage.
 
 **Consequences.** The API can no longer do anything that needs an owner; a feature that wants to must do it in a migration. Rotating the password needs a rollout at once.
+
+## D-564 — The clubs a new reader is offered are those the news is about
+
+Accepted · 2026-12-25 · T-2271
+
+**Context.** The first run asks for favourite teams and listed 4,223 of them by name, so the first screen held clubs almost nobody looks for. Members follow too few teams to rank by. The maintainer approved offering well-known clubs on 2026-12-25.
+
+**Decision.** `GET /teams/popular` ranks clubs by the number of distinct stories of the last 60 days that name them, in the reader's language first and in English after it, and answers with twelve. The page calls them "Most in the news", which is what they are. A story several sources carry counts once. The answer is kept an hour.
+
+**Rejected.** *A list written by hand*: it ages, needs one for each language, and is an opinion. *Followers*: tens of members say nothing yet. *Table position*: a small league's leader is not a club a stranger looks for.
+
+**Consequences.** A club in a scandal rises, one whose league our sources do not cover never appears; the search beside it finds every team. A language without news of its own is offered the English order.

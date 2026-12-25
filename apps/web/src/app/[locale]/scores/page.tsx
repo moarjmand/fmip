@@ -24,6 +24,7 @@ import {
 } from '@/lib/api';
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
 import { attribute, message, t, type MessageKey } from '@/i18n/messages';
+import { readGuestChoices } from '@/lib/first-run-cookie';
 import { feedTrouble } from '@/lib/live';
 import {
   apiQuery,
@@ -135,6 +136,8 @@ export default async function ScoresPage({
   const asked = readScoresQuery(query, zone.timeZone);
   const q = me === null ? { ...asked, unpicked: false } : asked;
   const view = scoresView(q);
+  // The teams a guest chose in the first run, from their own browser (T-2271).
+  const guestTeams = me === null ? ((await readGuestChoices()).teams ?? []) : [];
   const [result, ingestion, founder] = await Promise.all([
     fetchScores(apiQuery(q), cookie),
     fetchIngestionHealth(),
@@ -757,6 +760,7 @@ export default async function ScoresPage({
                 unpicked={q.unpicked === true}
                 live={q.live}
                 picked={[...own.keys()]}
+                guestTeams={guestTeams}
                 selected={previewCard?.id ?? null}
                 pickBase={pageHref(locale, q)}
                 liveEmpty={liveNext(false)}

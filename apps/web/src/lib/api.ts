@@ -112,6 +112,7 @@ import type {
   PlayerProviderSeasons,
   TeamSeasonStats,
   PlayerTransfers,
+  PopularTeamsResponse,
   PowerIndexResponse,
   PredictionHistoryResponse,
   OwnPredictionHistoryResponse,
@@ -728,8 +729,21 @@ export async function fetchTerritories(): Promise<TerritoriesResponse['territori
   return result.ok ? result.data.territories : null;
 }
 
-export async function fetchTeams(): Promise<TeamsResponse['teams'] | null> {
-  const result = await apiRequest<TeamsResponse>('/teams');
+/** `GET /teams/popular` (T-2271): the clubs the news is most about, in the reader's language first. */
+export async function fetchPopularTeams(
+  locale: string,
+): Promise<PopularTeamsResponse['teams'] | null> {
+  const result = await apiRequest<PopularTeamsResponse>(withLocale('/teams/popular', locale));
+  return result.ok ? result.data.teams : null;
+}
+
+/** `GET /teams`; `crests` asks for each team's crest too (T-2271). */
+export async function fetchTeams(
+  options: { crests?: boolean } = {},
+): Promise<TeamsResponse['teams'] | null> {
+  const result = await apiRequest<TeamsResponse>(
+    options.crests === true ? '/teams?crests=1' : '/teams',
+  );
   return result.ok ? result.data.teams : null;
 }
 

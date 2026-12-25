@@ -223,6 +223,8 @@ export {
   KNOCKOUT_ROUNDS,
   LEADERS_MINUTES_MAX,
   LEADERS_MINUTES_PRESETS,
+  POPULAR_TEAMS,
+  POPULAR_TEAMS_DAYS,
   SUGGESTED_TEAMS_PER_COMPETITION,
   TEAM_AVERAGE_METRICS,
 } from './catalog';
@@ -271,6 +273,8 @@ export type {
   SquadPosition,
   StageSummary,
   SuggestedCompetition,
+  PopularTeam,
+  PopularTeamsResponse,
   SuggestedTeam,
   TableContext,
   TableRow,

@@ -206,7 +206,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   ]);
   const upsetAnswer = upset.ok ? upset.data : null;
   const followedTeams = new Set(
-    member ? (following ?? []).filter((e) => e.entity_type === 'team').map((e) => e.entity_id) : [],
+    member
+      ? (following ?? []).filter((e) => e.entity_type === 'team').map((e) => e.entity_id)
+      : // A guest's own teams, from their browser (T-2271).
+        (guest?.teams ?? []),
   );
   const notes = featuredNotes(featured.ok ? featured.data.features : null);
   const day = scores.ok ? keyDay(scores.data, today, timeZone) : null;

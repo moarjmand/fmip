@@ -16,6 +16,7 @@ import type {
   PlayerProviderSeasons,
   TeamSeasonStats,
   PlayerTransfers,
+  PopularTeamsResponse,
   TeamTransfers,
   PlayerSeasonMinutes,
   SeasonSummary,
@@ -29,6 +30,8 @@ import type {
 } from '@fmip/contracts';
 import {
   LEADERS_MINUTES_PRESETS,
+  POPULAR_TEAMS,
+  POPULAR_TEAMS_DAYS,
   SUGGESTED_TEAMS_PER_COMPETITION,
   continentalConfederation,
   countryConfederation,
@@ -118,6 +121,8 @@ export const READ_CACHE_CAPS = {
   player: { maxEntries: 2000, maxBytes: 24 * MB },
   team: { maxEntries: 1000, maxBytes: 16 * MB },
   competition: { maxEntries: 200, maxBytes: 8 * MB },
+  // One answer a language (T-2271).
+  popularTeams: { maxEntries: 30, maxBytes: 1 * MB },
 } as const;
 
 /**
@@ -167,6 +172,12 @@ export class CatalogService {
     name: 'catalog.competition',
     ...READ_CACHE_CAPS.competition,
     ttlMs: catalogTtlMs,
+  });
+  /** Which clubs the news is about moves over days, not minutes (T-2271). */
+  private readonly popularCache = new ReadCache<PopularTeamsResponse>({
+    name: 'catalog.popular-teams',
+    ...READ_CACHE_CAPS.popularTeams,
+    ttlMs: () => 60 * 60_000,
   });
 
   /**
@@ -371,12 +382,55 @@ export class CatalogService {
     return rows;
   }
 
-  async teams(): Promise<TeamSummary[]> {
+  async teams(crests = false): Promise<TeamSummary[]> {
     const { rows } = await this.pool.query<TeamSummary>(
       `SELECT id, name, short_name, code, kind, country_id
          FROM team WHERE is_active ORDER BY name`,
     );
-    return rows;
+    if (!crests) return rows;
+    const media = await this.media.index({ team: rows.map((team) => team.id) });
+    return rows.map((team) => ({ ...team, crest: media.crest(team.id) }));
+  }
+
+  /**
+   * The clubs a new reader most likely looks for (T-2271, D-564): those most
+   * stories of the last `POPULAR_TEAMS_DAYS` days name, the reader's language
+   * first and English after it. A story several sources carry counts once. An
+   * article is in the language it was first written in; `fa-IR` is `fa`.
+   */
+  popularTeams(locale: string | null): Promise<PopularTeamsResponse> {
+    const language = (locale ?? 'en').split('-')[0]?.toLowerCase() ?? 'en';
+    return this.popularCache.get(language, async () => {
+      const { rows } = await this.pool.query<TeamSummary>(
+        `WITH told AS (
+           SELECT a.id, a.story_id,
+                  (SELECT split_part(lower(v.language), '-', 1) FROM article_version v
+                    WHERE v.article_id = a.id
+                    ORDER BY v.version_number, v.created_at LIMIT 1) AS language
+             FROM article a
+            WHERE a.fetched_at > now() - make_interval(days => $2)
+         ), named AS (
+           SELECT e.entity_id AS team_id,
+                  count(DISTINCT told.story_id) FILTER (WHERE told.language = $1) AS own,
+                  count(DISTINCT told.story_id) FILTER (WHERE told.language = 'en') AS english
+             FROM told
+             JOIN article_entity e ON e.article_id = told.id AND e.entity_type = 'team'
+            WHERE told.language IN ($1, 'en')
+            GROUP BY e.entity_id
+         )
+         SELECT t.id, t.name, t.short_name, t.code, t.kind, t.country_id
+           FROM named
+           JOIN team t ON t.id = named.team_id AND t.is_active AND t.kind = 'club'
+          ORDER BY named.own DESC, named.english DESC, t.name, t.id
+          LIMIT $3`,
+        [language, POPULAR_TEAMS_DAYS, POPULAR_TEAMS],
+      );
+      const media = await this.media.index({ team: rows.map((team) => team.id) });
+      return {
+        teams: rows.map((team) => ({ ...team, crest: media.crest(team.id) })),
+        ranked_by: 'news',
+      };
+    });
   }
 
   async competitions(): Promise<CompetitionSummary[]> {
