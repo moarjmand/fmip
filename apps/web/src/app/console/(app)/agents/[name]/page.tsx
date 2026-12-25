@@ -8,6 +8,7 @@ import {
 } from '@fmip/contracts';
 import { queueCommand } from '@/lib/console-actions';
 import { consoleCommands, consoleHeartbeat, consoleSnapshot } from '@/lib/console-api';
+import { AgentPortrait } from '../../../agent-portrait';
 import { ConsoleForm } from '../../../console-form';
 import { LiveHeartbeat, LiveSyncSentence } from '../../../heartbeat-clock';
 import {
@@ -85,6 +86,7 @@ export default async function ConsoleAgentPage({ params }: Params) {
           → همه‌ی عامل‌ها
         </Link>
         <div className="flex flex-wrap items-center gap-3">
+          <AgentPortrait name={agent.name} size={96} described />
           <h1 className="text-xl font-bold">{agentTitle(agent.name)}</h1>
           <span className="text-sm text-caption" dir="ltr">
             {agent.name}
