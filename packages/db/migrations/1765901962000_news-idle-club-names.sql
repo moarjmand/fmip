@@ -22,7 +22,7 @@
 SET LOCAL lock_timeout = '5s';
 
 CREATE TABLE news_ambiguous_club (
-  team_id    uuid PRIMARY KEY REFERENCES team (id) ON DELETE CASCADE,
+  team_id    uuid PRIMARY KEY,
   reads_as   text NOT NULL CHECK (btrim(reads_as) <> ''),
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -219,45 +219,60 @@ CREATE OR REPLACE FUNCTION news_named_entities(p_article uuid, p_minimum int, p_
            END
   $$;
 
--- The links already stored, by the same rule. Only the clubs it can touch are
--- read: those listed above, and those whose name another club has.
-WITH suspect AS MATERIALIZED (
-  SELECT t.id, t.gender, t.age_group, news_text_key(t.name) AS key,
-         EXISTS (SELECT 1 FROM news_ambiguous_club g WHERE g.team_id = t.id) AS listed
-    FROM team t
+-- The links already stored, by the same rule: the function itself judges each
+-- (`from_links`, as D-211 and D-215 re-checked theirs), so a club written by a
+-- longer name of its own keeps its link. Asked only of the links the new
+-- condition can refuse, an idle club's that is listed or shares a name or an
+-- alias with another club of the article: 615 on production, 19 ms each. A
+-- match link goes with the side it stood on (D-211).
+WITH label AS MATERIALIZED (
+  SELECT t.id AS team_id, t.gender, t.age_group, news_text_key(t.name) AS key
+    FROM team t WHERE t.kind = 'club'
+  UNION
+  SELECT t.id, t.gender, t.age_group, news_text_key(a.alias)
+    FROM team t JOIN entity_alias a ON a.entity_type = 'team' AND a.entity_id = t.id
    WHERE t.kind = 'club'
-), shared AS MATERIALIZED (
-  SELECT key FROM suspect GROUP BY key, gender, age_group HAVING count(*) > 1
+), twin AS MATERIALIZED (
+  SELECT DISTINCT a.team_id, b.team_id AS other_id
+    FROM label a
+    JOIN label b ON b.key = a.key AND b.team_id <> a.team_id
+                AND b.gender = a.gender AND b.age_group = a.age_group
+   WHERE a.key <> ''
+), suspect AS MATERIALIZED (
+  SELECT team_id FROM news_ambiguous_club UNION SELECT team_id FROM twin
 ), linked AS MATERIALIZED (
-  SELECT e.article_id, s.id AS team_id, s.gender, s.age_group, s.key, s.listed,
+  SELECT e.article_id, e.entity_id AS team_id,
          COALESCE((SELECT min(v.published_at) FROM article_version v WHERE v.article_id = e.article_id),
                   a.fetched_at) AS at
-    FROM suspect s
-    JOIN article_entity e ON e.entity_type = 'team' AND e.entity_id = s.id
-    JOIN article a ON a.id = e.article_id
-   WHERE s.listed OR s.key IN (SELECT key FROM shared)
-), wrong AS (
+    FROM article_entity e JOIN article a ON a.id = e.article_id
+   WHERE e.entity_type = 'team' AND e.entity_id IN (SELECT team_id FROM suspect)
+), candidate AS MATERIALIZED (
   SELECT l.article_id, l.team_id
     FROM linked l
-   WHERE news_club_idle(l.team_id, l.at)
-     AND (l.listed
-          OR EXISTS (SELECT 1 FROM linked o
-                      WHERE o.article_id = l.article_id AND o.key = l.key AND o.team_id <> l.team_id
-                        AND o.gender = l.gender AND o.age_group = l.age_group
-                        AND NOT news_club_idle(o.team_id, o.at)))
+   WHERE (l.team_id IN (SELECT team_id FROM news_ambiguous_club)
+          OR EXISTS (SELECT 1 FROM twin w
+                       JOIN linked o ON o.article_id = l.article_id AND o.team_id = w.other_id
+                      WHERE w.team_id = l.team_id))
+     AND news_club_idle(l.team_id, l.at)
+), refused AS MATERIALIZED (
+  SELECT c.article_id, c.team_id
+    FROM candidate c
+   WHERE NOT EXISTS (SELECT 1 FROM news_named_entities(c.article_id, 5, true) n
+                      WHERE n.entity_type = 'team' AND n.entity_id = c.team_id)
+), removed AS (
+  DELETE FROM article_entity e
+   USING refused r
+   WHERE e.article_id = r.article_id AND e.entity_type = 'team' AND e.entity_id = r.team_id
+  RETURNING e.article_id, e.entity_id
 )
 DELETE FROM article_entity e
- USING wrong w
- WHERE e.article_id = w.article_id AND e.entity_type = 'team' AND e.entity_id = w.team_id;
+ USING removed r JOIN fixture_participant p ON p.team_id = r.entity_id
+ WHERE e.article_id = r.article_id AND e.entity_type = 'fixture' AND e.entity_id = p.fixture_id;
 
--- A match link stands on both of its sides being linked (D-211).
-DELETE FROM article_entity e
- WHERE e.entity_type = 'fixture'
-   AND (SELECT count(*)
-          FROM fixture_participant p
-          JOIN article_entity t
-            ON t.article_id = e.article_id AND t.entity_type = 'team' AND t.entity_id = p.team_id
-         WHERE p.fixture_id = e.entity_id) < 2;
+-- Last, because it holds writes to `team` until the commit.
+ALTER TABLE news_ambiguous_club
+  ADD CONSTRAINT news_ambiguous_club_team_id_fkey
+  FOREIGN KEY (team_id) REFERENCES team (id) ON DELETE CASCADE;
 
 -- Down Migration
 

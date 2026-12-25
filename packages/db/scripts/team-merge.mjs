@@ -249,12 +249,22 @@ function sayReferences(loser, { left, error }) {
   // An editor's club-season line-up rule is never moved by a merge (T-2189,
   // D-533): it is made again on the survivor, not by running the merge again.
   const rules = left.filter((row) => row.column === 'lineup_override.team_id');
-  const raced = left.filter((row) => row.column !== 'lineup_override.team_id');
+  // The loser's name reads as something else to the news (T-2264, D-561): said of
+  // that name, so it stays with it, and an undone merge finds it in its place.
+  const listed = left.some((row) => row.column === 'news_ambiguous_club.team_id');
+  const raced = left.filter(
+    (row) => !['lineup_override.team_id', 'news_ambiguous_club.team_id'].includes(row.column),
+  );
   if (raced.length > 0) {
     console.log(
       '\nRows still naming the loser (an ingestion write that raced the merge): run the same --merge-teams command again; it moves them under this merge.',
     );
     for (const row of raced) console.log(`  ${row.column}: ${row.rows} row(s)`);
+  }
+  if (listed) {
+    console.log(
+      "\nThe loser stays in news_ambiguous_club, which is about its own name. If the survivor's name reads the same way, a migration lists it too.",
+    );
   }
   for (const row of rules) {
     console.log(

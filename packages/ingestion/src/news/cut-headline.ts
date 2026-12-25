@@ -22,6 +22,10 @@
 /** A first word all in lower case, after any opening quote or bracket. */
 const LOWER_START = /^[\s\p{P}]*\p{Ll}[\p{Ll}\p{M}'’]*(?![\p{L}\p{M}\p{N}])/u;
 
+/** First words a whole headline can open with in lower case: "van Dijk", "ex-Arsenal", "al-Nassr". */
+const LOWER_NAMES =
+  /^[\s\p{P}]*(van|von|de|di|da|del|della|den|der|dos|du|el|al|la|le|ter|ten|ex|adidas)(?![\p{L}\p{M}\p{N}])/u;
+
 /** The nouns a number is joined to by a hyphen in a headline. */
 const COUNTED =
   'point|goal|man|men|game|match|year|month|week|day|hour|minute|time|team|page|part|word|club';
@@ -61,13 +65,15 @@ function endLost(headline: string, url: string | null): boolean {
   } catch {
     return false;
   }
+  if (NUMBERED.test(before)) return false;
   if (new RegExp(`(^|[/_-])${word}-${number}-(${COUNTED})(-|/|$)`).test(path)) return true;
-  if (NUMBERED.test(before) || !/^\d+$/.test(number) || Number(number) > SCORE_MAX) return false;
+  if (!/^\d+$/.test(number) || Number(number) > SCORE_MAX) return false;
   const score = new RegExp(`(?:^|[/_-])${word}-${number}-(\\d{1,2})(?=-|/|$)`).exec(path);
   return score !== null && Number(score[1]) <= SCORE_MAX;
 }
 
 /** Whether a headline a search brought lost its start or its end at a hyphen. */
 export function cutHeadline(headline: string, url: string | null): boolean {
-  return LOWER_START.test(headline) || endLost(headline, url);
+  if (LOWER_START.test(headline) && !LOWER_NAMES.test(headline)) return true;
+  return endLost(headline, url);
 }

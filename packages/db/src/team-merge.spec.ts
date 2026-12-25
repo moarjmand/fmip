@@ -44,9 +44,11 @@ const OWN = ['public.team_merge.from_team_id', 'public.team_merge.into_team_id']
 /**
  * Left on the loser by a merge: an editor's club-season line-up rule (T-2189,
  * D-533) is never rewritten; it is re-made on the survivor, and the merge's
- * "still references the loser" check names it.
+ * "still references the loser" check names it. So does a club whose name reads
+ * as something else (T-2264, D-561): it says so of the loser's own name, and
+ * the survivor is listed, if its name reads so too, by a migration.
  */
-const KEPT = ['public.lineup_override.team_id'];
+const KEPT = ['public.lineup_override.team_id', 'public.news_ambiguous_club.team_id'];
 
 const AGED = '2025-01-02T03:04:05.678901+00:00';
 

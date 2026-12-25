@@ -56,10 +56,10 @@ export const NON_ARTICLE_RULES: readonly NonArticleRule[] = [
   },
   // T-2264: "Buy Women's Football News - January 2027 edition", which one publisher's
   // eleven regional sites carried on the same day. Only a headline that opens with the
-  // offer and ends with the magazine's issue: "Buy the hype: ..." stays an article.
+  // offer and ends with a dated issue: "Order restored ... after crowd issue" stays an article.
   {
     kind: 'magazine_advert',
-    pattern: '^(buy|order|subscribe to) .+ (edition|issue|magazine)$',
+    pattern: '^(buy|order|subscribe to) .+ \\d{4} (edition|issue)$',
     caseSensitive: false,
   },
 ];

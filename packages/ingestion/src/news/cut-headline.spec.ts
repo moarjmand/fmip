@@ -72,6 +72,19 @@ const WHOLE: [string, string | null][] = [
     'La Liga: Four key takeaways from Spain’s Matchday 17',
     `${LOKMAT}la-liga-four-key-takeaways-from-spains-matchday-17-a001-w02/`,
   ],
+  // Written for the spec, from the review: names that open in lower case, and a round's number.
+  ['van Dijk signs new Liverpool deal', null],
+  ['ex-Arsenal striker joins Lyon', null],
+  ['al-Nassr held by Al-Fateh', null],
+  ['adidas unveil World Cup ball', null],
+  [
+    'Rennes beat Monaco in Ligue 1',
+    'https://example.test/sport/rennes-beat-monaco-in-ligue-1-match-report',
+  ],
+  [
+    'Predicted line-ups for Gameweek 17',
+    'https://example.test/sport/predicted-line-ups-for-gameweek-17-team-news',
+  ],
   ['Neymar renews contract with boyhood club Santos through 2027', null],
   ['هواداران استقلال در دوحه', null],
 ];
@@ -131,6 +144,7 @@ describe('what the lists leave out (T-2264, D-561)', () => {
       'magazine_advert',
     );
     expect(nonArticleKind('Buy the hype: Arsenal are the real thing')).toBeNull();
+    expect(nonArticleKind('Order restored at Celtic Park after crowd issue')).toBeNull();
     expect(nonArticleKind('Chelsea to buy striker in record January edition')).toBeNull();
   });
 });
