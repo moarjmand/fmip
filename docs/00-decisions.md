@@ -894,6 +894,8 @@ Accepted · 2026-12-25 · T-2264 · Extends D-211, D-215 and D-429
 
 ## D-562 — A database statement has a time limit
 
+Accepted · 2026-12-25 · T-2269 · Extends D-501 and D-508
+
 **Context.** The database review of 2026-12-24 found no limit on how long a statement or an open transaction may last, and proposed one; the maintainer approved it on 2026-12-25. `pg_stat_statements` on production shows why: of 5,680 runs of the news linker's statement one took 1,222 s, holding one of the three jobs connections for 20 minutes, while the slowest statement of the site's own pages took 9.5 s.
 
 **Decision.**

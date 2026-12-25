@@ -324,6 +324,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       );
       const after = await client.query('SELECT 1').catch((error: unknown) => error);
       expect(after).toBeInstanceOf(Error);
+      expect(warn).toHaveBeenCalledTimes(1);
       client.release(after as Error);
       expect((await pool.query<{ one: number }>('SELECT 1 AS one')).rows[0]?.one).toBe(1);
     });

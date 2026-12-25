@@ -83,7 +83,9 @@ export interface PoolSettings {
  * - `DATABASE_STATEMENT_TIMEOUT_MS`: a request's, 30000 unless set, 1000 to
  *   120000; past it the request is answered 503 `busy` and logged as an error.
  * - `DATABASE_JOBS_STATEMENT_TIMEOUT_MS`: a job's or a CLI's, 600000 unless
- *   set, 10000 to 3600000; past it that run fails and the next one tries.
+ *   set, 10000 to 3600000; past it that run fails and the next repeat runs
+ *   as usual (a news item whose linking was cut stays unlinked until
+ *   `relink-news`, rev-2026-12-25-01).
  *
  * A transaction left open with nothing running is ended after
  * `IDLE_IN_TRANSACTION_MS` / `JOBS_IDLE_IN_TRANSACTION_MS`: it holds its locks
@@ -225,7 +227,8 @@ export function createPool(
   pool.on('release', (_error, client) => held.delete(client));
   pool.on('connect', (client) => {
     client.on('error', (error: Error) => {
-      if (!held.has(client)) return;
+      // Once: `pg` reports the server's message and then the closed socket.
+      if (!held.delete(client)) return;
       log.warn('a database connection was closed', {
         event: 'database.client_error',
         error: error.message,
