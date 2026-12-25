@@ -277,7 +277,7 @@ export default async function CompetitionPage({
   };
   const ctx = { page, locale, timeZone, now, freshnessWords };
   // A cup with no table has nothing at the top of its Overview (D-378's D12).
-  const tables = tab === 'overview' ? TableModules({ page, locale, timeZone }) : null;
+  const tables = tab === 'overview' ? TableModules({ page, locale, timeZone, brief: true }) : null;
   // What comes next when no match is near (T-2009): a stored kick-off further
   // away, that none is scheduled, or that the season is over; nothing when one is.
   const outlook = tab === 'overview' ? seasonOutlook(page, now) : null;
@@ -403,11 +403,17 @@ function TableModules({
   page,
   locale,
   timeZone,
+  brief = false,
 }: {
   page: Page;
   locale: string;
   timeZone: string;
+  /** The overview's copy: a phone shows the ranking columns and links to the Table tab (T-2272). */
+  brief?: boolean;
 }) {
+  const fullTableHref = brief
+    ? tabHref(locale, page.competition.id, page.season, 'table')
+    : undefined;
   if (!hasTable(page)) {
     if (tableMissing(page)) return <TableMissingCard locale={locale} />;
     if (page.competition.kind !== 'friendly') return null;
@@ -441,7 +447,12 @@ function TableModules({
       )}
       {showsLeagueTable(page) &&
         (conferences === null ? (
-          <TableCard page={page} locale={locale} timeZone={timeZone} />
+          <TableCard
+            page={page}
+            locale={locale}
+            timeZone={timeZone}
+            fullTableHref={fullTableHref}
+          />
         ) : (
           // Beside the conference tables the overall table folds (T-1760, D-377).
           <OverallFold locale={locale} clubs={(page.table.data ?? []).length}>

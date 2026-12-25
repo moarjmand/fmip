@@ -1925,20 +1925,25 @@ main:has([data-match-root]:not([data-status='scheduled'])) [data-pick-bar] {
 /*
  * The player's Compare (T-1758, D-375): on a phone a 44px button beside
  * Follow that opens the form under both; from 768px the form stands open in
- * the row, as it did, and the button is gone.
+ * the row, as it did, and the button is gone. `phone-fold` is the same fold for
+ * what a phone keeps one tap away (T-2272: the main match's model figures).
  */
 @media (width >= 48rem) {
   @supports selector(::details-content) {
     .compare-fold,
-    .compare-fold::details-content {
+    .compare-fold::details-content,
+    .phone-fold,
+    .phone-fold::details-content {
       display: contents;
     }
 
-    .compare-fold::details-content {
+    .compare-fold::details-content,
+    .phone-fold::details-content {
       content-visibility: visible;
     }
 
-    .compare-fold > summary {
+    .compare-fold > summary,
+    .phone-fold > summary {
       display: none;
     }
   }

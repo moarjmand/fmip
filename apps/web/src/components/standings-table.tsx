@@ -245,6 +245,7 @@ export function StandingsTable({
   caption,
   summary = false,
   flush = false,
+  phoneBrief = false,
   eagerRows = EAGER_ROWS,
 }: {
   rows: TableRow[];
@@ -256,6 +257,12 @@ export function StandingsTable({
   caption?: string;
   summary?: boolean;
   flush?: boolean;
+  /**
+   * On a phone, only the columns a reader ranks by -- played, goal difference,
+   * points -- and the form, so the points are in sight without a swipe
+   * (T-2272). The page links to the table that has every column.
+   */
+  phoneBrief?: boolean;
   /** How many rows' crests load eagerly; a second group or conference table takes none. */
   eagerRows?: number;
 }) {
@@ -263,7 +270,8 @@ export function StandingsTable({
     ? TABLE_COLUMNS.filter((c) => SUMMARY_LABELS.includes(c.label))
     : TABLE_COLUMNS;
   // A summary keeps its phone columns (T-1203); the full table shows them all.
-  const cell = (phone: boolean, base: string) => (summary ? cellClass(phone, base) : base);
+  const cell = (phone: boolean, base: string) =>
+    summary || phoneBrief ? cellClass(phone, base) : base;
   const formCell = summary ? 'hidden sm:table-cell' : '';
   const start = flush ? EDGE.start : 'sm:ps-2';
   const pointsEnd = flush && summary ? EDGE.pointsEndSummary : '';
@@ -392,7 +400,7 @@ export function StandingsTable({
           {phaseLine(locale, phase)}
         </p>
       )}
-      {!summary && (
+      {!summary && !phoneBrief && (
         <p
           className={cx('text-xs text-muted sm:hidden', flush && EDGE.line)}
           data-testid="table-swipe"

@@ -212,11 +212,14 @@ export function TableCard({
   locale,
   timeZone,
   overall = false,
+  fullTableHref,
 }: {
   page: CompetitionPage;
   locale: string;
   timeZone: string;
   overall?: boolean;
+  /** On the overview: where every column is, since a phone shows the ranking ones here (T-2272). */
+  fullTableHref?: string;
 }) {
   const rows = page.table.data ?? [];
   return (
@@ -237,9 +240,21 @@ export function TableCard({
           <>
             <ZoneLegend locale={locale} zones={page.zones} />
             {/* On a phone the line under the table says to swipe for the form (T-1760). */}
-            <p data-testid="form-order" className="max-sm:hidden">
+            <p
+              data-testid="form-order"
+              className={fullTableHref === undefined ? 'max-sm:hidden' : undefined}
+            >
               <Translated locale={locale} message="competitionPage.formLatestFirst" />
             </p>
+            {fullTableHref !== undefined && (
+              <Link
+                href={fullTableHref}
+                className="inline-flex min-h-touch items-center font-semibold underline sm:hidden"
+                data-testid="full-table"
+              >
+                <Translated locale={locale} message="competitionPage.fullTable" />
+              </Link>
+            )}
           </>
         ) : undefined
       }
@@ -250,6 +265,7 @@ export function TableCard({
           locale={locale}
           zones={page.zones}
           flush
+          phoneBrief={fullTableHref !== undefined}
           caption={say(locale, 'competitionPage.tableCaption', {
             name: page.competition.localised_name ?? page.competition.name,
           })}

@@ -486,6 +486,17 @@ describe('the phone table: every column in reach (T-1760, D-377)', () => {
     expect(summary).toContain('hidden sm:table-cell');
   });
 
+  it('keeps the ranking columns and the form on a phone where the page links to the rest (T-2272)', () => {
+    const brief = renderToStaticMarkup(
+      <StandingsTable rows={[played('a', 1, 9)]} locale="en" zones={null} phoneBrief />,
+    );
+    const shown = [...brief.matchAll(/<th scope="col" class="([^"]*)">([^]*?)<\/th>/g)]
+      .filter((m) => !m[1]!.split(' ').includes('hidden'))
+      .map((m) => m[2]!.replace(/<[^>]+>/g, ''));
+    expect(shown).toEqual(['#', 'Team', 'P', 'GD', 'Pts', 'Form']);
+    expect(brief).not.toContain('table-swipe');
+  });
+
   it('caps the table at 960px with a 44px "#" column on the desktop', () => {
     expect(html).toContain('<table class="w-full max-w-[60rem] ');
     expect(html).toMatch(/<th scope="col" class="[^"]*sm:w-11[^"]*">#<\/th>/);

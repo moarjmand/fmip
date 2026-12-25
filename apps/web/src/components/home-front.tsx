@@ -137,12 +137,25 @@ export function HomeDateline({
  * record. Text and tokens only, drawn on the server: no client code (the
  * home page's first load is held to its budget).
  */
-export function BrandLineStrap({ locale }: { locale: string }) {
+export function BrandLineStrap({
+  locale,
+  placement = 'top',
+}: {
+  locale: string;
+  /**
+   * Under "Today" from 768px; on a phone after the day's matches, which come
+   * first there (T-2272). The page draws both and each hides the other.
+   */
+  placement?: 'top' | 'phone';
+}) {
   const l = asLocale(locale);
   return (
     <p
-      className="flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-card border border-s-4 border-default border-s-accent bg-surface px-3.5 py-2.5 text-[0.9375rem]"
-      data-testid="brand-line-strap"
+      className={cx(
+        'flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-card border border-s-4 border-default border-s-accent bg-surface px-3.5 py-2.5 text-[0.9375rem]',
+        placement === 'top' ? 'max-md:hidden' : 'md:hidden',
+      )}
+      data-testid={placement === 'top' ? 'brand-line-strap' : 'brand-line-strap-phone'}
     >
       <strong className="font-bold">
         <Translated locale={l} message="brand.line" />
@@ -319,7 +332,7 @@ function ModelFigures({
   const widest = Math.max(...factors.map((f) => Math.abs(f.magnitude)), Number.EPSILON);
   const scorelines = (version.most_likely_scorelines ?? []).slice(0, 3);
   const nextVersion = !live && (version.kind === 'early' || version.kind === 'lineups_predicted');
-  return (
+  const figures = (
     <>
       {(version.expected_goals !== null || scorelines.length > 0) && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9.5rem,100%),1fr))] gap-4">
@@ -390,6 +403,18 @@ function ModelFigures({
           </ul>
         </Figure>
       )}
+    </>
+  );
+  return (
+    <>
+      {/* One tap away on a phone, where the match should not push the day's
+          list down; in sight from 768px (T-2272, `.phone-fold`). */}
+      <details className="phone-fold" data-testid="home-hero-details">
+        <summary className="min-h-touch cursor-pointer content-center text-sm font-semibold text-model">
+          <Translated locale={locale} message="home.hero.details" />
+        </summary>
+        <div className="flex flex-col gap-4 max-md:pt-2">{figures}</div>
+      </details>
       <p
         className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-dashed border-default pt-2.5 font-mono text-xs leading-relaxed text-model [:root:is(:lang(fa),:lang(ar))_&]:font-sans"
         data-testid="home-hero-receipt"

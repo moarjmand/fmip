@@ -542,6 +542,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "home.hero.details": {
+    "source": "What the model expects",
+    "text": "",
+    "status": "untranslated"
+  },
   "home.hero.favours": {
     "source": "towards {team}",
     "text": "",
