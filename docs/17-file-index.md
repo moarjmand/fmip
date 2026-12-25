@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3170), grouped by folder, with one line on
+Every file in the repository (3173), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -333,7 +333,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 90
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 246
+- [`packages/db/migrations`](#packagesdbmigrations) — 247
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -358,7 +358,7 @@ machine, `docs/18-handover.md`.
 - [`packages/ingestion/src/adapters/replay`](#packagesingestionsrcadaptersreplay) — 3
 - [`packages/ingestion/src/bakeoff`](#packagesingestionsrcbakeoff) — 5
 - [`packages/ingestion/src/harness`](#packagesingestionsrcharness) — 4
-- [`packages/ingestion/src/news`](#packagesingestionsrcnews) — 19
+- [`packages/ingestion/src/news`](#packagesingestionsrcnews) — 21
 - [`packages/ingestion/src/news/_recorded`](#packagesingestionsrcnews-recorded) — 3
 - [`packages/social-video`](#packagessocial-video) — 7
 - [`packages/social-video/fixtures`](#packagessocial-videofixtures) — 6
@@ -4901,6 +4901,7 @@ machine, `docs/18-handover.md`.
 | `1765901960200_fixture-checks-validated.sql` | Four checks on `fixture` were added NOT VALID, so that the table was not scanned under their lock, and were never validated (T-2261). |
 | `1765901960300_time-ordered-row-ids.sql` | New rows of the five tables the feeds fill get ids that rise with time (T-2261, D-560). |
 | `1765901961000_append-only-no-truncate.sql` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262). |
+| `1765901962000_news-idle-club-names.sql` | T-2264 (D-561): a story is not filed under a club that is not playing when the club's name is a word, a surname or a stadium, or belongs to a club that is playing. |
 
 ## packages/db/scripts
 
@@ -5176,6 +5177,8 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `cut-headline.spec.ts` | T-2264 (D-561). Every headline and address below was stored on production in December 2026. |
+| `cut-headline.ts` | Headlines a search's answer carries cut at a hyphen (T-2264, D-561). |
 | `feed-images.spec.ts` | News photos in a feed (T-1322, D-177), against a recording of Mehr's Iranian-football feed (`_recorded/mehrnews-rss-tp24.xml`, trimmed) and format samples for the other places a feed puts a photo. |
 | `feed.spec.ts` | The feed reader (T-142) against the two formats publishers actually use. |
 | `feed.ts` | A publisher's feed → normalised news items (T-142, D-061). |
@@ -5190,7 +5193,7 @@ machine, `docs/18-handover.md`.
 | `image-provenance.spec.ts` | Whether a photo is the agency's own (T-1322, D-177), against two recorded article pages -- Mehr's lead photo with no other credit, and Tehran Times republishing an AFP/Getty photo -- and samples for the rest. |
 | `image-provenance.ts` | Whether a news photo is the agency's own (T-1322, D-177). |
 | `non-article.spec.ts` | Items that are not articles (T-1396, D-211). |
-| `non-article.ts` | Items a feed carries that are not articles (T-1396, D-211): a page whose headline says it is a running ticker, a guide to where a match can be watched or heard, or a betting offer. |
+| `non-article.ts` | Items a feed carries that are not articles (T-1396, D-211): a page whose headline says it is a running ticker, a guide to where a match can be watched or heard, a betting offer, or an advert for the publisher's own maga… |
 | `other-code.spec.ts` | Items about another code of football (T-1400, D-215). |
 | `other-code.ts` | Items about another sport that shares the word "football" (T-1400, D-215). |
 | `photo-credit.spec.ts` | A photo credit glued into a publisher's summary (T-1797), from the stories read on 2026-11-10. |

@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { cutHeadline } from './cut-headline';
+import { notFootballOf, type NewsItemSignals } from './football-only';
+import { nonArticleKind } from './non-article';
+
+/** T-2264 (D-561). Every headline and address below was stored on production in December 2026. */
+const LOKMAT = 'https://www.lokmattimes.com/football/';
+const TRIBUNE = 'https://www.tribuneindia.com/news/sports/';
+
+const CUT: [string, string][] = [
+  [
+    'point lead at Christmas as Premier League returns for festive fixtures',
+    `${TRIBUNE}matchweek-17-preview-arsenal-aim-to-extend-6-point-lead-at-christmas-as-premier-league-returns-for-festive-fixtures/`,
+  ],
+  [
+    'Premier League Matchweek 17 Preview: Arsenal Aim to Extend 6',
+    `${LOKMAT}premier-league-matchweek-17-preview-arsenal-aim-to-extend-6-point-lead-at-christmas-a001-w01/`,
+  ],
+  [
+    'man Aston Villa stun Chelsea with 2',
+    `${TRIBUNE}premier-league-10-man-aston-villa-stun-chelsea-with-2-0-win/`,
+  ],
+  [
+    'destroying" decline in grim Arsenal prediction (exclusive)',
+    'https://www.sportsmole.co.uk/football/man-utd/news/exclusive-sheringham-slams-man-utds-soul-destroying-decline-before-arsenal_611552.html',
+  ],
+  [
+    'topper Real Madrid outclass Arsenal 4',
+    `${LOKMAT}uefa-champions-league-table-topper-real-madrid-outclass-arsenal-4-2-as-mbappe-shines-with-brace-a001-w01/`,
+  ],
+  [
+    'Manchester United overcome Carrington protests to beat Coventry City 3',
+    'https://example.test/sport/manchester-united-overcome-carrington-protests-to-beat-coventry-city-3-1',
+  ],
+  [
+    'Green Lions roar again in 5',
+    'https://guernseypress.com/sport/2026/11/16/green-lions-roar-again-in-5-1-win-over-east-grinstead',
+  ],
+  [
+    'White brace punishes Chelsea as Forest prevail in five',
+    'https://example.test/sport/white-brace-punishes-chelsea-as-forest-prevail-in-five-goal-thriller',
+  ],
+];
+
+const WHOLE: [string, string | null][] = [
+  [
+    'Matchweek 17 Preview: Arsenal aim to extend 6-point lead at Christmas as Premier League returns for festive fixtures',
+    'https://www.devdiscourse.com/article/sports-games/4025755-matchweek-17-preview-arsenal-aim-to-extend-6-point-lead-at-christmas-as-premier-league-returns-for-festive-fixtures',
+  ],
+  [
+    'talkSPORT tips - Best football bets and expert advice for Friday 11 December',
+    'https://talksport.com/football/4759146/talksport-tips-best-football-bets-friday-11-december/',
+  ],
+  ["beIN Sports' plan to broadcast Ligue 1", 'https://www.europesays.com/3432901/'],
+  [
+    'Rennes beat AS Monaco 4-2 in Ligue 1',
+    'https://www.straitstimes.com/sport/football/monaco-miss-chance-to-close-ligue-1-gap-after-4-2-defeat-by-rennes',
+  ],
+  [
+    'PSG Open 11-Point Lead At Top After Securing 11th Straight Win In Ligue 1',
+    'https://www.news18.com/sports/football/psg-open-11-point-lead-at-top-after-11th-straight-win-in-ligue-1-france-ws-l-10464482.html',
+  ],
+  [
+    'Nicolas Jackson hits hat-trick as Aston Villa thrash Coventry 6-0',
+    'https://www.lbc.co.uk/article/nicolas-jackson-hat-trick-aston-villa-thrash-coventry-6-0-premier-league-5HjdpMj_2/',
+  ],
+  [
+    'AC Milan CEO Adriano Galliani elected president of Italian soccer at 82',
+    'https://example.test/sport/adriano-galliani-elected-president-of-italian-soccer-at-82-2',
+  ],
+  [
+    'La Liga: Four key takeaways from Spain’s Matchday 17',
+    `${LOKMAT}la-liga-four-key-takeaways-from-spains-matchday-17-a001-w02/`,
+  ],
+  // Written for the spec, from the review: names that open in lower case, and a round's number.
+  ['van Dijk signs new Liverpool deal', null],
+  ['ex-Arsenal striker joins Lyon', null],
+  ['al-Nassr held by Al-Fateh', null],
+  ['adidas unveil World Cup ball', null],
+  [
+    'Rennes beat Monaco in Ligue 1',
+    'https://example.test/sport/rennes-beat-monaco-in-ligue-1-match-report',
+  ],
+  [
+    'Predicted line-ups for Gameweek 17',
+    'https://example.test/sport/predicted-line-ups-for-gameweek-17-team-news',
+  ],
+  ['Neymar renews contract with boyhood club Santos through 2027', null],
+  ['هواداران استقلال در دوحه', null],
+];
+
+describe('cutHeadline (T-2264, D-561)', () => {
+  it.each(CUT)('is cut: %s', (headline, url) => {
+    expect(cutHeadline(headline, url)).toBe(true);
+  });
+
+  it.each(WHOLE)('is whole: %s', (headline, url) => {
+    expect(cutHeadline(headline, url)).toBe(false);
+  });
+
+  it('reads an address it cannot parse as saying nothing', () => {
+    expect(cutHeadline('Villa stun Chelsea with 2', 'not a url with-2-0')).toBe(false);
+  });
+});
+
+describe('what the lists leave out (T-2264, D-561)', () => {
+  const item = (over: Partial<NewsItemSignals>): NewsItemSignals => ({
+    headline: CUT[0]![0],
+    summary: 'The Premier League returns with a packed festive schedule in Matchweek 17.',
+    categories: [],
+    feedUrl: null,
+    url: CUT[0]![1],
+    searched: true,
+    filedTo: ['competition'],
+    ...over,
+  });
+
+  it("leaves out a search's cut headline, filed or not", () => {
+    expect(notFootballOf(item({}))).toBe('cut_headline');
+    expect(notFootballOf(item({ filedTo: ['team', 'fixture'] }))).toBe('cut_headline');
+  });
+
+  it("keeps a publisher's own feed as it writes its headlines", () => {
+    expect(notFootballOf(item({ searched: false }))).toBeNull();
+  });
+
+  it('leaves out a shopping page, and keeps a page that only says "shop"', () => {
+    const url =
+      'https://www.derbytelegraph.co.uk/whats-on/shopping/premier-league-boxing-day-football-tv';
+    const headline =
+      "'Perfect for football' TV now £170 off as Boxing Day Premier League fixtures confirmed";
+    expect(notFootballOf(item({ headline, url }))).toBe('shopping_section');
+    const feature =
+      'https://www.fourfourtwo.com/products-kit/may-i-present-the-perfect-football-shirt-sponsor';
+    expect(
+      notFootballOf(item({ headline: 'The perfect football shirt sponsor', url: feature })),
+    ).toBeNull();
+    const news = 'https://example.test/sport/football/player-opens-shopping-centre';
+    expect(notFootballOf(item({ headline: 'Football star opens a shop', url: news }))).toBeNull();
+  });
+
+  it('knows a magazine advert by both its ends', () => {
+    expect(nonArticleKind('Buy Women’s Football News - January 2027 edition')).toBe(
+      'magazine_advert',
+    );
+    expect(nonArticleKind('Buy the hype: Arsenal are the real thing')).toBeNull();
+    expect(nonArticleKind('Order restored at Celtic Park after crowd issue')).toBeNull();
+    expect(nonArticleKind('Chelsea to buy striker in record January edition')).toBeNull();
+  });
+});
