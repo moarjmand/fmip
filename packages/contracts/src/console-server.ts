@@ -142,6 +142,8 @@ export interface ConsoleServerReport {
   newest_sample_at: string | null;
   oldest_sample_at: string | null;
   now: ConsoleServerNow;
+  /** `false`: the stored samples could not be read, which is not the same as none. */
+  history_read: boolean;
   points: ConsoleServerPoint[];
   /**
    * How fast the disk fills, from the last seven days of samples; `null`

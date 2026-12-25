@@ -40,6 +40,8 @@ export interface ServerChartProps {
   ticks: { at: number; label: string }[];
   /** The times under the axis: the start, the middle and the end. */
   times: [string, string, string];
+  /** What to say with no point to draw: none stored, or not read. */
+  empty: string;
   limit?: { at: number; label: string };
   tone?: 'model' | 'danger';
 }
@@ -88,6 +90,7 @@ export function ServerChart({
   ticks,
   times,
   limit,
+  empty,
   tone = 'model',
 }: ServerChartProps) {
   const [chosen, setChosen] = useState<number | null>(null);
@@ -145,7 +148,7 @@ export function ServerChart({
       </figcaption>
       {points.length === 0 ? (
         <p className="flex h-40 items-center justify-center rounded-tile bg-surface-raised p-4 text-center text-sm text-muted">
-          در این بازه هنوز نمونه‌ای ثبت نشده است.
+          {empty}
         </p>
       ) : (
         <div dir="ltr">
