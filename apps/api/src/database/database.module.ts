@@ -1,5 +1,6 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { Pool } from 'pg';
+import { measureWaits } from './pool-waits';
 import { inRequestScope } from './request-scope';
 
 /**
@@ -172,7 +173,8 @@ export function createPool(
       error: error.message,
     });
   });
-  return pool;
+  // How long a caller waits for a connection is read each minute by /health (T-2265).
+  return measureWaits(pool);
 }
 
 /**

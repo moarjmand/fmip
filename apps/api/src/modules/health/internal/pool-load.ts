@@ -1,4 +1,5 @@
 import type { DatabasePoolLoad } from '@fmip/contracts';
+import type { PoolWaitFigures } from '../../../database/pool-waits';
 
 /**
  * The database pool's load, a minute at a time (T-2042, readiness item
@@ -14,6 +15,9 @@ export interface PoolCounts {
   readonly waitingCount: number;
   readonly options?: { readonly max?: number };
 }
+
+/** The counts read once a second; the timed waits (T-2265) are the pool's own, `pool-waits.ts`. */
+export type PoolCountsLoad = Omit<DatabasePoolLoad, keyof PoolWaitFigures>;
 
 /** Seconds between two reads of the pool. */
 export const POOL_SAMPLE_SECONDS = 1;
@@ -38,8 +42,8 @@ export class PoolSampler {
    * was read (never 0 for "not measured", rule 3). `size` is the pool's
    * configured ceiling, `null` when the pool does not say.
    */
-  close(pool: PoolCounts, windowSeconds: number, now: Date): DatabasePoolLoad | null {
-    const window: DatabasePoolLoad | null =
+  close(pool: PoolCounts, windowSeconds: number, now: Date): PoolCountsLoad | null {
+    const window: PoolCountsLoad | null =
       this.samples === 0
         ? null
         : {

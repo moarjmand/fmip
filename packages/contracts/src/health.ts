@@ -49,6 +49,14 @@ export interface DatabasePoolLoad {
   waiting_max: number;
   waiting_samples: number;
   samples: number;
+  /**
+   * The waits that ended in the minute, each timed (T-2265): how many, their
+   * sum and the longest in milliseconds. `null` for a pool that is not timed;
+   * `wait_longest_ms` also when nothing waited.
+   */
+  waits: number | null;
+  wait_total_ms: number | null;
+  wait_longest_ms: number | null;
   /** ISO 8601, when the minute closed. */
   measured_at: string;
 }
