@@ -191,9 +191,21 @@ export interface PublishableRow {
   approved_by_name: string | null;
   updated_at: Date;
   expires_at: Date;
-  kick_off: string;
+  /** This match's forecast went out on this network (T-2276). */
+  announced: boolean;
+  /** What its match is ordered by, as the day froze it; from the post itself where no day did. */
+  late: boolean;
   competition_rank: number | null;
+  knockout: boolean;
+  stories: number;
+  kick_off: string | null;
 }
+
+/** The kinds a published forecast went out as: its card, or the clip that stands in for it. */
+const FORECAST_KINDS: readonly (SocialPostKind | SocialVideoKind)[] = [
+  'forecast_pre_match',
+  'video_matchday_preview',
+];
 
 /** A key's record in words, for an audit row: never the key. */
 const credentialWords = (row: { set_at: Date; set_by_name: string } | null): string =>
@@ -983,14 +995,23 @@ export class PostgresSocialPostStore {
    */
   async publishable(network: SocialNetwork, now: Date): Promise<PublishableRow[]> {
     const { rows } = await this.pool.query<PublishableRow>(
-      `SELECT id, kind, state, approved_by_name, updated_at, expires_at,
-              payload->>'kick_off' AS kick_off,
-              CASE WHEN jsonb_typeof(inputs->'competition_rank') = 'number'
-                   THEN (inputs->>'competition_rank')::int END AS competition_rank
-         FROM social_post
-        WHERE network = $1 AND state IN ('approved', 'refused') AND expires_at > $2
-        ORDER BY created_at`,
-      [network, now.toISOString()],
+      `SELECT p.id, p.kind, p.state, p.approved_by_name, p.updated_at, p.expires_at,
+              EXISTS (SELECT 1 FROM social_post f
+                       WHERE f.fixture_id = p.fixture_id AND f.network = p.network
+                         AND f.kind = ANY($3::text[]) AND f.state = 'published') AS announced,
+              COALESCE(d.late, false) AS late,
+              CASE WHEN d.fixture_id IS NOT NULL THEN d.competition_rank
+                   WHEN jsonb_typeof(p.inputs->'competition_rank') = 'number'
+                   THEN (p.inputs->>'competition_rank')::int END AS competition_rank,
+              COALESCE(d.knockout, false) AS knockout, COALESCE(d.stories, 0) AS stories,
+              p.payload->>'kick_off' AS kick_off
+         FROM social_post p
+         LEFT JOIN social_day_match d
+           ON d.fixture_id = p.fixture_id
+          AND d.day = ((p.payload->>'kick_off')::timestamptz AT TIME ZONE $4)::date
+        WHERE p.network = $1 AND p.state IN ('approved', 'refused') AND p.expires_at > $2
+        ORDER BY p.created_at`,
+      [network, now.toISOString(), FORECAST_KINDS, SOCIAL_TIME_ZONE],
     );
     return rows;
   }

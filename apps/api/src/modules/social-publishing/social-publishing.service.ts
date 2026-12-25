@@ -20,6 +20,7 @@ import type {
   SocialConsolePost,
   SocialConsoleView,
   SocialConsoleWaiting,
+  SocialDailyLimitChange,
   SocialGateCheck,
   SocialGenerationChange,
   SocialGenerationMatch,
@@ -32,9 +33,9 @@ import type {
   SocialVideoFormat,
   SocialVideoWeeklyModelCheckProps,
   SocialNetwork,
+  SocialNotReadyReason,
 } from '@fmip/contracts';
 import {
-  SOCIAL_DAILY_CAP,
   SOCIAL_NETWORKS,
   SOCIAL_TIME_ZONE,
   SOCIAL_VIDEO_CARD_KIND,
@@ -67,6 +68,11 @@ import {
   type GenerationOutcome,
   PostgresSocialGenerationStore,
 } from './internal/social-generation-store';
+import {
+  type DailyLimitOutcome,
+  type DayMatch,
+  PostgresSocialDayStore,
+} from './internal/social-day-store';
 import { PostgresSocialUsageStore } from './internal/social-usage-store';
 import { PostgresSocialVideoStore, type SocialVideoRecord } from './internal/social-video-store';
 import { cardColour } from './internal/card-colours';
@@ -82,12 +88,15 @@ import {
 } from './internal/video-facts';
 import {
   type CaptionRefusal,
+  type NetworkState,
+  STORIES_WINDOW_MS,
   type SocialFacts,
   buildBody,
   checkCaptionEdit,
   checkGates,
   expiresAt,
   fitsNetwork,
+  isKnockout,
   londonDay,
   publishingOutcome,
   sensitivity,
@@ -343,6 +352,8 @@ interface Candidate {
   rank: number | null;
 }
 
+const dayKey = (fixtureId: string, day: string): string => `${fixtureId}:${day}`;
+
 const team = (t: ScoreCard['home']): SocialCardTeam => ({
   id: t.id,
   name: t.name,
@@ -429,7 +440,7 @@ export function shownForecast(
  * pre-match forecast, "did the model get it right" after the match, and the
  * result -- for X and Instagram from our own API's answers only, read through
  * the public services (`FixturesService.rankedScores`, the scores list a guest
- * is given with the product's competition order, T-504; `ForecastService`;
+ * is given with the English competition order, T-504, T-2276; `ForecastService`;
  * `EvaluationService.countedFor`, D-209; `NewsHeadlines`). Each candidate goes
  * through the gates and the sensitive-topic check of `social-rules.ts`, and a
  * post is drafted frozen with its text, card payload, inputs, gates, template
@@ -467,6 +478,7 @@ export class SocialPublishingService {
     @Inject(SOCIAL_VIDEO_DIR) private readonly videoDir: string,
     private readonly generation: PostgresSocialGenerationStore,
     private readonly usage: PostgresSocialUsageStore,
+    private readonly days: PostgresSocialDayStore,
     /** The clips' director's model (T-1939); absent in specs that build the service by hand. */
     @Optional() private readonly intelligence?: IntelligenceService,
   ) {}
@@ -500,7 +512,7 @@ export class SocialPublishingService {
       report.generation = 'stopped';
       return report;
     }
-    const candidates = await this.candidates(now);
+    const { candidates, order } = await this.ordered(await this.candidates(now), now, true);
     const ids = candidates.map((c) => c.card.id);
     const choices = await this.generation.choices(ids);
     // What stands for each (fixture, kind, network): its live post if it has one, else its last.
@@ -530,26 +542,25 @@ export class SocialPublishingService {
       }
     }
 
-    // Only the day's most important matches are drafted (T-2125), not every match of the day.
-    const listed = shortlist(
-      candidates.map((c) => ({
-        fixture_id: c.card.id,
-        status: c.card.status,
-        competition_rank: c.rank,
-        kick_off: c.card.kickoff_at,
-      })),
-      this.options.shortlist,
-    );
+    // Only the day's best-known matches are drafted (T-2125), not every match of the day.
+    const listed = this.listed(candidates, order);
 
     for (const candidate of candidates) {
       const { card } = candidate;
       // A person's choice wins over the shortlist (T-2144): `skip` keeps a listed match out,
       // `add` drafts one the list left off; the gates still apply to both.
       const choice = choices.get(card.id)?.choice ?? null;
-      if (choice === 'skip' || (!listed.has(card.id) && choice !== 'add')) {
+      const chosen = choice === 'add' || (choice !== 'skip' && listed.has(card.id));
+      // A match the list let go after its forecast went out still owes the verdict there (T-2276).
+      const owes = (n: SocialNetwork): boolean =>
+        choice !== 'skip' &&
+        standing.get(`${card.id}:forecast_pre_match:${n}`)?.state === 'published';
+      if (!chosen && !SOCIAL_NETWORKS.some(owes)) {
         report.not_shortlisted += 1;
         continue;
       }
+      const wanted = (k: SocialPostKind, n: SocialNetwork): boolean =>
+        !gen.pairs_off.includes(`${k}:${n}`) && (chosen || (k === 'model_verdict' && owes(n)));
       const kinds: SocialPostKind[] = (
         card.status === 'scheduled' && Date.parse(card.kickoff_at) > now.getTime()
           ? (['forecast_pre_match'] as SocialPostKind[])
@@ -558,7 +569,7 @@ export class SocialPublishingService {
             : []
       ).filter((k) =>
         // A kind left out on every network is not built at all.
-        SOCIAL_NETWORKS.some((n) => !gen.pairs_off.includes(`${k}:${n}`)),
+        SOCIAL_NETWORKS.some((n) => wanted(k, n)),
       );
       let sensitive: SocialSensitiveReason | null | undefined;
       let colours: { home: string | null; away: string | null } | undefined;
@@ -579,7 +590,7 @@ export class SocialPublishingService {
           continue;
         }
         for (const network of SOCIAL_NETWORKS) {
-          if (gen.pairs_off.includes(`${kind}:${network}`)) continue;
+          if (!wanted(kind, network)) continue;
           const stands = standing.get(`${card.id}:${kind}:${network}`);
           if (stands !== undefined) {
             // Drafted once: only a forecast post not yet claimed whose forecast the page no
@@ -706,6 +717,110 @@ export class SocialPublishingService {
     return this.generation.change(actor, change);
   }
 
+  /** A console person sets how many posts a day the networks may take, with a reason (T-2276). */
+  setDailyLimits(actor: SocialActor, change: SocialDailyLimitChange): Promise<DailyLimitOutcome> {
+    return this.days.setLimits(actor, change);
+  }
+
+  /** How many posts a network's day may take now (T-2276). */
+  async dailyLimit(network: SocialNetwork): Promise<number> {
+    return (await this.days.limits()).find((l) => l.network === network)!.limit;
+  }
+
+  /**
+   * What the publisher answered when a network was about to be posted to:
+   * kept with since when, and logged once when it changes (T-2276).
+   */
+  async noteNetwork(
+    network: SocialNetwork,
+    reason: SocialNotReadyReason | null,
+    now: Date,
+    detail: string | null = null,
+  ): Promise<void> {
+    const change = await this.days.noteNetwork(network, reason, now);
+    // The first answer being "ready" is no news.
+    if (change === null || (change.before === null && reason === null)) return;
+    const event = {
+      event: reason === null ? 'social.network_ready' : 'social.network_not_ready',
+      network,
+      reason,
+      detail,
+      before: change.before?.reason ?? null,
+      before_since: change.before?.since.toISOString() ?? null,
+    };
+    if (reason === null) this.log.log(`${network} can be posted to again`, event);
+    else this.log.warn(`nothing goes out on ${network}: ${reason}`, event);
+  }
+
+  networkStates(): Promise<Map<SocialNetwork, NetworkState>> {
+    return this.days.networkStates();
+  }
+
+  /**
+   * The matches with what each is ordered by (T-2276, D-567). A London day's
+   * matches are frozen at the first tick that sees them, and any that joins
+   * later stands after them. With the news unreadable the order goes on
+   * without its count and nothing is frozen, so the next tick settles it. The
+   * console only reads: `freeze` false writes nothing.
+   */
+  private async ordered(
+    found: Candidate[],
+    now: Date,
+    freeze: boolean,
+  ): Promise<{ candidates: Candidate[]; order: Map<string, DayMatch> }> {
+    const dayOf = (c: Candidate): string => londonDay(new Date(c.card.kickoff_at));
+    const frozen = await this.days.frozen([...new Set(found.map(dayOf))]);
+    const known = new Map(frozen.map((m) => [dayKey(m.fixture_id, m.day), m]));
+    const begun = new Set(frozen.map((m) => m.day));
+    const missing = found.filter((c) => !known.has(dayKey(c.card.id, dayOf(c))));
+    let stories: Map<string, number> | null = new Map();
+    if (missing.length > 0) {
+      try {
+        stories = await this.headlines.storiesNaming(
+          missing.map(({ card }) => ({ id: card.id, teams: [card.home.id, card.away.id] })),
+          new Date(now.getTime() - STORIES_WINDOW_MS),
+        );
+      } catch (error) {
+        stories = null;
+        this.log.warn('news unreadable: the matches are ordered without it, nothing frozen', {
+          event: 'social.order_without_news',
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    const fresh = missing.map((c): DayMatch => {
+      const { card } = c;
+      const day = dayOf(c);
+      return {
+        fixture_id: card.id,
+        day,
+        late: begun.has(day),
+        competition_rank: c.rank,
+        knockout: isKnockout(card.stage?.kind ?? null, card.round),
+        stories: stories?.get(card.id) ?? 0,
+        kick_off: card.kickoff_at,
+      };
+    });
+    if (freeze && stories !== null) await this.days.freeze(fresh, now);
+    for (const m of fresh) known.set(dayKey(m.fixture_id, m.day), m);
+    const order = new Map(found.map((c) => [c.card.id, known.get(dayKey(c.card.id, dayOf(c)))!]));
+    return {
+      candidates: found.map((c) => ({ ...c, rank: order.get(c.card.id)!.competition_rank })),
+      order,
+    };
+  }
+
+  /** The matches on their day's shortlist. */
+  private listed(
+    candidates: readonly Candidate[],
+    order: ReadonlyMap<string, DayMatch>,
+  ): Set<string> {
+    return shortlist(
+      candidates.map(({ card }) => ({ ...order.get(card.id)!, status: card.status })),
+      this.options.shortlist,
+    );
+  }
+
   /** A console person skips or adds one match, or (null) lets the shortlist decide again. */
   chooseMatch(
     actor: SocialActor,
@@ -723,16 +838,8 @@ export class SocialPublishingService {
    * out unless a person chose them.
    */
   private async generationMatches(now: Date): Promise<SocialGenerationMatch[]> {
-    const candidates = await this.candidates(now);
-    const listed = shortlist(
-      candidates.map((c) => ({
-        fixture_id: c.card.id,
-        status: c.card.status,
-        competition_rank: c.rank,
-        kick_off: c.card.kickoff_at,
-      })),
-      this.options.shortlist,
-    );
+    const { candidates, order } = await this.ordered(await this.candidates(now), now, false);
+    const listed = this.listed(candidates, order);
     const choices = await this.generation.choices(candidates.map((c) => c.card.id));
     return candidates
       .filter((c) => choices.has(c.card.id) || ['scheduled', 'finished'].includes(c.card.status))
@@ -1218,7 +1325,7 @@ export class SocialPublishingService {
     now: Date = new Date(),
   ): Promise<SocialConsoleView> {
     const day = londonDay(now);
-    const [queue, history, sw, key, automation, audit, held, gen, matches, usage] =
+    const [queue, history, sw, key, automation, audit, held, gen, matches, usage, limits] =
       await Promise.all([
         this.store.consoleQueue(),
         this.store.consoleHistory(CONSOLE_HISTORY_ROWS),
@@ -1230,6 +1337,7 @@ export class SocialPublishingService {
         this.generation.state(),
         this.generationMatches(now),
         this.usage.usage(now),
+        this.days.limits(),
       ]);
     // The clips the posts carry (T-1940): what each is, who wrote its script, its facts.
     const clipIds = [...queue, ...history].flatMap((p) => (p.video_id == null ? [] : [p.video_id]));
@@ -1257,6 +1365,7 @@ export class SocialPublishingService {
         reason: gen.reason,
       },
       matches,
+      daily_limits: limits,
       usage,
       key,
       health,
@@ -1265,7 +1374,7 @@ export class SocialPublishingService {
         networks: SOCIAL_NETWORKS.map((network, i) => ({
           network,
           used: held[i]!.length,
-          cap: SOCIAL_DAILY_CAP,
+          cap: limits.find((l) => l.network === network)!.limit,
         })),
       },
       automation,
@@ -1470,7 +1579,8 @@ export class SocialPublishingService {
       gender: null,
       age: null,
     };
-    const { response, statedOrder } = await this.fixtures.rankedScores(filters);
+    // The posts are English: ranked as the English scores page is, not by the Persian default (T-2276).
+    const { response, statedOrder } = await this.fixtures.rankedScores(filters, 'en');
     return response.groups.flatMap((group) =>
       group.fixtures.map((card) => ({ card, rank: statedOrder.get(group.competition.id) ?? null })),
     );

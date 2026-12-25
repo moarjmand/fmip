@@ -1,12 +1,18 @@
 import type {
   SocialConsoleView,
+  SocialDailyLimit,
   SocialGenerationMatch,
   SocialGenerationPair,
   SocialGenerationState,
   SocialNetwork,
   SocialPostKind,
 } from '@fmip/contracts';
-import { chooseSocialMatch, setSocialGeneration } from '@/lib/console-actions';
+import { SOCIAL_DAILY_LIMIT_CHOICES } from '@fmip/contracts/console';
+import {
+  chooseSocialMatch,
+  setSocialDailyLimits,
+  setSocialGeneration,
+} from '@/lib/console-actions';
 import { ConsoleForm } from './console-form';
 import { Badge, Card, fa, inputClass, when } from './ui';
 
@@ -14,8 +20,8 @@ import { Badge, Card, fa, inputClass, when } from './ui';
  * «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the
  * social desk makes, apart from the kill switch that stops publishing.
  * "Stop all", the clip and card switches with what each combination does,
- * each content kind on each network, and yesterday's and today's matches
- * against the shortlist. Every change needs a reason and is audited.
+ * each content kind on each network, how many posts a day each network takes
+ * (T-2276), and yesterday's and today's matches against the shortlist. Every change needs a reason and is audited.
  * Server-rendered forms only; the API holds the rules whatever this page shows.
  */
 
@@ -430,21 +436,108 @@ function DayMatches({ title, matches }: { title: string; matches: SocialGenerati
   );
 }
 
+const networkWords = (network: SocialNetwork): string =>
+  NETWORKS.find((n) => n.network === network)!.words;
+
+/** «تعداد پست در روز» (T-2276, D-567): the ceiling of each network's London day, and today against it. */
+export function DailyLimits({
+  limits,
+  today,
+}: {
+  limits: SocialDailyLimit[];
+  today: SocialConsoleView['today'];
+}) {
+  return (
+    <section
+      aria-labelledby="daily-limit"
+      className="flex flex-col gap-3 rounded-tile border border-default p-3 md:p-4"
+    >
+      <div>
+        <h3 id="daily-limit" className="text-sm font-bold">
+          تعداد پست در روز
+        </h3>
+        <p className="mt-1 max-w-measure text-sm text-muted">
+          این عدد سقف است، نه هدف؛ روزی که پست مناسب کم باشد، کمتر منتشر می‌شود. کم کردنش پیش‌نویسی
+          را پاک نمی‌کند و پست منتشرشده را برنمی‌گرداند.
+        </p>
+      </div>
+      <ConsoleForm
+        action={setSocialDailyLimits}
+        submit="ذخیره‌ی تعداد"
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
+          {limits.map(({ network, limit }) => (
+            <fieldset key={network} className="min-w-0">
+              <legend className="text-sm font-bold">
+                <bdi dir="ltr">{networkWords(network)}</bdi>
+              </legend>
+              <input type="hidden" name={`was-${network}`} value={limit} />
+              <div className="flex flex-wrap gap-2">
+                {SOCIAL_DAILY_LIMIT_CHOICES.map((n) => (
+                  <label
+                    key={n}
+                    className="inline-flex min-h-touch items-center gap-1.5 rounded-pill border border-default px-3 text-sm"
+                  >
+                    <input
+                      type="radio"
+                      name={`limit-${network}`}
+                      value={n}
+                      defaultChecked={n === limit}
+                    />{' '}
+                    {fa(n)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+        <Reason label="دلیل تغییر (لازم)" />
+      </ConsoleForm>
+      <p className="text-sm" data-testid="posts-today">
+        امروز:{' '}
+        {today.networks.map((n, i) => (
+          <span key={n.network}>
+            {i > 0 && ' · '}
+            <bdi dir="ltr">{networkWords(n.network)}</bdi> {fa(n.used)} از {fa(n.cap)}
+          </span>
+        ))}
+      </p>
+      <p className="max-w-measure text-xs text-muted">
+        اولویت: اول بررسی پیش‌بینی‌ای که خودمان منتشر کرده‌ایم (حتی بالاتر از سقف، تا پنج پست)، بعد
+        مسابقه‌ی مهم‌تر، بازی حذفی، تیم‌هایی که در خبرهای انگلیسی دو هفته‌ی گذشته بیشتر نامشان آمده
+        و در آخر بازی‌ای که زودتر شروع می‌شود.
+      </p>
+      {limits
+        .filter((l) => l.changed_at !== null)
+        .map((l) => (
+          <p key={l.network} className="text-xs text-caption">
+            آخرین تغییر <bdi dir="ltr">{networkWords(l.network)}</bdi>:{' '}
+            <bdi dir="ltr">{l.changed_by ?? '—'}</bdi> · {when(l.changed_at)} · دلیل:{' '}
+            {l.reason ?? '—'}
+          </p>
+        ))}
+    </section>
+  );
+}
+
 export function MatchesCard({
   matches,
+  limits,
   today,
 }: {
   matches: SocialGenerationMatch[];
-  /** Today's London day, `YYYY-MM-DD`, as the API counts it. */
-  today: string;
+  limits: SocialDailyLimit[];
+  /** Today's London day, `YYYY-MM-DD`, as the API counts it, and what went out in it. */
+  today: SocialConsoleView['today'];
 }) {
   const days = [...new Set(matches.map((m) => londonDayOf(m.kick_off)))].sort().reverse();
   return (
     <Card title="بازی‌ها">
-      <p className="text-sm text-muted">
-        هر روز تا ۶ بازی با بالاترین رتبه‌ی مسابقه خودکار انتخاب می‌شوند و فقط برای بازی‌های
-        انتخاب‌شده پیش‌نویس ساخته می‌شود. می‌توانید بازی‌ای را حذف یا هر تعداد بازی دیگر را اضافه
-        کنید؛ سقف پنج انتشار در روز برای هر شبکه همچنان برقرار است. روزها به وقت لندن‌اند.
+      <DailyLimits limits={limits} today={today} />
+      <p className="mt-4 text-sm text-muted">
+        پیش‌نویس فقط برای بازی‌های انتخاب‌شده‌ی زیر ساخته می‌شود. می‌توانید بازی‌ای را حذف یا هر
+        تعداد بازی دیگر را اضافه کنید؛ سقف هر روز همچنان برقرار است. روزها به وقت لندن‌اند.
       </p>
       {days.length === 0 ? (
         <p className="mt-3 text-sm text-muted">امروز و دیروز بازی‌ای برای انتخاب نیست.</p>
@@ -452,7 +545,7 @@ export function MatchesCard({
         days.map((day) => (
           <DayMatches
             key={day}
-            title={day === today ? 'امروز' : `${when(day, false)}`}
+            title={day === today.day ? 'امروز' : `${when(day, false)}`}
             matches={matches.filter((m) => londonDayOf(m.kick_off) === day)}
           />
         ))
@@ -475,7 +568,7 @@ export function GenerationPanel({ view }: { view: SocialConsoleView }) {
       <DirectorSwitch g={g} />
       <OutcomeTable g={g} />
       <KindsForm g={g} />
-      <MatchesCard matches={view.matches} today={view.today.day} />
+      <MatchesCard matches={view.matches} limits={view.daily_limits} today={view.today} />
     </div>
   );
 }

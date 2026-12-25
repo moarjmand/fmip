@@ -14,6 +14,7 @@ export const HEADLINES_LIMIT = 500;
  * UUID, never by name) to one of the ids, published or fetched since the
  * given instant, hidden or not: over-reading only sends a post to a person.
  * A failed read throws; the caller counts that as sensitive (fail closed).
+ * Beside them, how many stories name a match's clubs (`storiesNaming`).
  */
 @Injectable()
 export class NewsHeadlines {
@@ -35,5 +36,43 @@ export class NewsHeadlines {
       [[...entityIds], since.toISOString()],
     );
     return rows.map((r) => r.headline);
+  }
+
+  /**
+   * How many distinct English stories published since an instant name either
+   * club of each match (T-2276, D-567): the social posts' measure of how much
+   * a match is talked about. Counted by story, so ten outlets on one event are
+   * one; a hidden story is not counted. A match nobody names counts zero.
+   */
+  async storiesNaming(
+    matches: readonly { id: string; teams: readonly [string, string] }[],
+    since: Date,
+  ): Promise<Map<string, number>> {
+    if (matches.length === 0) return new Map();
+    const { rows } = await this.pool.query<{ id: string; stories: number }>(
+      `WITH side AS (
+         SELECT * FROM unnest($1::uuid[] || $1::uuid[], $2::uuid[] || $3::uuid[]) AS s(match_id, team_id)
+       ), named AS MATERIALIZED (
+         SELECT DISTINCT e.entity_id AS team_id, a.story_id
+           FROM article_entity e
+           JOIN article a ON a.id = e.article_id
+           JOIN article_version v ON v.article_id = a.id
+          WHERE e.entity_type = 'team'
+            AND e.entity_id = ANY($2::uuid[] || $3::uuid[])
+            AND (v.language = 'en' OR v.language LIKE 'en-%')
+            AND v.published_at >= $4
+            AND NOT EXISTS (SELECT 1 FROM story_hidden h WHERE h.story_id = a.story_id)
+       )
+       SELECT s.match_id AS id, count(DISTINCT n.story_id)::int AS stories
+         FROM side s LEFT JOIN named n ON n.team_id = s.team_id
+        GROUP BY s.match_id`,
+      [
+        matches.map((m) => m.id),
+        matches.map((m) => m.teams[0]),
+        matches.map((m) => m.teams[1]),
+        since.toISOString(),
+      ],
+    );
+    return new Map(rows.map((r) => [r.id, r.stories]));
   }
 }

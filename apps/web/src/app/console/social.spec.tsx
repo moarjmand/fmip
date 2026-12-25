@@ -1,4 +1,4 @@
-import type { SocialConsoleView } from '@fmip/contracts';
+import type { SocialConsoleView, SocialNotReadyReason } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW, VIDEO_CLIP_IG, VIDEO_CLIP_X } from './social.fixture';
@@ -16,6 +16,7 @@ vi.mock('@/lib/console-actions', () => {
     settleSocial: action,
     setSocialSwitch: action,
     setSocialGeneration: action,
+    setSocialDailyLimits: action,
     chooseSocialMatch: action,
     setSocialLevel: action,
     setSocialKey: action,
@@ -57,12 +58,55 @@ describe('the social tab (T-1836)', () => {
     expect(html).toContain('باید پیش از شروع بازی منتشر شود');
   });
 
-  it('counts today against the cap of five per network and each kind toward 14 clean posts', () => {
+  it('counts today against the limit of each network, past it too, and each kind toward 14 clean posts', () => {
     const html = page();
-    expect(html).toContain('۳ از ۵');
-    expect(html).toContain('۱ از ۵');
+    expect(html).toContain('۲ از ۴');
+    // A published forecast's verdict may go past the limit (T-2276).
+    expect(html).toContain('۳ از ۲');
     expect(html).toContain('پست پاک پشت‌سرهم: ۹ از ۱۴');
     expect(html).toContain('آماده‌ی خودکار شدن (۱۴ پست پاک)');
+  });
+
+  it('says which network nothing goes out on, since when, and what a person does, on every tab (T-2276)', () => {
+    const withX = (reason: SocialNotReadyReason | null) =>
+      renderToStaticMarkup(
+        <SocialTab
+          view={{
+            ...SOCIAL_VIEW,
+            health: {
+              ...SOCIAL_VIEW.health,
+              networks: SOCIAL_VIEW.health.networks.map((n) => ({
+                ...n,
+                readiness:
+                  n.network === 'x'
+                    ? {
+                        reason,
+                        since: '2026-11-16T09:05:00Z',
+                        checked_at: '2026-11-16T09:55:00Z',
+                      }
+                    : null,
+              })),
+            },
+          }}
+          tab="gen"
+        />,
+      );
+    const none = withX('channel_none');
+    const banner = /<div role="alert" data-testid="network-x-not-ready"[\s\S]*?<\/div>/.exec(
+      none,
+    )![0];
+    const text = banner.replace(/<[^>]+>/g, '');
+    expect(text).toContain('X در Buffer وصل نیست؛ هیچ پستی به X نمی‌رود.');
+    expect(text).toContain('X را دوباره وصل کنید');
+    expect(text).toContain('نخستین بار ۲۵ آبان');
+    expect(text).toContain('آخرین بررسی');
+    expect(none).not.toContain('network-instagram-not-ready');
+    expect(withX('channel_many')).toContain('بیش از یک کانال');
+    expect(withX('channel_paused')).toContain('در Buffer متوقف شده است');
+    // Ready, or Buffer simply not answering: nothing for a person to do.
+    for (const reason of [null, 'channel_unread', 'paused'] as const) {
+      expect(withX(reason)).not.toContain('network-x-not-ready');
+    }
   });
 
   it('gives the owner the level controls and both people the key field (the API refuses a level from the teammate anyway)', () => {

@@ -1,3 +1,4 @@
+import type * as ConsoleActions from '@/lib/console-actions';
 import type { SocialConsoleView } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,8 +8,17 @@ import { apiErrorWords, auditActionWords } from './words';
 
 vi.mock('@/lib/console-actions', () => {
   const action = async () => ({ error: null, done: null });
-  return { setSocialGeneration: action, chooseSocialMatch: action };
+  return { setSocialDailyLimits: action, setSocialGeneration: action, chooseSocialMatch: action };
 });
+
+const calls = vi.hoisted(() => [] as { path: string; body: unknown }[]);
+vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
+vi.mock('@/lib/console-api', () => ({
+  consoleCall: async (path: string, init: { body: unknown }) => {
+    calls.push({ path, body: init.body });
+    return { ok: true };
+  },
+}));
 
 const panel = (view: SocialConsoleView = SOCIAL_VIEW) =>
   renderToStaticMarkup(<GenerationPanel view={view} />);
@@ -25,8 +35,8 @@ describe('the generation controls (T-2145, D-522)', () => {
     expect(html).toContain('ساخت کلیپ ویدیویی');
     expect(html).toContain('ساخت تصویر (کارت)');
     const all = forms(html);
-    // Stop all, two switches, the director, the kinds, one form per match.
-    expect(all).toHaveLength(5 + SOCIAL_VIEW.matches.length);
+    // Stop all, two switches, the director, the kinds, the day's numbers, one form per match.
+    expect(all).toHaveLength(6 + SOCIAL_VIEW.matches.length);
     for (const form of all) expect(form).toMatch(/<input required=""[^>]*name="reason"/);
     expect(html).toContain('name="target" value="all"');
     expect(html).toContain('name="target" value="clips"');
@@ -94,6 +104,72 @@ describe('the generation controls (T-2145, D-522)', () => {
     );
     expect(auditActionWords('social.generation').words).toBe('کلیدهای تولید');
     expect(auditActionWords('social.generation_match').words).toBe('انتخاب بازی برای تولید');
+  });
+});
+
+describe('how many posts a day (T-2276, D-567)', () => {
+  it('offers two to five for each network, the stored number chosen, with a reason', () => {
+    const html = panel();
+    expect(html).toContain('تعداد پست در روز');
+    expect(html).toContain('این عدد سقف است، نه هدف');
+    expect(html).not.toContain('هر روز تا ۶ بازی');
+    const form = forms(html).find((x) => x.includes('name="limit-x"'))!;
+    for (const [network, limit] of [
+      ['x', 4],
+      ['instagram', 2],
+    ] as const) {
+      const radios = [...form.matchAll(/<input[^>]*type="radio"[^>]*>/g)]
+        .map((m) => m[0])
+        .filter((r) => r.includes(`name="limit-${network}"`));
+      expect(radios.map((r) => /value="(\d)"/.exec(r)![1])).toEqual(['2', '3', '4', '5']);
+      expect(radios.filter((r) => r.includes('checked'))).toHaveLength(1);
+      expect(radios.find((r) => r.includes('checked'))).toContain(`value="${limit}"`);
+      // What the page showed goes along, so an untouched network is not sent.
+      expect(form).toContain(`name="was-${network}" value="${limit}"`);
+    }
+    // First in the matches' card, before the days.
+    expect(html.indexOf('id="daily-limit"')).toBeLessThan(html.indexOf('بازی ساخته می‌شود'));
+  });
+
+  it('says what went out today against it, the priority, and who changed it last', () => {
+    const text = panel().replace(/<[^>]+>/g, '');
+    expect(text).toContain('امروز: X ۲ از ۴ · Instagram ۳ از ۲');
+    expect(text).toMatch(/اولویت: اول بررسی پیش‌بینی‌ای که خودمان منتشر کرده‌ایم/);
+    expect(text).toContain('آخرین تغییر X: mostafa');
+    expect(text).toContain('هفته‌ی شلوغ');
+    expect(text).not.toContain('آخرین تغییر Instagram');
+  });
+
+  it('sends only the network whose number changed', async () => {
+    const { setSocialDailyLimits } =
+      await vi.importActual<typeof ConsoleActions>('@/lib/console-actions');
+    const form = new FormData();
+    for (const [name, value] of [
+      ['was-x', '4'],
+      ['limit-x', '3'],
+      ['was-instagram', '2'],
+      ['limit-instagram', '2'],
+      ['reason', 'هفته‌ی آرام'],
+    ] as const) {
+      form.set(name, value);
+    }
+    expect(await setSocialDailyLimits({ error: null, done: null }, form)).toEqual({
+      error: null,
+      done: 'ذخیره شد.',
+    });
+    expect(calls).toEqual([
+      { path: 'social/daily-limits', body: { limits: { x: 3 }, reason: 'هفته‌ی آرام' } },
+    ]);
+  });
+
+  it('words its audit action and refusals in Persian', () => {
+    expect(auditActionWords('social.daily_limit').words).toBe('تعداد پست در روز');
+    expect(apiErrorWords('A daily limit is 2, 3, 4 or 5.', 'x')).toBe(
+      'تعداد پست در روز باید از ۲ تا ۵ باشد.',
+    );
+    expect(apiErrorWords('limits names a number for a network.', 'x')).toBe(
+      'تعداد پست در روز درست فرستاده نشد.',
+    );
   });
 });
 

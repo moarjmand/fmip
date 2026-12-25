@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import type { ModelProbabilities, SocialConsoleView, SocialVerdictPayload } from '@fmip/contracts';
 import { Pool } from 'pg';
@@ -20,10 +21,12 @@ import {
   newToken,
 } from '../identity/identity.service';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
+import { FixturesService } from '../fixtures/fixtures.service';
 import { INGESTION_SOURCES } from '../ingestion/internal/sources';
 import { NewsHeadlines } from '../news/news-headlines.service';
 import { BufferPublisher } from './internal/buffer-publisher';
 import { SOCIAL_SECRET_BOX, SecretBox, credentialAad } from './internal/secret-box';
+import { PostgresSocialDayStore } from './internal/social-day-store';
 import {
   PostgresSocialPostStore,
   type SocialActor,
@@ -308,6 +311,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     let switchBefore: Record<string, unknown> = {};
     let generationBefore: Record<string, unknown> = {};
     let credentialBefore: Record<string, unknown>[] = [];
+    let statesBefore: Record<string, unknown>[] = [];
 
     const posts = async (fixture: string): Promise<SocialPostRecord[]> => {
       const { rows } = await pool.query<SocialPostRecord>(
@@ -480,6 +484,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       switchBefore = (await pool.query(`SELECT * FROM social_switch`)).rows[0];
       generationBefore = (await pool.query(`SELECT * FROM social_generation`)).rows[0];
       credentialBefore = (await pool.query(`SELECT * FROM social_credential`)).rows;
+      statesBefore = (await pool.query(`SELECT * FROM social_network_state`)).rows;
+      await pool.query(`DELETE FROM social_network_state`);
       // The fixtures list read in full an hour before "now": forecast posts are fresh.
       await fixturesRun('succeeded', at('12:00'), null);
 
@@ -630,6 +636,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             generationBefore.reason,
           ],
         );
+        // The day's limits as the migration seeds them, and the networks as they were (T-2276).
+        await c.query(
+          `UPDATE social_daily_limit
+              SET daily_limit = CASE network WHEN 'x' THEN 4 ELSE 2 END,
+                  changed_at = NULL, changed_by = NULL, changed_by_name = NULL, reason = NULL`,
+        );
+        await c.query(`DELETE FROM social_network_state`);
+        for (const row of statesBefore) {
+          await c.query(
+            `INSERT INTO social_network_state (network, reason, since, checked_at)
+             VALUES ($1, $2, $3, $4)`,
+            [row.network, row.reason, row.since, row.checked_at],
+          );
+        }
         // The publisher's key as it was before this file (none, on a test database).
         await c.query(`DELETE FROM social_credential`);
         for (const row of credentialBefore) {
@@ -1572,6 +1592,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ['POST', '/console/social/key'],
         ['POST', '/console/social/key/clear'],
         ['POST', '/console/social/generation'],
+        ['POST', '/console/social/daily-limits'],
         ['POST', `/console/social/generation/matches/${id}`],
       ] as const) {
         const response = await call(method, url, null, method === 'POST' ? {} : undefined);
@@ -1601,7 +1622,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(view.body).not.toContain('"inputs"');
       expect(view.body).not.toContain('provider_ref');
       expect(view.body).not.toContain('Social test'); // the fixture's raw round label
-      expect(tab.today.networks.map((n) => n.cap)).toEqual([5, 5]);
+      // The day's limits as the migration seeds them (T-2276).
+      expect(tab.today.networks.map((n) => n.cap)).toEqual([4, 2]);
       // The cards' kinds first, then the clips' (T-1940): each has its own level and run.
       expect(tab.automation.map((a) => a.kind)).toEqual([
         'forecast_pre_match',
@@ -2052,6 +2074,304 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         slot: null,
         post_day: null,
       });
+    });
+
+    it('lets either console person set how many posts a day each network takes, audited; drafts stay (T-2276)', async () => {
+      const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+      await app.init();
+      await app.getHttpAdapter().getInstance().ready();
+      const sessions = moduleRef.get(PostgresConsoleStore);
+      const cookieOf = async (person: SocialActor): Promise<string> => {
+        const token = newToken();
+        await sessions.createSession(person.id, hashToken(consoleTokenText(token), CONSOLE_SECRET));
+        return `fmip_console=${token}`;
+      };
+      const [byOwner, byMate] = [await cookieOf(owner), await cookieOf(teammate)];
+      const set = async (cookie: string, payload: Record<string, unknown>) =>
+        app.inject({
+          method: 'POST',
+          url: '/console/social/daily-limits',
+          headers: { cookie },
+          payload,
+        });
+      const view = async () =>
+        (
+          await app.inject({ method: 'GET', url: '/console/social', headers: { cookie: byMate } })
+        ).json<SocialConsoleView>();
+      const drafts = async () =>
+        (await pool.query(`SELECT id, state FROM social_post ORDER BY id`)).rows;
+      const before = await drafts();
+
+      expect((await view()).daily_limits).toEqual([
+        { network: 'x', limit: 4, changed_at: null, changed_by: null, reason: null },
+        { network: 'instagram', limit: 2, changed_at: null, changed_by: null, reason: null },
+      ]);
+      for (const payload of [
+        { limits: { x: 1 }, reason: 'r' },
+        { limits: { x: 6 }, reason: 'r' },
+        { limits: { x: '3' }, reason: 'r' },
+        { limits: { x: 2.5 }, reason: 'r' },
+        { limits: { telegram: 3 }, reason: 'r' },
+        { limits: [3], reason: 'r' },
+        { reason: 'r' },
+        { limits: { x: 3 }, reason: ' ' },
+      ]) {
+        expect((await set(byMate, payload)).statusCode, JSON.stringify(payload)).toBe(400);
+      }
+      // Nothing to change: refused, and nothing audited.
+      expect((await set(byMate, { limits: { x: 4 }, reason: 'same' })).statusCode).toBe(409);
+      expect((await set(byMate, { limits: {}, reason: 'none' })).statusCode).toBe(409);
+      expect((await audits('x')).filter((r) => r.action === 'social.daily_limit')).toEqual([]);
+
+      expect(
+        (await set(byMate, { limits: { x: 2, instagram: 5 }, reason: 'a busy week' })).statusCode,
+      ).toBe(204);
+      expect((await set(byOwner, { limits: { x: 3 }, reason: 'a little more' })).statusCode).toBe(
+        204,
+      );
+      const after = await view();
+      expect(after.daily_limits).toMatchObject([
+        { network: 'x', limit: 3, changed_by: owner.name, reason: 'a little more' },
+        { network: 'instagram', limit: 5, changed_by: teammate.name, reason: 'a busy week' },
+      ]);
+      expect(after.today.networks.map((n) => n.cap)).toEqual([3, 5]);
+      expect(await social.dailyLimit('x')).toBe(3);
+      // A row a network changed: who, why, and the value before with who had set it (rule 10).
+      expect((await audits('x')).filter((r) => r.action === 'social.daily_limit')).toMatchObject([
+        {
+          actor_id: teammate.id,
+          reason: 'a busy week',
+          previous: { network: 'x', daily_limit: 4, changed_by: null },
+          next: { network: 'x', daily_limit: 2 },
+        },
+        {
+          actor_id: owner.id,
+          reason: 'a little more',
+          previous: { daily_limit: 2, changed_by: teammate.name, reason: 'a busy week' },
+          next: { daily_limit: 3 },
+        },
+      ]);
+      expect(await audits('instagram')).toMatchObject([
+        { action: 'social.daily_limit', previous: { daily_limit: 2 }, next: { daily_limit: 5 } },
+      ]);
+      // No draft is deleted or moved by a change of the number, and the database holds the range.
+      expect(await drafts()).toEqual(before);
+      await expect(
+        pool.query(`UPDATE social_daily_limit SET daily_limit = 6 WHERE network = 'x'`),
+      ).rejects.toThrow(/social_daily_limit_range/);
+    });
+
+    it("freezes a day's order once: the English order, the stage, the English stories; a later match stands after (T-2276)", async () => {
+      const days = moduleRef.get(PostgresSocialDayStore);
+      const own = async () =>
+        new Map(
+          (await days.frozen(['2046-06-10']))
+            .filter((m) => fixtures.some((id) => id === m.fixture_id))
+            .map((m) => [m.fixture_id, m]),
+        );
+      const since = new Date(at('00:00'));
+      const count = async (id: string, teams: [string, string]): Promise<number | undefined> =>
+        (await headlines.storiesNaming([{ id, teams }], since)).get(id);
+
+      await pool.query(`DELETE FROM social_day_match WHERE fixture_id = ANY($1::uuid[])`, [
+        fixtures,
+      ]);
+      const ranked = vi.spyOn(moduleRef.get(FixturesService), 'rankedScores');
+      await social.draftCandidates(NOW);
+      expect(ranked).toHaveBeenCalled();
+      for (const call of ranked.mock.calls) expect(call[1]).toBe('en');
+      ranked.mockRestore();
+      const first = await own();
+      // Every match the scores list holds: a postponed one has left it.
+      expect([...first.keys()].sort()).toEqual(
+        Object.values(f)
+          .filter((id) => id !== f.postponed)
+          .sort(),
+      );
+      // One story names Ashvale, one Dunmere; the story linked to a match only is not counted.
+      expect(first.get(f.byFixture)).toMatchObject({ stories: 1, knockout: false });
+      expect(first.get(f.sensitive)).toMatchObject({ stories: 1 });
+
+      // Stories published during the day: one of two articles, one Persian, one hidden.
+      await headline(`Brookmoor ${RUN} sign a striker`, { type: 'team', id: brook });
+      const signing = stories.at(-1)!;
+      const more = async (story: string, language: string, team: string): Promise<void> => {
+        const { rows } = await pool.query<{ id: string }>(
+          `INSERT INTO article (source_id, story_id, external_id, url)
+           VALUES ($1, $2, $3, 'https://scripted.test/more') RETURNING id`,
+          [source, story, randomUUID()],
+        );
+        await pool.query(
+          `INSERT INTO article_version (article_id, language, version_number, headline, published_at)
+           VALUES ($1, $2, 1, 'again', $3)`,
+          [rows[0]!.id, language, at('04:00')],
+        );
+        await pool.query(
+          `INSERT INTO article_entity (article_id, entity_type, entity_id) VALUES ($1, 'team', $2)`,
+          [rows[0]!.id, team],
+        );
+      };
+      await more(signing, 'en', ash);
+      const persian = (
+        await pool.query<{ id: string }>(`INSERT INTO story DEFAULT VALUES RETURNING id`)
+      ).rows[0]!.id;
+      stories.push(persian);
+      await more(persian, 'fa', ash);
+      // A story an editor hid is no news to the reader.
+      await headline(`Calderford ${RUN} in talks`, { type: 'team', id: calder });
+      await withTriggersOff(pool, async (c) => {
+        await c.query(
+          `INSERT INTO story_hidden (story_id, hidden_by, reason) VALUES ($1, $2, 'scripted')`,
+          [stories.at(-1), randomUUID()],
+        );
+      });
+      // Ashvale's own story and the signing, which names both sides, once.
+      expect(await count(f.byFixture, [ash, brook])).toBe(2);
+      expect(await count(f.sensitive, [calder, dun])).toBe(1);
+      expect(await headlines.storiesNaming([], since)).toEqual(new Map());
+
+      // A match that joins the day after it was frozen is late; the others stay as they were.
+      await pool.query(`DELETE FROM social_day_match WHERE fixture_id = $1`, [f.late]);
+      await social.draftCandidates(NOW);
+      const second = await own();
+      expect(second.get(f.byFixture)).toEqual(first.get(f.byFixture));
+      expect(second.get(f.late)).toMatchObject({ late: true, stories: 2 });
+
+      // News that cannot be read: the job goes on, and freezes nothing without the count.
+      await pool.query(`DELETE FROM social_day_match WHERE fixture_id = $1`, [f.late]);
+      const broken = vi.spyOn(headlines, 'storiesNaming').mockRejectedValue(new Error('down'));
+      await expect(social.draftCandidates(NOW)).resolves.toMatchObject({
+        skipped: expect.any(Array),
+      });
+      broken.mockRestore();
+      expect((await own()).has(f.late)).toBe(false);
+    });
+
+    it('owes the verdict of a published forecast on its own network, off the shortlist too (T-2276)', async () => {
+      const store = moduleRef.get(PostgresSocialPostStore);
+      const forecastId = (
+        await pool.query<{ id: string }>(`SELECT id FROM forecast WHERE fixture_id = $1`, [
+          f.finished,
+        ])
+      ).rows[0]!.id;
+      // The forecast of the finished match went out on X as a card; nothing on Instagram.
+      await pool.query(`DELETE FROM social_generation_match WHERE fixture_id = $1`, [f.finished]);
+      await withTriggersOff(pool, async (c) => {
+        await c.query(`DELETE FROM social_post WHERE fixture_id = $1`, [f.finished]);
+        await c.query(
+          `INSERT INTO social_post (fixture_id, kind, network, state, template_version, body, payload,
+                                    inputs, gates, forecast_id, model_version, expires_at,
+                                    approved_by, approved_by_name, approved_at, post_day, slot,
+                                    claimed_at, provider_ref, published_at)
+           SELECT $1::uuid, kind, 'x', 'published', template_version, body, payload, inputs, gates,
+                  $2::uuid, model_version, $3::timestamptz, $4::uuid, $5::text, $6::timestamptz,
+                  DATE '2046-06-10', 1, $6::timestamptz, $7::text, $6::timestamptz
+             FROM social_post WHERE fixture_id = $8 AND kind = 'forecast_pre_match' LIMIT 1`,
+          [
+            f.finished,
+            forecastId,
+            at('09:00'),
+            owner.id,
+            owner.name,
+            at('07:30'),
+            `buf-f-${RUN}`,
+            f.forecast,
+          ],
+        );
+        await c.query(`UPDATE fixture SET updated_at = $2 WHERE id = $1`, [
+          f.finished,
+          at('00:00'),
+        ]);
+      });
+      expect((await posts(f.finished)).map((p) => `${p.kind}:${p.state}`)).toEqual([
+        'forecast_pre_match:published',
+      ]);
+
+      // Off the day's shortlist: only what it owes is drafted, on X alone.
+      const off = vi
+        .spyOn(social as unknown as { listed: () => Set<string> }, 'listed')
+        .mockReturnValue(new Set());
+      await social.draftCandidates(NOW);
+      const drafted = (await posts(f.finished)).filter((p) => p.state === 'pending_approval');
+      expect(drafted.map((p) => `${p.kind}:${p.network}`)).toEqual(['model_verdict:x']);
+      // A person's own "leave this match out" stands.
+      await social.chooseMatch(teammate, f.finished, 'skip', 'not this one');
+      await withTriggersOff(pool, async (c) => {
+        await c.query(`DELETE FROM social_post WHERE id = $1`, [drafted[0]!.id]);
+      });
+      await social.draftCandidates(NOW);
+      expect((await posts(f.finished)).map((p) => p.kind)).toEqual(['forecast_pre_match']);
+      off.mockRestore();
+
+      // On the list it is drafted on both networks, and only X's verdict is owed.
+      await social.chooseMatch(teammate, f.finished, 'add', 'in again');
+      await social.draftCandidates(NOW);
+      for (const network of ['x', 'instagram'] as const) {
+        const verdict = await live(f.finished, 'model_verdict', network);
+        expect((await social.approve(verdict.id, owner, NOW)).ok).toBe(true);
+        const row = (await store.publishable(network, NOW)).find((r) => r.id === verdict.id);
+        expect(row).toMatchObject({
+          announced: network === 'x',
+          late: false,
+          stories: 1,
+          knockout: false,
+        });
+      }
+    });
+
+    it('keeps and logs once that a network cannot be posted to, and the console says so (T-2276)', async () => {
+      expect((await social.setKey(owner, KEY)).ok).toBe(true);
+      expect((await store().publishable('x', PUBLISH_AT)).some((r) => r.state === 'approved')).toBe(
+        true,
+      );
+      const noX = (async (url: unknown, init?: RequestInit) => {
+        if (!String(init?.body).includes('FmipChannels')) {
+          return stubBuffer(url as string, init);
+        }
+        return new Response(
+          JSON.stringify({
+            data: { channels: [{ id: 'ch-x', service: 'twitter', isDisconnected: true }] },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }) as typeof fetch;
+      const job = new SocialPublishingScheduler(
+        social,
+        store(),
+        new BufferPublisher(store(), BOX, noX, { minGapMs: 0 }),
+        { origin: ORIGIN },
+      );
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const later = new Date(PUBLISH_AT.getTime() + 5 * 60_000);
+      const before = creates().length;
+      for (const when of [PUBLISH_AT, later]) {
+        expect(await job.publishDue('x', when)).toEqual({ kind: 'not_ready', reason: 'channel' });
+      }
+      const said = warn.mock.calls.filter(
+        ([, context]) =>
+          (context as { event?: string } | undefined)?.event === 'social.network_not_ready',
+      );
+      warn.mockRestore();
+      expect(said).toHaveLength(1);
+      expect(said[0]![1]).toMatchObject({ network: 'x', reason: 'channel_none' });
+      expect(creates().length).toBe(before);
+
+      // Since the first time it was seen, looked at again since; Instagram untouched.
+      const asked = bufferSeen.length;
+      const { networks } = (
+        await social.consoleView(
+          { name: owner.name, owner: true },
+          await scheduler().health(later),
+          later,
+        )
+      ).health;
+      expect(networks.find((n) => n.network === 'x')!.readiness).toEqual({
+        reason: 'channel_none',
+        since: PUBLISH_AT.toISOString(),
+        checked_at: later.toISOString(),
+      });
+      // Reading the page asks Buffer nothing.
+      expect(bufferSeen.length).toBe(asked);
     });
   },
 );

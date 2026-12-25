@@ -32,6 +32,8 @@ interface Row {
   network: SocialNetwork;
   state: SocialPostState;
   rank: number | null;
+  /** Its match's forecast went out on this network (T-2276). */
+  announced: boolean;
   kick_off: string;
   expires_at: Date;
   updated_at: Date;
@@ -52,6 +54,9 @@ interface Row {
 function world(clock: { now: Date }) {
   const rows = new Map<string, Row>();
   let stopped = false;
+  /** T-2276: the day's limit per network, and what was noted of each network. */
+  const limits = { x: 5, instagram: 5 };
+  const noted: [SocialNetwork, string | null][] = [];
   const failing = new Set<string>();
   /** The clips still there, by id, as the publisher is handed them. */
   const clips = new Map<string, SocialPublication['medium']>();
@@ -62,6 +67,7 @@ function world(clock: { now: Date }) {
       network: 'x',
       state: 'approved',
       rank: 1,
+      announced: false,
       kick_off: '2026-11-16T09:00:00Z',
       expires_at: at('16:30', '2026-11-17'),
       updated_at: at('10:00'),
@@ -103,7 +109,11 @@ function world(clock: { now: Date }) {
           updated_at: r.updated_at,
           expires_at: r.expires_at,
           kick_off: r.kick_off,
+          announced: r.announced,
+          late: false,
           competition_rank: r.rank,
+          knockout: false,
+          stories: 0,
         })),
     staleClaims: async (before: Date) =>
       [...rows.values()]
@@ -149,6 +159,10 @@ function world(clock: { now: Date }) {
 
   const social = {
     draftCandidates: async () => ({}),
+    dailyLimit: async (network: SocialNetwork) => limits[network],
+    noteNetwork: async (network: SocialNetwork, reason: string | null) => {
+      noted.push([network, reason]);
+    },
     advanceVideos: async () => null,
     sweepVideoFiles: async () => 0,
     clipMedium: async (post: { video_id: string | null }) =>
@@ -197,6 +211,8 @@ function world(clock: { now: Date }) {
 
   return {
     rows,
+    limits,
+    noted,
     clips,
     add,
     failing,
@@ -531,10 +547,49 @@ describe('the social posts job', () => {
   it('checks the network channel before claiming: none, and nothing is claimed', async () => {
     const s = setup();
     s.add('a');
-    s.publisher.ready = { ready: false, reason: 'channel', detail: 'no instagram channel' };
+    s.publisher.ready = { ready: false, reason: 'channel', fault: 'none', detail: 'no x channel' };
     expect(await s.publish('x', at('12:05'))).toEqual({ kind: 'not_ready', reason: 'channel' });
     expect(s.rows.get('a')).toMatchObject({ state: 'approved', slot: null });
     expect(s.publisher.sent).toEqual([]);
+    // Kept for the console, with what is wrong; and again when the network is back (T-2276).
+    expect(s.noted).toEqual([['x', 'channel_none']]);
+    s.publisher.ready = { ready: true };
+    expect(await s.publish('x', at('12:10'))).toMatchObject({ kind: 'published' });
+    expect(s.noted.at(-1)).toEqual(['x', null]);
+  });
+
+  it('publishes all the same when the state of a network cannot be recorded (T-2276)', async () => {
+    const s = setup();
+    s.add('a');
+    s.social.noteNetwork = async () => {
+      throw new Error('no such table');
+    };
+    expect(await s.publish('x', at('12:05'))).toMatchObject({ kind: 'published', id: 'a' });
+  });
+
+  it("stops at the day's limit, except for the verdict of a published forecast (T-2276)", async () => {
+    const s = setup();
+    s.limits.x = 2;
+    for (const id of ['a', 'b', 'c']) s.add(id);
+    expect(await s.publish('x', at('08:30'))).toMatchObject({ kind: 'published', id: 'a' });
+    expect(await s.publish('x', at('12:00'))).toMatchObject({ kind: 'published', id: 'b' });
+    expect(await s.publish('x', at('16:30'))).toEqual({ kind: 'nothing' });
+    // The post past the limit stays approved, to go tomorrow or expire: nothing is deleted.
+    expect(s.rows.get('c')!.state).toBe('approved');
+    s.add('verdict', { kind: 'model_verdict', announced: true, rank: 9 });
+    expect(await s.publish('x', at('16:35'))).toMatchObject({ id: 'verdict', slot: 3 });
+    expect(await s.publish('x', at('19:00'))).toEqual({ kind: 'nothing' });
+    // Raised in the day: the next slot takes the one that waited.
+    s.limits.x = 5;
+    expect(await s.publish('x', at('19:05'))).toMatchObject({ id: 'c', slot: 4 });
+  });
+
+  it('sends the verdict of a published forecast before a new forecast of a better match (T-2276)', async () => {
+    const s = setup();
+    s.add('new-forecast', { kind: 'forecast_pre_match', rank: 1 });
+    s.add('verdict', { kind: 'model_verdict', announced: true, rank: 9 });
+    expect(await s.publish('x', at('12:05'))).toMatchObject({ id: 'verdict' });
+    expect(await s.publish('x', at('16:30'))).toMatchObject({ id: 'new-forecast' });
   });
 
   it('skips a post whose gate fails at publishing and takes the next', async () => {

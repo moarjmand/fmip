@@ -2,8 +2,14 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { ConsoleCanvasKey, ConsoleDeskMoveRequest } from '@fmip/contracts';
-import { dayToIso, isoToDay, jalaliMonthLength, jalaliToDay } from '@fmip/contracts/console';
+import type { ConsoleCanvasKey, ConsoleDeskMoveRequest, SocialNetwork } from '@fmip/contracts';
+import {
+  SOCIAL_NETWORKS,
+  dayToIso,
+  isoToDay,
+  jalaliMonthLength,
+  jalaliToDay,
+} from '@fmip/contracts/console';
 import { nextSyncWords } from '@/app/console/triage';
 import { apiErrorWords, queuedWords } from '@/app/console/words';
 import { applyConsoleCookie, consoleCall, consoleHeartbeat } from './console-api';
@@ -560,6 +566,29 @@ export async function setSocialGeneration(
   }
   const result = await consoleCall('social/generation', { method: 'POST', body });
   if (!result.ok) return failed(result.error?.message, 'تغییر ذخیره نشد.');
+  socialChanged();
+  return { error: null, done: 'ذخیره شد.' };
+}
+
+/**
+ * How many posts a day each network may take (T-2276, D-567). Only a network
+ * whose number the person changed is sent, so saving one never puts back what
+ * the other person set on the other since the page was drawn.
+ */
+export async function setSocialDailyLimits(
+  _: ConsoleFormState,
+  form: FormData,
+): Promise<ConsoleFormState> {
+  const limits: Partial<Record<SocialNetwork, number>> = {};
+  for (const network of SOCIAL_NETWORKS) {
+    const chosen = field(form, `limit-${network}`);
+    if (chosen !== '' && chosen !== field(form, `was-${network}`)) limits[network] = Number(chosen);
+  }
+  const result = await consoleCall('social/daily-limits', {
+    method: 'POST',
+    body: { limits, reason: field(form, 'reason') },
+  });
+  if (!result.ok) return failed(result.error?.message, 'تعداد پست در روز ذخیره نشد.');
   socialChanged();
   return { error: null, done: 'ذخیره شد.' };
 }

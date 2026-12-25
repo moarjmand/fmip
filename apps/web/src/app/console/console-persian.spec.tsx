@@ -132,6 +132,7 @@ vi.mock('@/lib/console-actions', () => {
     settleSocial: action,
     setSocialSwitch: action,
     setSocialGeneration: action,
+    setSocialDailyLimits: action,
     chooseSocialMatch: action,
     setSocialLevel: action,
     setSocialKey: action,

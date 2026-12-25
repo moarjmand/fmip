@@ -57,7 +57,14 @@ export type SocialPublisherReadiness =
   | { ready: false; reason: 'not_set' | 'unreadable' | 'rejected' }
   | { ready: false; reason: 'paused'; until: Date }
   /** The network has no usable channel at the provider, or it could not be looked up. */
-  | { ready: false; reason: 'channel'; detail: string };
+  | { ready: false; reason: 'channel'; fault: SocialChannelFault; detail: string };
+
+/**
+ * What is wrong with the network's channel (T-2276): none connected and
+ * unlocked, more than one, its queue paused at the provider, or `unread`, the
+ * provider could not be asked, which says nothing of the channel.
+ */
+export type SocialChannelFault = 'none' | 'many' | 'paused' | 'unread';
 
 /** What the job asks the provider about a post it may have published (T-2149). */
 export interface SocialLookupQuery {

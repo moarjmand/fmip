@@ -78,14 +78,22 @@ export const SOCIAL_AUTOMATION_ACTOR = 'automation';
 /** Clean posts in a row that make a kind eligible for `automatic` (D-427). */
 export const SOCIAL_ELIGIBLE_RUN = 14;
 
-/** At most this many posts a network's day; never padded to reach it. */
+/** The slots of a network's day: at most this many posts whatever the limit; never padded to reach it. */
 export const SOCIAL_DAILY_CAP = 5;
 
 /**
+ * How many posts a network's day may take, as a person chooses it (T-2276,
+ * D-567): a ceiling, never a target. The verdict of a published forecast may
+ * exceed it, up to `SOCIAL_DAILY_CAP`.
+ */
+export const SOCIAL_DAILY_LIMIT_CHOICES = [2, 3, 4, 5] as const;
+
+/**
  * The day's shortlist (T-2125): only this many matches of a Europe/London day
- * are drafted, the most important first (the product's competition order, then
- * kick-off), so the approval queue holds what can go out in the day's five
- * slots and not every match of the day.
+ * are drafted, the best known first (the site's English competition order, a
+ * knockout match, how much English news names the clubs, kick-off; T-2276), so
+ * the approval queue holds what can go out in the day's five slots, with a
+ * spare for a match whose post fails a gate, and not every match of the day.
  */
 export const SOCIAL_SHORTLIST_SIZE = 6;
 
@@ -326,6 +334,36 @@ export interface SocialNetworkHealth {
   last_published_at: string | null;
   /** The newest attempt (a claim or its outcome), or null. */
   last_attempt: { state: SocialPostState; at: string } | null;
+  /**
+   * Whether the network could be posted to when the job last had something to
+   * post (T-2276): nothing is asked of the publisher to answer this. Null when
+   * it has not come up yet.
+   */
+  readiness: SocialNetworkReadiness | null;
+}
+
+/**
+ * Why a network cannot be posted to: the key's states, a pause the provider
+ * asked for, or its channel at the publisher -- `channel_none`: no connected,
+ * unlocked channel; `channel_many`: more than one; `channel_paused`: its queue
+ * is paused there; `channel_unread`: the publisher could not be asked.
+ */
+export type SocialNotReadyReason =
+  | 'not_set'
+  | 'unreadable'
+  | 'rejected'
+  | 'paused'
+  | 'channel_none'
+  | 'channel_many'
+  | 'channel_paused'
+  | 'channel_unread';
+
+export interface SocialNetworkReadiness {
+  /** Null: ready. */
+  reason: SocialNotReadyReason | null;
+  /** When this state was first seen; what it was before we looked is not known. */
+  since: string;
+  checked_at: string;
 }
 
 // --- The agents console's social tab (T-1836) --------------------------------
@@ -362,6 +400,21 @@ export interface SocialGenerationState {
   changed_at: string | null;
   changed_by: string | null;
   reason: string | null;
+}
+
+/** A network's daily limit as the console shows it (T-2276), with its last change. */
+export interface SocialDailyLimit {
+  network: SocialNetwork;
+  limit: number;
+  changed_at: string | null;
+  changed_by: string | null;
+  reason: string | null;
+}
+
+/** The change a console person asks for: the networks whose limit changes, and a reason. */
+export interface SocialDailyLimitChange {
+  limits: Partial<Record<SocialNetwork, number>>;
+  reason: string;
 }
 
 /** One content kind on one network, as the generation switches name it. */
@@ -566,7 +619,12 @@ export interface SocialConsoleView {
   usage: SocialUsage;
   key: SocialKeyStatus;
   health: SocialPublishingHealth;
-  /** Today's London day and, per network, the slots held of the daily cap. */
+  /** How many posts a day each network may take (T-2276, D-567). */
+  daily_limits: SocialDailyLimit[];
+  /**
+   * Today's London day and, per network, the slots held and the limit set
+   * (`cap`); a published forecast's verdict may take `used` past it.
+   */
   today: { day: string; networks: { network: SocialNetwork; used: number; cap: number }[] };
   automation: SocialAutomation[];
   /** Waiting, approved, publishing, refused or unknown: oldest first. */

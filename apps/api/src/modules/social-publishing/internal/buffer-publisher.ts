@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { SocialNetwork } from '@fmip/contracts';
 import {
+  type SocialChannelFault,
   type SocialKeyState,
   type SocialLookup,
   type SocialLookupQuery,
@@ -213,6 +214,16 @@ interface BufferChannel {
   isQueuePaused: boolean;
 }
 
+/** The channel itself is at fault, as Buffer lists it; any other refusal of a lookup is Buffer's own. */
+class ChannelRefusal extends SocialRefusal {
+  constructor(
+    readonly fault: Exclude<SocialChannelFault, 'unread'>,
+    message: string,
+  ) {
+    super(message, null, true);
+  }
+}
+
 export class BufferPublisher implements SocialPublisher {
   readonly provider = BUFFER_PROVIDER;
   private readonly endpoint: string;
@@ -341,7 +352,12 @@ export class BufferPublisher implements SocialPublisher {
       const paused = this.pausedUntil();
       if (paused !== null) return { ready: false, reason: 'paused', until: paused };
       const message = error instanceof Error ? error.message : String(error);
-      return { ready: false, reason: 'channel', detail: this.scrub(message, opened.key) };
+      return {
+        ready: false,
+        reason: 'channel',
+        fault: error instanceof ChannelRefusal ? error.fault : 'unread',
+        detail: this.scrub(message, opened.key),
+      };
     }
   }
 
@@ -515,15 +531,16 @@ export class BufferPublisher implements SocialPublisher {
       (c) => c.service === service && !c.isDisconnected && !c.isLocked,
     );
     if (usable.length === 0) {
-      throw SocialRefusal.beforeSend(`no connected, unlocked ${service} channel on Buffer`);
+      throw new ChannelRefusal('none', `no connected, unlocked ${service} channel on Buffer`);
     }
     if (usable.length > 1) {
-      throw SocialRefusal.beforeSend(
+      throw new ChannelRefusal(
+        'many',
         `more than one ${service} channel on Buffer: which one is not ours to guess`,
       );
     }
     if (usable[0]!.isQueuePaused) {
-      throw SocialRefusal.beforeSend(`the ${service} channel's queue is paused on Buffer`);
+      throw new ChannelRefusal('paused', `the ${service} channel's queue is paused on Buffer`);
     }
     return usable[0]!.id;
   }

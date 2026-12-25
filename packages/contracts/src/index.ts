@@ -428,7 +428,11 @@ export type {
 export type {
   SocialAutomation,
   SocialAutomationLevel,
+  SocialDailyLimit,
+  SocialDailyLimitChange,
   SocialNetworkHealth,
+  SocialNetworkReadiness,
+  SocialNotReadyReason,
   SocialPublishingHealth,
   SocialCardGoal,
   SocialCardModel,
