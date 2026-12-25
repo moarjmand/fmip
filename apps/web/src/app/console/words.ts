@@ -71,6 +71,12 @@ const SEVERE_WORDS: Record<string, string> = {
 
 /** The API's console messages (`agents-console.controller.ts`, `console-rules.ts`). */
 const API_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
+  // T-2277: another person's change came first.
+  [
+    /^This card was changed after you opened it\.$/,
+    () =>
+      'پس از باز کردن این کارت، کس دیگری آن را تغییر داده است. نوشته‌تان را بردارید، صفحه را تازه کنید و دوباره ذخیره کنید.',
+  ],
   // T-1908: the refusals of a finding's triage (T-1907 made them; D-456 point 2).
   [
     /^Only the console's owner may triage a security finding\.$/,

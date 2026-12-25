@@ -905,53 +905,90 @@ export class PostgresConsoleStore {
     });
   }
 
+  /** `null`: no such card. `'changed'`: another change came after `input.updated_at`. */
   async updateCard(
     id: string,
     input: ConsoleBoardCardInput,
     actor: ConsoleMe,
-  ): Promise<ConsoleBoardCard | null> {
+  ): Promise<ConsoleBoardCard | null | 'changed'> {
+    return this.transaction((client) => this.changeCard(client, id, input, actor, 'card changed'));
+  }
+
+  /**
+   * A list of corrections (T-2277), each by the card's reference or its id: all
+   * of them, or none when a card is not on the board; then its references.
+   */
+  async updateCards(
+    changes: { ref: string; card: ConsoleBoardCardInput; reason: string }[],
+    actor: ConsoleMe,
+  ): Promise<{ missing: string[] }> {
     return this.transaction(async (client) => {
-      const before = await client.query<CardRow>(
-        `SELECT ${CARD_COLUMNS} FROM console_board_card c LEFT JOIN console_user u ON u.id = c.updated_by
-          WHERE c.id = $1 AND c.archived_at IS NULL FOR UPDATE OF c`,
-        [id],
+      const { rows } = await client.query<{ id: string; source_ref: string | null }>(
+        `SELECT id, source_ref FROM console_board_card
+          WHERE (source_ref = ANY($1) OR id::text = ANY($1)) AND archived_at IS NULL
+          ORDER BY id FOR UPDATE`,
+        [changes.map((change) => change.ref)],
       );
-      const previous = before.rows[0];
-      if (previous === undefined) return null;
-      await client.query(
-        `UPDATE console_board_card SET
-           title = COALESCE($2, title), body = COALESCE($3, body), column_key = COALESCE($4, column_key),
-           position = COALESCE($5, position), labels = COALESCE($6, labels),
-           assignee = CASE WHEN $7::boolean THEN $8 ELSE assignee END,
-           due_on = CASE WHEN $9::boolean THEN $10::date ELSE due_on END,
-           updated_by = $11, updated_at = now()
-         WHERE id = $1`,
-        [
-          id,
-          input.title ?? null,
-          input.body ?? null,
-          input.column ?? null,
-          input.position ?? null,
-          input.labels ?? null,
-          input.assignee !== undefined,
-          input.assignee ?? null,
-          input.due_on !== undefined,
-          input.due_on ?? null,
-          actor.id,
-        ],
-      );
-      await this.audit(client, {
-        actorId: actor.id,
-        actorName: actor.username,
-        action: 'board.card_changed',
-        targetType: 'board_card',
-        targetId: id,
-        reason: 'card changed',
-        previous: card(previous),
-        next: input,
-      });
-      return this.cardById(client, id);
+      const idOf = (ref: string) => rows.find((r) => r.source_ref === ref || r.id === ref)?.id;
+      const missing = changes.map((change) => change.ref).filter((ref) => idOf(ref) === undefined);
+      if (missing.length > 0) return { missing };
+      for (const { ref, card: input, reason } of changes) {
+        await this.changeCard(client, idOf(ref) as string, input, actor, reason);
+      }
+      return { missing };
     });
+  }
+
+  private async changeCard(
+    client: PoolClient,
+    id: string,
+    input: ConsoleBoardCardInput,
+    actor: ConsoleMe,
+    reason: string,
+  ): Promise<ConsoleBoardCard | null | 'changed'> {
+    const before = await client.query<CardRow>(
+      `SELECT ${CARD_COLUMNS} FROM console_board_card c LEFT JOIN console_user u ON u.id = c.updated_by
+        WHERE c.id = $1 AND c.archived_at IS NULL FOR UPDATE OF c`,
+      [id],
+    );
+    const previous = before.rows[0];
+    if (previous === undefined) return null;
+    if (input.updated_at !== undefined && card(previous).updated_at !== input.updated_at) {
+      return 'changed';
+    }
+    await client.query(
+      `UPDATE console_board_card SET
+         title = COALESCE($2, title), body = COALESCE($3, body), column_key = COALESCE($4, column_key),
+         position = COALESCE($5, position), labels = COALESCE($6, labels),
+         assignee = CASE WHEN $7::boolean THEN $8 ELSE assignee END,
+         due_on = CASE WHEN $9::boolean THEN $10::date ELSE due_on END,
+         updated_by = $11, updated_at = now()
+       WHERE id = $1`,
+      [
+        id,
+        input.title ?? null,
+        input.body ?? null,
+        input.column ?? null,
+        input.position ?? null,
+        input.labels ?? null,
+        input.assignee !== undefined,
+        input.assignee ?? null,
+        input.due_on !== undefined,
+        input.due_on ?? null,
+        actor.id,
+      ],
+    );
+    await this.audit(client, {
+      actorId: actor.id,
+      actorName: actor.username,
+      action: 'board.card_changed',
+      targetType: 'board_card',
+      targetId: id,
+      reason,
+      previous: card(previous),
+      next: input,
+    });
+    return this.cardById(client, id);
   }
 
   async archiveCard(id: string, actor: ConsoleMe): Promise<boolean> {

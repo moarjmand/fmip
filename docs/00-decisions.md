@@ -960,7 +960,7 @@ Accepted · 2026-12-25 · T-2274
 **Decision.**
 1. The API process that polls reads the host's own `/proc` and the disk once a minute and writes a row to `server_sample`: processor, memory, disk, waiting for the disk, its own memory, the database's size and connections, Redis, answers and 5xx. A container sees the host's figures there without any privilege. Rows are kept 90 days (about 130,000).
 2. The minute is a plain timer in that process, not a queued job, so a Redis fault does not stop the record of it.
-3. `GET /console/server` (a console session) answers now, the history of one of five ranges, the database's largest tables, Redis, this process and every watchdog condition. A part that does not answer is `null`, and the page says so and counts it as a fault.
+3. `GET /console/server` (a console session) answers now, the history of one of five ranges, the database's largest tables, Redis, this process and every watchdog condition. A part that does not answer is `null`, and the page says so and counts it as a fault. A watchdog that stopped is said beside it with the time of its last check, its levels read as unknown, and samples that could not be read are told from none (`history_read`). A database that is down altogether also fails the console's sign-in check, so the page then cannot open: an outage of that kind is the watchdog's alert to tell.
 4. Three watchdog conditions: `server_cpu` (85 and 95 %), `server_memory` (85 and 93 %), both on the lowest of the last ten minutes, and `server_disk` (80 and 90 %) on the newest sample. The page colours by the same constants.
 5. The page renews itself each minute while it is on screen, and stops 30 minutes after the last touch, so an open tab cannot hold a session for ever (D-455).
 

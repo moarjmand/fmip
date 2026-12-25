@@ -470,6 +470,11 @@ export interface ConsoleBoardCardInput {
   labels?: string[];
   assignee?: string | null;
   due_on?: string | null;
+  /**
+   * On a change: the card's `updated_at` as its editor read it. A card changed
+   * since then answers 409 and is left as it is (T-2277).
+   */
+  updated_at?: string;
 }
 
 /** One line of the console's audit, newest first. */
