@@ -605,8 +605,8 @@ export class DataQualityStore {
   }
 
   /**
-   * The rows every swept check judges, read in parallel outside any
-   * transaction. `scope` is every stored fixture (the hourly full sweep), one
+   * The rows every swept check judges, read one after another (T-2268) outside
+   * any transaction. `scope` is every stored fixture (the hourly full sweep), one
    * season's (the specs), or the recent sweep's fixture ids (T-2025, D-492),
    * which every statement applies at its innermost table so the existing
    * indexes carry it. `people` is whether the person check runs this time
@@ -634,162 +634,163 @@ export class DataQualityStore {
             AND fh.team_id IN (SELECT team_id FROM fixture_participant
                                 WHERE fixture_id = ANY($2::uuid[]))`
       : inScope(2);
-    const [scores, goals, live, lineups, mappings, pairs, persons] = await Promise.all([
-      this.pool.query<ScoreKindsRow>(
-        `SELECT ${REF}, f.status,
-                COALESCE(array_agg(sc.kind) FILTER (WHERE sc.kind IS NOT NULL), '{}') AS kinds
-           FROM fixture f
-           JOIN season s ON s.id = f.season_id
-           LEFT JOIN fixture_score sc ON sc.fixture_id = f.id
-          WHERE f.status = 'finished'
-            AND ${inScope(1)}
-            AND NOT EXISTS (SELECT 1 FROM fixture_score x
-                             WHERE x.fixture_id = f.id AND x.kind = 'full_time')
-          GROUP BY f.id, s.competition_id`,
-        [param],
-      ),
-      this.pool.query<GoalsRow>(
-        // The count and the goals are two aggregates (T-2178): one grouping
-        // that also built every fixture's goals in sequence order read all
-        // 1.1M incidents through the index in fixture order, 7.5 s a full
-        // sweep on production; counted by a hash and with only the goal rows
-        // sorted, about 2 s. A fixture with incidents and no goal gets `[]`.
-        `WITH counted AS (
-           SELECT i.fixture_id, count(*)::int AS incidents
-             FROM incident i
-            WHERE ${incidentsIn}
-            GROUP BY i.fixture_id
-         ), scored AS (
-           SELECT i.fixture_id,
-                  jsonb_agg(jsonb_build_object('kind', i.kind, 'side', p.side, 'minute', i.minute)
-                            ORDER BY i.sequence) AS goals
-             FROM incident i
-             LEFT JOIN fixture_participant p ON p.id = i.participant_id
-            WHERE ${incidentsIn}
-              AND i.kind IN ('goal', 'own_goal', 'penalty_goal') AND NOT i.in_shootout
-            GROUP BY i.fixture_id
-         )
-         SELECT ${REF}, f.status, t.incidents, COALESCE(g.goals, '[]'::jsonb) AS goals,
-                COALESCE((SELECT jsonb_object_agg(sc.kind, jsonb_build_object('home', sc.home, 'away', sc.away))
-                            FROM fixture_score sc WHERE sc.fixture_id = f.id), '{}'::jsonb) AS scores
-           FROM counted t
-           JOIN fixture f ON f.id = t.fixture_id AND f.status IN ('live', 'finished')
-                         AND ${inScope(1)}
-           JOIN season s ON s.id = f.season_id
-           LEFT JOIN scored g ON g.fixture_id = f.id`,
-        [param],
-      ),
-      this.pool.query<LiveRow>(
-        `SELECT ${REF}, f.status, f.kickoff_at AS "kickoffAt", f.minute
-           FROM fixture f
-           JOIN season s ON s.id = f.season_id
-          WHERE f.status = 'live'
-            AND ${inScope(3)}
-            AND f.kickoff_at <= $1::timestamptz - make_interval(mins => $2::int)`,
-        [now, LIVE_OVERRUN_MINUTES, param],
-      ),
-      this.pool.query<LineupRow>(
-        // A place the feed names but nobody has identified yet (T-2015,
-        // D-485) is a starter the side has: a side of ten named and one
-        // unidentified is eleven, not short. Each side's places are counted
-        // before the join (T-2178): grouping the 2.9M joined rows by fixture
-        // and side spilled 126 MB to disk every full sweep, 4.3 s on
-        // production; counted by participant first, 1.1 s and 4 MB.
-        `WITH places AS (
-           SELECT participant_id,
-                  sum(starters)::int AS starters, sum(bench)::int AS bench
-             FROM (SELECT participant_id,
-                          count(*) FILTER (WHERE role = 'starter') AS starters,
-                          count(*) FILTER (WHERE role = 'bench') AS bench
-                     FROM lineup WHERE ${placesIn}
-                    GROUP BY participant_id
-                   UNION ALL
-                   SELECT participant_id,
-                          count(*) FILTER (WHERE role = 'starter'),
-                          count(*) FILTER (WHERE role = 'bench')
-                     FROM lineup_unidentified WHERE ${placesIn}
-                    GROUP BY participant_id) counted
-            GROUP BY participant_id
-         )
-         SELECT ${REF}, p.side, p.team_id AS "teamId", l.starters, l.bench
-           FROM places l
-           JOIN fixture_participant p ON p.id = l.participant_id
-           JOIN fixture f ON f.id = p.fixture_id
-           JOIN season s ON s.id = f.season_id
-          WHERE ${inScope(1)}
-            AND l.starters <> 11`,
-        [param],
-      ),
-      this.pool.query<MappingRow>(
-        `SELECT ${REF}, m.provider, count(*)::int AS ids
-           FROM provider_mapping m
-           JOIN fixture f ON f.id = m.internal_id
-           JOIN season s ON s.id = f.season_id
-          WHERE m.entity_type = 'fixture'
-            ${mappingsIn}
-            AND ${inScope(1)}
-          GROUP BY f.id, s.competition_id, m.provider
-         HAVING count(*) > 1`,
-        [param],
-      ),
-      this.pool.query<PairRow>(
-        `SELECT ${REF}, g.id AS "otherFixtureId",
-                f.kickoff_at AS "kickoffAt", g.kickoff_at AS "otherKickoffAt",
-                f.status, g.status AS "otherStatus", false AS swapped
-           FROM fixture_participant fh
-           JOIN fixture_participant gh
-             ON gh.team_id = fh.team_id AND gh.side = 'home' AND gh.fixture_id > fh.fixture_id
-           JOIN fixture f ON f.id = fh.fixture_id
-           JOIN fixture g ON g.id = gh.fixture_id AND g.season_id = f.season_id
-           JOIN fixture_participant fa ON fa.fixture_id = f.id AND fa.side = 'away'
-           JOIN fixture_participant ga
-             ON ga.fixture_id = g.id AND ga.side = 'away' AND ga.team_id = fa.team_id
-           JOIN season s ON s.id = f.season_id
-          WHERE fh.side = 'home'
-            AND ${pairIn}
-            AND f.status <> 'cancelled' AND g.status <> 'cancelled'
-            AND abs(extract(epoch FROM g.kickoff_at - f.kickoff_at)) <= $1::int * 86400
-         UNION ALL
-         -- The same two teams with home and away swapped, at the same time
-         -- (T-1475): the provider's second record of a friendly, never a
-         -- second leg, which is days apart.
-         SELECT ${REF}, g.id AS "otherFixtureId",
-                f.kickoff_at AS "kickoffAt", g.kickoff_at AS "otherKickoffAt",
-                f.status, g.status AS "otherStatus", true AS swapped
-           FROM fixture_participant fh
-           JOIN fixture_participant ga
-             ON ga.team_id = fh.team_id AND ga.side = 'away' AND ga.fixture_id > fh.fixture_id
-           JOIN fixture f ON f.id = fh.fixture_id
-           JOIN fixture g ON g.id = ga.fixture_id AND g.season_id = f.season_id
-           JOIN fixture_participant fa ON fa.fixture_id = f.id AND fa.side = 'away'
-           JOIN fixture_participant gh
-             ON gh.fixture_id = g.id AND gh.side = 'home' AND gh.team_id = fa.team_id
-           JOIN season s ON s.id = f.season_id
-          WHERE fh.side = 'home'
-            AND ${pairIn}
-            AND f.status <> 'cancelled' AND g.status <> 'cancelled'
-            AND abs(extract(epoch FROM g.kickoff_at - f.kickoff_at)) <= $3::int * 3600`,
-        [DUPLICATE_WINDOW_DAYS, param, SWAPPED_WINDOW_HOURS],
-      ),
-      // T-1864 (D-446): the candidates are the database function's, which
-      // `catalog.mjs --person-candidates` reads too. Read only when the
-      // sweep runs the person check: only in the full sweep.
-      this.pool.query<PersonPairRow>(
-        `SELECT c.low_person_id AS "lowPersonId", c.high_person_id AS "highPersonId",
-                pl.full_name AS "lowName", ph.full_name AS "highName",
-                to_char(pl.date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
-                c.matched_on AS "matchedOn", c.same_nationality AS "sameNationality",
-                c.common_teams AS "commonTeams", c.low_lineups AS "lowLineups",
-                c.high_lineups AS "highLineups", c.appearances_disjoint AS "appearancesDisjoint",
-                c.low_coach_only AS "lowCoachOnly", c.high_coach_only AS "highCoachOnly",
-                c.proposed_into AS "proposedInto", c.proposed_because AS "proposedBecause"
-           FROM person_duplicate_candidates() c
-           JOIN person pl ON pl.id = c.low_person_id
-           JOIN person ph ON ph.id = c.high_person_id
-          WHERE $1::boolean`,
-        [people && scope.kind === 'all'],
-      ),
-    ]);
+    // One at a time (T-2268): asked together, the full sweep's seven took every
+    // connection of the jobs pool, and the live tick waited behind them for up to
+    // 3.3 s at minute 17 of every hour.
+    const scores = await this.pool.query<ScoreKindsRow>(
+      `SELECT ${REF}, f.status,
+              COALESCE(array_agg(sc.kind) FILTER (WHERE sc.kind IS NOT NULL), '{}') AS kinds
+         FROM fixture f
+         JOIN season s ON s.id = f.season_id
+         LEFT JOIN fixture_score sc ON sc.fixture_id = f.id
+        WHERE f.status = 'finished'
+          AND ${inScope(1)}
+          AND NOT EXISTS (SELECT 1 FROM fixture_score x
+                           WHERE x.fixture_id = f.id AND x.kind = 'full_time')
+        GROUP BY f.id, s.competition_id`,
+      [param],
+    );
+    const goals = await this.pool.query<GoalsRow>(
+      // The count and the goals are two aggregates (T-2178): one grouping
+      // that also built every fixture's goals in sequence order read all
+      // 1.1M incidents through the index in fixture order, 7.5 s a full
+      // sweep on production; counted by a hash and with only the goal rows
+      // sorted, about 2 s. A fixture with incidents and no goal gets `[]`.
+      `WITH counted AS (
+         SELECT i.fixture_id, count(*)::int AS incidents
+           FROM incident i
+          WHERE ${incidentsIn}
+          GROUP BY i.fixture_id
+       ), scored AS (
+         SELECT i.fixture_id,
+                jsonb_agg(jsonb_build_object('kind', i.kind, 'side', p.side, 'minute', i.minute)
+                          ORDER BY i.sequence) AS goals
+           FROM incident i
+           LEFT JOIN fixture_participant p ON p.id = i.participant_id
+          WHERE ${incidentsIn}
+            AND i.kind IN ('goal', 'own_goal', 'penalty_goal') AND NOT i.in_shootout
+          GROUP BY i.fixture_id
+       )
+       SELECT ${REF}, f.status, t.incidents, COALESCE(g.goals, '[]'::jsonb) AS goals,
+              COALESCE((SELECT jsonb_object_agg(sc.kind, jsonb_build_object('home', sc.home, 'away', sc.away))
+                          FROM fixture_score sc WHERE sc.fixture_id = f.id), '{}'::jsonb) AS scores
+         FROM counted t
+         JOIN fixture f ON f.id = t.fixture_id AND f.status IN ('live', 'finished')
+                       AND ${inScope(1)}
+         JOIN season s ON s.id = f.season_id
+         LEFT JOIN scored g ON g.fixture_id = f.id`,
+      [param],
+    );
+    const live = await this.pool.query<LiveRow>(
+      `SELECT ${REF}, f.status, f.kickoff_at AS "kickoffAt", f.minute
+         FROM fixture f
+         JOIN season s ON s.id = f.season_id
+        WHERE f.status = 'live'
+          AND ${inScope(3)}
+          AND f.kickoff_at <= $1::timestamptz - make_interval(mins => $2::int)`,
+      [now, LIVE_OVERRUN_MINUTES, param],
+    );
+    const lineups = await this.pool.query<LineupRow>(
+      // A place the feed names but nobody has identified yet (T-2015,
+      // D-485) is a starter the side has: a side of ten named and one
+      // unidentified is eleven, not short. Each side's places are counted
+      // before the join (T-2178): grouping the 2.9M joined rows by fixture
+      // and side spilled 126 MB to disk every full sweep, 4.3 s on
+      // production; counted by participant first, 1.1 s and 4 MB.
+      `WITH places AS (
+         SELECT participant_id,
+                sum(starters)::int AS starters, sum(bench)::int AS bench
+           FROM (SELECT participant_id,
+                        count(*) FILTER (WHERE role = 'starter') AS starters,
+                        count(*) FILTER (WHERE role = 'bench') AS bench
+                   FROM lineup WHERE ${placesIn}
+                  GROUP BY participant_id
+                 UNION ALL
+                 SELECT participant_id,
+                        count(*) FILTER (WHERE role = 'starter'),
+                        count(*) FILTER (WHERE role = 'bench')
+                   FROM lineup_unidentified WHERE ${placesIn}
+                  GROUP BY participant_id) counted
+          GROUP BY participant_id
+       )
+       SELECT ${REF}, p.side, p.team_id AS "teamId", l.starters, l.bench
+         FROM places l
+         JOIN fixture_participant p ON p.id = l.participant_id
+         JOIN fixture f ON f.id = p.fixture_id
+         JOIN season s ON s.id = f.season_id
+        WHERE ${inScope(1)}
+          AND l.starters <> 11`,
+      [param],
+    );
+    const mappings = await this.pool.query<MappingRow>(
+      `SELECT ${REF}, m.provider, count(*)::int AS ids
+         FROM provider_mapping m
+         JOIN fixture f ON f.id = m.internal_id
+         JOIN season s ON s.id = f.season_id
+        WHERE m.entity_type = 'fixture'
+          ${mappingsIn}
+          AND ${inScope(1)}
+        GROUP BY f.id, s.competition_id, m.provider
+       HAVING count(*) > 1`,
+      [param],
+    );
+    const pairs = await this.pool.query<PairRow>(
+      `SELECT ${REF}, g.id AS "otherFixtureId",
+              f.kickoff_at AS "kickoffAt", g.kickoff_at AS "otherKickoffAt",
+              f.status, g.status AS "otherStatus", false AS swapped
+         FROM fixture_participant fh
+         JOIN fixture_participant gh
+           ON gh.team_id = fh.team_id AND gh.side = 'home' AND gh.fixture_id > fh.fixture_id
+         JOIN fixture f ON f.id = fh.fixture_id
+         JOIN fixture g ON g.id = gh.fixture_id AND g.season_id = f.season_id
+         JOIN fixture_participant fa ON fa.fixture_id = f.id AND fa.side = 'away'
+         JOIN fixture_participant ga
+           ON ga.fixture_id = g.id AND ga.side = 'away' AND ga.team_id = fa.team_id
+         JOIN season s ON s.id = f.season_id
+        WHERE fh.side = 'home'
+          AND ${pairIn}
+          AND f.status <> 'cancelled' AND g.status <> 'cancelled'
+          AND abs(extract(epoch FROM g.kickoff_at - f.kickoff_at)) <= $1::int * 86400
+       UNION ALL
+       -- The same two teams with home and away swapped, at the same time
+       -- (T-1475): the provider's second record of a friendly, never a
+       -- second leg, which is days apart.
+       SELECT ${REF}, g.id AS "otherFixtureId",
+              f.kickoff_at AS "kickoffAt", g.kickoff_at AS "otherKickoffAt",
+              f.status, g.status AS "otherStatus", true AS swapped
+         FROM fixture_participant fh
+         JOIN fixture_participant ga
+           ON ga.team_id = fh.team_id AND ga.side = 'away' AND ga.fixture_id > fh.fixture_id
+         JOIN fixture f ON f.id = fh.fixture_id
+         JOIN fixture g ON g.id = ga.fixture_id AND g.season_id = f.season_id
+         JOIN fixture_participant fa ON fa.fixture_id = f.id AND fa.side = 'away'
+         JOIN fixture_participant gh
+           ON gh.fixture_id = g.id AND gh.side = 'home' AND gh.team_id = fa.team_id
+         JOIN season s ON s.id = f.season_id
+        WHERE fh.side = 'home'
+          AND ${pairIn}
+          AND f.status <> 'cancelled' AND g.status <> 'cancelled'
+          AND abs(extract(epoch FROM g.kickoff_at - f.kickoff_at)) <= $3::int * 3600`,
+      [DUPLICATE_WINDOW_DAYS, param, SWAPPED_WINDOW_HOURS],
+    );
+    // T-1864 (D-446): the candidates are the database function's, which
+    // `catalog.mjs --person-candidates` reads too. Read only when the
+    // sweep runs the person check: only in the full sweep.
+    const persons = await this.pool.query<PersonPairRow>(
+      `SELECT c.low_person_id AS "lowPersonId", c.high_person_id AS "highPersonId",
+              pl.full_name AS "lowName", ph.full_name AS "highName",
+              to_char(pl.date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
+              c.matched_on AS "matchedOn", c.same_nationality AS "sameNationality",
+              c.common_teams AS "commonTeams", c.low_lineups AS "lowLineups",
+              c.high_lineups AS "highLineups", c.appearances_disjoint AS "appearancesDisjoint",
+              c.low_coach_only AS "lowCoachOnly", c.high_coach_only AS "highCoachOnly",
+              c.proposed_into AS "proposedInto", c.proposed_because AS "proposedBecause"
+         FROM person_duplicate_candidates() c
+         JOIN person pl ON pl.id = c.low_person_id
+         JOIN person ph ON ph.id = c.high_person_id
+        WHERE $1::boolean`,
+      [people && scope.kind === 'all'],
+    );
     return {
       scores: scores.rows,
       goals: goals.rows,
