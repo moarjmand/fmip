@@ -82,7 +82,7 @@ export default async function ConsoleOverviewPage() {
               agentFailed(agent) && <Badge tone="border-danger text-danger">اجرای آخر ناموفق</Badge>
             )}
             <span className="text-xs text-muted">
-              {last === undefined ? 'هنوز اجرا نشده' : `آخرین اجرا ${when(last.at, false)}`}
+              {last === undefined ? 'اجرایی ثبت نشده' : `آخرین اجرا ${when(last.at, false)}`}
             </span>
             {findings > 0 && <span className="text-xs text-muted">{fa(findings)} یافته‌ی باز</span>}
           </span>
@@ -110,7 +110,7 @@ export default async function ConsoleOverviewPage() {
       >
         <p className="mb-3 text-sm text-muted">
           {trouble.length === 0
-            ? `هر ${fa(snapshot.agents.length)} عامل در کارند.`
+            ? `از ${fa(snapshot.agents.length)} عامل هیچ‌یک متوقف نیست و اجرای آخر هیچ‌کدام ناموفق نبوده است.`
             : `${fa(trouble.length)} عامل از ${fa(snapshot.agents.length)} عامل به نگاه شما نیاز دارد: ${trouble
                 .map((agent) => agentTitle(agent.name))
                 .join('، ')}.`}
