@@ -891,3 +891,19 @@ Accepted · 2026-12-25 · T-2264 · Extends D-211, D-215 and D-429
 **Rejected.** *Refusing every idle one-word club*: it would have removed some 90 right links, Saipa's, Rosenborg's and Havelse's among them, whose leagues we do not carry. *A list alone, without the namesake rule*: every new provider duplicate would need an entry. *Merging the namesakes*: they are different clubs. *Rebuilding a cut headline from its address*: letter case and punctuation would be ours, not the publisher's.
 
 **Consequences.** A merge of two clubs leaves the loser's row in `news_ambiguous_club`, which is about its own name, and the merge says so. Havadar's own reports, a few a month, are filed to nobody until we carry its league again. A cut headline that ends in a word and not a number is not recognised. A story whose first report came cut is not listed even when another publisher's copy of it, filed as a story of its own, is.
+
+## D-563 — The API has its own database role
+
+Accepted · 2026-12-25 · T-2270 · Extends D-560
+
+**Context.** One role, the database's superuser, served the API, the model service, the migrations and the backups. A fault in the API that let somebody run SQL would have let them take off the guards of the append-only tables (D-560), drop a table or read the server's files. The database review of 2026-12-24 proposed a limited role; the maintainer approved it on 2026-12-25.
+
+**Decision.**
+1. The API connects as `APP_DB_USER` (`fmip_app`): it reads and writes the rows of `public`, reads `training`, and owns nothing. It cannot create, alter, empty or drop a table, nor write the migrations' record.
+2. `deploy/app-role.sh` makes the role, its password and its grants, and checks them as the role itself. What a later migration creates is granted by default privileges. After a restore the script is run again, because a dump is restored without its grants.
+3. Without the two names in `.env` the API connects as the owner, as before; taking them out is the way back.
+4. The migrations, the model service, `packages/db`'s scripts and the backups stay on the owner: none of them answers a visitor.
+
+**Rejected.** *`SET ROLE` on the owner's connection*: whoever can run SQL can also run `RESET ROLE`. *A role made by a migration*: a role belongs to the server and not to one database, needs a password, and the test databases would share it. *Finer grants, table by table*: every new table would need its own, and a forgotten one is an outage.
+
+**Consequences.** The API can no longer do anything that needs an owner; a feature that wants to must do it in a migration. Rotating the password needs a rollout at once.

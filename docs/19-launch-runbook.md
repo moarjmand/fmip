@@ -1008,6 +1008,7 @@ the maintainer's password manager (`.env` is not backed up, section 5), then
 | The mail service | the password inside `SMTP_URL`, at the mail service | |
 | The push key | `VAPID_PRIVATE_KEY` with `VAPID_PUBLIC_KEY`, only if it was read | A new pair ends every push subscription; members subscribe again |
 | The database password | `POSTGRES_PASSWORD`, only if the file or the database was reached | Needs `ALTER ROLE` inside Postgres as well as `.env`, and every service that connects: plan it with the engineering session, never in a hurry |
+| The API's database password | `APP_DB_PASSWORD` (T-2270) | Take `APP_DB_USER` and `APP_DB_PASSWORD` out of `.env`, `bash deploy/app-role.sh` (it makes and sets a new one), then at once `bash deploy/rollout.sh api`: until then the running API opens no new connection |
 | The off-site backup | the storage company's application key in the rclone config (`BACKUP_RCLONE_CONFIG`, by default `~/.config/rclone/rclone.conf`), then `rclone config` on the server (`07-backups.md`) | |
 | The server's SSH key | a new key pair, the old one out of `~/.ssh/authorized_keys`; keep the hosting company's web console as the way back in | The agents' runs stop until their key is replaced |
 | Cloudflare, the hosting account, the domain | password and 2FA at each, by the person who holds it | |
