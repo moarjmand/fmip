@@ -276,7 +276,6 @@ Method for every test: run it as a real person on the live site with two fresh t
 | `[x]` T-2266 | **A failed daily job is not "recovered" an hour later** (not visible; finding ops-2026-12-23-04). `jobs:<queue>` counts the last hour's failures, so a daily or two-hourly job that failed read as well again before anything had run. In the five queues that run less often than hourly a failure now stands until a later run of the same job completes | T-2263 | `- [x]` `standingFailures` tested; `- [x]` `watched-queues.spec.ts` holds the five queues and their times to the schedules in the code; `- [x]` deployed, the conditions of the slow queues read `ok` (2026-12-25 10:05Z) |
 | `[x]` T-2267 | **The ops snapshot reads the write-ahead log's spool** (not visible). Its size, its files and whether archiving is on: 611 MB of October's segments lay there unseen | T-1472 | `- [x]` the section answers on production (611.2 MB, 61 files, archiving off; 2026-12-25) |
 | `[ ]` T-2268 | **The hourly data check no longer holds up the live scores** (not visible; found by T-2265 in its first quarter of an hour). The full sweep asked its seven reads at once and took all three connections of the jobs pool: at minute 17 of every hour other jobs waited up to 3.3 s, and the live tick took 4 s where it takes 0.3. It reads one after another now | T-2025, T-2265 | `- [x]` a test counts the reads running at once; `- [ ]` deployed, and the live run at minute 17 read again |
-||||||| f00efa4f
 
 ## E. What is paused
 
