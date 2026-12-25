@@ -468,7 +468,9 @@ export function DailyLimits({
       >
         <div className="flex flex-wrap gap-x-8 gap-y-3">
           {limits.map(({ network, limit }) => (
-            <fieldset key={network} className="min-w-0">
+            // Keyed by the stored number: when the other person changes it, the choice
+            // drawn here starts again from theirs, so saving never puts the old one back.
+            <fieldset key={`${network}-${limit}`} className="min-w-0">
               <legend className="text-sm font-bold">
                 <bdi dir="ltr">{networkWords(network)}</bdi>
               </legend>

@@ -644,7 +644,7 @@ export async function setSocialLevel(
 
 /**
  * The publisher's key, posted once and never sent back: the answer says only
- * that it was saved, and the field is empty again after the form returns.
+ * that it was saved, and the field is empty again once it was.
  */
 export async function setSocialKey(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
   const result = await consoleCall('social/key', {
