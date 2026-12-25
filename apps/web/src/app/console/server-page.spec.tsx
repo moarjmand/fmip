@@ -123,6 +123,23 @@ describe('the server page', () => {
     expect(html).toMatch(/خطاهای سرور<\/span><span[^>]*>—/);
   });
 
+  it('draws nothing outside the chosen window, whose first bucket may begin before it', async () => {
+    const one = report().points[0]!;
+    const at = (iso: string) => ({ ...one, at: iso });
+    state.report = report({
+      range: 'hour',
+      bucket_seconds: 60,
+      points: [
+        at('2026-12-25T18:30:00.000Z'),
+        at('2026-12-25T18:59:30.000Z'),
+        at('2026-12-25T19:30:00.000Z'),
+      ],
+    });
+    const xs = [...(await page('hour')).matchAll(/[ML](-?[\d.]+)[ ,]/g)].map((m) => Number(m[1]));
+    expect(xs.length).toBeGreaterThan(0);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0);
+  });
+
   it('says a part did not answer, and shows no zero in its place', async () => {
     const now = report().now;
     state.report = report({

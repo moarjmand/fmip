@@ -178,16 +178,18 @@ function charts(report: ConsoleServerReport): ServerChartProps[] {
     bucketMs: window.bucketSeconds * 1000,
     times: [at(from), at((from + to) / 2), 'اکنون'] as [string, string, string],
   };
+  // The first bucket may begin before the window does: it is drawn at the edge.
+  const drawn = report.points.filter((p) => Date.parse(p.at) + base.bucketMs > from);
   const series = (
     pick: (p: ConsoleServerPoint) => number | null,
     words: (v: number) => string,
     peak?: (p: ConsoleServerPoint) => number | null,
   ) =>
-    report.points.map((p) => {
+    drawn.map((p) => {
       const value = pick(p);
       const high = peak?.(p) ?? null;
       return {
-        at: Date.parse(p.at),
+        at: Math.max(from, Date.parse(p.at)),
         when: when(p.at),
         value,
         words: value === null ? 'خوانده نشد' : words(value),
