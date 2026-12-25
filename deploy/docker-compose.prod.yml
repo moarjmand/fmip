@@ -310,6 +310,10 @@ services:
       DATABASE_POOL_WAIT_MS: ${DATABASE_POOL_WAIT_MS:-}
       DATABASE_JOBS_POOL_MAX: ${DATABASE_JOBS_POOL_MAX:-}
       DATABASE_JOBS_POOL_WAIT_MS: ${DATABASE_JOBS_POOL_WAIT_MS:-}
+      # How long one statement may run (T-2269, D-562): 30 s for a request, 10
+      # minutes for a job. Unset means those defaults.
+      DATABASE_STATEMENT_TIMEOUT_MS: ${DATABASE_STATEMENT_TIMEOUT_MS:-}
+      DATABASE_JOBS_STATEMENT_TIMEOUT_MS: ${DATABASE_JOBS_STATEMENT_TIMEOUT_MS:-}
       # The read cache of the public pages (T-2065, D-503): on unless `off`.
       API_READ_CACHE: ${API_READ_CACHE:-}
       REDIS_URL: redis://redis:6379

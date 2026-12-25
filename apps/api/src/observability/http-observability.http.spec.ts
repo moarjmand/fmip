@@ -47,6 +47,11 @@ class ProbeController {
   async busy(): Promise<unknown> {
     return tinyPool.query('SELECT 1');
   }
+  @Get('slow')
+  slow(): never {
+    const ended = new Error('canceling statement due to statement timeout');
+    throw new Error('store failed', { cause: Object.assign(ended, { code: '57014' }) });
+  }
   @Get('boom')
   boom(): never {
     throw new Error('the database ate my homework');
@@ -193,6 +198,24 @@ describe('HTTP observability', () => {
       status: 503,
     });
     expect(records().filter((r) => r.event === 'http.error')).toHaveLength(0);
+  });
+
+  it('answers a statement that ran past its limit with the same 503, and logs it as an error (T-2269)', async () => {
+    lines.length = 0;
+    const slow = await app.inject({
+      method: 'GET',
+      url: '/probe/slow',
+      headers: { 'x-request-id': 'trace-slow-01' },
+    });
+    expect(slow.statusCode).toBe(503);
+    expect(slow.headers['retry-after']).toBe('5');
+    expect(slow.json()).toMatchObject({ error: 'busy', request_id: 'trace-slow-01' });
+    expect(records().find((r) => r.event === 'http.statement_timeout')).toMatchObject({
+      level: 'error',
+      request_id: 'trace-slow-01',
+      status: 503,
+    });
+    expect(records().filter((r) => r.event === 'http.busy')).toHaveLength(0);
   });
 });
 

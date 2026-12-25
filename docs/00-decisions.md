@@ -891,3 +891,17 @@ Accepted · 2026-12-25 · T-2264 · Extends D-211, D-215 and D-429
 **Rejected.** *Refusing every idle one-word club*: it would have removed some 90 right links, Saipa's, Rosenborg's and Havelse's among them, whose leagues we do not carry. *A list alone, without the namesake rule*: every new provider duplicate would need an entry. *Merging the namesakes*: they are different clubs. *Rebuilding a cut headline from its address*: letter case and punctuation would be ours, not the publisher's.
 
 **Consequences.** A merge of two clubs leaves the loser's row in `news_ambiguous_club`, which is about its own name, and the merge says so. Havadar's own reports, a few a month, are filed to nobody until we carry its league again. A cut headline that ends in a word and not a number is not recognised. A story whose first report came cut is not listed even when another publisher's copy of it, filed as a story of its own, is.
+
+## D-562 — A database statement has a time limit
+
+**Context.** The database review of 2026-12-24 found no limit on how long a statement or an open transaction may last, and proposed one; the maintainer approved it on 2026-12-25. `pg_stat_statements` on production shows why: of 5,680 runs of the news linker's statement one took 1,222 s, holding one of the three jobs connections for 20 minutes, while the slowest statement of the site's own pages took 9.5 s.
+
+**Decision.**
+1. Postgres itself ends a statement past its limit: 30 s for a request (`DATABASE_STATEMENT_TIMEOUT_MS`), 10 minutes for a job or a CLI of the API (`DATABASE_JOBS_STATEMENT_TIMEOUT_MS`). The limits belong to the two pools of D-508, sent as each connection opens.
+2. A transaction left open with nothing running is ended after one minute (requests) and five (jobs).
+3. A request ended this way is a 503 `busy` with `Retry-After`, as one that found no connection is (D-501), but logged as an error with its stack: it is a statement to mend, not a burst.
+4. The migrations, `packages/db`'s scripts, the model service and the backups connect by themselves and have no such limit.
+
+**Rejected.** *A limit on the database role or in `postgresql.conf`*: it would end the nightly dump, whose largest table takes 90 s, and a long migration. *A limit in the web's proxy alone*: the page gives up, the statement goes on and holds its connection.
+
+**Consequences.** A job whose single statement needs more than ten minutes fails until the statement is split or the variable raised; none does today.
