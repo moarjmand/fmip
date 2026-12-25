@@ -99,7 +99,9 @@ function BigFigure({
       data-testid="accuracy-big"
       data-figure={name}
     >
-      <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+      {/* Two columns, never a wrapping line (T-2273): with the device's own face
+          first the caption just fitted, and dropped a line when Vazirmatn came. */}
+      <p className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5">
         <span className="text-display-3 leading-none font-extrabold font-stretch-condensed tabular-nums">
           {figure}
         </span>

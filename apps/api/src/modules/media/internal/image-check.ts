@@ -37,13 +37,23 @@ export const EXTENSION: Record<MediaContentType, string> = {
 };
 
 /**
- * The provider's generic silhouette for a player it has no photo of, by
- * sha256. API-Football serves an image for every player id, and for a player
+ * The provider's stand-ins for an image it does not have, by sha256: its
+ * generic silhouette for a player and, measured on production on 2026-12-25
+ * (T-2273), the five a venue or a club is given. API-Football serves an image for every player id, and for a player
  * without a photo that image is the same silhouette; storing it would show a
  * reader a stranger's outline as if it were the player. Measured values go
  * here; `PLACEHOLDER_REPEATS` catches the silhouette without one.
  */
-export const KNOWN_PLACEHOLDER_SHA256: ReadonlySet<string> = new Set<string>([]);
+export const KNOWN_PLACEHOLDER_SHA256: ReadonlySet<string> = new Set<string>([
+  // A camera over "image not available": 1,305 venues and 311 clubs, and 63 venues.
+  '72f0bbb253ab54961cd5d66148e55aceb3e6bc9823da43e57a6e0812e5427430',
+  'b602abdd01273f6dd29855a6aed585747243148768da4a5a54e3cebd9989fd36',
+  // "OFFICIAL LOGO SOON": 94 and 14 clubs.
+  '78e6132b4b2566fbab177137480d0f883aee9c2370bd9a668787263c1a2d9138',
+  '9f8004a0b4a645c2061f82ebf7ede6520830c071eb2ca9a37fa3f150d53bef11',
+  // A grey shield: 121 clubs.
+  '7670cc2d08b0b4a846ac6ec076c99d3767c4d2b9322e2d31cd05871422ddbbda',
+]);
 
 /**
  * How many different people may share one photo, byte for byte, before that

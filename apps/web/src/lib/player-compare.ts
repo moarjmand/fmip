@@ -115,10 +115,10 @@ export function scopesOf(a: PlayerPage['record'], b: PlayerPage['record']): Comp
 
 /**
  * The scope the page shows: the one asked for when either player has it,
- * else the first one both share in `scopesOf`'s order -- the newest season
- * they share, its domestic league when they share one (T-1857, D-379; the
- * blueprint compares within a competition) -- else everything on record
- * (`null`).
+ * else the first they share in `scopesOf`'s order (T-1857, D-379; the
+ * blueprint compares within a competition), a friendly only when they share
+ * nothing else (T-2273: two players of different leagues opened on
+ * "Friendlies 2026"), else everything on record (`null`).
  */
 export function resolveScope(
   requested: string | null,
@@ -128,7 +128,8 @@ export function resolveScope(
     const asked = scopes.find((s) => s.key === requested);
     if (asked !== undefined) return asked;
   }
-  return scopes.find((s) => s.shared) ?? null;
+  const shared = scopes.filter((s) => s.shared);
+  return shared.find((s) => s.competition.kind !== 'friendly') ?? shared[0] ?? null;
 }
 
 /** The query string that selects a scope on the compare page. */

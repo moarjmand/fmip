@@ -14,6 +14,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AccuracyFigure, HeroMatch, KeyGroup } from '@/lib/home';
 import type { CardForecast } from '@/lib/score-card-products';
+import { distinctFactors } from '@/lib/forecast';
 import { BigMatch, BrandLineStrap, HomeDateline, LiveNow, TodayByCompetition } from './home-front';
 import {
   Broadcasts,
@@ -295,6 +296,20 @@ describe('the big match', () => {
     ]);
     expect(html).toContain('Version 3 · Early pre-match · fitted on 1,120 matches');
     expect(html).toContain('A new version follows when line-ups are confirmed.');
+  });
+
+  it('says one number once: attack against defence is team strength again (T-2273)', () => {
+    const same = [
+      { factor: 'team_strength', favours: 'home', magnitude: 0.574, note: '' },
+      { factor: 'home_advantage', favours: 'home', magnitude: 0.2, note: '' },
+      { factor: 'attack_vs_defence', favours: 'home', magnitude: 0.574, note: '' },
+    ] as const;
+    expect(distinctFactors([...same]).map((f) => f.factor)).toEqual([
+      'team_strength',
+      'home_advantage',
+    ]);
+    expect(distinctFactors([same[2]]).map((f) => f.factor)).toEqual(['attack_vs_defence']);
+    expect(distinctFactors(null)).toEqual([]);
   });
 
   it('folds the model’s figures on a phone, never its bar or its receipt (T-2272)', () => {

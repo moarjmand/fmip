@@ -142,9 +142,9 @@ describe('the competition context panel', () => {
     const cells = [...row.matchAll(/<t[dh][^>]*>([^]*?)<\/t[dh]>/g)].map((m) =>
       (m[1] ?? '').replace(/<[^>]+>/g, '').replace(/[\u2066-\u2069]/g, ''),
     );
-    // Position, team, played, won-drawn-lost, goal difference, points.
-    expect(cells).toEqual(['2', 'Beta', '2', '1-0-1', '+1', '3']);
-    for (const title of ['Played', 'Won', 'Drawn', 'Lost', 'Goal difference', 'Points']) {
+    // Position, team, played, goal difference, points; no won-drawn-lost (T-2273).
+    expect(cells).toEqual(['2', 'Beta', '2', '+1', '3']);
+    for (const title of ['Played', 'Goal difference', 'Points']) {
       expect(html).toContain(`<abbr title="${title}"`);
     }
     // The form as squares that carry their letter and differ in shape, not hue.

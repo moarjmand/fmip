@@ -14,6 +14,7 @@ import {
   type ViewingOption,
 } from '@fmip/contracts';
 import { formatDate } from '@/i18n/format';
+import { distinctFactors } from './forecast';
 import { awaitingUpdate } from './live';
 import { dateIn, shiftDate } from './scores';
 import { optionsState } from './viewing';
@@ -220,7 +221,7 @@ export function heroVersion(
 
 /** The factors that moved a version most, by size, at most `limit`. */
 export function topFactors(version: ForecastVersion, limit = 3): ModelLeadingFactor[] {
-  return [...(version.leading_factors ?? [])]
+  return [...distinctFactors(version.leading_factors)]
     .sort((a, b) => Math.abs(b.magnitude) - Math.abs(a.magnitude))
     .slice(0, limit);
 }

@@ -460,6 +460,7 @@
   "auth.verify.metaTitle": "Verify email",
   "auth.verify.title": "Email verification",
   "auth.verify.done": "Your email address is verified. You can now submit predictions.",
+  "auth.verify.pick": "Make your first pick",
   "auth.verify.unreachable": "The service is unreachable right now. Open the link again in a moment.",
   "auth.verify.invalid": "This link is invalid, has expired, or was already used.",
   "auth.verify.back": "Back to Stadiomind",

@@ -3,7 +3,7 @@ import Link from '@/components/ui/link';
 import { apiRequest } from '@/lib/api';
 import { readerAddress } from '@/lib/session';
 import { Translated } from '@/components/translated';
-import { Notice } from '@/components/ui';
+import { ButtonLink, Notice } from '@/components/ui';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { pageMetadata } from '@/lib/seo';
 import { t } from '@/i18n/messages';
@@ -60,9 +60,21 @@ export default async function VerifyEmailPage({
           <Translated locale={locale} message="auth.needsLink" />
         </Notice>
       ) : result.ok ? (
-        <p role="status" data-testid="verify-result">
-          <Translated locale={locale} message="auth.verify.done" />
-        </p>
+        <>
+          <p role="status" data-testid="verify-result">
+            <Translated locale={locale} message="auth.verify.done" />
+          </p>
+          {/* The next thing to do (T-2273): the matches still to pick. In a
+              browser that is not signed in, that view asks for the sign-in. */}
+          <ButtonLink
+            href={`/${locale}/scores?unpicked=1`}
+            size="md"
+            className="self-start"
+            data-testid="verify-pick"
+          >
+            <Translated locale={locale} message="auth.verify.pick" />
+          </ButtonLink>
+        </>
       ) : result.status === 0 ? (
         <Notice tone="danger">
           <Translated locale={locale} message="auth.verify.unreachable" />

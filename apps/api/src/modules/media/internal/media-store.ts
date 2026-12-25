@@ -254,6 +254,22 @@ export class MediaStore {
     return rowCount ?? 0;
   }
 
+  /**
+   * Every image already stored that is one of the provider's known stand-ins,
+   * of any kind, is told `not_supplied` instead (T-2273): it was fetched
+   * before the stand-in was known, and its monthly re-check may be weeks off.
+   */
+  async retireKnown(placeholders: readonly string[], now: Date): Promise<number> {
+    const { rowCount } = await this.pool.query(
+      `UPDATE entity_media
+          SET state = 'not_supplied', storage_key = NULL, content_type = NULL, byte_size = NULL,
+              sha256 = NULL, last_checked_at = $2, failure = 'provider placeholder'
+        WHERE state = 'available' AND sha256 = ANY($1::text[])`,
+      [placeholders, now.toISOString()],
+    );
+    return rowCount ?? 0;
+  }
+
   /** The stored-image hashes of these entities, for building our own addresses. */
   async available(ids: Partial<Record<MediaEntityType, readonly string[]>>): Promise<
     {

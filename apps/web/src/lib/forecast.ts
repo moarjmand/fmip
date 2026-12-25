@@ -76,6 +76,21 @@ export function factorLabel(factor: ModelLeadingFactorKind, locale = 'en'): stri
 }
 
 /**
+ * The leading factors a page lists, each measure once (T-2273). The model's
+ * "attack against defence" is its "team strength" written another way: both
+ * are the difference of the two sides' attack minus defence, so a version
+ * stores one number twice. The stored version is untouched (rule 5); the page
+ * says the number once.
+ */
+export function distinctFactors(
+  factors: ForecastVersion['leading_factors'],
+): NonNullable<ForecastVersion['leading_factors']> {
+  const all = factors ?? [];
+  const strength = all.find((f) => f.factor === 'team_strength');
+  return all.filter((f) => f.factor !== 'attack_vs_defence' || f.magnitude !== strength?.magnitude);
+}
+
+/**
  * What a leading factor measures, in the reader's words (T-1552). The model
  * service writes the same English sentence for each factor kind, so the
  * panel says it from the catalogue by the kind instead of showing the

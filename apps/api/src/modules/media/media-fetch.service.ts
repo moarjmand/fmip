@@ -116,7 +116,15 @@ export class MediaFetchService {
     this.store = new MediaStore(pool);
   }
 
+  /** Set once this process has retired the known stand-ins stored before they were known. */
+  private standInsRetired = false;
+
   async runDue(now: Date = new Date()): Promise<MediaTickReport> {
+    if (!this.standInsRetired) {
+      const retired = await this.store.retireKnown([...KNOWN_PLACEHOLDER_SHA256], now);
+      this.standInsRetired = true;
+      if (retired > 0) this.log.log('stand-in images retired', { event: 'media.retired', retired });
+    }
     const due = await this.store.due(now, this.pace.perTick);
     const report: MediaTickReport = {
       asked: 0,

@@ -31,7 +31,7 @@ export function DayStrip({
           key={d.date}
           href={href(d.date)}
           aria-current={d.isSelected ? 'date' : undefined}
-          className={`flex min-h-11 min-w-14 shrink-0 flex-col items-center justify-center rounded-md px-3 whitespace-nowrap sm:flex-row sm:gap-1 ${
+          className={`flex min-h-11 min-w-14 shrink-0 flex-col items-center justify-center rounded-md px-3 whitespace-nowrap sm:flex-row sm:gap-1 xl:px-2.5 ${
             d.isSelected
               ? 'bg-brand font-extrabold text-on-brand'
               : 'font-semibold text-muted hover:bg-surface-raised'

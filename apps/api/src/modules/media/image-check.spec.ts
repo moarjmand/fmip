@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allowedSource } from './media-fetch.service';
 import {
+  KNOWN_PLACEHOLDER_SHA256,
   MAX_BYTES,
   assessImage,
   sha256Of,
@@ -87,6 +88,11 @@ describe('what a downloaded image may be (T-1320)', () => {
       kind: 'not_supplied',
       reason: 'provider placeholder',
     });
+  });
+
+  it('knows the provider’s five stand-ins by whole hashes (T-2273)', () => {
+    expect(KNOWN_PLACEHOLDER_SHA256.size).toBe(5);
+    for (const sha of KNOWN_PLACEHOLDER_SHA256) expect(sha).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('refuses an SVG that could act rather than be drawn', () => {
