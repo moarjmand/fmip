@@ -84,9 +84,7 @@ export default async function ConsoleOverviewPage() {
             <span className="text-xs text-muted">
               {last === undefined ? 'هنوز اجرا نشده' : `آخرین اجرا ${when(last.at, false)}`}
             </span>
-            {findings > 0 && (
-              <span className="text-xs text-muted">{fa(findings)} یافته‌ی باز</span>
-            )}
+            {findings > 0 && <span className="text-xs text-muted">{fa(findings)} یافته‌ی باز</span>}
           </span>
         </Link>
       </li>
