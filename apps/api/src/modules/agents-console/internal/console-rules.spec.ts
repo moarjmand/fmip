@@ -290,6 +290,7 @@ describe('a correction of several cards (T-2277)', () => {
       { ...one, reason: ' a ' },
       { ...one, set: { column: 'nowhere' } },
       { ...one, set: {} },
+      { ...one, set: { due_on: '2026-02-31' } },
       'text',
     ]) {
       expect(checkBoardChanges([one, wrong]).ok).toBe(false);

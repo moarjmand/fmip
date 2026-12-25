@@ -445,8 +445,6 @@ export function outcomeText(raw: string): string {
   return `${chars.slice(0, COMMAND_OUTCOME_MAX - 1).join('')}…`;
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 /** `update-board`'s list (T-2277): each a card's reference, the fields to change, and why. */
 export function checkBoardChanges(
   body: unknown,
@@ -520,10 +518,16 @@ export function checkCard(
     card.assignee = body.assignee as string | null;
   }
   if (body.due_on !== undefined) {
-    if (body.due_on !== null && (!isString(body.due_on) || !DATE.test(body.due_on))) {
+    if (body.due_on !== null && !isDay(body.due_on)) {
       return { ok: false, reason: 'A due date is YYYY-MM-DD.' };
     }
     card.due_on = body.due_on as string | null;
+  }
+  if (body.updated_at !== undefined) {
+    if (!isString(body.updated_at) || Number.isNaN(Date.parse(body.updated_at))) {
+      return { ok: false, reason: 'updated_at is the time the card was read with.' };
+    }
+    card.updated_at = body.updated_at;
   }
   if (creating && (card.title === undefined || card.column === undefined)) {
     return { ok: false, reason: 'A new card needs a title and a column.' };

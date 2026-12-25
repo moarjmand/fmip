@@ -319,7 +319,7 @@ export async function addCard(_: ConsoleFormState, form: FormData): Promise<Cons
 export async function editCard(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
   const result = await consoleCall(`board/${encodeURIComponent(field(form, 'id'))}`, {
     method: 'PATCH',
-    body: cardOf(form),
+    body: { ...cardOf(form), updated_at: field(form, 'updated_at') },
   });
   if (!result.ok) return failed(result.error?.message, 'کارت ذخیره نشد.');
   revalidatePath('/console/board');

@@ -16,6 +16,7 @@ import {
   type ConsoleConversation,
   type ConsoleDeskMove,
   type ConsoleHeartbeat,
+  type ConsoleMe,
   type ConsoleMessage,
   type ConsoleRequestDetail,
   type ConsoleRequestList,
@@ -2526,6 +2527,44 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
       title: `Card ${RUN}`,
     });
     expect((await send('PATCH', `board/${card.id}`, { column: 'nowhere' })).statusCode).toBe(400);
+
+    // T-2277: an editor opened before that move does not undo it.
+    const stale = await send('PATCH', `board/${card.id}`, {
+      title: 'mine',
+      column: 'next',
+      updated_at: card.updated_at,
+    });
+    expect(stale.statusCode).toBe(409);
+    const fresh = await send('PATCH', `board/${card.id}`, {
+      due_on: '2027-01-05',
+      updated_at: moved.json<ConsoleBoardCard>().updated_at,
+    });
+    expect(fresh.json<ConsoleBoardCard>()).toMatchObject({
+      column: 'doing',
+      title: `Card ${RUN}`,
+      due_on: '2027-01-05',
+    });
+
+    // And a list of corrections is written whole or not at all, each with its reason.
+    const actor = (await get('me')).json<ConsoleMe>();
+    const { rows } = await pool.query<{ id: string }>(
+      'SELECT id FROM console_user WHERE username = $1',
+      [actor.username],
+    );
+    const by = { ...actor, id: rows[0]!.id };
+    const change = { ref: card.id, card: { body: 'corrected' }, reason: `because ${RUN}` };
+    const bodyNow = async () =>
+      (await pool.query('SELECT body FROM console_board_card WHERE id = $1', [card.id])).rows[0];
+    expect(await store.updateCards([change, { ...change, ref: 'nobody' }], by)).toEqual({
+      missing: ['nobody'],
+    });
+    expect(await bodyNow()).toEqual({ body: '' });
+    expect(await store.updateCards([change], by)).toEqual({ missing: [] });
+    expect(await bodyNow()).toEqual({ body: 'corrected' });
+    const audited = await pool.query('SELECT 1 FROM console_audit WHERE reason = $1', [
+      change.reason,
+    ]);
+    expect(audited.rowCount).toBe(1);
 
     expect((await send('DELETE', `board/${card.id}`)).statusCode).toBe(204);
     const cards = (await get('board')).json<{ cards: ConsoleBoardCard[] }>().cards;
