@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3173), grouped by folder, with one line on
+Every file in the repository (3177), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -48,7 +48,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 13
+- [`apps/api/src`](#appsapisrc) — 14
 - [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src/database`](#appsapisrcdatabase) — 12
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -313,7 +313,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
 - [`apps/web/tests/e2e/visual.spec.ts-snapshots`](#appswebtestse2evisualspects-snapshots) — 32
-- [`deploy`](#deploy) — 15
+- [`deploy`](#deploy) — 18
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
 - [`docs`](#docs) — 35
@@ -759,6 +759,7 @@ machine, `docs/18-handover.md`.
 | `app.module.ts` | The remaining modules from `docs/02-architecture.md` are registered here as they are built. |
 | `backup-scripts.spec.ts` | The restore drill's readiness wait (T-2084). |
 | `data-jobs-script.spec.ts` | scripts/data-jobs/data-job.sh (T-2123, D-517): the data jobs that ran only from the maintainer's PC, now on the server from systemd timers. |
+| `deploy-app-role.spec.ts` | deploy/app-role.sh (T-2270, D-563), run with the real bash against a stub `docker` that logs its arguments and the SQL it is given. |
 | `deploy-console-gate-verdict.spec.ts` | The Console gate line of `deploy/check-setup.sh` (T-2117, arc-2026-11-27-04): the installed gate against the repository's copy, by sha256. |
 | `deploy-env-file.spec.ts` | deploy/env-file.sh (T-2110): every server script reads the compose project's .env as Docker Compose does -- each line taken literally -- and never runs it as shell code. |
 | `deploy-env.spec.ts` | The names .env.example documents: each `NAME=` line. |
@@ -4326,6 +4327,9 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `Caddyfile` | The edge inside the VPS (T-074, D-048). Cloudflare terminates the public TLS; this is the origin it talks to, over TLS with the Cloudflare origin certificate (SSL mode "Full (strict)"). Plain HTTP on :80 is redirected b… |
+| `app-role-check.sql` | Run by deploy/app-role.sh as the API's role: it can do its work, and cannot change the structure. |
+| `app-role.sh` | The API's own database role (T-2270, D-563): rows, not structure. bash deploy/app-role.sh # make the role, grant, check (run it again after a restore) bash deploy/app-role.sh --check # only check what it may and may not… |
+| `app-role.sql` | The API's own database role (T-2270, D-563). |
 | `backup-verdict.sh` | The Backups line of check-setup.sh (T-075, T-1427, D-219), as a function of what was read, so the decision can be tested without a server. |
 | `check-setup.sh` | One command that says what this deployment can and cannot do (T-075). bash deploy/check-setup.sh On the VPS, from /opt/fmip. |
 | `cloudflare-ranges.caddy` | Cloudflare's published address ranges (T-930, D-112): the only addresses the origin answers. |

@@ -781,6 +781,10 @@ on 2026-12-10 one shared pool let a burst fail `live` 74 times and line-ups 20
 times. `/health` reports `db_pool` (requests) and `db_jobs_pool` (jobs); the
 log has one `database.pool` line per pool a minute. Since T-2265 it carries the longest
 wait, and a `database.pool_wait` line names what held the connections during a wait of 250 ms or more.
+Postgres ends a statement that runs too long (T-2269, D-562): 30 s for a request, 10 minutes for a
+job (`DATABASE_STATEMENT_TIMEOUT_MS`, `DATABASE_JOBS_STATEMENT_TIMEOUT_MS`), and a transaction left
+open with nothing running after one and five minutes. Migrations, `packages/db`'s scripts and the
+backups connect by themselves and have no such limit.
 
 **Swap.** With only `mem_limit`, Docker lets a container use as much swap again
 before the kernel kills it. api, web, model and Postgres have `memswap_limit`

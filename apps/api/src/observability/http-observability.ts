@@ -92,6 +92,20 @@ export function isConnectionWaitTimeout(error: unknown): boolean {
 }
 
 /**
+ * True when Postgres ended the statement for running past its limit (T-2269,
+ * D-562): SQLSTATE 57014. The code is also a cancel by hand, which is answered
+ * the same way. Looks through `cause`, as above.
+ */
+export function isStatementTimeout(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    if ((current as { code?: unknown }).code === '57014') return true;
+    current = current.cause;
+  }
+  return false;
+}
+
+/**
  * The same test on a bare message, for where only the text survived: a BullMQ
  * job's `failedReason` (T-2087, D-508 point 7), which the watchdog reads to
  * count a pool wait apart from a real failure. Exact matches only, so a
@@ -110,7 +124,8 @@ export function isConnectionWaitMessage(message: string | null | undefined): boo
  * The one place unhandled errors become responses. An `HttpException` keeps
  * its own body (the boundaries already answer with `ApiError`); a request
  * that could not get a database connection within the wait is a 503 `busy`
- * with `Retry-After` (T-2063); anything else is a 500 with the request id,
+ * with `Retry-After` (T-2063), and so is one whose statement ran past its
+ * limit (T-2269); anything else is a 500 with the request id,
  * and the stack goes to the log, never to the client.
  */
 @Catch()
@@ -138,16 +153,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const error = exception instanceof Error ? exception : new Error(String(exception));
-    if (isConnectionWaitTimeout(error)) {
-      // Expected under a burst, and there can be hundreds a minute: one line
-      // each without the stack, so the log says what happened and stays small.
-      this.logger.event('warn', 'Http', 'no database connection within the wait', {
-        event: 'http.busy',
+    const statementTimeout = isStatementTimeout(error);
+    if (statementTimeout || isConnectionWaitTimeout(error)) {
+      const seen = {
         request_id: request.id,
         method: request.method,
         url: request.url,
         status: HttpStatus.SERVICE_UNAVAILABLE,
-      });
+      };
+      if (statementTimeout) {
+        // A statement this slow is a fault to look at, so its stack is kept.
+        this.logger.event('error', 'Http', 'a database statement ran past its limit', {
+          event: 'http.statement_timeout',
+          ...seen,
+          err: { name: error.name, message: error.message, stack: error.stack },
+        });
+      } else {
+        // Expected under a burst, and there can be hundreds a minute: one line
+        // each without the stack, so the log says what happened and stays small.
+        this.logger.event('warn', 'Http', 'no database connection within the wait', {
+          event: 'http.busy',
+          ...seen,
+        });
+      }
       const busy: ApiError = {
         error: 'busy',
         message: 'The service is busy; try again in a few seconds.',

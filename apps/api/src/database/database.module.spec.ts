@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { isStatementTimeout } from '../observability/http-observability';
 import {
   createPool,
   databaseUrlFromEnv,
@@ -25,8 +26,8 @@ describe('databaseUrlFromEnv', () => {
 
 describe('poolSettingsFromEnv (T-2063, T-2077, T-2115)', () => {
   const split = (requests: number, waitMs: number, jobs: number, jobsWaitMs: number) => ({
-    requests: { max: requests, waitMs },
-    jobs: { max: jobs, waitMs: jobsWaitMs },
+    requests: { max: requests, waitMs, statementMs: 30_000, idleInTransactionMs: 60_000 },
+    jobs: { max: jobs, waitMs: jobsWaitMs, statementMs: 600_000, idleInTransactionMs: 300_000 },
   });
 
   it('defaults to 10 in all: 7 for requests with a 5 s wait, 3 for jobs with 30 s', () => {
@@ -116,6 +117,24 @@ describe('poolSettingsFromEnv (T-2063, T-2077, T-2115)', () => {
     expect(() => poolSettingsFromEnv({ DATABASE_POOL_WAIT_MS: raw })).toThrow(
       /DATABASE_POOL_WAIT_MS must be a whole number from 100 to 60000/,
     );
+  });
+
+  it('reads how long a statement may run, a request and a job apart (T-2269)', () => {
+    const read = poolSettingsFromEnv({
+      DATABASE_STATEMENT_TIMEOUT_MS: '1000',
+      DATABASE_JOBS_STATEMENT_TIMEOUT_MS: '3600000',
+    });
+    expect(read.requests.statementMs).toBe(1000);
+    expect(read.jobs.statementMs).toBe(3_600_000);
+    // 0 is Postgres's "no limit", which is what this ends.
+    for (const raw of ['0', '999', '120001', '30s'])
+      expect(() => poolSettingsFromEnv({ DATABASE_STATEMENT_TIMEOUT_MS: raw })).toThrow(
+        /DATABASE_STATEMENT_TIMEOUT_MS must be a whole number from 1000 to 120000/,
+      );
+    for (const raw of ['0', '9999', '3600001'])
+      expect(() => poolSettingsFromEnv({ DATABASE_JOBS_STATEMENT_TIMEOUT_MS: raw })).toThrow(
+        /DATABASE_JOBS_STATEMENT_TIMEOUT_MS must be a whole number from 10000 to 3600000/,
+      );
   });
 
   it.each(['0', '99', '120001', '30s'])('refuses DATABASE_JOBS_POOL_WAIT_MS=%s', (raw) => {
@@ -258,8 +277,65 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ),
       );
       expect(pool.idleCount).toBe(0);
+      expect(warn).toHaveBeenCalledTimes(1);
       const again = await pool.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
       expect(again.rows[0]?.pid).not.toBe(pid);
+    });
+  },
+);
+
+describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
+  'the time limits of a pool (T-2269)',
+  () => {
+    const warn = vi.fn();
+    let pool: Pool;
+
+    beforeAll(() => {
+      pool = createPool(
+        DATABASE_URL as string,
+        { warn },
+        { max: 1, waitMs: 5000, statementMs: 300, idleInTransactionMs: 300 },
+      );
+    });
+
+    afterAll(async () => {
+      await pool.end();
+    });
+
+    it('ends a statement past the limit, and the connection serves the next one', async () => {
+      const slow = await pool.query('SELECT pg_sleep(5)').catch((error: unknown) => error);
+      expect(slow).toMatchObject({ code: '57014' });
+      expect(isStatementTimeout(slow)).toBe(true);
+      expect((await pool.query<{ one: number }>('SELECT 1 AS one')).rows[0]?.one).toBe(1);
+    });
+
+    it('ends a transaction left open, without stopping the process, and connects again', async () => {
+      const client = await pool.connect();
+      await client.query('BEGIN');
+      // Held and silent: `pg` has no listener of its own on it now, so without
+      // createPool's this is an unhandled error.
+      await vi.waitFor(
+        () =>
+          expect(warn).toHaveBeenCalledWith(
+            'a database connection was closed',
+            expect.objectContaining({ event: 'database.client_error' }),
+          ),
+        { timeout: 5000 },
+      );
+      const after = await client.query('SELECT 1').catch((error: unknown) => error);
+      expect(after).toBeInstanceOf(Error);
+      expect(warn).toHaveBeenCalledTimes(1);
+      client.release(after as Error);
+      expect((await pool.query<{ one: number }>('SELECT 1 AS one')).rows[0]?.one).toBe(1);
+    });
+
+    it('leaves a connection alone that is idle outside a transaction, as the change feed is', async () => {
+      const client = await pool.connect();
+      await client.query('LISTEN t2269_idle');
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      expect((await client.query<{ one: number }>('SELECT 1 AS one')).rows[0]?.one).toBe(1);
+      await client.query('UNLISTEN t2269_idle');
+      client.release();
     });
   },
 );
