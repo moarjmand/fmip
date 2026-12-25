@@ -110,7 +110,7 @@ export default async function ConsoleOverviewPage() {
       >
         <p className="mb-3 text-sm text-muted">
           {trouble.length === 0
-            ? `از ${fa(snapshot.agents.length)} عامل هیچ‌یک متوقف نیست و اجرای آخر هیچ‌کدام ناموفق نبوده است.`
+            ? `از ${fa(snapshot.agents.length)} عامل هیچ‌یک متوقف نیست.`
             : `${fa(trouble.length)} عامل از ${fa(snapshot.agents.length)} عامل به نگاه شما نیاز دارد: ${trouble
                 .map((agent) => agentTitle(agent.name))
                 .join('، ')}.`}
