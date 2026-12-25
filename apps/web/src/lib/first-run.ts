@@ -1,4 +1,4 @@
-import type { FirstRunState, TeamSummary } from '@fmip/contracts';
+import type { FirstRunState, PopularTeam, TeamSummary } from '@fmip/contracts';
 import { type Locale, isLocale, isPseudoLocale, localeFromPathname } from '@/i18n/locales';
 
 /**
@@ -153,6 +153,28 @@ export function teamMatches(
         )),
   );
   return [...teams.filter((t) => chosen.has(t.id)), ...matching.slice(0, TEAM_RESULTS)];
+}
+
+/**
+ * What the pick step shows (T-2271): without a search the clubs the news is
+ * most about, after the teams already chosen so they can be unchosen; with
+ * one, `teamMatches` over every team. No popular club to show (no stories, or
+ * the answer did not come) falls back to `teamMatches` too.
+ */
+export function pickTeams(
+  popular: readonly PopularTeam[],
+  all: readonly TeamSummary[],
+  query: string,
+  chosen: ReadonlySet<string>,
+): { teams: TeamSummary[]; popular: boolean } {
+  if (query.trim() !== '' || popular.length === 0) {
+    return { teams: teamMatches(all, query, chosen), popular: false };
+  }
+  const named = new Set(popular.map((team) => team.id));
+  const others = all.filter((team) => chosen.has(team.id) && !named.has(team.id));
+  const mine = popular.filter((team) => chosen.has(team.id));
+  const rest = popular.filter((team) => !chosen.has(team.id));
+  return { teams: [...others, ...mine, ...rest], popular: true };
 }
 
 /** One call the account receives at sign-up or sign-in, as the API spells it. */

@@ -12,6 +12,7 @@ import {
   readStep,
   serializeGuestChoices,
   stepHref,
+  pickTeams,
   teamMatches,
 } from './first-run';
 
@@ -110,6 +111,24 @@ describe('picking teams', () => {
   it('lists a bounded number without a search', () => {
     const many = Array.from({ length: TEAM_RESULTS + 10 }, (_, i) => team(`t${i}`, `Team ${i}`));
     expect(teamMatches(many, '', new Set())).toHaveLength(TEAM_RESULTS);
+  });
+
+  it('shows the clubs the news is about, a chosen team first, until there is a search (T-2271)', () => {
+    const crest = { coverage: 'not_supplied' as const };
+    const popular = [
+      { ...team('p1', 'First Club'), crest },
+      { ...team('p2', 'Second Club'), crest },
+    ] as unknown as Parameters<typeof pickTeams>[0];
+    const all = [team('x', 'Any Town'), team('p1', 'First Club'), team('p2', 'Second Club')];
+    const shown = (query: string, chosen: string[]) => {
+      const { teams: listed, popular: named } = pickTeams(popular, all, query, new Set(chosen));
+      return [listed.map((t) => t.id).join(' '), named];
+    };
+    expect(shown('', [])).toEqual(['p1 p2', true]);
+    expect(shown('', ['p2', 'x'])).toEqual(['x p2 p1', true]);
+    expect(shown('any', [])).toEqual(['x', false]);
+    // No story held, or no answer: every team, as before.
+    expect(pickTeams([], all, '', new Set()).teams.map((t) => t.id)).toEqual(['x', 'p1', 'p2']);
   });
 });
 

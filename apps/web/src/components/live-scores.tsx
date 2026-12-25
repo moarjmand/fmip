@@ -22,6 +22,7 @@ import type { CardForecast } from '@/lib/score-card-products';
 import { anyInPlay, blockUpdatedLabel, formatKickoff, formatStamp } from '@/lib/scores';
 import {
   applyFilters,
+  pinTeams,
   isFiltered,
   onlyUnpicked,
   type ScoresFilterSelection,
@@ -147,6 +148,7 @@ export function LiveScores({
   unpicked = false,
   live = false,
   picked = [],
+  guestTeams = [],
   selected = null,
   pickBase,
   liveEmpty,
@@ -174,6 +176,8 @@ export function LiveScores({
   live?: boolean;
   /** The member's picked matches on this day. */
   picked?: readonly string[];
+  /** A guest's own teams, kept in their browser: their matches go on top (T-2271). */
+  guestTeams?: readonly string[];
   /** The match whose preview is open. */
   selected?: string | null;
   /**
@@ -261,7 +265,7 @@ export function LiveScores({
   const staleAfter = staleAfterMs(lite || polling);
   const state = liveState(clock, now, staleAfter);
   const pickedSet = new Set(picked);
-  const filtered = applyFilters(scores, filters);
+  const filtered = pinTeams(applyFilters(scores, filters), guestTeams);
   const shown = unpicked ? onlyUnpicked(filtered, pickedSet, now) : filtered;
   // The ticking age and its dot only while a listed match is in play (T-1778,
   // D-385, D-364's rule for the match page); otherwise a clock reading.

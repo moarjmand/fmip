@@ -48,11 +48,35 @@ export interface TeamSummary {
   code: string | null;
   kind: 'club' | 'national';
   country_id: string | null;
+  /** From our own origin; only when asked for (`GET /teams?crests=1`, T-2271). */
+  crest?: EntityMedia;
 }
 
-/** `GET /teams`, sorted by name. */
+/** `GET /teams`, sorted by name; `?crests=1` puts each team's crest on it. */
 export interface TeamsResponse {
   teams: TeamSummary[];
+}
+
+/** How many clubs `GET /teams/popular` names. */
+export const POPULAR_TEAMS = 12;
+/** The days of news `GET /teams/popular` counts. */
+export const POPULAR_TEAMS_DAYS = 60;
+
+/** A club to pick from, with its crest from our own origin. */
+export interface PopularTeam extends TeamSummary {
+  crest: EntityMedia;
+}
+
+/**
+ * `GET /teams/popular?locale=` (T-2271, D-564): the clubs most stories of the
+ * last `POPULAR_TEAMS_DAYS` days are about, in the reader's language first and
+ * in English after it, up to `POPULAR_TEAMS`. Counted from the stories we
+ * hold, never listed by hand; empty when we hold none.
+ */
+export interface PopularTeamsResponse {
+  teams: PopularTeam[];
+  /** The ranking, in words a page can repeat. */
+  ranked_by: 'news';
 }
 
 export interface CompetitionSummary {

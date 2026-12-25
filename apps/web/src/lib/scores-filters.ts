@@ -115,6 +115,37 @@ export function applyFilters(res: ScoresResponse, s: ScoresFilterSelection): Sco
 }
 
 /**
+ * The same day with a guest's own teams on top (T-2271): the teams they chose
+ * in the first run live in their browser, so the API answers with nothing
+ * pinned and their matches are lifted out of the groups here, as it does for
+ * a member's favourites, in the same order (kick-off). Nothing is
+ * dropped, so `total` stands.
+ */
+export function pinTeams(res: ScoresResponse, teams: readonly string[]): ScoresResponse {
+  if (teams.length === 0) return res;
+  const chosen = new Set(teams);
+  const theirs = (c: ScoreCard): boolean => chosen.has(c.home.id) || chosen.has(c.away.id);
+  const lifted: ScoreCard[] = [];
+  const groups: ScoresGroup[] = [];
+  for (const group of res.groups) {
+    const rest = group.fixtures.filter((c) => !theirs(c));
+    if (rest.length === group.fixtures.length) {
+      groups.push(group);
+      continue;
+    }
+    lifted.push(...group.fixtures.filter(theirs));
+    if (rest.length > 0) groups.push({ ...group, fixtures: rest });
+  }
+  if (lifted.length === 0) return res;
+  lifted.sort((a, b) => a.kickoff_at.localeCompare(b.kickoff_at) || a.id.localeCompare(b.id));
+  return {
+    ...res,
+    pinned: [...res.pinned, ...lifted.map((c) => ({ ...c, pinned: true }))],
+    groups,
+  };
+}
+
+/**
  * A match the reader can still pick: not started, kick-off not yet reached
  * (D-206), and never in play (T-2043, D-493).
  */

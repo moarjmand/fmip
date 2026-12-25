@@ -101,6 +101,11 @@ vi.mock('@/lib/api', async (original) => ({
   ...api,
 }));
 vi.mock('@/lib/session', () => ({ sessionCookieHeader: async () => 'fmip_session=x' }));
+// The teams a guest chose in the first run (T-2271).
+let guestTeams: string[] = [];
+vi.mock('@/lib/first-run-cookie', () => ({
+  readGuestChoices: async () => ({ teams: guestTeams }),
+}));
 vi.mock('@/lib/theme-cookie', () => ({ readLite: async () => ({ on: false }) }));
 vi.mock('@/lib/reader-time-zone-server', () => ({
   pageTimeZone: async () => ({ timeZone: 'UTC', chosen: true }),
@@ -244,6 +249,19 @@ describe('a day with nothing left to pick on "Not picked yet"', () => {
 
   it('does not while a match of the day is still open', async () => {
     expect(await render({ unpicked: '1' })).not.toContain('scores-next-day');
+  });
+});
+
+describe("a guest's own teams (T-2271)", () => {
+  it('are pinned first for a guest who chose them, and a member has the API’s own order', async () => {
+    guestTeams = ['a'];
+    try {
+      expect(await render({})).not.toContain('data-testid="pinned"');
+      api.fetchMe.mockResolvedValue(null);
+      expect(await render({})).toContain('data-testid="pinned"');
+    } finally {
+      guestTeams = [];
+    }
   });
 });
 

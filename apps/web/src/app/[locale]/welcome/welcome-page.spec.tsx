@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from 'react-dom/server';
+import { prerender } from 'react-dom/static';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -8,11 +8,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * contact mailbox is set, and nothing when it is not (T-1965, D-466).
  */
 
+const club = (id: string, name: string) => ({
+  id,
+  name,
+  short_name: null,
+  code: null,
+  kind: 'club',
+  country_id: null,
+  crest: { coverage: 'available', url: `/media/team/${id}.png` },
+});
+const popular = [club('a1', 'Persepolis'), club('b2', 'Arsenal')];
+
 vi.mock('@/lib/api', () => ({
   fetchMe: async () => null,
   fetchOwnProfile: async () => ({ ok: false, status: 401 }),
   fetchFollowing: async () => null,
   fetchTeams: async () => [],
+  fetchPopularTeams: async () => popular,
   fetchTerritories: async () => [],
 }));
 vi.mock('@/lib/session', () => ({ sessionCookieHeader: async () => undefined }));
@@ -27,13 +39,15 @@ vi.mock('next/server', () => ({ connection: async () => undefined }));
 
 const { default: WelcomePage } = await import('./page');
 
-async function render(locale = 'en'): Promise<string> {
+async function render(locale = 'en', step = 'timezone'): Promise<string> {
   pathname = `/${locale}/welcome`;
   const element = await WelcomePage({
     params: Promise.resolve({ locale }),
-    searchParams: Promise.resolve({ step: 'timezone' }),
+    searchParams: Promise.resolve({ step }),
   });
-  return renderToStaticMarkup(element);
+  // The steps read what they offer themselves, so the render waits for them.
+  const { prelude } = await prerender(element);
+  return new Response(prelude).text();
 }
 
 beforeEach(() => {
@@ -44,6 +58,15 @@ afterEach(() => {
 });
 
 describe('/welcome', () => {
+  it('offers the clubs the news is about with their crests, and says so (T-2271)', async () => {
+    const html = await render('en', 'teams');
+    expect(html).toContain('Most in the news');
+    expect(html.match(/data-kind="crest"/g)).toHaveLength(2);
+    expect(html).toMatch(/type="checkbox"[^>]*name="team"[^>]*value="a1"/);
+    expect(html.indexOf('Persepolis')).toBeLessThan(html.indexOf('Arsenal'));
+    expect(await render('fa', 'teams')).toContain('پرخبرترین‌ها');
+  });
+
   it('has no feedback line without a contact mailbox (rule 3)', async () => {
     const html = await render();
     expect(html).toContain('data-testid="first-run-steps"');
