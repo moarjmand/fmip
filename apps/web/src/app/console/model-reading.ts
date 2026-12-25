@@ -4,7 +4,6 @@ import type {
   ConsoleModelLab,
   ConsoleModelMissingReason,
   ConsoleModelReport,
-  ConsoleModelVersion,
 } from '@fmip/contracts';
 import { CONSOLE_MODEL_DRIFT_MINIMUM, CONSOLE_MODEL_PAIRED_MINIMUM } from '@fmip/contracts/console';
 import {
@@ -89,21 +88,44 @@ export const lookNeeds = (modelVersion: string): number =>
 // --- Where a version is now ---------------------------------------------------------
 
 /**
+ * Whether the model service runs a version in shadow now. The API goes on
+ * calling a version `shadow_now` after it is stopped, since what it stored is
+ * still being judged (D-371); only the candidate says it was stopped. Null when
+ * the service did not answer.
+ */
+export const shadowRuns = (report: ConsoleModelReport, modelVersion: string): boolean | null => {
+  const candidate = report.candidates.find((c) => c.model_version === modelVersion);
+  if (candidate !== undefined) return candidate.in_service;
+  return report.service === 'answered' ? false : null;
+};
+
+/** The words for where a version in shadow stands: it runs, it was stopped, or nobody knows. */
+export const shadowWords = (report: ConsoleModelReport, modelVersion: string): string => {
+  const runs = shadowRuns(report, modelVersion);
+  return runs === null
+    ? 'در shadow (سرویس مدل پاسخ نداد)'
+    : runs
+      ? 'در shadow الان'
+      : 'دیگر در shadow اجرا نمی‌شود';
+};
+
+/**
  * Where a version is now, from the versions the API lists: on the site,
  * in shadow (and judged, if it was), or retired. What stored nothing is said
  * by what became of it.
  */
 export function placeWords(
   number: VersionNumber,
-  versions: readonly ConsoleModelVersion[],
+  report: ConsoleModelReport,
   verdict: VersionVerdict | null,
 ): string {
-  const own = versions.filter((v) => v.model_version === versionId(number));
+  const own = report.versions.filter((v) => v.model_version === versionId(number));
   if (own.some((v) => v.state === 'published_now')) return 'الان روی سایت';
   if (own.some((v) => v.state === 'shadow_now')) {
+    const place = shadowWords(report, versionId(number));
     return verdict === null
-      ? 'در shadow'
-      : `در shadow؛ ${verdict.result === 'refused' ? 'رد شد' : 'معیار را گذراند'}`;
+      ? place
+      : `${place}؛ ${verdict.result === 'refused' ? 'رد شد' : 'معیار را گذراند'}`;
   }
   if (own.some((v) => v.role === 'published')) return 'روی سایت بود؛ بازنشسته';
   if (own.length > 0) return 'فقط در shadow بود؛ بازنشسته';
@@ -160,7 +182,9 @@ export function driftSentence(drift: ConsoleModelDrift): string {
 /** Whether anything is up for promotion now, in one sentence. */
 export function candidateSentence(report: ConsoleModelReport, lab: ConsoleModelLab | null): string {
   if (report.candidates.length === 0)
-    return 'الان هیچ نسخه‌ای نامزد ارتقا نیست و چیزی در shadow اجرا نمی‌شود.';
+    return report.service === 'answered'
+      ? 'الان هیچ نسخه‌ای نامزد ارتقا نیست و چیزی در shadow اجرا نمی‌شود.'
+      : 'سرویس مدل پاسخ نداد؛ معلوم نیست الان نسخه‌ای در shadow اجرا می‌شود یا نه.';
   const said = report.candidates.map((c) => {
     const number = versionNumber(c.model_version);
     const verdict = versionVerdict(lab, c.model_version, report.generated_at);
@@ -168,7 +192,13 @@ export function candidateSentence(report: ConsoleModelReport, lab: ConsoleModelL
       open: verdict?.result !== 'refused',
       words:
         verdict === null
-          ? `نسخه‌ی ${number} در shadow آزموده می‌شود و هنوز حکمی ندارد (${fa(c.paired.matches)} مسابقه‌ی مشترک از ${fa(lookNeeds(c.model_version))} مسابقه‌ی لازم)`
+          ? `نسخه‌ی ${number} ${
+              c.in_service === null
+                ? 'در shadow بود، ولی سرویس مدل پاسخ نداد،'
+                : c.in_service
+                  ? 'در shadow آزموده می‌شود'
+                  : 'دیگر در shadow اجرا نمی‌شود'
+            } و هنوز حکمی ندارد (${fa(c.paired.matches)} مسابقه‌ی مشترک از ${fa(lookNeeds(c.model_version))} مسابقه‌ی لازم)`
           : verdict.result === 'refused'
             ? `نسخه‌ی ${number} در ${when(verdict.on, false)} داوری و رد شد`
             : `نسخه‌ی ${number} در ${when(verdict.on, false)} معیار را گذراند و ارتقایش با نگهدارنده است`,

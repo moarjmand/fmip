@@ -51,11 +51,13 @@ import {
 import {
   MISSING_WORDS,
   VERDICT_BADGE,
+  candidateSentence,
   type VersionVerdict,
   driftSentence,
   leadWords,
   lookNeeds,
   placeWords,
+  shadowWords,
   spansZero,
   summarySentences,
   verdictSentence,
@@ -83,24 +85,27 @@ const COMPETITION_JUDGED = 50;
 /** A version's verdict by its full name; null while it is being judged. */
 type Verdicts = (modelVersion: string) => VersionVerdict | null;
 
-const STATE_WORDS: Record<ConsoleModelVersion['state'], string> = {
-  published_now: 'منتشرشده‌ی الان',
-  shadow_now: 'در shadow الان',
-  earlier: 'پیشین',
+type Side = {
+  model_version: string;
+  role: 'published' | 'shadow';
+  state?: ConsoleModelVersion['state'];
 };
 
-const roleWords = (v: { role: 'published' | 'shadow'; state?: ConsoleModelVersion['state'] }) =>
-  v.state !== undefined && v.state !== 'earlier'
-    ? STATE_WORDS[v.state]
-    : v.role === 'published'
-      ? 'منتشرشده‌ی پیشین'
-      : 'shadow پیشین';
+const roleWords = (report: ConsoleModelReport, v: Side) => {
+  if (v.state === 'published_now') return 'منتشرشده‌ی الان';
+  if (v.state === 'shadow_now') return shadowWords(report, v.model_version);
+  return v.role === 'published' ? 'منتشرشده‌ی پیشین' : 'shadow پیشین';
+};
 
 /** The role, and for a version in shadow now the verdict it already has. */
-const roleAndVerdict = (v: ConsoleModelVersion, verdict: VersionVerdict | null) =>
+const roleAndVerdict = (
+  report: ConsoleModelReport,
+  v: ConsoleModelVersion,
+  verdict: VersionVerdict | null,
+) =>
   v.state === 'shadow_now' && verdict !== null
-    ? `${roleWords(v)}؛ ${VERDICT_BADGE[verdict.result]}`
-    : roleWords(v);
+    ? `${roleWords(report, v)}؛ ${VERDICT_BADGE[verdict.result]}`
+    : roleWords(report, v);
 
 const SECTIONS: { id: string; title: string }[] = [
   { id: 'now', title: 'الان' },
@@ -643,7 +648,7 @@ function Missing({
   const rows = unscored.competitions ?? [];
   return (
     <div className="mt-5 border-t border-default pt-4" data-testid="missing">
-      <h3 className="text-sm font-bold text-fg">کدام مسابقه‌ها پیش‌بینی ندارند و چرا</h3>
+      <h3 className="text-sm font-bold text-fg">کدام مسابقه‌ها در کارنامه نیستند و چرا</h3>
       <p className="mt-1 text-sm leading-7 text-muted">{missingSentence(unscored)}</p>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[34rem] text-sm">
@@ -691,7 +696,7 @@ function Missing({
 function missingSentence(
   unscored: NonNullable<NonNullable<ConsoleModelReport['published']>['unscored']>,
 ): string {
-  const head = `${fa(unscored.without)} مسابقه از ${fa(unscored.finished)} مسابقه‌ی تمام‌شده پیش‌بینی پیش از شروع ندارد`;
+  const head = `${fa(unscored.without)} مسابقه از ${fa(unscored.finished)} مسابقه‌ی تمام‌شده در کارنامه نیست`;
   const reasons = new Map<keyof typeof MISSING_WORDS, number>();
   for (const row of unscored.competitions ?? [])
     for (const x of row.reasons) reasons.set(x.reason, (reasons.get(x.reason) ?? 0) + x.matches);
@@ -865,8 +870,7 @@ function JudgementSlot({
 // --- 2. The model ------------------------------------------------------------------
 
 function ModelSection({ report, verdicts }: { report: ConsoleModelReport; verdicts: Verdicts }) {
-  const place = (number: VersionNumber) =>
-    placeWords(number, report.versions, verdicts(versionId(number)));
+  const place = (number: VersionNumber) => placeWords(number, report, verdicts(versionId(number)));
   const stored = report.versions.filter(
     (v, i, all) => all.findIndex((o) => o.model_version === v.model_version) === i,
   );
@@ -883,8 +887,8 @@ function ModelSection({ report, verdicts }: { report: ConsoleModelReport; verdic
               {versionNumber(v.model_version)}
             </dt>
             <dd className="text-muted">
-              {roleAndVerdict(v, verdicts(v.model_version))} · {when(v.first_forecast_at, false)} تا{' '}
-              {when(v.last_forecast_at, false)}
+              {roleAndVerdict(report, v, verdicts(v.model_version))} ·{' '}
+              {when(v.first_forecast_at, false)} تا {when(v.last_forecast_at, false)}
             </dd>
           </div>
         ))}
@@ -986,7 +990,7 @@ function VerdictTable({ report, verdicts }: { report: ConsoleModelReport; verdic
                   <td className="p-2 font-bold text-fg">
                     <span dir="ltr">{number}</span>
                   </td>
-                  <td className="p-2 text-fg">{placeWords(number, report.versions, judged)}</td>
+                  <td className="p-2 text-fg">{placeWords(number, report, judged)}</td>
                   <td className="p-2 leading-6">
                     <Badge
                       tone={
@@ -1089,7 +1093,7 @@ function RecordsSection({ report, verdicts }: { report: ConsoleModelReport; verd
                     data-testid="version-row"
                   >
                     <td className="p-2">
-                      <VersionCell v={v} verdict={verdicts(v.model_version)} />
+                      <VersionCell report={report} v={v} verdict={verdicts(v.model_version)} />
                     </td>
                     <td className="p-2 text-muted">
                       {v.record.matches === 0
@@ -1141,7 +1145,7 @@ function RecordsSection({ report, verdicts }: { report: ConsoleModelReport; verd
                 key={`${v.role}-${v.model_version}`}
                 className="rounded-tile border border-default p-3 text-sm"
               >
-                <VersionCell v={v} verdict={verdicts(v.model_version)} />
+                <VersionCell report={report} v={v} verdict={verdicts(v.model_version)} />
                 <p className="mt-1 text-xs text-muted">
                   {v.record.matches === 0
                     ? 'هنوز مسابقه‌ای ارزیابی نشده'
@@ -1198,8 +1202,8 @@ function RecordsSection({ report, verdicts }: { report: ConsoleModelReport; verd
                       {v.model_version}
                     </span>{' '}
                     <span className="text-muted">
-                      · {roleAndVerdict(v, verdicts(v.model_version))} · {fa(v.competitions.length)}{' '}
-                      رقابت
+                      · {roleAndVerdict(report, v, verdicts(v.model_version))} ·{' '}
+                      {fa(v.competitions.length)} رقابت
                     </span>
                   </summary>
                   <div className="mt-2">
@@ -1215,7 +1219,15 @@ function RecordsSection({ report, verdicts }: { report: ConsoleModelReport; verd
   );
 }
 
-function VersionCell({ v, verdict }: { v: ConsoleModelVersion; verdict: VersionVerdict | null }) {
+function VersionCell({
+  report,
+  v,
+  verdict,
+}: {
+  report: ConsoleModelReport;
+  v: ConsoleModelVersion;
+  verdict: VersionVerdict | null;
+}) {
   const counts = v.counts;
   return (
     <div className="flex flex-col gap-0.5">
@@ -1246,7 +1258,7 @@ function VersionCell({ v, verdict }: { v: ConsoleModelVersion; verdict: VersionV
             v.state === 'published_now' ? 'border-model text-model' : 'border-default text-muted'
           }
         >
-          {roleAndVerdict(v, verdict)}
+          {roleAndVerdict(report, v, verdict)}
         </Badge>
       </span>
       <span className="text-xs text-caption">
@@ -1526,7 +1538,8 @@ function PairCard({
   const judging = pair.kind === 'judging';
   // The side as it stands today: the version on the site is not «پیشین» because it is a reference.
   const sideWords = (side: ConsoleModelComparison['subject']) =>
-    roleWords({
+    roleWords(report, {
+      model_version: side.model_version,
       role: side.role,
       state: report.versions.find(
         (v) => v.model_version === side.model_version && v.role === side.role,
@@ -1828,7 +1841,7 @@ function CalibrationSection({
                       {v.model_version}
                     </span>{' '}
                     <span className="text-muted">
-                      · {roleWords(v)} · {fa(v.record.matches)} مسابقه ·{' '}
+                      · {roleWords(report, v)} · {fa(v.record.matches)} مسابقه ·{' '}
                       {off.length === 0
                         ? 'هیچ باندی از قاعده رد نمی‌شود'
                         : `${fa(off.length)} باند از قاعده رد می‌شود`}
@@ -1930,7 +1943,7 @@ function CalibrationSection({
                       {v.model_version}
                     </span>{' '}
                     <span className="text-muted">
-                      · {roleWords(v)} · {fa(v.record.matches)} مسابقه
+                      · {roleWords(report, v)} · {fa(v.record.matches)} مسابقه
                     </span>
                   </figcaption>
                   {/* Two widths, so the axis text stays full size on a phone. */}
@@ -2043,7 +2056,7 @@ function UnknownSection({ report, verdicts }: { report: ConsoleModelReport; verd
     .filter((v) => v.record.median_lead_hours !== null)
     .map(
       (v) =>
-        `${versionNumber(v.model_version)} (${roleWords(v)}): ${leadWords(v.record.median_lead_hours as number)}`,
+        `${versionNumber(v.model_version)} (${roleWords(report, v)}): ${leadWords(v.record.median_lead_hours as number)}`,
     );
   const off = (site?.calibration ?? []).filter(flagged);
   const judged = (site?.calibration ?? []).filter((b) => b.forecasts >= 100);
@@ -2076,7 +2089,7 @@ function UnknownSection({ report, verdicts }: { report: ConsoleModelReport; verd
       head: 'نسخه‌ی در shadow با نسخه‌ی روی سایت چه فرقی دارد.',
       text:
         judging === undefined || shadow === undefined
-          ? 'الان نسخه‌ای در shadow نیست.'
+          ? candidateSentence(report, null)
           : `${versionNumber(shadow)}: ${shadowNote?.delta ?? 'شرح این نسخه هنوز در کنسول نوشته نشده است.'} از ${fa(judging.matches)} مسابقه‌ی مشترک با ${versionNumber(judging.reference.model_version)}، پیش‌بینی ${fa(judging.matches - judging.identical)} مسابقه فرق دارد. ${
               shadowVerdict === null
                 ? `هنوز حکمی ندارد${shadowNote?.rule === undefined ? '' : ` (قاعده‌ی ${shadowNote.rule})`}.`
@@ -2095,9 +2108,11 @@ function UnknownSection({ report, verdicts }: { report: ConsoleModelReport; verd
     },
     {
       head:
-        off.length === 0
-          ? 'calibration نسخه‌ی روی سایت الان نشانه‌ی بدی ندارد.'
-          : `مدل در ${fa(off.length)} باند با آنچه رخ داد نمی‌خواند.`,
+        judged.length === 0
+          ? 'calibration نسخه‌ی روی سایت هنوز سنجیدنی نیست.'
+          : off.length === 0
+            ? 'calibration نسخه‌ی روی سایت الان نشانه‌ی بدی ندارد.'
+            : `مدل در ${fa(off.length)} باند با آنچه رخ داد نمی‌خواند.`,
       text: `${
         judged.length === 0
           ? 'هنوز هیچ باندی ۱۰۰ مسابقه ندارد که سنجیده شود.'
