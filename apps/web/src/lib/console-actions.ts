@@ -2,7 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { ConsoleCanvasKey, ConsoleDeskMoveRequest, SocialNetwork } from '@fmip/contracts';
+import type {
+  ConsoleCanvasKey,
+  ConsoleDeskMoveRequest,
+  ConsoleMemberLookupResponse,
+  SocialNetwork,
+} from '@fmip/contracts';
 import {
   SOCIAL_NETWORKS,
   dayToIso,
@@ -11,6 +16,7 @@ import {
   jalaliToDay,
 } from '@fmip/contracts/console';
 import { labelsFromWords } from '@/app/console/board-words';
+import { membersHref } from '@/app/console/member-words';
 import { nextSyncWords } from '@/app/console/triage';
 import { apiErrorWords, queuedWords } from '@/app/console/words';
 import { applyConsoleCookie, consoleCall, consoleHeartbeat } from './console-api';
@@ -75,6 +81,34 @@ export async function acceptInvitation(
   if (!result.ok) return failed(result.error?.message, 'حساب باز نشد.');
   await applyConsoleCookie(result.setCookie);
   redirect(await consoleUrl('/'));
+}
+
+/**
+ * The members page's search (T-2288). A name goes in the address of the page;
+ * an e-mail address never does: it is posted, whole, and opens its member.
+ */
+export async function searchMembers(
+  _: ConsoleFormState,
+  form: FormData,
+): Promise<ConsoleFormState> {
+  const typed = field(form, 'q').trim();
+  if (!typed.replace(/^@/, '').includes('@')) redirect(await consoleUrl(membersHref({ q: typed })));
+  const result = await consoleCall<ConsoleMemberLookupResponse>('members/lookup', {
+    method: 'POST',
+    body: { email: typed },
+  });
+  if (!result.ok)
+    return {
+      error:
+        result.status === 400
+          ? 'ایمیل را کامل بنویسید؛ با بخشی از ایمیل جست‌وجو نمی‌شود.'
+          : result.status === 429
+            ? 'جست‌وجو با ایمیل در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.'
+            : 'جست‌وجو انجام نشد؛ دوباره امتحان کنید.',
+      done: null,
+    };
+  if (result.data.id === null) return { error: 'هیچ عضوی با این ایمیل نیست.', done: null };
+  redirect(await consoleUrl(`/members/${result.data.id}`));
 }
 
 /** A command to the computer: pause, resume, run, model, schedule, or an answer on a decision. */

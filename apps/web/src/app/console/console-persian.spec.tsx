@@ -25,6 +25,7 @@ import {
   MODEL_REPORT,
   MODEL_REPORT_DECEMBER,
 } from './model-report.fixture';
+import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
@@ -112,6 +113,7 @@ vi.mock('@/lib/console-actions', () => {
     signIn: action,
     signOut: async () => undefined,
     acceptInvitation: action,
+    searchMembers: action,
     queueCommand: action,
     triageFinding: action,
     moveDeskItem: action,
@@ -181,6 +183,15 @@ vi.mock('@/lib/console-api', () => {
           },
         }),
       ),
+    // T-2288: the site's members.
+    consoleMembers: () =>
+      ok(
+        membersAnswer({
+          members: MEMBER_ROWS.map((row) => ({ ...row, display_name: 'عضو نمونه' })),
+        }),
+      ),
+    consoleMember: () =>
+      ok(memberAnswer({ member: { ...MEMBER_ROWS[4]!, display_name: 'عضو نمونه' } })),
     // T-1836: the social tab, with the English the API really sends (captions inside dir=ltr).
     consoleSocial: () => ok(fixtures.social),
     consoleSocialWaiting: () => ok({ posts: 2, deadline: '2026-11-16T10:00:00.000Z' }),
@@ -1221,6 +1232,20 @@ describe('the Persian-only scan', () => {
         render((await import('./(app)/providers/page')).default({ searchParams: params({}) })),
     ],
     [
+      'the site’s members',
+      async () =>
+        render((await import('./(app)/members/page')).default({ searchParams: params({}) })),
+    ],
+    [
+      'one of the site’s members',
+      async () =>
+        render(
+          (await import('./(app)/members/[id]/page')).default({
+            params: params({ id: MEMBER_ROWS[4]!.id }),
+          }),
+        ),
+    ],
+    [
       'the header',
       async () => render((await import('./(app)/layout')).default({ children: <p>بدنه</p> })),
     ],
@@ -1441,6 +1466,8 @@ describe('the Persian-only scan', () => {
       './(app)/checklist/page',
       './(app)/findings/page',
       './(app)/findings/[id]/page',
+      './(app)/members/page',
+      './(app)/members/[id]/page',
       './(app)/model/page',
       './(app)/providers/page',
       './(app)/reports/page',

@@ -534,6 +534,18 @@ export type {
   ConsoleModelVersionCounts,
   ConsoleModelVersionState,
 } from './console-model';
+// The agents console's page of the site's members (T-2288, D-575); its runtime constants are in './console'.
+export type {
+  ConsoleMemberAuditEntry,
+  ConsoleMemberFilter,
+  ConsoleMemberLookupRequest,
+  ConsoleMemberLookupResponse,
+  ConsoleMemberModeration,
+  ConsoleMemberResponse,
+  ConsoleMemberRow,
+  ConsoleMemberSort,
+  ConsoleMembersResponse,
+} from './console-members';
 // The agents console's server page (T-2274, D-566); its runtime constants are in './console'.
 export type {
   ConsoleServerApi,

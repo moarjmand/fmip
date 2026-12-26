@@ -40,6 +40,15 @@ export {
   CONSOLE_MODEL_NO_WORSE_MARGIN,
   CONSOLE_MODEL_PAIRED_MINIMUM,
 } from './console-model';
+// T-2288: the page of the site's members.
+export {
+  CONSOLE_MEMBER_FILTERS,
+  CONSOLE_MEMBER_QUERY_MAX,
+  CONSOLE_MEMBER_SORTS,
+  CONSOLE_MEMBERS_PAGE_SIZE,
+  type ConsoleMemberFilter,
+  type ConsoleMemberSort,
+} from './console-members';
 export {
   CONSOLE_SERVER_RANGES,
   CONSOLE_SERVER_WINDOWS,
