@@ -22,6 +22,105 @@ export interface AuditEntry {
   next: unknown;
 }
 
+/** What became of a change of status (T-2287). */
+export type StatusOutcome =
+  | {
+      kind: 'changed';
+      previous: AccountStatus;
+      next: AccountStatus;
+      sessionsEnded: number;
+      auditId: string;
+    }
+  /** No such account, or a deleted one: deletion is final (T-812, D-094). */
+  | { kind: 'missing' }
+  /** It already had that status: nothing is written. */
+  | { kind: 'unchanged' }
+  /** The last active administrator is not suspended: nobody could undo it. */
+  | { kind: 'last_admin' };
+
+/** Who changes a status and why; the store writes the rest of the audit row. */
+export type StatusAudit = Pick<AuditEntry, 'actorId' | 'reason'>;
+
+/**
+ * Changes an account's status inside the caller's transaction, with its
+ * audit row. A suspension also ends every session and spends every unused
+ * password-reset link of the account (T-2287): without it an old cookie or an
+ * old reset link would work again on the day the account is opened. A link
+ * that confirms the address signs nobody in, and is the only one a new member
+ * gets: it is left to work.
+ */
+export async function changeUserStatus(
+  client: PoolClient,
+  userId: string,
+  status: Exclude<AccountStatus, 'deleted'>,
+  audit: StatusAudit,
+): Promise<StatusOutcome> {
+  if (status === 'suspended') {
+    // One suspension at a time, so two administrators who suspend each
+    // other at the same moment cannot both pass the check below. A lock
+    // of its own: the next statement then reads what the other committed.
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext('user_account.suspend'))`);
+  }
+  const current = await client.query<{ status: AccountStatus }>(
+    `SELECT status FROM user_account WHERE id = $1 AND status <> 'deleted' FOR UPDATE`,
+    [userId],
+  );
+  const previous = current.rows[0]?.status;
+  if (previous === undefined) return { kind: 'missing' };
+  if (previous === status) return { kind: 'unchanged' };
+  if (status === 'suspended') {
+    const admins = await client.query<{ is_admin: boolean; others: number }>(
+      `SELECT coalesce(bool_or(r.user_id = $1), false) AS is_admin,
+              count(*) FILTER (WHERE r.user_id <> $1)::int AS others
+         FROM user_role r JOIN user_account u ON u.id = r.user_id
+        WHERE r.role = 'admin' AND u.status = 'active'`,
+      [userId],
+    );
+    if (admins.rows[0]!.is_admin && admins.rows[0]!.others === 0) return { kind: 'last_admin' };
+  }
+  // On both ways: a sign-in that was under way during the suspension may have
+  // left a session behind, which the opening must not bring to life.
+  const ended = await client.query(
+    `UPDATE session SET revoked_at = now()
+      WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()`,
+    [userId],
+  );
+  const sessionsEnded = ended.rowCount ?? 0;
+  await client.query(
+    `UPDATE email_token SET used_at = now()
+      WHERE user_id = $1 AND kind = 'reset_password' AND used_at IS NULL`,
+    [userId],
+  );
+  await client.query(`UPDATE user_account SET status = $2 WHERE id = $1`, [userId, status]);
+  const auditId = await recordAudit(client, {
+    ...audit,
+    action: 'user.status',
+    targetType: 'user_account',
+    targetId: userId,
+    previous: { status: previous },
+    next: status === 'suspended' ? { status, sessions_ended: sessionsEnded } : { status },
+  });
+  return { kind: 'changed', previous, next: status, sessionsEnded, auditId };
+}
+
+/** One audit row, inside the change's own transaction (D-046). */
+export async function recordAudit(client: PoolClient, entry: AuditEntry): Promise<string> {
+  const { rows } = await client.query<{ id: string }>(
+    `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb) RETURNING id`,
+    [
+      entry.actorId,
+      entry.action,
+      entry.targetType,
+      entry.targetId,
+      entry.reason,
+      entry.previous === null ? null : JSON.stringify(entry.previous),
+      entry.next === null ? null : JSON.stringify(entry.next),
+    ],
+  );
+  return rows[0]!.id;
+}
+
 /**
  * SQL for the administration area (T-070). Reads cross the boundaries'
  * tables on purpose: the operator's view is the whole platform. Every write
@@ -141,34 +240,12 @@ export class PostgresAdminStore {
     }));
   }
 
-  /**
-   * Changes an account's status and writes the audit row in the same
-   * transaction; null for an unknown account. A deleted account is unknown
-   * here: deletion is final (T-812, D-094), and the database refuses it too.
-   */
-  async setUserStatus(
+  setUserStatus(
     userId: string,
     status: Exclude<AccountStatus, 'deleted'>,
-    audit: Omit<AuditEntry, 'previous' | 'next' | 'targetType' | 'targetId' | 'action'>,
-  ): Promise<{ previous: AccountStatus; next: AccountStatus; auditId: string } | null> {
-    return this.transaction(async (client) => {
-      const current = await client.query<{ status: AccountStatus }>(
-        `SELECT status FROM user_account WHERE id = $1 AND status <> 'deleted' FOR UPDATE`,
-        [userId],
-      );
-      const previous = current.rows[0]?.status;
-      if (previous === undefined) return null;
-      await client.query(`UPDATE user_account SET status = $2 WHERE id = $1`, [userId, status]);
-      const auditId = await this.record(client, {
-        ...audit,
-        action: 'user.status',
-        targetType: 'user_account',
-        targetId: userId,
-        previous: { status: previous },
-        next: { status },
-      });
-      return { previous, next: status, auditId };
-    });
+    audit: StatusAudit,
+  ): Promise<StatusOutcome> {
+    return this.transaction((client) => changeUserStatus(client, userId, status, audit));
   }
 
   /** Sets a season's declared coverage for one module, with the audit row; null for an unknown season. */
@@ -212,7 +289,7 @@ export class PostgresAdminStore {
         before === undefined
           ? null
           : { state: before.state, provider: before.provider, note: before.note };
-      const auditId = await this.record(client, {
+      const auditId = await recordAudit(client, {
         ...audit,
         action: 'coverage.set',
         targetType: 'coverage_profile',
@@ -263,23 +340,6 @@ export class PostgresAdminStore {
       next: r.next,
       created_at: r.created_at.toISOString(),
     }));
-  }
-
-  private async record(client: PoolClient, entry: AuditEntry): Promise<string> {
-    const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb) RETURNING id`,
-      [
-        entry.actorId,
-        entry.action,
-        entry.targetType,
-        entry.targetId,
-        entry.reason,
-        entry.previous === null ? null : JSON.stringify(entry.previous),
-        entry.next === null ? null : JSON.stringify(entry.next),
-      ],
-    );
-    return rows[0]!.id;
   }
 
   private async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {

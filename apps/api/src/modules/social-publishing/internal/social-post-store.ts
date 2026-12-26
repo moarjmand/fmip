@@ -580,18 +580,22 @@ export class PostgresSocialPostStore {
   /**
    * Ends a post that may no longer go: `expired` (its validity ended, or a
    * gate other than the forecast failed) or `superseded` (the forecast the
-   * site shows changed). Only a post not yet claimed.
+   * site shows changed). Only a post not yet claimed; with `from`, only one
+   * still in that state, so a person's approval made meanwhile is never undone.
    */
   async end(
     id: string,
     to: 'expired' | 'superseded',
     reason: string,
+    from?: SocialPostState,
   ): Promise<StoreOutcome<null, 'not_found' | 'not_waiting'>> {
     const kind = await this.kindOf(id);
     if (kind === null) return { ok: false, refusal: 'not_found' };
     return this.tx(async (c) => {
       const post = await this.lockPost(c, id);
-      if (!canMove(post.state, to)) throw new Refused('not_waiting');
+      if (!canMove(post.state, to) || (from !== undefined && post.state !== from)) {
+        throw new Refused('not_waiting');
+      }
       await c.query(`UPDATE social_post SET state = $2, last_error = $3 WHERE id = $1`, [
         id,
         to,

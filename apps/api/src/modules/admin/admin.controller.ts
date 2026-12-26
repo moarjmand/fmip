@@ -23,6 +23,7 @@ import {
   ROLE_REFUSALS,
   type SetCoverageRequest,
   type SetUserStatusRequest,
+  type SetUserStatusResponse,
 } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
@@ -88,7 +89,7 @@ export class AdminController {
     @Param('id') id: string,
     @Body() body: unknown,
     @Req() request: FastifyRequest,
-  ): Promise<{ previous: string; next: string; audit_id: string }> {
+  ): Promise<SetUserStatusResponse> {
     const actor = await this.administrator(request);
     if (!UUID.test(id))
       throw new NotFoundException({ error: 'not_found', message: 'No such member.' });
@@ -108,9 +109,18 @@ export class AdminController {
       request_.status,
       request_.reason,
     );
-    if (outcome === null)
+    if (outcome.kind === 'missing')
       throw new NotFoundException({ error: 'not_found', message: 'No such member.' });
-    return { previous: outcome.previous, next: outcome.next, audit_id: outcome.auditId };
+    if (outcome.kind === 'unchanged') invalid({ status: `The account is already ${status}.` });
+    if (outcome.kind === 'last_admin')
+      invalid({ status: 'The last active administrator cannot be suspended.' });
+    return {
+      previous: outcome.previous,
+      next: outcome.next,
+      sessions_ended: outcome.sessionsEnded,
+      member_told: outcome.told,
+      audit_id: outcome.auditId,
+    };
   }
 
   @Put('coverage/:seasonId/:module')

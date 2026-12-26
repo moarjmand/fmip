@@ -6,6 +6,7 @@ import {
   type SetCoverageRequest,
   type SetRatingThresholdsRequest,
   type SetUserStatusRequest,
+  type SetUserStatusResponse,
 } from '@fmip/contracts';
 import { revalidatePath } from 'next/cache';
 import { apiRequest } from './api';
@@ -46,13 +47,21 @@ export async function setUserStatusAction(
     status: text(formData, 'status') as SetUserStatusRequest['status'],
     reason: text(formData, 'reason'),
   };
-  const result = await apiRequest<{ previous: string; next: string }>(
+  const result = await apiRequest<SetUserStatusResponse>(
     `/admin/users/${encodeURIComponent(userId)}/status`,
     { method: 'POST', body, cookie: await sessionCookieHeader() },
   );
   if (!result.ok) return failure(result);
   revalidatePath(`/${locale}/admin`);
-  return { ok: true, message: `Account ${result.data.previous} → ${result.data.next}, recorded.` };
+  const told = {
+    sent: 'The member was told by e-mail.',
+    not_sent: 'The e-mail to the member could not be sent.',
+    unverified: 'No e-mail was sent: the address was never confirmed.',
+  }[result.data.member_told];
+  return {
+    ok: true,
+    message: `Account ${result.data.previous} → ${result.data.next}, recorded. ${told}`,
+  };
 }
 
 export async function setCoverageAction(
