@@ -192,10 +192,8 @@ test.describe('the competitions page on a phone', () => {
     await page.goto('/en/scores');
     await page.getByTestId('tab-leagues').click();
     await expect(page).toHaveURL(/\/en\/competitions$/);
-    const list = page.getByTestId('competitions-phone');
+    const list = page.getByTestId('competitions-list');
     await expect(list).toBeVisible();
-    // The desktop's tiles and cards are not drawn on a phone.
-    await expect(page.getByTestId('competitions-jump')).toBeHidden();
     await expect(list.getByTestId('competitions-menu-body')).toHaveAttribute(
       'data-layout',
       'stack',
@@ -221,7 +219,7 @@ test.describe('the competitions page on a phone', () => {
   test('passes axe at 360px, target-size included', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/fa/competitions');
-    await expect(page.getByTestId('competitions-phone')).toBeVisible();
+    await expect(page.getByTestId('competitions-list')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(

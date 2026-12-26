@@ -18,7 +18,7 @@ import {
   plural,
 } from '@/i18n/messages';
 import { type ApiResult, fetchCompetitionDirectory, fetchScores } from '@/lib/api';
-import { foldName } from '@/lib/competitions-directory';
+import { foldName } from '@/lib/fold-name';
 import { NAME_WRAP } from '@/lib/word-fit';
 import {
   MENU_COLUMNS,

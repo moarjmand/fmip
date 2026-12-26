@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CountryFlag, RegionMark } from './country-flag';
+import { CountryFlag } from './country-flag';
 
 /**
  * Country flags and region marks (T-1612, D-283): a flag from our own origin
@@ -57,16 +57,7 @@ describe('CountryFlag', () => {
   });
 });
 
-describe('RegionMark', () => {
-  it('draws a globe, a map and the All mark, hidden from assistive technology', () => {
-    for (const region of ['international', 'continental', 'all'] as const) {
-      const out = renderToStaticMarkup(<RegionMark region={region} />);
-      expect(out).toContain(`data-mark="${region}"`);
-      expect(out).toContain('aria-hidden="true"');
-      expect(out).toContain('<svg');
-    }
-  });
-
+describe('the source', () => {
   it('uses logical properties only (rule 7)', () => {
     const source = readFileSync(join(__dirname, 'country-flag.tsx'), 'utf8');
     expect(source).not.toMatch(/\b(?:ml|mr|pl|pr|left|right)-[\w[]/);

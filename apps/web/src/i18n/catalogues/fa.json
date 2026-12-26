@@ -19696,36 +19696,6 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
-  "competitions.filter": {
-    "source": "Find a competition or country",
-    "text": "جست‌وجوی رقابت یا کشور",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.jump": {
-    "source": "Countries and regions",
-    "text": "کشورها و منطقه‌ها",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.group.international": {
-    "source": "International",
-    "text": "بین‌المللی",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.group.continental": {
-    "source": "Continental",
-    "text": "قاره‌ای",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.noMatch": {
-    "source": "No competition we follow matches this search.",
-    "text": "هیچ رقابتی از رقابت‌هایی که دنبال می‌کنیم با این جست‌وجو جور نیست.",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
   "competitions.unreachable": {
     "source": "The list of competitions could not be loaded just now. Please try again in a moment.",
     "text": "فهرست رقابت‌ها همین حالا بارگیری نشد. لطفاً چند لحظه دیگر دوباره امتحان کنید.",
@@ -19735,12 +19705,6 @@
   "competitions.empty": {
     "source": "No competitions are followed yet.",
     "text": "هنوز هیچ رقابتی دنبال نمی‌شود.",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.region.all": {
-    "source": "All",
-    "text": "همه",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

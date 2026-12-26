@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 
 import { usePathname } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { MessageText } from '@/components/message-text';
+import { cx } from '@/components/ui/cx';
 import Link from '@/components/ui/link';
 import type { Message } from '@/i18n/messages';
 import { refreshCompetitionsMenu } from '@/lib/competitions-menu-actions';
@@ -257,8 +258,12 @@ export default function CompetitionsMenuPanelBody({
 /**
  * The list with its filter and toggles. `columns`: the desktop panel's five
  * tracks, More of Europe across two of them with its rows in two columns.
- * `stack`: a phone's, every group under the other with 44px rows. Both read
- * the groups in one order, so the page and the panel never disagree.
+ * `stack`: the competitions page's, every group under the other with 44px
+ * rows on a phone, a card each in two or three columns from 768px (T-2293).
+ * Both read the groups in one order, so the page and the panel never disagree.
+ *
+ * On the page (`page`) the filter opens with what the address asks for, keeps
+ * the address as it is typed, and is a form a reader without a script can send.
  *
  * The filter keeps the competitions whose name, short name, country or
  * group holds every word typed, in the reader's language and letters
@@ -273,6 +278,7 @@ export function CompetitionsMenuBody({
   show: showLabel,
   head,
   headingLevel = 3,
+  page,
 }: {
   view: CompetitionsMenuView;
   layout: 'columns' | 'stack';
@@ -280,11 +286,22 @@ export function CompetitionsMenuBody({
   show: Words;
   head?: ReactNode;
   headingLevel?: 2 | 3;
+  page?: { action: string; filter: string };
 }) {
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useState(page?.filter ?? '');
   const [show, setShow] = useState<MenuShow>('all');
   const [touched, setTouched] = useState(false);
   const id = useId();
+  const onPage = page !== undefined;
+  // The address keeps the filter, so a narrowed list can be shared or reloaded.
+  useEffect(() => {
+    if (!onPage || !touched) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('country');
+    if (filter.trim() === '') url.searchParams.delete('q');
+    else url.searchParams.set('q', filter);
+    window.history.replaceState(window.history.state, '', url);
+  }, [onPage, touched, filter]);
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   const columns = view.columns.map((column) =>
@@ -299,7 +316,11 @@ export function CompetitionsMenuBody({
     <section
       key={g.region}
       aria-labelledby={`${id}-${g.region}`}
-      className="flex flex-col gap-1"
+      className={cx(
+        'flex flex-col gap-1',
+        layout === 'stack' &&
+          'md:mb-5 md:break-inside-avoid md:rounded-tile md:border md:border-default md:bg-surface md:p-3',
+      )}
       data-testid="competitions-menu-group"
       data-region={g.region}
     >
@@ -327,42 +348,59 @@ export function CompetitionsMenuBody({
     </section>
   );
 
+  const search = (
+    <label className="menu-search">
+      <svg
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </svg>
+      <span className="sr-only" lang={filterLabel.lang}>
+        {filterLabel.text}
+      </span>
+      <input
+        type="search"
+        name={page === undefined ? undefined : 'q'}
+        value={filter}
+        placeholder={filterLabel.text}
+        autoComplete="off"
+        enterKeyHint="search"
+        data-testid="competitions-menu-filter"
+        onChange={(event) => {
+          setFilter(event.target.value);
+          setTouched(true);
+        }}
+      />
+    </label>
+  );
+
   return (
     <div className="flex flex-col gap-5" data-testid="competitions-menu-body" data-layout={layout}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         {/* Its own child: an element from the server among these siblings reads as an unkeyed list. */}
         <>{head}</>
-        <label className="menu-search">
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-            className="shrink-0"
+        {page === undefined ? (
+          search
+        ) : (
+          <form
+            role="search"
+            method="get"
+            action={page.action}
+            className="contents"
+            onSubmit={(event) => event.preventDefault()}
           >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-4-4" />
-          </svg>
-          <span className="sr-only" lang={filterLabel.lang}>
-            {filterLabel.text}
-          </span>
-          <input
-            type="search"
-            value={filter}
-            placeholder={filterLabel.text}
-            autoComplete="off"
-            enterKeyHint="search"
-            data-testid="competitions-menu-filter"
-            onChange={(event) => {
-              setFilter(event.target.value);
-              setTouched(true);
-            }}
-          />
-        </label>
+            {search}
+          </form>
+        )}
         {choices.length === 0 ? null : (
           <div
             role="group"
@@ -410,7 +448,9 @@ export function CompetitionsMenuBody({
           ))}
         </div>
       ) : (
-        <div className="flex flex-col gap-6">{columns.flat().map((g) => group(g, false))}</div>
+        <div className="flex flex-col gap-6 md:block md:columns-2 md:gap-x-5 xl:columns-3">
+          {columns.flat().map((g) => group(g, false))}
+        </div>
       )}
     </div>
   );

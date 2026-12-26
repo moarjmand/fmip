@@ -16187,31 +16187,6 @@
     "text": "",
     "status": "untranslated"
   },
-  "competitions.filter": {
-    "source": "Find a competition or country",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.jump": {
-    "source": "Countries and regions",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.group.international": {
-    "source": "International",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.group.continental": {
-    "source": "Continental",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.noMatch": {
-    "source": "No competition we follow matches this search.",
-    "text": "",
-    "status": "untranslated"
-  },
   "competitions.unreachable": {
     "source": "The list of competitions could not be loaded just now. Please try again in a moment.",
     "text": "",
@@ -16219,11 +16194,6 @@
   },
   "competitions.empty": {
     "source": "No competitions are followed yet.",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.region.all": {
-    "source": "All",
     "text": "",
     "status": "untranslated"
   },

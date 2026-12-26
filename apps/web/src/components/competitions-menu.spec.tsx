@@ -304,6 +304,35 @@ describe('CompetitionsMenuBody', () => {
     expect(html).toContain('data-layout="stack"');
     expect(html).not.toContain('grid-cols-5');
     expect(html).toContain('[&amp;_.menu-row]:min-h-touch');
+    // From 768px the same groups are cards in columns, none broken across two (T-2293).
+    expect(html).toContain('md:columns-2');
+    expect(html).toContain('xl:columns-3');
+    expect(html).toContain('md:break-inside-avoid');
+    expect(draw('columns')).not.toContain('md:columns-2');
+  });
+
+  it('opens on the page with the address’s filter, in a form a reader without a script can send', () => {
+    const page = (filter: string) =>
+      renderToStaticMarkup(
+        <CompetitionsMenuBody
+          view={view()!}
+          layout="stack"
+          filter={WORDS.filter}
+          show={WORDS.show}
+          page={{ action: '/en/competitions', filter }}
+        />,
+      );
+    const rows = (html: string) =>
+      (html.match(/data-testid="competitions-menu-item"/g) ?? []).length;
+    const form = /<form[^>]*>/.exec(page(''))?.[0] ?? '';
+    for (const part of ['role="search"', 'method="get"', 'action="/en/competitions"'])
+      expect(form).toContain(part);
+    expect(page('')).toMatch(/<input[^>]*name="q"/);
+    expect(rows(page(''))).toBe(6);
+    expect(rows(page('premier'))).toBe(1);
+    expect(page('nothing like this')).toContain('data-testid="competitions-menu-no-match"');
+    // The header's panel is no form, and sends nothing.
+    expect(draw('columns')).not.toContain('<form');
   });
 
   it('labels the filter and offers All, Today and Live as toggles, All pressed', () => {
