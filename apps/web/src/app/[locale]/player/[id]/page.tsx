@@ -31,6 +31,7 @@ import { Translated } from '@/components/translated';
 import { Notice } from '@/components/ui';
 import { say } from '@/lib/competition';
 import {
+  OVERVIEW_PHONE_SEASONS,
   OVERVIEW_PLAYER_MATCHES,
   type PlayerTab,
   filterMatches,
@@ -187,6 +188,12 @@ export default async function PlayerPage({
                   locale={locale}
                   full={false}
                   testId="career-record"
+                  phoneSeasons={OVERVIEW_PHONE_SEASONS}
+                  footer={
+                    <MoreLink href={playerTabHref(locale, p.id, 'career')}>
+                      <Translated locale={locale} message="playerPage.allSeasons" />
+                    </MoreLink>
+                  }
                 />
               )}
             </div>

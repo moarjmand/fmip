@@ -1,9 +1,11 @@
 import Link from '@/components/ui/link';
 import type { PlayerProviderSeasonLine, PlayerProviderSeasons } from '@fmip/contracts';
 import { Coverage, Panel } from '@/components/competition-page';
+import { PhoneFigures } from '@/components/phone-figures';
 import { Stamp } from '@/components/stamp';
 import { Translated } from '@/components/translated';
 import { inlineTargetClasses } from '@/components/ui';
+import { cx } from '@/components/ui/cx';
 import { formatNumber, localDigits } from '@/i18n/format';
 import type { MessageKey } from '@/i18n/messages';
 import { say } from '@/lib/competition';
@@ -39,10 +41,26 @@ function Fetched({
 }
 
 /** A figure the provider gave, or a dash for one it did not (explained under the table). */
-function Cell({ locale, value }: { locale: string; value: number | null }) {
+function figure(locale: string, value: number | null) {
+  return value === null ? <span className="text-muted">–</span> : formatNumber(locale, value);
+}
+
+function Cell({
+  locale,
+  value,
+  phone = false,
+}: {
+  locale: string;
+  value: number | null;
+  /** A column a phone keeps (T-2285). */
+  phone?: boolean;
+}) {
   return (
-    <td className="py-2 ps-2 text-end" data-supplied={value !== null}>
-      {value === null ? <span className="text-muted">–</span> : formatNumber(locale, value)}
+    <td
+      className={cx('py-2 ps-2 text-end', phone ? 'max-md:align-top' : 'max-md:hidden')}
+      data-supplied={value !== null}
+    >
+      {figure(locale, value)}
     </td>
   );
 }
@@ -57,6 +75,11 @@ const COLUMNS: readonly MessageKey[] = [
   'playerPage.col.red',
   'playerPage.col.rating',
 ];
+/** The two a phone keeps as columns; the rest stand under the competition (T-2285, D-573). */
+const PHONE_COLUMNS: ReadonlySet<MessageKey> = new Set([
+  'playerPage.col.goals',
+  'playerPage.col.assists',
+]);
 const KEEPER_COLUMNS: readonly MessageKey[] = ['playerPage.col.saves', 'playerPage.col.conceded'];
 
 function LineRow({
@@ -77,6 +100,27 @@ function LineRow({
         >
           {line.competition.short_name ?? line.competition.name}
         </Link>
+        {/* On a phone all but goals and assists stand under the name (T-2285). */}
+        <PhoneFigures
+          locale={locale}
+          figures={[
+            { label: 'playerPage.col.apps', value: figure(locale, line.appearances) },
+            { label: 'playerPage.col.starts', value: figure(locale, line.starts) },
+            { label: 'playerPage.col.minutes', value: figure(locale, line.minutes) },
+            { label: 'playerPage.col.yellow', value: figure(locale, line.yellow_cards) },
+            { label: 'playerPage.col.red', value: figure(locale, sentOff(line)) },
+            { label: 'playerPage.col.rating', value: figure(locale, line.rating) },
+            ...(keeper
+              ? [
+                  { label: 'playerPage.col.saves' as const, value: figure(locale, line.saves) },
+                  {
+                    label: 'playerPage.col.conceded' as const,
+                    value: figure(locale, line.goals_conceded),
+                  },
+                ]
+              : []),
+          ]}
+        />
       </td>
       <td className="py-2 pe-2">
         <Link
@@ -89,8 +133,8 @@ function LineRow({
       <Cell locale={locale} value={line.appearances} />
       <Cell locale={locale} value={line.starts} />
       <Cell locale={locale} value={line.minutes} />
-      <Cell locale={locale} value={line.goals} />
-      <Cell locale={locale} value={line.assists} />
+      <Cell locale={locale} value={line.goals} phone />
+      <Cell locale={locale} value={line.assists} phone />
       <Cell locale={locale} value={line.yellow_cards} />
       <Cell locale={locale} value={sentOff(line)} />
       <Cell locale={locale} value={line.rating} />
@@ -140,7 +184,7 @@ export function ProviderSeasonsPanel({
           )}
           {shown.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[40rem] text-sm tabular-nums">
+              <table className="w-full text-sm tabular-nums md:min-w-[40rem]">
                 <thead>
                   <tr className="border-b border-strong text-xs text-muted">
                     <th scope="col" className="py-1.5 pe-2 text-start font-bold">
@@ -150,7 +194,14 @@ export function ProviderSeasonsPanel({
                       <Translated locale={locale} message="competitionPage.col.team" />
                     </th>
                     {[...COLUMNS, ...(keeper ? KEEPER_COLUMNS : [])].map((h) => (
-                      <th key={h} scope="col" className="py-1.5 ps-2 text-end font-bold">
+                      <th
+                        key={h}
+                        scope="col"
+                        className={cx(
+                          'py-1.5 ps-2 text-end font-bold',
+                          PHONE_COLUMNS.has(h) ? 'max-md:whitespace-nowrap' : 'max-md:hidden',
+                        )}
+                      >
                         <Translated locale={locale} message={h} />
                       </th>
                     ))}

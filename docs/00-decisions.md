@@ -1027,3 +1027,19 @@ Accepted · 2026-12-26 · T-2282 · Supersedes, for a member, D-358 (point 5) an
 **Rejected.** *Sending the tab to the public profile*: that page is how others see a member, with a share link and an invitation at its head. *A count of matches not yet picked*: no read gives it, and a number over a date window would need the window said beside it.
 
 **Consequences.** Settings is one tap further for a member on a phone; the Menu still has it. From 768 px there is no tab bar and the header's menu under the member's name is as it was.
+
+## D-573 — On a phone a player's record keeps two columns, goals and assists; the rest stands under the competition
+
+**Status:** Accepted · 2026-12-26 (agent, under the maintainer's approval of the UI review of 2026-12-25, wave two) · **Task:** T-2285 · **Amends T-1500's table on a phone**
+
+**Context.** The career by season is a table of eight columns (ten on the Stats tab) with a floor of 640 px in its own scrolling box. At 390 px a reader saw the season, the club and the competition; starts, goals, assists and minutes all began past the edge of the screen, with nothing to say they were there. What a reader opens a player's page for was the part they could not see. The feed's own season table on the Stats tab had the same shape and the same fault.
+
+**Decision.**
+1. Below 768 px both tables have no minimum width and keep two figures as columns: goals and assists, so a reader compares seasons down the page.
+2. The club stands over its competition, and under them every other figure the table holds, each behind its column's own word. Minutes keep "at least" with the matches it covers, and a figure the feed did not give stays a dash (rule 3).
+3. On a phone the Overview draws the three newest seasons and links to the Career tab for the rest. The rows are taller than they were, and the whole career there would push the last matches a screen and a half further down. The Career and Stats tabs draw every season.
+4. From 768 px nothing changes. A figure is read once at every width: its column is not drawn on a phone, or the list is not drawn above it. `components/phone-figures.tsx` is the list for both tables.
+
+**Rejected.** *Every figure in the list under the name*, the first build: the figures did not line up, so two seasons could not be compared, and the table was twice as tall. *Goals and assists moved next to the season, still scrolling*: the club and the competition would leave the screen instead. *Single-letter columns*: they need a key, in each of the nine languages. *Leaving out zeros*: a zero is an answer, and its absence would read as missing data.
+
+**Consequences.** On the Stats and Career tabs a long career is about twice as tall on a phone as it was, in exchange for never scrolling sideways. A new column has to be added to the list as well as to the table; a spec compares the two.

@@ -113,6 +113,21 @@ describe('the provider seasons panel (T-1431)', () => {
     expect(html).toContain('A dash is a figure API-Football did not supply, not a zero.');
   });
 
+  it('on a phone keeps goals and assists as columns, the rest under the competition (T-2285)', () => {
+    const html = render(<ProviderSeasonsPanel data={data()} locale="en" timeZone="UTC" />);
+    const list = html.match(/<dl[^>]*data-testid="phone-figures".*?<\/dl>/s)?.[0] ?? '';
+    const words = [...list.matchAll(/<dt[^>]*>(.*?)<\/dt>/gs)].map(([, label]) =>
+      label!.replace(/<[^>]+>/g, ''),
+    );
+    expect(words).toEqual(['Apps', 'Starts', 'Minutes', 'Yellow', 'Red', 'Rating']);
+    const cells = [...html.matchAll(/<td class="([^"]*)" data-supplied="(true|false)"/g)];
+    expect(cells).toHaveLength(8);
+    // The goals, and the assists this line has not: a dash, never left out.
+    const seen = cells.filter(([, classes]) => !classes!.split(' ').includes('max-md:hidden'));
+    expect(seen.map(([, , supplied]) => supplied)).toEqual(['true', 'false']);
+    expect(html).not.toMatch(/[ "]min-w-\[40rem\]/);
+  });
+
   it('says so when the provider was never asked, or every competition is ours', () => {
     const never = data({
       seasons: { coverage: 'not_supplied', last_updated_at: null, data: null },
