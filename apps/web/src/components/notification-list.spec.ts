@@ -45,6 +45,10 @@ describe('a moderation decision opens the restrictions on the account (T-1973)',
     expect(notificationHref('fa', { ...decision, subject_label: null })).toBe(
       '/fa/settings?section=privacy#restrictions',
     );
+    // The older word for the same thing opens the same place (T-2290).
+    expect(notificationHref('en', NOTIFICATION({ subject_type: 'sanction' }))).toBe(
+      '/en/settings?section=privacy#restrictions',
+    );
   });
 });
 

@@ -283,6 +283,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the moderati
     expect((await get(`/admin/moderation/members/nobody_${RUN}`, moderator)).statusCode).toBe(404);
   });
 
+  it('still reads and decides on a member who was suspended since, never a deleted one (T-2289)', async () => {
+    const gone = `gone_${RUN}`.slice(0, 20);
+    await register(gone);
+    await pool.query(`UPDATE user_account SET status = 'deleted' WHERE username = $1`, [gone]);
+    const history = (name: string) => get(`/admin/moderation/members/${name}`, moderator);
+    const decide = (subject: string) =>
+      post(
+        '/admin/moderation/decisions',
+        { subject, outcome: 'no_action', reason: 'Suspended already.' },
+        moderator,
+      );
+    try {
+      await pool.query(`UPDATE user_account SET status = 'suspended' WHERE username = $1`, [
+        offender,
+      ]);
+      expect((await history(offender)).statusCode).toBe(200);
+      expect((await decide(offender)).statusCode).toBe(201);
+      expect((await history(gone)).statusCode).toBe(404);
+      expect((await decide(gone)).statusCode).toBe(404);
+    } finally {
+      await pool.query(`UPDATE user_account SET status = 'active' WHERE username = $1`, [offender]);
+    }
+  });
+
   it('lifts a sanction with a reason, records it, and refuses a second lift', async () => {
     const sanctionId = (await get('/me/standing', offender)).json().sanctions[0].id;
 

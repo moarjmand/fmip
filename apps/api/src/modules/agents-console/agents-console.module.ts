@@ -10,6 +10,7 @@ import { ConsoleCanvasController } from './console-canvas.controller';
 import { ConsoleChecklistController } from './console-checklist.controller';
 import { ConsoleCalendarService } from './console-calendar.service';
 import { ConsoleAudit } from './console-audit.service';
+import { ConsolePeople } from './console-people.service';
 import { ConsoleRequestEvents } from './console-request-events.service';
 import { ConsoleSessions } from './console-sessions.service';
 import { PostgresCalendarStore } from './internal/calendar-store';
@@ -51,6 +52,8 @@ import {
     PostgresCanvasStore,
     // T-1729: the session check, for the model page another module serves.
     ConsoleSessions,
+    // T-2289 (D-575): the site account and the password behind an action on a member.
+    ConsolePeople,
     // T-1832 (D-425): a new request, told to console-reminders' sender.
     ConsoleRequestEvents,
     // T-1838 (D-427): the audit writer, for the social posts' console actions.
@@ -74,6 +77,7 @@ import {
     PostgresRequestStore,
     PostgresCalendarStore,
     ConsoleCalendarService,
+    ConsolePeople,
     ConsoleSessions,
     ConsoleRequestEvents,
     ConsoleAudit,

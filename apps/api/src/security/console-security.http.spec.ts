@@ -710,11 +710,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect([...PUBLIC_WRITES].filter((r) => !routes.has(r))).toEqual([]);
       });
 
-      it('the agents console canvas writes refuse a body a cross-site form can send (T-1856)', async () => {
-        // The canvas (D-441) is the console's posture: SameSite cookie, no
-        // change on GET, and no form-encoded body reaches a handler.
-        const writes = [...routes].filter((r) => isWrite(r) && / \/console\/canvas\//.test(r));
-        expect(writes.length).toBeGreaterThanOrEqual(5);
+      it('the agents console canvas and member writes refuse a body a cross-site form can send (T-1856, T-2289)', async () => {
+        // The canvas (D-441) and the members (D-575) are the console's posture:
+        // SameSite cookie, no change on GET, no form-encoded body reaches a handler.
+        const writes = [...routes].filter(
+          (r) => isWrite(r) && / \/console\/(canvas|members)\//.test(r),
+        );
+        expect(writes.length).toBeGreaterThanOrEqual(10);
         const accepted: string[] = [];
         for (const route of writes) {
           const { method, path } = parts(route);
@@ -723,7 +725,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           });
           if (response.statusCode !== 415) accepted.push(`${route} -> ${response.statusCode}`);
         }
-        expect(accepted, 'canvas writes that took a form-encoded body').toEqual([]);
+        expect(accepted, 'console writes that took a form-encoded body').toEqual([]);
       });
 
       it('every /me route refuses a guest', async () => {

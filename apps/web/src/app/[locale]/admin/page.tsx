@@ -399,7 +399,7 @@ export default async function AdminPage({
                         { value: 'active', label: 'Reinstate' },
                       ],
                     },
-                    { name: 'reason', label: 'Reason', required: true },
+                    { name: 'reason', label: 'Reason (the member reads it)', required: true },
                   ]}
                   submitLabel="Apply (audited)"
                   testId={`status-form-${user.username}`}

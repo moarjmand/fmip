@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from '@/components/ui/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { type OwnProfile, PRIVACY_VISIBILITIES } from '@fmip/contracts';
 import { AccountRestrictions } from '@/components/account-restrictions';
 import { ActionForm, type FieldOption } from '@/components/action-form';
@@ -144,7 +144,10 @@ export default async function SettingsPage({
           />
         </div>
       </div>
-      {await PARTS[section]({ locale, lang, cookie, data, query })}
+      {/* Keyed: a form's message ("Profile saved.") belongs to its part and goes with it. */}
+      <Fragment key={section}>
+        {await PARTS[section]({ locale, lang, cookie, data, query })}
+      </Fragment>
     </main>
   );
 }

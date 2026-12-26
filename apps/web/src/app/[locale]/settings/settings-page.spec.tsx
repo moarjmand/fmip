@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SETTINGS_SECTIONS, settingsHref, settingsSectionOf } from '@/lib/settings-sections';
@@ -170,5 +170,20 @@ describe('the address of a part', () => {
     expect(settingsHref('en', 'privacy', 'restrictions')).toBe(
       '/en/settings?section=privacy#restrictions',
     );
+  });
+});
+
+describe('a part’s own message', () => {
+  it('goes with its part: each is mounted afresh, so "Profile saved." never stands over another', async () => {
+    const { default: Page } = await import('./page');
+    const keys: (string | null)[] = [];
+    for (const section of SETTINGS_SECTIONS) {
+      const main = (await Page({
+        params: Promise.resolve({ locale: 'en' }),
+        searchParams: Promise.resolve({ section }),
+      })) as ReactElement<{ children: ReactElement[] }>;
+      keys.push(main.props.children.at(-1)!.key);
+    }
+    expect(keys).toEqual([...SETTINGS_SECTIONS]);
   });
 });

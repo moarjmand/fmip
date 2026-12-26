@@ -146,7 +146,7 @@ describe('the register form after T-1737', () => {
       'Follow your teams',
     ]);
     expect(EN['auth.register.emailUse']).toBe(
-      'We use your email only for sign-in, password reset and the notifications you choose.',
+      'We use your email only for sign-in, password reset, the notifications you choose and messages about your account.',
     );
     expect(PAGE).toContain('wideSubmit');
     expect(PAGE).toContain('message="auth.register.emailUse"');

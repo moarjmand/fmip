@@ -598,7 +598,7 @@ export function notificationPath(
         : `/${locale}/predictions`;
     case 'sanction':
       // A member's own standing, which is where an appeal starts.
-      return `/${locale}/settings`;
+      return `/${locale}/settings?section=privacy#restrictions`;
     case 'briefing':
       // The briefing lives on the Following page, above the feed it was
       // written from (T-432).

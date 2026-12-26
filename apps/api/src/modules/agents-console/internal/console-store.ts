@@ -183,17 +183,30 @@ export type AccountOutcome =
       messages: number;
       runMarks: number;
       owner: boolean;
+      /** The site account a disabled one still has behind it (T-2289). */
+      member: string | null;
     }
   | { kind: 'missing' }
   | { kind: 'already' };
 
-const NOTHING_CALLED_OFF = { sessions: 0, commands: 0, messages: 0, runMarks: 0 };
+const NOTHING_CALLED_OFF = { sessions: 0, commands: 0, messages: 0, runMarks: 0, member: null };
 
 /** The audit's actor for a command run on the server: the operator it names, never an account. */
 export const operatorName = (by: string): string => `${by} (server)`;
 
 /** Why a queued message of an account that was then disabled got no answer; the chat shows it. */
 export const DISABLED_MESSAGE_FAILURE = 'حساب فرستنده غیرفعال شد؛ این پیام برای عامل فرستاده نشد.';
+
+/** What the commands that link a console account to a site account answer (T-2289). */
+export type LinkOutcome =
+  | { kind: 'ok'; previous: string | null }
+  /** No console account of that name; a disabled one can be unlinked, not linked. */
+  | { kind: 'missing' }
+  /** Not an active site account that holds the `admin` role. */
+  | { kind: 'not_admin' }
+  /** Another console account stands on that site account. */
+  | { kind: 'taken' }
+  | { kind: 'already' };
 
 /** A try at a password (T-2286): `lockedUntil` is the lock this try brings if the password is wrong. */
 export type PasswordTry =
@@ -299,6 +312,36 @@ export class PostgresConsoleStore {
           lockedUntil === null
             ? 'wrong name or password'
             : `locked until ${lockedUntil.toISOString()}`,
+      });
+    });
+  }
+
+  /** The password was right where a session was open already (T-2289): the count is forgotten. */
+  async passwordConfirmed(userId: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE console_user SET failed_logins = 0, locked_until = NULL WHERE id = $1`,
+      [userId],
+    );
+  }
+
+  /**
+   * A wrong password where a session was open already (T-2289). The one that
+   * brings the lock also ends the account's sessions: whoever is typing holds
+   * an open console and does not know its password.
+   */
+  async passwordRefused(user: ConsoleMe, lockedUntil: Date | null): Promise<void> {
+    await this.transaction(async (client) => {
+      const sessions = lockedUntil === null ? 0 : await this.endSessionsOf(client, user.id);
+      await this.audit(client, {
+        actorId: user.id,
+        actorName: user.username,
+        action: lockedUntil === null ? 'console.password_refused' : 'console.locked',
+        targetType: 'console_user',
+        targetId: user.id,
+        reason:
+          lockedUntil === null
+            ? 'wrong password before an action on a member'
+            : `locked until ${lockedUntil.toISOString()}; ${sessions} session(s) ended`,
       });
     });
   }
@@ -415,7 +458,17 @@ export class PostgresConsoleStore {
           run_marks: 0,
         },
       });
-      return { kind: 'ok' as const, ...counts, owner: user.owner };
+      const behind = await client.query<{ username: string }>(
+        `SELECT u.username FROM console_user c JOIN user_account u ON u.id = c.member_id
+          WHERE c.id = $1`,
+        [user.id],
+      );
+      return {
+        kind: 'ok' as const,
+        ...counts,
+        owner: user.owner,
+        member: behind.rows[0]?.username ?? null,
+      };
     });
   }
 
@@ -504,6 +557,76 @@ export class PostgresConsoleStore {
         next: { owner: username },
       });
       return { kind: 'ok' as const, previous };
+    });
+  }
+
+  /**
+   * The site account behind an enabled console account (T-2289, D-575), or
+   * null. With a `client` the row is held until the transaction ends, so one
+   * person's actions go one by one.
+   */
+  async siteAccount(personId: string, client?: PoolClient): Promise<string | null> {
+    const { rows } = await (client ?? this.pool).query<{ member_id: string | null }>(
+      `SELECT member_id FROM console_user WHERE id = $1 AND disabled_at IS NULL${
+        client === undefined ? '' : ' FOR UPDATE'
+      }`,
+      [personId],
+    );
+    return rows[0]?.member_id ?? null;
+  }
+
+  /**
+   * Puts the site account of the same person behind a console account, or takes
+   * it away (`siteUsername` null), with an audit row (rule 10). It is what lets
+   * the console act on members (D-575), so only the CLI calls it, no route.
+   */
+  async linkMember(
+    username: string,
+    siteUsername: string | null,
+    by: string,
+    reason: string,
+  ): Promise<LinkOutcome> {
+    return this.transaction(async (client) => {
+      const user = await this.lockUser(client, username);
+      // A closed account is still unlinked, so its site account is free for the next (T-2289).
+      if (user === null || (user.disabled_at !== null && siteUsername !== null))
+        return { kind: 'missing' as const };
+      let memberId: string | null = null;
+      if (siteUsername !== null) {
+        const site = await client.query<{ id: string; taken: boolean }>(
+          `SELECT u.id, EXISTS (SELECT 1 FROM console_user c
+                                WHERE c.member_id = u.id AND c.id <> $2) AS taken
+             FROM user_account u JOIN user_role r ON r.user_id = u.id AND r.role = 'admin'
+            WHERE u.username = $1 AND u.status = 'active'`,
+          [siteUsername, user.id],
+        );
+        const found = site.rows[0];
+        if (found === undefined) return { kind: 'not_admin' as const };
+        if (found.taken) return { kind: 'taken' as const };
+        memberId = found.id;
+      }
+      const before = await client.query<{ member_id: string | null; username: string | null }>(
+        `SELECT c.member_id, u.username
+           FROM console_user c LEFT JOIN user_account u ON u.id = c.member_id WHERE c.id = $1`,
+        [user.id],
+      );
+      const previous = before.rows[0]!;
+      if (previous.member_id === memberId) return { kind: 'already' as const };
+      await client.query(`UPDATE console_user SET member_id = $2 WHERE id = $1`, [
+        user.id,
+        memberId,
+      ]);
+      await this.audit(client, {
+        actorId: null,
+        actorName: operatorName(by),
+        action: memberId === null ? 'console.member_unlinked' : 'console.member_linked',
+        targetType: 'console_user',
+        targetId: user.id,
+        reason,
+        previous: { member: previous.username },
+        next: { member: siteUsername },
+      });
+      return { kind: 'ok' as const, previous: previous.username };
     });
   }
 
