@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Transport, TransportInit, TransportResponse } from '@fmip/ingestion';
 import { NEWS_USER_AGENT } from './robots';
 
@@ -28,6 +29,11 @@ export const RETRY_AFTER_MS = 1_000;
  * and a request that ran out its time is not worth the same wait again.
  */
 export class FetchTransport implements Transport {
+  private readonly log = new Logger('News');
+
+  /** The same requests, none of them sent twice (`askedOnce`). */
+  readonly single: Transport = { request: (url, init = {}) => this.once(url, init) };
+
   constructor(
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly retryAfterMs = RETRY_AFTER_MS,
@@ -38,6 +44,12 @@ export class FetchTransport implements Transport {
       return await this.once(url, init);
     } catch (error: unknown) {
       if (!isCut(error) || (init.method ?? 'GET') !== 'GET') throw error;
+      // The host alone: an address may carry a key.
+      this.log.warn(`asked again after a cut connection: ${new URL(url).host}`, {
+        event: 'news.asked_again',
+        host: new URL(url).host,
+        error: error instanceof Error ? error.message : String(error),
+      });
       await new Promise((resolve) => setTimeout(resolve, this.retryAfterMs));
       return this.once(url, init);
     }
@@ -61,9 +73,18 @@ export class FetchTransport implements Transport {
 /**
  * `fetch` throws a `TypeError` for a connection that failed ("fetch failed")
  * or was cut while the body came ("terminated"); its own time limit is a
- * `TimeoutError`. A redirect loop or a bad URL is a `TypeError` too, and one
- * more request to it does no harm.
+ * `TimeoutError`. A redirect loop or a refused address is a `TypeError` too
+ * and is asked twice for nothing; the hourly run can bear that.
  */
 function isCut(error: unknown): boolean {
   return error instanceof TypeError;
+}
+
+/**
+ * The transport for a source that counts our requests: GNews' daily budget is
+ * counted from the stored runs, one request each, so a second request inside
+ * a run would go uncounted. A test's own transport is returned as it is.
+ */
+export function askedOnce(transport: Transport): Transport {
+  return transport instanceof FetchTransport ? transport.single : transport;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FetchTransport } from './news-transport';
+import { FetchTransport, askedOnce } from './news-transport';
 
 /** One more request after a cut connection, and after nothing else (T-2280). */
 
@@ -42,6 +42,14 @@ describe('the news transport', () => {
     const { fetchImpl, transport: t } = transport(cutBody(), cutBody());
     await expect(t.request(FEED)).rejects.toThrow('terminated');
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks a source that counts our requests once, cut or not (GNews)', async () => {
+    const { fetchImpl, transport: t } = transport(cutBody(), new Response('[]'));
+    await expect(askedOnce(t).request(FEED)).rejects.toThrow('terminated');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const scripted = { request: vi.fn() };
+    expect(askedOnce(scripted)).toBe(scripted);
   });
 
   it('does not ask again after its time ran out, or after an answer of any status', async () => {
