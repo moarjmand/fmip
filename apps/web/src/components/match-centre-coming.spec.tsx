@@ -390,6 +390,8 @@ describe('once the match is over, what it has no data for is one line (T-2284, D
     [...html.matchAll(/<section[^>]*data-testid="absent"[^]*?<\/section>/g)].map((m) => m[0]);
   const events = { coverage: 'limited' as const, last_updated_at: null, data: [] };
   const late = { ...empty, coverage: 'delayed' as const };
+  const NO_PLAYERS = { id: 'key_players' as const, state: 'not_supplied' as const };
+  const NO_SUMMARY = { id: 'summary' as const, state: 'not_supplied' as const };
   /** The Persian Gulf Pro League's shape a day after the match. */
   const thin = (rest: Partial<MatchCentre> = {}) =>
     centre({ status: 'finished' }, {
@@ -418,7 +420,7 @@ describe('once the match is over, what it has no data for is one line (T-2284, D
   };
 
   it('names every module with no data once, and draws none of their cards', () => {
-    const html = page(thin(), { absent: ['key_players', 'summary'] });
+    const html = page(thin(), { absent: [NO_PLAYERS, NO_SUMMARY] });
     const [all] = absent(html).filter((card) => card.includes('data-absent="all"'));
     expect(chips(all ?? '')).toEqual([
       ['statistics', 'not_supplied'],
@@ -499,7 +501,7 @@ describe('once the match is over, what it has no data for is one line (T-2284, D
       'cancelled',
       'awarded',
     ] as const)
-      expect(absentModules(centre({ status }), ['summary']), status).toEqual([]);
+      expect(absentModules(centre({ status }), [NO_SUMMARY]), status).toEqual([]);
     expect(absentModules(centre({ status: 'abandoned' }))).toHaveLength(6);
   });
 
@@ -509,23 +511,74 @@ describe('once the match is over, what it has no data for is one line (T-2284, D
     expect(absentModules(c).map((item) => item.id)).not.toContain('timeline');
   });
 
+  const nobody = { home: empty, away: empty } as unknown as KeyPlayers;
+  const unwritten = (reason: MatchSummaryResponse['reason']) =>
+    ({ summary: empty, reason }) as unknown as MatchSummaryResponse;
+  const KICKOFF = '2026-12-25T13:30:00.000Z';
+  const after = (days: number) => Date.parse(KICKOFF) + days * 24 * 60 * 60 * 1000;
+  const reads = (over: Partial<Parameters<typeof pageAbsences>[0]> = {}) =>
+    pageAbsences({
+      fixture: { status: 'finished', kickoff_at: KICKOFF },
+      keyPlayers: null,
+      summary: null,
+      editor: false,
+      now: after(1),
+      ...over,
+    });
+
   it('takes the page’s own reads: an answer with nothing in it, never one that failed', () => {
-    const side = { ...empty };
-    const nobody = { home: side, away: side } as unknown as KeyPlayers;
-    const unwritten = { summary: empty, reason: 'no_model' } as unknown as MatchSummaryResponse;
-    const read = { status: 'finished' as const, editor: false };
-    expect(pageAbsences({ ...read, keyPlayers: nobody, summary: unwritten })).toEqual([
-      'key_players',
-      'summary',
-    ]);
-    expect(pageAbsences({ ...read, keyPlayers: null, summary: null })).toEqual([]);
+    const summary = unwritten('no_model');
+    expect(reads({ keyPlayers: nobody, summary })).toEqual([NO_PLAYERS, NO_SUMMARY]);
+    expect(reads()).toEqual([]);
+    expect(reads({ fixture: null, keyPlayers: nobody, summary })).toEqual([]);
     // An editor's summary card says why there is none and asks for one.
-    expect(pageAbsences({ ...read, editor: true, keyPlayers: null, summary: unwritten })).toEqual(
-      [],
-    );
-    expect(
-      pageAbsences({ ...read, status: 'live', keyPlayers: nobody, summary: unwritten }),
-    ).toEqual([]);
+    expect(reads({ editor: true, summary })).toEqual([]);
+    const live = { status: 'live' as const, kickoff_at: KICKOFF };
+    expect(reads({ fixture: live, keyPlayers: nobody, summary })).toEqual([]);
+  });
+
+  it('calls a summary late only while the writer still tries, else not available', () => {
+    const state = (reason: MatchSummaryResponse['reason'], days: number) =>
+      reads({ summary: unwritten(reason), now: after(days) })[0]?.state;
+    expect(state('not_generated', 0.1)).toBe('delayed');
+    expect(state('not_generated', 2.9)).toBe('delayed');
+    expect(state('not_generated', 3.1)).toBe('not_supplied');
+    for (const reason of ['no_model', 'thin_record', 'rejected'] as const)
+      expect(state(reason, 0.1), reason).toBe('not_supplied');
+    const html = page(thin(), { absent: reads({ summary: unwritten('not_generated') }) });
+    const late = (absent(html).find((card) => card.includes('data-absent="all"')) ?? '').split(
+      'data-absent-group="delayed"',
+    )[1];
+    expect(late).toContain('data-module="summary"');
+  });
+
+  const DATA = { coverage: 'available' as const, last_updated_at: null, data: [] };
+
+  it('with the line-ups in and no key players, the phone’s Line-ups tab says so too', () => {
+    const lineups = { ...DATA, data: { home: [], away: [] } } as unknown as MatchCentre['lineups'];
+    const c = thin({ lineups });
+    const html = page(c, { absent: [NO_PLAYERS], slots: { matchLineups: <p>LINEUPS</p> } });
+    const tab = html.slice(html.indexOf('LINEUPS'), html.indexOf('data-absent="all"'));
+    expect(chips(tab)).toContainEqual(['key_players', 'not_supplied']);
+    expect(html.split(' id="lineups"').length - 1).toBe(1);
+  });
+
+  it('never draws a card beside its own name, as in a page open at full time', () => {
+    // The slots are still the ones drawn in play; the payload says it is over.
+    const html = page(thin(), {
+      slots: { matchStats: <p>NOT IN YET</p>, matchLineups: <p>OLD LINEUPS</p> },
+    });
+    expect(html).not.toContain('NOT IN YET');
+    expect(html).not.toContain('OLD LINEUPS');
+  });
+
+  it('with only the sides’ statistics missing, Stats leads to the players’ tables', () => {
+    const c = thin({ player_statistics: DATA } as unknown as Partial<MatchCentre>);
+    const html = page(c, { slots: { playerStats: <p>TABLES</p> } });
+    expect(html.split(' id="stats"').length - 1).toBe(1);
+    const at = html.indexOf(' id="stats"');
+    expect(html.indexOf('TABLES')).toBeGreaterThan(at);
+    expect(html.slice(at, html.indexOf('TABLES'))).toContain(' id="player-stats"');
   });
 
   it('says it in Persian', () => {

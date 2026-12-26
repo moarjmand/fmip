@@ -338,6 +338,9 @@ export function MatchCentreView({
   // Summary's card: its jump link then lands on the card that names it.
   const statsLifted = statsNamed.length === 3;
   const playersNamed = isNamed('player_statistics') && isNamed('expected_goals');
+  // The sides' statistics alone missing: the players' tables are the Stats
+  // section, so its link never lands on an empty place.
+  const sidesGone = gone.length > 0 && isNamed('statistics') && !statsLifted;
   // The phone's Stats tab: the line stands after the figures there are.
   const statsGone = gone.length > 0 && statsNamed.length > 0 && (
     <AbsentCard items={statsNamed} words={words} phone />
@@ -350,8 +353,14 @@ export function MatchCentreView({
       )}
       {/* The server's Stats cards in every state (T-1813, D-409); they leave
           out what the coming card or the absent line names. */}
-      {slots.matchStats}
+      {!isNamed('statistics') && slots.matchStats}
       {playersNamed && statsGone}
+    </Region>
+  );
+  const playerStatsRegion = (
+    <Region id="player-stats" tab="stats">
+      {slots.playerStats}
+      {statsGone}
     </Region>
   );
   const lineupsRegion = (
@@ -363,8 +372,14 @@ export function MatchCentreView({
           <AbsentCard items={gone.filter((item) => item.tab === 'lineups')} words={words} phone />
         )
       ) : (
-        // The server's line-ups in every state (T-1814, D-409).
-        slots.matchLineups
+        // The server's line-ups in every state (T-1814, D-409); on a phone,
+        // then the tab's own line when the key players are missing (T-2284).
+        <>
+          {slots.matchLineups}
+          {gone.length > 0 && (
+            <AbsentCard items={gone.filter((item) => item.tab === 'lineups')} words={words} phone />
+          )}
+        </>
       )}
     </Region>
   );
@@ -420,7 +435,7 @@ export function MatchCentreView({
         )}
       </>
     ),
-    stats: statsLifted ? null : statsRegion,
+    stats: statsLifted || sidesGone ? null : statsRegion,
     lineups:
       !lineupsNamed || has('players') ? (
         <Panel tab="lineups">
@@ -526,12 +541,14 @@ export function MatchCentreView({
           {!matchFirst && panels.stats}
           {/* The players' long tables last, so the model's card is never
               pages below the match's own (T-2281). */}
-          {!playersNamed && (
-            <Region id="player-stats" tab="stats">
-              {slots.playerStats}
-              {statsGone}
-            </Region>
-          )}
+          {!playersNamed &&
+            (sidesGone ? (
+              <Region id="stats" tab="stats">
+                {playerStatsRegion}
+              </Region>
+            ) : (
+              playerStatsRegion
+            ))}
           {panels.lineups}
           {/* What this match has no data for, in one line after what it has
               (T-2284, D-572). From 768px the Stats and Line-ups links land
@@ -1126,38 +1143,58 @@ export function comingModules(centre: MatchCentre): ComingItem[] {
 }
 
 /** What the page reads for itself, beside the match's payload, and found empty. */
-export type PageAbsence = 'key_players' | 'summary';
+export interface PageAbsence {
+  id: 'key_players' | 'summary';
+  /** `delayed` where it may still come, `not_supplied` where it will not. */
+  state: 'delayed' | 'not_supplied';
+}
+
+/** How long after kick-off a summary not yet written is still tried (the API's `CATCH_UP_DAYS`). */
+const SUMMARY_DUE_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
  * Which of the page's own reads have nothing for a match that is over
  * (T-2284): no player figures for either side, no written summary. An editor
  * keeps the summary's card, which says why there is none and asks for one.
- * A read that failed (`null`) is not an absence. Pure.
+ * One the writer has not come to yet is only late, for as long as it still
+ * tries. A read that failed (`null`) is not an absence. Pure.
  */
 export function pageAbsences({
-  status,
+  fixture,
   keyPlayers,
   summary,
   editor,
+  now,
 }: {
-  status: MatchCentre['fixture']['status'] | null;
+  fixture: Pick<MatchCentre['fixture'], 'status' | 'kickoff_at'> | null;
   keyPlayers: KeyPlayers | null;
   summary: MatchSummaryResponse | null;
   editor: boolean;
+  /** The server's clock, ms since epoch. */
+  now: number;
 }): PageAbsence[] {
   const none: PageAbsence[] = [];
-  if (status !== 'finished' && status !== 'abandoned') return none;
+  if (fixture === null || (fixture.status !== 'finished' && fixture.status !== 'abandoned'))
+    return none;
   if (keyPlayers !== null && keyPlayers.home.data === null && keyPlayers.away.data === null)
-    none.push('key_players');
-  if (status === 'finished' && summary !== null && summary.summary.data === null && !editor)
-    none.push('summary');
+    none.push({ id: 'key_players', state: 'not_supplied' });
+  if (
+    fixture.status === 'finished' &&
+    summary !== null &&
+    summary.summary.data === null &&
+    !editor
+  ) {
+    const due =
+      summary.reason === 'not_generated' && now - Date.parse(fixture.kickoff_at) < SUMMARY_DUE_MS;
+    none.push({ id: 'summary', state: due ? 'delayed' : 'not_supplied' });
+  }
   return none;
 }
 
 const PAGE_ABSENCE = {
   key_players: { title: 'matchCentre.keyPlayers.title', tab: 'lineups' },
   summary: { title: 'summary.title', tab: 'summary' },
-} as const satisfies Record<PageAbsence, Pick<ComingItem, 'title' | 'tab'>>;
+} as const satisfies Record<PageAbsence['id'], Pick<ComingItem, 'title' | 'tab'>>;
 
 /** The modules the line may name after the match, with the state each one says of itself. */
 const AFTER_PLAY = [
@@ -1194,7 +1231,7 @@ export function absentModules(
       if (data !== null || coverage === 'available') return [];
       return [{ id, title, tab, state: coverage === 'delayed' ? 'delayed' : 'not_supplied' }];
     }),
-    ...page.map((id): ComingItem => ({ id, ...PAGE_ABSENCE[id], state: 'not_supplied' })),
+    ...page.map(({ id, state }): ComingItem => ({ id, ...PAGE_ABSENCE[id], state })),
   ];
 }
 
