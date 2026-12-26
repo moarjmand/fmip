@@ -98,7 +98,7 @@ export function FollowingSection({ locale, following, teams, competitions }: Pro
                     <Icon
                       name="star"
                       size={20}
-                      className={cx('md:hidden', item.favourite && 'fill-current')}
+                      className={cx('md:hidden', item.favourite && 'fill-accent text-accent')}
                     />
                     <span className="max-md:sr-only">
                       <Translated

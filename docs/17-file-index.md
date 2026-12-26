@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3250), grouped by folder, with one line on
+Every file in the repository (3252), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -312,7 +312,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 362
+- [`apps/web/src/components`](#appswebsrccomponents) — 364
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -3696,6 +3696,8 @@ machine, `docs/18-handover.md`.
 | `first-steps.tsx` | A new member's profile (T-1787, D-390; board P7-6): the member's own "Your first steps" card and the profile's empty rows. |
 | `follow-next-steps.spec.ts` | Following with nothing followed (T-622) keeps three promises. **Never an empty page that looks broken**: a member who follows nothing gets a sentence and concrete next steps, and every way the suggestions can fail is a… |
 | `follow-next-steps.tsx` | What a member who follows nothing does next (T-622): never an empty page that looks broken. |
+| `follow-submit.spec.tsx` | The follow button, one shape on every page (T-2296, D-582). |
+| `follow-submit.tsx` | The follow button, one shape wherever a member follows something (T-2296, D-582): a bell and "Follow"; once followed, in the same place and size, a check and "Following", which stops it when pressed again. |
 | `following-section.tsx` | The member's follows and favourites on the settings page (T-042). |
 | `forecast-bar.spec.tsx` | The model's three probabilities, one component and one language (T-1748, D-368; T-1749, D-369; boards P3-2 and P3-3): the steps by rank, the fixed order, a label on each segment with the name whole or absent, what happe… |
 | `forecast-bar.tsx` | The statistical model's three probabilities, drawn one way everywhere (T-1748, D-368; T-1749, D-369; boards P3-2 and P3-3). |

@@ -1078,3 +1078,19 @@ Accepted · 2026-12-26 · T-2288 and T-2289 · Asked for by the maintainer · Fo
 **Rejected.** *Acting with the console account alone*: `audit_log` names a site account (D-046), and a second kind of actor in it would leave every reader of that table to guess. *A console password for every action*: people learn to type it without reading; it is asked where a mistake locks a person out. *Moving the moderators' pages here at once*: they work on the site, and the member's page links to them.
 
 **Consequences.** Two people read the members' data in one more place, so the privacy notice names it before it is published (T-1953), and how long the record of who saw an address is kept is for the lawyer. To stop a console account that is in the wrong hands, suspend the site account behind it, take its `admin` role away, or unlink or disable the console account; ending the site account's sessions is not enough, since the console does not use one. What was reported of a member can still be answered after they are suspended: moderators find every account but a deleted one.
+
+
+## D-582 — One follow button: "Follow", then "Following"
+
+Accepted · 2026-12-27 · T-2296 · Amends D-364 (the match page's follow on a phone keeps its place, with the bell) · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** Following was drawn seven ways: a filled button with a bell on a club, a competition and a player; an outlined one without it on a match and on the rail; underlined words under a story, in Settings and among the suggestions. Once followed, some said it in a line of their own above "Stop following", others beside "Unfollow", and Settings only offered to stop.
+
+**Decision.**
+1. One component, `FollowSubmit`, is the button of every follow form: a bell and "Follow"; once followed, in the same place and size, a check and "Following". A second press stops it, and the button's name says so ("Following · Stop following").
+2. It is filled only on the page of the thing itself, and only while it is not followed; everywhere else it is outlined. A guest's link to sign in carries the same bell.
+3. In Settings a followed one stays one row on a phone: its favourite control is a star there, with its words as its name.
+
+**Rejected.** *Two controls, a word and a way to stop*: twice the space on a phone, for something pressed rarely and undone with one more press. *A question before stopping*: following again costs one press and loses nothing.
+
+**Consequences.** "Unfollow" and three other words for the same act leave the catalogues. In Persian the state reads «دنبال می‌کنید».
