@@ -1012,3 +1012,18 @@ Accepted · 2026-12-26 · T-2281 · Changes the place, not the content, of the m
 **Rejected.** *Leaving the forecast out once play begins*: it is what the result is read against. *One order with the events always first*: before kick-off there are none. *A Stats excerpt on the phone's Summary*: the Stats tab has them, and the same figures twice is what D-365 ended.
 
 **Consequences.** A page left open across kick-off changes its order when its state changes; the cards keep their place among their siblings, so a form being written in is not redrawn. On a phone the best rated stand higher by CSS alone, so a screen reader still meets them in the side column.
+
+## D-570 — The "You" tab is a member's own page: picks, rating, follows, then the rest
+
+Accepted · 2026-12-26 · T-2282 · Supersedes D-358 (point 5) for a member; a guest's `/you` is unchanged
+
+**Context.** The phone's fifth tab is called "You" and led a member to Settings, a page visited once. Their picks, the reason to come back, were three taps away under a name in the Menu. The maintainer approved a page of their own with the UI review of 2026-12-25.
+
+**Decision.**
+1. `/you` answers both readers: a guest the gate card, a member their page. The tab has one address, so the bar needs no session.
+2. The member's page is, in order: the picks to make (the page's one primary button) with the newest three made; the rating with its tier, and below the floor the bar to it; what they follow; then the other member pages, Settings last.
+3. It holds nothing of its own. Each part is one of the reads its full page makes, with its own sentence when that read failed or came back empty (rule 3), and it is the community's side alone: no model, no founder (rule 6).
+
+**Rejected.** *Sending the tab to the public profile*: that page is how others see a member, with a share link and an invitation at its head. *A count of matches not yet picked*: no read gives it, and a number over a date window would need the window said beside it.
+
+**Consequences.** Settings is one tap further for a member on a phone; the Menu still has it. From 768 px there is no tab bar and the header's menu under the member's name is as it was.

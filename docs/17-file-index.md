@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3222), grouped by folder, with one line on
+Every file in the repository (3224), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -308,7 +308,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 360
+- [`apps/web/src/components`](#appswebsrccomponents) — 362
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -3752,7 +3752,7 @@ machine, `docs/18-handover.md`.
 | `match-row.tsx` | One match in a list (the Design System's `MatchRow`, T-1508, D-263): the status column, both teams stacked with home first, and at the end the score -- or, before kick-off, the model's three whole percentages over the o… |
 | `match-score-bar.spec.tsx` | The compact score bar and the sticky tab row (T-1742, D-363; boards P2-1a and P2-1b): what the bar says in each state, in English and Persian; that it is drawn from the band's own answer in the band's own render; and th… |
 | `match-score-bar.tsx` | The compact score bar (T-1742, D-363; boards P2-1a and P2-1b): 48px, the match in one line once the big band has scrolled away -- "20:00 · Everton v Coventry" before kick-off, "Palmeiras 2–0 Remo · ● Live · 14′" in play… |
-| `match-stats-panels.tsx` | The match's statistics, player tables, expected goals and line-ups, drawn on the server (T-1800..T-1802, D-398..D-400) and handed to the match centre through its `matchStats` and `matchLineups` slots, so none of this is… |
+| `match-stats-panels.tsx` | The match's statistics, player tables, expected goals and line-ups, drawn on the server (T-1800..T-1802, D-398..D-400) and handed to the match centre through its `matchStats`, `playerStats` and `matchLineups` slots, so… |
 | `match-summary.spec.tsx` | A draft held back is not the reader's business (T-1799, F4): the public page says only that there is no written summary (rule 3); an editor, who can write a new version, still reads why. |
 | `match-summary.tsx` | The match summary on the match centre (E41, T-413): what a language model wrote from the record beside it, labelled as a machine's with the model, the version and the time, and never mistaken for the founder's analysis,… |
 | `match-threads.tsx` | Opening a match thread from the match (blueprint 8.2, T-248). **"A thread is opened from the match it is about"** — so the control lives here rather than on the group page, where a member would have had to describe whic… |
@@ -3917,6 +3917,8 @@ machine, `docs/18-handover.md`.
 | `viewing-panel.tsx` | Where a match can be watched, and its highlight afterwards (blueprint 11, T-314, T-315): one component, rendered in four places, one answer. |
 | `voices.spec.tsx` | The three prediction voices (the Design System's `Voice`, T-1509; rule 6): three components, each told apart by how its name is set, each with an honest empty state, each a section named for screen readers. |
 | `voices.tsx` | The three prediction voices (the Design System's `Voice`, T-1509, D-263; CLAUDE.md rule 6): the statistical model, the founder and the community, each on its own card and never merged -- never averaged, never one combin… |
+| `you-hub.spec.tsx` | A member's own page (T-2282, D-570): their picks, rating and follows, then their other pages, Settings last. |
+| `you-hub.tsx` | The newest picks the page lists; the rest are on the member's profile. |
 
 ## apps/web/src/components/ui
 

@@ -5,9 +5,9 @@ import {
   HEADER_NAV,
   MORE_NAV,
   PICKS_PATH,
+  TAB_BAR,
   currentLink,
   localeFreePath,
-  tabBarLinks,
 } from './shell-nav';
 
 /**
@@ -102,7 +102,7 @@ describe('the header nav', () => {
 
 describe('the bottom tab bar', () => {
   it('is Matches, Predict, Leagues, News, You, in that order (D-263)', () => {
-    expect(tabBarLinks(false).map((link) => link.id)).toEqual([
+    expect(TAB_BAR.map((link) => link.id)).toEqual([
       'matches',
       'predict',
       'leagues',
@@ -111,13 +111,12 @@ describe('the bottom tab bar', () => {
     ]);
   });
 
-  it('sends You to the settings of a member and to Sign in for a guest', () => {
-    expect(tabBarLinks(true).find((link) => link.id === 'you')?.path).toBe('/settings');
-    expect(tabBarLinks(false).find((link) => link.id === 'you')?.path).toBe('/you');
+  it('sends You to one page, a guest’s and a member’s alike (T-2282, D-570)', () => {
+    expect(TAB_BAR.find((link) => link.id === 'you')?.path).toBe('/you');
   });
 
   it('marks the tab a page belongs to, Matches on the homepage too', () => {
-    const tabs = tabBarLinks(true);
+    const tabs = TAB_BAR;
     expect(currentLink('/en', tabs)).toBe('matches');
     expect(currentLink('/en/scores', tabs)).toBe('matches');
     expect(currentLink('/en/match/x', tabs)).toBe('matches');
@@ -139,7 +138,7 @@ describe('the bottom tab bar', () => {
   });
 
   it('leads Predict to the picks to make, and marks it there rather than Matches (D-281)', () => {
-    const tabs = tabBarLinks(false);
+    const tabs = TAB_BAR;
     expect(tabs.find((link) => link.id === 'predict')?.path).toBe(PICKS_PATH);
     expect(currentLink('/en/scores', tabs, 'unpicked=1')).toBe('predict');
     expect(currentLink('/en/scores', tabs, 'date=2026-10-26')).toBe('matches');

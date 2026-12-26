@@ -2235,6 +2235,16 @@
     "text": "",
     "status": "untranslated"
   },
+  "you.viewProfile": {
+    "source": "View your profile",
+    "text": "",
+    "status": "untranslated"
+  },
+  "you.allPredictions": {
+    "source": "All your predictions",
+    "text": "",
+    "status": "untranslated"
+  },
   "settingsPage.profile": {
     "source": "Profile",
     "text": "",

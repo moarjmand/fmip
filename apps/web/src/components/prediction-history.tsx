@@ -67,7 +67,8 @@ export function PredictionHistory({
                   {fixtureLabel(fixture, l)}
                 </Link>
                 <span className="text-xs text-muted">
-                  {fixture.competition.name} ·{' '}
+                  {/* Isolated: a Latin name in a Persian line took the date's day with it. */}
+                  <bdi>{fixture.competition.name}</bdi> ·{' '}
                   <time dateTime={fixture.kickoff_at}>
                     {formatSubmitted(locale, fixture.kickoff_at, timeZone)}
                   </time>
