@@ -39,7 +39,7 @@ export class ConsoleMembersService {
       history:
         audit?.map((entry) => ({
           at: entry.created_at,
-          actor: entry.actor.username,
+          actor: entry.actor.id === facts.member.id ? null : entry.actor.username,
           action: entry.action,
           reason: entry.reason,
           status: entry.action === 'user.status' ? statusOf(entry.next) : null,

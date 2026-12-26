@@ -155,7 +155,7 @@ export default async function ConsoleMemberPage({ params }: Props) {
                   {words ?? <bdi dir="ltr">{entry.action}</bdi>}
                   <span className="font-normal text-muted">
                     {' '}
-                    · <bdi dir="ltr">{entry.actor}</bdi>
+                    · {entry.actor === null ? 'خود عضو' : <bdi dir="ltr">{entry.actor}</bdi>}
                   </span>
                 </Entry>
               );

@@ -127,7 +127,8 @@ export const CONSOLE_MEMBER_HISTORY_SHOWN = 50;
 /** One audited action on the account: a site administrator's, or the member's own. */
 export interface ConsoleMemberAuditEntry {
   at: string;
-  actor: string;
+  /** The administrator's handle; null for the member's own act, on whose page this is. */
+  actor: string | null;
   action: string;
   reason: string;
   /** What a change of status made it; null for any other action. */

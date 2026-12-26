@@ -201,7 +201,7 @@ const HISTORY_WORDS: Record<string, string> = {
   'contributor.flag_dismiss': 'کنار گذاشتن هشدار نشان مشارکت',
   'identity.password_changed': 'تغییر رمز به دست خود عضو',
   'account.export': 'گرفتن نسخه‌ی داده‌ها به دست خود عضو',
-  'account.delete': 'حذف حساب به دست خود عضو',
+  'account.delete': 'حذف حساب',
 };
 const STATUS_CHANGE: Record<AccountStatus, string> = {
   suspended: 'تعلیق حساب',
