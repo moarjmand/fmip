@@ -302,6 +302,16 @@ export class PostgresIdentityStore {
     );
   }
 
+  /** Ends the sessions still open, in the caller's transaction (T-2289); how many. */
+  async endOpenSessions(client: PoolClient, userId: string): Promise<number> {
+    const { rowCount } = await client.query(
+      `UPDATE session SET revoked_at = now()
+        WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()`,
+      [userId],
+    );
+    return rowCount ?? 0;
+  }
+
   /** Every live session of the user. Returns how many were ended. */
   async revokeAllSessions(userId: string): Promise<number> {
     const { rowCount } = await this.pool.query(
