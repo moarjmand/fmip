@@ -21,7 +21,8 @@ import { Fragment } from 'react';
 
 /** The server-rendered panels the page slots between the live modules (T-605). */
 export type MatchSlot =
-  // The Summary's opening card (T-1497): what the model forecast, and what happened.
+  // The model's card (T-1497): what it forecast, and what happened. Opens the
+  // Summary until kick-off, then follows the match's own cards (`opensWith`).
   | 'outcome'
   // The reader's own pick (T-1739, D-360): the card directly under the model's.
   | 'pick'
@@ -219,18 +220,21 @@ function Region({
 
 /**
  * What the page opens with (T-2281, D-569): the forecast until the match has
- * kicked off, then the match itself. A match whose events nobody supplies
- * keeps the forecast first: an empty card is no opening (rule 3). A match
- * postponed, cancelled or awarded was not played, and keeps it too.
+ * kicked off, then the match itself. A match postponed, cancelled or awarded
+ * was not played, and keeps the forecast first. So does one with no events to
+ * show: an empty card is no opening (rule 3). In play that is read from the
+ * season's coverage alone, so the first goal never turns the page round under
+ * its reader; once the match is over, from the events it has.
  */
 export function opensWith(centre: MatchCentre): 'forecast' | 'match' {
   const { status } = centre.fixture;
-  const played =
-    status === 'live' || status === 'suspended' || status === 'finished' || status === 'abandoned';
-  if (!played) return 'forecast';
-  return centre.timeline.data === null && centre.coverage.incidents === 'not_supplied'
-    ? 'forecast'
-    : 'match';
+  if (status === 'live' || status === 'suspended') {
+    return centre.coverage.incidents === 'not_supplied' ? 'forecast' : 'match';
+  }
+  if (status === 'finished' || status === 'abandoned') {
+    return centre.timeline.data === null ? 'forecast' : 'match';
+  }
+  return 'forecast';
 }
 
 /** A tab's panel that holds several sections (Summary, Line-ups, Predictions). */
@@ -498,9 +502,10 @@ export function MatchCentreView({
         </div>
         <aside className={cx(COLUMN, 'gap-5 md:grow md:basis-85')} data-column="side">
           {/* On a phone the best rated follow the events once the match has
-              kicked off (T-2281): their own box, lifted out of the group. */}
+              kicked off (T-2281): their own box, lifted out of the group; no
+              box at all where nobody is rated yet, which only the slot knows. */}
           {matchFirst && has('topRated') && (
-            <div className="min-w-0 max-md:-order-1" data-tab="summary">
+            <div className="min-w-0 empty:hidden max-md:-order-1" data-tab="summary">
               {slots.topRated}
             </div>
           )}

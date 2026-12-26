@@ -99,7 +99,7 @@ export function ForecastPanel({
             message={message(l, 'forecast.how.pointer')}
             params={{
               summary: (
-                <a href="#summary" className="font-bold text-fg underline">
+                <a href="#model-card" className="font-bold text-fg underline">
                   <Translated locale={locale} message="forecast.how.summary" />
                 </a>
               ),
