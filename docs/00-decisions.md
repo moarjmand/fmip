@@ -1102,7 +1102,7 @@ Accepted · 2026-12-27 · T-2291 and T-2292 · Follows D-270, D-300 and D-302
 
 **Context.** The site's days are the reader's own (D-207). For a reader in Tehran the evening's matches in England, Spain and Belgium begin around 23:00 and end after midnight. At 00:00 they became yesterday's: the home page and the rail's first card went on to the next afternoon, and today's Live view said that nothing was in play, while three matches were.
 
-**Decision.** A match in play counts as today's until it ends, whatever day it began on: on the home page, on the rail and in today's Live view. When it ends it is under the day it began on, as before; the day strip and every date filter are unchanged.
+**Decision.** A match in play counts as today's until it ends, whatever day it began on: on the home page, on the rail, in the competitions menu and in today's Live view. When it ends it is under the day it began on, as before; the day strip and every date filter are unchanged. A match the provider has stopped answering for (`awaiting_update`, D-491) is not held past midnight: it may have ended hours ago. Of two in play, the day each began on decides nothing; the bigger leads.
 
 **Rejected.** *A day that begins at 05:00*: the matches of the next day in Asia and America would then be under the wrong date. *Yesterday's finished matches too*: the home page is about what is on and what comes.
 

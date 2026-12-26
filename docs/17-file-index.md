@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3250), grouped by folder, with one line on
+Every file in the repository (3251), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -312,7 +312,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 362
+- [`apps/web/src/components`](#appswebsrccomponents) — 363
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -3656,6 +3656,7 @@ machine, `docs/18-handover.md`.
 | `competitions-directory.spec.tsx` | The All competitions page's list (T-1433, T-1612), drawn: the groups, the chooser's tiles, the filter, the words in Persian, and only logical CSS. |
 | `competitions-directory.tsx` | A group as the page hands it over: its heading and its count already in the reader's words. |
 | `competitions-menu-panel.tsx` | The competitions menu's panel and list (T-1643, D-301), the code a reader fetches only when they first point at, focus or open Competitions: the header's shell (`competitions-menu-view.tsx`) loads it lazily, so no page… |
+| `competitions-menu-tonight.spec.ts` | The menu past midnight (T-2292): last night's matches in play are live in it, its others are gone. |
 | `competitions-menu-view.tsx` | The competitions menu in the header (T-1643, D-301): the nav's Competitions trigger and the panel's shell, the only parts on every page's first load (D-264). |
 | `competitions-menu.spec.tsx` | The competitions menu drawn (T-1643, D-301): every competition by region with its status, the counts and toggles from today's scores, nothing guessed when an answer is missing, Persian on /fa, the trigger a link without… |
 | `competitions-menu.tsx` | The competitions menu (T-1643, D-301): every competition at once, grouped by region, each with what it is doing today -- the header's Competitions panel from 1024px, and the competitions page's list on a phone. |

@@ -297,6 +297,13 @@ describe('big_one', () => {
       bigOneLive: true,
     });
     expect(idsOf(over, 'big_one')).toEqual(['next']);
+    // Nor one the provider stopped answering for: it left at midnight (D-491).
+    const stuck = run({
+      cards: [{ ...late, freshness: 'awaiting_update' }, next],
+      timeZone,
+      bigOneLive: true,
+    });
+    expect(idsOf(stuck, 'big_one')).toEqual(['next']);
   });
 
   it('gives way to a kind the hero earns on the pitch (T-1644)', () => {

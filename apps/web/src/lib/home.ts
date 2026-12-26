@@ -77,14 +77,17 @@ const dayOf = (card: ScoreCard, timeZone: string): string =>
 /**
  * The answer from today on, and the matches still in play that began before
  * midnight (T-2292): the evening's matches in Europe end after it in Tehran,
- * and until then they are what the page is about. Yesterday's others are not.
+ * and until then they are what the page is about. Yesterday's others are not,
+ * nor one the provider stopped answering for (`awaiting_update`, D-491): it
+ * may have ended hours ago, and at midnight it leaves the page.
  */
 export function fromTonight(
   scores: ScoresResponse,
   today: string,
   timeZone: string,
 ): ScoresResponse {
-  const kept = (card: ScoreCard) => card.status === 'live' || dayOf(card, timeZone) >= today;
+  const kept = (card: ScoreCard) =>
+    dayOf(card, timeZone) >= today || (card.status === 'live' && !awaitingUpdate(card));
   const groups = scores.groups
     .map((group) => ({ ...group, fixtures: group.fixtures.filter(kept) }))
     .filter((group) => group.fixtures.length > 0);
@@ -150,7 +153,8 @@ export interface HeroMatch {
  * ranked in that order. The next big one is looked for today and tomorrow,
  * else on the first day with a match; there the tier ranks first, then the
  * day, the competitions' order and the earliest kick-off. A live match ranks
- * before a scheduled one of its tier, never before a bigger one. Finished and
+ * before a scheduled one of its tier, never before a bigger one; two in play
+ * are of one day, whichever side of midnight each began on. Finished and
  * called-off matches never lead; with nothing open there is no hero.
  */
 export function heroMatch(
@@ -166,6 +170,10 @@ export function heroMatch(
   const tier = (card: ScoreCard) =>
     involves(card, followedTeams) ? 0 : featured.has(card.id) ? 1 : rank(card) < big ? 2 : 3;
   const cards = allCards(scores);
+  const from = (card: ScoreCard) => {
+    const day = dayOf(card, timeZone);
+    return day < today ? today : day;
+  };
   const live = cards.filter((card) => card.status === 'live' && tier(card) < 3);
   // Not one still scheduled long after its kick-off (T-1710, D-343): it is not to come.
   const scheduled = cards.filter(
@@ -179,7 +187,7 @@ export function heroMatch(
     (a, b) =>
       tier(a) - tier(b) ||
       Number(b.status === 'live') - Number(a.status === 'live') ||
-      dayOf(a, timeZone).localeCompare(dayOf(b, timeZone)) ||
+      from(a).localeCompare(from(b)) ||
       rank(a) - rank(b) ||
       a.kickoff_at.localeCompare(b.kickoff_at) ||
       a.id.localeCompare(b.id),
@@ -478,13 +486,17 @@ export const HOME_PANELS = 3;
 
 /**
  * Today's matches in the reader's zone, for "on today's panels" and the
- * broadcasts: every match of the scores answer that kicks off on `today`,
- * whatever its state, at most one panel batch. Pinned first, as the scores
- * answer orders them.
+ * broadcasts: every match of the page's answer (`fromTonight`) that kicks off
+ * on `today`, whatever its state, and those still in play since before
+ * midnight; at most one panel batch. Pinned first, as the scores answer
+ * orders them.
  */
 export function todayFixtureIds(scores: ScoresResponse, today: string, timeZone: string): string[] {
   const ids = [...scores.pinned, ...scores.groups.flatMap((group) => group.fixtures)]
-    .filter((card) => dateIn(timeZone, new Date(card.kickoff_at)) === today)
+    .filter((card) => {
+      const day = dayOf(card, timeZone);
+      return day === today || (day < today && card.status === 'live');
+    })
     .map((card) => card.id);
   return [...new Set(ids)].slice(0, PANEL_LATEST_BATCH);
 }
