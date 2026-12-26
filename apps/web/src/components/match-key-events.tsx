@@ -406,8 +406,8 @@ export function extraTimePlayed(
 
 /**
  * The axis (D-397): two lanes, the home side's above the away side's, each
- * named, on a scale of 0-45-90 that extra time extends to 120; each goal a
- * dot and each card a card, its minute under it unless the previous label in
+ * named, on a scale of 0-45-90 that extra time extends to 120; each goal
+ * its mark (`GoalMark`) and each card a card, its minute under it unless the previous label in
  * its lane is too close (the list says every minute). A minute of added time
  * sits after its half's last minute; the first half's are pressed together at
  * half-time so the second half keeps its place. Described for a screen
@@ -503,22 +503,22 @@ function Axis({
           ))}
       </div>
       <p className="flex flex-wrap gap-x-3 font-sans text-xs">
-        {(['goal', 'yellow_card', 'red_card'] as const).map((kind) => (
-          <span key={kind} className="flex items-center gap-1">
-            {mark(kind)}
-            <MessageText
-              message={
-                m[
-                  kind === 'goal'
-                    ? 'matchCentre.incident.goal'
-                    : kind === 'yellow_card'
-                      ? 'matchCentre.incident.yellowCard'
-                      : 'matchCentre.incident.redCard'
-                ]
-              }
-            />
-          </span>
-        ))}
+        {/* An own goal has a ball of its own, so its word stands here when one was scored. */}
+        {(
+          [
+            ['goal', 'matchCentre.incident.goal'],
+            ['own_goal', 'matchCentre.incident.ownGoal'],
+            ['yellow_card', 'matchCentre.incident.yellowCard'],
+            ['red_card', 'matchCentre.incident.redCard'],
+          ] as const
+        )
+          .filter(([kind]) => kind !== 'own_goal' || marked.some((i) => i.kind === 'own_goal'))
+          .map(([kind, word]) => (
+            <span key={kind} className="flex items-center gap-1" data-legend={kind}>
+              {mark(kind)}
+              <MessageText message={m[word]} />
+            </span>
+          ))}
       </p>
     </div>
   );

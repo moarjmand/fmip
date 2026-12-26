@@ -659,7 +659,13 @@ function MarkGlyphs({ marks }: { marks: readonly Mark[] }) {
       {marks.map(([kind], index) => {
         const glyph = MARK[kind][1];
         if (kind === 'goal' || kind === 'penalty_goal' || kind === 'own_goal')
-          return <GoalMark key={index} kind={kind} className="size-3.5 text-fg" />;
+          return (
+            <GoalMark
+              key={index}
+              kind={kind}
+              className="size-3.5 rounded-full text-fg ring-2 ring-surface-raised"
+            />
+          );
         return glyph.length === 1 ? (
           <span key={index} className="text-[11px] leading-none font-black text-fg">
             {glyph}
