@@ -471,7 +471,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   // The agents console (D-340): two people with their own accounts, apart
   // from the members; every change is in `console_audit`.
   'POST /console/session':
-    'Signing in to the agents console: five wrong passwords lock the name for 15 minutes (`afterFailure`), there are two names, and every try is audited.',
+    'Signing in to the agents console: five wrong passwords lock the name for 15 minutes (`takePasswordTry`, counted before the check), there are two names, and every checked try is audited.',
   'DELETE /console/session': "Ends the caller's own console session; nothing is created.",
   'POST /console/invitations/accept':
     'Opens a console account from a one-time invitation made on the server: the token is 256 random bits and is spent by the first use.',

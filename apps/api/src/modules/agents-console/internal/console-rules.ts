@@ -90,19 +90,6 @@ export function consoleCookie(value: string, maxAgeSeconds: number, secure: bool
 export const isConsoleUsername = (value: unknown): value is string =>
   typeof value === 'string' && new RegExp(CONSOLE_USERNAME_PATTERN).test(value);
 
-/** After a wrong password: the new count, and the lock it brings, if any. */
-export function afterFailure(
-  failures: number,
-  now: Date,
-): { failures: number; lockedUntil: Date | null } {
-  const next = failures + 1;
-  if (next < LOCK_AFTER_FAILURES) return { failures: next, lockedUntil: null };
-  return { failures: 0, lockedUntil: new Date(now.getTime() + LOCK_MINUTES * 60_000) };
-}
-
-export const isLocked = (lockedUntil: Date | null, now: Date): boolean =>
-  lockedUntil !== null && lockedUntil.getTime() > now.getTime();
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isString = (value: unknown): value is string => typeof value === 'string';

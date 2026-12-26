@@ -9,7 +9,6 @@ import { CONSOLE_WITHHELD_FINDING_TITLE } from '@fmip/contracts/console';
 import { describe, expect, it } from 'vitest';
 import { accountOutcomeText, parseConsoleArgs } from '../../../cli/agents-console';
 import {
-  afterFailure,
   checkBoardChanges,
   checkCard,
   checkCommand,
@@ -20,10 +19,7 @@ import {
   COMMAND_VALUES_MAX,
   consoleCookie,
   isConsoleUsername,
-  isLocked,
   isSecurityFinding,
-  LOCK_AFTER_FAILURES,
-  LOCK_MINUTES,
   outcomeText,
   REASON_MAX,
   replyText,
@@ -122,7 +118,7 @@ describe('the console session cookie', () => {
   });
 });
 
-describe('names and locks', () => {
+describe('names', () => {
   it('accepts a lower-case name of 3 to 32 characters only', () => {
     expect(isConsoleUsername('mostafa')).toBe(true);
     expect(isConsoleUsername('team.mate_2')).toBe(true);
@@ -130,17 +126,6 @@ describe('names and locks', () => {
     expect(isConsoleUsername('Mostafa')).toBe(false);
     expect(isConsoleUsername('a'.repeat(33))).toBe(false);
     expect(isConsoleUsername(7)).toBe(false);
-  });
-
-  it(`locks a name for ${LOCK_MINUTES} minutes at the ${LOCK_AFTER_FAILURES}th wrong password`, () => {
-    expect(afterFailure(0, NOW)).toEqual({ failures: 1, lockedUntil: null });
-    expect(afterFailure(LOCK_AFTER_FAILURES - 2, NOW).lockedUntil).toBeNull();
-    const locked = afterFailure(LOCK_AFTER_FAILURES - 1, NOW);
-    expect(locked.failures).toBe(0);
-    expect(locked.lockedUntil?.toISOString()).toBe('2026-11-01T12:15:00.000Z');
-    expect(isLocked(locked.lockedUntil, NOW)).toBe(true);
-    expect(isLocked(locked.lockedUntil, new Date('2026-11-01T12:15:01Z'))).toBe(false);
-    expect(isLocked(null, NOW)).toBe(false);
   });
 });
 
