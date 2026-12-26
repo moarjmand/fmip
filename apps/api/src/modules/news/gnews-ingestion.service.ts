@@ -8,7 +8,7 @@ import {
   readGNews,
   siteHost,
 } from '@fmip/ingestion';
-import { NEWS_TRANSPORT } from './internal/news-transport';
+import { NEWS_TRANSPORT, askedOnce } from './internal/news-transport';
 import { PostgresNewsStore } from './internal/news-store';
 import {
   type AggregatorRow,
@@ -184,7 +184,7 @@ export class GNewsIngestionService {
     }
 
     const search = gnewsSearchFor(spent);
-    const result = await readGNews(this.transport, {
+    const result = await readGNews(askedOnce(this.transport), {
       apiKey: config.apiKey,
       language: aggregator.language,
       query: search.query,
