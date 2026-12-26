@@ -85,7 +85,7 @@ describe('the list of members', () => {
       expect(html, filter).toContain(`href="${membersHref({ filter }).replace('&', '&amp;')}"`);
     }
     expect(html).toContain('۱ نفر در ۷ روز گذشته');
-    expect(html).toContain('از ۷ عضو، در ۷ روز گذشته');
+    expect(html).toContain('با حساب خود، در ۷ روز گذشته');
     expect(html).toContain('گزارش یا اعتراض بی‌پاسخ');
     // Shares of seven people would mislead: counts only.
     expect(html).not.toContain('٪');
@@ -127,7 +127,7 @@ describe('the list of members', () => {
   });
 
   it('tells no visit kept from never', () => {
-    expect(sinceWords(null, new Date(MEMBERS_NOW))).toBe('ثبت نشده');
+    expect(sinceWords(null, new Date(MEMBERS_NOW))).toBe('نگه داشته نشده');
     expect(sinceWords(MEMBER_ROWS[0]!.last_seen_at, new Date(MEMBERS_NOW))).toBe('۳ ساعت پیش');
   });
 });
@@ -196,13 +196,24 @@ describe('one member', () => {
   it('shows a deleted account without an address or a link to its page', async () => {
     state.one = ok(
       memberAnswer({
-        member: { ...MEMBER_ROWS[4]!, status: 'deleted', open_appeals: 0 },
+        member: {
+          ...MEMBER_ROWS[4]!,
+          username: 'deleted_0123456789ab',
+          display_name: 'A stored name',
+          status: 'deleted',
+          open_appeals: 0,
+        },
         email_masked: null,
+        language: null,
       }),
     );
     const html = await one();
+    expect(html).toContain('عضو حذف‌شده');
     expect(html).toContain('پاک شده است');
-    expect(html).not.toContain('/fa/u/');
+    // Neither what deletion left in the name's place, nor the noughts it made.
+    for (const word of ['/fa/u/', 'A stored name', 'deleted_', 'دوست</', 'روشن نکرده']) {
+      expect(html, word).not.toContain(word);
+    }
   });
 
   it('is not there for an id nobody has, and says so when it cannot be read', async () => {

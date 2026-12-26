@@ -17,6 +17,7 @@ import {
   joinedWords,
   languageWords,
   memberMarks,
+  nameWords,
   roleWords,
   sinceWords,
 } from '../../../member-words';
@@ -58,6 +59,7 @@ export default async function ConsoleMemberPage({ params }: Props) {
   const { member } = data;
   const deleted = member.status === 'deleted';
   const marks = memberMarks(member);
+  const { name, handle } = nameWords(member);
   // The moderators' decisions are listed with their reports; twice would be noise.
   const history =
     data.moderation === null
@@ -69,11 +71,13 @@ export default async function ConsoleMemberPage({ params }: Props) {
       <header className="flex flex-col gap-2">
         <div className="flex flex-col">
           <h1 className="text-xl font-bold break-words text-fg">
-            <bdi>{member.display_name}</bdi>
+            <bdi>{name}</bdi>
           </h1>
-          <bdi dir="ltr" className="self-start text-sm text-muted">
-            @{member.username}
-          </bdi>
+          {handle !== null && (
+            <bdi dir="ltr" className="self-start text-sm text-muted">
+              {handle}
+            </bdi>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="flex flex-wrap gap-1">
@@ -108,9 +112,14 @@ export default async function ConsoleMemberPage({ params }: Props) {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Stat label="پیش‌بینی، همه" value={fa(member.predictions)} />
             <Stat label="پیش‌بینی، ۲۸ روز" value={fa(data.activity.predictions_28d)} />
-            <Stat label="دنبال‌شده" value={fa(data.activity.follows)} />
-            <Stat label="دوست" value={fa(data.activity.friends)} />
-            <Stat label="گروه" value={fa(data.activity.groups)} />
+            {/* Deletion clears these: a nought then would be a made-up one (rule 3). */}
+            {!deleted && (
+              <>
+                <Stat label="دنبال‌شده" value={fa(data.activity.follows)} />
+                <Stat label="دوست" value={fa(data.activity.friends)} />
+                <Stat label="گروه" value={fa(data.activity.groups)} />
+              </>
+            )}
           </div>
           <p className="mt-3 text-sm text-muted">
             {data.activity.last_predicted_at === null
@@ -171,7 +180,8 @@ export default async function ConsoleMemberPage({ params }: Props) {
       </Card>
       {deleted && (
         <p className="text-sm text-muted">
-          این حساب حذف شده است؛ آنچه مانده برای درست ماندن نتیجه‌ها و کارنامه‌هاست.
+          این حساب حذف شده است: نام، ایمیل، ورودها، دنبال‌شده‌ها و دوستی‌هایش پاک شده‌اند. آنچه
+          مانده برای درست ماندن نتیجه‌ها و کارنامه‌هاست.
         </p>
       )}
     </>
@@ -237,44 +247,52 @@ function Account({ data }: { data: ConsoleMemberResponse }) {
         {data.email_verified_at === null && data.email_masked !== null && (
           <Line name="ایمیل تأیید">
             {mail === null
-              ? 'فرستادنی ثبت نشده است'
+              ? 'سابقه‌ای نیست؛ سابقه‌ی فرستادن حدود یک هفته نگه داشته می‌شود'
               : `${MAIL_WORDS[mail.outcome]}، ${when(mail.at)}`}
           </Line>
         )}
         <Line name="عضو از">{joinedWords(member.created_at)}</Line>
-        <Line name="آخرین بازدید">
-          {member.last_seen_at === null ? (
-            'بازدیدی ثبت نشده است'
-          ) : (
-            <>
-              {sinceWords(member.last_seen_at, now)}
-              <span className="block text-xs text-muted">{when(member.last_seen_at)}</span>
-            </>
-          )}
-        </Line>
-        <Line name="ورودهای باز">
-          {data.sessions === 0 ? 'ندارد' : `${fa(data.sessions)} دستگاه یا مرورگر`}
-        </Line>
-        <Line name="اعلان">
-          {data.push_devices === 0 ? 'روشن نکرده است' : `روی ${fa(data.push_devices)} دستگاه روشن`}
-        </Line>
-        <Line name="زبان">{languageWords(data.language)}</Line>
-        <Line name="نقش در سایت">
-          {data.role_grants.length === 0 ? (
-            'ندارد'
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {data.role_grants.map((grant) => (
-                <li key={grant.role}>
-                  {roleWords(grant.role)}
-                  <span className="block text-xs text-muted">
-                    از {when(grant.granted_at, false)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Line>
+        {member.status !== 'deleted' && (
+          <>
+            <Line name="آخرین بازدید">
+              {member.last_seen_at === null ? (
+                'بازدیدی نگه داشته نشده است'
+              ) : (
+                <>
+                  {sinceWords(member.last_seen_at, now)}
+                  <span className="block text-xs text-muted">{when(member.last_seen_at)}</span>
+                </>
+              )}
+            </Line>
+            <Line name="ورودهای باز">
+              {data.sessions === 0 ? 'ندارد' : `${fa(data.sessions)} دستگاه یا مرورگر`}
+            </Line>
+            <Line name="اعلان">
+              {data.push_devices === 0
+                ? 'روشن نکرده است'
+                : `روی ${fa(data.push_devices)} دستگاه روشن`}
+            </Line>
+            <Line name="زبان">
+              {data.language === null ? 'پاک شده است' : languageWords(data.language)}
+            </Line>
+            <Line name="نقش در سایت">
+              {data.role_grants.length === 0 ? (
+                'ندارد'
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {data.role_grants.map((grant) => (
+                    <li key={grant.role}>
+                      {roleWords(grant.role)}
+                      <span className="block text-xs text-muted">
+                        از {when(grant.granted_at, false)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Line>
+          </>
+        )}
       </dl>
     </Card>
   );
@@ -289,13 +307,28 @@ function Line({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function Entry({ at, text, children }: { at: string; text?: string; children: ReactNode }) {
+function Entry({
+  at,
+  text,
+  answer,
+  children,
+}: {
+  at: string;
+  text?: string;
+  answer?: string;
+  children: ReactNode;
+}) {
   return (
     <li className="flex flex-col gap-0.5 border-t border-default py-2.5 text-sm first:border-t-0 first:pt-0 last:pb-0">
       <p className="font-bold text-fg">{children}</p>
       {text !== undefined && text !== '' && (
         <p className="break-words whitespace-pre-line text-muted" dir="auto">
           {text}
+        </p>
+      )}
+      {answer !== undefined && (
+        <p className="break-words whitespace-pre-line text-muted">
+          پاسخ: <bdi>{answer}</bdi>
         </p>
       )}
       <time dateTime={at} className="text-xs text-caption">
@@ -314,7 +347,12 @@ function Moderation({ moderation }: { moderation: ConsoleMemberModeration }) {
       {appeals.length > 0 && (
         <Part title="اعتراض‌های او" count={appeals.length}>
           {appeals.map((appeal) => (
-            <Entry key={appeal.id} at={appeal.created_at} text={appeal.body}>
+            <Entry
+              key={appeal.id}
+              at={appeal.created_at}
+              text={appeal.body}
+              answer={appeal.answer?.reason}
+            >
               {appeal.answer !== null ? (
                 ANSWER_WORDS[appeal.answer.outcome]
               ) : (

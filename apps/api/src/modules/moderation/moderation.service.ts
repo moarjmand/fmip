@@ -450,8 +450,14 @@ export class ModerationService {
 
   async history(username: string): Promise<MemberModerationHistory | null> {
     const member = await this.store.memberByUsername(username);
-    if (member === null) return null;
+    return member === null ? null : this.historyOf(member);
+  }
 
+  /**
+   * The same for an account already found, whatever its status (T-2288): the
+   * agents console's page of a suspended member needs it most.
+   */
+  async historyOf(member: { id: string; username: string }): Promise<MemberModerationHistory> {
     const [reports, decisions, sanctions, appeals, items] = await Promise.all([
       this.queueStore.reportsAbout(member.id),
       this.queueStore.decisionsAbout(member.id),

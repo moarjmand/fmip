@@ -18,8 +18,10 @@ export const LOOKUP_ACTION = 'member.email_lookup';
 
 /**
  * Every account with what the list says about it. Counts only: which match
- * was picked, what was reported and by whom are not read here. A restriction
- * is in force by the moderation module's own rule (`ModerationStore.appeals`).
+ * was picked, what was reported and by whom are not read here. An appeal
+ * waits, and a restriction is in force, by the moderation module's own rules
+ * (`ModerationStore.appeals`): a group owner's appeal of its closing is not
+ * one that is answered, so it does not wait here for ever.
  */
 const MEMBERS = `
   SELECT u.id, u.username, u.display_name, u.status, u.created_at,
@@ -44,7 +46,11 @@ const MEMBERS = `
                 GROUP BY subject_id) report ON report.subject_id = u.id::text
     LEFT JOIN (SELECT n.author_id, count(*)::int AS n
                  FROM appeal_note n LEFT JOIN appeal_answer a ON a.appeal_id = n.id
-                WHERE a.id IS NULL GROUP BY n.author_id) appeal ON appeal.author_id = u.id
+                 LEFT JOIN sanction s ON s.id = n.sanction_id
+                 JOIN moderation_decision d ON d.id = COALESCE(s.decision_id, n.decision_id)
+                WHERE a.id IS NULL AND d.subject_type = 'member'
+                  AND d.subject_id = n.author_id::text
+                GROUP BY n.author_id) appeal ON appeal.author_id = u.id
     LEFT JOIN (SELECT user_id, count(*)::int AS n FROM sanction
                 WHERE lifted_at IS NULL AND starts_at <= now()
                   AND (ends_at IS NULL OR ends_at > now())
@@ -201,7 +207,8 @@ export class ConsoleMembersStore {
       email_verified_at: row.email_verified_at?.toISOString() ?? null,
       verification_mail:
         row.mail === null ? null : { outcome: row.mail.outcome, at: iso(row.mail.at) },
-      language: row.language,
+      // Deletion sets it back, so what is stored then is nobody's choice.
+      language: row.status === 'deleted' ? null : row.language,
       sessions: row.sessions,
       push_devices: row.push_devices,
       role_grants: row.grants.map((grant) => ({ ...grant, granted_at: iso(grant.granted_at) })),

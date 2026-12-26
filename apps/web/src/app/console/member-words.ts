@@ -16,10 +16,13 @@ import { ago } from './ui';
 export const FILTER_WORDS: Record<ConsoleMemberFilter, { chip: string; what: string }> = {
   all: { chip: 'همه', what: 'همه‌ی حساب‌ها، جز حذف‌شده‌ها.' },
   new: { chip: 'تازه', what: 'حساب‌هایی که در ۷ روز گذشته ساخته شده‌اند.' },
-  active: { chip: 'فعال', what: 'کسانی که در ۷ روز گذشته به سایت آمده‌اند.' },
+  active: {
+    chip: 'فعال',
+    what: 'کسانی که در ۷ روز گذشته با حساب خود به سایت آمده‌اند؛ تعلیق‌شده‌ها در این شمار نیستند.',
+  },
   predicted: {
     chip: 'پیش‌بینی‌کرده',
-    what: 'کسانی که در ۷ روز گذشته پیش‌بینی ثبت یا عوض کرده‌اند.',
+    what: 'کسانی که در ۷ روز گذشته پیش‌بینی ثبت یا عوض کرده‌اند؛ تعلیق‌شده‌ها در این شمار نیستند.',
   },
   unverified: { chip: 'ایمیل تأییدنشده', what: 'کسانی که پیوند تأیید ایمیل را باز نکرده‌اند.' },
   no_prediction: {
@@ -84,6 +87,16 @@ export function membersQueryOf(
   };
 }
 
+/**
+ * How the console names a member. Deletion leaves a stored English name and a
+ * made-up handle (D-094); neither is shown, here as on the site (T-908).
+ */
+export function nameWords(member: ConsoleMemberRow): { name: string; handle: string | null } {
+  return member.status === 'deleted'
+    ? { name: 'عضو حذف‌شده', handle: null }
+    : { name: member.display_name, handle: `@${member.username}` };
+}
+
 const ROLE_WORDS: Record<string, string> = {
   admin: 'مدیر سایت',
   founder: 'بنیان‌گذار',
@@ -117,7 +130,7 @@ export function memberMarks(member: ConsoleMemberRow): MemberMark[] {
 
 /** How long ago; null is "no visit is kept", which is not "never". */
 export function sinceWords(iso: string | null, now: Date): string {
-  if (iso === null) return 'ثبت نشده';
+  if (iso === null) return 'نگه داشته نشده';
   return ago(Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000)));
 }
 
@@ -187,6 +200,8 @@ export const ACTING_WORDS: Record<Exclude<ConsoleMemberActing, 'ready'>, string>
 export const isModeration = (action: string): boolean => action.startsWith('moderation.');
 
 const HISTORY_WORDS: Record<string, string> = {
+  'role.granted': 'دادن نقش در سایت',
+  'role.revoked': 'گرفتن نقش در سایت',
   'moderation.decide': 'تصمیم ناظر',
   'moderation.lift': 'برداشتن محدودیت',
   'moderation.appeal_answer': 'پاسخ به اعتراض',

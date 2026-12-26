@@ -129,6 +129,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
        VALUES ($1, $2, 'contact', now() + interval '3 days', false)`,
       [ids['quiet'], decision.rows[0]!.id],
     );
+    // The owner of a closed group appeals: nothing answers that, so nothing waits (rev. of T-2288).
+    const closing = await pool.query<{ id: string }>(
+      `INSERT INTO moderation_decision (moderator_id, subject_type, subject_id, outcome, reason)
+       VALUES ($1, 'group', $2, 'group_closed', 'test') RETURNING id`,
+      [ids['keen'], randomUUID()],
+    );
+    await pool.query(
+      `INSERT INTO appeal_note (decision_id, author_id, body) VALUES ($1, $2, 'Open it again')`,
+      [closing.rows[0]!.id, ids['unseen']],
+    );
+    // A decision about a member who is suspended since: their page still has it.
+    await pool.query(
+      `INSERT INTO moderation_decision (moderator_id, subject_type, subject_id, outcome, reason)
+       VALUES ($1, 'member', $2, 'warned', 'test')`,
+      [ids['keen'], ids['out']],
+    );
     // Signed out of, and run out: neither is a sign-in still open.
     await pool.query(
       `INSERT INTO session (user_id, token_hash, created_at, last_seen_at, expires_at, revoked_at)
@@ -155,6 +171,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
     const all = Object.values(ids);
     await picks.remove();
     await withTriggersOff(pool, async (client) => {
+      await client.query(`DELETE FROM appeal_note WHERE author_id = ANY($1::uuid[])`, [all]);
       await client.query(`DELETE FROM sanction WHERE user_id = ANY($1::uuid[])`, [all]);
       await client.query(`DELETE FROM report WHERE reporter_id = ANY($1::uuid[])`, [all]);
       await client.query(`DELETE FROM moderation_decision WHERE moderator_id = ANY($1::uuid[])`, [
@@ -176,6 +193,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
     signedIn = true;
     expect((await get('filter=nonsense')).statusCode).toBe(400);
     expect((await get('q=sara%40example.test')).json<ApiError>().fields?.q).toContain('URL');
+    expect((await get('q=a%00b')).statusCode).toBe(400);
   });
 
   it('lists in each filter whom it says, and no one else', async () => {
@@ -288,6 +306,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
       expect(quiet.moderation?.decisions).toMatchObject([{ outcome: 'sanctioned' }]);
     });
 
+    it('has the reports and decisions of a suspended and of a deleted member too', async () => {
+      expect((await one('out')).page.moderation?.decisions).toMatchObject([{ outcome: 'warned' }]);
+      const { page: gone } = await one('gone');
+      expect(gone.moderation).toEqual({ reports: [], decisions: [], sanctions: [], appeals: [] });
+      expect(gone.language).toBeNull();
+    });
+
+    it('says no appeal waits that nothing can answer', async () => {
+      const { page } = await one('unseen');
+      expect(page.member.open_appeals).toBe(0);
+      expect(page.moderation?.appeals).toEqual([]);
+    });
+
     it('lists what administrators did to the account', async () => {
       const { page } = await one('out');
       expect(page.history).toMatchObject([
@@ -302,7 +333,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
 
     it('says a part that failed was not read, and shows the rest', async () => {
       const read = vi
-        .spyOn(app.get(ModerationService), 'history')
+        .spyOn(app.get(ModerationService), 'historyOf')
         .mockRejectedValue(new Error('down'));
       const { page } = await one('fresh');
       read.mockRestore();

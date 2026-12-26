@@ -30,7 +30,12 @@ const STAFF = 'a staff surface, not a member naming a member; it shows the store
 const CONSOLE =
   "the agents console's own accounts (D-340), never a member: no tombstone can reach it";
 
+/** The console's pages of the site's members (T-2288): the stored record, but a deleted one is named so. */
+const CONSOLE_MEMBERS =
+  "the agents console's record of a member, whose `nameWords` names a deleted one in Persian";
+
 const FIELDS: Record<string, Rule> = {
+  'console-members.ts:ConsoleMemberRow.display_name': { exempt: CONSOLE_MEMBERS },
   'admin.ts:AdminUser.display_name': { exempt: STAFF },
   'agents-console.ts:ConsoleInvitationView.display_name': { exempt: CONSOLE },
   'agents-console.ts:ConsoleMe.display_name': { exempt: CONSOLE },
@@ -234,6 +239,7 @@ describe('the web never renders a stored name or a tombstone handle directly', (
   /** Files allowed to read `.display_name`, each with its reason. */
   const DISPLAY_NAME_READERS: Record<string, string> = {
     'lib/member-name.ts': 'the rule itself',
+    'app/console/member-words.ts': CONSOLE_MEMBERS,
     'app/console/(app)/layout.tsx': CONSOLE,
     'app/console/(app)/requests/page.tsx': CONSOLE,
     'app/console/(app)/checklist/page.tsx': CONSOLE,

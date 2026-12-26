@@ -17,6 +17,9 @@ export interface MembersQuery {
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; fields: Record<string, string> };
 
+/** The database stores no NUL, so what holds one finds nobody. */
+const storable = (text: string): boolean => !text.includes('\0');
+
 const one = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);
 const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
   (list as readonly unknown[]).includes(value);
@@ -30,7 +33,7 @@ export function checkMembersQuery(raw: Record<string, unknown>): Checked<Members
   const fields: Record<string, string> = {};
   const typed = one(raw['q']) ?? '';
   const query = typeof typed === 'string' ? typed.trim().replace(/^@/, '') : '';
-  if (typeof typed !== 'string' || query.length > CONSOLE_MEMBER_QUERY_MAX) {
+  if (typeof typed !== 'string' || query.length > CONSOLE_MEMBER_QUERY_MAX || !storable(query)) {
     fields['q'] = `A name of at most ${CONSOLE_MEMBER_QUERY_MAX} characters.`;
   } else if (query.includes('@')) {
     fields['q'] = 'An e-mail address is looked up on its own, never in a URL.';
@@ -78,7 +81,9 @@ export function checkLookup(body: unknown): string | null {
     typeof body === 'object' && body !== null ? (body as Record<string, unknown>)['email'] : null;
   if (typeof email !== 'string') return null;
   const typed = email.trim();
-  return typed.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed) ? typed : null;
+  return typed.length <= 254 && storable(typed) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)
+    ? typed
+    : null;
 }
 
 const field = (body: unknown, name: string): unknown =>
