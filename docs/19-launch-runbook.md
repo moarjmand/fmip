@@ -902,6 +902,10 @@ docker compose exec -T api node dist/cli/agents-console.js disable-user --name <
   maintainer's computer (they reach the server over `ssh fmip-prod`), and see step 5.
 - Only the sessions, keeping the account open: `end-sessions --name <username> --by <your name>
   --reason "..."` (`<n> session(s) of <username> ended.`).
+- Only its power over the site's members (T-2289, D-575), keeping the account open:
+  `unlink-member --name <username> --by <your name> --reason "..."`. The page of a member can
+  then be read, and nothing on it done. `link-member` with `--member <site username>` gives it
+  back; the site account must be an active administrator, and stands behind one console account.
 
 ### 2a. Pause posting, or hide a story (writes; seconds, no deploy)
 

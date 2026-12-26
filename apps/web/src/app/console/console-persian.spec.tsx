@@ -113,6 +113,7 @@ vi.mock('@/lib/console-actions', () => {
     signIn: action,
     signOut: async () => undefined,
     acceptInvitation: action,
+    actOnMember: action,
     searchMembers: action,
     queueCommand: action,
     triageFinding: action,
