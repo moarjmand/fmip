@@ -487,6 +487,12 @@
   "gate.you.title": "Your Stadiomind",
   "gate.you": "Follow your teams, pick the result before kick-off and earn a rating anyone can recompute.",
   "gate.you.settings": "Theme, text size and contrast are kept in this browser, without an account.",
+  "you.viewProfile": "View your profile",
+  "you.allPredictions": "All your predictions",
+  "you.moreFollows": {
+    "one": "{count} more",
+    "other": "{count} more"
+  },
   "settingsPage.profile": "Profile",
   "settingsPage.signedInVerified": "Signed in as @{username} ({email}, verified).",
   "settingsPage.signedInUnverified": "Signed in as @{username} ({email}, not yet verified).",

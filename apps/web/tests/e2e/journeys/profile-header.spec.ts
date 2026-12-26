@@ -141,5 +141,20 @@ test('the longest name on the member’s own profile at 375 px: no overflow, the
         'en: not at the start',
       ).toBeLessThan(1);
     }
+
+    // The phone's You tab leads to the member's own page (T-2282, D-570):
+    // the same name whole, the picks to make on the first screen, Settings
+    // a tap away, nothing sideways.
+    await page.getByTestId('tab-you').click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/you$`));
+    await expect(page.getByTestId('you-name')).toHaveText(LONGEST_NAME);
+    await expect(page.getByTestId('tab-you')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('you-picks-cta')).toBeInViewport();
+    await expect(page.getByTestId('you-not-rated')).toBeVisible();
+    await expect(page.getByTestId('you-settings')).toHaveAttribute('href', `/${locale}/settings`);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      `${locale}: the member's own page scrolls sideways`,
+    ).toBeLessThanOrEqual(0);
   }
 });

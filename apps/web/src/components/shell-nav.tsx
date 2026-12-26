@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { CompetitionsMenuTrigger } from '@/components/competitions-menu-view';
 import { MessageText } from '@/components/message-text';
 import type { Message } from '@/i18n/messages';
-import { HEADER_NAV, MORE_NAV, type ShellLink, currentLink, tabBarLinks } from '@/lib/shell-nav';
+import { HEADER_NAV, MORE_NAV, type ShellLink, TAB_BAR, currentLink } from '@/lib/shell-nav';
 
 /**
  * The shell's two navigations (T-1381, D-199; Stadiomind, D-267), the only parts of the header
@@ -148,17 +148,14 @@ const ICONS: Record<string, React.ReactNode> = {
 export function BottomTabBar({
   locale,
   labels,
-  signedIn,
   navLabel,
 }: {
   locale: string;
   labels: Labels;
-  signedIn: boolean;
   /** The landmark's name, resolved by the layout, with its marking. */
   navLabel: { text: string; lang?: string };
 }) {
-  const links: readonly ShellLink[] = tabBarLinks(signedIn);
-  const current = currentLink(usePathname(), links, useSearchParams().toString());
+  const current = currentLink(usePathname(), TAB_BAR, useSearchParams().toString());
   return (
     <>
       <div aria-hidden="true" className="h-(--bottom-nav-height) md:hidden" />
@@ -169,7 +166,7 @@ export function BottomTabBar({
         className="fixed inset-x-0 bottom-0 z-40 border-t border-default bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="grid grid-cols-5">
-          {links.map((link) => {
+          {TAB_BAR.map((link) => {
             const on = link.id === current;
             return (
               <li key={link.id}>

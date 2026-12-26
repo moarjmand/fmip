@@ -89,26 +89,24 @@ const ME_SECTIONS = [
  * News, You. Matches is current on the homepage too, as the canvas's phone
  * home shows it; Predict leads to the picks to make, and is current there
  * (D-281) and on the league, the model's record and the founder's analysis;
- * "You" is the member's settings, or for a guest the page that offers an
- * account and the sign-in (`/you`, T-1736, D-358).
+ * "You" is `/you` for everybody: a guest's page offers an account and the
+ * sign-in (T-1736, D-358), a member's is their own (T-2282, D-570).
  */
-export function tabBarLinks(signedIn: boolean): readonly ShellLink[] {
-  return [
-    { id: 'matches', path: '/scores', match: ['', '/scores', '/match', '/watch'] },
-    {
-      id: 'predict',
-      path: PICKS_PATH,
-      match: [PICKS_PATH, '/leaderboard', '/model-accuracy', '/analyses', '/founder'],
-    },
-    {
-      id: 'leagues',
-      path: '/competitions',
-      match: LEAGUES,
-    },
-    { id: 'news', path: '/news', match: ['/news', '/highlights'] },
-    { id: 'you', path: signedIn ? '/settings' : '/you', match: ME_SECTIONS },
-  ];
-}
+export const TAB_BAR: readonly ShellLink[] = [
+  { id: 'matches', path: '/scores', match: ['', '/scores', '/match', '/watch'] },
+  {
+    id: 'predict',
+    path: PICKS_PATH,
+    match: [PICKS_PATH, '/leaderboard', '/model-accuracy', '/analyses', '/founder'],
+  },
+  {
+    id: 'leagues',
+    path: '/competitions',
+    match: LEAGUES,
+  },
+  { id: 'news', path: '/news', match: ['/news', '/highlights'] },
+  { id: 'you', path: '/you', match: ME_SECTIONS },
+];
 
 /** A link of the site footer: where it leads; its id names its words and its test id. */
 export interface FooterLink {

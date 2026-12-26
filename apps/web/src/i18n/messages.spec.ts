@@ -276,7 +276,8 @@ describe('plurals (T-301)', () => {
     // T-2126: one added (the home's "All N competitions").
     // T-2220: two added (a player's "at least" matches, and those its events
     // prove outside our line-ups).
-    expect(pluralKeys).toHaveLength(137);
+    // T-2282: one added (the rest of what a member follows, on their own page).
+    expect(pluralKeys).toHaveLength(138);
     expect(pluralKeys.filter((key) => (EN[key] as PluralForms).type === 'ordinal')).toEqual([
       'team.position',
       'matchNote.minute',
