@@ -267,14 +267,10 @@ export function CompetitionsPageList({
 }: Omit<Parameters<typeof CompetitionsMenuBody>[0], 'layout' | 'page'> & {
   page: { action: string; filter: string };
 }) {
-  const asked = useSearchParams().get('q');
-  return (
-    <CompetitionsMenuBody
-      {...list}
-      layout="stack"
-      page={{ action: page.action, filter: asked ?? page.filter }}
-    />
-  );
+  const asked = useSearchParams();
+  // An older address names a country too: the page has put the two together.
+  const filter = asked.has('country') ? page.filter : (asked.get('q') ?? '');
+  return <CompetitionsMenuBody {...list} layout="stack" page={{ action: page.action, filter }} />;
 }
 
 /**

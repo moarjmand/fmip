@@ -367,7 +367,7 @@ describe('CompetitionsMenuBody', () => {
     expect(html).toMatch(/<h2 [^>]*class="menu-group-label"/);
   });
 
-  it("opens the page's filter with what the address asks for now, else the page's own", () => {
+  it('opens the filter with what the address asks for now, and an older one as the page read it', () => {
     const list = () =>
       renderToStaticMarkup(
         <CompetitionsPageList
@@ -375,14 +375,17 @@ describe('CompetitionsMenuBody', () => {
           filter={WORDS.filter}
           show={WORDS.show}
           headingLevel={2}
-          page={{ action: '/en/competitions', filter: 'England' }}
+          page={{ action: '/en/competitions', filter: 'England cup' }}
         />,
       );
-    expect(list()).toContain('value="England"');
+    address = 'country=eng&q=cup';
+    expect(list()).toContain('value="England cup"');
     // Back from a competition: the router kept the page from before the typing.
     address = 'q=spain';
     expect(list()).toContain('value="spain"');
+    // Cleared before leaving, it stays clear.
     address = '';
+    expect(list()).toContain('value=""');
   });
 });
 
