@@ -195,18 +195,13 @@ describe('the header nav', () => {
 });
 
 describe('the bottom tab bar', () => {
-  const render = (locale: 'en' | 'fa', signedIn: boolean) =>
+  const render = (locale: 'en' | 'fa') =>
     renderToStaticMarkup(
-      <BottomTabBar
-        locale={locale}
-        labels={words(locale, TABS)}
-        signedIn={signedIn}
-        navLabel={{ text: 'Sections' }}
-      />,
+      <BottomTabBar locale={locale} labels={words(locale, TABS)} navLabel={{ text: 'Sections' }} />,
     );
 
   it('has five tabs, Matches, Predict, Leagues, News, You, each an icon and a label', () => {
-    const html = render('en', false);
+    const html = render('en');
     expect(ids(html, 'tab').filter((id) => id !== 'bar')).toEqual([
       'matches',
       'predict',
@@ -223,7 +218,7 @@ describe('the bottom tab bar', () => {
 
   it('is in Persian on /fa', () => {
     pathname = '/fa';
-    const html = render('fa', false);
+    const html = render('fa');
     for (const word of ['بازی‌ها', 'پیش‌بینی', 'لیگ‌ها', 'اخبار', 'شما']) {
       expect(html).toContain(`>${word}<`);
     }
@@ -231,7 +226,7 @@ describe('the bottom tab bar', () => {
 
   it('marks the current tab saffron and bold, and only that one', () => {
     pathname = '/en/competition/abc';
-    const html = render('en', false);
+    const html = render('en');
     expect(tag(html, 'tab-leagues')).toContain('aria-current="page"');
     expect(tag(html, 'tab-matches')).not.toContain('aria-current');
     expect(html.match(/aria-current/g)).toHaveLength(1);
@@ -241,25 +236,24 @@ describe('the bottom tab bar', () => {
   });
 
   it('marks Matches on the homepage', () => {
-    expect(tag(render('en', false), 'tab-matches')).toContain('aria-current="page"');
+    expect(tag(render('en'), 'tab-matches')).toContain('aria-current="page"');
   });
 
   it('marks Predict, not Matches, on the picks to make, where it leads (D-281)', () => {
     pathname = '/en/scores';
     search = 'unpicked=1';
-    const html = render('en', false);
+    const html = render('en');
     expect(tag(html, 'tab-predict')).toContain('href="/en/scores?unpicked=1"');
     expect(tag(html, 'tab-predict')).toContain('aria-current="page"');
     expect(html.match(/aria-current/g)).toHaveLength(1);
   });
 
-  it('sends You to the account offer for a guest and to Settings for a member', () => {
-    expect(tag(render('en', false), 'tab-you')).toContain('href="/en/you"');
-    expect(tag(render('en', true), 'tab-you')).toContain('href="/en/settings"');
+  it('sends You to the reader’s own page, a guest’s and a member’s alike (T-2282, D-570)', () => {
+    expect(tag(render('en'), 'tab-you')).toContain('href="/en/you"');
   });
 
   it('is for phones alone: fixed to the bottom, gone from 768px, tabs 56px tall, clear of the home indicator', () => {
-    const html = render('en', false);
+    const html = render('en');
     const bar = /<nav[^>]*data-testid="tab-bar"[^>]*>/.exec(html)?.[0] ?? '';
     expect(bar).toContain('fixed');
     expect(bar).toContain('bottom-0');
@@ -275,7 +269,7 @@ describe('the bottom tab bar', () => {
   });
 
   it('ends the page with a spacer of its own height, so no content is hidden under it', () => {
-    const html = render('en', false);
+    const html = render('en');
     expect(html).toMatch(
       // `--bottom-nav-height` (T-2051) is 4.25rem and the home indicator.
       /^<div aria-hidden="true" class="h-\(--bottom-nav-height\) md:hidden"><\/div><nav/,

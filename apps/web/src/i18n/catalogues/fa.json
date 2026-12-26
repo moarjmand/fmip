@@ -2690,6 +2690,30 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "you.viewProfile": {
+    "source": "View your profile",
+    "text": "دیدن نمایه",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "you.allPredictions": {
+    "source": "All your predictions",
+    "text": "همه‌ی پیش‌بینی‌های شما",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "you.moreFollows": {
+    "source": {
+      "one": "{count} more",
+      "other": "{count} more"
+    },
+    "forms": {
+      "one": "{count} مورد دیگر",
+      "other": "{count} مورد دیگر"
+    },
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "settingsPage.profile": {
     "source": "Profile",
     "text": "نمایه",

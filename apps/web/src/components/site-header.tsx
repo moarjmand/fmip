@@ -52,7 +52,7 @@ const NAV_LABELS: Record<string, MessageKey> = {
   watch: 'nav.watch',
 };
 
-/** The bottom tab bar's words (`tabBarLinks`). */
+/** The bottom tab bar's words (`TAB_BAR`). */
 const TAB_LABELS: Record<string, MessageKey> = {
   matches: 'shell.tab.matches',
   predict: 'shell.tab.predict',
@@ -395,19 +395,16 @@ export async function SiteHeader({
 }
 
 /**
- * The bottom tab bar's server half (D-199, D-267): the words and whether "You" is the
- * member's settings or Sign in. Rendered at the end of the body, so it comes
+ * The bottom tab bar's server half (D-199, D-267): its words. Rendered at the end of the body, so it comes
  * after the page in the reading and tab order; it is fixed to the bottom on
  * a phone and not drawn from 768px.
  */
-export async function SiteTabBar({ locale }: { locale: string }) {
-  const { session } = await shellReader();
+export function SiteTabBar({ locale }: { locale: string }) {
   const lang = isLocale(locale) ? locale : DEFAULT_LOCALE;
   return (
     <BottomTabBar
       locale={locale}
       labels={resolved(lang, TAB_LABELS)}
-      signedIn={(session?.user ?? null) !== null}
       navLabel={attribute(lang, 'shell.nav.tabs')}
     />
   );
