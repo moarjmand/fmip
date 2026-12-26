@@ -24,7 +24,13 @@ import { FounderAnalysisPanel } from './founder-analysis';
 import { MatchCentreView } from './match-centre-view';
 import { KeyEvents } from './match-key-events';
 import { liveSlots } from './match-live-slots';
-import { MatchLineups, MatchStats, STAT_GROUPS, statGroups } from './match-stats-panels';
+import {
+  MatchLineups,
+  MatchStats,
+  PlayerStats,
+  STAT_GROUPS,
+  statGroups,
+} from './match-stats-panels';
 import { STAT_KEY } from '@/lib/match';
 import { MatchLineupsView } from './match-lineups';
 import { HighlightsLink, WatchLine } from './viewing-panel';
@@ -550,7 +556,7 @@ const band = (c: MatchCentre, locale = 'en', hero = {}) => {
 
 describe('per-player expected goals (T-1432)', () => {
   // As the page draws a finished match: its Stats cards are the server's,
-  // through the view's `matchStats` slot (T-1800..T-1802).
+  // through the view's `matchStats` and `playerStats` slots (T-1800..T-1802).
   const view = (
     expected: MatchCentre['player_expected_goals'],
     locale = 'en',
@@ -564,7 +570,10 @@ describe('per-player expected goals (T-1432)', () => {
         centre={c}
         timeZone="UTC"
         locale={locale}
-        slots={{ matchStats: <MatchStats centre={c} locale={locale} words={words} /> }}
+        slots={{
+          matchStats: <MatchStats centre={c} locale={locale} words={words} />,
+          playerStats: <PlayerStats centre={c} locale={locale} words={words} />,
+        }}
       />,
     );
   };
@@ -1473,7 +1482,7 @@ describe('a finished match’s line-ups and player table (D-399, D-400)', () => 
       },
     });
     const html = renderToStaticMarkup(
-      <MatchStats centre={c} locale="en" words={matchWords('en')} />,
+      <PlayerStats centre={c} locale="en" words={matchWords('en')} />,
     );
     const table = html.slice(html.indexOf('data-testid="player-statistics"'));
     expect(table).toMatch(/<th scope="row" class="sticky start-0[^"]*bg-surface/);

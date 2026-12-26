@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { LIVE_SLOTS, type LiveSlot } from '@/lib/live-modules';
 import type { MatchWords } from '@/lib/words-server';
 import { KeyEvents } from '@/components/match-key-events';
-import { MatchLineups, MatchStats } from '@/components/match-stats-panels';
+import { MatchLineups, MatchStats, PlayerStats } from '@/components/match-stats-panels';
 import { TopRated } from '@/components/match-top-rated';
 
 /**
@@ -27,9 +27,12 @@ const DRAW: Record<LiveSlot, (props: SlotProps) => ReactNode> = {
   keyEvents: ({ centre, locale, timeZone, words }) => (
     <KeyEvents centre={centre} locale={locale} timeZone={timeZone} words={words} />
   ),
-  // The Stats tab (T-1813): statistics, player tables, expected goals.
+  // The Stats tab (T-1813): statistics, then player tables and expected goals.
   matchStats: ({ centre, locale, words }) => (
     <MatchStats centre={centre} locale={locale} words={words} />
+  ),
+  playerStats: ({ centre, locale, words }) => (
+    <PlayerStats centre={centre} locale={locale} words={words} />
   ),
   // The line-ups with the marks so far, and the best rated (T-1814).
   matchLineups: ({ centre, locale, words }) => (

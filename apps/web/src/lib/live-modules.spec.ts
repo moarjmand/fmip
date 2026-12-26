@@ -39,7 +39,12 @@ describe('only what changed, and only what was drawn (review m2, B2)', () => {
 
   it('a call for a part draws the slots that read it', () => {
     expect(slotsReading(['events']).sort()).toEqual(['keyEvents', 'matchLineups']);
-    expect(slotsReading(['stats']).sort()).toEqual(['matchLineups', 'matchStats', 'topRated']);
+    expect(slotsReading(['stats']).sort()).toEqual([
+      'matchLineups',
+      'matchStats',
+      'playerStats',
+      'topRated',
+    ]);
   });
 
   it('marks as drawn the server’s data for the parts it drew, and nothing else', () => {

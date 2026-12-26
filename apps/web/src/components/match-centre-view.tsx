@@ -21,7 +21,8 @@ import { Fragment } from 'react';
 
 /** The server-rendered panels the page slots between the live modules (T-605). */
 export type MatchSlot =
-  // The Summary's opening card (T-1497): what the model forecast, and what happened.
+  // The model's card (T-1497): what it forecast, and what happened. Opens the
+  // Summary until kick-off, then follows the match's own cards (`opensWith`).
   | 'outcome'
   // The reader's own pick (T-1739, D-360): the card directly under the model's.
   | 'pick'
@@ -40,6 +41,7 @@ export type MatchSlot =
   // on the server (T-1800..T-1802, `match-stats-panels.tsx`); in play the
   // modules below draw them from the stream.
   | 'matchStats'
+  | 'playerStats'
   | 'matchLineups'
   // The Top rated card (T-1814, D-409), drawn on the server (`match-top-rated.tsx`).
   | 'topRated'
@@ -171,6 +173,7 @@ export const SECTIONS = {
   context: 'summary',
   news: 'summary',
   stats: 'stats',
+  'player-stats': 'stats',
   lineups: 'lineups',
   players: 'lineups',
   pick: 'predictions',
@@ -217,12 +220,45 @@ function Region({
   );
 }
 
+/**
+ * What the page opens with (T-2281, D-569): the forecast until the match has
+ * kicked off, then the match itself. A match postponed, cancelled or awarded
+ * was not played, and keeps the forecast first. So does one with no events to
+ * show: an empty card is no opening (rule 3). In play that is read from the
+ * season's coverage alone, so the first goal never turns the page round under
+ * its reader; once the match is over, from the events it has.
+ */
+export function opensWith(centre: MatchCentre): 'forecast' | 'match' {
+  const { status } = centre.fixture;
+  if (status === 'live' || status === 'suspended') {
+    return centre.coverage.incidents === 'not_supplied' ? 'forecast' : 'match';
+  }
+  if (status === 'finished' || status === 'abandoned') {
+    return centre.timeline.data === null ? 'forecast' : 'match';
+  }
+  return 'forecast';
+}
+
 /** A tab's panel that holds several sections (Summary, Line-ups, Predictions). */
-function Panel({ tab, id, children }: { tab: MatchTab; id?: string; children: React.ReactNode }) {
+function Panel({
+  tab,
+  id,
+  first = false,
+  children,
+}: {
+  tab: MatchTab;
+  id?: string;
+  /** Stands before every other card on a phone, whatever its column. */
+  first?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div
       id={id}
-      className="flex min-w-0 scroll-mt-(--match-stack) flex-col gap-3 md:gap-5"
+      className={cx(
+        'flex min-w-0 scroll-mt-(--match-stack) flex-col gap-3 md:gap-5',
+        first && 'max-md:-order-2',
+      )}
       data-tab={tab}
     >
       {children}
@@ -287,6 +323,7 @@ export function MatchCentreView({
   // drawn, so the tab's section is lifted to stand directly above the
   // Summary's card: its jump link then lands on the card that names it.
   const statsLifted = statsComing.length === 3;
+  const playersComing = isComing('player_statistics') && isComing('expected_goals');
 
   const statsRegion = (
     <Region id="stats" tab="stats">
@@ -306,9 +343,10 @@ export function MatchCentreView({
       )}
     </Region>
   );
+  const matchFirst = opensWith(centre) === 'match';
   // The match as it went: before kick-off, the one card of what will come.
   const played = (
-    <Panel tab="summary">
+    <Panel tab="summary" id={matchFirst ? 'summary' : undefined} first={matchFirst}>
       <Region id="timeline">
         {coming.length > 0 && <ComingCard items={coming} words={words} />}
         {/* The key events, from the server in every state (T-1812, D-409):
@@ -322,7 +360,7 @@ export function MatchCentreView({
   const panels: Record<MatchTab, React.ReactNode> = {
     summary: (
       <>
-        <Panel tab="summary" id="summary">
+        <Panel tab="summary" id={matchFirst ? undefined : 'summary'}>
           {/* What the model forecast and what happened (T-1497). */}
           {slots.outcome}
         </Panel>
@@ -343,7 +381,7 @@ export function MatchCentreView({
             <Region id="community">{slots.community}</Region>
           </Region>
         )}
-        {statsLifted || lineupsComing ? (
+        {matchFirst ? null : statsLifted || lineupsComing ? (
           // No box on a phone, where the tabs choose; from 768px one block
           // with no gap, the lifted sections empty above the card.
           <div className="contents md:flex md:flex-col" data-coming-anchors="">
@@ -452,19 +490,40 @@ export function MatchCentreView({
         data-match-tabs=""
       >
         <div className={cx(COLUMN, 'md:grow-999 md:basis-160')} data-column="main">
+          {/* Once it has kicked off, the match before the model (T-2281,
+              D-569): its events, and from 768px its statistics. Each card
+              keeps its place among its siblings in both orders, so a page
+              open across kick-off redraws none of the readers' forms. */}
+          {matchFirst && played}
+          {matchFirst && panels.stats}
           {panels.summary}
-          {panels.stats}
+          {!matchFirst && panels.stats}
+          {/* The players' long tables last, so the model's card is never
+              pages below the match's own (T-2281). */}
+          {!playersComing && (
+            <Region id="player-stats" tab="stats">
+              {slots.playerStats}
+            </Region>
+          )}
           {panels.lineups}
           {panels.predictions}
           {panels.watch}
           {panels.discussion}
         </div>
         <aside className={cx(COLUMN, 'gap-5 md:grow md:basis-85')} data-column="side">
+          {/* On a phone the best rated follow the events once the match has
+              kicked off (T-2281): their own box, lifted out of the group; no
+              box at all where nobody is rated yet, which only the slot knows. */}
+          {matchFirst && has('topRated') && (
+            <div className="min-w-0 empty:hidden max-md:-order-1" data-tab="summary">
+              {slots.topRated}
+            </div>
+          )}
           {/* Beside the Summary: the best rated, who was missing, the past
               meetings; beside the statistics, each side's form. */}
           <div className="flex min-w-0 flex-col gap-3 md:gap-5" data-tab="summary">
             {/* The best rated, from the server (T-1814, D-409). */}
-            {slots.topRated}
+            {!matchFirst && slots.topRated}
             {/* Who will miss the match, from the server (T-1810, D-409). */}
             {slots.availability}
             {slots.headToHead}

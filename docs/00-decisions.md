@@ -997,3 +997,18 @@ Accepted · 2026-12-26 · T-2265 · Settles what D-508 left to the measures
 **Rejected.** *More connections*: ten a process is D-508's ceiling, inside Postgres' 30; the waits are short and each connection costs memory on a server of 3.8 GB with two processors, where more statements at once would make each one slower. *Counting minutes that had a waiter*, as finding ops-2026-12-12-01 did: a full pool for 20 ms and one for 2 s count the same.
 
 **Consequences.** The daily snapshot is read by the longest wait: over 2 s for requests, or over 5 s for jobs, two days running, opens this again. The longest jobs waits stand beside the five-minute data check's query for pairs of matches; making that query cheaper is worth more than a fourth connection.
+
+## D-569 — The match page opens with the forecast until kick-off, then with the match
+
+Accepted · 2026-12-26 · T-2281 · Changes the place, not the content, of the model's card in D-365; D-360's pick stays directly under it · Supersedes, from kick-off on, the place D-272 (point 1) and D-263 (point 4) give the card at the head of the Summary
+
+**Context.** The Summary opened with the model's card in every state. That is right before kick-off, when the forecast is the news. In play it put the goals and cards more than two phone screens down (1,873 px, read on 2026-12-26). The maintainer approved the change with the UI review of 2026-12-25.
+
+**Decision.**
+1. While a match is live or suspended, and once it is finished or abandoned, the Summary's order is: key events; on a phone the best rated, from 768 px the sides' statistics; the model's card; the reader's pick; the founder's analysis and the community; the rest, the players' tables first. Those tables are some 1,300 px tall: kept with the statistics they put the model's card four screens down.
+2. Before kick-off, and for a match postponed, cancelled or awarded, the order stays as it was. So it does where there are no events to show: an empty card is no opening (rule 3). In play that is read from the season's coverage alone, so the first goal never turns the page round under its reader; once the match is over, from whether it has any event.
+3. Once the card is no longer the coming match's headline (from kick-off on, and for a match postponed, cancelled or awarded that has a forecast), on a phone the model's figures and its list of versions are folded under "Forecast details". A desktop browser without `::details-content` folds them too, as D-565's fold does. The bar, the result against it, the model's record and the receipt stay in sight, so what the model said and when is never a tap away (rules 5 and 6).
+
+**Rejected.** *Leaving the forecast out once play begins*: it is what the result is read against. *One order with the events always first*: before kick-off there are none. *A Stats excerpt on the phone's Summary*: the Stats tab has them, and the same figures twice is what D-365 ended.
+
+**Consequences.** A page left open across kick-off changes its order when its state changes; the cards keep their place among their siblings, so a form being written in is not redrawn. On a phone the best rated stand higher by CSS alone, so a screen reader still meets them in the side column.

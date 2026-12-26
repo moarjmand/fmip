@@ -271,7 +271,10 @@ export function isUpcoming(fixture: RealityProps['fixture']): boolean {
  * stand directly under it (decision 4 of package 2); `ForecastDetails`, after
  * the pick, holds the rest. From kick-off on it is the whole card: the bar,
  * after full time the result sentence, expected goals and likeliest scores,
- * every version and the receipt, and the way to why.
+ * every version and the receipt, and the way to why. It then stands after the
+ * match's own cards, and on a phone the figures and the versions are one tap
+ * away (T-2281, D-569): the bar, the result, the record and the receipt stay
+ * in sight.
  *
  * With no forecast -- no version at all, or none that gave probabilities --
  * the card is the one place the page says so (T-1746, D-367; board P2-5):
@@ -312,7 +315,10 @@ export function ForecastReality({
   const none = forecasts !== null && p === null && !hasForecast(forecasts);
   return (
     <article
-      className={CARD_FRAME}
+      // Where "How the forecast was reached" sends its reader (T-2281): the
+      // card itself, wherever the match's state has put it.
+      id="model-card"
+      className={cx(CARD_FRAME, 'scroll-mt-(--match-stack)')}
       data-testid="forecast-reality"
       data-state={
         forecasts === null
@@ -433,13 +439,28 @@ export function ForecastReality({
               </span>
             </p>
           ) : (
-            <Tiles
-              version={version}
-              final={final}
-              ninety={beyond !== null}
-              matchXg={matchXg}
-              locale={locale}
-            />
+            <details className="phone-fold" data-testid="forecast-reality-details">
+              <summary className="min-h-touch cursor-pointer content-center text-sm font-semibold text-model">
+                <Translated locale={locale} message="matchCentre.reality.details" />
+              </summary>
+              <div className="flex flex-col gap-4 max-md:pt-2">
+                <Tiles
+                  version={version}
+                  final={final}
+                  ninety={beyond !== null}
+                  matchXg={matchXg}
+                  locale={locale}
+                />
+                <StoredVersions
+                  forecasts={forecasts}
+                  version={version}
+                  fixture={fixture}
+                  outcome={final === null ? null : outcomeOf(final)}
+                  timeZone={timeZone}
+                  locale={locale}
+                />
+              </div>
+            </details>
           )}
           <ModelRecordLine record={record} locale={locale} />
         </>
@@ -452,6 +473,7 @@ export function ForecastReality({
           outcome={final === null ? null : outcomeOf(final)}
           timeZone={timeZone}
           locale={locale}
+          versions={p === null}
         />
       )}
     </article>
@@ -520,22 +542,7 @@ function Tiles({
   );
 }
 
-/**
- * The stored record under the forecast: every version in order, the receipt
- * of the version the card is about, and the one link to why (the section
- * `#forecast`). A match whose every version is a placeholder no model
- * answered (a competition the model was not trained on, say) has no forecast:
- * the sentence above says why, once, and no version list or receipt follows
- * it to repeat the reason or show the placeholder (T-1524).
- */
-function Record({
-  forecasts,
-  version,
-  fixture,
-  outcome = null,
-  timeZone,
-  locale,
-}: {
+interface StoredProps {
   forecasts: ForecastVersionsResponse | null;
   version: ForecastVersion | null;
   fixture: RealityProps['fixture'];
@@ -543,23 +550,47 @@ function Record({
   outcome?: MatchOutcome | null;
   timeZone: string;
   locale: Locale;
-}) {
+}
+
+/** Every stored version in order; nothing where none ever gave probabilities. */
+function StoredVersions({
+  forecasts,
+  version,
+  fixture,
+  outcome = null,
+  timeZone,
+  locale,
+}: StoredProps) {
+  if (forecasts === null || !forecasts.versions.some((v) => v.probabilities !== null)) return null;
+  return (
+    <Versions
+      versions={forecasts.versions}
+      current={version?.id ?? null}
+      outcome={outcome}
+      home={fixture.home.name}
+      away={fixture.away.name}
+      timeZone={timeZone}
+      locale={locale}
+    />
+  );
+}
+
+/**
+ * The stored record under the forecast: every version in order, the receipt
+ * of the version the card is about, and the one link to why (the section
+ * `#forecast`). A match whose every version is a placeholder no model
+ * answered (a competition the model was not trained on, say) has no forecast:
+ * the sentence above says why, once, and no version list or receipt follows
+ * it to repeat the reason or show the placeholder (T-1524). `versions` is
+ * false where the card has shown the list itself (its fold, T-2281).
+ */
+function Record({ versions = true, ...stored }: StoredProps & { versions?: boolean }) {
+  const { forecasts, version, fixture, timeZone, locale } = stored;
   if (forecasts === null) return null;
-  const any = forecasts.versions.some((v) => v.probabilities !== null);
   const explained = version !== null && version.probabilities !== null;
   return (
     <>
-      {any && (
-        <Versions
-          versions={forecasts.versions}
-          current={version?.id ?? null}
-          outcome={outcome}
-          home={fixture.home.name}
-          away={fixture.away.name}
-          timeZone={timeZone}
-          locale={locale}
-        />
-      )}
+      {versions && <StoredVersions {...stored} />}
       {explained && (
         <p
           className="border-t border-dashed border-default pt-2.5 font-mono text-xs leading-relaxed text-model [:root:is(:lang(fa),:lang(ar))_&]:font-sans"

@@ -623,7 +623,7 @@ describe('the forecast is drawn once: headline, details, and why (T-1744)', () =
     expect(html).toContain('How the forecast was reached');
     // One line points to the summary.
     expect(html).toMatch(
-      /data-testid="forecast-pointer">The forecast and every version are in <a href="#summary"[^>]*>the summary<\/a>; this section only says why\./,
+      /data-testid="forecast-pointer">The forecast and every version are in <a href="#model-card"[^>]*>the summary<\/a>; this section only says why\./,
     );
     expect(html).toContain('data-testid="leading-factors"');
     expect(html).toContain('favours Manchester City');
