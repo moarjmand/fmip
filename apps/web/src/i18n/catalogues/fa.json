@@ -2487,8 +2487,8 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "auth.register.emailUse": {
-    "source": "We use your email only for sign-in, password reset and the notifications you choose.",
-    "text": "ایمیل شما فقط برای ورود، بازیابی گذرواژه و اعلان‌هایی که خودتان انتخاب می‌کنید استفاده می‌شود.",
+    "source": "We use your email only for sign-in, password reset, the notifications you choose and messages about your account.",
+    "text": "ایمیل شما فقط برای ورود، بازیابی گذرواژه، اعلان‌هایی که خودتان انتخاب می‌کنید و خبرهای مربوط به حسابتان استفاده می‌شود.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

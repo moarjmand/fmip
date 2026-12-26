@@ -39,7 +39,7 @@ test('asks for what only the reader knows, in the board’s order', async ({ pag
     'Stored with your account, so the platform can send a message to members in one country.',
   );
   await expect(page.getByTestId('register-email-use')).toHaveText(
-    'We use your email only for sign-in, password reset and the notifications you choose.',
+    'We use your email only for sign-in, password reset, the notifications you choose and messages about your account.',
   );
   // The rules are one tap away, inside the checkbox's own label.
   await expect(form.getByLabel('I accept the platform rules')).not.toBeChecked();

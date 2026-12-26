@@ -1035,9 +1035,9 @@ Accepted · 2026-12-26 · T-2287 · Applies D-464's promise to the one decision 
 **Context.** Suspending an account wrote its status and an audit row, and nothing else. The member met a sign-in that answered as if the password were wrong. The platform rules promise "which and why" and one appeal, and both live in Settings, which a suspended member cannot open. The sessions were refused while the account was suspended but not ended, so an old cookie worked again on the day it was opened. No check kept the last administrator from being suspended.
 
 **Decision.**
-1. A suspension ends every live session and spends every unused e-mailed link of the account, in the transaction that writes the status and its audit row; so does opening the account again.
+1. A suspension ends every live session and spends every unused password-reset link of the account, in the transaction that writes the status and its audit row; so does opening the account again. The link that confirms the address is left to work: it signs nobody in, and the site sends a new member only one.
 2. Once the change has committed, the member gets one e-mail, in Persian if that is their language and in English otherwise: what happened, the reason as the administrator wrote it, that predictions and rating are kept, the rules, and the site's contact mailbox for the one appeal. An address that was never confirmed is not written to, since it may be somebody else's. The administrator is told whether the message left.
-3. The form says that the member reads the reason.
+3. The form says that the member reads the reason, and the registration page says that messages about the account are among the uses of the address.
 4. The last active administrator cannot be suspended, also when two administrators suspend each other at the same moment. A change to the status an account already has is refused and writes nothing.
 
 **Rejected.** *Saying "suspended" at sign-in*: it tells whoever has the password, or guesses at one, that the account exists and its state (OWASP asks for one answer). *An appeal form for people who are signed out*: a new public write with its own abuse, for a decision never yet made. *A moderation decision row for each suspension*: its outcomes and its appeal belong to restrictions, which leave the member able to sign in; those come first (D-053), a suspension last.

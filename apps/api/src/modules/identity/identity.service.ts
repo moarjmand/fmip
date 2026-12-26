@@ -632,20 +632,30 @@ export class IdentityService {
     status: 'active' | 'suspended',
     reason: string,
   ): Promise<MemberTold> {
-    const mailbox = await this.store.mailboxOf(userId);
-    if (mailbox === null || !mailbox.verified) return 'unverified';
-    const outcome = await this.mailer.send(
-      statusMail({
-        to: mailbox.email,
-        displayName: mailbox.displayName,
-        language: mailbox.language,
-        status,
-        reason,
-        contactEmail: this.options.contactEmail,
-        webBaseUrl: this.options.webBaseUrl,
-      }),
-    );
-    return outcome === 'sent' ? 'sent' : 'not_sent';
+    let outcome: string;
+    try {
+      const mailbox = await this.store.mailboxOf(userId);
+      if (mailbox === null || !mailbox.verified) return 'unverified';
+      outcome = await this.mailer.send(
+        statusMail({
+          to: mailbox.email,
+          displayName: mailbox.displayName,
+          language: mailbox.language,
+          status,
+          reason,
+          contactEmail: this.options.contactEmail,
+          webBaseUrl: this.options.webBaseUrl,
+        }),
+      );
+    } catch (error: unknown) {
+      outcome = error instanceof Error ? error.name : 'unknown';
+    }
+    if (outcome === 'sent') return 'sent';
+    this.log.warn(`a member was not told their account is ${status}: ${outcome}`, {
+      event: 'account.status_mail_not_sent',
+      user_id: userId,
+    });
+    return 'not_sent';
   }
 
   /** Granted roles only (user_role); ordinary members have none. */

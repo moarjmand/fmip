@@ -43,9 +43,11 @@ export type StatusAudit = Pick<AuditEntry, 'actorId' | 'reason'>;
 
 /**
  * Changes an account's status inside the caller's transaction, with its
- * audit row. A suspension also ends every session and spends every e-mailed
- * link of the account (T-2287): without it an old cookie or an old reset
- * link would work again on the day the account is opened.
+ * audit row. A suspension also ends every session and spends every unused
+ * password-reset link of the account (T-2287): without it an old cookie or an
+ * old reset link would work again on the day the account is opened. A link
+ * that confirms the address signs nobody in, and is the only one a new member
+ * gets: it is left to work.
  */
 export async function changeUserStatus(
   client: PoolClient,
@@ -85,7 +87,8 @@ export async function changeUserStatus(
   );
   const sessionsEnded = ended.rowCount ?? 0;
   await client.query(
-    `UPDATE email_token SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`,
+    `UPDATE email_token SET used_at = now()
+      WHERE user_id = $1 AND kind = 'reset_password' AND used_at IS NULL`,
     [userId],
   );
   await client.query(`UPDATE user_account SET status = $2 WHERE id = $1`, [userId, status]);

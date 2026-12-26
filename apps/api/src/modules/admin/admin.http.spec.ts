@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { AdminOverview, AdminUsersResponse, ApiError, AuditResponse } from '@fmip/contracts';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
@@ -267,13 +267,24 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('administrati
     expect(reopened.json()).toMatchObject({ sessions_ended: 0, member_told: 'sent' });
     expect(mailer.sent).toHaveLength(2);
 
-    // Open again, and yet neither the old cookie nor the old link works.
+    // Open again, and yet neither the old cookie nor the old reset link works.
+    // The link that confirms the address still does: the site sends no second one.
     expect((await inject('GET', '/auth/me', told.cookie)).statusCode).toBe(401);
-    const links = await pool.query<{ open: number }>(
-      `SELECT count(*)::int AS open FROM email_token WHERE user_id = $1 AND used_at IS NULL`,
+    const links = await pool.query<{ kind: string }>(
+      `SELECT DISTINCT kind FROM email_token WHERE user_id = $1 AND used_at IS NULL`,
       [told.id],
     );
-    expect(links.rows[0]!.open).toBe(0);
+    expect(links.rows).toEqual([{ kind: 'verify_email' }]);
+
+    // The change stands when the message cannot be sent, and the administrator hears it.
+    const down = vi.spyOn(mailer, 'send').mockRejectedValueOnce(new Error('mail is down'));
+    const untold = await inject('POST', `/admin/users/${told.id}/status`, admin.cookie, {
+      status: 'suspended',
+      reason: 'Again.',
+    });
+    down.mockRestore();
+    expect(untold.statusCode, untold.body).toBe(200);
+    expect(untold.json()).toMatchObject({ next: 'suspended', member_told: 'not_sent' });
   });
 
   it('never suspends the last active administrator (T-2287)', async () => {
@@ -303,6 +314,39 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('administrati
     } finally {
       await client.query('ROLLBACK');
       client.release();
+    }
+  });
+
+  it('suspends one administrator at a time, so two cannot suspend each other (T-2287)', async () => {
+    // Both roll back. The second must wait for the first, whoever they suspend:
+    // only then does its count of the administrators left see the first change.
+    const [first, second] = [await pool.connect(), await pool.connect()];
+    const audit = { actorId: admin.id, reason: 'test' };
+    try {
+      await first.query('BEGIN');
+      await second.query('BEGIN');
+      await changeUserStatus(first, admin.id, 'suspended', audit);
+      let answered = false;
+      const waiting = changeUserStatus(second, member.id, 'suspended', audit).then((outcome) => {
+        answered = true;
+        return outcome;
+      });
+      const pid = (second as unknown as { processID: number }).processID;
+      await vi.waitFor(async () => {
+        const { rows } = await pool.query(
+          `SELECT 1 FROM pg_locks WHERE pid = $1 AND locktype = 'advisory' AND NOT granted`,
+          [pid],
+        );
+        expect(rows).toHaveLength(1);
+      });
+      expect(answered).toBe(false);
+      await first.query('ROLLBACK');
+      expect(await waiting).toMatchObject({ kind: 'changed' });
+    } finally {
+      await first.query('ROLLBACK');
+      await second.query('ROLLBACK');
+      first.release();
+      second.release();
     }
   });
 
