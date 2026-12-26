@@ -1015,7 +1015,7 @@ Accepted · 2026-12-26 · T-2281 · Changes the place, not the content, of the m
 
 ## D-570 — The "You" tab is a member's own page: picks, rating, follows, then the rest
 
-Accepted · 2026-12-26 · T-2282 · Supersedes D-358 (point 5) for a member; a guest's `/you` is unchanged
+Accepted · 2026-12-26 · T-2282 · Supersedes, for a member, D-358 (point 5) and where D-267 (point 6) leads the "You" tab; a guest's `/you` is unchanged
 
 **Context.** The phone's fifth tab is called "You" and led a member to Settings, a page visited once. Their picks, the reason to come back, were three taps away under a name in the Menu. The maintainer approved a page of their own with the UI review of 2026-12-25.
 

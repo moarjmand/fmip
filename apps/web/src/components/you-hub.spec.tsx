@@ -117,7 +117,7 @@ describe('a member’s own page', () => {
     expect(html.split('data-testid="history-item"').length - 1).toBe(3);
     expect(html).toContain('href="/en/u/sara#predictions"');
     // One page of three: no "newer" and "older" that lead nowhere.
-    expect(html).not.toContain('<nav');
+    expect(html.split('<nav').length - 1).toBe(1);
     expect(hub({ history: history([pick(1)]) })).not.toContain('you-all-picks');
   });
 
@@ -130,7 +130,7 @@ describe('a member’s own page', () => {
     expect(hub({ rating: rating(34) })).not.toContain('data-testid="settled-progress"');
   });
 
-  it('links what is followed by its id, and leaves out what has no page here', () => {
+  it('links everything followed by its id, a match too', () => {
     const html = hub({
       following: [
         follow('team', 't1', 'Arsenal'),
@@ -140,8 +140,29 @@ describe('a member’s own page', () => {
     });
     expect(html).toContain('href="/en/team/t1"');
     expect(html).toContain('href="/en/player/p1"');
-    expect(html).not.toContain('Arsenal v Spurs');
+    expect(html).toContain('href="/en/match/x1"');
+    const match = hub({ following: [follow('fixture', 'x1', 'Arsenal v Spurs')] });
+    expect(match).not.toContain('you-follows-none');
     expect(html).toContain('data-testid="you-feed"');
+  });
+
+  it('counts what it does not name, and leads to the whole list', () => {
+    const teams = (n: number) =>
+      Array.from({ length: n }, (_, i) => follow('team', `t${String(i)}`, `Team ${String(i)}`));
+    const html = hub({ following: teams(15) });
+    expect(html.split('data-testid="you-follow"').length - 1).toBe(12);
+    const rest = /<a [^>]*you-more-follows[^>]*>.*?<\/a>/.exec(html)?.[0] ?? '';
+    expect(rest).toContain('href="/en/settings"');
+    expect(rest).toContain('3 more');
+    expect(hub({ following: teams(12) })).not.toContain('you-more-follows');
+  });
+
+  it('says that a pick waits for the e-mail confirmation, not that there is none', () => {
+    const waiting = history([]);
+    if (waiting.ok) waiting.data.has_pending_pick = true;
+    const html = hub({ history: waiting });
+    expect(html).toContain('data-testid="you-pending-pick"');
+    expect(html).not.toContain('you-no-picks');
   });
 
   it('says what could not be read, in its place, never an empty list (rule 3)', () => {

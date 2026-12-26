@@ -3918,7 +3918,7 @@ machine, `docs/18-handover.md`.
 | `voices.spec.tsx` | The three prediction voices (the Design System's `Voice`, T-1509; rule 6): three components, each told apart by how its name is set, each with an honest empty state, each a section named for screen readers. |
 | `voices.tsx` | The three prediction voices (the Design System's `Voice`, T-1509, D-263; CLAUDE.md rule 6): the statistical model, the founder and the community, each on its own card and never merged -- never averaged, never one combin… |
 | `you-hub.spec.tsx` | A member's own page (T-2282, D-570): their picks, rating and follows, then their other pages, Settings last. |
-| `you-hub.tsx` | The newest picks the page lists; the rest are on the member's profile. |
+| `you-hub.tsx` | A member's own page (T-2282, D-570), where the phone's You tab leads them: the picks to make and the latest made, the rating, what they follow, then their other pages with Settings last. |
 
 ## apps/web/src/components/ui
 

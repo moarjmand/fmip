@@ -153,10 +153,11 @@ describe('the pages behind the gate', () => {
     expect(source).toContain('<GateCard locale={locale} route="/scores?unpicked=1"');
   });
 
-  it('leads the You tab’s guest to the same two choices, and a member to Settings', () => {
+  it('leads the You tab’s guest to the same two choices, and a member to their own page', () => {
     const source = page('you');
     expect(source).toContain('route="/you"');
-    expect(source).toContain('if (me !== null) redirect(`/${locale}/settings`);');
+    expect(source).toContain('<YouHub');
+    expect(source).not.toContain('redirect(');
     const html = renderToStaticMarkup(<GateCard locale="en" route="/you" />);
     expect(html).toContain('Your Stadiomind');
     expect(href(html, 'gate-register')).toBe('/en/register');

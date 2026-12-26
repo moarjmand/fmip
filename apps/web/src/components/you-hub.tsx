@@ -10,7 +10,8 @@ import { HowRatingsWork, SettledProgressBar } from '@/components/settled-progres
 import { Translated } from '@/components/translated';
 import { ButtonLink, Card, Icon, Notice } from '@/components/ui';
 import Link from '@/components/ui/link';
-import type { MessageKey } from '@/i18n/messages';
+import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
+import { type MessageKey, attribute } from '@/i18n/messages';
 import type { ApiResult } from '@/lib/api';
 import { type NamedMember, memberProfileHref } from '@/lib/member-name';
 import { stepHref } from '@/lib/first-run';
@@ -18,9 +19,18 @@ import { floorProgress, ratingLabel, tierLabel } from '@/lib/leaderboard';
 import { PICKS_PATH } from '@/lib/shell-nav';
 import { NAME_WRAP } from '@/lib/word-fit';
 
+/**
+ * A member's own page (T-2282, D-570), where the phone's You tab leads them:
+ * the picks to make and the latest made, the rating, what they follow, then
+ * their other pages with Settings last. It adds nothing of its own: each part
+ * is read from the answer its full page reads, and a read that failed says so
+ * in its place (rule 3). The community's predictions only: neither the model
+ * nor the founder is on it (rule 6). A server component.
+ */
+
 /** The newest picks the page lists; the rest are on the member's profile. */
 export const HUB_PICKS = 3;
-/** The followed things it names before the Following page takes over. */
+/** The followed things it names; the count of the rest leads to Settings, which has them all. */
 export const HUB_FOLLOWS = 12;
 
 /** The member's other pages, Settings last (T-2282, D-570). */
@@ -33,23 +43,16 @@ const PAGES: readonly { id: string; path: string; label: MessageKey }[] = [
   { id: 'settings', path: '/settings', label: 'nav.settings' },
 ];
 
-/** Where each followed thing's page is; a kind with no page of its own here is not listed. */
-const FOLLOWED_PATH: Partial<Record<FollowedEntity['entity_type'], string>> = {
+/** Where each followed thing's page is: every kind, so none is left out unsaid (rule 3). */
+const FOLLOWED_PATH: Record<FollowedEntity['entity_type'], string> = {
   team: 'team',
   competition: 'competition',
   person: 'player',
+  fixture: 'match',
 };
 
 const textLink = 'inline-flex min-h-touch items-center text-sm font-semibold underline';
 
-/**
- * A member's own page (T-2282, D-570), where the phone's You tab leads them:
- * the picks to make and the latest made, the rating, what they follow, then
- * their other pages with Settings last. It adds nothing of its own: each part
- * is read from the answer its full page reads, and a read that failed says so
- * in its place (rule 3). The community's predictions only: neither the model
- * nor the founder is on it (rule 6). A server component.
- */
 export function YouHub({
   locale,
   me,
@@ -78,7 +81,8 @@ export function YouHub({
     </Notice>
   );
   const picks = history.ok ? history.data.items.slice(0, HUB_PICKS) : [];
-  const follows = (following ?? []).filter((f) => FOLLOWED_PATH[f.entity_type] !== undefined);
+  const follows = following ?? [];
+  const pages = attribute(isLocale(locale) ? locale : DEFAULT_LOCALE, 'gate.you.title');
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-8">
@@ -106,10 +110,14 @@ export function YouHub({
         >
           <Translated locale={locale} message="leaderboardPage.picksCta" />
         </ButtonLink>
+        {/* Saved before the e-mail is confirmed, a pick is not in the history yet (T-1976). */}
+        {history.ok &&
+          history.data.has_pending_pick === true &&
+          line('pick.pending.announce', 'you-pending-pick')}
         {!history.ok ? (
           failed('profile.history.unreachable')
         ) : picks.length === 0 ? (
-          line('history.empty', 'you-no-picks')
+          history.data.has_pending_pick !== true && line('history.empty', 'you-no-picks')
         ) : (
           <>
             {/* These alone, so no pages: the whole history is the profile's. */}
@@ -160,7 +168,7 @@ export function YouHub({
             {follows.slice(0, HUB_FOLLOWS).map((f) => (
               <li key={`${f.entity_type}:${f.entity_id}`}>
                 <Link
-                  href={`/${locale}/${FOLLOWED_PATH[f.entity_type] ?? ''}/${f.entity_id}`}
+                  href={`/${locale}/${FOLLOWED_PATH[f.entity_type]}/${f.entity_id}`}
                   className="inline-flex min-h-touch items-center rounded-control border border-default px-3 text-sm"
                   data-testid="you-follow"
                 >
@@ -168,6 +176,21 @@ export function YouHub({
                 </Link>
               </li>
             ))}
+            {follows.length > HUB_FOLLOWS && (
+              <li>
+                <Link
+                  href={`/${locale}/settings`}
+                  className="inline-flex min-h-touch items-center px-3 text-sm font-semibold underline"
+                  data-testid="you-more-follows"
+                >
+                  <Translated
+                    locale={locale}
+                    message="shell.moments.more"
+                    count={follows.length - HUB_FOLLOWS}
+                  />
+                </Link>
+              </li>
+            )}
           </ul>
         )}
         <div className="flex flex-wrap gap-x-5">
@@ -186,23 +209,22 @@ export function YouHub({
         </div>
       </Card>
 
-      <ul
-        className="flex flex-col divide-y divide-default rounded border border-default bg-surface px-4"
-        data-testid="you-pages"
-      >
-        {PAGES.map(({ id, path, label }) => (
-          <li key={id}>
-            <Link
-              href={`/${locale}${path}`}
-              className="flex min-h-12 items-center justify-between gap-3 font-medium"
-              data-testid={`you-${id}`}
-            >
-              <Translated locale={locale} message={label} />
-              <Icon name="forward" className="text-muted" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <nav aria-label={pages.text} lang={pages.lang} data-testid="you-pages">
+        <ul className="flex flex-col divide-y divide-default rounded border border-default bg-surface px-4">
+          {PAGES.map(({ id, path, label }) => (
+            <li key={id}>
+              <Link
+                href={`/${locale}${path}`}
+                className="flex min-h-12 items-center justify-between gap-3 font-medium"
+                data-testid={`you-${id}`}
+              >
+                <Translated locale={locale} message={label} />
+                <Icon name="forward" className="text-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </main>
   );
 }
