@@ -7,7 +7,8 @@ import { Translated } from '@/components/translated';
 import { DEFAULT_LOCALE, type Locale, isLocale } from '@/i18n/locales';
 import { type MessageKey, interpolate, t } from '@/i18n/messages';
 import { followAction, unfollowAction } from '@/lib/auth-actions';
-import { Button, Select } from '@/components/ui';
+import { Button, Icon, Select } from '@/components/ui';
+import { cx } from '@/components/ui/cx';
 
 interface Props {
   locale: string;
@@ -67,10 +68,10 @@ export function FollowingSection({ locale, following, teams, competitions }: Pro
           {following.map((item) => (
             <li
               key={`${item.entity_type}:${item.entity_id}`}
-              className="flex flex-wrap items-center gap-3 py-2"
+              className="flex items-center gap-2 py-2 md:gap-3"
               data-testid="following-item"
             >
-              <span className="flex-1">
+              <span className="min-w-0 flex-1">
                 {item.favourite && (
                   <span aria-label={t(resolved, 'followingPage.favourite')} className="me-1">
                     ★
@@ -87,20 +88,39 @@ export function FollowingSection({ locale, following, teams, competitions }: Pro
                   <input type="hidden" name="entity_type" value={item.entity_type} />
                   <input type="hidden" name="entity_id" value={item.entity_id} />
                   <input type="hidden" name="favourite" value={item.favourite ? 'false' : 'true'} />
-                  <Button type="submit" variant="ghost" size="sm">
-                    <Translated
-                      locale={locale}
-                      message={
-                        item.favourite ? 'followingPage.unpin' : 'followingPage.makeFavourite'
-                      }
+                  {/* On a phone a star, so a followed one stays one row; its words are its name. */}
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="sm"
+                    className="max-md:grid max-md:size-11 max-md:shrink-0 max-md:place-items-center"
+                  >
+                    <Icon
+                      name="star"
+                      size={20}
+                      className={cx('md:hidden', item.favourite && 'fill-current')}
                     />
+                    <span className="max-md:sr-only">
+                      <Translated
+                        locale={locale}
+                        message={
+                          item.favourite ? 'followingPage.unpin' : 'followingPage.makeFavourite'
+                        }
+                      />
+                    </span>
                   </Button>
                 </form>
               )}
               <form action={unfollow} className="contents">
                 <input type="hidden" name="entity_type" value={item.entity_type} />
                 <input type="hidden" name="entity_id" value={item.entity_id} />
-                <FollowSubmit locale={locale} followed name={item.name} size="sm" />
+                <FollowSubmit
+                  locale={locale}
+                  followed
+                  name={item.name}
+                  size="sm"
+                  className="shrink-0"
+                />
               </form>
             </li>
           ))}
