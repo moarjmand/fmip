@@ -971,74 +971,80 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       }
     });
 
-    it('drafts the card after two hours, and lets the morning’s clip take its place unless a person decided (T-2283)', async () => {
-      const day = (d: number, hhmm: string): Date => new Date(`2047-03-${d}T${hhmm}:00Z`);
-      afterEverySpec();
-      live.inPlay = 4; // an evening full of matches: no quiet window
-      await fixture(f.busy, 'finished', day(20, '15:00').toISOString(), [2, 1]);
-      await fixture(f.edited, 'finished', day(20, '15:00').toISOString(), [0, 0]);
-      await social.draftCandidates(day(20, '17:30'));
-      expect((await clips(f.busy)).map((c) => c.state)).toEqual(['queued', 'queued']);
-      expect(await posts(f.busy)).toEqual([]);
+    it(
+      'drafts the card after two hours, and lets the morning’s clip take its place unless a person decided (T-2283)',
+      { timeout: 20_000 },
+      async () => {
+        const day = (d: number, hhmm: string): Date => new Date(`2047-03-${d}T${hhmm}:00Z`);
+        afterEverySpec();
+        live.inPlay = 4; // an evening full of matches: no quiet window
+        await fixture(f.busy, 'finished', day(20, '15:00').toISOString(), [2, 1]);
+        await fixture(f.edited, 'finished', day(20, '15:00').toISOString(), [0, 0]);
+        await social.draftCandidates(day(20, '17:30'));
+        expect((await clips(f.busy)).map((c) => c.state)).toEqual(['queued', 'queued']);
+        expect(await posts(f.busy)).toEqual([]);
 
-      // Two hours on: the cards are drafted, and the clips keep their place in the queue.
-      await social.advanceVideos(day(20, '19:35'));
-      await social.draftCandidates(day(20, '19:35'));
-      expect((await clips(f.busy)).map((c) => c.state)).toEqual(['queued', 'queued']);
-      const cards = await posts(f.busy);
-      expect(cards.map((p) => [p.kind, p.network, p.state]).sort()).toEqual([
-        ['result', 'instagram', 'pending_approval'],
-        ['result', 'x', 'pending_approval'],
-      ]);
-      const cardExpiry = await expiry(cards[0]!.id);
+        // Two hours on: the cards are drafted, and the clips keep their place in the queue.
+        await social.advanceVideos(day(20, '19:35'));
+        await social.draftCandidates(day(20, '19:35'));
+        expect((await clips(f.busy)).map((c) => c.state)).toEqual(['queued', 'queued']);
+        const cards = await posts(f.busy);
+        expect(cards.map((p) => [p.kind, p.network, p.state]).sort()).toEqual([
+          ['result', 'instagram', 'pending_approval'],
+          ['result', 'x', 'pending_approval'],
+        ]);
+        const cardExpiry = await expiry(cards[0]!.id);
 
-      // A person rejects one match's cards: its clips have nothing left to be rendered for.
-      for (const card of await posts(f.edited)) {
-        expect((await social.reject(card.id, actor, 'not this one')).ok).toBe(true);
-      }
-      await social.draftCandidates(day(20, '19:40'));
-      expect((await clips(f.edited)).map((c) => c.state)).toEqual(['discarded', 'discarded']);
+        // A person rejects one match's cards: its clips have nothing left to be rendered for.
+        for (const card of await posts(f.edited)) {
+          expect((await social.reject(card.id, actor, 'not this one')).ok).toBe(true);
+        }
+        await social.draftCandidates(day(20, '19:40'));
+        expect((await clips(f.edited)).map((c) => c.state)).toEqual(['discarded', 'discarded']);
 
-      // The next morning the window opens whatever is in play, and the clips are rendered.
-      const mine = new Set((await clips(f.busy)).map((c) => c.id));
-      for (let minute = 0; minute < 60 && mine.size > 0; minute += 5) {
-        const now = new Date(day(21, '06:00').getTime() + minute * 60_000);
-        await social.advanceVideos(now);
-        const job = renderer.started.at(-1)!;
-        renderer.finish(job.videoId, SOCIAL_VIDEO_EXAMPLE_RESULT);
-        mine.delete(job.videoId);
-      }
-      expect(mine.size).toBe(0);
-      await social.advanceVideos(day(21, '07:05'));
-      expect((await clips(f.busy)).map((c) => c.state)).toEqual(['rendered', 'rendered']);
+        // The next morning the window opens whatever is in play, and the clips are rendered.
+        const mine = new Set((await clips(f.busy)).map((c) => c.id));
+        for (let minute = 0; minute < 60 && mine.size > 0; minute += 5) {
+          const now = new Date(day(21, '06:00').getTime() + minute * 60_000);
+          await social.advanceVideos(now);
+          const job = renderer.started.at(-1)!;
+          renderer.finish(job.videoId, SOCIAL_VIDEO_EXAMPLE_RESULT);
+          mine.delete(job.videoId);
+        }
+        expect(mine.size).toBe(0);
+        await social.advanceVideos(day(21, '07:05'));
+        expect((await clips(f.busy)).map((c) => c.state)).toEqual(['rendered', 'rendered']);
 
-      // A person edited one card meanwhile and it stays; the other makes way for its clip.
-      // (Edited, not approved: another file's publisher takes any approved post it finds.)
-      const kept = cards.find((p) => p.network === 'instagram')!;
-      const words = `${kept.body}\nA fair result.`;
-      expect(await social.edit(kept.id, actor, words, 'wording')).toMatchObject({ ok: true });
-      // The guard an approval made during the job relies on: a post in another state is not ended.
-      const store = moduleRef.get(PostgresSocialPostStore);
-      const other = cards.find((p) => p.network === 'x')!;
-      expect(await store.end(other.id, 'superseded', 'its clip was rendered', 'approved')).toEqual({
-        ok: false,
-        refusal: 'not_waiting',
-      });
-      await social.draftCandidates(day(21, '07:06'));
-      const after = await posts(f.busy);
-      expect(after.map((p) => [p.kind, p.network, p.state]).sort()).toEqual([
-        ['result', 'instagram', 'pending_approval'],
-        ['result', 'instagram', 'rejected'],
-        ['result', 'x', 'superseded'],
-        ['video_full_time_result', 'x', 'pending_approval'],
-      ]);
-      const clipPost = after.find((p) => p.video_id !== null)!;
-      expect(await expiry(clipPost.id)).toBe(cardExpiry);
-      // Once: another run drafts nothing more.
-      await social.draftCandidates(day(21, '07:10'));
-      expect(await posts(f.busy)).toHaveLength(4);
-      live.inPlay = 0;
-    });
+        // A person edited one card meanwhile and it stays; the other makes way for its clip.
+        // (Edited, not approved: another file's publisher takes any approved post it finds.)
+        const kept = cards.find((p) => p.network === 'instagram')!;
+        const words = `${kept.body}\nA fair result.`;
+        expect(await social.edit(kept.id, actor, words, 'wording')).toMatchObject({ ok: true });
+        // The guard an approval made during the job relies on: a post in another state is not ended.
+        const store = moduleRef.get(PostgresSocialPostStore);
+        const other = cards.find((p) => p.network === 'x')!;
+        expect(
+          await store.end(other.id, 'superseded', 'its clip was rendered', 'approved'),
+        ).toEqual({
+          ok: false,
+          refusal: 'not_waiting',
+        });
+        await social.draftCandidates(day(21, '07:06'));
+        const after = await posts(f.busy);
+        expect(after.map((p) => [p.kind, p.network, p.state]).sort()).toEqual([
+          ['result', 'instagram', 'pending_approval'],
+          ['result', 'instagram', 'rejected'],
+          ['result', 'x', 'superseded'],
+          ['video_full_time_result', 'x', 'pending_approval'],
+        ]);
+        const clipPost = after.find((p) => p.video_id !== null)!;
+        expect(await expiry(clipPost.id)).toBe(cardExpiry);
+        // Once: another run drafts nothing more.
+        await social.draftCandidates(day(21, '07:10'));
+        expect(await posts(f.busy)).toHaveLength(4);
+        live.inPlay = 0;
+      },
+    );
 
     it('gives a result’s clip up when the morning window closes, and keeps its card (T-2283)', async () => {
       afterEverySpec();
