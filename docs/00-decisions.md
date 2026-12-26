@@ -1061,3 +1061,20 @@ Accepted · 2026-12-26 · T-2287 · Applies D-464's promise to the one decision 
 **Rejected.** *Saying "suspended" at sign-in*: it tells whoever has the password, or guesses at one, that the account exists and its state (OWASP asks for one answer). *An appeal form for people who are signed out*: a new public write with its own abuse, for a decision never yet made. *A moderation decision row for each suspension*: its outcomes and its appeal belong to restrictions, which leave the member able to sign in; those come first (D-053), a suspension last.
 
 **Consequences.** The API reads `SITE_CONTACT_EMAIL`, which only the web read; both compose files pass it. Where it is empty the message names no address. An appeal arrives as an e-mail and is answered by opening the account, with a reason the member reads.
+
+
+## D-579 — All competitions is one list at every width
+
+Accepted · 2026-12-26 · T-2293 · Supersedes D-283 (the tiles and the cards) and D-301 item 7's exception for the page from 768px · Follows D-207, rules 1, 3, 4 and 7
+
+**Context.** From 768px the page showed its competitions twice: a tile for each country, then every country again with a card for each competition. Thirty-odd countries have one competition each, so the reader scrolled past the same list two times, and neither said what a competition does today. A phone has read one list since D-301, by region, with each competition's next match, and the header's menu shows that list on a desktop. The interface review of 2026-12-25 proposed the phone's form for the desktop, and the maintainer approved its proposals.
+
+**Decision.**
+1. The page is the menu's list at every width: one column on a phone, two from 768px, three from 1280px, each region a card that is never broken across two columns. The order, the statuses, the filter and the All / Today / Live toggles are the menu's.
+2. The filter is still a form a reader without a script can send (`?q=`), and the address still follows what is typed.
+3. An older address of a country (`?country=eng`) opens the list filtered by that country's name; a country we do not follow, or a region's old word, opens the whole list.
+4. The tiles, the cards, the region marks, the flag component and their six catalogue entries are removed. The API still sends a country's flag and a competition's season.
+
+**Rejected.** *Keeping the tiles above the one list*: a chooser as long as what it chooses from. *The header panel's five tracks on the page*: they need the menu's width, and leave a long empty column under the short regions. *Flags beside the group names*: a group is a region, not a country.
+
+**Consequences.** The season a competition is in is read on its own page and no longer in the list. The page and the header's menu cannot disagree, because one component draws both.
