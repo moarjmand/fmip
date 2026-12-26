@@ -799,7 +799,7 @@ export function RecordPanel({
                     <td className="py-2.5 pe-3 max-md:hidden">
                       <RecordClub row={row} locale={locale} />
                     </td>
-                    <td className="py-2.5 pe-3 text-muted max-md:pe-0">
+                    <td className="py-2.5 pe-3 text-muted max-md:pe-0 max-md:wrap-anywhere">
                       {/* On a phone the club stands over its competition. */}
                       <span className="block text-fg md:hidden">
                         <RecordClub row={row} locale={locale} />
@@ -859,7 +859,7 @@ function RecordClub({ row, locale }: { row: PlayerSeasonRecord; locale: string }
   return (
     <Link
       href={`/${locale}/team/${row.team.id}`}
-      className={inlineTargetClasses('gap-2 hover:underline')}
+      className={inlineTargetClasses('gap-2 hover:underline [&>:first-child]:shrink-0')}
     >
       <EntityImage media={row.team.crest} kind="crest" name={row.team.name} size={20} />
       {row.team.name}

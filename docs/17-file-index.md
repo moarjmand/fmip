@@ -3812,7 +3812,7 @@ machine, `docs/18-handover.md`.
 | `panel-social.tsx` | Reacting to a panel post, and following a contributor (blueprint 10.2, T-252). **Both of these are shown to any signed-in member, and to nobody else.** Not because approval is being checked — it is deliberately not — bu… |
 | `panels-admin.spec.ts` | Featured matches on the web (T-613): open and close a discussion with a reason, over T-253's API. |
 | `panels-admin.tsx` | Featured matches (blueprint 10.2, T-613): which fixtures have a public discussion, who opened it and why, and opening or closing one with a reason. |
-| `phone-figures.tsx` | One of a table row's figures: its column's own word, and the value as the column writes it. |
+| `phone-figures.tsx` | A wide table's lesser figures on a phone (T-2285, D-573): under the row's name, each behind its column's word, so the two columns the reader came for fit on the screen. |
 | `pick-control.spec.tsx` | The pick control's four states (T-1738, D-359): nothing chosen, chosen by a guest, saved for a member, locked after kick-off -- each as markup a server renders, with the chosen outcome exposed to assistive technology an… |
 | `pick-control.tsx` | The pick control (T-1738, D-359; the board's `PickControl`): one component for every place a pick starts -- the matches page's panel and sheet, and, wired by their own tasks, the match page, a team's next-match card and… |
 | `pick-form.spec.tsx` | A refused field's error is tied to its control (T-2032, des-2026-12-06-02): the controls are the server's markup, so the form marks them after each answer. |

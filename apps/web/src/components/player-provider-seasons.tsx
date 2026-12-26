@@ -91,16 +91,26 @@ function LineRow({
   locale: string;
   keeper: boolean;
 }) {
+  const club = (
+    <Link
+      href={`/${locale}/team/${line.team.id}`}
+      className={inlineTargetClasses('hover:underline')}
+    >
+      {line.team.short_name ?? line.team.name}
+    </Link>
+  );
   return (
     <tr className="border-b border-default last:border-b-0" data-testid="provider-line">
-      <td className="py-2 pe-2 text-muted">
+      <td className="py-2 pe-2 text-muted max-md:pe-0 max-md:wrap-anywhere">
+        {/* On a phone the club stands over its competition, and all but goals
+            and assists under it (T-2285). */}
+        <span className="block text-fg md:hidden">{club}</span>
         <Link
           href={`/${locale}/competition/${line.competition.id}`}
           className={inlineTargetClasses('hover:underline')}
         >
           {line.competition.short_name ?? line.competition.name}
         </Link>
-        {/* On a phone all but goals and assists stand under the name (T-2285). */}
         <PhoneFigures
           locale={locale}
           figures={[
@@ -122,14 +132,7 @@ function LineRow({
           ]}
         />
       </td>
-      <td className="py-2 pe-2">
-        <Link
-          href={`/${locale}/team/${line.team.id}`}
-          className={inlineTargetClasses('hover:underline')}
-        >
-          {line.team.short_name ?? line.team.name}
-        </Link>
-      </td>
+      <td className="py-2 pe-2 max-md:hidden">{club}</td>
       <Cell locale={locale} value={line.appearances} />
       <Cell locale={locale} value={line.starts} />
       <Cell locale={locale} value={line.minutes} />
@@ -187,10 +190,10 @@ export function ProviderSeasonsPanel({
               <table className="w-full text-sm tabular-nums md:min-w-[40rem]">
                 <thead>
                   <tr className="border-b border-strong text-xs text-muted">
-                    <th scope="col" className="py-1.5 pe-2 text-start font-bold">
+                    <th scope="col" className="py-1.5 pe-2 text-start font-bold max-md:w-full">
                       <Translated locale={locale} message="competitionPage.title" />
                     </th>
-                    <th scope="col" className="py-1.5 pe-2 text-start font-bold">
+                    <th scope="col" className="py-1.5 pe-2 text-start font-bold max-md:hidden">
                       <Translated locale={locale} message="competitionPage.col.team" />
                     </th>
                     {[...COLUMNS, ...(keeper ? KEEPER_COLUMNS : [])].map((h) => (

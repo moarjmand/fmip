@@ -2,12 +2,6 @@ import type { ReactNode } from 'react';
 import { Translated } from '@/components/translated';
 import type { MessageKey } from '@/i18n/messages';
 
-/** One of a table row's figures: its column's own word, and the value as the column writes it. */
-export interface PhoneFigure {
-  label: MessageKey;
-  value: ReactNode;
-}
-
 /**
  * A wide table's lesser figures on a phone (T-2285, D-573): under the row's
  * name, each behind its column's word, so the two columns the reader came for
@@ -25,9 +19,9 @@ export function PhoneFigures({
   return (
     <dl className="text-xs text-caption md:hidden" data-testid="phone-figures">
       {figures.map(({ label, value }) => (
-        // One run of text, broken between figures: a word keeps its number.
+        // One run of text: a label of two words stays whole and keeps its number.
         <div key={label} className="inline">
-          <dt className="inline">
+          <dt className="inline whitespace-nowrap">
             <Translated locale={locale} message={label} />
           </dt>
           {'\u00a0'}
@@ -36,4 +30,10 @@ export function PhoneFigures({
       ))}
     </dl>
   );
+}
+
+/** One of a table row's figures: its column's own word, and the value as the column writes it. */
+export interface PhoneFigure {
+  label: MessageKey;
+  value: ReactNode;
 }

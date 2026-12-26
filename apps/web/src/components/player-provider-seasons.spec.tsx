@@ -126,6 +126,25 @@ describe('the provider seasons panel (T-1431)', () => {
     const seen = cells.filter(([, classes]) => !classes!.split(' ').includes('max-md:hidden'));
     expect(seen.map(([, , supplied]) => supplied)).toEqual(['true', 'false']);
     expect(html).not.toMatch(/[ "]min-w-\[40rem\]/);
+    // The club stands over the competition there, not in a column of its own.
+    const [first] = html.match(/<td class="[^"]*wrap-anywhere.*?<\/td>/s) ?? [''];
+    expect(first.indexOf('Liverpool')).toBeGreaterThan(0);
+    expect(first.indexOf('Liverpool')).toBeLessThan(first.indexOf('FA Cup'));
+    expect(html).toMatch(/<td class="[^"]*max-md:hidden[^"]*"><a [^>]*>Liverpool<\/a><\/td>/);
+  });
+
+  it('on a phone has a goalkeeper’s saves and goals conceded too (T-2285)', () => {
+    const keeper = data();
+    keeper.seasons.data!.lines = [line({ saves: 40, goals_conceded: null })];
+    const html = render(<ProviderSeasonsPanel data={keeper} locale="en" timeZone="UTC" />);
+    const list = html.match(/<dl[^>]*data-testid="phone-figures".*?<\/dl>/s)?.[0] ?? '';
+    const pairs = [...list.matchAll(/<dt[^>]*>(.*?)<\/dt>.*?<dd[^>]*>(.*?)<\/dd>/gs)].map(
+      ([, label, value]) => [label!, value!].map((part) => part.replace(/<[^>]+>/g, '')),
+    );
+    expect(pairs.slice(-2)).toEqual([
+      ['Saves', '40'],
+      ['Conceded', '–'],
+    ]);
   });
 
   it('says so when the provider was never asked, or every competition is ours', () => {
