@@ -2,7 +2,17 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { ConsoleCanvasKey, ConsoleDeskMoveRequest, SocialNetwork } from '@fmip/contracts';
+import type {
+  ApiError,
+  ConsoleCanvasKey,
+  ConsoleDeskMoveRequest,
+  ConsoleMemberAddressResponse,
+  ConsoleMemberLookupResponse,
+  ConsoleMemberSessionsResponse,
+  ConsoleMemberStatusResponse,
+  ConsoleMemberVerificationResponse,
+  SocialNetwork,
+} from '@fmip/contracts';
 import {
   SOCIAL_NETWORKS,
   dayToIso,
@@ -11,6 +21,7 @@ import {
   jalaliToDay,
 } from '@fmip/contracts/console';
 import { labelsFromWords } from '@/app/console/board-words';
+import { ADDRESS_SIGN, membersHref } from '@/app/console/member-words';
 import { nextSyncWords } from '@/app/console/triage';
 import { apiErrorWords, queuedWords } from '@/app/console/words';
 import { applyConsoleCookie, consoleCall, consoleHeartbeat } from './console-api';
@@ -75,6 +86,131 @@ export async function acceptInvitation(
   if (!result.ok) return failed(result.error?.message, 'حساب باز نشد.');
   await applyConsoleCookie(result.setCookie);
   redirect(await consoleUrl('/'));
+}
+
+/**
+ * The members page's search (T-2288). A name goes in the address of the page;
+ * an e-mail address never does: it is posted, whole, and opens its member.
+ */
+export async function searchMembers(
+  _: ConsoleFormState,
+  form: FormData,
+): Promise<ConsoleFormState> {
+  const typed = field(form, 'q').trim();
+  if (!ADDRESS_SIGN.test(typed.replace(/^@/, '')))
+    redirect(await consoleUrl(membersHref({ q: typed })));
+  const result = await consoleCall<ConsoleMemberLookupResponse>('members/lookup', {
+    method: 'POST',
+    body: { email: typed.replace(new RegExp(ADDRESS_SIGN, 'gi'), '@') },
+  });
+  if (!result.ok)
+    return {
+      error:
+        result.status === 400
+          ? 'ایمیل را کامل بنویسید؛ با بخشی از ایمیل جست‌وجو نمی‌شود.'
+          : result.status === 429
+            ? 'جست‌وجو با ایمیل در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.'
+            : 'جست‌وجو انجام نشد؛ دوباره امتحان کنید.',
+      done: null,
+    };
+  if (result.data.id === null) return { error: 'هیچ عضوی با این ایمیل نیست.', done: null };
+  redirect(await consoleUrl(`/members/${result.data.id}`));
+}
+
+/** What an action on a member came to; the whole address when that was asked, for this answer only. */
+export interface MemberActionState extends ConsoleFormState {
+  email?: string;
+}
+
+/** The API's route of each action, and what a change of status asks for. */
+const MEMBER_ACTIONS: Record<string, { path: string; status?: 'active' | 'suspended' }> = {
+  address: { path: 'address' },
+  verification: { path: 'verification' },
+  sessions: { path: 'sessions/end' },
+  suspend: { path: 'status', status: 'suspended' },
+  reopen: { path: 'status', status: 'active' },
+};
+
+type MemberActionAnswer = ConsoleMemberAddressResponse &
+  ConsoleMemberSessionsResponse &
+  ConsoleMemberStatusResponse &
+  ConsoleMemberVerificationResponse;
+
+/**
+ * An action on a member of the site (T-2289, D-575). The API decides whether
+ * this person may, counts it and writes both audits; the page is read again
+ * after it, so what it says of the member is what became of them.
+ */
+export async function actOnMember(
+  _: MemberActionState,
+  form: FormData,
+): Promise<MemberActionState> {
+  const name = field(form, 'do');
+  const action = MEMBER_ACTIONS[name];
+  if (action === undefined) return { error: 'کنسول این کار را نمی‌شناسد.', done: null };
+  const result = await consoleCall<MemberActionAnswer>(
+    `members/${encodeURIComponent(field(form, 'member'))}/${action.path}`,
+    {
+      method: 'POST',
+      body: {
+        reason: field(form, 'reason'),
+        ...(action.status === undefined
+          ? {}
+          : { status: action.status, password: field(form, 'password') }),
+      },
+    },
+  );
+  if (result.status === 401) redirect(await consoleUrl('/login'));
+  if (!result.ok) return { error: memberRefusal(name, result.status, result.error), done: null };
+  revalidatePath('/console', 'layout');
+  const { data } = result;
+  switch (name) {
+    case 'address':
+      return { error: null, done: 'ایمیل این عضو:', email: data.email };
+    case 'verification':
+      return data.sent
+        ? { error: null, done: 'ایمیل تأیید فرستاده شد.' }
+        : {
+            error:
+              'ایمیل تأیید نرفت؛ شاید سرویس ایمیل در دسترس نیست. این بار هم در شمار سه بار آمد.',
+            done: null,
+          };
+    case 'sessions':
+      return {
+        error: null,
+        done: `${data.sessions_ended.toLocaleString('fa-IR')} ورود بسته شد؛ باید دوباره وارد شود.`,
+      };
+    default:
+      return {
+        error: null,
+        done: `${name === 'suspend' ? 'حساب تعلیق شد.' : 'حساب دوباره فعال شد.'} ${TOLD_WORDS[data.member_told]}`,
+      };
+  }
+}
+
+const TOLD_WORDS: Record<ConsoleMemberStatusResponse['member_told'], string> = {
+  sent: 'دلیل برای او ایمیل شد.',
+  not_sent: 'ایمیل خبر به او نرفت؛ خودتان به او بگویید.',
+  unverified: 'ایمیلش تأیید نشده بود، پس خبری به او نرفت.',
+};
+
+function memberRefusal(name: string, status: number, error: ApiError | null): string {
+  if (status === 400)
+    return error?.fields?.password !== undefined
+      ? 'رمز کنسول درست نیست. پس از پنج رمز نادرست، کنسول بسته می‌شود.'
+      : 'دلیل را در ۳ تا ۳۰۰ نویسه بنویسید، بی‌آن‌که ایمیل کسی در آن باشد.';
+  if (status === 403)
+    return 'اجازه‌ی این کار را ندارید، یا پیوند حساب مدیر شما عوض شده است؛ صفحه را دوباره باز کنید.';
+  if (status === 404) return 'چنین عضوی نیست؛ صفحه را دوباره باز کنید.';
+  if (status === 409)
+    return name === 'verification'
+      ? 'فرستاده نشد: یا ایمیلش تأیید شده است، یا در ۲۴ ساعت گذشته سه بار فرستاده شده.'
+      : 'وضعیت این عضو عوض شده است؛ صفحه را دوباره باز کنید.';
+  if (status === 429)
+    return error?.message.startsWith('Too many wrong passwords') === true
+      ? 'رمز چند بار نادرست زده شد؛ یک ربع دیگر دوباره امتحان کنید.'
+      : 'این کار در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.';
+  return 'انجام نشد؛ دوباره امتحان کنید.';
 }
 
 /** A command to the computer: pause, resume, run, model, schedule, or an answer on a decision. */

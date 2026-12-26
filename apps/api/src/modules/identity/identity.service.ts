@@ -20,6 +20,7 @@ import {
   signupWideNetworkOf,
   subjectOf,
 } from './internal/auth-rate-limit';
+import type { PoolClient } from 'pg';
 import { clearSessionCookie, serializeSessionCookie } from './internal/cookies';
 import { canonicalEmail } from './internal/email-identity';
 import {
@@ -27,7 +28,8 @@ import {
   PostgresIdentityStore,
   toAuthUser,
 } from './internal/identity-store';
-import { MAILER, type Mailer, type OutboundMail } from './internal/mailer';
+import { MAILER, type MailOutcome, type Mailer, type OutboundMail } from './internal/mailer';
+import { statusMail } from './internal/status-mail';
 import { type AcceptOutcome, PostgresPlatformRulesStore } from './internal/platform-rules-store';
 import { decoyHash, hashPassword, verifyPassword } from './internal/password';
 import { accountPasswordProblem } from './internal/validation';
@@ -72,6 +74,8 @@ export interface IdentityOptions {
    * IPv6 /48 may attempt four times as many.
    */
   signupsPerAddressPerDay: number;
+  /** The site's contact mailbox, for a message that says where to write (T-2287); null when unset. */
+  contactEmail: string | null;
 }
 
 export const IDENTITY_OPTIONS = Symbol('IDENTITY_OPTIONS');
@@ -85,6 +89,7 @@ export const DEFAULT_IDENTITY_OPTIONS: Omit<
   resetPasswordTtlSeconds: 60 * 60,
   signupsClosed: false,
   signupsPerAddressPerDay: 40,
+  contactEmail: null,
 };
 
 /** What a sign-up hears while sign-ups are closed (T-1970). The web says it in the reader's language. */
@@ -164,6 +169,13 @@ export type Checked = boolean | Limited;
  * registers its composer with notifications.
  */
 export type EmailVerifiedListener = (userId: string) => Promise<void>;
+
+/**
+ * Whether the message about an account's status reached the mail channel
+ * (T-2287): `unverified` when the address was never confirmed, so nothing is
+ * sent to a mailbox that may be somebody else's.
+ */
+export type MemberTold = 'sent' | 'not_sent' | 'unverified';
 
 /**
  * The roles `user_role` can grant (migration `..._identity`, `editor` added in
@@ -611,6 +623,62 @@ export class IdentityService {
     return row === null ? null : toAuthUser(row);
   }
 
+  /**
+   * Tells a member by e-mail that their account was suspended or opened
+   * again, why, and how to appeal (T-2287, D-574). Never thrown: the change
+   * is made, and the administrator hears whether the message left.
+   */
+  async tellStatusChanged(
+    userId: string,
+    status: 'active' | 'suspended',
+    reason: string,
+  ): Promise<MemberTold> {
+    let outcome: string;
+    try {
+      const mailbox = await this.store.mailboxOf(userId);
+      if (mailbox === null || !mailbox.verified) return 'unverified';
+      outcome = await this.mailer.send(
+        statusMail({
+          to: mailbox.email,
+          displayName: mailbox.displayName,
+          language: mailbox.language,
+          status,
+          reason,
+          contactEmail: this.options.contactEmail,
+          webBaseUrl: this.options.webBaseUrl,
+        }),
+      );
+    } catch (error: unknown) {
+      outcome = error instanceof Error ? error.name : 'unknown';
+    }
+    if (outcome === 'sent') return 'sent';
+    this.log.warn(`a member was not told their account is ${status}: ${outcome}`, {
+      event: 'account.status_mail_not_sent',
+      user_id: userId,
+    });
+    return 'not_sent';
+  }
+
+  /**
+   * Ends every sign-in of a member inside the caller's transaction (T-2289),
+   * for an administrator who has a reason to; how many were open.
+   */
+  endSessionsWithin(client: PoolClient, userId: string): Promise<number> {
+    return this.store.endOpenSessions(client, userId);
+  }
+
+  /**
+   * Sends the mail that confirms an address once more (T-2289); an earlier
+   * link keeps working until it runs out. Whether it left, or null when there
+   * is nothing to confirm: no active account, or an address confirmed already.
+   */
+  async resendVerification(userId: string): Promise<boolean | null> {
+    const row = await this.store.findById(userId);
+    if (row === null) return null;
+    const user = toAuthUser(row);
+    return user.email_verified ? null : this.sendVerificationEmail(user);
+  }
+
   /** Granted roles only (user_role); ordinary members have none. */
   async hasRole(userId: string, role: UserRole): Promise<boolean> {
     return this.store.hasRole(userId, role);
@@ -648,7 +716,7 @@ export class IdentityService {
     return token;
   }
 
-  private async sendVerificationEmail(user: AuthUser): Promise<void> {
+  private async sendVerificationEmail(user: AuthUser): Promise<boolean> {
     const token = newToken();
     const tokenHash = this.hash(token);
     await this.store.createEmailToken(
@@ -657,7 +725,7 @@ export class IdentityService {
       tokenHash,
       this.expiry(this.options.verifyEmailTtlSeconds),
     );
-    await this.mailRecorded(tokenHash, {
+    const outcome = await this.mailRecorded(tokenHash, {
       to: user.email,
       subject: 'Verify your Stadiomind e-mail address',
       text: [
@@ -669,6 +737,7 @@ export class IdentityService {
         `The link works once and expires in ${Math.round(this.options.verifyEmailTtlSeconds / 3600)} hours.`,
       ].join('\n'),
     });
+    return outcome === 'sent';
   }
 
   /**
@@ -678,7 +747,7 @@ export class IdentityService {
    * A record that cannot be written is logged, never thrown: the token exists
    * and the member can ask again.
    */
-  private async mailRecorded(tokenHash: string, mail: OutboundMail): Promise<void> {
+  private async mailRecorded(tokenHash: string, mail: OutboundMail): Promise<MailOutcome> {
     const outcome = await this.mailer.send(mail);
     try {
       await this.store.recordMailOutcome(tokenHash, outcome);
@@ -688,6 +757,7 @@ export class IdentityService {
         error instanceof Error ? error.stack : String(error),
       );
     }
+    return outcome;
   }
 
   /**

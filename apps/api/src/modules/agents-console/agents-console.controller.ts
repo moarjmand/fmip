@@ -57,7 +57,6 @@ import {
   MESSAGE_ID,
   RUN_CEILING,
   SESSION_IDLE_HOURS,
-  afterFailure,
   checkCard,
   checkCommand,
   checkMessage,
@@ -67,7 +66,6 @@ import {
   withPendingTriage,
   consoleTokenText,
   isConsoleUsername,
-  isLocked,
 } from './internal/console-rules';
 import { ConsoleRequestEvents } from './console-request-events.service';
 import { PostgresConsoleStore } from './internal/console-store';
@@ -156,24 +154,24 @@ export class AgentsConsoleController {
   ): Promise<void> {
     const username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : '';
     const password = typeof body?.password === 'string' ? body.password : '';
-    const user = isConsoleUsername(username) ? await this.store.userByName(username) : null;
-    const now = new Date();
-    if (user === null || user.disabled_at !== null) {
+    // Counted before the password is checked, and forgotten once it is right:
+    // guesses sent at the same moment are each one try (T-2286).
+    const taken = isConsoleUsername(username)
+      ? await this.store.takePasswordTry(username)
+      : ({ kind: 'unknown' } as const);
+    if (taken.kind !== 'taken') {
       await verifyPassword(password, await decoyHash());
-      await this.store.failedSignIn(username || '(empty)', null, 0, null);
+      if (taken.kind === 'unknown') {
+        await this.store.failedSignIn(username || '(empty)', null, null);
+      }
       throw new UnauthorizedException(WRONG);
     }
-    if (isLocked(user.locked_until, now)) {
-      await verifyPassword(password, await decoyHash());
+    if (!(await verifyPassword(password, taken.passwordHash))) {
+      await this.store.failedSignIn(username, taken.userId, taken.lockedUntil);
       throw new UnauthorizedException(WRONG);
     }
-    if (!(await verifyPassword(password, user.password_hash))) {
-      const next = afterFailure(user.failed_logins, now);
-      await this.store.failedSignIn(username, user.id, next.failures, next.lockedUntil);
-      throw new UnauthorizedException(WRONG);
-    }
-    await this.store.signedIn(user.id);
-    await this.openSession(user.id, reply);
+    await this.store.signedIn(taken.userId);
+    await this.openSession(taken.userId, reply);
   }
 
   @Delete('session')

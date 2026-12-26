@@ -190,7 +190,7 @@ const sameDay = (a: Date, b: Date): boolean =>
   wallClock(a, CONSOLE_SYNC_TIME_ZONE).date === wallClock(b, CONSOLE_SYNC_TIME_ZONE).date;
 
 /** How long ago, from whole minutes: minutes under an hour, hours under two days, then days. */
-function ago(minutes: number): string {
+export function ago(minutes: number): string {
   if (minutes < 1) return 'کمتر از یک دقیقه پیش';
   if (minutes < 60) return `${fa(minutes)} دقیقه پیش`;
   if (minutes < 48 * 60) return `${fa(Math.floor(minutes / 60))} ساعت پیش`;

@@ -79,6 +79,17 @@ export interface SetUserStatusRequest {
   reason: string;
 }
 
+/** What `POST /admin/users/:id/status` did (T-2287). */
+export interface SetUserStatusResponse {
+  previous: AccountStatus;
+  next: AccountStatus;
+  /** Sessions ended: on opening again, only one a sign-in left behind during the suspension. */
+  sessions_ended: number;
+  /** Whether the e-mail with the reason left: `unverified` when the address was never confirmed. */
+  member_told: 'sent' | 'not_sent' | 'unverified';
+  audit_id: string;
+}
+
 /** `PUT /admin/coverage/:seasonId/:module`. */
 export interface SetCoverageRequest {
   state: CoverageState;

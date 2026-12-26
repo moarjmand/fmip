@@ -2066,7 +2066,7 @@
     "status": "untranslated"
   },
   "auth.register.emailUse": {
-    "source": "We use your email only for sign-in, password reset and the notifications you choose.",
+    "source": "We use your email only for sign-in, password reset, the notifications you choose and messages about your account.",
     "text": "",
     "status": "untranslated"
   },

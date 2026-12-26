@@ -36,6 +36,7 @@ import { checkImport } from '../modules/agents-console/internal/calendar-rules';
 import { PostgresCalendarStore } from '../modules/agents-console/internal/calendar-store';
 import {
   type AccountOutcome,
+  type LinkOutcome,
   PostgresConsoleStore,
 } from '../modules/agents-console/internal/console-store';
 import {
@@ -80,6 +81,8 @@ import { leaveWhenWritten } from './leave';
  *     ... disable-user --name <username> --by <operator> --reason "why"
  *     ... enable-user --name <username> --by <operator> --reason "why"
  *     ... end-sessions --name <username> --by <operator> --reason "why"
+ *     ... link-member --name <username> --member <site username> --by <operator> --reason "why"
+ *     ... unlink-member --name <username> --by <operator> --reason "why"
  *     ... checklist-export
  *     ... checklist-set --item <uuid> [--status <status>] [--note-file <path>|-] --reason "why"
  *           [--by <label>] [--dry-run]
@@ -150,6 +153,12 @@ import { leaveWhenWritten } from './leave';
  * before. `invite` is audited too (`console.invitation_created`: who for and
  * until when, never the token). No route can do any of these.
  *
+ * Acting on the site's members (T-2289, D-575): `link-member` puts the site
+ * account of the same person, an active administrator, behind a console
+ * account; from then on that person's actions on `/members` are made in its
+ * name. `unlink-member` takes it away, and the pages are for reading again; it
+ * works on a disabled account too, whose link `enable-user` would bring back.
+ *
  * The pre-launch checklist, written by the agents' team (T-1994, D-475):
  * `checklist-export` prints every list, its sections and live items (id,
  * status, assignee by username, the agents flag, text) with their notes, as
@@ -215,6 +224,14 @@ export type ConsoleCliArgs =
   | { kind: 'request-image'; id: string; thumb: boolean }
   | { kind: 'set-owner'; username: string; reason: string }
   | { kind: AccountCommand; username: string; by: string; reason: string }
+  | {
+      kind: LinkCommand;
+      username: string;
+      /** The site account's username; null to take the link away. */
+      member: string | null;
+      by: string;
+      reason: string;
+    }
   | { kind: 'checklist-export' }
   | {
       kind: 'checklist-set';
@@ -255,6 +272,7 @@ export type ConsoleCliArgs =
   | { kind: 'error'; message: string };
 
 type AccountCommand = 'disable-user' | 'enable-user' | 'end-sessions';
+type LinkCommand = 'link-member' | 'unlink-member';
 
 /** The flags that take no value, per command. */
 const SWITCHES: Readonly<Record<string, readonly string[]>> = {
@@ -417,6 +435,8 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
         return { kind: 'error', message: '--reason: why, up to 500 characters.' };
       return { kind: 'set-owner', username, reason };
     }
+    case 'link-member':
+    case 'unlink-member':
     case 'disable-user':
     case 'enable-user':
     case 'end-sessions': {
@@ -433,6 +453,14 @@ export function parseConsoleArgs(argv: string[]): ConsoleCliArgs {
         };
       if (reason === '' || reason.length > REASON_MAX)
         return { kind: 'error', message: `--reason: why, up to ${REASON_MAX} characters.` };
+      if (command === 'link-member' || command === 'unlink-member') {
+        const member = flags.get('member')?.trim().replace(/^@/, '').toLowerCase() ?? '';
+        if (command === 'unlink-member')
+          return { kind: command, username, member: null, by, reason };
+        if (member === '')
+          return { kind: 'error', message: '--member: the username of their account on the site.' };
+        return { kind: command, username, member, by, reason };
+      }
       return { kind: command, username, by, reason };
     }
     case 'checklist-export':
@@ -630,6 +658,11 @@ export function accountOutcomeText(
           `${username} is disabled: it cannot sign in, ${outcome.sessions} session(s) ended, ` +
           `${outcome.commands} queued command(s), ${outcome.messages} unanswered message(s) and ` +
           `${outcome.runMarks} run mark(s) on teammate requests called off.\n` +
+          (outcome.member === null
+            ? ''
+            : `${outcome.member}, the site account behind it, stays behind it, and enable-user gives ` +
+              `back its power over the members: unlink-member --name ${username} --by <operator> ` +
+              `--reason "why" takes it away.\n`) +
           // Not refused: the owner's account is the one that most needs closing when it is taken over.
           (outcome.owner
             ? `Warning: ${username} is the console's owner, so the console now has no usable owner: ` +
@@ -642,6 +675,36 @@ export function accountOutcomeText(
       return { code: 0, out: `${username} is enabled again and can sign in.\n` };
     case 'end-sessions':
       return { code: 0, out: `${outcome.sessions} session(s) of ${username} ended.\n` };
+  }
+}
+
+/** A link command's outcome as the operator reads it, with the exit code. Pure, for tests. */
+export function linkOutcomeText(
+  username: string,
+  member: string | null,
+  outcome: LinkOutcome,
+): { code: number; out: string } {
+  switch (outcome.kind) {
+    case 'missing':
+      return {
+        code: 1,
+        out: `No ${member === null ? '' : 'enabled '}console account ${username}.\n`,
+      };
+    case 'not_admin':
+      return { code: 1, out: `${member} is not an active administrator of the site.\n` };
+    case 'taken':
+      return { code: 1, out: `${member} is behind another console account.\n` };
+    case 'already':
+      return { code: 0, out: `${username} is so already. Nothing was changed.\n` };
+    case 'ok':
+      return {
+        code: 0,
+        out:
+          (member === null
+            ? `${username} has no site account behind it now: the members' pages are for reading`
+            : `${username} acts on the site's members as ${member}`) +
+          `${outcome.previous === null ? '' : ` (was ${outcome.previous})`}.\n`,
+      };
   }
 }
 
@@ -905,6 +968,13 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
           }.\n`,
         );
         return 0;
+      }
+      case 'link-member':
+      case 'unlink-member': {
+        const outcome = await store.linkMember(args.username, args.member, args.by, args.reason);
+        const { code, out } = linkOutcomeText(args.username, args.member, outcome);
+        (code === 0 ? process.stdout : process.stderr).write(out);
+        return code;
       }
       case 'disable-user':
       case 'enable-user':

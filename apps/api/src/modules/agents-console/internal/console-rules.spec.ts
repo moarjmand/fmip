@@ -7,9 +7,8 @@ import {
 } from '@fmip/contracts';
 import { CONSOLE_WITHHELD_FINDING_TITLE } from '@fmip/contracts/console';
 import { describe, expect, it } from 'vitest';
-import { accountOutcomeText, parseConsoleArgs } from '../../../cli/agents-console';
+import { accountOutcomeText, linkOutcomeText, parseConsoleArgs } from '../../../cli/agents-console';
 import {
-  afterFailure,
   checkBoardChanges,
   checkCard,
   checkCommand,
@@ -20,10 +19,7 @@ import {
   COMMAND_VALUES_MAX,
   consoleCookie,
   isConsoleUsername,
-  isLocked,
   isSecurityFinding,
-  LOCK_AFTER_FAILURES,
-  LOCK_MINUTES,
   outcomeText,
   REASON_MAX,
   replyText,
@@ -122,7 +118,7 @@ describe('the console session cookie', () => {
   });
 });
 
-describe('names and locks', () => {
+describe('names', () => {
   it('accepts a lower-case name of 3 to 32 characters only', () => {
     expect(isConsoleUsername('mostafa')).toBe(true);
     expect(isConsoleUsername('team.mate_2')).toBe(true);
@@ -130,17 +126,6 @@ describe('names and locks', () => {
     expect(isConsoleUsername('Mostafa')).toBe(false);
     expect(isConsoleUsername('a'.repeat(33))).toBe(false);
     expect(isConsoleUsername(7)).toBe(false);
-  });
-
-  it(`locks a name for ${LOCK_MINUTES} minutes at the ${LOCK_AFTER_FAILURES}th wrong password`, () => {
-    expect(afterFailure(0, NOW)).toEqual({ failures: 1, lockedUntil: null });
-    expect(afterFailure(LOCK_AFTER_FAILURES - 2, NOW).lockedUntil).toBeNull();
-    const locked = afterFailure(LOCK_AFTER_FAILURES - 1, NOW);
-    expect(locked.failures).toBe(0);
-    expect(locked.lockedUntil?.toISOString()).toBe('2026-11-01T12:15:00.000Z');
-    expect(isLocked(locked.lockedUntil, NOW)).toBe(true);
-    expect(isLocked(locked.lockedUntil, new Date('2026-11-01T12:15:01Z'))).toBe(false);
-    expect(isLocked(null, NOW)).toBe(false);
   });
 });
 
@@ -358,6 +343,16 @@ describe('the command line', () => {
     expect(
       parseConsoleArgs(['disable-user', '--username', 'mate', '--by', 'M', '--reason', 'why']),
     ).toMatchObject({ kind: 'disable-user', username: 'mate' });
+    // T-2289: the site account that acts on members, one to one, with who and why.
+    expect(parseConsoleArgs(['link-member', ...whole, '--member', '@Sara'])).toEqual({
+      kind: 'link-member',
+      username: 'mate',
+      member: 'sara',
+      by: 'Mostafa',
+      reason: 'cookie copied',
+    });
+    expect(parseConsoleArgs(['link-member', ...whole]).kind).toBe('error');
+    expect(parseConsoleArgs(['unlink-member', ...whole])).toMatchObject({ member: null });
     expect(parseConsoleArgs(['invite']).kind).toBe('error');
     expect(
       parseConsoleArgs(['finish-command', '--id', 'x', '--status', 'done', '--outcome', 'y']).kind,
@@ -461,7 +456,14 @@ describe('chat messages (T-1722)', () => {
 });
 
 describe('what the account commands tell the operator (T-1880)', () => {
-  const closed = { kind: 'ok' as const, sessions: 2, commands: 1, messages: 3, runMarks: 4 };
+  const closed = {
+    kind: 'ok' as const,
+    sessions: 2,
+    commands: 1,
+    messages: 3,
+    runMarks: 4,
+    member: null,
+  };
 
   it('counts what disable-user ended and called off', () => {
     expect(accountOutcomeText('disable-user', 'mate', { ...closed, owner: false })).toEqual({
@@ -470,6 +472,13 @@ describe('what the account commands tell the operator (T-1880)', () => {
         'mate is disabled: it cannot sign in, 2 session(s) ended, 1 queued command(s), ' +
         '3 unanswered message(s) and 4 run mark(s) on teammate requests called off.\n',
     });
+  });
+
+  it('says that the site account behind it stays, and how to take it away (T-2289)', () => {
+    const linked = { ...closed, owner: false, member: 'site_mate' };
+    const { out } = accountOutcomeText('disable-user', 'mate', linked);
+    expect(out).toContain('site_mate, the site account behind it, stays behind it');
+    expect(out).toContain('unlink-member --name mate --by <operator> --reason "why"');
   });
 
   it('warns, without refusing, when the account closed is the owner', () => {
@@ -499,6 +508,20 @@ describe('what the account commands tell the operator (T-1880)', () => {
       code: 1,
       out: 'No console account mate.\n',
     });
+  });
+});
+
+describe('the outcome of linking a site account (T-2289)', () => {
+  it('says who acts as whom, and refuses with a reason', () => {
+    expect(linkOutcomeText('mate', 'sara', { kind: 'ok', previous: null })).toEqual({
+      code: 0,
+      out: "mate acts on the site's members as sara.\n",
+    });
+    expect(linkOutcomeText('mate', null, { kind: 'ok', previous: 'sara' }).out).toContain(
+      'for reading (was sara)',
+    );
+    for (const kind of ['missing', 'not_admin', 'taken'] as const)
+      expect(linkOutcomeText('mate', 'sara', { kind }).code, kind).toBe(1);
   });
 });
 
