@@ -1055,7 +1055,7 @@ Accepted · 2026-12-27 · T-2291 · From the UI review of 2026-12-25, wave two, 
 1. The header has five entries: Matches, Competitions, The model, News, Highlights. More has the leaderboard first, then the founder's analysis and Watch. The footer, the phone's tabs and every link to the leaderboard stay.
 2. The picks to make (`/scores?unpicked=1`) belong to Matches in the header, since they are a view of its page; on a phone they stay the Predict tab's.
 3. When the leaderboard has ranked members, its entry returns to the header. A person moves it: the header does not ask the API who is ranked on every page.
-4. With a match in play the rail's live count is a link to every live match of the day; with none it is text.
+4. With a match in play the rail's live count is a link to every live match of the day; with none it is text. That list, the Live view of today, asks for the day before as well: a match that began at 23:15 in Tehran is in play after midnight there.
 
 **Rejected.** *Hiding the leaderboard*: it explains how the ranking works, and members who are collecting picks look for it. *Every live match as a card*: the rail picks a few by what is happening in them (D-300).
 
