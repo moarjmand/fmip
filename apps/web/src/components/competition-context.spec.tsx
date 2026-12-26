@@ -207,7 +207,7 @@ describe('the competition context panel', () => {
     expect(html.match(/data-testid="competition-context-squares"/g)).toHaveLength(1);
     // Persian letters, each in its own square.
     expect(
-      [...html.matchAll(/data-result="([WDL])"[^>]*>([^<]+)</g)].map(([, r, letter]) => r + letter),
+      [...html.matchAll(/data-result="([WDL])"[^>]*>([^<]+)</g)].map((m) => `${m[1]}${m[2]}`),
     ).toEqual(['Dم', 'Wب', 'Lش']);
     expect(html).not.toContain('data-translation="untranslated"');
   });
