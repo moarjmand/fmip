@@ -25,6 +25,7 @@ import { crowdRevealed, pendingPickReadable } from '@/lib/prediction-form';
 import { FounderAnalysisPanel } from '@/components/founder-analysis';
 import { JsonLd } from '@/components/json-ld';
 import { KeyPlayersPanel } from '@/components/key-players';
+import { pageAbsences } from '@/components/match-centre-view';
 import { LiveMatch } from '@/components/live-match';
 import { DataCard } from '@/components/match-centre-cards';
 import { MatchAvailability } from '@/components/match-availability';
@@ -283,6 +284,16 @@ export default async function MatchPage({
     fixture !== null && fixture.status === 'finished'
       ? (fixture.scores.full_time ?? fixture.scores.current)
       : null;
+  // What these two reads came back without, once the match is over (T-2283,
+  // D-571): named in the page's one line instead of a card each. A read that
+  // failed is not an absence and keeps its card.
+  const keyPlayersData = await keyPlayers.then((r) => (r.ok ? r.data : null));
+  const absent = pageAbsences({
+    status: fixture?.status ?? null,
+    keyPlayers: keyPlayersData,
+    summary: summary !== null && summary.ok ? summary.data : null,
+    editor,
+  });
   // What the model is set against (T-2005, D-479): it forecasts the ninety
   // minutes, so a match decided in extra time or on penalties is set against
   // the score after ninety, or against none when that is not stored.
@@ -391,6 +402,7 @@ export default async function MatchPage({
               words={words}
               // This server process (D-422): a live answer from another one means a deploy.
               instance={serverInstance()}
+              absent={absent}
               hero={{
                 // The zone in words, beside the full kick-off in the phone's
                 // details (T-1743): resolved here, off the client.
@@ -541,7 +553,7 @@ export default async function MatchPage({
                 // The machine-written summary exists only after full time; no
                 // empty card before it (rule 3).
                 summary:
-                  final !== null ? (
+                  final !== null && !absent.includes('summary') ? (
                     <DataCard>
                       <MatchSummaryPanel
                         locale={locale}
@@ -740,10 +752,10 @@ export default async function MatchPage({
                     />
                   </DataCard>
                 ),
-                players: (
+                players: absent.includes('key_players') ? null : (
                   <DataCard>
                     <KeyPlayersPanel
-                      players={await keyPlayers.then((r) => (r.ok ? r.data : null))}
+                      players={keyPlayersData}
                       home={result.data.fixture.home.name}
                       away={result.data.fixture.away.name}
                       locale={locale}

@@ -1,10 +1,10 @@
-import type { CoverageState, MatchCentre } from '@fmip/contracts';
+import type { CoverageState, KeyPlayers, MatchCentre, MatchSummaryResponse } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { EN } from '@/i18n/messages';
 import { matchWords } from '@/lib/words-server';
-import { ComingCard, type ComingItem } from './match-centre-cards';
-import { MatchCentreView, comingModules } from './match-centre-view';
+import { AbsentCard, ComingCard, type ComingItem } from './match-centre-cards';
+import { MatchCentreView, absentModules, comingModules, pageAbsences } from './match-centre-view';
 import { liveSlots } from './match-live-slots';
 
 /**
@@ -364,11 +364,11 @@ describe('once data exists, the real modules', () => {
     expect(html).toContain('data-testid="not-in-yet"');
   });
 
-  it('finished: no card; every module with its own coverage state', () => {
-    const html = view(centre({ status: 'finished' }));
+  it('in play: no card; every module with its own state, since the feed may still send it', () => {
+    const html = view(centre({ status: 'live' }));
     expect(html).not.toContain('data-testid="coming"');
+    expect(html).not.toContain('data-testid="absent"');
     for (const id of MODULES) expect(html).toContain(`data-testid="${id}"`);
-    expect(html).toContain('data-coverage-badge="not_supplied"');
   });
 
   it('postponed: no card; each module says the match was not played', () => {
@@ -382,6 +382,158 @@ describe('once data exists, the real modules', () => {
     expect(html).not.toContain('data-testid="coming"');
     expect(html).not.toContain('data-not-yet');
     for (const id of MODULES) expect(html).toContain(`data-testid="${id}"`);
+  });
+});
+
+describe('once the match is over, what it has no data for is one line (T-2283, D-571)', () => {
+  const absent = (html: string) =>
+    [...html.matchAll(/<section[^>]*data-testid="absent"[^]*?<\/section>/g)].map((m) => m[0]);
+  const events = { coverage: 'limited' as const, last_updated_at: null, data: [] };
+  const late = { ...empty, coverage: 'delayed' as const };
+  /** The Persian Gulf Pro League's shape a day after the match. */
+  const thin = (rest: Partial<MatchCentre> = {}) =>
+    centre({ status: 'finished' }, {
+      timeline: events,
+      lineups: late,
+      coverage: LIMITED,
+      ...rest,
+    } as Partial<MatchCentre>);
+  const page = (c: MatchCentre, props: Partial<Parameters<typeof MatchCentreView>[0]> = {}) => {
+    const words = matchWords('en');
+    const slots = {
+      ...liveSlots({ centre: c, locale: 'en', timeZone: 'Europe/London', words }),
+      availability: <p>ABSENCES</p>,
+      ...props.slots,
+    };
+    return renderToStaticMarkup(
+      <MatchCentreView
+        words={words}
+        centre={c}
+        timeZone="Europe/London"
+        locale="en"
+        {...props}
+        slots={slots}
+      />,
+    );
+  };
+
+  it('names every module with no data once, and draws none of their cards', () => {
+    const html = page(thin(), { absent: ['key_players', 'summary'] });
+    const [all] = absent(html).filter((card) => card.includes('data-absent="all"'));
+    expect(chips(all ?? '')).toEqual([
+      ['statistics', 'not_supplied'],
+      ['player_statistics', 'not_supplied'],
+      ['expected_goals', 'not_supplied'],
+      ['availability', 'not_supplied'],
+      ['key_players', 'not_supplied'],
+      ['summary', 'not_supplied'],
+      ['lineups', 'delayed'],
+    ]);
+    expect(html).toContain('data-testid="timeline"');
+    for (const id of MODULES.filter((id) => id !== 'timeline'))
+      expect(html, id).not.toContain(`data-testid="${id}"`);
+    expect(html).not.toContain('ABSENCES');
+  });
+
+  it('names a delay apart from what will not come: it may still arrive (rule 3)', () => {
+    const [all] = absent(page(thin())).filter((card) => card.includes('data-absent="all"'));
+    const [gone, delayed] = (all ?? '').split('data-absent-group="delayed"');
+    expect(gone).toContain(EN['matchCentre.absent.title']);
+    expect(gone).not.toContain('data-module="lineups"');
+    expect(delayed).toContain(EN['status.coverage.delayed']);
+    expect(delayed).toContain('data-module="lineups"');
+  });
+
+  it('stands after what the match has, and keeps the Stats and Line-ups links landing on it', () => {
+    const html = page(thin(), { slots: { outcome: <p>MODEL</p>, forecast: <p>WHY</p> } });
+    const at = (part: string) => html.indexOf(part);
+    expect(at('data-testid="timeline"')).toBeLessThan(at('MODEL'));
+    expect(at('MODEL')).toBeLessThan(at('data-absent="all"'));
+    expect(at('data-absent="all"')).toBeLessThan(at('WHY'));
+    const anchors = html.slice(at('data-absent-anchors'), at('data-absent="all"'));
+    for (const id of ['stats', 'lineups']) {
+      expect(anchors).toContain(`id="${id}"`);
+      expect(html.split(` id="${id}"`).length - 1, id).toBe(1);
+    }
+    // A phone's tabs open one at a time: each has its own copy, not drawn from 768px.
+    const tabs = absent(html).filter((card) => card.includes('data-absent="tab"'));
+    expect(tabs.map((card) => chips(card).map(([id]) => id))).toEqual([
+      ['statistics', 'player_statistics', 'expected_goals'],
+      ['lineups'],
+    ]);
+    for (const card of tabs) expect(card).toContain('md:hidden');
+  });
+
+  it('with the sides’ statistics in, leaves them and names the rest', () => {
+    const statistics = {
+      coverage: 'available' as const,
+      last_updated_at: null,
+      data: [{ metric: 'shots' as const, home: 6, away: 3 }],
+    };
+    const html = page(thin({ statistics }));
+    expect(html).toContain('data-testid="statistics"');
+    expect(html.split(' id="stats"').length - 1).toBe(1);
+    expect(html).not.toContain(' id="player-stats"');
+    expect(chips(absent(html)[0] ?? '').map(([id]) => id)).toEqual([
+      'player_statistics',
+      'expected_goals',
+    ]);
+  });
+
+  it('is not there when nothing is missing, before the match, in play, or for one not played', () => {
+    const data = { coverage: 'available' as const, last_updated_at: null, data: [] };
+    const whole = centre({ status: 'finished' }, {
+      timeline: data,
+      statistics: data,
+      player_statistics: data,
+      player_expected_goals: { ...data, source: 'highlightly', unplaced: 0 },
+      lineups: { ...data, data: { home: [], away: [] } },
+      availability: data,
+    } as unknown as Partial<MatchCentre>);
+    expect(absentModules(whole)).toEqual([]);
+    for (const status of [
+      'scheduled',
+      'live',
+      'suspended',
+      'postponed',
+      'cancelled',
+      'awarded',
+    ] as const)
+      expect(absentModules(centre({ status }), ['summary']), status).toEqual([]);
+    expect(absentModules(centre({ status: 'abandoned' }))).toHaveLength(6);
+  });
+
+  it('a module the season covers with nothing recorded is not an absence', () => {
+    const none = { ...empty, coverage: 'available' as const };
+    const c = centre({ status: 'finished' }, { timeline: none });
+    expect(absentModules(c).map((item) => item.id)).not.toContain('timeline');
+  });
+
+  it('takes the page’s own reads: an answer with nothing in it, never one that failed', () => {
+    const side = { ...empty };
+    const nobody = { home: side, away: side } as unknown as KeyPlayers;
+    const unwritten = { summary: empty, reason: 'no_model' } as unknown as MatchSummaryResponse;
+    const read = { status: 'finished' as const, editor: false };
+    expect(pageAbsences({ ...read, keyPlayers: nobody, summary: unwritten })).toEqual([
+      'key_players',
+      'summary',
+    ]);
+    expect(pageAbsences({ ...read, keyPlayers: null, summary: null })).toEqual([]);
+    // An editor's summary card says why there is none and asks for one.
+    expect(pageAbsences({ ...read, editor: true, keyPlayers: null, summary: unwritten })).toEqual(
+      [],
+    );
+    expect(
+      pageAbsences({ ...read, status: 'live', keyPlayers: nobody, summary: unwritten }),
+    ).toEqual([]);
+  });
+
+  it('says it in Persian', () => {
+    const words = matchWords('fa');
+    const items = absentModules(thin());
+    const html = renderToStaticMarkup(<AbsentCard items={items} words={words} />);
+    expect(html).toContain('برای این بازی نداریم');
+    expect(renderToStaticMarkup(<AbsentCard items={[]} words={words} />)).toBe('');
   });
 });
 

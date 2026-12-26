@@ -53,15 +53,20 @@ for (const theme of ['light', 'dark'] as const) {
           if (path.includes('/match/')) {
             // On a phone the match centre is tabs (T-1384): each tab is
             // opened and measured, so nothing hidden behind one escapes the
-            // check. The key players (T-841) are in Line-ups, the competition
-            // context (T-840) in Summary, on every match page.
+            // check. The key players (T-841) are in Line-ups, as their card or
+            // named in the line of what a match that is over has no data for
+            // (T-2283); the competition context (T-840) in Summary.
             const nav = page.getByTestId('section-nav');
             for (const link of await nav.getByRole('link').all()) {
               await link.click();
               expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
             }
             await nav.locator('[data-tab-link="lineups"]').click();
-            await expect(page.getByTestId('key-players')).toBeVisible();
+            await expect(
+              page
+                .getByTestId('key-players')
+                .or(page.locator('[data-absent="tab"] [data-module="key_players"]')),
+            ).toBeVisible();
             await nav.locator('[data-tab-link="summary"]').click();
             await expect(page.getByTestId('competition-context')).toBeVisible();
           }
@@ -135,22 +140,24 @@ test('the match centre reaches each section through its tabs, without script', a
   for (const name of ['Summary', 'Line-ups', 'Stats', 'Predictions', 'Watch', 'Discussion']) {
     await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   }
-  // Summary first: the key events and the competition (T-840) are on show,
-  // the line-ups are behind their tab.
-  await expect(page.getByTestId('timeline')).toBeVisible();
+  // Summary first: what the seed has no data for, in one line (T-2283), and
+  // the competition (T-840) are on show, the line-ups are behind their tab.
+  const summaryLine = page.locator('[data-testid="absent"][data-absent="all"]');
+  const lineups = page.locator('[data-absent="tab"] [data-module="lineups"]');
+  await expect(summaryLine).toBeVisible();
   await expect(page.getByTestId('competition-context')).toBeVisible();
-  await expect(page.getByTestId('lineups')).toBeHidden();
+  await expect(lineups).toBeHidden();
   await nav.getByRole('link', { name: 'Line-ups', exact: true }).click();
   await expect(page).toHaveURL(/#lineups$/);
-  await expect(page.getByTestId('lineups')).toBeInViewport();
-  // The key players (T-841), their own section beside the line-ups.
-  await expect(page.getByTestId('key-players')).toBeVisible();
-  await expect(page.getByTestId('timeline')).toBeHidden();
+  await expect(lineups).toBeInViewport();
+  // The key players (T-841) beside the line-ups: here, both named in the line.
+  await expect(page.locator('[data-absent="tab"] [data-module="key_players"]')).toBeVisible();
+  await expect(summaryLine).toBeHidden();
   // A deep link opens its own tab: a story's "#analysis" shows the founder's
-  // analysis on Predictions, a row or a card, and not the Summary's timeline.
+  // analysis on Predictions, a row or a card, and not the Summary's line.
   await page.goto(`/en/match/${PLAYED_MATCH}#analysis`);
   await expect(page.getByTestId('founder-analysis')).toBeVisible();
-  await expect(page.getByTestId('timeline')).toBeHidden();
+  await expect(summaryLine).toBeHidden();
   // The founder and the community stay two sections, each once on the page
   // (rule 6; T-1744): the model's forecast is the Summary's card.
   for (const id of ['analysis', 'community']) {
@@ -170,8 +177,16 @@ test('the match centre opens every section from 768px, a main and a side column,
   await page.goto(`/en/match/${PLAYED_MATCH}`);
   // The tabs stay, at the foot of the score band, and jump to their sections (T-1497).
   await expect(page.getByTestId('section-nav')).toBeVisible();
-  for (const id of ['timeline', 'lineups', 'analysis', 'community', 'watch']) {
+  for (const id of ['analysis', 'community', 'watch']) {
     await expect(page.locator(`#${id}`)).toBeVisible();
+  }
+  // The seed has no statistics and no line-ups (T-2283): their links still have
+  // a place to land, directly above the one line that names them.
+  const line = (await page.locator('[data-testid="absent"][data-absent="all"]').boundingBox())!;
+  for (const id of ['stats', 'lineups']) {
+    await expect(page.locator(`#${id}`)).toHaveCount(1);
+    const at = (await page.locator(`#${id}`).boundingBox())!;
+    expect(Math.abs(at.y - line.y)).toBeLessThan(2);
   }
   // "No forecast" is said once (T-1746, D-367): only when the Summary's card
   // has said the match has no forecast and no Power Index either

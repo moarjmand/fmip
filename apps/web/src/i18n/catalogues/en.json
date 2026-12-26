@@ -3514,6 +3514,7 @@
   "matchCentre.coming.limitedWhy": "Limited: our source supplies only part of this in this competition, so some of it can be missing for this match.",
   "matchCentre.coming.notSupplied": "Not supplied in this competition",
   "matchCentre.coming.notSuppliedWhy": "We do not receive these for this competition, so they will not appear after kick-off either.",
+  "matchCentre.absent.title": "Not available for this match",
   "matchCentre.notPlayed": "Not played",
   "matchCentre.notPlayedWhy": "The match was not played, so there is nothing to record.",
   "matchCentre.topRated": "Top rated",
