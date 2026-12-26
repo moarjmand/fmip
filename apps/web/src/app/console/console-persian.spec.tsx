@@ -111,6 +111,7 @@ vi.mock('@/lib/console-actions', () => {
     moveDeskItem: action,
     postMessage: action,
     addCard: action,
+    editCard: action,
     moveCard: async () => undefined,
     archiveCard: async () => undefined,
     createRequest: action,
@@ -1060,7 +1061,11 @@ describe('the Persian-only scan', () => {
       async () =>
         render((await import('./(app)/server/page')).default({ searchParams: params({}) })),
     ],
-    ['the board', async () => render((await import('./(app)/board/page')).default())],
+    [
+      'the board',
+      async () =>
+        render((await import('./(app)/board/page')).default({ searchParams: params({}) })),
+    ],
     [
       'the teammate requests',
       async () =>

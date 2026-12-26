@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { accountOutcomeText, parseConsoleArgs } from '../../../cli/agents-console';
 import {
   afterFailure,
+  checkBoardChanges,
   checkCard,
   checkCommand,
   checkMessage,
@@ -273,6 +274,32 @@ describe('board cards', () => {
   });
 });
 
+describe('a correction of several cards (T-2277)', () => {
+  const one = { card: 'claude-board:t-074', set: { column: 'done' }, reason: 'it is off' };
+
+  it('takes a list, each with its card, its change and its reason', () => {
+    expect(checkBoardChanges([one])).toEqual({
+      ok: true,
+      changes: [{ ref: 'claude-board:t-074', card: { column: 'done' }, reason: 'it is off' }],
+    });
+  });
+
+  it('refuses the whole list for one wrong line, so nothing is half done', () => {
+    for (const wrong of [
+      { ...one, card: '' },
+      { ...one, reason: ' a ' },
+      { ...one, set: { column: 'nowhere' } },
+      { ...one, set: {} },
+      { ...one, set: { due_on: '2026-02-31' } },
+      'text',
+    ]) {
+      expect(checkBoardChanges([one, wrong]).ok).toBe(false);
+    }
+    expect(checkBoardChanges([]).ok).toBe(false);
+    expect(checkBoardChanges({}).ok).toBe(false);
+  });
+});
+
 describe('the command line', () => {
   it('reads each command and refuses a wrong one', () => {
     expect(parseConsoleArgs(['invite', '--name', 'Mostafa'])).toEqual({
@@ -304,6 +331,8 @@ describe('the command line', () => {
       as: 'mostafa',
     });
     expect(parseConsoleArgs(['import-board']).kind).toBe('error');
+    expect(parseConsoleArgs(['update-board', '--as', 'mostafa']).kind).toBe('update-board');
+    expect(parseConsoleArgs(['update-board']).kind).toBe('error');
     // T-1836: the console's owner, only from the server's command line, always with a reason.
     expect(
       parseConsoleArgs(['set-owner', '--username', 'Mostafa', '--reason', 'the maintainer']),
