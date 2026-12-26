@@ -33,11 +33,12 @@ import { roundText } from './stage-label';
  */
 
 /**
- * How many days ahead the homepage looks: two weeks, the most one scores
- * request may span, so the first matches after an international break are
- * already on it (T-505 keeps the season's schedule).
+ * How many days the homepage looks at from today: with the day before, for
+ * what is in play past midnight (T-2292), the fourteen one scores request may
+ * span, so the first matches after an international break are already on it
+ * (T-505 keeps the season's schedule).
  */
-export const HOME_DAYS = 14;
+export const HOME_DAYS = 13;
 /** How many table rows the side column shows: the top six (T-1516). */
 export const HOME_TABLE_ROWS = 6;
 /**
@@ -72,6 +73,25 @@ export function allCards(scores: ScoresResponse): ScoreCard[] {
 /** The day a kick-off falls on in the reader's zone. */
 const dayOf = (card: ScoreCard, timeZone: string): string =>
   dateIn(timeZone, new Date(card.kickoff_at));
+
+/**
+ * The answer from today on, and the matches still in play that began before
+ * midnight (T-2292): the evening's matches in Europe end after it in Tehran,
+ * and until then they are what the page is about. Yesterday's others are not.
+ */
+export function fromTonight(
+  scores: ScoresResponse,
+  today: string,
+  timeZone: string,
+): ScoresResponse {
+  const kept = (card: ScoreCard) => card.status === 'live' || dayOf(card, timeZone) >= today;
+  const groups = scores.groups
+    .map((group) => ({ ...group, fixtures: group.fixtures.filter(kept) }))
+    .filter((group) => group.fixtures.length > 0);
+  const pinned = scores.pinned.filter(kept);
+  const total = pinned.length + groups.reduce((sum, group) => sum + group.fixtures.length, 0);
+  return { ...scores, pinned, groups, total };
+}
 
 /**
  * The day "key matches" are of: today when anything is played today, else

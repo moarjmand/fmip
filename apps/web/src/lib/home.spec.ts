@@ -10,6 +10,7 @@ import type {
 import {
   accuracyFigure,
   featuredNotes,
+  fromTonight,
   heroMatch,
   heroVersion,
   homeBroadcasts,
@@ -53,6 +54,25 @@ const scores = (pinned: ScoreCard[], groups: ScoreCard[][]): ScoresResponse =>
   }) as unknown as ScoresResponse;
 
 describe('the homepage', () => {
+  it('holds what is in play past midnight, and nothing else of the day before (T-2292)', () => {
+    // 00:06 in Tehran on the 27th; the match began at 23:30 there on the 26th.
+    const late = card('late', 'live', '2026-12-26T20:00:00.000Z');
+    const over = card('over', 'finished', '2026-12-26T17:30:00.000Z', 'cup');
+    const next = card('next', 'scheduled', '2026-12-27T14:00:00.000Z');
+    const at = (list: ScoreCard[]) =>
+      fromTonight(scores([over], [list, [over]]), '2026-12-27', 'Asia/Tehran');
+    const night = at([late, next]);
+    expect(night.groups.map((g) => g.fixtures.map((c) => c.id))).toEqual([['late', 'next']]);
+    expect(night.pinned).toEqual([]);
+    expect(night.total).toBe(2);
+    expect(heroMatch(night, '2026-12-27', 'Asia/Tehran', new Set(), new Set())?.card.id).toBe(
+      'late',
+    );
+    expect(keyDay(night, '2026-12-27', 'Asia/Tehran')).toBe('2026-12-27');
+    // Once it has ended it is yesterday's.
+    expect(at([{ ...late, status: 'finished' }, next]).total).toBe(1);
+  });
+
   it('reads the editor’s notes, and an unreachable answer as nothing featured', () => {
     expect(featuredNotes([{ fixture_id: 'a', note: 'Derby.' }]).get('a')).toBe('Derby.');
     expect(featuredNotes(null).size).toBe(0);
