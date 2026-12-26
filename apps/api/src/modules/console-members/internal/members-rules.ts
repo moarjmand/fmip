@@ -1,6 +1,7 @@
 import {
   CONSOLE_MEMBER_FILTERS,
   CONSOLE_MEMBER_QUERY_MAX,
+  CONSOLE_MEMBER_REASON_MAX,
   CONSOLE_MEMBER_SORTS,
   type ConsoleMemberFilter,
   type ConsoleMemberSort,
@@ -78,4 +79,41 @@ export function checkLookup(body: unknown): string | null {
   if (typeof email !== 'string') return null;
   const typed = email.trim();
   return typed.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed) ? typed : null;
+}
+
+const field = (body: unknown, name: string): unknown =>
+  typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[name] : undefined;
+
+/** Why an action is made (rule 10): words, never blank, on one member at a time. */
+export function checkReason(body: unknown): Checked<string> {
+  const typed = field(body, 'reason');
+  const reason = typeof typed === 'string' ? typed.trim() : '';
+  return reason.length >= 3 && reason.length <= CONSOLE_MEMBER_REASON_MAX
+    ? { ok: true, value: reason }
+    : { ok: false, fields: { reason: `Why, in 3 to ${CONSOLE_MEMBER_REASON_MAX} characters.` } };
+}
+
+/** A change of status: which, why, and the console password typed again. */
+export function checkStatusChange(
+  body: unknown,
+): Checked<{ status: 'active' | 'suspended'; reason: string; password: string }> {
+  const reason = checkReason(body);
+  const fields = reason.ok ? {} : { ...reason.fields };
+  const status = field(body, 'status');
+  const password = field(body, 'password');
+  if (status !== 'active' && status !== 'suspended') {
+    fields['status'] = 'Must be active or suspended.';
+  }
+  if (typeof password !== 'string' || password === '' || password.length > 200) {
+    fields['password'] = 'Your console password.';
+  }
+  if (!reason.ok || Object.keys(fields).length > 0) return { ok: false, fields };
+  return {
+    ok: true,
+    value: {
+      status: status as 'active' | 'suspended',
+      reason: reason.value,
+      password: password as string,
+    },
+  };
 }

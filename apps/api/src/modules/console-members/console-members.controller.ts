@@ -1,19 +1,5 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  NotFoundException,
-  Param,
-  Post,
-  Query,
-  Req,
-  Res,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type {
-  ApiError,
   ConsoleMe,
   ConsoleMemberLookupResponse,
   ConsoleMemberResponse,
@@ -25,21 +11,12 @@ import { refuseOverRate } from '../rate-limits/rate-limits.service';
 import { ConsoleMembersService } from './console-members.service';
 import { checkLookup, checkMembersQuery } from './internal/members-rules';
 import { ConsoleMembersStore } from './internal/members-store';
-
-const SIGNED_OUT: ApiError = { error: 'unauthenticated', message: 'Sign in to the console.' };
-
-function invalid(fields: Record<string, string>): BadRequestException {
-  return new BadRequestException({
-    error: 'validation',
-    message: 'The request is not valid.',
-    fields,
-  } satisfies ApiError);
-}
+import { consolePerson, invalid, noSuchMember } from './internal/replies';
 
 /**
  * The agents console's page of the site's members (T-2288, D-575): a console
- * session required, for either of its people. The session is asked for before
- * anything typed is judged, so a stranger learns nothing from a refusal.
+ * session required, for either of its people. Reading only: what is done to a
+ * member is in `console-member-actions.controller.ts`.
  */
 @Controller('console/members')
 export class ConsoleMembersController {
@@ -77,13 +54,9 @@ export class ConsoleMembersController {
     @Param('id') id: string,
     @Req() request: FastifyRequest,
   ): Promise<ConsoleMemberResponse> {
-    await this.person(request);
-    const member = await this.members.member(id);
-    if (member === null)
-      throw new NotFoundException({
-        error: 'not_found',
-        message: 'No such member.',
-      } satisfies ApiError);
+    const by = await this.person(request);
+    const member = await this.members.member(id, by);
+    if (member === null) throw noSuchMember();
     return member;
   }
 
@@ -108,9 +81,7 @@ export class ConsoleMembersController {
     return { id: outcome.id };
   }
 
-  private async person(request: FastifyRequest): Promise<ConsoleMe> {
-    const person = await this.sessions.person(request);
-    if (person === null) throw new UnauthorizedException(SIGNED_OUT);
-    return person;
+  private person(request: FastifyRequest): Promise<ConsoleMe> {
+    return consolePerson(this.sessions, request);
   }
 }

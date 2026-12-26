@@ -104,7 +104,7 @@ export async function changeUserStatus(
 }
 
 /** One audit row, inside the change's own transaction (D-046). */
-async function recordAudit(client: PoolClient, entry: AuditEntry): Promise<string> {
+export async function recordAudit(client: PoolClient, entry: AuditEntry): Promise<string> {
   const { rows } = await client.query<{ id: string }>(
     `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb) RETURNING id`,

@@ -9,6 +9,7 @@ import {
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
+import { overCeiling } from './ceiling';
 import { type MembersQuery, maskEmail } from './members-rules';
 
 /** The `rate_limit` row of a lookup by a whole address (T-2288). */
@@ -96,8 +97,11 @@ const rowShape = (row: StoredRow): ConsoleMemberRow => ({
   restrictions: row.restrictions,
 });
 
-/** What the store knows of one member; the moderation and the audit come from their own services. */
-export type MemberFacts = Omit<ConsoleMemberResponse, 'generated_at' | 'moderation' | 'history'>;
+/** What the store knows of one member; the rest comes from the services that own it. */
+export type MemberFacts = Omit<
+  ConsoleMemberResponse,
+  'generated_at' | 'acting' | 'moderation' | 'history'
+>;
 
 export type LookupOutcome =
   { kind: 'ok'; id: string | null } | { kind: 'limited'; retryAfterSeconds: number };
@@ -219,7 +223,7 @@ export class ConsoleMembersStore {
    */
   async lookup(email: string, by: ConsoleMe): Promise<LookupOutcome> {
     return this.transaction(async (client) => {
-      const limited = await overCeiling(client, by, LOOKUP_ACTION, LOOKUP_CEILING);
+      const limited = await overCeiling(client, by, LOOKUP_CEILING, [LOOKUP_ACTION]);
       if (limited !== null) return { kind: 'limited', retryAfterSeconds: limited };
       const { rows } = await client.query<{ id: string }>(
         `SELECT id FROM user_account
@@ -254,34 +258,4 @@ export class ConsoleMembersStore {
       client.release();
     }
   }
-}
-
-/**
- * Whether a console person has used up an action's hour, counted from their
- * own audit rows; the seconds to wait, or null when there is room. The refusal
- * is counted for the day like the API's other ceilings (T-811).
- */
-async function overCeiling(
-  client: PoolClient,
-  by: ConsoleMe,
-  action: string,
-  ceiling: string,
-): Promise<number | null> {
-  await client.query(`SELECT 1 FROM console_user WHERE id = $1 FOR UPDATE`, [by.id]);
-  const { rows } = await client.query<{ per_hour: number | null; used: number; wait: number }>(
-    `SELECT (SELECT per_hour FROM rate_limit WHERE action = $3) AS per_hour,
-            count(*)::int AS used,
-            ceil(extract(epoch FROM date_trunc('hour', now()) + interval '1 hour' - now()))::int AS wait
-       FROM console_audit
-      WHERE actor_id = $1 AND action = $2 AND created_at >= date_trunc('hour', now())`,
-    [by.id, action, ceiling],
-  );
-  const counted = rows[0]!;
-  if (counted.per_hour === null || counted.used < counted.per_hour) return null;
-  await client.query(
-    `INSERT INTO rate_refusal (action, day, count) VALUES ($1, $2::date, 1)
-     ON CONFLICT (action, day) DO UPDATE SET count = rate_refusal.count + 1`,
-    [ceiling, new Date().toISOString().slice(0, 10)],
-  );
-  return Math.max(1, counted.wait);
 }

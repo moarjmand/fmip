@@ -19,7 +19,14 @@ import {
   eligibilityRulesUnder,
   formulaUnder,
 } from '../reputation/reputation.service';
-import { PostgresAdminStore, type StatusOutcome } from './internal/admin-store';
+import type { PoolClient } from 'pg';
+import {
+  type AuditEntry,
+  PostgresAdminStore,
+  type StatusOutcome,
+  changeUserStatus,
+  recordAudit,
+} from './internal/admin-store';
 
 export const USER_SEARCH_LIMIT = 20;
 export const AUDIT_LIMIT = 50;
@@ -80,6 +87,26 @@ export class AdminService {
     const outcome = await this.store.setUserStatus(userId, status, { actorId, reason });
     if (outcome.kind !== 'changed') return outcome;
     return { ...outcome, told: await this.identity.tellStatusChanged(userId, status, reason) };
+  }
+
+  /**
+   * The same change inside the caller's transaction (T-2289), for the agents
+   * console, whose own audit row commits with it. The member is not told here:
+   * the caller does that once it has committed (`IdentityService.tellStatusChanged`).
+   */
+  setUserStatusWithin(
+    client: PoolClient,
+    actorId: string,
+    userId: string,
+    status: 'active' | 'suspended',
+    reason: string,
+  ): Promise<StatusOutcome> {
+    return changeUserStatus(client, userId, status, { actorId, reason });
+  }
+
+  /** One audit row for an administrator's action another module performs, in its transaction (T-2289). */
+  recordWithin(client: PoolClient, entry: AuditEntry): Promise<string> {
+    return recordAudit(client, entry);
   }
 
   setCoverage(
