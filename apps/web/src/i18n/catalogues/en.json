@@ -453,7 +453,7 @@
   "auth.register.timezoneChange": "Change",
   "auth.register.acceptRules": "I accept the {rules}",
   "auth.register.rulesLink": "platform rules",
-  "auth.register.emailUse": "We use your email only for sign-in, password reset and the notifications you choose.",
+  "auth.register.emailUse": "We use your email only for sign-in, password reset, the notifications you choose and messages about your account.",
   "auth.register.invited": "@{username} invited you. After you register you can send them a friend request, or not.",
   "auth.register.submit": "Create account",
   "auth.register.already": "Already a member?",

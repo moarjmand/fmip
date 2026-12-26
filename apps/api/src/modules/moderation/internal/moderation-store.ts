@@ -96,6 +96,18 @@ export class ModerationStore {
   }
 
   /**
+   * An account whatever its status but deleted, for a moderator (T-2289): what
+   * was reported of a member is still answered after they are suspended.
+   */
+  async memberForModerators(username: string): Promise<MemberRow | null> {
+    const { rows } = await this.pool.query<MemberRow>(
+      `SELECT id, username FROM user_account WHERE username = lower($1) AND status <> 'deleted'`,
+      [username],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
    * File a report. `false` when this reporter already has an open one about
    * this subject — the partial unique index of T-210 decides that, not a
    * lookup-then-insert that two taps could both pass.

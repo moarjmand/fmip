@@ -17,6 +17,8 @@ import type {
   ConsoleHeartbeat,
   ConsoleInvitationView,
   ConsoleMe,
+  ConsoleMemberResponse,
+  ConsoleMembersResponse,
   ConsoleRequestCounts,
   ConsoleRequestList,
   ConsoleRequestStatus,
@@ -168,6 +170,12 @@ export const consoleAudit = (by: ConsoleAuditBy, page: number) =>
 export const consoleModel = () => consoleCall<ConsoleModelReport>('model');
 export const consoleServer = (range: ConsoleServerRange) =>
   consoleCall<ConsoleServerReport>(`server?range=${range}`);
+/** The site's members (T-2288): a page of the list, and one of them. */
+export const consoleMembers = (query: string) =>
+  consoleCall<ConsoleMembersResponse>(`members${query}`);
+export const consoleMember = cache((id: string) =>
+  consoleCall<ConsoleMemberResponse>(`members/${encodeURIComponent(id)}`),
+);
 /** An agent's conversation (T-1722): the newest page, or the one before `before`. */
 export const consoleConversation = (agent: string, before?: string) =>
   consoleCall<ConsoleConversation>(

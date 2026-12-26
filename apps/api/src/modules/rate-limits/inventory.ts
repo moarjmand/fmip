@@ -243,6 +243,35 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     what: 'Moves of an open question or finding from one decision desk of the agents console to the other.',
     routes: ['POST /console/desk-moves'],
   },
+  // T-2288 (D-575): whether an address has an account. Counted from the
+  // person's own `console_audit` rows this hour, before the lookup.
+  {
+    action: 'console_member_lookup',
+    subject: 'console_user',
+    enforced: 'api',
+    what: 'Lookups of a site member by a whole e-mail address, from the agents console.',
+    routes: ['POST /console/members/lookup'],
+  },
+  // T-2289 (D-575): what the console does to a member. Counted from the
+  // person's own `console_audit` rows this hour, in the action's transaction.
+  {
+    action: 'console_member_reveal',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "A site member's whole e-mail address, shown on the agents console for a reason.",
+    routes: ['POST /console/members/:id/address'],
+  },
+  {
+    action: 'console_member_change',
+    subject: 'console_user',
+    enforced: 'api',
+    what: 'Changes to a site member from the agents console: suspended or opened again, sign-ins ended, the confirmation mail sent once more (at most three a day to one member).',
+    routes: [
+      'POST /console/members/:id/status',
+      'POST /console/members/:id/sessions/end',
+      'POST /console/members/:id/verification',
+    ],
+  },
   // T-1880: a test message is a request from the API to a push service for each
   // of the caller's browsers. Counted from the person's own `calendar.push_test`
   // audit rows this hour, before anything is sent.
