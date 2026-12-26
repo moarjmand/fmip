@@ -204,6 +204,23 @@ describe('the time at the eyebrow’s end', () => {
     });
     expect(momentWhen(over, 'en', LONDON, NOW, words).text).toBe('FT');
   });
+
+  it('names the weekday of a match that ended on another day, in the reader’s zone (T-2279)', () => {
+    // Friday 23 October, 22:30 in London and already Saturday in Tehran.
+    const upset = card({
+      status: 'finished',
+      kickoff_at: '2026-10-23T21:30:00.000Z',
+      scores: { ...line(1, 2), full_time: { home: 1, away: 2 } },
+    });
+    expect(momentWhen(upset, 'en', LONDON, NOW, words).text).toBe('FT · Fri');
+    expect(momentWhen(upset, 'fa', 'Asia/Tehran', NOW, scoresWords('fa').m).text).not.toContain(
+      '·',
+    );
+    const earlier = { ...upset, kickoff_at: '2026-10-23T15:00:00.000Z' };
+    expect(momentWhen(earlier, 'fa', 'Asia/Tehran', NOW, scoresWords('fa').m).text).toMatch(
+      / · جمعه$/,
+    );
+  });
 });
 
 describe('the folded line’s match (T-1755, D-372)', () => {
