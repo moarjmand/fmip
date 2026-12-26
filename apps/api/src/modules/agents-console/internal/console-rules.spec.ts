@@ -7,7 +7,7 @@ import {
 } from '@fmip/contracts';
 import { CONSOLE_WITHHELD_FINDING_TITLE } from '@fmip/contracts/console';
 import { describe, expect, it } from 'vitest';
-import { accountOutcomeText, parseConsoleArgs } from '../../../cli/agents-console';
+import { accountOutcomeText, linkOutcomeText, parseConsoleArgs } from '../../../cli/agents-console';
 import {
   checkBoardChanges,
   checkCard,
@@ -343,6 +343,16 @@ describe('the command line', () => {
     expect(
       parseConsoleArgs(['disable-user', '--username', 'mate', '--by', 'M', '--reason', 'why']),
     ).toMatchObject({ kind: 'disable-user', username: 'mate' });
+    // T-2289: the site account that acts on members, one to one, with who and why.
+    expect(parseConsoleArgs(['link-member', ...whole, '--member', '@Sara'])).toEqual({
+      kind: 'link-member',
+      username: 'mate',
+      member: 'sara',
+      by: 'Mostafa',
+      reason: 'cookie copied',
+    });
+    expect(parseConsoleArgs(['link-member', ...whole]).kind).toBe('error');
+    expect(parseConsoleArgs(['unlink-member', ...whole])).toMatchObject({ member: null });
     expect(parseConsoleArgs(['invite']).kind).toBe('error');
     expect(
       parseConsoleArgs(['finish-command', '--id', 'x', '--status', 'done', '--outcome', 'y']).kind,
@@ -484,6 +494,20 @@ describe('what the account commands tell the operator (T-1880)', () => {
       code: 1,
       out: 'No console account mate.\n',
     });
+  });
+});
+
+describe('the outcome of linking a site account (T-2289)', () => {
+  it('says who acts as whom, and refuses with a reason', () => {
+    expect(linkOutcomeText('mate', 'sara', { kind: 'ok', previous: null })).toEqual({
+      code: 0,
+      out: "mate acts on the site's members as sara.\n",
+    });
+    expect(linkOutcomeText('mate', null, { kind: 'ok', previous: 'sara' }).out).toContain(
+      'for reading (was sara)',
+    );
+    for (const kind of ['missing', 'not_admin', 'taken'] as const)
+      expect(linkOutcomeText('mate', 'sara', { kind }).code, kind).toBe(1);
   });
 });
 
