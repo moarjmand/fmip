@@ -44,7 +44,8 @@ export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
  *   `published` or `refused` from Buffer. Keeps its slot.
  * - `rejected`: a person said no, with a reason. Final.
  * - `expired`: kick-off passed, the day ended, or a gate failed. Final.
- * - `superseded`: the forecast the site shows changed. Final; a new row is drafted.
+ * - `superseded`: the forecast the site shows changed, or its rendered
+ *   clip took its place (T-2283). Final; a new row is drafted.
  */
 export const SOCIAL_POST_STATES = [
   'pending_approval',

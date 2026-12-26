@@ -1027,3 +1027,20 @@ Accepted · 2026-12-26 · T-2282 · Supersedes, for a member, D-358 (point 5) an
 **Rejected.** *Sending the tab to the public profile*: that page is how others see a member, with a share link and an invitation at its head. *A count of matches not yet picked*: no read gives it, and a number over a date window would need the window said beside it.
 
 **Consequences.** Settings is one tap further for a member on a phone; the Menu still has it. From 768 px there is no tab bar and the header's menu under the member's name is as it was.
+
+## D-571 — A result's clip waits for the morning, and its card does not wait for it
+
+Accepted · 2026-12-26 · T-2283 · Changes how long D-454 point 3 waits for a result's clip; its quiet window stays
+
+**Context.** A clip is rendered from 06:00 to 08:15 London, or while no match is in play, and a result's clip was given up two hours after it was queued. On a day full of matches the feed has one in play all afternoon and evening, so the two hours ended before a quiet window opened. From 14 to 24 December, 94 of 132 results' clips were given up that way. The maintainer asked for a remedy on 2026-12-26.
+
+**Decision.**
+
+1. A result's clip stays queued until the end of the morning window (08:15 London) of the day after its match. A preview's deadline is unchanged.
+2. The card is still drafted after two hours. No match waits longer for a post than before.
+3. When the clip is rendered and the card is as the job drafted it and awaits a person, the card is superseded and the clip's post is drafted, valid until the card's own expiry. A card a person has edited, approved or rejected stands, and a clip still queued for it is discarded unrendered.
+4. In the queue a match with no post goes before one whose card is out; then the posts' rank, then age. The ceiling of twenty counts only the clips of matches with no post; one whose card is out is never cut and waits for a free turn until 08:15.
+
+**Rejected.** *Rendering while matches are in play*: it takes a processor of the two the live site uses. *Holding the card until the morning*: an evening's results would lose the evening. *Posting the clip beside the card*: the same result twice on one network.
+
+**Consequences.** A result may show a card in the evening and a clip in its place the next morning. More clips are rendered at night, about 40 seconds of one core each. A morning has room for about 27 renders, so after a very full day the lowest-ranked results may still keep their card.
