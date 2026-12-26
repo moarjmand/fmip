@@ -1027,3 +1027,19 @@ Accepted · 2026-12-26 · T-2282 · Supersedes, for a member, D-358 (point 5) an
 **Rejected.** *Sending the tab to the public profile*: that page is how others see a member, with a share link and an invitation at its head. *A count of matches not yet picked*: no read gives it, and a number over a date window would need the window said beside it.
 
 **Consequences.** Settings is one tap further for a member on a phone; the Menu still has it. From 768 px there is no tab bar and the header's menu under the member's name is as it was.
+
+## D-574 — A suspension ends every session, tells the member why, and can be appealed by e-mail
+
+Accepted · 2026-12-26 · T-2287 · Applies D-464's promise to the one decision its pages cannot show · Follows D-046, D-094
+
+**Context.** Suspending an account wrote its status and an audit row, and nothing else. The member met a sign-in that answered as if the password were wrong. The platform rules promise "which and why" and one appeal, and both live in Settings, which a suspended member cannot open. The sessions were refused while the account was suspended but not ended, so an old cookie worked again on the day it was opened. No check kept the last administrator from being suspended.
+
+**Decision.**
+1. A suspension ends every live session and spends every unused e-mailed link of the account, in the transaction that writes the status and its audit row; so does opening the account again.
+2. Once the change has committed, the member gets one e-mail, in Persian if that is their language and in English otherwise: what happened, the reason as the administrator wrote it, that predictions and rating are kept, the rules, and the site's contact mailbox for the one appeal. An address that was never confirmed is not written to, since it may be somebody else's. The administrator is told whether the message left.
+3. The form says that the member reads the reason.
+4. The last active administrator cannot be suspended, also when two administrators suspend each other at the same moment. A change to the status an account already has is refused and writes nothing.
+
+**Rejected.** *Saying "suspended" at sign-in*: it tells whoever has the password, or guesses at one, that the account exists and its state (OWASP asks for one answer). *An appeal form for people who are signed out*: a new public write with its own abuse, for a decision never yet made. *A moderation decision row for each suspension*: its outcomes and its appeal belong to restrictions, which leave the member able to sign in; those come first (D-053), a suspension last.
+
+**Consequences.** The API reads `SITE_CONTACT_EMAIL`, which only the web read; both compose files pass it. Where it is empty the message names no address. An appeal arrives as an e-mail and is answered by opening the account, with a reason the member reads.

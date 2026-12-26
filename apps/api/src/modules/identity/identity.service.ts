@@ -28,6 +28,7 @@ import {
   toAuthUser,
 } from './internal/identity-store';
 import { MAILER, type Mailer, type OutboundMail } from './internal/mailer';
+import { statusMail } from './internal/status-mail';
 import { type AcceptOutcome, PostgresPlatformRulesStore } from './internal/platform-rules-store';
 import { decoyHash, hashPassword, verifyPassword } from './internal/password';
 import { accountPasswordProblem } from './internal/validation';
@@ -72,6 +73,8 @@ export interface IdentityOptions {
    * IPv6 /48 may attempt four times as many.
    */
   signupsPerAddressPerDay: number;
+  /** The site's contact mailbox, for a message that says where to write (T-2287); null when unset. */
+  contactEmail: string | null;
 }
 
 export const IDENTITY_OPTIONS = Symbol('IDENTITY_OPTIONS');
@@ -85,6 +88,7 @@ export const DEFAULT_IDENTITY_OPTIONS: Omit<
   resetPasswordTtlSeconds: 60 * 60,
   signupsClosed: false,
   signupsPerAddressPerDay: 40,
+  contactEmail: null,
 };
 
 /** What a sign-up hears while sign-ups are closed (T-1970). The web says it in the reader's language. */
@@ -164,6 +168,13 @@ export type Checked = boolean | Limited;
  * registers its composer with notifications.
  */
 export type EmailVerifiedListener = (userId: string) => Promise<void>;
+
+/**
+ * Whether the message about an account's status reached the mail channel
+ * (T-2287): `unverified` when the address was never confirmed, so nothing is
+ * sent to a mailbox that may be somebody else's.
+ */
+export type MemberTold = 'sent' | 'not_sent' | 'unverified';
 
 /**
  * The roles `user_role` can grant (migration `..._identity`, `editor` added in
@@ -609,6 +620,32 @@ export class IdentityService {
   async userByEmail(email: string): Promise<AuthUser | null> {
     const row = await this.store.findByEmail(email.trim().toLowerCase());
     return row === null ? null : toAuthUser(row);
+  }
+
+  /**
+   * Tells a member by e-mail that their account was suspended or opened
+   * again, why, and how to appeal (T-2287, D-574). Never thrown: the change
+   * is made, and the administrator hears whether the message left.
+   */
+  async tellStatusChanged(
+    userId: string,
+    status: 'active' | 'suspended',
+    reason: string,
+  ): Promise<MemberTold> {
+    const mailbox = await this.store.mailboxOf(userId);
+    if (mailbox === null || !mailbox.verified) return 'unverified';
+    const outcome = await this.mailer.send(
+      statusMail({
+        to: mailbox.email,
+        displayName: mailbox.displayName,
+        language: mailbox.language,
+        status,
+        reason,
+        contactEmail: this.options.contactEmail,
+        webBaseUrl: this.options.webBaseUrl,
+      }),
+    );
+    return outcome === 'sent' ? 'sent' : 'not_sent';
   }
 
   /** Granted roles only (user_role); ordinary members have none. */
