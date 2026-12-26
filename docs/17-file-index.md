@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3220), grouped by folder, with one line on
+Every file in the repository (3221), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -121,7 +121,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/moments`](#appsapisrcmodulesmoments) — 5
 - [`apps/api/src/modules/moments/internal`](#appsapisrcmodulesmomentsinternal) — 1
 - [`apps/api/src/modules/news`](#appsapisrcmodulesnews) — 55
-- [`apps/api/src/modules/news/internal`](#appsapisrcmodulesnewsinternal) — 23
+- [`apps/api/src/modules/news/internal`](#appsapisrcmodulesnewsinternal) — 24
 - [`apps/api/src/modules/notifications`](#appsapisrcmodulesnotifications) — 13
 - [`apps/api/src/modules/notifications/internal`](#appsapisrcmodulesnotificationsinternal) — 2
 - [`apps/api/src/modules/panel`](#appsapisrcmodulespanel) — 13
@@ -1815,6 +1815,7 @@ machine, `docs/18-handover.md`.
 | `news-read-store.ts` | The shown photo's columns, as every card query selects them (T-1322). |
 | `news-sources-admin-store.ts` | The fields an administrator sets on a source. |
 | `news-store.ts` | How the linker decides (T-142); the values live in `NewsClusteringService`. |
+| `news-transport.spec.ts` | One more request after a cut connection, and after nothing else (T-2280). |
 | `news-transport.ts` | The injection token for the transport the news job reads feeds through. |
 | `robots.spec.ts` | Tests for `robots`. |
 | `robots.ts` | The part of robots.txt a feed fetcher has to honour (T-142, D-061: "fetching obeys robots.txt and each feed's stated terms"). |

@@ -7,6 +7,9 @@ export const NEWS_TRANSPORT = Symbol('NEWS_TRANSPORT');
 /** How long one feed may take before it is a `transport` failure rather than a wait. */
 export const FEED_TIMEOUT_MS = 15_000;
 
+/** How long to wait before asking once more after a cut connection (T-2280). */
+export const RETRY_AFTER_MS = 1_000;
+
 /**
  * The one place the news module reaches the network (T-142).
  *
@@ -18,11 +21,29 @@ export const FEED_TIMEOUT_MS = 15_000;
  * exists to rule out. A body is always returned as text: a feed is XML, and
  * turning it into JSON on the way in would be the transport deciding what a
  * feed is.
+ *
+ * A connection that is cut is asked once more, a second later (T-2280): one
+ * publisher's network drops the first request of an hour part-way ("terminated")
+ * and answers the next. Only that: an HTTP answer of any status is an answer,
+ * and a request that ran out its time is not worth the same wait again.
  */
 export class FetchTransport implements Transport {
-  constructor(private readonly fetchImpl: typeof fetch = fetch) {}
+  constructor(
+    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly retryAfterMs = RETRY_AFTER_MS,
+  ) {}
 
   async request(url: string, init: TransportInit = {}): Promise<TransportResponse> {
+    try {
+      return await this.once(url, init);
+    } catch (error: unknown) {
+      if (!isCut(error) || (init.method ?? 'GET') !== 'GET') throw error;
+      await new Promise((resolve) => setTimeout(resolve, this.retryAfterMs));
+      return this.once(url, init);
+    }
+  }
+
+  private async once(url: string, init: TransportInit): Promise<TransportResponse> {
     const response = await this.fetchImpl(url, {
       method: init.method ?? 'GET',
       headers: { 'user-agent': `${NEWS_USER_AGENT}/1.0`, ...init.headers },
@@ -35,4 +56,14 @@ export class FetchTransport implements Transport {
       receivedAt: new Date().toISOString(),
     };
   }
+}
+
+/**
+ * `fetch` throws a `TypeError` for a connection that failed ("fetch failed")
+ * or was cut while the body came ("terminated"); its own time limit is a
+ * `TimeoutError`. A redirect loop or a bad URL is a `TypeError` too, and one
+ * more request to it does no harm.
+ */
+function isCut(error: unknown): boolean {
+  return error instanceof TypeError;
 }

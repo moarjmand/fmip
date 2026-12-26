@@ -985,3 +985,15 @@ Accepted · 2026-12-26 · T-2276 · Replaces the order of D-427 point 4 and its 
 **Rejected.** *A target to fill*: it would pad a quiet day with matches nobody asked for. *Columns on `social_generation`*: one "changed by" for unrelated settings. *Followers as the measure of a known club*: too few members yet. *Ordering afresh at every tick*: the list would shuffle during the day. *Asking Buffer when the page opens*: calls that count against its limit.
 
 **Consequences.** On a network at 2, two verdicts owed fill the day and new forecasts wait or expire. An approved lesser match may go while a better one waits for approval. The network's state is as old as the last slot that had an approved post; the page shows when it was checked. "Since" begins with the deploy, not with 2026-12-18.
+
+## D-568 — The database pools keep their sizes: seven for requests, three for jobs
+
+Accepted · 2026-12-26 · T-2265 · Settles what D-508 left to the measures
+
+**Context.** D-508 split the connections and left their sizes to be judged on figures. Since T-2265 every wait for a connection is timed. Read on 2026-12-26 from 10:32Z to 16:22Z, a holiday afternoon with 19 matches in play at once and 121,000 requests: requests waited 20 to 27 ms on average in every hour, 407 ms at the longest; jobs 38 to 92 ms, 878 ms at the longest. The night before (00Z to 05Z) the longest were 386 and 874 ms. 55 requests of the 121,000 took over a second, and none ended in a 5xx.
+
+**Decision.** The sizes stay: 7 for requests, 3 for jobs.
+
+**Rejected.** *More connections*: the waits are short and each connection costs memory on a server of 3.8 GB with two processors, where more statements at once would make each one slower. *Counting minutes that had a waiter*, as finding ops-2026-12-12-01 did: a full pool for 20 ms and one for 2 s count the same.
+
+**Consequences.** The daily snapshot is read by the longest wait: over 2 s for requests, or over 5 s for jobs, two days running, opens this again. The longest jobs waits stand beside the five-minute data check's query for pairs of matches; making that query cheaper is worth more than a fourth connection.
