@@ -985,3 +985,30 @@ Accepted · 2026-12-26 · T-2276 · Replaces the order of D-427 point 4 and its 
 **Rejected.** *A target to fill*: it would pad a quiet day with matches nobody asked for. *Columns on `social_generation`*: one "changed by" for unrelated settings. *Followers as the measure of a known club*: too few members yet. *Ordering afresh at every tick*: the list would shuffle during the day. *Asking Buffer when the page opens*: calls that count against its limit.
 
 **Consequences.** On a network at 2, two verdicts owed fill the day and new forecasts wait or expire. An approved lesser match may go while a better one waits for approval. The network's state is as old as the last slot that had an approved post; the page shows when it was checked. "Since" begins with the deploy, not with 2026-12-18.
+
+## D-568 — The database pools keep their sizes: seven for requests, three for jobs
+
+Accepted · 2026-12-26 · T-2265 · Settles what D-508 left to the measures
+
+**Context.** D-508 split the connections and left their sizes to be judged on figures. Since T-2265 every wait for a connection is timed. Read on 2026-12-26 from 10:32Z to 16:22Z, a holiday afternoon with 19 matches in play at once and 121,000 requests: requests waited 20 to 27 ms on average in every hour, 407 ms at the longest; jobs 38 to 92 ms, 878 ms at the longest. The night before (00Z to 05Z) the longest were 386 and 874 ms. That is eleven hours of figures, not a day: the API's log keeps about six. They do not include 17:50Z to 18:07Z, the time of D-508's incident. 55 requests of the 121,000 took over a second, and none ended in a 5xx.
+
+**Decision.** The sizes stay: 7 for requests, 3 for jobs.
+
+**Rejected.** *More connections*: ten a process is D-508's ceiling, inside Postgres' 30; the waits are short and each connection costs memory on a server of 3.8 GB with two processors, where more statements at once would make each one slower. *Counting minutes that had a waiter*, as finding ops-2026-12-12-01 did: a full pool for 20 ms and one for 2 s count the same.
+
+**Consequences.** The daily snapshot is read by the longest wait: over 2 s for requests, or over 5 s for jobs, two days running, opens this again. The longest jobs waits stand beside the five-minute data check's query for pairs of matches; making that query cheaper is worth more than a fourth connection.
+
+## D-569 — The match page opens with the forecast until kick-off, then with the match
+
+Accepted · 2026-12-26 · T-2281 · Changes the place, not the content, of the model's card in D-365; D-360's pick stays directly under it
+
+**Context.** The Summary opened with the model's card in every state. That is right before kick-off, when the forecast is the news. In play it put the goals and cards more than two phone screens down (1,873 px, read on 2026-12-26). The maintainer approved the change with the UI review of 2026-12-25.
+
+**Decision.**
+1. While a match is live or suspended, and once it is finished or abandoned, the Summary's order is: key events; on a phone the best rated, from 768 px the statistics; the model's card; the reader's pick; the founder's analysis and the community; the rest.
+2. Before kick-off, and for a match postponed, cancelled or awarded, the order stays as it was. So it does where the season does not supply events: an empty card is no opening (rule 3).
+3. From kick-off on, on a phone, the model's figures and its list of versions are folded under "Forecast details". The bar, the result against it, the model's record and the receipt stay in sight, so what the model said and when is never a tap away (rules 5 and 6).
+
+**Rejected.** *Leaving the forecast out once play begins*: it is what the result is read against. *One order with the events always first*: before kick-off there are none. *A Stats excerpt on the phone's Summary*: the Stats tab has them, and the same figures twice is what D-365 ended.
+
+**Consequences.** A page left open across kick-off changes its order when its state changes; the cards keep their place among their siblings, so a form being written in is not redrawn. On a phone the best rated stand higher by CSS alone, so a screen reader still meets them in the side column.
