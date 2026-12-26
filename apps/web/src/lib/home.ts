@@ -138,6 +138,8 @@ export type HeroSlot = 'live' | 'today' | 'tomorrow' | 'later';
 export interface HeroMatch {
   card: ScoreCard;
   slot: HeroSlot;
+  /** In play, and begun before the reader's midnight (T-2292). */
+  sinceYesterday?: boolean;
 }
 
 /**
@@ -192,7 +194,7 @@ export function heroMatch(
         : day === shiftDate(today, 1)
           ? 'tomorrow'
           : 'later';
-  return { card: best, slot };
+  return { card: best, slot, sinceYesterday: day < today };
 }
 
 /** How many live matches the strip shows before "all live matches". */

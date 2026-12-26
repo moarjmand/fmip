@@ -65,9 +65,11 @@ describe('the homepage', () => {
     expect(night.groups.map((g) => g.fixtures.map((c) => c.id))).toEqual([['late', 'next']]);
     expect(night.pinned).toEqual([]);
     expect(night.total).toBe(2);
-    expect(heroMatch(night, '2026-12-27', 'Asia/Tehran', new Set(), new Set())?.card.id).toBe(
-      'late',
-    );
+    expect(heroMatch(night, '2026-12-27', 'Asia/Tehran')).toEqual({
+      card: late,
+      slot: 'live',
+      sinceYesterday: true,
+    });
     expect(keyDay(night, '2026-12-27', 'Asia/Tehran')).toBe('2026-12-27');
     // Once it has ended it is yesterday's.
     expect(at([{ ...late, status: 'finished' }, next]).total).toBe(1);
