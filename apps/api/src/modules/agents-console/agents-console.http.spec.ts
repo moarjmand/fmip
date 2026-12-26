@@ -282,6 +282,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
     ).toBe(401);
     await pool.query(`UPDATE console_user SET locked_until = NULL WHERE username = $1`, [name]);
 
+    // The last allowed try, with the right password, signs in and forgets the four before it.
+    for (let i = 0; i < LOCK_AFTER_FAILURES - 1; i += 1) {
+      await send('POST', 'session', { username: name, password: 'wrong password!' }, null);
+    }
+    const fifth = await send('POST', 'session', { username: name, password: PASSWORD }, null);
+    expect(fifth.statusCode).toBe(204);
+    cookie = cookieOf(fifth.headers['set-cookie']);
+    expect((await get('me')).statusCode).toBe(200);
+
     const unknown = await send(
       'POST',
       'session',
