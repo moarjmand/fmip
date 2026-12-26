@@ -220,6 +220,9 @@ describe('the time at the eyebrow’s end', () => {
     expect(momentWhen(earlier, 'fa', 'Asia/Tehran', NOW, scoresWords('fa').m).text).toMatch(
       / · جمعه$/,
     );
+    // Not played: a weekday there would read as the new date.
+    const off = { ...upset, status: 'postponed' as const };
+    expect(momentWhen(off, 'en', LONDON, NOW, words).text).not.toContain('·');
   });
 });
 

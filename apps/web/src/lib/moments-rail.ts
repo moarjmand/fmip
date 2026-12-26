@@ -215,7 +215,8 @@ export function momentWhen(
   if (card.status === 'live' && !isBehind(card, now)) {
     return { text, behind: words['status.behind'].text };
   }
-  const over = card.status !== 'live' && card.status !== 'scheduled';
+  // Played only: "Postponed · Fri" would read as "moved to Friday".
+  const over = card.status === 'finished' || card.status === 'abandoned';
   if (over && dateIn(timeZone, new Date(card.kickoff_at)) !== dateIn(timeZone, new Date(now))) {
     return {
       text: `${text} · ${formatDate(lang, card.kickoff_at, timeZone, { weekday: 'short' })}`,
