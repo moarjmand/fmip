@@ -16,6 +16,7 @@ import { PostgresSocialPostStore } from './internal/social-post-store';
 import { PostgresSocialVideoStore } from './internal/social-video-store';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
 import { PostgresSocialGenerationStore } from './internal/social-generation-store';
+import { PostgresSocialDayStore } from './internal/social-day-store';
 import { PostgresSocialUsageStore } from './internal/social-usage-store';
 import { londonDay } from './internal/social-rules';
 import { SocialConsoleController } from './social-console.controller';
@@ -113,8 +114,9 @@ export class SocialPublishingHealthController {
 
 /**
  * Posts to X and Instagram (T-1838, T-1837, D-427; not `social/`, the
- * friends graph). Owns `social_post`, `social_automation`, `social_switch`
- * and `social_credential`. Reads the scores list, the model's forecasts and
+ * friends graph). Owns `social_post`, `social_automation`, `social_switch`,
+ * `social_credential` and a network's day (`social_daily_limit`,
+ * `social_day_match`, `social_network_state`, T-2276). Reads the scores list, the model's forecasts and
  * their stored evaluations, and the news headlines through their public
  * services only -- no founder's analysis, no consensus (rule 6) -- with when
  * the fixtures list was last read in full (`IngestRunsService.lastGlobalRead`,
@@ -144,6 +146,7 @@ export class SocialPublishingHealthController {
     PostgresSocialVideoStore,
     PostgresSocialGenerationStore,
     PostgresSocialUsageStore,
+    PostgresSocialDayStore,
     SocialVideoFiles,
     { provide: SOCIAL_VIDEO_DIR, useFactory: (): string => socialVideoDirFromEnv() },
     SocialPublishingService,

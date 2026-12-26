@@ -405,6 +405,8 @@ describe('the Buffer publisher', () => {
       expect(await buffer.readiness(undefined, 'instagram')).toMatchObject({
         ready: false,
         reason: 'channel',
+        // What is wrong with it, for the console to say what to do (T-2276).
+        fault: 'none',
         detail: expect.stringContaining('instagram'),
       });
       // Both answered from one lookup, cached.
@@ -415,7 +417,11 @@ describe('the Buffer publisher', () => {
 
       const down = stubBuffer({ organizations: json({}, 500) });
       const failing = publisher(down.fetch);
-      expect(await failing.buffer.readiness(undefined, 'x')).toMatchObject({ reason: 'channel' });
+      expect(await failing.buffer.readiness(undefined, 'x')).toMatchObject({
+        reason: 'channel',
+        // Buffer could not be asked: no word on the channel.
+        fault: 'unread',
+      });
       expect(await failing.buffer.readiness(undefined, 'x')).toMatchObject({ reason: 'channel' });
       expect(down.seen).toHaveLength(1);
       failing.time.advance(15 * 60 * 1000);

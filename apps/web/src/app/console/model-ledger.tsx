@@ -5,8 +5,11 @@ import type {
   ConsoleLabJudgement,
   ConsoleLabVerdict,
   ConsoleModelLab,
+  ConsoleReport,
 } from '@fmip/contracts';
+import { CONSOLE_MODEL_PAIRED_MINIMUM } from '@fmip/contracts/console';
 import type { ReactNode } from 'react';
+import { ConsoleLink as Link } from './console-link';
 import { DifferenceStrip, score, signed } from './model-charts';
 import { Badge, fa, when } from './ui';
 
@@ -113,10 +116,14 @@ function differenceWords(group: ConsoleLabGroup): string {
   return `${signed(group.difference)}${interval}`;
 }
 
+/** Some conditions are judged against the one-third guess, not a version: ln 3, as the file rounds it. */
+const againstGuess = (group: ConsoleLabGroup): boolean =>
+  group.reference_log_loss !== null && Math.abs(group.reference_log_loss - Math.log(3)) < 0.0001;
+
 const worseWords = (group: ConsoleLabGroup): string | null =>
   group.worse_divisions === null
     ? null
-    : `بدتر در ${fa(group.worse_divisions)}${group.divisions === null ? '' : ` از ${fa(group.divisions)}`} لیگ`;
+    : `بدتر در ${fa(group.worse_divisions)}${group.divisions === null ? '' : ` از ${fa(group.divisions)}`} رقابت`;
 
 // --- Families -------------------------------------------------------------------
 
@@ -191,11 +198,9 @@ export function forestRows(entries: readonly ConsoleLabEntry[]): Row[] {
         instead:
           measured.length > 0
             ? null
-            : entry.verdict === 'insufficient' &&
-                counted !== undefined &&
-                counted.matches !== null &&
-                counted.matches_total !== null
-              ? { count: counted.matches, needed: counted.matches_total }
+            : entry.verdict === 'insufficient' && counted !== undefined && counted.matches !== null
+              ? // D-139's floor, not the window's own total: how far the test was from being judged.
+                { count: counted.matches, needed: CONSOLE_MODEL_PAIRED_MINIMUM }
               : 'اختلافی ثبت نشده',
         href: `#${anchor(entry.key)}`,
       });
@@ -234,13 +239,13 @@ function Lane({ row, width }: { row: Row; width: number }) {
           aria-valuemin={0}
           aria-valuemax={row.instead.needed}
           aria-valuenow={row.instead.count}
-          aria-label={`${fa(row.instead.count)} از ${fa(row.instead.needed)} مسابقه`}
+          aria-label={`${fa(row.instead.count)} از ${fa(row.instead.needed)} مسابقه‌ی لازم`}
           className="h-1.5 flex-1 overflow-hidden rounded-pill bg-model/20"
         >
           <div className="h-full rounded-pill bg-model" style={{ inlineSize: `${share * 100}%` }} />
         </div>
         <span className="whitespace-nowrap">
-          {fa(row.instead.count)} از {fa(row.instead.needed)} مسابقه
+          {fa(row.instead.count)} از {fa(row.instead.needed)} مسابقه‌ی لازم
         </span>
       </div>
     );
@@ -248,10 +253,10 @@ function Lane({ row, width }: { row: Row; width: number }) {
   return <p className="text-xs text-caption">{row.instead}</p>;
 }
 
-/** A row's caption: where it was worse, from its measured groups. */
+/** A row's caption: what it was measured against when not a version, and where it was worse. */
 const caption = (row: Row): string =>
   row.groups
-    .map((g) => worseWords(g))
+    .flatMap((g) => [againstGuess(g) ? 'در برابر حدس یک‌سوم' : null, worseWords(g)])
     .filter((w): w is string => w !== null)
     .join('؛ ');
 
@@ -267,18 +272,19 @@ export function Forest({ entries }: { entries: readonly ConsoleLabEntry[] }) {
       mark="none"
       half={FOREST_HALF}
       width={width}
-      betterWords="بهتر از مدل پایه"
+      betterWords="بهتر از طرف مقایسه"
       worseWords="بدتر"
-      label="محور: اختلاف log loss هر مسابقه، با ورودی منهای بدون آن"
+      label="محور: اختلاف log loss هر مسابقه، آنچه آزموده شد منهای طرف مقایسه"
     />
   );
   return (
     <div data-testid="forest">
       <p className="text-sm leading-7 text-muted">
-        هر ردیف یک آزمایش: اختلاف log loss هر مسابقه با آن چیز منهای بدون آن، با بازه‌ی ۹۵٪؛ چپ یعنی
-        بهتر. ○ لیگ‌های football-data، ◇ سوابق خود ما، □ مسابقه‌های میان‌لیگی؛ نشانه‌ی توخالی یعنی
-        بازه ثبت نشده. مقیاس همه‌ی ردیف‌ها یکی است (±۰٫۰۲)؛ بازه‌ای که از آن بیرون می‌زند با پیکان
-        کوتاه می‌شود.
+        هر ردیف یک آزمایش: اختلاف log loss هر مسابقه با آن چیز منهای طرف مقایسه، با بازه‌ی ۹۵٪؛ چپ
+        یعنی بهتر. طرف مقایسه مدل بدون آن چیز است، مگر جایی که کنارش «در برابر حدس یک‌سوم» آمده. ○
+        لیگ‌های football-data، ◇ سوابق خود ما، □ مسابقه‌های میان‌لیگی؛ نشانه‌ی توخالی یعنی بازه ثبت
+        نشده. مقیاس همه‌ی ردیف‌ها یکی است (±۰٫۰۲)؛ بازه‌ای که از آن بیرون می‌زند با پیکان کوتاه
+        می‌شود.
       </p>
       {/* Wide: a grid whose lane column shares one axis. */}
       <div className="mt-3 hidden lg:block">
@@ -287,7 +293,7 @@ export function Forest({ entries }: { entries: readonly ConsoleLabEntry[] }) {
           <span>آزمایش</span>
           <span>حکم</span>
           <div className="w-[410px]">{axis(410)}</div>
-          <span>کجا بدتر بود</span>
+          <span>یادداشت</span>
         </div>
         {grouped.map((group) => (
           <div key={group.verdict} data-verdict={group.verdict}>
@@ -592,10 +598,15 @@ export function LedgerCards({ entries }: { entries: readonly ConsoleLabEntry[] }
 export function Judgements({
   judgements,
   modelVersion,
+  reports = [],
 }: {
   judgements: readonly ConsoleLabJudgement[];
   modelVersion: string;
+  /** The snapshot's reports: a verdict links to its own, when it is among them. */
+  reports?: readonly ConsoleReport[];
 }) {
+  const reportOf = (path: string | null) =>
+    path === null ? undefined : reports.find((r) => r.path !== '' && path.endsWith(r.path));
   const own = judgements
     .filter((j) => j.model_version === modelVersion)
     .sort((a, b) => b.judged_on.localeCompare(a.judged_on));
@@ -612,6 +623,17 @@ export function Judgements({
             {when(j.judged_on, false)}
             {j.matches !== null && ` · ${fa(j.matches)} مسابقه`} ·{' '}
             <span className="whitespace-nowrap">{j.rule}</span>
+            {reportOf(j.report) !== undefined && (
+              <>
+                {' · '}
+                <Link
+                  href={`/reports?path=${encodeURIComponent(reportOf(j.report)?.path ?? '')}`}
+                  className="text-accent underline"
+                >
+                  گزارش این حکم
+                </Link>
+              </>
+            )}
           </span>
         </li>
       ))}

@@ -6,7 +6,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleInit,
 } from '@nestjs/common';
-import type { SocialNetwork, SocialPublishingHealth } from '@fmip/contracts';
+import type { SocialNetwork, SocialNotReadyReason, SocialPublishingHealth } from '@fmip/contracts';
 import { SOCIAL_NETWORKS } from '@fmip/contracts/console';
 import { Queue, Worker, type ConnectionOptions } from 'bullmq';
 import { FailureCountsService } from '../failure-counts/failure-counts.service';
@@ -15,7 +15,7 @@ import {
   type SocialFinish,
   type SocialPostRecord,
 } from './internal/social-post-store';
-import { dueSlot, londonDay, rankCandidates, slotInstants } from './internal/social-rules';
+import { dueSlot, londonDay, slotInstants, withinLimit } from './internal/social-rules';
 import {
   type DraftReport,
   type VideoReport,
@@ -30,6 +30,7 @@ import {
   SocialRefusal,
   type SocialLookup,
   type SocialPublisher,
+  type SocialPublisherReadiness,
 } from './social-publisher.port';
 
 export const SOCIAL_PUBLISHING_QUEUE = 'social-publishing';
@@ -79,9 +80,10 @@ export interface SocialTick {
  *    while the provider asked for a pause (a 429);
  * 2. only at a slot whose time has come and that is still free (D-427 point
  *    4, `dueSlot`); a refused post only at a slot after its refusal;
- * 3. the best-ranked candidate (competition order, kick-off, kind) whose
- *    gates still pass and that has not turned sensitive (`checkAtPublishing`
- *    ends or withdraws the others);
+ * 3. the best-ranked candidate the day's limit allows (`withinLimit`, T-2276:
+ *    a published forecast's verdict first and past the limit too, then the
+ *    better-known match) whose gates still pass and that has not turned
+ *    sensitive (`checkAtPublishing` ends or withdraws the others);
  * 4. claimed in the database before the call (`approved`/`refused` ->
  *    `publishing`, the slot taken; the database refuses a second claim, a
  *    claim while stopped, and the job's claim for a kind no longer
@@ -95,7 +97,9 @@ export interface SocialTick {
  *    kind, audited (the store's `finish`). A refusal before anything was
  *    sent -- no channel, Buffer unreachable, a 429, a text over the limit,
  *    a stop that landed after the claim -- gives the slot back and keeps
- *    the run (T-1839). The channel is checked before any claim.
+ *    the run (T-1839). The channel is checked before any claim, and a
+ *    network that cannot be posted to is logged once and kept for the
+ *    console with since when (T-2276).
  *
  * A tick takes a database advisory lock, so two ticks never overlap even if
  * two instances were ever both told to run the jobs; the claim is what makes
@@ -233,29 +237,32 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
   async publishDue(network: SocialNetwork, now = new Date()): Promise<PublishOutcome> {
     if (await this.store.stopped()) return { kind: 'stopped' };
     const ready = await this.publisher.readiness(now);
-    if (!ready.ready) return { kind: 'not_ready', reason: ready.reason };
+    if (!ready.ready) return this.notReady(network, ready, now);
 
-    const due = dueSlot(now, await this.store.heldSlots(network, londonDay(now)));
+    const held = await this.store.heldSlots(network, londonDay(now));
+    const due = dueSlot(now, held);
     if (due === null) return { kind: 'no_slot' };
     // A refused post waits for a slot after its refusal ("tried again at the next slot").
     const slotStart = slotInstants(due.post_day)[due.slot - 1]!;
     const rows = (await this.store.publishable(network, now)).filter(
       (r) => r.state === 'approved' || r.updated_at.getTime() < slotStart.getTime(),
     );
-    const ranked = rankCandidates(
+    // The day's limit (T-2276): once reached, only a published forecast's verdict still goes.
+    const ranked = withinLimit(
       rows.map((r) => ({
-        id: r.id,
+        ...r,
         // A clip's post takes the place of the card it stands in for (T-1941).
         kind: cardKindOf(r.kind),
-        competition_rank: r.competition_rank,
-        kick_off: r.kick_off,
         expires_at: r.expires_at.toISOString(),
       })),
+      held,
+      await this.social.dailyLimit(network),
     );
     if (ranked.length === 0) return { kind: 'nothing' };
     // The network's channel, before anything is claimed (T-1839).
     const channel = await this.publisher.readiness(now, network);
-    if (!channel.ready) return { kind: 'not_ready', reason: channel.reason };
+    if (!channel.ready) return this.notReady(network, channel, now);
+    await this.note(network, null, now);
     for (const candidate of ranked.slice(0, SOCIAL_CHECKS_PER_TICK)) {
       const check = await this.social.checkAtPublishing(candidate.id, now);
       if (!check.go) {
@@ -277,6 +284,41 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       return this.send(check.post, claim.value.slot);
     }
     return { kind: 'nothing' };
+  }
+
+  /** Nothing can go out on a network: said, and kept for the console with since when (T-2276). */
+  private async notReady(
+    network: SocialNetwork,
+    answer: Exclude<SocialPublisherReadiness, { ready: true }>,
+    now: Date,
+  ): Promise<PublishOutcome> {
+    const channel = answer.reason === 'channel';
+    await this.note(
+      network,
+      channel ? `channel_${answer.fault}` : answer.reason,
+      now,
+      channel ? answer.detail : null,
+    );
+    return { kind: 'not_ready', reason: answer.reason };
+  }
+
+  /** The record of a network's state; a fault in keeping it never holds a post back. */
+  private async note(
+    network: SocialNetwork,
+    reason: SocialNotReadyReason | null,
+    now: Date,
+    detail: string | null = null,
+  ): Promise<void> {
+    try {
+      await this.social.noteNetwork(network, reason, now, detail);
+    } catch (error) {
+      this.log.warn("a network's state could not be recorded", {
+        event: 'social.network_state_failed',
+        network,
+        reason,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /**
@@ -379,10 +421,11 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
   }
 
   async health(now = new Date()): Promise<SocialPublishingHealth> {
-    const [key, stopped, last] = await Promise.all([
+    const [key, stopped, last, states] = await Promise.all([
       this.publisher.keyState(),
       this.store.stopped(),
       this.store.lastByNetwork(),
+      this.social.networkStates(),
     ]);
     return {
       checked_at: now.toISOString(),
@@ -393,6 +436,7 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
       paused_until: this.publisher.pausedUntil(now)?.toISOString() ?? null,
       networks: SOCIAL_NETWORKS.map((network) => {
         const row = last.find((r) => r.network === network);
+        const state = states.get(network);
         return {
           network,
           last_published_at: row?.published_at?.toISOString() ?? null,
@@ -400,6 +444,14 @@ export class SocialPublishingScheduler implements OnModuleInit, OnApplicationShu
             row?.state === null || row?.state === undefined || row.at === null
               ? null
               : { state: row.state, at: row.at.toISOString() },
+          readiness:
+            state === undefined
+              ? null
+              : {
+                  reason: state.reason,
+                  since: state.since.toISOString(),
+                  checked_at: state.checked_at.toISOString(),
+                },
         };
       }),
     };

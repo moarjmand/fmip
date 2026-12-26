@@ -236,6 +236,16 @@ export const SOCIAL_VIEW: SocialConsoleView = {
     },
   },
   key: { state: 'set', set_at: '2026-11-15T20:00:00Z', set_by: 'mostafa' },
+  daily_limits: [
+    {
+      network: 'x',
+      limit: 4,
+      changed_at: '2026-11-16T09:20:00Z',
+      changed_by: 'mostafa',
+      reason: 'هفته‌ی شلوغ',
+    },
+    { network: 'instagram', limit: 2, changed_at: null, changed_by: null, reason: null },
+  ],
   health: {
     checked_at: '2026-11-16T10:00:00Z',
     publisher: 'buffer',
@@ -248,15 +258,20 @@ export const SOCIAL_VIEW: SocialConsoleView = {
         network: 'x',
         last_published_at: '2026-11-16T08:30:00Z',
         last_attempt: { state: 'published', at: '2026-11-16T08:30:05Z' },
+        readiness: {
+          reason: 'channel_none',
+          since: '2026-11-16T09:05:00Z',
+          checked_at: '2026-11-16T09:55:00Z',
+        },
       },
-      { network: 'instagram', last_published_at: null, last_attempt: null },
+      { network: 'instagram', last_published_at: null, last_attempt: null, readiness: null },
     ],
   },
   today: {
     day: '2026-11-16',
     networks: [
-      { network: 'x', used: 3, cap: 5 },
-      { network: 'instagram', used: 1, cap: 5 },
+      { network: 'x', used: 2, cap: 4 },
+      { network: 'instagram', used: 3, cap: 2 },
     ],
   },
   automation: [

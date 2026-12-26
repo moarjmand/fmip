@@ -33,6 +33,8 @@ import {
   instagramLength,
   isEligible,
   londonDay,
+  isKnockout,
+  nextNetworkState,
   nextToPublish,
   publishingOutcome,
   hashtagOf,
@@ -41,6 +43,7 @@ import {
   sensitiveTopicsIn,
   shortlist,
   sensitivity,
+  withinLimit,
   withoutOwnNames,
   slotInstants,
   templateVersion,
@@ -230,12 +233,16 @@ describe('expiresAt', () => {
     const results = ['r1', 'r2'].map((id) => ({
       id,
       kind: 'result' as const,
+      announced: false,
+      late: false,
       competition_rank: 1,
+      knockout: false,
+      stories: 0,
       kick_off: '2026-11-14T20:00:00.000Z',
       expires_at: expiry,
     }));
-    expect(nextToPublish(results, morning, [])?.slot).toBe(1);
-    expect(nextToPublish(results, new Date('2026-11-15T12:05:00.000Z'), [1])?.slot).toBe(2);
+    expect(nextToPublish(results, morning, [], 5)?.slot).toBe(1);
+    expect(nextToPublish(results, new Date('2026-11-15T12:05:00.000Z'), [1], 5)?.slot).toBe(2);
   });
 });
 
@@ -830,10 +837,80 @@ describe('the daily cap as slots of a London day (D-427 point 4)', () => {
   const candidate = (id: string, change: Partial<SocialCandidate> = {}): SocialCandidate => ({
     id,
     kind: 'result',
+    announced: false,
+    late: false,
     competition_rank: 1,
+    knockout: false,
+    stories: 0,
     kick_off: '2026-11-14T15:00:00.000Z',
     expires_at: '2026-11-15T00:00:00.000Z',
     ...change,
+  });
+
+  it('ranks by competition, knockout, news stories, kick-off, then kind; a late match last (T-2276)', () => {
+    const ranked = rankCandidates([
+      candidate('late', { late: true, stories: 99 }),
+      candidate('unranked', { competition_rank: null, knockout: true, stories: 99 }),
+      candidate('second', { competition_rank: 2, knockout: true, stories: 99 }),
+      candidate('week', { competition_rank: null, kick_off: null }),
+      candidate('early', { kick_off: '2026-11-14T12:30:00.000Z' }),
+      candidate('talked', { stories: 7 }),
+      candidate('cup', { knockout: true }),
+      candidate('plain'),
+    ]);
+    expect(ranked.map((c) => c.id)).toEqual([
+      'cup',
+      'talked',
+      'early',
+      'plain',
+      'second',
+      'unranked',
+      'week',
+      'late',
+    ]);
+  });
+
+  it('puts the verdict of a forecast published here before everything, whatever its match (T-2276)', () => {
+    const ranked = rankCandidates([
+      candidate('top-forecast', { kind: 'forecast_pre_match', knockout: true, stories: 50 }),
+      candidate('owed', { kind: 'model_verdict', announced: true, competition_rank: 9 }),
+      // Its forecast never went out on this network: nothing is owed.
+      candidate('not-owed', { kind: 'model_verdict', competition_rank: 9 }),
+      // The result of an announced match is not its verdict.
+      candidate('result', { announced: true, competition_rank: 9 }),
+    ]);
+    expect(ranked.map((c) => c.id)).toEqual(['owed', 'top-forecast', 'not-owed', 'result']);
+  });
+
+  it('is a ceiling: past it only a verdict owed goes, up to the five slots (T-2276)', () => {
+    const evening = at('2026-11-14T19:05:00.000Z');
+    const forecast = candidate('f', { kind: 'forecast_pre_match' });
+    const owed = candidate('v', { kind: 'model_verdict', announced: true });
+    expect(nextToPublish([forecast], evening, [1], 2)?.post.id).toBe('f');
+    expect(nextToPublish([forecast], evening, [1, 2], 2)).toBeNull();
+    expect(nextToPublish([forecast, owed], evening, [1], 2)?.post.id).toBe('v');
+    expect(nextToPublish([forecast, owed], evening, [1, 2, 3], 2)).toMatchObject({
+      post: { id: 'v' },
+      slot: 4,
+    });
+    expect(nextToPublish([owed], at('2026-11-14T21:50:00.000Z'), [1, 2, 3, 4, 5], 2)).toBeNull();
+    // Lowered below what already went out: nothing more goes, and nothing breaks.
+    expect(withinLimit([forecast], [1, 2, 3, 4], 2)).toEqual([]);
+    expect(withinLimit([forecast], [1, 2, 3, 4], 5)).toEqual([forecast]);
+  });
+
+  it('tells a knockout match by its stage, else by its round (T-2276)', () => {
+    expect(isKnockout('knockout', 'Regular Season - 1')).toBe(true);
+    expect(isKnockout('playoff', null)).toBe(true);
+    for (const kind of ['league', 'group', 'qualifying']) {
+      expect(isKnockout(kind, 'Final')).toBe(false);
+    }
+    for (const round of ['Round of 16', 'Quarter-finals', 'Semi-finals', 'Final', 'Play-offs']) {
+      expect(isKnockout(null, round)).toBe(true);
+    }
+    for (const round of [null, 'Regular Season - 11', 'Group A - 2', 'League Stage - 1']) {
+      expect(isKnockout(null, round)).toBe(false);
+    }
   });
 
   it('ranks by competition order, then kick-off, then kind', () => {
@@ -849,14 +926,46 @@ describe('the daily cap as slots of a London day (D-427 point 4)', () => {
 
   it('gives fewer posts for fewer candidates and never pads', () => {
     const noon = at('2026-11-14T12:05:00.000Z');
-    expect(nextToPublish([], noon, [])).toBeNull();
+    expect(nextToPublish([], noon, [], 5)).toBeNull();
     const expired = candidate('x', { expires_at: '2026-11-14T12:00:00.000Z' });
-    expect(nextToPublish([expired], noon, [])).toBeNull();
-    expect(nextToPublish([expired, candidate('y')], noon, [1])).toEqual({
+    expect(nextToPublish([expired], noon, [], 5)).toBeNull();
+    expect(nextToPublish([expired, candidate('y')], noon, [1], 5)).toEqual({
       post: candidate('y'),
       post_day: '2026-11-14',
       slot: 2,
     });
+  });
+});
+
+describe('whether a network can be posted to (T-2276)', () => {
+  const t = (hhmm: string) => new Date(`2026-12-18T${hhmm}:00.000Z`);
+
+  it('changes once, keeping since when, and says so again only when it is over', () => {
+    const down = nextNetworkState(null, 'channel_none', t('08:30'));
+    expect(down).toEqual({
+      changed: true,
+      state: { reason: 'channel_none', since: t('08:30'), checked_at: t('08:30') },
+    });
+    const still = nextNetworkState(down.state, 'channel_none', t('12:00'));
+    expect(still).toEqual({
+      changed: false,
+      state: { reason: 'channel_none', since: t('08:30'), checked_at: t('12:00') },
+    });
+    expect(nextNetworkState(still.state, null, t('16:30'))).toEqual({
+      changed: true,
+      state: { reason: null, since: t('16:30'), checked_at: t('16:30') },
+    });
+  });
+
+  it('does not take a question with no answer for a word on a channel known to be down', () => {
+    const { state } = nextNetworkState(null, 'channel_none', t('08:30'));
+    for (const reason of ['paused', 'channel_unread'] as const) {
+      expect(nextNetworkState(state, reason, t('12:00'))).toEqual({ changed: false, state });
+      // On a network known to be ready it is news.
+      const ready = nextNetworkState(null, null, t('08:30')).state;
+      expect(nextNetworkState(ready, reason, t('12:00')).changed).toBe(true);
+    }
+    expect(nextNetworkState(state, 'rejected', t('12:00')).changed).toBe(true);
   });
 });
 
@@ -1107,7 +1216,30 @@ describe("shortlist, the day's most important matches (T-2125)", () => {
     rank: number | null,
     kickOff: string,
     status: 'scheduled' | 'finished' | 'postponed' = 'scheduled',
-  ) => ({ fixture_id: id, status, competition_rank: rank, kick_off: kickOff });
+  ) => ({
+    fixture_id: id,
+    status,
+    late: false,
+    competition_rank: rank,
+    knockout: false,
+    stories: 0,
+    kick_off: kickOff,
+  });
+
+  it('orders a day by stage and news within a competition, a late match behind the others (T-2276)', () => {
+    const noon = '2026-11-14T12:00:00.000Z';
+    const day = [
+      { ...entry('late', 1, noon), late: true, knockout: true, stories: 90 },
+      entry('quiet', 1, noon),
+      { ...entry('talked', 1, '2026-11-14T20:00:00.000Z'), stories: 12 },
+      { ...entry('semi-final', 1, '2026-11-14T20:00:00.000Z'), knockout: true },
+      entry('lesser', 2, noon),
+    ];
+    const kept = (n: number) => [...shortlist(day, n)].sort();
+    expect(kept(1)).toEqual(['semi-final']);
+    expect(kept(2)).toEqual(['semi-final', 'talked']);
+    expect(kept(4)).toEqual(['lesser', 'quiet', 'semi-final', 'talked']);
+  });
 
   it('keeps the top matches of each London day by competition order, then kick-off', () => {
     const day = [

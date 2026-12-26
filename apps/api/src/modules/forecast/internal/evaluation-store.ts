@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   AccuracyPeriod,
+  ConsoleModelMissingReason,
   ForecastEvaluation,
   ForecastKind,
   ModelPerformanceRow,
   ModelProbabilities,
   ModelScorelineProbability,
 } from '@fmip/contracts';
+import { CONSOLE_MODEL_DRIFT_DAYS } from '@fmip/contracts/console';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { EVALUATE_WINDOW_DAYS } from './evaluation-window';
@@ -818,11 +820,23 @@ export class PostgresEvaluationStore {
    */
   async versionRecords(): Promise<VersionRecordRow[]> {
     const { rows } = await this.pool.query<
-      RawRecordRow & { role: 'published' | 'shadow'; model_id: string }
+      RawRecordRow & {
+        role: 'published' | 'shadow';
+        model_id: string;
+        cross_league: number;
+        cross_league_limited: number;
+        home_wins: number;
+      }
     >(
       `WITH counted AS (${COUNTED_ALL})
        SELECT c.role, c.model_id, c.competition_id::text AS competition_id,
-              co.name AS competition_name, ${RECORD_COLUMNS}
+              co.name AS competition_name,
+              -- With no division of its own it is forecast on the fit across leagues.
+              (COUNT(*) FILTER (WHERE co.football_data_division IS NULL))::int AS cross_league,
+              (COUNT(*) FILTER (WHERE co.football_data_division IS NULL
+                                  AND c.data_completeness = 'limited'))::int
+                AS cross_league_limited,
+              (COUNT(*) FILTER (WHERE c.outcome = 'home'))::int AS home_wins, ${RECORD_COLUMNS}
          FROM counted c JOIN competition co ON co.id = c.competition_id
         GROUP BY GROUPING SETS ((c.role, c.model_id, c.competition_id, co.name),
                                 (c.role, c.model_id))
@@ -832,6 +846,8 @@ export class PostgresEvaluationStore {
       role: row.role,
       modelVersion: row.model_id,
       ...toRecordRow(row),
+      homeWins: row.home_wins,
+      crossLeague: { matches: row.cross_league, limited: row.cross_league_limited },
     }));
   }
 
@@ -952,29 +968,44 @@ export class PostgresEvaluationStore {
    * window), our own Elo's newest run, and -- read by no version, tested in
    * the lab -- expected goals, starting line-ups and absences on the
    * finished matches of the site's own store. A count, never an estimate.
+   * The leagues running late are counted among those `modelId`, the version
+   * on the site, has forecast (T-2275): the store holds others no forecast
+   * reads. Before it has forecast any, among all of them.
    */
-  async modelInputs(now: Date): Promise<ModelInputRow[]> {
+  async modelInputs(now: Date, modelId: string | null): Promise<ModelInputRow[]> {
     const day = now.toISOString().slice(0, 10);
-    const [results, elo, xg, lineups, absences] = await Promise.all([
+    const [results, elo, xg, lineups, absences, leftOut] = await Promise.all([
       this.pool.query<{
         division_key: string;
         matches: number;
         total: number;
         divisions: number | null;
         late: number;
+        late_of: number;
+        late_names: string[] | null;
         newest: string | null;
       }>(
         // A division runs late when the site has finished matches of its
         // competition played more than LATE_AFTER_DAYS after the store's newest
         // result: a break in the calendar is not late, a missing round is.
         `WITH played AS (
-           SELECT co.football_data_division AS division, MAX(fx.kickoff_at)::date AS newest
+           SELECT co.football_data_division AS division, MAX(fx.kickoff_at)::date AS newest,
+                  MIN(co.name) AS name
              FROM fixture fx
              JOIN season se ON se.id = fx.season_id
              JOIN competition co ON co.id = se.competition_id
             WHERE fx.status = 'finished' AND fx.kickoff_at <= $1::date + 1
               AND co.football_data_division IS NOT NULL
             GROUP BY 1),
+         own AS (
+           SELECT DISTINCT co.football_data_division AS division
+             FROM forecast f
+             JOIN model_version m ON m.id = f.model_version_id
+             JOIN fixture fx ON fx.id = f.fixture_id
+             JOIN season se ON se.id = fx.season_id
+             JOIN competition co ON co.id = se.competition_id
+            WHERE m.model_id = $2 AND f.status = 'available'
+              AND co.football_data_division IS NOT NULL),
          stored AS (
            SELECT division,
                   COUNT(*) FILTER (WHERE match_date >= $1::date - ${MODEL_HISTORY_DAYS}) AS matches,
@@ -982,15 +1013,23 @@ export class PostgresEvaluationStore {
                   MAX(match_date) AS newest
              FROM training.match
             WHERE match_date <= $1::date
-            GROUP BY division)
+            GROUP BY division),
+         read AS (
+           SELECT s.*, p.name,
+                  s.division <> 'XL' AND (s.division IN (SELECT division FROM own)
+                    OR NOT EXISTS (SELECT 1 FROM own)) AS forecast,
+                  COALESCE(p.newest > s.newest + ${LATE_AFTER_DAYS}, false) AS late
+             FROM stored s LEFT JOIN played p ON p.division = s.division)
          SELECT CASE WHEN s.division = 'XL' THEN 'cross_league' ELSE 'results' END AS division_key,
                 SUM(s.matches)::int AS matches, SUM(s.total)::int AS total,
                 (COUNT(*) FILTER (WHERE s.matches > 0))::int AS divisions,
-                (COUNT(*) FILTER (WHERE p.newest > s.newest + ${LATE_AFTER_DAYS}))::int AS late,
+                (COUNT(*) FILTER (WHERE s.forecast AND s.late))::int AS late,
+                (COUNT(*) FILTER (WHERE s.forecast))::int AS late_of,
+                array_agg(s.name ORDER BY s.name) FILTER (WHERE s.forecast AND s.late) AS late_names,
                 to_char(MAX(s.newest), 'YYYY-MM-DD') AS newest
-           FROM stored s LEFT JOIN played p ON p.division = s.division
+           FROM read s
           GROUP BY 1`,
-        [day],
+        [day, modelId],
       ),
       this.pool.query<{ day: string; club_count: number; computed_at: Date }>(
         `SELECT to_char(day, 'YYYY-MM-DD') AS day, club_count::int AS club_count, computed_at
@@ -1039,6 +1078,9 @@ export class PostgresEvaluationStore {
         `SELECT COUNT(DISTINCT fixture_id)::int AS fixtures, MAX(reported_at) AS newest
            FROM fixture_absence`,
       ),
+      this.pool.query<{ name: string }>(
+        `SELECT name FROM competition WHERE NOT model_training ORDER BY name`,
+      ),
     ]);
     const noon = (date: string | null) => (date === null ? null : new Date(`${date}T12:00:00Z`));
     const rows: ModelInputRow[] = [];
@@ -1050,6 +1092,9 @@ export class PostgresEvaluationStore {
         of: row?.total ?? 0,
         groups: key === 'results' ? (row?.divisions ?? 0) : null,
         lateGroups: key === 'results' ? (row?.late ?? 0) : null,
+        lateOf: key === 'results' ? (row?.late_of ?? 0) : null,
+        lateNames: key === 'results' ? (row?.late_names ?? []) : [],
+        leftOut: key === 'cross_league' ? leftOut.rows.map((r) => r.name) : [],
         newestAt: noon(row?.newest ?? null),
       });
     }
@@ -1088,10 +1133,21 @@ export class PostgresEvaluationStore {
   /**
    * What a published version's record does not cover (T-1752): the finished
    * matches since its first forecast, in the competitions it has forecast,
-   * and how many of them have no published forecast scored before kick-off.
+   * with no published forecast scored before kick-off; per competition, and
+   * why (T-2275). The reason is what the stored forecasts say of the match:
+   * one made in time and never scored, else its last refusal before
+   * kick-off, else one made only after the start, else none at all.
    */
-  async unscored(modelId: string): Promise<{ finished: number; without: number } | null> {
-    const { rows } = await this.pool.query<{ finished: number; without: number }>(
+  async unscored(
+    modelId: string,
+  ): Promise<{ finished: number; without: number; competitions: MissingRow[] } | null> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      name: string;
+      in_training: boolean;
+      reason: ConsoleModelMissingReason | null;
+      matches: number;
+    }>(
       `WITH own AS (
          SELECT f.computed_at, se.competition_id
            FROM forecast f
@@ -1100,20 +1156,107 @@ export class PostgresEvaluationStore {
            JOIN season se ON se.id = fx.season_id
           WHERE f.role = 'published' AND f.status = 'available' AND m.model_id = $1),
        fin AS (
-         SELECT fx.id
+         SELECT fx.id, fx.kickoff_at, se.competition_id
            FROM fixture fx JOIN season se ON se.id = fx.season_id
           WHERE fx.status = 'finished'
             AND fx.kickoff_at >= (SELECT MIN(computed_at) FROM own)
-            AND se.competition_id IN (SELECT competition_id FROM own))
-       SELECT COUNT(*)::int AS finished,
-              (COUNT(*) FILTER (WHERE NOT EXISTS (
-                 SELECT 1 FROM evaluation e JOIN forecast f2 ON f2.id = e.forecast_id
-                  WHERE e.fixture_id = fin.id AND e.pre_kickoff AND f2.role = 'published')))::int
-                AS without
-         FROM fin`,
+            AND se.competition_id IN (SELECT competition_id FROM own)),
+       said AS (
+         SELECT fin.competition_id,
+                CASE
+                  WHEN EXISTS (
+                    SELECT 1 FROM evaluation e JOIN forecast f ON f.id = e.forecast_id
+                     WHERE e.fixture_id = fin.id AND e.pre_kickoff AND f.role = 'published')
+                    THEN NULL
+                  WHEN EXISTS (
+                    SELECT 1 FROM forecast f
+                     WHERE f.fixture_id = fin.id AND f.role = 'published'
+                       AND f.status = 'available' AND f.computed_at < fin.kickoff_at)
+                    THEN 'not_scored'
+                  ELSE COALESCE(
+                    (SELECT f.unavailable_reason::text FROM forecast f
+                      WHERE f.fixture_id = fin.id AND f.role = 'published'
+                        AND f.status = 'unavailable' AND f.computed_at < fin.kickoff_at
+                      ORDER BY f.computed_at DESC, f.id DESC
+                      LIMIT 1),
+                    CASE WHEN EXISTS (
+                      SELECT 1 FROM forecast f
+                       WHERE f.fixture_id = fin.id AND f.role = 'published')
+                      THEN 'after_kickoff' ELSE 'no_forecast' END)
+                END AS reason
+           FROM fin)
+       SELECT co.id::text AS id, co.name, co.model_training AS in_training, said.reason,
+              COUNT(*)::int AS matches
+         FROM said JOIN competition co ON co.id = said.competition_id
+        GROUP BY co.id, co.name, co.model_training, said.reason
+        ORDER BY co.name, matches DESC, said.reason`,
       [modelId],
     );
-    return rows[0] ?? null;
+    const by = new Map<string, MissingRow>();
+    for (const row of rows) {
+      const entry = by.get(row.id) ?? {
+        competition: { id: row.id, name: row.name },
+        finished: 0,
+        without: 0,
+        inTraining: row.in_training,
+        reasons: [],
+      };
+      entry.finished += row.matches;
+      if (row.reason !== null) {
+        entry.without += row.matches;
+        entry.reasons.push({ reason: row.reason, matches: row.matches });
+      }
+      by.set(row.id, entry);
+    }
+    const all = [...by.values()];
+    return {
+      finished: all.reduce((sum, c) => sum + c.finished, 0),
+      without: all.reduce((sum, c) => sum + c.without, 0),
+      competitions: all
+        .filter((c) => c.without > 0)
+        .sort(
+          (a, b) => b.without - a.without || a.competition.name.localeCompare(b.competition.name),
+        ),
+    };
+  }
+
+  /**
+   * The published version's counted matches kicked off in the last
+   * `CONSOLE_MODEL_DRIFT_DAYS` days and in as many before them (T-2275): the
+   * model watch's drift read (`model-watch.sql`), with the deviations an
+   * interval needs.
+   */
+  async drift(
+    modelId: string,
+    now: Date,
+  ): Promise<{ last: DriftWindowRow; previous: DriftWindowRow }> {
+    const { rows } = await this.pool.query<{
+      recent: boolean;
+      matches: number;
+      log_loss: string | null;
+      log_loss_sd: string | null;
+      correct: number;
+    }>(
+      `WITH counted AS (${counted('$1', "'published'")})
+       SELECT c.kickoff_at > $2::timestamptz - make_interval(days => $3) AS recent,
+              COUNT(*)::int AS matches, AVG(c.log_loss)::text AS log_loss,
+              STDDEV_SAMP(c.log_loss)::text AS log_loss_sd,
+              (COUNT(*) FILTER (WHERE c.correct))::int AS correct
+         FROM counted c
+        WHERE c.kickoff_at <= $2 AND c.kickoff_at > $2::timestamptz - make_interval(days => 2 * $3)
+        GROUP BY 1`,
+      [modelId, now, CONSOLE_MODEL_DRIFT_DAYS],
+    );
+    const windowOf = (recent: boolean): DriftWindowRow => {
+      const row = rows.find((r) => r.recent === recent);
+      return {
+        matches: row?.matches ?? 0,
+        logLoss: row?.log_loss == null ? null : Number(row.log_loss),
+        logLossSd: row?.log_loss_sd == null ? null : Number(row.log_loss_sd),
+        correct: row?.correct ?? 0,
+      };
+    };
+    return { last: windowOf(true), previous: windowOf(false) };
   }
 
   /**
@@ -1270,8 +1413,13 @@ export interface ModelInputRow {
   /** What `count` is a part of, or null where it is not a share. */
   of: number | null;
   groups: number | null;
-  /** Divisions in season whose newest result is older than ten days; null where not counted. */
+  /** The published version's leagues whose results run behind the site's; null where not counted. */
   lateGroups?: number | null;
+  /** How many leagues `lateGroups` is a part of, and the late ones' names (T-2275). */
+  lateOf?: number | null;
+  lateNames?: string[];
+  /** Competitions kept out of the input on purpose (`model_training` off, D-304), by name. */
+  leftOut?: string[];
   newestAt: Date | null;
 }
 
@@ -1281,7 +1429,29 @@ export interface VersionKey {
 }
 
 /** One version's record in one role (T-1752). */
-export type VersionRecordRow = ModelRecordRow & VersionKey;
+export interface VersionRecordRow extends ModelRecordRow, VersionKey {
+  /** How many of the matches the home side won: what "always home" scores (T-2275). */
+  homeWins?: number;
+  /** Its matches forecast on the fit across leagues, and those of them called `limited`. */
+  crossLeague?: { matches: number; limited: number };
+}
+
+/** The published version's matches in one of the drift rule's two windows (T-2275). */
+export interface DriftWindowRow {
+  matches: number;
+  logLoss: number | null;
+  logLossSd: number | null;
+  correct: number;
+}
+
+/** One competition's finished matches with no scored published forecast (T-2275). */
+export interface MissingRow {
+  competition: { id: string; name: string };
+  finished: number;
+  without: number;
+  inTraining: boolean;
+  reasons: { reason: ConsoleModelMissingReason; matches: number }[];
+}
 
 export type VersionCalibrationRow = CalibrationRow & VersionKey;
 

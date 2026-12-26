@@ -183,7 +183,7 @@ export class EvaluationService {
     const shadow = (
       listed ?? (await this.store.recentShadowModels(new Date(now.getTime() - 7 * DAY_MS)))
     ).filter((id) => id !== published);
-    const [counts, records, calibration, pairs, weekly, inputs, newDivisions, unscored] =
+    const [counts, records, calibration, pairs, weekly, inputs, newDivisions, unscored, drift] =
       await Promise.all([
         this.store.versionCounts(),
         this.store.versionRecords(),
@@ -192,13 +192,16 @@ export class EvaluationService {
         // No withholding here: the console withholds a version being judged itself.
         this.adminAccuracy('week', now, new Set()),
         // A count that cannot be read is said as "not counted", never guessed.
-        this.store.modelInputs(now).catch(() => []),
+        this.store.modelInputs(now, published).catch(() => []),
         Promise.all(
           shadow.map(async (id) => [id, await this.store.newDivisionsCount(id)] as const),
         ),
         published === null
           ? Promise.resolve(null)
           : this.store.unscored(published).catch(() => null),
+        published === null
+          ? Promise.resolve(null)
+          : this.store.drift(published, now).catch(() => null),
       ]);
     return consoleModelReport({
       service: versions === null ? 'unreachable' : 'answered',
@@ -210,6 +213,7 @@ export class EvaluationService {
       calibration,
       pairs,
       unscored,
+      drift,
       trends: weekly.series,
       inputs: inputs.map((row) => inputState(row, now)),
       newDivisions: new Map(newDivisions),

@@ -3,8 +3,10 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import {
   type AccuracyPoint,
+  type ConsoleDecision,
   type ConsoleModelCalibrationBand,
   type ConsoleModelComparison,
+  type ConsoleModelDrift,
   type ConsoleModelEstimate,
   type ConsoleModelLab,
   type ConsoleModelReport,
@@ -13,9 +15,11 @@ import {
 } from '@fmip/contracts';
 import {
   CONSOLE_MODEL_CALIBRATION_MINIMUM,
+  CONSOLE_MODEL_DRIFT_DAYS,
+  CONSOLE_MODEL_DRIFT_MINIMUM,
+  CONSOLE_MODEL_DRIFT_THRESHOLD,
   CONSOLE_MODEL_NEW_DIVISIONS_MINIMUM,
   CONSOLE_MODEL_NO_WORSE_MARGIN,
-  CONSOLE_MODEL_PAIRED_MINIMUM,
 } from '@fmip/contracts/console';
 import { consoleModel, consoleSnapshot } from '@/lib/console-api';
 import {
@@ -37,7 +41,28 @@ import {
   trendDomain,
 } from '../../model-charts';
 import { Forest, Judgements, LedgerCards, LedgerState } from '../../model-ledger';
-import { MODEL_VERSIONS, type VersionNumber, versionNumber } from '../../model-notes';
+import {
+  MODEL_VERSIONS,
+  VERSION_ORDER,
+  type VersionNumber,
+  versionId,
+  versionNumber,
+} from '../../model-notes';
+import {
+  MISSING_WORDS,
+  VERDICT_BADGE,
+  candidateSentence,
+  type VersionVerdict,
+  driftSentence,
+  leadWords,
+  lookNeeds,
+  placeWords,
+  shadowWords,
+  spansZero,
+  summarySentences,
+  verdictSentence,
+  versionVerdict,
+} from '../../model-reading';
 import {
   MakeupMatrix,
   MethodSchematic,
@@ -52,19 +77,35 @@ export const metadata: Metadata = { title: 'مدل پیش‌بینی' };
 const STALE_HOURS = 72;
 /** The paired-difference strips' shared scale: ±0.05 of log loss per match. */
 const PAIR_HALF = 0.05;
+/** The 28-day difference's scale: two separate samples, so its interval is far wider than a pair's. */
+const DRIFT_HALF = 0.15;
+/** A competition is ranked or flagged from this many matches (the model watch's rule). */
+const COMPETITION_JUDGED = 50;
 
-const STATE_WORDS: Record<ConsoleModelVersion['state'], string> = {
-  published_now: 'منتشرشده‌ی الان',
-  shadow_now: 'در shadow الان',
-  earlier: 'پیشین',
+/** A version's verdict by its full name; null while it is being judged. */
+type Verdicts = (modelVersion: string) => VersionVerdict | null;
+
+type Side = {
+  model_version: string;
+  role: 'published' | 'shadow';
+  state?: ConsoleModelVersion['state'];
 };
 
-const roleWords = (v: { role: 'published' | 'shadow'; state?: ConsoleModelVersion['state'] }) =>
-  v.state !== undefined && v.state !== 'earlier'
-    ? STATE_WORDS[v.state]
-    : v.role === 'published'
-      ? 'منتشرشده‌ی پیشین'
-      : 'shadow پیشین';
+const roleWords = (report: ConsoleModelReport, v: Side) => {
+  if (v.state === 'published_now') return 'منتشرشده‌ی الان';
+  if (v.state === 'shadow_now') return shadowWords(report, v.model_version);
+  return v.role === 'published' ? 'منتشرشده‌ی پیشین' : 'shadow پیشین';
+};
+
+/** The role, and for a version in shadow now the verdict it already has. */
+const roleAndVerdict = (
+  report: ConsoleModelReport,
+  v: ConsoleModelVersion,
+  verdict: VersionVerdict | null,
+) =>
+  v.state === 'shadow_now' && verdict !== null
+    ? `${roleWords(report, v)}؛ ${VERDICT_BADGE[verdict.result]}`
+    : roleWords(report, v);
 
 const SECTIONS: { id: string; title: string }[] = [
   { id: 'now', title: 'الان' },
@@ -82,11 +123,15 @@ const SECTIONS: { id: string; title: string }[] = [
  * is on the site and how good it is now, what the model is made of and what
  * each version changed, every version's record, how versions are compared
  * and the comparison itself, calibration and the weekly trend per version,
- * the lab's ledger of everything tested, and what is not known. Every
+ * the lab's ledger of everything tested, and what is not known. It opens
+ * with a plain summary, the last 28 days against the 28 before, the matches
+ * with no forecast and what comes next (T-2275). Every
  * figure is `GET /console/model`'s, from the stored forecasts and
  * evaluations; the make-up is `model-notes.ts`; the ledger is the
  * snapshot's. A version in shadow now is never given a figure of its
- * promotion conditions here: that look is the weekly watch's, once.
+ * promotion conditions here: that look is the weekly watch's, once; when it
+ * is taken the page says so, from the ledger, and still shows none after it
+ * (D-450).
  */
 export default async function ConsoleModelPage({
   searchParams,
@@ -104,9 +149,26 @@ export default async function ConsoleModelPage({
     query.part === 'all' ? 'all' : (SECTIONS.find((s) => s.id === query.part)?.id ?? 'now');
   const shows = (id: string) => part === 'all' || part === id;
   const reports = snapshot.ok ? (snapshot.data.snapshot?.reports ?? []) : [];
-  const weekly = reports
+  const newest = reports
     .filter((r) => r.agent === 'model-scientist')
     .sort((a, b) => b.date.localeCompare(a.date))[0];
+  const questions = snapshot.ok
+    ? (snapshot.data.snapshot?.decisions ?? []).filter(
+        (d) =>
+          d.status === 'open' &&
+          // The model scientist's, or one that names a version in shadow now, whoever asked it.
+          (d.from === 'model-scientist' ||
+            (result.ok &&
+              (result.data.candidates ?? []).some((c) =>
+                d.title.includes(versionNumber(c.model_version)),
+              ))),
+      )
+    : [];
+  const findings = snapshot.ok
+    ? (snapshot.data.snapshot?.findings ?? []).filter(
+        (f) => f.status === 'open' && f.agent === 'model-scientist',
+      ).length
+    : 0;
   const lab = snapshot.ok ? (snapshot.data.snapshot?.model_lab ?? null) : null;
 
   if (!result.ok || !Array.isArray(result.data.versions)) {
@@ -122,17 +184,35 @@ export default async function ConsoleModelPage({
     );
   }
   const report = result.data;
+  const verdicts: Verdicts = (id) => versionVerdict(lab, id, report.generated_at);
   return (
     <>
       <PageTitle>مدل پیش‌بینی</PageTitle>
       <PageNav part={part} />
-      {shows('now') && <NowSection report={report} lab={lab} />}
-      {shows('model') && <ModelSection report={report} />}
-      {shows('records') && <RecordsSection report={report} />}
-      {shows('compare') && <CompareSection report={report} lab={lab} weekly={weekly} />}
-      {shows('calibration') && <CalibrationSection report={report} />}
+      {shows('now') && (
+        <NowSection
+          report={report}
+          lab={lab}
+          verdicts={verdicts}
+          reports={reports}
+          questions={questions}
+          findings={findings}
+        />
+      )}
+      {shows('model') && <ModelSection report={report} verdicts={verdicts} />}
+      {shows('records') && <RecordsSection report={report} verdicts={verdicts} />}
+      {shows('compare') && (
+        <CompareSection
+          report={report}
+          lab={lab}
+          verdicts={verdicts}
+          reports={reports}
+          newest={newest}
+        />
+      )}
+      {shows('calibration') && <CalibrationSection report={report} verdicts={verdicts} />}
       {shows('ledger') && <LedgerSection lab={lab} />}
-      {shows('unknown') && <UnknownSection report={report} />}
+      {shows('unknown') && <UnknownSection report={report} verdicts={verdicts} />}
       {shows('words') && <Glossary />}
     </>
   );
@@ -239,7 +319,21 @@ function Tile({
   );
 }
 
-function NowSection({ report, lab }: { report: ConsoleModelReport; lab: ConsoleModelLab | null }) {
+function NowSection({
+  report,
+  lab,
+  verdicts,
+  reports,
+  questions,
+  findings,
+}: {
+  report: ConsoleModelReport;
+  lab: ConsoleModelLab | null;
+  verdicts: Verdicts;
+  reports: readonly ConsoleReport[];
+  questions: readonly ConsoleDecision[];
+  findings: number;
+}) {
   const published = report.published;
   const site = report.versions.find((v) => v.state === 'published_now');
   const note =
@@ -258,6 +352,14 @@ function NowSection({ report, lab }: { report: ConsoleModelReport; lab: ConsoleM
       title="الان"
       lead="این صفحه فقط مدل آماری را نشان می‌دهد. تحلیل بنیان‌گذار و پیش‌بینی جامعه جدا هستند و اینجا شمرده نمی‌شوند."
     >
+      <div className="mt-3 rounded-tile bg-surface-raised p-4" data-testid="summary">
+        <h3 className="text-sm font-bold text-fg">به زبان ساده</h3>
+        <ul className="mt-1 list-disc ps-5 text-sm leading-7 text-fg">
+          {summarySentences(report, lab).map((sentence) => (
+            <li key={sentence}>{sentence}</li>
+          ))}
+        </ul>
+      </div>
       {published === null ? (
         <p className="mt-3 text-sm text-fg" data-testid="no-published">
           هنوز هیچ پیش‌بینی منتشرشده‌ای ثبت نشده است.
@@ -330,6 +432,15 @@ function NowSection({ report, lab }: { report: ConsoleModelReport; lab: ConsoleM
                   />
                 )}
               </div>
+              {published.always_home != null && record.accuracy !== null && (
+                <p className="text-sm leading-7 text-muted" data-testid="always-home">
+                  حدس ساده‌ی دیگر: کسی که همیشه برد میزبان را بگوید، روی همین {fa(record.matches)}{' '}
+                  مسابقه{' '}
+                  <span className="font-bold text-fg">{percent(published.always_home.mean)}</span>{' '}
+                  درست می‌گفت (بازه‌ی ۹۵٪: {interval(published.always_home, (v) => percent(v))})؛
+                  مدل {percent(record.accuracy.mean)} درست گفته است.
+                </p>
+              )}
             </>
           )}
         </div>
@@ -352,17 +463,22 @@ function NowSection({ report, lab }: { report: ConsoleModelReport; lab: ConsoleM
         {published?.unscored && (
           <p data-testid="unscored">
             از {fa(published.unscored.finished)} مسابقه‌ی تمام‌شده‌ی رقابت‌های این نسخه از آن زمان،{' '}
-            {fa(published.unscored.without)} مسابقه هیچ پیش‌بینی منتشرشده‌ی پیش از شروعی ندارد (مدل
-            نتوانست یا دیر شد) و در کارنامه نیست.
+            {fa(published.unscored.without)} مسابقه هیچ پیش‌بینی منتشرشده‌ی پیش از شروعی ندارد و در
+            کارنامه نیست
+            {published.unscored.competitions == null ? '.' : '؛ علتش پایین‌تر آمده است.'}
           </p>
         )}
         {site !== undefined && site.record.limited !== null && site.record.matches > 0 && (
           <p data-testid="limited">
             در {fa(site.record.limited)} مسابقه از {fa(site.record.matches)}، خود مدل داده‌اش را
-            «محدود» گفته است؛ این‌ها هم شمرده شده‌اند.
+            «محدود» گفته است؛ این‌ها هم شمرده شده‌اند.{limitedCups(report)}
           </p>
         )}
       </div>
+      {published?.drift != null && <Drift drift={published.drift} since={published.since} />}
+      {published?.unscored?.competitions != null && published.unscored.without > 0 && (
+        <Missing unscored={published.unscored} />
+      )}
       {report.candidates.length > 0 && (
         <div className="mt-5 border-t border-default pt-4" data-testid="shadow-now">
           <h3 className="text-sm font-bold text-fg">در shadow (آزمایشی، روی سایت نمی‌آید)</h3>
@@ -388,32 +504,314 @@ function NowSection({ report, lab }: { report: ConsoleModelReport; lab: ConsoleM
                   <p className="text-fg">
                     {cnote?.delta ?? 'شرح این نسخه هنوز در کنسول نوشته نشده است.'}
                   </p>
-                  <div className="mt-2 grid gap-4 md:grid-cols-2">
-                    <CountMeter
-                      count={c.paired.matches}
-                      needed={CONSOLE_MODEL_PAIRED_MINIMUM}
-                      label={
-                        cnote?.rule === 'D-336'
-                          ? 'شرط «بدتر نیست»: مسابقه‌های مشترک'
-                          : 'مسابقه‌های مشترک با نسخه‌ی منتشرشده'
-                      }
-                    />
-                    {cnote?.rule === 'D-336' && (
-                      <CountMeter
-                        count={c.new_divisions.matches}
-                        needed={CONSOLE_MODEL_NEW_DIVISIONS_MINIMUM}
-                        label="شرط «بهتر از حدس» در لیگ‌های تازه: مسابقه‌ها"
-                      />
-                    )}
-                  </div>
-                  <JudgementSlot lab={lab} modelVersion={c.model_version} />
+                  <CandidateCount candidate={c} verdict={verdicts(c.model_version)} />
+                  <JudgementSlot
+                    lab={lab}
+                    modelVersion={c.model_version}
+                    verdict={verdicts(c.model_version)}
+                    reports={reports}
+                  />
                 </li>
               );
             })}
           </ul>
         </div>
       )}
+      <Next report={report} lab={lab} questions={questions} findings={findings} />
     </Section>
+  );
+}
+
+/** The cups' part of the `limited` count: their fit has no Elo, which is all the word needs. */
+function limitedCups(report: ConsoleModelReport): string {
+  const cups = report.published?.cross_league;
+  if (cups == null || cups.matches === 0) return '';
+  return cups.limited === cups.matches
+    ? ` همه‌ی ${fa(cups.matches)} مسابقه‌ی جامی در این شمارند، چون برازش جام‌ها Elo ندارد.`
+    : ` ${fa(cups.limited)} مسابقه از ${fa(cups.matches)} مسابقه‌ی جامی در این شمارند.`;
+}
+
+/** The last 28 days against the 28 before, the alarm rule, and what the interval shows (T-2275). */
+function Drift({ drift, since }: { drift: ConsoleModelDrift; since: string | null }) {
+  const { difference } = drift;
+  const zero = difference === null ? null : spansZero(difference);
+  const badge =
+    drift.state === 'raised'
+      ? { tone: 'border-warning text-warning', words: '⚠ زنگ هشدار روشن' }
+      : drift.state === 'quiet'
+        ? { tone: 'border-model text-model', words: '✓ بدون هشدار' }
+        : { tone: 'border-default text-muted', words: 'هنوز سنجیدنی نیست' };
+  const words = {
+    betterWords: 'این چهار هفته بهتر',
+    worseWords: 'این چهار هفته بدتر',
+  };
+  return (
+    <div className="mt-5 border-t border-default pt-4" data-testid="drift">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h3 className="text-sm font-bold text-fg">
+          {fa(CONSOLE_MODEL_DRIFT_DAYS)} روز اخیر در برابر {fa(CONSOLE_MODEL_DRIFT_DAYS)} روز پیش از
+          آن
+        </h3>
+        <Badge tone={badge.tone}>{badge.words}</Badge>
+      </div>
+      <p className="mt-1 text-sm leading-7 text-fg">{driftSentence(drift)}</p>
+      <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_32.5rem]">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[26rem] text-sm">
+            <caption className="sr-only">نسخه‌ی منتشرشده در دو پنجره‌ی پشت سر هم</caption>
+            <thead className="text-xs text-caption">
+              <tr>
+                <th className="p-2 text-start font-normal">پنجره</th>
+                <th className="p-2 text-start font-normal">مسابقه</th>
+                <th className="p-2 text-start font-normal">log loss و بازه</th>
+                <th className="p-2 text-start font-normal">درصد درست و بازه</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  [`${fa(CONSOLE_MODEL_DRIFT_DAYS)} روز اخیر`, drift.last],
+                  ['پیش از آن', drift.previous],
+                ] as const
+              ).map(([name, w]) => (
+                <tr key={name} className="border-t border-default align-top">
+                  <td className="p-2">
+                    <span className="text-fg">{name}</span>
+                    <span className="block text-xs text-caption">
+                      {when(w.from, false)} تا {when(w.to, false)}
+                    </span>
+                  </td>
+                  <td className="p-2 tabular-nums">{fa(w.matches)}</td>
+                  <td className="p-2 tabular-nums">
+                    {w.log_loss === null ? '—' : score(w.log_loss.mean)}{' '}
+                    {w.log_loss !== null && (
+                      <span className="text-xs text-caption">{interval(w.log_loss)}</span>
+                    )}
+                  </td>
+                  <td className="p-2 tabular-nums">
+                    {w.accuracy === null ? '—' : percent(w.accuracy.mean)}{' '}
+                    {w.accuracy !== null && (
+                      <span className="text-xs text-caption">
+                        {interval(w.accuracy, (v) => percent(v))}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {difference !== null && (
+          <div>
+            {[520, 260].map((w) => (
+              <div key={w} className={w === 520 ? 'hidden sm:block' : 'sm:hidden'}>
+                <DifferenceStrip
+                  estimate={difference}
+                  half={DRIFT_HALF}
+                  width={w}
+                  hollow={zero === null}
+                  {...words}
+                  label={`اختلاف log loss چهار هفته‌ی اخیر منهای چهار هفته‌ی پیش از آن: ${signed(difference.mean, 3)} ${interval(difference, (v) => signed(v, 3))}`}
+                />
+              </div>
+            ))}
+            <p className="mt-1 text-sm text-muted" data-testid="drift-difference">
+              اختلاف log loss (مثبت یعنی بدتر):{' '}
+              <span dir="ltr">
+                {signed(difference.mean, 3)} {interval(difference, (v) => signed(v, 3))}
+              </span>
+              {zero === true && ' · بازه صفر را در بر می‌گیرد.'}
+              {zero === false && ' · بازه صفر را در بر نمی‌گیرد.'}
+              {zero === null && ' · با این شمار، بازه‌ای در کار نیست.'}
+            </p>
+          </div>
+        )}
+      </div>
+      <p className="mt-2 text-xs leading-6 text-caption">
+        قاعده‌ی هشدار: log loss این پنجره دست‌کم {score(CONSOLE_MODEL_DRIFT_THRESHOLD, 2)} بدتر از
+        پنجره‌ی پیش باشد و هر دو دست‌کم {fa(CONSOLE_MODEL_DRIFT_MINIMUM)} مسابقه داشته باشند. زنگ
+        یعنی «نگاه کن»، نه حکم؛ داوری رسمی با پایش هفتگی است.
+        {since !== null &&
+          since > drift.previous.from &&
+          ` این نسخه از ${when(since, false)} روی سایت است، پس پنجره‌ی پیشین کامل نیست.`}
+      </p>
+    </div>
+  );
+}
+
+/** The matches the record leaves out, by competition and reason (T-2275). */
+function Missing({
+  unscored,
+}: {
+  unscored: NonNullable<NonNullable<ConsoleModelReport['published']>['unscored']>;
+}) {
+  const rows = unscored.competitions ?? [];
+  return (
+    <div className="mt-5 border-t border-default pt-4" data-testid="missing">
+      <h3 className="text-sm font-bold text-fg">کدام مسابقه‌ها در کارنامه نیستند و چرا</h3>
+      <p className="mt-1 text-sm leading-7 text-muted">{missingSentence(unscored)}</p>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full min-w-[34rem] text-sm">
+          <caption className="sr-only">مسابقه‌های بدون پیش‌بینی در هر رقابت</caption>
+          <thead className="text-xs text-caption">
+            <tr>
+              <th className="p-2 text-start font-normal">رقابت</th>
+              <th className="p-2 text-start font-normal">بدون پیش‌بینی</th>
+              <th className="p-2 text-start font-normal">علت</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.competition.id} className="border-t border-default align-top">
+                <td className="p-2 text-fg">
+                  <span dir="ltr">{row.competition.name}</span>
+                </td>
+                <td className="p-2 whitespace-nowrap tabular-nums">
+                  {fa(row.without)} از {fa(row.finished)}
+                </td>
+                <td className="p-2">
+                  {row.reasons
+                    .map((x) =>
+                      row.reasons.length === 1
+                        ? MISSING_WORDS[x.reason]
+                        : `${MISSING_WORDS[x.reason]} (${fa(x.matches)})`,
+                    )
+                    .join('؛ ')}
+                  {!row.in_training && (
+                    <span className="block text-xs text-caption">
+                      نتیجه‌های این رقابت عمداً وارد انبار آموزش نمی‌شود (D-304).
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** How many are missing and the commonest reason, counted over every competition. */
+function missingSentence(
+  unscored: NonNullable<NonNullable<ConsoleModelReport['published']>['unscored']>,
+): string {
+  const head = `${fa(unscored.without)} مسابقه از ${fa(unscored.finished)} مسابقه‌ی تمام‌شده در کارنامه نیست`;
+  const reasons = new Map<keyof typeof MISSING_WORDS, number>();
+  for (const row of unscored.competitions ?? [])
+    for (const x of row.reasons) reasons.set(x.reason, (reasons.get(x.reason) ?? 0) + x.matches);
+  const top = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (top === undefined) return `${head}.`;
+  return `${head}؛ علت ${top[1] === unscored.without ? 'همه' : `${fa(top[1])} تا`} این است: ${MISSING_WORDS[top[0]]}.`;
+}
+
+/** What is scheduled, asked and open about the model: the ledger's, the desk's and the findings'. */
+function Next({
+  report,
+  lab,
+  questions,
+  findings,
+}: {
+  report: ConsoleModelReport;
+  lab: ConsoleModelLab | null;
+  questions: readonly ConsoleDecision[];
+  findings: number;
+}) {
+  const due = (lab?.entries ?? [])
+    .filter((e) => (e.verdict === 'scheduled' || e.verdict === 'running') && e.due_on !== null)
+    .sort((a, b) => (a.due_on ?? '').localeCompare(b.due_on ?? ''));
+  const today = report.generated_at.slice(0, 10);
+  const waiting = report.candidates.filter(
+    (c) => versionVerdict(lab, c.model_version, report.generated_at) === null,
+  );
+  return (
+    <div className="mt-5 border-t border-default pt-4" data-testid="next">
+      <h3 className="text-sm font-bold text-fg">بعدی چیست</h3>
+      <ul className="mt-1 list-disc ps-5 text-sm leading-7 text-fg">
+        {due.map((e) => (
+          <li key={e.key}>
+            {when(e.due_on, false)}: <bdi>{e.title}</bdi>
+            {e.decisions.length > 0 && ` (${e.decisions.join('، ')})`}.
+            {e.due_on !== null && e.due_on < today
+              ? ' موعدش گذشته و حکمی در دفتر نیست.'
+              : ' تا آن روز عددی ندارد.'}
+          </li>
+        ))}
+        {lab === null && (
+          <li>
+            آزمون رو به جلوی گل مورد انتظار (xG) برای ۱۵ دی (۵ ژانویه‌ی ۲۰۲۷) نوشته شده است (D-334)؛
+            دفتر آزمایش‌ها این بار نرسید، پس وضعیتش اینجا نیست.
+          </li>
+        )}
+        {waiting.map((c) => (
+          <li key={c.model_version}>
+            داوری {versionNumber(c.model_version)} در نخستین پایش هفتگی پس از{' '}
+            {fa(lookNeeds(c.model_version))} مسابقه‌ی مشترک؛ الان {fa(c.paired.matches)}.
+          </li>
+        ))}
+        {questions.map((d) => (
+          <li key={d.id}>
+            پرسش باز روی میز تصمیم:{' '}
+            <Link href="/decisions" className="text-accent underline">
+              {d.title}
+            </Link>
+          </li>
+        ))}
+        {findings > 0 && (
+          <li>
+            <Link href="/findings?agent=model-scientist" className="text-accent underline">
+              {fa(findings)} یافته‌ی باز دانشمند مدل
+            </Link>
+          </li>
+        )}
+        {lab !== null && due.length + waiting.length + questions.length + findings === 0 && (
+          <li>در دفتر آزمایش‌ها چیزی برنامه‌ریزی نشده و پرسش یا یافته‌ی بازی نیست.</li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+/** A candidate's counts toward its one look, or, once it is taken, what it was taken on. */
+function CandidateCount({
+  candidate,
+  verdict,
+}: {
+  candidate: ConsoleModelReport['candidates'][number];
+  verdict: VersionVerdict | null;
+}) {
+  const note = MODEL_VERSIONS[versionNumber(candidate.model_version) as VersionNumber];
+  const needed = lookNeeds(candidate.model_version);
+  if (verdict !== null) {
+    return (
+      <p className="mt-2 text-muted" data-testid="look-taken">
+        نگاه یک‌باره
+        {verdict.matches === null ? '' : ` روی ${fa(verdict.matches)} مسابقه`} گرفته شد (هدف{' '}
+        {fa(needed)}
+        {note === undefined ? '' : `، ${note.rule === 'D-336' ? note.rule : note.decision}`})؛ تا
+        امروز {fa(candidate.paired.matches)} مسابقه‌ی مشترک.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 grid gap-4 md:grid-cols-2">
+      <CountMeter
+        count={candidate.paired.matches}
+        needed={needed}
+        label={
+          note?.rule === 'D-336'
+            ? 'شرط «بدتر نیست»: مسابقه‌های مشترک'
+            : 'مسابقه‌های مشترک با نسخه‌ی منتشرشده'
+        }
+      />
+      {note?.rule === 'D-336' && (
+        <CountMeter
+          count={candidate.new_divisions.matches}
+          needed={CONSOLE_MODEL_NEW_DIVISIONS_MINIMUM}
+          label="شرط «بهتر از حدس» در لیگ‌های تازه: مسابقه‌ها"
+        />
+      )}
+    </div>
   );
 }
 
@@ -421,10 +819,15 @@ function NowSection({ report, lab }: { report: ConsoleModelReport; lab: ConsoleM
 function JudgementSlot({
   lab,
   modelVersion,
+  verdict,
+  reports,
 }: {
   lab: ConsoleModelLab | null;
   modelVersion: string;
+  verdict: VersionVerdict | null;
+  reports: readonly ConsoleReport[];
 }) {
+  const rule = MODEL_VERSIONS[versionNumber(modelVersion) as VersionNumber]?.rule;
   const recorded = lab?.judgements.some((j) => j.model_version === modelVersion) ?? false;
   return (
     <div
@@ -437,22 +840,37 @@ function JudgementSlot({
         </span>
         حکم ثبت‌شده:{' '}
         {recorded ? (
-          'به ترتیب زیر'
+          verdict === null ? (
+            'بخشی از شرط‌ها داوری شده است، به ترتیب زیر'
+          ) : (
+            verdictSentence(verdict)
+          )
+        ) : verdict !== null ? (
+          verdictSentence(verdict)
         ) : (
           <span className="text-muted">
             هنوز ثبت نشده؛ هر شرط فقط یک بار، در اولین پایش هفتگی که شمارش کامل است، داوری می‌شود
-            (D-336، اصلاحیه‌ی T-1720). عددهای این مقایسه تا آن روز اینجا نمی‌آید.
+            {rule === undefined ? '' : ` (قاعده‌ی این نسخه: ${rule})`}. عددهای این مقایسه تا آن روز
+            اینجا نمی‌آید.
           </span>
         )}
       </p>
-      {lab !== null && <Judgements judgements={lab.judgements} modelVersion={modelVersion} />}
+      {lab !== null && (
+        <Judgements judgements={lab.judgements} modelVersion={modelVersion} reports={reports} />
+      )}
+      {verdict !== null && (
+        <p className="mt-1 text-muted">
+          حکم همان یک نگاه است: عددهای پس از آن اینجا نمی‌آید، مگر نگهدارنده نگاه دومی بخواهد.
+        </p>
+      )}
     </div>
   );
 }
 
 // --- 2. The model ------------------------------------------------------------------
 
-function ModelSection({ report }: { report: ConsoleModelReport }) {
+function ModelSection({ report, verdicts }: { report: ConsoleModelReport; verdicts: Verdicts }) {
+  const place = (number: VersionNumber) => placeWords(number, report, verdicts(versionId(number)));
   const stored = report.versions.filter(
     (v, i, all) => all.findIndex((o) => o.model_version === v.model_version) === i,
   );
@@ -460,7 +878,7 @@ function ModelSection({ report }: { report: ConsoleModelReport }) {
     <Section
       id="model"
       title="مدل چطور ساخته شده"
-      lead="یک خط‌لوله برای همه‌ی نسخه‌ها؛ نسخه‌ها در این فرق دارند که کدام بخش را به‌کار می‌برند. روی هر جزء، یک گل‌میخ برای هر نسخه‌ای که پیش‌بینی ذخیره کرده: پر یعنی به‌کار می‌برد، «+» یعنی نخستین نسخه‌ی ذخیره‌شده‌ای که به‌کارش برد (نسخه‌های 0.2.0 تا 0.4.0 پیش‌بینی ذخیره نکردند؛ جدول زیر همه را دارد)."
+      lead="یک خط‌لوله برای همه‌ی نسخه‌ها؛ نسخه‌ها در این فرق دارند که کدام بخش را به‌کار می‌برند. روی هر جزء، یک گل‌میخ برای هر نسخه‌ای که پیش‌بینی ذخیره کرده: پر یعنی به‌کار می‌برد، «+» یعنی نخستین نسخه‌ی ذخیره‌شده‌ای که به‌کارش برد (نسخه‌های 0.2.0 تا 0.4.0 و 0.8.0 پیش‌بینی ذخیره نکردند؛ جدول زیر همه را دارد)."
     >
       <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm" data-testid="version-key">
         {stored.map((v) => (
@@ -469,8 +887,8 @@ function ModelSection({ report }: { report: ConsoleModelReport }) {
               {versionNumber(v.model_version)}
             </dt>
             <dd className="text-muted">
-              {roleWords(v)} · {when(v.first_forecast_at, false)} تا{' '}
-              {when(v.last_forecast_at, false)}
+              {roleAndVerdict(report, v, verdicts(v.model_version))} ·{' '}
+              {when(v.first_forecast_at, false)} تا {when(v.last_forecast_at, false)}
             </dd>
           </div>
         ))}
@@ -485,12 +903,12 @@ function ModelSection({ report }: { report: ConsoleModelReport }) {
       )}
       <Sub
         title="هر نسخه چه چیزی را عوض کرد"
-        lead="همه‌ی نسخه‌هایی که ساخته شده‌اند، حتی آن‌هایی که هرگز پیش‌بینی ذخیره نکردند. ستونی که از ستون قبلی فرق دارد با «تازه» نشان داده شده."
+        lead="همه‌ی نسخه‌هایی که ساخته شده‌اند، حتی آن‌هایی که هرگز پیش‌بینی ذخیره نکردند. خانه‌ای که از نسخه‌ی پایه‌اش فرق دارد «تازه» است؛ پایه‌ی هر نسخه ستون پیش از آن است، جز 0.9.0 که پایه‌اش 0.7.0 است، نه 0.8.0."
         testid="versions-makeup"
       >
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <MakeupMatrix />
-          <VersionDeltas versions={report.versions} />
+          <MakeupMatrix place={place} />
+          <VersionDeltas place={place} />
         </div>
       </Sub>
     </Section>
@@ -524,7 +942,104 @@ const figureCell = (
     </span>
   );
 
-function RecordsSection({ report }: { report: ConsoleModelReport }) {
+/** Every version ever made, where it is now and how it was judged, in one table (T-2275). */
+function VerdictTable({ report, verdicts }: { report: ConsoleModelReport; verdicts: Verdicts }) {
+  const site = report.published?.model_version;
+  return (
+    <Sub
+      title="حکم هر نسخه در یک جا"
+      lead="همه‌ی نسخه‌ها، تازه‌ترین اول. شمار مسابقه همان است که حکم روی آن گرفته شد، نه شمار امروز."
+      testid="verdicts"
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[44rem] text-sm">
+          <caption className="sr-only">جایگاه و حکم هر نسخه</caption>
+          <thead className="text-xs text-caption">
+            <tr>
+              <th className="p-2 text-start font-normal">نسخه</th>
+              <th className="p-2 text-start font-normal">الان کجاست</th>
+              <th className="p-2 text-start font-normal">حکم</th>
+              <th className="p-2 text-start font-normal">روز حکم و شمار مسابقه</th>
+              <th className="p-2 text-start font-normal">تصمیم</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...VERSION_ORDER].reverse().map((number) => {
+              const id = versionId(number);
+              const note = MODEL_VERSIONS[number];
+              const judged = verdicts(id);
+              const judging =
+                judged === null &&
+                report.versions.some((v) => v.model_version === id && v.state === 'shadow_now');
+              // The notes' sentence belongs to their own verdict; a newer one speaks for itself.
+              const closed = !judging && (judged === null || judged.on === note.verdict.on);
+              const result = judging ? 'none' : (judged?.result ?? note.verdict.result);
+              const on = judging ? null : (judged?.on ?? note.verdict.on);
+              const matches = judging
+                ? null
+                : judged === null
+                  ? note.verdict.matches
+                  : judged.matches;
+              return (
+                <tr
+                  key={number}
+                  className="border-t border-default align-top"
+                  data-testid="verdict-row"
+                  data-version={number}
+                >
+                  <td className="p-2 font-bold text-fg">
+                    <span dir="ltr">{number}</span>
+                  </td>
+                  <td className="p-2 text-fg">{placeWords(number, report, judged)}</td>
+                  <td className="p-2 leading-6">
+                    <Badge
+                      tone={
+                        result === 'passed'
+                          ? 'border-model text-model'
+                          : result === 'refused'
+                            ? 'border-strong text-fg'
+                            : 'border-default text-muted'
+                      }
+                    >
+                      {result === 'passed'
+                        ? '✓ گذشت'
+                        : result === 'refused'
+                          ? '× رد شد'
+                          : judging
+                            ? 'در حال داوری'
+                            : 'بدون حکم'}
+                    </Badge>{' '}
+                    <span className="text-muted">
+                      {closed
+                        ? note.verdict.words
+                        : judging
+                          ? `نگاه یک‌باره پس از ${fa(lookNeeds(id))} مسابقه‌ی مشترک.`
+                          : 'شرح حکم در کارت مقایسه است.'}
+                    </span>
+                  </td>
+                  <td className="p-2 tabular-nums">
+                    {on === null ? '—' : when(on, false)}
+                    {matches !== null && (
+                      <span className="block text-xs text-caption">{fa(matches)} مسابقه</span>
+                    )}
+                  </td>
+                  <td className="p-2 whitespace-nowrap text-caption">{note.decision}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {site !== undefined && MODEL_VERSIONS[versionNumber(site) as VersionNumber] === undefined && (
+        <p className="mt-2 text-xs text-warning">
+          نسخه‌ی روی سایت (<span dir="ltr">{site}</span>) هنوز در این جدول نوشته نشده است.
+        </p>
+      )}
+    </Sub>
+  );
+}
+
+function RecordsSection({ report, verdicts }: { report: ConsoleModelReport; verdicts: Verdicts }) {
   const ref = report.reference;
   return (
     <Section
@@ -578,7 +1093,7 @@ function RecordsSection({ report }: { report: ConsoleModelReport }) {
                     data-testid="version-row"
                   >
                     <td className="p-2">
-                      <VersionCell v={v} />
+                      <VersionCell report={report} v={v} verdict={verdicts(v.model_version)} />
                     </td>
                     <td className="p-2 text-muted">
                       {v.record.matches === 0
@@ -630,7 +1145,7 @@ function RecordsSection({ report }: { report: ConsoleModelReport }) {
                 key={`${v.role}-${v.model_version}`}
                 className="rounded-tile border border-default p-3 text-sm"
               >
-                <VersionCell v={v} />
+                <VersionCell report={report} v={v} verdict={verdicts(v.model_version)} />
                 <p className="mt-1 text-xs text-muted">
                   {v.record.matches === 0
                     ? 'هنوز مسابقه‌ای ارزیابی نشده'
@@ -669,6 +1184,7 @@ function RecordsSection({ report }: { report: ConsoleModelReport }) {
               </li>
             ))}
           </ul>
+          <VerdictTable report={report} verdicts={verdicts} />
           <Sub
             title="به تفکیک رقابت"
             lead="برای هر نسخه؛ نسخه‌ای که در shadow است فقط با شمارش آمده است."
@@ -686,11 +1202,12 @@ function RecordsSection({ report }: { report: ConsoleModelReport }) {
                       {v.model_version}
                     </span>{' '}
                     <span className="text-muted">
-                      · {roleWords(v)} · {fa(v.competitions.length)} رقابت
+                      · {roleAndVerdict(report, v, verdicts(v.model_version))} ·{' '}
+                      {fa(v.competitions.length)} رقابت
                     </span>
                   </summary>
                   <div className="mt-2">
-                    <Competitions version={v} report={report} />
+                    <Competitions version={v} report={report} verdict={verdicts(v.model_version)} />
                   </div>
                 </details>
               ))}
@@ -702,14 +1219,34 @@ function RecordsSection({ report }: { report: ConsoleModelReport }) {
   );
 }
 
-function VersionCell({ v }: { v: ConsoleModelVersion }) {
+function VersionCell({
+  report,
+  v,
+  verdict,
+}: {
+  report: ConsoleModelReport;
+  v: ConsoleModelVersion;
+  verdict: VersionVerdict | null;
+}) {
   const counts = v.counts;
   return (
     <div className="flex flex-col gap-0.5">
       {v.withheld && (
         <span className="text-xs text-warning" data-testid="withheld-note">
-          در حال داوری: عددهایش تا حکم پایش هفتگی پنهان است، فقط شمارش می‌آید (
-          <span className="whitespace-nowrap">D-380</span>).
+          {verdict === null ? (
+            <>
+              در حال داوری: عددهایش تا حکم پایش هفتگی پنهان است، فقط شمارش می‌آید (
+              <span className="whitespace-nowrap">D-380</span>).
+            </>
+          ) : (
+            <>
+              {verdictSentence(verdict)} عددهای حکم در{' '}
+              <a href="?part=compare" className="underline">
+                کارت مقایسه
+              </a>{' '}
+              است؛ عددهای بعدی نشان داده نمی‌شود تا نگاه دومی نباشد.
+            </>
+          )}
         </span>
       )}
       <span className="flex flex-wrap items-baseline gap-2">
@@ -721,7 +1258,7 @@ function VersionCell({ v }: { v: ConsoleModelVersion }) {
             v.state === 'published_now' ? 'border-model text-model' : 'border-default text-muted'
           }
         >
-          {roleWords(v)}
+          {roleAndVerdict(report, v, verdict)}
         </Badge>
       </span>
       <span className="text-xs text-caption">
@@ -732,15 +1269,14 @@ function VersionCell({ v }: { v: ConsoleModelVersion }) {
       </span>
       {v.record.matches > 0 && (
         <span className="text-xs text-caption">
-          {v.record.limited !== null && `داده‌ی محدود در ${fa(v.record.limited)} مسابقه`}
-          {v.record.median_lead_hours !== null &&
-            `؛ میانه‌ی فاصله تا سوت آغاز ${
-              v.record.median_lead_hours >= 48
-                ? `${fa(Math.round(v.record.median_lead_hours / 24))} روز`
-                : v.record.median_lead_hours >= 2
-                  ? `${fa(Math.round(v.record.median_lead_hours))} ساعت`
-                  : `${fa(Math.round(v.record.median_lead_hours * 60))} دقیقه`
-            }`}
+          {[
+            v.record.limited === null ? null : `داده‌ی محدود در ${fa(v.record.limited)} مسابقه`,
+            v.record.median_lead_hours === null
+              ? null
+              : `میانه‌ی فاصله تا سوت آغاز ${leadWords(v.record.median_lead_hours)}`,
+          ]
+            .filter((words) => words !== null)
+            .join('؛ ')}
         </span>
       )}
     </div>
@@ -750,9 +1286,11 @@ function VersionCell({ v }: { v: ConsoleModelVersion }) {
 function Competitions({
   version,
   report,
+  verdict,
 }: {
   version: ConsoleModelVersion;
   report: ConsoleModelReport;
+  verdict: VersionVerdict | null;
 }) {
   const ref = report.reference.uniform_log_loss;
   const ranked = version.competitions.filter(
@@ -765,7 +1303,9 @@ function Competitions({
     return (
       <p className="text-sm text-muted" data-testid="thin">
         {version.state === 'shadow_now'
-          ? 'فقط شمارش، تا حکم ثبت شود: '
+          ? verdict === null
+            ? 'فقط شمارش، تا حکم ثبت شود: '
+            : 'فقط شمارش؛ حکم گرفته شده و عددهای بعد از آن نشان داده نمی‌شود: '
           : `هیچ رقابتی ${fa(report.minimum_matches)} مسابقه ندارد: `}
         {thin.map((c, i) => (
           <span key={c.competition.id}>
@@ -780,6 +1320,12 @@ function Competitions({
     ranked.flatMap((c) => (c.record.log_loss === null ? [] : [c.record.log_loss])),
     ref,
   );
+  // `ranked` is best first; with three or more to compare, its ends are named, never as a verdict.
+  const compared = ranked.filter((c) => c.record.matches >= COMPETITION_JUDGED);
+  const lowest = compared.length >= 3 ? compared[0] : undefined;
+  const highest = compared.length >= 3 ? compared.at(-1) : undefined;
+  const lowestHigh = lowest?.record.log_loss?.high ?? null;
+  const highestLow = highest?.record.log_loss?.low ?? null;
   return (
     <>
       <div className="overflow-x-auto">
@@ -798,7 +1344,7 @@ function Competitions({
             </tr>
           </thead>
           <tbody>
-            {ranked.map((c, i) => {
+            {ranked.map((c) => {
               const ll = c.record.log_loss as ConsoleModelEstimate;
               return (
                 <tr key={c.competition.id} className="border-t border-default">
@@ -807,12 +1353,12 @@ function Competitions({
                       <span className="text-fg" dir="ltr">
                         {c.competition.name}
                       </span>
-                      {ll.low !== null && ll.low > ref ? (
+                      {c.record.matches >= COMPETITION_JUDGED && ll.low !== null && ll.low > ref ? (
                         <Badge tone="border-danger text-danger">بدتر از حدس یک‌سوم</Badge>
-                      ) : ranked.length >= 6 && i < 3 ? (
-                        <Badge tone="border-model text-model">بهترین</Badge>
-                      ) : ranked.length >= 6 && i >= ranked.length - 3 ? (
-                        <Badge tone="border-warning text-warning">ضعیف‌ترین</Badge>
+                      ) : c === lowest ? (
+                        <Badge tone="border-model text-model">کمترین تا اینجا</Badge>
+                      ) : c === highest ? (
+                        <Badge tone="border-warning text-warning">بیشترین تا اینجا</Badge>
                       ) : null}
                     </div>
                   </td>
@@ -840,6 +1386,15 @@ function Competitions({
           </tbody>
         </table>
       </div>
+      <p className="mt-2 text-xs leading-6 text-caption" data-testid="competitions-note">
+        رقابتِ زیر {fa(COMPETITION_JUDGED)} مسابقه برچسبی نمی‌گیرد.
+        {lowest !== undefined &&
+          ` «کمترین» و «بیشترین» یعنی log loss تا اینجا${
+            lowestHigh !== null && highestLow !== null && lowestHigh >= highestLow
+              ? '؛ بازه‌هایشان روی هم می‌افتند، پس این ترتیب حکم نیست.'
+              : '؛ این ترتیب حکم نیست.'
+          }`}
+      </p>
       {thin.length > 0 && (
         <p className="mt-2 text-xs leading-6 text-caption" data-testid="thin">
           با کمتر از {fa(report.minimum_matches)} مسابقه، فقط شمارش:{' '}
@@ -861,12 +1416,12 @@ const RULES: { id: string; title: string; text: string }[] = [
   {
     id: 'D-082',
     title: 'نامزد در shadow',
-    text: 'نسخه‌ی نامزد کنار نسخه‌ی منتشرشده پیش‌بینی می‌کند و ذخیره می‌شود، ولی روی سایت نمی‌آید. فقط با کارنامه‌ی خودش و با تصمیم نگهدارنده ارتقا می‌یابد، پس از دست‌کم ۳۰۰ پیش‌بینی پیش از شروع.',
+    text: 'نسخه‌ی نامزد کنار نسخه‌ی منتشرشده پیش‌بینی می‌کند و ذخیره می‌شود، ولی روی سایت نمی‌آید. فقط با کارنامه‌ی خودش و با تصمیم نگهدارنده ارتقا می‌یابد، پس از دست‌کم ۳۰۰ مسابقه‌ی سنجیده‌شده. تنها استثنا 0.6.0 بود (D-191). اگر تصمیمِ یک نسخه شمار دیگری گفته باشد، همان ملاک است؛ برای 0.9.0 هزار مسابقه‌ی مشترک (D-450).',
   },
   {
     id: 'D-139',
     title: 'یک عامل یا ثابت تازه',
-    text: 'روی همان مسابقه‌ها باید از نامزد فعلی بهتر باشد با بازه‌ی ۹۵٪ جفتی که تماماً زیر صفر است؛ calibration بدتر نشود؛ در بیش از یک‌سوم لیگ‌ها بدتر نباشد؛ دست‌کم ۳۰۰ مسابقه در هر گروه.',
+    text: 'روی همان مسابقه‌ها باید از نامزد فعلی بهتر باشد با بازه‌ی ۹۵٪ جفتی که تماماً زیر صفر است؛ calibration به‌طور آشکار بدتر نشود؛ در بیش از یک‌سوم رقابت‌های دست‌کم ۵۰ مسابقه‌ای بدتر نباشد؛ دست‌کم ۳۰۰ مسابقه در هر گروه.',
   },
   {
     id: 'D-336',
@@ -878,11 +1433,15 @@ const RULES: { id: string; title: string; text: string }[] = [
 function CompareSection({
   report,
   lab,
-  weekly,
+  verdicts,
+  reports,
+  newest,
 }: {
   report: ConsoleModelReport;
   lab: ConsoleModelLab | null;
-  weekly: ConsoleReport | undefined;
+  verdicts: Verdicts;
+  reports: readonly ConsoleReport[];
+  newest: ConsoleReport | undefined;
 }) {
   const stored = report.versions;
   const compared = new Set(
@@ -933,6 +1492,8 @@ function CompareSection({
             pair={c}
             report={report}
             lab={lab}
+            verdict={verdicts(c.subject.model_version)}
+            reports={reports}
           />
         ))}
         {unshared.length > 0 && (
@@ -941,14 +1502,14 @@ function CompareSection({
           </p>
         )}
       </div>
-      {weekly !== undefined && (
+      {newest !== undefined && (
         <p className="mt-3 text-sm text-muted">
-          حکم‌ها و روش در{' '}
+          شرح بیشتر در{' '}
           <Link
-            href={`/reports?path=${encodeURIComponent(weekly.path)}`}
+            href={`/reports?path=${encodeURIComponent(newest.path)}&date=${encodeURIComponent(newest.date)}`}
             className="text-accent underline"
           >
-            گزارش هفتگی دانشمند مدل ({when(weekly.date, false)})
+            تازه‌ترین گزارش دانشمند مدل ({when(newest.date, false)})
           </Link>
           .
         </p>
@@ -961,15 +1522,31 @@ function PairCard({
   pair,
   report,
   lab,
+  verdict,
+  reports,
 }: {
   pair: ConsoleModelComparison;
   report: ConsoleModelReport;
   lab: ConsoleModelLab | null;
+  /** The subject's, once taken. */
+  verdict: VersionVerdict | null;
+  reports: readonly ConsoleReport[];
 }) {
   const subject = versionNumber(pair.subject.model_version);
   const reference = versionNumber(pair.reference.model_version);
   const note = MODEL_VERSIONS[subject as VersionNumber];
   const judging = pair.kind === 'judging';
+  // The side as it stands today: the version on the site is not «پیشین» because it is a reference.
+  const sideWords = (side: ConsoleModelComparison['subject']) =>
+    roleWords(report, {
+      model_version: side.model_version,
+      role: side.role,
+      state: report.versions.find(
+        (v) => v.model_version === side.model_version && v.role === side.role,
+      )?.state,
+    });
+  // An earlier pair keeps the verdict it was judged by, beside its live figures.
+  const settled = !judging && verdict !== null && note?.against === reference;
   const figures = pair.figures;
   const identicalShare = pair.matches === 0 ? 0 : pair.identical / pair.matches;
   const stripWords = {
@@ -986,16 +1563,22 @@ function PairCard({
         <span className="font-bold text-fg" dir="ltr">
           {pair.subject.model_version}
         </span>
-        <span className="text-xs text-muted">
-          {roleWords({ role: pair.subject.role, state: judging ? 'shadow_now' : undefined })}
-        </span>
+        <span className="text-xs text-muted">{sideWords(pair.subject)}</span>
         <span className="text-sm text-muted">در برابر</span>
         <span className="text-sm font-bold text-fg" dir="ltr">
           {pair.reference.model_version}
         </span>
-        <span className="text-xs text-muted">{roleWords({ role: pair.reference.role })}</span>
-        <Badge tone={judging ? 'border-warning text-warning' : 'border-default text-muted'}>
-          {judging ? 'در حال داوری' : 'سابقه'}
+        <span className="text-xs text-muted">{sideWords(pair.reference)}</span>
+        <Badge
+          tone={
+            judging && verdict === null
+              ? 'border-warning text-warning'
+              : judging
+                ? 'border-strong text-fg'
+                : 'border-default text-muted'
+          }
+        >
+          {!judging ? 'سابقه' : verdict === null ? 'در حال داوری' : VERDICT_BADGE[verdict.result]}
         </Badge>
         {judging && note?.rule !== undefined && <Badge>قاعده‌ی {note.rule}</Badge>}
       </div>
@@ -1014,13 +1597,28 @@ function PairCard({
           <div className="mx-auto w-full max-w-[32.5rem]">
             {/* Two widths, so the words stay full size on a phone. */}
             <div className="hidden sm:block">
-              <WithheldStrip width={520} words="اختلاف این جفت عمداً نشان داده نمی‌شود" />
+              <WithheldStrip
+                width={520}
+                words={
+                  verdict === null
+                    ? 'اختلاف این جفت عمداً نشان داده نمی‌شود'
+                    : 'حکم گرفته شده؛ عددهای بعد از آن نشان داده نمی‌شود'
+                }
+              />
             </div>
             <div className="sm:hidden">
-              <WithheldStrip width={260} words="عمداً نشان داده نمی‌شود" />
+              <WithheldStrip
+                width={260}
+                words={verdict === null ? 'عمداً نشان داده نمی‌شود' : 'حکم گرفته شده است'}
+              />
             </div>
           </div>
-          <JudgementSlot lab={lab} modelVersion={pair.subject.model_version} />
+          <JudgementSlot
+            lab={lab}
+            modelVersion={pair.subject.model_version}
+            verdict={verdict}
+            reports={reports}
+          />
         </div>
       ) : figures === null ? (
         <p className="mt-2 text-sm text-muted">
@@ -1093,6 +1691,26 @@ function PairCard({
           </div>
         </div>
       )}
+      {settled && (
+        <div
+          className="mt-3 rounded-tile border border-default p-3 text-sm"
+          data-testid="pair-verdict"
+        >
+          <p className="text-fg">
+            {verdictSentence(verdict)}{' '}
+            <span className="text-muted">
+              عددهای زنده‌ی بالا فقط برای توصیف است و حکم را عوض نمی‌کند.
+            </span>
+          </p>
+          {lab !== null && (
+            <Judgements
+              judgements={lab.judgements}
+              modelVersion={pair.subject.model_version}
+              reports={reports}
+            />
+          )}
+        </div>
+      )}
       {pair.competitions.length > 0 && (
         <details className="mt-3">
           <summary className="cursor-pointer text-sm text-muted">
@@ -1152,7 +1770,13 @@ const flagged = (b: ConsoleModelCalibrationBand) =>
   (Math.abs(b.seen.mean - b.said) > 0.08 ||
     (b.seen.low !== null && b.seen.high !== null && (b.said < b.seen.low || b.said > b.seen.high)));
 
-function CalibrationSection({ report }: { report: ConsoleModelReport }) {
+function CalibrationSection({
+  report,
+  verdicts,
+}: {
+  report: ConsoleModelReport;
+  verdicts: Verdicts;
+}) {
   const withBands = report.versions.filter((v) =>
     v.calibration.some((b) => b.forecasts >= CONSOLE_MODEL_CALIBRATION_MINIMUM),
   );
@@ -1168,9 +1792,15 @@ function CalibrationSection({ report }: { report: ConsoleModelReport }) {
   const withheld = report.versions.filter((v) => v.withheld);
   const withheldNote =
     withheld.length === 0 ? null : (
-      <p className="mt-2 text-xs text-caption" data-testid="withheld-versions">
-        {withheld.map((v) => v.model_version).join('، ')} در حال داوری است؛ calibration و روندش تا
-        حکم پایش هفتگی اینجا نمی‌آید (D-380).
+      <p className="mt-2 text-xs leading-6 text-caption" data-testid="withheld-versions">
+        {withheld
+          .map((v) => {
+            const verdict = verdicts(v.model_version);
+            return verdict === null
+              ? `${v.model_version} در حال داوری است؛ calibration و روندش تا حکم پایش هفتگی اینجا نمی‌آید (D-380).`
+              : `${v.model_version}: ${verdictSentence(verdict)} calibration و روندش پس از حکم هم اینجا نمی‌آید، تا نگاه دومی نباشد.`;
+          })
+          .join(' ')}
       </p>
     );
   return (
@@ -1211,7 +1841,7 @@ function CalibrationSection({ report }: { report: ConsoleModelReport }) {
                       {v.model_version}
                     </span>{' '}
                     <span className="text-muted">
-                      · {roleWords(v)} · {fa(v.record.matches)} مسابقه ·{' '}
+                      · {roleWords(report, v)} · {fa(v.record.matches)} مسابقه ·{' '}
                       {off.length === 0
                         ? 'هیچ باندی از قاعده رد نمی‌شود'
                         : `${fa(off.length)} باند از قاعده رد می‌شود`}
@@ -1313,7 +1943,7 @@ function CalibrationSection({ report }: { report: ConsoleModelReport }) {
                       {v.model_version}
                     </span>{' '}
                     <span className="text-muted">
-                      · {roleWords(v)} · {fa(v.record.matches)} مسابقه
+                      · {roleWords(report, v)} · {fa(v.record.matches)} مسابقه
                     </span>
                   </figcaption>
                   {/* Two widths, so the axis text stays full size on a phone. */}
@@ -1396,7 +2026,7 @@ function LedgerSection({ lab }: { lab: ConsoleModelLab | null }) {
       {lab === null || lab.entries.length === 0 ? (
         <p className="mt-3 text-sm text-muted" data-testid="ledger-missing">
           دفتر آزمایش‌ها هنوز از رایانه به کنسول نرسیده است؛ حکم‌ها در تصمیم‌ها (D-121، D-329،
-          D-334، D-335) ثبت‌اند.
+          D-334، D-335، D-410، D-450) ثبت‌اند.
         </p>
       ) : (
         <>
@@ -1415,17 +2045,24 @@ function LedgerSection({ lab }: { lab: ConsoleModelLab | null }) {
 
 // --- 7. What is not known ----------------------------------------------------------------
 
-function UnknownSection({ report }: { report: ConsoleModelReport }) {
+function UnknownSection({ report, verdicts }: { report: ConsoleModelReport; verdicts: Verdicts }) {
   const site = report.versions.find((v) => v.state === 'published_now');
   const judging = report.comparisons.find((c) => c.kind === 'judging');
+  const shadow = judging?.subject.model_version;
+  const shadowNote =
+    shadow === undefined ? undefined : MODEL_VERSIONS[versionNumber(shadow) as VersionNumber];
+  const shadowVerdict = shadow === undefined ? null : verdicts(shadow);
   const leads = report.versions
     .filter((v) => v.record.median_lead_hours !== null)
     .map(
       (v) =>
-        `${versionNumber(v.model_version)}: ${(v.record.median_lead_hours as number) >= 48 ? `${fa(Math.round((v.record.median_lead_hours as number) / 24))} روز` : `${fa(Math.round((v.record.median_lead_hours as number) * 60))} دقیقه`}`,
+        `${versionNumber(v.model_version)} (${roleWords(report, v)}): ${leadWords(v.record.median_lead_hours as number)}`,
     );
+  const off = (site?.calibration ?? []).filter(flagged);
+  const judged = (site?.calibration ?? []).filter((b) => b.forecasts >= 100);
+  const unscored = report.published?.unscored ?? null;
   const results = report.inputs.find((i) => i.key === 'results');
-  const items: { head: string; text: string }[] = [
+  const items: { head: string; text: string; names?: string[] }[] = [
     {
       head: 'بازه‌ها مسابقه‌های هم‌هفته را مستقل فرض می‌کنند.',
       text: 'مسابقه‌های یک هفته به هم شبیه‌اند؛ بازه‌ی نرمال و Wilson این را نمی‌بیند و کمی باریک‌تر از واقع است. پایش هفتگی برای حکم ارتقا بوت‌استرپ جفتی را به‌کار می‌برد، نه این بازه‌ها را.',
@@ -1439,21 +2076,25 @@ function UnknownSection({ report }: { report: ConsoleModelReport }) {
       text:
         site === undefined || site.record.limited === null
           ? 'شمار مسابقه‌های با داده‌ی محدود این بار خوانده نشد.'
-          : `در ${fa(site.record.limited)} مسابقه از ${fa(site.record.matches)} نسخه‌ی منتشرشده، مدل داده‌اش را محدود گفته (Elo به‌کار نرفته یا یکی از تیم‌ها کمتر از ۱۵ مسابقه داشته)؛ این‌ها با بقیه یک‌جا شمرده شده‌اند.`,
+          : `در ${fa(site.record.limited)} مسابقه از ${fa(site.record.matches)} نسخه‌ی منتشرشده، مدل داده‌اش را محدود گفته (Elo به‌کار نرفته یا یکی از تیم‌ها کمتر از ۱۵ مسابقه داشته)؛ این‌ها با بقیه یک‌جا شمرده شده‌اند.${limitedCups(report)}`,
     },
     {
       head: 'آنچه در کارنامه نیست.',
       text:
-        report.published?.unscored == null
+        unscored === null
           ? 'شمار مسابقه‌های بدون پیش‌بینی این بار خوانده نشد.'
-          : `${fa(report.published.unscored.without)} مسابقه از ${fa(report.published.unscored.finished)} مسابقه‌ی تمام‌شده‌ی رقابت‌های نسخه‌ی منتشرشده، پیش‌بینی پیش از شروعی ندارد (مدل نتوانست، یا دیر شد). پیش‌بینی پس از شروع ذخیره می‌شود و هرگز شمرده نمی‌شود.`,
+          : `در رقابت‌های نسخه‌ی منتشرشده، ${missingSentence(unscored)} پیش‌بینی پس از شروع ذخیره می‌شود و هرگز شمرده نمی‌شود.`,
     },
     {
-      head: 'نسخه‌ی در shadow فقط لیگ اضافه نکرده است.',
+      head: 'نسخه‌ی در shadow با نسخه‌ی روی سایت چه فرقی دارد.',
       text:
-        judging === undefined
-          ? 'الان نسخه‌ای در shadow نیست.'
-          : `از ${fa(judging.matches)} مسابقه‌ی مشترک ${versionNumber(judging.subject.model_version)} با ${versionNumber(judging.reference.model_version)}، ${fa(judging.matches - judging.identical)} مسابقه پیش‌بینی متفاوت دارد؛ به تفکیک رقابت در کارت مقایسه دیده می‌شود. برازش میان‌لیگی هر نسخه لیگ‌های خودش را می‌خواند، پس پیش‌بینی جام‌ها فرق می‌کند. اینکه قاعده‌ی D-336 یا D-139 به آن می‌خورد، تصمیم نگهدارنده است (یافته‌ی mod-2026-11-06-01).`,
+        judging === undefined || shadow === undefined
+          ? candidateSentence(report, null)
+          : `${versionNumber(shadow)}: ${shadowNote?.delta ?? 'شرح این نسخه هنوز در کنسول نوشته نشده است.'} از ${fa(judging.matches)} مسابقه‌ی مشترک با ${versionNumber(judging.reference.model_version)}، پیش‌بینی ${fa(judging.matches - judging.identical)} مسابقه فرق دارد. ${
+              shadowVerdict === null
+                ? `هنوز حکمی ندارد${shadowNote?.rule === undefined ? '' : ` (قاعده‌ی ${shadowNote.rule})`}.`
+                : verdictSentence(shadowVerdict)
+            }`,
     },
     {
       head: 'نتیجه‌های برخی لیگ‌ها دیر به انبار می‌رسد.',
@@ -1461,20 +2102,33 @@ function UnknownSection({ report }: { report: ConsoleModelReport }) {
         results === undefined
           ? 'شمار این بار خوانده نشد.'
           : (results.late_groups ?? 0) > 0
-            ? `در ${fa(results.late_groups ?? 0)} لیگ از ${fa(results.groups ?? 0)} لیگ، سایت مسابقه‌ی تمام‌شده‌ای دارد که بیش از سه روز پس از تازه‌ترین نتیجه‌ی انبار آموزش بازی شده؛ برازش آن لیگ‌ها آخرین بازی‌ها را هنوز نمی‌بیند.`
-            : 'الان در هیچ لیگی انبار آموزش از بازی‌های تمام‌شده‌ی سایت عقب نیست.',
+            ? `در ${fa(results.late_groups ?? 0)} لیگ${results.late_of == null ? '' : ` از ${fa(results.late_of)} لیگی که این نسخه پیش‌بینی می‌کند`}، سایت مسابقه‌ی تمام‌شده‌ای دارد که بیش از سه روز پس از تازه‌ترین نتیجه‌ی انبار آموزش بازی شده؛ برازش آن لیگ‌ها آخرین بازی‌ها را هنوز نمی‌بیند. یازده لیگ اصلی هر روز بار می‌شوند؛ بقیه وقتی که برایشان پیش‌بینی تازه‌ای خواسته شود، پس در تعطیلات عقب می‌مانند.`
+            : 'الان در هیچ لیگی که این نسخه پیش‌بینی می‌کند، انبار آموزش از بازی‌های تمام‌شده‌ی سایت عقب نیست.',
+      names: results?.late_names,
     },
     {
-      head: 'نشانه‌ی زنده‌ی calibration هنوز تصمیمی ندارد.',
-      text: 'باند مساوی ۲۰ تا ۳۰٪ و برد میهمان ۴۰ تا ۵۰٪ روی سابقه‌ی زنده از قاعده رد می‌شوند، در حالی که بازکالیبره‌ی مساوی روی داده‌ی توسعه (T-1657) بی‌اثر بود. D-334 این را برای تصمیمی جداگانه کنار گذاشته است.',
+      head:
+        judged.length === 0
+          ? 'calibration نسخه‌ی روی سایت هنوز سنجیدنی نیست.'
+          : off.length === 0
+            ? 'calibration نسخه‌ی روی سایت الان نشانه‌ی بدی ندارد.'
+            : `مدل در ${fa(off.length)} باند با آنچه رخ داد نمی‌خواند.`,
+      text: `${
+        judged.length === 0
+          ? 'هنوز هیچ باندی ۱۰۰ مسابقه ندارد که سنجیده شود.'
+          : off.length === 0
+            ? `از ${fa(judged.length)} باندی که ۱۰۰ مسابقه یا بیشتر دارند، هیچ‌کدام از قاعده رد نمی‌شود.`
+            : `از ${fa(judged.length)} باندی که ۱۰۰ مسابقه یا بیشتر دارند: ${off
+                .map(
+                  (b) =>
+                    `${OUTCOME_WORDS[b.outcome]} ${percent(b.band / 10, 0)} تا ${percent((b.band + 1) / 10, 0)}، مدل ${percent(b.said)} گفته و ${percent(b.seen.mean)} رخ داده (${fa(b.forecasts)} مسابقه)`,
+                )
+                .join('؛ ')}. با این همه باند، یکی دو مورد می‌تواند فقط شانس باشد.`
+      } تنظیم احتمال‌ها یک بار آزموده شد: 0.9.0 برای مساوی بیش از اندازه‌ی پاییز ۲۰۲۶ ساخته شد (D-450) و حکمش در جدول نسخه‌ها است.`,
     },
     {
       head: 'ورودی‌ها همان‌طور که انبار الان دارد شمرده شده‌اند، نه همان‌طور که هر نسخه دیده بود.',
-      text: 'شمار و تازگی بالا وضعیت امروز است. اینکه پیشین Elo در بخشی از برازش‌ها به‌کار نرفته (داده‌ی «محدود») توضیح داده نشده است.',
-    },
-    {
-      head: 'پایش هفتگی تا ۲۰۲۶-۱۱-۰۲ پیش‌بینی‌ها را می‌شمرد، نه مسابقه‌ها را.',
-      text: 'عددهای آن گزارش‌ها (مثلاً ۱٬۸۳۱) شمار پیش‌بینی است؛ این صفحه هر مسابقه را یک بار می‌شمرد. یافته‌ی mod-2026-11-06-02 اصلاح پرس‌وجوی پایش را می‌خواهد.',
+      text: 'شمار و تازگیِ ورودی‌ها در نقشه‌ی مدل وضعیت امروز است. برازش جام‌ها Elo ندارد، پس همه‌ی مسابقه‌های جامی «محدود» شمرده می‌شوند؛ در لیگ‌ها «محدود» یعنی یکی از دو تیم کمتر از ۱۵ مسابقه دارد، یا آن روز رتبه‌ی Elo در دست نبود.',
     },
   ];
   return (
@@ -1488,6 +2142,12 @@ function UnknownSection({ report }: { report: ConsoleModelReport }) {
           <li key={item.head}>
             <span className="font-bold text-fg">{item.head}</span>{' '}
             <span className="text-muted">{item.text}</span>
+            {(item.names ?? []).length > 0 && (
+              <span className="text-caption">
+                {' '}
+                (<bdi dir="ltr">{item.names?.join(', ')}</bdi>)
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -1520,12 +2180,24 @@ function Glossary() {
       'پیش‌بینی‌ای که به هر سه نتیجه ۳۳٪ می‌دهد: کمترین چیزی که مدل باید از آن بهتر باشد.',
     ],
     [
+      'همیشه میزبان',
+      'حدسی که در هر مسابقه برد میزبان را می‌گوید؛ درصد درستش همان سهم بردهای میزبان در همین مسابقه‌هاست.',
+    ],
+    [
+      'زنگ هشدار ۲۸روزه',
+      'وقتی log loss چهار هفته‌ی اخیر دست‌کم ۰٫۰۲ بدتر از چهار هفته‌ی پیش باشد و هر دو ۳۰۰ مسابقه داشته باشند. زنگ دلیل بررسی است، نه حکم خراب‌شدن مدل.',
+    ],
+    [
       'بازه‌ی ۹۵٪',
       'با این تعداد مسابقه، عدد واقعی به احتمال زیاد در این فاصله است؛ هر چه مسابقه بیشتر، بازه باریک‌تر.',
     ],
     [
       'calibration',
       'اینکه احتمال‌ها راست می‌گویند یا نه: از مسابقه‌هایی که مدل به یک نتیجه ۴۰٪ داده، باید حدود ۴۰٪ همان نتیجه را داده باشند.',
+    ],
+    [
+      'ECE',
+      'خطای calibration در یک عدد: میانگین فاصله‌ی آنچه مدل گفت از آنچه رخ داد، روی همه‌ی باندها؛ هر چه کمتر بهتر.',
     ],
     ['shadow', 'نسخه‌ای که پیش‌بینی می‌کند و ثبت و سنجیده می‌شود، ولی روی سایت نمی‌آید.'],
     [

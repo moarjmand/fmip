@@ -345,6 +345,9 @@ const API_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^pairs_off lists only /, () => 'نوع یا شبکه‌ی ناشناخته‌ای فرستاده شد.'],
   [/^A choice is skip, add or null\.$/, () => 'انتخاب بازی درست فرستاده نشد.'],
   [/^No such match\.$/, () => 'این بازی پیدا نشد.'],
+  // How many posts a day (T-2276, D-567).
+  [/^A daily limit is 2, 3, 4 or 5\.$/, () => 'تعداد پست در روز باید از ۲ تا ۵ باشد.'],
+  [/^limits names a number for a network\.$/, () => 'تعداد پست در روز درست فرستاده نشد.'],
   [
     /^Only the console owner changes a level\.$/,
     () => 'فقط مالک کنسول سطح خودکارسازی را عوض می‌کند.',
@@ -527,6 +530,7 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'social.level': 'تغییر سطح خودکارسازی',
   'social.generation': 'کلیدهای تولید',
   'social.generation_match': 'انتخاب بازی برای تولید',
+  'social.daily_limit': 'تعداد پست در روز',
   'social.credential': 'کلید Buffer',
   'social.claim': 'گرفتن نوبت انتشار',
   'social.finish': 'پاسخ شبکه',

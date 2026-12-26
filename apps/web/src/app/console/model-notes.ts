@@ -47,7 +47,32 @@ export interface ModelVersionNote {
   delta: string;
   /** A version that went through shadow: the rule its promotion is (or was) judged by. */
   rule?: 'D-336' | 'D-139';
+  /** The version it was made from, where that is not the one before it. */
+  base?: VersionNumber;
+  /** The version its promotion was judged against. */
+  against?: VersionNumber;
+  /** The paired matches its one look needs, where its decision says other than 300. */
+  needed?: number;
+  /**
+   * What was decided of it, closed and dated (T-2275). A version still being
+   * judged says `none`; its verdict then comes from the ledger's judgements
+   * (`model-reading.ts`), and is written here when it is closed.
+   */
+  verdict: {
+    result: 'passed' | 'refused' | 'none';
+    /** On what, and what came of it, in a sentence. */
+    words: string;
+    on: string | null;
+    matches: number | null;
+  };
 }
+
+const REPLACED_EARLY: ModelVersionNote['verdict'] = {
+  result: 'none',
+  words: 'حکمی نگرفت: پیش از آنکه پیش‌بینی‌ای ذخیره کند، نسخه‌ی بعد جایش را گرفت.',
+  on: null,
+  matches: null,
+};
 
 export const MODEL_VERSIONS: Record<VersionNumber, ModelVersionNote> = {
   '0.1.0': {
@@ -56,36 +81,58 @@ export const MODEL_VERSIONS: Record<VersionNumber, ModelVersionNote> = {
     decision: 'D-029',
     delta:
       'نخستین نسخه: یک وزن زمانی و یک مهار برای همه‌ی لیگ‌ها، پنجره‌ی ۴۰۰ روزه و پیشین Club Elo.',
+    verdict: {
+      result: 'none',
+      words: 'نخستین نسخه بود و پیش از آن چیزی نبود؛ 0.6.0 جایش را گرفت (D-191).',
+      on: null,
+      matches: null,
+    },
   },
   '0.2.0': {
     number: '0.2.0',
     fate: 'shadow_unstored',
     decision: 'D-082',
     delta: 'وزن زمانی و مهار جدا برای هر لیگ (دور اول تنظیم) و پنجره‌ی ۱۱۰۰ روزه.',
+    verdict: REPLACED_EARLY,
   },
   '0.3.0': {
     number: '0.3.0',
     fate: 'shadow_unstored',
     decision: 'D-082',
     delta: 'دور دوم تنظیم: حافظه‌ی بلندتر و مهار سنگین‌تر برای بیشتر لیگ‌ها.',
+    verdict: REPLACED_EARLY,
   },
   '0.4.0': {
     number: '0.4.0',
     fate: 'shadow_unstored',
     decision: 'D-085',
     delta: 'برازش میان‌لیگی برای جام‌ها و مسابقه‌های قاره‌ای افزوده شد.',
+    verdict: REPLACED_EARLY,
   },
   '0.5.0': {
     number: '0.5.0',
     fate: 'shadow',
     decision: 'D-111',
     delta: 'پیشین Elo از Club Elo به Elo خود سکو عوض شد.',
+    verdict: {
+      result: 'passed',
+      words: 'معیار آزمایشگاه را گذراند، ولی هرگز روی سایت نرفت؛ 0.6.0 جایش را گرفت.',
+      on: '2026-09-29',
+      matches: 3724,
+    },
   },
   '0.6.0': {
     number: '0.6.0',
     fate: 'published',
     decision: 'D-191',
     delta: 'فقط وزن زمانی و مهار ویژه‌ی لیگ برتر خلیج فارس؛ بقیه همان 0.5.0.',
+    verdict: {
+      result: 'passed',
+      words:
+        'با شواهد آزمایشگاه روی یازده لیگ اصلی منتشر شد، پیش از ۳۰۰ مسابقه‌ی خودش: استثنایی ثبت‌شده.',
+      on: '2026-10-09',
+      matches: 3724,
+    },
   },
   '0.7.0': {
     number: '0.7.0',
@@ -94,6 +141,14 @@ export const MODEL_VERSIONS: Record<VersionNumber, ModelVersionNote> = {
     delta:
       'یازده لیگ تازه: یونان، سوئیس، دانمارک، آمریکا، برزیل، آرژانتین، چک، کرواسی، صربستان، عربستان و امارات. ثابت‌های 0.6.0 عوض نشد؛ ولی برازش میان‌لیگی هر نسخه مسابقه‌های همه‌ی لیگ‌های همان نسخه را می‌خواند، پس پیش‌بینی جام‌ها هم می‌تواند فرق کند.',
     rule: 'D-336',
+    against: '0.6.0',
+    verdict: {
+      result: 'passed',
+      words:
+        'هر دو شرط برقرار بود: روی ۴۹۶ مسابقه‌ی مشترک بدتر از 0.6.0 نبود، و روی ۱۶۸ مسابقه‌ی لیگ‌های تازه از حدس یک‌سوم بهتر بود.',
+      on: '2026-11-09',
+      matches: 496,
+    },
   },
   '0.8.0': {
     number: '0.8.0',
@@ -101,6 +156,12 @@ export const MODEL_VERSIONS: Record<VersionNumber, ModelVersionNote> = {
     decision: 'D-329',
     delta:
       'همان 0.7.0 با وزن زمانی و مهار تازه برای نُه لیگ؛ روی فصل کنارگذاشته از معیار رد نشد و هرگز به shadow نرفت.',
+    verdict: {
+      result: 'refused',
+      words: 'در آزمایشگاه روی فصل کنارگذاشته سنجیده شد و معیار را نگذراند.',
+      on: '2026-10-31',
+      matches: 3819,
+    },
   },
   '0.9.0': {
     number: '0.9.0',
@@ -109,14 +170,25 @@ export const MODEL_VERSIONS: Record<VersionNumber, ModelVersionNote> = {
     delta:
       'همان 0.7.0 با یک گام تنظیم سه احتمال: دما و جمله‌ی مساوی، یک بار روی کارنامه‌ی مسابقه‌های 2026-10-10 تا 2026-11-17 برازش و به نیمه کاهش داده شد؛ تیم برتر کمی بالاتر، مساوی کمی پایین‌تر.',
     rule: 'D-139',
+    base: '0.7.0',
+    against: '0.7.0',
+    needed: 1000,
+    verdict: {
+      result: 'refused',
+      words:
+        'معیار را نگذراند: برآوردش کمی بدتر از 0.7.0 بود (بازه صفر را در بر می‌گیرد) و در ۲ از ۳ رقابت بدتر بود.',
+      on: '2026-12-21',
+      matches: 1027,
+    },
   },
 };
 
+/** A version the API lists nothing of; one it lists is said by `placeWords` (`model-reading.ts`). */
 export const FATE_WORDS: Record<VersionFate, string> = {
-  published: 'روی سایت',
-  shadow: 'shadow',
+  published: 'زمانی روی سایت',
+  shadow: 'فقط در shadow',
   shadow_unstored: 'shadow؛ پیش‌بینی‌ای ذخیره نکرد',
-  never_shipped: 'هرگز اجرا نشد',
+  never_shipped: 'فقط در آزمایشگاه؛ رد شد',
 };
 
 /** From which version an element is in the model, and from which it is not any more. */
@@ -209,7 +281,8 @@ export const PIPELINE_STEPS: PipelineStep[] = [
   {
     from: '0.2.0',
     title: 'وزن زمانی و مهار، جدا برای هر لیگ',
-    detail: 'نیمه‌عمر از حدود ۱۷۰ تا ۱۴۰۰ روز؛ پنجره‌ی ۱۱۰۰ روزه',
+    detail:
+      'نیمه‌عمر از ۱۰۷ تا حدود ۱۴۰۰ روز؛ در 0.7.0 ده لیگ، از جمله چمپیونشیپ، هنوز مقدار پیش‌فرض ۱۰۷ روز را دارند. پنجره‌ی ۱۱۰۰ روزه',
   },
   {
     from: '0.6.0',
@@ -221,7 +294,7 @@ export const PIPELINE_STEPS: PipelineStep[] = [
     silent: ['0.1.0', '0.2.0', '0.3.0', '0.4.0'],
     title: 'پیشین Elo',
     detail:
-      'قدرت تیمِ کم‌مسابقه را به سمت جایگاهش می‌کشد؛ وزن ۰٫۵. تا 0.4.0 از Club Elo، که بیشتر وقت‌ها ساکت بود',
+      'قدرت تیمِ کم‌مسابقه را به سمت جایگاهش می‌کشد؛ وزن ۰٫۵. فقط در لیگ‌ها؛ برازش جام‌ها آن را ندارد. تا 0.4.0 از Club Elo، که بیشتر وقت‌ها ساکت بود',
   },
   {
     from: '0.1.0',
@@ -241,7 +314,8 @@ export const PIPELINE_STEPS: PipelineStep[] = [
   {
     from: '0.9.0',
     title: 'تنظیم سه احتمال',
-    detail: 'دما ۱٫۰۴ و جمله‌ی مساوی −۰٫۱۲، ثابت و نیمه‌قدرت (D-450)؛ گل مورد انتظار همان جدول',
+    detail:
+      'دما ۱٫۰۴ و جمله‌ی مساوی −۰٫۱۲، ثابت و نیمه‌قدرت (D-450)؛ گل مورد انتظار همان جدول. فقط در 0.9.0، که رد شد و روی سایت نیست',
   },
 ];
 
@@ -263,16 +337,24 @@ export const PIPELINE_OUTPUTS: { title: string; detail: string }[] = [
 ];
 
 /** Data the store holds and no version reads: tested in the lab, left out. */
-export const PIPELINE_OUTSIDE: { input: ConsoleModelInputKey; title: string; detail: string }[] = [
+export const PIPELINE_OUTSIDE: {
+  input: ConsoleModelInputKey;
+  title: string;
+  detail: string;
+  /** It reaches every version, and none has a weight for it. */
+  silent?: boolean;
+}[] = [
   {
     input: 'expected_goals',
     title: 'گل مورد انتظار (xG)',
-    detail: 'آزموده شد و بیرون ماند؛ یک آزمون رو به جلو در راه است',
+    detail:
+      'آزموده شد و بیرون ماند؛ یک آزمون رو به جلو برای ۱۵ دی (۵ ژانویه‌ی ۲۰۲۷) نوشته شده است (D-334)',
   },
   {
     input: 'lineups',
     title: 'ترکیب اصلی',
-    detail: 'به مدل می‌رسد، ولی هیچ نسخه‌ای ضریبی برایش ندارد',
+    detail: 'به مدل می‌رسد، ولی اثری ندارد: هیچ نسخه‌ای ضریبی برایش ندارد',
+    silent: true,
   },
   { input: 'absences', title: 'غایب‌ها', detail: 'آزموده شد و بیرون ماند' },
 ];
@@ -311,7 +393,6 @@ export const MODEL_MATRIX: MatrixRow[] = [
       '0.6.0': 'و لیگ ایران',
       '0.7.0': 'و دو لیگ تازه',
       '0.8.0': 'و نُه لیگ دیگر',
-      '0.9.0': 'همان 0.7.0',
     },
   },
   {
@@ -356,26 +437,41 @@ export const MODEL_MATRIX: MatrixRow[] = [
   },
 ];
 
-/** What a matrix cell says for one version: words, or a mark; and whether it changed there. */
+/** The version a version was made from: the one before it, unless its note says otherwise. */
+const baseOf = (number: VersionNumber): VersionNumber | undefined =>
+  MODEL_VERSIONS[number].base ?? VERSION_ORDER[index(number) - 1];
+
+/** A row's words for a version: its own, else those of the version it was made from. */
+function rowWords(row: MatrixRow, number: VersionNumber): string | null {
+  const own = row.values?.[number];
+  if (own !== undefined) return own;
+  const base = baseOf(number);
+  return base === undefined ? null : rowWords(row, base);
+}
+
+/**
+ * What a matrix cell says for one version: words, or a mark; and whether it
+ * changed there, against the version it was made from (T-2275), which is not
+ * always the column beside it. Where the two differ, a cell that only carries
+ * its base's words names the base instead.
+ */
 export function matrixCell(
   row: MatrixRow,
   number: VersionNumber,
 ): { use: Use; words: string | null; changed: boolean } {
   const use = hasElement(row.span, number);
-  const at = index(number);
-  let words: string | null = null;
-  let changed = false;
+  const base = baseOf(number);
   if (row.values !== undefined && use !== 'not') {
-    for (const candidate of VERSION_ORDER) {
-      if (index(candidate) > at) break;
-      const value = row.values[candidate];
-      if (value !== undefined) {
-        words = value;
-        changed = candidate === number && at > 0;
-      }
-    }
-  } else if (at > 0) {
-    changed = use !== hasElement(row.span, VERSION_ORDER[at - 1] as VersionNumber);
+    const words = rowWords(row, number);
+    const changed = base !== undefined && row.values[number] !== undefined;
+    const beside = VERSION_ORDER[index(number) - 1];
+    const apart =
+      !changed && base !== undefined && beside !== undefined && rowWords(row, beside) !== words;
+    return { use, words: apart ? `همان ${base}` : words, changed };
   }
-  return { use, words, changed };
+  return {
+    use,
+    words: null,
+    changed: base !== undefined && use !== hasElement(row.span, base),
+  };
 }

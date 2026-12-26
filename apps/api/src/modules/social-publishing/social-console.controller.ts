@@ -21,12 +21,14 @@ import type {
   SocialAnyPostKind,
   SocialConsoleView,
   SocialConsoleWaiting,
+  SocialDailyLimitChange,
   SocialGenerationChange,
   SocialGenerationPair,
   SocialMatchChoice,
 } from '@fmip/contracts';
 import {
   SOCIAL_AUTOMATION_LEVELS,
+  SOCIAL_DAILY_LIMIT_CHOICES,
   SOCIAL_MATCH_CHOICES,
   SOCIAL_NETWORKS,
   SOCIAL_POST_KINDS,
@@ -300,6 +302,33 @@ export class SocialConsoleController {
       change.pairs_off = listOf(b['pairs_off'], GENERATION_PAIRS, 'pairs_off');
     }
     const outcome = await this.social.setGeneration(actor, change);
+    if (!outcome.ok) throw refused(outcome);
+  }
+
+  /**
+   * How many posts a day each network may take (T-2276, D-567): either console
+   * person, two to five, with a reason; each network changed is audited with
+   * its previous value. A lower number deletes no draft and takes no post back.
+   */
+  @Post('daily-limits')
+  @HttpCode(204)
+  async setDailyLimits(@Body() body: unknown, @Req() request: FastifyRequest): Promise<void> {
+    const actor = this.actor(await this.person(request));
+    const given = (body as { limits?: unknown } | null)?.limits;
+    if (typeof given !== 'object' || given === null || Array.isArray(given)) {
+      throw invalid('limits names a number for a network.');
+    }
+    const limits: SocialDailyLimitChange['limits'] = {};
+    for (const [network, limit] of Object.entries(given)) {
+      if (!(SOCIAL_NETWORKS as readonly string[]).includes(network)) {
+        throw invalid('limits names a number for a network.');
+      }
+      if (!(SOCIAL_DAILY_LIMIT_CHOICES as readonly unknown[]).includes(limit)) {
+        throw invalid('A daily limit is 2, 3, 4 or 5.');
+      }
+      limits[network as keyof typeof limits] = limit as number;
+    }
+    const outcome = await this.social.setDailyLimits(actor, { limits, reason: reasonOf(body) });
     if (!outcome.ok) throw refused(outcome);
   }
 

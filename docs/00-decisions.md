@@ -967,3 +967,21 @@ Accepted · 2026-12-25 · T-2274
 **Rejected.** *Prometheus and Grafana, or a hosted monitor*: two more services on a server of 3.8 GB, or an account and a cost, for one machine. *The Docker socket in the API*, for each container's share: it is root on the host. *A host agent writing to the database*: one more thing to install and keep alive.
 
 **Consequences.** The page does not say which container uses the memory, except the API and the web process, and measures no network traffic; it says so itself. When the API or the whole server is down there is no page: the uptime check outside the server covers that (D-156). History begins with the deploy.
+
+## D-567 — Each network has a daily number of posts, a ceiling, and the better-known match goes first
+
+Accepted · 2026-12-26 · T-2276 · Replaces the order of D-427 point 4 and its fixed five a day as the working limit
+
+**Context.** Every network could take five posts a day and nobody could choose fewer. The order was the competition's before the kind's, read without a locale, so a new forecast could take the place of the verdict of one already published. X's channel had been disconnected in Buffer since 2026-12-18 and neither the log nor the console said so. The maintainer asked to choose the number of posts a day, the better-known matches first.
+
+**Decision.**
+
+1. `social_daily_limit` holds a number for each network and London day, 2 to 5: X 4, Instagram 2 to begin with. It is a ceiling, not a target; a quiet day posts less. Both console people may change it, with a reason, audited (`social.daily_limit`).
+2. The order of a day's matches: the English competition order, knockout before league, the distinct English news stories of the last 14 days that name either club, kick-off. It is frozen once a London day (`social_day_match`, kept 90 days); a match that joins later stands behind the others. When the news cannot be read, nothing is frozen until it can.
+3. The verdict of a forecast published on a network is owed there: it goes before everything and may pass the number, up to the five slots. It is drafted though its match left the shortlist. A person's "skip", a kind switched off and a rejection still stop it.
+4. The number is applied when a post is published. Six matches a day are still drafted, and a clip takes the place of its card. Lowering the number deletes no draft and withdraws no post; what does not fit expires.
+5. A network that cannot be posted to is logged once per change and kept in `social_network_state` with since when. The console names it and says what a person does. Only the job's own check writes it: viewing the page asks Buffer nothing.
+
+**Rejected.** *A target to fill*: it would pad a quiet day with matches nobody asked for. *Columns on `social_generation`*: one "changed by" for unrelated settings. *Followers as the measure of a known club*: too few members yet. *Ordering afresh at every tick*: the list would shuffle during the day. *Asking Buffer when the page opens*: calls that count against its limit.
+
+**Consequences.** On a network at 2, two verdicts owed fill the day and new forecasts wait or expire. An approved lesser match may go while a better one waits for approval. The network's state is as old as the last slot that had an approved post; the page shows when it was checked. "Since" begins with the deploy, not with 2026-12-18.

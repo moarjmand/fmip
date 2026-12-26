@@ -9,6 +9,7 @@ import type {
   SocialGate,
   SocialGateCheck,
   SocialNetwork,
+  SocialNotReadyReason,
   SocialPostKind,
   SocialPostOrigin,
   SocialPostState,
@@ -728,25 +729,81 @@ export function dueSlot(
   return { post_day: date, slot };
 }
 
-export interface SocialCandidate {
+/**
+ * What a match is ordered by, the better known first (T-2276, D-567): the
+ * site's competition order for its English readers (null after every ranked
+ * one), a knockout match before a league one, how many English news stories of
+ * the last fortnight name either club, then the earlier kick-off. Frozen once
+ * a London day (`social_day_match`), so the order does not shuffle during the
+ * day; `late` is a match that joined the day after that, behind the others.
+ */
+export interface MatchOrder {
+  late: boolean;
+  competition_rank: number | null;
+  knockout: boolean;
+  stories: number;
+  /** Null for a weekly model check, which is of no match. */
+  kick_off: string | null;
+}
+
+/** How far back the news counted for a match's order goes. */
+export const STORIES_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+const kickOffOf = (m: MatchOrder): number =>
+  m.kick_off === null ? Number.MAX_SAFE_INTEGER : Date.parse(m.kick_off);
+
+export const byMatchOrder = (a: MatchOrder, b: MatchOrder): number =>
+  Number(a.late) - Number(b.late) ||
+  (a.competition_rank ?? Number.MAX_SAFE_INTEGER) -
+    (b.competition_rank ?? Number.MAX_SAFE_INTEGER) ||
+  Number(b.knockout) - Number(a.knockout) ||
+  b.stories - a.stories ||
+  kickOffOf(a) - kickOffOf(b);
+
+/** Round words that name a knockout tie, for a match we hold no stage of. */
+const KNOCKOUT_ROUND = /\bfinals?\b|\bround of \d+\b|\bknockout\b|\bplay-?offs?\b/i;
+
+/** Whether a match is a knockout one: by its stage, else by its round's words. */
+export const isKnockout = (stageKind: string | null, round: string | null): boolean =>
+  stageKind === null
+    ? KNOCKOUT_ROUND.test(round ?? '')
+    : stageKind === 'knockout' || stageKind === 'playoff';
+
+export interface SocialCandidate extends MatchOrder {
   id: string;
   kind: SocialPostKind;
-  /** The product's competition order (T-504); null after every ranked one. */
-  competition_rank: number | null;
-  kick_off: string;
+  /** This match's forecast went out on this network: its verdict is owed (T-2276). */
+  announced: boolean;
   expires_at: string;
 }
 
-/** Candidates in the order they take a slot: competition order, then kick-off, then kind. */
+/** The verdict of a forecast already published here: we never announce one and hide how it ended. */
+const isOwed = (c: SocialCandidate): boolean => c.kind === 'model_verdict' && c.announced;
+
+/** Candidates in the order they take a slot: the verdicts owed, then the match order, then kind. */
 export function rankCandidates<T extends SocialCandidate>(candidates: readonly T[]): T[] {
-  const rank = (c: SocialCandidate): number => c.competition_rank ?? Number.MAX_SAFE_INTEGER;
   return [...candidates].sort(
     (a, b) =>
-      rank(a) - rank(b) ||
-      Date.parse(a.kick_off) - Date.parse(b.kick_off) ||
+      Number(isOwed(b)) - Number(isOwed(a)) ||
+      byMatchOrder(a, b) ||
       SOCIAL_POST_KINDS.indexOf(a.kind) - SOCIAL_POST_KINDS.indexOf(b.kind) ||
       a.id.localeCompare(b.id),
   );
+}
+
+/**
+ * The candidates that may still go out on a network's day, in order (T-2276,
+ * D-567): all of them while fewer slots are held than the day's limit, and
+ * past it only the verdicts owed, up to the five slots. The limit is a
+ * ceiling: nothing here fills it.
+ */
+export function withinLimit<T extends SocialCandidate>(
+  candidates: readonly T[],
+  held: readonly number[],
+  limit: number,
+): T[] {
+  const full = new Set(held).size >= limit;
+  return rankCandidates(full ? candidates.filter(isOwed) : candidates);
 }
 
 /** The one post to publish now on a network and its slot, or null: never padded. */
@@ -754,10 +811,15 @@ export function nextToPublish<T extends SocialCandidate>(
   candidates: readonly T[],
   now: Date,
   held: readonly number[],
+  limit: number,
 ): { post: T; post_day: string; slot: number } | null {
   const slot = dueSlot(now, held);
   if (slot === null) return null;
-  const [post] = rankCandidates(candidates.filter((c) => Date.parse(c.expires_at) > now.getTime()));
+  const [post] = withinLimit(
+    candidates.filter((c) => Date.parse(c.expires_at) > now.getTime()),
+    held,
+    limit,
+  );
   return post === undefined ? null : { post, ...slot };
 }
 
@@ -770,18 +832,16 @@ const OFF_SHORTLIST: readonly FixtureStatus[] = [
   'awarded',
 ];
 
-export interface ShortlistEntry {
+export interface ShortlistEntry extends MatchOrder {
   fixture_id: string;
   status: FixtureStatus;
-  /** The product's competition order (T-504); null after every ranked one. */
-  competition_rank: number | null;
   kick_off: string;
 }
 
 /**
  * The day's shortlist (T-2125): of each Europe/London day's matches, the
- * `size` most important -- the product's competition order, then kick-off,
- * then id, as `rankCandidates` orders posts -- are the only ones drafted. A
+ * `size` best known -- `byMatchOrder`, then id, as `rankCandidates` orders
+ * posts -- are the only ones drafted. A
  * postponed, suspended, cancelled, abandoned or awarded match takes no place.
  * The order is the whole day's, whatever has kicked off, so a match keeps its
  * place from its forecast to its result and the list does not shift as the
@@ -791,7 +851,6 @@ export function shortlist(
   fixtures: readonly ShortlistEntry[],
   size: number = SOCIAL_SHORTLIST_SIZE,
 ): Set<string> {
-  const rank = (f: ShortlistEntry): number => f.competition_rank ?? Number.MAX_SAFE_INTEGER;
   const byDay = new Map<string, ShortlistEntry[]>();
   for (const f of fixtures) {
     if (OFF_SHORTLIST.includes(f.status)) continue;
@@ -801,16 +860,51 @@ export function shortlist(
   const listed = new Set<string>();
   for (const day of byDay.values()) {
     day
-      .sort(
-        (a, b) =>
-          rank(a) - rank(b) ||
-          Date.parse(a.kick_off) - Date.parse(b.kick_off) ||
-          a.fixture_id.localeCompare(b.fixture_id),
-      )
+      .sort((a, b) => byMatchOrder(a, b) || a.fixture_id.localeCompare(b.fixture_id))
       .slice(0, size)
       .forEach((f) => listed.add(f.fixture_id));
   }
   return listed;
+}
+
+// ---------------------------------------------------------------------------
+// Whether a network can be posted to (T-2276, D-567).
+// ---------------------------------------------------------------------------
+
+export interface NetworkState {
+  /** Null: ready. */
+  reason: SocialNotReadyReason | null;
+  since: Date;
+  checked_at: Date;
+}
+
+/** The publisher could not be asked: no word on the channel either way. */
+const NO_ANSWER: readonly (SocialNotReadyReason | null)[] = ['paused', 'channel_unread'];
+const CHANNEL_FAULTS: readonly (SocialNotReadyReason | null)[] = [
+  'channel_none',
+  'channel_many',
+  'channel_paused',
+];
+
+/**
+ * A network's state after an answer, and whether it changed (what is logged,
+ * once). `since` is kept while the state stands. A question the publisher did
+ * not answer leaves a known fault of the channel as it was, `since` and last
+ * look included: it says nothing about it.
+ */
+export function nextNetworkState(
+  before: NetworkState | null,
+  reason: SocialNotReadyReason | null,
+  now: Date,
+): { state: NetworkState; changed: boolean } {
+  if (before !== null && NO_ANSWER.includes(reason) && CHANNEL_FAULTS.includes(before.reason)) {
+    return { state: before, changed: false };
+  }
+  if (before !== null && before.reason === reason) {
+    const checked_at = now > before.checked_at ? now : before.checked_at;
+    return { state: { ...before, checked_at }, changed: false };
+  }
+  return { state: { reason, since: now, checked_at: now }, changed: true };
 }
 
 // ---------------------------------------------------------------------------

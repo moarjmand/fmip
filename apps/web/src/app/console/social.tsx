@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import type {
   SocialAutomation,
   SocialConsoleAuditRow,
   SocialConsolePost,
   SocialConsoleView,
+  SocialNetworkHealth,
   SocialPostState,
 } from '@fmip/contracts';
 import {
@@ -50,6 +52,81 @@ export const SOCIAL_ELIGIBLE = 14;
 
 // --- The parts -----------------------------------------------------------------
 
+const Net = ({ n }: { n: SocialNetworkHealth }) => (
+  <Ltr>{n.network === 'x' ? 'X' : 'Instagram'}</Ltr>
+);
+
+/** What is wrong with a network's channel at Buffer, and what a person does about it (T-2276). */
+function channelFault(n: SocialNetworkHealth): { wrong: ReactNode; todo: ReactNode } | null {
+  switch (n.readiness?.reason) {
+    case 'channel_none':
+      return {
+        wrong: (
+          <>
+            <Net n={n} /> در Buffer وصل نیست؛ هیچ پستی به <Net n={n} /> نمی‌رود.
+          </>
+        ),
+        todo: (
+          <>
+            در Buffer بخش <Ltr>Channels</Ltr> را باز کنید و <Net n={n} /> را دوباره وصل کنید (
+            <Ltr>Reconnect</Ltr>)؛ اگر کانال آنجا قفل است، قفلش را باز کنید.
+          </>
+        ),
+      };
+    case 'channel_many':
+      return {
+        wrong: (
+          <>
+            بیش از یک کانال <Net n={n} /> در Buffer وصل است؛ سرور نمی‌داند کدام درست است و پستی به{' '}
+            <Net n={n} /> نمی‌رود.
+          </>
+        ),
+        todo: (
+          <>
+            در Buffer بخش <Ltr>Channels</Ltr> را باز کنید و فقط کانال درست <Net n={n} /> را نگه
+            دارید.
+          </>
+        ),
+      };
+    case 'channel_paused':
+      return {
+        wrong: (
+          <>
+            صف کانال <Net n={n} /> در Buffer متوقف شده است؛ پستی به <Net n={n} /> نمی‌رود.
+          </>
+        ),
+        todo: (
+          <>
+            در Buffer کانال <Net n={n} /> را باز کنید و صفش را از سر بگیرید.
+          </>
+        ),
+      };
+    default:
+      return null;
+  }
+}
+
+/** A network nothing can go out on: which, since when it is known, and what to do. */
+function NetworkBanner({ n }: { n: SocialNetworkHealth }) {
+  const fault = channelFault(n);
+  if (fault === null || n.readiness === null) return null;
+  return (
+    <div
+      role="alert"
+      data-testid={`network-${n.network}-not-ready`}
+      className="rounded-card border-2 border-danger bg-surface p-4 text-sm"
+    >
+      <p className="font-bold text-danger">{fault.wrong}</p>
+      <p className="mt-1">{fault.todo}</p>
+      <p className="mt-1 text-xs text-muted">
+        نخستین بار {when(n.readiness.since)} دیده شد · آخرین بررسی {when(n.readiness.checked_at)}
+        {n.last_published_at !== null && <> · آخرین انتشار {when(n.last_published_at)}</>}. پس از
+        درست شدن، این پیام در نخستین نوبتی که پست تأییدشده داشته باشد برداشته می‌شود.
+      </p>
+    </div>
+  );
+}
+
 export function SocialBanners({ view }: { view: SocialConsoleView }) {
   const { key } = view;
   return (
@@ -82,6 +159,9 @@ export function SocialBanners({ view }: { view: SocialConsoleView }) {
           </p>
         </div>
       )}
+      {view.health.networks.map((n) => (
+        <NetworkBanner key={n.network} n={n} />
+      ))}
     </>
   );
 }
@@ -145,6 +225,15 @@ export function HealthCard({ view }: { view: SocialConsoleView }) {
             {when(n.last_published_at)}
             {n.last_attempt !== null &&
               ` · آخرین تلاش ${when(n.last_attempt.at)} (${STATE_WORDS[n.last_attempt.state]})`}
+            {channelFault(n) !== null && (
+              <span className="text-danger"> · کانالش در Buffer آماده نیست</span>
+            )}
+            {n.readiness?.reason === 'channel_unread' && (
+              <span className="text-warning">
+                {' '}
+                · {when(n.readiness.checked_at)} وضعیت کانالش از Buffer خوانده نشد
+              </span>
+            )}
           </li>
         ))}
       </ul>
