@@ -154,6 +154,10 @@ describe('a member’s own page', () => {
     const rest = /<a [^>]*you-more-follows[^>]*>.*?<\/a>/.exec(html)?.[0] ?? '';
     expect(rest).toContain('href="/en/settings"');
     expect(rest).toContain('3 more');
+    // The rest may be teams: never the moments rail's word for matches.
+    const persian = hub({ locale: 'fa', following: teams(15) });
+    expect(persian).toContain('۳ مورد دیگر');
+    expect(persian).not.toContain('بازی دیگر');
     expect(hub({ following: teams(12) })).not.toContain('you-more-follows');
   });
 

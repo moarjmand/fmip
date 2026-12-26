@@ -2245,6 +2245,14 @@
     "text": "",
     "status": "untranslated"
   },
+  "you.moreFollows": {
+    "source": {
+      "one": "{count} more",
+      "other": "{count} more"
+    },
+    "forms": {},
+    "status": "untranslated"
+  },
   "settingsPage.profile": {
     "source": "Profile",
     "text": "",

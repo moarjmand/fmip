@@ -185,7 +185,7 @@ export function YouHub({
                 >
                   <Translated
                     locale={locale}
-                    message="shell.moments.more"
+                    message="you.moreFollows"
                     count={follows.length - HUB_FOLLOWS}
                   />
                 </Link>
