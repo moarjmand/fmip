@@ -1,3 +1,4 @@
+import { FollowSubmit } from '@/components/follow-submit';
 import Link from '@/components/ui/link';
 import type { FixtureStatus, FollowedEntity } from '@fmip/contracts';
 import { followAction, unfollowAction } from '@/lib/auth-actions';
@@ -5,7 +6,6 @@ import { loginHref } from '@/lib/return-to';
 import { FollowIntentMark } from '@/components/push-offer-mark';
 import { PushOfferFor } from '@/components/push-offer-for';
 import { Translated } from '@/components/translated';
-import { Button } from '@/components/ui';
 import { Icon } from '@/components/ui/icons';
 
 /** A match whose follow window is closing or closed: full-time or a result by other means. */
@@ -62,7 +62,7 @@ export function MatchFollow({
           href={loginHref(locale, `/${locale}/match/${fixtureId}`)}
           className="inline-flex min-h-touch items-center gap-1.5 font-bold text-accent md:min-h-6 md:font-normal md:text-muted md:underline"
         >
-          <Icon name="star" className="md:hidden" />
+          <Icon name="bell" className="md:hidden" />
           <span className="md:hidden">
             <Translated locale={locale} message="match.follow.short" />
           </span>
@@ -102,25 +102,14 @@ export function MatchFollow({
       {!followed && <FollowIntentMark />}
       <span className="max-md:ms-auto">
         {/* In the phone's tools row every control is a 44px target. */}
-        <Button
-          type="submit"
-          variant={followed ? 'ghost' : 'secondary'}
-          size="sm"
-          className="max-md:min-h-touch"
-        >
-          {followed ? (
-            <Translated locale={locale} message="match.follow.stop" />
-          ) : (
-            <>
-              <span className="md:hidden">
-                <Translated locale={locale} message="match.follow.short" />
-              </span>
-              <span className="max-md:hidden">
-                <Translated locale={locale} message="match.follow.start" />
-              </span>
-            </>
-          )}
-        </Button>
+        <FollowSubmit locale={locale} followed={followed} size="sm" className="max-md:min-h-touch">
+          <span className="md:hidden">
+            <Translated locale={locale} message="match.follow.short" />
+          </span>
+          <span className="max-md:hidden">
+            <Translated locale={locale} message="match.follow.start" />
+          </span>
+        </FollowSubmit>
       </span>
       <span className="text-sm text-muted max-md:basis-full max-md:pb-2 max-md:text-xs">
         <Translated

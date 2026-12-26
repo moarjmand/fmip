@@ -60,7 +60,8 @@ describe('following a match', () => {
   it('offers to stop when the match is followed, even after full-time', () => {
     for (const status of ['live', 'finished'] as const) {
       const html = render({ status, following: [followed] });
-      expect(html).toContain(EN['match.follow.stop']);
+      expect(html).toContain('data-followed="true"');
+      expect(html).toContain(EN['competitionPage.follow.stop']);
       expect(html).toContain(EN['match.follow.following']);
     }
   });
@@ -121,16 +122,16 @@ describe('following a match', () => {
     expect(html).toMatch(/<form [^>]*class="max-md:contents [^"]*md:basis-full[^"]*"/);
     expect(html).toMatch(
       new RegExp(
-        `<span class="md:hidden">${EN['match.follow.short']}</span><span class="max-md:hidden">${EN['match.follow.start']}</span></button>`,
+        `<span class="md:hidden">${EN['match.follow.short']}</span><span class="max-md:hidden">${EN['match.follow.start']}</span></span></span></button>`,
       ),
     );
     expect(html).toMatch(
       /<span class="[^"]*max-md:basis-full[^"]*">[^<]*three hours after full-time/,
     );
-    // Stopping keeps its own words at every width.
-    const stop = render({ following: [followed] });
-    expect(stop).toContain(`>${EN['match.follow.stop']}</button>`);
-    expect(stop).not.toContain(EN['match.follow.short']);
+    // Followed, it says so in the same words at every width.
+    const on = render({ following: [followed] });
+    expect(on).toContain(EN['story.follow.following']);
+    expect(on).not.toContain('<span class="md:hidden">');
   });
 
   it('right to left: worded from the catalogue, and no physical side', () => {

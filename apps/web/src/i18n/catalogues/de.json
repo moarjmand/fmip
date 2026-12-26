@@ -4749,18 +4749,8 @@
     "text": "",
     "status": "untranslated"
   },
-  "story.follow.follow": {
-    "source": "Follow",
-    "text": "",
-    "status": "untranslated"
-  },
   "story.follow.following": {
     "source": "Following",
-    "text": "",
-    "status": "untranslated"
-  },
-  "story.follow.unfollow": {
-    "source": "Unfollow",
     "text": "",
     "status": "untranslated"
   },
@@ -5083,11 +5073,6 @@
   },
   "feed.nextSteps.noTeams": {
     "source": "No fixture of this season names a team yet.",
-    "text": "",
-    "status": "untranslated"
-  },
-  "feed.nextSteps.follow": {
-    "source": "Follow",
     "text": "",
     "status": "untranslated"
   },
@@ -7402,11 +7387,6 @@
   },
   "match.follow.start": {
     "source": "Follow this match",
-    "text": "",
-    "status": "untranslated"
-  },
-  "match.follow.stop": {
-    "source": "Stop following",
     "text": "",
     "status": "untranslated"
   },

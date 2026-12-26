@@ -1,4 +1,5 @@
 import type { CompetitionSummary, FollowedEntity, TeamSummary } from '@fmip/contracts';
+import { FollowSubmit } from '@/components/follow-submit';
 import Link from '@/components/ui/link';
 import { FollowIntentMark } from '@/components/push-offer-mark';
 import { PushOfferFor } from '@/components/push-offer-for';
@@ -99,9 +100,7 @@ export function FollowingSection({ locale, following, teams, competitions }: Pro
               <form action={unfollow} className="contents">
                 <input type="hidden" name="entity_type" value={item.entity_type} />
                 <input type="hidden" name="entity_id" value={item.entity_id} />
-                <Button type="submit" variant="ghost" size="sm">
-                  <Translated locale={locale} message="story.follow.unfollow" />
-                </Button>
+                <FollowSubmit locale={locale} followed name={item.name} size="sm" />
               </form>
             </li>
           ))}
@@ -127,9 +126,7 @@ export function FollowingSection({ locale, following, teams, competitions }: Pro
               </option>
             ))}
           </Select>
-          <Button type="submit" variant="ghost" size="sm" className="self-start">
-            <Translated locale={locale} message="story.follow.follow" />
-          </Button>
+          <FollowSubmit locale={locale} followed={false} size="sm" className="self-start" />
         </form>
 
         <form action={follow} className="flex flex-col gap-2">
@@ -148,9 +145,7 @@ export function FollowingSection({ locale, following, teams, competitions }: Pro
               </option>
             ))}
           </Select>
-          <Button type="submit" variant="ghost" size="sm" className="self-start">
-            <Translated locale={locale} message="story.follow.follow" />
-          </Button>
+          <FollowSubmit locale={locale} followed={false} size="sm" className="self-start" />
         </form>
       </div>
       {/* Remounted by a new follow, so it takes that follow's mark (T-1429). */}
