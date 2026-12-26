@@ -1029,4 +1029,3 @@ Accepted · 2026-12-26 · T-2283 · Changes how long D-454 point 3 waits for a r
 **Rejected.** *Rendering while matches are in play*: it takes a processor of the two the live site uses. *Holding the card until the morning*: an evening's results would lose the evening. *Posting the clip beside the card*: the same result twice on one network.
 
 **Consequences.** A result may show a card in the evening and a clip in its place the next morning. More clips are rendered at night, about 40 seconds of one core each. A morning with more than twenty waiting still loses the last of them.
-||||||| 379642ee
