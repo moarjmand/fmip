@@ -137,13 +137,16 @@ export interface ConsoleMemberResponse {
   /** `s***@example.org`; null once the account is deleted. */
   email_masked: string | null;
   email_verified_at: string | null;
-  /** The newest confirmation mail and what became of it; null when none was sent. */
+  /**
+   * The newest confirmation mail and what became of it; null when no record is
+   * kept, which is also so about a week after its link ran out (T-1967).
+   */
   verification_mail: {
     outcome: 'sent' | 'failed' | 'absent' | 'skipped';
     at: string;
   } | null;
-  /** BCP 47, as the member chose it. */
-  language: string;
+  /** BCP 47, as the member chose it; null once the account is deleted. */
+  language: string | null;
   /** Sessions still open. */
   sessions: number;
   /** Devices that take notifications. */
@@ -153,7 +156,7 @@ export interface ConsoleMemberResponse {
     /** Matches predicted in the last 28 days. */
     predictions_28d: number;
     last_predicted_at: string | null;
-    /** Teams, players and competitions followed. */
+    /** Teams, players, competitions and matches followed. */
     follows: number;
     friends: number;
     groups: number;

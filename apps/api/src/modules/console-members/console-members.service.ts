@@ -30,7 +30,7 @@ export class ConsoleMembersService {
     const facts = await this.store.member(id);
     if (facts === null) return null;
     const [history, audit] = await Promise.all([
-      this.part('moderation', this.moderation.history(facts.member.username)),
+      this.part('moderation', this.moderation.historyOf(facts.member)),
       this.part('audit', this.admin.audit(HISTORY_SHOWN, facts.member.id)),
     ]);
     return {

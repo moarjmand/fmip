@@ -15,6 +15,7 @@ import {
   membersQuery,
   membersQueryOf,
   sinceWords,
+  nameWords,
 } from '../../member-words';
 import { Pager } from '../../pager';
 import { Badge, Card, PageTitle, fa, when } from '../../ui';
@@ -62,7 +63,6 @@ export default async function ConsoleMembersPage({ searchParams }: Props) {
   const { data } = result;
   const now = new Date(data.generated_at);
   const { counts } = data;
-  const all = fa(counts.all);
   const narrowed = query.q !== '' || query.filter !== 'all';
   return (
     <>
@@ -71,16 +71,16 @@ export default async function ConsoleMembersPage({ searchParams }: Props) {
       </PageTitle>
 
       <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3" aria-label="در یک نگاه">
-        <Tile filter="all" query={query} label="عضو" value={all}>
+        <Tile filter="all" query={query} label="عضو" value={fa(counts.all)}>
           {counts.new === 0
             ? 'در ۷ روز گذشته کسی عضو نشده'
             : `${fa(counts.new)} نفر در ۷ روز گذشته`}
         </Tile>
         <Tile filter="active" query={query} label="به سایت آمده" value={fa(counts.active)}>
-          از {all} عضو، در ۷ روز گذشته
+          با حساب خود، در ۷ روز گذشته
         </Tile>
         <Tile filter="predicted" query={query} label="پیش‌بینی کرده" value={fa(counts.predicted)}>
-          از {all} عضو، در ۷ روز گذشته
+          در ۷ روز گذشته
         </Tile>
         <Tile
           filter="review"
@@ -89,7 +89,7 @@ export default async function ConsoleMembersPage({ searchParams }: Props) {
           value={fa(counts.review)}
           tone={counts.review > 0 ? 'text-danger' : 'text-fg'}
         >
-          {counts.review > 0 ? 'گزارش یا اعتراض بی‌پاسخ' : 'چیزی منتظر شما نیست'}
+          {counts.review > 0 ? 'گزارش یا اعتراض بی‌پاسخ' : 'گزارش یا اعتراض بی‌پاسخی نیست'}
         </Tile>
       </ul>
 
@@ -203,17 +203,20 @@ function Tile({
 }
 
 function Name({ member }: { member: ConsoleMemberRow }) {
+  const { name, handle } = nameWords(member);
   return (
     <Link
       href={`/members/${member.id}`}
       className={`group flex min-h-touch max-w-full flex-col justify-center ${FOCUS}`}
     >
       <bdi className="self-start max-w-full truncate font-bold text-fg group-hover:underline">
-        {member.display_name}
+        {name}
       </bdi>
-      <bdi dir="ltr" className="self-start truncate text-xs text-muted">
-        @{member.username}
-      </bdi>
+      {handle !== null && (
+        <bdi dir="ltr" className="self-start truncate text-xs text-muted">
+          {handle}
+        </bdi>
+      )}
     </Link>
   );
 }
