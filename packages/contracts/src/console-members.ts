@@ -94,7 +94,8 @@ export interface ConsoleMembersResponse {
 
 /** What the moderators have on a member, without who reported and what they wrote. */
 export interface ConsoleMemberModeration {
-  reports: { reason: ReportReason; created_at: string; answered: boolean }[];
+  /** `day` is YYYY-MM-DD: the hour could point at who wrote the report. */
+  reports: { reason: ReportReason; day: string; answered: boolean }[];
   decisions: Pick<
     ModerationDecision,
     'id' | 'moderator' | 'outcome' | 'reason' | 'created_at' | 'subject_type'
@@ -111,13 +112,17 @@ export interface ConsoleMemberModeration {
   }[];
   appeals: {
     id: string;
-    body: string;
+    /** Null once the account is deleted: their words are not shown after it. */
+    body: string | null;
     created_at: string;
     /** Unanswered past the days the rules promise. */
     overdue: boolean;
     answer: { outcome: AppealAnswerOutcome; reason: string; answered_at: string } | null;
   }[];
 }
+
+/** How many of a member's audited actions their page has. */
+export const CONSOLE_MEMBER_HISTORY_SHOWN = 50;
 
 /** One audited action on the account: a site administrator's, or the member's own. */
 export interface ConsoleMemberAuditEntry {

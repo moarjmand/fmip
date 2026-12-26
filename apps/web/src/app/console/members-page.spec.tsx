@@ -144,6 +144,12 @@ describe('the search', () => {
     state.lookup = ok({ id: MEMBER_ROWS[0]!.id });
     expect(await search('sara@example.org')).toBe(`TO /members/${MEMBER_ROWS[0]!.id}`);
     expect(state.posted).toEqual([{ path: 'members/lookup', body: { email: 'sara@example.org' } }]);
+    // The sign from another keyboard, or as a link writes it, is an address all the same.
+    for (const typed of ['sara＠example.org', 'sara%40example.org']) {
+      state.posted = [];
+      expect(await search(typed), typed).toBe(`TO /members/${MEMBER_ROWS[0]!.id}`);
+      expect(state.posted[0]!.body, typed).toEqual({ email: 'sara@example.org' });
+    }
   });
 
   it('says why an address found nobody', async () => {

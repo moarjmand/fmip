@@ -68,6 +68,9 @@ export function membersQuery(query: MembersPageQuery): string {
 }
 export const membersHref = (query: MembersPageQuery): string => `/members${membersQuery(query)}`;
 
+/** The sign of an address, as it is also typed on another keyboard and pasted from a link. */
+export const ADDRESS_SIGN = /[@＠﹫]|%40/i;
+
 /** The page's address read back; anything it does not know is the default. */
 export function membersQueryOf(
   raw: Record<string, string | string[] | undefined>,
@@ -80,7 +83,7 @@ export function membersQueryOf(
     list.find((item) => item === value) ?? other;
   return {
     // An address in the page's own URL is dropped here and never sent on.
-    q: one('q').replace(/^@/, '').includes('@') ? '' : one('q').trim().slice(0, 60),
+    q: ADDRESS_SIGN.test(one('q').replace(/^@/, '')) ? '' : one('q').trim().slice(0, 60),
     filter: known(CONSOLE_MEMBER_FILTERS, one('filter'), 'all'),
     sort: known(CONSOLE_MEMBER_SORTS, one('sort'), 'joined'),
     page: /^[1-9]\d{0,4}$/.test(one('page')) ? Number(one('page')) : 1,

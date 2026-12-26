@@ -91,8 +91,8 @@ export function memberAnswer(over: Partial<ConsoleMemberResponse> = {}): Console
     },
     moderation: {
       reports: [
-        { reason: 'abuse', created_at: before(6), answered: true },
-        { reason: 'spam', created_at: before(30), answered: true },
+        { reason: 'abuse', day: before(6).slice(0, 10), answered: true },
+        { reason: 'spam', day: before(30).slice(0, 10), answered: true },
       ],
       decisions: [
         {

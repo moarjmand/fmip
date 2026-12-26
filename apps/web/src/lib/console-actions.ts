@@ -21,7 +21,7 @@ import {
   jalaliToDay,
 } from '@fmip/contracts/console';
 import { labelsFromWords } from '@/app/console/board-words';
-import { membersHref } from '@/app/console/member-words';
+import { ADDRESS_SIGN, membersHref } from '@/app/console/member-words';
 import { nextSyncWords } from '@/app/console/triage';
 import { apiErrorWords, queuedWords } from '@/app/console/words';
 import { applyConsoleCookie, consoleCall, consoleHeartbeat } from './console-api';
@@ -97,10 +97,11 @@ export async function searchMembers(
   form: FormData,
 ): Promise<ConsoleFormState> {
   const typed = field(form, 'q').trim();
-  if (!typed.replace(/^@/, '').includes('@')) redirect(await consoleUrl(membersHref({ q: typed })));
+  if (!ADDRESS_SIGN.test(typed.replace(/^@/, '')))
+    redirect(await consoleUrl(membersHref({ q: typed })));
   const result = await consoleCall<ConsoleMemberLookupResponse>('members/lookup', {
     method: 'POST',
-    body: { email: typed },
+    body: { email: typed.replace(new RegExp(ADDRESS_SIGN, 'gi'), '@') },
   });
   if (!result.ok)
     return {

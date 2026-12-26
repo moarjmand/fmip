@@ -193,7 +193,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
     signedIn = true;
     expect((await get('filter=nonsense')).statusCode).toBe(400);
     expect((await get('q=sara%40example.test')).json<ApiError>().fields?.q).toContain('URL');
-    expect((await get('q=a%00b')).statusCode).toBe(400);
+    for (const typed of ['a%00b', 'sara%EF%BC%A0example.test', 'sara%2540example.test'])
+      expect((await get(`q=${typed}`)).statusCode, typed).toBe(400);
   });
 
   it('lists in each filter whom it says, and no one else', async () => {
@@ -298,7 +299,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
 
     it('shows reports without who reported and what they wrote', async () => {
       const { body, page } = await one('fresh');
-      expect(page.moderation?.reports).toMatchObject([{ reason: 'abuse', answered: false }]);
+      expect(page.moderation?.reports).toEqual([
+        { reason: 'abuse', day: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), answered: false },
+      ]);
       expect(body).not.toContain('What the reporter wrote');
       expect(body).not.toContain(`cm_${RUN}_keen`);
       const { page: quiet } = await one('quiet');

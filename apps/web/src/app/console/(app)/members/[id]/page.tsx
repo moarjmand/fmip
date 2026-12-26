@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { ConsoleMemberModeration, ConsoleMemberResponse } from '@fmip/contracts';
+import { CONSOLE_MEMBER_HISTORY_SHOWN } from '@fmip/contracts/console';
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import { consoleMember } from '@/lib/console-api';
 import { MemberActions } from '../../../member-actions';
@@ -177,6 +178,11 @@ export default async function ConsoleMemberPage({ params }: Props) {
             })}
           </ul>
         )}
+        {(data.history?.length ?? 0) >= CONSOLE_MEMBER_HISTORY_SHOWN && (
+          <p className="mt-3 text-sm text-muted">
+            فقط {fa(CONSOLE_MEMBER_HISTORY_SHOWN)} کار آخر خوانده شده است.
+          </p>
+        )}
       </Card>
       {deleted && (
         <p className="text-sm text-muted">
@@ -311,11 +317,14 @@ function Entry({
   at,
   text,
   answer,
+  dayOnly = false,
   children,
 }: {
   at: string;
   text?: string;
   answer?: string;
+  /** `at` is a day: no hour is known, and none is made up. */
+  dayOnly?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -332,7 +341,7 @@ function Entry({
         </p>
       )}
       <time dateTime={at} className="text-xs text-caption">
-        {when(at)}
+        {when(at, !dayOnly)}
       </time>
     </li>
   );
@@ -350,7 +359,7 @@ function Moderation({ moderation }: { moderation: ConsoleMemberModeration }) {
             <Entry
               key={appeal.id}
               at={appeal.created_at}
-              text={appeal.body}
+              text={appeal.body ?? undefined}
               answer={appeal.answer?.reason}
             >
               {appeal.answer !== null ? (
@@ -367,7 +376,7 @@ function Moderation({ moderation }: { moderation: ConsoleMemberModeration }) {
       {reports.length > 0 && (
         <Part title="گزارش‌ها درباره‌ی او" count={reports.length}>
           {reports.map((report, i) => (
-            <Entry key={`${report.created_at}-${i}`} at={report.created_at}>
+            <Entry key={`${report.day}-${i}`} at={report.day} dayOnly>
               {REASON_WORDS[report.reason]}{' '}
               {report.answered ? (
                 <span className="font-normal text-muted">(رسیدگی شده)</span>
