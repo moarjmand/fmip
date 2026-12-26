@@ -315,7 +315,10 @@ export function ForecastReality({
   const none = forecasts !== null && p === null && !hasForecast(forecasts);
   return (
     <article
-      className={CARD_FRAME}
+      // Where "How the forecast was reached" sends its reader (T-2281): the
+      // card itself, wherever the match's state has put it.
+      id="model-card"
+      className={cx(CARD_FRAME, 'scroll-mt-(--match-stack)')}
       data-testid="forecast-reality"
       data-state={
         forecasts === null

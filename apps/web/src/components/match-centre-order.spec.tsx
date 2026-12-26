@@ -25,6 +25,7 @@ const team = (id: string, name: string) => ({
 const centre = (
   status: FixtureStatus,
   incidents: MatchCentre['coverage']['incidents'] = 'available',
+  events = true,
 ): MatchCentre =>
   ({
     fixture: {
@@ -56,7 +57,7 @@ const centre = (
       last_updated_at: '2026-12-26T16:20:00.000Z',
       freshness: null,
     },
-    timeline: empty,
+    timeline: events ? { ...empty, coverage: 'available', data: [] } : empty,
     statistics: empty,
     lineups: empty,
     availability: empty,
@@ -111,9 +112,18 @@ describe('what the match page opens with', () => {
     }
   });
 
-  it('stays the forecast where nobody supplies the events: no empty card first (rule 3)', () => {
-    expect(opensWith(centre('finished', 'not_supplied'))).toBe('forecast');
+  it('stays the forecast where there are no events to show: no empty card first (rule 3)', () => {
+    expect(opensWith(centre('live', 'not_supplied', false))).toBe('forecast');
+    expect(opensWith(centre('finished', 'available', false))).toBe('forecast');
     expect(opensWith(centre('finished', 'limited'))).toBe('match');
+  });
+
+  it('in play, never turns round when the first event arrives', () => {
+    for (const coverage of ['available', 'limited', 'delayed', 'not_supplied'] as const) {
+      expect(opensWith(centre('live', coverage, false)), coverage).toBe(
+        opensWith(centre('live', coverage, true)),
+      );
+    }
   });
 
   it('in play and after it: events, statistics, then the model, the pick and the rest', () => {

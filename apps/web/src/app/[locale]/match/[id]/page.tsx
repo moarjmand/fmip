@@ -443,8 +443,9 @@ export default async function MatchPage({
                 // they changed. Before kick-off the coming card stands where it
                 // names them. The same cards the function draws (`liveSlots`).
                 ...liveSlots({ centre: result.data, locale, timeZone, words }),
-                // The Summary opens with what the model forecast and, after
-                // full time, what happened (T-1497): the model's card alone,
+                // What the model forecast and, after full time, what happened
+                // (T-1497): the Summary's opening until kick-off, and after the
+                // match's own cards from then on (T-2281). The model's card alone,
                 // drawn on the server, and the one place the forecast is
                 // drawn on this page (T-1744, D-365). Before kick-off it is
                 // the headline, so the pick can stand directly under it.
