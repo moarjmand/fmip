@@ -1027,3 +1027,20 @@ Accepted · 2026-12-26 · T-2282 · Supersedes, for a member, D-358 (point 5) an
 **Rejected.** *Sending the tab to the public profile*: that page is how others see a member, with a share link and an invitation at its head. *A count of matches not yet picked*: no read gives it, and a number over a date window would need the window said beside it.
 
 **Consequences.** Settings is one tap further for a member on a phone; the Menu still has it. From 768 px there is no tab bar and the header's menu under the member's name is as it was.
+
+## D-571 — What a finished match has no data for is one line, not a card each
+
+Accepted · 2026-12-26 · T-2283 · Extends D-366 (the one card before kick-off) to the match that is over; from full time on it supersedes the empty card's own sentence in D-272 and T-1364
+
+**Context.** A module without data draws its own card to say so (rule 3). A Persian Gulf Pro League match showed seven of them a day after it was played: statistics, player statistics, expected goals, line-ups, absences, key players and the written summary, some 730 px of a desktop page that each said "nothing". Of the 328 matches finished in the two weeks to 2026-12-26, 37 had no statistics. The maintainer approved one line for them with the UI review of 2026-12-25.
+
+**Decision.**
+1. Once a match is finished or abandoned, every module of its payload with no data, and what the page's own reads came back without (key players, the written summary), is named in one card, "Not available for this match", after what the match has. None of them draws a card of its own.
+2. A module whose state is `delayed` is named apart under "Data delayed": it may still come, and that is a different answer from "not supplied" (rule 3). The data footer keeps every module's state and its reason, as before.
+3. In play nothing changes: a module says "Not in yet" on its own card, because the feed may still send it. Nor for a match postponed, cancelled or awarded, whose cards say it was not played.
+4. A read that failed is not an absence and keeps its own card. An editor keeps the summary's card, which says why there is none and asks for one.
+5. On a phone the Stats and Line-ups tabs hold a copy of the line for their own modules; from 768 px their links land on it.
+
+**Rejected.** *Leaving the empty modules out*: a reader could not tell "none" from "forgotten" (rule 3). *Folding them behind "Show what is missing"*: a tap for a line that is shorter than its own fold. *The same line in play*: a module would jump out of it when its first figure arrives.
+
+**Consequences.** The sentence that said why there is no expected goals by player when the side's total is known is read in play alone; after the match the line's own words, "Expected goals by player", say which part is missing.
