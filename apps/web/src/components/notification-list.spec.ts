@@ -41,9 +41,9 @@ const NOTIFICATION = (over: Partial<Notification> = {}): Notification => ({
 describe('a moderation decision opens the restrictions on the account (T-1973)', () => {
   it('goes to Settings, where the reason and the appeal are, not to the member’s own profile', () => {
     const decision = NOTIFICATION({ kind: 'moderation_decision', source: null });
-    expect(notificationHref('en', decision)).toBe('/en/settings#restrictions');
+    expect(notificationHref('en', decision)).toBe('/en/settings?section=privacy#restrictions');
     expect(notificationHref('fa', { ...decision, subject_label: null })).toBe(
-      '/fa/settings#restrictions',
+      '/fa/settings?section=privacy#restrictions',
     );
   });
 });

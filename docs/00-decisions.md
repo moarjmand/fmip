@@ -1044,3 +1044,18 @@ Accepted · 2026-12-26 · T-2283 · Changes how long D-454 point 3 waits for a r
 **Rejected.** *Rendering while matches are in play*: it takes a processor of the two the live site uses. *Holding the card until the morning*: an evening's results would lose the evening. *Posting the clip beside the card*: the same result twice on one network.
 
 **Consequences.** A result may show a card in the evening and a clip in its place the next morning. More clips are rendered at night, about 40 seconds of one core each. A morning has room for about 27 renders, so after a very full day the lowest-ranked results may still keep their card.
+
+## D-576 — Settings is four parts, each at its own address
+
+Accepted · 2026-12-26 · T-2290 · From the UI review of 2026-12-25, wave two, which the maintainer approved · Follows D-203, D-092 and D-570
+
+**Context.** Settings was one column of about six phone screens: the profile first, deleting the account last, and between them the appearance, the viewing territory, the follows, the decisions about the account and the password. A member who came for one of them scrolled past the others, and the page asked the API for all of them each time.
+
+**Decision.**
+1. Four parts under the site's own section tabs: **Account** (profile, viewing territory, password), **Appearance**, **Following** and **Privacy** (who sees what, decisions about the account, a copy of the data, deletion last).
+2. A part is `/settings?section=…`; Account is `/settings` without it, so every address already out there still opens the page. Links with an anchor name the part before it, through `settingsHref`.
+3. Each part asks the API for its own data only. A guest has Appearance alone, as before.
+
+**Rejected.** *Folded sections on one page*: the page would still ask for everything, and a folded form that was refused would hide its own answer. *Separate routes (`/settings/privacy`)*: the forms refresh `/settings`, and one address with a parameter keeps that true for all of them. *Alerts as a fifth tab*: that page has a table of its own and is reached from Following and from the notifications page.
+
+**Consequences.** An old link to `/settings#restrictions`, `#download-data` or `#delete-account` now opens Account. The site writes none of them any more.

@@ -2714,6 +2714,12 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "settingsPage.account": {
+    "source": "Account",
+    "text": "حساب",
+    "status": "translated",
+    "note": "Written by the agent at the maintainer's request (D-175)."
+  },
   "settingsPage.profile": {
     "source": "Profile",
     "text": "نمایه",

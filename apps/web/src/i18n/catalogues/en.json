@@ -493,6 +493,7 @@
     "one": "{count} more",
     "other": "{count} more"
   },
+  "settingsPage.account": "Account",
   "settingsPage.profile": "Profile",
   "settingsPage.signedInVerified": "Signed in as @{username} ({email}, verified).",
   "settingsPage.signedInUnverified": "Signed in as @{username} ({email}, not yet verified).",

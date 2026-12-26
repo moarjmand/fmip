@@ -2253,6 +2253,11 @@
     "forms": {},
     "status": "untranslated"
   },
+  "settingsPage.account": {
+    "source": "Account",
+    "text": "",
+    "status": "untranslated"
+  },
   "settingsPage.profile": {
     "source": "Profile",
     "text": "",
