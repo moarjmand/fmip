@@ -40,16 +40,19 @@ export function renderWindow(now: Date, matchesInPlay: number | null): RenderWin
 }
 
 /**
- * A backlog cut to `max` clips by their posts' rank: the best-ranked first (a
- * lower rank is better, no rank last), then the oldest. The clips cut are
+ * A backlog cut to `max` clips: a clip whose match still has no post first,
+ * one whose card is out already after it (`cardOut`, T-2283); then by the
+ * posts' rank, the best-ranked first (a lower rank is better, no rank last),
+ * then the oldest. The clips cut are
  * answered too, so the caller can record why each got its card post instead.
  */
-export function cutBacklog<T extends { rank: number | null; queuedAt: Date }>(
+export function cutBacklog<T extends { rank: number | null; queuedAt: Date; cardOut?: boolean }>(
   clips: readonly T[],
   max: number = RENDER_BACKLOG_MAX,
 ): { keep: T[]; cut: T[] } {
   const ordered = [...clips].sort(
     (a, b) =>
+      Number(a.cardOut ?? false) - Number(b.cardOut ?? false) ||
       (a.rank ?? Number.POSITIVE_INFINITY) - (b.rank ?? Number.POSITIVE_INFINITY) ||
       a.queuedAt.getTime() - b.queuedAt.getTime(),
   );

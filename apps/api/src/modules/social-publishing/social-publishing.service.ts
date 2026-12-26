@@ -83,6 +83,7 @@ import {
   VIDEO_FORMAT_OF,
   VIDEO_RENDER_GIVE_UP_MS,
   propsIdentity,
+  cardDueMeanwhile,
   videoDeadline,
   videoPlan,
 } from './internal/video-facts';
@@ -592,6 +593,8 @@ export class SocialPublishingService {
         for (const network of SOCIAL_NETWORKS) {
           if (!wanted(kind, network)) continue;
           const stands = standing.get(`${card.id}:${kind}:${network}`);
+          // A result's card drafted while its clip waited for a quiet window (T-2283).
+          let cardToReplace: StandingPost | null = null;
           if (stands !== undefined) {
             // Drafted once: only a forecast post not yet claimed whose forecast the page no
             // longer shows makes way for a new one, and a clip's post still awaiting a person
@@ -607,20 +610,25 @@ export class SocialPublishingService {
               stands.state === 'pending_approval' &&
               !isCurrentVideoTemplate(stands.template_version);
             if (!staleForecast && !oldTemplate) {
-              report.existing += 1;
-              continue;
-            }
-            const ended = await this.store.end(
-              stands.id,
-              'superseded',
-              staleForecast
-                ? 'the forecast the match page shows changed'
-                : "the clip's template changed",
-            );
-            if (ended.ok) report.superseded += 1;
-            if (oldTemplate && ended.ok && stands.video_id !== null) {
-              await this.videos.discard(stands.video_id, "the clip's template changed");
-              for (const [key, clip] of clips) if (clip.id === stands.video_id) clips.delete(key);
+              if (await this.clipMayReplace(stands, kind, network, clips)) {
+                cardToReplace = stands;
+              } else {
+                report.existing += 1;
+                continue;
+              }
+            } else {
+              const ended = await this.store.end(
+                stands.id,
+                'superseded',
+                staleForecast
+                  ? 'the forecast the match page shows changed'
+                  : "the clip's template changed",
+              );
+              if (ended.ok) report.superseded += 1;
+              if (oldTemplate && ended.ok && stands.video_id !== null) {
+                await this.videos.discard(stands.video_id, "the clip's template changed");
+                for (const [key, clip] of clips) if (clip.id === stands.video_id) clips.delete(key);
+              }
             }
           }
           if (colours === undefined) colours = await this.coloursOf(card);
@@ -657,6 +665,25 @@ export class SocialPublishingService {
             report.videos!.waiting += 1;
             continue;
           }
+          if (cardToReplace !== null) {
+            // The card goes only for a clip that still shows the match, and only while no person
+            // has decided on it: an approval made meanwhile keeps the card.
+            const gone =
+              clip.step === 'video' &&
+              (
+                await this.store.end(
+                  cardToReplace.id,
+                  'superseded',
+                  'its clip was rendered',
+                  'pending_approval',
+                )
+              ).ok;
+            if (!gone) {
+              report.existing += 1;
+              continue;
+            }
+            report.superseded += 1;
+          }
           // With the cards off only a rendered clip's post is drafted (T-2144).
           if (clip.step === 'card' && !gen.cards_on) {
             report.skipped.push({ fixture_id: card.id, kind, reason: 'cards_off' });
@@ -688,7 +715,8 @@ export class SocialPublishingService {
             forecastId: built.forecastId,
             modelVersion: built.modelVersion,
             sensitive,
-            expiresAt: expiresAt(kind, card.kickoff_at, now),
+            // A clip that takes its card's place is valid no longer than the card was.
+            expiresAt: cardToReplace?.expires_at ?? expiresAt(kind, card.kickoff_at, now),
           };
           const drafted = await this.store.draft(post);
           if (drafted.kind === 'exists') {
@@ -879,10 +907,36 @@ export class SocialPublishingService {
   }
 
   /**
+   * Whether the clip of a result may take the place of the card that stands
+   * (T-2283, D-571): the clip is rendered, and the card is as the job drafted
+   * it and awaits a person. Once a person has edited or decided on the card, a
+   * clip still queued has nothing left to be rendered for and is discarded.
+   */
+  private async clipMayReplace(
+    stands: StandingPost,
+    kind: SocialPostKind,
+    network: SocialNetwork,
+    clips: ReadonlyMap<string, SocialVideoRecord>,
+  ): Promise<boolean> {
+    if (kind !== 'result' || stands.video_id !== null) return false;
+    const aspect = SOCIAL_VIDEO_NETWORK_ASPECT[network];
+    const clip = clips.get(`${stands.fixture_id}:full-time-result:${aspect}`);
+    if (clip === undefined) return false;
+    if (stands.state !== 'pending_approval' || stands.edited_from !== null) {
+      if (clip.state === 'queued') {
+        await this.videos.discard(clip.id, 'its card was already decided');
+      }
+      return false;
+    }
+    return clip.state === 'rendered' && clip.file_deleted_at === null;
+  }
+
+  /**
    * What a (match, kind, network) does about its clip now:
    * - `video`: the clip is rendered and still shows what the card would -- its post is drafted;
    * - `wait`: the clip is stored (`queued` says it was stored just now) or being rendered -- nothing is drafted yet;
-   * - `card`: there is no clip to wait for (none can be planned, it failed, or it is too late) --
+   * - `card`: there is no clip to wait for (none can be planned, it failed, or it is too late), or
+   *   a result's has waited two hours and stays queued for the morning (T-2283) --
    *   the card post is drafted, so a match never goes without its post because of a clip.
    * A clip that no longer shows what the match page does is discarded and planned anew.
    */
@@ -925,13 +979,16 @@ export class SocialPublishingService {
         return clip.file_deleted_at === null ? { step: 'video', clip } : { step: 'card' };
       }
       if (clip.state === 'failed') return { step: 'card' };
+      if (clip.state === 'queued' && cardDueMeanwhile(format, queuedAt(clip), now)) {
+        return { step: 'card' };
+      }
       if (clip.state === 'queued' || clip.state === 'rendering') {
         return { step: 'wait', queued: false };
       }
       // A discarded clip stands for nothing: plan anew below.
     }
     if (plan === null) return { step: 'card' };
-    if (videoDeadline(format, payload.kick_off, now).getTime() <= now.getTime()) {
+    if (videoDeadline(format, payload.kick_off).getTime() <= now.getTime()) {
       return { step: 'card' };
     }
     // The director (T-1939), when a console person turned it on: the model rewrites the
@@ -960,7 +1017,7 @@ export class SocialPublishingService {
       format,
       fixtureId: payload.fixture_id,
       aspect,
-      // When it was queued, by the job's own clock: what its deadline is counted from.
+      // When it was queued, by the job's own clock: what the wait before its card is counted from.
       facts: { ...plan.facts, competition_rank: facts.rank, queued_at: now.toISOString() },
       props: plan.props,
       script,
@@ -1008,10 +1065,7 @@ export class SocialPublishingService {
     const waiting: SocialVideoRecord[] = [];
     for (const clip of await this.videos.queued()) {
       const kickOff = typeof clip.facts['kick_off'] === 'string' ? clip.facts['kick_off'] : null;
-      if (
-        kickOff !== null &&
-        videoDeadline(clip.format, kickOff, queuedAt(clip)).getTime() <= now.getTime()
-      ) {
+      if (kickOff !== null && videoDeadline(clip.format, kickOff).getTime() <= now.getTime()) {
         await this.videos.fail(clip.id, 'late: not rendered in time, the card post goes out', now);
         report.late += 1;
       } else {
@@ -1026,6 +1080,7 @@ export class SocialPublishingService {
             ? clip.facts['competition_rank']
             : null,
         queuedAt: queuedAt(clip),
+        cardOut: cardDueMeanwhile(clip.format, queuedAt(clip), now),
       })),
     );
     for (const { clip } of cut) {

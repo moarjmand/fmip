@@ -92,4 +92,13 @@ describe('a morning backlog', () => {
     expect(cut.map((c) => c.id)).toEqual(['c4', 'c3', 'c2', 'c1', 'c0']);
     expect(clips[0]!.id).toBe('c0'); // the input is not reordered
   });
+
+  it('puts a clip whose card is out already behind every match with no post (T-2283)', () => {
+    const { keep } = cutBacklog([
+      { ...clip('out', 1, 0), cardOut: true },
+      { ...clip('none', 9, 5), cardOut: false },
+      clip('unsaid', null, 9),
+    ]);
+    expect(keep.map((c) => c.id)).toEqual(['none', 'unsaid', 'out']);
+  });
 });

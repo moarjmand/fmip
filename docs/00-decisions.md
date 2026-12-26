@@ -997,3 +997,20 @@ Accepted · 2026-12-26 · T-2265 · Settles what D-508 left to the measures
 **Rejected.** *More connections*: ten a process is D-508's ceiling, inside Postgres' 30; the waits are short and each connection costs memory on a server of 3.8 GB with two processors, where more statements at once would make each one slower. *Counting minutes that had a waiter*, as finding ops-2026-12-12-01 did: a full pool for 20 ms and one for 2 s count the same.
 
 **Consequences.** The daily snapshot is read by the longest wait: over 2 s for requests, or over 5 s for jobs, two days running, opens this again. The longest jobs waits stand beside the five-minute data check's query for pairs of matches; making that query cheaper is worth more than a fourth connection.
+
+## D-571 — A result's clip waits for the morning, and its card does not wait for it
+
+Accepted · 2026-12-26 · T-2283 · Changes how long D-454 point 3 waits for a result's clip; its quiet window stays
+
+**Context.** A clip is rendered from 06:00 to 08:15 London, or while no match is in play, and a result's clip was given up two hours after it was queued. On a day full of matches the feed has one in play all afternoon and evening, so the two hours ended before a quiet window opened. From 14 to 24 December, 94 of 132 results' clips were given up that way. The maintainer asked for a remedy on 2026-12-26.
+
+**Decision.**
+
+1. A result's clip stays queued until the end of the morning window (08:15 London) of the day after its match. A preview's deadline is unchanged.
+2. The card is still drafted after two hours. No match waits longer for a post than before.
+3. When the clip is rendered and the card is as the job drafted it and awaits a person, the card is superseded and the clip's post is drafted, valid until the card's own expiry. A card a person has edited, approved or rejected stands, and a clip still queued for it is discarded unrendered.
+4. In the queue a match with no post goes before one whose card is out; then the posts' rank, then age. The backlog's ceiling of twenty is unchanged.
+
+**Rejected.** *Rendering while matches are in play*: it takes a processor of the two the live site uses. *Holding the card until the morning*: an evening's results would lose the evening. *Posting the clip beside the card*: the same result twice on one network.
+
+**Consequences.** A result may show a card in the evening and a clip in its place the next morning. More clips are rendered at night, about 40 seconds of one core each. A morning with more than twenty waiting still loses the last of them.
