@@ -16,7 +16,7 @@ import { SectionTabs } from '@/components/ui/section-tabs';
 import { EntityImage } from '@/components/entity-image';
 import { MinutesFigure } from '@/components/minutes-figure';
 import { Score, nameIsolate } from '@/components/score';
-import { FORM_LOOK } from '@/components/standings-table';
+import { ResultSquare } from '@/components/form-squares';
 import { Translated } from '@/components/translated';
 import { ViewingPanel } from '@/components/viewing-panel';
 import { inlineTargetClasses } from '@/components/ui';
@@ -465,13 +465,9 @@ export function TeamMatchRow({
           </span>
         </div>
         {side.result !== null ? (
-          <span
-            data-result={side.result}
-            data-testid="result-letter"
-            className={`inline-grid size-6 place-items-center rounded-md text-xs font-extrabold ${FORM_LOOK[side.result]}`}
-          >
+          <ResultSquare result={side.result} testId="result-letter">
             {say(locale, FORM_KEY[side.result])}
-          </span>
+          </ResultSquare>
         ) : (
           <span aria-hidden="true" className="size-6" />
         )}
