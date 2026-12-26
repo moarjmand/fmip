@@ -150,8 +150,9 @@ test('the match centre reaches each section through its tabs, without script', a
   await nav.getByRole('link', { name: 'Line-ups', exact: true }).click();
   await expect(page).toHaveURL(/#lineups$/);
   await expect(lineups).toBeInViewport();
-  // The key players (T-841) beside the line-ups: here, both named in the line.
-  await expect(page.locator('[data-absent="tab"] [data-module="key_players"]')).toBeVisible();
+  // The key players (T-841) keep their card: the seed's sides had not played
+  // before this match, which is an answer and not missing data (T-2284).
+  await expect(page.getByTestId('key-players')).toBeVisible();
   await expect(summaryLine).toBeHidden();
   // A deep link opens its own tab: a story's "#analysis" shows the founder's
   // analysis on Predictions, a row or a card, and not the Summary's line.
