@@ -74,6 +74,7 @@ export function memberAnswer(over: Partial<ConsoleMemberResponse> = {}): Console
   return {
     generated_at: MEMBERS_NOW,
     member: MEMBER_ROWS[4]!,
+    acting: 'ready',
     email_masked: 'o***@example.org',
     email_verified_at: before(20),
     verification_mail: { outcome: 'sent', at: before(20) },

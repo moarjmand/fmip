@@ -1,5 +1,6 @@
 import type {
   AccountStatus,
+  ConsoleMemberActing,
   ConsoleMemberFilter,
   ConsoleMemberModeration,
   ConsoleMemberResponse,
@@ -172,6 +173,16 @@ export const ANSWER_WORDS: Record<'upheld' | 'overturned', string> = {
   overturned: 'پذیرفته شد؛ تصمیم برگشت',
 };
 
+/** Why this person has no action to choose on a member (T-2289); nothing to say when they do. */
+export const ACTING_WORDS: Record<Exclude<ConsoleMemberActing, 'ready'>, string> = {
+  not_linked:
+    'برای شما فقط خواندنی است: هنوز حساب مدیر سایت شما به این کنسول وصل نشده است. هر کار روی یک عضو به نام همان حساب ثبت می‌شود.',
+  link_closed: 'فقط خواندنی است: حساب سایتی که به کنسول شما وصل است دیگر مدیر فعال سایت نیست.',
+  own_account: 'این حساب خود شماست؛ از اینجا کاری روی حساب خودتان نمی‌شود.',
+  owner_only: 'این عضو در سایت نقش دارد؛ کار روی حساب او با مالک کنسول است.',
+  deleted: 'این حساب حذف شده است.',
+};
+
 /** The moderators' own actions, which the page lists with their decisions. */
 export const isModeration = (action: string): boolean => action.startsWith('moderation.');
 
@@ -184,6 +195,9 @@ const HISTORY_WORDS: Record<string, string> = {
   'identity.password_changed': 'تغییر رمز به دست خود عضو',
   'account.export': 'گرفتن نسخه‌ی داده‌ها به دست خود عضو',
   'account.delete': 'حذف حساب به دست خود عضو',
+  'user.sessions_ended': 'پایان دادن به همه‌ی ورودها',
+  'user.verification_resent': 'فرستادن دوباره‌ی ایمیل تأیید',
+  'user.address_shown': 'دیدن ایمیل کامل',
 };
 const STATUS_CHANGE: Record<AccountStatus, string> = {
   suspended: 'تعلیق حساب',

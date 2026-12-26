@@ -554,6 +554,14 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'console.sessions_ended': 'پایان دادن به نشست‌های حساب',
   // The site's members (T-2288).
   'member.email_lookup': 'جست‌وجوی عضو سایت با ایمیل',
+  'member.status': 'تعلیق یا فعال کردن حساب عضو سایت',
+  'member.sessions_ended': 'پایان دادن به ورودهای عضو سایت',
+  'member.verification_resent': 'فرستادن دوباره‌ی ایمیل تأیید عضو',
+  'member.address_shown': 'دیدن ایمیل کامل عضو سایت',
+  // T-2289: the site account behind a console account, and the password asked again.
+  'console.member_linked': 'وصل کردن حساب مدیر سایت',
+  'console.member_unlinked': 'جدا کردن حساب مدیر سایت',
+  'console.password_refused': 'رمز نادرست پیش از کار روی یک عضو',
   // T-1994 (D-475): a section the agents' team added to its own review.
   'checklist.section_created': 'بخش تازه در فهرست راه‌اندازی',
   'checklist.item_created': 'مورد تازه در فهرست راه‌اندازی',
@@ -603,6 +611,11 @@ export function auditReasonWords(reason: string): string {
     [/^looked up by a whole address$/, () => 'با ایمیل کامل'],
     [/^withdrawn on the console$/, () => 'انصراف در کنسول'],
     [/^wrong name or password$/, () => 'نام یا رمز نادرست'],
+    [/^wrong password before an action on a member$/, () => 'رمز نادرست'],
+    [
+      /^locked until \S+; \d+ session\(s\) ended$/,
+      () => 'قفل پس از چند رمز نادرست؛ ورودهای باز همین نام بسته شد',
+    ],
     [/^locked until (.+)$/, () => 'قفل تا مدتی پس از چند تلاش ناموفق'],
     [/^account opened for (.+)$/, (m) => `حساب برای ${m[1]} باز شد`],
     [/^invitation made for (.+)$/, (m) => `دعوت‌نامه برای ${m[1]} ساخته شد`],
