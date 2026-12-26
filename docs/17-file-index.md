@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3220), grouped by folder, with one line on
+Every file in the repository (3222), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -121,7 +121,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/moments`](#appsapisrcmodulesmoments) — 5
 - [`apps/api/src/modules/moments/internal`](#appsapisrcmodulesmomentsinternal) — 1
 - [`apps/api/src/modules/news`](#appsapisrcmodulesnews) — 55
-- [`apps/api/src/modules/news/internal`](#appsapisrcmodulesnewsinternal) — 23
+- [`apps/api/src/modules/news/internal`](#appsapisrcmodulesnewsinternal) — 24
 - [`apps/api/src/modules/notifications`](#appsapisrcmodulesnotifications) — 13
 - [`apps/api/src/modules/notifications/internal`](#appsapisrcmodulesnotificationsinternal) — 2
 - [`apps/api/src/modules/panel`](#appsapisrcmodulespanel) — 13
@@ -308,7 +308,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 359
+- [`apps/web/src/components`](#appswebsrccomponents) — 360
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -1815,6 +1815,7 @@ machine, `docs/18-handover.md`.
 | `news-read-store.ts` | The shown photo's columns, as every card query selects them (T-1322). |
 | `news-sources-admin-store.ts` | The fields an administrator sets on a source. |
 | `news-store.ts` | How the linker decides (T-142); the values live in `NewsClusteringService`. |
+| `news-transport.spec.ts` | One more request after a cut connection, and after nothing else (T-2280). |
 | `news-transport.ts` | The injection token for the transport the news job reads feeds through. |
 | `robots.spec.ts` | Tests for `robots`. |
 | `robots.ts` | The part of robots.txt a feed fetcher has to honour (T-142, D-061: "fetching obeys robots.txt and each feed's stated terms"). |
@@ -3725,6 +3726,7 @@ machine, `docs/18-handover.md`.
 | `match-centre-cards.tsx` | A coverage state's words, as catalogue keys. |
 | `match-centre-coming.spec.tsx` | "After kick-off you'll see" (T-1745, D-366; board P2-3): before kick-off the in-play modules with nothing yet -- live timeline, statistics, player statistics, xG, line-ups -- are one card, not an empty card each. |
 | `match-centre-hybrid.spec.tsx` | The Hybrid match centre (T-1384, D-202): the score band before, during and after a match, the line-ups on a pitch only where the feed places every starter, the phone's tabs, where to watch under the score, and after ful… |
+| `match-centre-order.spec.tsx` | What the match page opens with (T-2281, D-569): the forecast until kick-off, then the match -- its events, on a phone the best rated, from 768px the statistics -- and the model's card after them, its figures one tap awa… |
 | `match-centre-stadiomind.spec.tsx` | The Stadiomind match centre (T-1497): the Summary's "what was forecast, what happened" card with every version and its receipt, the live states ("Not in yet", the badge, a feed that has fallen behind), the timeline's ax… |
 | `match-centre-venue.spec.tsx` | The match's ground in the header (T-1986, D-472; aud-2026-11-27-01): an editor's correction sets the ground and the neutral mark on the fixture row, and the header says "(neutral)" from the catalogue, in English and in… |
 | `match-centre-view.tsx` | The server-rendered panels the page slots between the live modules (T-605). |
