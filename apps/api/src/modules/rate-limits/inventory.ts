@@ -243,6 +243,15 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     what: 'Moves of an open question or finding from one decision desk of the agents console to the other.',
     routes: ['POST /console/desk-moves'],
   },
+  // T-2288 (D-575): whether an address has an account. Counted from the
+  // person's own `console_audit` rows this hour, before the lookup.
+  {
+    action: 'console_member_lookup',
+    subject: 'console_user',
+    enforced: 'api',
+    what: 'Lookups of a site member by a whole e-mail address, from the agents console.',
+    routes: ['POST /console/members/lookup'],
+  },
   // T-1880: a test message is a request from the API to a push service for each
   // of the caller's browsers. Counted from the person's own `calendar.push_test`
   // audit rows this hour, before anything is sent.

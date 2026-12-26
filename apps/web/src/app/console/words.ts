@@ -552,6 +552,8 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'console.user_disabled': 'غیرفعال کردن حساب',
   'console.user_enabled': 'فعال کردن دوباره‌ی حساب',
   'console.sessions_ended': 'پایان دادن به نشست‌های حساب',
+  // The site's members (T-2288).
+  'member.email_lookup': 'جست‌وجوی عضو سایت با ایمیل',
   // T-1994 (D-475): a section the agents' team added to its own review.
   'checklist.section_created': 'بخش تازه در فهرست راه‌اندازی',
   'checklist.item_created': 'مورد تازه در فهرست راه‌اندازی',
@@ -598,6 +600,7 @@ const CANVAS_FIELD_WORDS: Record<string, string> = {
 export function auditReasonWords(reason: string): string {
   const system: [RegExp, (m: RegExpExecArray) => string][] = [
     [/^signed in$/, () => 'وارد شد'],
+    [/^looked up by a whole address$/, () => 'با ایمیل کامل'],
     [/^withdrawn on the console$/, () => 'انصراف در کنسول'],
     [/^wrong name or password$/, () => 'نام یا رمز نادرست'],
     [/^locked until (.+)$/, () => 'قفل تا مدتی پس از چند تلاش ناموفق'],
