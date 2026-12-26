@@ -78,6 +78,8 @@ services:
       # would otherwise make every session token forgeable.
       SESSION_SECRET: ${SESSION_SECRET:?missing in .env — see .env.example}
       WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:${WEB_PORT:-3000}}
+      # Named in the message about a suspension (T-2287); empty = not named.
+      SITE_CONTACT_EMAIL: ${SITE_CONTACT_EMAIL:-}
       # The model service by its compose name (D-009, D-011): internal only.
       MODEL_SERVICE_URL: http://model:8000
       # Crests, logos and player photos (T-1320, D-176), on the `media` volume.

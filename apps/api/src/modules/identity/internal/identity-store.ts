@@ -196,6 +196,30 @@ export class PostgresIdentityStore {
     return rows[0] ?? null;
   }
 
+  /** Where an account's mail goes, whatever its status but deleted (T-2287). */
+  async mailboxOf(
+    userId: string,
+  ): Promise<{ email: string; displayName: string; language: string; verified: boolean } | null> {
+    const { rows } = await this.pool.query<{
+      email: string;
+      display_name: string;
+      preferred_language: string;
+      verified: boolean;
+    }>(
+      `SELECT email, display_name, preferred_language, email_verified_at IS NOT NULL AS verified
+         FROM user_account WHERE id = $1 AND status <> 'deleted'`,
+      [userId],
+    );
+    const row = rows[0];
+    if (row === undefined) return null;
+    return {
+      email: row.email,
+      displayName: row.display_name,
+      language: row.preferred_language,
+      verified: row.verified,
+    };
+  }
+
   async hasRole(userId: string, role: string): Promise<boolean> {
     const { rowCount } = await this.pool.query(
       'SELECT 1 FROM user_role WHERE user_id = $1 AND role = $2',
@@ -276,6 +300,16 @@ export class PostgresIdentityStore {
       `UPDATE session SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL`,
       [tokenHash],
     );
+  }
+
+  /** Ends the sessions still open, in the caller's transaction (T-2289); how many. */
+  async endOpenSessions(client: PoolClient, userId: string): Promise<number> {
+    const { rowCount } = await client.query(
+      `UPDATE session SET revoked_at = now()
+        WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()`,
+      [userId],
+    );
+    return rowCount ?? 0;
   }
 
   /** Every live session of the user. Returns how many were ended. */
