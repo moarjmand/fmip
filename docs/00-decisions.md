@@ -1089,7 +1089,7 @@ Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the
 **Decision.**
 1. A first page is the lead and the list, in the section's own order; the row of four cards is gone.
 2. A list row without a photo has only its marks: the crests, logos or player photos we hold, two at most, or the tab bar's newspaper when we hold none. A licensed photo is still drawn, with its credit.
-3. A row is its headline and one line: the source, the time, and what the story is filed under, each name a link by id. The chips and the summary stay on the lead.
+3. A row is its headline and one line: the source, the time, and what the story is filed under, each name a link by id, 24px tall at every width (WCAG 2.5.8) where a chip was 44px on a phone: at 44px the line would be as tall as the chips it replaces, and the headline, the row's own link, is the large target. The chips and the summary stay on the lead.
 4. The home page's rows change with it, being the same picture; its lead and two cards keep the panel.
 5. The headline's direction is said by its heading alone. The link inside said `dir="auto"` too, which leaves it out of the heading's own reading, so every Persian headline was laid out left to right.
 

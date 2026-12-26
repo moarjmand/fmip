@@ -14,8 +14,9 @@ import { VERSION_STATUS_KEY, storyHref, versionStatus } from '@/lib/news';
  * The home page's news (blueprint 2.3 and 3; T-1613, D-284): the newest
  * stories as a small front page -- the lead with its picture, two cards,
  * then three rows -- with the same pictures as the news page: the licensed
- * photo with its credit (D-177), or the designed panel of the crests and
- * logos we hold or the source's name, never a stand-in photo (rule 3).
+ * photo with its credit (D-177), or on the lead and the cards the designed
+ * panel of the crests and logos we hold or the source's name, and on a row
+ * those marks alone (T-2297), never a stand-in photo (rule 3).
  * Everything here is below the fold, so every picture is lazy.
  *
  * Each headline opens the story's page here, which links to the original

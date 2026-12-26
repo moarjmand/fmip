@@ -243,7 +243,7 @@ function Meta({
             <span aria-hidden="true">·</span>
             <Link
               href={entityHref(locale, entity)}
-              className={inlineTargetClasses('underline decoration-strong underline-offset-4')}
+              className={inlineTargetClasses('underline underline-offset-4')}
               data-testid="story-tag"
               data-type={entity.entity_type}
             >

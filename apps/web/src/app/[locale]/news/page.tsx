@@ -89,12 +89,12 @@ type SectionAnswer = Awaited<ReturnType<typeof fetchNewsSection>>;
  * stories, each saying what it is computed from, and filters by country,
  * competition, team and language.
  *
- * A first page is a front page (T-1613, D-284): the lead story with its
- * picture, a row of cards, then the compact list, in the section's own
- * order; the unfiltered latest page also carries the heads of trending and
- * debate beside the list. A story's picture is its licensed photo, credited
- * (D-177), or a designed panel of what it is filed under -- never a stand-in
- * photo (rule 3).
+ * A first page is a front page (T-1613, D-284; T-2297, D-583): the lead story
+ * with its picture, then the compact list, in the section's own order; the
+ * unfiltered latest page also carries the heads of trending and debate
+ * beside the list. A story's picture is its licensed photo, credited
+ * (D-177); without one the lead has a designed panel of what it is filed
+ * under and a row only the marks of it -- never a stand-in photo (rule 3).
  *
  * Every card is a publisher's own words and a link back to them (D-061);
  * nothing here is a body. A section that holds nothing says why (rule 3),

@@ -32,8 +32,9 @@ import { panelMarks } from '@/lib/news';
 
 export type NewsVisualSize = 'lead' | 'card' | 'thumb';
 
-/** How many marks a panel carries, and how large. */
 type PanelSize = Exclude<NewsVisualSize, 'thumb'>;
+
+/** How many marks a story without a photo carries, and how large a panel draws them. */
 const MARKS: Record<NewsVisualSize, number> = { lead: 3, card: 3, thumb: 2 };
 const MARK_SIZE: Record<PanelSize, EntityImageSize> = { lead: 96, card: 48 };
 /** The lead's marks shrink on a phone, so three still fit 328px. */
@@ -141,7 +142,7 @@ export function NewsVisual({
   );
 }
 
-/** A list row's marks: one or two of what it is filed under, in a column every row keeps. */
+/** A list row's marks: one or two of what it is filed under, in a column every row without a photo keeps. */
 function NewsMarks({ card }: { card: NewsStoryCard }) {
   const marks = panelMarks(card.entities, MARKS.thumb);
   return (
