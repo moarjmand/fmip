@@ -126,6 +126,7 @@ function HomeStory({
       <NewsVisual card={card} locale={locale} size={size} href={href} />
       <div className="flex min-w-0 flex-col gap-1.5">
         <StoryKicker card={card} locale={locale} />
+        {/* The direction is the heading's alone, as on the news page (T-2297). */}
         <h3
           dir="auto"
           className={cx(
@@ -139,7 +140,6 @@ function HomeStory({
             href={href}
             className="decoration-accent decoration-2 underline-offset-4 hover:underline"
             lang={card.language}
-            dir="auto"
             data-testid="home-story-link"
           >
             {card.headline}

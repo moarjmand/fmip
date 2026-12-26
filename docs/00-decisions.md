@@ -1078,3 +1078,21 @@ Accepted · 2026-12-26 · T-2288 and T-2289 · Asked for by the maintainer · Fo
 **Rejected.** *Acting with the console account alone*: `audit_log` names a site account (D-046), and a second kind of actor in it would leave every reader of that table to guess. *A console password for every action*: people learn to type it without reading; it is asked where a mistake locks a person out. *Moving the moderators' pages here at once*: they work on the site, and the member's page links to them.
 
 **Consequences.** Two people read the members' data in one more place, so the privacy notice names it before it is published (T-1953), and how long the record of who saw an address is kept is for the lawyer. To stop a console account that is in the wrong hands, suspend the site account behind it, take its `admin` role away, or unlink or disable the console account; ending the site account's sessions is not enough, since the console does not use one. What was reported of a member can still be answered after they are suspended: moderators find every account but a deleted one.
+
+
+## D-583 — The news page is one lead, then headlines with a crest
+
+Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the picture of a list row) and D-404 · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** D-284 gave every story a picture: a licensed photo, else a panel of pitch lines with its crests. One story in forty has a photo, so the page was the same pitch forty times, and on a phone four large ones stood between the lead and the list. The crest was drawn twice in a row, in the panel and in the chip under the headline.
+
+**Decision.**
+1. A first page is the lead and the list, in the section's own order; the row of four cards is gone.
+2. A list row without a photo has only its marks: the crests, logos or player photos we hold, two at most, or the tab bar's newspaper when we hold none. A licensed photo is still drawn, with its credit.
+3. A row is its headline and one line: the source, the time, and what the story is filed under, each name a link by id. The chips and the summary stay on the lead.
+4. The home page's rows change with it, being the same picture; its lead and two cards keep the panel.
+5. The headline's direction is said by its heading alone. The link inside said `dir="auto"` too, which leaves it out of the heading's own reading, so every Persian headline was laid out left to right.
+
+**Rejected.** *Drop the lead's panel as well*: with one on the page it marks the first story and repeats nothing. *A stand-in photo*: rule 3.
+
+**Consequences.** On the day of the change the page of forty stories went from 8,300 to 5,800 pixels on a phone, from 7,000 to 4,300 on a desktop.

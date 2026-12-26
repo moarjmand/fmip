@@ -72,7 +72,12 @@ export function NewsStory({
         ) : (
           <StoryKicker card={card} locale={locale} />
         )}
-        {/* The heading's block takes the headline's direction, so an English one on /fa sits flush left like its summary. */}
+        {/*
+          The heading's block takes the headline's direction, so an English one
+          on /fa sits flush left like its summary. Only the heading says
+          `dir="auto"`: a link inside it that says so too is left out of the
+          count, and every Persian headline was laid out left to right (T-2297).
+        */}
         {/*
           The headline in the interface face (T-1805, D-403): someone else's
           headline is never set in the serif that marks the founder's voice.
@@ -95,7 +100,6 @@ export function NewsStory({
             rel="noopener"
             className="decoration-accent decoration-2 underline-offset-4 hover:underline"
             lang={card.language}
-            dir="auto"
             data-testid="story-link"
           >
             {card.headline}

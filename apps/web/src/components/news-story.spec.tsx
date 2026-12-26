@@ -84,7 +84,9 @@ describe('a story on the news page', () => {
   it("marks the publisher's words with their language and direction, not the whole card", () => {
     expect(html).toMatch(/<article [^>]*data-testid="story"/);
     expect(html).not.toMatch(/<article [^>]*lang=/);
-    expect(html).toMatch(/<a [^>]*lang="en-US" dir="auto"[^>]*data-testid="story-link"/);
+    // The heading alone says the direction: `dir="auto"` skips a child that has its own.
+    expect(html).toMatch(/<h2 dir="auto"[^>]*><a [^>]*lang="en-US"[^>]*data-testid="story-link"/);
+    expect(html).not.toMatch(/<a [^>]*dir="auto"/);
     expect(html).toMatch(/<p [^>]*lang="en-US" dir="auto" data-testid="story-summary">/);
   });
 
