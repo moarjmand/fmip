@@ -21,6 +21,8 @@ import type {
   ConsoleRequestList,
   ConsoleRequestStatus,
   ConsoleModelReport,
+  ConsoleServerRange,
+  ConsoleServerReport,
   ConsoleSnapshotResponse,
   SocialConsoleView,
   SocialConsoleWaiting,
@@ -164,6 +166,8 @@ export const consoleAudit = (by: ConsoleAuditBy, page: number) =>
   consoleCall<ConsoleAuditPage>(`audit?by=${by}&page=${page}`);
 /** The forecast model's page (T-1729): the published version, its accuracy, and shadow. */
 export const consoleModel = () => consoleCall<ConsoleModelReport>('model');
+export const consoleServer = (range: ConsoleServerRange) =>
+  consoleCall<ConsoleServerReport>(`server?range=${range}`);
 /** An agent's conversation (T-1722): the newest page, or the one before `before`. */
 export const consoleConversation = (agent: string, before?: string) =>
   consoleCall<ConsoleConversation>(

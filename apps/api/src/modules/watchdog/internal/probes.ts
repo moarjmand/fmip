@@ -18,6 +18,7 @@ import { NEWS_QUEUE } from '../../news/news-scheduler.service';
 import { CONTRIBUTOR_FLAG_QUEUE } from '../../reputation/contributor-flag-scheduler.service';
 import { SETTLEMENT_QUEUE } from '../../reputation/settlement-scheduler.service';
 import { RETENTION_QUEUE } from '../../retention/retention-scheduler.service';
+import { ServerMetricsService } from '../../server-metrics/server-metrics.service';
 import { SOCIAL_PUBLISHING_QUEUE } from '../../social-publishing/social-publishing-scheduler.service';
 import { BOX_SCORE_QUEUE } from '../../viewing/box-score-feed.service';
 import { HIGHLIGHT_FEED_QUEUE } from '../../viewing/highlight-feed.service';
@@ -36,6 +37,7 @@ import {
   type QueueBacklogSeen,
   type QueueBacklogSettings,
   queueBacklogFromEnv,
+  SERVER_LASTING_MINUTES,
   standingFailures,
 } from './conditions';
 import type { Observations, Unreadable } from './readings';
@@ -137,6 +139,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
     private readonly dataQuality: DataQualityService,
     private readonly highlightly: HighlightlyQuota,
     private readonly failures: FailureCountsService,
+    private readonly server: ServerMetricsService,
   ) {}
 
   async observe(now: Date): Promise<Observations> {
@@ -154,6 +157,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       cloudflare,
       forecastGap,
       moderation,
+      server,
     ] = await Promise.all([
       orUnreadable(async () => {
         const rows = await this.runs.jobCompletions();
@@ -208,6 +212,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
           new Date(now.getTime() - MODERATION_WAITING_THRESHOLD.degraded * 1000),
         ),
       ),
+      orUnreadable(() => this.server.lasting(SERVER_LASTING_MINUTES, now)),
     ]);
     const { model, elo, candidates } = health;
     return {
@@ -226,6 +231,7 @@ export class LiveProbes implements WatchdogProbes, OnApplicationShutdown {
       apiFootball: this.apiFootball(),
       forecastGap,
       moderation,
+      server,
       backlog: { settings: this.backlogSettings, queues: depths },
       // In memory, this process's own answers (T-2070): nothing to fail to read.
       http: this.answers(now),

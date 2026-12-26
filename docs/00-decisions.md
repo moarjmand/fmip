@@ -950,3 +950,20 @@ Accepted · 2026-12-25 · T-2272 · Replaces D-373's order of the home page on a
 **Rejected.** *The same order on a desktop*: both are in the first screen there. *A shorter main match*: who and when the forecast is of must stay beside its bar (rule 6).
 
 **Consequences.** The order is CSS, so a screen reader and the keyboard still meet the main match first on a phone; each block is a section of its own with a heading, and none refers to its place.
+
+## D-566 — The server's use of itself is sampled each minute and shown on the console
+
+Accepted · 2026-12-25 · T-2274
+
+**Context.** The maintainer asked for a page on the agents console that shows what the server uses and whatever else matters about it. The figures existed only in the daily snapshot an agent takes over SSH, and nothing watched processor, memory or disk: on 2026-12-09 a scraper had the site slow for half an hour before a person saw it.
+
+**Decision.**
+1. The API process that polls reads the host's own `/proc` and the disk once a minute and writes a row to `server_sample`: processor, memory, disk, waiting for the disk, its own memory, the database's size and connections, Redis, answers and 5xx. A container sees the host's figures there without any privilege. Rows are kept 90 days (about 130,000).
+2. The minute is a plain timer in that process, not a queued job, so a Redis fault does not stop the record of it.
+3. `GET /console/server` (a console session) answers now, the history of one of five ranges, the database's largest tables, Redis, this process and every watchdog condition. A part that does not answer is `null`, and the page says so and counts it as a fault. A watchdog that stopped is said beside it with the time of its last check, its levels read as unknown, and samples that could not be read are told from none (`history_read`). A database that is down altogether also fails the console's sign-in check, so the page then cannot open: an outage of that kind is the watchdog's alert to tell.
+4. Three watchdog conditions: `server_cpu` (85 and 95 %), `server_memory` (85 and 93 %), both on the lowest of the last ten minutes, and `server_disk` (80 and 90 %) on the newest sample. The page colours by the same constants.
+5. The page renews itself each minute while it is on screen, and stops 30 minutes after the last touch, so an open tab cannot hold a session for ever (D-455).
+
+**Rejected.** *Prometheus and Grafana, or a hosted monitor*: two more services on a server of 3.8 GB, or an account and a cost, for one machine. *The Docker socket in the API*, for each container's share: it is root on the host. *A host agent writing to the database*: one more thing to install and keep alive.
+
+**Consequences.** The page does not say which container uses the memory, except the API and the web process, and measures no network traffic; it says so itself. When the API or the whole server is down there is no page: the uptime check outside the server covers that (D-156). History begins with the deploy.

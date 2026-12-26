@@ -21,6 +21,7 @@ import { CANVAS, TEAMMATE_EMPTY } from './canvas.fixture';
 import { CHECKLIST } from './checklist.fixture';
 import { MODEL_LAB, MODEL_REPORT } from './model-report.fixture';
 import { PROVIDERS } from './providers.fixture';
+import { condition, serverReport } from './server-report.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
 
 /**
@@ -32,6 +33,43 @@ import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
  * production; a Latin word outside `dir="ltr"` that is not a technical term
  * fails the scan.
  */
+
+/** Every key the watchdog writes a condition under, so each has its Persian name (T-2274). */
+const CONDITION_KEYS = [
+  'server_cpu',
+  'server_memory',
+  'server_disk',
+  'live_feed',
+  'request_budget',
+  'api_football_refused',
+  'highlightly_budget',
+  'highlightly_refused',
+  'http_5xx',
+  'db_pool_wait',
+  'model_service',
+  'elo_source',
+  'forecast_gap',
+  'data_quality',
+  'moderation_waiting',
+  'backup',
+  'backup_size',
+  'restore_drill',
+  'person_adoption',
+  'training_aliases',
+  'cloudflare_ranges',
+  'ingest:live',
+  'ingest:lineups',
+  'ingest:post_match',
+  'ingest:fixtures',
+  'jobs:ingestion',
+  'jobs:social-publishing',
+  'jobs:news',
+  'backlog:media',
+  'backlog:settlement',
+  'delivery:email',
+  'delivery:push',
+  'candidate:dixon-coles-elo@0.9.0',
+];
 
 const fixtures = vi.hoisted(() => ({
   snapshot: null as unknown,
@@ -123,6 +161,18 @@ vi.mock('@/lib/console-api', () => {
         : ok(fixtures.heartbeat),
     // T-1729, T-1752: the model page, on the API's real answer of 2026-11-06.
     consoleModel: () => ok(MODEL_REPORT),
+    // T-2274: the server page, with one condition of every kind the watchdog writes.
+    consoleServer: () =>
+      ok(
+        serverReport({
+          watchdog: {
+            freshness: 'current',
+            checked_at: '2026-12-25T20:00:00.000Z',
+            conditions: CONDITION_KEYS.map((key) => condition(key, 'degraded')),
+            events: [],
+          },
+        }),
+      ),
     // T-1836: the social tab, with the English the API really sends (captions inside dir=ltr).
     consoleSocial: () => ok(fixtures.social),
     consoleSocialWaiting: () => ok({ posts: 2, deadline: '2026-11-16T10:00:00.000Z' }),
@@ -795,6 +845,10 @@ const TECHNICAL_TERMS = new Set([
   // T-1830: data providers and their plans are named in English in the research's Persian text.
   'API-Football',
   'Sportmonks',
+  'Highlightly',
+  // T-2274: the server page names the services it reads.
+  'Cloudflare',
+  'Redis',
   'Sportradar',
   'Starter',
   'Growth',
@@ -1001,6 +1055,11 @@ describe('the Persian-only scan', () => {
           ),
       ]),
     ),
+    [
+      'the server',
+      async () =>
+        render((await import('./(app)/server/page')).default({ searchParams: params({}) })),
+    ],
     ['the board', async () => render((await import('./(app)/board/page')).default())],
     [
       'the teammate requests',
@@ -1357,6 +1416,7 @@ describe('the Persian-only scan', () => {
       './(app)/providers/page',
       './(app)/reports/page',
       './(app)/requests/page',
+      './(app)/server/page',
       './(app)/social/page',
       './(open)/login/page',
       './(open)/invite/[token]/page',
