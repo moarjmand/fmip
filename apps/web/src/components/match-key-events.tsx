@@ -7,6 +7,7 @@ import { shortName } from '@/lib/person-name';
 import { formatKickoff, resultLine } from '@/lib/scores';
 import { fill, formatMinute } from '@/lib/words';
 import type { MatchWords } from '@/lib/words-server';
+import { GoalMark } from '@/components/goal-mark';
 import { FilledMessage } from '@/components/filled-message';
 import { LiveBehind } from '@/components/live-age';
 import { Module } from '@/components/match-centre-cards';
@@ -433,9 +434,13 @@ function Axis({
   const goals = marked.filter((i) => GOAL_KINDS.has(i.kind)).length;
   const centred = 'absolute -translate-x-1/2 rtl:translate-x-1/2';
   const mark = (kind: MatchIncident['kind']) =>
-    GOAL_KINDS.has(kind)
-      ? 'size-3 rounded-full bg-fg'
-      : cx('h-3 w-2.25 rounded-xs', kind === 'yellow_card' ? 'bg-warning' : 'bg-danger');
+    kind === 'goal' || kind === 'penalty_goal' || kind === 'own_goal' ? (
+      <GoalMark kind={kind} className="size-3.5 text-fg" />
+    ) : (
+      <span
+        className={cx('h-3 w-2.25 rounded-xs', kind === 'yellow_card' ? 'bg-warning' : 'bg-danger')}
+      />
+    );
   return (
     <div
       role="img"
@@ -477,7 +482,7 @@ function Axis({
                       )}
                       style={{ insetInlineStart: `${x}%` }}
                     >
-                      <span className={mark(i.kind)} />
+                      {mark(i.kind)}
                       <span dir="ltr" className={label ? undefined : 'invisible'}>
                         {minute}
                       </span>
@@ -500,7 +505,7 @@ function Axis({
       <p className="flex flex-wrap gap-x-3 font-sans text-xs">
         {(['goal', 'yellow_card', 'red_card'] as const).map((kind) => (
           <span key={kind} className="flex items-center gap-1">
-            <span className={mark(kind)} />
+            {mark(kind)}
             <MessageText
               message={
                 m[

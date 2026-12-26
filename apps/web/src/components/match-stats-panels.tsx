@@ -11,6 +11,7 @@ import type {
 import { LIVE_STATS_STALE_AFTER_MS } from '@fmip/contracts';
 import type { ReactNode } from 'react';
 import { formatNumber } from '@/i18n/format';
+import { GoalMark } from '@/components/goal-mark';
 import Link from '@/components/ui/link';
 import { FilledMessage } from '@/components/filled-message';
 import { LiveAge } from '@/components/live-age';
@@ -566,13 +567,13 @@ export function PlayerStats(props: Props) {
 
 /**
  * What happened to a player (T-1801, D-399): its words with the minute (the
- * mark's text equivalent) and its glyph on his disc (decoration): a ball, an
- * outlined ball for an own goal, the card's colour, an arrow.
+ * mark's text equivalent) and its glyph on his disc (decoration): the goal mark
+ * (`GoalMark`, no glyph of its own here), the card's colour, an arrow.
  */
 const MARK = {
-  goal: ['matchCentre.lineups.mark.goal', 'size-2.5 rounded-full bg-fg'],
-  penalty_goal: ['matchCentre.lineups.mark.penaltyGoal', 'size-2.5 rounded-full bg-fg'],
-  own_goal: ['matchCentre.lineups.mark.ownGoal', 'size-2.5 rounded-full border-2 border-fg'],
+  goal: ['matchCentre.lineups.mark.goal', ''],
+  penalty_goal: ['matchCentre.lineups.mark.penaltyGoal', ''],
+  own_goal: ['matchCentre.lineups.mark.ownGoal', ''],
   yellow_card: ['matchCentre.lineups.mark.booked', 'h-3 w-2 rounded-xs bg-warning'],
   second_yellow_card: ['matchCentre.lineups.mark.sentOff', 'h-3 w-2 rounded-xs bg-danger'],
   red_card: ['matchCentre.lineups.mark.sentOff', 'h-3 w-2 rounded-xs bg-danger'],
@@ -657,6 +658,8 @@ function MarkGlyphs({ marks }: { marks: readonly Mark[] }) {
     >
       {marks.map(([kind], index) => {
         const glyph = MARK[kind][1];
+        if (kind === 'goal' || kind === 'penalty_goal' || kind === 'own_goal')
+          return <GoalMark key={index} kind={kind} className="size-3.5 text-fg" />;
         return glyph.length === 1 ? (
           <span key={index} className="text-[11px] leading-none font-black text-fg">
             {glyph}

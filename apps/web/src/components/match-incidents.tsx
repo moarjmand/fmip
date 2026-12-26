@@ -2,6 +2,7 @@ import type { MatchCentre, MatchIncident } from '@fmip/contracts';
 import { incidentDetailKey, incidentKey } from '@/lib/match';
 import { listName } from '@/lib/person-name';
 import type { MatchWords } from '@/lib/words-server';
+import { GoalMark } from '@/components/goal-mark';
 import Link from '@/components/ui/link';
 import { FilledMessage } from '@/components/filled-message';
 import { MessageText } from '@/components/message-text';
@@ -97,10 +98,8 @@ export function IncidentMark({ kind }: { kind: MatchIncident['kind'] | 'kickoff'
       <span className="text-xs font-extrabold">VAR</span>
     ) : kind === 'kickoff' ? (
       <span className="size-2.5 rounded-full border-2 border-fg" />
-    ) : kind === 'penalty_missed' ? (
-      <span className="size-3 rounded-full border-2 border-dashed border-fg" />
     ) : (
-      <span className="size-3 rounded-full bg-accent" />
+      <GoalMark kind={kind} />
     );
   return (
     <span
