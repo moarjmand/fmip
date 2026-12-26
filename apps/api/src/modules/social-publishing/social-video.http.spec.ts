@@ -22,7 +22,9 @@ import { StandInVideoRenderer } from './internal/stand-in-video-renderer';
 import {
   VIDEO_PREVIEW_LEAD_MS,
   VIDEO_RENDER_GIVE_UP_MS,
+  cardDueMeanwhile,
   propsIdentity,
+  videoDeadline,
   videoPlan,
 } from './internal/video-facts';
 import { SocialPublishingModule } from './social-publishing.module';
@@ -162,6 +164,29 @@ describe('a clip from a card payload', () => {
   });
 });
 
+describe('how long a clip is waited for (T-2283, D-571)', () => {
+  it('ends a result at the close of the next London morning window, whenever it was played', () => {
+    const until = (kickOff: string) => videoDeadline('full-time-result', kickOff).toISOString();
+    expect(until('2026-12-24T11:30:00Z')).toBe('2026-12-25T08:15:00.000Z');
+    // Kicked off at 23:30 on the 24th: the morning of the 25th.
+    expect(until('2026-12-24T23:30:00Z')).toBe('2026-12-25T08:15:00.000Z');
+    // The clocks go forward in the night of 28 to 29 March 2026: 08:15 is 07:15 UTC.
+    expect(until('2026-03-28T19:45:00Z')).toBe('2026-03-29T07:15:00.000Z');
+  });
+
+  it('leaves the preview as it was, ninety minutes before kick-off', () => {
+    expect(videoDeadline('matchday-preview', '2026-12-24T11:30:00Z').toISOString()).toBe(
+      '2026-12-24T10:00:00.000Z',
+    );
+  });
+
+  it('lets a result’s card be drafted after two hours, and never a preview’s before its deadline', () => {
+    expect(cardDueMeanwhile('full-time-result', NOW, later(119))).toBe(false);
+    expect(cardDueMeanwhile('full-time-result', NOW, later(120))).toBe(true);
+    expect(cardDueMeanwhile('matchday-preview', NOW, later(600))).toBe(false);
+  });
+});
+
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
   'social videos: the API’s path',
   () => {
@@ -178,6 +203,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       result: randomUUID(),
       noForecast: randomUUID(),
       soon: randomUUID(),
+      busy: randomUUID(),
+      edited: randomUUID(),
+      late: randomUUID(),
     };
     const fixtures = Object.values(f);
     const AB: [string, string] = [ash, brook];
@@ -227,6 +255,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         return r.action;
       });
 
+    /**
+     * The two waits of T-2283 end with posts still waiting, which the later clock of
+     * `social-publishing.http.spec.ts` would expire: they are in 2047, past both files' clocks,
+     * and expire nobody's posts in return.
+     */
+    const afterEverySpec = () =>
+      vi.spyOn(moduleRef.get(PostgresSocialPostStore), 'expireDue').mockResolvedValue(0);
+    /** A console person of this run's own, who decides on a card (T-2283). */
+    const actor = { id: randomUUID(), name: `sv-person-${RUN}` };
+    const expiry = async (id: string): Promise<string> =>
+      (
+        await pool.query<{ expires_at: Date }>(`SELECT expires_at FROM social_post WHERE id = $1`, [
+          id,
+        ])
+      ).rows[0]!.expires_at.toISOString();
     async function fixture(
       id: string,
       status: string,
@@ -343,6 +386,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       pool = new Pool({ connectionString: DATABASE_URL });
 
       await pool.query(
+        `INSERT INTO console_user (id, username, display_name, password_hash)
+         VALUES ($1, $2, 'Person', 'h')`,
+        [actor.id, actor.name],
+      );
+      await pool.query(
         `INSERT INTO competition (id, country_id, name, kind, scope, gender)
          VALUES ($1, NULL, $2, 'league', 'international', 'men')`,
         [competition, `Video League ${RUN}`],
@@ -397,6 +445,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[ash, brook]]);
       await pool.query(`DELETE FROM season WHERE id = $1`, [season]);
       await pool.query(`DELETE FROM competition WHERE id = $1`, [competition]);
+      await pool.query(`DELETE FROM console_user WHERE id = $1`, [actor.id]);
       await pool.end();
       await moduleRef.close();
     });
@@ -920,6 +969,104 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
           await c.query(`DELETE FROM social_video WHERE subject_key = $1`, [key]);
         });
       }
+    });
+
+    it(
+      'drafts the card after two hours, and lets the morning’s clip take its place unless a person decided (T-2283)',
+      { timeout: 20_000 },
+      async () => {
+        const day = (d: number, hhmm: string): Date => new Date(`2047-03-${d}T${hhmm}:00Z`);
+        afterEverySpec();
+        live.inPlay = 4; // an evening full of matches: no quiet window
+        await fixture(f.busy, 'finished', day(20, '15:00').toISOString(), [2, 1]);
+        await fixture(f.edited, 'finished', day(20, '15:00').toISOString(), [0, 0]);
+        await social.draftCandidates(day(20, '17:30'));
+        expect((await clips(f.busy)).map((c) => c.state)).toEqual(['queued', 'queued']);
+        expect(await posts(f.busy)).toEqual([]);
+
+        // Two hours on: the cards are drafted, and the clips keep their place in the queue.
+        await social.advanceVideos(day(20, '19:35'));
+        await social.draftCandidates(day(20, '19:35'));
+        expect((await clips(f.busy)).map((c) => c.state)).toEqual(['queued', 'queued']);
+        const cards = await posts(f.busy);
+        expect(cards.map((p) => [p.kind, p.network, p.state]).sort()).toEqual([
+          ['result', 'instagram', 'pending_approval'],
+          ['result', 'x', 'pending_approval'],
+        ]);
+        const cardExpiry = await expiry(cards[0]!.id);
+
+        // A person rejects one match's cards: its clips have nothing left to be rendered for.
+        for (const card of await posts(f.edited)) {
+          expect((await social.reject(card.id, actor, 'not this one')).ok).toBe(true);
+        }
+        await social.draftCandidates(day(20, '19:40'));
+        expect((await clips(f.edited)).map((c) => c.state)).toEqual(['discarded', 'discarded']);
+
+        // The next morning the window opens whatever is in play, and the clips are rendered.
+        const mine = new Set((await clips(f.busy)).map((c) => c.id));
+        for (let minute = 0; minute < 60 && mine.size > 0; minute += 5) {
+          const now = new Date(day(21, '06:00').getTime() + minute * 60_000);
+          await social.advanceVideos(now);
+          const job = renderer.started.at(-1)!;
+          renderer.finish(job.videoId, SOCIAL_VIDEO_EXAMPLE_RESULT);
+          mine.delete(job.videoId);
+        }
+        expect(mine.size).toBe(0);
+        await social.advanceVideos(day(21, '07:05'));
+        expect((await clips(f.busy)).map((c) => c.state)).toEqual(['rendered', 'rendered']);
+
+        // A person edited one card meanwhile and it stays; the other makes way for its clip.
+        // (Edited, not approved: another file's publisher takes any approved post it finds.)
+        const kept = cards.find((p) => p.network === 'instagram')!;
+        const words = `${kept.body}\nA fair result.`;
+        expect(await social.edit(kept.id, actor, words, 'wording')).toMatchObject({ ok: true });
+        // The guard an approval made during the job relies on: a post in another state is not ended.
+        const store = moduleRef.get(PostgresSocialPostStore);
+        const other = cards.find((p) => p.network === 'x')!;
+        expect(
+          await store.end(other.id, 'superseded', 'its clip was rendered', 'approved'),
+        ).toEqual({
+          ok: false,
+          refusal: 'not_waiting',
+        });
+        await social.draftCandidates(day(21, '07:06'));
+        const after = await posts(f.busy);
+        expect(after.map((p) => [p.kind, p.network, p.state]).sort()).toEqual([
+          ['result', 'instagram', 'pending_approval'],
+          ['result', 'instagram', 'rejected'],
+          ['result', 'x', 'superseded'],
+          ['video_full_time_result', 'x', 'pending_approval'],
+        ]);
+        const clipPost = after.find((p) => p.video_id !== null)!;
+        expect(await expiry(clipPost.id)).toBe(cardExpiry);
+        // Once: another run drafts nothing more.
+        await social.draftCandidates(day(21, '07:10'));
+        expect(await posts(f.busy)).toHaveLength(4);
+        live.inPlay = 0;
+      },
+    );
+
+    it('gives a result’s clip up when the morning window closes, and keeps its card (T-2283)', async () => {
+      afterEverySpec();
+      live.inPlay = 4;
+      const id = f.late;
+      await fixture(id, 'finished', '2047-03-24T15:00:00.000Z', [1, 0]);
+      await social.draftCandidates(new Date('2047-03-24T17:30:00Z'));
+      await social.draftCandidates(new Date('2047-03-24T19:35:00Z'));
+      await social.advanceVideos(new Date('2047-03-25T08:14:00Z'));
+      expect((await clips(id)).filter((c) => c.state === 'failed')).toEqual([]);
+      // The render handed over in the window's last minute ends; what still waits is given up.
+      renderer.finish(renderer.started.at(-1)!.videoId, SOCIAL_VIDEO_EXAMPLE_RESULT);
+      await social.advanceVideos(new Date('2047-03-25T08:15:00Z'));
+      expect((await clips(id)).map((c) => [c.state, c.error?.slice(0, 5)])).toContainEqual([
+        'failed',
+        'late:',
+      ]);
+      expect((await posts(id)).map((p) => [p.kind, p.state])).toEqual([
+        ['result', 'pending_approval'],
+        ['result', 'pending_approval'],
+      ]);
+      live.inPlay = 0;
     });
   },
 );

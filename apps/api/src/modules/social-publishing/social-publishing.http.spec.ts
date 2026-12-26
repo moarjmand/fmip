@@ -1609,12 +1609,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         viewer: { name: 'Owner', owner: true },
       });
       // The overview's line counts what the tab's queue holds, a match and kind once (T-2209).
-      const live = tab.queue.filter(
-        (p) => p.state === 'pending_approval' && Date.parse(p.expires_at) > Date.now(),
-      );
-      expect((await call('GET', '/console/social/waiting', 'mate')).json()).toEqual({
-        posts: new Set(live.map((p) => `${p.fixture_id ?? p.subject_key ?? p.id}:${p.kind}`)).size,
-        deadline: live.map((p) => p.expires_at).sort()[0] ?? null,
+      // Read again when another spec file drafted or cleared posts between the two reads.
+      await vi.waitFor(async () => {
+        const read = (await call('GET', '/console/social', 'mate')).json() as SocialConsoleView;
+        const live = read.queue.filter(
+          (p) => p.state === 'pending_approval' && Date.parse(p.expires_at) > Date.now(),
+        );
+        expect((await call('GET', '/console/social/waiting', 'mate')).json()).toEqual({
+          posts: new Set(live.map((p) => `${p.fixture_id ?? p.subject_key ?? p.id}:${p.kind}`))
+            .size,
+          deadline: live.map((p) => p.expires_at).sort()[0] ?? null,
+        });
       });
       const queued = tab.queue.find((p) => p.id === waiting)!;
       expect(queued).toMatchObject({ state: 'pending_approval', kind: 'result', network: 'x' });
