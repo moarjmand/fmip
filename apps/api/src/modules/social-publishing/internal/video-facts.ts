@@ -7,7 +7,14 @@ import type {
   SocialVideoScript,
   SocialVideoTeam,
 } from '@fmip/contracts';
-import { socialVideoPropsProblems } from '@fmip/contracts/console';
+import {
+  SOCIAL_TIME_ZONE,
+  isoToDay,
+  socialVideoPropsProblems,
+  wallClock,
+  wallTimeToInstant,
+} from '@fmip/contracts/console';
+import { RENDER_WINDOW_END } from './render-window';
 
 /**
  * A clip from a post's frozen card payload, the pure part (T-1938, D-454
@@ -37,7 +44,7 @@ export const VIDEO_FORMATS_BUILT: readonly SocialVideoFormat[] = [
 
 /** A preview not rendered this long before kick-off gives way to its card, which must still find a slot. */
 export const VIDEO_PREVIEW_LEAD_MS = 90 * 60 * 1000;
-/** A result's clip not rendered this long after it was queued gives way to its card. */
+/** A result's clip not rendered this long after it was queued lets its card be drafted; it stays queued (T-2283). */
 export const VIDEO_RESULT_WAIT_MS = 2 * 60 * 60 * 1000;
 /** A render handed over this long ago with no answer is given up: twice the worker's 180 s, and a margin. */
 export const VIDEO_RENDER_GIVE_UP_MS = 10 * 60 * 1000;
@@ -204,12 +211,27 @@ function flatten(value: unknown, keys: Record<string, true> = {}): Record<string
 }
 
 /**
- * Until when a queued clip is waited for; past it the clip is given up and
- * its card goes out, so a match never goes without its post because a clip
- * was late (D-454 point 3).
+ * Until when a queued clip may still be rendered; past it the clip is given
+ * up. A preview: 90 minutes before kick-off. A result: the end of the morning
+ * window of the London day after the match (T-2283, D-571), because on a day
+ * full of matches no quiet window opens before it.
  */
-export function videoDeadline(format: SocialVideoFormat, kickOff: string, queuedAt: Date): Date {
-  return format === 'matchday-preview'
-    ? new Date(Date.parse(kickOff) - VIDEO_PREVIEW_LEAD_MS)
-    : new Date(queuedAt.getTime() + VIDEO_RESULT_WAIT_MS);
+export function videoDeadline(format: SocialVideoFormat, kickOff: string): Date {
+  if (format === 'matchday-preview') {
+    return new Date(Date.parse(kickOff) - VIDEO_PREVIEW_LEAD_MS);
+  }
+  const day = isoToDay(wallClock(new Date(kickOff), SOCIAL_TIME_ZONE).date)!;
+  return wallTimeToInstant(day + 1, RENDER_WINDOW_END, SOCIAL_TIME_ZONE);
+}
+
+/**
+ * Whether a result's clip, still queued, has been waited for long enough that
+ * its card is drafted meanwhile: a match never goes without its post because
+ * a clip was late (D-454 point 3). A preview has no such time: its card comes
+ * at its deadline.
+ */
+export function cardDueMeanwhile(format: SocialVideoFormat, queuedAt: Date, now: Date): boolean {
+  return (
+    format === 'full-time-result' && now.getTime() - queuedAt.getTime() >= VIDEO_RESULT_WAIT_MS
+  );
 }

@@ -158,6 +158,8 @@ test.describe('on a 390px phone', () => {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0);
+      // The tab bar changes the page in place, and its title arrives a moment after its content.
+      await expect(page).toHaveTitle(/./);
       const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       expect(results.violations.map((v) => v.id)).toEqual([]);
     });
