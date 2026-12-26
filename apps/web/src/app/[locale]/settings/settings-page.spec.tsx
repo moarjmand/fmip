@@ -38,8 +38,10 @@ vi.mock('@/components/account-restrictions', () => ({
   ),
 }));
 vi.mock('@/components/action-form', () => ({
-  ActionForm: ({ testId, submitLabel }: { testId: string; submitLabel: ReactNode }) => (
-    <form data-testid={testId}>{submitLabel}</form>
+  ActionForm: (form: { testId: string; submitLabel: ReactNode; danger?: boolean }) => (
+    <form data-testid={form.testId} data-danger={form.danger}>
+      {form.submitLabel}
+    </form>
   ),
 }));
 vi.mock('@/components/theme-switch', () => ({ ThemeSwitch: () => <i /> }));
@@ -138,6 +140,12 @@ describe('Settings in four parts', () => {
     expect(settingsSectionOf('nothing')).toBe('account');
     expect(settingsSectionOf(['privacy', 'account'])).toBe('account');
     expect(ids(await draw({ section: 'nothing' }))).toContain('profile-form');
+  });
+
+  it('marks deleting the account, and nothing else, as the button that cannot be undone', async () => {
+    const html = await draw({ section: 'privacy' });
+    expect(html).toContain('data-testid="delete-account-form" data-danger="true"');
+    expect(html.match(/data-danger/g)).toHaveLength(1);
   });
 
   it('says why a download was refused, beside its form', async () => {

@@ -97,7 +97,7 @@ export default async function SettingsPage({
   if (result === null || !result.ok) {
     if (result === null || result.status === 401) {
       return (
-        <main className="mx-auto flex max-w-md flex-col gap-10 p-8">
+        <main className="mx-auto flex max-w-md flex-col gap-10 px-4 py-8 sm:px-8">
           <h1 className="text-2xl font-semibold">
             <Translated locale={locale} message="nav.settings" />
           </h1>
@@ -112,7 +112,7 @@ export default async function SettingsPage({
       );
     }
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 p-8">
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-8 sm:px-8">
         <h1 className="text-2xl font-semibold">
           <Translated locale={locale} message="nav.settings" />
         </h1>
@@ -125,7 +125,7 @@ export default async function SettingsPage({
 
   const { data } = result;
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-10 p-8">
+    <main className="mx-auto flex max-w-md flex-col gap-10 px-4 py-8 sm:px-8">
       <div className="flex flex-col gap-4">
         <h1 className="text-2xl font-semibold">
           <Translated locale={locale} message="nav.settings" />
@@ -431,7 +431,7 @@ function DataExportSection({
           autoComplete="current-password"
           error={refusal === 'password' ? t(lang, REFUSAL_MESSAGES.password) : undefined}
         />
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="secondary" size="md" className="self-start">
           <Translated locale={locale} message="account.export.submit" />
         </Button>
       </form>
@@ -484,6 +484,7 @@ function DeleteAccountSection({ locale, username }: { locale: string; username: 
         ]}
         submitLabel={t(lang, 'account.delete.submit')}
         testId="delete-account-form"
+        danger
         labels={formLabels(lang)}
       />
     </section>
