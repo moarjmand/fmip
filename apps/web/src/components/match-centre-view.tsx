@@ -41,6 +41,7 @@ export type MatchSlot =
   // on the server (T-1800..T-1802, `match-stats-panels.tsx`); in play the
   // modules below draw them from the stream.
   | 'matchStats'
+  | 'playerStats'
   | 'matchLineups'
   // The Top rated card (T-1814, D-409), drawn on the server (`match-top-rated.tsx`).
   | 'topRated'
@@ -172,6 +173,7 @@ export const SECTIONS = {
   context: 'summary',
   news: 'summary',
   stats: 'stats',
+  'player-stats': 'stats',
   lineups: 'lineups',
   players: 'lineups',
   pick: 'predictions',
@@ -321,6 +323,7 @@ export function MatchCentreView({
   // drawn, so the tab's section is lifted to stand directly above the
   // Summary's card: its jump link then lands on the card that names it.
   const statsLifted = statsComing.length === 3;
+  const playersComing = isComing('player_statistics') && isComing('expected_goals');
 
   const statsRegion = (
     <Region id="stats" tab="stats">
@@ -495,6 +498,13 @@ export function MatchCentreView({
           {matchFirst && panels.stats}
           {panels.summary}
           {!matchFirst && panels.stats}
+          {/* The players' long tables last, so the model's card is never
+              pages below the match's own (T-2281). */}
+          {!playersComing && (
+            <Region id="player-stats" tab="stats">
+              {slots.playerStats}
+            </Region>
+          )}
           {panels.lineups}
           {panels.predictions}
           {panels.watch}

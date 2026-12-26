@@ -79,6 +79,7 @@ const centre = (
 const SLOTS = {
   keyEvents: <p>[events]</p>,
   matchStats: <p>[stats]</p>,
+  playerStats: <p>[players]</p>,
   matchLineups: <p>[lineups]</p>,
   topRated: <p>[rated]</p>,
   outcome: <p>[model]</p>,
@@ -134,6 +135,7 @@ describe('what the match page opens with', () => {
         'model',
         'pick',
         'analysis',
+        'players',
         'lineups',
         'why',
         'discussion',
@@ -150,6 +152,7 @@ describe('what the match page opens with', () => {
       'analysis',
       'events',
       'stats',
+      'players',
       'lineups',
       'why',
       'discussion',

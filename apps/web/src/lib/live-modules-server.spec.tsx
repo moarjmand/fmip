@@ -346,6 +346,7 @@ describe('the live modules’ address: what it answers', () => {
     expect(Object.keys(stats?.modules ?? {}).sort()).toEqual([
       'matchLineups',
       'matchStats',
+      'playerStats',
       'topRated',
     ]);
   });
