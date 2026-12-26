@@ -83,7 +83,7 @@ export interface SetUserStatusRequest {
 export interface SetUserStatusResponse {
   previous: AccountStatus;
   next: AccountStatus;
-  /** Sessions a suspension ended; 0 for an account opened again. */
+  /** Sessions ended: on opening again, only one a sign-in left behind during the suspension. */
   sessions_ended: number;
   /** Whether the e-mail with the reason left: `unverified` when the address was never confirmed. */
   member_told: 'sent' | 'not_sent' | 'unverified';
