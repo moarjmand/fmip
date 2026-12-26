@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3224), grouped by folder, with one line on
+Every file in the repository (3226), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -97,7 +97,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/homepage`](#appsapisrcmoduleshomepage) — 4
 - [`apps/api/src/modules/homepage/internal`](#appsapisrcmoduleshomepageinternal) — 1
 - [`apps/api/src/modules/identity`](#appsapisrcmodulesidentity) — 15
-- [`apps/api/src/modules/identity/internal`](#appsapisrcmodulesidentityinternal) — 13
+- [`apps/api/src/modules/identity/internal`](#appsapisrcmodulesidentityinternal) — 15
 - [`apps/api/src/modules/incident`](#appsapisrcmodulesincident) — 4
 - [`apps/api/src/modules/incident/internal`](#appsapisrcmodulesincidentinternal) — 1
 - [`apps/api/src/modules/ingestion`](#appsapisrcmodulesingestion) — 24
@@ -1426,6 +1426,8 @@ machine, `docs/18-handover.md`.
 | `mailer.ts` | Outbound e-mail as a port. The identity service composes messages; how they leave the process is a deployment decision: the delivery port's e-mail channel (D-073, `DeliveryMailer`). `LogMailer` prints a message whole, w… |
 | `password.ts` | Constant-time comparison against a stored hash. |
 | `platform-rules-store.ts` | The version in force: the highest version number published, compared as numbers (`1.10.0` after `1.9.0`), never by timestamp, so a clock cannot reorder two publications (T-931, D-113). |
+| `status-mail.spec.ts` | Tests for `status-mail`. |
+| `status-mail.ts` | What the message about an account's status needs to know (T-2287, D-574). |
 | `tokens.ts` | Opaque tokens for sessions and e-mailed links. |
 | `validation.ts` | Request validation, by hand and per field, producing the `fields` map the `ApiError` contract promises. |
 

@@ -196,6 +196,30 @@ export class PostgresIdentityStore {
     return rows[0] ?? null;
   }
 
+  /** Where an account's mail goes, whatever its status but deleted (T-2287). */
+  async mailboxOf(
+    userId: string,
+  ): Promise<{ email: string; displayName: string; language: string; verified: boolean } | null> {
+    const { rows } = await this.pool.query<{
+      email: string;
+      display_name: string;
+      preferred_language: string;
+      verified: boolean;
+    }>(
+      `SELECT email, display_name, preferred_language, email_verified_at IS NOT NULL AS verified
+         FROM user_account WHERE id = $1 AND status <> 'deleted'`,
+      [userId],
+    );
+    const row = rows[0];
+    if (row === undefined) return null;
+    return {
+      email: row.email,
+      displayName: row.display_name,
+      language: row.preferred_language,
+      verified: row.verified,
+    };
+  }
+
   async hasRole(userId: string, role: string): Promise<boolean> {
     const { rowCount } = await this.pool.query(
       'SELECT 1 FROM user_role WHERE user_id = $1 AND role = $2',

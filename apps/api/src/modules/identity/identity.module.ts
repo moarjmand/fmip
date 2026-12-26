@@ -48,6 +48,16 @@ export function signupsPerDayFromEnv(env: NodeJS.ProcessEnv = process.env): numb
   return value;
 }
 
+/**
+ * The site's contact mailbox (`SITE_CONTACT_EMAIL`, T-1965), which a message
+ * about a suspension names for an appeal (T-2287): one plain address, or null
+ * and the message names none, as the web shows no link (rule 3).
+ */
+export function contactEmailFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
+  const value = (env.SITE_CONTACT_EMAIL ?? '').trim();
+  return /^[^\s@?&#,;:<>"'()=%]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/.test(value) ? value : null;
+}
+
 /** Options from the environment. Refuses a missing or weak SESSION_SECRET. */
 export function identityOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): IdentityOptions {
   return {
@@ -57,6 +67,7 @@ export function identityOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): Id
     cookieSecure: env.NODE_ENV === 'production',
     signupsClosed: signupsClosedFromEnv(env),
     signupsPerAddressPerDay: signupsPerDayFromEnv(env),
+    contactEmail: contactEmailFromEnv(env),
   };
 }
 
