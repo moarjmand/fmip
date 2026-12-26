@@ -39,7 +39,7 @@ import { dateIn } from '@/lib/scores';
 /**
  * The competitions menu (T-1643, D-301): every competition at once, grouped
  * by region, each with what it is doing today -- the header's Competitions
- * panel from 1024px, and the competitions page's list on a phone.
+ * panel from 1024px, and the competitions page's list at every width (T-2293).
  *
  * Two answers, each shared between readers for a few seconds as the rail's
  * are (`sharedAnswer`): the directory per language, and today's scores in

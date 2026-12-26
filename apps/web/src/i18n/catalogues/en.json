@@ -3544,8 +3544,8 @@
   "matchCentre.community.verdict.win": "{share} picked {team} to win",
   "matchCentre.noEventsYet": "No events recorded yet.",
   "competitions.title": "All competitions",
-  "competitions.metaDescription": "Every league and cup Stadiomind follows, grouped by country and region, each with its own page.",
-  "competitions.lead": "Every league and cup we follow, grouped by country and region. Choose one to open its page: table, matches, players and the model in that league.",
+  "competitions.metaDescription": "Every league and cup Stadiomind follows, grouped by region, each with its own page.",
+  "competitions.lead": "Every league and cup we follow, grouped by region. Choose one to open its page: table, matches, players and the model in that league.",
   "competitions.unreachable": "The list of competitions could not be loaded just now. Please try again in a moment.",
   "competitions.empty": "No competitions are followed yet.",
   "competitions.count": {

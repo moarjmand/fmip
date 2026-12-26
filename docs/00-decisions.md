@@ -1084,7 +1084,7 @@ Accepted · 2026-12-26 · T-2288 and T-2289 · Asked for by the maintainer · Fo
 
 Accepted · 2026-12-26 · T-2293 · Supersedes D-283 (the tiles and the cards) and D-301 item 7's exception for the page from 768px · Follows D-207, rules 1, 3, 4 and 7
 
-**Context.** From 768px the page showed its competitions twice: a tile for each country, then every country again with a card for each competition. Thirty-odd countries have one competition each, so the reader scrolled past the same list two times, and neither said what a competition does today. A phone has read one list since D-301, by region, with each competition's next match, and the header's menu shows that list on a desktop. The interface review of 2026-12-25 proposed the phone's form for the desktop, and the maintainer approved its proposals.
+**Context.** From 768px the page showed its competitions twice: a tile for each country, then every country again with a card for each competition. Of its 25 countries 15 have one competition, so the reader scrolled past the same list two times, and neither said what a competition does today. A phone has read one list since D-301, by region, with each competition's next match, and the header's menu shows that list on a desktop. The interface review of 2026-12-25 proposed the phone's form for the desktop, and the maintainer approved its proposals.
 
 **Decision.**
 1. The page is the menu's list at every width: one column on a phone, two from 768px, three from 1280px, each region a card that is never broken across two columns. The order, the statuses, the filter and the All / Today / Live toggles are the menu's.

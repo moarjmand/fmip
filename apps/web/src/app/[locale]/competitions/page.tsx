@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { loadCompetitionsMenu, menuFrameWords } from '@/components/competitions-menu';
-import { CompetitionsMenuBody } from '@/components/competitions-menu-panel';
+import { CompetitionsPageList } from '@/components/competitions-menu-panel';
 import { MessageText } from '@/components/message-text';
 import { shellReader } from '@/components/site-header';
 import { Translated } from '@/components/translated';
@@ -76,9 +76,8 @@ export default async function CompetitionsPage({
         </p>
       ) : (
         <section data-testid="competitions-list">
-          <CompetitionsMenuBody
+          <CompetitionsPageList
             view={menu}
-            layout="stack"
             filter={frame.filter}
             show={frame.show}
             headingLevel={2}

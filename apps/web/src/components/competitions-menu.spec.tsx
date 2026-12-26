@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { refreshCompetitionsMenu } from '@/lib/competitions-menu-actions';
 import { COMPETITIONS_MENU_ID } from '@/lib/competitions-menu-state';
 import { menuFrameWords, menuView } from './competitions-menu';
-import MenuPanel, { CompetitionsMenuBody } from './competitions-menu-panel';
+import MenuPanel, { CompetitionsMenuBody, CompetitionsPageList } from './competitions-menu-panel';
 import { CompetitionsMenuPanel, CompetitionsMenuTrigger } from './competitions-menu-view';
 
 /**
@@ -21,7 +21,11 @@ import { CompetitionsMenuPanel, CompetitionsMenuTrigger } from './competitions-m
  * without a script, and only logical CSS.
  */
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/en' }));
+let address = '';
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/en',
+  useSearchParams: () => new URLSearchParams(address),
+}));
 
 const NOW = Date.parse('2026-10-29T18:00:00.000Z');
 const ZONE = 'Europe/London';
@@ -361,6 +365,24 @@ describe('CompetitionsMenuBody', () => {
     );
     expect(html).not.toContain('data-testid="competitions-menu-show"');
     expect(html).toMatch(/<h2 [^>]*class="menu-group-label"/);
+  });
+
+  it("opens the page's filter with what the address asks for now, else the page's own", () => {
+    const list = () =>
+      renderToStaticMarkup(
+        <CompetitionsPageList
+          view={view('en')!}
+          filter={WORDS.filter}
+          show={WORDS.show}
+          headingLevel={2}
+          page={{ action: '/en/competitions', filter: 'England' }}
+        />,
+      );
+    expect(list()).toContain('value="England"');
+    // Back from a competition: the router kept the page from before the typing.
+    address = 'q=spain';
+    expect(list()).toContain('value="spain"');
+    address = '';
   });
 });
 

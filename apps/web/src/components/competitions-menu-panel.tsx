@@ -1,7 +1,7 @@
 'use client';
 
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { MessageText } from '@/components/message-text';
 import { cx } from '@/components/ui/cx';
@@ -21,7 +21,7 @@ import { foldName } from '@/lib/fold-name';
  * fetches only when they first point at, focus or open Competitions: the
  * header's shell (`competitions-menu-view.tsx`) loads it lazily, so no page
  * carries it in its first load. The competitions page imports the list
- * directly for a phone. The rows are drawn by the server
+ * directly, at every width (T-2293). The rows are drawn by the server
  * (`components/competitions-menu.tsx`); what runs here is asking for them,
  * focus and closing, the filter and the toggles.
  */
@@ -252,6 +252,28 @@ export default function CompetitionsMenuPanelBody({
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * The list on the competitions page (T-2293). Its filter opens with what the
+ * address asks for now: after a competition and the browser's Back, the page
+ * is the one the router kept from before the typing, and its own `filter`
+ * says nothing of it.
+ */
+export function CompetitionsPageList({
+  page,
+  ...list
+}: Omit<Parameters<typeof CompetitionsMenuBody>[0], 'layout' | 'page'> & {
+  page: { action: string; filter: string };
+}) {
+  const asked = useSearchParams().get('q');
+  return (
+    <CompetitionsMenuBody
+      {...list}
+      layout="stack"
+      page={{ action: page.action, filter: asked ?? page.filter }}
+    />
   );
 }
 
