@@ -5,13 +5,11 @@ import type {
   ConsoleMemberResponse,
   MemberModerationHistory,
 } from '@fmip/contracts';
+import { CONSOLE_MEMBER_HISTORY_SHOWN } from '@fmip/contracts/console';
 import { AdminService } from '../admin/admin.service';
 import { ModerationService } from '../moderation/moderation.service';
 import { isMemberId } from './internal/members-rules';
 import { ConsoleMembersStore } from './internal/members-store';
-
-/** How many of a member's audited actions their page shows. */
-const HISTORY_SHOWN = 50;
 
 /** One member's page (T-2288, D-575), from the store and the modules that own the rest. */
 @Injectable()
@@ -31,12 +29,13 @@ export class ConsoleMembersService {
     if (facts === null) return null;
     const [history, audit] = await Promise.all([
       this.part('moderation', this.moderation.historyOf(facts.member)),
-      this.part('audit', this.admin.audit(HISTORY_SHOWN, facts.member.id)),
+      this.part('audit', this.admin.audit(CONSOLE_MEMBER_HISTORY_SHOWN, facts.member.id)),
     ]);
     return {
       generated_at: new Date().toISOString(),
       ...facts,
-      moderation: history === null ? null : moderationShape(history),
+      moderation:
+        history === null ? null : moderationShape(history, facts.member.status === 'deleted'),
       history:
         audit?.map((entry) => ({
           at: entry.created_at,
@@ -72,11 +71,15 @@ function statusOf(next: unknown): AccountStatus | null {
  * the member said elsewhere: the page for deciding a report has those
  * (`/admin/moderation` on the site).
  */
-function moderationShape(history: MemberModerationHistory): ConsoleMemberModeration {
+function moderationShape(
+  history: MemberModerationHistory,
+  deleted: boolean,
+): ConsoleMemberModeration {
   return {
     reports: history.reports_about_them.map((report) => ({
       reason: report.reason,
-      created_at: report.created_at,
+      // Its day alone: the hour, beside the members' last visits, could point at its writer.
+      day: report.created_at.slice(0, 10),
       answered: report.decision_id !== null,
     })),
     decisions: history.decisions.map((decision) => ({
@@ -98,7 +101,8 @@ function moderationShape(history: MemberModerationHistory): ConsoleMemberModerat
     })),
     appeals: history.appeals.map((appeal) => ({
       id: appeal.id,
-      body: appeal.body,
+      // Deletion takes a member's own words from view (D-094).
+      body: deleted ? null : appeal.body,
       created_at: appeal.created_at,
       overdue: appeal.overdue,
       answer:

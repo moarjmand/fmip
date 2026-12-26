@@ -16,6 +16,9 @@ export interface MembersQuery {
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; fields: Record<string, string> };
 
+/** The sign of an address, as it is also typed on another keyboard and pasted from a link. */
+const ADDRESS_SIGN = /[@＠﹫]|%40/i;
+
 /** The database stores no NUL, so what holds one finds nobody. */
 const storable = (text: string): boolean => !text.includes('\0');
 
@@ -34,7 +37,7 @@ export function checkMembersQuery(raw: Record<string, unknown>): Checked<Members
   const query = typeof typed === 'string' ? typed.trim().replace(/^@/, '') : '';
   if (typeof typed !== 'string' || query.length > CONSOLE_MEMBER_QUERY_MAX || !storable(query)) {
     fields['q'] = `A name of at most ${CONSOLE_MEMBER_QUERY_MAX} characters.`;
-  } else if (query.includes('@')) {
+  } else if (ADDRESS_SIGN.test(query)) {
     fields['q'] = 'An e-mail address is looked up on its own, never in a URL.';
   }
   const filter = one(raw['filter']) ?? 'all';
