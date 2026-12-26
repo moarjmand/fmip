@@ -294,6 +294,7 @@ export function modulesBehind(waitingSince: number | null, now: number): boolean
 export const LIVE_SLOTS = {
   keyEvents: ['events'],
   matchStats: ['stats'],
+  playerStats: ['stats'],
   matchLineups: ['events', 'stats'],
   topRated: ['stats'],
 } as const satisfies Partial<Record<MatchSlot, readonly LivePart[]>>;

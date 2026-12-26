@@ -31,7 +31,7 @@ import type { MatchWords } from '@/lib/words-server';
 /**
  * The match's statistics, player tables, expected goals and line-ups, drawn
  * on the server (T-1800..T-1802, D-398..D-400) and handed to the match centre
- * through its `matchStats` and `matchLineups` slots, so none of this is in
+ * through its `matchStats`, `playerStats` and `matchLineups` slots, so none of this is in
  * the page's JavaScript (the match centre's 183 kB budget). Since T-1813
  * (D-409) the statistics are drawn in every state (`liveSlots`) and, in play,
  * drawn again by the live modules' address when the stream brings new figures; the
@@ -538,15 +538,24 @@ interface Props {
 }
 
 /**
- * The Stats tab in every state (T-1813, D-409): statistics, player
- * statistics, expected goals. Before kick-off a module the coming card names
+ * The Stats tab in every state (T-1813, D-409): the sides' statistics, then
+ * `PlayerStats`. Before kick-off a module the coming card names
  * (`comingModules`, T-1745) is not drawn: the card says it will come.
  */
 export function MatchStats(props: Props) {
+  const coming = comingModules(props.centre).some((item) => item.id === 'statistics');
+  return coming ? null : <Statistics {...props} />;
+}
+
+/**
+ * The players' figures and their expected goals: apart from the sides'
+ * statistics, so from 768px these long tables stand below the model's card
+ * once the match has kicked off (T-2281, D-569).
+ */
+export function PlayerStats(props: Props) {
   const coming = new Set(comingModules(props.centre).map((item) => item.id));
   return (
     <>
-      {!coming.has('statistics') && <Statistics {...props} />}
       {!coming.has('player_statistics') && <PlayerStatistics {...props} />}
       {!coming.has('expected_goals') && <PlayerExpectedGoals {...props} />}
     </>

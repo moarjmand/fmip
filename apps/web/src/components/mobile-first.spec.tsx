@@ -368,18 +368,19 @@ describe('the match centre', () => {
 
   it('keeps the model, the founder and the community in three sections, each once (T-1744)', () => {
     const at = (id: string) => html.indexOf(`id="${id}"`);
-    // The founder's analysis and the community follow the pick; how the
-    // model's forecast was reached is the lower Predictions section.
+    // The match is in play, so its events come first (T-2281, D-569). The
+    // founder's analysis and the community follow the pick; how the model's
+    // forecast was reached is the lower Predictions section.
+    expect(at('timeline')).toBeLessThan(at('pick'));
     expect(at('pick')).toBeLessThan(at('predictions'));
     expect(at('predictions')).toBeLessThan(at('analysis'));
     expect(at('analysis')).toBeLessThan(at('community'));
-    expect(at('community')).toBeLessThan(at('timeline'));
-    expect(at('timeline')).toBeLessThan(at('forecast'));
+    expect(at('community')).toBeLessThan(at('forecast'));
     const section = (id: string, next: string) => html.slice(at(id), at(next));
     expect(section('analysis', 'community')).toContain('FOUNDER');
     expect(section('analysis', 'community')).not.toMatch(/MODEL|CROWD/);
-    expect(section('community', 'timeline')).toContain('CROWD');
-    expect(section('community', 'timeline')).not.toMatch(/MODEL|FOUNDER/);
+    expect(section('community', 'forecast')).toContain('CROWD');
+    expect(section('community', 'forecast')).not.toMatch(/MODEL|FOUNDER/);
     expect(section('forecast', 'watch')).toContain('MODEL');
     expect(section('forecast', 'watch')).not.toMatch(/FOUNDER|CROWD/);
     // Each of the three is on the page once.
@@ -397,11 +398,11 @@ describe('the match centre', () => {
 
   it('places the pick directly under the model’s card, a Predictions section the Summary also shows (T-1739)', () => {
     const at = (needle: string) => html.indexOf(needle);
-    // The Summary opens with the model's card; the pick is the next thing,
-    // before the timeline, in its own section `#pick`.
-    expect(at('OUTCOME')).toBeGreaterThan(at('id="summary"'));
+    // In play the Summary opens with the events, then the model's card
+    // (T-2281, D-569); the pick is the next thing, in its own section `#pick`.
+    expect(at('id="timeline"')).toBeGreaterThan(at('id="summary"'));
+    expect(at('OUTCOME')).toBeGreaterThan(at('id="timeline"'));
     expect(at('OUTCOME')).toBeLessThan(at('id="pick"'));
-    expect(at('id="pick"')).toBeLessThan(at('id="timeline"'));
     expect(html.slice(at('OUTCOME'), at('PICK'))).not.toMatch(/MODEL|FOUNDER|CROWD/);
     // Outside the Summary's panel, so the phone's Predictions tab shows it
     // too (`globals.css`), and once on the page.
