@@ -22,6 +22,8 @@ import {
   COMMAND_CEILING,
   CONVERSATION_PAGE,
   FAILURE_MAX,
+  LOCK_AFTER_FAILURES,
+  LOCK_MINUTES,
   MESSAGE_CEILING,
   RUN_CEILING,
   SESSION_IDLE_HOURS,
@@ -34,8 +36,6 @@ export interface ConsoleUserRow {
   username: string;
   display_name: string;
   password_hash: string;
-  failed_logins: number;
-  locked_until: Date | null;
   disabled_at: Date | null;
 }
 
@@ -195,6 +195,12 @@ export const operatorName = (by: string): string => `${by} (server)`;
 /** Why a queued message of an account that was then disabled got no answer; the chat shows it. */
 export const DISABLED_MESSAGE_FAILURE = 'حساب فرستنده غیرفعال شد؛ این پیام برای عامل فرستاده نشد.';
 
+/** A try at a password (T-2286): `lockedUntil` is the lock this try brings if the password is wrong. */
+export type PasswordTry =
+  | { kind: 'taken'; userId: string; passwordHash: string; lockedUntil: Date | null }
+  | { kind: 'locked' }
+  | { kind: 'unknown' };
+
 export type PostMessageOutcome =
   { kind: 'ok'; message: ConsoleMessage } | { kind: 'limited'; retryAfterSeconds: number };
 
@@ -214,7 +220,7 @@ export class PostgresConsoleStore {
 
   async userByName(username: string): Promise<ConsoleUserRow | null> {
     const { rows } = await this.pool.query<ConsoleUserRow>(
-      `SELECT id, username, display_name, password_hash, failed_logins, locked_until, disabled_at
+      `SELECT id, username, display_name, password_hash, disabled_at
          FROM console_user WHERE username = $1`,
       [username],
     );
@@ -239,20 +245,50 @@ export class PostgresConsoleStore {
     });
   }
 
-  /** A wrong password for a known name, or a name that does not exist (`userId` null). */
+  /**
+   * One try at an account's password, counted before the password is checked
+   * (T-2286): the count and the lock are one statement, so tries sent at the
+   * same moment are counted one by one, and the last allowed one locks the
+   * name while it is being checked. `signedIn` forgets the count and the lock.
+   */
+  async takePasswordTry(username: string): Promise<PasswordTry> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      password_hash: string;
+      locked_until: Date | null;
+    }>(
+      `UPDATE console_user
+          SET failed_logins = CASE WHEN failed_logins + 1 < $2 THEN failed_logins + 1 ELSE 0 END,
+              locked_until = CASE WHEN failed_logins + 1 < $2 THEN NULL
+                                  ELSE now() + make_interval(mins => $3) END
+        WHERE username = $1 AND disabled_at IS NULL
+          AND (locked_until IS NULL OR locked_until <= now())
+        RETURNING id, password_hash, locked_until`,
+      [username, LOCK_AFTER_FAILURES, LOCK_MINUTES],
+    );
+    const row = rows[0];
+    if (row !== undefined) {
+      return {
+        kind: 'taken',
+        userId: row.id,
+        passwordHash: row.password_hash,
+        lockedUntil: row.locked_until,
+      };
+    }
+    const user = await this.userByName(username);
+    return { kind: user === null || user.disabled_at !== null ? 'unknown' : 'locked' };
+  }
+
+  /**
+   * The audit row of a wrong password: for a known name with the lock its try
+   * brought, if any; or for a name that does not exist (`userId` null).
+   */
   async failedSignIn(
     username: string,
     userId: string | null,
-    failures: number,
     lockedUntil: Date | null,
   ): Promise<void> {
     await this.transaction(async (client) => {
-      if (userId !== null) {
-        await client.query(
-          `UPDATE console_user SET failed_logins = $2, locked_until = COALESCE($3, locked_until) WHERE id = $1`,
-          [userId, failures, lockedUntil],
-        );
-      }
       await this.audit(client, {
         actorId: null,
         actorName: username.slice(0, 64),

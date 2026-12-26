@@ -256,6 +256,32 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
     cookie = cookieOf(signedIn.headers['set-cookie']);
     expect((await get('me')).statusCode).toBe(200);
 
+    // Guesses sent at the same moment are counted one by one (T-2286): the
+    // name is locked after them, and no more than the allowed tries are
+    // written as wrong passwords.
+    const written = async () =>
+      Number(
+        (
+          await pool.query<{ n: string }>(
+            `SELECT count(*) AS n FROM console_audit
+              WHERE actor_name = $1 AND action IN ('console.sign_in_failed', 'console.locked')`,
+            [name],
+          )
+        ).rows[0]!.n,
+      );
+    const before = await written();
+    const guesses = await Promise.all(
+      Array.from({ length: LOCK_AFTER_FAILURES * 2 }, () =>
+        send('POST', 'session', { username: name, password: 'wrong password!' }, null),
+      ),
+    );
+    expect(guesses.every((guess) => guess.statusCode === 401)).toBe(true);
+    expect((await written()) - before).toBe(LOCK_AFTER_FAILURES);
+    expect(
+      (await send('POST', 'session', { username: name, password: PASSWORD }, null)).statusCode,
+    ).toBe(401);
+    await pool.query(`UPDATE console_user SET locked_until = NULL WHERE username = $1`, [name]);
+
     const unknown = await send(
       'POST',
       'session',
