@@ -5,6 +5,7 @@ import type { ConsoleMemberModeration, ConsoleMemberResponse } from '@fmip/contr
 import { CONSOLE_MEMBER_HISTORY_SHOWN } from '@fmip/contracts/console';
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import { consoleMember } from '@/lib/console-api';
+import { MemberActions } from '../../../member-actions';
 import { siteUrl } from '@/lib/seo';
 import {
   ANSWER_WORDS,
@@ -34,8 +35,9 @@ const LINK =
 /**
  * One member of the site (T-2288, D-575): how the account stands, what waits
  * on a person, what they do on the site in counts, and what moderators and
- * administrators did. Their address is masked, and no device, message, single
- * prediction or reporter is named. A part that could not be read says so.
+ * administrators did, and what may be done (T-2289, `MemberActions`). Their
+ * address is masked, and no device, message, single prediction or reporter is
+ * named. A part that could not be read says so.
  */
 export default async function ConsoleMemberPage({ params }: Props) {
   const { id } = await params;
@@ -128,6 +130,20 @@ export default async function ConsoleMemberPage({ params }: Props) {
           </p>
         </Card>
       </div>
+
+      {!deleted && (
+        <Card title="اقدام‌ها">
+          <MemberActions
+            view={{
+              id: member.id,
+              acting: data.acting,
+              suspended: member.status === 'suspended',
+              verified: member.email_verified,
+              sessions: data.sessions,
+            }}
+          />
+        </Card>
+      )}
 
       <Card title="گزارش‌ها و محدودیت‌ها">
         {data.moderation === null ? (

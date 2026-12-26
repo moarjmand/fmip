@@ -1,6 +1,7 @@
 import {
   CONSOLE_MEMBER_FILTERS,
   CONSOLE_MEMBER_QUERY_MAX,
+  CONSOLE_MEMBER_REASON_MAX,
   CONSOLE_MEMBER_SORTS,
   type ConsoleMemberFilter,
   type ConsoleMemberSort,
@@ -86,4 +87,51 @@ export function checkLookup(body: unknown): string | null {
   return typed.length <= 254 && storable(typed) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)
     ? typed
     : null;
+}
+
+const field = (body: unknown, name: string): unknown =>
+  typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[name] : undefined;
+
+/** An address inside a longer text. */
+const HOLDS_ADDRESS = /[^\s@＠﹫]+[@＠﹫][^\s@＠﹫]+\.[^\s@＠﹫]/;
+/** Letters that show: neither spaces nor the marks between Persian letters. */
+const shown = (text: string): number => text.replace(/[\s\p{Cf}]/gu, '').length;
+
+/**
+ * Why an action is made (rule 10): words, never blank, on one member at a
+ * time. It is kept for good in two audits, so it holds nobody's address.
+ */
+export function checkReason(body: unknown): Checked<string> {
+  const typed = field(body, 'reason');
+  const reason = typeof typed === 'string' ? typed.trim() : '';
+  const refused = (why: string): Checked<string> => ({ ok: false, fields: { reason: why } });
+  if (shown(reason) < 3 || reason.length > CONSOLE_MEMBER_REASON_MAX || !storable(reason))
+    return refused(`Why, in 3 to ${CONSOLE_MEMBER_REASON_MAX} characters.`);
+  if (HOLDS_ADDRESS.test(reason)) return refused('A reason holds no e-mail address.');
+  return { ok: true, value: reason };
+}
+
+/** A change of status: which, why, and the console password typed again. */
+export function checkStatusChange(
+  body: unknown,
+): Checked<{ status: 'active' | 'suspended'; reason: string; password: string }> {
+  const reason = checkReason(body);
+  const fields = reason.ok ? {} : { ...reason.fields };
+  const status = field(body, 'status');
+  const password = field(body, 'password');
+  if (status !== 'active' && status !== 'suspended') {
+    fields['status'] = 'Must be active or suspended.';
+  }
+  if (typeof password !== 'string' || password === '' || password.length > 200) {
+    fields['password'] = 'Your console password.';
+  }
+  if (!reason.ok || Object.keys(fields).length > 0) return { ok: false, fields };
+  return {
+    ok: true,
+    value: {
+      status: status as 'active' | 'suspended',
+      reason: reason.value,
+      password: password as string,
+    },
+  };
 }

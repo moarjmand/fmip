@@ -7,7 +7,7 @@
  * single prediction and no list of what a member follows. A count is enough
  * to look after an account.
  */
-import type { AccountStatus } from './admin';
+import type { AccountStatus, SetUserStatusResponse } from './admin';
 import type {
   AppealAnswerOutcome,
   ModerationDecision,
@@ -135,6 +135,18 @@ export interface ConsoleMemberAuditEntry {
   status: AccountStatus | null;
 }
 
+/**
+ * Whether a console person may act on a member (T-2289): an action is made by
+ * the site account of the same person, linked on the server's command line.
+ *
+ * `ready`; `not_linked`, no site account is behind the console account;
+ * `link_closed`, it is not an active administrator any more; `own_account`,
+ * it is the member itself; `owner_only`, the member holds a role, which is
+ * for the console's owner; `deleted`, nothing is left to act on.
+ */
+export type ConsoleMemberActing =
+  'ready' | 'not_linked' | 'link_closed' | 'own_account' | 'owner_only' | 'deleted';
+
 /** `GET /console/members/:id`: one member's page. */
 export interface ConsoleMemberResponse {
   /** ISO 8601. */
@@ -167,6 +179,8 @@ export interface ConsoleMemberResponse {
     friends: number;
     groups: number;
   };
+  /** Whether the person reading may act on this member, or why not (T-2289). */
+  acting: ConsoleMemberActing;
   /** Null when it could not be read, which is not "nothing". */
   moderation: ConsoleMemberModeration | null;
   /** Newest first; null when it could not be read. */
@@ -184,4 +198,42 @@ export interface ConsoleMemberLookupRequest {
 export interface ConsoleMemberLookupResponse {
   /** The member's id, or null when no account has that address. */
   id: string | null;
+}
+
+/** The longest reason an action takes (T-2289). */
+export const CONSOLE_MEMBER_REASON_MAX = 300;
+
+/** `POST /console/members/:id/sessions/end`, `…/verification`, `…/address`. */
+export interface ConsoleMemberActionRequest {
+  /** Why; kept in both audits. */
+  reason: string;
+}
+
+/**
+ * `POST /console/members/:id/status`. The console password is asked again: a
+ * suspension locks a person out, and an open console is not enough for that.
+ */
+export interface ConsoleMemberStatusRequest {
+  status: 'active' | 'suspended';
+  /** Why; kept in both audits, and sent to the member by e-mail (D-574). */
+  reason: string;
+  password: string;
+}
+export type ConsoleMemberStatusResponse = Pick<
+  SetUserStatusResponse,
+  'previous' | 'next' | 'sessions_ended' | 'member_told'
+>;
+
+export interface ConsoleMemberSessionsResponse {
+  sessions_ended: number;
+}
+
+/** Whether the confirmation mail left; a failed one leaves its trace on the member's page. */
+export interface ConsoleMemberVerificationResponse {
+  sent: boolean;
+}
+
+/** The whole address, for the one person who asked with a reason. Never stored by the console's web. */
+export interface ConsoleMemberAddressResponse {
+  email: string;
 }

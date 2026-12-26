@@ -449,7 +449,7 @@ export class ModerationService {
   }
 
   async history(username: string): Promise<MemberModerationHistory | null> {
-    const member = await this.store.memberByUsername(username);
+    const member = await this.store.memberForModerators(username);
     return member === null ? null : this.historyOf(member);
   }
 
@@ -537,7 +537,7 @@ export class ModerationService {
 
     if (Object.keys(fields).length > 0) return { ok: false, reason: 'invalid', fields };
 
-    const subject = await this.store.memberByUsername(String(body.subject ?? ''));
+    const subject = await this.store.memberForModerators(String(body.subject ?? ''));
     if (subject === null) return { ok: false, reason: 'unknown_subject' };
     // Nobody decides their own case (sec-2026-12-08-04).
     if (subject.id === moderatorId) return { ok: false, reason: 'self' };

@@ -20,6 +20,7 @@ import {
   signupWideNetworkOf,
   subjectOf,
 } from './internal/auth-rate-limit';
+import type { PoolClient } from 'pg';
 import { clearSessionCookie, serializeSessionCookie } from './internal/cookies';
 import { canonicalEmail } from './internal/email-identity';
 import {
@@ -27,7 +28,7 @@ import {
   PostgresIdentityStore,
   toAuthUser,
 } from './internal/identity-store';
-import { MAILER, type Mailer, type OutboundMail } from './internal/mailer';
+import { MAILER, type MailOutcome, type Mailer, type OutboundMail } from './internal/mailer';
 import { statusMail } from './internal/status-mail';
 import { type AcceptOutcome, PostgresPlatformRulesStore } from './internal/platform-rules-store';
 import { decoyHash, hashPassword, verifyPassword } from './internal/password';
@@ -658,6 +659,26 @@ export class IdentityService {
     return 'not_sent';
   }
 
+  /**
+   * Ends every sign-in of a member inside the caller's transaction (T-2289),
+   * for an administrator who has a reason to; how many were open.
+   */
+  endSessionsWithin(client: PoolClient, userId: string): Promise<number> {
+    return this.store.endOpenSessions(client, userId);
+  }
+
+  /**
+   * Sends the mail that confirms an address once more (T-2289); an earlier
+   * link keeps working until it runs out. Whether it left, or null when there
+   * is nothing to confirm: no active account, or an address confirmed already.
+   */
+  async resendVerification(userId: string): Promise<boolean | null> {
+    const row = await this.store.findById(userId);
+    if (row === null) return null;
+    const user = toAuthUser(row);
+    return user.email_verified ? null : this.sendVerificationEmail(user);
+  }
+
   /** Granted roles only (user_role); ordinary members have none. */
   async hasRole(userId: string, role: UserRole): Promise<boolean> {
     return this.store.hasRole(userId, role);
@@ -695,7 +716,7 @@ export class IdentityService {
     return token;
   }
 
-  private async sendVerificationEmail(user: AuthUser): Promise<void> {
+  private async sendVerificationEmail(user: AuthUser): Promise<boolean> {
     const token = newToken();
     const tokenHash = this.hash(token);
     await this.store.createEmailToken(
@@ -704,7 +725,7 @@ export class IdentityService {
       tokenHash,
       this.expiry(this.options.verifyEmailTtlSeconds),
     );
-    await this.mailRecorded(tokenHash, {
+    const outcome = await this.mailRecorded(tokenHash, {
       to: user.email,
       subject: 'Verify your Stadiomind e-mail address',
       text: [
@@ -716,6 +737,7 @@ export class IdentityService {
         `The link works once and expires in ${Math.round(this.options.verifyEmailTtlSeconds / 3600)} hours.`,
       ].join('\n'),
     });
+    return outcome === 'sent';
   }
 
   /**
@@ -725,7 +747,7 @@ export class IdentityService {
    * A record that cannot be written is logged, never thrown: the token exists
    * and the member can ask again.
    */
-  private async mailRecorded(tokenHash: string, mail: OutboundMail): Promise<void> {
+  private async mailRecorded(tokenHash: string, mail: OutboundMail): Promise<MailOutcome> {
     const outcome = await this.mailer.send(mail);
     try {
       await this.store.recordMailOutcome(tokenHash, outcome);
@@ -735,6 +757,7 @@ export class IdentityService {
         error instanceof Error ? error.stack : String(error),
       );
     }
+    return outcome;
   }
 
   /**

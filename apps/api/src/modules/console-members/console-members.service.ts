@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type {
   AccountStatus,
+  ConsoleMe,
   ConsoleMemberModeration,
   ConsoleMemberResponse,
   MemberModerationHistory,
@@ -8,6 +9,7 @@ import type {
 import { CONSOLE_MEMBER_HISTORY_SHOWN } from '@fmip/contracts/console';
 import { AdminService } from '../admin/admin.service';
 import { ModerationService } from '../moderation/moderation.service';
+import { ConsoleMemberActions } from './internal/member-actions';
 import { isMemberId } from './internal/members-rules';
 import { ConsoleMembersStore } from './internal/members-store';
 
@@ -20,20 +22,23 @@ export class ConsoleMembersService {
     private readonly store: ConsoleMembersStore,
     private readonly moderation: ModerationService,
     private readonly admin: AdminService,
+    private readonly actions: ConsoleMemberActions,
   ) {}
 
   /** Null for an id nobody has, whatever its shape. */
-  async member(id: string): Promise<ConsoleMemberResponse | null> {
+  async member(id: string, by: ConsoleMe): Promise<ConsoleMemberResponse | null> {
     if (!isMemberId(id)) return null;
     const facts = await this.store.member(id);
     if (facts === null) return null;
-    const [history, audit] = await Promise.all([
+    const [acting, history, audit] = await Promise.all([
+      this.actions.acting(by, facts.member.id),
       this.part('moderation', this.moderation.historyOf(facts.member)),
       this.part('audit', this.admin.audit(CONSOLE_MEMBER_HISTORY_SHOWN, facts.member.id)),
     ]);
     return {
       generated_at: new Date().toISOString(),
       ...facts,
+      acting,
       moderation:
         history === null ? null : moderationShape(history, facts.member.status === 'deleted'),
       history:

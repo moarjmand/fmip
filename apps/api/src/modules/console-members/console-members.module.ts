@@ -2,8 +2,11 @@ import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module';
 import { AgentsConsoleModule } from '../agents-console/agents-console.module';
 import { ModerationModule } from '../moderation/moderation.module';
+import { IdentityModule } from '../identity/identity.module';
+import { ConsoleMemberActionsController } from './console-member-actions.controller';
 import { ConsoleMembersController } from './console-members.controller';
 import { ConsoleMembersService } from './console-members.service';
+import { ConsoleMemberActions } from './internal/member-actions';
 import { ConsoleMembersStore } from './internal/members-store';
 
 /**
@@ -15,8 +18,8 @@ import { ConsoleMembersStore } from './internal/members-store';
  * modules' public services.
  */
 @Module({
-  imports: [AgentsConsoleModule, AdminModule, ModerationModule],
-  controllers: [ConsoleMembersController],
-  providers: [ConsoleMembersStore, ConsoleMembersService],
+  imports: [AgentsConsoleModule, AdminModule, IdentityModule, ModerationModule],
+  controllers: [ConsoleMembersController, ConsoleMemberActionsController],
+  providers: [ConsoleMembersStore, ConsoleMembersService, ConsoleMemberActions],
 })
 export class ConsoleMembersModule {}
