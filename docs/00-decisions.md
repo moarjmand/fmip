@@ -1061,4 +1061,3 @@ Accepted · 2026-12-26 · T-2287 · Applies D-464's promise to the one decision 
 **Rejected.** *Saying "suspended" at sign-in*: it tells whoever has the password, or guesses at one, that the account exists and its state (OWASP asks for one answer). *An appeal form for people who are signed out*: a new public write with its own abuse, for a decision never yet made. *A moderation decision row for each suspension*: its outcomes and its appeal belong to restrictions, which leave the member able to sign in; those come first (D-053), a suspension last.
 
 **Consequences.** The API reads `SITE_CONTACT_EMAIL`, which only the web read; both compose files pass it. Where it is empty the message names no address. An appeal arrives as an e-mail and is answered by opening the account, with a reason the member reads.
-||||||| 8d775259
