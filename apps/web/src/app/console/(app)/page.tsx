@@ -8,11 +8,12 @@ import {
   consoleSnapshot,
   consoleSocialWaiting,
 } from '@/lib/console-api';
+import { AgentPortrait } from '../agent-portrait';
 import { AnswersUnread } from '../desk-parts';
 import { deskOfPerson } from '../desks';
 import { Inbox, inboxRows } from '../inbox';
 import { Markdown } from '../markdown';
-import { Badge, Card, FindingRow, PageTitle, SCHEDULE_WORDS, agentTitle, fa, when } from '../ui';
+import { Badge, Card, FindingRow, PageTitle, agentTitle, fa, when } from '../ui';
 
 const RANK = { critical: 0, major: 1, minor: 2, info: 3 } as const;
 
@@ -65,26 +66,25 @@ export default async function ConsoleOverviewPage() {
   const trouble = snapshot.agents.filter((a) => a.paused || agentFailed(a));
   const agentCard = (agent: ConsoleAgent) => {
     const last = agent.runs[0];
+    const findings = open.filter((f) => f.agent === agent.name).length;
     return (
       <li key={agent.name}>
         <Link
           href={`/agents/${agent.name}`}
-          className="flex h-full flex-col gap-1.5 rounded-tile border border-default bg-surface-raised p-3 hover:border-strong"
+          className="flex h-full items-start gap-3 rounded-tile border border-default bg-surface-raised p-3 hover:border-strong max-sm:flex-col max-sm:items-center max-sm:text-center"
         >
-          <span className="flex items-center justify-between gap-2">
-            <span className="font-bold text-fg">{agentTitle(agent.name)}</span>
+          <AgentPortrait name={agent.name} size={56} />
+          <span className="flex min-w-0 flex-col gap-1 max-sm:items-center">
+            <span className="text-sm font-bold text-fg">{agentTitle(agent.name)}</span>
             {agent.paused ? (
               <Badge tone="border-warning text-warning">متوقف</Badge>
-            ) : agentFailed(agent) ? (
-              <Badge tone="border-danger text-danger">اجرای آخر ناموفق</Badge>
             ) : (
-              <Badge tone="border-success text-success">فعال</Badge>
+              agentFailed(agent) && <Badge tone="border-danger text-danger">اجرای آخر ناموفق</Badge>
             )}
-          </span>
-          <span className="text-xs text-muted">
-            {SCHEDULE_WORDS[agent.schedule] ?? agent.schedule} · آخرین اجرا:{' '}
-            {last === undefined ? '—' : when(last.at, false)} · یافته‌ی باز:{' '}
-            {fa(open.filter((f) => f.agent === agent.name).length)}
+            <span className="text-xs text-muted">
+              {last === undefined ? 'اجرایی ثبت نشده' : `آخرین اجرا ${when(last.at, false)}`}
+            </span>
+            {findings > 0 && <span className="text-xs text-muted">{fa(findings)} یافته‌ی باز</span>}
           </span>
         </Link>
       </li>
@@ -100,59 +100,54 @@ export default async function ConsoleOverviewPage() {
         </p>
       )}
 
+      {!commandsResult.ok && <AnswersUnread />}
+      <Inbox rows={rows} now={now} />
+      <Card
+        title="عامل‌ها"
+        action={
+          waiting > 0 && <span className="text-xs text-muted">{fa(waiting)} دستور در صف</span>
+        }
+      >
+        <p className="mb-3 text-sm text-muted">
+          {trouble.length === 0
+            ? `از ${fa(snapshot.agents.length)} عامل هیچ‌یک متوقف نیست.`
+            : `${fa(trouble.length)} عامل از ${fa(snapshot.agents.length)} عامل به نگاه شما نیاز دارد: ${trouble
+                .map((agent) => agentTitle(agent.name))
+                .join('، ')}.`}
+        </p>
+        <ul id="agents" className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+          {snapshot.agents.map(agentCard)}
+        </ul>
+      </Card>
+
       <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
-        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
-          {!commandsResult.ok && <AnswersUnread />}
-          <Inbox rows={rows} now={now} />
-          <Card
-            title="عامل‌ها"
-            action={
-              waiting > 0 && <span className="text-xs text-muted">{fa(waiting)} دستور در صف</span>
-            }
-          >
-            {trouble.length === 0 ? (
-              <p className="text-sm text-muted">
-                هیچ‌یک از {fa(snapshot.agents.length)} عامل متوقف نیست.
-              </p>
-            ) : (
-              <ul className="grid gap-3 md:grid-cols-2">{trouble.map(agentCard)}</ul>
-            )}
-            {/* The whole team is one press away: it is looked up, not read every day. */}
-            <details className="mt-2" id="agents">
-              <summary className="flex min-h-touch cursor-pointer items-center text-sm font-semibold text-accent">
-                همه‌ی {fa(snapshot.agents.length)} عامل
-              </summary>
-              <ul className="grid gap-3 pt-1 md:grid-cols-2">{snapshot.agents.map(agentCard)}</ul>
-            </details>
-          </Card>
-          <Card
-            title="یافته‌های باز، مهم‌ترها اول"
-            action={
-              <Link
-                href="/findings"
-                className="inline-flex min-h-9 items-center text-sm text-accent underline underline-offset-4"
-              >
-                همه
-              </Link>
-            }
-          >
-            {open.length === 0 ? (
-              <p className="text-sm text-muted">یافته‌ی بازی نیست.</p>
-            ) : (
-              <ul>
-                {[...open]
-                  .sort(
-                    (a, b) =>
-                      RANK[a.severity] - RANK[b.severity] || b.opened_at.localeCompare(a.opened_at),
-                  )
-                  .slice(0, 5)
-                  .map((finding) => (
-                    <FindingRow key={finding.id} finding={finding} />
-                  ))}
-              </ul>
-            )}
-          </Card>
-        </div>
+        <Card
+          title="یافته‌های باز، مهم‌ترها اول"
+          action={
+            <Link
+              href="/findings"
+              className="inline-flex min-h-9 items-center text-sm text-accent underline underline-offset-4"
+            >
+              همه
+            </Link>
+          }
+        >
+          {open.length === 0 ? (
+            <p className="text-sm text-muted">یافته‌ی بازی نیست.</p>
+          ) : (
+            <ul>
+              {[...open]
+                .sort(
+                  (a, b) =>
+                    RANK[a.severity] - RANK[b.severity] || b.opened_at.localeCompare(a.opened_at),
+                )
+                .slice(0, 5)
+                .map((finding) => (
+                  <FindingRow key={finding.id} finding={finding} />
+                ))}
+            </ul>
+          )}
+        </Card>
         <Card
           title={
             snapshot.brief === null

@@ -1,4 +1,5 @@
 import { ConsoleLink as Link } from '@/app/console/console-link';
+import { AgentPortrait } from '../../../../agent-portrait';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { CONSOLE_MESSAGE_MAX } from '@fmip/contracts';
@@ -42,7 +43,10 @@ export default async function ConsoleAgentChatPage({ params, searchParams }: Pro
         <Link href={`/agents/${encodeURIComponent(name)}`} className="text-sm text-accent">
           → {agentTitle(name)}
         </Link>
-        <h1 className="text-xl font-bold">گفتگو با {agentTitle(name)}</h1>
+        <div className="flex items-center gap-3">
+          <AgentPortrait name={name} size={56} />
+          <h1 className="text-xl font-bold">گفتگو با {agentTitle(name)}</h1>
+        </div>
         <p className="max-w-measure text-sm text-muted">
           پیام‌ها هر وقت نگهدارنده بخواهد پاسخ داده می‌شوند: رایانه‌ی او پیام‌های تازه را برمی‌دارد،
           عامل را با همین گفتگو اجرا می‌کند و جوابش را اینجا می‌گذارد. عامل سؤال جواب می‌دهد و کار

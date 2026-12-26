@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3198), grouped by folder, with one line on
+Every file in the repository (3216), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -273,7 +273,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 82
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 84
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -297,6 +297,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/social`](#appswebsrcappconsoleappsocial) — 1
 - [`apps/web/src/app/console/(open)/invite/[token]`](#appswebsrcappconsoleopeninvitetoken) — 1
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
+- [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 16
 - [`apps/web/src/app/console/reminders-worker`](#appswebsrcappconsolereminders-worker) — 1
 - [`apps/web/src/app/console/request-images`](#appswebsrcappconsolerequest-images) — 1
 - [`apps/web/src/app/console/request-images/[requestId]`](#appswebsrcappconsolerequest-imagesrequestid) — 1
@@ -3240,6 +3241,8 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `agent-portrait.spec.tsx` | The agents' portraits (T-2278): one for every agent, and drawings only. |
+| `agent-portrait.tsx` | Each agent's drawn portrait (T-2278). The tile's colour is the agent's group and the thing in its hand its work; neither says anything the name beside it does not. Not drawn under 48 px, where the hands cannot be read. |
 | `board-words.ts` | The project board's words and order (T-2277): pure, so its rules are tested once. |
 | `board.spec.tsx` | The project board (T-2277): its order, its filters, and what it says of an old or late card. |
 | `calendar-editor.tsx` | The calendar event's form in the console's side panel (T-1788, D-391): add, edit, and a guarded delete. |
@@ -3463,6 +3466,27 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | Signing in to the console (T-1696, D-340): the console's own name and password. |
+
+## apps/web/src/app/console/portraits
+
+| File | What it is |
+|---|---|
+| `architect.svg` | Image asset. |
+| `business-adviser.svg` | Image asset. |
+| `chief-of-staff.svg` | Image asset. |
+| `code-reviewer.svg` | Image asset. |
+| `content-community.svg` | Image asset. |
+| `data-auditor.svg` | Image asset. |
+| `designer.svg` | Image asset. |
+| `growth-analyst.svg` | Image asset. |
+| `marketing-manager.svg` | Image asset. |
+| `model-scientist.svg` | Image asset. |
+| `ops-release.svg` | Image asset. |
+| `product-strategist.svg` | Image asset. |
+| `qa-engineer.svg` | Image asset. |
+| `security.svg` | Image asset. |
+| `seo-search.svg` | Image asset. |
+| `social-media.svg` | Image asset. |
 
 ## apps/web/src/app/console/reminders-worker
 
