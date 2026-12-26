@@ -158,7 +158,7 @@ export default async function NewsPage({
   const label = (key: MessageKey): string => t(resolved, key);
   const now = new Date().toISOString();
 
-  // T-1613 (D-284): a first page is a front page -- the lead, the cards, the list.
+  // T-1613 (D-284): a first page is a front page -- the lead, then the list (T-2297).
   // Latest mixes its publishers: the API does it for every reader but a
   // Persian one (T-1816, D-411); a Persian page keeps three in a row at most
   // within the page, as it did (T-1704).
@@ -283,28 +283,6 @@ export default async function NewsPage({
                 </div>
               )}
 
-              {front.cards.length > 0 && (
-                <section aria-labelledby="news-top">
-                  <h2 id="news-top" className="sr-only">
-                    <Translated locale={locale} message="newsPage.top" />
-                  </h2>
-                  <ol className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-                    {front.cards.map((card) => (
-                      <li key={card.story_id} className="min-w-0">
-                        <NewsStory
-                          card={card}
-                          locale={locale}
-                          timeZone={timeZone}
-                          now={now}
-                          variant="card"
-                        />
-                        {extras(card)}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              )}
-
               {(front.rest.length > 0 || rail !== null) && (
                 <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
                   {front.rest.length > 0 && (
@@ -320,7 +298,7 @@ export default async function NewsPage({
                       </h2>
                       <ol className="divide-y">
                         {front.rest.map((card) => (
-                          <li key={card.story_id} className="py-4">
+                          <li key={card.story_id} className="py-3">
                             <NewsStory
                               card={card}
                               locale={locale}

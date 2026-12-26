@@ -2,7 +2,6 @@ import { NEWS_SECTIONS, type NewsEntity, writeNewsCursor } from '@fmip/contracts
 import { describe, expect, it } from 'vitest';
 import { EN } from '@/i18n/messages';
 import {
-  FRONT_CARDS,
   NEWS_STALE_AFTER_MS,
   REASON_KEY,
   RECENT_MS,
@@ -204,22 +203,18 @@ describe('the catalogue', () => {
 describe('the front page (T-1613, D-284)', () => {
   const ten = Array.from({ length: 10 }, (_, i) => i);
 
-  it("is the lead, a row of cards, then the list, in the section's own order", () => {
-    const page = frontPage(ten, true);
-    expect(page.lead).toBe(0);
-    expect(page.cards).toEqual([1, 2, 3, 4]);
-    expect(page.cards).toHaveLength(FRONT_CARDS);
-    expect(page.rest).toEqual([5, 6, 7, 8, 9]);
+  it("is the lead, then the list, in the section's own order", () => {
+    expect(frontPage(ten, true)).toEqual({ lead: 0, rest: ten.slice(1) });
   });
 
   it('takes what there is when a section is short', () => {
-    expect(frontPage([7], true)).toEqual({ lead: 7, cards: [], rest: [] });
-    expect(frontPage([7, 8], true)).toEqual({ lead: 7, cards: [8], rest: [] });
-    expect(frontPage([], true)).toEqual({ lead: null, cards: [], rest: [] });
+    expect(frontPage([7], true)).toEqual({ lead: 7, rest: [] });
+    expect(frontPage([7, 8], true)).toEqual({ lead: 7, rest: [8] });
+    expect(frontPage([], true)).toEqual({ lead: null, rest: [] });
   });
 
   it('is the list alone on an older page', () => {
-    expect(frontPage(ten, false)).toEqual({ lead: null, cards: [], rest: ten });
+    expect(frontPage(ten, false)).toEqual({ lead: null, rest: ten });
   });
 });
 

@@ -63,7 +63,7 @@ const PHOTO: NewsImage = {
 };
 
 const PHYSICAL = /\b(?:m|p|border|rounded)-?[lr]-|\b(?:left|right)-\d|text-(?:left|right)\b/;
-const VARIANTS: NewsStoryVariant[] = ['lead', 'card', 'row'];
+const VARIANTS: NewsStoryVariant[] = ['lead', 'row'];
 
 const render = (variant: NewsStoryVariant, over: Partial<NewsStoryCard> = {}, locale = 'fa') =>
   renderToStaticMarkup(
@@ -96,7 +96,7 @@ describe('a story on the news page', () => {
   });
 });
 
-describe('the three shapes (T-1613, D-284)', () => {
+describe('the two shapes (T-1613, D-284; T-2297, D-583)', () => {
   for (const variant of VARIANTS) {
     it(`${variant}: the source and the time, the story filed under its club with its crest`, () => {
       const out = render(variant, {}, 'en');
@@ -113,9 +113,10 @@ describe('the three shapes (T-1613, D-284)', () => {
       expect(out).not.toMatch(PHYSICAL);
     });
 
-    it(`${variant}: without a photo, the designed panel of its crest -- no stand-in photo`, () => {
+    it(`${variant}: without a photo, its crest -- the panel on the lead only, no stand-in photo`, () => {
       const out = render(variant);
-      expect(out).toContain('data-testid="news-panel"');
+      expect(out.includes('data-testid="news-panel"')).toBe(variant === 'lead');
+      expect(out.includes('data-testid="news-marks"')).toBe(variant === 'row');
       expect(out).not.toContain('data-testid="news-image"');
       expect(out).not.toContain('data-testid="news-image-credit"');
       expect(srcs(out).every((src) => src.startsWith('/api/media/'))).toBe(true);
@@ -131,7 +132,7 @@ describe('the three shapes (T-1613, D-284)', () => {
   }
 
   it('says the date, not an age, for a story more than a day old', () => {
-    const out = render('card', { published_at: '2026-10-20T09:00:00.000Z' }, 'en');
+    const out = render('row', { published_at: '2026-10-20T09:00:00.000Z' }, 'en');
     expect(out).toMatch(/<time dateTime="2026-10-20T09:00:00.000Z"[^>]*>20 Oct<\/time>/);
   });
 
@@ -143,19 +144,22 @@ describe('the three shapes (T-1613, D-284)', () => {
 
   it('loads only the lead at once', () => {
     expect(render('lead', { image: PHOTO })).toContain('loading="eager"');
-    expect(render('card', { image: PHOTO })).toContain('loading="lazy"');
     expect(render('row', { image: PHOTO })).toContain('loading="lazy"');
   });
 
-  it('heads the lead at h2, a card or a row at h3', () => {
+  it('heads the lead at h2, a row at h3', () => {
     expect(render('lead')).toMatch(/<h2[^>]*><a [^>]*data-testid="story-link"/);
-    expect(render('card')).toMatch(/<h3[^>]*><a [^>]*data-testid="story-link"/);
     expect(render('row')).toMatch(/<h3[^>]*><a [^>]*data-testid="story-link"/);
   });
 
-  it("keeps a card short: no summary, the other reports as the way to the story's page", () => {
-    const out = render('card', {}, 'en');
+  it('keeps a row short: no summary, and what it is filed under named in its line, not in chips', () => {
+    const out = render('row', {}, 'en');
     expect(out).not.toContain('data-testid="story-summary"');
+    expect(out).not.toContain('data-testid="story-entities"');
+    // Each name a link of at least 24px, inside the source's line.
+    expect(out).toMatch(
+      /data-testid="story-source".*<a [^>]*class="[^"]*min-h-6[^"]*"[^>]*data-testid="story-tag"/,
+    );
     expect(out).toMatch(
       /<a [^>]*data-testid="story-others"[^>]*href="\/en\/news\/story\/00000000-0000-4000-8000-000000000001"/,
     );
@@ -163,7 +167,7 @@ describe('the three shapes (T-1613, D-284)', () => {
 
   it("carries the editor's breaking note and the story type where there is one", () => {
     const out = render(
-      'card',
+      'row',
       {
         breaking: { note: 'Signed', marked_at: NOW, ends_at: NOW },
         type: {
@@ -202,7 +206,7 @@ describe('the headline face and the story-page link (T-1805, D-403, D-404)', () 
     expect(render('lead')).toMatch(
       /<a [^>]*class="[^"]*max-sm:hidden[^"]*"[^>]*>.*data-testid="news-panel"/,
     );
-    expect(render('card')).not.toContain('max-sm:hidden"');
+    expect(render('row')).not.toContain('max-sm:hidden"');
     expect(render('lead', { image: PHOTO })).toContain('data-testid="news-image"');
     // Three lines of the summary on a phone, all of it from 640px.
     expect(render('lead')).toMatch(

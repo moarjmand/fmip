@@ -216,13 +216,12 @@ export const LABEL_ORIGIN_KEY: Record<StoryLabelOrigin, MessageKey> = {
 };
 
 /**
- * The news front page (T-1613, D-284): the lead story, a row of cards, then
+ * The news front page (T-1613, D-284; T-2297, D-583): the lead story, then
  * the compact list -- in the section's own order. The page never re-ranks a
  * section: latest is newest first and trending most discussed first, so the
  * lead is the first story whether or not it has a photo. Only a first page
  * is a front page; an older page is the list alone.
  */
-export const FRONT_CARDS = 4;
 
 /** The most stories in a row from one publisher in the latest list (T-1704). */
 export const SOURCE_RUN = 3;
@@ -255,13 +254,10 @@ export function interleaveSources<T extends { source: { id: string } }>(
   return out;
 }
 
-export function frontPage<T>(
-  stories: readonly T[],
-  front: boolean,
-): { lead: T | null; cards: T[]; rest: T[] } {
+export function frontPage<T>(stories: readonly T[], front: boolean): { lead: T | null; rest: T[] } {
   const [lead, ...others] = stories;
-  if (!front || lead === undefined) return { lead: null, cards: [], rest: [...stories] };
-  return { lead, cards: others.slice(0, FRONT_CARDS), rest: others.slice(FRONT_CARDS) };
+  if (!front || lead === undefined) return { lead: null, rest: [...stories] };
+  return { lead, rest: others };
 }
 
 const TAG_ORDER: Record<NewsEntity['entity_type'], number> = {

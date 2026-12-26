@@ -2,6 +2,7 @@ import type { NewsEntity, NewsImage, NewsStoryCard } from '@fmip/contracts';
 import { EntityImage, type EntityImageKind, type EntityImageSize } from '@/components/entity-image';
 import { Pictured } from '@/components/lite-mode';
 import { NewsImageCredit, drawableNewsImage, newsPhotoSources } from '@/components/news-image';
+import { Icon } from '@/components/ui/icons';
 import { cx } from '@/components/ui/cx';
 import { panelMarks } from '@/lib/news';
 
@@ -20,6 +21,10 @@ import { panelMarks } from '@/lib/news';
  * photograph, and it is decorative: the headline beside it names the story.
  * Lite mode draws none of it.
  *
+ * A list row (`thumb`) without a photo is only the marks themselves, or a
+ * newspaper when we hold none (T-2297, D-583): the same pitch beside every
+ * headline of a long list said nothing.
+ *
  * The picture links to the original like the headline does, out of the tab
  * order and hidden from assistive technology so a keyboard or a screen
  * reader meets the story's link once; the credit stays outside the link.
@@ -28,18 +33,17 @@ import { panelMarks } from '@/lib/news';
 export type NewsVisualSize = 'lead' | 'card' | 'thumb';
 
 /** How many marks a panel carries, and how large. */
+type PanelSize = Exclude<NewsVisualSize, 'thumb'>;
 const MARKS: Record<NewsVisualSize, number> = { lead: 3, card: 3, thumb: 2 };
-const MARK_SIZE: Record<NewsVisualSize, EntityImageSize> = { lead: 96, card: 48, thumb: 40 };
+const MARK_SIZE: Record<PanelSize, EntityImageSize> = { lead: 96, card: 48 };
 /** The lead's marks shrink on a phone, so three still fit 328px. */
-const MARK_CLASS: Record<NewsVisualSize, string | undefined> = {
+const MARK_CLASS: Record<PanelSize, string | undefined> = {
   lead: 'max-sm:size-16',
   card: undefined,
-  thumb: undefined,
 };
-const MEDALLION: Record<NewsVisualSize, string> = {
+const MEDALLION: Record<PanelSize, string> = {
   lead: 'p-3 sm:p-4',
   card: 'p-2',
-  thumb: '',
 };
 const KIND: Record<Exclude<NewsEntity['entity_type'], 'fixture'>, EntityImageKind> = {
   team: 'crest',
@@ -132,13 +136,41 @@ export function NewsVisual({
         !panelOnPhone && 'max-sm:hidden',
       )}
     >
-      <NewsPanel card={card} size={size} />
+      {size === 'thumb' ? <NewsMarks card={card} /> : <NewsPanel card={card} size={size} />}
     </a>
   );
 }
 
+/** A list row's marks: one or two of what it is filed under, in a column every row keeps. */
+function NewsMarks({ card }: { card: NewsStoryCard }) {
+  const marks = panelMarks(card.entities, MARKS.thumb);
+  return (
+    <span
+      className="flex h-11 w-16 items-center justify-center gap-1"
+      data-testid="news-marks"
+      data-kind={marks.length > 0 ? 'marks' : 'none'}
+    >
+      {marks.length > 0 ? (
+        marks.map((entity) => (
+          <EntityImage
+            key={`${entity.entity_type}:${entity.entity_id}`}
+            media={entity.media}
+            kind={KIND[entity.entity_type as keyof typeof KIND]}
+            name={entity.localised_name ?? entity.name ?? ''}
+            size={marks.length > 1 ? 28 : 40}
+          />
+        ))
+      ) : (
+        <span className="grid size-10 place-items-center rounded-full border border-default bg-surface-raised text-muted">
+          <Icon name="news" size={20} />
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** The designed panel of a story without a licensed photo (see above). */
-export function NewsPanel({ card, size }: { card: NewsStoryCard; size: NewsVisualSize }) {
+export function NewsPanel({ card, size }: { card: NewsStoryCard; size: PanelSize }) {
   const marks = panelMarks(card.entities, MARKS[size]);
   return (
     <div
@@ -157,15 +189,14 @@ export function NewsPanel({ card, size }: { card: NewsStoryCard; size: NewsVisua
         <span
           className={cx(
             'relative flex items-center justify-center',
-            size === 'thumb' ? 'gap-1.5' : size === 'card' ? 'gap-2' : 'gap-3 sm:gap-6',
+            size === 'card' ? 'gap-2' : 'gap-3 sm:gap-6',
           )}
         >
           {marks.map((entity) => (
             <span
               key={`${entity.entity_type}:${entity.entity_id}`}
               className={cx(
-                'inline-flex',
-                size !== 'thumb' && 'rounded-full border border-default bg-surface shadow-sm',
+                'inline-flex rounded-full border border-default bg-surface shadow-sm',
                 MEDALLION[size],
               )}
             >
@@ -180,21 +211,12 @@ export function NewsPanel({ card, size }: { card: NewsStoryCard; size: NewsVisua
           ))}
         </span>
       ) : (
-        <span
-          className={cx(
-            'relative mx-3 flex flex-col items-center border border-default bg-surface text-center shadow-sm',
-            size === 'thumb' ? 'gap-1 rounded-sm px-1.5 py-1' : 'gap-2 rounded-control px-4 py-3',
-          )}
-        >
-          <span className={cx('bg-brand', size === 'thumb' ? 'h-0.5 w-4' : 'h-1 w-8')} />
+        <span className="relative mx-3 flex flex-col items-center gap-2 rounded-control border border-default bg-surface px-4 py-3 text-center shadow-sm">
+          <span className="h-1 w-8 bg-brand" />
           <bdi
             className={cx(
               'line-clamp-2 leading-tight font-extrabold text-fg font-stretch-semi-condensed',
-              size === 'lead'
-                ? 'text-3xl sm:text-display-2'
-                : size === 'card'
-                  ? 'text-xl'
-                  : 'text-xs',
+              size === 'lead' ? 'text-3xl sm:text-display-2' : 'text-xl',
             )}
           >
             {card.source.name}
