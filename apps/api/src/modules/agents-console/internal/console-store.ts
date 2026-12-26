@@ -183,11 +183,13 @@ export type AccountOutcome =
       messages: number;
       runMarks: number;
       owner: boolean;
+      /** The site account a disabled one still has behind it (T-2289). */
+      member: string | null;
     }
   | { kind: 'missing' }
   | { kind: 'already' };
 
-const NOTHING_CALLED_OFF = { sessions: 0, commands: 0, messages: 0, runMarks: 0 };
+const NOTHING_CALLED_OFF = { sessions: 0, commands: 0, messages: 0, runMarks: 0, member: null };
 
 /** The audit's actor for a command run on the server: the operator it names, never an account. */
 export const operatorName = (by: string): string => `${by} (server)`;
@@ -198,7 +200,7 @@ export const DISABLED_MESSAGE_FAILURE = 'حساب فرستنده غیرفعال 
 /** What the commands that link a console account to a site account answer (T-2289). */
 export type LinkOutcome =
   | { kind: 'ok'; previous: string | null }
-  /** No enabled console account of that name. */
+  /** No console account of that name; a disabled one can be unlinked, not linked. */
   | { kind: 'missing' }
   /** Not an active site account that holds the `admin` role. */
   | { kind: 'not_admin' }
@@ -456,7 +458,17 @@ export class PostgresConsoleStore {
           run_marks: 0,
         },
       });
-      return { kind: 'ok' as const, ...counts, owner: user.owner };
+      const behind = await client.query<{ username: string }>(
+        `SELECT u.username FROM console_user c JOIN user_account u ON u.id = c.member_id
+          WHERE c.id = $1`,
+        [user.id],
+      );
+      return {
+        kind: 'ok' as const,
+        ...counts,
+        owner: user.owner,
+        member: behind.rows[0]?.username ?? null,
+      };
     });
   }
 
@@ -576,7 +588,9 @@ export class PostgresConsoleStore {
   ): Promise<LinkOutcome> {
     return this.transaction(async (client) => {
       const user = await this.lockUser(client, username);
-      if (user === null || user.disabled_at !== null) return { kind: 'missing' as const };
+      // A closed account is still unlinked, so its site account is free for the next (T-2289).
+      if (user === null || (user.disabled_at !== null && siteUsername !== null))
+        return { kind: 'missing' as const };
       let memberId: string | null = null;
       if (siteUsername !== null) {
         const site = await client.query<{ id: string; taken: boolean }>(

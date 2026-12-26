@@ -73,7 +73,7 @@ interface Target {
 /**
  * What a console person does to a site member (T-2289, D-575). Every action is
  * one transaction: the right to act is read, the ceiling counted, the change
- * made, and a row written in the site's audit under the person's own site
+ * made, the right read once more, and a row written in the site's audit under the person's own site
  * account and in the console's under their console account (rule 10). Mail goes
  * once that has committed.
  */
@@ -165,9 +165,14 @@ export class ConsoleMemberActions {
         if (sent >= RESENDS_A_DAY)
           return {
             kind: 'conflict',
-            message: `This member was sent ${RESENDS_A_DAY} mails today.`,
+            message: `This member was sent ${RESENDS_A_DAY} mails in the last 24 hours.`,
           };
-        return { kind: 'done', value: null, previous: { today: sent }, next: { today: sent + 1 } };
+        return {
+          kind: 'done',
+          value: null,
+          previous: { sent_24h: sent },
+          next: { sent_24h: sent + 1 },
+        };
       },
     );
     if (outcome.kind !== 'done') return outcome;
@@ -198,6 +203,10 @@ export class ConsoleMemberActions {
   ): Promise<ActionOutcome<T>> {
     const { console: name, site, ceiling } = ACTIONS[action];
     return this.transaction<ActionOutcome<T>>(async (client) => {
+      // One action on a member at a time, whoever makes it: what one counts, the next has seen.
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext('console_member:' || $1::text))`, [
+        memberId.toLowerCase(),
+      ]);
       const target = await this.target(client, memberId);
       if (target === null) return { kind: 'missing' };
       const right = await this.right(by, target, client);
@@ -206,6 +215,9 @@ export class ConsoleMemberActions {
       if (limited !== null) return { kind: 'limited', retryAfterSeconds: limited };
       const done = await step(client, right.actorId, target);
       if (done.kind === 'conflict') return done;
+      // The step may have waited for a lock: a right lost meanwhile undoes it.
+      const still = await this.right(by, target, client);
+      if (still.acting !== 'ready') return { kind: 'refused', acting: still.acting };
       const audited = {
         targetType: 'user_account',
         targetId: memberId,

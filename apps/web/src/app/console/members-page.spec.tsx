@@ -211,10 +211,20 @@ describe('one member', () => {
         },
         email_masked: null,
         language: null,
+        history: [
+          {
+            at: '2026-12-20T10:00:00.000Z',
+            actor: null,
+            action: 'account.delete',
+            reason: 'Deleted by the member',
+            status: null,
+          },
+        ],
       }),
     );
     const html = await one();
     expect(html).toContain('عضو حذف‌شده');
+    expect(html).toMatch(/حذف حساب.*خود عضو/);
     expect(html).toContain('پاک شده است');
     // Neither what deletion left in the name's place, nor the noughts it made.
     for (const word of ['/fa/u/', 'A stored name', 'deleted_', 'دوست</', 'روشن نکرده']) {

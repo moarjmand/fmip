@@ -906,6 +906,8 @@ docker compose exec -T api node dist/cli/agents-console.js disable-user --name <
   `unlink-member --name <username> --by <your name> --reason "..."`. The page of a member can
   then be read, and nothing on it done. `link-member` with `--member <site username>` gives it
   back; the site account must be an active administrator, and stands behind one console account.
+  A disabled account keeps its link, and `enable-user` brings the power back with it: if the
+  account was in the wrong hands, unlink it as well.
 
 ### 2a. Pause posting, or hide a story (writes; seconds, no deploy)
 

@@ -12,10 +12,11 @@ import { ACTING_WORDS } from './member-words';
  * open again. Each opens under its own row with what it does, asks why, and is
  * posted to `actOnMember`; the last asks for the console password as well.
  *
- * One form is open at a time and one place says what happened, above the rows:
- * the rows change with the member's state after an action, that line does not.
- * Focus goes to the reason when a form opens, back to its button when it is
- * closed by hand, and to the line once the server has answered.
+ * One form is open at a time. What was done is said above the rows, which change
+ * with the member's state while that line does not; what was refused is said in
+ * the form it was refused to, and nowhere once that form is closed. Focus goes to
+ * the reason when a form opens, back to its button when it is closed by hand, to
+ * the line once something is done, and to the field to fill again when it is not.
  */
 
 export interface MemberActionsView {
@@ -51,7 +52,7 @@ const FIELD =
 
 const fa = new Intl.NumberFormat('fa-IR');
 
-function rowsOf(view: MemberActionsView): Row[] {
+export function rowsOf(view: MemberActionsView): Row[] {
   return [
     {
       key: 'address',
@@ -65,7 +66,7 @@ function rowsOf(view: MemberActionsView): Row[] {
           {
             key: 'verification' as const,
             title: 'فرستادن دوباره‌ی ایمیل تأیید',
-            what: 'پیوند تازه‌ای برای تأیید ایمیل می‌فرستد؛ روزی تا سه بار.',
+            what: 'پیوند تازه‌ای برای تأیید ایمیل می‌فرستد؛ در هر ۲۴ ساعت تا سه بار.',
             submit: 'بفرست',
           },
         ]),
@@ -74,13 +75,13 @@ function rowsOf(view: MemberActionsView): Row[] {
       title: 'پایان دادن به همه‌ی ورودها',
       what: 'این عضو از همه‌ی دستگاه‌ها خارج می‌شود و باید دوباره وارد شود. رمزش عوض نمی‌شود.',
       submit: 'پایان بده',
-      idle: view.sessions === 0 ? 'اکنون ورود بازی ندارد.' : undefined,
+      idle: view.sessions === 0 ? 'اکنون از هیچ دستگاهی وارد نیست.' : undefined,
     },
     view.suspended
       ? {
           key: 'reopen',
           title: 'فعال کردن دوباره‌ی حساب',
-          what: 'دوباره می‌تواند وارد شود؛ باید از نو وارد شود.',
+          what: 'دوباره می‌تواند وارد شود. ورودهایی که با تعلیق بسته شد بسته می‌ماند.',
           submit: 'حساب را فعال کن',
           told: view.verified,
           password: true,
@@ -113,7 +114,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
   const buttons = useRef(new Map<Row['key'], HTMLButtonElement>());
 
   useEffect(() => {
-    if (state.error !== null || state.done !== null) said.current?.focus();
+    if (state.done !== null) said.current?.focus();
   }, [state]);
 
   if (view.acting !== 'ready')
@@ -132,9 +133,6 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
         aria-live="polite"
         className="text-sm outline-none [&:not(:empty)]:mb-3"
       >
-        {state.error !== null && (
-          <p className="rounded-tile border border-danger p-3 text-danger">{state.error}</p>
-        )}
         {state.done !== null && hidden !== state && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-tile border border-success p-3 text-fg">
             <p>{state.done}</p>
@@ -145,7 +143,10 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
                 </bdi>
                 <button
                   type="button"
-                  onClick={() => setHidden(state)}
+                  onClick={() => {
+                    setHidden(state);
+                    buttons.current.get('address')?.focus();
+                  }}
                   className="inline-flex min-h-touch items-center text-muted underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   پنهان کن
@@ -177,7 +178,6 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
                   type="button"
                   disabled={busy}
                   aria-expanded={open === row.key}
-                  aria-label={`${row.title}…`}
                   aria-describedby={`member-${row.key}-what`}
                   className={row.danger ? DANGER : SECONDARY}
                   onClick={() =>
@@ -185,6 +185,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
                   }
                 >
                   {open === row.key ? 'بستن' : 'انتخاب…'}
+                  <span className="sr-only"> {row.title}</span>
                 </button>
               )}
             </div>
@@ -192,6 +193,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
               <ActionForm
                 row={row}
                 id={view.id}
+                state={state}
                 run={run}
                 busy={busy}
                 close={() => close(row.key)}
@@ -204,15 +206,17 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
   );
 }
 
-function ActionForm({
+export function ActionForm({
   row,
   id,
+  state,
   run,
   busy,
   close,
 }: {
   row: Row;
   id: string;
+  state: MemberActionState;
   run: (form: FormData) => void;
   busy: boolean;
   close: () => void;
@@ -220,8 +224,16 @@ function ActionForm({
   // Held here and not left to the browser: React empties a form after its action,
   // and a refused one must keep the reason. The password is typed again each time.
   const [reason, setReason] = useState('');
-  const first = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  const why = useRef<HTMLTextAreaElement>(null);
+  const password = useRef<HTMLInputElement>(null);
+  useEffect(() => why.current?.focus(), []);
+  // An answer from before this form opened was given to another.
+  const [before] = useState(state);
+  const refused = state === before ? null : state.error;
+  useEffect(() => {
+    if (refused !== null) (password.current ?? why.current)?.focus();
+  }, [state, refused]);
+  const said = `member-${row.key}-refused`;
   return (
     <form
       action={run}
@@ -241,7 +253,7 @@ function ActionForm({
           تا {fa.format(CONSOLE_MEMBER_REASON_MAX)} نویسه.
         </span>
         <textarea
-          ref={first}
+          ref={why}
           name="reason"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
@@ -250,6 +262,7 @@ function ActionForm({
           maxLength={CONSOLE_MEMBER_REASON_MAX}
           rows={2}
           dir="auto"
+          aria-describedby={refused === null ? undefined : said}
           className={`${FIELD} py-2`}
         />
       </label>
@@ -260,15 +273,22 @@ function ActionForm({
             تا کسی که کنسول باز شما را دارد نتواند این کار را بکند.
           </span>
           <input
+            ref={password}
             type="password"
             name="password"
             required
+            aria-describedby={refused === null ? undefined : said}
             autoComplete="current-password"
             dir="ltr"
             className={`${FIELD} min-h-touch`}
           />
         </label>
       )}
+      <div role="alert" id={said}>
+        {refused !== null && (
+          <p className="rounded-tile border border-danger p-3 text-sm text-danger">{refused}</p>
+        )}
+      </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className={row.danger ? DANGER : PRIMARY}>
           {busy ? 'در حال انجام…' : row.submit}

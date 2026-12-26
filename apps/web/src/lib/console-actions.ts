@@ -170,7 +170,11 @@ export async function actOnMember(
     case 'verification':
       return data.sent
         ? { error: null, done: 'ایمیل تأیید فرستاده شد.' }
-        : { error: 'ایمیل تأیید نرفت؛ سرویس ایمیل آن را نپذیرفت.', done: null };
+        : {
+            error:
+              'ایمیل تأیید نرفت؛ شاید سرویس ایمیل در دسترس نیست. این بار هم در شمار سه بار آمد.',
+            done: null,
+          };
     case 'sessions':
       return {
         error: null,
@@ -194,13 +198,13 @@ function memberRefusal(name: string, status: number, error: ApiError | null): st
   if (status === 400)
     return error?.fields?.password !== undefined
       ? 'رمز کنسول درست نیست. پس از پنج رمز نادرست، کنسول بسته می‌شود.'
-      : 'دلیل را در ۳ تا ۳۰۰ نویسه بنویسید.';
+      : 'دلیل را در ۳ تا ۳۰۰ نویسه بنویسید، بی‌آن‌که ایمیل کسی در آن باشد.';
   if (status === 403)
     return 'اجازه‌ی این کار را ندارید، یا پیوند حساب مدیر شما عوض شده است؛ صفحه را دوباره باز کنید.';
   if (status === 404) return 'چنین عضوی نیست؛ صفحه را دوباره باز کنید.';
   if (status === 409)
     return name === 'verification'
-      ? 'فرستاده نشد: یا ایمیلش تأیید شده است، یا امروز سه بار فرستاده شده.'
+      ? 'فرستاده نشد: یا ایمیلش تأیید شده است، یا در ۲۴ ساعت گذشته سه بار فرستاده شده.'
       : 'وضعیت این عضو عوض شده است؛ صفحه را دوباره باز کنید.';
   if (status === 429)
     return error?.message.startsWith('Too many wrong passwords') === true

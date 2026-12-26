@@ -13,6 +13,7 @@ import { PostgresConsoleStore } from '../agents-console/internal/console-store';
 import {
   DEFAULT_IDENTITY_OPTIONS,
   IDENTITY_OPTIONS,
+  IdentityService,
   hashPassword,
 } from '../identity/identity.service';
 import { MAILER, type OutboundMail } from '../identity/internal/mailer';
@@ -43,6 +44,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('actions on a
   let pool: Pool;
   let store: PostgresConsoleStore;
   let as: ConsoleMe | null = OWNER;
+  /** Who the next requests are from, one each, before `as`. */
+  let next: ConsoleMe[] = [];
   let mails: OutboundMail[] = [];
   let mailFails = false;
   const ids: Record<string, string> = {};
@@ -129,7 +132,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('actions on a
         cookieSecure: false,
       })
       .overrideProvider(ConsoleSessions)
-      .useValue({ person: async () => as })
+      .useValue({ person: async () => next.shift() ?? as })
       .overrideProvider(MAILER)
       .useValue({
         send: async (mail: OutboundMail) => {
@@ -154,10 +157,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('actions on a
     await member('plain');
     await member('mailless', null, false);
     await member('writer', 'editor');
+    await member('gone');
+    await pool.query(`UPDATE user_account SET status = 'deleted' WHERE id = $1`, [ids['gone']]);
   }, 60_000);
 
   beforeEach(async () => {
     as = OWNER;
+    next = [];
     mails = [];
     mailFails = false;
     // An hour's ceiling is counted from the audit: each test starts its own.
@@ -174,7 +180,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('actions on a
       [[OWNER.id, MATE.id]],
     );
     await pool.query(`UPDATE user_account SET status = 'active' WHERE id = ANY($1::uuid[])`, [
-      Object.values(ids),
+      Object.values(ids).filter((id) => id !== ids['gone']),
     ]);
     await pool.query(
       `INSERT INTO user_role (user_id, role, reason) VALUES ($1, 'admin', 'test')
@@ -370,6 +376,88 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('actions on a
     expect((await post('sessions/end', id)).statusCode).not.toBe(429);
     as = MATE;
     expect((await post('address', id)).statusCode).toBe(200);
+  });
+
+  it('makes twenty changes an hour at most, whatever they are', async () => {
+    const id = ids['plain']!;
+    await openSession(id);
+    await pool.query(
+      `INSERT INTO console_audit (actor_id, actor_name, action, target_type, target_id, reason)
+       SELECT $1, $2, 'member.status', 'user_account', $3, 'spec' FROM generate_series(1, 19)`,
+      [OWNER.id, OWNER.username, ids['writer']],
+    );
+    const both = await Promise.all([post('sessions/end', id), suspend(id)]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 429]);
+    expect((await post('verification', ids['mailless']!)).statusCode).toBe(429);
+    expect((await post('address', id)).statusCode).toBe(200);
+  });
+
+  it('counts a member’s mails across the people who send them', async () => {
+    const id = ids['mailless']!;
+    await post('verification', id);
+    await post('verification', id);
+    next = [OWNER, MATE];
+    const answers = await Promise.all([1, 2].map(() => post('verification', id)));
+    expect(answers.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(mails).toHaveLength(3);
+  });
+
+  it('does nothing to a deleted account, and sends a suspended one no confirmation mail', async () => {
+    expect(await acting(ids['gone']!)).toBe('deleted');
+    for (const action of ACTIONS) {
+      const more = action === 'status' ? { status: 'active', password: PASSWORD } : {};
+      expect((await post(action, ids['gone']!, more)).statusCode, action).toBe(403);
+    }
+    expect(await statusOf(ids['gone']!)).toBe('deleted');
+    await pool.query(`UPDATE user_account SET status = 'suspended' WHERE id = $1`, [
+      ids['mailless'],
+    ]);
+    expect((await post('verification', ids['mailless']!)).statusCode).toBe(409);
+    expect(mails).toEqual([]);
+  });
+
+  it('undoes an action whose maker lost the right to it meanwhile', async () => {
+    const id = ids['plain']!;
+    await openSession(id);
+    const identity = app.get(IdentityService);
+    const end = identity.endSessionsWithin.bind(identity);
+    const slow = vi.spyOn(identity, 'endSessionsWithin').mockImplementation(async (...args) => {
+      await pool.query(`UPDATE user_account SET status = 'suspended' WHERE id = $1`, [ids['boss']]);
+      return end(...args);
+    });
+    try {
+      expect((await post('sessions/end', id)).statusCode).toBe(403);
+    } finally {
+      slow.mockRestore();
+    }
+    const open = await pool.query(
+      `SELECT 1 FROM session WHERE user_id = $1 AND revoked_at IS NULL`,
+      [id],
+    );
+    expect(open.rowCount).toBeGreaterThan(0);
+    expect(await auditsOf(id)).toEqual({ site: [], console: [] });
+  });
+
+  it('takes the power of a disabled console account, and lets it be unlinked', async () => {
+    await pool.query(`UPDATE console_user SET disabled_at = now() WHERE id = $1`, [MATE.id]);
+    try {
+      as = MATE;
+      expect(await acting(ids['plain']!)).toBe('not_linked');
+      expect((await post('address', ids['plain']!)).statusCode).toBe(403);
+      expect(await link(MATE, 'boss')).toEqual({ kind: 'missing' });
+      expect(await link(MATE, null)).toEqual({ kind: 'ok', previous: `ca_${RUN}_second` });
+    } finally {
+      await pool.query(`UPDATE console_user SET disabled_at = NULL WHERE id = $1`, [MATE.id]);
+    }
+  });
+
+  it('takes no address and no blank as a reason', async () => {
+    for (const reason of ['Wrote from sara@example.org', '\u200c\u200c\u200c', 'nul\0nul', 'ab'])
+      expect(
+        (await post('address', ids['plain']!, { reason })).statusCode,
+        JSON.stringify(reason),
+      ).toBe(400);
+    expect((await auditsOf(ids['plain']!)).console).toEqual([]);
   });
 
   it('links a console account to an active site administrator only, one to one', async () => {

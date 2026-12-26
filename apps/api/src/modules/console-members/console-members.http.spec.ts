@@ -162,8 +162,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
     await pool.query(
       `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, next)
        VALUES ($1, 'user.status', 'user_account', $2, 'Spam in two groups',
-               '{"status": "suspended", "sessions_ended": 1}')`,
-      [ids['keen'], ids['out']],
+               '{"status": "suspended", "sessions_ended": 1}'),
+              ($3::uuid, 'account.delete', 'user_account', $3::uuid::text, 'Deleted by the member', NULL)`,
+      [ids['keen'], ids['out'], ids['gone']],
     );
   }, 60_000);
 
@@ -332,6 +333,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console memb
           status: 'suspended',
         },
       ]);
+    });
+
+    it('names nobody for what the member did themselves, whose handle is then a made-up one', async () => {
+      const { page } = await one('gone');
+      expect(page.history).toMatchObject([{ action: 'account.delete', actor: null }]);
     });
 
     it('says a part that failed was not read, and shows the rest', async () => {

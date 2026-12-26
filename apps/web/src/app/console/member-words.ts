@@ -212,7 +212,7 @@ const HISTORY_WORDS: Record<string, string> = {
   'contributor.flag_dismiss': 'کنار گذاشتن هشدار نشان مشارکت',
   'identity.password_changed': 'تغییر رمز به دست خود عضو',
   'account.export': 'گرفتن نسخه‌ی داده‌ها به دست خود عضو',
-  'account.delete': 'حذف حساب به دست خود عضو',
+  'account.delete': 'حذف حساب',
   'user.sessions_ended': 'پایان دادن به همه‌ی ورودها',
   'user.verification_resent': 'فرستادن دوباره‌ی ایمیل تأیید',
   'user.address_shown': 'دیدن ایمیل کامل',

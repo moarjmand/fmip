@@ -456,7 +456,14 @@ describe('chat messages (T-1722)', () => {
 });
 
 describe('what the account commands tell the operator (T-1880)', () => {
-  const closed = { kind: 'ok' as const, sessions: 2, commands: 1, messages: 3, runMarks: 4 };
+  const closed = {
+    kind: 'ok' as const,
+    sessions: 2,
+    commands: 1,
+    messages: 3,
+    runMarks: 4,
+    member: null,
+  };
 
   it('counts what disable-user ended and called off', () => {
     expect(accountOutcomeText('disable-user', 'mate', { ...closed, owner: false })).toEqual({
@@ -465,6 +472,13 @@ describe('what the account commands tell the operator (T-1880)', () => {
         'mate is disabled: it cannot sign in, 2 session(s) ended, 1 queued command(s), ' +
         '3 unanswered message(s) and 4 run mark(s) on teammate requests called off.\n',
     });
+  });
+
+  it('says that the site account behind it stays, and how to take it away (T-2289)', () => {
+    const linked = { ...closed, owner: false, member: 'site_mate' };
+    const { out } = accountOutcomeText('disable-user', 'mate', linked);
+    expect(out).toContain('site_mate, the site account behind it, stays behind it');
+    expect(out).toContain('unlink-member --name mate --by <operator> --reason "why"');
   });
 
   it('warns, without refusing, when the account closed is the owner', () => {

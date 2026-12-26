@@ -127,14 +127,14 @@ export const CONSOLE_MEMBER_HISTORY_SHOWN = 50;
 /** One audited action on the account: a site administrator's, or the member's own. */
 export interface ConsoleMemberAuditEntry {
   at: string;
-  actor: string;
+  /** The administrator's handle; null for the member's own act, on whose page this is. */
+  actor: string | null;
   action: string;
   reason: string;
   /** What a change of status made it; null for any other action. */
   status: AccountStatus | null;
 }
 
-/** `GET /console/members/:id`: one member's page. */
 /**
  * Whether a console person may act on a member (T-2289): an action is made by
  * the site account of the same person, linked on the server's command line.
@@ -147,6 +147,7 @@ export interface ConsoleMemberAuditEntry {
 export type ConsoleMemberActing =
   'ready' | 'not_linked' | 'link_closed' | 'own_account' | 'owner_only' | 'deleted';
 
+/** `GET /console/members/:id`: one member's page. */
 export interface ConsoleMemberResponse {
   /** ISO 8601. */
   generated_at: string;

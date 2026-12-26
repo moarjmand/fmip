@@ -156,7 +156,8 @@ import { leaveWhenWritten } from './leave';
  * Acting on the site's members (T-2289, D-575): `link-member` puts the site
  * account of the same person, an active administrator, behind a console
  * account; from then on that person's actions on `/members` are made in its
- * name. `unlink-member` takes it away, and the pages are for reading again.
+ * name. `unlink-member` takes it away, and the pages are for reading again; it
+ * works on a disabled account too, whose link `enable-user` would bring back.
  *
  * The pre-launch checklist, written by the agents' team (T-1994, D-475):
  * `checklist-export` prints every list, its sections and live items (id,
@@ -657,6 +658,11 @@ export function accountOutcomeText(
           `${username} is disabled: it cannot sign in, ${outcome.sessions} session(s) ended, ` +
           `${outcome.commands} queued command(s), ${outcome.messages} unanswered message(s) and ` +
           `${outcome.runMarks} run mark(s) on teammate requests called off.\n` +
+          (outcome.member === null
+            ? ''
+            : `${outcome.member}, the site account behind it, stays behind it, and enable-user gives ` +
+              `back its power over the members: unlink-member --name ${username} --by <operator> ` +
+              `--reason "why" takes it away.\n`) +
           // Not refused: the owner's account is the one that most needs closing when it is taken over.
           (outcome.owner
             ? `Warning: ${username} is the console's owner, so the console now has no usable owner: ` +
@@ -680,7 +686,10 @@ export function linkOutcomeText(
 ): { code: number; out: string } {
   switch (outcome.kind) {
     case 'missing':
-      return { code: 1, out: `No enabled console account ${username}.\n` };
+      return {
+        code: 1,
+        out: `No ${member === null ? '' : 'enabled '}console account ${username}.\n`,
+      };
     case 'not_admin':
       return { code: 1, out: `${member} is not an active administrator of the site.\n` };
     case 'taken':

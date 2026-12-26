@@ -42,7 +42,7 @@ vi.mock('@/lib/console-api', () => ({
   },
 }));
 
-const { MemberActions } = await import('./member-actions');
+const { ActionForm, MemberActions, rowsOf } = await import('./member-actions');
 const { actOnMember } = await import('@/lib/console-actions');
 
 const ID = '00000000-0000-4000-8000-000000000005';
@@ -104,7 +104,7 @@ describe('the actions offered', () => {
     expect(suspended).toContain('فعال کردن دوباره‌ی حساب');
     expect(suspended).not.toContain('تعلیق حساب');
     expect(suspended).not.toContain('فرستادن دوباره‌ی ایمیل تأیید');
-    expect(suspended).toContain('اکنون ورود بازی ندارد');
+    expect(suspended).toContain('اکنون از هیچ دستگاهی وارد نیست');
     expect(suspended.match(/<button/g)).toHaveLength(2);
   });
 
@@ -124,7 +124,62 @@ describe('the actions offered', () => {
     const html = draw({}, { error: null, done: 'ایمیل این عضو:', email: 'sara@example.org' });
     expect(html).toMatch(/role="status"[^>]*>.*sara@example\.org/);
     expect(html).toContain('پنهان کن');
-    expect(draw({}, { error: 'نشد', done: null })).toMatch(/role="status"[^>]*>.*نشد/);
+    // A refusal belongs to the form it was given to: with none open there is none to read.
+    expect(draw({}, { error: 'نشد', done: null })).not.toContain('نشد');
+  });
+
+  it('names each button by what it shows and what it opens', () => {
+    expect(draw()).toMatch(/>انتخاب…<span class="sr-only"> تعلیق حساب<\/span>/);
+    expect(draw()).not.toContain('aria-label=');
+  });
+});
+
+describe('an open form', () => {
+  const form = (key: string, over: Partial<MemberActionsView> = {}) => {
+    const view = {
+      id: ID,
+      acting: 'ready',
+      suspended: false,
+      verified: true,
+      sessions: 2,
+      ...over,
+    };
+    const row = rowsOf(view as MemberActionsView).find((r) => r.key === key)!;
+    return renderToStaticMarkup(
+      <ActionForm
+        row={row}
+        id={ID}
+        state={NOTHING}
+        run={() => undefined}
+        busy={false}
+        close={() => undefined}
+      />,
+    );
+  };
+
+  it('sends what it does, on whom and why', () => {
+    for (const key of ['address', 'sessions', 'suspend']) {
+      const html = form(key);
+      expect(html).toContain(`name="do" value="${key}"`);
+      expect(html).toContain(`name="member" value="${ID}"`);
+      expect(html).toMatch(/<textarea[^>]*name="reason"[^>]*required/);
+    }
+  });
+
+  it('asks the console password for a change of status, and for nothing else', () => {
+    const field = /<input[^>]*name="password"[^>]*>/.exec(form('suspend'))?.[0] ?? '';
+    expect(field).toContain('type="password"');
+    expect(field).toContain('required');
+    expect(form('reopen', { suspended: true })).toContain('name="password"');
+    for (const key of ['address', 'sessions']) expect(form(key)).not.toContain('password');
+  });
+
+  it('says who will read the reason', () => {
+    expect(form('suspend')).toContain('همین متن برای خود عضو ایمیل می‌شود');
+    const unconfirmed = form('suspend', { verified: false });
+    expect(unconfirmed).not.toContain('ایمیل می‌شود');
+    expect(unconfirmed).toContain('خبری به او نمی‌رسد');
+    expect(form('address')).not.toContain('خود عضو');
   });
 });
 
@@ -171,7 +226,7 @@ describe('an action sent', () => {
     expect(await why('address', refused(400, { fields: { reason: 'x' } }))).toContain('دلیل را');
     expect(await why('address', refused(403))).toContain('اجازه‌ی این کار را ندارید');
     expect(await why('sessions', refused(409))).toContain('وضعیت این عضو عوض شده');
-    expect(await why('verification', refused(409))).toContain('امروز سه بار');
+    expect(await why('verification', refused(409))).toContain('در ۲۴ ساعت گذشته سه بار');
     expect(await why('address', refused(429, { message: 'That is the most' }))).toContain('سقف');
     expect(
       await why('suspend', refused(429, { message: 'Too many wrong passwords. Try' })),

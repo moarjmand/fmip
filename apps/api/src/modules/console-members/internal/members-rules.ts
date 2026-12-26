@@ -92,13 +92,23 @@ export function checkLookup(body: unknown): string | null {
 const field = (body: unknown, name: string): unknown =>
   typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[name] : undefined;
 
-/** Why an action is made (rule 10): words, never blank, on one member at a time. */
+/** An address inside a longer text. */
+const HOLDS_ADDRESS = /[^\s@＠﹫]+[@＠﹫][^\s@＠﹫]+\.[^\s@＠﹫]/;
+/** Letters that show: neither spaces nor the marks between Persian letters. */
+const shown = (text: string): number => text.replace(/[\s\p{Cf}]/gu, '').length;
+
+/**
+ * Why an action is made (rule 10): words, never blank, on one member at a
+ * time. It is kept for good in two audits, so it holds nobody's address.
+ */
 export function checkReason(body: unknown): Checked<string> {
   const typed = field(body, 'reason');
   const reason = typeof typed === 'string' ? typed.trim() : '';
-  return reason.length >= 3 && reason.length <= CONSOLE_MEMBER_REASON_MAX
-    ? { ok: true, value: reason }
-    : { ok: false, fields: { reason: `Why, in 3 to ${CONSOLE_MEMBER_REASON_MAX} characters.` } };
+  const refused = (why: string): Checked<string> => ({ ok: false, fields: { reason: why } });
+  if (shown(reason) < 3 || reason.length > CONSOLE_MEMBER_REASON_MAX || !storable(reason))
+    return refused(`Why, in 3 to ${CONSOLE_MEMBER_REASON_MAX} characters.`);
+  if (HOLDS_ADDRESS.test(reason)) return refused('A reason holds no e-mail address.');
+  return { ok: true, value: reason };
 }
 
 /** A change of status: which, why, and the console password typed again. */
