@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3226), grouped by folder, with one line on
+Every file in the repository (3241), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -70,6 +70,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
+- [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 4
+- [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 3
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
 - [`apps/api/src/modules/console-reminders`](#appsapisrcmodulesconsole-reminders) — 7
 - [`apps/api/src/modules/console-server`](#appsapisrcmodulesconsole-server) — 3
@@ -273,7 +275,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 86
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 90
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -289,6 +291,8 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/desk/[desk]`](#appswebsrcappconsoleappdeskdesk) — 1
 - [`apps/web/src/app/console/(app)/findings`](#appswebsrcappconsoleappfindings) — 1
 - [`apps/web/src/app/console/(app)/findings/[id]`](#appswebsrcappconsoleappfindingsid) — 1
+- [`apps/web/src/app/console/(app)/members`](#appswebsrcappconsoleappmembers) — 1
+- [`apps/web/src/app/console/(app)/members/[id]`](#appswebsrcappconsoleappmembersid) — 1
 - [`apps/web/src/app/console/(app)/model`](#appswebsrcappconsoleappmodel) — 1
 - [`apps/web/src/app/console/(app)/providers`](#appswebsrcappconsoleappproviders) — 1
 - [`apps/web/src/app/console/(app)/reports`](#appswebsrcappconsoleappreports) — 1
@@ -335,10 +339,10 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 91
+- [`packages/contracts/src`](#packagescontractssrc) — 92
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 249
+- [`packages/db/migrations`](#packagesdbmigrations) — 250
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -1064,6 +1068,23 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `user_prediction` / `prediction_version` and `rating_snapshot` directly rather than through the predictions and reputation services. That is… |
 | `distribution.ts` | Turning a fixture's standing predictions into the two distributions blueprint 6.6 asks for (T-134). |
+
+## apps/api/src/modules/console-members
+
+| File | What it is |
+|---|---|
+| `console-members.controller.ts` | The agents console's page of the site's members (T-2288, D-575): a console session required, for either of its people. |
+| `console-members.http.spec.ts` | T-2288 against the real schema: `GET /console/members` and the lookup by address refuse without a console session; each filter lists whom it says and no one else, and counts what it lists; nothing in an answer is an add… |
+| `console-members.module.ts` | The agents console's page of the site's members (T-2288, D-575), apart from the console's own module for the reason `console-model` is: the console's command-line tool imports that one and needs none of this. |
+| `console-members.service.ts` | How many of a member's audited actions their page shows. |
+
+## apps/api/src/modules/console-members/internal
+
+| File | What it is |
+|---|---|
+| `members-rules.spec.ts` | Tests for `members-rules`. |
+| `members-rules.ts` | What one page of the list asks for, checked. |
+| `members-store.ts` | The `rate_limit` row of a lookup by a whole address (T-2288). |
 
 ## apps/api/src/modules/console-model
 
@@ -3291,6 +3312,10 @@ machine, `docs/18-handover.md`.
 | `layout.tsx` | The agents console's root (D-340): its own `<html>`, apart from the site's `[locale]` layout. |
 | `markdown.spec.tsx` | Tests for `markdown`. |
 | `markdown.tsx` | The Markdown the agents write their briefs and reports in, drawn as what it means (T-2212). |
+| `member-search.tsx` | The members' search (T-2288): one box for a name or a whole e-mail address. |
+| `member-words.ts` | The words of the console's pages of the site's members (T-2288, D-575). |
+| `members-page.spec.tsx` | The console's pages of the site's members (T-2288, D-575): each number opens the list it counts, an address is never in a URL, a part that could not be read is never shown as nothing (rule 3), and what waits on a person… |
+| `members.fixture.ts` | Made-up members for the specs and the screenshots (T-2288): nobody real is here. |
 | `model-charts.tsx` | The console's model charts (T-1729, D-355; every version, T-1752, D-371): server-rendered SVG, no client code and no library, as the schematic (D-352). |
 | `model-ledger.tsx` | The model lab's ledger on the console (T-1752, D-371): everything ever tested, as the snapshot carries it from the model scientist's file. |
 | `model-notes.spec.ts` | The model page's closed facts against the version files themselves (T-2275): a version shipped without its note, or a half-life the sentence no longer covers, fails here instead of reading wrong on the page. |
@@ -3424,6 +3449,18 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | A finding's own page (T-1908, D-456): what the agent saw, the likely cause and the proposal, what is known of its history, its triage (a bar fixed to the bottom of a phone's window while there is something to decide or… |
+
+## apps/web/src/app/console/(app)/members
+
+| File | What it is |
+|---|---|
+| `page.tsx` | Who has an account on the site (T-2288, D-575): how many and how each stands, the ones waiting on a person first to find, and the way to each member's page. |
+
+## apps/web/src/app/console/(app)/members/[id]
+
+| File | What it is |
+|---|---|
+| `page.tsx` | No name here: a browser keeps its tabs' titles in its history. |
 
 ## apps/web/src/app/console/(app)/model
 
@@ -4644,6 +4681,7 @@ machine, `docs/18-handover.md`.
 | `console-desks.ts` | The two decision desks of the agents console (T-2229, D-542): every open question and every finding nobody has decided on waits on one person's page, «منتظر تصمیم مصطفی» or «منتظر تصمیم محمد». |
 | `console-heartbeat.spec.ts` | T-1906 (D-456): the four states of the computer's heartbeat at fixed clocks. |
 | `console-heartbeat.ts` | The maintainer's computer as the agents console sees it (T-1906, D-456): nothing but the model page, the calendar and the reminders works while it is off, so every console page says when it last synced and what follows… |
+| `console-members.ts` | The agents console's page of the site's members (T-2288, D-575): who has an account, how each stands, and what waits on a person. |
 | `console-model-lab.ts` | The model lab's ledger (T-1752, D-371): everything ever tested on the forecast model -- an input, a set of constants, a whole version -- with why it was tried, on what data, the measured effect, the verdict and the deci… |
 | `console-model.ts` | The agents console's forecast-model page (T-1729, D-355): what the published model version is, what is in shadow, and how accurate the published version is now -- every figure from the stored pre-kick-off evaluations (T… |
 | `console-providers.ts` | The football data providers' comparison on the agents console (T-1830, D-423): which data API the project could buy from, measured on the project's own criteria. |
@@ -4985,6 +5023,7 @@ machine, `docs/18-handover.md`.
 | `1765901962000_news-idle-club-names.sql` | T-2264 (D-561): a story is not filed under a club that is not playing when the club's name is a word, a surname or a stadium, or belongs to a club that is playing. |
 | `1765901963000_server-sample.sql` | T-2274 (D-566): what the server uses, one row a minute, kept 90 days. |
 | `1765901964000_social-daily-limit.sql` | T-2276 (D-567): how many social posts go out a day, chosen by a person. |
+| `1765901965000_console-member-lookup.sql` | The agents console's page of the site's members (T-2288, D-575). |
 
 ## packages/db/scripts
 

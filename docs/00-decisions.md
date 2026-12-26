@@ -1045,7 +1045,6 @@ Accepted · 2026-12-26 · T-2283 · Changes how long D-454 point 3 waits for a r
 
 **Consequences.** A result may show a card in the evening and a clip in its place the next morning. More clips are rendered at night, about 40 seconds of one core each. A morning has room for about 27 renders, so after a very full day the lowest-ranked results may still keep their card.
 
-
 ## D-574 — A suspension ends every session, tells the member why, and can be appealed by e-mail
 
 Accepted · 2026-12-26 · T-2287 · Applies D-464's promise to the one decision its pages cannot show · Follows D-046, D-094
@@ -1061,3 +1060,21 @@ Accepted · 2026-12-26 · T-2287 · Applies D-464's promise to the one decision 
 **Rejected.** *Saying "suspended" at sign-in*: it tells whoever has the password, or guesses at one, that the account exists and its state (OWASP asks for one answer). *An appeal form for people who are signed out*: a new public write with its own abuse, for a decision never yet made. *A moderation decision row for each suspension*: its outcomes and its appeal belong to restrictions, which leave the member able to sign in; those come first (D-053), a suspension last.
 
 **Consequences.** The API reads `SITE_CONTACT_EMAIL`, which only the web read; both compose files pass it. Where it is empty the message names no address. An appeal arrives as an e-mail and is answered by opening the account, with a reason the member reads.
+
+## D-575 — The console manages the site's members, in counts and masks, and acts through a site account
+
+Accepted · 2026-12-26 · T-2288 and T-2289 · Asked for by the maintainer · Follows D-046, D-053, D-094, D-340 and D-542 · Uses D-574
+
+**Context.** The maintainer asked for a page on the agents console to manage the site's members, its content left to the engineering session with the agents' advice. The site has such pages for its administrators (`/admin/members`, `/admin/moderation`), in English first and behind a site session; the console has two people, a session of its own, and an audit of its own. The security engineer, the architect, the business adviser, the designer and the growth analyst were asked.
+
+**Decision.**
+1. Two pages. The list counts how the accounts stand, and each number is the length of the list it opens. A member's page says first what waits for an answer, then how the account stands, what the member does in counts, and what moderators and administrators did.
+2. An address is shown as `s***@example.org`. It is looked up whole, by a POST, 30 times an hour for each console account, and the audit names whom it found and never the address. A part of an address finds nobody, and one in a URL is refused.
+3. The pages have no device, IP address, message, single prediction, time zone or country, and do not say who reported a member. They say "not recorded" where a visit is not kept, never "never", and counts, never shares of a few people.
+4. A console account acts on a member only through the site account of the same person, which must be active and hold the `admin` role. The link is made on the server's command line, with a reason, and not on the console. Without it the pages are for reading.
+5. The actions are: suspend and open again, end every sign-in, send the confirmation mail once more, and see the whole address. Each asks for a reason and is written in both audits in the transaction that does it. Suspending and opening also ask for the console password, counted like a sign-in.
+6. There is no button to delete an account, change an address or a password, sign in as a member, export, act on many at once, or give a role: the member does the first three, and roles stay on the server's command line.
+
+**Rejected.** *Acting with the console account alone*: `audit_log` names a site account (D-046), and a second kind of actor in it would leave every reader of that table to guess. *A console password for every action*: people learn to type it without reading; it is asked where a mistake locks a person out. *Moving the moderators' pages here at once*: they work on the site, and the member's page links to them.
+
+**Consequences.** Two people read the members' data in one more place, so the privacy notice names it before it is published (T-1953), and how long the record of who saw an address is kept is for the lawyer. Ending the sessions or the role of the site account ends the console's power over members as well.
