@@ -1044,3 +1044,19 @@ Accepted · 2026-12-26 · T-2283 · Changes how long D-454 point 3 waits for a r
 **Rejected.** *Rendering while matches are in play*: it takes a processor of the two the live site uses. *Holding the card until the morning*: an evening's results would lose the evening. *Posting the clip beside the card*: the same result twice on one network.
 
 **Consequences.** A result may show a card in the evening and a clip in its place the next morning. More clips are rendered at night, about 40 seconds of one core each. A morning has room for about 27 renders, so after a very full day the lowest-ranked results may still keep their card.
+
+## D-577 — The leaderboard waits under More until somebody is on it
+
+Accepted · 2026-12-27 · T-2291 · From the UI review of 2026-12-25, wave two, which the maintainer approved · Amends D-281, follows D-388 and D-389
+
+**Context.** The leaderboard was the third of the header's six entries, and a member is ranked from 30 settled picks. Nobody has them yet, so a visitor's third choice led to a page that says it is empty. The rail above it said "3 live" while its cards showed one of the three, with no way to the others.
+
+**Decision.**
+1. The header has five entries: Matches, Competitions, The model, News, Highlights. More has the leaderboard first, then the founder's analysis and Watch. The footer, the phone's tabs and every link to the leaderboard stay.
+2. The picks to make (`/scores?unpicked=1`) belong to Matches in the header, since they are a view of its page; on a phone they stay the Predict tab's.
+3. When the leaderboard has ranked members, its entry returns to the header. A person moves it: the header does not ask the API who is ranked on every page.
+4. With a match in play the rail's live count is a link to every live match of the day; with none it is text.
+
+**Rejected.** *Hiding the leaderboard*: it explains how the ranking works, and members who are collecting picks look for it. *Every live match as a card*: the rail picks a few by what is happening in them (D-300).
+
+**Consequences.** The task row keeps a box open for the way back.
