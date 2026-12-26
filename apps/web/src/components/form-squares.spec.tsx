@@ -20,12 +20,15 @@ describe('ResultSquare (T-2294, D-580)', () => {
   });
 
   it('is the only drawing of a result: no page keeps a table of its own looks', () => {
-    const drawn = readdirSync(__dirname)
-      .filter((file) => file.endsWith('.tsx') && !file.endsWith('.spec.tsx'))
-      .filter((file) =>
-        /^\s*W: '(bg|border|text)-/m.test(readFileSync(join(__dirname, file), 'utf8')),
-      );
-    expect(drawn).toEqual(['form-squares.tsx']);
+    const src = join(__dirname, '..');
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => /\.tsx?$/.test(file) && !/\.spec\.tsx?$/.test(file));
+    expect(files.some((file) => file.startsWith('app/'))).toBe(true);
+    const drawn = files.filter((file) =>
+      /^\s*W: ['"`](bg|border|text)-/m.test(readFileSync(join(src, file), 'utf8')),
+    );
+    expect(drawn).toEqual(['components/form-squares.tsx']);
   });
 });
 
