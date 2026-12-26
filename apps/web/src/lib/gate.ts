@@ -10,8 +10,9 @@ import { loginHref, registerHref } from './return-to';
  * language says them; each says only what the page does today.
  *
  * `returns` is whether the two links carry the page as the return address.
- * The phone's You tab has no page behind it to come back to, so its entry
- * carries none and the account actions land where they always did.
+ * The phone's You tab was where they set out from by chance, not a page they
+ * asked for, so its entry carries none and the account actions land where
+ * they always did (D-358).
  */
 export interface Gate {
   /** The page's own name, as its title says it. */

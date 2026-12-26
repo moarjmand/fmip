@@ -503,7 +503,7 @@ export default async function ProfilePage({
           <Translated locale={locale} message="history.empty" />
         </ProfileStateRow>
       ) : (
-        <section className="flex flex-col gap-2">
+        <section id="predictions" className="flex scroll-mt-4 flex-col gap-2">
           <h2 className="text-lg font-semibold">
             <Translated locale={locale} message="nav.predictions" />
           </h2>
