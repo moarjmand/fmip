@@ -541,7 +541,7 @@ interface Props {
  * The Stats tab in every state (T-1813, D-409): the sides' statistics, then
  * `PlayerStats`. A module that one card names in its place (`namedModules`)
  * is not drawn: before kick-off the coming card (T-1745), after the match the
- * line of what it has no data for (T-2283).
+ * line of what it has no data for (T-2284).
  */
 export function MatchStats(props: Props) {
   const named = namedModules(props.centre).some((item) => item.id === 'statistics');

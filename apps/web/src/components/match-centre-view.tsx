@@ -325,7 +325,7 @@ export function MatchCentreView({
   // Before kick-off the in-play modules with nothing yet are one card
   // (T-1745, D-366), not an empty card each: `coming` is what it names.
   const coming = comingModules(centre);
-  // Once it is over, what has no data is one line (T-2283, D-571). One of the
+  // Once it is over, what has no data is one line (T-2284, D-572). One of the
   // two lists is always empty; `named` is whichever the match is in.
   const gone = absentModules(centre, absent);
   const named = [...coming, ...gone];
@@ -534,7 +534,7 @@ export function MatchCentreView({
           )}
           {panels.lineups}
           {/* What this match has no data for, in one line after what it has
-              (T-2283, D-571). From 768px the Stats and Line-ups links land
+              (T-2284, D-572). From 768px the Stats and Line-ups links land
               on it when it holds all of theirs, as on the coming card. */}
           {gone.length > 0 && (
             <div className="contents md:flex md:flex-col" data-absent-anchors="">
@@ -1130,7 +1130,7 @@ export type PageAbsence = 'key_players' | 'summary';
 
 /**
  * Which of the page's own reads have nothing for a match that is over
- * (T-2283): no player figures for either side, no written summary. An editor
+ * (T-2284): no player figures for either side, no written summary. An editor
  * keeps the summary's card, which says why there is none and asks for one.
  * A read that failed (`null`) is not an absence. Pure.
  */
@@ -1175,7 +1175,7 @@ const AFTER_PLAY = [
 ])[];
 
 /**
- * What the "Not available for this match" line names (T-2283, D-571): once
+ * What the "Not available for this match" line names (T-2284, D-572): once
  * the match is finished or abandoned, every module with no data, `delayed`
  * where its own state says it may still come and `not_supplied` otherwise,
  * then what the page's own reads came back without. Empty before that, and

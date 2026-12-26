@@ -974,7 +974,7 @@ describe('live', () => {
     expect(stats).toContain(EN['matchCentre.notInYetWhy']);
     expect(stats).not.toContain('data-coverage-badge');
     // After full time the same gap is the coverage state, not a wait: named in
-    // the one line of what the match has no data for (T-2283).
+    // the one line of what the match has no data for (T-2284).
     const done = section(
       view(
         centre({

@@ -561,7 +561,7 @@ describe('per-player expected goals (T-1432)', () => {
     expected: MatchCentre['player_expected_goals'],
     locale = 'en',
     statistics: MatchCentre['statistics'] = centre({}).statistics,
-    // After full time a missing breakdown is named in the absent line (T-2283).
+    // After full time a missing breakdown is named in the absent line (T-2284).
     status: 'finished' | 'live' = expected.data === null ? 'live' : 'finished',
   ) => {
     const c = { ...centre({ status }), player_expected_goals: expected, statistics };

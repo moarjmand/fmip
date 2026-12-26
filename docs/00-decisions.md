@@ -1028,9 +1028,9 @@ Accepted · 2026-12-26 · T-2282 · Supersedes, for a member, D-358 (point 5) an
 
 **Consequences.** Settings is one tap further for a member on a phone; the Menu still has it. From 768 px there is no tab bar and the header's menu under the member's name is as it was.
 
-## D-571 — What a finished match has no data for is one line, not a card each
+## D-572 — What a finished match has no data for is one line, not a card each
 
-Accepted · 2026-12-26 · T-2283 · Extends D-366 (the one card before kick-off) to the match that is over; from full time on it supersedes the empty card's own sentence in D-272 and T-1364
+Accepted · 2026-12-26 · T-2284 · Extends D-366 (the one card before kick-off) to the match that is over; from full time on it supersedes the empty card's own sentence in D-272 and T-1364
 
 **Context.** A module without data draws its own card to say so (rule 3). A Persian Gulf Pro League match showed seven of them a day after it was played: statistics, player statistics, expected goals, line-ups, absences, key players and the written summary, some 730 px of a desktop page that each said "nothing". Of the 328 matches finished in the two weeks to 2026-12-26, 37 had no statistics. The maintainer approved one line for them with the UI review of 2026-12-25.
 

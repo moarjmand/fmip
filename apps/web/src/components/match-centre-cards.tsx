@@ -212,7 +212,7 @@ export interface ComingItem {
     | 'player_statistics'
     | 'expected_goals'
     | 'lineups'
-    // After the match alone (T-2283).
+    // After the match alone (T-2284).
     | 'availability'
     | 'key_players'
     | 'summary';
@@ -244,7 +244,7 @@ const ABSENT_GROUPS = [
 ] as const satisfies readonly (readonly [ComingState, Key])[];
 
 /**
- * "Not available for this match" (T-2283, D-571): once the match is over, the
+ * "Not available for this match" (T-2284, D-572): once the match is over, the
  * one line that stands where each module without data showed a card of its
  * own. Every absence is named, and one that is only delayed is named apart,
  * because it may still come (rule 3). `phone` is the copy a phone's Line-ups

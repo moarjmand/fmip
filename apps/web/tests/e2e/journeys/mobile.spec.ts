@@ -55,7 +55,7 @@ for (const theme of ['light', 'dark'] as const) {
             // opened and measured, so nothing hidden behind one escapes the
             // check. The key players (T-841) are in Line-ups, as their card or
             // named in the line of what a match that is over has no data for
-            // (T-2283); the competition context (T-840) in Summary.
+            // (T-2284); the competition context (T-840) in Summary.
             const nav = page.getByTestId('section-nav');
             for (const link of await nav.getByRole('link').all()) {
               await link.click();
@@ -140,7 +140,7 @@ test('the match centre reaches each section through its tabs, without script', a
   for (const name of ['Summary', 'Line-ups', 'Stats', 'Predictions', 'Watch', 'Discussion']) {
     await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   }
-  // Summary first: what the seed has no data for, in one line (T-2283), and
+  // Summary first: what the seed has no data for, in one line (T-2284), and
   // the competition (T-840) are on show, the line-ups are behind their tab.
   const summaryLine = page.locator('[data-testid="absent"][data-absent="all"]');
   const lineups = page.locator('[data-absent="tab"] [data-module="lineups"]');
@@ -180,7 +180,7 @@ test('the match centre opens every section from 768px, a main and a side column,
   for (const id of ['analysis', 'community', 'watch']) {
     await expect(page.locator(`#${id}`)).toBeVisible();
   }
-  // The seed has no statistics and no line-ups (T-2283): their links still have
+  // The seed has no statistics and no line-ups (T-2284): their links still have
   // a place to land, directly above the one line that names them.
   const line = (await page.locator('[data-testid="absent"][data-absent="all"]').boundingBox())!;
   for (const id of ['stats', 'lineups']) {

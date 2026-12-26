@@ -284,8 +284,8 @@ export default async function MatchPage({
     fixture !== null && fixture.status === 'finished'
       ? (fixture.scores.full_time ?? fixture.scores.current)
       : null;
-  // What these two reads came back without, once the match is over (T-2283,
-  // D-571): named in the page's one line instead of a card each. A read that
+  // What these two reads came back without, once the match is over (T-2284,
+  // D-572): named in the page's one line instead of a card each. A read that
   // failed is not an absence and keeps its card.
   const keyPlayersData = await keyPlayers.then((r) => (r.ok ? r.data : null));
   const absent = pageAbsences({

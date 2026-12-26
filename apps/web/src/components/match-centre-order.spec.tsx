@@ -14,7 +14,7 @@ import { MatchCentreView, opensWith } from './match-centre-view';
  */
 
 const empty = { coverage: 'not_supplied' as const, last_updated_at: null, data: null };
-/** In, so a finished match has nothing for its absent line (T-2283). */
+/** In, so a finished match has nothing for its absent line (T-2284). */
 const full = { coverage: 'available' as const, last_updated_at: null, data: [] };
 const team = (id: string, name: string) => ({
   id,

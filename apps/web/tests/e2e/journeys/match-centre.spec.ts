@@ -61,7 +61,7 @@ for (const locale of ['en', 'fa', 'x-rtl'] as const) {
         await expect(page.getByTestId('three-products-note')).toHaveCount(1);
         await expect(page.getByTestId('verdict')).toHaveCount(0);
         // The seed loads no events, statistics or line-ups: one line names every
-        // one of them (T-2283, D-571), and none has an empty card of its own.
+        // one of them (T-2284, D-572), and none has an empty card of its own.
         const absent = page.locator('[data-testid="absent"][data-absent="all"]');
         await expect(absent).toHaveCount(1);
         await expect(absent).toBeVisible();
@@ -152,7 +152,7 @@ for (const locale of ['en', 'fa', 'x-rtl'] as const) {
           const nav = page.getByTestId('section-nav');
           // The past meetings sit in the side column, and on a phone in the Summary.
           await expect(page.getByTestId('head-to-head')).toBeVisible();
-          // Each tab with nothing of its own holds a copy of the line (T-2283).
+          // Each tab with nothing of its own holds a copy of the line (T-2284).
           const line = page.locator('[data-testid="absent"][data-absent="tab"]');
           const stats = line.locator('[data-module="statistics"]');
           await expect(stats).toBeHidden();
