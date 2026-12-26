@@ -1036,7 +1036,7 @@ export class SocialPublishingService {
   async advanceVideos(now: Date = new Date()): Promise<VideoReport | null> {
     if (!this.renderer.enabled) return null;
     const report: VideoReport = { rendered: 0, failed: 0, late: 0, started: null, refused: null };
-    const { clips_on: clipsOn } = await this.generation.state();
+    const { clips_on: clipsOn, cards_on: cardsOn } = await this.generation.state();
     const inHand = await this.videos.rendering();
     if (inHand !== null) {
       const outcome = await this.renderer.outcome(inHand.id);
@@ -1066,7 +1066,7 @@ export class SocialPublishingService {
     for (const clip of await this.videos.queued()) {
       const kickOff = typeof clip.facts['kick_off'] === 'string' ? clip.facts['kick_off'] : null;
       if (kickOff !== null && videoDeadline(clip.format, kickOff).getTime() <= now.getTime()) {
-        await this.videos.fail(clip.id, 'late: not rendered in time, the card post goes out', now);
+        await this.videos.fail(clip.id, 'late: not rendered in time, the card post stands', now);
         report.late += 1;
       } else {
         waiting.push(clip);
@@ -1080,7 +1080,8 @@ export class SocialPublishingService {
             ? clip.facts['competition_rank']
             : null,
         queuedAt: queuedAt(clip),
-        cardOut: cardDueMeanwhile(clip.format, queuedAt(clip), now),
+        // With the cards off no card stands for it, however long it has waited.
+        cardOut: cardsOn && cardDueMeanwhile(clip.format, queuedAt(clip), now),
       })),
     );
     for (const { clip } of cut) {

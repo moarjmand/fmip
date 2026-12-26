@@ -40,11 +40,13 @@ export function renderWindow(now: Date, matchesInPlay: number | null): RenderWin
 }
 
 /**
- * A backlog cut to `max` clips: a clip whose match still has no post first,
- * one whose card is out already after it (`cardOut`, T-2283); then by the
- * posts' rank, the best-ranked first (a lower rank is better, no rank last),
- * then the oldest. The clips cut are
- * answered too, so the caller can record why each got its card post instead.
+ * The render order: a clip whose match still has no post first, one whose
+ * card is out already after it (`cardOut`, T-2283); then by the posts' rank,
+ * the best-ranked first (a lower rank is better, no rank last), then the
+ * oldest. More than `max` clips with no post are cut, so their cards go out;
+ * a clip whose card is out holds nothing up and is never cut: it waits for a
+ * free turn until its own deadline. The clips cut are answered too, so the
+ * caller can record why.
  */
 export function cutBacklog<T extends { rank: number | null; queuedAt: Date; cardOut?: boolean }>(
   clips: readonly T[],
@@ -56,5 +58,6 @@ export function cutBacklog<T extends { rank: number | null; queuedAt: Date; card
       (a.rank ?? Number.POSITIVE_INFINITY) - (b.rank ?? Number.POSITIVE_INFINITY) ||
       a.queuedAt.getTime() - b.queuedAt.getTime(),
   );
-  return { keep: ordered.slice(0, max), cut: ordered.slice(max) };
+  const cut = ordered.slice(max).filter((c) => !(c.cardOut ?? false));
+  return { keep: ordered.filter((c) => !cut.includes(c)), cut };
 }

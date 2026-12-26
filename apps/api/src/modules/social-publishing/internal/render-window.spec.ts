@@ -101,4 +101,13 @@ describe('a morning backlog', () => {
     ]);
     expect(keep.map((c) => c.id)).toEqual(['none', 'unsaid', 'out']);
   });
+
+  it('never cuts a clip whose card is out, and counts it against nobody (T-2283)', () => {
+    const fresh = Array.from({ length: 21 }, (_, i) => clip(`n${i}`, i, i));
+    const out = Array.from({ length: 12 }, (_, i) => ({ ...clip(`o${i}`, 0, i), cardOut: true }));
+    const { keep, cut } = cutBacklog([...out, ...fresh]);
+    expect(cut.map((c) => c.id)).toEqual(['n20']);
+    expect(keep).toHaveLength(32);
+    expect(keep[20]!.id).toBe('o0');
+  });
 });

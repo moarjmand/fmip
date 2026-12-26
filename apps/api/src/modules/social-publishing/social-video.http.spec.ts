@@ -1012,13 +1012,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await social.advanceVideos(day(21, '07:05'));
       expect((await clips(f.busy)).map((c) => c.state)).toEqual(['rendered', 'rendered']);
 
-      // One card was approved meanwhile and stays; the other makes way for its clip.
+      // A person edited one card meanwhile and it stays; the other makes way for its clip.
+      // (Edited, not approved: another file's publisher takes any approved post it finds.)
       const kept = cards.find((p) => p.network === 'instagram')!;
-      expect(await social.approve(kept.id, actor, day(21, '07:05'))).toMatchObject({ ok: true });
+      const words = `${kept.body}\nA fair result.`;
+      expect(await social.edit(kept.id, actor, words, 'wording')).toMatchObject({ ok: true });
+      // The guard an approval made during the job relies on: a post in another state is not ended.
+      const store = moduleRef.get(PostgresSocialPostStore);
+      const other = cards.find((p) => p.network === 'x')!;
+      expect(await store.end(other.id, 'superseded', 'its clip was rendered', 'approved')).toEqual({
+        ok: false,
+        refusal: 'not_waiting',
+      });
       await social.draftCandidates(day(21, '07:06'));
       const after = await posts(f.busy);
       expect(after.map((p) => [p.kind, p.network, p.state]).sort()).toEqual([
-        ['result', 'instagram', 'approved'],
+        ['result', 'instagram', 'pending_approval'],
+        ['result', 'instagram', 'rejected'],
         ['result', 'x', 'superseded'],
         ['video_full_time_result', 'x', 'pending_approval'],
       ]);
@@ -1026,7 +1036,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await expiry(clipPost.id)).toBe(cardExpiry);
       // Once: another run drafts nothing more.
       await social.draftCandidates(day(21, '07:10'));
-      expect(await posts(f.busy)).toHaveLength(3);
+      expect(await posts(f.busy)).toHaveLength(4);
       live.inPlay = 0;
     });
 
