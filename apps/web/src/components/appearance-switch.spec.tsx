@@ -105,7 +105,9 @@ describe('the page', () => {
         `<AppearanceSwitch locale={locale} preference="${preference}" current={appearance.${preference}} />`,
       );
     }
-    expect(SETTINGS.match(/<AppearanceSection /g)).toHaveLength(2);
+    // One of the member's parts (T-2290), and all there is for a guest.
+    expect(SETTINGS).toContain('  appearance: AppearanceSection,');
+    expect(SETTINGS).toContain('{await AppearanceSection({ locale })}');
     expect(SETTINGS).not.toContain('redirect(');
   });
 
