@@ -198,7 +198,12 @@ export function lineKickoff(
   return `${formatDate(lang, card.kickoff_at, timeZone, { weekday: 'short' })} ${text}`;
 }
 
-/** The time at the eyebrow's inline end: the minute, the kick-off or the result's word. */
+/**
+ * The time at the eyebrow's inline end: the minute, the kick-off or the
+ * result's word. A match that is over and was not played on the reader's
+ * today carries its weekday ("FT · Fri", T-2279): the rail sits over today's
+ * matches, and yesterday's upset must not read as today's.
+ */
 export function momentWhen(
   card: ScoreCard,
   lang: Locale,
@@ -207,9 +212,17 @@ export function momentWhen(
   words: Record<StatusKey, Message>,
 ): MomentWhen {
   const text = statusLabel(card, lang, timeZone, now, words);
-  return card.status === 'live' && !isBehind(card, now)
-    ? { text, behind: words['status.behind'].text }
-    : { text };
+  if (card.status === 'live' && !isBehind(card, now)) {
+    return { text, behind: words['status.behind'].text };
+  }
+  // Played only: "Postponed · Fri" would read as "moved to Friday".
+  const over = card.status === 'finished' || card.status === 'abandoned';
+  if (over && dateIn(timeZone, new Date(card.kickoff_at)) !== dateIn(timeZone, new Date(now))) {
+    return {
+      text: `${text} · ${formatDate(lang, card.kickoff_at, timeZone, { weekday: 'short' })}`,
+    };
+  }
+  return { text };
 }
 
 /**
