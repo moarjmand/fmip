@@ -1087,10 +1087,10 @@ Accepted · 2026-12-27 · T-2296 · Amends D-364 (the match page's follow on a p
 **Context.** Following was drawn seven ways: a filled button with a bell on a club, a competition and a player; an outlined one without it on a match and on the rail; underlined words under a story, in Settings and among the suggestions. Once followed, some said it in a line of their own above "Stop following", others beside "Unfollow", and Settings only offered to stop.
 
 **Decision.**
-1. One component, `FollowSubmit`, is the button of every follow form: a bell and "Follow"; once followed, in the same place and size, a check and "Following". A second press stops it, and the button's name says so ("Following · Stop following").
-2. It is filled only on the page of the thing itself, and only while it is not followed; everywhere else it is outlined. A guest's link to sign in carries the same bell.
+1. One component, `FollowSubmit`, is the button of every form that follows a team, a competition, a player or a match: a bell and "Follow"; once followed, in the same place and size, a check and "Following". A second press stops it, and the button's name says so ("Following · Stop following").
+2. It is filled only on the page of the thing itself, and only while it is not followed; everywhere else it is outlined. A guest's button to sign in carries the same bell; under a story a guest reads one sentence with its link. A club's next-match card, which stands under the club's own button, says a followed club is followed and offers no second way to stop.
 3. In Settings a followed one stays one row on a phone: its favourite control is a star there, with its words as its name.
 
-**Rejected.** *Two controls, a word and a way to stop*: twice the space on a phone, for something pressed rarely and undone with one more press. *A question before stopping*: following again costs one press and loses nothing.
+**Rejected.** *Two controls, a word and a way to stop*: twice the space on a phone, for something pressed rarely and undone with one more press. *The same button for the author of a post*: that one stands in a line of text, beside a name, and follows a member, not a team. *A question before stopping*: following again costs one press and loses nothing.
 
 **Consequences.** "Unfollow" and three other words for the same act leave the catalogues. In Persian the state reads «دنبال می‌کنید».
