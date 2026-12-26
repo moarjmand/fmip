@@ -1078,3 +1078,14 @@ Accepted · 2026-12-26 · T-2288 and T-2289 · Asked for by the maintainer · Fo
 **Rejected.** *Acting with the console account alone*: `audit_log` names a site account (D-046), and a second kind of actor in it would leave every reader of that table to guess. *A console password for every action*: people learn to type it without reading; it is asked where a mistake locks a person out. *Moving the moderators' pages here at once*: they work on the site, and the member's page links to them.
 
 **Consequences.** Two people read the members' data in one more place, so the privacy notice names it before it is published (T-1953), and how long the record of who saw an address is kept is for the lawyer. To stop a console account that is in the wrong hands, suspend the site account behind it, take its `admin` role away, or unlink or disable the console account; ending the site account's sessions is not enough, since the console does not use one. What was reported of a member can still be answered after they are suspended: moderators find every account but a deleted one.
+
+
+## D-580 — A match's result has one drawing on the whole site
+
+Accepted · 2026-12-27 · T-2294 · Extends D-367 item 1 and D-377 · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** A won, drawn or lost match was drawn five ways: ink squares told apart by shape in the match page's context and in the tables (D-367, D-377); saffron, grey and red outline in a club's own rows; and green, grey and red in the match page's recent form and in a club's season. A reader who learned one had to learn the next, and two of the five rested on hue.
+
+**Decision.** One component, `ResultSquare`, draws a result everywhere, as D-367 decided: won filled, drawn outlined, lost dashed, in ink, always with its letter. It is 24px beside a row and 17px in a table's run. A spec refuses a second table of looks.
+
+**Rejected.** *Green and red everywhere, as other sites do*: the match page keeps colour for what is live and for the reader's own pick, and red with green is the pair most often confused. *A word instead of the letter*: it does not fit a run of five.
