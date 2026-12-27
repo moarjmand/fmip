@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3282), grouped by folder, with one line on
+Every file in the repository (3284), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -77,7 +77,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
 - [`apps/api/src/modules/console-reminders`](#appsapisrcmodulesconsole-reminders) — 7
 - [`apps/api/src/modules/console-server`](#appsapisrcmodulesconsole-server) — 3
-- [`apps/api/src/modules/console-site`](#appsapisrcmodulesconsole-site) — 5
+- [`apps/api/src/modules/console-site`](#appsapisrcmodulesconsole-site) — 7
 - [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
@@ -1144,6 +1144,8 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `console-site-actions.controller.ts` | What the agents console changes of the site's settings (T-2304, D-590). |
+| `console-site-order.controller.ts` | The competitions' order from the agents console (T-2305, D-590): the whole list read, and saved whole. |
+| `console-site-order.http.spec.ts` | T-2305 (D-590) against the real schema: the competitions' order read and saved whole from the console. |
 | `console-site.controller.ts` | The agents console's page of the site's settings (T-2303, D-590): a console session required, for either of its people. |
 | `console-site.http.spec.ts` | T-2303 and T-2304 (D-590) against the real schema: the page of the site's settings. |
 | `console-site.module.ts` | The agents console's page of the site's settings (T-2303, D-590). |
