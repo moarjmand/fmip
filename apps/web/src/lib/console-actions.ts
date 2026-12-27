@@ -22,6 +22,7 @@ import {
 } from '@fmip/contracts/console';
 import { labelsFromWords } from '@/app/console/board-words';
 import { ADDRESS_SIGN, membersHref } from '@/app/console/member-words';
+import { PASSWORD_WORDS, passwordLocked } from '@/app/console/password-words';
 import { nextSyncWords } from '@/app/console/triage';
 import { apiErrorWords, queuedWords, TRIAGE_REASONS } from '@/app/console/words';
 import { applyConsoleCookie, consoleCall, consoleHeartbeat } from './console-api';
@@ -234,10 +235,7 @@ const TOLD_WORDS: Record<ConsoleMemberStatusResponse['member_told'], Words> = {
 function memberRefusal(name: string, status: number, error: ApiError | null, t: ConsoleT): string {
   if (status === 400)
     return error?.fields?.password !== undefined
-      ? t(
-          'رمز کنسول درست نیست. پس از پنج رمز نادرست، کنسول بسته می‌شود.',
-          'The console password is wrong. After five wrong passwords, the console locks.',
-        )
+      ? t(PASSWORD_WORDS.wrong)
       : t(
           'دلیل را در ۳ تا ۳۰۰ نویسه بنویسید، بی‌آن‌که ایمیل کسی در آن باشد.',
           'Write the reason in 3 to 300 characters, with no one’s e-mail address in it.',
@@ -263,11 +261,8 @@ function memberRefusal(name: string, status: number, error: ApiError | null, t: 
           'This member’s status has changed; open the page again.',
         );
   if (status === 429)
-    return error?.message.startsWith('Too many wrong passwords') === true
-      ? t(
-          'رمز چند بار نادرست زده شد؛ یک ربع دیگر دوباره امتحان کنید.',
-          'The password was entered wrong several times; try again in a quarter of an hour.',
-        )
+    return passwordLocked(error?.message)
+      ? t(PASSWORD_WORDS.locked)
       : t(
           'این کار در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.',
           'This action reached its limit for this hour; try again next hour.',

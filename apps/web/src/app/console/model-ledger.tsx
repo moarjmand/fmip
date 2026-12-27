@@ -751,8 +751,9 @@ export function Judgements({
           <Badge tone={j.result === 'met' ? 'border-model text-model' : 'border-strong text-fg'}>
             {j.result === 'met' ? t('برقرار', 'Met') : t('برقرار نیست', 'Not met')}
           </Badge>{' '}
-          <span className="text-fg">
-            <Own>{j.text}</Own>
+          {/* In another direction than the page's it is a paragraph of its own, not a piece of this line. */}
+          <span className={t.own(j.text) ? 'block text-fg' : 'text-fg'} dir={t.own(j.text)}>
+            {j.text}
           </span>{' '}
           <span className="text-xs text-caption">
             {t.when(j.judged_on, false)}

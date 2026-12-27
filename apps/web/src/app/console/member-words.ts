@@ -187,7 +187,7 @@ export function memberMarks(member: ConsoleMemberRow, t: ConsoleT): MemberMark[]
 
 /** How long ago; null is "no visit is kept", which is not "never". */
 export function sinceWords(iso: string | null, now: Date, t: ConsoleT): string {
-  if (iso === null) return t('نگه داشته نشده', 'Not kept');
+  if (iso === null) return t('نگه داشته نشده', 'Not recorded');
   return t.ago(Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000)));
 }
 

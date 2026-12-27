@@ -187,8 +187,8 @@ function MediaSwitch({ g, target }: { g: SocialGenerationState; target: 'clips' 
   const on = clips ? g.clips_on : g.cards_on;
   const serverOff = clips && !g.server_video;
   const title = clips
-    ? t('ساخت کلیپ ویدیویی', 'Video clip making')
-    : t('ساخت تصویر (کارت)', 'Image (card) making');
+    ? t('ساخت کلیپ ویدیویی', 'Video clips')
+    : t('ساخت تصویر (کارت)', 'Image cards');
   const id = `gen-${target}`;
   return (
     <section aria-labelledby={id} className="rounded-card border border-default bg-surface p-4">
@@ -217,7 +217,8 @@ function MediaSwitch({ g, target }: { g: SocialGenerationState; target: 'clips' 
       </p>
       {clips && (
         <p className={`mt-1 text-xs ${serverOff ? 'text-danger' : 'text-muted'}`}>
-          {t('کلید سرور', 'Server key')} <Ltr>SOCIAL_VIDEO</Ltr>:{' '}
+          {t('کلید سرور', 'Server key')} <Ltr>SOCIAL_VIDEO</Ltr>
+          {t(':', '')}{' '}
           {serverOff
             ? t(
                 'خاموش است؛ از این صفحه روشن نمی‌شود و باید روی سرور عوض شود.',
@@ -649,8 +650,8 @@ export function DailyLimits({
       </p>
       <p className="max-w-measure text-xs text-muted">
         {t(
-          'اولویت: اول بررسی پیش‌بینی‌ای که خودمان منتشر کرده‌ایم (حتی بالاتر از سقف، تا پنج پست)، بعد مسابقه‌ی مهم‌تر، بازی حذفی، تیم‌هایی که در خبرهای انگلیسی دو هفته‌ی گذشته بیشتر نامشان آمده و در آخر بازی‌ای که زودتر شروع می‌شود.',
-          'Priority: first the review of a forecast we published ourselves (even above the cap, up to five posts), then the more important competition, a knockout match, the teams named more often in the last two weeks’ English news, and last the match that starts earlier.',
+          'اولویت: اول بررسی پیش‌بینی‌ای که خودمان منتشر کرده‌ایم (حتی بالاتر از سقف، تا پنج پست)، بعد مسابقه‌ی مهم‌تر، بازی حذفی، تیم‌هایی که در خبرهای انگلیسی دو هفته‌ی گذشته بیشتر نامشان آمده و بازی‌ای که زودتر شروع می‌شود. از پست‌های یک مسابقه، اول پیش‌بینی می‌رود، بعد بررسی مدل و در آخر نتیجه.',
+          'Priority: first the review of a forecast we published ourselves (even above the cap, up to five posts), then the more important competition, a knockout match, the teams named more often in the last two weeks’ English news, and the match that starts earlier. Of one match’s posts the forecast goes first, then the model review, and last the result.',
         )}
       </p>
       {limits

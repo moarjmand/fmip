@@ -386,7 +386,7 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
           <p className="mt-1 text-muted">
             {t(
               'از آن روز خودش دوباره به «نیاز به تصمیم» برمی‌گردد.',
-              'From that day it returns to “Needs a decision” by itself.',
+              'From that day it returns to “Waiting for a decision” by itself.',
             )}
           </p>
           {view.by !== null && <DecidedBy by={view.by} />}
