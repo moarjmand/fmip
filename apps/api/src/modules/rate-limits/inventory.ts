@@ -272,6 +272,31 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'POST /console/members/:id/verification',
     ],
   },
+  // T-2304 (D-590): what the console changes of the site's settings. Counted
+  // from the person's own `console_audit` rows this hour, in the change's
+  // transaction; pausing has none (`EXEMPT`).
+  {
+    action: 'console_site_publish',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Matches put first on the site's home page from the agents console, each with a note every reader sees.",
+    routes: ['POST /console/site/matches/:id/feature'],
+  },
+  {
+    action: 'console_site_change',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved.",
+    routes: [
+      'POST /console/site/switches/:name/resume',
+      'POST /console/site/stories/:id/hide',
+      'POST /console/site/stories/:id/show',
+      'POST /console/site/matches/:id/clear',
+      'POST /console/site/languages/:locale/hold',
+      'POST /console/site/languages/:locale/release',
+      'PUT /console/site/order',
+    ],
+  },
   // T-2333 (D-602): counted from the person's own audit rows of these five in
   // the clock hour, in the write's transaction.
   {
@@ -519,6 +544,9 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'DELETE /console/session': "Ends the caller's own console session; nothing is created.",
   'POST /console/invitations/accept':
     'Opens a console account from a one-time invitation made on the server: the token is 256 random bits and is spent by the first use.',
+  // T-2304 (D-590): stopping the members' writing is never refused by a count.
+  'POST /console/site/switches/:name/pause':
+    'Pauses the chat or the match panels from the agents console: one of two switches, set in place, so a repeat is refused as already paused; opening it again is what is counted.',
   // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'DELETE /console/commands/:id': CONSOLE_PERSON,
   'POST /console/board': CONSOLE_PERSON,

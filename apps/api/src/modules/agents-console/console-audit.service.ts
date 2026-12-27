@@ -64,39 +64,6 @@ export class ConsoleAudit {
     return rows;
   }
 
-  /**
-   * Whether a console person has used up a ceiling's clock hour, counted from
-   * their own audit rows of the actions it covers; the seconds to wait, or
-   * null when there is room (T-2288; here since T-2333). The person's row is
-   * locked, so two writes at once are counted one after the other, and the
-   * refusal is counted for the day like the API's other ceilings (T-811): the
-   * caller commits it.
-   */
-  async overCeiling(
-    client: PoolClient,
-    personId: string,
-    ceiling: string,
-    actions: readonly string[],
-  ): Promise<number | null> {
-    await client.query(`SELECT 1 FROM console_user WHERE id = $1 FOR UPDATE`, [personId]);
-    const { rows } = await client.query<{ per_hour: number | null; used: number; wait: number }>(
-      `SELECT (SELECT per_hour FROM rate_limit WHERE action = $3) AS per_hour,
-              count(*)::int AS used,
-              ceil(extract(epoch FROM date_trunc('hour', now()) + interval '1 hour' - now()))::int AS wait
-         FROM console_audit
-        WHERE actor_id = $1 AND action = ANY($2) AND created_at >= date_trunc('hour', now())`,
-      [personId, actions, ceiling],
-    );
-    const counted = rows[0]!;
-    if (counted.per_hour === null || counted.used < counted.per_hour) return null;
-    await client.query(
-      `INSERT INTO rate_refusal (action, day, count) VALUES ($1, $2::date, 1)
-       ON CONFLICT (action, day) DO UPDATE SET count = rate_refusal.count + 1`,
-      [ceiling, new Date().toISOString().slice(0, 10)],
-    );
-    return Math.max(1, counted.wait);
-  }
-
   /** Every row of some actions since a time, oldest first, with what each changed (T-2332). */
   async history(
     actions: readonly string[],

@@ -7,11 +7,12 @@ import type {
 } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
+import { consolePerson, invalid } from '../console-acting/console-replies';
 import { refuseOverRate } from '../rate-limits/rate-limits.service';
 import { ConsoleMembersService } from './console-members.service';
 import { checkLookup, checkMembersQuery } from './internal/members-rules';
 import { ConsoleMembersStore } from './internal/members-store';
-import { consolePerson, invalid, noSuchMember } from './internal/replies';
+import { noSuchMember } from './internal/replies';
 
 /**
  * The agents console's page of the site's members (T-2288, D-575): a console

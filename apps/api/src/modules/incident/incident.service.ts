@@ -1,6 +1,21 @@
 import { HttpException, Injectable } from '@nestjs/common';
-import { type ApiError, type IncidentSwitchName, POSTING_PAUSED_MESSAGE } from '@fmip/contracts';
-import { PostgresIncidentStore } from './internal/incident-store';
+import {
+  type ApiError,
+  type ConsoleSiteStory,
+  type IncidentSwitchName,
+  type IncidentSwitchRecord,
+  POSTING_PAUSED_MESSAGE,
+} from '@fmip/contracts';
+import type { PoolClient } from 'pg';
+import {
+  type HideOutcome,
+  PostgresIncidentStore,
+  type ShowOutcome,
+  type SwitchOutcome,
+  changeSwitch,
+  hideStory,
+  showStory,
+} from './internal/incident-store';
 
 /**
  * How long a process trusts what it last read of the switches. A switch
@@ -20,7 +35,9 @@ export function postingPaused(): HttpException {
 /**
  * The posting switches, read from the database and kept for a few seconds
  * (T-2016, D-488). The public service of the incident module: the chat and
- * the panels ask `assertOpen` before they write anything.
+ * the panels ask `assertOpen` before they write anything, and the agents
+ * console reads the switches and the hidden stories and changes them inside a
+ * transaction of its own (T-2302, D-591), then calls `forget`.
  */
 @Injectable()
 export class IncidentSwitchesService {
@@ -43,6 +60,52 @@ export class IncidentSwitchesService {
   /** Forgets what was read, so the next ask reads the table (a change made here). */
   forget(): void {
     this.cached = null;
+  }
+
+  /** Every switch as the table has it now, with who set it, when and why. */
+  records(): Promise<IncidentSwitchRecord[]> {
+    return this.store.switches();
+  }
+
+  hiddenStories(): Promise<ConsoleSiteStory[]> {
+    return this.store.hiddenStoryViews();
+  }
+
+  stories(ids: readonly string[]): Promise<ConsoleSiteStory[]> {
+    return this.store.storyViews(ids);
+  }
+
+  setSwitchWithin(
+    client: PoolClient,
+    change: {
+      name: IncidentSwitchName;
+      paused: boolean;
+      actorId: string;
+      reason: string;
+      seen?: string;
+    },
+  ): Promise<SwitchOutcome> {
+    const { name, paused, actorId, reason, seen } = change;
+    return changeSwitch(client, name, paused, actorId, reason, seen);
+  }
+
+  hideStoryWithin(
+    client: PoolClient,
+    storyId: string,
+    actorId: string,
+    reason: string,
+  ): Promise<HideOutcome> {
+    return hideStory(client, storyId, actorId, reason);
+  }
+
+  showStoryWithin(
+    client: PoolClient,
+    storyId: string,
+    actorId: string,
+    reason: string,
+    seen: string,
+  ): Promise<ShowOutcome> {
+    return showStory(client, storyId, actorId, reason, seen);
   }
 
   private async current(): Promise<ReadonlySet<IncidentSwitchName>> {

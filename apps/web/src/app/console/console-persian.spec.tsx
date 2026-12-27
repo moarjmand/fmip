@@ -30,6 +30,7 @@ import {
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
+import { orderAnswer, siteInTrouble } from './site.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
 import {
   INSIGHTS,
@@ -179,6 +180,11 @@ vi.mock('@/lib/console-actions', () => {
     restoreCanvasCard: async () => ({ ok: true, error: null, id: null }),
   };
 });
+vi.mock('@/lib/console-site-actions', () => ({
+  changeSite: async () => ({ error: null, done: null, section: null, conflict: false }),
+  saveSiteOrder: async () => ({ error: null, done: null, section: null, conflict: false }),
+  findForSite: async () => ({ typed: '', error: null, found: null }),
+}));
 vi.mock('@/lib/console-api', () => {
   const ok = <T,>(data: T) =>
     Promise.resolve({ ok: true as const, status: 200, data, setCookie: null });
@@ -204,6 +210,9 @@ vi.mock('@/lib/console-api', () => {
           },
         }),
       ),
+    // T-2306: the site's settings, with something of each kind paused, hidden, featured and held.
+    consoleSite: () => ok(siteInTrouble()),
+    consoleSiteOrder: () => ok(orderAnswer()),
     // T-2288: the site's members.
     consoleMembers: () =>
       ok(
@@ -1045,13 +1054,15 @@ function undirected(html: string): string[] {
   return out;
 }
 
-/** What a page's forms send without a person typing: hidden fields, choices and buttons. */
+/** What a page's forms send without a person typing: hidden fields, choices and buttons, but the language's own. */
 const sentValues = (html: string): string[] =>
   [...html.matchAll(/<(input|option|button)\b((?:"[^"]*"|[^">])*)>/g)].flatMap(([, tag, rest]) => {
     const of = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(rest!)?.[1];
     const typed = tag === 'input' && !/^(hidden|radio|checkbox)$/.test(of('type') ?? 'text');
     const value = of('value');
-    return typed || value === undefined ? [] : [`${tag} ${of('name') ?? ''}=${decode(value)}`];
+    return typed || value === undefined || (of('name') === 'lang' && /^(fa|en)$/.test(value))
+      ? []
+      : [`${tag} ${of('name') ?? ''}=${decode(value)}`];
   });
 
 /** The social page's every tab (T-2147), and the usage tab at each range, as one markup. */
@@ -1350,6 +1361,12 @@ describe('the Persian-only scan', () => {
       async () =>
         render((await import('./(app)/providers/page')).default({ searchParams: params({}) })),
     ],
+    ['the site’s settings', async () => render((await import('./(app)/settings/page')).default())],
+    [
+      'the competitions’ order',
+      async () =>
+        render((await import('./(app)/settings/order/page')).default({ searchParams: params({}) })),
+    ],
     [
       'the site’s members',
       async () =>
@@ -1414,7 +1431,9 @@ describe('the Persian-only scan', () => {
         ...names.map((name) => api[name]!()),
         api.consoleCanvas!('teammate'),
       ]);
-      data = [...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, 'بدنه', 'فارسی'])]
+      data = [
+        ...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, 'بدنه', 'فارسی', 'بوم به فارسی']),
+      ]
         .filter((text) => /[\u0600-\u06ff]/.test(text))
         .sort((a, b) => b.length - a.length);
     });
@@ -1640,6 +1659,8 @@ describe('the Persian-only scan', () => {
       './(app)/reports/page',
       './(app)/requests/page',
       './(app)/server/page',
+      './(app)/settings/page',
+      './(app)/settings/order/page',
       './(app)/social/page',
       './(open)/login/page',
       './(open)/invite/[token]/page',

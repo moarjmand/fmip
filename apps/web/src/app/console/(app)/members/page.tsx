@@ -99,7 +99,7 @@ export default async function ConsoleMembersPage({ searchParams }: Props) {
         <Tile
           filter="active"
           query={query}
-          label={t('به سایت آمده', 'Came to the site')}
+          label={t('به سایت آمده', 'Visited the site')}
           value={t.n(counts.active)}
         >
           {t('با حساب خود، در ۷ روز گذشته', 'With their account, in the last 7 days')}

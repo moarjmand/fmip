@@ -166,7 +166,8 @@ export const CANVAS_WORDS = {
     tags: 'برچسب‌ها',
     filtered: (shown: string, total: string) => `${shown} کارت از ${total} با این برچسب.`,
     clear: 'برداشتن فیلتر',
-    other: 'English',
+    // The canvas alone, apart from the console's own language button (T-2320).
+    other: 'The canvas in English',
     otherTitle: 'نمای انگلیسی بوم',
     print: 'چاپ / ذخیره به PDF',
     json: 'دریافت JSON',
@@ -213,9 +214,9 @@ export const CANVAS_WORDS = {
   },
   en: {
     title: 'Business model canvas',
-    lede: 'A live draft from the project’s real state. Every card names its source; anything untested is an assumption, and every unknown number is an open question. Every change is kept with its name and time in the history and the console’s audit trail.',
+    lede: 'A live draft from the project’s real state. Every card names its source; anything untested is an assumption, and every unknown number is an open question. Every change is kept with its name and time in the history and the Console log.',
     ledeTeammate:
-      'The canvas the teammate fills in himself: the same nine blocks and the same cards. Every change is kept with its name and time in the history and the console’s audit trail.',
+      'The canvas the teammate fills in himself: the same nine blocks and the same cards. Every change is kept with its name and time in the history and the Console log.',
     tabs: 'The two canvases',
     emptyCanvas:
       'This canvas is still empty. Press “Add card” in any block, write the text in Persian or English, and save; the tag, note and source go in the same place.',
@@ -225,7 +226,7 @@ export const CANVAS_WORDS = {
     tags: 'Tags',
     filtered: (shown: string, total: string) => `${shown} of ${total} cards with this tag.`,
     clear: 'Clear the filter',
-    other: 'فارسی',
+    other: 'بوم به فارسی',
     otherTitle: 'The canvas in Persian',
     print: 'Print / save as PDF',
     json: 'Download JSON',
@@ -250,9 +251,9 @@ export const CANVAS_WORDS = {
     remove: 'Remove',
     restore: 'Restore',
     undo: 'Undo',
-    removed: 'Card moved to the bin.',
+    removed: 'Card removed.',
     restored: 'Card restored.',
-    restoreFailed: 'The card was not restored; try again from the bin.',
+    restoreFailed: 'The card was not restored; try again from Removed cards.',
     close: 'Close',
     save: 'Save',
     cancel: 'Cancel',
@@ -360,9 +361,9 @@ export function historyWords(event: ConsoleCanvasEvent, lang: CanvasLang): strin
         ? `جای کارت را از ${num(Number(event.previous), lang)} به ${num(Number(event.next), lang)} برد`
         : `moved the card from place ${event.previous ?? ''} to ${event.next ?? ''}`;
     case 'removed':
-      return fa ? 'کارت را به سطل برد' : 'moved the card to the bin';
+      return fa ? 'کارت را به سطل برد' : 'removed the card';
     case 'restored':
-      return fa ? 'کارت را از سطل برگرداند' : 'restored the card from the bin';
+      return fa ? 'کارت را از سطل برگرداند' : 'restored the removed card';
   }
 }
 
