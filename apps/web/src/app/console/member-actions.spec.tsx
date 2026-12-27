@@ -20,6 +20,7 @@ const world = vi.hoisted(() => ({
   read: 0,
 }));
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('react', async (original) => ({
   ...(await original<typeof ReactModule>()),
   useActionState: () => [world.state, () => undefined, false],

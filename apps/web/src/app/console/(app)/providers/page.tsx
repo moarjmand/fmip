@@ -23,9 +23,15 @@ import {
   viewHref,
   weightedTotal,
 } from '../../providers';
-import { Card, PageTitle, fa, when } from '../../ui';
+import { Card, PageTitle } from '../../ui';
+import { useT } from '#console-t';
+import { plural } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'مقایسه‌ی ارائه‌دهنده‌های داده' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('مقایسه‌ی ارائه‌دهنده‌های داده', 'Data provider comparison') };
+}
 
 /** Past this, the research is old enough that prices and terms may have changed (rule 4). */
 const STALE_DAYS = 60;
@@ -33,11 +39,11 @@ const STALE_DAYS = 60;
 type Props = { searchParams: Promise<ViewParams> };
 
 const SECTIONS = [
-  { id: 'summary', title: 'خلاصه و پیشنهاد' },
-  { id: 'matrix', title: 'جدول مقایسه' },
-  { id: 'plans', title: 'پلن‌ها و قیمت‌ها' },
-  { id: 'providers', title: 'جزئیات هر ارائه‌دهنده' },
-  { id: 'next', title: 'گام‌های بعد' },
+  { id: 'summary', title: { fa: 'خلاصه و پیشنهاد', en: 'Summary and recommendation' } },
+  { id: 'matrix', title: { fa: 'جدول مقایسه', en: 'Comparison table' } },
+  { id: 'plans', title: { fa: 'پلن‌ها و قیمت‌ها', en: 'Plans and prices' } },
+  { id: 'providers', title: { fa: 'جزئیات هر ارائه‌دهنده', en: 'Each provider in detail' } },
+  { id: 'next', title: { fa: 'گام‌های بعد', en: 'Next steps' } },
 ];
 
 /**
@@ -49,6 +55,7 @@ const SECTIONS = [
  * the next steps. A missing file is said, never filled in (rule 3).
  */
 export default async function ConsoleProvidersPage({ searchParams }: Props) {
+  const t = await consoleT();
   const [snapshot, raw] = await Promise.all([consoleSnapshot(), searchParams]);
   const comparison = snapshot.ok ? (snapshot.data.snapshot?.providers ?? null) : null;
   // The research's full written report, when the snapshot carries it (the business adviser's).
@@ -61,10 +68,13 @@ export default async function ConsoleProvidersPage({ searchParams }: Props) {
   if (!snapshot.ok) {
     return (
       <>
-        <PageTitle>مقایسه‌ی ارائه‌دهنده‌های داده</PageTitle>
+        <PageTitle>{t('مقایسه‌ی ارائه‌دهنده‌های داده', 'Data provider comparison')}</PageTitle>
         <Card>
           <p className="text-sm text-danger" role="alert">
-            داده‌ی کنسول خوانده نشد. چند دقیقه‌ی دیگر دوباره سر بزنید.
+            {t(
+              'داده‌ی کنسول خوانده نشد. چند دقیقه‌ی دیگر دوباره سر بزنید.',
+              'The console’s data could not be read. Try again in a few minutes.',
+            )}
           </p>
         </Card>
       </>
@@ -76,9 +86,18 @@ export default async function ConsoleProvidersPage({ searchParams }: Props) {
         <Heading report={report} />
         <Card>
           <p className="text-sm text-muted" data-coverage="not_supplied">
-            مقایسه هنوز از رایانه نرسیده است. وقتی پژوهش فایل{' '}
-            <span dir="ltr">E:/FMIP/ops/providers/comparison.json</span> را نوشت، با هم‌گام‌سازی
-            بعدی اینجا می‌آید.
+            {t(
+              <>
+                مقایسه هنوز از رایانه نرسیده است. وقتی پژوهش فایل{' '}
+                <span dir="ltr">E:/FMIP/ops/providers/comparison.json</span> را نوشت، با هم‌گام‌سازی
+                بعدی اینجا می‌آید.
+              </>,
+              <>
+                The comparison has not come from the computer yet. Once the research has written the
+                file <span dir="ltr">E:/FMIP/ops/providers/comparison.json</span>, it appears here
+                with the next sync.
+              </>,
+            )}
           </p>
         </Card>
       </>
@@ -96,22 +115,36 @@ function Heading({
   comparison?: ConsoleProviders;
   report?: ConsoleReport;
 }) {
+  const t = useT();
   const ageDays =
     comparison === undefined
       ? 0
       : (new Date().getTime() - new Date(comparison.updated_at).getTime()) / 86_400_000;
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-xl font-bold">مقایسه‌ی ارائه‌دهنده‌های داده</h1>
+      <h1 className="text-xl font-bold">
+        {t('مقایسه‌ی ارائه‌دهنده‌های داده', 'Data provider comparison')}
+      </h1>
       <p className="max-w-measure text-sm text-muted">
-        ارائه‌دهنده‌های API داده‌ی فوتبال، سنجیده با معیارهای خود پروژه. این صفحه فقط آنچه پژوهش
-        نوشته نشان می‌دهد؛ چیزی نمی‌خرد و تصمیمی نمی‌گیرد.
+        {t(
+          'ارائه‌دهنده‌های API داده‌ی فوتبال، سنجیده با معیارهای خود پروژه. این صفحه فقط آنچه پژوهش نوشته نشان می‌دهد؛ چیزی نمی‌خرد و تصمیمی نمی‌گیرد.',
+          'Football data API providers, scored against the project’s own criteria. This page only shows what the research wrote; it buys nothing and decides nothing.',
+        )}
       </p>
       {comparison !== undefined && (
         <p className={`text-xs ${ageDays > STALE_DAYS ? 'text-warning' : 'text-caption'}`}>
-          آخرین به‌روزرسانی پژوهش: {when(comparison.updated_at)}
-          {ageDays > STALE_DAYS &&
-            ` — بیش از ${fa(STALE_DAYS)} روز گذشته؛ قیمت‌ها و شرایط ممکن است عوض شده باشند.`}
+          {t(
+            <>
+              آخرین به‌روزرسانی پژوهش: {t.when(comparison.updated_at)}
+              {ageDays > STALE_DAYS &&
+                ` — بیش از ${t.n(STALE_DAYS)} روز گذشته؛ قیمت‌ها و شرایط ممکن است عوض شده باشند.`}
+            </>,
+            <>
+              Research last updated: {t.when(comparison.updated_at)}{' '}
+              {ageDays > STALE_DAYS &&
+                ` — more than ${plural(STALE_DAYS, 'day')} ago; prices and terms may have changed.`}
+            </>,
+          )}
         </p>
       )}
       {report !== undefined && (
@@ -120,7 +153,10 @@ function Heading({
           className="self-start text-sm text-accent underline underline-offset-2"
           data-testid="full-report"
         >
-          گزارش کامل پژوهش ({when(report.date, false)})
+          {t(
+            <>گزارش کامل پژوهش ({t.when(report.date, false)})</>,
+            <>The full research report ({t.when(report.date, false)})</>,
+          )}
         </Link>
       )}
     </div>
@@ -136,6 +172,7 @@ function Comparison({
   view: View;
   report: ConsoleReport | undefined;
 }) {
+  const t = useT();
   const { criteria } = comparison;
   const shown = sortProviders(
     comparison.providers.filter((p) => view.status === 'all' || p.status === view.status),
@@ -157,7 +194,10 @@ function Comparison({
   return (
     <>
       <Heading comparison={comparison} report={report} />
-      <nav aria-label="بخش‌های صفحه" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+      <nav
+        aria-label={t('بخش‌های صفحه', 'Parts of the page')}
+        className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]"
+      >
         <ul className="flex gap-1.5">
           {SECTIONS.map((s) => (
             <li key={s.id}>
@@ -165,7 +205,7 @@ function Comparison({
                 href={`#${s.id}`}
                 className="inline-flex min-h-touch items-center whitespace-nowrap rounded-pill border border-default bg-surface px-3 text-sm text-fg hover:border-strong"
               >
-                {s.title}
+                {t(s.title)}
               </a>
             </li>
           ))}
@@ -174,40 +214,60 @@ function Comparison({
 
       {comparison.skipped > 0 && (
         <p className="rounded-tile border border-warning p-3 text-sm text-warning" role="status">
-          {fa(comparison.skipped)} مورد از فایل پژوهش بررسی را رد نکرد و نشان داده نمی‌شود؛ روی
-          رایانه <span dir="ltr">providers-check</span> فهرستشان را می‌دهد.
+          {t(
+            <>
+              {t.n(comparison.skipped)} مورد از فایل پژوهش بررسی را رد نکرد و نشان داده نمی‌شود؛ روی
+              رایانه <span dir="ltr">providers-check</span> فهرستشان را می‌دهد.
+            </>,
+            <>
+              {plural(comparison.skipped, 'entry', 'entries')} in the research file did not pass the
+              check and {comparison.skipped === 1 ? 'is' : 'are'} not shown;{' '}
+              <span dir="ltr">providers-check</span> on the computer lists them.
+            </>,
+          )}
         </p>
       )}
 
       <section id="summary" className="grid scroll-mt-20 gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-2 rounded-card border-2 border-brand bg-surface p-4 md:p-5 lg:col-span-2">
-          <h2 className="text-base font-bold text-fg">پیشنهاد پژوهش</h2>
+          <h2 className="text-base font-bold text-fg">
+            {t('پیشنهاد پژوهش', 'The research’s recommendation')}
+          </h2>
           <p className="max-w-measure text-sm leading-7 text-fg">
-            {comparison.recommendation_fa ?? 'پژوهش پیشنهادی ننوشته است.'}
+            {comparison.recommendation_fa ??
+              t('پژوهش پیشنهادی ننوشته است.', 'The research wrote no recommendation.')}
           </p>
           <p className="text-xs text-caption">
-            پیشنهاد عامل پژوهش است، نه تصمیم؛ خرید یا تغییر ارائه‌دهنده با نگهدارنده است.
+            {t(
+              'پیشنهاد عامل پژوهش است، نه تصمیم؛ خرید یا تغییر ارائه‌دهنده با نگهدارنده است.',
+              'This is the research agent’s recommendation, not a decision; buying from or changing a provider is up to the maintainer.',
+            )}
           </p>
         </div>
         <div className="flex flex-col gap-2 rounded-card border border-default bg-surface p-4 md:p-5">
-          <h2 className="text-base font-bold text-fg">آنچه الان به کار می‌بریم</h2>
+          <h2 className="text-base font-bold text-fg">
+            {t('آنچه الان به کار می‌بریم', 'What we use now')}
+          </h2>
           <p className="text-sm leading-7 text-fg">
-            {comparison.current_stack_fa ?? 'نیامده است.'}
+            {comparison.current_stack_fa ?? t('نیامده است.', 'Not supplied.')}
           </p>
         </div>
         <div className="grid grid-cols-3 gap-3 lg:col-span-3">
-          <Figure label="ارائه‌دهنده" value={fa(comparison.providers.length)} />
-          <Figure label="معیار" value={fa(criteria.length)} />
+          <Figure label={t('ارائه‌دهنده', 'Providers')} value={t.n(comparison.providers.length)} />
+          <Figure label={t('معیار', 'Criteria')} value={t.n(criteria.length)} />
           <Figure
-            label={`واقعیت ${UNVERIFIED}`}
-            value={`${fa(unverified)} از ${fa(facts.length)}`}
+            label={t(`واقعیت ${UNVERIFIED.fa}`, `${UNVERIFIED.en} facts`)}
+            value={t(
+              `${t.n(unverified)} از ${t.n(facts.length)}`,
+              `${t.n(unverified)} of ${t.n(facts.length)}`,
+            )}
             tone={unverified > 0 ? 'text-warning' : 'text-fg'}
           />
         </div>
         {(comparison.needs_fa.length > 0 || comparison.method_fa !== null) && (
           <div className="grid gap-4 lg:col-span-3 lg:grid-cols-2">
             {comparison.needs_fa.length > 0 && (
-              <Card title="نیازهای پروژه">
+              <Card title={t('نیازهای پروژه', 'What the project needs')}>
                 <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-fg">
                   {comparison.needs_fa.map((need) => (
                     <li key={need}>{need}</li>
@@ -216,7 +276,7 @@ function Comparison({
               </Card>
             )}
             {comparison.method_fa !== null && (
-              <Card title="روش سنجش">
+              <Card title={t('روش سنجش', 'How they were scored')}>
                 <p className="text-sm leading-7 text-muted">{comparison.method_fa}</p>
               </Card>
             )}
@@ -228,16 +288,21 @@ function Comparison({
         id="matrix"
         className="flex scroll-mt-20 flex-col gap-3 rounded-card border border-default bg-surface p-4 md:p-5"
       >
-        <h2 className="text-base font-bold text-fg">جدول مقایسه</h2>
+        <h2 className="text-base font-bold text-fg">{t('جدول مقایسه', 'Comparison table')}</h2>
         <Filters view={view} counts={counts} total={comparison.providers.length} />
         <Legend />
         {shown.length === 0 ? (
-          <p className="text-sm text-muted">ارائه‌دهنده‌ای با این وضعیت نیست.</p>
+          <p className="text-sm text-muted">
+            {t('ارائه‌دهنده‌ای با این وضعیت نیست.', 'No provider has this status.')}
+          </p>
         ) : (
           <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0" data-testid="matrix">
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
               <caption className="sr-only">
-                نمره‌ی هر ارائه‌دهنده روی هر معیار از ۱ تا ۵ و جمع وزنی
+                {t(
+                  'نمره‌ی هر ارائه‌دهنده روی هر معیار از ۱ تا ۵ و جمع وزنی',
+                  'Each provider’s score from 1 to 5 on every criterion, and the weighted total',
+                )}
               </caption>
               <thead>
                 <tr className="align-bottom text-xs">
@@ -253,7 +318,7 @@ function Comparison({
                     }
                   >
                     <SortHead view={view} sort="name" firstDir="asc">
-                      ارائه‌دهنده
+                      {t('ارائه‌دهنده', 'Provider')}
                     </SortHead>
                   </th>
                   {criteria.map((c) => (
@@ -273,10 +338,13 @@ function Comparison({
                         <span className="flex flex-col items-center">
                           <span>{c.label_fa}</span>
                           <span className="font-normal text-caption">
-                            وزن{' '}
+                            {t(<>وزن </>, <>Weight </>)}
                             {allWeight === 0
-                              ? fa(c.weight)
-                              : `${fa(Math.round((c.weight / allWeight) * 100))}٪`}
+                              ? t.n(c.weight)
+                              : t(
+                                  `${t.n(Math.round((c.weight / allWeight) * 100))}٪`,
+                                  `${t.n(Math.round((c.weight / allWeight) * 100))}%`,
+                                )}
                           </span>
                         </span>
                       </SortHead>
@@ -294,7 +362,7 @@ function Comparison({
                     }
                   >
                     <SortHead view={view} sort="total">
-                      جمع وزنی
+                      {t('جمع وزنی', 'Weighted total')}
                     </SortHead>
                   </th>
                 </tr>
@@ -341,36 +409,51 @@ function Comparison({
           </div>
         )}
         <p className="text-xs text-caption">
-          جمع وزنی = مجموع (وزن × نمره) ÷ مجموع وزن معیارهای نمره‌دار. معیار بی‌نمره هیچ عددی فرض
-          نمی‌شود؛ زیر جمع نوشته می‌شود چند معیار و چه سهمی از وزن شمرده شد.
-          {view.verifiedOnly && ' اکنون فقط نمره‌های تأییدشده شمرده می‌شوند.'}
+          {t(
+            <>
+              جمع وزنی = مجموع (وزن × نمره) ÷ مجموع وزن معیارهای نمره‌دار. معیار بی‌نمره هیچ عددی
+              فرض نمی‌شود؛ زیر جمع نوشته می‌شود چند معیار و چه سهمی از وزن شمرده شد.
+              {view.verifiedOnly && ' اکنون فقط نمره‌های تأییدشده شمرده می‌شوند.'}
+            </>,
+            <>
+              Weighted total = the sum of (weight × score) ÷ the sum of the weights of the scored
+              criteria. A criterion with no score is never given a number; under each total it says
+              how many criteria, and what share of the weight, were counted.{' '}
+              {view.verifiedOnly && ' Only verified scores are counted now.'}
+            </>,
+          )}
         </p>
       </section>
 
       <section id="plans" className="scroll-mt-20">
-        <Card title="پلن‌ها و قیمت‌ها">
+        <Card title={t('پلن‌ها و قیمت‌ها', 'Plans and prices')}>
           <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
             <table className="w-full min-w-[36rem] text-sm" data-testid="plans">
-              <caption className="sr-only">پلن‌های هر ارائه‌دهنده با قیمت ماهانه</caption>
+              <caption className="sr-only">
+                {t(
+                  'پلن‌های هر ارائه‌دهنده با قیمت ماهانه',
+                  'Each provider’s plans with their monthly price',
+                )}
+              </caption>
               <thead>
                 <tr className="text-start text-xs text-muted">
                   <th scope="col" className="border-b border-default py-2 pe-3 text-start">
-                    ارائه‌دهنده
+                    {t('ارائه‌دهنده', 'Provider')}
                   </th>
                   <th scope="col" className="border-b border-default py-2 pe-3 text-start">
-                    پلن
+                    {t('پلن', 'Plan')}
                   </th>
                   <th scope="col" className="border-b border-default py-2 pe-3 text-start">
-                    قیمت ماهانه
+                    {t('قیمت ماهانه', 'Monthly price')}
                   </th>
                   <th scope="col" className="border-b border-default py-2 pe-3 text-start">
-                    سقف درخواست
+                    {t('سقف درخواست', 'Request limit')}
                   </th>
                   <th scope="col" className="border-b border-default py-2 pe-3 text-start">
-                    رقابت‌ها
+                    {t('رقابت‌ها', 'Competitions')}
                   </th>
                   <th scope="col" className="border-b border-default py-2 text-start">
-                    دوره‌ی آزمایشی
+                    {t('دوره‌ی آزمایشی', 'Trial')}
                   </th>
                 </tr>
               </thead>
@@ -387,7 +470,7 @@ function Comparison({
                             {p.name}
                           </th>
                           <td colSpan={5} className="border-b border-default py-2 text-caption">
-                            پلنی نیامده است.
+                            {t('پلنی نیامده است.', 'No plans supplied.')}
                           </td>
                         </tr>,
                       ]
@@ -409,7 +492,7 @@ function Comparison({
                             <span className="block text-start">{plan.name}</span>
                           </td>
                           <td className="border-b border-default py-2 pe-3 tabular-nums">
-                            {priceText(plan)}
+                            {priceText(plan, t)}
                           </td>
                           <td className="border-b border-default py-2 pe-3">
                             <span dir={dirOf(plan.requests)}>{plan.requests ?? '—'}</span>
@@ -417,7 +500,7 @@ function Comparison({
                           <td className="border-b border-default py-2 pe-3">
                             <span dir={dirOf(plan.leagues)}>{plan.leagues ?? '—'}</span>
                           </td>
-                          <td className="border-b border-default py-2">{trialText(plan)}</td>
+                          <td className="border-b border-default py-2">{trialText(plan, t)}</td>
                         </tr>
                       )),
                 )}
@@ -425,14 +508,18 @@ function Comparison({
             </table>
           </div>
           <p className="mt-2 text-xs text-caption">
-            قیمت‌ها به ارز خود هر ارائه‌دهنده است و با هم جمع یا تبدیل نمی‌شوند. «منتشر نشده» یعنی
-            قیمت فقط با قرارداد معلوم می‌شود.
+            {t(
+              'قیمت‌ها به ارز خود هر ارائه‌دهنده است و با هم جمع یا تبدیل نمی‌شوند. «منتشر نشده» یعنی قیمت فقط با قرارداد معلوم می‌شود.',
+              'Prices are in each provider’s own currency and are never added up or converted. “Not published” means the price is only known from a contract.',
+            )}
           </p>
         </Card>
       </section>
 
       <section id="providers" className="flex scroll-mt-20 flex-col gap-4">
-        <h2 className="text-base font-bold text-fg">جزئیات هر ارائه‌دهنده</h2>
+        <h2 className="text-base font-bold text-fg">
+          {t('جزئیات هر ارائه‌دهنده', 'Each provider in detail')}
+        </h2>
         {shown.map((p) => (
           <ProviderCard
             key={p.key}
@@ -444,15 +531,17 @@ function Comparison({
       </section>
 
       <section id="next" className="scroll-mt-20">
-        <Card title="گام‌های بعد">
+        <Card title={t('گام‌های بعد', 'Next steps')}>
           {comparison.next_steps_fa.length === 0 ? (
-            <p className="text-sm text-muted">پژوهش گام بعدی ننوشته است.</p>
+            <p className="text-sm text-muted">
+              {t('پژوهش گام بعدی ننوشته است.', 'The research wrote no next step.')}
+            </p>
           ) : (
             <ol className="flex flex-col gap-2 text-sm text-fg">
               {comparison.next_steps_fa.map((step, i) => (
                 <li key={step} className="flex gap-3">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-pill bg-brand text-xs font-bold text-on-brand">
-                    {fa(i + 1)}
+                    {t.n(i + 1)}
                   </span>
                   <span className="pt-0.5">{step}</span>
                 </li>
@@ -491,6 +580,7 @@ function Filters({
   counts: Record<ConsoleProviderStatus, number>;
   total: number;
 }) {
+  const t = useT();
   const chip = (active: boolean) =>
     `inline-flex min-h-touch items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
       active
@@ -501,7 +591,7 @@ function Filters({
   return (
     <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
       <nav
-        aria-label="وضعیت ارائه‌دهنده"
+        aria-label={t('وضعیت ارائه‌دهنده', 'Provider status')}
         className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]"
       >
         <ul className="flex gap-1.5">
@@ -512,8 +602,8 @@ function Filters({
                 aria-current={view.status === tab ? 'page' : undefined}
                 className={chip(view.status === tab)}
               >
-                {tab === 'all' ? 'همه' : STATUS_WORDS[tab]}
-                <span className="text-xs">{fa(tab === 'all' ? total : counts[tab])}</span>
+                {tab === 'all' ? t('همه', 'All') : t(STATUS_WORDS[tab])}
+                <span className="text-xs">{t.n(tab === 'all' ? total : counts[tab])}</span>
               </Link>
             </li>
           ))}
@@ -525,21 +615,29 @@ function Filters({
         className={chip(view.verifiedOnly)}
         data-testid="verified-only"
       >
-        <span aria-hidden="true">{view.verifiedOnly ? '☑' : '☐'}</span>
-        فقط نمره‌های تأییدشده
+        {t(
+          <>
+            <span aria-hidden="true">{view.verifiedOnly ? '☑' : '☐'}</span>
+            فقط نمره‌های تأییدشده
+          </>,
+          <>
+            <span aria-hidden="true">{view.verifiedOnly ? '☑' : '☐'}</span> Verified scores only
+          </>,
+        )}
       </Link>
     </div>
   );
 }
 
 function Legend() {
+  const t = useT();
   return (
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted"
-      aria-label="راهنمای رنگ‌ها"
+      aria-label={t('راهنمای رنگ‌ها', 'Guide to the colours')}
     >
       <span className="flex items-center gap-1">
-        <span>ضعیف</span>
+        <span>{t('ضعیف', 'Poor')}</span>
         {[1, 2, 3, 4, 5].map((n) => (
           <ScoreCell
             key={n}
@@ -554,12 +652,12 @@ function Legend() {
             muted={false}
           />
         ))}
-        <span>عالی</span>
+        <span>{t('عالی', 'Excellent')}</span>
       </span>
       <span className="flex items-center gap-1">
         <ScoreCell
           fact={{
-            value_fa: UNVERIFIED,
+            value_fa: t(UNVERIFIED),
             score: 3,
             source_url: null,
             source_note: null,
@@ -568,11 +666,16 @@ function Legend() {
           }}
           muted={false}
         />
-        <span>لبه‌ی خط‌چین و «؟» = {UNVERIFIED}</span>
+        <span>
+          {t(
+            <>لبه‌ی خط‌چین و «؟» = {UNVERIFIED.fa}</>,
+            <>Dashed edge and “?” = {UNVERIFIED.en.toLowerCase()}</>,
+          )}
+        </span>
       </span>
-      <span>«—» = داده نیامده</span>
+      <span>{t('«—» = داده نیامده', '“—” = no data supplied')}</span>
       <ConfidenceBadge confidence="high" />
-      <span>= اطمینان پژوهش به کل ردیف</span>
+      <span>{t('= اطمینان پژوهش به کل ردیف', '= the research’s confidence in the whole row')}</span>
     </div>
   );
 }

@@ -11,9 +11,14 @@ import {
   triageCounts,
   triageGroup,
 } from '../../triage';
-import { Card, PageTitle, SEVERITY_WORDS, agentTitle, fa, inputClass } from '../../ui';
+import { Card, PageTitle, SEVERITY_WORDS, agentTitle, inputClass } from '../../ui';
+import { plural } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'یافته‌ها' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('یافته‌ها', 'Findings') };
+}
 
 type Search = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 const one = (value: string | string[] | undefined): string =>
@@ -36,6 +41,7 @@ const SEVERITIES = ['critical', 'major', 'minor', 'info'] as const;
  * filtered by one form that works without a script, 25 to a page (T-2208).
  */
 export default async function ConsoleFindingsPage({ searchParams }: Search) {
+  const t = await consoleT();
   const query = await searchParams;
   const filter = {
     q: one(query.q).trim().slice(0, 100),
@@ -80,7 +86,7 @@ export default async function ConsoleFindingsPage({ searchParams }: Search) {
 
   return (
     <>
-      <PageTitle>یافته‌ها</PageTitle>
+      <PageTitle>{t('یافته‌ها', 'Findings')}</PageTitle>
       <TriageCounts
         counts={triageCounts(inScope)}
         current={group}
@@ -94,27 +100,27 @@ export default async function ConsoleFindingsPage({ searchParams }: Search) {
       >
         <input type="hidden" name="status" value={group} />
         <label className="col-span-2 flex flex-col gap-1 text-xs text-muted md:col-span-1">
-          جست‌وجو در شناسه، عنوان و شواهد
+          {t('جست‌وجو در شناسه، عنوان و شواهد', 'Search id, title and evidence')}
           <input type="search" name="q" defaultValue={filter.q} dir="auto" className={inputClass} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted">
-          عامل
+          {t('عامل', 'Agent')}
           <select name="agent" defaultValue={filter.agent} className={inputClass}>
-            <option value="">همه‌ی عامل‌ها</option>
+            <option value="">{t('همه‌ی عامل‌ها', 'All agents')}</option>
             {agents.map((agent) => (
               <option key={agent} value={agent}>
-                {agentTitle(agent)}
+                {agentTitle(agent, t)}
               </option>
             ))}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted">
-          شدت
+          {t('شدت', 'Severity')}
           <select name="severity" defaultValue={filter.severity} className={inputClass}>
-            <option value="">همه‌ی شدت‌ها</option>
+            <option value="">{t('همه‌ی شدت‌ها', 'All severities')}</option>
             {SEVERITIES.map((severity) => (
               <option key={severity} value={severity}>
-                {SEVERITY_WORDS[severity]}
+                {t(SEVERITY_WORDS[severity])}
               </option>
             ))}
           </select>
@@ -123,23 +129,33 @@ export default async function ConsoleFindingsPage({ searchParams }: Search) {
           type="submit"
           className="min-h-touch rounded-control border border-strong px-4 text-sm font-bold text-fg hover:bg-surface-raised"
         >
-          نمایش
+          {t('نمایش', 'Show')}
         </button>
         {filtered && (
           <Link
             href={`/findings?status=${group}`}
             className="inline-flex min-h-touch items-center justify-center px-2 text-sm text-muted underline underline-offset-4"
           >
-            پاک کردن
+            {t('پاک کردن', 'Clear')}
           </Link>
         )}
       </form>
-      <Card title={`${fa(found.length)} یافته`}>
+      <Card title={t(`${t.n(found.length)} یافته`, `${plural(found.length, 'finding')}`)}>
         {!result.ok ? (
-          <p className="text-sm text-muted">یافته‌ها خوانده نشد؛ کمی بعد دوباره باز کنید.</p>
+          <p className="text-sm text-muted">
+            {t(
+              'یافته‌ها خوانده نشد؛ کمی بعد دوباره باز کنید.',
+              'The findings could not be read; open the page again shortly.',
+            )}
+          </p>
         ) : found.length === 0 ? (
           <p className="text-sm text-muted">
-            {filtered ? 'با این جست‌وجو و فیلترها یافته‌ای نیست.' : 'در این دسته یافته‌ای نیست.'}
+            {filtered
+              ? t(
+                  'با این جست‌وجو و فیلترها یافته‌ای نیست.',
+                  'No finding matches this search and these filters.',
+                )
+              : t('در این دسته یافته‌ای نیست.', 'No finding in this group.')}
           </p>
         ) : (
           <ul>
@@ -152,7 +168,7 @@ export default async function ConsoleFindingsPage({ searchParams }: Search) {
           page={page}
           pages={pages}
           hrefOf={(to) => href({ page: to })}
-          label="صفحه‌های یافته‌ها"
+          label={t('صفحه‌های یافته‌ها', 'Findings pages')}
         />
       </Card>
     </>

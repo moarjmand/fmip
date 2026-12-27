@@ -1,95 +1,124 @@
 import type { WatchdogCondition, WatchdogEventKind, WatchdogLevel } from '@fmip/contracts';
-import { fa } from './ui';
+import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
-/** The words of the server page (T-2274, D-566): Persian for every key the watchdog writes. */
+/** The words of the server page (T-2274, D-566): words for every key the watchdog writes. */
 
-const JOBS: Record<string, string> = {
-  live: 'بازی‌های زنده',
-  lineups: 'ترکیب‌ها',
-  post_match: 'جزئیات پس از بازی',
-  fixtures: 'برنامه‌ی بازی‌ها',
-  standings: 'جدول‌ها',
-  squads: 'فهرست بازیکنان',
-  people_names: 'نام بازیکنان',
-  kit_colours: 'رنگ پیراهن‌ها',
-  player_seasons: 'آمار فصل بازیکنان',
-  team_seasons: 'آمار فصل تیم‌ها',
-  coaches: 'مربیان',
-  transfers: 'نقل‌وانتقالات',
+const JOBS: Record<string, Words> = {
+  live: { fa: 'بازی‌های زنده', en: 'Live matches' },
+  lineups: { fa: 'ترکیب‌ها', en: 'Line-ups' },
+  post_match: { fa: 'جزئیات پس از بازی', en: 'Details after the match' },
+  fixtures: { fa: 'برنامه‌ی بازی‌ها', en: 'Fixtures' },
+  standings: { fa: 'جدول‌ها', en: 'Tables' },
+  squads: { fa: 'فهرست بازیکنان', en: 'Squads' },
+  people_names: { fa: 'نام بازیکنان', en: 'Player names' },
+  kit_colours: { fa: 'رنگ پیراهن‌ها', en: 'Shirt colours' },
+  player_seasons: { fa: 'آمار فصل بازیکنان', en: 'Player season figures' },
+  team_seasons: { fa: 'آمار فصل تیم‌ها', en: 'Team season figures' },
+  coaches: { fa: 'مربیان', en: 'Coaches' },
+  transfers: { fa: 'نقل‌وانتقالات', en: 'Transfers' },
 };
 
-const QUEUES: Record<string, string> = {
-  ingestion: 'دریافت داده',
-  'ingestion-live': 'داده‌ی زنده',
-  news: 'خبرها',
-  'channel-post': 'پست کانال',
-  'data-quality': 'کیفیت داده',
-  'match-alerts': 'خبرکردن از بازی',
-  'highlight-feed': 'ویدیوی گل‌ها',
-  'box-score-feed': 'آمار بازی',
-  'highlight-link-check': 'پیوند ویدیوها',
-  'viewing-defaults': 'پخش تلویزیونی',
-  settlement: 'امتیاز پیش‌بینی‌ها',
-  'contributor-flags': 'نشان مشارکت',
-  media: 'عکس‌ها',
-  retention: 'پاک‌سازی دوره‌ای',
-  'social-publishing': 'شبکه‌های اجتماعی',
-  'console-reminders': 'یادآورهای کنسول',
-  watchdog: 'خود نگهبان',
+const QUEUES: Record<string, Words> = {
+  ingestion: { fa: 'دریافت داده', en: 'Data ingestion' },
+  'ingestion-live': { fa: 'داده‌ی زنده', en: 'Live data' },
+  news: { fa: 'خبرها', en: 'News' },
+  'channel-post': { fa: 'پست کانال', en: 'Channel post' },
+  'data-quality': { fa: 'کیفیت داده', en: 'Data quality' },
+  'match-alerts': { fa: 'خبرکردن از بازی', en: 'Match alerts' },
+  'highlight-feed': { fa: 'ویدیوی گل‌ها', en: 'Goal videos' },
+  'box-score-feed': { fa: 'آمار بازی', en: 'Match statistics' },
+  'highlight-link-check': { fa: 'پیوند ویدیوها', en: 'Video links' },
+  'viewing-defaults': { fa: 'پخش تلویزیونی', en: 'TV listings' },
+  settlement: { fa: 'امتیاز پیش‌بینی‌ها', en: 'Prediction scoring' },
+  'contributor-flags': { fa: 'نشان مشارکت', en: 'Contributor badge' },
+  media: { fa: 'عکس‌ها', en: 'Photos' },
+  retention: { fa: 'پاک‌سازی دوره‌ای', en: 'Regular clean-up' },
+  'social-publishing': { fa: 'شبکه‌های اجتماعی', en: 'Social media' },
+  'console-reminders': { fa: 'یادآورهای کنسول', en: 'Console reminders' },
+  watchdog: { fa: 'خود نگهبان', en: 'The watchdog itself' },
 };
 
-const NAMES: Record<string, string> = {
-  server_cpu: 'پردازنده (ماندگار، ده دقیقه)',
-  server_memory: 'حافظه (ماندگار، ده دقیقه)',
-  server_disk: 'دیسک',
-  live_feed: 'تازه‌ماندن بازی‌های زنده',
-  request_budget: 'سهم روزانه‌ی درخواست به تأمین‌کننده',
-  api_football_refused: 'پاسخ‌دادن API-Football',
-  highlightly_budget: 'سهم روزانه‌ی Highlightly',
-  highlightly_refused: 'پاسخ‌دادن Highlightly',
-  http_5xx: 'خطای پاسخ‌های سایت (پنج دقیقه)',
-  db_pool_wait: 'کارهایی که پشت پایگاه داده ماندند',
-  model_service: 'سرویس مدل پیش‌بینی',
-  elo_source: 'امتیازهای Club Elo',
-  forecast_gap: 'بازی‌های ۴۸ ساعت آینده بدون پیش‌بینی',
-  data_quality: 'تناقض در داده‌ی بازی‌های زنده',
-  moderation_waiting: 'گزارش‌های منتظر ناظر',
-  backup: 'پشتیبان روزانه',
-  backup_size: 'فضای پشتیبان بیرون از سرور',
-  restore_drill: 'تمرین بازگرداندن پشتیبان',
-  person_adoption: 'تطبیق روزانه‌ی اشخاص',
-  training_aliases: 'بررسی هفتگی نام‌های آموزش مدل',
-  cloudflare_ranges: 'نشانی‌های Cloudflare',
+const NAMES: Record<string, Words> = {
+  server_cpu: { fa: 'پردازنده (ماندگار، ده دقیقه)', en: 'Processor (sustained, ten minutes)' },
+  server_memory: { fa: 'حافظه (ماندگار، ده دقیقه)', en: 'Memory (sustained, ten minutes)' },
+  server_disk: { fa: 'دیسک', en: 'Disk' },
+  live_feed: { fa: 'تازه‌ماندن بازی‌های زنده', en: 'Live matches staying fresh' },
+  request_budget: {
+    fa: 'سهم روزانه‌ی درخواست به تأمین‌کننده',
+    en: 'Daily share of requests to the provider',
+  },
+  api_football_refused: { fa: 'پاسخ‌دادن API-Football', en: 'API-Football answering' },
+  highlightly_budget: { fa: 'سهم روزانه‌ی Highlightly', en: 'Highlightly daily share' },
+  highlightly_refused: { fa: 'پاسخ‌دادن Highlightly', en: 'Highlightly answering' },
+  http_5xx: {
+    fa: 'خطای پاسخ‌های سایت (پنج دقیقه)',
+    en: 'Errors in the site’s answers (five minutes)',
+  },
+  db_pool_wait: { fa: 'کارهایی که پشت پایگاه داده ماندند', en: 'Work held up behind the database' },
+  model_service: { fa: 'سرویس مدل پیش‌بینی', en: 'Forecast model service' },
+  elo_source: { fa: 'امتیازهای Club Elo', en: 'Club Elo ratings' },
+  forecast_gap: {
+    fa: 'بازی‌های ۴۸ ساعت آینده بدون پیش‌بینی',
+    en: 'Matches of the next 48 hours without a forecast',
+  },
+  data_quality: { fa: 'تناقض در داده‌ی بازی‌های زنده', en: 'Contradictions in live match data' },
+  moderation_waiting: { fa: 'گزارش‌های منتظر ناظر', en: 'Reports waiting for a moderator' },
+  backup: { fa: 'پشتیبان روزانه', en: 'Daily backup' },
+  backup_size: { fa: 'فضای پشتیبان بیرون از سرور', en: 'Off-server backup space' },
+  restore_drill: { fa: 'تمرین بازگرداندن پشتیبان', en: 'Backup restore drill' },
+  person_adoption: { fa: 'تطبیق روزانه‌ی اشخاص', en: 'Daily matching of people' },
+  training_aliases: {
+    fa: 'بررسی هفتگی نام‌های آموزش مدل',
+    en: 'Weekly check of the model’s training names',
+  },
+  cloudflare_ranges: { fa: 'نشانی‌های Cloudflare', en: 'Cloudflare addresses' },
 };
 
-export function conditionWords(key: string): string {
+/** A key the console has no words for, as the watchdog wrote it. */
+const asIs = (key: string): Words => ({ fa: key, en: key });
+
+export function conditionWords(key: string, t: ConsoleT = CONSOLE_T.fa): string {
   const cut = key.indexOf(':');
   const kind = cut === -1 ? key : key.slice(0, cut);
   const target = cut === -1 ? '' : key.slice(cut + 1);
   switch (kind) {
     case 'ingest':
-      return `دریافت: ${JOBS[target] ?? target}`;
+      return t(
+        `دریافت: ${t(JOBS[target] ?? asIs(target))}`,
+        `Ingestion: ${t(JOBS[target] ?? asIs(target))}`,
+      );
     case 'jobs':
-      return `کارهای ناموفق: ${QUEUES[target] ?? target}`;
+      return t(
+        `کارهای ناموفق: ${t(QUEUES[target] ?? asIs(target))}`,
+        `Failed jobs: ${t(QUEUES[target] ?? asIs(target))}`,
+      );
     case 'backlog':
-      return `صف انتظار: ${QUEUES[target] ?? target}`;
+      return t(
+        `صف انتظار: ${t(QUEUES[target] ?? asIs(target))}`,
+        `Waiting queue: ${t(QUEUES[target] ?? asIs(target))}`,
+      );
     case 'delivery':
-      return target === 'email' ? 'فرستادن ایمیل' : 'فرستادن اعلان';
+      return target === 'email'
+        ? t('فرستادن ایمیل', 'Sending e-mail')
+        : t('فرستادن اعلان', 'Sending notifications');
     case 'candidate':
-      return `نسخه‌ی آزمایشی مدل ${target.split('@')[1] ?? target}`;
+      return t(
+        `نسخه‌ی آزمایشی مدل ${target.split('@')[1] ?? target}`,
+        `Trial model version ${target.split('@')[1] ?? target}`,
+      );
     default:
-      return NAMES[key] ?? key;
+      return t(NAMES[key] ?? asIs(key));
   }
 }
 
 export type ConditionGroup = 'server' | 'site' | 'data' | 'jobs' | 'backup';
 
-export const GROUP_WORDS: Record<ConditionGroup, string> = {
-  server: 'سرور',
-  site: 'سایت و سرویس‌ها',
-  data: 'دریافت داده',
-  jobs: 'کارهای پشت صحنه',
-  backup: 'پشتیبان و نگهداری',
+export const GROUP_WORDS: Record<ConditionGroup, Words> = {
+  server: { fa: 'سرور', en: 'Server' },
+  site: { fa: 'سایت و سرویس‌ها', en: 'Site and services' },
+  data: { fa: 'دریافت داده', en: 'Data ingestion' },
+  jobs: { fa: 'کارهای پشت صحنه', en: 'Background jobs' },
+  backup: { fa: 'پشتیبان و نگهداری', en: 'Backup and upkeep' },
 };
 
 const BACKUP = new Set([
@@ -118,11 +147,11 @@ export function groupOf(key: string): ConditionGroup {
   return 'site';
 }
 
-export const LEVEL_WORDS: Record<WatchdogLevel, string> = {
-  ok: 'سالم',
-  degraded: 'هشدار',
-  failing: 'خراب',
-  unknown: 'نامعلوم',
+export const LEVEL_WORDS: Record<WatchdogLevel, Words> = {
+  ok: { fa: 'سالم', en: 'Healthy' },
+  degraded: { fa: 'هشدار', en: 'Warning' },
+  failing: { fa: 'خراب', en: 'Failing' },
+  unknown: { fa: 'نامعلوم', en: 'Unknown' },
 };
 
 /**
@@ -136,45 +165,58 @@ export const LEVEL_TONE: Record<WatchdogLevel, string> = {
   unknown: 'border-dashed border-strong text-muted',
 };
 
-export const EVENT_WORDS: Record<WatchdogEventKind, string> = {
-  raised: 'هشدار شروع شد',
-  escalated: 'بدتر شد',
-  eased: 'سبک‌تر شد',
-  recovered: 'برطرف شد',
-  unobservable: 'دیگر سنجیدنی نبود',
-  observable: 'دوباره سنجیده شد',
+export const EVENT_WORDS: Record<WatchdogEventKind, Words> = {
+  raised: { fa: 'هشدار شروع شد', en: 'Warning started' },
+  escalated: { fa: 'بدتر شد', en: 'Got worse' },
+  eased: { fa: 'سبک‌تر شد', en: 'Eased' },
+  recovered: { fa: 'برطرف شد', en: 'Recovered' },
+  unobservable: { fa: 'دیگر سنجیدنی نبود', en: 'No longer measurable' },
+  observable: { fa: 'دوباره سنجیده شد', en: 'Measured again' },
 };
 
 /** Seconds as «۳ روز و ۴ ساعت»: the two largest units that are not zero. */
-export function duration(seconds: number): string {
+export function duration(seconds: number, t: ConsoleT = CONSOLE_T.fa): string {
   const s = Math.max(0, Math.round(seconds));
-  if (s < 60) return `${fa(s)} ثانیه`;
+  if (s < 60) return t(`${t.n(s)} ثانیه`, plural(s, 'second'));
   const minutes = Math.floor(s / 60);
-  if (minutes < 60) return `${fa(minutes)} دقیقه`;
+  if (minutes < 60) return t(`${t.n(minutes)} دقیقه`, plural(minutes, 'minute'));
   const hours = Math.floor(minutes / 60);
-  const two = (a: string, rest: number, unit: string) =>
-    rest === 0 ? a : `${a} و ${fa(rest)} ${unit}`;
-  if (hours < 24) return two(`${fa(hours)} ساعت`, minutes % 60, 'دقیقه');
-  return two(`${fa(Math.floor(hours / 24))} روز`, hours % 24, 'ساعت');
+  const days = Math.floor(hours / 24);
+  const and = (a: string, rest: number, b: string) =>
+    rest === 0 ? a : t(`${a} و ${b}`, `${a} and ${b}`);
+  const minuteWords = t(`${t.n(minutes % 60)} دقیقه`, plural(minutes % 60, 'minute'));
+  if (hours < 24)
+    return and(t(`${t.n(hours)} ساعت`, plural(hours, 'hour')), minutes % 60, minuteWords);
+  return and(
+    t(`${t.n(days)} روز`, plural(days, 'day')),
+    hours % 24,
+    t(`${t.n(hours % 24)} ساعت`, plural(hours % 24, 'hour')),
+  );
 }
 
 /** Bytes in the binary units the server's own tools use. */
-export function bytes(value: number): string {
-  const units = ['بایت', 'کیلوبایت', 'مگابایت', 'گیگابایت'] as const;
+export function bytes(value: number, t: ConsoleT = CONSOLE_T.fa): string {
+  const units = [
+    t('بایت', 'bytes'),
+    t('کیلوبایت', 'KB'),
+    t('مگابایت', 'MB'),
+    t('گیگابایت', 'GB'),
+  ] as const;
   let n = value;
   let i = 0;
   while (Math.abs(n) >= 1024 && i < units.length - 1) {
     n /= 1024;
     i += 1;
   }
-  return `${fa(i === 3 ? Math.round(n * 10) / 10 : Math.round(n))} ${units[i] ?? ''}`;
+  return `${t.n(i === 3 ? Math.round(n * 10) / 10 : Math.round(n))} ${units[i] ?? ''}`;
 }
 
-export const percentWords = (value: number): string => `${fa(Math.round(value * 10) / 10)}٪`;
+export const percentWords = (value: number, t: ConsoleT = CONSOLE_T.fa): string =>
+  t.percent(Math.round(value * 10) / 10);
 
-export function observedWords(condition: WatchdogCondition): string {
+export function observedWords(condition: WatchdogCondition, t: ConsoleT = CONSOLE_T.fa): string {
   if (condition.observed === null) return '—';
-  if (condition.threshold.unit === 'seconds') return duration(condition.observed);
-  if (condition.threshold.unit === 'percent') return percentWords(condition.observed);
-  return fa(condition.observed);
+  if (condition.threshold.unit === 'seconds') return duration(condition.observed, t);
+  if (condition.threshold.unit === 'percent') return percentWords(condition.observed, t);
+  return t.n(condition.observed);
 }

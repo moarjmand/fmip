@@ -23,9 +23,15 @@ import {
   topicsOf,
 } from '../../board-words';
 import { ConsoleForm } from '../../console-form';
-import { Badge, Card, PageTitle, fa, inputClass, when } from '../../ui';
+import { Badge, Card, PageTitle, inputClass } from '../../ui';
+import { useT } from '#console-t';
+import { plural } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'تابلوی پروژه' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('تابلوی پروژه', 'Project board') };
+}
 
 /** The done list shows its newest; `?done=all` shows more, and a search reaches every card. */
 const DONE_SHOWN = 10;
@@ -36,11 +42,17 @@ const PEOPLE = ['مصطفی', 'محمد', 'Claude'];
 type Search = { q?: string; label?: string; who?: string; done?: string };
 
 function ColumnSelect({ value, className }: { value: ConsoleBoardColumn; className: string }) {
+  const t = useT();
   return (
-    <select name="column" defaultValue={value} aria-label="ستون" className={className}>
+    <select
+      name="column"
+      defaultValue={value}
+      aria-label={t('ستون', 'Column')}
+      className={className}
+    >
       {CONSOLE_BOARD_COLUMNS.map((c) => (
         <option key={c} value={c}>
-          {COLUMN_WORDS[c]}
+          {t(COLUMN_WORDS[c])}
         </option>
       ))}
     </select>
@@ -48,11 +60,12 @@ function ColumnSelect({ value, className }: { value: ConsoleBoardColumn; classNa
 }
 
 function Fields({ card, people }: { card?: ConsoleBoardCard; people: string[] }) {
+  const t = useT();
   const label = 'flex flex-col gap-1 text-xs text-muted';
   return (
     <>
       <label className={label}>
-        عنوان
+        {t('عنوان', 'Title')}
         <input
           name="title"
           required
@@ -62,7 +75,7 @@ function Fields({ card, people }: { card?: ConsoleBoardCard; people: string[] })
         />
       </label>
       <label className={label}>
-        شرح
+        {t('شرح', 'Description')}
         <textarea
           name="body"
           rows={card === undefined ? 3 : 5}
@@ -72,13 +85,20 @@ function Fields({ card, people }: { card?: ConsoleBoardCard; people: string[] })
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className={label}>
-          ستون
-          <ColumnSelect value={card?.column ?? 'next'} className={inputClass} />
+          {t(
+            <>
+              ستون
+              <ColumnSelect value={card?.column ?? 'next'} className={inputClass} />
+            </>,
+            <>
+              Column <ColumnSelect value={card?.column ?? 'next'} className={inputClass} />
+            </>,
+          )}
         </label>
         <label className={label}>
-          با چه کسی
+          {t('با چه کسی', 'Who it is with')}
           <select name="assignee" defaultValue={card?.assignee ?? ''} className={inputClass}>
-            <option value="">هیچ‌کس</option>
+            <option value="">{t('هیچ‌کس', 'No one')}</option>
             {people.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -87,7 +107,7 @@ function Fields({ card, people }: { card?: ConsoleBoardCard; people: string[] })
           </select>
         </label>
         <label className={label}>
-          سررسید (میلادی)
+          {t('سررسید (میلادی)', 'Due date (Gregorian)')}
           <input
             type="date"
             name="due_on"
@@ -96,10 +116,10 @@ function Fields({ card, people }: { card?: ConsoleBoardCard; people: string[] })
           />
         </label>
         <label className={label}>
-          برچسب‌ها، با ویرگول
+          {t('برچسب‌ها، با ویرگول', 'Labels, separated by commas')}
           <input
             name="labels"
-            defaultValue={card?.labels.map(labelWords).join('، ')}
+            defaultValue={card?.labels.map((label) => labelWords(label, t)).join(t.comma)}
             className={inputClass}
           />
         </label>
@@ -119,6 +139,7 @@ function BoardCard({
   now: number;
   today: string;
 }) {
+  const t = useT();
   const late = isLate(card, today);
   const quiet = quietDays(card, now);
   const priority = priorityOf(card.labels);
@@ -137,19 +158,19 @@ function BoardCard({
       )}
       <div className="mt-2 flex flex-wrap items-center gap-1">
         {priority === 'high' && (
-          <Badge tone="border-accent text-accent">{priorityWords(priority)}</Badge>
+          <Badge tone="border-accent text-accent">{priorityWords(priority, t)}</Badge>
         )}
         {topicsOf(card.labels).map((label) => (
-          <Badge key={label}>{labelWords(label)}</Badge>
+          <Badge key={label}>{labelWords(label, t)}</Badge>
         ))}
         {card.assignee !== null && <Badge tone="border-strong text-fg">{card.assignee}</Badge>}
       </div>
       {(card.due_on !== null || quiet !== null) && (
         <p className={`mt-2 text-xs ${late ? 'text-danger' : 'text-muted'}`}>
           {card.due_on !== null &&
-            `${late ? 'از سررسید گذشته' : 'سررسید'}: ${when(card.due_on, false)}`}
+            `${late ? t('از سررسید گذشته', 'Overdue') : t('سررسید', 'Due')}: ${t.when(card.due_on, false)}`}
           {card.due_on !== null && quiet !== null && ' · '}
-          {quiet !== null && `${fa(quiet)} روز بی‌تغییر`}
+          {quiet !== null && t(`${t.n(quiet)} روز بی‌تغییر`, `${plural(quiet, 'day')} unchanged`)}
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-start gap-2">
@@ -159,19 +180,19 @@ function BoardCard({
             <input type="hidden" name="column" value={step.column} />
             <button
               type="submit"
-              aria-label={`${step.words}: ${card.title}`}
+              aria-label={`${t(step.words)}: ${card.title}`}
               className="min-h-9 rounded-control border border-strong px-3 text-xs text-fg"
             >
-              {step.words}
+              {t(step.words)}
             </button>
           </form>
         )}
         <details className="min-w-0 flex-1 open:basis-full">
           <summary className="flex min-h-9 w-fit cursor-pointer items-center rounded-control px-2 text-xs text-muted">
-            باز کردن و ویرایش
+            {t('باز کردن و ویرایش', 'Open and edit')}
           </summary>
           <div className="mt-2 flex flex-col gap-3 border-t border-default pt-3">
-            <ConsoleForm action={editCard} submit="ذخیره">
+            <ConsoleForm action={editCard} submit={t('ذخیره', 'Save')}>
               <input type="hidden" name="id" value={card.id} />
               {/* Drawn afresh for each version of the card, so what is sent is what was read. */}
               <Fragment key={card.updated_at}>
@@ -186,12 +207,12 @@ function BoardCard({
                     <span dir="ltr">{card.updated_by}</span> ·{' '}
                   </>
                 )}
-                {when(card.updated_at)}
+                {t.when(card.updated_at)}
               </span>
               <form action={archiveCard}>
                 <input type="hidden" name="id" value={card.id} />
                 <button type="submit" className="min-h-9 rounded-control px-2 text-danger">
-                  بایگانی
+                  {t('بایگانی', 'Archive')}
                 </button>
               </form>
             </div>
@@ -213,13 +234,19 @@ export default async function ConsoleBoardPage({
 }: {
   searchParams: Promise<Search>;
 }) {
+  const t = await consoleT();
   const [result, asked] = await Promise.all([consoleBoard(), searchParams]);
   if (!result.ok) {
     return (
       <>
-        <PageTitle>تابلوی پروژه</PageTitle>
-        <Card title="تابلو خوانده نشد">
-          <p className="text-sm text-muted">سرویس سایت پاسخ نداد. کمی بعد دوباره باز کنید.</p>
+        <PageTitle>{t('تابلوی پروژه', 'Project board')}</PageTitle>
+        <Card title={t('تابلو خوانده نشد', 'The board could not be read')}>
+          <p className="text-sm text-muted">
+            {t(
+              'سرویس سایت پاسخ نداد. کمی بعد دوباره باز کنید.',
+              'The site service did not answer. Open it again shortly.',
+            )}
+          </p>
         </Card>
       </>
     );
@@ -239,7 +266,7 @@ export default async function ConsoleBoardPage({
   const names = new Set(all.flatMap((card) => (card.assignee === null ? [] : [card.assignee])));
   const people = [...new Set([...PEOPLE, ...names])];
   const labels = [...new Set(open.flatMap((card) => card.labels))].sort((x, y) =>
-    labelWords(x).localeCompare(labelWords(y), 'fa'),
+    labelWords(x, t).localeCompare(labelWords(y, t), t.lang),
   );
   const done = cards
     .filter((card) => card.column === 'done')
@@ -252,15 +279,25 @@ export default async function ConsoleBoardPage({
     <>
       <PageTitle
         note={[
-          `${fa(open.length)} کار باز`,
-          late > 0 ? `${fa(late)} کار از سررسید گذشته` : null,
-          quiet > 0 ? `${fa(quiet)} کار بیش از یک ماه بی‌تغییر` : null,
-          `${fa(all.length - open.length)} کار انجام‌شده`,
+          t(`${t.n(open.length)} کار باز`, `${plural(open.length, 'open task')}`),
+          late > 0
+            ? t(`${t.n(late)} کار از سررسید گذشته`, `${plural(late, 'overdue task')}`)
+            : null,
+          quiet > 0
+            ? t(
+                `${t.n(quiet)} کار بیش از یک ماه بی‌تغییر`,
+                `${plural(quiet, 'task')} unchanged for over a month`,
+              )
+            : null,
+          t(
+            `${t.n(all.length - open.length)} کار انجام‌شده`,
+            `${plural(all.length - open.length, 'done task')}`,
+          ),
         ]
           .filter((part) => part !== null)
           .join(' · ')}
       >
-        تابلوی پروژه
+        {t('تابلوی پروژه', 'Project board')}
       </PageTitle>
 
       <form
@@ -271,20 +308,30 @@ export default async function ConsoleBoardPage({
           type="search"
           name="q"
           defaultValue={filter.q}
-          aria-label="جست‌وجو در کارت‌ها"
-          placeholder="جست‌وجو در کارت‌ها"
+          aria-label={t('جست‌وجو در کارت‌ها', 'Search cards')}
+          placeholder={t('جست‌وجو در کارت‌ها', 'Search cards')}
           className={`${inputClass} max-md:col-span-2`}
         />
-        <select name="label" defaultValue={filter.label} aria-label="برچسب" className={inputClass}>
-          <option value="">همه‌ی برچسب‌ها</option>
+        <select
+          name="label"
+          defaultValue={filter.label}
+          aria-label={t('برچسب', 'Label')}
+          className={inputClass}
+        >
+          <option value="">{t('همه‌ی برچسب‌ها', 'All labels')}</option>
           {labels.map((label) => (
             <option key={label} value={label}>
-              {labelWords(label)}
+              {labelWords(label, t)}
             </option>
           ))}
         </select>
-        <select name="who" defaultValue={filter.who} aria-label="با چه کسی" className={inputClass}>
-          <option value="">با هر کسی</option>
+        <select
+          name="who"
+          defaultValue={filter.who}
+          aria-label={t('با چه کسی', 'Who it is with')}
+          className={inputClass}
+        >
+          <option value="">{t('با هر کسی', 'Anyone')}</option>
           {people.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -295,26 +342,29 @@ export default async function ConsoleBoardPage({
           type="submit"
           className="min-h-touch rounded-control border border-strong px-4 text-sm text-fg max-md:col-span-2"
         >
-          نشان بده
+          {t('نشان بده', 'Show')}
         </button>
       </form>
       {filtered && (
         <p className="text-sm text-muted">
           {cards.length === 0
-            ? 'هیچ کارتی با این جست‌وجو پیدا نشد.'
-            : `${fa(cards.length)} کارت پیدا شد.`}{' '}
+            ? t('هیچ کارتی با این جست‌وجو پیدا نشد.', 'No card matches this search.')
+            : t(
+                `${t.n(cards.length)} کارت پیدا شد.`,
+                `${plural(cards.length, 'card')} found.`,
+              )}{' '}
           <Link href="/board" className="text-accent underline underline-offset-4">
-            نمایش همه
+            {t('نمایش همه', 'Show all')}
           </Link>
         </p>
       )}
 
       <details className="rounded-card border border-default bg-surface px-4">
         <summary className="flex min-h-touch cursor-pointer items-center text-sm font-bold text-accent">
-          افزودن کارت
+          {t('افزودن کارت', 'Add card')}
         </summary>
         <div className="max-w-measure pb-4">
-          <ConsoleForm action={addCard} submit="اضافه کن">
+          <ConsoleForm action={addCard} submit={t('اضافه کن', 'Add')}>
             <Fields people={people} />
           </ConsoleForm>
         </div>
@@ -331,10 +381,10 @@ export default async function ConsoleBoardPage({
               className="min-w-0 rounded-card bg-surface-raised p-3"
             >
               <h2 id={`column-${column}`} className="text-sm font-bold text-fg">
-                {COLUMN_WORDS[column]} <span className="text-caption">({fa(mine.length)})</span>
+                {t(COLUMN_WORDS[column])} <span className="text-caption">({t.n(mine.length)})</span>
               </h2>
               {mine.length === 0 ? (
-                <p className="mt-2 text-xs text-muted">{COLUMN_HINTS[column]}</p>
+                <p className="mt-2 text-xs text-muted">{t(COLUMN_HINTS[column])}</p>
               ) : (
                 <ul className="mt-2 flex flex-col gap-2">
                   {mine.map((card) => (
@@ -348,7 +398,7 @@ export default async function ConsoleBoardPage({
       </div>
 
       {done.length > 0 && (
-        <Card title={`${COLUMN_WORDS.done} (${fa(done.length)})`}>
+        <Card title={`${t(COLUMN_WORDS.done)} (${t.n(done.length)})`}>
           <ul className="grid gap-2 md:grid-cols-2">
             {doneShown.map((card) => (
               <BoardCard key={card.id} card={card} people={people} now={now} today={today} />
@@ -363,8 +413,14 @@ export default async function ConsoleBoardPage({
               className="mt-3 inline-flex min-h-touch items-center text-sm text-accent underline underline-offset-4"
             >
               {done.length > DONE_MOST
-                ? `${fa(DONE_MOST)} کارت تازه‌تر را نشان بده`
-                : `همه‌ی ${fa(done.length)} کارت را نشان بده`}
+                ? t(
+                    `${t.n(DONE_MOST)} کارت تازه‌تر را نشان بده`,
+                    `Show the ${t.n(DONE_MOST)} most recent cards`,
+                  )
+                : t(
+                    `همه‌ی ${t.n(done.length)} کارت را نشان بده`,
+                    `Show all ${plural(done.length, 'card')}`,
+                  )}
             </Link>
           )}
         </Card>

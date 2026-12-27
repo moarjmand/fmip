@@ -17,9 +17,14 @@ import {
   progressOf,
   whoKey,
 } from '../../checklist-words';
-import { Card, fa } from '../../ui';
+import { Card } from '../../ui';
+import { plural } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'فهرست راه‌اندازی' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('فهرست راه‌اندازی', 'Launch checklist') };
+}
 
 type Param = string | string[] | undefined;
 type Props = { searchParams: Promise<{ tab?: Param; who?: Param; status?: Param }> };
@@ -43,6 +48,7 @@ const CHIP_OFF = 'border-default bg-surface text-muted hover:text-fg';
  * the one client part (`checklist-item.tsx`).
  */
 export default async function ConsoleChecklistPage({ searchParams }: Props) {
+  const t = await consoleT();
   const params = await searchParams;
   const rawTab = one(params.tab);
   const tab: ConsoleChecklistList = (CONSOLE_CHECKLIST_LISTS as readonly unknown[]).includes(rawTab)
@@ -58,9 +64,14 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
   if (!result.ok) {
     return (
       <>
-        <h1 className="text-xl font-bold">فهرست بررسی پیش از راه‌اندازی</h1>
+        <h1 className="text-xl font-bold">
+          {t('فهرست بررسی پیش از راه‌اندازی', 'Pre-launch checklist')}
+        </h1>
         <p className="text-sm text-danger" role="alert">
-          فهرست خوانده نشد. کمی بعد دوباره امتحان کنید.
+          {t(
+            'فهرست خوانده نشد. کمی بعد دوباره امتحان کنید.',
+            'The list could not be read. Try again shortly.',
+          )}
         </p>
       </>
     );
@@ -68,8 +79,8 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
   const { sections, people } = result.data;
   const whoOptions = [
     ...people.map((p) => ({ key: p.username, label: p.display_name })),
-    { key: 'agents', label: AGENTS_WORDS },
-    { key: 'none', label: NOBODY_WORDS },
+    { key: 'agents', label: t(AGENTS_WORDS) },
+    { key: 'none', label: t(NOBODY_WORDS) },
   ];
   const who = whoOptions.some((o) => o.key === rawWho) ? rawWho : undefined;
 
@@ -95,22 +106,25 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
     listItems.filter((i) => whoKey(i.assignee, people) === key).length;
 
   const sectionTitle = Object.fromEntries(
-    sections.map((s) => [s.id, `${LIST_WORDS[s.list].short} — ${s.title}`]),
+    sections.map((s) => [s.id, `${t(LIST_WORDS[s.list].short)} — ${s.title}`]),
   );
   const sectionChoices = sections.map((s) => ({ id: s.id, label: sectionTitle[s.id]! }));
 
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-bold">فهرست بررسی پیش از راه‌اندازی</h1>
+        <h1 className="text-xl font-bold">
+          {t('فهرست بررسی پیش از راه‌اندازی', 'Pre-launch checklist')}
+        </h1>
         <p className="max-w-measure text-sm text-muted">
-          هر مورد را با وضعیت و مسئولش در همان ردیف تغییر دهید؛ یادداشت‌ها، تاریخچه‌ی تغییرها و
-          مدیریت مورد (ویرایش متن، انتقال، ترتیب، حذف با دلیل) با دکمه‌ی «یادداشت» باز می‌شود. هر
-          تغییر با نام و زمان در تاریخچه‌ی مورد و کارنامه‌ی کنسول می‌ماند.
+          {t(
+            'هر مورد را با وضعیت و مسئولش در همان ردیف تغییر دهید؛ یادداشت‌ها، تاریخچه‌ی تغییرها و مدیریت مورد (ویرایش متن، انتقال، ترتیب، حذف با دلیل) با دکمه‌ی «یادداشت» باز می‌شود. هر تغییر با نام و زمان در تاریخچه‌ی مورد و کارنامه‌ی کنسول می‌ماند.',
+            'Change each item’s status and assignee in its row; notes, change history and item management (edit text, move, reorder, delete with a reason) open with the “Notes” button. Every change stays, with name and time, in the item’s history and the Console log.',
+          )}
         </p>
       </div>
 
-      <nav aria-label="فهرست‌ها">
+      <nav aria-label={t('فهرست‌ها', 'Lists')}>
         <ul className="grid gap-2 md:grid-cols-3">
           {CONSOLE_CHECKLIST_LISTS.map((list) => {
             const p = progressOf(sections.filter((s) => s.list === list).flatMap((s) => s.items));
@@ -130,7 +144,7 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
                   <span
                     className={`text-sm leading-6 ${active ? 'font-bold text-fg' : 'text-muted'}`}
                   >
-                    {LIST_WORDS[list].title}
+                    {t(LIST_WORDS[list].title)}
                   </span>
                   <ProgressBar progress={p} size="sm" />
                   <ProgressWords progress={p} />
@@ -143,17 +157,36 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
 
       {tab === 'readiness' && (
         <p className="max-w-measure text-sm text-muted" data-testid="readiness-intro">
-          این فهرست بازبینی خودِ {AGENTS_WORDS} پیش از راه‌اندازی است: بخش‌ها و موردهایش را تیم
-          عامل‌ها از خط فرمان سرور می‌نویسد و هر تغییرش با همین نام در تاریخچه‌ی مورد و کارنامه‌ی
-          کنسول می‌ماند. وضعیت، مسئول و یادداشت را شما هم مثل دو فهرست دیگر همین‌جا تغییر می‌دهید.
+          {t(
+            <>
+              این فهرست بازبینی خودِ {t(AGENTS_WORDS)} پیش از راه‌اندازی است: بخش‌ها و موردهایش را
+              تیم عامل‌ها از خط فرمان سرور می‌نویسد و هر تغییرش با همین نام در تاریخچه‌ی مورد و
+              کارنامه‌ی کنسول می‌ماند. وضعیت، مسئول و یادداشت را شما هم مثل دو فهرست دیگر همین‌جا
+              تغییر می‌دهید.
+            </>,
+            <>
+              This is the own pre-launch review list of the {t(AGENTS_WORDS)}: the agent team writes
+              its sections and items from the server’s command line, and every change to it stays
+              under that name in the item’s history and the Console log. You change status, assignee
+              and notes here too, as on the other two lists.
+            </>,
+          )}
         </p>
       )}
 
-      <Card title={`پیشرفت و فیلترها — ${LIST_WORDS[tab].short}`}>
+      <Card
+        title={t(
+          `پیشرفت و فیلترها — ${t(LIST_WORDS[tab].short)}`,
+          `Progress and filters — ${t(LIST_WORDS[tab].short)}`,
+        )}
+      >
         <div className="flex flex-col gap-3">
           <ProgressBar progress={progress} />
           <ProgressWords progress={progress} />
-          <nav aria-label="وضعیت" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+          <nav
+            aria-label={t('وضعیت', 'Status')}
+            className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]"
+          >
             <ul className="flex gap-1.5">
               <li>
                 <Link
@@ -161,8 +194,15 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
                   aria-current={status === undefined ? 'page' : undefined}
                   className={`${CHIP} ${status === undefined ? CHIP_ON : CHIP_OFF}`}
                 >
-                  همه‌ی وضعیت‌ها
-                  <span className="text-xs">{fa(listItems.length)}</span>
+                  {t(
+                    <>
+                      همه‌ی وضعیت‌ها
+                      <span className="text-xs">{t.n(listItems.length)}</span>
+                    </>,
+                    <>
+                      All statuses <span className="text-xs">{t.n(listItems.length)}</span>
+                    </>,
+                  )}
                 </Link>
               </li>
               {CONSOLE_CHECKLIST_STATUSES.map((s) => (
@@ -177,23 +217,26 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
                       aria-hidden="true"
                       className={`size-2.5 rounded-pill ${STATUS_TONE[s].dot}`}
                     />
-                    {STATUS_WORDS[s]}
-                    <span className="text-xs">{fa(progress.by[s])}</span>
+                    {t(STATUS_WORDS[s])}
+                    <span className="text-xs">{t.n(progress.by[s])}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           </nav>
-          <nav aria-label="مسئول" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+          <nav
+            aria-label={t('مسئول', 'Assignee')}
+            className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]"
+          >
             <ul className="flex items-center gap-1.5">
-              <li className="whitespace-nowrap text-xs text-muted">مسئول:</li>
+              <li className="whitespace-nowrap text-xs text-muted">{t('مسئول:', 'Assignee:')}</li>
               <li>
                 <Link
                   href={href({ status })}
                   aria-current={who === undefined ? 'page' : undefined}
                   className={`${CHIP} ${who === undefined ? CHIP_ON : CHIP_OFF}`}
                 >
-                  همه
+                  {t('همه', 'All')}
                 </Link>
               </li>
               {whoOptions.map((o) => (
@@ -205,7 +248,7 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
                     data-testid="who-filter"
                   >
                     <span dir="auto">{o.label}</span>
-                    <span className="text-xs">{fa(countOf(o.key))}</span>
+                    <span className="text-xs">{t.n(countOf(o.key))}</span>
                   </Link>
                 </li>
               ))}
@@ -213,10 +256,21 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
           </nav>
           {filtered && (
             <p className="text-sm text-muted" role="status">
-              {fa(shownCount)} مورد از {fa(listItems.length)} با این فیلتر.{' '}
-              <Link href={href({})} className={`font-bold text-accent underline ${FOCUS}`}>
-                برداشتن فیلترها
-              </Link>
+              {t(
+                <>
+                  {t.n(shownCount)} مورد از {t.n(listItems.length)} با این فیلتر.{' '}
+                  <Link href={href({})} className={`font-bold text-accent underline ${FOCUS}`}>
+                    برداشتن فیلترها
+                  </Link>
+                </>,
+                <>
+                  Showing {t.n(shownCount)} of {plural(listItems.length, 'item')} with this filter.{' '}
+                  <Link href={href({})} className={`font-bold text-accent underline ${FOCUS}`}>
+                    {' '}
+                    Clear filters{' '}
+                  </Link>
+                </>,
+              )}
             </p>
           )}
         </div>
@@ -226,13 +280,21 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
         <Card>
           <p className="text-sm text-muted" role="status">
             {tab === 'readiness'
-              ? 'هنوز بخشی در این فهرست نیست؛ تیم عامل‌ها بخش‌ها و موردهای بازبینی را از خط فرمان سرور اضافه می‌کند.'
-              : 'هنوز بخشی در این فهرست نیست.'}
+              ? t(
+                  'هنوز بخشی در این فهرست نیست؛ تیم عامل‌ها بخش‌ها و موردهای بازبینی را از خط فرمان سرور اضافه می‌کند.',
+                  'This list has no section yet; the agent team adds review sections and items from the server’s command line.',
+                )
+              : t('هنوز بخشی در این فهرست نیست.', 'This list has no section yet.')}
           </p>
         </Card>
       ) : filtered && shownCount === 0 ? (
         <Card>
-          <p className="text-sm text-muted">موردی با این فیلتر در این فهرست نیست.</p>
+          <p className="text-sm text-muted">
+            {t(
+              'موردی با این فیلتر در این فهرست نیست.',
+              'No item in this list matches this filter.',
+            )}
+          </p>
         </Card>
       ) : (
         listSections.map((section) => {

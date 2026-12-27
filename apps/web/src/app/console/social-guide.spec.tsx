@@ -46,11 +46,11 @@ describe("the social tab's guide (T-2138)", () => {
 
   it('lists the five London slots of the contracts, in order', () => {
     expect(GUIDE_SLOTS.map(([london]) => london)).toEqual([
-      '۰۸:۳۰',
-      '۱۲:۰۰',
-      '۱۶:۳۰',
-      '۱۹:۰۰',
-      '۲۱:۴۵',
+      '08:30',
+      '12:00',
+      '16:30',
+      '19:00',
+      '21:45',
     ]);
   });
 

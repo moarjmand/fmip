@@ -10,8 +10,10 @@ import { DeskMoveButton } from './desk-move';
 import { TOPIC_WORDS, decisionDesk, decisionTopic, moveToSay, personWords } from './desks';
 import { MovedLine } from './desk-parts';
 import { direction, inline } from './markdown';
-import { Badge, Chevron, STATUS_WORDS, agentTitle, when } from './ui';
+import { Badge, Chevron, STATUS_WORDS, agentTitle } from './ui';
 import { deciderWords } from './words';
+import { useT } from '#console-t';
+import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * A decision desk's question (T-2137, T-2210, T-2230): each open one is one
@@ -26,19 +28,19 @@ import { deciderWords } from './words';
  */
 
 type Subject = ConsoleDecisionEntityKind | 'other';
-export const SUBJECT_WORDS: Record<Subject, string> = {
-  match: 'بازی',
-  player: 'بازیکن',
-  team: 'تیم',
-  competition: 'رقابت',
-  other: 'سایر',
+export const SUBJECT_WORDS: Record<Subject, Words> = {
+  match: { fa: 'بازی', en: 'Match' },
+  player: { fa: 'بازیکن', en: 'Player' },
+  team: { fa: 'تیم', en: 'Team' },
+  competition: { fa: 'رقابت', en: 'Competition' },
+  other: { fa: 'سایر', en: 'Other' },
 };
 
-const ENTITY_WORDS: Record<ConsoleDecisionEntityKind, string> = {
-  match: 'بازی',
-  player: 'بازیکن',
-  team: 'تیم',
-  competition: 'رقابت',
+const ENTITY_WORDS: Record<ConsoleDecisionEntityKind, Words> = {
+  match: { fa: 'بازی', en: 'Match' },
+  player: { fa: 'بازیکن', en: 'Player' },
+  team: { fa: 'تیم', en: 'Team' },
+  competition: { fa: 'رقابت', en: 'Competition' },
 };
 
 export const subjectOf = (decision: ConsoleDecision): Subject => decision.subject ?? 'other';
@@ -75,12 +77,12 @@ export function paragraphs(text: string, limit = 320): string[] {
 }
 
 /** Who raised a question, in Persian: the engineering session, an agent's title, or as written. */
-export function raiserWords(from: string | null | undefined): string {
-  if (from === null || from === undefined || from === '') return 'نامشخص';
-  if (from === 'engineering-session') return 'جلسه‌ی مهندسی';
-  if (from === 'maintainer') return 'مصطفی';
-  if (from === 'teammate') return 'محمد';
-  return agentTitle(from);
+export function raiserWords(from: string | null | undefined, t: ConsoleT = CONSOLE_T.fa): string {
+  if (from === null || from === undefined || from === '') return t('نامشخص', 'Unknown');
+  if (from === 'engineering-session') return t('جلسه‌ی مهندسی', 'Engineering session');
+  if (from === 'maintainer') return t('مصطفی', 'Mostafa');
+  if (from === 'teammate') return t('محمد', 'Mohammad');
+  return agentTitle(from, t);
 }
 
 const hostOf = (url: string): string => {
@@ -105,7 +107,12 @@ function ExternalMark() {
   );
 }
 
-const NEW_TAB = <span className="sr-only"> (در زبانه‌ی تازه باز می‌شود)</span>;
+function NewTab() {
+  const t = useT();
+  return (
+    <span className="sr-only"> {t('(در زبانه‌ی تازه باز می‌شود)', '(opens in a new tab)')}</span>
+  );
+}
 
 function Entities({
   entities,
@@ -114,8 +121,15 @@ function Entities({
   entities: readonly ConsoleDecisionEntity[];
   site: string;
 }) {
+  const t = useT();
   return (
-    <ul className="flex flex-wrap gap-2" aria-label="تیم‌ها، بازیکنان و بازی‌های این پرسش">
+    <ul
+      className="flex flex-wrap gap-2"
+      aria-label={t(
+        'تیم‌ها، بازیکنان و بازی‌های این پرسش',
+        'Teams, players and matches in this question',
+      )}
+    >
       {entities.map((entity) => (
         <li key={`${entity.kind}-${entity.id}`}>
           <a
@@ -125,12 +139,12 @@ function Entities({
             data-entity={entity.kind}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-pill border border-strong bg-canvas px-3 text-xs text-fg hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            <span className="text-caption">{ENTITY_WORDS[entity.kind]}</span>
+            <span className="text-caption">{t(ENTITY_WORDS[entity.kind])}</span>
             <span className="font-semibold" dir="ltr">
               {entity.name}
             </span>
             <ExternalMark />
-            {NEW_TAB}
+            <NewTab />
           </a>
         </li>
       ))}
@@ -139,6 +153,7 @@ function Entities({
 }
 
 function Evidence({ evidence }: { evidence: readonly ConsoleDecisionEvidence[] }) {
+  const t = useT();
   return (
     <ul className="flex flex-col gap-2">
       {evidence.map((item) => (
@@ -155,13 +170,15 @@ function Evidence({ evidence }: { evidence: readonly ConsoleDecisionEvidence[] }
                 {hostOf(item.url)}
               </span>
               <ExternalMark />
-              {NEW_TAB}
+              <NewTab />
             </a>
           ) : (
             <div className="flex flex-col gap-1">
               <span className="text-fg">
                 {item.label}
-                <span className="ms-2 text-xs text-caption">· فایل روی رایانه‌ی نگهدارنده</span>
+                <span className="ms-2 text-xs text-caption">
+                  {t('· فایل روی رایانه‌ی نگهدارنده', '· file on the maintainer’s computer')}
+                </span>
               </span>
               <code
                 dir="ltr"
@@ -193,6 +210,7 @@ export function OpenDecision({
   pending: ConsoleCommand | null;
   site: string;
 }) {
+  const t = useT();
   const titleId = `dd-${decision.id.replace(/[^A-Za-z0-9-]/g, '')}`;
   const subject = subjectOf(decision);
   const moved = moveToSay(decision.moved, decisionTopic(decision));
@@ -216,17 +234,34 @@ export function OpenDecision({
               {inline(decision.title)}
             </h3>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-              <Badge tone="border-accent text-accent">{TOPIC_WORDS[decisionTopic(decision)]}</Badge>
-              {subject !== 'other' && <Badge>{SUBJECT_WORDS[subject]}</Badge>}
+              <Badge tone="border-accent text-accent">
+                {t(TOPIC_WORDS[decisionTopic(decision)])}
+              </Badge>
+              {subject !== 'other' && <Badge>{t(SUBJECT_WORDS[subject])}</Badge>}
               {pending !== null && (
-                <Badge tone="border-success text-success">پاسخ ثبت شد · منتظر رایانه</Badge>
+                <Badge tone="border-success text-success">
+                  {t('پاسخ ثبت شد · منتظر رایانه', 'Answer recorded · waiting for the computer')}
+                </Badge>
               )}
               <span>
-                مطرح‌شده {decision.raised ? when(decision.raised, false) : 'در تاریخ نامشخص'} · از{' '}
-                {raiserWords(decision.from)}
+                {t(
+                  <>
+                    مطرح‌شده {decision.raised ? t.when(decision.raised, false) : 'در تاریخ نامشخص'}{' '}
+                    · از {raiserWords(decision.from, t)}
+                  </>,
+                  <>
+                    Raised {decision.raised ? t.when(decision.raised, false) : 'on an unknown date'}{' '}
+                    · by {raiserWords(decision.from, t)}
+                  </>,
+                )}
               </span>
               {moved !== null && (
-                <span className="text-fg">· فرستاده‌ی {personWords(moved.by)}</span>
+                <span className="text-fg">
+                  {t(
+                    <>· فرستاده‌ی {personWords(moved.by, t)}</>,
+                    <>· sent over by {personWords(moved.by, t)}</>,
+                  )}
+                </span>
               )}
             </span>
           </span>
@@ -238,8 +273,8 @@ export function OpenDecision({
         >
           {moved !== null && <MovedLine moved={moved} />}
           {decision.summary !== '' && (
-            <section aria-label="زمینه" className="flex flex-col gap-2">
-              <h3 className={sectionLabel}>زمینه</h3>
+            <section aria-label={t('زمینه', 'Background')} className="flex flex-col gap-2">
+              <h3 className={sectionLabel}>{t('زمینه', 'Background')}</h3>
               <div className="flex max-w-measure flex-col gap-2 text-sm leading-7 text-fg">
                 {paragraphs(decision.summary).map((paragraph, i) => (
                   <p key={i} dir={direction(paragraph)}>
@@ -252,42 +287,61 @@ export function OpenDecision({
 
           {entities.length > 0 && (
             <section className="flex flex-col gap-2">
-              <h3 className={sectionLabel}>در سایت</h3>
+              <h3 className={sectionLabel}>{t('در سایت', 'On the site')}</h3>
               <Entities entities={entities} site={site} />
             </section>
           )}
 
           {evidence.length > 0 && (
             <section className="flex flex-col gap-2">
-              <h3 className={sectionLabel}>منابع و شواهد</h3>
+              <h3 className={sectionLabel}>{t('منابع و شواهد', 'Sources and evidence')}</h3>
               <Evidence evidence={evidence} />
             </section>
           )}
 
           <section className="flex flex-col gap-2 border-t border-default pt-4">
-            <h3 className={sectionLabel}>تصمیم</h3>
+            <h3 className={sectionLabel}>{t('تصمیم', 'Decision')}</h3>
             {pending !== null ? (
               <div role="status" className="rounded-tile bg-surface-raised p-3 text-sm text-fg">
                 <p>
-                  <span className="font-bold text-success">پاسخ ثبت شد: </span>
+                  <span className="font-bold text-success">
+                    {t('پاسخ ثبت شد:', 'Answer recorded:')}{' '}
+                  </span>
                   <span dir="auto">{chosen}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted">
-                  <span dir="auto">
-                    {personWords(pending.requested_by_username ?? pending.requested_by)}
-                  </span>{' '}
-                  · {when(pending.requested_at)} · {STATUS_WORDS[pending.status] ?? pending.status}.
-                  در هم‌گام‌سازی بعدی رایانه اعمال می‌شود.
+                  {t(
+                    <>
+                      <span dir="auto">
+                        {personWords(pending.requested_by_username ?? pending.requested_by, t)}
+                      </span>{' '}
+                      · {t.when(pending.requested_at)} ·{' '}
+                      {t.or(STATUS_WORDS[pending.status], pending.status)}. در هم‌گام‌سازی بعدی
+                      رایانه اعمال می‌شود.
+                    </>,
+                    <>
+                      <span dir="auto">
+                        {' '}
+                        {personWords(pending.requested_by_username ?? pending.requested_by, t)}{' '}
+                      </span>{' '}
+                      · {t.when(pending.requested_at)} ·{' '}
+                      {t.or(STATUS_WORDS[pending.status], pending.status)}. Applied at the
+                      computer’s next sync.
+                    </>,
+                  )}
                 </p>
                 {pending.payload.note ? (
                   <p className="mt-1 text-xs text-muted" dir="auto">
-                    یادداشت: {pending.payload.note}
+                    {t(<>یادداشت: {pending.payload.note}</>, <>Note: {pending.payload.note}</>)}
                   </p>
                 ) : null}
               </div>
             ) : decision.options.length === 0 ? (
               <p className="text-sm text-muted">
-                این پرسش گزینه‌ای ندارد؛ پاسخ را در گفت‌وگو با جلسه‌ی مهندسی بدهید.
+                {t(
+                  'این پرسش گزینه‌ای ندارد؛ پاسخ را در گفت‌وگو با جلسه‌ی مهندسی بدهید.',
+                  'This question has no options; answer it in conversation with the engineering session.',
+                )}
               </p>
             ) : (
               <DecisionForm
@@ -321,6 +375,7 @@ export function OpenDecision({
 
 /** A decided question in the history: who chose what, when, with which note. */
 export function DecidedDecision({ decision, site }: { decision: ConsoleDecision; site: string }) {
+  const t = useT();
   const entities = decision.entities ?? [];
   return (
     <li className="border-b border-default py-3 last:border-b-0" data-decided={decision.id}>
@@ -328,25 +383,27 @@ export function DecidedDecision({ decision, site }: { decision: ConsoleDecision;
         <summary className="flex min-h-touch cursor-pointer list-none flex-col gap-1 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
           <span className="flex flex-wrap items-center gap-2">
             <Badge>
-              {/^D-\d+$/.test(decision.id) ? decision.id : TOPIC_WORDS[decisionTopic(decision)]}
+              {/^D-\d+$/.test(decision.id) ? decision.id : t(TOPIC_WORDS[decisionTopic(decision)])}
             </Badge>
             <span className="text-sm font-bold text-fg" dir={direction(decision.title)}>
               {inline(decision.title)}
             </span>
           </span>
           <span className="text-xs text-muted">
-            <span className="text-fg">انتخاب: </span>
+            <span className="text-fg">{t('انتخاب:', 'Choice:')} </span>
             <span dir="auto">{decision.answer ?? '—'}</span>
             {' · '}
-            {deciderWords(decision.decided_by) || 'نامشخص'}
-            {decision.decided_at !== null ? ` · ${when(decision.decided_at, false)}` : ''}
+            {deciderWords(decision.decided_by, t) || t('نامشخص', 'Unknown')}
+            {decision.decided_at !== null ? ` · ${t.when(decision.decided_at, false)}` : ''}
           </span>
           {decision.note ? (
             <span className="text-xs text-muted" dir="auto">
-              یادداشت: {decision.note}
+              {t(<>یادداشت: {decision.note}</>, <>Note: {decision.note}</>)}
             </span>
           ) : null}
-          <span className="text-xs text-accent group-open:hidden">زمینه و گزینه‌ها</span>
+          <span className="text-xs text-accent group-open:hidden">
+            {t('زمینه و گزینه‌ها', 'Background and options')}
+          </span>
         </summary>
         <div className="mt-3 flex flex-col gap-3 text-sm text-muted">
           {paragraphs(decision.summary).map((paragraph, i) => (

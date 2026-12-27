@@ -5,6 +5,8 @@ import type { ConsoleMemberActing } from '@fmip/contracts';
 import { CONSOLE_MEMBER_REASON_MAX } from '@fmip/contracts/console';
 import { type MemberActionState, actOnMember } from '@/lib/console-actions';
 import { ACTING_WORDS } from './member-words';
+import { useT } from '#console-t';
+import { CONSOLE_T, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * What a console person does to a member (T-2289, D-575): see the whole
@@ -50,47 +52,63 @@ const SECONDARY = `${BUTTON} border border-strong bg-canvas text-fg`;
 const FIELD =
   'w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus';
 
-const fa = new Intl.NumberFormat('fa-IR');
-
-export function rowsOf(view: MemberActionsView): Row[] {
+export function rowsOf(view: MemberActionsView, t: ConsoleT = CONSOLE_T.fa): Row[] {
   return [
     {
       key: 'address',
-      title: 'دیدن ایمیل کامل',
-      what: 'برای وقتی که باید به او نامه بنویسید. نام شما، زمان و دلیل در کارنامه ثبت می‌شود؛ خود ایمیل نه.',
-      submit: 'نشان بده',
+      title: t('دیدن ایمیل کامل', 'See the full e-mail'),
+      what: t(
+        'برای وقتی که باید به او نامه بنویسید. نام شما، زمان و دلیل در کارنامه ثبت می‌شود؛ خود ایمیل نه.',
+        'For when you need to write to them. Your name, the time and the reason are recorded in the log; the address itself is not.',
+      ),
+      submit: t('نشان بده', 'Show'),
     },
     ...(view.verified || view.suspended
       ? []
       : [
           {
             key: 'verification' as const,
-            title: 'فرستادن دوباره‌ی ایمیل تأیید',
-            what: 'پیوند تازه‌ای برای تأیید ایمیل می‌فرستد؛ در هر ۲۴ ساعت تا سه بار.',
-            submit: 'بفرست',
+            title: t('فرستادن دوباره‌ی ایمیل تأیید', 'Send the verification e-mail again'),
+            what: t(
+              'پیوند تازه‌ای برای تأیید ایمیل می‌فرستد؛ در هر ۲۴ ساعت تا سه بار.',
+              'Sends a new link to verify the e-mail; up to three times in 24 hours.',
+            ),
+            submit: t('بفرست', 'Send'),
           },
         ]),
     {
       key: 'sessions',
-      title: 'پایان دادن به همه‌ی ورودها',
-      what: 'این عضو از همه‌ی دستگاه‌ها خارج می‌شود و باید دوباره وارد شود. رمزش عوض نمی‌شود.',
-      submit: 'پایان بده',
-      idle: view.sessions === 0 ? 'اکنون از هیچ دستگاهی وارد نیست.' : undefined,
+      title: t('پایان دادن به همه‌ی ورودها', 'End all sign-ins'),
+      what: t(
+        'این عضو از همه‌ی دستگاه‌ها خارج می‌شود و باید دوباره وارد شود. رمزش عوض نمی‌شود.',
+        'This member is signed out of every device and has to sign in again. Their password does not change.',
+      ),
+      submit: t('پایان بده', 'End'),
+      idle:
+        view.sessions === 0
+          ? t('اکنون از هیچ دستگاهی وارد نیست.', 'They are not signed in on any device right now.')
+          : undefined,
     },
     view.suspended
       ? {
           key: 'reopen',
-          title: 'فعال کردن دوباره‌ی حساب',
-          what: 'دوباره می‌تواند وارد شود. ورودهایی که با تعلیق بسته شد بسته می‌ماند.',
-          submit: 'حساب را فعال کن',
+          title: t('فعال کردن دوباره‌ی حساب', 'Reopen the account'),
+          what: t(
+            'دوباره می‌تواند وارد شود. ورودهایی که با تعلیق بسته شد بسته می‌ماند.',
+            'They can sign in again. Sign-ins closed by the suspension stay closed.',
+          ),
+          submit: t('حساب را فعال کن', 'Reopen account'),
           told: view.verified,
           password: true,
         }
       : {
           key: 'suspend',
-          title: 'تعلیق حساب',
-          what: 'تا فعال‌سازی دوباره نمی‌تواند وارد شود و از همه‌ی دستگاه‌ها خارج می‌شود. پیش‌بینی‌ها و امتیازش پاک نمی‌شود.',
-          submit: 'حساب را تعلیق کن',
+          title: t('تعلیق حساب', 'Suspend the account'),
+          what: t(
+            'تا فعال‌سازی دوباره نمی‌تواند وارد شود و از همه‌ی دستگاه‌ها خارج می‌شود. پیش‌بینی‌ها و امتیازش پاک نمی‌شود.',
+            'They cannot sign in until it is reopened, and are signed out of every device. Their predictions and rating are not erased.',
+          ),
+          submit: t('حساب را تعلیق کن', 'Suspend account'),
           told: view.verified,
           password: true,
           danger: true,
@@ -99,6 +117,7 @@ export function rowsOf(view: MemberActionsView): Row[] {
 }
 
 export function MemberActions({ view }: { view: MemberActionsView }) {
+  const t = useT();
   const [state, run, busy] = useActionState<MemberActionState, FormData>(actOnMember, {
     error: null,
     done: null,
@@ -118,7 +137,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
   }, [state]);
 
   if (view.acting !== 'ready')
-    return <p className="text-sm text-muted">{ACTING_WORDS[view.acting]}</p>;
+    return <p className="text-sm text-muted">{t(ACTING_WORDS[view.acting])}</p>;
 
   const close = (key: Row['key']) => {
     setChoice({ under: state, open: null });
@@ -149,7 +168,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
                   }}
                   className="inline-flex min-h-touch items-center text-muted underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
-                  پنهان کن
+                  {t('پنهان کن', 'Hide')}
                 </button>
               </>
             )}
@@ -157,7 +176,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
         )}
       </div>
       <ul className="flex flex-col">
-        {rowsOf(view).map((row) => (
+        {rowsOf(view, t).map((row) => (
           <li
             key={row.key}
             className="flex flex-col gap-3 border-t border-default py-3 first:border-t-0 first:pt-0 last:pb-0"
@@ -184,7 +203,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
                     setChoice({ under: state, open: open === row.key ? null : row.key })
                   }
                 >
-                  {open === row.key ? 'بستن' : 'انتخاب…'}
+                  {open === row.key ? t('بستن', 'Close') : t('انتخاب…', 'Choose…')}
                   <span className="sr-only"> {row.title}</span>
                 </button>
               )}
@@ -221,6 +240,7 @@ export function ActionForm({
   busy: boolean;
   close: () => void;
 }) {
+  const t = useT();
   // Held here and not left to the browser: React empties a form after its action,
   // and a refused one must keep the reason. The password is typed again each time.
   const [reason, setReason] = useState('');
@@ -243,14 +263,23 @@ export function ActionForm({
       <input type="hidden" name="do" value={row.key} />
       <input type="hidden" name="member" value={id} />
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-bold text-fg">دلیل</span>
+        <span className="text-sm font-bold text-fg">{t('دلیل', 'Reason')}</span>
         <span className="text-xs text-muted">
           {row.told === undefined
-            ? 'در کارنامه می‌ماند.'
+            ? t('در کارنامه می‌ماند.', 'Stays in the log.')
             : row.told
-              ? 'همین متن برای خود عضو ایمیل می‌شود و در کارنامه می‌ماند.'
-              : 'در کارنامه می‌ماند. چون ایمیل این عضو تأیید نشده، خبری به او نمی‌رسد.'}{' '}
-          تا {fa.format(CONSOLE_MEMBER_REASON_MAX)} نویسه.
+              ? t(
+                  'همین متن برای خود عضو ایمیل می‌شود و در کارنامه می‌ماند.',
+                  'This text is e-mailed to the member and stays in the log.',
+                )
+              : t(
+                  'در کارنامه می‌ماند. چون ایمیل این عضو تأیید نشده، خبری به او نمی‌رسد.',
+                  'Stays in the log. This member’s e-mail is not verified, so no notice reaches them.',
+                )}{' '}
+          {t(
+            <>تا {t.n(CONSOLE_MEMBER_REASON_MAX)} نویسه.</>,
+            <>Up to {t.n(CONSOLE_MEMBER_REASON_MAX)} characters.</>,
+          )}
         </span>
         <textarea
           ref={why}
@@ -268,9 +297,14 @@ export function ActionForm({
       </label>
       {row.password && (
         <label className="flex flex-col gap-1 md:max-w-sm">
-          <span className="text-sm font-bold text-fg">رمز کنسول خودتان</span>
+          <span className="text-sm font-bold text-fg">
+            {t('رمز کنسول خودتان', 'Your own console password')}
+          </span>
           <span className="text-xs text-muted">
-            تا کسی که کنسول باز شما را دارد نتواند این کار را بکند.
+            {t(
+              'تا کسی که کنسول باز شما را دارد نتواند این کار را بکند.',
+              'So that someone holding your open console cannot do this.',
+            )}
           </span>
           <input
             ref={password}
@@ -291,10 +325,10 @@ export function ActionForm({
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className={row.danger ? DANGER : PRIMARY}>
-          {busy ? 'در حال انجام…' : row.submit}
+          {busy ? t('در حال انجام…', 'Working…') : row.submit}
         </button>
         <button type="button" disabled={busy} onClick={close} className={SECONDARY}>
-          انصراف
+          {t('انصراف', 'Cancel')}
         </button>
       </div>
     </form>

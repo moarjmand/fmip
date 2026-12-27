@@ -14,94 +14,118 @@ import {
   type ConsoleFlowTrigger,
 } from '@fmip/contracts';
 import type { ReactNode } from 'react';
-import { agentTitle, fa } from './ui';
+import { agentTitle } from './ui';
+import { useT } from '#console-t';
+import { Flow, FlowText } from './svg-flow';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * How one agent works, drawn on the server as SVG (T-1725, D-352): what
  * starts it, what it reads, its method's steps and its model, what it may
  * not do, what it leaves and who reads that, with a legend. No client code
- * and no library. Two drawings of the same data: right to left in columns
- * from 640 px, stacked top to bottom below it. Colours are the site's
+ * and no library. Two drawings of the same data: in columns that run with
+ * the page from 640 px, stacked top to bottom below it. Colours are the site's
  * tokens, so light and dark follow the theme.
  */
 
 // --- Words -------------------------------------------------------------------
 
-export const TRIGGER_WORDS: Record<ConsoleFlowTrigger, string> = {
-  schedule: 'برنامه',
-  'pull-request': 'هر PR تازه',
-  request: 'درخواست نگهدارنده، هم‌تیمی یا نشست مهندسی',
-  'run-now': 'دکمه‌ی «همین حالا اجرا کن» در کنسول',
-  chat: 'پیام در گفتگوی کنسول',
+export const TRIGGER_WORDS: Record<ConsoleFlowTrigger, Words> = {
+  schedule: { fa: 'برنامه', en: 'Schedule' },
+  'pull-request': { fa: 'هر PR تازه', en: 'Every new PR' },
+  request: {
+    fa: 'درخواست نگهدارنده، هم‌تیمی یا نشست مهندسی',
+    en: 'Maintainer, teammate or engineering request',
+  },
+  'run-now': { fa: 'دکمه‌ی «همین حالا اجرا کن» در کنسول', en: '“Run now” button in the console' },
+  chat: { fa: 'پیام در گفتگوی کنسول', en: 'Message in console chat' },
 };
 
 /** When a schedule runs, as the team charter says: weekly is Monday, monthly the first Monday. */
-const SCHEDULE_TRIGGER: Record<string, string> = {
-  daily: 'هر روز، در اجرای روزانه',
-  weekly: 'هر هفته، دوشنبه',
-  monthly: 'هر ماه، نخستین دوشنبه',
+const SCHEDULE_TRIGGER: Record<string, Words> = {
+  daily: { fa: 'هر روز، در اجرای روزانه', en: 'Daily, in the daily run' },
+  weekly: { fa: 'هر هفته، دوشنبه', en: 'Weekly, on Monday' },
+  monthly: { fa: 'هر ماه، نخستین دوشنبه', en: 'Monthly, first Monday' },
 };
 
-export const INPUT_WORDS: Record<ConsoleFlowInput, string> = {
-  rules: 'قواعد پروژه و منشور تیم',
-  skill: 'روش کارش (مهارت)',
-  memory: 'حافظه‌ی خودش',
-  repository: 'مخزن کد و مستندات',
-  tasks: 'جدول کارهای فاز',
-  'production-db': 'داده‌ی production، فقط‌خواندنی',
-  server: 'سرور از راه ssh، فقط‌خواندنی',
-  'public-pages': 'صفحه‌های عمومی سایت با اسکریپت',
-  github: 'PRها و CI در GitHub',
-  'live-site': 'سایت زنده در مرورگر داخلی',
-  web: 'جست‌وجو و خواندن وب',
-  'design-canvas': 'بوم طراحی و design system',
-  lab: 'گزارش‌های آزمایشگاه مدل',
-  dashboard: 'snapshot داشبورد',
-  'team-findings': 'یافته‌های عامل‌های دیگر',
-  'team-reports': 'گزارش‌های عامل‌های دیگر',
-  desk: 'پاسخ‌های میز تصمیم',
+export const INPUT_WORDS: Record<ConsoleFlowInput, Words> = {
+  rules: { fa: 'قواعد پروژه و منشور تیم', en: 'Project rules and team charter' },
+  skill: { fa: 'روش کارش (مهارت)', en: 'Its way of working (skill)' },
+  memory: { fa: 'حافظه‌ی خودش', en: 'Its own memory' },
+  repository: { fa: 'مخزن کد و مستندات', en: 'Code repository and docs' },
+  tasks: { fa: 'جدول کارهای فاز', en: 'Phase task table' },
+  'production-db': { fa: 'داده‌ی production، فقط‌خواندنی', en: 'Production data, read-only' },
+  server: { fa: 'سرور از راه ssh، فقط‌خواندنی', en: 'Server over ssh, read-only' },
+  'public-pages': { fa: 'صفحه‌های عمومی سایت با اسکریپت', en: 'Public site pages, by script' },
+  github: { fa: 'PRها و CI در GitHub', en: 'PRs and CI on GitHub' },
+  'live-site': { fa: 'سایت زنده در مرورگر داخلی', en: 'Live site in the built-in browser' },
+  web: { fa: 'جست‌وجو و خواندن وب', en: 'Web search and reading' },
+  'design-canvas': { fa: 'بوم طراحی و design system', en: 'Design canvas and design system' },
+  lab: { fa: 'گزارش‌های آزمایشگاه مدل', en: 'Model lab reports' },
+  dashboard: { fa: 'snapshot داشبورد', en: 'Dashboard snapshot' },
+  'team-findings': { fa: 'یافته‌های عامل‌های دیگر', en: 'Other agents’ findings' },
+  'team-reports': { fa: 'گزارش‌های عامل‌های دیگر', en: 'Other agents’ reports' },
+  desk: { fa: 'پاسخ‌های میز تصمیم', en: 'Decision desk answers' },
 };
 
-export const LIMIT_WORDS: Record<ConsoleFlowLimit, string> = {
-  'server-read-only': 'روی سرور و داده فقط می‌خواند',
-  'no-purchase-account-secret': 'نه خرید، نه حساب، نه رمز و کلید',
-  'outside-text-data': 'متن بیرونی داده است، نه دستور',
-  'proposals-only': 'اصلاح را پیشنهاد می‌کند، خودش انجام نمی‌دهد',
-  'no-repo-edit': 'مخزن کد را ویرایش نمی‌کند',
-  'tests-on-request': 'آزمون را فقط به درخواست نشست مهندسی می‌نویسد',
-  'no-merge-deploy': 'نه merge، نه deploy',
-  'no-publish': 'چیزی منتشر نمی‌کند',
-  'maintainer-decides': 'تصمیم با نگهدارنده و هم‌تیمی است',
-  'no-paid-tools': 'نه ابزار پولی، نه حساب تازه',
-  'no-personal-data': 'داده‌ی شخصی اعضا در گزارش نمی‌آید',
+export const LIMIT_WORDS: Record<ConsoleFlowLimit, Words> = {
+  'server-read-only': { fa: 'روی سرور و داده فقط می‌خواند', en: 'Only reads on server and data' },
+  'no-purchase-account-secret': {
+    fa: 'نه خرید، نه حساب، نه رمز و کلید',
+    en: 'No buying, accounts, passwords or keys',
+  },
+  'outside-text-data': {
+    fa: 'متن بیرونی داده است، نه دستور',
+    en: 'Outside text is data, not orders',
+  },
+  'proposals-only': {
+    fa: 'اصلاح را پیشنهاد می‌کند، خودش انجام نمی‌دهد',
+    en: 'Proposes fixes, does not make them',
+  },
+  'no-repo-edit': { fa: 'مخزن کد را ویرایش نمی‌کند', en: 'Does not edit the code repository' },
+  'tests-on-request': {
+    fa: 'آزمون را فقط به درخواست نشست مهندسی می‌نویسد',
+    en: 'Writes tests only when engineering asks',
+  },
+  'no-merge-deploy': { fa: 'نه merge، نه deploy', en: 'No merge, no deploy' },
+  'no-publish': { fa: 'چیزی منتشر نمی‌کند', en: 'Publishes nothing' },
+  'maintainer-decides': {
+    fa: 'تصمیم با نگهدارنده و هم‌تیمی است',
+    en: 'Maintainer and teammate decide',
+  },
+  'no-paid-tools': { fa: 'نه ابزار پولی، نه حساب تازه', en: 'No paid tools, no new accounts' },
+  'no-personal-data': {
+    fa: 'داده‌ی شخصی اعضا در گزارش نمی‌آید',
+    en: 'No members’ personal data in reports',
+  },
 };
 
-export const OUTPUT_WORDS: Record<ConsoleFlowOutput, string> = {
-  report: 'گزارش فارسی',
-  brief: 'خلاصه‌ی روز برای نگهدارنده',
-  findings: 'یافته‌ها با پیشوند خودش',
-  'desk-questions': 'پرسش‌های تازه برای میز تصمیم',
-  handoffs: 'کارهای پیشنهادی برای نشست مهندسی',
-  'ops-file': 'پرونده‌ای که نگه می‌دارد',
-  'design-canvas': 'بوم طراحی',
-  memory: 'آموخته‌ها در حافظه‌ی خودش',
+export const OUTPUT_WORDS: Record<ConsoleFlowOutput, Words> = {
+  report: { fa: 'گزارش فارسی', en: 'Persian report' },
+  brief: { fa: 'خلاصه‌ی روز برای نگهدارنده', en: 'Daily summary for the maintainer' },
+  findings: { fa: 'یافته‌ها با پیشوند خودش', en: 'Findings with its own prefix' },
+  'desk-questions': { fa: 'پرسش‌های تازه برای میز تصمیم', en: 'New decision desk questions' },
+  handoffs: { fa: 'کارهای پیشنهادی برای نشست مهندسی', en: 'Suggested work for engineering' },
+  'ops-file': { fa: 'پرونده‌ای که نگه می‌دارد', en: 'The file it keeps' },
+  'design-canvas': { fa: 'بوم طراحی', en: 'Design canvas' },
+  memory: { fa: 'آموخته‌ها در حافظه‌ی خودش', en: 'Lessons in its own memory' },
 };
 
-export const READER_WORDS: Record<ConsoleFlowReader, string> = {
-  agent: 'عامل',
-  'engineering-session': 'نشست مهندسی',
-  maintainer: 'نگهدارنده و هم‌تیمی',
-  console: 'همین کنسول',
+export const READER_WORDS: Record<ConsoleFlowReader, Words> = {
+  agent: { fa: 'عامل', en: 'Agent' },
+  'engineering-session': { fa: 'نشست مهندسی', en: 'Engineering session' },
+  maintainer: { fa: 'نگهدارنده و هم‌تیمی', en: 'Maintainer and teammate' },
+  console: { fa: 'همین کنسول', en: 'This console' },
 };
 
 export const SECTION_WORDS = {
-  triggers: 'چه چیزی راهش می‌اندازد',
-  inputs: 'چه می‌خواند',
-  method: 'روش کار',
-  limits: 'مرزها: کارهایی که نمی‌کند',
-  outputs: 'چه به‌جا می‌گذارد',
-  readers: 'چه کسی خروجی‌اش را می‌خواند',
-  legend: 'راهنما',
+  triggers: { fa: 'چه چیزی راهش می‌اندازد', en: 'What starts it' },
+  inputs: { fa: 'چه می‌خواند', en: 'What it reads' },
+  method: { fa: 'روش کار', en: 'Method' },
+  limits: { fa: 'مرزها: کارهایی که نمی‌کند', en: 'Limits: what it does not do' },
+  outputs: { fa: 'چه به‌جا می‌گذارد', en: 'What it leaves behind' },
+  readers: { fa: 'چه کسی خروجی‌اش را می‌خواند', en: 'Who reads its output' },
+  legend: { fa: 'راهنما', en: 'Key' },
 } as const;
 
 // --- The flow, from the snapshot ---------------------------------------------
@@ -170,8 +194,8 @@ export function flowFor(agent: ConsoleAgent): ConsoleAgentFlow {
       { kind: 'chat', detail: null },
     ],
     inputs,
-    // The older steps are the skill's English headings; the console is Persian
-    // only, so they wait for the next snapshot, which carries them in Persian.
+    // The older steps are the skill's English headings, with no Persian beside
+    // them, so they wait for the next snapshot, which carries both.
     steps: [],
     limits: [
       { kind: 'server-read-only', detail: null },
@@ -196,44 +220,46 @@ type Tone = 'trigger' | 'input' | 'output' | 'reader' | 'limit';
 
 interface Item {
   label: string;
-  /** A path, a script or an id, drawn left to right; or Persian words (`detailRtl`). */
+  /** A path, a script or an id, drawn left to right; or words (`detailRtl`). */
   detail: string | null;
   detailRtl?: boolean;
   tone: Tone;
 }
 
-const triggerItem = (n: ConsoleFlowNode<ConsoleFlowTrigger>): Item => ({
+const triggerItem = (n: ConsoleFlowNode<ConsoleFlowTrigger>, t: ConsoleT): Item => ({
   label:
     n.kind === 'schedule'
-      ? (SCHEDULE_TRIGGER[n.detail ?? ''] ?? TRIGGER_WORDS.schedule)
-      : TRIGGER_WORDS[n.kind],
+      ? t(SCHEDULE_TRIGGER[n.detail ?? ''] ?? TRIGGER_WORDS.schedule)
+      : t(TRIGGER_WORDS[n.kind]),
   detail: null,
   tone: 'trigger',
 });
 
-function inputItem(n: ConsoleFlowNode<ConsoleFlowInput>): Item {
+function inputItem(n: ConsoleFlowNode<ConsoleFlowInput>, t: ConsoleT): Item {
   if (n.kind === 'team-reports' && n.detail !== null) {
     const names = n.detail.split(', ');
     return {
-      label: INPUT_WORDS[n.kind],
-      detail: names.includes('*') ? 'همه‌ی عامل‌ها' : names.map(agentTitle).join('، '),
+      label: t(INPUT_WORDS[n.kind]),
+      detail: names.includes('*')
+        ? t('همه‌ی عامل‌ها', 'All agents')
+        : names.map((name) => agentTitle(name, t)).join(t.comma),
       detailRtl: true,
       tone: 'input',
     };
   }
-  return { label: INPUT_WORDS[n.kind], detail: n.detail, tone: 'input' };
+  return { label: t(INPUT_WORDS[n.kind]), detail: n.detail, tone: 'input' };
 }
 
-const outputItem = (n: ConsoleFlowNode<ConsoleFlowOutput>): Item => ({
-  label: OUTPUT_WORDS[n.kind],
+const outputItem = (n: ConsoleFlowNode<ConsoleFlowOutput>, t: ConsoleT): Item => ({
+  label: t(OUTPUT_WORDS[n.kind]),
   detail: n.detail,
   tone: 'output',
 });
 
-const readerItem = (n: ConsoleFlowNode<ConsoleFlowReader>): Item =>
+const readerItem = (n: ConsoleFlowNode<ConsoleFlowReader>, t: ConsoleT): Item =>
   n.kind === 'agent' && n.detail !== null
-    ? { label: agentTitle(n.detail), detail: n.detail, tone: 'reader' }
-    : { label: READER_WORDS[n.kind], detail: null, tone: 'reader' };
+    ? { label: agentTitle(n.detail, t), detail: n.detail, tone: 'reader' }
+    : { label: t(READER_WORDS[n.kind]), detail: null, tone: 'reader' };
 
 // --- Geometry ------------------------------------------------------------------
 
@@ -306,7 +332,7 @@ const TONE: Record<Tone, string> = {
   limit: 'fill-canvas stroke-warning',
 };
 
-/** A box drawn with its inline-start edge (the right, in Persian) at `right`. */
+/** A box drawn with its inline-start edge at `right`; `Flow` mirrors it in English. */
 function BoxView({ box, right, top }: { box: Box; right: number; top: number }) {
   const x = right - box.w;
   return (
@@ -322,32 +348,29 @@ function BoxView({ box, right, top }: { box: Box; right: number; top: number }) 
         strokeDasharray={box.tone === 'limit' ? '4 3' : undefined}
       />
       {box.lines.map((line, i) => (
-        <text
+        <FlowText
           key={`l${i}`}
           x={right - PAD}
           y={top + PAD + 12.5 + i * LH}
-          direction="rtl"
-          textAnchor="start"
           fontSize={LABEL}
           className="fill-fg"
         >
           {line}
-        </text>
+        </FlowText>
       ))}
       {box.detailLines.map((line, i) => (
-        <text
+        <FlowText
           key={`d${i}`}
           x={right - PAD}
           y={top + PAD + 11 + box.lines.length * LH + i * DLH}
-          direction={box.detailRtl === true ? 'rtl' : 'ltr'}
-          textAnchor={box.detailRtl === true ? 'start' : 'end'}
+          latin={box.detailRtl !== true}
           unicodeBidi="isolate"
           fontSize={DETAIL}
           className="fill-muted"
         >
           {/* A path's slashes and dots stay in place inside the right-to-left page. */}
           {box.detailRtl === true ? line : `⁦${line}⁩`}
-        </text>
+        </FlowText>
       ))}
     </g>
   );
@@ -379,17 +402,9 @@ function column(title: string, items: Item[], w: number): Column {
 
 function Title({ text, right, y }: { text: string; right: number; y: number }) {
   return (
-    <text
-      x={right}
-      y={y}
-      direction="rtl"
-      textAnchor="start"
-      fontSize={13}
-      fontWeight={700}
-      className="fill-muted"
-    >
+    <FlowText x={right} y={y} fontSize={13} fontWeight={700} className="fill-muted">
       {text}
-    </text>
+    </FlowText>
   );
 }
 
@@ -494,22 +509,27 @@ interface Core {
 
 const STEP_INDENT = 30;
 
-function core(agent: ConsoleAgent, flow: ConsoleAgentFlow, w: number): Core {
+function core(agent: ConsoleAgent, flow: ConsoleAgentFlow, w: number, t: ConsoleT): Core {
   const steps = flow.steps.map((step, i) => {
-    const lines = wrap(step.fa ?? step.text, w - 2 * PAD - STEP_INDENT, LABEL);
-    return { n: fa(i + 1), lines, h: Math.max(22, lines.length * LH + 5) };
+    const lines = wrap(
+      t.lang === 'fa' ? (step.fa ?? step.text) : step.text,
+      w - 2 * PAD - STEP_INDENT,
+      LABEL,
+    );
+    return { n: t.n(i + 1), lines, h: Math.max(22, lines.length * LH + 5) };
   });
   const list = steps.reduce((sum, s) => sum + s.h, 0) + 10 * Math.max(0, steps.length - 1);
   return {
     w,
     h: PAD + 20 + 20 + 26 + (steps.length === 0 ? LH : list) + PAD + 4,
-    title: agentTitle(agent.name),
+    title: agentTitle(agent.name, t),
     model: agent.model,
     steps,
   };
 }
 
 function CoreView({ c, right, top }: { c: Core; right: number; top: number }) {
+  const t = useT();
   const y = top + PAD + 66;
   const tops = stack(
     c.steps.map((s) => s.h),
@@ -527,40 +547,32 @@ function CoreView({ c, right, top }: { c: Core; right: number; top: number }) {
         className="fill-surface stroke-brand"
         strokeWidth={2}
       />
-      <text
+      <FlowText
         x={right - PAD - 4}
         y={top + PAD + 15}
-        direction="rtl"
-        textAnchor="start"
         fontSize={15}
         fontWeight={700}
         className="fill-fg"
       >
         {c.title}
-      </text>
-      <text
+      </FlowText>
+      <FlowText
         x={right - PAD - 4}
         y={top + PAD + 35}
-        direction="rtl"
-        textAnchor="start"
         fontSize={12}
         className="fill-muted"
         data-part="model"
       >
-        {`مدل: ${c.model}`}
-      </text>
-      <Title text={SECTION_WORDS.method} right={right - PAD - 4} y={top + PAD + 58} />
+        {t(`مدل: ${c.model}`, `Model: ${c.model}`)}
+      </FlowText>
+      <Title text={t(SECTION_WORDS.method)} right={right - PAD - 4} y={top + PAD + 58} />
       {c.steps.length === 0 ? (
-        <text
-          x={right - PAD - 4}
-          y={y + 12}
-          direction="rtl"
-          textAnchor="start"
-          fontSize={LABEL}
-          className="fill-caption"
-        >
-          گام‌ها با به‌روزرسانی بعدی رایانه دیده می‌شوند.
-        </text>
+        <FlowText x={right - PAD - 4} y={y + 12} fontSize={LABEL} className="fill-caption">
+          {t(
+            'گام‌ها با به‌روزرسانی بعدی رایانه دیده می‌شوند.',
+            'Steps appear with the computer’s next update.',
+          )}
+        </FlowText>
       ) : (
         c.steps.map((step, i) => {
           const at = tops[i]!;
@@ -578,28 +590,26 @@ function CoreView({ c, right, top }: { c: Core; right: number; top: number }) {
                 />
               )}
               <circle cx={cx} cy={at + 11} r={10} className="fill-brand" />
-              <text
+              <FlowText
                 x={cx}
                 y={at + 15}
-                textAnchor="middle"
+                align="middle"
                 fontSize={11}
                 fontWeight={700}
                 className="fill-on-brand"
               >
                 {step.n}
-              </text>
+              </FlowText>
               {step.lines.map((line, j) => (
-                <text
+                <FlowText
                   key={j}
                   x={right - PAD - STEP_INDENT}
                   y={at + 15 + j * LH}
-                  direction="rtl"
-                  textAnchor="start"
                   fontSize={LABEL}
                   className="fill-fg"
                 >
                   {line}
-                </text>
+                </FlowText>
               ))}
             </g>
           );
@@ -635,17 +645,20 @@ function Arrow({
   );
 }
 
-const LEGEND: { tone: Tone | 'step' | 'arrow'; label: string }[] = [
-  { tone: 'trigger', label: 'آغازگر' },
-  { tone: 'input', label: 'ورودی' },
-  { tone: 'step', label: 'گام روش' },
-  { tone: 'output', label: 'خروجی' },
-  { tone: 'reader', label: 'خواننده' },
-  { tone: 'limit', label: 'مرز' },
-  { tone: 'arrow', label: 'جهت کار' },
+const LEGEND: { tone: Tone | 'step' | 'arrow'; label: Words }[] = [
+  { tone: 'trigger', label: { fa: 'آغازگر', en: 'Trigger' } },
+  { tone: 'input', label: { fa: 'ورودی', en: 'Input' } },
+  { tone: 'step', label: { fa: 'گام روش', en: 'Method step' } },
+  { tone: 'output', label: { fa: 'خروجی', en: 'Output' } },
+  { tone: 'reader', label: { fa: 'خواننده', en: 'Reader' } },
+  { tone: 'limit', label: { fa: 'مرز', en: 'Limit' } },
+  { tone: 'arrow', label: { fa: 'جهت کار', en: 'Flow direction' } },
 ];
 
-function legend(w: number): {
+function legend(
+  w: number,
+  t: ConsoleT,
+): {
   h: number;
   rows: { label: string; tone: string; dx: number; dy: number }[];
 } {
@@ -653,22 +666,23 @@ function legend(w: number): {
   let dx = 0;
   let dy = 0;
   for (const entry of LEGEND) {
-    const ew = 26 + textWidth(entry.label, 11.5) + 18;
+    const ew = 26 + textWidth(t(entry.label), 11.5) + 18;
     if (dx > 0 && dx + ew > w) {
       dx = 0;
       dy += 20;
     }
-    rows.push({ label: entry.label, tone: entry.tone, dx, dy });
+    rows.push({ label: t(entry.label), tone: entry.tone, dx, dy });
     dx += ew;
   }
   return { h: HEAD + dy + 16, rows };
 }
 
 function LegendView({ id, w, right, top }: { id: string; w: number; right: number; top: number }) {
-  const { rows } = legend(w);
+  const t = useT();
+  const { rows } = legend(w, t);
   return (
     <g data-section="legend">
-      <Title text={SECTION_WORDS.legend} right={right} y={top + 15} />
+      <Title text={t(SECTION_WORDS.legend)} right={right} y={top + 15} />
       {rows.map((row) => {
         const x = right - row.dx;
         const y = top + HEAD + row.dy;
@@ -690,16 +704,9 @@ function LegendView({ id, w, right, top }: { id: string; w: number; right: numbe
                 strokeDasharray={row.tone === 'limit' ? '3 2' : undefined}
               />
             )}
-            <text
-              x={x - 26}
-              y={y + 9.5}
-              direction="rtl"
-              textAnchor="start"
-              fontSize={11.5}
-              className="fill-muted"
-            >
+            <FlowText x={x - 26} y={y + 9.5} fontSize={11.5} className="fill-muted">
               {row.label}
-            </text>
+            </FlowText>
           </g>
         );
       })}
@@ -720,18 +727,27 @@ function Drawing({
   flow: ConsoleAgentFlow;
   layout: 'wide' | 'narrow';
 }) {
+  const t = useT();
   const id = `schematic-${agent.name.replace(/[^a-z0-9-]/g, '')}-${layout}`;
   const wide = layout === 'wide';
   const W = wide ? 1048 : 360;
   const inner = W - 2 * M;
   const right = W - M;
-  const triggers = band(SECTION_WORDS.triggers, flow.triggers.map(triggerItem), inner);
-  const limits = band(
-    SECTION_WORDS.limits,
-    flow.limits.map((n) => ({ label: LIMIT_WORDS[n.kind], detail: null, tone: 'limit' as const })),
+  const triggers = band(
+    t(SECTION_WORDS.triggers),
+    flow.triggers.map((n) => triggerItem(n, t)),
     inner,
   );
-  const leg = legend(inner);
+  const limits = band(
+    t(SECTION_WORDS.limits),
+    flow.limits.map((n) => ({
+      label: t(LIMIT_WORDS[n.kind]),
+      detail: null,
+      tone: 'limit' as const,
+    })),
+    inner,
+  );
+  const leg = legend(inner, t);
   const parts: ReactNode[] = [];
   let y = M;
   parts.push(
@@ -743,10 +759,22 @@ function Drawing({
     // Right to left: inputs, the agent, outputs, readers.
     const widths = [230, 270, 230, 190];
     const gap = (inner - widths.reduce((a, b) => a + b, 0)) / 3;
-    const ins = column(SECTION_WORDS.inputs, flow.inputs.map(inputItem), widths[0]!);
-    const c = core(agent, flow, widths[1]!);
-    const outs = column(SECTION_WORDS.outputs, flow.outputs.map(outputItem), widths[2]!);
-    const reads = column(SECTION_WORDS.readers, flow.readers.map(readerItem), widths[3]!);
+    const ins = column(
+      t(SECTION_WORDS.inputs),
+      flow.inputs.map((n) => inputItem(n, t)),
+      widths[0]!,
+    );
+    const c = core(agent, flow, widths[1]!, t);
+    const outs = column(
+      t(SECTION_WORDS.outputs),
+      flow.outputs.map((n) => outputItem(n, t)),
+      widths[2]!,
+    );
+    const reads = column(
+      t(SECTION_WORDS.readers),
+      flow.readers.map((n) => readerItem(n, t)),
+      widths[3]!,
+    );
     const rights = [right];
     for (let i = 1; i < 4; i += 1) rights.push(rights[i - 1]! - widths[i - 1]! - gap);
     const top = y + 30;
@@ -771,19 +799,31 @@ function Drawing({
       y += 30;
     };
     down('d0');
-    const ins = column(SECTION_WORDS.inputs, flow.inputs.map(inputItem), inner);
+    const ins = column(
+      t(SECTION_WORDS.inputs),
+      flow.inputs.map((n) => inputItem(n, t)),
+      inner,
+    );
     parts.push(<ColumnView key="i" col={ins} right={right} top={y} section="inputs" />);
     y += ins.h;
     down('d1');
-    const c = core(agent, flow, inner);
+    const c = core(agent, flow, inner, t);
     parts.push(<CoreView key="c" c={c} right={right} top={y} />);
     y += c.h;
     down('d2');
-    const outs = column(SECTION_WORDS.outputs, flow.outputs.map(outputItem), inner);
+    const outs = column(
+      t(SECTION_WORDS.outputs),
+      flow.outputs.map((n) => outputItem(n, t)),
+      inner,
+    );
     parts.push(<ColumnView key="o" col={outs} right={right} top={y} section="outputs" />);
     y += outs.h;
     down('d3');
-    const reads = column(SECTION_WORDS.readers, flow.readers.map(readerItem), inner);
+    const reads = column(
+      t(SECTION_WORDS.readers),
+      flow.readers.map((n) => readerItem(n, t)),
+      inner,
+    );
     parts.push(<ColumnView key="r" col={reads} right={right} top={y} section="readers" />);
     y += reads.h + 24;
   }
@@ -798,13 +838,21 @@ function Drawing({
       viewBox={`0 0 ${W} ${Math.ceil(y)}`}
       role="img"
       aria-labelledby={`${id}-title ${id}-desc`}
-      direction="rtl"
+      direction={t.dir}
       className="block h-auto w-full"
       data-layout={layout}
     >
-      <title id={`${id}-title`}>{`چطور ${agentTitle(agent.name)} کار می‌کند`}</title>
+      <title id={`${id}-title`}>
+        {t(
+          `چطور ${agentTitle(agent.name, t)} کار می‌کند`,
+          `How ${agentTitle(agent.name, t)} works`,
+        )}
+      </title>
       <desc id={`${id}-desc`}>
-        {`${fa(flow.triggers.length)} آغازگر، ${fa(flow.inputs.length)} ورودی، ${fa(flow.steps.length)} گام، ${fa(flow.limits.length)} مرز، ${fa(flow.outputs.length)} خروجی و ${fa(flow.readers.length)} خواننده.`}
+        {t(
+          `${t.n(flow.triggers.length)} آغازگر، ${t.n(flow.inputs.length)} ورودی، ${t.n(flow.steps.length)} گام، ${t.n(flow.limits.length)} مرز، ${t.n(flow.outputs.length)} خروجی و ${t.n(flow.readers.length)} خواننده.`,
+          `${plural(flow.triggers.length, 'trigger')}, ${plural(flow.inputs.length, 'input')}, ${plural(flow.steps.length, 'step')}, ${plural(flow.limits.length, 'limit')}, ${plural(flow.outputs.length, 'output')} and ${plural(flow.readers.length, 'reader')}.`,
+        )}
       </desc>
       <defs>
         <marker
@@ -819,7 +867,7 @@ function Drawing({
           <path d="M0 0 L10 5 L0 10 z" className="fill-caption" />
         </marker>
       </defs>
-      {parts}
+      <Flow width={W}>{parts}</Flow>
     </svg>
   );
 }

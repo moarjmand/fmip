@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useT } from '#console-t';
 
 /**
  * The Markdown the agents write their briefs and reports in, drawn as what it
@@ -192,6 +193,7 @@ function Code({ text }: { text: string }) {
 }
 
 function List({ items }: { items: Item[] }) {
+  const t = useT();
   const Tag = items[0] !== undefined && items[0].number !== null ? 'ol' : 'ul';
   return (
     <Tag className={`flex flex-col gap-1.5 ps-5 ${Tag === 'ol' ? 'list-decimal' : 'list-disc'}`}>
@@ -205,7 +207,9 @@ function List({ items }: { items: Item[] }) {
           {item.box !== null && (
             <span className="text-fg">
               <span aria-hidden="true">{item.box ? '☑ ' : '☐ '}</span>
-              <span className="sr-only">{item.box ? 'انجام شده: ' : 'انجام نشده: '}</span>
+              <span className="sr-only">
+                {item.box ? t('انجام شده: ', 'Done: ') : t('انجام نشده: ', 'Not done: ')}
+              </span>
             </span>
           )}
           {inline(item.text)}
@@ -225,6 +229,7 @@ function List({ items }: { items: Item[] }) {
 
 /** A brief, a report or a result. Headings start at `h3`: the page and its card have `h1` and `h2`. */
 export function Markdown({ text }: { text: string }) {
+  const t = useT();
   return (
     <div className="flex max-w-measure flex-col gap-3 text-sm leading-7 break-words text-muted">
       {blocks(text).map((block, i) => {
@@ -259,7 +264,13 @@ export function Markdown({ text }: { text: string }) {
             );
           case 'table':
             return (
-              <div key={i} tabIndex={0} role="group" aria-label="جدول" className="overflow-x-auto">
+              <div
+                key={i}
+                tabIndex={0}
+                role="group"
+                aria-label={t('جدول', 'Table')}
+                className="overflow-x-auto"
+              >
                 <table className="min-w-full text-start text-xs leading-6">
                   <thead>
                     <tr>

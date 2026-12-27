@@ -15,7 +15,9 @@ import {
   titleWithheld,
   triageGroup,
 } from './triage';
-import { Badge, FindingTitle, STATUS_WORDS, SeverityBadge, agentTitle, fa, when } from './ui';
+import { Badge, FindingTitle, STATUS_WORDS, SeverityBadge, agentTitle } from './ui';
+import { useT } from '#console-t';
+import { CONSOLE_T, plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * The findings page's server pieces (T-1908, D-456 point 2): a row with its
@@ -31,42 +33,51 @@ export interface TriageContext {
 }
 
 /** Said to an account that is not the owner, in place of buttons the server would refuse (D-456, 2026-11-21). */
-export const OWNER_ONLY_WORDS =
-  'تصمیم درباره‌ی یافته‌ی امنیتی فقط با حساب مالک کنسول (نگهدارنده) است. با این حساب نمی‌شود آن را قبول یا رد کرد یا به تعویق انداخت.';
+export const OWNER_ONLY_WORDS = {
+  fa: 'تصمیم درباره‌ی یافته‌ی امنیتی فقط با حساب مالک کنسول (نگهدارنده) است. با این حساب نمی‌شود آن را قبول یا رد کرد یا به تعویق انداخت.',
+  en: 'Only the console owner’s (maintainer’s) account decides on a security finding. This account cannot accept, reject or snooze it.',
+};
 
-export function triageView(finding: ConsoleFinding, context: TriageContext): TriageView {
-  const days = snoozeDays(finding.severity, context.now);
+export function triageView(
+  finding: ConsoleFinding,
+  context: TriageContext,
+  t: ConsoleT = CONSOLE_T.fa,
+): TriageView {
+  const days = snoozeDays(finding.severity, context.now, t);
   const pending = finding.pending ?? null;
   return {
     id: finding.id,
     group: triageGroup(finding),
     // `owner` absent (an API from before T-1908): not known, so the server's refusal is what is said.
-    refusal: isSecurityFinding(finding) && context.me?.owner === false ? OWNER_ONLY_WORDS : null,
+    refusal: isSecurityFinding(finding) && context.me?.owner === false ? t(OWNER_ONLY_WORDS) : null,
     pending:
       pending === null
         ? null
         : {
             commandId: pending.command_id,
             kind: pending.kind,
-            asked: `${pending.requested_by} · ${when(pending.requested_at)}`,
-            until: pending.until === null ? null : when(pending.until, false),
+            asked: `${pending.requested_by} · ${t.when(pending.requested_at)}`,
+            until: pending.until === null ? null : t.when(pending.until, false),
             taken: pending.taken === true,
           },
-    nextSync: nextSyncWords(context.heartbeat, context.now),
+    nextSync: nextSyncWords(context.heartbeat, context.now, t),
     task: taskId(finding.task),
     privateTask: hasPrivateTask(finding.task),
     reason: rejectReason(finding.detail),
-    until: finding.until == null ? null : when(finding.until, false),
+    until: finding.until == null ? null : t.when(finding.until, false),
     by: finding.triaged_by ?? null,
     snooze: {
       choices: days.choices.map((choice) => ({
         until: choice.until,
-        label: `${choice.label} · ${when(choice.until, false)}`,
+        label: `${choice.label} · ${t.when(choice.until, false)}`,
       })),
       // The days between are worded in the browser when the form opens, not sent with every row.
       min: days.min,
       max: days.max,
-      limit: `حداکثر ${fa(days.limit)} روز برای این شدت: تا ${when(days.max, false)}.`,
+      limit: t(
+        `حداکثر ${t.n(days.limit)} روز برای این شدت: تا ${t.when(days.max, false)}.`,
+        `At most ${plural(days.limit, 'day')} for this severity: until ${t.when(days.max, false)}.`,
+      ),
     },
   };
 }
@@ -76,19 +87,29 @@ export const findingHref = (id: string): string => `/findings/${encodeURICompone
 
 /** The badges and the line that name a finding: severity, the snapshot's status, a waiting command, id, agent, day. */
 export function FindingMeta({ finding }: { finding: ConsoleFinding }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SeverityBadge severity={finding.severity} />
-      {triageGroup(finding) === 'needs' && <Badge>منتظر {DESK_PERSON[findingDesk(finding)]}</Badge>}
-      <Badge>{STATUS_WORDS[finding.status] ?? finding.status}</Badge>
+      {triageGroup(finding) === 'needs' && (
+        <Badge>
+          {t(
+            <>منتظر {t(DESK_PERSON[findingDesk(finding)])}</>,
+            <>Waiting for {t(DESK_PERSON[findingDesk(finding)])}</>,
+          )}
+        </Badge>
+      )}
+      <Badge>{t.or(STATUS_WORDS[finding.status], finding.status)}</Badge>
       {finding.pending != null && (
-        <Badge tone="border-dashed border-strong text-fg">در انتظار رایانه</Badge>
+        <Badge tone="border-dashed border-strong text-fg">
+          {t('در انتظار رایانه', 'Waiting for the computer')}
+        </Badge>
       )}
       <span className="text-xs text-caption" dir="ltr">
         {finding.id}
       </span>
       <span className="text-xs text-caption">
-        · {agentTitle(finding.agent)} · {when(finding.opened_at, false)}
+        · {agentTitle(finding.agent, t)} · {t.when(finding.opened_at, false)}
       </span>
     </div>
   );
@@ -102,8 +123,9 @@ export function TriageRow({
   finding: ConsoleFinding;
   context: TriageContext;
 }) {
+  const t = useT();
   const titleId = `finding-${finding.id.replace(/[^A-Za-z0-9-]/g, '')}`;
-  const view = triageView(finding, context);
+  const view = triageView(finding, context, t);
   const settled = view.pending === null && view.group !== 'needs' && view.group !== 'closed';
   return (
     <li className="flex flex-col gap-1 border-b border-default py-3 last:border-b-0">
@@ -118,15 +140,20 @@ export function TriageRow({
       <FindingMeta finding={finding} />
       {titleWithheld(finding) && (
         <p className="text-xs text-caption">
-          عنوان و جزئیات این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود؛ تصمیم با شناسه ثبت می‌شود.
+          {t(
+            'عنوان و جزئیات این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود؛ تصمیم با شناسه ثبت می‌شود.',
+            'This security finding’s title and details are not shown in the console; the decision is recorded against its id.',
+          )}
         </p>
       )}
       {settled ? (
         // Decided already: one line, with what was decided and by whom behind it (T-2208).
         <details className="mt-1">
           <summary className="w-fit cursor-pointer text-sm font-semibold text-accent">
-            {GROUP_WORDS[view.group]}
-            {view.group === 'snoozed' && view.until !== null && ` · تا ${view.until}`}
+            {t(GROUP_WORDS[view.group])}
+            {view.group === 'snoozed' &&
+              view.until !== null &&
+              t(` · تا ${view.until}`, ` · until ${view.until}`)}
             {view.group === 'accepted' && view.task !== null && (
               <>
                 {' · '}
@@ -165,6 +192,7 @@ export function TriageCounts({
   current: TriageGroup | 'all';
   hrefOf: (group: TriageGroup | 'all') => string;
 }) {
+  const t = useT();
   const total = TRIAGE_GROUPS.reduce((sum, group) => sum + counts[group], 0);
   const tile = (key: TriageGroup | 'all', label: string, count: number) => (
     <li key={key}>
@@ -175,14 +203,17 @@ export function TriageCounts({
         className={`flex min-h-touch flex-col justify-center rounded-tile border px-3 py-2 ${current === key ? 'border-fg bg-surface-raised' : 'border-default hover:border-strong'}`}
       >
         <span className="text-xs text-muted">{label}</span>
-        <span className="text-lg font-bold text-fg">{fa(count)}</span>
+        <span className="text-lg font-bold text-fg">{t.n(count)}</span>
       </Link>
     </li>
   );
   return (
-    <ul aria-label="شمار یافته‌ها" className="grid grid-cols-3 gap-2 md:grid-cols-6">
-      {TRIAGE_GROUPS.map((group) => tile(group, GROUP_WORDS[group], counts[group]))}
-      {tile('all', 'همه', total)}
+    <ul
+      aria-label={t('شمار یافته‌ها', 'Finding counts')}
+      className="grid grid-cols-3 gap-2 md:grid-cols-6"
+    >
+      {TRIAGE_GROUPS.map((group) => tile(group, t(GROUP_WORDS[group]), counts[group]))}
+      {tile('all', t('همه', 'All'), total)}
     </ul>
   );
 }

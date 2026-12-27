@@ -26,6 +26,8 @@ import { nextSyncWords } from '@/app/console/triage';
 import { apiErrorWords, queuedWords } from '@/app/console/words';
 import { applyConsoleCookie, consoleCall, consoleHeartbeat } from './console-api';
 import { consoleUrl } from './console-base';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
 /**
  * The agents console's forms (D-340), as server actions: each posts to the
@@ -47,17 +49,23 @@ const field = (form: FormData, name: string): string => {
 };
 
 /** The API's message in Persian, or the form's own Persian when it is not one the console knows (D-352). */
-const failed = (message: string | undefined, fallback: string): ConsoleFormState => ({
-  error: apiErrorWords(message, fallback),
+const failed = (message: string | undefined, fallback: string, t: ConsoleT): ConsoleFormState => ({
+  error: apiErrorWords(message, fallback, t),
   done: null,
 });
 
 export async function signIn(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall('session', {
     method: 'POST',
     body: { username: field(form, 'username'), password: field(form, 'password') },
   });
-  if (!result.ok) return failed(result.error?.message, 'ورود ممکن نشد. دوباره امتحان کنید.');
+  if (!result.ok)
+    return failed(
+      result.error?.message,
+      t('ورود ممکن نشد. دوباره امتحان کنید.', 'Could not sign in. Try again.'),
+      t,
+    );
   await applyConsoleCookie(result.setCookie);
   redirect(await consoleUrl('/'));
 }
@@ -72,8 +80,9 @@ export async function acceptInvitation(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   if (field(form, 'password') !== field(form, 'confirm')) {
-    return { error: 'دو رمز یکی نیستند.', done: null };
+    return { error: t('دو رمز یکی نیستند.', 'The two passwords do not match.'), done: null };
   }
   const result = await consoleCall('invitations/accept', {
     method: 'POST',
@@ -83,7 +92,8 @@ export async function acceptInvitation(
       password: field(form, 'password'),
     },
   });
-  if (!result.ok) return failed(result.error?.message, 'حساب باز نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('حساب باز نشد.', 'The account was not opened.'), t);
   await applyConsoleCookie(result.setCookie);
   redirect(await consoleUrl('/'));
 }
@@ -96,6 +106,7 @@ export async function searchMembers(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const typed = field(form, 'q').trim();
   if (!ADDRESS_SIGN.test(typed.replace(/^@/, '')))
     redirect(await consoleUrl(membersHref({ q: typed })));
@@ -107,13 +118,23 @@ export async function searchMembers(
     return {
       error:
         result.status === 400
-          ? 'ایمیل را کامل بنویسید؛ با بخشی از ایمیل جست‌وجو نمی‌شود.'
+          ? t(
+              'ایمیل را کامل بنویسید؛ با بخشی از ایمیل جست‌وجو نمی‌شود.',
+              'Type the whole e-mail address; part of an address cannot be searched.',
+            )
           : result.status === 429
-            ? 'جست‌وجو با ایمیل در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.'
-            : 'جست‌وجو انجام نشد؛ دوباره امتحان کنید.',
+            ? t(
+                'جست‌وجو با ایمیل در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.',
+                'E-mail search reached its limit for this hour; try again next hour.',
+              )
+            : t('جست‌وجو انجام نشد؛ دوباره امتحان کنید.', 'The search was not done; try again.'),
       done: null,
     };
-  if (result.data.id === null) return { error: 'هیچ عضوی با این ایمیل نیست.', done: null };
+  if (result.data.id === null)
+    return {
+      error: t('هیچ عضوی با این ایمیل نیست.', 'There is no member with this e-mail address.'),
+      done: null,
+    };
   redirect(await consoleUrl(`/members/${result.data.id}`));
 }
 
@@ -145,9 +166,14 @@ export async function actOnMember(
   _: MemberActionState,
   form: FormData,
 ): Promise<MemberActionState> {
+  const t = await consoleT();
   const name = field(form, 'do');
   const action = MEMBER_ACTIONS[name];
-  if (action === undefined) return { error: 'کنسول این کار را نمی‌شناسد.', done: null };
+  if (action === undefined)
+    return {
+      error: t('کنسول این کار را نمی‌شناسد.', 'The console does not know this action.'),
+      done: null,
+    };
   const result = await consoleCall<MemberActionAnswer>(
     `members/${encodeURIComponent(field(form, 'member'))}/${action.path}`,
     {
@@ -161,60 +187,97 @@ export async function actOnMember(
     },
   );
   if (result.status === 401) redirect(await consoleUrl('/login'));
-  if (!result.ok) return { error: memberRefusal(name, result.status, result.error), done: null };
+  if (!result.ok) return { error: memberRefusal(name, result.status, result.error, t), done: null };
   revalidatePath('/console', 'layout');
   const { data } = result;
   switch (name) {
     case 'address':
-      return { error: null, done: 'ایمیل این عضو:', email: data.email };
+      return { error: null, done: t('ایمیل این عضو:', 'This member’s e-mail:'), email: data.email };
     case 'verification':
       return data.sent
-        ? { error: null, done: 'ایمیل تأیید فرستاده شد.' }
+        ? { error: null, done: t('ایمیل تأیید فرستاده شد.', 'Verification e-mail sent.') }
         : {
-            error:
+            error: t(
               'ایمیل تأیید نرفت؛ شاید سرویس ایمیل در دسترس نیست. این بار هم در شمار سه بار آمد.',
+              'The verification e-mail was not sent; the e-mail service may be unavailable. This attempt also counted towards the three.',
+            ),
             done: null,
           };
     case 'sessions':
       return {
         error: null,
-        done: `${data.sessions_ended.toLocaleString('fa-IR')} ورود بسته شد؛ باید دوباره وارد شود.`,
+        done: t(
+          `${data.sessions_ended.toLocaleString('fa-IR')} ورود بسته شد؛ باید دوباره وارد شود.`,
+          `${plural(data.sessions_ended, 'sign-in')} closed; they have to sign in again.`,
+        ),
       };
     default:
       return {
         error: null,
-        done: `${name === 'suspend' ? 'حساب تعلیق شد.' : 'حساب دوباره فعال شد.'} ${TOLD_WORDS[data.member_told]}`,
+        done: `${name === 'suspend' ? t('حساب تعلیق شد.', 'Account suspended.') : t('حساب دوباره فعال شد.', 'Account reopened.')} ${t(TOLD_WORDS[data.member_told])}`,
       };
   }
 }
 
-const TOLD_WORDS: Record<ConsoleMemberStatusResponse['member_told'], string> = {
-  sent: 'دلیل برای او ایمیل شد.',
-  not_sent: 'ایمیل خبر به او نرفت؛ خودتان به او بگویید.',
-  unverified: 'ایمیلش تأیید نشده بود، پس خبری به او نرفت.',
+const TOLD_WORDS: Record<ConsoleMemberStatusResponse['member_told'], Words> = {
+  sent: { fa: 'دلیل برای او ایمیل شد.', en: 'The reason was e-mailed to them.' },
+  not_sent: {
+    fa: 'ایمیل خبر به او نرفت؛ خودتان به او بگویید.',
+    en: 'The notice e-mail did not reach them; tell them yourself.',
+  },
+  unverified: {
+    fa: 'ایمیلش تأیید نشده بود، پس خبری به او نرفت.',
+    en: 'Their e-mail was not verified, so no notice was sent to them.',
+  },
 };
 
-function memberRefusal(name: string, status: number, error: ApiError | null): string {
+function memberRefusal(name: string, status: number, error: ApiError | null, t: ConsoleT): string {
   if (status === 400)
     return error?.fields?.password !== undefined
-      ? 'رمز کنسول درست نیست. پس از پنج رمز نادرست، کنسول بسته می‌شود.'
-      : 'دلیل را در ۳ تا ۳۰۰ نویسه بنویسید، بی‌آن‌که ایمیل کسی در آن باشد.';
+      ? t(
+          'رمز کنسول درست نیست. پس از پنج رمز نادرست، کنسول بسته می‌شود.',
+          'The console password is wrong. After five wrong passwords, the console locks.',
+        )
+      : t(
+          'دلیل را در ۳ تا ۳۰۰ نویسه بنویسید، بی‌آن‌که ایمیل کسی در آن باشد.',
+          'Write the reason in 3 to 300 characters, with no one’s e-mail address in it.',
+        );
   if (status === 403)
-    return 'اجازه‌ی این کار را ندارید، یا پیوند حساب مدیر شما عوض شده است؛ صفحه را دوباره باز کنید.';
-  if (status === 404) return 'چنین عضوی نیست؛ صفحه را دوباره باز کنید.';
+    return t(
+      'اجازه‌ی این کار را ندارید، یا پیوند حساب مدیر شما عوض شده است؛ صفحه را دوباره باز کنید.',
+      'You are not allowed to do this, or the link to your administrator account has changed; open the page again.',
+    );
+  if (status === 404)
+    return t(
+      'چنین عضوی نیست؛ صفحه را دوباره باز کنید.',
+      'There is no such member; open the page again.',
+    );
   if (status === 409)
     return name === 'verification'
-      ? 'فرستاده نشد: یا ایمیلش تأیید شده است، یا در ۲۴ ساعت گذشته سه بار فرستاده شده.'
-      : 'وضعیت این عضو عوض شده است؛ صفحه را دوباره باز کنید.';
+      ? t(
+          'فرستاده نشد: یا ایمیلش تأیید شده است، یا در ۲۴ ساعت گذشته سه بار فرستاده شده.',
+          'Not sent: either their e-mail is verified, or it has been sent three times in the last 24 hours.',
+        )
+      : t(
+          'وضعیت این عضو عوض شده است؛ صفحه را دوباره باز کنید.',
+          'This member’s status has changed; open the page again.',
+        );
   if (status === 429)
     return error?.message.startsWith('Too many wrong passwords') === true
-      ? 'رمز چند بار نادرست زده شد؛ یک ربع دیگر دوباره امتحان کنید.'
-      : 'این کار در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.';
-  return 'انجام نشد؛ دوباره امتحان کنید.';
+      ? t(
+          'رمز چند بار نادرست زده شد؛ یک ربع دیگر دوباره امتحان کنید.',
+          'The password was entered wrong several times; try again in a quarter of an hour.',
+        )
+      : t(
+          'این کار در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.',
+          'This action reached its limit for this hour; try again next hour.',
+        );
+  return t('انجام نشد؛ دوباره امتحان کنید.', 'It was not done; try again.');
 }
 
 /** A command to the computer: pause, resume, run, model, schedule, or an answer on a decision. */
 export async function queueCommand(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const payload: Record<string, string> = {};
   for (const key of ['model', 'schedule', 'answer', 'note']) {
     const value = field(form, key);
@@ -229,12 +292,13 @@ export async function queueCommand(_: ConsoleFormState, form: FormData): Promise
       reason: field(form, 'reason'),
     },
   });
-  if (!result.ok) return failed(result.error?.message, 'دستور ثبت نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('دستور ثبت نشد.', 'The command was not recorded.'), t);
   revalidatePath('/console', 'layout');
   // T-1906: the next sync by the schedule, never "within the hour", and no
   // time at all while the computer is silent.
   const heartbeat = await consoleHeartbeat();
-  return { error: null, done: queuedWords(heartbeat.ok ? heartbeat.data : null, new Date()) };
+  return { error: null, done: queuedWords(heartbeat.ok ? heartbeat.data : null, new Date(), t) };
 }
 
 /**
@@ -244,20 +308,22 @@ export async function queueCommand(_: ConsoleFormState, form: FormData): Promise
  * says what happened, since the item leaves the list it was in.
  */
 export async function moveDeskItem(move: ConsoleDeskMoveRequest): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall('desk-moves', {
     method: 'POST',
     body: { kind: move.kind, target: move.target, to: move.to, note: move.note },
   });
   // Also after a refusal: «it is on that desk already» means this page is old.
   revalidatePath('/console', 'layout');
-  if (!result.ok) return failed(result.error?.message, 'انتقال ثبت نشد.');
-  return { error: null, done: 'منتقل شد.' };
+  if (!result.ok)
+    return failed(result.error?.message, t('انتقال ثبت نشد.', 'The move was not recorded.'), t);
+  return { error: null, done: t('منتقل شد.', 'Moved.') };
 }
 
-const TRIAGE_DONE: Record<string, string> = {
-  'finding.accept': 'قبول ثبت شد.',
-  'finding.reject': 'رد ثبت شد.',
-  'finding.snooze': 'تعویق ثبت شد.',
+const TRIAGE_DONE: Record<string, Words> = {
+  'finding.accept': { fa: 'قبول ثبت شد.', en: 'Acceptance recorded.' },
+  'finding.reject': { fa: 'رد ثبت شد.', en: 'Rejection recorded.' },
+  'finding.snooze': { fa: 'تعویق ثبت شد.', en: 'Snooze recorded.' },
 };
 
 /**
@@ -274,21 +340,35 @@ export async function triageFinding(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const kind = field(form, 'kind');
   if (kind === 'withdraw') {
     const result = await consoleCall(`commands/${encodeURIComponent(field(form, 'command'))}`, {
       method: 'DELETE',
     });
-    if (!result.ok) return failed(result.error?.message, 'انصراف ثبت نشد.');
+    if (!result.ok)
+      return failed(
+        result.error?.message,
+        t('انصراف ثبت نشد.', 'The cancellation was not recorded.'),
+        t,
+      );
     revalidatePath('/console', 'layout');
     return {
       error: null,
-      done: 'انصراف ثبت شد: دستور از صف برداشته شد و یافته همان است که بود.',
+      done: t(
+        'انصراف ثبت شد: دستور از صف برداشته شد و یافته همان است که بود.',
+        'Cancellation recorded: the command was taken out of the queue and the finding is as it was.',
+      ),
       id: 'withdrawn',
     };
   }
-  const done = TRIAGE_DONE[kind];
-  if (done === undefined) return { error: 'کنسول این دستور را نمی‌شناسد.', done: null };
+  const doneWords = TRIAGE_DONE[kind];
+  if (doneWords === undefined)
+    return {
+      error: t('کنسول این دستور را نمی‌شناسد.', 'The console does not know this command.'),
+      done: null,
+    };
+  const done = t(doneWords);
   const result = await consoleCall('commands', {
     method: 'POST',
     body: {
@@ -299,16 +379,20 @@ export async function triageFinding(
         kind === 'finding.reject'
           ? field(form, 'reason')
           : kind === 'finding.accept'
-            ? 'قبول از صفحه‌ی یافته‌ها'
-            : 'تعویق از صفحه‌ی یافته‌ها',
+            ? t('قبول از صفحه‌ی یافته‌ها', 'Accepted from the findings page')
+            : t('تعویق از صفحه‌ی یافته‌ها', 'Snoozed from the findings page'),
     },
   });
-  if (!result.ok) return failed(result.error?.message, 'تصمیم ثبت نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('تصمیم ثبت نشد.', 'The decision was not recorded.'), t);
   revalidatePath('/console', 'layout');
   const heartbeat = await consoleHeartbeat();
   return {
     error: null,
-    done: `${done} رایانه هنوز آن را انجام نداده است؛ ${nextSyncWords(heartbeat.ok ? heartbeat.data : null, new Date())}`,
+    done: t(
+      `${done} رایانه هنوز آن را انجام نداده است؛ ${nextSyncWords(heartbeat.ok ? heartbeat.data : null, new Date(), t)}`,
+      `${done} The computer has not carried it out yet; ${nextSyncWords(heartbeat.ok ? heartbeat.data : null, new Date(), t)}`,
+    ),
   };
 }
 
@@ -318,16 +402,21 @@ export async function triageFinding(
  * answers within about ten minutes.
  */
 export async function postMessage(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const agent = field(form, 'agent');
   const result = await consoleCall(`agents/${encodeURIComponent(agent)}/messages`, {
     method: 'POST',
     body: { body: field(form, 'body') },
   });
-  if (!result.ok) return failed(result.error?.message, 'پیام فرستاده نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('پیام فرستاده نشد.', 'The message was not sent.'), t);
   revalidatePath('/console', 'layout');
   return {
     error: null,
-    done: 'فرستاده شد. هر وقت نگهدارنده پاسخ‌ها را اجرا کند، جواب عامل همین‌جا می‌آید.',
+    done: t(
+      'فرستاده شد. هر وقت نگهدارنده پاسخ‌ها را اجرا کند، جواب عامل همین‌جا می‌آید.',
+      'Sent. Whenever the maintainer runs the replies, the agent’s answer will appear here.',
+    ),
   };
 }
 
@@ -343,6 +432,7 @@ export async function createRequest(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall<{ id: string }>('requests', {
     method: 'POST',
     body: {
@@ -351,13 +441,15 @@ export async function createRequest(
       priority: field(form, 'priority') === 'high' ? 'high' : 'normal',
     },
   });
-  if (!result.ok) return failed(result.error?.message, 'درخواست ثبت نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('درخواست ثبت نشد.', 'The request was not recorded.'), t);
   requestsChanged();
-  return { error: null, done: 'درخواست ثبت شد.', id: result.data.id };
+  return { error: null, done: t('درخواست ثبت شد.', 'Request recorded.'), id: result.data.id };
 }
 
 /** Title, details and priority of an open request, by any console user. */
 export async function editRequest(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(requestPath(form), {
     method: 'PATCH',
     body: {
@@ -366,9 +458,10 @@ export async function editRequest(_: ConsoleFormState, form: FormData): Promise<
       priority: field(form, 'priority') === 'high' ? 'high' : 'normal',
     },
   });
-  if (!result.ok) return failed(result.error?.message, 'تغییر ذخیره نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('تغییر ذخیره نشد.', 'The change was not saved.'), t);
   requestsChanged();
-  return { error: null, done: 'ذخیره شد.' };
+  return { error: null, done: t('ذخیره شد.', 'Saved.') };
 }
 
 /** Cancel or reopen (`action`), mark to run or withdraw (`execute`): one button each. */
@@ -376,6 +469,7 @@ export async function requestAction(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const action = field(form, 'action');
   const result =
     action === 'cancel' || action === 'reopen'
@@ -384,7 +478,7 @@ export async function requestAction(
           method: 'POST',
           body: { execute: action === 'execute' },
         });
-  if (!result.ok) return failed(result.error?.message, 'انجام نشد.');
+  if (!result.ok) return failed(result.error?.message, t('انجام نشد.', 'It was not done.'), t);
   requestsChanged();
   return { error: null, done: null };
 }
@@ -394,13 +488,15 @@ export async function decideRequest(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(requestPath(form, '/decision'), {
     method: 'POST',
     body: { choice: field(form, 'choice'), text: field(form, 'text') },
   });
-  if (!result.ok) return failed(result.error?.message, 'تصمیم ثبت نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('تصمیم ثبت نشد.', 'The decision was not recorded.'), t);
   requestsChanged();
-  return { error: null, done: 'تصمیم ثبت شد.' };
+  return { error: null, done: t('تصمیم ثبت شد.', 'Decision recorded.') };
 }
 
 // --- Pictures on a request (T-1731, D-357) -----------------------------------
@@ -415,10 +511,12 @@ export async function removeRequestImage(
   requestId: string,
   imageId: string,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(picturePath(requestId, imageId), { method: 'DELETE' });
-  if (!result.ok) return failed(result.error?.message, 'تصویر حذف نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('تصویر حذف نشد.', 'The image was not removed.'), t);
   requestsChanged();
-  return { error: null, done: 'تصویر حذف شد.' };
+  return { error: null, done: t('تصویر حذف شد.', 'Image removed.') };
 }
 
 /** A picture's caption; empty clears it. */
@@ -427,13 +525,15 @@ export async function captionRequestImage(
   imageId: string,
   caption: string,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(picturePath(requestId, imageId), {
     method: 'PATCH',
     body: { caption },
   });
-  if (!result.ok) return failed(result.error?.message, 'توضیح ذخیره نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('توضیح ذخیره نشد.', 'The caption was not saved.'), t);
   requestsChanged();
-  return { error: null, done: 'ذخیره شد.' };
+  return { error: null, done: t('ذخیره شد.', 'Saved.') };
 }
 
 /** After the pictures are uploaded: the page drawn again with them. */
@@ -452,20 +552,24 @@ const cardOf = (form: FormData) => ({
 });
 
 export async function addCard(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall('board', { method: 'POST', body: cardOf(form) });
-  if (!result.ok) return failed(result.error?.message, 'کارت اضافه نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('کارت اضافه نشد.', 'The card was not added.'), t);
   revalidatePath('/console/board');
-  return { error: null, done: 'کارت اضافه شد.' };
+  return { error: null, done: t('کارت اضافه شد.', 'Card added.') };
 }
 
 export async function editCard(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(`board/${encodeURIComponent(field(form, 'id'))}`, {
     method: 'PATCH',
     body: { ...cardOf(form), updated_at: field(form, 'updated_at') },
   });
-  if (!result.ok) return failed(result.error?.message, 'کارت ذخیره نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('کارت ذخیره نشد.', 'The card was not saved.'), t);
   revalidatePath('/console/board');
-  return { error: null, done: 'ذخیره شد.' };
+  return { error: null, done: t('ذخیره شد.', 'Saved.') };
 }
 
 export async function moveCard(form: FormData): Promise<void> {
@@ -512,9 +616,11 @@ function eventDate(form: FormData): string | null | 'missing-day' {
 
 /** Adds an event, or changes one when the form carries its id; back to the calendar on that day. */
 export async function saveEvent(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const date = eventDate(form);
-  if (date === null) return { error: 'تاریخ درست نیست.', done: null };
-  if (date === 'missing-day') return { error: 'این ماه چنین روزی ندارد.', done: null };
+  if (date === null) return { error: t('تاریخ درست نیست.', 'The date is not valid.'), done: null };
+  if (date === 'missing-day')
+    return { error: t('این ماه چنین روزی ندارد.', 'This month has no such day.'), done: null };
   const remind = field(form, 'remind_minutes');
   const id = field(form, 'id');
   const body = {
@@ -533,16 +639,19 @@ export async function saveEvent(_: ConsoleFormState, form: FormData): Promise<Co
     id === '' ? 'calendar/events' : `calendar/events/${encodeURIComponent(id)}`,
     { method: id === '' ? 'POST' : 'PATCH', body },
   );
-  if (!result.ok) return failed(result.error?.message, 'رویداد ذخیره نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('رویداد ذخیره نشد.', 'The event was not saved.'), t);
   calendarChanged();
   redirect(await consoleUrl(calendarBack(form, date)));
 }
 
 export async function deleteEvent(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(`calendar/events/${encodeURIComponent(field(form, 'id'))}`, {
     method: 'DELETE',
   });
-  if (!result.ok) return failed(result.error?.message, 'رویداد حذف نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('رویداد حذف نشد.', 'The event was not deleted.'), t);
   calendarChanged();
   redirect(await consoleUrl(calendarBack(form, null)));
 }
@@ -552,6 +661,7 @@ export async function registerReminderDevice(subscription: {
   endpoint?: string;
   keys?: { p256dh?: string; auth?: string };
 }): Promise<{ ok: boolean; error: string | null }> {
+  const t = await consoleT();
   const result = await consoleCall('calendar/push', {
     method: 'POST',
     body: { endpoint: subscription.endpoint, keys: subscription.keys },
@@ -559,7 +669,14 @@ export async function registerReminderDevice(subscription: {
   calendarChanged();
   return result.ok
     ? { ok: true, error: null }
-    : { ok: false, error: apiErrorWords(result.error?.message, 'یادآور روی این مرورگر روشن نشد.') };
+    : {
+        ok: false,
+        error: apiErrorWords(
+          result.error?.message,
+          t('یادآور روی این مرورگر روشن نشد.', 'The reminder was not turned on in this browser.'),
+          t,
+        ),
+      };
 }
 
 export async function removeReminderDevice(endpoint: string): Promise<{ ok: boolean }> {
@@ -575,13 +692,21 @@ export async function removeReminderDevice(endpoint: string): Promise<{ ok: bool
 export async function setRequestAlerts(
   on: boolean,
 ): Promise<{ ok: boolean; error: string | null }> {
+  const t = await consoleT();
   const result = await consoleCall('calendar/push/requests', { method: 'POST', body: { on } });
   calendarChanged();
   return result.ok
     ? { ok: true, error: null }
     : {
         ok: false,
-        error: apiErrorWords(result.error?.message, 'تغییر اعلان درخواست‌ها ذخیره نشد.'),
+        error: apiErrorWords(
+          result.error?.message,
+          t(
+            'تغییر اعلان درخواست‌ها ذخیره نشد.',
+            'The change to request notifications was not saved.',
+          ),
+          t,
+        ),
       };
 }
 
@@ -606,25 +731,49 @@ export async function approveSocial(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const ids = tickedPosts(form);
-  if (ids.length === 0) return { error: 'دست‌کم یک شبکه را انتخاب کنید.', done: null };
+  if (ids.length === 0)
+    return {
+      error: t('دست‌کم یک شبکه را انتخاب کنید.', 'Choose at least one network.'),
+      done: null,
+    };
   for (const id of ids) {
     const result = await consoleCall(socialPost(id, 'approve'), { method: 'POST', body: {} });
     if (!result.ok) {
       socialChanged();
-      return failed(result.error?.message, 'تأیید ثبت نشد.');
+      return failed(
+        result.error?.message,
+        t('تأیید ثبت نشد.', 'The approval was not recorded.'),
+        t,
+      );
     }
   }
   socialChanged();
-  return { error: null, done: 'تأیید شد؛ در یکی از نوبت‌های انتشار بعدی می‌رود.' };
+  return {
+    error: null,
+    done: t(
+      'تأیید شد؛ در یکی از نوبت‌های انتشار بعدی می‌رود.',
+      'Approved; it will go out in one of the next publishing slots.',
+    ),
+  };
 }
 
 /** Rejects each ticked post with one reason: the chosen kind of reason and the person's note. */
 export async function rejectSocial(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const ids = tickedPosts(form);
-  if (ids.length === 0) return { error: 'دست‌کم یک شبکه را انتخاب کنید.', done: null };
+  if (ids.length === 0)
+    return {
+      error: t('دست‌کم یک شبکه را انتخاب کنید.', 'Choose at least one network.'),
+      done: null,
+    };
   const note = field(form, 'note').trim();
-  if (note === '') return { error: 'توضیح رد را بنویسید.', done: null };
+  if (note === '')
+    return {
+      error: t('توضیح رد را بنویسید.', 'Write a note on why you are rejecting it.'),
+      done: null,
+    };
   const kind = field(form, 'why').trim();
   const reason = kind === '' ? note : `${kind}: ${note}`;
   for (const id of ids) {
@@ -634,26 +783,35 @@ export async function rejectSocial(_: ConsoleFormState, form: FormData): Promise
     });
     if (!result.ok) {
       socialChanged();
-      return failed(result.error?.message, 'رد ثبت نشد.');
+      return failed(result.error?.message, t('رد ثبت نشد.', 'The rejection was not recorded.'), t);
     }
   }
   socialChanged();
-  return { error: null, done: 'رد شد.' };
+  return { error: null, done: t('رد شد.', 'Rejected.') };
 }
 
 /** A caption's words, with a reason: the post becomes a new one waiting for approval. */
 export async function editSocial(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(socialPost(field(form, 'id'), 'edit'), {
     method: 'POST',
     body: { body: field(form, 'body'), reason: field(form, 'reason') },
   });
-  if (!result.ok) return failed(result.error?.message, 'ویرایش ذخیره نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('ویرایش ذخیره نشد.', 'The edit was not saved.'), t);
   socialChanged();
-  return { error: null, done: 'ذخیره شد؛ نسخه‌ی تازه منتظر تأیید است.' };
+  return {
+    error: null,
+    done: t(
+      'ذخیره شد؛ نسخه‌ی تازه منتظر تأیید است.',
+      'Saved; the new version is waiting for approval.',
+    ),
+  };
 }
 
 /** A post the network never answered for: published (with its reference) or not, from Buffer's page. */
 export async function settleSocial(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(socialPost(field(form, 'id'), 'settle'), {
     method: 'POST',
     body: {
@@ -662,9 +820,10 @@ export async function settleSocial(_: ConsoleFormState, form: FormData): Promise
       reason: field(form, 'reason'),
     },
   });
-  if (!result.ok) return failed(result.error?.message, 'وضعیت ثبت نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('وضعیت ثبت نشد.', 'The status was not recorded.'), t);
   socialChanged();
-  return { error: null, done: 'ثبت شد.' };
+  return { error: null, done: t('ثبت شد.', 'Recorded.') };
 }
 
 /** The kill switch: either account stops or resumes publishing, with a reason. */
@@ -672,14 +831,25 @@ export async function setSocialSwitch(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const stop = field(form, 'stop') === 'true';
   const result = await consoleCall('social/switch', {
     method: 'POST',
     body: { stop, reason: field(form, 'reason') },
   });
-  if (!result.ok) return failed(result.error?.message, 'کلید توقف تغییر نکرد.');
+  if (!result.ok)
+    return failed(
+      result.error?.message,
+      t('کلید توقف تغییر نکرد.', 'The stop switch did not change.'),
+      t,
+    );
   socialChanged();
-  return { error: null, done: stop ? 'ارسال متوقف شد.' : 'ارسال از سر گرفته شد.' };
+  return {
+    error: null,
+    done: stop
+      ? t('ارسال متوقف شد.', 'Sending stopped.')
+      : t('ارسال از سر گرفته شد.', 'Sending resumed.'),
+  };
 }
 
 /**
@@ -692,6 +862,7 @@ export async function setSocialGeneration(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const target = field(form, 'target');
   const on = field(form, 'on') === 'true';
   const body: Record<string, unknown> = { reason: field(form, 'reason') };
@@ -707,12 +878,13 @@ export async function setSocialGeneration(
       .split(',')
       .filter((p) => p !== '' && !kept.has(p));
   } else {
-    return { error: 'این تغییر شناخته نشد.', done: null };
+    return { error: t('این تغییر شناخته نشد.', 'This change was not recognised.'), done: null };
   }
   const result = await consoleCall('social/generation', { method: 'POST', body });
-  if (!result.ok) return failed(result.error?.message, 'تغییر ذخیره نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('تغییر ذخیره نشد.', 'The change was not saved.'), t);
   socialChanged();
-  return { error: null, done: 'ذخیره شد.' };
+  return { error: null, done: t('ذخیره شد.', 'Saved.') };
 }
 
 /**
@@ -724,6 +896,7 @@ export async function setSocialDailyLimits(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const limits: Partial<Record<SocialNetwork, number>> = {};
   for (const network of SOCIAL_NETWORKS) {
     const chosen = field(form, `limit-${network}`);
@@ -733,9 +906,14 @@ export async function setSocialDailyLimits(
     method: 'POST',
     body: { limits, reason: field(form, 'reason') },
   });
-  if (!result.ok) return failed(result.error?.message, 'تعداد پست در روز ذخیره نشد.');
+  if (!result.ok)
+    return failed(
+      result.error?.message,
+      t('تعداد پست در روز ذخیره نشد.', 'The number of posts per day was not saved.'),
+      t,
+    );
   socialChanged();
-  return { error: null, done: 'ذخیره شد.' };
+  return { error: null, done: t('ذخیره شد.', 'Saved.') };
 }
 
 /** One match skipped, added, or (`none`) left to the day's shortlist again (T-2145). */
@@ -743,24 +921,27 @@ export async function chooseSocialMatch(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const id = field(form, 'fixture');
-  if (!POST_ID.test(id)) return { error: 'این بازی شناخته نشد.', done: null };
+  if (!POST_ID.test(id))
+    return { error: t('این بازی شناخته نشد.', 'This match was not recognised.'), done: null };
   const value = field(form, 'choice');
   const choice = value === 'skip' || value === 'add' ? value : null;
   const result = await consoleCall(`social/generation/matches/${encodeURIComponent(id)}`, {
     method: 'POST',
     body: { choice, reason: field(form, 'reason') },
   });
-  if (!result.ok) return failed(result.error?.message, 'انتخاب ذخیره نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('انتخاب ذخیره نشد.', 'The choice was not saved.'), t);
   socialChanged();
   return {
     error: null,
     done:
       choice === 'skip'
-        ? 'از امروز حذف شد.'
+        ? t('از امروز حذف شد.', 'Removed from today.')
         : choice === 'add'
-          ? 'به امروز افزوده شد.'
-          : 'به فهرست خودکار برگشت.',
+          ? t('به امروز افزوده شد.', 'Added to today.')
+          : t('به فهرست خودکار برگشت.', 'Back to the automatic list.'),
   };
 }
 
@@ -769,13 +950,15 @@ export async function setSocialLevel(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall(`social/levels/${encodeURIComponent(field(form, 'kind'))}`, {
     method: 'POST',
     body: { level: field(form, 'level'), reason: field(form, 'reason') },
   });
-  if (!result.ok) return failed(result.error?.message, 'سطح تغییر نکرد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('سطح تغییر نکرد.', 'The level did not change.'), t);
   socialChanged();
-  return { error: null, done: 'سطح تغییر کرد.' };
+  return { error: null, done: t('سطح تغییر کرد.', 'The level changed.') };
 }
 
 /**
@@ -783,26 +966,36 @@ export async function setSocialLevel(
  * that it was saved, and the field is empty again once it was.
  */
 export async function setSocialKey(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall('social/key', {
     method: 'POST',
     body: { key: field(form, 'key') },
   });
-  if (!result.ok) return failed(result.error?.message, 'کلید ذخیره نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('کلید ذخیره نشد.', 'The key was not saved.'), t);
   socialChanged();
-  return { error: null, done: 'کلید رمزشده ذخیره شد.' };
+  return { error: null, done: t('کلید رمزشده ذخیره شد.', 'The encrypted key was saved.') };
 }
 
 export async function clearSocialKey(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await consoleCall('social/key/clear', {
     method: 'POST',
     body: { reason: field(form, 'reason') },
   });
-  if (!result.ok) return failed(result.error?.message, 'کلید پاک نشد.');
+  if (!result.ok)
+    return failed(result.error?.message, t('کلید پاک نشد.', 'The key was not cleared.'), t);
   socialChanged();
-  return { error: null, done: 'کلید پاک شد؛ تا کلید تازه وارد نشود چیزی منتشر نمی‌شود.' };
+  return {
+    error: null,
+    done: t(
+      'کلید پاک شد؛ تا کلید تازه وارد نشود چیزی منتشر نمی‌شود.',
+      'Key cleared; nothing is published until a new key is entered.',
+    ),
+  };
 }
 
 /**
@@ -812,12 +1005,19 @@ export async function clearSocialKey(
 export async function testReminder(): Promise<
   { devices: number; delivered: number } | { refused: string } | null
 > {
+  const t = await consoleT();
   const result = await consoleCall<{ devices: number; delivered: number }>('calendar/push/test', {
     method: 'POST',
   });
   if (result.ok) return result.data;
   return result.status === 429
-    ? { refused: apiErrorWords(result.error?.message, 'پیام آزمایشی فرستاده نشد.') }
+    ? {
+        refused: apiErrorWords(
+          result.error?.message,
+          t('پیام آزمایشی فرستاده نشد.', 'The test message was not sent.'),
+          t,
+        ),
+      }
     : null;
 }
 
@@ -839,11 +1039,12 @@ async function checklistCall(
   body: unknown,
   fallback: string,
 ): Promise<ChecklistResult> {
+  const t = await consoleT();
   const result = await consoleCall(path, { method, body });
   checklistChanged();
   return result.ok
     ? { ok: true, error: null }
-    : { ok: false, error: apiErrorWords(result.error?.message, fallback) };
+    : { ok: false, error: apiErrorWords(result.error?.message, fallback, t) };
 }
 
 /** A new item at the end of a section, from the section's own form. */
@@ -851,13 +1052,16 @@ export async function addChecklistItem(
   _: ConsoleFormState,
   form: FormData,
 ): Promise<ConsoleFormState> {
+  const t = await consoleT();
   const result = await checklistCall(
     'checklist/items',
     'POST',
     { section_id: field(form, 'section_id'), title: field(form, 'title') },
-    'مورد اضافه نشد.',
+    t('مورد اضافه نشد.', 'The item was not added.'),
   );
-  return result.ok ? { error: null, done: 'اضافه شد.' } : { error: result.error, done: null };
+  return result.ok
+    ? { error: null, done: t('اضافه شد.', 'Added.') }
+    : { error: result.error, done: null };
 }
 
 /** A change to an item's status, assignee, text or section. */
@@ -870,23 +1074,47 @@ export async function updateChecklistItem(
     section_id?: string;
   },
 ): Promise<ChecklistResult> {
-  return checklistCall(checklistItem(id), 'PATCH', patch, 'تغییر ذخیره نشد.');
+  const t = await consoleT();
+  return checklistCall(
+    checklistItem(id),
+    'PATCH',
+    patch,
+    t('تغییر ذخیره نشد.', 'The change was not saved.'),
+  );
 }
 
 export async function moveChecklistItem(
   id: string,
   direction: 'up' | 'down',
 ): Promise<ChecklistResult> {
-  return checklistCall(`${checklistItem(id)}/move`, 'POST', { direction }, 'جابه‌جایی انجام نشد.');
+  const t = await consoleT();
+  return checklistCall(
+    `${checklistItem(id)}/move`,
+    'POST',
+    { direction },
+    t('جابه‌جایی انجام نشد.', 'The move was not done.'),
+  );
 }
 
 export async function addChecklistNote(id: string, body: string): Promise<ChecklistResult> {
-  return checklistCall(`${checklistItem(id)}/notes`, 'POST', { body }, 'یادداشت ذخیره نشد.');
+  const t = await consoleT();
+  return checklistCall(
+    `${checklistItem(id)}/notes`,
+    'POST',
+    { body },
+    t('یادداشت ذخیره نشد.', 'The note was not saved.'),
+  );
 }
 
 /** Removes an item; the reason goes to its history and the console's audit trail. */
 export async function removeChecklistItem(id: string, reason: string): Promise<ChecklistResult> {
-  return checklistCall(checklistItem(id), 'DELETE', { reason }, 'مورد حذف نشد.');
+  const t = await consoleT();
+  return checklistCall(
+    checklistItem(id),
+    'DELETE',
+    { reason },
+    t('مورد حذف نشد.', 'The item was not removed.'),
+  );
 }
 
 // --- The business model canvas (T-1856, D-441) ----------------------------------
@@ -921,6 +1149,7 @@ async function canvasCall(
   body: unknown,
   fallback: string,
 ): Promise<CanvasResult> {
+  const t = await consoleT();
   const result = await consoleCall<{ id: string }>(`${path}?canvas=${encodeURIComponent(canvas)}`, {
     method,
     body,
@@ -928,7 +1157,7 @@ async function canvasCall(
   revalidatePath('/console', 'layout');
   return result.ok
     ? { ok: true, error: null, id: result.data.id }
-    : { ok: false, error: apiErrorWords(result.error?.message, fallback), id: null };
+    : { ok: false, error: apiErrorWords(result.error?.message, fallback, t), id: null };
 }
 
 /** A new card, last in its block of that canvas. */
@@ -936,7 +1165,14 @@ export async function createCanvasCard(
   canvas: CanvasKey,
   input: CanvasCardFields,
 ): Promise<CanvasResult> {
-  return canvasCall(canvas, 'canvas/cards', 'POST', input, 'کارت اضافه نشد.');
+  const t = await consoleT();
+  return canvasCall(
+    canvas,
+    'canvas/cards',
+    'POST',
+    input,
+    t('کارت اضافه نشد.', 'The card was not added.'),
+  );
 }
 
 /** A change to a card's block, tag, texts, notes or source. */
@@ -945,7 +1181,14 @@ export async function updateCanvasCard(
   id: string,
   patch: CanvasCardFields,
 ): Promise<CanvasResult> {
-  return canvasCall(canvas, canvasCard(id), 'PATCH', patch, 'تغییر کارت ذخیره نشد.');
+  const t = await consoleT();
+  return canvasCall(
+    canvas,
+    canvasCard(id),
+    'PATCH',
+    patch,
+    t('تغییر کارت ذخیره نشد.', 'The change to the card was not saved.'),
+  );
 }
 
 export async function moveCanvasCard(
@@ -953,20 +1196,35 @@ export async function moveCanvasCard(
   id: string,
   direction: 'up' | 'down',
 ): Promise<CanvasResult> {
+  const t = await consoleT();
   return canvasCall(
     canvas,
     `${canvasCard(id)}/move`,
     'POST',
     { direction },
-    'جابه‌جایی انجام نشد.',
+    t('جابه‌جایی انجام نشد.', 'The move was not done.'),
   );
 }
 
 /** Into the bin; `restoreCanvasCard` is its undo. */
 export async function removeCanvasCard(canvas: CanvasKey, id: string): Promise<CanvasResult> {
-  return canvasCall(canvas, `${canvasCard(id)}/remove`, 'POST', {}, 'کارت حذف نشد.');
+  const t = await consoleT();
+  return canvasCall(
+    canvas,
+    `${canvasCard(id)}/remove`,
+    'POST',
+    {},
+    t('کارت حذف نشد.', 'The card was not removed.'),
+  );
 }
 
 export async function restoreCanvasCard(canvas: CanvasKey, id: string): Promise<CanvasResult> {
-  return canvasCall(canvas, `${canvasCard(id)}/restore`, 'POST', {}, 'کارت بازگردانده نشد.');
+  const t = await consoleT();
+  return canvasCall(
+    canvas,
+    `${canvasCard(id)}/restore`,
+    'POST',
+    {},
+    t('کارت بازگردانده نشد.', 'The card was not restored.'),
+  );
 }

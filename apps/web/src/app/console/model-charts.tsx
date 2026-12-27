@@ -6,6 +6,9 @@ import {
   type ConsoleModelOutcome,
 } from '@fmip/contracts';
 import { CONSOLE_MODEL_CALIBRATION_MINIMUM } from '@fmip/contracts/console';
+import { useT } from '#console-t';
+import { beside } from './svg-flow';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * The console's model charts (T-1729, D-355; every version, T-1752, D-371): server-rendered SVG, no client
@@ -15,38 +18,39 @@ import { CONSOLE_MODEL_CALIBRATION_MINIMUM } from '@fmip/contracts/console';
  * of a perfect calibration -- as a neutral hairline carrying its own label.
  * Each chart is a single series, so it needs no legend; every value is also
  * in the table beside it, so the tooltips (`<title>`) only add. Value axes
- * run left to right, as numbers do in Persian text; labels are Persian and
- * numbers left to right. Light and dark follow the theme through the tokens.
+ * run left to right, as numbers do in Persian text; labels run with
+ * the page and numbers left to right. Light and dark follow the theme through the tokens.
  */
 
-const faNumber = (value: number, digits: number) =>
-  new Intl.NumberFormat('fa-IR', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value);
+const fixed = (value: number, t: ConsoleT, digits: number) =>
+  t.n(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-/** A score, `۰٫۹۵۴`. */
-export const score = (value: number, digits = 3) => faNumber(value, digits);
-/** A share as a percentage, `۵۸٫۲٪`. */
-export const percent = (share: number, digits = 1) =>
-  new Intl.NumberFormat('fa-IR', {
+/** A score, `۰٫۹۵۴` or `0.954`. */
+export const score = (value: number, t: ConsoleT, digits = 3) => fixed(value, t, digits);
+/** A share as a percentage, `۵۸٫۲٪` or `58.2%`. */
+export const percent = (share: number, t: ConsoleT, digits = 1) =>
+  t.n(share, {
     style: 'percent',
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(share);
+  });
 /** An estimate's interval, `[۰٫۹۳۴، ۰٫۹۷۴]`; empty without bounds. */
 export const interval = (
   estimate: ConsoleModelEstimate,
-  format: (v: number) => string = (v) => score(v),
+  t: ConsoleT,
+  format: (v: number) => string = (v) => score(v, t),
 ) =>
   estimate.low === null || estimate.high === null
     ? ''
-    : `[${format(estimate.low)}، ${format(estimate.high)}]`;
+    : t(
+        `[${format(estimate.low)}، ${format(estimate.high)}]`,
+        `[${format(estimate.low)}, ${format(estimate.high)}]`,
+      );
 
-export const OUTCOME_WORDS: Record<ConsoleModelOutcome, string> = {
-  home: 'برد میزبان',
-  draw: 'مساوی',
-  away: 'برد میهمان',
+export const OUTCOME_WORDS: Record<ConsoleModelOutcome, Words> = {
+  home: { fa: 'برد میزبان', en: 'Home win' },
+  draw: { fa: 'مساوی', en: 'Draw' },
+  away: { fa: 'برد میهمان', en: 'Away win' },
 };
 
 /** Round bounds and a step for an axis over `[low, high]`. */
@@ -88,6 +92,7 @@ function CalibrationPanel({
   /** A band under this many matches is a hollow dot. */
   minimum: number;
 }) {
+  const t = useT();
   const plotW = CAL.size - CAL.left - CAL.right;
   const plotH = CAL.size - CAL.top - CAL.bottom;
   const x = (v: number) => CAL.left + (v / max) * plotW;
@@ -98,7 +103,7 @@ function CalibrationPanel({
   return (
     <figure className="flex flex-col gap-2">
       <figcaption id={titleId} className="text-sm font-bold text-fg">
-        {OUTCOME_WORDS[outcome]}
+        {t(OUTCOME_WORDS[outcome])}
       </figcaption>
       <svg
         viewBox={`0 0 ${CAL.size} ${CAL.size}`}
@@ -108,7 +113,12 @@ function CalibrationPanel({
         data-testid="calibration-draw"
         data-version={id}
       >
-        <title>{`calibration ${OUTCOME_WORDS[outcome]}: احتمالی که مدل داد در برابر آنچه رخ داد`}</title>
+        <title>
+          {t(
+            `calibration ${t(OUTCOME_WORDS[outcome])}: احتمالی که مدل داد در برابر آنچه رخ داد`,
+            `${t(OUTCOME_WORDS[outcome])} calibration: the probability the model gave against what happened`,
+          )}
+        </title>
         {axis.values.map((v) => (
           <g key={v}>
             <line
@@ -128,7 +138,7 @@ function CalibrationPanel({
               className="fill-caption"
               fontSize={10}
             >
-              {percent(v, 0)}
+              {percent(v, t, 0)}
             </text>
             <text
               x={x(v)}
@@ -138,7 +148,7 @@ function CalibrationPanel({
               className="fill-caption"
               fontSize={10}
             >
-              {percent(v, 0)}
+              {percent(v, t, 0)}
             </text>
           </g>
         ))}
@@ -157,25 +167,33 @@ function CalibrationPanel({
           className="fill-muted"
           fontSize={10}
         >
-          احتمالی که مدل داد
+          {t('احتمالی که مدل داد', 'Probability the model gave')}
         </text>
         <text
           x={CAL.left + 4}
           y={CAL.top + 10}
-          textAnchor="end"
+          {...beside(t.dir, 'right')}
           className="fill-muted"
           fontSize={10}
         >
-          آنچه رخ داد
+          {t('آنچه رخ داد', 'What happened')}
         </text>
         {shown.map((b) => (
           <g key={b.band}>
-            <title>{`${OUTCOME_WORDS[outcome]}، باند ${percent(b.band / 10, 0)} تا ${percent(
-              (b.band + 1) / 10,
-              0,
-            )}: مدل ${percent(b.said)} گفت، ${percent(b.seen.mean)} رخ داد ${interval(b.seen, (v) =>
-              percent(v),
-            )} روی ${faNumber(b.forecasts, 0)} پیش‌بینی`}</title>
+            <title>
+              {t(
+                `${t(OUTCOME_WORDS[outcome])}، باند ${percent(b.band / 10, t, 0)} تا ${percent(
+                  (b.band + 1) / 10,
+                  t,
+                  0,
+                )}: مدل ${percent(b.said, t)} گفت، ${percent(b.seen.mean, t)} رخ داد ${interval(
+                  b.seen,
+                  t,
+                  (v) => percent(v, t),
+                )} روی ${fixed(b.forecasts, t, 0)} پیش‌بینی`,
+                `${t(OUTCOME_WORDS[outcome])}, ${percent(b.band / 10, t, 0)} to ${percent((b.band + 1) / 10, t, 0)} band: the model said ${percent(b.said, t)}, it happened in ${percent(b.seen.mean, t)} ${interval(b.seen, t, (v) => percent(v, t))} over ${plural(b.forecasts, 'forecast')}`,
+              )}
+            </title>
             {b.seen.low !== null && b.seen.high !== null && (
               <line
                 x1={x(b.said)}
@@ -243,10 +261,8 @@ export function CalibrationPanels({
 
 // --- The weekly trend --------------------------------------------------------
 
-const weekName = (iso: string) =>
-  new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
+const weekName = (iso: string, t: ConsoleT) =>
+  t.date(new Date(`${iso}T12:00:00Z`), { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /**
  * The published version's log loss by ISO week: one line in the model's
@@ -269,6 +285,7 @@ function TrendSvg({
   height: number;
   className: string;
 }) {
+  const t = useT();
   const pad = { left: 44, right: 56, top: 16, bottom: 30 };
   const values = points.flatMap((p) => (p.log_loss === null ? [] : [p.log_loss]));
   const axis = niceAxis(Math.min(reference, ...values), Math.max(reference, ...values), 4);
@@ -291,7 +308,12 @@ function TrendSvg({
   const digits = digitsFor(axis.step);
   return (
     <svg viewBox={`0 0 ${width} ${height}`} role="img" className={className} data-testid="trend">
-      <title>{`log loss هفتگی نسخه‌ی منتشرشده در برابر حدس یک‌سوم (${score(reference)})`}</title>
+      <title>
+        {t(
+          `log loss هفتگی نسخه‌ی منتشرشده در برابر حدس یک‌سوم (${score(reference, t)})`,
+          `Weekly log loss of the published version against the one-third guess (${score(reference, t)})`,
+        )}
+      </title>
       {axis.values.map((v) => (
         <g key={v}>
           <line
@@ -311,7 +333,7 @@ function TrendSvg({
             className="fill-caption"
             fontSize={10}
           >
-            {score(v, digits)}
+            {score(v, t, digits)}
           </text>
         </g>
       ))}
@@ -326,11 +348,11 @@ function TrendSvg({
       <text
         x={pad.left + 4}
         y={y(reference) - 5}
-        textAnchor="end"
+        {...beside(t.dir, 'right')}
         className="fill-muted"
         fontSize={10}
       >
-        {`حدس یک‌سوم ${score(reference)}`}
+        {t(`حدس یک‌سوم ${score(reference, t)}`, `One-third guess ${score(reference, t)}`)}
       </text>
       <path
         d={path}
@@ -344,10 +366,16 @@ function TrendSvg({
         const thin = d.p.matches < minimum;
         return (
           <g key={d.p.period_start}>
-            <title>{`هفته‌ی ${weekName(d.p.period_start)}: log loss ${score(d.p.log_loss)} روی ${faNumber(
-              d.p.matches,
-              0,
-            )} مسابقه`}</title>
+            <title>
+              {t(
+                `هفته‌ی ${weekName(d.p.period_start, t)}: log loss ${score(d.p.log_loss, t)} روی ${fixed(
+                  d.p.matches,
+                  t,
+                  0,
+                )} مسابقه`,
+                `Week of ${weekName(d.p.period_start, t)}: log loss ${score(d.p.log_loss, t)} over ${plural(d.p.matches, 'match', 'matches')}`,
+              )}
+            </title>
             <circle
               cx={x(d.at)}
               cy={y(d.p.log_loss)}
@@ -364,7 +392,7 @@ function TrendSvg({
                 className="fill-caption"
                 fontSize={10}
               >
-                {weekName(d.p.period_start)}
+                {weekName(d.p.period_start, t)}
               </text>
             )}
           </g>
@@ -380,7 +408,7 @@ function TrendSvg({
           fontSize={11}
           fontWeight={700}
         >
-          {score(end.p.log_loss)}
+          {score(end.p.log_loss, t)}
         </text>
       )}
     </svg>
@@ -440,6 +468,7 @@ const stripX = (scale: IntervalScale, v: number) =>
 
 /** The column's axis: its ticks and where the one-third guess is. */
 export function IntervalAxis({ scale, reference }: { scale: IntervalScale; reference: number }) {
+  const t = useT();
   const digits = digitsFor(scale.step);
   return (
     <svg
@@ -457,7 +486,7 @@ export function IntervalAxis({ scale, reference }: { scale: IntervalScale; refer
           className="fill-caption"
           fontSize={10}
         >
-          {score(v, digits)}
+          {score(v, t, digits)}
         </text>
       ))}
       <line
@@ -548,14 +577,18 @@ export function CountMeter({
   needed: number;
   label: string;
 }) {
+  const t = useT();
   const share = Math.min(1, count / needed);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
         <span className="text-fg">{label}</span>
         <span className="text-muted">
-          {`${faNumber(count, 0)} از ${faNumber(needed, 0)}`}
-          {count >= needed ? ' — رسید' : ''}
+          {t(
+            `${fixed(count, t, 0)} از ${fixed(needed, t, 0)}`,
+            `${fixed(count, t, 0)} of ${fixed(needed, t, 0)}`,
+          )}
+          {count >= needed ? t(' — رسید', ' — reached') : ''}
         </span>
       </div>
       <div
@@ -594,6 +627,7 @@ export function TileStrip({
   better: 'lower' | 'higher';
   label: string;
 }) {
+  const t = useT();
   const low = Math.min(estimate.low ?? estimate.mean, guess);
   const high = Math.max(estimate.high ?? estimate.mean, guess);
   const pad = Math.max((high - low) * 0.12, 1e-6);
@@ -625,22 +659,21 @@ export function TileStrip({
         x={(start + end) / 2}
         y={52}
         textAnchor="middle"
-        direction="rtl"
+        direction={t.dir}
         className="fill-caption"
         fontSize={10}
       >
-        بهتر از حدس
+        {t('بهتر از حدس', 'Beats the guess')}
       </text>
       <line x1={gx} x2={gx} y1={14} y2={46} className="stroke-caption" strokeWidth={1} />
       <text
         x={labelAtStart ? gx - 4 : gx + 4}
         y={10}
-        textAnchor={labelAtStart ? 'start' : 'end'}
-        direction="rtl"
+        {...beside(t.dir, labelAtStart ? 'left' : 'right')}
         className="fill-muted"
         fontSize={10.5}
       >
-        حدس یک‌سوم
+        {t('حدس یک‌سوم', 'One-third guess')}
       </text>
       {estimate.low !== null && estimate.high !== null && (
         <g className="stroke-model" strokeWidth={2} strokeLinecap="round">
@@ -662,9 +695,9 @@ export function TileStrip({
 
 // --- A difference around zero (T-1752) -------------------------------------------
 
-/** A signed score, `−۰٫۰۰۳۲` / `+۰٫۰۰۳۳`, the sign kept at the start in a right-to-left line. */
-export const signed = (value: number, digits = 4) =>
-  `‎${value > 0 ? '+' : value < 0 ? '−' : ''}${faNumber(Math.abs(value), digits)}`;
+/** A signed score, `−۰٫۰۰۳۲` / `+۰٫۰۰۳۳`, or `+0.0033`, the sign kept at the start in a right-to-left line. */
+export const signed = (value: number, t: ConsoleT, digits = 4) =>
+  `‎${value > 0 ? '+' : value < 0 ? '−' : ''}${fixed(Math.abs(value), t, digits)}`;
 
 /**
  * A paired difference on a symmetric scale shared by every strip of its
@@ -696,6 +729,7 @@ export function DifferenceStrip({
   hollow?: boolean;
   ticks?: boolean;
 }) {
+  const t = useT();
   const pad = 16;
   const top = betterWords === undefined ? 4 : 18;
   const height = top + 26 + (ticks ? 16 : 2);
@@ -718,21 +752,13 @@ export function DifferenceStrip({
     >
       {betterWords !== undefined && (
         <>
-          <text
-            x={pad}
-            y={11}
-            textAnchor="end"
-            direction="rtl"
-            className="fill-caption"
-            fontSize={10.5}
-          >
+          <text x={pad} y={11} {...beside(t.dir, 'right')} className="fill-caption" fontSize={10.5}>
             {`◂ ${betterWords}`}
           </text>
           <text
             x={width - pad}
             y={11}
-            textAnchor="start"
-            direction="rtl"
+            {...beside(t.dir, 'left')}
             className="fill-caption"
             fontSize={10.5}
           >
@@ -760,7 +786,7 @@ export function DifferenceStrip({
               className="fill-caption"
               fontSize={10}
             >
-              {v === 0 ? faNumber(0, 0) : signed(v, digits)}
+              {v === 0 ? fixed(0, t, 0) : signed(v, t, digits)}
             </text>
           )}
         </g>
@@ -815,6 +841,7 @@ export function DifferenceStrip({
  * it reads as withheld and never as broken or empty.
  */
 export function WithheldStrip({ width, words }: { width: number; words: string }) {
+  const t = useT();
   const pad = 16;
   const id = useId();
   return (
@@ -845,11 +872,11 @@ export function WithheldStrip({ width, words }: { width: number; words: string }
           />
         </pattern>
       </defs>
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+      {[0, 0.25, 0.5, 0.75, 1].map((part) => (
         <line
-          key={t}
-          x1={pad + t * (width - 2 * pad)}
-          x2={pad + t * (width - 2 * pad)}
+          key={part}
+          x1={pad + part * (width - 2 * pad)}
+          x2={pad + part * (width - 2 * pad)}
           y1={4}
           y2={42}
           className="stroke-caption"
@@ -870,7 +897,7 @@ export function WithheldStrip({ width, words }: { width: number; words: string }
         x={width / 2}
         y={27}
         textAnchor="middle"
-        direction="rtl"
+        direction={t.dir}
         className="fill-fg"
         fontSize={11}
       >
@@ -926,6 +953,7 @@ export function TrendPanel({
   className?: string;
   label: string;
 }) {
+  const t = useT();
   const height = 210;
   const pad = { left: 44, right: 50, top: 16, bottom: 30 };
   const plotW = width - pad.left - pad.right;
@@ -973,7 +1001,7 @@ export function TrendPanel({
             className="fill-caption"
             fontSize={10}
           >
-            {score(v, digits)}
+            {score(v, t, digits)}
           </text>
         </g>
       ))}
@@ -988,24 +1016,24 @@ export function TrendPanel({
       <text
         x={pad.left + 4}
         y={y(reference) - 5}
-        textAnchor="end"
-        direction="rtl"
+        {...beside(t.dir, 'right')}
         className="fill-muted"
         fontSize={10}
       >
-        {`حدس یک‌سوم ${score(reference)}`}
+        {t(`حدس یک‌سوم ${score(reference, t)}`, `One-third guess ${score(reference, t)}`)}
       </text>
       {[domain.first, domain.last].map((iso, i) => (
         <text
           key={iso}
           x={x(iso)}
           y={height - 8}
-          textAnchor={domain.first === domain.last ? 'middle' : i === 0 ? 'start' : 'end'}
-          direction="rtl"
+          {...(domain.first === domain.last
+            ? { direction: t.dir, textAnchor: 'middle' as const }
+            : beside(t.dir, i === 0 ? 'left' : 'right'))}
           className="fill-caption"
           fontSize={10}
         >
-          {weekName(iso)}
+          {weekName(iso, t)}
         </text>
       ))}
       <path
@@ -1018,10 +1046,16 @@ export function TrendPanel({
       />
       {drawn.map((p) => (
         <g key={p.period_start}>
-          <title>{`هفته‌ی ${weekName(p.period_start)}: log loss ${score(p.log_loss)} روی ${faNumber(
-            p.matches,
-            0,
-          )} مسابقه`}</title>
+          <title>
+            {t(
+              `هفته‌ی ${weekName(p.period_start, t)}: log loss ${score(p.log_loss, t)} روی ${fixed(
+                p.matches,
+                t,
+                0,
+              )} مسابقه`,
+              `Week of ${weekName(p.period_start, t)}: log loss ${score(p.log_loss, t)} over ${plural(p.matches, 'match', 'matches')}`,
+            )}
+          </title>
           <circle
             cx={x(p.period_start)}
             cy={y(p.log_loss)}
@@ -1044,7 +1078,7 @@ export function TrendPanel({
           fontSize={11}
           fontWeight={700}
         >
-          {score(end.log_loss)}
+          {score(end.log_loss, t)}
         </text>
       )}
     </svg>

@@ -7,6 +7,7 @@ import { deskOrder, lastDecision, timeLeft } from './social-desk';
 import { KIND_WORDS, UnknownPost, queueItems } from './social-parts';
 import { apiErrorWords, auditActionWords } from './words';
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/lib/console-actions', () => {
   const action = async () => ({ error: null, done: null });
   return {
@@ -393,7 +394,7 @@ describe('a video post in the social tab (T-1940)', () => {
       'video_full_time_result',
       'video_weekly_model_check',
     ] as const) {
-      expect(html).toContain(KIND_WORDS[kind]);
+      expect(html).toContain(KIND_WORDS[kind].fa);
       expect(input(posted, 'type="hidden"', 'name="kind"', `value="${kind}"`)).toBe(true);
     }
     // A clip whose file was deleted says so, and offers no player.
@@ -421,7 +422,7 @@ describe('a video post in the social tab (T-1940)', () => {
     expect(input(forms(teammate).join(''), 'name="kind"', 'value="video_matchday_preview"')).toBe(
       false,
     );
-    expect(teammate).toContain(KIND_WORDS.video_matchday_preview);
+    expect(teammate).toContain(KIND_WORDS.video_matchday_preview.fa);
   });
 });
 

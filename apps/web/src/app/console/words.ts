@@ -1,29 +1,18 @@
 import type { ConsoleCommandKind, ConsoleHeartbeat } from '@fmip/contracts';
 import { CONSOLE_SYNC_TIME_ZONE, consolePcState } from '@fmip/contracts/console';
+import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
- * The console's Persian for what reaches it in English (T-1725, D-352): the
+ * The console's words for what reaches it in English (T-1725, D-352): the
  * API's error messages, the audit trail's actions and system reasons, the
  * computer's command outcomes and who decided. Each known English sentence
  * has its Persian; an unknown one falls back to a Persian sentence for its
- * kind, never to the English (the console is Persian only).
+ * kind, never to the English. A page read in English (T-2299, D-584) shows the
+ * known ones as they were sent, which is plain English already, but for the few
+ * that name a field or a code.
  */
 
-// Made once (T-2208): a list words a time or a number on every row.
-const NUMBER = new Intl.NumberFormat('fa-IR');
-const CLOCK = new Intl.DateTimeFormat('fa-IR', {
-  timeZone: CONSOLE_SYNC_TIME_ZONE,
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-const fa = (n: string) => NUMBER.format(Number(n));
-
-/** An instant's time on Tehran's wall clock, «۰۹:۲۵». */
-export function tehranClock(date: Date): string {
-  return CLOCK.format(date);
-}
+const fa = (n: string) => CONSOLE_T.fa.n(Number(n));
 
 /**
  * What a form says once its command is queued (T-1906, D-456). A time is
@@ -33,14 +22,27 @@ export function tehranClock(date: Date): string {
  * overdue inside its grace, or the heartbeat unread, "the next sync" stands
  * without a time.
  */
-export function queuedWords(heartbeat: ConsoleHeartbeat | null, now: Date): string {
-  const plain = 'ثبت شد. رایانه در هم‌گام‌سازی بعدی آن را انجام می‌دهد.';
+export function queuedWords(
+  heartbeat: ConsoleHeartbeat | null,
+  now: Date,
+  t: ConsoleT = CONSOLE_T.fa,
+): string {
+  const plain = t(
+    'ثبت شد. رایانه در هم‌گام‌سازی بعدی آن را انجام می‌دهد.',
+    'Saved. The computer does it at its next sync.',
+  );
   if (heartbeat === null) return plain;
   const pc = consolePcState(heartbeat.loaded_at, now);
   if (pc.state === 'silent' || pc.state === 'never')
-    return 'ثبت شد. دستور در صف می‌ماند تا رایانه برگردد.';
+    return t(
+      'ثبت شد. دستور در صف می‌ماند تا رایانه برگردد.',
+      'Saved. The command waits in the queue until the computer is back.',
+    );
   if (pc.dueSlot !== null) return plain;
-  return `ثبت شد. رایانه در هم‌گام‌سازی بعدی (حدود ${tehranClock(pc.nextSlot)}) آن را انجام می‌دهد.`;
+  return t(
+    `ثبت شد. رایانه در هم‌گام‌سازی بعدی (حدود ${t.clock(pc.nextSlot)}) آن را انجام می‌دهد.`,
+    `Saved. The computer does it at its next sync (about ${t.clock(pc.nextSlot)}).`,
+  );
 }
 
 /** A day, YYYY-MM-DD, as «۱۲ آذر»; the text as it is when it is not a day. */
@@ -48,11 +50,11 @@ function faDay(iso: string): string {
   const date = new Date(`${iso}T12:00:00Z`);
   return Number.isNaN(date.getTime())
     ? iso
-    : new Intl.DateTimeFormat('fa-IR', {
+    : CONSOLE_T.fa.date(date, {
         timeZone: CONSOLE_SYNC_TIME_ZONE,
         day: 'numeric',
         month: 'long',
-      }).format(date);
+      });
 }
 
 /** A finding's status and severity where a refusal names them (T-1908); `ui.tsx` has the page's own. */
@@ -326,7 +328,7 @@ const API_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
       `این پست اکنون از شرط‌ها نمی‌گذرد: ${m[1]!
         .split(/,\s*/)
         .filter((g) => g !== '')
-        .map((g) => SOCIAL_GATE_WORDS[g] ?? g)
+        .map((g) => SOCIAL_GATE_WORDS[g]?.fa ?? g)
         .join('، ')}.`,
   ],
   [/^Give a reason\.$/, () => 'دلیل را بنویسید.'],
@@ -386,39 +388,79 @@ const API_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
 ];
 
 /** The social posts' gates (D-427 point 3), as an approval's refusal names them. */
-export const SOCIAL_GATE_WORDS: Record<string, string> = {
-  fixture_status: 'وضعیت بازی',
-  coverage: 'پوشش داده',
-  freshness: 'تازگی داده',
-  score_dispute: 'اختلاف در نتیجه',
-  forecast_shown: 'پیش‌بینی نمایش‌داده‌شده عوض شده',
-  evaluation_stored: 'ارزیابی ذخیره‌شده',
-  one_product: 'یک محصول در هر پست',
+export const SOCIAL_GATE_WORDS: Record<string, Words> = {
+  fixture_status: { fa: 'وضعیت بازی', en: 'match status' },
+  coverage: { fa: 'پوشش داده', en: 'data coverage' },
+  freshness: { fa: 'تازگی داده', en: 'data freshness' },
+  score_dispute: { fa: 'اختلاف در نتیجه', en: 'disputed result' },
+  forecast_shown: { fa: 'پیش‌بینی نمایش‌داده‌شده عوض شده', en: 'the forecast shown has changed' },
+  evaluation_stored: { fa: 'ارزیابی ذخیره‌شده', en: 'stored evaluation' },
+  one_product: { fa: 'یک محصول در هر پست', en: 'one product per post' },
 };
 
 const hasLatin = (text: string) => /[A-Za-z]{2,}/.test(text);
 
-/** An API error for a form: its Persian, or the form's own Persian when the message is unknown. */
-export function apiErrorWords(message: string | undefined, fallback: string): string {
+/** The API's messages that name a field or a code, for a page in English; the others read well as sent. */
+const PLAINER_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
+  [
+    /^A gate fails now: (.*)\.$/,
+    (m) =>
+      `This post does not pass its checks now: ${m[1]!
+        .split(/,\s*/)
+        .filter((g) => g !== '')
+        .map((g) => SOCIAL_GATE_WORDS[g]?.en ?? g)
+        .join(', ')}.`,
+  ],
+  [/^before is a message id\.$/, () => 'The address of the older messages is not right.'],
+  [
+    /^endpoint is the https:\/\/ address of a browser's push service\.$/,
+    () =>
+      'The notification address this browser gave is not of a known service; reminders were not switched on in this browser.',
+  ],
+  [/^execute is true or false\.$/, () => 'The run mark was not sent correctly.'],
+  [/^stop is true or false\.$/, () => 'The stop command was not sent correctly.'],
+  [/^(clips_on|cards_on) is true or false\.$/, () => 'The switch was not sent correctly.'],
+  [/^pairs_off lists only /, () => 'An unknown kind or network was sent.'],
+  [/^A choice is skip, add or null\.$/, () => 'The choice of match was not sent correctly.'],
+  [
+    /^limits names a number for a network\.$/,
+    () => 'The number of posts a day was not sent correctly.',
+  ],
+  [/^Send the card\.$/, () => 'The card was not sent.'],
+  [/^Send JSON\.$/, () => 'The request was not sent correctly.'],
+  [/^Send the picture's own bytes/, () => 'The picture file was not sent correctly.'],
+];
+
+/** An API error for a form: its words, or the form's own when the message is unknown. */
+export function apiErrorWords(
+  message: string | undefined,
+  fallback: string,
+  t: ConsoleT = CONSOLE_T.fa,
+): string {
   if (message === undefined || message === '') return fallback;
+  if (t.lang === 'en')
+    for (const [pattern, words] of PLAINER_MESSAGES) {
+      const match = pattern.exec(message);
+      if (match !== null) return words(match);
+    }
   for (const [pattern, words] of API_MESSAGES) {
     const match = pattern.exec(message);
-    if (match !== null) return words(match);
+    if (match !== null) return t.lang === 'fa' ? words(match) : message;
   }
   return hasLatin(message) ? fallback : message;
 }
 
-export const COMMAND_WORDS: Record<ConsoleCommandKind, string> = {
-  'agent.pause': 'توقف',
-  'agent.resume': 'ادامه',
-  'agent.run': 'اجرای فوری',
-  'agent.model': 'تغییر مدل',
-  'agent.schedule': 'تغییر برنامه',
-  'decision.answer': 'پاسخ به تصمیم',
+export const COMMAND_WORDS: Record<ConsoleCommandKind, Words> = {
+  'agent.pause': { fa: 'توقف', en: 'Pause' },
+  'agent.resume': { fa: 'ادامه', en: 'Resume' },
+  'agent.run': { fa: 'اجرای فوری', en: 'Run now' },
+  'agent.model': { fa: 'تغییر مدل', en: 'Change model' },
+  'agent.schedule': { fa: 'تغییر برنامه', en: 'Change schedule' },
+  'decision.answer': { fa: 'پاسخ به تصمیم', en: 'Answer a decision' },
   // T-1907: a finding's triage; the buttons themselves are T-1908's.
-  'finding.accept': 'قبول یافته',
-  'finding.reject': 'رد یافته',
-  'finding.snooze': 'به تعویق انداختن یافته',
+  'finding.accept': { fa: 'قبول یافته', en: 'Accept a finding' },
+  'finding.reject': { fa: 'رد یافته', en: 'Reject a finding' },
+  'finding.snooze': { fa: 'به تعویق انداختن یافته', en: 'Snooze a finding' },
 };
 
 const SCHEDULES: Record<string, string> = {
@@ -429,7 +471,8 @@ const SCHEDULES: Record<string, string> = {
 };
 
 /** The computer's outcome of a command; the publisher writes Persian since D-352, older rows are English. */
-export function outcomeWords(outcome: string): string {
+export function outcomeWords(outcome: string, t: ConsoleT = CONSOLE_T.fa): string {
+  if (t.lang === 'en') return outcome;
   const legacy: [RegExp, (m: RegExpExecArray) => string][] = [
     [/^Paused/, () => 'متوقف شد: اجرای روزانه از آن می‌گذرد.'],
     [/^Resumed/, () => 'ادامه دارد: اجرای روزانه دوباره اجرایش می‌کند.'],
@@ -476,113 +519,170 @@ export function outcomeWords(outcome: string): string {
   return outcome;
 }
 
-/** Who decided: the desk, either console person by name, or an agent in Persian; anything else as it is. */
-export function deciderWords(by: string | null): string {
+/** Who decided: the desk, either console person by name, or an agent; anything else as it is. */
+export function deciderWords(by: string | null, t: ConsoleT = CONSOLE_T.fa): string {
   if (by === null || by === '') return '';
-  if (/^the decision desk$/i.test(by)) return 'میز تصمیم';
+  if (/^the decision desk$/i.test(by)) return t('میز تصمیم', 'the decision desk');
   // The two people by name, as their desks are (T-2230); the snapshot has the account's display name.
-  if (/^(maintainer\b|mostafa$)/i.test(by)) return 'مصطفی';
-  if (/^(teammate\b|mohammad$|هم‌تیمی$)/i.test(by)) return 'محمد';
-  if (/^agent\b/i.test(by)) return 'یک عامل';
+  if (/^(maintainer\b|mostafa$)/i.test(by)) return t('مصطفی', 'Mostafa');
+  if (/^(teammate\b|mohammad$|هم‌تیمی$)/i.test(by)) return t('محمد', 'Mohammad');
+  if (/^agent\b/i.test(by)) return t('یک عامل', 'an agent');
   return by;
 }
 
-const AUDIT_ACTIONS: Record<string, string> = {
+const AUDIT_ACTIONS: Record<string, Words> = {
   // T-1908: a triage command taken back before the computer took it.
-  'command.finding_withdraw': 'انصراف از دستور یافته',
-  'console.sign_in': 'ورود',
-  'console.sign_in_failed': 'ورود ناموفق',
-  'console.locked': 'قفل شدن نام',
-  'console.invitation_accepted': 'باز کردن حساب با دعوت',
-  'desk.moved': 'انتقال میان دو صفحه‌ی تصمیم',
-  'board.card_created': 'کارت تازه',
-  'board.card_changed': 'تغییر کارت',
-  'board.card_archived': 'بایگانی کارت',
-  'chat.message_posted': 'پیام به عامل',
-  'request.created': 'درخواست تازه',
-  'request.edited': 'ویرایش درخواست',
-  'request.cancelled': 'لغو درخواست',
-  'request.reopened': 'بازگشایی درخواست',
-  'request.execute_requested': 'علامت «اجرا شود»',
-  'request.execute_withdrawn': 'برداشتن علامت اجرا',
-  'request.asked': 'پرسش برای هم‌تیمی',
-  'request.decided': 'تصمیم روی درخواست',
-  'request.result': 'نتیجه‌ی درخواست',
-  'request.image_added': 'افزودن تصویر به درخواست',
-  'request.image_removed': 'حذف تصویر درخواست',
-  'request.image_captioned': 'توضیح تصویر درخواست',
-  'calendar.event_created': 'رویداد تازه در تقویم',
-  'calendar.event_changed': 'ویرایش رویداد تقویم',
-  'calendar.event_deleted': 'حذف رویداد تقویم',
-  'calendar.subscription_added': 'اشتراک تازه',
-  'calendar.subscription_changed': 'تغییر اشتراک',
-  'calendar.reminders_on': 'روشن کردن یادآور در مرورگر',
-  'calendar.push_test': 'پیام آزمایشی یادآور',
-  'calendar.reminders_off': 'خاموش کردن یادآور در مرورگر',
-  'requests.alerts_on': 'روشن کردن اعلان درخواست‌های تازه',
-  'requests.alerts_off': 'خاموش کردن اعلان درخواست‌های تازه',
+  'command.finding_withdraw': { fa: 'انصراف از دستور یافته', en: 'Finding command withdrawn' },
+  'console.sign_in': { fa: 'ورود', en: 'Signed in' },
+  'console.sign_in_failed': { fa: 'ورود ناموفق', en: 'Failed sign-in' },
+  'console.locked': { fa: 'قفل شدن نام', en: 'Name locked' },
+  'console.invitation_accepted': {
+    fa: 'باز کردن حساب با دعوت',
+    en: 'Account opened by invitation',
+  },
+  'desk.moved': { fa: 'انتقال میان دو صفحه‌ی تصمیم', en: 'Moved between the two decision desks' },
+  'board.card_created': { fa: 'کارت تازه', en: 'New card' },
+  'board.card_changed': { fa: 'تغییر کارت', en: 'Card changed' },
+  'board.card_archived': { fa: 'بایگانی کارت', en: 'Card archived' },
+  'chat.message_posted': { fa: 'پیام به عامل', en: 'Message to an agent' },
+  'request.created': { fa: 'درخواست تازه', en: 'New request' },
+  'request.edited': { fa: 'ویرایش درخواست', en: 'Request edited' },
+  'request.cancelled': { fa: 'لغو درخواست', en: 'Request cancelled' },
+  'request.reopened': { fa: 'بازگشایی درخواست', en: 'Request reopened' },
+  'request.execute_requested': { fa: 'علامت «اجرا شود»', en: 'Marked to run' },
+  'request.execute_withdrawn': { fa: 'برداشتن علامت اجرا', en: 'Run mark withdrawn' },
+  'request.asked': { fa: 'پرسش برای هم‌تیمی', en: 'Question for the teammate' },
+  'request.decided': { fa: 'تصمیم روی درخواست', en: 'Decision on a request' },
+  'request.result': { fa: 'نتیجه‌ی درخواست', en: 'Request result' },
+  'request.image_added': { fa: 'افزودن تصویر به درخواست', en: 'Picture added to a request' },
+  'request.image_removed': { fa: 'حذف تصویر درخواست', en: 'Picture removed from a request' },
+  'request.image_captioned': { fa: 'توضیح تصویر درخواست', en: 'Picture caption changed' },
+  'calendar.event_created': { fa: 'رویداد تازه در تقویم', en: 'New calendar event' },
+  'calendar.event_changed': { fa: 'ویرایش رویداد تقویم', en: 'Calendar event edited' },
+  'calendar.event_deleted': { fa: 'حذف رویداد تقویم', en: 'Calendar event deleted' },
+  'calendar.subscription_added': { fa: 'اشتراک تازه', en: 'New subscription' },
+  'calendar.subscription_changed': { fa: 'تغییر اشتراک', en: 'Subscription changed' },
+  'calendar.reminders_on': { fa: 'روشن کردن یادآور در مرورگر', en: 'Reminders on in a browser' },
+  'calendar.push_test': { fa: 'پیام آزمایشی یادآور', en: 'Test reminder' },
+  'calendar.reminders_off': { fa: 'خاموش کردن یادآور در مرورگر', en: 'Reminders off in a browser' },
+  'requests.alerts_on': {
+    fa: 'روشن کردن اعلان درخواست‌های تازه',
+    en: 'New-request notifications on',
+  },
+  'requests.alerts_off': {
+    fa: 'خاموش کردن اعلان درخواست‌های تازه',
+    en: 'New-request notifications off',
+  },
   // The social posts (T-1836, D-427): a person's actions and the job's own.
-  'social.approve': 'تأیید پست',
-  'social.reject': 'رد پست',
-  'social.edit': 'ویرایش متن پست',
-  'social.settle': 'تعیین وضعیت پست بی‌پاسخ',
-  'social.kill': 'کلید توقف ارسال',
-  'social.level': 'تغییر سطح خودکارسازی',
-  'social.generation': 'کلیدهای تولید',
-  'social.generation_match': 'انتخاب بازی برای تولید',
-  'social.daily_limit': 'تعداد پست در روز',
-  'social.credential': 'کلید Buffer',
-  'social.claim': 'گرفتن نوبت انتشار',
-  'social.finish': 'پاسخ شبکه',
-  'social.expire': 'منقضی شدن پست',
-  'social.supersede': 'جایگزینی پست',
+  'social.approve': { fa: 'تأیید پست', en: 'Post approved' },
+  'social.reject': { fa: 'رد پست', en: 'Post rejected' },
+  'social.edit': { fa: 'ویرایش متن پست', en: 'Post text edited' },
+  'social.settle': { fa: 'تعیین وضعیت پست بی‌پاسخ', en: 'Unanswered post settled' },
+  'social.kill': { fa: 'کلید توقف ارسال', en: 'Publishing stop switch' },
+  'social.level': { fa: 'تغییر سطح خودکارسازی', en: 'Automation level changed' },
+  'social.generation': { fa: 'کلیدهای تولید', en: 'Generation switches' },
+  'social.generation_match': { fa: 'انتخاب بازی برای تولید', en: 'Match chosen for generation' },
+  'social.daily_limit': { fa: 'تعداد پست در روز', en: 'Posts per day' },
+  'social.credential': { fa: 'کلید Buffer', en: 'Buffer key' },
+  'social.claim': { fa: 'گرفتن نوبت انتشار', en: 'Publishing slot claimed' },
+  'social.finish': { fa: 'پاسخ شبکه', en: 'Answer from the network' },
+  'social.expire': { fa: 'منقضی شدن پست', en: 'Post expired' },
+  'social.supersede': { fa: 'جایگزینی پست', en: 'Post replaced' },
   // The clips (T-1938, T-1942, D-454): the job's own steps, each audited.
-  'social.video_queue': 'کلیپ در صف ساخت',
-  'social.video_start': 'شروع ساخت کلیپ',
-  'social.video_rendered': 'کلیپ ساخته شد',
-  'social.video_fail': 'ساخت کلیپ ناموفق؛ کارت به‌جای آن',
-  'social.video_discard': 'کنار گذاشتن کلیپ',
-  'social.video_file_delete': 'پاک شدن فایل کلیپ',
-  'social.video_file_restore': 'ساخت دوباره‌ی فایل کلیپ',
-  'social.withdraw': 'پس گرفتن تأیید',
-  'social.sensitive': 'علامت موضوع حساس',
-  'console.owner_set': 'تعیین مالک کنسول',
+  'social.video_queue': { fa: 'کلیپ در صف ساخت', en: 'Clip queued' },
+  'social.video_start': { fa: 'شروع ساخت کلیپ', en: 'Clip started' },
+  'social.video_rendered': { fa: 'کلیپ ساخته شد', en: 'Clip made' },
+  'social.video_fail': {
+    fa: 'ساخت کلیپ ناموفق؛ کارت به‌جای آن',
+    en: 'Clip failed; the card goes instead',
+  },
+  'social.video_discard': { fa: 'کنار گذاشتن کلیپ', en: 'Clip discarded' },
+  'social.video_file_delete': { fa: 'پاک شدن فایل کلیپ', en: 'Clip file deleted' },
+  'social.video_file_restore': { fa: 'ساخت دوباره‌ی فایل کلیپ', en: 'Clip file made again' },
+  'social.withdraw': { fa: 'پس گرفتن تأیید', en: 'Approval withdrawn' },
+  'social.sensitive': { fa: 'علامت موضوع حساس', en: 'Marked as sensitive' },
+  'console.owner_set': { fa: 'تعیین مالک کنسول', en: 'Console owner set' },
   // T-1880: the account commands of the server's command line.
-  'console.invitation_created': 'ساخت دعوت‌نامه',
-  'console.user_disabled': 'غیرفعال کردن حساب',
-  'console.user_enabled': 'فعال کردن دوباره‌ی حساب',
-  'console.sessions_ended': 'پایان دادن به نشست‌های حساب',
+  'console.invitation_created': { fa: 'ساخت دعوت‌نامه', en: 'Invitation made' },
+  'console.user_disabled': { fa: 'غیرفعال کردن حساب', en: 'Account disabled' },
+  'console.user_enabled': { fa: 'فعال کردن دوباره‌ی حساب', en: 'Account enabled again' },
+  'console.sessions_ended': { fa: 'پایان دادن به نشست‌های حساب', en: 'Account sessions ended' },
   // The site's members (T-2288).
-  'member.email_lookup': 'جست‌وجوی عضو سایت با ایمیل',
-  'member.status': 'تعلیق یا فعال کردن حساب عضو سایت',
-  'member.sessions_ended': 'پایان دادن به ورودهای عضو سایت',
-  'member.verification_resent': 'فرستادن دوباره‌ی ایمیل تأیید عضو',
-  'member.address_shown': 'دیدن ایمیل کامل عضو سایت',
+  'member.email_lookup': {
+    fa: 'جست‌وجوی عضو سایت با ایمیل',
+    en: 'Site member looked up by e-mail',
+  },
+  'member.status': {
+    fa: 'تعلیق یا فعال کردن حساب عضو سایت',
+    en: 'Site member suspended or reopened',
+  },
+  'member.sessions_ended': {
+    fa: 'پایان دادن به ورودهای عضو سایت',
+    en: 'Site member signed out everywhere',
+  },
+  'member.verification_resent': {
+    fa: 'فرستادن دوباره‌ی ایمیل تأیید عضو',
+    en: 'Member’s verification e-mail sent again',
+  },
+  'member.address_shown': { fa: 'دیدن ایمیل کامل عضو سایت', en: 'Site member’s full e-mail shown' },
   // T-2289: the site account behind a console account, and the password asked again.
-  'console.member_linked': 'وصل کردن حساب مدیر سایت',
-  'console.member_unlinked': 'جدا کردن حساب مدیر سایت',
-  'console.password_refused': 'رمز نادرست پیش از کار روی یک عضو',
+  'console.member_linked': {
+    fa: 'وصل کردن حساب مدیر سایت',
+    en: 'Site administrator account linked',
+  },
+  'console.member_unlinked': {
+    fa: 'جدا کردن حساب مدیر سایت',
+    en: 'Site administrator account unlinked',
+  },
+  'console.password_refused': {
+    fa: 'رمز نادرست پیش از کار روی یک عضو',
+    en: 'Wrong password before an action on a member',
+  },
   // T-1994 (D-475): a section the agents' team added to its own review.
-  'checklist.section_created': 'بخش تازه در فهرست راه‌اندازی',
-  'checklist.item_created': 'مورد تازه در فهرست راه‌اندازی',
-  'checklist.item_changed': 'تغییر مورد فهرست راه‌اندازی',
-  'checklist.item_moved': 'جابه‌جایی مورد فهرست راه‌اندازی',
-  'checklist.item_removed': 'حذف مورد از فهرست راه‌اندازی',
-  'checklist.note_added': 'یادداشت روی مورد فهرست راه‌اندازی',
-  'canvas.card_created': 'کارت تازه در بوم کسب‌وکار',
-  'canvas.card_changed': 'تغییر کارت بوم کسب‌وکار',
-  'canvas.card_moved': 'جابه‌جایی کارت بوم کسب‌وکار',
-  'canvas.card_removed': 'حذف کارت از بوم کسب‌وکار',
-  'canvas.card_restored': 'بازگرداندن کارت به بوم کسب‌وکار',
+  'checklist.section_created': {
+    fa: 'بخش تازه در فهرست راه‌اندازی',
+    en: 'New launch checklist section',
+  },
+  'checklist.item_created': {
+    fa: 'مورد تازه در فهرست راه‌اندازی',
+    en: 'New launch checklist item',
+  },
+  'checklist.item_changed': {
+    fa: 'تغییر مورد فهرست راه‌اندازی',
+    en: 'Launch checklist item changed',
+  },
+  'checklist.item_moved': {
+    fa: 'جابه‌جایی مورد فهرست راه‌اندازی',
+    en: 'Launch checklist item moved',
+  },
+  'checklist.item_removed': {
+    fa: 'حذف مورد از فهرست راه‌اندازی',
+    en: 'Launch checklist item removed',
+  },
+  'checklist.note_added': {
+    fa: 'یادداشت روی مورد فهرست راه‌اندازی',
+    en: 'Note on a launch checklist item',
+  },
+  'canvas.card_created': { fa: 'کارت تازه در بوم کسب‌وکار', en: 'New business canvas card' },
+  'canvas.card_changed': { fa: 'تغییر کارت بوم کسب‌وکار', en: 'Business canvas card changed' },
+  'canvas.card_moved': { fa: 'جابه‌جایی کارت بوم کسب‌وکار', en: 'Business canvas card moved' },
+  'canvas.card_removed': { fa: 'حذف کارت از بوم کسب‌وکار', en: 'Business canvas card removed' },
+  'canvas.card_restored': {
+    fa: 'بازگرداندن کارت به بوم کسب‌وکار',
+    en: 'Business canvas card restored',
+  },
 };
 
-/** An audit row's action in Persian (`command.agent_pause` from `COMMAND_WORDS`); an unknown one keeps its id. */
-export function auditActionWords(action: string): { words: string; known: boolean } {
+/** An audit row's action in words (`command.agent_pause` from `COMMAND_WORDS`); an unknown one keeps its id. */
+export function auditActionWords(
+  action: string,
+  t: ConsoleT = CONSOLE_T.fa,
+): { words: string; known: boolean } {
   const command = /^command\.(.+)$/.exec(action)?.[1]?.replace('_', '.');
   const words =
     AUDIT_ACTIONS[action] ??
     (command !== undefined ? COMMAND_WORDS[command as ConsoleCommandKind] : undefined);
-  return words === undefined ? { words: action, known: false } : { words, known: true };
+  return words === undefined ? { words: action, known: false } : { words: t(words), known: true };
 }
 
 /** A checklist change's fields (T-1840), as `changed status, assigned` names them. */
@@ -605,7 +705,9 @@ const CANVAS_FIELD_WORDS: Record<string, string> = {
 };
 
 /** The reasons the API writes itself; a person's own reason is shown as written. */
-export function auditReasonWords(reason: string): string {
+export function auditReasonWords(reason: string, t: ConsoleT = CONSOLE_T.fa): string {
+  if (t.lang === 'en')
+    return reason.replace(/^locked until \S+(?=;|$)/, 'locked for a while after failed tries');
   const system: [RegExp, (m: RegExpExecArray) => string][] = [
     [/^signed in$/, () => 'وارد شد'],
     [/^looked up by a whole address$/, () => 'با ایمیل کامل'],

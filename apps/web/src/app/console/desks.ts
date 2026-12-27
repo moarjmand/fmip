@@ -15,6 +15,7 @@ import {
   topicOfDecision,
   topicOfFinding,
 } from '@fmip/contracts/console';
+import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
 import { matchesSearch, triageGroup } from './triage';
 
 /**
@@ -25,29 +26,32 @@ import { matchesSearch, triageGroup } from './triage';
  * same contract rule. No React, so the pages and the specs share it.
  */
 
-export const DESK_PERSON: Record<ConsoleDesk, string> = { mostafa: 'مصطفی', mohammad: 'محمد' };
-export const DESK_TITLE: Record<ConsoleDesk, string> = {
-  mostafa: 'منتظر تصمیم مصطفی',
-  mohammad: 'منتظر تصمیم محمد',
+export const DESK_PERSON: Record<ConsoleDesk, Words> = {
+  mostafa: { fa: 'مصطفی', en: 'Mostafa' },
+  mohammad: { fa: 'محمد', en: 'Mohammad' },
+};
+export const DESK_TITLE: Record<ConsoleDesk, Words> = {
+  mostafa: { fa: 'منتظر تصمیم مصطفی', en: 'Waiting for Mostafa' },
+  mohammad: { fa: 'منتظر تصمیم محمد', en: 'Waiting for Mohammad' },
 };
 export const otherDesk = (desk: ConsoleDesk): ConsoleDesk =>
   desk === 'mostafa' ? 'mohammad' : 'mostafa';
 
-export const TOPIC_WORDS: Record<ConsoleDeskTopic, string> = {
-  web: 'توسعه و خطای سایت',
-  feature: 'ویژگی و طراحی',
-  server: 'امنیت و سرور',
-  search: 'گوگل و سئو',
-  matches: 'بازی‌ها و بازیکنان',
-  names: 'نام فارسی و رنگ باشگاه‌ها',
-  news: 'خبر',
-  social: 'شبکه‌های اجتماعی',
-  marketing: 'بازاریابی و رشد',
-  members: 'اعضا و انجمن',
-  model: 'مدل پیش‌بینی',
-  costs: 'هزینه و قرارداد',
-  legal: 'حقوقی و حریم خصوصی',
-  licences: 'مجوز داده و عکس',
+export const TOPIC_WORDS: Record<ConsoleDeskTopic, Words> = {
+  web: { fa: 'توسعه و خطای سایت', en: 'Site work and bugs' },
+  feature: { fa: 'ویژگی و طراحی', en: 'Features and design' },
+  server: { fa: 'امنیت و سرور', en: 'Security and server' },
+  search: { fa: 'گوگل و سئو', en: 'Google and SEO' },
+  matches: { fa: 'بازی‌ها و بازیکنان', en: 'Matches and players' },
+  names: { fa: 'نام فارسی و رنگ باشگاه‌ها', en: 'Persian names and club colours' },
+  news: { fa: 'خبر', en: 'News' },
+  social: { fa: 'شبکه‌های اجتماعی', en: 'Social media' },
+  marketing: { fa: 'بازاریابی و رشد', en: 'Marketing and growth' },
+  members: { fa: 'اعضا و انجمن', en: 'Members and community' },
+  model: { fa: 'مدل پیش‌بینی', en: 'Forecast model' },
+  costs: { fa: 'هزینه و قرارداد', en: 'Costs and contracts' },
+  legal: { fa: 'حقوقی و حریم خصوصی', en: 'Legal and privacy' },
+  licences: { fa: 'مجوز داده و عکس', en: 'Data and photo licences' },
 };
 
 /** The topics that come to a desk by themselves, in the contract's order. */
@@ -55,8 +59,8 @@ export const topicsOf = (desk: ConsoleDesk): ConsoleDeskTopic[] =>
   CONSOLE_DESK_TOPICS.filter((topic) => CONSOLE_DESK_OF_TOPIC[topic] === desk);
 
 /** A console person's name where they are one of the two; any other username as it is. */
-export const personWords = (username: string): string =>
-  username === 'mostafa' || username === 'mohammad' ? DESK_PERSON[username] : username;
+export const personWords = (username: string, t: ConsoleT = CONSOLE_T.fa): string =>
+  username === 'mostafa' || username === 'mohammad' ? t(DESK_PERSON[username]) : username;
 
 /** The desk of the person who is signed in; the owner's for an account that is neither. */
 export const deskOfPerson = (me: Pick<ConsoleMe, 'username'> | null): ConsoleDesk =>
@@ -172,16 +176,21 @@ export function deskView(
 export const deskWaiting = (view: DeskView): number =>
   view.questions.length + view.important.length;
 
+/** The badge of a count that was not read: the same sign in both languages, so the menu knows it. */
 export const UNREAD_BADGE = '؟';
 
 /** A count beside a menu link: none at zero, and «؟» where it could not be read, never none (rule 3). */
 export const menuBadge = (
   count: number | null | undefined,
   label: string,
+  t: ConsoleT = CONSOLE_T.fa,
 ): { badge: string | null; badgeLabel: string } =>
   count == null
-    ? { badge: UNREAD_BADGE, badgeLabel: `تعداد ${label} خوانده نشد` }
-    : { badge: count > 0 ? count.toLocaleString('fa-IR') : null, badgeLabel: label };
+    ? {
+        badge: UNREAD_BADGE,
+        badgeLabel: t(`تعداد ${label} خوانده نشد`, `the number of ${label} could not be read`),
+      }
+    : { badge: count > 0 ? t.n(count) : null, badgeLabel: label };
 
 /**
  * Each topic with something on the desk, most first. The counts are of what

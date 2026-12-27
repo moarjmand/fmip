@@ -149,7 +149,10 @@ describe('what a desk holds (T-2230, D-542)', () => {
     expect([...topicsOf('mostafa'), ...topicsOf('mohammad')].sort()).toEqual(
       [...CONSOLE_DESK_TOPICS].sort(),
     );
-    for (const topic of CONSOLE_DESK_TOPICS) expect(TOPIC_WORDS[topic]).toMatch(/[؀-ۿ]/);
+    for (const topic of CONSOLE_DESK_TOPICS) {
+      expect(TOPIC_WORDS[topic].fa).toMatch(/[؀-ۿ]/);
+      expect(TOPIC_WORDS[topic].en).toMatch(/^[A-Z][^؀-ۿ]+$/);
+    }
   });
 
   it("opens an account's own desk, the owner's for any other", () => {
