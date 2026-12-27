@@ -88,7 +88,7 @@ export function nextCopyMessage(retryAfterSeconds: number): string {
 }
 
 /**
- * The close-sign-ups switch is on (T-1970): a 403 naming no field and no
+ * Sign-ups are closed (T-1970, T-2308): a 403 naming no field and no
  * account, with the code D-462 admits beside `forbidden` for this route only.
  */
 function signupsClosed(): never {
@@ -120,7 +120,7 @@ export class IdentityController {
   ): Promise<SessionResponse> {
     // Before the body is validated: a closed door says so, not that a field is
     // wrong. (Fastify has already parsed it, so malformed JSON is still a 400.)
-    if (!this.identity.signupsOpen()) signupsClosed();
+    if (!(await this.identity.signupsOpen())) signupsClosed();
     const input = unwrap(validateRegister(body));
     const outcome = await this.identity.register(
       input,
