@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3258), grouped by folder, with one line on
+Every file in the repository (3266), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -144,7 +144,9 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
 - [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
-- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 18
+- [`apps/api/src/modules/social-insights`](#appsapisrcmodulessocial-insights) — 3
+- [`apps/api/src/modules/social-insights/internal`](#appsapisrcmodulessocial-insightsinternal) — 3
+- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 19
 - [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 25
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 7
@@ -342,7 +344,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 93
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 251
+- [`packages/db/migrations`](#packagesdbmigrations) — 252
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -2136,6 +2138,22 @@ machine, `docs/18-handover.md`.
 | `social.schema.spec.ts` | The social graph against the real schema (T-200). |
 | `social.service.ts` | SQLSTATE raised by the T-200 triggers when a block stands between two members. |
 
+## apps/api/src/modules/social-insights
+
+| File | What it is |
+|---|---|
+| `social-insights-scheduler.service.ts` | Reads how our posts were received (T-2331, D-600), on a queue of its own and on the one instance that runs the jobs (`INGESTION_SCHEDULE=on`): apart from the publishing tick, so neither waits for the other or fails with… |
+| `social-insights.http.spec.ts` | How our posts were received, against the real schema with a stubbed source (T-2331, D-600): no real request, no real figure. |
+| `social-insights.module.ts` | How the social posts were received (T-2331, D-600). |
+
+## apps/api/src/modules/social-insights/internal
+
+| File | What it is |
+|---|---|
+| `read-due.spec.ts` | Tests for `read-due`. |
+| `read-due.ts` | When the counts are read again (T-2331, D-600). |
+| `reading-store.ts` | How long a reading is kept, and a run's record; pruned here only. |
+
 ## apps/api/src/modules/social-publishing
 
 | File | What it is |
@@ -2145,6 +2163,7 @@ machine, `docs/18-handover.md`.
 | `social-card.module.ts` | The social posts' card read (T-1835, D-427 point 11), apart from `SocialPublishingModule` (T-1838) so the two land without touching each other: it reads `social_post` alone, through the global database pool, and imports… |
 | `social-console.controller.ts` | The longest reason a person writes for an action; the audit row keeps it whole. |
 | `social-insights-source.port.ts` | Where the counts of our posts come from (T-2330, D-600), behind one port beside `SocialPublisher`: that one sends, this one reads how what was sent was received. |
+| `social-ledger.service.ts` | One of our posts that went out, and the provider's reference to it. |
 | `social-post.schema.spec.ts` | Social posts against the real schema (T-1834, D-427; review of PR #893): what migration `1765901834000_social-post.sql` keeps by itself, before any store exists. |
 | `social-publisher.port.ts` | Where a social post goes out (T-1837, D-427 point 10), behind one port. |
 | `social-publishing-scheduler.service.ts` | Every five minutes: the slots (08:30, 12:00, 16:30, 19:00, 21:45 London) fall on a tick. |
@@ -5041,6 +5060,7 @@ machine, `docs/18-handover.md`.
 | `1765901964000_social-daily-limit.sql` | T-2276 (D-567): how many social posts go out a day, chosen by a person. |
 | `1765901965000_console-member-lookup.sql` | The agents console's page of the site's members (T-2288, D-575). |
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
+| `1765901980000_social-insight.sql` | T-2331 (D-600): how our social posts were received, read once or twice a day from the service that sends them, and kept. |
 
 ## packages/db/scripts
 
