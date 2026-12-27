@@ -103,7 +103,7 @@ describe('with a licensed photo', () => {
 });
 
 describe('without one: the designed panel, never a stand-in photo', () => {
-  for (const size of SIZES) {
+  for (const size of SIZES.filter((s) => s !== 'thumb')) {
     it(`${size}: the crests we hold, clubs first, at most the panel's number`, () => {
       const card = story({
         entities: [team('a', true), team('b', false), team('c', true), team('d', true)],
@@ -111,7 +111,7 @@ describe('without one: the designed panel, never a stand-in photo', () => {
       const out = html(card, size);
       expect(out).toMatch(/data-testid="news-panel" data-kind="marks"/);
       const drawn = srcs(out);
-      expect(drawn.length).toBe(size === 'thumb' ? 2 : 3);
+      expect(drawn.length).toBe(3);
       expect(drawn.every((src) => src.startsWith('/api/media/crest/'))).toBe(true);
       // b has no crest: never a lettered stand-in on the panel.
       expect(out).not.toContain('data-letters');
@@ -126,6 +126,23 @@ describe('without one: the designed panel, never a stand-in photo', () => {
       expect(srcs(out)).toEqual([]);
     });
   }
+
+  it('thumb: only the marks, two at most, or a newspaper; never the pitch (T-2297)', () => {
+    const both = html(
+      story({ entities: [team('a', true), team('b', false), team('c', true), team('d', true)] }),
+      'thumb',
+    );
+    expect(both).toMatch(/data-testid="news-marks" data-kind="marks"/);
+    expect(srcs(both)).toHaveLength(2);
+    const none = html(story({ entities: [team('b', false)] }), 'thumb');
+    expect(none).toMatch(/data-testid="news-marks" data-kind="none".*data-icon="news"/);
+    for (const out of [both, none]) {
+      expect(out).not.toContain('news-panel');
+      expect(out).not.toContain('data-letters');
+      expect(out).not.toMatch(PHYSICAL);
+      expect(out).toMatch(/^<a [^>]*tabindex="-1" aria-hidden="true"/);
+    }
+  });
 
   it('is a graphic: hidden from assistive technology and lite mode, out of the tab order', () => {
     const out = html(story(), 'card');

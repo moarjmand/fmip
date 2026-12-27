@@ -1109,6 +1109,95 @@ Accepted · 2026-12-27 · T-2291 and T-2292 · Follows D-270, D-300 and D-302
 **Consequences.** The home page asks for the day before as well, so it looks 13 days ahead from today instead of 14, the most one request may span.
 
 
+## D-576 — Settings is four parts, each at its own address
+
+Accepted · 2026-12-26 · T-2290 · From the UI review of 2026-12-25, wave two, which the maintainer approved · Follows D-203, D-092 and D-570
+
+**Context.** Settings was one column of about six phone screens: the profile first, deleting the account last, and between them the appearance, the viewing territory, the follows, the decisions about the account and the password. A member who came for one of them scrolled past the others, and the page asked the API for all of them each time.
+
+**Decision.**
+1. Four parts under the site's own section tabs: **Account** (profile, viewing territory, password), **Appearance**, **Following** and **Privacy** (who sees what, decisions about the account, a copy of the data, deletion last).
+2. A part is `/settings?section=…`; Account is `/settings` without it, so every address already out there still opens the page. Links with an anchor name the part before it, through `settingsHref`.
+3. Each part asks the API for its own data only. A guest has Appearance alone, as before.
+
+**Rejected.** *Folded sections on one page*: the page would still ask for everything, and a folded form that was refused would hide its own answer. *Separate routes (`/settings/privacy`)*: the forms refresh `/settings`, and one address with a parameter keeps that true for all of them. *Alerts as a fifth tab*: that page has a table of its own and is reached from Following and from the notifications page.
+
+**Consequences.** An old link to `/settings#restrictions`, `#download-data` or `#delete-account` now opens Account. The site writes none of them any more.
+
+
+## D-579 — All competitions is one list at every width
+
+Accepted · 2026-12-26 · T-2293 · Supersedes D-283 (the tiles and the cards) and D-301 item 7's exception for the page from 768px · Follows D-207, rules 1, 3, 4 and 7
+
+**Context.** From 768px the page showed its competitions twice: a tile for each country, then every country again with a card for each competition. Of its 25 countries 15 have one competition, so the reader scrolled past the same list two times, and neither said what a competition does today. A phone has read one list since D-301, by region, with each competition's next match, and the header's menu shows that list on a desktop. The interface review of 2026-12-25 proposed the phone's form for the desktop, and the maintainer approved its proposals.
+
+**Decision.**
+1. The page is the menu's list at every width: one column on a phone, two from 768px, three from 1280px, each region a card that is never broken across two columns. The order, the statuses, the filter and the All / Today / Live toggles are the menu's.
+2. The filter is still a form a reader without a script can send (`?q=`), and the address still follows what is typed.
+3. An older address of a country (`?country=eng`) opens the list filtered by that country's name; a country we do not follow, or a region's old word, opens the whole list.
+4. The tiles, the cards, the region marks, the flag component and their six catalogue entries are removed. The API still sends a country's flag and a competition's season.
+
+**Rejected.** *Keeping the tiles above the one list*: a chooser as long as what it chooses from. *The header panel's five tracks on the page*: they need the menu's width, and leave a long empty column under the short regions. *Flags beside the group names*: a group is a region, not a country.
+
+**Consequences.** The season a competition is in is read on its own page and no longer in the list. The page and the header's menu cannot disagree, because one component draws both.
+
+
+## D-580 — The mark of a match's result has one drawing on the whole site
+
+Accepted · 2026-12-27 · T-2294 · Extends D-367 item 1 and D-377 · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** A won, drawn or lost match was drawn five ways: ink squares told apart by shape in the match page's context and in the tables (D-367, D-377); saffron, grey and red outline in a club's own rows; and green, grey and red in the match page's recent form and in a club's season. A reader who learned one had to learn the next, and two of the five rested on hue.
+
+**Decision.** One component, `ResultSquare`, draws a result everywhere, as D-367 decided: won filled, drawn outlined, lost dashed, in ink, always with its letter. It is 24px beside a row and 17px in a table's run. A spec refuses a second table of looks in any page or component. Where a result is a word of a sentence, not a mark, it stays the letter in bold: the home page's line on a followed club ("Last match · W 2–1").
+
+**Rejected.** *Green and red everywhere, as other sites do*: the match page keeps colour for what is live and for the reader's own pick, and red with green is the pair most often confused. *A word instead of the letter*: it does not fit a run of five.
+
+
+## D-581 — A goal is a ball, on the timeline, on its axis and on the pitch
+
+Accepted · 2026-12-27 · T-2295 · Amends D-399 (the glyphs on a player's disc) · Follows D-580 and the interface review of 2026-12-25
+
+**Context.** A goal was a saffron dot in the key events, a black dot on their axis and a black dot on the pitch, and a missed penalty was a dashed ring. A dot says nothing by itself, and the same dot in saffron means "live" elsewhere on the site.
+
+**Decision.** One component, `GoalMark`, draws it in all three places, in ink: a ball for a goal and for a scored penalty, the ball in broken line for an own goal, a crossed ring for a missed penalty. Cards, substitutions and the kick-off keep their marks. The words beside a mark say the kind; the mark is hidden from assistive technology.
+
+**Rejected.** *The ball emoji*: every system draws its own, some in colour. *A penalty mark of its own*: the line already says "penalty", and at 14px a letter inside the ball cannot be read.
+
+
+## D-582 — One follow button: "Follow", then "Following"
+
+Accepted · 2026-12-27 · T-2296 · Amends D-364 (the match page's follow on a phone keeps its place, with the bell) · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** Following was drawn seven ways: a filled button with a bell on a club, a competition and a player; an outlined one without it on a match and on the rail; underlined words under a story, in Settings and among the suggestions. Once followed, some said it in a line of their own above "Stop following", others beside "Unfollow", and Settings only offered to stop.
+
+**Decision.**
+1. One component, `FollowSubmit`, is the button of every form that follows a team, a competition, a player or a match: a bell and "Follow"; once followed, in the same place and size, a check and "Following". A second press stops it, and the button's name says so ("Following · Stop following").
+2. It is filled only on the page of the thing itself, and only while it is not followed; everywhere else it is outlined. A guest's button to sign in carries the same bell; under a story, and on a match from 768px, a guest reads one sentence that is the link. A club's next-match card, which stands under the club's own button, says a followed club is followed and offers no second way to stop.
+3. In Settings a followed one stays one row on a phone: its favourite control is a star there, with its words as its name.
+
+**Rejected.** *Two controls, a word and a way to stop*: twice the space on a phone, for something pressed rarely and undone with one more press. *The same button for the author of a post*: that one stands in a line of text, beside a name, and follows a member, not a team. *A question before stopping*: following again costs one press and loses nothing.
+
+**Consequences.** "Unfollow" and three other words for the same act leave the catalogues. In Persian the state reads «دنبال می‌کنید».
+
+
+## D-583 — The news page is one lead, then headlines with a crest
+
+Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the picture of a list row) and D-404 · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** D-284 gave every story a picture: a licensed photo, else a panel of pitch lines with its crests. One story in forty has a photo, so the page was the same pitch forty times, and on a phone four large ones stood between the lead and the list. The crest was drawn twice in a row, in the panel and in the chip under the headline.
+
+**Decision.**
+1. A first page is the lead and the list, in the section's own order; the row of four cards is gone.
+2. A list row without a photo has only its marks: the crests, logos or player photos we hold, two at most, or the tab bar's newspaper when we hold none. A licensed photo is still drawn, with its credit.
+3. A row is its headline and one line: the source, the time, and what the story is filed under, each name a link by id, 24px tall at every width (WCAG 2.5.8) where a chip was 44px on a phone: at 44px the line would be as tall as the chips it replaces, and the headline, the row's own link, is the large target. The chips and the summary stay on the lead.
+4. The home page's rows change with it, being the same picture; its lead and two cards keep the panel.
+5. The headline's direction is said by its heading alone. The link inside said `dir="auto"` too, which leaves it out of the heading's own reading, so every Persian headline was laid out left to right.
+
+**Rejected.** *Drop the lead's panel as well*: with one on the page it marks the first story and repeats nothing. *A stand-in photo*: rule 3.
+
+**Consequences.** On the day of the change the page of forty stories went from 8,300 to 5,800 pixels on a phone, from 7,000 to 4,300 on a desktop.
+
+
 ## D-573 — On a phone a player's record keeps two columns, goals and assists; the rest stands under the competition
 
 **Status:** Accepted · 2026-12-26 (agent, under the maintainer's approval of the UI review of 2026-12-25, wave two) · **Task:** T-2285 · **Amends T-1500's table on a phone**

@@ -152,7 +152,7 @@ describe('a member’s own page', () => {
     const html = hub({ following: teams(15) });
     expect(html.split('data-testid="you-follow"').length - 1).toBe(12);
     const rest = /<a [^>]*you-more-follows[^>]*>.*?<\/a>/.exec(html)?.[0] ?? '';
-    expect(rest).toContain('href="/en/settings"');
+    expect(rest).toContain('href="/en/settings?section=following"');
     expect(rest).toContain('3 more');
     // The rest may be teams: never the moments rail's word for matches.
     const persian = hub({ locale: 'fa', following: teams(15) });

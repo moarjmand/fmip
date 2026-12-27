@@ -14,8 +14,9 @@ import { VERSION_STATUS_KEY, storyHref, versionStatus } from '@/lib/news';
  * The home page's news (blueprint 2.3 and 3; T-1613, D-284): the newest
  * stories as a small front page -- the lead with its picture, two cards,
  * then three rows -- with the same pictures as the news page: the licensed
- * photo with its credit (D-177), or the designed panel of the crests and
- * logos we hold or the source's name, never a stand-in photo (rule 3).
+ * photo with its credit (D-177), or on the lead and the cards the designed
+ * panel of the crests and logos we hold or the source's name, and on a row
+ * those marks alone (T-2297), never a stand-in photo (rule 3).
  * Everything here is below the fold, so every picture is lazy.
  *
  * Each headline opens the story's page here, which links to the original
@@ -126,6 +127,7 @@ function HomeStory({
       <NewsVisual card={card} locale={locale} size={size} href={href} />
       <div className="flex min-w-0 flex-col gap-1.5">
         <StoryKicker card={card} locale={locale} />
+        {/* The direction is the heading's alone, as on the news page (T-2297). */}
         <h3
           dir="auto"
           className={cx(
@@ -139,7 +141,6 @@ function HomeStory({
             href={href}
             className="decoration-accent decoration-2 underline-offset-4 hover:underline"
             lang={card.language}
-            dir="auto"
             data-testid="home-story-link"
           >
             {card.headline}

@@ -32,6 +32,7 @@ export type IconName =
   | 'star'
   | 'bookmark'
   | 'chat'
+  | 'news'
   | 'user';
 
 const PATHS: Record<IconName, ReactNode> = {
@@ -45,6 +46,13 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   dash: <path d="M6 12h12" />,
+  // The tab bar's newspaper, for a story whose marks we do not hold (T-2297).
+  news: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 9h10M7 13h10M7 17h6" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="8.5" />
