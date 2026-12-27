@@ -15,7 +15,7 @@ test.describe('the All competitions page, no API', () => {
     await page.goto('/en/competitions');
     await expect(page.getByTestId('title')).toHaveText('All competitions');
     await expect(page.getByTestId('competitions-unreachable')).toBeVisible();
-    await expect(page.getByTestId('competitions-item')).toHaveCount(0);
+    await expect(page.getByTestId('competitions-list')).toHaveCount(0);
     await expect(page.getByTestId('moments-rail')).toHaveCount(0);
   });
 

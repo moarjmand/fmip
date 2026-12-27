@@ -719,7 +719,7 @@
     "status": "untranslated"
   },
   "home.key.empty": {
-    "source": "No match is scheduled in the next two weeks.",
+    "source": "No match is scheduled in the coming days.",
     "text": "",
     "status": "untranslated"
   },
@@ -2251,6 +2251,11 @@
       "other": "{count} more"
     },
     "forms": {},
+    "status": "untranslated"
+  },
+  "settingsPage.account": {
+    "source": "Account",
+    "text": "",
     "status": "untranslated"
   },
   "settingsPage.profile": {
@@ -4744,18 +4749,8 @@
     "text": "",
     "status": "untranslated"
   },
-  "story.follow.follow": {
-    "source": "Follow",
-    "text": "",
-    "status": "untranslated"
-  },
   "story.follow.following": {
     "source": "Following",
-    "text": "",
-    "status": "untranslated"
-  },
-  "story.follow.unfollow": {
-    "source": "Unfollow",
     "text": "",
     "status": "untranslated"
   },
@@ -5078,11 +5073,6 @@
   },
   "feed.nextSteps.noTeams": {
     "source": "No fixture of this season names a team yet.",
-    "text": "",
-    "status": "untranslated"
-  },
-  "feed.nextSteps.follow": {
-    "source": "Follow",
     "text": "",
     "status": "untranslated"
   },
@@ -7397,11 +7387,6 @@
   },
   "match.follow.start": {
     "source": "Follow this match",
-    "text": "",
-    "status": "untranslated"
-  },
-  "match.follow.stop": {
-    "source": "Stop following",
     "text": "",
     "status": "untranslated"
   },
@@ -16173,37 +16158,12 @@
     "status": "untranslated"
   },
   "competitions.metaDescription": {
-    "source": "Every league and cup Stadiomind follows, grouped by country and region, each with its own page.",
+    "source": "Every league and cup Stadiomind follows, grouped by region, each with its own page.",
     "text": "",
     "status": "untranslated"
   },
   "competitions.lead": {
-    "source": "Every league and cup we follow, grouped by country and region. Choose one to open its page: table, matches, players and the model in that league.",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.filter": {
-    "source": "Find a competition or country",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.jump": {
-    "source": "Countries and regions",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.group.international": {
-    "source": "International",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.group.continental": {
-    "source": "Continental",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.noMatch": {
-    "source": "No competition we follow matches this search.",
+    "source": "Every league and cup we follow, grouped by region. Choose one to open its page: table, matches, players and the model in that league.",
     "text": "",
     "status": "untranslated"
   },
@@ -16214,11 +16174,6 @@
   },
   "competitions.empty": {
     "source": "No competitions are followed yet.",
-    "text": "",
-    "status": "untranslated"
-  },
-  "competitions.region.all": {
-    "source": "All",
     "text": "",
     "status": "untranslated"
   },

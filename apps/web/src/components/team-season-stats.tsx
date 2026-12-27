@@ -1,3 +1,4 @@
+import { ResultSquare } from '@/components/form-squares';
 import Link from '@/components/ui/link';
 import type { ReactNode } from 'react';
 import type { TeamSeasonCount, TeamSeasonStats, TeamSeasonStatsLine } from '@fmip/contracts';
@@ -29,11 +30,6 @@ const RESULT_KEY: Record<FormResult, MessageKey> = {
   W: 'matchCentre.form.won',
   D: 'matchCentre.form.drawn',
   L: 'matchCentre.form.lost',
-};
-const RESULT_TONE: Record<FormResult, string> = {
-  W: 'bg-success text-canvas',
-  D: 'bg-canvas text-fg',
-  L: 'bg-danger text-canvas',
 };
 
 /** A figure, or a dash for one not supplied (explained under the panel). */
@@ -105,11 +101,10 @@ function FormStrip({ locale, form }: { locale: string; form: string | null }) {
       <Heading locale={locale} message="teamPage.seasonStats.form" />
       <ol className="flex flex-wrap gap-1">
         {results.map((r, i) => (
-          <li
-            key={i}
-            className={`flex size-6 items-center justify-center rounded text-xs font-semibold ${RESULT_TONE[r]}`}
-          >
-            <Translated locale={locale} message={RESULT_KEY[r]} />
+          <li key={i} className="flex">
+            <ResultSquare result={r}>
+              <Translated locale={locale} message={RESULT_KEY[r]} />
+            </ResultSquare>
           </li>
         ))}
       </ol>

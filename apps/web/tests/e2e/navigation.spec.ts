@@ -165,7 +165,6 @@ test.describe('on a 1440px screen', () => {
         'nav-home',
         'nav-matches',
         'nav-competitions',
-        'nav-leaderboard',
         'nav-model',
         'nav-news',
         'nav-highlights',
@@ -181,16 +180,13 @@ test.describe('on a 1440px screen', () => {
     });
   }
 
-  test('the header nav leads to its six places, each current where it leads, and More to its two', async ({
+  test('the header nav leads to its five places, each current where it leads, and More to its three', async ({
     page,
   }) => {
     await page.goto('/en');
-    // Leaderboard is the prediction league (D-281), no longer a second way
-    // to the matches page, and named for it (T-1786, D-389).
     for (const [id, url] of [
       ['nav-matches', /\/en\/scores$/],
       ['nav-competitions', /\/en\/competitions$/],
-      ['nav-leaderboard', /\/en\/leaderboard$/],
       ['nav-model', /\/en\/model-accuracy$/],
       ['nav-news', /\/en\/news$/],
       ['nav-highlights', /\/en\/highlights$/],
@@ -205,19 +201,19 @@ test.describe('on a 1440px screen', () => {
         1,
       );
     }
-    // The picks to make are the league's view of the matches page.
+    // The picks to make are a view of the matches page (D-577).
     await page.goto('/en/scores?unpicked=1');
-    await expect(page.getByTestId('nav-leaderboard')).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByTestId('nav-leaderboard')).toHaveText('Leaderboard');
-    await expect(page.getByTestId('nav-matches')).not.toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('nav-matches')).toHaveAttribute('aria-current', 'page');
     const more = page.getByTestId('nav-more');
     await more.locator('summary').click();
-    await expect(more.getByRole('link')).toHaveCount(2);
+    await expect(more.getByRole('link')).toHaveCount(3);
+    // Named for what it opens (T-1786, D-389), and here until it is filled (D-577).
+    await expect(page.getByTestId('nav-leaderboard')).toHaveText('Leaderboard');
     await expect(page.getByTestId('nav-analysis')).toHaveText('Founder’s analysis');
     await page.getByTestId('nav-watch').click();
     await expect(page).toHaveURL(/\/en\/watch$/);
     await expect(page.getByTestId('nav-watch')).toHaveAttribute('aria-current', 'page');
-    // More closes on the way, and nothing in the six is current.
+    // More closes on the way, and nothing in the five is current.
     await expect(page.getByTestId('nav-watch')).toBeHidden();
     await expect(page.locator('[data-testid="primary-nav"] [aria-current="page"]')).toHaveCount(1);
   });
@@ -229,7 +225,7 @@ test.describe('on a 1440px screen', () => {
     await expect(cta).toHaveText('Make your picks');
     await cta.click();
     await expect(page).toHaveURL(/\/en\/scores\?unpicked=1$/);
-    await expect(page.getByTestId('nav-leaderboard')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('nav-matches')).toHaveAttribute('aria-current', 'page');
   });
 
   test('the footer leads to what Stadiomind is, its rules and every section (D-281)', async ({
@@ -267,7 +263,7 @@ test.describe('on a 1440px screen', () => {
 
   test('shows keyboard focus on the nav, More, the search field and Sign in', async ({ page }) => {
     await page.goto('/en/scores');
-    for (const id of ['nav-leaderboard', 'nav-sign-in']) {
+    for (const id of ['nav-model', 'nav-sign-in']) {
       const link = page.getByTestId(id);
       await keyboardFocus(page, link);
       expect(await focusRing(link), id).toEqual({ style: 'solid', width: '2px' });

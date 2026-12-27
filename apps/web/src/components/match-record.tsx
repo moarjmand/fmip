@@ -12,6 +12,7 @@ import { type Message, type MessageKey, message, t } from '@/i18n/messages';
 import { NOT_YET } from '@/lib/match';
 import { filled } from '@/lib/words';
 import type { MatchWords } from '@/lib/words-server';
+import { ResultSquare } from '@/components/form-squares';
 import { FilledMessage } from '@/components/filled-message';
 import { COVERAGE_KEY, Card, Module } from '@/components/match-centre-cards';
 import { MessageText } from '@/components/message-text';
@@ -257,13 +258,6 @@ function formatShortDate(locale: string, iso: string, timeZone: string): string 
   return formatDate(locale, iso, timeZone, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** A form letter's badge: won, drawn, lost in the theme's own tones (T-1204). */
-const RESULT_TONE: Record<FormEntry['result'], string> = {
-  W: 'bg-success text-canvas',
-  D: 'bg-canvas text-fg',
-  L: 'bg-danger text-canvas',
-};
-
 export function Form({
   name,
   module,
@@ -300,11 +294,9 @@ export function Form({
               key={e.fixture_id}
               className="grid grid-cols-[1.75rem_1fr_auto] items-start gap-x-2 py-1.5"
             >
-              <span
-                className={`flex size-6 items-center justify-center rounded text-xs font-semibold ${RESULT_TONE[e.result]}`}
-              >
+              <ResultSquare result={e.result}>
                 <MessageText message={m[RESULT_KEY[e.result]]} />
-              </span>
+              </ResultSquare>
               <span className="flex min-w-0 flex-col">
                 <span>
                   <Score
