@@ -329,7 +329,7 @@ export class PostgresConsoleStore {
    * brings the lock also ends the account's sessions: whoever is typing holds
    * an open console and does not know its password.
    */
-  async passwordRefused(user: ConsoleMe, lockedUntil: Date | null): Promise<void> {
+  async passwordRefused(user: ConsoleMe, lockedUntil: Date | null, purpose: string): Promise<void> {
     await this.transaction(async (client) => {
       const sessions = lockedUntil === null ? 0 : await this.endSessionsOf(client, user.id);
       await this.audit(client, {
@@ -340,7 +340,7 @@ export class PostgresConsoleStore {
         targetId: user.id,
         reason:
           lockedUntil === null
-            ? 'wrong password before an action on a member'
+            ? `wrong password before ${purpose}`
             : `locked until ${lockedUntil.toISOString()}; ${sessions} session(s) ended`,
       });
     });

@@ -655,6 +655,16 @@ export function Stat({
   );
 }
 
+/** A day under a bar: "27 Dec" on one line, where the whole month takes two. */
+const shortDay = (iso: string, t: ConsoleT): string =>
+  Number.isNaN(Date.parse(iso)) || t.lang === 'fa'
+    ? t.when(iso, false)
+    : t.date(new Date(iso), {
+        timeZone: CONSOLE_SYNC_TIME_ZONE,
+        day: 'numeric',
+        month: 'short',
+      });
+
 /** Findings per run, newest at the inline end: a bar a run. */
 export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
   const t = useT();
@@ -676,7 +686,7 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
       )}
       tabIndex={0}
     >
-      <div className="flex items-end gap-1.5" style={{ blockSize: '7rem' }} data-testid="runs">
+      <div className="flex items-end gap-1.5" style={{ minBlockSize: '7rem' }} data-testid="runs">
         {ordered.map((run) => (
           <div key={run.at} className="flex min-w-6 flex-1 flex-col items-center justify-end gap-1">
             <span className="text-xs text-muted">{t.n(run.findings)}</span>
@@ -692,7 +702,7 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
                 `${t.when(run.at, false)}: ${plural(run.findings, 'finding')}`,
               )}
             />
-            <span className="text-xs text-caption">{t.when(run.at, false)}</span>
+            <span className="text-xs text-caption">{shortDay(run.at, t)}</span>
           </div>
         ))}
       </div>

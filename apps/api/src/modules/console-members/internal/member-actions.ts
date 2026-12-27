@@ -10,10 +10,13 @@ import type {
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { AdminService } from '../../admin/admin.service';
-import { ConsoleAudit } from '../../agents-console/console-audit.service';
-import { ConsolePeople } from '../../agents-console/console-people.service';
+import {
+  type ActOutcome,
+  type ActStep,
+  ConsoleActing,
+  type SiteRight,
+} from '../../console-acting/console-acting.service';
 import { IdentityService } from '../../identity/identity.service';
-import { overCeiling } from './ceiling';
 
 /** Confirmation mails a member is sent from here in 24 hours. */
 export const RESENDS_A_DAY = 3;
@@ -48,19 +51,11 @@ const coveredBy = (ceiling: string): string[] =>
     .filter((action) => action.ceiling === ceiling)
     .map((action) => action.console);
 
-export type ActionOutcome<T> =
-  | { kind: 'done'; value: T }
-  | { kind: 'missing' }
-  /** The person may not act on this member, and why. */
-  | { kind: 'refused'; acting: Exclude<ConsoleMemberActing, 'ready'> }
-  /** The member does not stand as the page said. */
-  | { kind: 'conflict'; message: string }
-  | { kind: 'limited'; retryAfterSeconds: number };
+/** Why this person may not act on this member, whatever stands behind their account. */
+type Refusal = 'deleted' | 'own_account' | 'owner_only';
 
-/** What an action's own step did: its answer, and what both audits keep. */
-type Step<T> =
-  | { kind: 'done'; value: T; previous: unknown; next: unknown }
-  | { kind: 'conflict'; message: string };
+/** An act's outcome, or no such member. */
+export type ActionOutcome<T> = ActOutcome<T, Refusal> | { kind: 'missing' };
 
 interface Target {
   id: string;
@@ -72,17 +67,16 @@ interface Target {
 
 /**
  * What a console person does to a site member (T-2289, D-575). Every action is
- * one transaction: the right to act is read, the ceiling counted, the change
- * made, the right read once more, and a row written in the site's audit under the person's own site
- * account and in the console's under their console account (rule 10). Mail goes
- * once that has committed.
+ * one transaction of `ConsoleActing` (D-591), with this member's own rules as
+ * its guard, and a row in the site's audit under the person's own site account
+ * beside the console's under their console account (rule 10). Mail goes once
+ * that has committed.
  */
 @Injectable()
 export class ConsoleMemberActions {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    private readonly people: ConsolePeople,
-    private readonly consoleAudit: ConsoleAudit,
+    private readonly console: ConsoleActing,
     private readonly admin: AdminService,
     private readonly identity: IdentityService,
   ) {}
@@ -90,7 +84,9 @@ export class ConsoleMemberActions {
   /** For the member's page: whether this person may act on them. */
   async acting(by: ConsoleMe, memberId: string): Promise<ConsoleMemberActing> {
     const target = await this.target(this.pool, memberId);
-    return target === null ? 'deleted' : (await this.right(by, target)).acting;
+    if (target === null) return 'deleted';
+    const right = await this.console.right(by);
+    return refusal(by, target, right) ?? (right.kind === 'ready' ? 'ready' : right.kind);
   }
 
   async setStatus(
@@ -199,68 +195,40 @@ export class ConsoleMemberActions {
     memberId: string,
     action: Action,
     reason: string,
-    step: (client: PoolClient, actorId: string, target: Target) => Promise<Step<T>>,
+    step: (client: PoolClient, actorId: string, target: Target) => Promise<ActStep<T>>,
   ): Promise<ActionOutcome<T>> {
     const { console: name, site, ceiling } = ACTIONS[action];
-    return this.transaction<ActionOutcome<T>>(async (client) => {
-      // One action on a member at a time, whoever makes it: what one counts, the next has seen.
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext('console_member:' || $1::text))`, [
-        memberId.toLowerCase(),
-      ]);
-      const target = await this.target(client, memberId);
-      if (target === null) return { kind: 'missing' };
-      const right = await this.right(by, target, client);
-      if (right.acting !== 'ready') return { kind: 'refused', acting: right.acting };
-      const limited = await overCeiling(client, by, ceiling, coveredBy(ceiling));
-      if (limited !== null) return { kind: 'limited', retryAfterSeconds: limited };
-      const done = await step(client, right.actorId, target);
-      if (done.kind === 'conflict') return done;
-      // The step may have waited for a lock: a right lost meanwhile undoes it.
-      const still = await this.right(by, target, client);
-      if (still.acting !== 'ready') return { kind: 'refused', acting: still.acting };
-      const audited = {
-        targetType: 'user_account',
-        targetId: memberId,
-        reason,
-        previous: done.previous,
-        next: done.next,
-      };
-      // The change of status writes the site's row itself (`changeUserStatus`).
-      if (site !== null)
-        await this.admin.recordWithin(client, {
-          ...audited,
-          actorId: right.actorId,
-          action: site,
-        });
-      await this.consoleAudit.write(client, {
-        ...audited,
-        actorId: by.id,
-        actorName: by.username,
+    const of = { targetType: 'user_account', targetId: memberId, reason };
+    let target: Target | null = null;
+    const outcome = await this.console.act<T, 'missing' | Refusal>(
+      by,
+      {
+        ...of,
         action: name,
-      });
-      return { kind: 'done', value: done.value };
-    });
-  }
-
-  private async right(
-    by: ConsoleMe,
-    target: Target,
-    client?: PoolClient,
-  ): Promise<
-    { acting: 'ready'; actorId: string } | { acting: Exclude<ConsoleMemberActing, 'ready'> }
-  > {
-    if (target.status === 'deleted') return { acting: 'deleted' };
-    const actorId = await this.people.siteAccount(by.id, client);
-    if (actorId === null) return { acting: 'not_linked' };
-    const { rowCount } = await (client ?? this.pool).query(
-      `SELECT 1 FROM user_account u JOIN user_role r ON r.user_id = u.id AND r.role = 'admin'
-        WHERE u.id = $1 AND u.status = 'active'`,
-      [actorId],
+        ceiling: { name: ceiling, covers: coveredBy(ceiling) },
+        lock: `console_member:${memberId.toLowerCase()}`,
+        guard: async (client, right) => {
+          target = await this.target(client, memberId);
+          return target === null ? 'missing' : refusal(by, target, right);
+        },
+      },
+      async (client, actorId) => {
+        const done = await step(client, actorId, target!);
+        // The change of status writes the site's row itself (`changeUserStatus`).
+        if (done.kind === 'done' && site !== null)
+          await this.admin.recordWithin(client, {
+            ...of,
+            actorId,
+            action: site,
+            previous: done.previous,
+            next: done.next,
+          });
+        return done;
+      },
     );
-    if (rowCount === 0) return { acting: 'link_closed' };
-    if (actorId === target.id) return { acting: 'own_account' };
-    if (target.holdsRole && by.owner !== true) return { acting: 'owner_only' };
-    return { acting: 'ready', actorId };
+    if (outcome.kind !== 'refused') return outcome;
+    const { why } = outcome;
+    return why === 'missing' ? { kind: 'missing' } : { kind: 'refused', why };
   }
 
   private async target(db: Pool | PoolClient, memberId: string): Promise<Target | null> {
@@ -272,24 +240,11 @@ export class ConsoleMemberActions {
     );
     return rows[0] ?? null;
   }
+}
 
-  /** Kept for a change made and for a ceiling's refusal, which is counted; undone for the rest. */
-  private async transaction<T extends { kind: string }>(
-    work: (client: PoolClient) => Promise<T>,
-  ): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const result = await work(client);
-      await client.query(
-        result.kind === 'done' || result.kind === 'limited' ? 'COMMIT' : 'ROLLBACK',
-      );
-      return result;
-    } catch (error: unknown) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
+function refusal(by: ConsoleMe, target: Target, right: SiteRight): Refusal | null {
+  if (target.status === 'deleted') return 'deleted';
+  if (right.kind !== 'ready') return null;
+  if (right.actorId === target.id) return 'own_account';
+  return target.holdsRole && by.owner !== true ? 'owner_only' : null;
 }

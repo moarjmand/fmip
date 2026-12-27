@@ -19,8 +19,8 @@ import type { ApiError, ConsoleCalendarPush, ConsoleMe } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ConsoleCalendarService } from '../agents-console/console-calendar.service';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
+import { isPushServiceEndpoint } from '../delivery/delivery.port';
 import { DeliveryService } from '../delivery/delivery.service';
-import { isPushServiceEndpoint } from '../delivery/push-endpoint';
 import { refuseOverRate } from '../rate-limits/rate-limits.service';
 import { ConsoleReminders } from './console-reminders.service';
 

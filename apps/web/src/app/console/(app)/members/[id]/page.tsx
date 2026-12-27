@@ -104,7 +104,7 @@ export default async function ConsoleMemberPage({ params }: Props) {
           </span>
           {member.status === 'active' && (
             <a
-              href={`${siteUrl()}/fa/u/${member.username}`}
+              href={`${siteUrl()}/${t.lang}/u/${member.username}`}
               target="_blank"
               rel="noreferrer"
               className={LINK}
@@ -264,7 +264,7 @@ function Waiting({ member }: { member: ConsoleMemberResponse['member'] }) {
         {t(<>{waits.join(' و ')} بی‌پاسخ مانده است.</>, <>Unanswered: {waits.join(' and ')}.</>)}
       </p>
       <a
-        href={`${siteUrl()}/fa/admin/moderation`}
+        href={`${siteUrl()}/${t.lang}/admin/moderation`}
         target="_blank"
         rel="noreferrer"
         className={LINK}
