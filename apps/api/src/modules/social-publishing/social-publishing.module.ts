@@ -9,6 +9,8 @@ import { FixturesService } from '../fixtures/fixtures.service';
 import { ForecastModule } from '../forecast/forecast.module';
 import { IngestionModule } from '../ingestion/ingestion.module';
 import { NewsModule } from '../news/news.module';
+import { BufferClient } from './internal/buffer-client';
+import { BufferInsights } from './internal/buffer-insights';
 import { BufferPublisher } from './internal/buffer-publisher';
 import { BullmqVideoRenderer, bullmqRenderQueue } from './internal/bullmq-video-renderer';
 import { type SecretBox, SOCIAL_SECRET_BOX, secretBoxFromEnv } from './internal/secret-box';
@@ -27,6 +29,7 @@ import {
   type SocialOptions,
   socialOptionsFromEnv,
 } from './social-publishing.service';
+import { SOCIAL_INSIGHTS_SOURCE, type SocialInsightsSource } from './social-insights-source.port';
 import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port';
 import {
   SOCIAL_VIDEO_DIR,
@@ -123,7 +126,8 @@ export class SocialPublishingHealthController {
  * the forecast's freshness), and writes its console actions' audit rows
  * through the agents console's exported writer. Publishes through the
  * `SocialPublisher` port, Buffer behind it, on its own job
- * (`SocialPublishingScheduler`); the console tab (T-1836) builds on
+ * (`SocialPublishingScheduler`), and exports `SOCIAL_INSIGHTS_SOURCE`, how
+ * what was sent was received (T-2330), apart from it; the console tab (T-1836) builds on
  * `SocialPublishingService` (`social-console.controller.ts`, behind the console's
  * session); the card's read is `social-card.module.ts`.
  * Clips are rendered through the `VideoRenderer` port (T-1933, D-454), the
@@ -154,10 +158,25 @@ export class SocialPublishingHealthController {
     { provide: SOCIAL_OPTIONS, useFactory: (): SocialOptions => socialOptionsFromEnv() },
     { provide: SOCIAL_SECRET_BOX, useFactory: (): SecretBox | null => secretBoxFromEnv() },
     {
-      provide: SOCIAL_PUBLISHER,
-      useFactory: (store: PostgresSocialPostStore, box: SecretBox | null): SocialPublisher =>
-        new BufferPublisher(store, box),
+      // One client for what is sent and what is read: one request at a time to Buffer (T-2330).
+      provide: BufferClient,
+      useFactory: (store: PostgresSocialPostStore, box: SecretBox | null): BufferClient =>
+        new BufferClient(store, box),
       inject: [PostgresSocialPostStore, SOCIAL_SECRET_BOX],
+    },
+    {
+      provide: SOCIAL_PUBLISHER,
+      useFactory: (
+        store: PostgresSocialPostStore,
+        box: SecretBox | null,
+        client: BufferClient,
+      ): SocialPublisher => new BufferPublisher(store, box, fetch, { client }),
+      inject: [PostgresSocialPostStore, SOCIAL_SECRET_BOX, BufferClient],
+    },
+    {
+      provide: SOCIAL_INSIGHTS_SOURCE,
+      useFactory: (client: BufferClient): SocialInsightsSource => new BufferInsights(client),
+      inject: [BufferClient],
     },
     {
       provide: VIDEO_RENDERER,
@@ -165,6 +184,6 @@ export class SocialPublishingHealthController {
       inject: [FixturesService],
     },
   ],
-  exports: [SocialPublishingService],
+  exports: [SocialPublishingService, SOCIAL_INSIGHTS_SOURCE],
 })
 export class SocialPublishingModule {}

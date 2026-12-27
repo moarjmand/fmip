@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3268), grouped by folder, with one line on
+Every file in the repository (3273), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -148,8 +148,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
 - [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
-- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 17
-- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 22
+- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 18
+- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 25
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 7
 - [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 3
@@ -343,7 +343,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 93
+- [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 251
@@ -2181,6 +2181,7 @@ machine, `docs/18-handover.md`.
 | `social-card.http.spec.ts` | T-1835 against the real schema: `GET /social-posts/:id/card` answers a live post's frozen payload, and the same 404 for an id that is not a UUID, an unknown one, and a `rejected`, `expired` or `superseded` post. |
 | `social-card.module.ts` | The social posts' card read (T-1835, D-427 point 11), apart from `SocialPublishingModule` (T-1838) so the two land without touching each other: it reads `social_post` alone, through the global database pool, and imports… |
 | `social-console.controller.ts` | The longest reason a person writes for an action; the audit row keeps it whole. |
+| `social-insights-source.port.ts` | Where the counts of our posts come from (T-2330, D-600), behind one port beside `SocialPublisher`: that one sends, this one reads how what was sent was received. |
 | `social-post.schema.spec.ts` | Social posts against the real schema (T-1834, D-427; review of PR #893): what migration `1765901834000_social-post.sql` keeps by itself, before any store exists. |
 | `social-publisher.port.ts` | Where a social post goes out (T-1837, D-427 point 10), behind one port. |
 | `social-publishing-scheduler.service.ts` | Every five minutes: the slots (08:30, 12:00, 16:30, 19:00, 21:45 London) fall on a tick. |
@@ -2199,8 +2200,11 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `buffer-client.ts` | How this product asks Buffer anything (T-2330, D-600; taken out of `buffer-publisher.ts`, D-427 point 10): one GraphQL endpoint, the key read from `social_credential` and opened here and nowhere else, one request at a t… |
+| `buffer-insights.spec.ts` | The readings against a stubbed Buffer (T-2330): no real call, no real key, no real figure. |
+| `buffer-insights.ts` | How our posts were received, read from Buffer (T-2330, D-600). |
 | `buffer-publisher.spec.ts` | The Buffer adapter against a stubbed Buffer (`fetch` injected): no real call, no real key. |
-| `buffer-publisher.ts` | Buffer behind the social publisher port (T-1837, D-427 point 10): the only file in the product that knows Buffer. |
+| `buffer-publisher.ts` | Buffer behind the social publisher port (T-1837, D-427 point 10): what we send. |
 | `bullmq-video-renderer.ts` | The renderer on our own server (T-1933, D-454 point 3): the `renderer` container consumes `social-video-render` at concurrency 1 (T-1932); this adapter is the queue's only producer. |
 | `card-colours.spec.ts` | Tests for `card-colours`. |
 | `card-colours.ts` | Colours for the social cards and clips alone (T-2222, D-541): a club whose official colour nobody has confirmed, with the colour chosen for a picture (console decision d-2026-12-20-18). |
@@ -4788,6 +4792,7 @@ machine, `docs/18-handover.md`.
 | `scores.ts` | `GET /scores` (T-030): the scores list of blueprint 4.1. |
 | `search.ts` | Search (blueprint 2.2 and 5). Entity search (T-038): teams, competitions and people by name, accent-folded and trigram-matched, and by alias — the spellings, transliterations and abbreviations a name does not carry itse… |
 | `signup-source.spec.ts` | Tests for `signup-source`. |
+| `social-insights.ts` | How the social posts were received (T-2330, D-600): the agents console's reading of the counts the publishing service keeps for the posts we sent through it. |
 | `social-length.ts` | How long a post's text is as its network counts it (D-427; moved here from the API's rules by T-2205): the API refuses a text by these, and the console shows the reader the same number. |
 | `social-publishing.ts` | Posts to X and Instagram (T-1834, D-427): the kinds, the networks, a post's states, the automation levels and the frozen card payload. |
 | `social-video.spec.ts` | The social videos' contract (T-1934, D-454): its worked examples pass its own check, and the check is an allow-list (rev-2026-11-20-03): a key nobody thought to forbid is refused as surely as `logo`. |
