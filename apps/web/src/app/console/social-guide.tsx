@@ -130,8 +130,8 @@ export function SocialGuide() {
                 {t('کلید', 'The')} <En>API</En> {t('از', 'key is taken from')}{' '}
                 <En>publish.buffer.com/settings/api</En>{' '}
                 {t(
-                  'گرفته و در کارت «کلید Buffer» پایین همین صفحه ذخیره شود. کلید رمزشده نگه داشته می‌شود و هیچ‌جا نمایش داده نمی‌شود.',
-                  'and saved in the “Buffer key” card at the bottom of this page. The key is kept encrypted and is never shown anywhere.',
+                  'گرفته و در کارت «کلید Buffer» در زبانه‌ی «تنظیمات» ذخیره شود. کلید رمزشده نگه داشته می‌شود و هیچ‌جا نمایش داده نمی‌شود.',
+                  'and saved in the “Buffer key” card on the “Settings” tab. The key is kept encrypted and is never shown anywhere.',
                 )}
               </li>
               <li>
@@ -180,8 +180,8 @@ export function SocialGuide() {
                 )}
                 <En>Buffer</En>{' '}
                 {t(
-                  'کلید را نپذیرفته، یا کلید خوانده نمی‌شود. در هر سه حالت هیچ پستی منتشر نمی‌شود.',
-                  'has not accepted the key, or the key cannot be read. In all three cases no post is published.',
+                  'کلید را نپذیرفته، یا کلید خوانده نمی‌شود، یا کانال یکی از شبکه‌ها در آن آماده نیست. در سه حالت اول هیچ پستی منتشر نمی‌شود؛ در حالت آخر فقط همان شبکه از کار می‌ماند و نوار می‌گوید چه باید کرد.',
+                  'has not accepted the key, or the key cannot be read, or a network’s channel there is not ready. In the first three cases no post is published; in the last only that network stops, and the bar says what to do.',
                 )}
               </li>
               <li>
@@ -742,12 +742,12 @@ export function SocialGuide() {
               </li>
               <li>
                 {t(
-                  <>برای پیشنهاد اینکه کدام پست‌ها اول تأیید شوند، می‌توانید از ایجنت </>,
+                  <>برای پیشنهاد اینکه کدام پست‌ها اول تأیید شوند، می‌توانید از عامل </>,
                   <>For advice on which posts to approve first, you can ask the </>,
                 )}
                 <En>social-media</En>{' '}
                 {t(
-                  'گزارش بخواهید؛ آن ایجنت هرگز خودش تأیید یا منتشر نمی‌کند.',
+                  'گزارش بخواهید؛ آن عامل هرگز خودش تأیید یا منتشر نمی‌کند.',
                   'agent for a report; that agent never approves or publishes by itself.',
                 )}
               </li>

@@ -25,7 +25,7 @@ export const TRIAGE_GROUPS = ['needs', 'accepted', 'rejected', 'snoozed', 'close
 export type TriageGroup = (typeof TRIAGE_GROUPS)[number];
 
 export const GROUP_WORDS: Record<TriageGroup, Words> = {
-  needs: { fa: 'نیاز به تصمیم', en: 'Needs a decision' },
+  needs: { fa: 'نیاز به تصمیم', en: 'Waiting for a decision' },
   accepted: { fa: 'پذیرفته', en: 'Accepted' },
   rejected: { fa: 'رد شده', en: 'Rejected' },
   snoozed: { fa: 'به تعویق افتاده', en: 'Snoozed' },

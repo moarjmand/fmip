@@ -68,7 +68,7 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'locks the one member a briefing is written for',
   ],
   [
-    `${MODULES}/console-members/internal/member-actions.ts`,
+    `${MODULES}/console-acting/console-acting.service.ts`,
     'user_account',
     1,
     'whether the one who acts is an administrator',
