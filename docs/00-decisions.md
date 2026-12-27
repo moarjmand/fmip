@@ -1151,3 +1151,14 @@ Accepted · 2026-12-27 · T-2294 · Extends D-367 item 1 and D-377 · Follows th
 **Decision.** One component, `ResultSquare`, draws a result everywhere, as D-367 decided: won filled, drawn outlined, lost dashed, in ink, always with its letter. It is 24px beside a row and 17px in a table's run. A spec refuses a second table of looks in any page or component. Where a result is a word of a sentence, not a mark, it stays the letter in bold: the home page's line on a followed club ("Last match · W 2–1").
 
 **Rejected.** *Green and red everywhere, as other sites do*: the match page keeps colour for what is live and for the reader's own pick, and red with green is the pair most often confused. *A word instead of the letter*: it does not fit a run of five.
+
+
+## D-581 — A goal is a ball, on the timeline, on its axis and on the pitch
+
+Accepted · 2026-12-27 · T-2295 · Amends D-399 (the glyphs on a player's disc) · Follows D-580 and the interface review of 2026-12-25
+
+**Context.** A goal was a saffron dot in the key events, a black dot on their axis and a black dot on the pitch, and a missed penalty was a dashed ring. A dot says nothing by itself, and the same dot in saffron means "live" elsewhere on the site.
+
+**Decision.** One component, `GoalMark`, draws it in all three places, in ink: a ball for a goal and for a scored penalty, the ball in broken line for an own goal, a crossed ring for a missed penalty. Cards, substitutions and the kick-off keep their marks. The words beside a mark say the kind; the mark is hidden from assistive technology.
+
+**Rejected.** *The ball emoji*: every system draws its own, some in colour. *A penalty mark of its own*: the line already says "penalty", and at 14px a letter inside the ball cannot be read.

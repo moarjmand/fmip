@@ -1509,6 +1509,17 @@ describe('live', () => {
       `data-testid="scorers-home">${unit('home', 'N. Jackson', '6′, 60′', true)} ${unit('home', 'R. Dias', '70′\u00a0(og)')}<`,
     );
     expect(own).toContain(`data-testid="scorers-away">${unit('away', 'E. Haaland', '52′')}<`);
+    // The axis draws it as a ball of its own, and says which only when there is one (D-581).
+    const legend = (html: string) => [...html.matchAll(/data-legend="(\w+)"/g)].map((x) => x[1]);
+    expect(legend(own)).toEqual(['goal', 'own_goal', 'yellow_card', 'red_card']);
+    expect(own).toMatch(/data-legend="own_goal".*?Own goal/);
+    expect(
+      legend(
+        view(
+          centre({}, { timeline: { coverage: 'available', last_updated_at: null, data: goals } }),
+        ),
+      ),
+    ).toEqual(['goal', 'yellow_card', 'red_card']);
     // The Persian page says the marker in its own words.
     const fa = view(
       centre(

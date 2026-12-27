@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3249), grouped by folder, with one line on
+Every file in the repository (3251), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -312,7 +312,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 359
+- [`apps/web/src/components`](#appswebsrccomponents) — 361
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -3710,6 +3710,8 @@ machine, `docs/18-handover.md`.
 | `friend-controls.tsx` | What the viewer can do about another member (blueprint 8.1, T-202). |
 | `gate-card.spec.tsx` | The gate of the member-only pages (T-1736, D-358): one map from route to copy, one card, and every page that used to answer a guest with a bare sign-in form now answering with it. |
 | `gate-card.tsx` | The gate of a member-only page (T-1736, D-358). |
+| `goal-mark.spec.tsx` | Tests for `goal-mark`. |
+| `goal-mark.tsx` | The kinds a goal mark draws. |
 | `group-comparison.spec.ts` | The group surfaces for threads and comparisons (T-248). |
 | `group-comparison.tsx` | What the group called (blueprint 8.2, T-246, T-248). **Nothing here is computed.** The verdict beside a call is the settlement that was stored for it; a component that worked out whether somebody was right would be a se… |
 | `group-controls.spec.ts` | The group surfaces' guards (T-242). The acceptance criterion is **a private group is not discoverable, and an invite-only one is not joinable**, and the interesting thing about both halves is that this page does not enf… |

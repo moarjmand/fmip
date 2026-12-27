@@ -346,7 +346,9 @@ describe('a finished match’s key events, from the server (T-1798, T-1799; D-39
         axis.indexOf('</div>', axis.indexOf(`data-lane="${side}"`)),
       );
     expect(lane('home')).toMatch(/data-kind="yellow_card"[^]*bg-warning[^]*>11′</);
-    expect(lane('away')).toMatch(/data-kind="penalty_goal"[^]*rounded-full bg-fg[^]*>40′</);
+    expect(lane('away')).toMatch(
+      /data-kind="penalty_goal"[^]*data-goal-mark="penalty_goal"[^]*>40′</,
+    );
     expect(axis).not.toMatch(/data-kind="substitution"/);
     // The kicks are not on the axis.
     expect(axis.match(/data-kind="/g)).toHaveLength(3);

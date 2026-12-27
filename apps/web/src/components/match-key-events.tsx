@@ -7,6 +7,7 @@ import { shortName } from '@/lib/person-name';
 import { formatKickoff, resultLine } from '@/lib/scores';
 import { fill, formatMinute } from '@/lib/words';
 import type { MatchWords } from '@/lib/words-server';
+import { GoalMark } from '@/components/goal-mark';
 import { FilledMessage } from '@/components/filled-message';
 import { LiveBehind } from '@/components/live-age';
 import { Module } from '@/components/match-centre-cards';
@@ -405,8 +406,8 @@ export function extraTimePlayed(
 
 /**
  * The axis (D-397): two lanes, the home side's above the away side's, each
- * named, on a scale of 0-45-90 that extra time extends to 120; each goal a
- * dot and each card a card, its minute under it unless the previous label in
+ * named, on a scale of 0-45-90 that extra time extends to 120; each goal
+ * its mark (`GoalMark`) and each card a card, its minute under it unless the previous label in
  * its lane is too close (the list says every minute). A minute of added time
  * sits after its half's last minute; the first half's are pressed together at
  * half-time so the second half keeps its place. Described for a screen
@@ -433,9 +434,13 @@ function Axis({
   const goals = marked.filter((i) => GOAL_KINDS.has(i.kind)).length;
   const centred = 'absolute -translate-x-1/2 rtl:translate-x-1/2';
   const mark = (kind: MatchIncident['kind']) =>
-    GOAL_KINDS.has(kind)
-      ? 'size-3 rounded-full bg-fg'
-      : cx('h-3 w-2.25 rounded-xs', kind === 'yellow_card' ? 'bg-warning' : 'bg-danger');
+    kind === 'goal' || kind === 'penalty_goal' || kind === 'own_goal' ? (
+      <GoalMark kind={kind} className="size-3.5 text-fg" />
+    ) : (
+      <span
+        className={cx('h-3 w-2.25 rounded-xs', kind === 'yellow_card' ? 'bg-warning' : 'bg-danger')}
+      />
+    );
   return (
     <div
       role="img"
@@ -477,7 +482,7 @@ function Axis({
                       )}
                       style={{ insetInlineStart: `${x}%` }}
                     >
-                      <span className={mark(i.kind)} />
+                      {mark(i.kind)}
                       <span dir="ltr" className={label ? undefined : 'invisible'}>
                         {minute}
                       </span>
@@ -498,22 +503,22 @@ function Axis({
           ))}
       </div>
       <p className="flex flex-wrap gap-x-3 font-sans text-xs">
-        {(['goal', 'yellow_card', 'red_card'] as const).map((kind) => (
-          <span key={kind} className="flex items-center gap-1">
-            <span className={mark(kind)} />
-            <MessageText
-              message={
-                m[
-                  kind === 'goal'
-                    ? 'matchCentre.incident.goal'
-                    : kind === 'yellow_card'
-                      ? 'matchCentre.incident.yellowCard'
-                      : 'matchCentre.incident.redCard'
-                ]
-              }
-            />
-          </span>
-        ))}
+        {/* An own goal has a ball of its own, so its word stands here when one was scored. */}
+        {(
+          [
+            ['goal', 'matchCentre.incident.goal'],
+            ['own_goal', 'matchCentre.incident.ownGoal'],
+            ['yellow_card', 'matchCentre.incident.yellowCard'],
+            ['red_card', 'matchCentre.incident.redCard'],
+          ] as const
+        )
+          .filter(([kind]) => kind !== 'own_goal' || marked.some((i) => i.kind === 'own_goal'))
+          .map(([kind, word]) => (
+            <span key={kind} className="flex items-center gap-1" data-legend={kind}>
+              {mark(kind)}
+              <MessageText message={m[word]} />
+            </span>
+          ))}
       </p>
     </div>
   );
