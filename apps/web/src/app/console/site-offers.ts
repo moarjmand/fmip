@@ -38,6 +38,8 @@ export interface SiteOffer {
   target: string;
   /** For a change that takes one back: which one, by its instant. */
   seen?: string;
+  /** For a featured match: the hours from now until it is over, since a shorter time ends before it. */
+  covers?: number;
   button: string;
   /** What will happen, and when, before it is sent. */
   confirm: string;
@@ -126,13 +128,20 @@ export const storyLines = (story: ConsoleSiteStory, t: ConsoleT) => ({
   mark: story.hidden === null ? null : t('پنهان است', 'Hidden'),
 });
 
-export const featureOffer = (match: ConsoleSiteMatch, t: ConsoleT): SiteOffer => ({
+/** Kick-off to the last whistle, stoppages and the interval in it, in hours. */
+const MATCH_HOURS = 3;
+export const featureOffer = (
+  match: ConsoleSiteMatch,
+  t: ConsoleT,
+  now = Date.now(),
+): SiteOffer => ({
   ...changeIn(FEATURE_WORDS.feature, t),
   key: `feature-${match.id}`,
   section: 'home',
   about: matchName(match, t),
   act: 'feature',
   target: match.id,
+  covers: Math.max(0, Math.ceil((Date.parse(match.kickoff_at) - now) / 3_600_000)) + MATCH_HOURS,
 });
 export const clearOffer = (feature: ConsoleSiteFeature, t: ConsoleT): SiteOffer => ({
   ...changeIn(FEATURE_WORDS.clear, t),

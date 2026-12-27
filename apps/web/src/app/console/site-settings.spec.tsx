@@ -234,6 +234,23 @@ describe('a change (T-2306)', () => {
     expect(feature).toContain('name="hours"');
   });
 
+  it('offers a time that lasts until the match is over, and says when none does', () => {
+    const kickoff = Date.parse(SITE_MATCH.kickoff_at);
+    const early = 'پیش از پایان بازی تمام می‌شود';
+    for (const [before, chosen, short] of [
+      [2, 24, false],
+      [22, 48, false],
+      [43, 48, false],
+      [46, 72, false],
+      [400, 336, true],
+      [-5, 24, false],
+    ] as const) {
+      const html = form(featureOffer(SITE_MATCH, fa, kickoff - before * 3_600_000));
+      expect(/<option value="(\d+)" selected/.exec(html)?.[1], String(before)).toBe(String(chosen));
+      expect(html.includes(early), String(before)).toBe(short);
+    }
+  });
+
   it('names the change it takes back', () => {
     const [chat] = trouble.switches!;
     const spanish = trouble.languages!.find((one) => one.held !== null)!;
