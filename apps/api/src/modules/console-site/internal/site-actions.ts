@@ -17,14 +17,15 @@ import {
   ConsoleActing,
 } from '../../console-acting/console-acting.service';
 import { HomepageFeatureService } from '../../homepage/homepage.service';
+import { IdentityService } from '../../identity/identity.service';
 import { IncidentSwitchesService } from '../../incident/incident.service';
 import { LocaleHoldsService } from '../../locale-holds/locale-holds.service';
 
 /**
  * Each change's name in the console's audit, and its ceiling. The one that
- * puts new words before readers has its own; pausing has none, since each
- * needs a counted opening between, and a stop is never refused for an hour
- * somebody else used up.
+ * puts new words before readers has its own; pausing and closing sign-ups have
+ * none, since each needs a counted opening between, and a stop is never refused
+ * for an hour somebody else used up.
  */
 const ACTIONS = {
   switch_paused: null,
@@ -36,6 +37,8 @@ const ACTIONS = {
   language_held: 'console_site_change',
   language_released: 'console_site_change',
   order_saved: 'console_site_change',
+  signups_closed: null,
+  signups_opened: 'console_site_change',
 } as const;
 type Action = keyof typeof ACTIONS;
 
@@ -60,6 +63,8 @@ type Made =
   | { kind: 'missing'; message: string };
 
 const CHANGED_SINCE = 'It was changed since this page was read.';
+const ON_SERVER = 'Sign-ups are closed on the server, and only the server opens them.';
+const SIGNUPS = ['signup_switch', 'signups'] as const;
 
 /**
  * What the console changes of the site's settings (T-2304, D-590): each is
@@ -74,6 +79,7 @@ export class ConsoleSiteActions {
     private readonly homepage: HomepageFeatureService,
     private readonly holds: LocaleHoldsService,
     private readonly order: CompetitionOrderService,
+    private readonly identity: IdentityService,
   ) {}
 
   pause(by: ConsoleMe, name: IncidentSwitchName, reason: string): Promise<SiteOutcome> {
@@ -194,6 +200,39 @@ export class ConsoleSiteActions {
           return { kind: 'conflict', message: CHANGED_SINCE };
         case 'released':
           return { kind: 'done', previous: { held: true, held_at: seen }, next: { held: false } };
+      }
+    });
+  }
+
+  closeSignups(by: ConsoleMe, reason: string): Promise<SiteOutcome> {
+    return this.act(by, 'signups_closed', SIGNUPS, reason, async (client, actorId) => {
+      switch (await this.identity.closeSignupsWithin(client, actorId, reason)) {
+        case 'on_server':
+          return { kind: 'conflict', message: ON_SERVER };
+        case 'already':
+          return { kind: 'conflict', message: 'Sign-ups are closed already.' };
+        case 'closed':
+          return { kind: 'done', previous: { closed: false }, next: { closed: true } };
+      }
+    });
+  }
+
+  /** The console password was asked for before this (D-592). */
+  openSignups(by: ConsoleMe, { reason, seen }: ConsoleSiteTakeBackRequest): Promise<SiteOutcome> {
+    return this.act(by, 'signups_opened', SIGNUPS, reason, async (client, actorId) => {
+      switch (await this.identity.openSignupsWithin(client, actorId, reason, seen)) {
+        case 'on_server':
+          return { kind: 'conflict', message: ON_SERVER };
+        case 'not_closed':
+          return { kind: 'conflict', message: 'Sign-ups are open already.' };
+        case 'stale':
+          return { kind: 'conflict', message: CHANGED_SINCE };
+        case 'opened':
+          return {
+            kind: 'done',
+            previous: { closed: true, closed_at: seen },
+            next: { closed: false },
+          };
       }
     });
   }

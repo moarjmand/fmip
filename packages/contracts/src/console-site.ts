@@ -90,9 +90,18 @@ export interface ConsoleSiteOrderSummary {
 
 export type ConsoleSiteOnOff = 'on' | 'off';
 
+/**
+ * Whether anybody can make an account. `closed_on_server` is the server's own
+ * switch, which the console neither opens nor closes (D-592); `last` is the
+ * console's last change, whichever way, and null when it never made one.
+ */
+export interface ConsoleSiteSignups {
+  state: 'open' | 'closed' | 'closed_on_server';
+  last: ConsoleSiteMark | null;
+}
+
 /** What only the server sets, one word each. */
 export interface ConsoleSiteServer {
-  signups: 'open' | 'closed';
   email: ConsoleSiteOnOff;
   push: ConsoleSiteOnOff;
   /** The Telegram channel's daily post. */
@@ -111,6 +120,8 @@ export const CONSOLE_SITE_ACTIONS = [
   'homepage_feature.clear',
   'locale.hold',
   'locale.release',
+  'signups.close',
+  'signups.open',
   'catalog.competition_order_set',
 ] as const;
 export type ConsoleSiteAction = (typeof CONSOLE_SITE_ACTIONS)[number];
@@ -138,6 +149,7 @@ export interface ConsoleSiteResponse {
   /** Whether this person may hold a language back: the console's owner alone. */
   owner: boolean;
   switches: IncidentSwitchRecord[] | null;
+  signups: ConsoleSiteSignups | null;
   hidden_stories: ConsoleSiteStory[] | null;
   features: ConsoleSiteFeature[] | null;
   languages: ConsoleSiteLanguage[] | null;
@@ -167,6 +179,10 @@ export interface ConsoleSiteReasonRequest {
 }
 export interface ConsoleSiteTakeBackRequest extends ConsoleSiteReasonRequest {
   seen: string;
+}
+/** `POST /console/site/signups/open`: the one change that asks for the console password. */
+export interface ConsoleSiteOpenSignupsRequest extends ConsoleSiteTakeBackRequest {
+  password: string;
 }
 /** `POST /console/site/matches/:id/feature`. */
 export interface ConsoleSiteFeatureRequest extends ConsoleSiteReasonRequest {
