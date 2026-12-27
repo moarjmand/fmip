@@ -74,6 +74,9 @@ describe("the agents' Markdown (T-2212)", () => {
     ['بازبینی PR #916 — `t-1857-ask-known-name` (T-1857، D-442)', 'rtl'],
     ['PR #901: bare «شطرنج» and «کبدی» hide filed Persian football headlines', 'ltr'],
     ["fa shows finished FA Cup match as 'وقت اضافه' where en says AET", 'ltr'],
+    ["/fa/news carries promo headlines ('پخش زنده بازی، تماشای رایگان در سایت')", 'ltr'],
+    ['بازبینی PR #1072 — T-2066 (heavy pages at the edge, larger caches)', 'rtl'],
+    ["the page doesn't say «نتیجه» when the feed isn't in", 'ltr'],
     ['', 'auto'],
   ])('runs %j by its words: %s', (text, way) => {
     expect(direction(text)).toBe(way);

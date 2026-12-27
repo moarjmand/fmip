@@ -13,6 +13,8 @@ const INLINE =
   /(?<!`)(`{1,3})(?!`)([^`]+)\1(?!`)|\*\*([^*\s](?:[^*]|\*(?!\*))*)\*\*|(?<!\w)__([^_\s][^_]*)__(?!\w)|\[([^[\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()«»"'`]*[^\s<>()«»"'`.,;:!?،؛؟])/g;
 
 const PERSIAN = /[\u0600-\u06ff]/;
+/** Code, a quotation and an address: in a sentence, but no words of its own. */
+const NOT_WORDS = /`[^`]*`|«[^»]*»|(?<!\w)(['"])(?!\s)[^'"]*\1(?!\w)|https?:\/\/\S+/g;
 
 /**
  * Which way a line of a report runs. `dir="auto"` goes by the first letter, so a
@@ -26,14 +28,17 @@ const lineDirection = (text: string): 'rtl' | 'auto' => (PERSIAN.test(text) ? 'r
  * By its first letter a Persian title that opens with an identifier would run
  * left to right, and an English one that opens with a quoted Persian word right
  * to left. So what is no word of the sentence is not counted: code, addresses,
- * numbers, names in capitals, and what is quoted in « ».
+ * numbers, names in capitals, and what is quoted. A sentence whose first word
+ * is Persian is Persian.
  */
 export function direction(text: string): 'rtl' | 'ltr' | 'auto' {
   if (!PERSIAN.test(text)) return 'auto';
   let [persian, latin] = [0, 0];
-  for (const word of text.replace(/`[^`]*`|«[^»]*»|https?:\/\/\S+/g, ' ').split(/\s+/)) {
-    if (/(?=\p{L})\p{Script=Arabic}/u.test(word)) persian += 1;
-    else if (/^\W*[A-Za-z]?[a-z]+(?:['’][a-z]+)?\W*$/.test(word)) latin += 1;
+  for (const word of text.replace(NOT_WORDS, ' ').split(/\s+/)) {
+    if (/(?=\p{L})\p{Script=Arabic}/u.test(word)) {
+      if (persian + latin === 0) return 'rtl';
+      persian += 1;
+    } else if (/^\W*[A-Za-z]?[a-z]+(?:['’][a-z]+)?\W*$/.test(word)) latin += 1;
   }
   return persian * 2 >= latin ? 'rtl' : 'ltr';
 }

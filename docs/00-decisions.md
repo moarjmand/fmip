@@ -1226,7 +1226,7 @@ Accepted · 2026-12-27 · T-2322 · Amends the invitation page of D-340 (T-1696)
 
 **Decision.** The page asks for `same-origin`, as the rest of the console does. Another site still learns nothing, the origin included; only requests to the console's own host carry the address, which that host has just served.
 
-**Rejected.** *`null` among Next's allowed origins*: a sandboxed frame on any site sends the same. *The group invitation of the site*: the same fault, in a page that a spec holds to no referrer (T-1021); left as it is.
+**Rejected.** *`null` among Next's allowed origins*: a sandboxed frame on any site sends the same. *The group invitation of the site*: the same fault, in a page that a spec holds to no referrer (T-1021); a task of its own, T-2323.
 
 
 ## D-590 — The site's settings are changed from one page of the console
