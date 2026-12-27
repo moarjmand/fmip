@@ -575,8 +575,8 @@ function Languages({
           id={`setting-language-${one.locale}`}
           title={languageName(one.locale, t)}
           what={t(
-            'در انتخاب زبان سایت و صفحه‌های همان زبان.',
-            'In the site’s choice of language, and the pages of that language.',
+            'در انتخاب زبان سایت باشد یا نه، و گوگل صفحه‌هایش را نشان بدهد یا نه.',
+            'Whether it is in the site’s choice of language, and whether Google may show its pages.',
           )}
           badge={
             one.held !== null ? (
