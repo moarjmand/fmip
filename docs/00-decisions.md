@@ -1306,4 +1306,4 @@ Accepted · 2026-12-28 · T-2323 · Amends the page of an invite link in D-132 (
 
 **Decision.** The page asks for `same-origin`. Another site still learns nothing, the origin included. Only requests to our own host carry the address, which that host has just served and has in its access log already. The one page that reads a `Referer` is the sign-up page (D-415), which keeps the kind of page for one of ours and never its path.
 
-**Rejected.** *The same change on a "called it" card*: it has no form of its own, so its `no-referrer` costs nothing and stays.
+**Rejected.** *The same change on a "called it" card*: it has no form of its own. Its `no-referrer` costs only the header's sign-out button before the script has loaded, and stays.
