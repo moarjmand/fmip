@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3342), grouped by folder, with one line on
+Every file in the repository (3343), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -13,7 +13,7 @@ machine, `docs/18-handover.md`.
 - [`.claude`](#claude) — 1
 - [`.claude/agent-memory/architect`](#claudeagent-memoryarchitect) — 4
 - [`.claude/agent-memory/business-adviser`](#claudeagent-memorybusiness-adviser) — 6
-- [`.claude/agent-memory/code-reviewer`](#claudeagent-memorycode-reviewer) — 21
+- [`.claude/agent-memory/code-reviewer`](#claudeagent-memorycode-reviewer) — 22
 - [`.claude/agent-memory/content-community`](#claudeagent-memorycontent-community) — 2
 - [`.claude/agent-memory/designer`](#claudeagent-memorydesigner) — 12
 - [`.claude/agent-memory/growth-analyst`](#claudeagent-memorygrowth-analyst) — 3
@@ -445,6 +445,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `MEMORY.md` | — |
+| `console-client-form-leads.md` | Faults to look for in the console's client forms (React form reset, self-refresh under an open form) and how to run the real components in headless Chromium |
 | `console-security-review-leads.md` | Leads for reviewing agents-console security changes (redaction, publisher ssh, CSP/Caddy) and cheap proofs that worked on PRs #944/#947/#949 |
 | `data-quality-review-leads.md` | Data-quality check and watchdog-count facts for reviews - lineup_not_eleven means other than eleven (over too), line-up writes replace, coverage_profile one row per season+module |
 | `db-specs-and-passwords.md` | How to handle DB-backed HTTP specs in reviews when running them needs the local Postgres password from .env |
@@ -525,7 +526,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `MEMORY.md` | — |
-| `signup-rate-limit-map.md` | Where the sign-up/sign-in rate limits and the trusted client-address chain live, and facts already verified (no prune job on auth_rate_window, no FK on rate_refusal) |
+| `signup-rate-limit-map.md` | Sign-up and sign-in rate limits, the trusted client-address chain, the only account writer and the sign-ups switch, with facts already verified |
 | `weekly-check-baselines.md` | Normal values for the weekly server/site check (ports, SSH, failed logins, reboot pattern, D-332 header stages), how to read what the guard allows, and false alarms already ruled out |
 
 ## .claude/agent-memory/seo-search
