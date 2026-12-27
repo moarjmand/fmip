@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3279), grouped by folder, with one line on
+Every file in the repository (3282), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -77,8 +77,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
 - [`apps/api/src/modules/console-reminders`](#appsapisrcmodulesconsole-reminders) — 7
 - [`apps/api/src/modules/console-server`](#appsapisrcmodulesconsole-server) — 3
-- [`apps/api/src/modules/console-site`](#appsapisrcmodulesconsole-site) — 4
-- [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 3
+- [`apps/api/src/modules/console-site`](#appsapisrcmodulesconsole-site) — 5
+- [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 4
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -346,7 +346,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 251
+- [`packages/db/migrations`](#packagesdbmigrations) — 252
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -1143,6 +1143,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `console-site-actions.controller.ts` | What the agents console changes of the site's settings (T-2304, D-590). |
 | `console-site.controller.ts` | The agents console's page of the site's settings (T-2303, D-590): a console session required, for either of its people. |
 | `console-site.http.spec.ts` | T-2303 and T-2304 (D-590) against the real schema: the page of the site's settings. |
 | `console-site.module.ts` | The agents console's page of the site's settings (T-2303, D-590). |
@@ -1152,6 +1153,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `site-actions.ts` | Each change's name in the console's audit, and its ceiling. |
 | `site-rules.spec.ts` | Tests for `site-rules`. |
 | `site-rules.ts` | What a body or a search was, or what is wrong with it, field by field. |
 | `site-store.ts` | The last changes of the settings on the page, whoever made them: this page, the site's own pages and the server's command all write `audit_log`, so that is what is read (T-2303, D-590 point 5). |
@@ -5086,6 +5088,7 @@ machine, `docs/18-handover.md`.
 | `1765901964000_social-daily-limit.sql` | T-2276 (D-567): how many social posts go out a day, chosen by a person. |
 | `1765901965000_console-member-lookup.sql` | The agents console's page of the site's members (T-2288, D-575). |
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
+| `1765901970000_console-site-ceilings.sql` | What the agents console changes of the site's settings (T-2304, D-590). |
 
 ## packages/db/scripts
 
