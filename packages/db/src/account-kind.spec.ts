@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Client } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -8,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
  * the database and not by whoever writes the next query.
  */
 const DATABASE_URL = process.env['DATABASE_URL'];
-const MIGRATION = new URL('../migrations/1765901990000_account-kind.sql', import.meta.url);
+const MIGRATION = join(__dirname, '..', 'migrations', '1765901990000_account-kind.sql');
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the kind of an account', () => {
   let client: Client;
