@@ -8,6 +8,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -144,14 +145,24 @@ export function SiteChange({ offer }: { offer: SiteOffer }) {
   );
 }
 
-export function SiteChangeForm({ offer, close }: { offer: SiteOffer; close: () => void }) {
+export function SiteChangeForm({ offer: offered, close }: { offer: SiteOffer; close: () => void }) {
   const t = useT();
+  // The change it was opened for. The page may be read again under an open form,
+  // and its row then offers the opposite one: a pause must not become a resume
+  // under the reason written for the pause.
+  const [offer] = useState(offered);
+  const changed = offered.act !== offer.act || offered.seen !== offer.seen;
   const { state, run, busy } = useForms();
   // Held here and not left to the browser: React empties a form after its
   // action, and a refused one must keep what was typed.
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [hours, setHours] = useState(String(featureHoursFor(offer.covers ?? 0)));
+  const lasts = useRef<HTMLSelectElement>(null);
+  // A list goes back to its first choice there, whatever its value is held at.
+  useLayoutEffect(() => {
+    if (lasts.current !== null) lasts.current.value = hours;
+  }, [state, hours]);
   const first = useRef<HTMLInputElement>(null);
   const why = useRef<HTMLTextAreaElement>(null);
   const said = useId();
@@ -166,7 +177,7 @@ export function SiteChangeForm({ offer, close }: { offer: SiteOffer; close: () =
   const described = refused === null ? undefined : said;
   return (
     <form
-      action={run}
+      action={changed ? close : run}
       aria-label={`${offer.submit}: ${offer.about}`}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !busy) close();
@@ -204,10 +215,11 @@ export function SiteChangeForm({ offer, close }: { offer: SiteOffer; close: () =
               className={`${FIELD} min-h-touch`}
             />
           </label>
+          <input type="hidden" name="hours" value={hours} />
           <label className="flex flex-col gap-1 md:max-w-xs">
             <span className="text-sm font-bold text-fg">{t('تا چه مدت', 'For how long')}</span>
             <select
-              name="hours"
+              ref={lasts}
               value={hours}
               onChange={(event) => setHours(event.target.value)}
               aria-describedby={short}
@@ -268,16 +280,31 @@ export function SiteChangeForm({ offer, close }: { offer: SiteOffer; close: () =
         )}
       </div>
       <div role="alert" id={said}>
-        {refused !== null && (
-          <p className="rounded-tile border border-danger p-3 text-sm text-danger">{refused}</p>
+        {changed ? (
+          <p className="rounded-tile border border-warning p-3 text-sm text-fg">
+            {t(
+              'این تنظیم در این فاصله عوض شده است و این فرم دیگر فرستاده نمی‌شود. فرم را ببندید و وضع تازه را ببینید.',
+              'This setting changed in the meantime, and this form is no longer sent. Close it and see how it stands now.',
+            )}
+          </p>
+        ) : (
+          refused !== null && (
+            <p className="rounded-tile border border-danger p-3 text-sm text-danger">{refused}</p>
+          )
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy} className={offer.danger === true ? DANGER : PRIMARY}>
-          {busy ? t('در حال ثبت…', 'Recording…') : offer.submit}
-        </button>
+        {!changed && (
+          <button
+            type="submit"
+            disabled={busy}
+            className={offer.danger === true ? DANGER : PRIMARY}
+          >
+            {busy ? t('در حال ثبت…', 'Recording…') : offer.submit}
+          </button>
+        )}
         <button type="button" disabled={busy} onClick={close} className={SECONDARY}>
-          {t('انصراف', 'Cancel')}
+          {changed ? t('بستن', 'Close') : t('انصراف', 'Cancel')}
         </button>
       </div>
     </form>
@@ -305,9 +332,11 @@ export function SitePick({
     error: null,
     found: null,
   });
-  const [seen, setSeen] = useState({ found, state });
-  if (seen.found !== found) setSeen({ found, state });
-  const current = seen.state === state || state.error !== null;
+  const [seen, setSeen] = useState({ found, state, gone: false });
+  if (seen.found !== found) setSeen({ found, state, gone: false });
+  else if (seen.state !== state)
+    setSeen({ found, state, gone: seen.gone || state.error === null || state.conflict });
+  const current = !seen.gone;
   const said = useId();
   const [typed, setTyped] = useState('');
   return (
@@ -376,31 +405,55 @@ export function SitePick({
 
 const STALE_MINUTES = 5;
 
-/** When the page was read, and that it is old once it is: it does not renew itself. */
-export function SiteReadAt({ at, words }: { at: string; words: string }) {
+/**
+ * That the page is old, once it is, above everything it says: it does not renew
+ * itself. One sentence that does not count on, so it is read out once.
+ */
+export function SiteStale({ at }: { at: string }) {
   const t = useT();
-  const router = useRouter();
-  const [minutes, setMinutes] = useState(0);
+  const [old, setOld] = useState(false);
   useEffect(() => {
-    const read = () => setMinutes(Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60_000)));
+    const read = () => setOld(Date.now() - Date.parse(at) >= STALE_MINUTES * 60_000);
     read();
     const timer = setInterval(read, 30_000);
     return () => clearInterval(timer);
   }, [at]);
-  const old = minutes >= STALE_MINUTES;
+  return (
+    <div
+      className={
+        old
+          ? 'flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning bg-surface p-3'
+          : 'sr-only'
+      }
+    >
+      <p role="status" className="text-sm font-bold text-fg">
+        {old &&
+          t(
+            `این صفحه بیش از ${t.n(STALE_MINUTES)} دقیقه پیش خوانده شده و شاید دیگر درست نباشد.`,
+            `This page was read more than ${t.n(STALE_MINUTES)} minutes ago and may no longer be right.`,
+          )}
+      </p>
+      {old && <ReadAgain />}
+    </div>
+  );
+}
+
+/** When the page was read, and reading it again. */
+export function SiteReadAt({ words }: { words: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
-      <p role="status">
-        {old
-          ? t(
-              `این صفحه ${t.ago(minutes)} خوانده شده و شاید دیگر درست نباشد.`,
-              `This page was read ${t.ago(minutes)} and may no longer be right.`,
-            )
-          : words}
-      </p>
-      <button type="button" className={SECONDARY} onClick={() => router.refresh()}>
-        {t('دوباره بخوان', 'Read again')}
-      </button>
+      <p>{words}</p>
+      <ReadAgain />
     </div>
+  );
+}
+
+function ReadAgain() {
+  const t = useT();
+  const router = useRouter();
+  return (
+    <button type="button" className={SECONDARY} onClick={() => router.refresh()}>
+      {t('دوباره بخوان', 'Read again')}
+    </button>
   );
 }

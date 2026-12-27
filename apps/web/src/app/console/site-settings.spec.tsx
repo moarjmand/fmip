@@ -23,6 +23,8 @@ const world = vi.hoisted(() => ({
   answer: null as unknown,
   asked: [] as { path: string; body: unknown }[],
   read: 0,
+  /** The change a form was opened for, when the page has since been read again. */
+  opened: null as unknown,
   /** The language the browser asks for; undefined is one that never chose. */
   lang: undefined as 'en' | undefined,
 }));
@@ -31,14 +33,23 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => ({ value: world.lang }) }),
 }));
 
-vi.mock('react', async (original) => ({
-  ...(await original<typeof ReactModule>()),
-  useActionState: (_: unknown, first: object) => [
-    'typed' in first ? world.found : world.state,
-    () => undefined,
-    false,
-  ],
-}));
+vi.mock('react', async (original) => {
+  const react = await original<typeof ReactModule>();
+  return {
+    ...react,
+    useActionState: (_: unknown, first: object) => [
+      'typed' in first ? world.found : world.state,
+      () => undefined,
+      false,
+    ],
+    useState: (first: unknown) => {
+      const state = react.useState(first);
+      return world.opened !== null && typeof first === 'object' && first !== null && 'act' in first
+        ? [world.opened, () => undefined]
+        : state;
+    },
+  };
+});
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => undefined }),
   redirect: (to: string) => {
@@ -97,6 +108,7 @@ beforeEach(() => {
   world.found = { typed: '', error: null, found: null } satisfies SiteFound;
   world.asked = [];
   world.read = 0;
+  world.opened = null;
   world.lang = undefined;
 });
 
@@ -231,7 +243,9 @@ describe('a change (T-2306)', () => {
     const feature = form(featureOffer(SITE_MATCH, fa));
     expect(feature).toContain('name="note"');
     expect(feature).toContain('همین نوشته در همه‌ی');
-    expect(feature).toContain('name="hours"');
+    // Sent from the form's own state: a list goes back to its first choice after an answer.
+    expect(feature).toMatch(/<input type="hidden" name="hours" value="\d+"/);
+    expect(feature).not.toMatch(/<select[^>]*name=/);
   });
 
   it('offers a time that lasts until the match is over, and says when none does', () => {
@@ -249,6 +263,31 @@ describe('a change (T-2306)', () => {
       expect(/<option value="(\d+)" selected/.exec(html)?.[1], String(before)).toBe(String(chosen));
       expect(html.includes(early), String(before)).toBe(short);
     }
+  });
+
+  it('never becomes the opposite change when the page is read again under it', () => {
+    const [open] = usual.switches!;
+    const [paused] = trouble.switches!;
+    const spanish = trouble.languages!.find((one) => one.held !== null)!;
+    for (const [opened, offered] of [
+      [switchOffer(open!, fa), switchOffer(paused!, fa)],
+      [switchOffer(paused!, fa), switchOffer({ ...paused!, changed_at: SITE_NOW }, fa)],
+      [languageOffer({ ...spanish, held: null }, fa), languageOffer(spanish, fa)],
+    ] as const) {
+      world.opened = opened;
+      const html = form(offered);
+      expect(html).toContain('این تنظیم در این فاصله عوض شده است');
+      expect(html).toContain(opened.confirm);
+      // Nothing is left to send it with.
+      expect(html).not.toContain('type="submit"');
+    }
+  });
+
+  it('says what setting a language aside does to its pages and to searches', () => {
+    const persian = languageOffer({ locale: 'fa', held: null } as never, fa).confirm;
+    expect(persian).toContain('با نشانی خودشان خوانده می‌شوند');
+    expect(persian).toContain('از گوگل و جست‌وجوهای دیگر کنار می‌روند');
+    expect(persian).not.toContain('به انگلیسی پاسخ');
   });
 
   it('names the change it takes back', () => {
@@ -377,18 +416,29 @@ describe('finding a story or a match (T-2306)', () => {
   it('puts no more of a link into the address of the search than it needs', async () => {
     const none = { ok: true, status: 200, data: { stories: [] } };
     const page = `https://site.test/fa/news/story/${SITE_STORY.id}`;
-    await look(
-      'story',
+    for (const typed of [
       `https://me:secret@site.test/fa/news/story/${SITE_STORY.id}?token=1#x`,
-      none,
+      `site.test/fa/news/story/${SITE_STORY.id}?token=1`,
+      `خبر مهم امروز https://site.test/fa/news/story/${SITE_STORY.id}?token=1`,
+    ])
+      await look('story', typed, none);
+    expect(world.asked.map((one) => one.path)).toEqual(
+      Array(3).fill(`site/stories?q=${encodeURIComponent(page)}&locale=fa`),
     );
-    expect(world.asked.map((one) => one.path)).toEqual([
-      `site/stories?q=${encodeURIComponent(page)}&locale=fa`,
-    ]);
-    for (const typed of ['https://other.test/x?token=1', 'https://', 'sara@example.test'])
+    for (const typed of [
+      'https://other.test/x?token=1',
+      'https://',
+      'sara@example.test',
+      'site.test/fa/reset?token=1',
+      'fa/reset?token=1',
+      'تیتر https://site.test/fa/reset?token=1',
+    ])
       expect((await look('story', typed, none)).error, typed).toContain('همین سایت');
     expect((await look('match', 'sara＠example.test', none)).error).toContain('نام یک تیم');
-    expect(world.asked).toHaveLength(1);
+    expect(world.asked).toHaveLength(3);
+    // A question in a headline is not an address.
+    await look('story', 'Will Messi play the 1/8 final?', none);
+    expect(world.asked).toHaveLength(4);
   });
 
   it('asks for more than one letter, and says when the search did not answer', async () => {

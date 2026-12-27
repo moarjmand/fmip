@@ -14,7 +14,7 @@ import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
 import { LINK } from './form-styles';
 import { Own } from './own';
-import { SiteChange, SiteForms, SitePick, SiteReadAt, SiteSaid } from './site-change';
+import { SiteChange, SiteForms, SitePick, SiteReadAt, SiteSaid, SiteStale } from './site-change';
 import { Mark } from './site-mark';
 import {
   type SiteOffer,
@@ -75,6 +75,7 @@ export function SiteSettings({ data, web, ready, site, now }: SiteSettingsView) 
   const allRead = data.switches !== null && data.hidden_stories !== null && data.languages !== null;
   return (
     <SiteForms>
+      <SiteStale at={data.generated_at} />
       {notices.length > 0 ? (
         <section
           aria-label={t('آنچه اکنون با همیشه فرق دارد', 'What is not as usual now')}
@@ -225,7 +226,6 @@ export function SiteSettings({ data, web, ready, site, now }: SiteSettingsView) 
       </Section>
 
       <SiteReadAt
-        at={data.generated_at}
         words={t(
           `خوانده‌شده در ${t.when(data.generated_at)}.`,
           `Read on ${t.when(data.generated_at)}.`,
