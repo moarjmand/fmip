@@ -1168,7 +1168,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `delivery.http.spec.ts` | A deployment with no provider says so and delivers nothing (T-330): `/health/delivery` reports both channels absent, and the inbox carries the same fact on every page so a member is told rather than left waiting. |
 | `delivery.module.ts` | `GET /health/delivery` (T-330): which channels this deployment can carry a notification on. |
-| `delivery.port.ts` | Which addresses a push subscription may name: for the modules that take one from a caller. |
+| `delivery.port.ts` | Thrown by a channel that exists when this member has nowhere to receive on it -- no device registered for push. |
 | `delivery.service.ts` | What happened on one channel: absent, sent, failed, or skipped because this member has nowhere to receive on it (no device; an address the provider refuses as unknown, T-1967). |
 | `delivery.spec.ts` | The port's honest half (T-330): with no provider, both channels are absent and say so; a provider name this build cannot drive stops the process instead of silently becoming "absent"; delivering into absence is an outco… |
 
