@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CALENDAR, CALENDAR_PUSH } from './calendar.fixture';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 const calls = vi.hoisted(() => ({ list: [] as { path: string; init: unknown }[], redirect: '' }));
 
@@ -52,7 +53,7 @@ describe('reading the calendar query (T-1788)', () => {
   it('falls back to today, the month and Solar Hijri, and keeps what it can read', async () => {
     const { readQuery, hrefWith } = await import('./calendar');
     const today = isoToDay('2026-11-08')!;
-    expect(readQuery({}, today)).toMatchObject({
+    expect(readQuery({}, today, CONSOLE_T.fa)).toMatchObject({
       view: 'month',
       basis: 'j',
       at: today,
@@ -63,6 +64,7 @@ describe('reading the calendar query (T-1788)', () => {
     const q = readQuery(
       { view: 'week', cal: 'g', day: '2026-11-21', event: 'nope', sub: 'Data Feed' },
       today,
+      CONSOLE_T.fa,
     );
     expect(q).toMatchObject({
       view: 'week',

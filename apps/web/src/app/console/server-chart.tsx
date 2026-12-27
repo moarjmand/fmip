@@ -1,6 +1,7 @@
 'use client';
 
 import { type KeyboardEvent, type PointerEvent, useId, useState } from 'react';
+import { useT } from '#console-t';
 
 /**
  * One measure over time (T-2274, D-566): a line for the mean of each bucket,
@@ -11,7 +12,7 @@ import { type KeyboardEvent, type PointerEvent, useId, useState } from 'react';
  *
  * The plot is stretched to its card and the words are HTML over it, so they
  * keep their size at every width. Time runs left to right, as in the
- * console's other charts, so the plot is `dir="ltr"` inside the Persian page.
+ * console's other charts, so the plot is `dir="ltr"` whichever way the page runs.
  */
 export interface ChartPoint {
   /** Milliseconds. */
@@ -93,6 +94,7 @@ export function ServerChart({
   empty,
   tone = 'model',
 }: ServerChartProps) {
+  const t = useT();
   const [chosen, setChosen] = useState<number | null>(null);
   const id = useId();
   const x = (at: number) => ((at - from) / Math.max(1, to - from)) * W;
@@ -156,7 +158,10 @@ export function ServerChart({
             className="relative h-40 touch-pan-y focus-visible:outline-2 focus-visible:outline-focus"
             role="group"
             tabIndex={0}
-            aria-label={`${title}. برای خواندن هر نقطه کلیدهای چپ و راست را بزنید.`}
+            aria-label={t(
+              `${title}. برای خواندن هر نقطه کلیدهای چپ و راست را بزنید.`,
+              `${title}. Press the left and right keys to read each point.`,
+            )}
             onPointerMove={nearest}
             onPointerDown={nearest}
             onPointerLeave={() => setChosen(null)}
@@ -169,13 +174,13 @@ export function ServerChart({
               className="absolute inset-0 h-full w-full overflow-visible"
               aria-hidden="true"
             >
-              {ticks.map((t) => (
+              {ticks.map((tick) => (
                 <line
-                  key={t.at}
+                  key={tick.at}
                   x1={0}
                   x2={W}
-                  y1={y(t.at)}
-                  y2={y(t.at)}
+                  y1={y(tick.at)}
+                  y2={y(tick.at)}
                   className="stroke-caption"
                   strokeOpacity={0.22}
                   vectorEffect="non-scaling-stroke"
@@ -203,24 +208,24 @@ export function ServerChart({
                 vectorEffect="non-scaling-stroke"
               />
             </svg>
-            {ticks.map((t) => (
+            {ticks.map((tick) => (
               <span
-                key={t.at}
+                key={tick.at}
                 aria-hidden="true"
                 className={`pointer-events-none absolute start-0 pe-1 text-xs text-caption tabular-nums ${
-                  t.at === floor ? '-translate-y-full' : ''
+                  tick.at === floor ? '-translate-y-full' : ''
                 }`}
-                style={{ insetBlockStart: `${String((y(t.at) / H) * 100)}%` }}
+                style={{ insetBlockStart: `${String((y(tick.at) / H) * 100)}%` }}
               >
-                {t.label}
+                {tick.label}
               </span>
             ))}
             {limit !== undefined && limit.at <= top && (
               <span
                 aria-hidden="true"
-                dir="rtl"
-                // Its own direction is right to left, so its start is the plot's right edge.
-                className="pointer-events-none absolute start-0 -translate-y-full bg-surface/80 px-1 text-xs text-warning"
+                dir={t.dir}
+                // At the plot's right edge: its own start in Persian, its own end in English.
+                className={`pointer-events-none absolute ${t.dir === 'rtl' ? 'start-0' : 'end-0'} -translate-y-full bg-surface/80 px-1 text-xs text-warning`}
                 style={{ insetBlockStart: `${String((y(limit.at) / H) * 100)}%` }}
               >
                 {limit.label}
@@ -252,9 +257,9 @@ export function ServerChart({
             aria-hidden="true"
             className="mt-1 flex justify-between text-xs text-caption tabular-nums"
           >
-            {times.map((t, i) => (
-              <span key={i} dir="rtl">
-                {t}
+            {times.map((time, i) => (
+              <span key={i} dir={t.dir}>
+                {time}
               </span>
             ))}
           </div>
@@ -267,7 +272,8 @@ export function ServerChart({
         ) : (
           <>
             {point.when}: <b className="text-fg">{point.words}</b>
-            {point.peakWords !== undefined && ` · بیشترین ${point.peakWords}`}
+            {point.peakWords !== undefined &&
+              t(` · بیشترین ${point.peakWords}`, ` · highest ${point.peakWords}`)}
           </>
         )}
       </p>

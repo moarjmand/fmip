@@ -13,7 +13,6 @@ import {
   PostCaption,
   QUIET_BUTTON,
   type QueueItem,
-  REJECT_REASONS,
   SENSITIVE_WORDS,
   STATE_WORDS,
   UnknownPost,
@@ -21,8 +20,10 @@ import {
   cardSrc,
   matchName,
 } from './social-parts';
-import { Badge, fa, inputClass, when } from './ui';
-import { SOCIAL_GATE_WORDS } from './words';
+import { Badge, inputClass } from './ui';
+import { REJECT_REASONS, SOCIAL_GATE_WORDS } from './words';
+import { useT } from '#console-t';
+import { plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * «میز انتشار» (T-2214, the maintainer's choice of 2026-12-23): the approval
@@ -70,18 +71,28 @@ export function deskOrder(items: readonly QueueItem[]): QueueItem[] {
 }
 
 /** How long is left, from whole minutes; under two hours it is urgent. */
-export function timeLeft(until: string, now: Date): { words: string; urgent: boolean } {
+export function timeLeft(
+  until: string,
+  now: Date,
+  t: ConsoleT,
+): { words: string; urgent: boolean } {
   const minutes = Math.floor((Date.parse(until) - now.getTime()) / 60_000);
-  if (!Number.isFinite(minutes)) return { words: 'مهلت نامعلوم', urgent: false };
-  if (minutes <= 0) return { words: 'مهلت گذشته', urgent: true };
+  if (!Number.isFinite(minutes))
+    return { words: t('مهلت نامعلوم', 'Deadline unknown'), urgent: false };
+  if (minutes <= 0) return { words: t('مهلت گذشته', 'Deadline passed'), urgent: true };
   const hours = Math.floor(minutes / 60);
   const words =
     hours >= 48
-      ? `${fa(Math.floor(hours / 24))} روز`
-      : [hours > 0 ? `${fa(hours)} ساعت` : '', minutes % 60 > 0 ? `${fa(minutes % 60)} دقیقه` : '']
+      ? t(`${t.n(Math.floor(hours / 24))} روز`, `${plural(Math.floor(hours / 24), 'day')}`)
+      : [
+          hours > 0 ? t(`${t.n(hours)} ساعت`, `${plural(hours, 'hour')}`) : '',
+          minutes % 60 > 0
+            ? t(`${t.n(minutes % 60)} دقیقه`, `${plural(minutes % 60, 'minute')}`)
+            : '',
+        ]
           .filter(Boolean)
-          .join(' و ');
-  return { words: `${words} مانده`, urgent: minutes < 120 };
+          .join(t(' و ', ' and '));
+  return { words: t(`${words} مانده`, `${words} left`), urgent: minutes < 120 };
 }
 
 const itemHref = (base: string, key: string): string =>
@@ -106,11 +117,12 @@ function Queue({
   base: string;
   now: Date;
 }) {
+  const t = useT();
   return (
     <ul className="flex flex-col gap-2">
       {items.map((item) => {
         const first = item.posts[0]!;
-        const left = timeLeft(lapses(item), now);
+        const left = timeLeft(lapses(item), now, t);
         return (
           <li key={item.key}>
             <a
@@ -132,7 +144,7 @@ function Queue({
                 <span className="truncate text-sm font-bold text-fg">
                   <Ltr>{matchName(first)}</Ltr>
                 </span>
-                <span className="text-xs text-muted">{KIND_WORDS[item.kind]}</span>
+                <span className="text-xs text-muted">{t(KIND_WORDS[item.kind])}</span>
                 {isWaiting(item) && (
                   <span className={`text-xs ${left.urgent ? 'text-warning' : 'text-muted'}`}>
                     {left.words}
@@ -145,7 +157,7 @@ function Queue({
                       key={post.id}
                       className={`text-xs ${post.state === 'refused' || post.state === 'unknown' ? 'text-danger' : 'text-muted'}`}
                     >
-                      <Ltr>{NETWORKS[post.network]}</Ltr>: {STATE_WORDS[post.state]}
+                      <Ltr>{NETWORKS[post.network]}</Ltr>: {t(STATE_WORDS[post.state])}
                     </span>
                   ))}
               </span>
@@ -159,6 +171,7 @@ function Queue({
 
 /** One thing that was checked: a tick, or a mark in the danger colour, with its words. */
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
+  const t = useT();
   return (
     <li className={`flex items-start gap-2 text-sm ${ok ? 'text-fg' : 'text-danger'}`}>
       <svg
@@ -174,7 +187,7 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
         <path d={ok ? 'M4 10.5l4 4 8-9' : 'M10 4v7M10 15v.5'} />
       </svg>
       <span className="min-w-0">
-        {!ok && <span className="sr-only">توجه: </span>}
+        {!ok && <span className="sr-only">{t('توجه:', 'Note: ')} </span>}
         {children}
       </span>
     </li>
@@ -182,35 +195,63 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
 }
 
 function Checks({ item }: { item: QueueItem }) {
+  const t = useT();
   const failed = [...new Set(item.posts.flatMap((p) => p.failed_gates))];
   const sensitive = item.posts.find((p) => p.sensitive !== null)?.sensitive ?? null;
   const written = item.posts.some((p) => p.video?.origin === 'llm');
   return (
     <ul className="flex flex-col gap-2">
       {failed.length === 0 ? (
-        <Check ok>همه‌ی شرط‌ها در آخرین بررسی برقرار بود</Check>
+        <Check ok>
+          {t('همه‌ی شرط‌ها در آخرین بررسی برقرار بود', 'All checks passed in the last run')}
+        </Check>
       ) : (
         <Check ok={false}>
-          شرط‌هایی که در آخرین بررسی برقرار نبود:{' '}
-          {failed.map((gate) => SOCIAL_GATE_WORDS[gate] ?? gate).join('، ')}
+          {t(
+            <>شرط‌هایی که در آخرین بررسی برقرار نبود: </>,
+            <>Checks that did not pass in the last run: </>,
+          )}
+          {failed.map((gate) => t.or(SOCIAL_GATE_WORDS[gate], gate)).join(t('، ', ', '))}
         </Check>
       )}
       {item.posts.map((post) => {
         const { count, limit } = networkLength(post.body, post.network);
         return (
           <Check key={post.id} ok={count <= limit}>
-            متن <Ltr>{NETWORKS[post.network]}</Ltr>: {fa(count)} از {fa(limit)} نویسه
+            {t('متن', 'Text for')} <Ltr>{NETWORKS[post.network]}</Ltr>
+            {t(
+              <>
+                : {t.n(count)} از {t.n(limit)} نویسه
+              </>,
+              <>
+                : {t.n(count)} of {plural(limit, 'character')}
+              </>,
+            )}
           </Check>
         );
       })}
       {sensitive === null ? (
-        <Check ok>موضوع حساسی پیدا نشد</Check>
+        <Check ok>{t('موضوع حساسی پیدا نشد', 'No sensitive topic found')}</Check>
       ) : (
-        <Check ok={false}>موضوع حساس: {SENSITIVE_WORDS[sensitive] ?? sensitive}</Check>
+        <Check ok={false}>
+          {t(
+            <>موضوع حساس: {t.or(SENSITIVE_WORDS[sensitive], sensitive)}</>,
+            <>Sensitive topic: {t.or(SENSITIVE_WORDS[sensitive], sensitive)}</>,
+          )}
+        </Check>
       )}
-      {written && <Check ok={false}>فیلم‌نامه‌ی این کلیپ را مدل زبانی نوشته است</Check>}
+      {written && (
+        <Check ok={false}>
+          {t(
+            'فیلم‌نامه‌ی این کلیپ را مدل زبانی نوشته است',
+            'A language model wrote this clip’s script',
+          )}
+        </Check>
+      )}
       {BEFORE_KICK_OFF.includes(item.kind) && (
-        <Check ok={false}>باید پیش از شروع بازی منتشر شود</Check>
+        <Check ok={false}>
+          {t('باید پیش از شروع بازی منتشر شود', 'Must be published before kick-off')}
+        </Check>
       )}
     </ul>
   );
@@ -231,52 +272,60 @@ function NetworkBoxes({ posts, legend }: { posts: SocialConsolePost[]; legend: s
 }
 
 function Approve({ waiting, stopped }: { waiting: SocialConsolePost[]; stopped: boolean }) {
+  const t = useT();
   if (stopped)
     return (
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled className={QUIET_BUTTON}>
-          تأیید و ارسال به Buffer
+          {t('تأیید و ارسال به Buffer', 'Approve and send to Buffer')}
         </button>
-        <span className="text-xs text-muted">تا ارسال از سر گرفته نشود تأیید خاموش است.</span>
+        <span className="text-xs text-muted">
+          {t(
+            'تا ارسال از سر گرفته نشود تأیید خاموش است.',
+            'Approval is off until sending is resumed.',
+          )}
+        </span>
       </div>
     );
   return (
     <ConsoleForm
       action={approveSocial}
-      submit="تأیید و ارسال به Buffer"
+      submit={t('تأیید و ارسال به Buffer', 'Approve and send to Buffer')}
       className="flex flex-wrap items-center gap-x-4 gap-y-1 lg:flex-col lg:items-stretch"
     >
-      <NetworkBoxes posts={waiting} legend="شبکه‌ها برای تأیید" />
+      <NetworkBoxes posts={waiting} legend={t('شبکه‌ها برای تأیید', 'Networks to approve')} />
     </ConsoleForm>
   );
 }
 
 function Reject({ waiting }: { waiting: SocialConsolePost[] }) {
+  const t = useT();
   return (
     <details>
       <summary className="inline-flex min-h-touch cursor-pointer items-center text-sm font-semibold text-danger">
-        رد با دلیل
+        {t('رد با دلیل', 'Reject with a reason')}
       </summary>
       <ConsoleForm
         action={rejectSocial}
-        submit="رد کردن"
+        submit={t('رد کردن', 'Reject')}
         submitClassName={DANGER_BUTTON}
         className="mt-1 flex flex-col gap-2 text-sm"
       >
-        <NetworkBoxes posts={waiting} legend="شبکه‌ها برای رد" />
+        <NetworkBoxes posts={waiting} legend={t('شبکه‌ها برای رد', 'Networks to reject')} />
         <fieldset className="flex flex-wrap gap-2">
-          <legend className="mb-1 text-muted">چرا؟</legend>
+          <legend className="mb-1 text-muted">{t('چرا؟', 'Why?')}</legend>
           {REJECT_REASONS.map((why, i) => (
             <label
-              key={why}
+              key={why.en}
               className="inline-flex min-h-touch items-center gap-1.5 rounded-pill border border-default px-3"
             >
-              <input type="radio" name="why" value={why} defaultChecked={i === 0} /> {why}
+              {/* What is sent is the same in either language (`auditReasonWords` says it again). */}
+              <input type="radio" name="why" value={why.fa} defaultChecked={i === 0} /> {t(why)}
             </label>
           ))}
         </fieldset>
         <label className="flex flex-col gap-1">
-          <span className="text-muted">توضیح (لازم)</span>
+          <span className="text-muted">{t('توضیح (لازم)', 'Note (required)')}</span>
           <input name="note" required maxLength={400} className={inputClass} />
         </label>
       </ConsoleForm>
@@ -285,20 +334,40 @@ function Reject({ waiting }: { waiting: SocialConsolePost[] }) {
 }
 
 function About({ item }: { item: QueueItem }) {
+  const t = useT();
   const first = item.posts[0]!;
   return (
     <p className="text-xs leading-6 text-muted">
       {isWeekPayload(first.payload) ? (
         <>
-          بررسی هفتگی مدل آماری · هفته‌ی {when(first.payload.week.from, false)} تا{' '}
-          {when(first.payload.week.to, false)}
+          {t(
+            <>
+              بررسی هفتگی مدل آماری · هفته‌ی {t.when(first.payload.week.from, false)} تا{' '}
+              {t.when(first.payload.week.to, false)}
+            </>,
+            <>
+              Weekly review of the statistical model · week of{' '}
+              {t.when(first.payload.week.from, false)} to {t.when(first.payload.week.to, false)}
+            </>,
+          )}
         </>
       ) : (
         <>
-          <Ltr>{first.payload.competition.name}</Ltr> · شروع {when(first.payload.kick_off)}
+          <Ltr>{first.payload.competition.name}</Ltr>{' '}
+          {t(
+            <>· شروع {t.when(first.payload.kick_off)}</>,
+            <>· kick-off {t.when(first.payload.kick_off)}</>,
+          )}
         </>
       )}{' '}
-      · پیش‌نویس {when(first.created_at)} · اعتبار تا {when(lapses(item))}
+      {t(
+        <>
+          · پیش‌نویس {t.when(first.created_at)} · اعتبار تا {t.when(lapses(item))}
+        </>,
+        <>
+          · drafted {t.when(first.created_at)} · valid until {t.when(lapses(item))}
+        </>,
+      )}
     </p>
   );
 }
@@ -307,13 +376,20 @@ function About({ item }: { item: QueueItem }) {
 const EDITED = 'edited: ';
 
 function LastDecision({ post }: { post: SocialConsolePost | null }) {
+  const t = useT();
   if (post === null) return null;
   const edited = post.decided_reason?.startsWith(EDITED) === true;
   return (
     <p className="rounded-tile bg-canvas p-3 text-xs text-muted" data-testid="last-decision">
-      آخرین تصمیم: <Ltr>{matchName(post)}</Ltr> (<Ltr>{NETWORKS[post.network]}</Ltr>) ·{' '}
+      {t('آخرین تصمیم:', 'Last decision:')} <Ltr>{matchName(post)}</Ltr> (
+      <Ltr>{NETWORKS[post.network]}</Ltr>) ·{' '}
       <b className="text-fg">
-        {edited ? 'متن ویرایش شد؛ متن تازه در صف است' : STATE_WORDS[post.state]}
+        {edited
+          ? t(
+              'متن ویرایش شد؛ متن تازه در صف است',
+              'The text was edited; the new text is in the queue',
+            )
+          : t(STATE_WORDS[post.state])}
       </b>
     </p>
   );
@@ -336,12 +412,18 @@ export function PublishDesk({
   decided?: SocialConsolePost | null;
   now?: Date;
 }) {
+  const t = useT();
   const items = deskOrder(given);
   const item = items.find((i) => i.key === asked) ?? items[0];
   if (item === undefined)
     return (
       <div className="flex flex-col gap-3 rounded-card border border-default bg-surface p-5">
-        <p className="text-sm text-muted">صف خالی است. پیش‌نویس‌های تازه خودشان اینجا می‌آیند.</p>
+        <p className="text-sm text-muted">
+          {t(
+            'صف خالی است. پیش‌نویس‌های تازه خودشان اینجا می‌آیند.',
+            'The queue is empty. New drafts appear here by themselves.',
+          )}
+        </p>
         <LastDecision post={decided} />
       </div>
     );
@@ -350,7 +432,7 @@ export function PublishDesk({
   // One card on both networks is drawn once: the payload is all a card is made of.
   const newCard = (post: SocialConsolePost): boolean =>
     item.posts.find((p) => JSON.stringify(p.payload) === JSON.stringify(post.payload)) === post;
-  const left = timeLeft(lapses(item), now);
+  const left = timeLeft(lapses(item), now, t);
   const beside = (index: number, words: string) => {
     const to = items[index];
     const look =
@@ -374,22 +456,34 @@ export function PublishDesk({
       className="flex flex-col gap-4 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)_18rem] lg:items-start"
     >
       <section
-        aria-label="پست‌های در صف"
+        aria-label={t('پست‌های در صف', 'Posts in the queue')}
         className="order-last flex flex-col gap-2 lg:order-none lg:sticky lg:top-5 lg:max-h-[calc(100dvh-2.5rem)] lg:overflow-y-auto"
       >
-        <p className="text-xs text-muted">{fa(items.length)} پست، زودترین انقضا اول</p>
+        <p className="text-xs text-muted">
+          {t(
+            <>{t.n(items.length)} پست، زودترین انقضا اول</>,
+            <>{plural(items.length, 'post')}, soonest to expire first</>,
+          )}
+        </p>
         <Queue items={items} current={item} base={base} now={now} />
       </section>
 
       <section
-        aria-label="پست، همان‌طور که دیده می‌شود"
+        aria-label={t('پست، همان‌طور که دیده می‌شود', 'The post as it will appear')}
         className="flex min-w-0 flex-col gap-3 rounded-card border border-default bg-surface p-3 md:p-5"
       >
         <div className="flex items-center gap-2">
-          {beside(at - 1, 'قبلی')}
+          {beside(at - 1, t('قبلی', 'Previous'))}
           <p className="flex-1 text-center text-sm">
             <b>
-              {fa(at + 1)} از {fa(items.length)}
+              {t(
+                <>
+                  {t.n(at + 1)} از {t.n(items.length)}
+                </>,
+                <>
+                  {t.n(at + 1)} of {t.n(items.length)}
+                </>,
+              )}
             </b>
             {waiting.length > 0 && (
               <span className={`block text-xs ${left.urgent ? 'text-warning' : 'text-muted'}`}>
@@ -397,7 +491,7 @@ export function PublishDesk({
               </span>
             )}
           </p>
-          {beside(at + 1, 'بعدی')}
+          {beside(at + 1, t('بعدی', 'Next'))}
         </div>
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-bold text-fg">
@@ -411,7 +505,7 @@ export function PublishDesk({
                   : 'border-default text-muted'
               }
             >
-              {KIND_WORDS[item.kind]}
+              {t(KIND_WORDS[item.kind])}
             </Badge>
           </div>
           <About item={item} />
@@ -431,7 +525,7 @@ export function PublishDesk({
                 // eslint-disable-next-line @next/next/no-img-element -- the card as published, drawn from the frozen post (T-1835), not an optimisable asset
                 <img
                   src={cardSrc(post.id)}
-                  alt={`کارت ${KIND_WORDS[item.kind]}`}
+                  alt={t(`کارت ${t(KIND_WORDS[item.kind])}`, `${t(KIND_WORDS[item.kind])} card`)}
                   width={1080}
                   height={1350}
                   className="mx-auto block h-auto w-full max-w-[27rem] rounded-tile"
@@ -453,19 +547,24 @@ export function PublishDesk({
         >
           <LastDecision post={decided} />
           <h2 id="desk-checks" className="text-base font-bold">
-            {waiting.length > 0 ? 'پیش از تأیید' : 'آنچه بررسی شد'}
+            {waiting.length > 0
+              ? t('پیش از تأیید', 'Before approving')
+              : t('آنچه بررسی شد', 'What was checked')}
           </h2>
           <Checks item={item} />
           {waiting.length > 0 && <Reject waiting={waiting} />}
         </section>
         {waiting.length > 0 && (
           <section
-            aria-label="تأیید"
+            aria-label={t('تأیید', 'Approval')}
             className="sticky bottom-0 z-20 -mx-4 border-t border-strong bg-surface px-4 py-2 md:mx-0 md:rounded-card md:border lg:static lg:order-none lg:rounded-none lg:border-0 lg:border-t lg:border-default lg:px-0 lg:pt-4 lg:pb-0"
           >
             <Approve waiting={waiting} stopped={stopped} />
             <p className="mt-2 hidden text-xs text-caption lg:block">
-              نتیجه‌ی تصمیم بالای همین ستون می‌ماند.
+              {t(
+                'نتیجه‌ی تصمیم بالای همین ستون می‌ماند.',
+                'The result of your decision stays at the top of this column.',
+              )}
             </p>
           </section>
         )}
