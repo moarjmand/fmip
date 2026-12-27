@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3271), grouped by folder, with one line on
+Every file in the repository (3272), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -48,7 +48,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 15
+- [`apps/api/src`](#appsapisrc) — 16
 - [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src/database`](#appsapisrcdatabase) — 12
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -780,6 +780,7 @@ machine, `docs/18-handover.md`.
 | `launch-measure.spec.ts` | The launch measure's queries (T-1966, T-1968, D-459 point 4) on hand-counted fixtures. |
 | `main.ts` | Process entry point: builds and starts the application. |
 | `people-only-counts.spec.ts` | Every count and list of accounts is of people (T-2353, D-610): one robot and one person who are alike in all a query could tell, and each reader finds the person only. |
+| `people-only-reads.spec.ts` | A read that does not say which kind of account it wants fails here (T-2355, D-610). |
 
 ## apps/api/src/cli
 

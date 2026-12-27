@@ -59,12 +59,6 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     'an account by its e-mail address: a robot has none',
   ],
   [
-    `${MODULES}/console-members/internal/members-store.ts`,
-    'user_prediction',
-    2,
-    'joined to person_account, so a robot’s picks reach no row',
-  ],
-  [
     `${MODULES}/conversations/internal/conversations-store.ts`,
     'user_account',
     1,
