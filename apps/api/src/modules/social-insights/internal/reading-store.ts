@@ -308,7 +308,7 @@ export class SocialReadingStore {
       await this.audit.write(c, {
         actorId: by.id,
         actorName: by.name,
-        action: 'social.reading',
+        action: 'social_learning.reading',
         targetType: 'social_insight_switch',
         targetId: 'reading',
         reason,
@@ -334,7 +334,7 @@ export class SocialReadingStore {
       await this.audit.write(c, {
         actorId: by.id,
         actorName: by.name,
-        action: 'social.readings_deleted',
+        action: 'social_learning.readings_deleted',
         targetType: 'social_post_reading',
         targetId: 'all',
         reason,

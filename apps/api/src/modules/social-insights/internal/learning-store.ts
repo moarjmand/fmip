@@ -16,21 +16,21 @@ import { type MarkGiven, addDays, londonDay } from './learning-rules';
 /** The `rate_limit` row of what a person writes here in a clock hour, and the actions it counts. */
 export const LEARNING_CEILING = 'console_social_learning';
 const LEARNING_ACTIONS = [
-  'social.mark',
-  'social.unmark',
-  'social.experiment_start',
-  'social.experiment_end',
-  'social.followers',
+  'social_learning.mark',
+  'social_learning.unmark',
+  'social_learning.experiment_start',
+  'social_learning.experiment_end',
+  'social_learning.followers',
 ] as const;
 type LearningAction = (typeof LEARNING_ACTIONS)[number];
 
 /** Why, as the audit keeps it: the act is its own reason, and what was typed is in the row. */
 const REASONS: Record<LearningAction, string> = {
-  'social.mark': 'post marked on the analytics page',
-  'social.unmark': 'mark taken back',
-  'social.experiment_start': 'experiment written down before it starts',
-  'social.experiment_end': 'experiment ended with its conclusion',
-  'social.followers': "read off the network's page",
+  'social_learning.mark': 'post marked on the analytics page',
+  'social_learning.unmark': 'mark taken back',
+  'social_learning.experiment_start': 'experiment written down before it starts',
+  'social_learning.experiment_end': 'experiment ended with its conclusion',
+  'social_learning.followers': "read off the network's page",
 };
 
 export interface Person {
@@ -71,7 +71,7 @@ export class SocialLearningStore {
 
   /** The person's own mark on a published post, given or changed. */
   mark(by: Person, postId: string, mark: MarkGiven): Promise<LearningOutcome> {
-    return this.write(by, 'social.mark', async (c) => {
+    return this.write(by, 'social_learning.mark', async (c) => {
       const before = await this.markOf(c, by, postId);
       if (
         before !== null &&
@@ -95,7 +95,7 @@ export class SocialLearningStore {
 
   /** Takes the person's own mark back; nobody else's. */
   unmark(by: Person, postId: string): Promise<LearningOutcome> {
-    return this.write(by, 'social.unmark', async (c) => {
+    return this.write(by, 'social_learning.unmark', async (c) => {
       const before = await this.markOf(c, by, postId);
       if (before === null) return { kind: 'missing' };
       await c.query(`DELETE FROM social_post_mark WHERE post_id = $1 AND person = $2`, [
@@ -107,7 +107,7 @@ export class SocialLearningStore {
   }
 
   startExperiment(by: Person, start: SocialExperimentStart): Promise<LearningOutcome> {
-    return this.write(by, 'social.experiment_start', async (c) => {
+    return this.write(by, 'social_learning.experiment_start', async (c) => {
       const { rows } = await c.query<{ id: string }>(
         `INSERT INTO social_experiment
            (network, title, change, expected, from_day, until_day, started_by, started_by_name)
@@ -136,7 +136,7 @@ export class SocialLearningStore {
   }
 
   endExperiment(by: Person, id: string, conclusion: string): Promise<LearningOutcome> {
-    return this.write(by, 'social.experiment_end', async (c) => {
+    return this.write(by, 'social_learning.experiment_end', async (c) => {
       const { rows } = await c.query<{ ended_at: Date | null }>(
         `SELECT ended_at FROM social_experiment WHERE id = $1 FOR UPDATE`,
         [id],
@@ -157,10 +157,14 @@ export class SocialLearningStore {
 
   /** A network's followers on a day; typed again, the day's count is corrected. */
   countFollowers(by: Person, count: SocialFollowersChange): Promise<LearningOutcome> {
-    return this.write(by, 'social.followers', async (c) => {
+    return this.write(by, 'social_learning.followers', async (c) => {
+      // Two people at a day's first count: the second sees what the first wrote.
+      await c.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `social_follower_count ${count.network} ${count.day}`,
+      ]);
       const { rows } = await c.query<{ followers: number; typed_by_name: string }>(
         `SELECT followers, typed_by_name FROM social_follower_count
-          WHERE network = $1 AND day = $2 FOR UPDATE`,
+          WHERE network = $1 AND day = $2`,
         [count.network, count.day],
       );
       const before = rows[0] ?? null;
@@ -297,9 +301,9 @@ export class SocialLearningStore {
 }
 
 const TARGETS: Record<LearningAction, string> = {
-  'social.mark': 'social_post',
-  'social.unmark': 'social_post',
-  'social.experiment_start': 'social_experiment',
-  'social.experiment_end': 'social_experiment',
-  'social.followers': 'social_follower_count',
+  'social_learning.mark': 'social_post',
+  'social_learning.unmark': 'social_post',
+  'social_learning.experiment_start': 'social_experiment',
+  'social_learning.experiment_end': 'social_experiment',
+  'social_learning.followers': 'social_follower_count',
 };

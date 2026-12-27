@@ -4,14 +4,21 @@ import {
   SOCIAL_COMPARE_UNTIL_DAYS,
   SOCIAL_DIRECTION_FROM,
 } from '@fmip/contracts/console';
-import { type Comparable, sideBySide } from './compare';
+import { type Comparable, sideBySide, tangledWith } from './compare';
 import { addDays, daysIn, londonDay } from './learning-rules';
 
 /**
  * What an experiment's posts did against those of the days before it (T-2333,
- * D-602), by the same rules two groups are compared with (D-601). It says
- * what came after the change, never that the change did it.
+ * D-602), by the same rules two groups are compared with (D-601), what else
+ * differs between them included. It says what came after the change, never
+ * that the change did it.
  */
+
+/** A published post on its London day, with its count at seven days when it has one. */
+export interface DatedPost {
+  day: string;
+  counted: Comparable | null;
+}
 
 export interface ExperimentDays {
   from: string;
@@ -45,10 +52,10 @@ export const networksInExperiment = (
 const readableFrom = (until: string): Date =>
   new Date(Date.parse(`${addDays(until, 1)}T00:00:00Z`) + SOCIAL_COMPARE_UNTIL_DAYS * DAY_MS);
 
-/** `posts`: its network's comparable posts, those of its days and its baseline's at least. */
+/** `posts`: its network's published posts, those of its days and its baseline's at least. */
 export function experimentResult(
   e: ExperimentDays,
-  posts: readonly Comparable[],
+  posts: readonly DatedPost[],
   now: Date,
 ): SocialExperimentResult {
   const until = ranUntil(e);
@@ -59,27 +66,33 @@ export function experimentResult(
   const readable = readableFrom(until);
   if (now < readable) return { state: 'counting', from: readable.toISOString() };
 
-  const between = (from: string, to: string) =>
-    posts.filter((p) => {
-      const day = londonDay(p.published_at);
-      return day >= from && day <= to;
-    });
+  const between = (from: string, to: string) => posts.filter((p) => p.day >= from && p.day <= to);
+  const counted = (of: readonly DatedPost[]) =>
+    of.flatMap((p) => (p.counted === null ? [] : [p.counted]));
   const baseline = baselineOf(e);
-  const sides = sideBySide(between(e.from, until), between(baseline.from, baseline.until));
-  const { a: during, b: before, ratio, wins, higher, lower, unsure } = sides;
+  const [its, earlier] = [between(e.from, until), between(baseline.from, baseline.until)];
+  const [itsCounted, earlierCounted] = [counted(its), counted(earlier)];
+  const sides = sideBySide(itsCounted, earlierCounted);
+  const { a: during, b: before, ratio, wins, higher, lower, unsure, directed } = sides;
   return {
-    state: unsure
-      ? 'unsure'
-      : Math.min(during.posts, before.posts) < SOCIAL_DIRECTION_FROM
+    state:
+      Math.min(its.length, earlier.length) < SOCIAL_DIRECTION_FROM
         ? 'too_few'
-        : higher
-          ? 'up'
-          : lower
-            ? 'down'
-            : 'no_clear_difference',
+        : unsure
+          ? 'unsure'
+          : !directed
+            ? 'not_counted'
+            : higher
+              ? 'up'
+              : lower
+                ? 'down'
+                : 'no_clear_difference',
+    published: { before: earlier.length, during: its.length },
     before,
     during,
     ratio,
     wins,
+    // The days differ by design: only what else does is named.
+    tangled: tangledWith(null, itsCounted, earlierCounted).filter((t) => t !== 'period'),
   };
 }

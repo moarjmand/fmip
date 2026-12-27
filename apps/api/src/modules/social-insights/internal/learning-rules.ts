@@ -48,11 +48,12 @@ const field = (body: unknown, name: string): unknown =>
 const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
   (list as readonly unknown[]).includes(value);
 
-/** What no text of ours holds: control characters, and the marks that turn a line around it over. */
+/** What no text of ours holds: control characters, the marks that turn a line around it over, half a character. */
 // eslint-disable-next-line no-control-regex
-const UNFIT = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
-/** Letters that show: neither spaces nor the marks between Persian letters. */
-const letters = (text: string): number => text.replace(/[\s\p{Cf}]/gu, '').length;
+const UNFIT = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|\p{Cs}/u;
+/** Letters and digits that show: a filler or a mark between Persian letters is none. */
+const letters = (text: string): number =>
+  text.replace(/\p{DI}/gu, '').match(/[\p{L}\p{N}]/gu)?.length ?? 0;
 
 /** A person's text, trimmed; null when it is too short, too long or holds what it may not. */
 function textOf(value: unknown, most: number, lines: 'one' | 'many'): string | null {
@@ -112,9 +113,9 @@ export function checkExperiment(body: unknown, now: Date): Checked<SocialExperim
 
   const [from, until] = [field(body, 'from'), field(body, 'until')];
   const today = londonDay(now);
-  // Written before it starts: a change already seen to work is no experiment.
-  if (!isDay(from) || from < today || from > addDays(today, SOCIAL_EXPERIMENT_AHEAD_DAYS)) {
-    fields['from'] = `A day from today, at most ${SOCIAL_EXPERIMENT_AHEAD_DAYS} days ahead.`;
+  // Written before its first day: posts already sent today are not of a change begun tonight.
+  if (!isDay(from) || from <= today || from > addDays(today, SOCIAL_EXPERIMENT_AHEAD_DAYS)) {
+    fields['from'] = `A day from tomorrow, at most ${SOCIAL_EXPERIMENT_AHEAD_DAYS} days ahead.`;
   }
   const { least, most } = SOCIAL_EXPERIMENT_DAYS;
   if (

@@ -975,7 +975,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect((await send('PUT', path, { verdict: 'weak', about: 'caption' })).statusCode).toBe(
           204,
         );
-        expect(await audited('social.mark')).toMatchObject({
+        expect(await audited('social_learning.mark')).toMatchObject({
           actor_id: person.id,
           actor_name: person.name,
           target_id: recent.id,
@@ -984,7 +984,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         });
         const better = { verdict: 'good', about: 'angle', note: 'It says who was right.' };
         await send('PUT', path, better);
-        expect(await audited('social.mark')).toMatchObject({
+        expect(await audited('social_learning.mark')).toMatchObject({
           previous: { verdict: 'weak', about: 'caption', note: null },
           next: better,
         });
@@ -1011,21 +1011,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
         // Each takes back their own, once, and nobody else's.
         expect((await send('DELETE', path)).statusCode).toBe(204);
-        expect(await audited('social.unmark')).toMatchObject({ previous: better, next: null });
+        expect(await audited('social_learning.unmark')).toMatchObject({
+          previous: better,
+          next: null,
+        });
         expect((await send('DELETE', path)).statusCode).toBe(404);
         expect((await shown(mine)).map((m) => m.by)).toEqual([second.name]);
       });
 
       it('marks no post that is not out, and says which field is wrong', async () => {
         const given = { verdict: 'good', about: 'angle' };
-        for (const id of [randomUUID(), 'not-an-id']) {
-          expect((await send('PUT', `posts/${id}/mark`, given)).statusCode).toBe(404);
-        }
-        const [waiting] = await rows<{ id: string }>(
-          `SELECT id FROM social_post WHERE state <> 'published' LIMIT 1`,
-        );
-        if (waiting !== undefined) {
-          expect((await send('PUT', `posts/${waiting.id}/mark`, given)).statusCode).toBe(404);
+        const waiting = randomUUID();
+        await withTriggersOff(pool, async (c) => {
+          await c.query(
+            `INSERT INTO social_post
+               (id, fixture_id, kind, network, state, template_version, body, payload, inputs,
+                gates, expires_at, forecast_id, model_version)
+             VALUES ($1, $2, 'model_verdict', 'x', 'pending_approval', 'model_verdict@1',
+                'The model said so', '{}', '{}', '{}', now() + interval '1 day',
+                gen_random_uuid(), 'spec')`,
+            [waiting, fixture],
+          );
+        });
+        for (const id of [randomUUID(), 'not-an-id', waiting]) {
+          expect((await send('PUT', `posts/${id}/mark`, given)).statusCode, id).toBe(404);
         }
         const bad = await send('PUT', `posts/${recent.id}/mark`, {
           verdict: 'good',
@@ -1041,14 +1050,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
       it('an experiment is written before it starts, one at a time a network, and ends once', async () => {
         expect((await send('POST', 'experiments', plan)).statusCode).toBe(204);
-        const started = await audited('social.experiment_start');
+        const started = await audited('social_learning.experiment_start');
         expect(started).toMatchObject({ previous: null, next: plan });
         const id = String(started!['target_id']);
         const again = await send('POST', 'experiments', { ...plan, title: 'Another' }, theirs);
         expect(again.statusCode).toBe(409);
-        expect((await send('POST', 'experiments', { ...plan, from: day(-1) })).statusCode).toBe(
-          400,
-        );
+        for (const from of [day(-1), day(0)]) {
+          expect((await send('POST', 'experiments', { ...plan, from })).statusCode).toBe(400);
+        }
 
         // Its plan is fixed, by the database too.
         await expect(
@@ -1063,7 +1072,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect((await send('POST', end, { conclusion: 'Called off.' }, theirs)).statusCode).toBe(
           204,
         );
-        expect(await audited('social.experiment_end')).toMatchObject({
+        expect(await audited('social_learning.experiment_end')).toMatchObject({
           actor_id: second.id,
           target_id: id,
           next: { conclusion: 'Called off.' },
@@ -1095,7 +1104,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(
           (await send('PUT', 'followers', { ...count, followers: 102 }, theirs)).statusCode,
         ).toBe(204);
-        expect(await audited('social.followers')).toMatchObject({
+        expect(await audited('social_learning.followers')).toMatchObject({
           target_id: `instagram ${count.day}`,
           previous: { followers: 120, typed_by: person.name },
           next: { followers: 102 },
@@ -1108,7 +1117,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       it('turns reading off and on, each with who and why', async () => {
         const off = await send('POST', 'reading', { on: false, reason: 'enough for now' });
         expect(off.statusCode).toBe(204);
-        expect(await audited('social.reading')).toMatchObject({
+        expect(await audited('social_learning.reading')).toMatchObject({
           actor_id: person.id,
           reason: 'enough for now',
           previous: { reading_on: true, reason: 'test' },
@@ -1138,7 +1147,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(await rows(`SELECT 1 FROM social_post_reading_check`)).toHaveLength(0);
         // What was asked is still known, so the day's requests hold.
         expect(await rows(`SELECT 1 FROM social_insight_run`)).toHaveLength(1);
-        expect(await audited('social.readings_deleted')).toMatchObject({
+        expect(await audited('social_learning.readings_deleted')).toMatchObject({
           reason: 'the agreement ended',
           previous: { reading_on: true, readings: 1 },
           next: { reading_on: false, readings: 0 },
@@ -1151,7 +1160,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       it('stops one person at their hour, and leaves the switch to everybody', async () => {
         await pool.query(
           `INSERT INTO console_audit (actor_id, actor_name, action, target_type, target_id, reason)
-           SELECT $1, $2, 'social.mark', 'social_post', 'spec', 'spec' FROM generate_series(1, 60)`,
+           SELECT $1, $2, 'social_learning.mark', 'social_post', 'spec', 'spec' FROM generate_series(1, 60)`,
           [person.id, person.name],
         );
         const path = `posts/${recent.id}/mark`;

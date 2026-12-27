@@ -14,8 +14,8 @@
 -- own page on a day. Typed, because no source we have gives them (D-600).
 --
 -- Every change is audited by the API with who, when, why and the value before
--- (`social.mark`, `social.unmark`, `social.experiment_start`,
--- `social.experiment_end`, `social.followers`; rule 10).
+-- (`social_learning.mark`, `social_learning.unmark`, `social_learning.experiment_start`,
+-- `social_learning.experiment_end`, `social_learning.followers`; rule 10).
 
 SET LOCAL lock_timeout = '5s';
 
