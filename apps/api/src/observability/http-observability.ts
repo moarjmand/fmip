@@ -101,21 +101,23 @@ export function isStatementTimeout(error: unknown): boolean {
 }
 
 /**
- * True when the database refused a row that puts one of the site's robots
- * where only a person may be (T-2351, D-610): SQLSTATE PL026, raised by
- * `refuse_robot_row()` on every such table.
+ * What the database said when it refused a row that puts one of the site's
+ * robots where only a person may be (T-2351, D-610), or null: SQLSTATE PL026,
+ * raised by `refuse_robot_row()` on every such table, which it names.
  */
-export function isRobotRefusal(error: unknown): boolean {
-  return hasSqlState(error, 'PL026');
+export function robotRefusal(error: unknown): string | null {
+  return withSqlState(error, 'PL026')?.message ?? null;
 }
 
-function hasSqlState(error: unknown, state: string): boolean {
+const hasSqlState = (error: unknown, state: string): boolean => withSqlState(error, state) !== null;
+
+function withSqlState(error: unknown, state: string): Error | null {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
-    if ((current as { code?: unknown }).code === state) return true;
+    if ((current as { code?: unknown }).code === state) return current;
     current = current.cause;
   }
-  return false;
+  return null;
 }
 
 /**
@@ -168,12 +170,23 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const error = exception instanceof Error ? exception : new Error(String(exception));
-    if (isRobotRefusal(error)) {
+    const robotIn = robotRefusal(error);
+    if (robotIn !== null) {
       const refused: ApiError = {
         error: 'conflict',
         message: 'That account is one of the site’s robots. A robot only predicts.',
         request_id: request.id,
       };
+      // Named by somebody, or by a batch of our own that forgot the robots: only
+      // the database's words say where, so they are kept.
+      this.logger.event('warn', 'Http', 'a robot was named where it has no place', {
+        event: 'http.robot_refused',
+        request_id: request.id,
+        method: request.method,
+        url: request.url,
+        status: HttpStatus.CONFLICT,
+        reason: robotIn,
+      });
       void reply.status(HttpStatus.CONFLICT).send(refused);
       return;
     }

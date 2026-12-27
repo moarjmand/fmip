@@ -237,6 +237,14 @@ describe('HTTP observability', () => {
       request_id: 'trace-robot-01',
     });
     expect(records().filter((r) => r.level === 'error')).toHaveLength(0);
+    // The database's own words are kept for us: which table a robot was put in.
+    expect(records().filter((r) => r.event === 'http.robot_refused')).toMatchObject([
+      {
+        level: 'warn',
+        request_id: 'trace-robot-01',
+        reason: 'a robot has no place in friend_request.addressee_id',
+      },
+    ]);
   });
 });
 

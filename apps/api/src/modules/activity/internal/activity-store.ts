@@ -88,7 +88,12 @@ const ACTIVITY_SQL = [
      FROM activity_daily HAVING max(day) IS NOT NULL`,
   perDay('deletions', 'retired_username', 'retired_at'),
   perDay('predictions', 'person_prediction', 'created_at'),
-  perDay('prediction_changes', 'prediction_version', 'submitted_at', 'version_number > 1'),
+  perDay(
+    'prediction_changes',
+    'prediction_version v JOIN person_prediction p ON p.id = v.prediction_id',
+    'v.submitted_at',
+    'v.version_number > 1',
+  ),
   perDay('settlements', 'person_settlement', 'settled_at'),
   perDay('rating_snapshots', 'rating_snapshot', 'computed_at'),
   `SELECT CASE WHEN c.kind = 'direct' THEN 'direct_messages' ELSE 'group_messages' END AS metric,

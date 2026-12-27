@@ -127,9 +127,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('naming a rob
 
   it('a direct message: only friends open one, and a robot is nobody’s friend', async () => {
     const opened = await call('POST', `/me/conversations/direct/${robot}`);
-    expect(opened.statusCode).toBeGreaterThanOrEqual(400);
-    expect(opened.statusCode).toBeLessThan(500);
-    expect(opened.json().message).toBeTruthy();
+    expect(opened.statusCode).toBe(409);
+    expect(opened.json().message).toMatch(/friends/i);
   });
 
   it('an invitation to a group', async () => {

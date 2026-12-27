@@ -700,7 +700,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(await lineup(m.home)).toEqual([[id.r, 68]]);
       expect(await lineup(m.away)).toEqual([[id.w, 1]]);
       await client.query('RELEASE SAVEPOINT turn');
-    });
+      // Its `ALTER TABLE` waits for whoever writes match sides beside it, the two worlds' spec for one.
+    }, 60_000);
 
     it('never rewrites or deletes a rule; it is released once', async () => {
       const m = await match(PL_2024);

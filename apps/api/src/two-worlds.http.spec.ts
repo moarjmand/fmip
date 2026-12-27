@@ -77,6 +77,18 @@ const RUNNING: Row = { not: 'the state of the server, its jobs or its switches' 
 const TEAM: Row = { not: 'the console’s own accounts, papers and posts' };
 const ONE: Row = { not: 'of the one account or pick that is named, whoever it is' };
 
+/** The routes that count or list people: each address below must be one a robot could change. */
+const COUNTED = [
+  'GET /admin/activity',
+  'GET /admin/audiences',
+  'GET /admin/users',
+  'GET /console/members',
+  'GET /consensus',
+  'GET /fixtures/:fixtureId/consensus',
+  'GET /fixtures/:fixtureId/settlements',
+  'GET /leaderboard',
+];
+
 const all = (row: Row, paths: string[]): Record<string, Row> =>
   Object.fromEntries(paths.map((path) => [`GET ${path}`, row]));
 
@@ -86,11 +98,11 @@ const ROUTES: Record<string, Row> = {
   'GET /admin/audiences': same('audiences.0.size', at('/admin/audiences')),
   'GET /admin/campaigns': same('campaigns.0', at('/admin/campaigns')),
   'GET /admin/campaigns/:id': same('id', () => `/admin/campaigns/${world.campaign}`),
-  'GET /admin/users': same('users.5', at(`/admin/users?q=tw_${RUN}`)),
+  'GET /admin/users': same('users.5', at(`/admin/users?q=${RUN}`)),
   'GET /admin/contributors': same('entries.0', at('/admin/contributors')),
   'GET /console/members': same(
     'members.5',
-    at(`/console/members?q=tw_${RUN}`),
+    at(`/console/members?q=${RUN}`),
     at('/console/members'),
   ),
   'GET /console/members/:id': same('member', () => `/console/members/${world.ada}`),
@@ -109,7 +121,9 @@ const ROUTES: Record<string, Row> = {
     () => `/fixtures/${world.apart}/settlements`,
   ),
   'GET /fixtures/:fixtureId': same('fixture', () => `/fixtures/${world.done}`),
-  'GET /fixtures/:id/summary': same('fixture_id', () => `/fixtures/${world.done}/summary`),
+  'GET /fixtures/:id/summary': {
+    not: 'the stored words about a match; the consensus they were written from is asked above',
+  },
   'GET /leaderboard': same(
     'total',
     at('/leaderboard'),
@@ -433,7 +447,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('two worlds',
       `INSERT INTO settlement
          (run_id, prediction_id, version_id, fixture_id, settled_at, status, actual_home,
           actual_away, outcome_correct, score_predicted, score_correct, confidence)
-       SELECT r.id, p.id, v.id, p.fixture_id, now() - interval '1 hour', 'settled', 2, 1, $2, true, $2, 3
+       SELECT r.id, p.id, v.id, p.fixture_id,
+              -- An hour ago, and still in this month: the month's board is asked.
+              GREATEST(now() - interval '1 hour', date_trunc('month', now(), 'UTC')),
+              'settled', 2, 1, $2, true, $2, 3
          FROM user_prediction p
          JOIN prediction_version v ON v.prediction_id = p.id
          JOIN settlement_run r ON r.fixture_id = p.fixture_id
@@ -586,6 +603,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('two worlds',
   }
 
   let before: Map<string, unknown>;
+  /** The addresses whose answer moved with some view that lets robots in. */
+  const moved = new Set<string>();
 
   it('names every GET route, and none that is gone', async () => {
     const app = await api();
@@ -648,9 +667,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('two worlds',
       await client.query(`CREATE TEMPORARY VIEW ${view} AS SELECT * FROM public.${table}`);
       const differ = changed(before, await answers(await api()));
       await client.query('ROLLBACK TO SAVEPOINT probe');
+      for (const url of differ) moved.add(url);
       for (const url of expected)
         expect(differ.filter((one) => one.startsWith(url))).not.toEqual([]);
     },
     300_000,
   );
+
+  it('asks every count and list of people in words a robot would change', () => {
+    const still = COUNTED.flatMap((route) => {
+      const row = ROUTES[route]!;
+      return 'same' in row
+        ? row.same.map((url) => url()).filter((url) => !moved.has(url))
+        : [route];
+    });
+    expect(still).toEqual([]);
+  });
 });
