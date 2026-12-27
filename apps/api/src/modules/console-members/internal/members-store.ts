@@ -9,7 +9,7 @@ import {
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
-import { overCeiling } from './ceiling';
+import { overCeiling } from '../../console-acting/console-acting.service';
 import { type MembersQuery, maskEmail } from './members-rules';
 
 /** The `rate_limit` row of a lookup by a whole address (T-2288). */

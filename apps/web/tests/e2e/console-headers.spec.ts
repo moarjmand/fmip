@@ -122,10 +122,34 @@ test.describe('the console’s sign-in page in a browser', () => {
       // The form is a server action: its answer comes back under the policy.
       await page.locator('input[name="username"]').fill('nobody');
       await page.locator('input[name="password"]').fill('not-a-password');
-      await page.locator('button[type="submit"]').click();
+      await page.locator('form:has(input[name="username"]) button[type="submit"]').click();
       await expect(page.locator('form [role="status"] span')).not.toBeEmpty();
       await expect(page).toHaveURL(/\/login$/);
 
+      expect(await refused()).toEqual([]);
+    });
+
+    // T-2320 (D-584): the choice is the browser's, kept in the console's own cookie.
+    test(`${name}: in English at the press of a button, still after a reload, and back`, async ({
+      page,
+      baseURL,
+    }) => {
+      const refused = await watchPolicy(page);
+      await page.goto(typeof url === 'string' ? url : `${url(baseURL!)}/login`);
+      const html = page.locator('html');
+      await page.getByRole('button', { name: 'English', exact: true }).click();
+      await expect(html).toHaveAttribute('lang', 'en');
+      await expect(html).toHaveAttribute('dir', 'ltr');
+      await expect(page.locator('h1')).toHaveText('Sign in to the agents console');
+      await page.reload();
+      await expect(html).toHaveAttribute('dir', 'ltr');
+      // The form in the browser speaks the same language as the page around it.
+      await page.locator('input[name="username"]').fill('nobody');
+      await page.locator('input[name="password"]').fill('not-a-password');
+      await page.locator('form:has(input[name="username"]) button[type="submit"]').click();
+      await expect(page.locator('form [role="status"] span')).toHaveText(/[a-z]{3}/);
+      await page.getByRole('button', { name: 'فارسی', exact: true }).click();
+      await expect(html).toHaveAttribute('dir', 'rtl');
       expect(await refused()).toEqual([]);
     });
   }
