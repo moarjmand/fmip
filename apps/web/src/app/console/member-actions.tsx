@@ -9,6 +9,7 @@ import { ACTING_WORDS } from './member-words';
 import { PASSWORD_WORDS } from './password-words';
 import { useT } from '#console-t';
 import type { ConsoleT } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
 
 /**
  * What a console person does to a member (T-2289, D-575): see the whole
@@ -123,6 +124,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
   });
   const open = choice.under === state || state.error !== null ? choice.open : null;
   const [hidden, setHidden] = useState<MemberActionState | null>(null);
+  const worded = useWordedNow(state);
   const said = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<Row['key'], HTMLButtonElement>());
 
@@ -146,9 +148,9 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
         aria-live="polite"
         className="text-sm outline-none [&:not(:empty)]:mb-3"
       >
-        {state.done !== null && hidden !== state && (
+        {state.done !== null && hidden !== state && (worded || state.email !== undefined) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-tile border border-success p-3 text-fg">
-            <p>{state.done}</p>
+            {worded && <p>{state.done}</p>}
             {state.email !== undefined && (
               <>
                 <bdi dir="ltr" className="font-bold break-all select-all">
@@ -243,7 +245,8 @@ export function ActionForm({
   useEffect(() => why.current?.focus(), []);
   // An answer from before this form opened was given to another.
   const [before] = useState(state);
-  const refused = state === before ? null : state.error;
+  const worded = useWordedNow(state);
+  const refused = state === before || !worded ? null : state.error;
   useEffect(() => {
     if (refused !== null) (password.current ?? why.current)?.focus();
   }, [state, refused]);

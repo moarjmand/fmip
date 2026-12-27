@@ -16,6 +16,8 @@ import { moveDeskItem } from '@/lib/console-actions';
 import { DESK_PERSON, otherDesk } from './desks';
 import { inputClass } from './ui';
 import { useT } from '#console-t';
+import { useWordedNow } from './lang-context';
+import { written } from './markdown';
 
 /**
  * Handing an item to the other desk (T-2230, D-542). A moved item leaves the
@@ -59,6 +61,7 @@ export function DeskMoves({ floating, children }: { floating: boolean; children:
   const t = useT();
   const [busy, start] = useTransition();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const worded = useWordedNow(outcome);
   const line = useRef<HTMLDivElement>(null);
 
   const run = (item: DeskItem, to: ConsoleDesk, note: string, undone: boolean) =>
@@ -83,10 +86,10 @@ export function DeskMoves({ floating, children }: { floating: boolean; children:
 
   const moves: Moves = {
     busy,
-    errorOf: (id) => (outcome?.item.id === id ? outcome.error : null),
+    errorOf: (id) => (worded && outcome?.item.id === id ? outcome.error : null),
     move: (item, to, note) => run(item, to, note, false),
   };
-  const undoFailed = outcome !== null && outcome.undone && outcome.error !== null;
+  const undoFailed = worded && outcome !== null && outcome.undone && outcome.error !== null;
   return (
     <MovesContext value={moves}>
       {children}
@@ -124,7 +127,7 @@ export function DeskMoves({ floating, children }: { floating: boolean; children:
                   </>,
                 )}
               </span>
-              <bdi dir="auto" className="line-clamp-2 text-muted">
+              <bdi {...written(said.item.title)} className="line-clamp-2 text-muted">
                 {said.item.title}
               </bdi>
             </p>

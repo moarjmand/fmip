@@ -2,6 +2,7 @@
 
 import { type ReactNode, startTransition, useActionState, useEffect, useRef } from 'react';
 import type { ConsoleFormState } from '@/lib/console-actions';
+import { useWordedNow } from './lang-context';
 
 const PRIMARY =
   'min-h-touch rounded-control bg-brand px-4 text-sm font-bold text-on-brand disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
@@ -47,6 +48,7 @@ export function ConsoleForm({
   submitClassName?: string;
 }) {
   const [state, run, pending] = useActionState(action, { error: null, done: null });
+  const worded = useWordedNow(state);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state.done !== null && form.current !== null) emptied(form.current);
@@ -86,8 +88,8 @@ export function ConsoleForm({
           ))
         )}
         <p role="status" aria-live="polite" className="text-sm">
-          {state.error !== null && <span className="text-danger">{state.error}</span>}
-          {state.done !== null && <span className="text-success">{state.done}</span>}
+          {worded && state.error !== null && <span className="text-danger">{state.error}</span>}
+          {worded && state.done !== null && <span className="text-success">{state.done}</span>}
         </p>
       </div>
     </form>

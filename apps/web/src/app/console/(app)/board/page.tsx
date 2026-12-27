@@ -28,6 +28,7 @@ import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
 import { Own } from '../../own';
+import { written } from '../../markdown';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -149,11 +150,11 @@ function BoardCard({
     <li
       className={`rounded-tile border bg-surface p-3 ${late ? 'border-danger' : 'border-default'}`}
     >
-      <p className="text-sm font-bold text-fg" dir="auto">
+      <p className="text-sm font-bold text-fg" {...written(card.title)}>
         {card.title}
       </p>
       {card.body !== '' && (
-        <p className="mt-1 line-clamp-2 text-xs text-muted" dir="auto">
+        <p className="mt-1 line-clamp-2 text-xs text-muted" {...written(card.body)}>
           {card.body}
         </p>
       )}
