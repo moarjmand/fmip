@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3254), grouped by folder, with one line on
+Every file in the repository (3257), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -70,8 +70,9 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
+- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 4
 - [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 6
-- [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 6
+- [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 5
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
 - [`apps/api/src/modules/console-reminders`](#appsapisrcmodulesconsole-reminders) — 7
 - [`apps/api/src/modules/console-server`](#appsapisrcmodulesconsole-server) — 3
@@ -1070,11 +1071,20 @@ machine, `docs/18-handover.md`.
 | `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `user_prediction` / `prediction_version` and `rating_snapshot` directly rather than through the predictions and reputation services. That is… |
 | `distribution.ts` | Turning a fixture's standing predictions into the two distributions blueprint 6.6 asks for (T-134). |
 
+## apps/api/src/modules/console-acting
+
+| File | What it is |
+|---|---|
+| `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
+| `console-acting.module.ts` | How the console changes the site (T-2301, D-591): `ConsoleActing`, and the answers its pages share (`console-replies.ts`). |
+| `console-acting.service.ts` | A change of the site made by a console person (D-575, D-591): one transaction in which the right to act is read, the ceiling counted, the change made by the module that owns it, the right read once more, and the console… |
+| `console-replies.ts` | Asked for before anything typed is judged, so a stranger learns nothing from a refusal. |
+
 ## apps/api/src/modules/console-members
 
 | File | What it is |
 |---|---|
-| `console-member-actions.controller.ts` | Why a person may not act on a member (403), in the words the page's own notice is made from. |
+| `console-member-actions.controller.ts` | Why a person may not act on a member (403), beside the two reasons every act shares. |
 | `console-member-actions.http.spec.ts` | T-2289 (D-575) against the real schema: what the console does to a member. |
 | `console-members.controller.ts` | The agents console's page of the site's members (T-2288, D-575): a console session required, for either of its people. |
 | `console-members.http.spec.ts` | T-2288 against the real schema: `GET /console/members` and the lookup by address refuse without a console session; each filter lists whom it says and no one else, and counts what it lists; nothing in an answer is an add… |
@@ -1085,12 +1095,11 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
 | `member-actions.ts` | Confirmation mails a member is sent from here in 24 hours. |
 | `members-rules.spec.ts` | Tests for `members-rules`. |
 | `members-rules.ts` | What one page of the list asks for, checked. |
 | `members-store.ts` | The `rate_limit` row of a lookup by a whole address (T-2288). |
-| `replies.ts` | Asked for before anything typed is judged, so a stranger learns nothing from a refusal. |
+| `replies.ts` | The same answer for an unknown id and for one that is no id. |
 
 ## apps/api/src/modules/console-model
 
