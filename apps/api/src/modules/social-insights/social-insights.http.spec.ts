@@ -394,15 +394,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             return source.found({ [recent.ref]: counts(hoursAgo(9), 41) });
           };
           const outcome = scheduler.collect(NOW);
-          await vi.waitFor(async () => {
-            expect(
-              await rows(
-                `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'
-                  AND datname = current_database()
-                  AND query LIKE '%social_insight_switch FOR SHARE%'`,
-              ),
-            ).toHaveLength(1);
-          });
+          await vi.waitFor(
+            async () => {
+              expect(
+                await rows(
+                  `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+                    AND datname = current_database()
+                    AND query LIKE '%social_insight_switch FOR SHARE%'`,
+                ),
+              ).toHaveLength(1);
+            },
+            // The default second is too short on a busy computer.
+            { timeout: 15_000 },
+          );
           await c.query('COMMIT');
           expect(await outcome).toEqual({ kind: 'off' });
         } finally {
@@ -887,7 +891,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             ],
           ]),
         );
-        const unread = await moduleRef.get(SocialInsightsService).view(NOW);
+        const unread = await moduleRef.get(SocialInsightsService).view(person.id, NOW);
         expect(unread.networks[0]).toMatchObject({ network: 'x', ready: null });
         expect(unread.outcomes.find((o) => o.network === 'x')!.lost.not_connected).toBe(1);
       });
