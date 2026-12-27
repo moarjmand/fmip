@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SocialRefusal, type SocialPublication } from '../social-publisher.port';
-import {
-  BUFFER_DEFAULT_PAUSE_MS,
-  BufferPublisher,
-  type BufferOptions,
-  type StoredCredential,
-  lookupText,
-  pauseOf,
-} from './buffer-publisher';
+import { BUFFER_DEFAULT_PAUSE_MS, type StoredCredential, pauseOf } from './buffer-client';
+import { BufferPublisher, type BufferOptions, lookupText } from './buffer-publisher';
 import { SecretBox, credentialAad } from './secret-box';
 
 /**

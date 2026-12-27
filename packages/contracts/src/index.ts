@@ -492,6 +492,8 @@ export type {
   SocialVideoTeam,
   SocialVideoWeeklyModelCheckProps,
 } from './social-video';
+// How the posts were received (T-2330, D-600); the runtime values are in './console'.
+export type { SocialFigure, SocialReadRefusal } from './social-insights';
 // The agents console's data providers' comparison (T-1830, D-423); its runtime constants are in './console'.
 export type {
   ConsoleProvider,
