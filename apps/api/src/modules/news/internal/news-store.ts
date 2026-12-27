@@ -453,6 +453,18 @@ export class PostgresNewsStore {
     return rows[0] ?? null;
   }
 
+  /**
+   * Whether the article has words yet, in any language. A run that ended
+   * between the article's row and its first version leaves one without (T-2298).
+   */
+  async hasWords(articleId: string): Promise<boolean> {
+    const { rows } = await this.pool.query<{ found: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM article_version WHERE article_id = $1) AS found`,
+      [articleId],
+    );
+    return rows[0]?.found === true;
+  }
+
   async addVersion(
     articleId: string,
     language: string,
