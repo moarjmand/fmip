@@ -218,7 +218,7 @@ test.describe('the agents console under its enforced content policy', () => {
     await page.locator('input[name="username"]').fill(USERNAME);
     await page.locator('input[name="password"]').fill(PASSWORD);
     await page.locator('input[name="confirm"]').fill(PASSWORD);
-    await page.locator('button[type="submit"]').click();
+    await page.locator('form:has(input[name="username"]) button[type="submit"]').click();
     await expect(page).toHaveURL(/\/agents$/);
 
     // Something to draw, unless this database already holds a snapshot.
@@ -258,7 +258,7 @@ test.describe('the agents console under its enforced content policy', () => {
     await page.goto(`${host}/login`);
     await page.locator('input[name="username"]').fill(USERNAME);
     await page.locator('input[name="password"]').fill(PASSWORD);
-    await page.locator('button[type="submit"]').click();
+    await page.locator('form:has(input[name="username"]) button[type="submit"]').click();
     await expect(page).toHaveURL(`${host}/`);
 
     await walk(page, host, refused);

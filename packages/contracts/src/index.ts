@@ -583,6 +583,32 @@ export type {
   ConsoleMemberVerificationResponse,
   ConsoleMembersResponse,
 } from './console-members';
+// The agents console's page of the site's settings (T-2303, D-590); its runtime constants are in './console'.
+export type {
+  ConsoleSiteAction,
+  ConsoleSiteActing,
+  ConsoleSiteChange,
+  ConsoleSiteChangedResponse,
+  ConsoleSiteCompetition,
+  ConsoleSiteFeature,
+  ConsoleSiteFeatureRequest,
+  ConsoleSiteLanguage,
+  ConsoleSiteMark,
+  ConsoleSiteMatch,
+  ConsoleSiteMatchesResponse,
+  ConsoleSiteNamed,
+  ConsoleSiteOnOff,
+  ConsoleSiteOrderRequest,
+  ConsoleSiteOrderResponse,
+  ConsoleSiteOrderSavedResponse,
+  ConsoleSiteOrderSummary,
+  ConsoleSiteReasonRequest,
+  ConsoleSiteResponse,
+  ConsoleSiteServer,
+  ConsoleSiteStoriesResponse,
+  ConsoleSiteStory,
+  ConsoleSiteTakeBackRequest,
+} from './console-site';
 // The agents console's server page (T-2274, D-566); its runtime constants are in './console'.
 export type {
   ConsoleServerApi,
