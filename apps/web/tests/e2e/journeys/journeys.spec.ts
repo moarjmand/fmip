@@ -389,7 +389,7 @@ test.describe('blueprint journeys', () => {
   });
 
   test('18.4 follows a team, sees it pinned, and moves team → match → player → search', async () => {
-    await page.goto('/en/settings');
+    await page.goto('/en/settings?section=following');
     const teamForm = page.locator('form').filter({ has: page.getByLabel('Follow a team') });
     await teamForm.getByLabel('Follow a team').selectOption({ label: 'Liverpool' });
     await teamForm.getByRole('button', { name: 'Follow', exact: true }).click();

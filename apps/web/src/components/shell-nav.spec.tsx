@@ -70,27 +70,27 @@ describe('the header nav', () => {
   const ORDER = [
     'matches',
     'competitions',
-    'leaderboard',
     'model',
     'news',
     'highlights',
     'more',
+    'leaderboard',
     'analysis',
     'watch',
   ];
   const nav = (locale: 'en' | 'fa' = 'en') =>
     renderToStaticMarkup(<PrimaryNav locale={locale} labels={words(locale, NAV)} />);
 
-  it('reads Matches, Competitions, Leaderboard, The model, News, Highlights, then More, each to its page', () => {
+  it('reads Matches, Competitions, The model, News, Highlights, then More, each to its page', () => {
     const html = nav();
     expect(ids(html, 'nav')).toEqual(ORDER);
     expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/en/scores',
       '/en/competitions',
-      '/en/leaderboard',
       '/en/model-accuracy',
       '/en/news',
       '/en/highlights',
+      '/en/leaderboard',
       '/en/scores#analysis',
       '/en/watch',
     ]);
@@ -103,13 +103,13 @@ describe('the header nav', () => {
     expect(html).toContain('>Founder’s analysis<');
   });
 
-  it('marks Leaderboard on the league and on the picks to make, Matches on the rest of the matches page', () => {
+  it('marks Leaderboard on the league, and Matches on every view of the matches page', () => {
     pathname = '/en/leaderboard';
     expect(tag(nav(), 'nav-leaderboard')).toContain('aria-current="page"');
     pathname = '/en/scores';
     search = 'unpicked=1';
     let html = nav();
-    expect(tag(html, 'nav-leaderboard')).toContain('aria-current="page"');
+    expect(tag(html, 'nav-matches')).toContain('aria-current="page"');
     expect(html.match(/aria-current/g)).toHaveLength(1);
     search = 'live=1';
     html = nav();
@@ -117,12 +117,12 @@ describe('the header nav', () => {
     expect(html.match(/aria-current/g)).toHaveLength(1);
   });
 
-  it('keeps the founder’s analysis and Watch in More, a disclosure', () => {
+  it('keeps the leaderboard, the founder’s analysis and Watch in More, a disclosure', () => {
     const more = /<details class="more-menu[^"]*" data-testid="nav-more">[\s\S]*<\/details>/.exec(
       nav(),
     )?.[0];
     expect(more).toBeDefined();
-    expect(ids(more ?? '', 'nav')).toEqual(['more', 'analysis', 'watch']);
+    expect(ids(more ?? '', 'nav')).toEqual(['more', 'leaderboard', 'analysis', 'watch']);
     expect(more).toMatch(/<summary[^>]*>/);
   });
 

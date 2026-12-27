@@ -54,7 +54,7 @@ export const QUIET_DAY_BELOW = 3;
  * big one here is the homepage's hero.
  */
 export const BIG_COMPETITIONS = 6;
-export const HOME_DAYS = 14;
+export const HOME_DAYS = 13;
 /** The read starts this many days before today, for a quiet day's upsets. */
 export const READ_DAYS_BEFORE = 2;
 
@@ -211,7 +211,9 @@ const other = (side: Side): Side => (side === 'home' ? 'away' : 'home');
 /**
  * The homepage's own answer within the read: the cards from today to the end
  * of its window, and each of their competitions' place among them, in the
- * answer's order (D-154) -- the homepage's `scores.groups` index.
+ * answer's order (D-154) -- the homepage's `scores.groups` index. A match in
+ * play that began before midnight is among them until it ends (T-2292), or
+ * until the provider stops answering for it (`awaiting_update`, D-491).
  */
 function homeAnswer(
   cards: readonly ScoreCard[],
@@ -222,7 +224,8 @@ function homeAnswer(
   const last = shiftDate(today, HOME_DAYS - 1);
   const home = cards.filter((card) => {
     const day = days.get(card.id) ?? '';
-    return day >= today && day <= last;
+    if (day < today) return card.status === 'live' && card.freshness !== 'awaiting_update';
+    return day <= last;
   });
   const competitions = [...new Set(home.map((card) => card.competition.id))].sort(
     (a, b) => (importance.get(a) ?? importance.size) - (importance.get(b) ?? importance.size),
@@ -233,7 +236,7 @@ function homeAnswer(
 /**
  * The homepage's hero for a guest, mirrored from `heroMatch` in
  * `apps/web/src/lib/home.ts` (D-270) over the homepage's own window (today
- * and the 13 days after it): a featured match, else one of the first
+ * and the 12 days after it): a featured match, else one of the first
  * `BIG_COMPETITIONS` competitions in the answer's order; one in play first,
  * else the next today or tomorrow, else on the first day with a match. The
  * big one is that match while it is still to come today, and while it is
@@ -252,6 +255,8 @@ export function bigOneOf(
   const today = dayOf(now);
   const days = new Map(cards.map((card) => [card.id, dayOf(card.kickoff_at)]));
   const day = (card: ScoreCard): string => days.get(card.id) ?? '';
+  // Two in play are of one day, whichever side of midnight each began on.
+  const from = (card: ScoreCard): string => (day(card) < today ? today : day(card));
   const { home, order } = homeAnswer(cards, days, today, importance);
   const rank = (card: ScoreCard): number => order.get(card.competition.id) ?? order.size;
   const tier = (card: ScoreCard): number =>
@@ -269,7 +274,7 @@ export function bigOneOf(
     (a, b) =>
       tier(a) - tier(b) ||
       Number(b.status === 'live') - Number(a.status === 'live') ||
-      day(a).localeCompare(day(b)) ||
+      from(a).localeCompare(from(b)) ||
       rank(a) - rank(b) ||
       a.kickoff_at.localeCompare(b.kickoff_at) ||
       a.id.localeCompare(b.id),

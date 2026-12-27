@@ -5,6 +5,7 @@ import { Translated } from '@/components/translated';
 import type { ApiResult } from '@/lib/api';
 import { followAction } from '@/lib/auth-actions';
 import { Notice } from '@/components/ui';
+import { settingsHref } from '@/lib/settings-sections';
 
 /**
  * What a member who follows nothing does next (T-622): never an empty page
@@ -121,7 +122,7 @@ export function FollowNextSteps({
         </li>
         <li>
           <Link
-            href={`/${locale}/settings`}
+            href={settingsHref(locale, 'following')}
             className="underline"
             data-testid="next-steps-everything"
           >
