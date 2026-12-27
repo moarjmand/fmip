@@ -1,0 +1,42 @@
+[
+  {
+    "name": "homeside",
+    "display_name": "Agent Homeside",
+    "display_name_fa": "ربات میزبان",
+    "version": 1,
+    "rule_en": "Always the home side, 2–1.",
+    "rule_fa": "همیشه میزبان، ۲–۱."
+  },
+  {
+    "name": "form",
+    "display_name": "Agent Form",
+    "display_name_fa": "ربات فرم",
+    "version": 1,
+    "rule_en": "The side with more points from its last six matches, 2–1, when it has over half a point a match more; otherwise 1–1. It passes when either side has played fewer than six.",
+    "rule_fa": "تیمی که از شش بازی آخرش امتیاز بیشتری گرفته، ۲–۱، اگر در هر بازی بیش از نیم امتیاز جلوتر باشد؛ وگرنه ۱–۱. اگر یکی از دو تیم کمتر از شش بازی داشته باشد، نظر نمی‌دهد."
+  },
+  {
+    "name": "ledger",
+    "display_name": "Agent Ledger",
+    "display_name_fa": "ربات رده‌بندی",
+    "version": 1,
+    "rule_en": "Its own strength ratings, moved by every result and 60 points higher at home. Under 40 points apart is 1–1; otherwise the stronger side. It passes when it has seen either side fewer than ten times.",
+    "rule_fa": "قدرتی که خودش برای هر تیم حساب می‌کند: با هر نتیجه جابه‌جا می‌شود و در خانه ۶۰ امتیاز بالاتر است. اختلاف کمتر از ۴۰ یعنی ۱–۱؛ وگرنه تیم قوی‌تر. اگر یکی از دو تیم را کمتر از ده بار دیده باشد، نظر نمی‌دهد."
+  },
+  {
+    "name": "skeptic",
+    "display_name": "Agent Skeptic",
+    "display_name_fa": "ربات محتاط",
+    "version": 1,
+    "rule_en": "Only when recent form, the league table and the strength ratings all point to the same side. Otherwise it passes.",
+    "rule_fa": "فقط وقتی فرم اخیر، جدول لیگ و قدرت، هر سه یک تیم را نشان بدهند؛ وگرنه نظر نمی‌دهد."
+  },
+  {
+    "name": "coin",
+    "display_name": "Agent Coin",
+    "display_name_fa": "ربات سکه",
+    "version": 1,
+    "rule_en": "A coin tossed from the match’s own number, not from football. The others are measured against it.",
+    "rule_fa": "سکه‌ای که از شماره‌ی خود بازی انداخته می‌شود، نه از فوتبال. بقیه با آن سنجیده می‌شوند."
+  }
+]

@@ -336,6 +336,12 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [`${SCRIPTS}/name-repair.mjs`, 'user_account', 1, OPERATOR],
   [`${SCRIPTS}/person-merge.mjs`, 'user_account', 1, OPERATOR],
   [`${SCRIPTS}/person-rename.mjs`, 'user_account', 1, OPERATOR],
+  [
+    `${SCRIPTS}/robot.mjs`,
+    'user_account',
+    2,
+    'the robot it was asked for, by its own name; and the operator, by e-mail and an admin role',
+  ],
   [`${SCRIPTS}/team-merge.mjs`, 'user_account', 1, OPERATOR],
   [`${SCRIPTS}/viewing.mjs`, 'user_account', 1, OPERATOR],
 ];

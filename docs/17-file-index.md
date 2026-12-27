@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3274), grouped by folder, with one line on
+Every file in the repository (3278), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -342,11 +342,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 93
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 254
-- [`packages/db/scripts`](#packagesdbscripts) — 14
-- [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
+- [`packages/db/migrations`](#packagesdbmigrations) — 255
+- [`packages/db/scripts`](#packagesdbscripts) — 15
+- [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 32
+- [`packages/db/src`](#packagesdbsrc) — 33
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -5055,6 +5055,7 @@ machine, `docs/18-handover.md`.
 | `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
 | `1765901991000_robot-guards.sql` | A robot's row is refused wherever a member acts (T-2351, D-610 point 2). |
 | `1765901992000_people-only-contributors.sql` | The contributors' requirements are read of people only (T-2353, D-610). |
+| `1765901993000_robots.sql` | The robots, their rules, and what each did with a match (T-2358, D-610). |
 
 ## packages/db/scripts
 
@@ -5072,6 +5073,7 @@ machine, `docs/18-handover.md`.
 | `name-repair.mjs` | Names stored as doubled UTF-8, put right (T-2015, D-485, aud-2026-12-03-11): node scripts/name-repair.mjs --reason "<why>" --by <admin e-mail> [--dry-run] Highlightly sent some names as UTF-8 read once more as Windows-1… |
 | `person-merge.mjs` | Duplicate persons, as an operator sees them (T-1864, D-446). |
 | `person-rename.mjs` | A person's name put right by an administrator (T-2020, D-487). |
+| `robot.mjs` | Create, start, stop and list the site's robots (T-2358, D-610). docker compose run --rm migrate node scripts/robot.mjs --list docker compose run --rm migrate node scripts/robot.mjs --create all \ --by <administrator's a… |
 | `team-merge.mjs` | Two clubs that are one, as an operator merges them (T-2013, D-483). |
 | `viewing.mjs` | The editorial desk's watch listings, from a terminal (T-1360, D-181). docker compose run --rm -T migrate node scripts/viewing.mjs --list-defaults docker compose run --rm -T migrate node scripts/viewing.mjs --set-default… |
 
@@ -5080,6 +5082,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `club-country-exceptions.csv` | CSV data (fixture or reference). |
+| `robots.json` | JSON data or settings. |
 | `training-aliases.csv` | CSV data (fixture or reference). |
 
 ## packages/db/seed
@@ -5123,6 +5126,7 @@ machine, `docs/18-handover.md`.
 | `person-merge.spec.ts` | `merge_person` and `merge_person_undo` (T-1863, D-446), against the real schema. |
 | `person-rename.spec.ts` | `catalog.mjs --rename-person` / `--rename-persons` (T-2020, D-487): a person's name put right by an administrator, audited with the previous value, all or nothing, never a mapping or a merge; and `--adopt-people` holds… |
 | `robot-guards.spec.ts` | A robot has a place in few tables, and somebody decided which (T-2351, D-610). |
+| `robot.spec.ts` | The robots' tables and the command that makes them (T-2358, D-610): only from the list, only by an administrator with a reason, born stopped and hidden, and what they did never rewritten. |
 | `round-stage-twins.spec.ts` | The round rule -- the season's stage named as a match's round or as its first words, the longest name first -- is written three times (T-2010, rev-2026-12-02-02): `IngestStore.stageId` (what every poll derives), `catalo… |
 | `season-display-label.spec.ts` | `season_display_label` (T-1483, D-256): a season played within one calendar year is shown by its year; every other label is shown as stored. |
 | `seed.spec.ts` | Tests for `seed`. |
