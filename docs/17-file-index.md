@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3269), grouped by folder, with one line on
+Every file in the repository (3271), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -48,7 +48,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api`](#appsapi) — 6
 - [`apps/api/backtest`](#appsapibacktest) — 22
 - [`apps/api/scripts`](#appsapiscripts) — 3
-- [`apps/api/src`](#appsapisrc) — 14
+- [`apps/api/src`](#appsapisrc) — 15
 - [`apps/api/src/cli`](#appsapisrccli) — 16
 - [`apps/api/src/database`](#appsapisrcdatabase) — 12
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
@@ -342,7 +342,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 93
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 253
+- [`packages/db/migrations`](#packagesdbmigrations) — 254
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -779,6 +779,7 @@ machine, `docs/18-handover.md`.
 | `http-options.ts` | How the API's HTTP application is created: by `main.ts`, and by the security spec that has to test the same server (T-813). |
 | `launch-measure.spec.ts` | The launch measure's queries (T-1966, T-1968, D-459 point 4) on hand-counted fixtures. |
 | `main.ts` | Process entry point: builds and starts the application. |
+| `people-only-counts.spec.ts` | Every count and list of accounts is of people (T-2353, D-610): one robot and one person who are alike in all a query could tell, and each reader finds the person only. |
 
 ## apps/api/src/cli
 
@@ -5050,6 +5051,7 @@ machine, `docs/18-handover.md`.
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
 | `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
 | `1765901991000_robot-guards.sql` | A robot's row is refused wherever a member acts (T-2351, D-610 point 2). |
+| `1765901992000_people-only-contributors.sql` | The contributors' requirements are read of people only (T-2353, D-610). |
 
 ## packages/db/scripts
 

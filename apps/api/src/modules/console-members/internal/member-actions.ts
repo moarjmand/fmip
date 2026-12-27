@@ -267,7 +267,7 @@ export class ConsoleMemberActions {
     const { rows } = await db.query<Target>(
       `SELECT u.id, u.status, u.email, u.email_verified_at IS NULL AS unconfirmed,
               EXISTS (SELECT 1 FROM user_role WHERE user_id = u.id) AS "holdsRole"
-         FROM user_account u WHERE u.id = $1`,
+         FROM person_account u WHERE u.id = $1`,
       [memberId],
     );
     return rows[0] ?? null;

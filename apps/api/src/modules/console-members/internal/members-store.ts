@@ -33,7 +33,7 @@ const MEMBERS = `
          COALESCE(report.n, 0) AS open_reports,
          COALESCE(appeal.n, 0) AS open_appeals,
          COALESCE(held.n, 0) AS restrictions
-    FROM user_account u
+    FROM person_account u
     LEFT JOIN (SELECT user_id, array_agg(role ORDER BY role) AS names
                  FROM user_role GROUP BY user_id) role ON role.user_id = u.id
     LEFT JOIN (SELECT user_id, max(last_seen_at) AS last_seen_at
