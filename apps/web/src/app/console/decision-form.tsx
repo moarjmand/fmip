@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { type ConsoleFormState, queueCommand } from '@/lib/console-actions';
 import { inline } from './markdown';
 import { inputClass } from './ui';
+import { useT } from '#console-t';
 
 /** One option as the form draws it: a radio card with its label, what it does, and the asker's mark. */
 export interface DecisionOption {
@@ -35,6 +36,7 @@ export function DecisionForm({
   labelledBy: string;
   options: readonly DecisionOption[];
 }) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   // A refusal closes the confirmation, so the person can change the choice and try again.
   const [state, run, pending] = useActionState(
@@ -69,7 +71,12 @@ export function DecisionForm({
         data-testid="decision-done"
         className="rounded-tile border border-success bg-surface-raised p-3 text-sm text-fg focus-visible:outline-2 focus-visible:outline-focus"
       >
-        <p className="font-bold text-success">تصمیم ثبت شد{chosen ? `: ${chosen.label}` : ''}</p>
+        <p className="font-bold text-success">
+          {t(
+            <>تصمیم ثبت شد{chosen ? `: ${chosen.label}` : ''}</>,
+            <>Decision recorded{chosen ? `: ${chosen.label}` : ''}</>,
+          )}
+        </p>
         <p className="mt-1 text-xs text-muted">{state.done}</p>
       </div>
     );
@@ -87,7 +94,9 @@ export function DecisionForm({
       <input type="hidden" name="kind" value="decision.answer" />
       <input type="hidden" name="target" value={id} />
       <fieldset className="flex flex-col gap-2" disabled={pending}>
-        <legend className="mb-2 text-sm text-muted">یکی از گزینه‌ها را برگزینید:</legend>
+        <legend className="mb-2 text-sm text-muted">
+          {t('یکی از گزینه‌ها را برگزینید:', 'Choose one of the options:')}
+        </legend>
         {options.map((option) => (
           <label
             key={option.key}
@@ -116,7 +125,7 @@ export function DecisionForm({
                     data-recommended="true"
                     className="inline-flex items-center rounded-pill bg-brand px-2 py-0.5 text-xs font-bold text-on-brand"
                   >
-                    پیشنهادی
+                    {t('پیشنهادی', 'Recommended')}
                   </span>
                 )}
               </span>
@@ -133,7 +142,14 @@ export function DecisionForm({
       <div className="grid gap-3 md:grid-cols-2">
         <div className="flex flex-col gap-1">
           <label htmlFor={fieldIds.note} className="text-sm text-fg">
-            یادداشت برای اجرا <span className="text-caption">(اختیاری)</span>
+            {t(
+              <>
+                یادداشت برای اجرا <span className="text-caption">(اختیاری)</span>
+              </>,
+              <>
+                Note for carrying it out <span className="text-caption">(optional)</span>
+              </>,
+            )}
           </label>
           <textarea
             id={fieldIds.note}
@@ -146,7 +162,7 @@ export function DecisionForm({
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={fieldIds.reason} className="text-sm text-fg">
-            دلیل تصمیم
+            {t('دلیل تصمیم', 'Reason for the decision')}
           </label>
           <input
             id={fieldIds.reason}
@@ -158,7 +174,10 @@ export function DecisionForm({
             className={inputClass}
           />
           <span id={fieldIds.reasonHelp} className="text-xs text-caption">
-            در کارنامه‌ی کنسول با نام شما ثبت می‌شود.
+            {t(
+              'در کارنامه‌ی کنسول با نام شما ثبت می‌شود.',
+              'Recorded in the Console log under your name.',
+            )}
           </span>
         </div>
       </div>
@@ -169,18 +188,20 @@ export function DecisionForm({
           data-testid="decision-confirm"
         >
           <p ref={confirmHeading} tabIndex={-1} className="text-sm font-bold text-fg">
-            این تصمیم ثبت شود؟
+            {t('این تصمیم ثبت شود؟', 'Record this decision?')}
           </p>
           <p className="text-sm text-fg" dir="auto">
             {chosen.label}
           </p>
           <p className="text-xs text-muted">
-            با نام شما و دلیلتان در کارنامه ثبت می‌شود و رایانه آن را در هم‌گام‌سازی بعدی به جلسه‌ی
-            مهندسی می‌سپارد.
+            {t(
+              'با نام شما و دلیلتان در کارنامه ثبت می‌شود و رایانه آن را در هم‌گام‌سازی بعدی به جلسه‌ی مهندسی می‌سپارد.',
+              'It is recorded in the log with your name and reason, and the computer hands it to the engineering session at its next sync.',
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={pending} className={PRIMARY}>
-              {pending ? 'در حال ثبت…' : 'بله، ثبت شود'}
+              {pending ? t('در حال ثبت…', 'Recording…') : t('بله، ثبت شود', 'Yes, record it')}
             </button>
             <button
               type="button"
@@ -188,7 +209,7 @@ export function DecisionForm({
               onClick={() => setConfirming(false)}
               className={SECONDARY}
             >
-              بازگشت
+              {t('بازگشت', 'Back')}
             </button>
           </div>
         </div>
@@ -203,7 +224,7 @@ export function DecisionForm({
               setConfirming(true);
             }}
           >
-            ثبت تصمیم
+            {t('ثبت تصمیم', 'Record decision')}
           </button>
         </div>
       )}

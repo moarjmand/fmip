@@ -1,20 +1,25 @@
 import { ConsoleLink as Link } from '@/app/console/console-link';
+import { consoleT } from '@/lib/console-t-server';
 import { Card, PageTitle } from '../ui';
 
 /** A page that is not in the console, inside its frame (T-2206): the menu stays, so the way back is there. */
-export default function ConsolePageNotFound() {
+export default async function ConsolePageNotFound() {
+  const t = await consoleT();
   return (
     <>
-      <PageTitle>این صفحه در کنسول نیست</PageTitle>
+      <PageTitle>{t('این صفحه در کنسول نیست', 'This page is not in the console')}</PageTitle>
       <Card>
         <p className="text-sm text-muted">
-          شاید نشانی اشتباه است، یا آنچه می‌خواهید هنوز در داده‌ی رسیده از رایانه نیست.
+          {t(
+            'شاید نشانی اشتباه است، یا آنچه می‌خواهید هنوز در داده‌ی رسیده از رایانه نیست.',
+            'The address may be wrong, or what you want is not in the data from the computer yet.',
+          )}
         </p>
         <Link
           href="/"
           className="mt-2 inline-flex min-h-touch items-center text-sm text-accent underline underline-offset-4"
         >
-          بازگشت به نمای کلی
+          {t('بازگشت به نمای کلی', 'Back to the overview')}
         </Link>
       </Card>
     </>
