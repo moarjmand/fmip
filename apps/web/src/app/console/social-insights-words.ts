@@ -268,8 +268,8 @@ export function atWeekWords(at: SocialInsightAtWeek, t: ConsoleT, reading: boole
     case 'counting':
       if (!reading)
         return t(
-          'هنوز هفت‌روزه نشده و خواندن آمار خاموش است؛ تا روشن نشود با بقیه مقایسه نمی‌شود.',
-          'Not seven days old yet, and reading is off; it is not compared with the rest until that is on.',
+          'عدد روز هفتم ندارد و خواندن آمار خاموش است؛ تا روشن نشود با بقیه مقایسه نمی‌شود.',
+          'No seventh-day count, and reading is off; it is not compared with the rest until that is on.',
         );
       return t(
         `از ${t.when(at.from, false)} با پست‌های دیگر مقایسه می‌شود.`,

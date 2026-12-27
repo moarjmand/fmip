@@ -184,8 +184,8 @@ export function resultWords(
       );
     case 'counting':
       return t(
-        `پست‌های آخرش هنوز هفت‌روزه نشده‌اند؛ نتیجه از ${t.when(result.from, false)} خوانده می‌شود.`,
-        `Its last posts are not seven days old; the result can be read from ${t.when(result.from, false)}.`,
+        `شمارش پست‌های آخرش هنوز کامل نیست؛ نتیجه از ${t.when(result.from, false)} خوانده می‌شود.`,
+        `Its last posts are not all counted yet; the result can be read from ${t.when(result.from, false)}.`,
       );
     default: {
       const { published, before, during, tangled } = result;

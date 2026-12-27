@@ -300,8 +300,14 @@ function PostSheet({
               )}
             </span>
             <span>
-              {t(COUNTING_WORDS[reading.counting])}
+              {reading.counting === 'going' && !reads
+                ? t(
+                    'شبکه هنوز می‌شمارد، ولی خواندن خاموش است؛ این عدد عوض نمی‌شود',
+                    'The network still counts, but reading is off, so this number will not change',
+                  )
+                : t(COUNTING_WORDS[reading.counting])}
               {reading.counting === 'going' &&
+                reads &&
                 t(
                   ` (تا ${t.n(SOCIAL_COUNTED_DAYS[post.network])} روز پس از انتشار)`,
                   ` (until ${t.n(SOCIAL_COUNTED_DAYS[post.network])} days after publishing)`,

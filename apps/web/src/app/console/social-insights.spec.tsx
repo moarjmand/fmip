@@ -87,10 +87,21 @@ describe('the page on how the posts were received (T-2334, D-603)', () => {
     const said = text(page(off, { post: young.id }));
     expect(said).toContain('Nothing is read any more. The counts below are from the last readings');
     expect(said).toContain('the numbers here no longer change, and new posts get none');
-    expect(said).toContain('it is not compared with the rest until that is on');
+    // True of a post of eight days too: it speaks of the count, not of the post's age.
+    expect(said).toContain(
+      'No seventh-day count, and reading is off; it is not compared with the rest until that is on.',
+    );
     expect(said).not.toContain('knows only our own side');
     expect(said).not.toContain('we do not know how many saw');
     expect(said).not.toContain('Compared with the other posts from');
+    // The network goes on counting this one, and we no longer hear of it.
+    const going = POSTS.find(
+      (p) => p.reading.state === 'counted' && p.reading.counting === 'going',
+    )!;
+    expect(text(page(INSIGHTS, { post: going.id }))).toContain('Still counting (until');
+    const sheet = text(page(off, { post: going.id }));
+    expect(sheet).toContain('but reading is off, so this number will not change');
+    expect(sheet).not.toContain('Still counting');
   });
 
   it('claims nothing on the first day', () => {

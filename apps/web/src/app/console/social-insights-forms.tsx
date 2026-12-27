@@ -127,6 +127,8 @@ export function ReadingControl({ view }: { view: SocialInsightsView }) {
                     )}
               </p>
               <LastingForm
+                // The reason of turning it on is not the reason of turning it off.
+                key={String(reading.on)}
                 action={setSocialReading}
                 submit={
                   reading.on
