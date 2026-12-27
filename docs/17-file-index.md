@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3303), grouped by folder, with one line on
+Every file in the repository (3318), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -280,7 +280,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 97
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 109
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -303,6 +303,8 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/reports`](#appswebsrcappconsoleappreports) — 1
 - [`apps/web/src/app/console/(app)/requests`](#appswebsrcappconsoleapprequests) — 1
 - [`apps/web/src/app/console/(app)/server`](#appswebsrcappconsoleappserver) — 1
+- [`apps/web/src/app/console/(app)/settings`](#appswebsrcappconsoleappsettings) — 1
+- [`apps/web/src/app/console/(app)/settings/order`](#appswebsrcappconsoleappsettingsorder) — 1
 - [`apps/web/src/app/console/(app)/social`](#appswebsrcappconsoleappsocial) — 1
 - [`apps/web/src/app/console/(open)/invite/[token]`](#appswebsrcappconsoleopeninvitetoken) — 1
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
@@ -321,7 +323,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 278
+- [`apps/web/src/lib`](#appswebsrclib) — 279
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -3375,6 +3377,7 @@ machine, `docs/18-handover.md`.
 | `finding-triage.tsx` | A finding's triage, on its row and on its own page (T-1908, D-456 point 2). |
 | `findings.fixture.ts` | Findings in every state the findings page draws (T-1908), for `finding-triage.spec.tsx` and local screenshots. |
 | `findings.tsx` | The findings page's server pieces (T-1908, D-456 point 2): a row with its triage, the five counts, and the view the client part is handed. |
+| `form-styles.ts` | The buttons and fields of the console's forms that open under a row (T-2289, T-2306). |
 | `heartbeat-clock.tsx` | The heartbeat bar's clock (T-1906, D-456). |
 | `inbox.spec.tsx` | Tests for `inbox`. |
 | `inbox.tsx` | «منتظر شما» (T-2209): everything in the console that waits on a person, one row a kind, the nearest deadline first. |
@@ -3417,6 +3420,17 @@ machine, `docs/18-handover.md`.
 | `server-refresh.tsx` | «به‌روز شد … پیش», the button, and the renewal each minute while the tab is seen. |
 | `server-report.fixture.ts` | An answer of `GET /console/server` for the page's specs (T-2274), near the real figures of 2026-12-25. |
 | `server-words.ts` | The words of the server page (T-2274, D-566): words for every key the watchdog writes. |
+| `site-change.tsx` | Changing a setting on the console's page «مدیریت سایت» (T-2306, D-590). |
+| `site-mark.tsx` | When, who and why; `lead` says what of, where the line above does not. |
+| `site-offers.ts` | What may be changed now, as the page offers it (T-2306): one button, what it will do, and what the form sends. |
+| `site-order-moves.spec.ts` | What the review of a new order says (T-2307): each move, and who only made room. |
+| `site-order-moves.ts` | What a draft of the competitions' order changes (T-2307, D-590), and the steps that make one. |
+| `site-order.spec.tsx` | The competitions' order on the console (T-2307, D-590): each row moved by button, a review that says every move before it is saved, and an answer for each way the save can end. |
+| `site-order.tsx` | The competitions' order (T-2307, D-590): up, down and "to place…", all by button, nothing dragged. |
+| `site-settings.spec.tsx` | The page «مدیریت سایت» (T-2306, D-590): each setting says how it stands, what it usually is and who changed it; a change says what it will do before it is sent; unread, read-only, refused and changed meanwhile are each… |
+| `site-settings.tsx` | The console's page «مدیریت سایت» (T-2306, D-590): every setting says what it does, how it stands, what it usually is, and who changed it last, when and why. |
+| `site-words.ts` | The words of the console's page «مدیریت سایت» (T-2306, D-590), in both of its languages: what each setting is, what a change will do, and who made the last one. |
+| `site.fixture.ts` | Made-up settings for the specs and the screenshots (T-2306): real competitions, nobody real. |
 | `social-desk.tsx` | «میز انتشار» (T-2214, the maintainer's choice of 2026-12-23): the approval queue as a desk of three parts, the queue, the post as it will be seen, and what was checked beside the decision. |
 | `social-generation.spec.tsx` | Tests for `social-generation`. |
 | `social-generation.tsx` | «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the social desk makes, apart from the kill switch that stops publishing. "Stop all", the clip and card switches with what each combination does, each co… |
@@ -3567,6 +3581,18 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | The web server's own memory, read here: it is this process's container. |
+
+## apps/web/src/app/console/(app)/settings
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The site's settings (T-2306, D-590): what is changed at once, and what only the server sets, in one word each. |
+
+## apps/web/src/app/console/(app)/settings/order
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The competitions' order (T-2307, D-590): the default one, and English's own. |
 
 ## apps/web/src/app/console/(app)/social
 
@@ -4161,6 +4187,7 @@ machine, `docs/18-handover.md`.
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
 | `console-lang.ts` | The console's two languages (T-2299, D-584): Persian, the default, and English. |
+| `console-site-actions.ts` | The forms of the console's page «مدیریت سایت» (T-2306, D-590), as server actions. |
 | `console-t-server.ts` | The language this browser asked for (T-2299), read once a request. |
 | `contributor-actions.ts` | Granting, pausing, resuming and withdrawing a contributor from the web (T-612), over the audited API of T-250. |
 | `contributor-flags.spec.ts` | Tests for `contributor-flags`. |
@@ -4413,7 +4440,7 @@ machine, `docs/18-handover.md`.
 | `scorer-fit.spec.ts` | The match band never widens the page on a phone, in either direction (T-1947, finding qa-2026-11-20-01). |
 | `scores.spec.ts` | The scores page without an API behind it (CI's E2E job runs the web app alone). |
 | `scroll-box-rtl.spec.ts` | A box that scrolls sideways keeps what it holds, screen-reader text included, on a 375px phone in both directions (T-1860). |
-| `search-results.spec.ts` | The search results page after a search (T-1850, D-435's design, option B): the heading names the term, and from 1280px the header's field carries it so the page draws no second field; below 1280px a compact field stays,… |
+| `search-results.spec.ts` | The search results page after a search (T-1850, D-435's design, option B): the heading names the term, and a compact field with it stays under the heading at every width, without the button: the header's own field is a… |
 | `search-suggest.spec.ts` | Suggestions under the search fields while a reader types (T-1844, D-435). |
 | `seo.spec.ts` | The SEO surface (T-039) with JavaScript switched off: what a crawler gets is the rendered HTML, so the content, the canonical link, the language alternates, the robots rule and the structured data all have to be in it. |
 | `share-cards.spec.ts` | The share cards (T-520) are drawn, not just linked (T-1505). |

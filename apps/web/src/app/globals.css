@@ -1105,6 +1105,12 @@ header:has(#competitions-menu:not([hidden])) {
   }
 }
 
+/* The console's bar of a draft not yet saved sticks to the bottom the same way
+   (T-2307): on a phone its words and its two buttons are two lines. */
+:root:has([data-draft-bar]) {
+  scroll-padding-block-end: 9rem;
+}
+
 .site-header {
   position: sticky;
   inset-block-start: 0;
