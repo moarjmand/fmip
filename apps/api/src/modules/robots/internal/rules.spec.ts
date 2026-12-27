@@ -2,12 +2,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PREDICTION_REASON_TAGS } from '@fmip/contracts';
-import type { MatchFacts, PlayedMatch, SideFacts } from './facts';
+import type { MatchFacts, PlayedMatch, Score, SideFacts } from './facts';
 import { PASS_REASONS, RULES, type Verdict, coin } from './rules';
 import { AT_HOME, START, STEP, strengths } from './strength';
 
 /**
- * The robots' rules (T-2359, D-610): each version is held to its examples, a
+ * The robots' rules (T-2359, T-2362, D-610): each version is held to its examples, a
  * pass included, so that a rule cannot change without its version changing.
  */
 const HERE = __dirname;
@@ -17,21 +17,53 @@ const LISTED = JSON.parse(
 
 /** A match's worth of a letter: won, drew, lost. */
 const PLAYED: Record<string, PlayedMatch> = {
-  w: { scored: 2, conceded: 0 },
-  d: { scored: 1, conceded: 1 },
-  l: { scored: 0, conceded: 1 },
+  w: { scored: 2, conceded: 0, xg: null, xg_against: null },
+  d: { scored: 1, conceded: 1, xg: null, xg_against: null },
+  l: { scored: 0, conceded: 1, xg: null, xg_against: null },
 };
 const side = (last: string, rank: number | null, strength = START, seen = 30): SideFacts => ({
   recent: [...last].map((letter) => PLAYED[letter]!),
   rank,
   strength,
   seen,
+  last_match_at: '2030-05-04T18:00:00.000Z',
 });
+/** A side of ten matches: every goal it scored in one of them, every goal it let in in another. */
+const ten = (scored: number, conceded: number): SideFacts => ({
+  ...side('', null),
+  recent: Array.from({ length: 10 }, (_, i) => ({
+    scored: i === 0 ? scored : 0,
+    conceded: i === 1 ? conceded : 0,
+    xg: null,
+    xg_against: null,
+  })),
+});
+/** A side whose measured matches made and allowed this much each, newest first. */
+const measured = (...matches: ([number, number] | null)[]): SideFacts => ({
+  ...side('', null),
+  recent: matches.map((one) => ({
+    scored: 0,
+    conceded: 0,
+    xg: one === null ? null : one[0],
+    xg_against: one === null ? null : one[1],
+  })),
+});
+const rested = (lastMatchAt: string | null): SideFacts => ({
+  ...side('', null),
+  last_match_at: lastMatchAt,
+});
+const met = (scores: string): Score[] =>
+  [...scores].map((letter) => ({
+    scored: letter === 'w' ? 1 : 0,
+    conceded: letter === 'l' ? 1 : 0,
+  }));
 const match = (home: SideFacts, away: SideFacts, over: Partial<MatchFacts> = {}): MatchFacts => ({
   fixture_id: '00000000-0000-4000-8000-000000000001',
+  kickoff_at: '2030-05-10T18:00:00.000Z',
   at_home: true,
   home,
   away,
+  meetings: [],
   ...over,
 });
 
@@ -39,6 +71,9 @@ const EVEN = match(side('wdlwdl', 5), side('wdlwdl', 6));
 const HOME_ON_TOP = match(side('wwwwdl', 1, 1600), side('lldlwd', 9, 1450));
 const AWAY_ON_TOP = match(side('lllldw', 18, 1400), side('wwwdww', 2, 1620));
 const TOO_NEW = match(side('ww', 3, 1520, 2), side('wdlwdl', 6));
+
+const TEN_WON = side('wwwwwwwwww', 1);
+const SIX = (one: [number, number]): [number, number][] => Array.from({ length: 6 }, () => one);
 
 /** What version 1 of each rule says of each match. */
 const EXAMPLES: Record<string, [string, MatchFacts, string][]> = {
@@ -95,6 +130,104 @@ const EXAMPLES: Record<string, [string, MatchFacts, string][]> = {
     ['one match', { ...EVEN, fixture_id: '6f1c1c0e-52a6-4d0e-9f0c-0a1b2c3d4e5f' }, '2-1 c1'],
     ['another', { ...EVEN, fixture_id: 'd3b07384-d9a0-4c9b-8f6a-1f2e3d4c5b6a' }, '1-1 c1'],
     ['a third', { ...EVEN, fixture_id: '00000000-0000-4000-8000-000000000001' }, '1-2 c1'],
+  ],
+  'wall 1': [
+    ['the hosts let in fewer', match(ten(5, 7), ten(20, 8)), '1-0 c3'],
+    ['the visitors let in fewer', match(ten(20, 12), ten(5, 9)), '0-1 c3'],
+    ['both under eight in ten', match(ten(5, 7), ten(5, 3)), '0-0 c2'],
+    ['the same number, not under eight', match(ten(5, 8), ten(9, 8)), 'too_even'],
+    ['nine matches', match(side('wwwwwwwww', 1), ten(5, 3)), 'too_few_matches'],
+  ],
+  'underdog 1': [
+    // At home, so sixty is added: level sides are sixty apart, and the visitors the weaker.
+    ['level sides: the visitors', EVEN, '1-2 c2'],
+    ['the hosts lower by forty, ground counted', match(side('', 1, 1400), side('', 2)), '2-1 c2'],
+    ['by a hundred and fifty', match(side('', 1, 1590), side('', 2)), '1-2 c2'],
+    ['by more', match(side('', 1, 1591), side('', 2)), '1-1 c1'],
+    ['by less than forty', match(side('', 1, 1479), side('', 2)), 'too_even'],
+    ['seen nine times', match(side('', 1, 1500, 9), side('', 2)), 'too_few_matches'],
+    ['not knowing whose ground it is', { ...EVEN, at_home: null }, 'ground_not_known'],
+  ],
+  'deadlock 1': [
+    ['close in strength', match(TEN_WON, { ...TEN_WON, strength: START + 85 }), '1-1 c2'],
+    [
+      'a point further apart',
+      match(TEN_WON, { ...TEN_WON, strength: START + 86 }),
+      'no_sign_of_a_draw',
+    ],
+    ['seven draws of twenty', match(side('ddddwwwwww', 1), side('dddwwwwwww', 2)), '1-1 c2'],
+    [
+      'seven, not knowing whose ground it is',
+      match(side('ddddwwwwww', 1), side('dddwwwwwww', 2), { at_home: null }),
+      '1-1 c2',
+    ],
+    ['six, not knowing', match(TEN_WON, TEN_WON, { at_home: null }), 'ground_not_known'],
+    ['six of twenty', match(side('dddwwwwwww', 1), side('dddwwwwwww', 2)), 'no_sign_of_a_draw'],
+    ['too few matches', TOO_NEW, 'too_few_matches'],
+  ],
+  'goals 1': [
+    ['the hosts four more', match(ten(14, 5), ten(10, 5)), '3-2 c2'],
+    ['three more', match(ten(13, 5), ten(10, 5)), '2-2 c2'],
+    ['the visitors four more', match(ten(10, 5), ten(14, 5)), '2-3 c2'],
+    ['nine matches', match(side('wwwwwwwww', 1), ten(5, 3)), 'too_few_matches'],
+  ],
+  'fresh-legs 1': [
+    [
+      'six days against three',
+      match(rested('2030-05-04T18:00:00Z'), rested('2030-05-07T18:00:00Z')),
+      '2-1 c2 fatigue',
+    ],
+    [
+      'the visitors two days more',
+      match(rested('2030-05-06T18:00:00Z'), rested('2030-05-04T18:00:00Z')),
+      '1-2 c2 fatigue',
+    ],
+    [
+      'an hour short of two days counts as one',
+      match(rested('2030-05-06T18:00:00Z'), rested('2030-05-04T19:00:00Z')),
+      'rested_alike',
+    ],
+    [
+      'a month against a week',
+      match(rested('2030-04-10T18:00:00Z'), rested('2030-05-03T18:00:00Z')),
+      'rested_alike',
+    ],
+    ['no match before', match(rested(null), rested('2030-05-03T18:00:00Z')), 'too_few_matches'],
+  ],
+  'memory 1': [
+    ['the hosts won more', { ...EVEN, meetings: met('wdlww') }, '2-1 c3 head_to_head'],
+    ['the visitors won more', { ...EVEN, meetings: met('lld') }, '1-2 c3 head_to_head'],
+    ['the same number', { ...EVEN, meetings: met('wldd') }, '1-1 c2 head_to_head'],
+    ['met twice', { ...EVEN, meetings: met('ww') }, 'too_few_meetings'],
+  ],
+  'chances 1': [
+    [
+      'the hosts better by more than half a goal',
+      match(measured(...SIX([1.6, 1])), measured(...SIX([1, 1]))),
+      '2-1 c3 form',
+    ],
+    ['by half a goal', match(measured(...SIX([1.5, 1])), measured(...SIX([1, 1]))), '1-1 c2 form'],
+    // Six times 1.1 less 0.6 is a hair off three in fractions, and three in hundredths.
+    [
+      'by half a goal that fractions miss',
+      match(measured(...SIX([1.1, 0.6])), measured(...SIX([0.7, 0.7]))),
+      '1-1 c2 form',
+    ],
+    [
+      'the visitors better',
+      match(measured(...SIX([1, 1])), measured(...SIX([1.25, 0.25]))),
+      '1-2 c3 form',
+    ],
+    [
+      'a match nobody measured is passed over',
+      match(measured(null, ...SIX([1.75, 1]), [0, 9]), measured(...SIX([1, 1]))),
+      '2-1 c3 form',
+    ],
+    [
+      'five measured',
+      match(measured(null, ...SIX([1.75, 1]).slice(1)), measured(...SIX([1, 1]))),
+      'chances_not_measured',
+    ],
   ],
 };
 

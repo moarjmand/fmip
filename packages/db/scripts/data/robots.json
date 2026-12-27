@@ -38,5 +38,61 @@
     "version": 1,
     "rule_en": "A coin tossed from the match’s own number, not from football. The others are measured against it.",
     "rule_fa": "سکه‌ای که از شماره‌ی خود بازی انداخته می‌شود، نه از فوتبال. بقیه با آن سنجیده می‌شوند."
+  },
+  {
+    "name": "wall",
+    "display_name": "Agent Wall",
+    "display_name_fa": "ربات دیوار",
+    "version": 1,
+    "rule_en": "The side that let in fewer goals in its last ten matches, 1–0. When both let in under 0.8 a match it is 0–0. It passes when they let in the same number, or either has played fewer than ten.",
+    "rule_fa": "تیمی که در ده بازی آخرش کمتر گل خورده، ۱–۰. اگر هر دو در هر بازی کمتر از ۰٫۸ گل خورده باشند، ۰–۰. اگر به یک اندازه گل خورده باشند یا یکی کمتر از ده بازی داشته باشد، نظر نمی‌دهد."
+  },
+  {
+    "name": "underdog",
+    "display_name": "Agent Underdog",
+    "display_name_fa": "ربات ضعیف‌دوست",
+    "version": 1,
+    "rule_en": "The weaker side by the robots’ own strength ratings, 2–1, when the gap is 40 to 150 points, the ground counted. A bigger gap is 1–1; a smaller one is a pass. It passes too when it has seen either side fewer than ten times, or cannot tell whose ground it is.",
+    "rule_fa": "تیم ضعیف‌تر از روی قدرتی که خود ربات‌ها حساب می‌کنند، ۲–۱، اگر با امتیاز میزبانی ۴۰ تا ۱۵۰ امتیاز فاصله باشد. فاصله‌ی بیشتر یعنی ۱–۱؛ در فاصله‌ی کمتر نظر نمی‌دهد. اگر یکی از دو تیم را کمتر از ده بار دیده باشد، یا نداند زمین مال کیست هم نظر نمی‌دهد."
+  },
+  {
+    "name": "deadlock",
+    "display_name": "Agent Deadlock",
+    "display_name_fa": "ربات مساوی",
+    "version": 1,
+    "rule_en": "1–1, when over 30 per cent of the two sides’ last ten matches were draws, or when their strengths are within 25 points, the ground counted. Otherwise it passes.",
+    "rule_fa": "۱–۱، وقتی بیش از ۳۰ درصد ده بازی آخر دو تیم مساوی شده باشد، یا وقتی قدرتشان با امتیاز میزبانی حداکثر ۲۵ امتیاز فاصله داشته باشد؛ وگرنه نظر نمی‌دهد."
+  },
+  {
+    "name": "goals",
+    "display_name": "Agent Goals",
+    "display_name_fa": "ربات گل‌دوست",
+    "version": 1,
+    "rule_en": "The side that scored more in its last ten matches, 3–2, when it leads by over 0.3 goals a match; otherwise 2–2. It passes when either has played fewer than ten.",
+    "rule_fa": "تیمی که در ده بازی آخرش بیشتر گل زده، ۳–۲، اگر در هر بازی بیش از ۰٫۳ گل جلوتر باشد؛ وگرنه ۲–۲. اگر یکی کمتر از ده بازی داشته باشد، نظر نمی‌دهد."
+  },
+  {
+    "name": "fresh-legs",
+    "display_name": "Agent Fresh Legs",
+    "display_name_fa": "ربات نفس‌تازه",
+    "version": 1,
+    "rule_en": "The side with at least two days more since its last match in our records, 2–1. Anything over a week counts as a week. Otherwise it passes.",
+    "rule_fa": "تیمی که در داده‌های ما دست‌کم دو روز بیشتر از بازی قبلی‌اش گذشته، ۲–۱. بیش از یک هفته، یک هفته حساب می‌شود. وگرنه نظر نمی‌دهد."
+  },
+  {
+    "name": "memory",
+    "display_name": "Agent Memory",
+    "display_name_fa": "ربات حافظه",
+    "version": 1,
+    "rule_en": "The side that won more of their last five meetings, 2–1; the same number is 1–1. It passes when they have met fewer than three times in our records.",
+    "rule_fa": "تیمی که از پنج دیدار آخرشان بیشتر برده، ۲–۱؛ برد برابر یعنی ۱–۱. اگر در داده‌های ما کمتر از سه دیدار داشته باشند، نظر نمی‌دهد."
+  },
+  {
+    "name": "chances",
+    "display_name": "Agent Chances",
+    "display_name_fa": "ربات موقعیت",
+    "version": 1,
+    "rule_en": "Expected goals made less expected goals allowed, over each side’s last six measured matches: the better side, 2–1, when it leads by over half a goal a match; otherwise 1–1. It passes where fewer than six of the last ten were measured.",
+    "rule_fa": "گل مورد انتظارِ ساخته منهای داده، در شش بازی آخرِ هر تیم که اندازه‌گیری شده: تیم بهتر ۲–۱، اگر در هر بازی بیش از نیم گل جلوتر باشد؛ وگرنه ۱–۱. اگر از ده بازی آخر کمتر از شش بازی اندازه‌گیری شده باشد، نظر نمی‌دهد."
   }
 ]
