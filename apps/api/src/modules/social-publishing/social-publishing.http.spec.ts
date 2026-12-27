@@ -24,6 +24,8 @@ import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { FixturesService } from '../fixtures/fixtures.service';
 import { INGESTION_SOURCES } from '../ingestion/internal/sources';
 import { NewsHeadlines } from '../news/news-headlines.service';
+import { BufferClient } from './internal/buffer-client';
+import type { BufferInsights } from './internal/buffer-insights';
 import { BufferPublisher } from './internal/buffer-publisher';
 import { SOCIAL_SECRET_BOX, SecretBox, credentialAad } from './internal/secret-box';
 import { PostgresSocialDayStore } from './internal/social-day-store';
@@ -34,6 +36,7 @@ import {
 } from './internal/social-post-store';
 import { SocialPublishingScheduler } from './social-publishing-scheduler.service';
 import { SocialPublishingModule } from './social-publishing.module';
+import { SOCIAL_INSIGHTS_SOURCE } from './social-insights-source.port';
 import { SOCIAL_PUBLISHER } from './social-publisher.port';
 import {
   SOCIAL_OPTIONS,
@@ -464,10 +467,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         .useValue({ origin: ORIGIN, shortlist: 7 })
         .overrideProvider(SOCIAL_SECRET_BOX)
         .useValue(BOX)
-        .overrideProvider(SOCIAL_PUBLISHER)
+        // What is sent and what is read both ask through this one: nothing here reaches Buffer.
+        .overrideProvider(BufferClient)
         .useFactory({
           factory: (store: PostgresSocialPostStore) =>
-            new BufferPublisher(store, BOX, stubBuffer, { minGapMs: 0 }),
+            new BufferClient(store, BOX, stubBuffer, { minGapMs: 0 }),
           inject: [PostgresSocialPostStore],
         })
         // The fixtures job's runs are read as this provider's, which no other spec's
@@ -693,6 +697,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       ]);
       await pool.end();
       await moduleRef.close();
+    });
+
+    it('posts and reads through one client: one queue and one pause for the account (T-2330)', () => {
+      const client = moduleRef.get(BufferClient);
+      expect(moduleRef.get<BufferPublisher>(SOCIAL_PUBLISHER)['client']).toBe(client);
+      expect(moduleRef.get<BufferInsights>(SOCIAL_INSIGHTS_SOURCE)['client']).toBe(client);
     });
 
     it('drafts each kind from our own data, frozen as built, and nothing a gate refuses', async () => {
