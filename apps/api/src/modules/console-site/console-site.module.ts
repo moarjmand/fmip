@@ -10,8 +10,10 @@ import { IncidentModule } from '../incident/incident.module';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
 import { LocaleHoldsModule } from '../locale-holds/locale-holds.module';
 import { SearchModule } from '../search/search.module';
+import { ConsoleSiteActionsController } from './console-site-actions.controller';
 import { ConsoleSiteController } from './console-site.controller';
 import { ConsoleSiteService } from './console-site.service';
+import { ConsoleSiteActions } from './internal/site-actions';
 import { ConsoleSiteStore } from './internal/site-store';
 
 /**
@@ -34,7 +36,7 @@ import { ConsoleSiteStore } from './internal/site-store';
     LocaleHoldsModule,
     SearchModule,
   ],
-  controllers: [ConsoleSiteController],
-  providers: [ConsoleSiteStore, ConsoleSiteService],
+  controllers: [ConsoleSiteController, ConsoleSiteActionsController],
+  providers: [ConsoleSiteStore, ConsoleSiteService, ConsoleSiteActions],
 })
 export class ConsoleSiteModule {}
