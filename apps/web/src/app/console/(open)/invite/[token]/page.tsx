@@ -2,9 +2,14 @@ import type { Metadata } from 'next';
 import { acceptInvitation } from '@/lib/console-actions';
 import { consoleInvitation } from '@/lib/console-api';
 import { ConsoleForm } from '../../../console-form';
-import { inputClass, when } from '../../../ui';
+import { inputClass } from '../../../ui';
+import { consoleT } from '@/lib/console-t-server';
+import { Own } from '../../../own';
 
-export const metadata: Metadata = { title: 'دعوت', referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('دعوت', 'Invitation'), referrer: 'no-referrer' };
+}
 export const dynamic = 'force-dynamic';
 
 /** Opening a console account from a one-time invitation (T-1696, D-340). */
@@ -13,6 +18,7 @@ export default async function ConsoleInvitationPage({
 }: {
   params: Promise<{ token: string }>;
 }) {
+  const t = await consoleT();
   const { token } = await params;
   const invitation = await consoleInvitation(token);
   return (
@@ -20,23 +26,42 @@ export default async function ConsoleInvitationPage({
       <div className="w-full max-w-sm rounded-card border border-default bg-surface p-6">
         {!invitation.ok ? (
           <>
-            <h1 className="text-lg font-bold">این دعوت دیگر باز نیست</h1>
+            <h1 className="text-lg font-bold">
+              {t('این دعوت دیگر باز نیست', 'This invitation is no longer open')}
+            </h1>
             <p className="mt-2 text-sm text-muted">
-              یا استفاده شده یا وقتش گذشته است. دعوت تازه بخواهید.
+              {t(
+                'یا استفاده شده یا وقتش گذشته است. دعوت تازه بخواهید.',
+                'It has been used or has expired. Ask for a new one.',
+              )}
             </p>
           </>
         ) : (
           <>
             <h1 className="text-lg font-bold">
-              ساخت حساب کنسول برای {invitation.data.display_name}
+              {t(
+                <>ساخت حساب کنسول برای {invitation.data.display_name}</>,
+                <>
+                  Create a console account for <Own>{invitation.data.display_name}</Own>
+                </>,
+              )}
             </h1>
             <p className="mt-1 mb-5 text-sm text-muted">
-              این لینک یک‌بار مصرف است و تا {when(invitation.data.expires_at)} باز است.
+              {t(
+                <>این لینک یک‌بار مصرف است و تا {t.when(invitation.data.expires_at)} باز است.</>,
+                <>This link works once and is open until {t.when(invitation.data.expires_at)}.</>,
+              )}
             </p>
-            <ConsoleForm action={acceptInvitation} submit="ساخت حساب و ورود">
+            <ConsoleForm
+              action={acceptInvitation}
+              submit={t('ساخت حساب و ورود', 'Create account and sign in')}
+            >
               <input type="hidden" name="token" value={token} />
               <label className="flex flex-col gap-1 text-sm">
-                نام کاربری (۳ تا ۳۲ حرف کوچک انگلیسی، رقم، نقطه، خط تیره)
+                {t(
+                  'نام کاربری (۳ تا ۳۲ حرف کوچک انگلیسی، رقم، نقطه، خط تیره)',
+                  'Username (3 to 32 lowercase English letters, digits, dot, hyphen)',
+                )}
                 <input
                   name="username"
                   autoComplete="username"
@@ -47,7 +72,7 @@ export default async function ConsoleInvitationPage({
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                رمز (دست‌کم ۱۰ نویسه)
+                {t('رمز (دست‌کم ۱۰ نویسه)', 'Password (at least 10 characters)')}
                 <input
                   name="password"
                   type="password"
@@ -59,7 +84,7 @@ export default async function ConsoleInvitationPage({
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                تکرار رمز
+                {t('تکرار رمز', 'Repeat password')}
                 <input
                   name="confirm"
                   type="password"

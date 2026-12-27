@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '#console-t';
 import type { ConsoleHeartbeat } from '@fmip/contracts';
 import { PcHeartbeat, freshness, syncSentence } from './ui';
 
@@ -64,8 +65,12 @@ export function LiveSyncSentence({
   heartbeat: ConsoleHeartbeat | null;
   renderedAt: number;
 }) {
+  const t = useT();
   const now = useServerClock(renderedAt);
   return heartbeat === null
-    ? 'هر دستور در صف می‌ماند تا رایانه آن را بردارد.'
-    : syncSentence(freshness(heartbeat.loaded_at, new Date(now)));
+    ? t(
+        'هر دستور در صف می‌ماند تا رایانه آن را بردارد.',
+        'A command waits in the queue until the computer takes it.',
+      )
+    : syncSentence(freshness(heartbeat.loaded_at, new Date(now), t), t);
 }

@@ -13,7 +13,9 @@ import { AnswersUnread } from '../desk-parts';
 import { deskOfPerson } from '../desks';
 import { Inbox, inboxRows } from '../inbox';
 import { Markdown } from '../markdown';
-import { Badge, Card, FindingRow, PageTitle, agentTitle, fa, when } from '../ui';
+import { Badge, Card, FindingRow, PageTitle, agentTitle } from '../ui';
+import { plural } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
 const RANK = { critical: 0, major: 1, minor: 2, info: 3 } as const;
 
@@ -22,6 +24,7 @@ const agentFailed = (agent: ConsoleAgent): boolean => agent.runs[0]?.status === 
 
 /** The console's first page (T-1698, D-340): what waits on a person, then the day's brief and how the team is (T-2209). */
 export default async function ConsoleOverviewPage() {
+  const t = await consoleT();
   const [snapshotResult, commandsResult, heartbeatResult, countsResult, socialResult, me] =
     await Promise.all([
       consoleSnapshot(),
@@ -40,12 +43,24 @@ export default async function ConsoleOverviewPage() {
   if (snapshot === null) {
     return (
       <>
-        <PageTitle>نمای کلی</PageTitle>
-        <Card title={snapshotResult.ok ? 'هنوز چیزی نرسیده' : 'داده‌ی کنسول خوانده نشد'}>
+        <PageTitle>{t('نمای کلی', 'Overview')}</PageTitle>
+        <Card
+          title={
+            snapshotResult.ok
+              ? t('هنوز چیزی نرسیده', 'Nothing has arrived yet')
+              : t('داده‌ی کنسول خوانده نشد', 'The console’s data could not be read')
+          }
+        >
           <p className="text-sm text-muted">
             {snapshotResult.ok
-              ? 'عامل‌ها، یافته‌ها و گزارش‌ها با نخستین هم‌گام‌سازی رایانه اینجا دیده می‌شوند.'
-              : 'سرور پاسخ نداد؛ این یعنی نمی‌دانیم، نه این‌که چیزی نیست. صفحه را دوباره باز کنید.'}
+              ? t(
+                  'عامل‌ها، یافته‌ها و گزارش‌ها با نخستین هم‌گام‌سازی رایانه اینجا دیده می‌شوند.',
+                  'The agents, findings and reports show here after the computer’s first sync.',
+                )
+              : t(
+                  'سرور پاسخ نداد؛ این یعنی نمی‌دانیم، نه این‌که چیزی نیست. صفحه را دوباره باز کنید.',
+                  'The server did not answer; that means we do not know, not that there is nothing. Open the page again.',
+                )}
           </p>
         </Card>
       </>
@@ -55,13 +70,16 @@ export default async function ConsoleOverviewPage() {
   const now = new Date();
   const open = snapshot.findings.filter((f) => f.status === 'open');
   const waiting = commands.filter((c) => c.status === 'queued' || c.status === 'taken').length;
-  const rows = inboxRows({
-    snapshot,
-    commands,
-    counts: countsResult.ok ? countsResult.data : null,
-    social: socialResult.ok ? socialResult.data : null,
-    desk: deskOfPerson(me.ok ? me.data : null),
-  });
+  const rows = inboxRows(
+    {
+      snapshot,
+      commands,
+      counts: countsResult.ok ? countsResult.data : null,
+      social: socialResult.ok ? socialResult.data : null,
+      desk: deskOfPerson(me.ok ? me.data : null),
+    },
+    t,
+  );
   // An agent asks for a look when it is paused or its last run did not end well.
   const trouble = snapshot.agents.filter((a) => a.paused || agentFailed(a));
   const agentCard = (agent: ConsoleAgent) => {
@@ -75,16 +93,26 @@ export default async function ConsoleOverviewPage() {
         >
           <AgentPortrait name={agent.name} size={56} />
           <span className="flex min-w-0 flex-col gap-1 max-sm:items-center">
-            <span className="text-sm font-bold text-fg">{agentTitle(agent.name)}</span>
+            <span className="text-sm font-bold text-fg">{agentTitle(agent.name, t)}</span>
             {agent.paused ? (
-              <Badge tone="border-warning text-warning">متوقف</Badge>
+              <Badge tone="border-warning text-warning">{t('متوقف', 'Paused')}</Badge>
             ) : (
-              agentFailed(agent) && <Badge tone="border-danger text-danger">اجرای آخر ناموفق</Badge>
+              agentFailed(agent) && (
+                <Badge tone="border-danger text-danger">
+                  {t('اجرای آخر ناموفق', 'Last run failed')}
+                </Badge>
+              )
             )}
             <span className="text-xs text-muted">
-              {last === undefined ? 'اجرایی ثبت نشده' : `آخرین اجرا ${when(last.at, false)}`}
+              {last === undefined
+                ? t('اجرایی ثبت نشده', 'No run recorded')
+                : t(`آخرین اجرا ${t.when(last.at, false)}`, `Last run ${t.when(last.at, false)}`)}
             </span>
-            {findings > 0 && <span className="text-xs text-muted">{fa(findings)} یافته‌ی باز</span>}
+            {findings > 0 && (
+              <span className="text-xs text-muted">
+                {t(<>{t.n(findings)} یافته‌ی باز</>, <>{plural(findings, 'open finding')}</>)}
+              </span>
+            )}
           </span>
         </Link>
       </li>
@@ -93,27 +121,40 @@ export default async function ConsoleOverviewPage() {
 
   return (
     <>
-      <PageTitle>نمای کلی</PageTitle>
+      <PageTitle>{t('نمای کلی', 'Overview')}</PageTitle>
       {arrived !== null && (
         <p className="text-sm text-muted" data-testid="snapshot-arrived">
-          آنچه در این صفحه می‌بینید در {when(arrived)} از رایانه رسیده است.
+          {t(
+            <>آنچه در این صفحه می‌بینید در {t.when(arrived)} از رایانه رسیده است.</>,
+            <>What you see on this page arrived from the computer on {t.when(arrived)}.</>,
+          )}
         </p>
       )}
 
       {!commandsResult.ok && <AnswersUnread />}
       <Inbox rows={rows} now={now} />
       <Card
-        title="عامل‌ها"
+        title={t('عامل‌ها', 'Agents')}
         action={
-          waiting > 0 && <span className="text-xs text-muted">{fa(waiting)} دستور در صف</span>
+          waiting > 0 && (
+            <span className="text-xs text-muted">
+              {t(<>{t.n(waiting)} دستور در صف</>, <>{plural(waiting, 'command')} queued</>)}
+            </span>
+          )
         }
       >
         <p className="mb-3 text-sm text-muted">
           {trouble.length === 0
-            ? `از ${fa(snapshot.agents.length)} عامل هیچ‌یک متوقف نیست.`
-            : `${fa(trouble.length)} عامل از ${fa(snapshot.agents.length)} عامل به نگاه شما نیاز دارد: ${trouble
-                .map((agent) => agentTitle(agent.name))
-                .join('، ')}.`}
+            ? t(
+                `از ${t.n(snapshot.agents.length)} عامل هیچ‌یک متوقف نیست.`,
+                `None of the ${t.n(snapshot.agents.length)} agents is paused.`,
+              )
+            : t(
+                `${t.n(trouble.length)} عامل از ${t.n(snapshot.agents.length)} عامل به نگاه شما نیاز دارد: ${trouble
+                  .map((agent) => agentTitle(agent.name, t))
+                  .join('، ')}.`,
+                `${t.n(trouble.length)} of ${t.n(snapshot.agents.length)} agents need a look from you: ${trouble.map((agent) => agentTitle(agent.name, t)).join(', ')}.`,
+              )}
         </p>
         <ul id="agents" className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
           {snapshot.agents.map(agentCard)}
@@ -122,18 +163,18 @@ export default async function ConsoleOverviewPage() {
 
       <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
         <Card
-          title="یافته‌های باز، مهم‌ترها اول"
+          title={t('یافته‌های باز، مهم‌ترها اول', 'Open findings, the most important first')}
           action={
             <Link
               href="/findings"
               className="inline-flex min-h-9 items-center text-sm text-accent underline underline-offset-4"
             >
-              همه
+              {t('همه', 'All')}
             </Link>
           }
         >
           {open.length === 0 ? (
-            <p className="text-sm text-muted">یافته‌ی بازی نیست.</p>
+            <p className="text-sm text-muted">{t('یافته‌ی بازی نیست.', 'No open findings.')}</p>
           ) : (
             <ul>
               {[...open]
@@ -151,12 +192,20 @@ export default async function ConsoleOverviewPage() {
         <Card
           title={
             snapshot.brief === null
-              ? 'خلاصه‌ی روز'
-              : `خلاصه‌ی روز · ${when(snapshot.brief.date, false)}`
+              ? t('خلاصه‌ی روز', 'Daily brief')
+              : t(
+                  `خلاصه‌ی روز · ${t.when(snapshot.brief.date, false)}`,
+                  `Daily brief · ${t.when(snapshot.brief.date, false)}`,
+                )
           }
         >
           {snapshot.brief === null ? (
-            <p className="text-sm text-muted">مدیر دفتر هنوز خلاصه‌ای ننوشته.</p>
+            <p className="text-sm text-muted">
+              {t(
+                'مدیر دفتر هنوز خلاصه‌ای ننوشته.',
+                'The chief of staff has not written a brief yet.',
+              )}
+            </p>
           ) : (
             <Markdown text={snapshot.brief.text} />
           )}

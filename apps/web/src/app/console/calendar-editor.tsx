@@ -19,9 +19,10 @@ import {
   REPEAT_WORDS,
   bothDates,
   colorStyle,
-  faInt,
+  wholeNumber,
 } from './calendar';
 import { inputClass } from './ui';
+import { useT } from '#console-t';
 
 /** What the editor opens with: an event to change, or a new one's draft. */
 export interface EventDraft {
@@ -74,6 +75,7 @@ export function EventEditor({
   closeHref: string;
   subscriptionName: string | null;
 }) {
+  const t = useT();
   const day = isoToDay(draft.date) ?? 0;
   const j = dayToJalali(day);
   const isNew = draft.id === null;
@@ -86,33 +88,45 @@ export function EventEditor({
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id="event-editor-title" className="text-base font-bold">
-          {isNew ? 'رویداد یا یادآور تازه' : 'ویرایش رویداد'}
+          {isNew
+            ? t('رویداد یا یادآور تازه', 'New event or reminder')
+            : t('ویرایش رویداد', 'Edit event')}
         </h2>
         <Link
           href={closeHref}
           className="inline-flex min-h-touch items-center rounded-control px-3 text-sm text-muted hover:bg-surface-raised hover:text-fg"
         >
-          بستن
+          {t('بستن', 'Close')}
         </Link>
       </div>
-      <ConsoleForm action={saveEvent} submit={isNew ? 'افزودن به تقویم' : 'ذخیره'}>
+      <ConsoleForm
+        action={saveEvent}
+        submit={isNew ? t('افزودن به تقویم', 'Add to calendar') : t('ذخیره', 'Save')}
+      >
         <input type="hidden" name="id" value={draft.id ?? ''} />
         <input type="hidden" name="back" value={back} />
         <input type="hidden" name="calendar" value={basis} />
         <input type="hidden" name="subscription_key" value={draft.subscription_key ?? ''} />
         {subscriptionName !== null && (
           <p className="rounded-control bg-surface-raised px-3 py-2 text-xs text-muted">
-            یادآور تمدید <bdi dir="auto">{subscriptionName}</bdi>
+            {t(
+              <>
+                یادآور تمدید <bdi dir="auto">{subscriptionName}</bdi>
+              </>,
+              <>
+                Renewal reminder for <bdi dir="auto">{subscriptionName}</bdi>
+              </>,
+            )}
           </p>
         )}
         <label className="flex flex-col gap-1">
-          <span className={label}>عنوان</span>
+          <span className={label}>{t('عنوان', 'Title')}</span>
           <input
             name="title"
             required
             maxLength={CONSOLE_EVENT_TITLE_MAX}
             defaultValue={draft.title}
-            placeholder="مثلاً جلسهٔ هفتگی تیم"
+            placeholder={t('مثلاً جلسهٔ هفتگی تیم', 'For example, weekly team meeting')}
             dir="auto"
             autoFocus={isNew}
             className={inputClass}
@@ -120,31 +134,36 @@ export function EventEditor({
         </label>
 
         <fieldset className="flex flex-col gap-1">
-          <legend className={label}>تاریخ {basis === 'j' ? '(شمسی)' : '(میلادی)'}</legend>
+          <legend className={label}>
+            {t(
+              <>تاریخ {basis === 'j' ? '(شمسی)' : '(میلادی)'}</>,
+              <>Date {basis === 'j' ? '(Solar Hijri)' : '(Gregorian)'}</>,
+            )}
+          </legend>
           {basis === 'j' ? (
             <div className="grid grid-cols-[4.5rem_1fr_5.5rem] gap-2">
               <label>
-                <span className="sr-only">روز</span>
+                <span className="sr-only">{t('روز', 'Day')}</span>
                 <select name="jd" defaultValue={String(j.d)} className={inputClass}>
                   {Array.from({ length: 31 }, (_, i) => (
                     <option key={i} value={i + 1}>
-                      {faInt(i + 1)}
+                      {wholeNumber(i + 1, t)}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                <span className="sr-only">ماه</span>
+                <span className="sr-only">{t('ماه', 'Month')}</span>
                 <select name="jm" defaultValue={String(j.m)} className={inputClass}>
                   {MONTHS_J.map((name, i) => (
-                    <option key={name} value={i + 1}>
-                      {name}
+                    <option key={name.en} value={i + 1}>
+                      {t(name)}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                <span className="sr-only">سال</span>
+                <span className="sr-only">{t('سال', 'Year')}</span>
                 <input
                   name="jy"
                   type="number"
@@ -165,17 +184,19 @@ export function EventEditor({
               className={inputClass}
             />
           )}
-          <span className="text-xs text-caption">{bothDates(basis, day)}</span>
+          <span className="text-xs text-caption">{bothDates(basis, day, t)}</span>
         </fieldset>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">
-            <span className={label}>ساعت</span>
+            <span className={label}>{t('ساعت', 'Time')}</span>
             <input name="time" type="time" defaultValue={draft.time ?? ''} className={inputClass} />
-            <span className="text-xs text-caption">خالی یعنی همهٔ روز؛ به وقت تهران</span>
+            <span className="text-xs text-caption">
+              {t('خالی یعنی همهٔ روز؛ به وقت تهران', 'Empty means all day; Tehran time')}
+            </span>
           </label>
           <label className="flex flex-col gap-1">
-            <span className={label}>یادآوری</span>
+            <span className={label}>{t('یادآوری', 'Reminder')}</span>
             <select
               name="remind_minutes"
               defaultValue={draft.remind_minutes === null ? '' : String(draft.remind_minutes)}
@@ -183,30 +204,34 @@ export function EventEditor({
             >
               {Object.entries(REMIND_WORDS).map(([value, words]) => (
                 <option key={value} value={value}>
-                  {words}
+                  {t(words)}
                 </option>
               ))}
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className={label}>تکرار</span>
+            <span className={label}>{t('تکرار', 'Repeat')}</span>
             <select name="repeat" defaultValue={draft.repeat} className={inputClass}>
               {Object.entries(REPEAT_WORDS).map(([value, words]) => (
                 <option key={value} value={value}>
-                  {words}
+                  {t(words)}
                 </option>
               ))}
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className={label}>ماهانه و سالانه بر پایهٔ</span>
+            <span className={label}>
+              {t('ماهانه و سالانه بر پایهٔ', 'Monthly and yearly repeats follow the')}
+            </span>
             <select name="basis" defaultValue={draft.basis} className={inputClass}>
-              <option value="j">تقویم شمسی</option>
-              <option value="g">تقویم میلادی</option>
+              <option value="j">{t('تقویم شمسی', 'Solar Hijri calendar')}</option>
+              <option value="g">{t('تقویم میلادی', 'Gregorian calendar')}</option>
             </select>
           </label>
           <label className="col-span-2 flex flex-col gap-1">
-            <span className={label}>تکرار تا (میلادی، اختیاری)</span>
+            <span className={label}>
+              {t('تکرار تا (میلادی، اختیاری)', 'Repeat until (Gregorian, optional)')}
+            </span>
             <input
               name="repeat_until"
               type="date"
@@ -217,7 +242,7 @@ export function EventEditor({
         </div>
 
         <fieldset className="flex flex-col gap-1">
-          <legend className={label}>رنگ</legend>
+          <legend className={label}>{t('رنگ', 'Colour')}</legend>
           <div className="flex flex-wrap gap-2">
             {CONSOLE_EVENT_COLORS.map((color) => (
               <label
@@ -236,14 +261,14 @@ export function EventEditor({
                   aria-hidden="true"
                   className="size-7 rounded-pill bg-[var(--ev)] ring-offset-2 ring-offset-[var(--color-surface)] peer-checked:ring-2 peer-checked:ring-[var(--ev)] peer-focus-visible:outline-2 peer-focus-visible:outline-focus"
                 />
-                <span className="sr-only">{COLOR_WORDS[color]}</span>
+                <span className="sr-only">{t(COLOR_WORDS[color])}</span>
               </label>
             ))}
           </div>
         </fieldset>
 
         <label className="flex flex-col gap-1">
-          <span className={label}>یادداشت</span>
+          <span className={label}>{t('یادداشت', 'Notes')}</span>
           <textarea
             name="note"
             rows={4}
@@ -258,25 +283,35 @@ export function EventEditor({
       {!isNew && (
         <details className="mt-4 border-t border-default pt-3">
           <summary className="inline-flex min-h-touch cursor-pointer items-center text-sm text-danger">
-            حذف این رویداد
+            {t('حذف این رویداد', 'Delete this event')}
           </summary>
           <ConsoleForm
             action={deleteEvent}
-            submit="بله، حذف شود"
+            submit={t('بله، حذف شود', 'Yes, delete it')}
             className="mt-2 flex flex-col gap-2"
             submitClassName="min-h-touch rounded-control border border-danger px-4 text-sm font-bold text-danger"
           >
             <input type="hidden" name="id" value={draft.id ?? ''} />
             <input type="hidden" name="back" value={back} />
             <p className="text-xs text-muted">
-              رویداد از تقویم برداشته می‌شود و یادآورش دیگر نمی‌رسد؛ در کارنامهٔ کنسول می‌ماند.
+              {t(
+                'رویداد از تقویم برداشته می‌شود و یادآورش دیگر نمی‌رسد؛ در کارنامهٔ کنسول می‌ماند.',
+                'The event is removed from the calendar and its reminder stops; it stays in the Console log.',
+              )}
             </p>
           </ConsoleForm>
         </details>
       )}
       {!isNew && draft.updated_by !== undefined && draft.updated_by !== null && (
         <p className="mt-3 text-xs text-caption">
-          آخرین ویرایش: <bdi>{draft.updated_by}</bdi>
+          {t(
+            <>
+              آخرین ویرایش: <bdi>{draft.updated_by}</bdi>
+            </>,
+            <>
+              Last edited by: <bdi>{draft.updated_by}</bdi>
+            </>,
+          )}
         </p>
       )}
     </section>
