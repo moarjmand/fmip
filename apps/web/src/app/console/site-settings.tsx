@@ -6,6 +6,7 @@ import type {
   ConsoleSiteMark,
   ConsoleSiteOrderSummary,
   ConsoleSiteResponse,
+  ConsoleSiteSignups,
   ConsoleSiteStory,
   IncidentSwitchRecord,
 } from '@fmip/contracts';
@@ -21,6 +22,7 @@ import {
   clearOffer,
   languageOffer,
   showOffer,
+  signupsOffer,
   storyLines,
   switchOffer,
 } from './site-offers';
@@ -28,6 +30,7 @@ import {
   ELSEWHERE,
   FEATURE_WORDS,
   NEVER_WORDS,
+  SIGNUP_WORDS,
   SITE_ACTING_WORDS,
   SITE_PATH,
   SITE_SECTIONS,
@@ -72,7 +75,9 @@ export function SiteSettings({ data, web, ready, site, now }: SiteSettingsView) 
   const t = useT();
   const may = data.acting === 'ready';
   const notices = siteNotices(data, t);
-  const allRead = data.switches !== null && data.hidden_stories !== null && data.languages !== null;
+  const allRead = [data.switches, data.signups, data.hidden_stories, data.languages].every(
+    (part) => part !== null,
+  );
   return (
     <SiteForms>
       <SiteStale at={data.generated_at} />
@@ -95,8 +100,8 @@ export function SiteSettings({ data, web, ready, site, now }: SiteSettingsView) 
         allRead && (
           <p className="text-sm text-muted">
             {t(
-              'اکنون چیزی متوقف، پنهان یا کنار گذاشته نشده است.',
-              'Nothing is paused, hidden or set aside now.',
+              'اکنون چیزی متوقف، بسته، پنهان یا کنار گذاشته نشده است.',
+              'Nothing is paused, closed, hidden or set aside now.',
             )}
           </p>
         )
@@ -128,14 +133,19 @@ export function SiteSettings({ data, web, ready, site, now }: SiteSettingsView) 
       <Section
         name="urgent"
         note={t(
-          'برای وقتی که همین حالا باید جلوی چیزی گرفته شود. همیشه باز است و سقف ساعتی، توقف را رد نمی‌کند.',
-          'For when something has to be stopped right now. It is always open, and the hourly limit never refuses a pause.',
+          'برای وقتی که همین حالا باید جلوی چیزی گرفته شود. سقف ساعتی، متوقف کردن و بستن را رد نمی‌کند.',
+          'For when something has to be stopped right now. The hourly limit never refuses a pause or a closing.',
         )}
       >
         {data.switches === null ? (
           <Unread title={t('توقف گفت‌وگو و بحث', 'Pausing the chat and the discussion')} />
         ) : (
           data.switches.map((one) => <SwitchRow key={one.name} one={one} may={may} now={now} />)
+        )}
+        {data.signups === null ? (
+          <Unread title={t(SIGNUP_WORDS.title)} />
+        ) : (
+          <SignupsRow signups={data.signups} may={may} now={now} />
         )}
         <Stories stories={data.hidden_stories} may={may} />
       </Section>
@@ -300,8 +310,8 @@ function Unread({ title }: { title: string }) {
   );
 }
 
-const Change = ({ offer, may }: { offer: SiteOffer; may: boolean }) =>
-  may ? <SiteChange offer={offer} /> : null;
+const Change = ({ offer, may }: { offer: SiteOffer | null; may: boolean }) =>
+  may && offer !== null ? <SiteChange offer={offer} /> : null;
 
 /** What it usually is, and the last change of it. */
 function Record({ usual, mark }: { usual: string; mark: ConsoleSiteMark | null }) {
@@ -362,6 +372,47 @@ function SwitchRow({ one, may, now }: { one: IncidentSwitchRecord; may: boolean;
         </p>
       )}
       <Record usual={t('باز.', 'open.')} mark={mark} />
+    </Row>
+  );
+}
+
+function SignupsRow({
+  signups,
+  may,
+  now,
+}: {
+  signups: ConsoleSiteSignups;
+  may: boolean;
+  now: Date;
+}) {
+  const t = useT();
+  const { state, last } = signups;
+  return (
+    <Row
+      id="setting-signups"
+      title={t(SIGNUP_WORDS.title)}
+      what={t(SIGNUP_WORDS.what)}
+      badge={
+        state === 'open' ? (
+          <Badge tone={OPEN}>{t(STATE_WORDS.open)}</Badge>
+        ) : (
+          <Badge tone={STOPPED}>{t(STATE_WORDS.closed)}</Badge>
+        )
+      }
+      control={<Change offer={signupsOffer(signups, t)} may={may} />}
+    >
+      {state === 'closed_on_server' && (
+        <p className="text-sm font-bold text-danger">{t(SIGNUP_WORDS.onServer)}</p>
+      )}
+      {state === 'closed' && last !== null && (
+        <p className="text-sm font-bold text-danger">
+          {t(
+            `از ${t.ago(minutesSince(last.at, now))} بسته است.`,
+            `Closed ${t.ago(minutesSince(last.at, now))}.`,
+          )}
+        </p>
+      )}
+      <Record usual={t('باز.', 'open.')} mark={last} />
     </Row>
   );
 }

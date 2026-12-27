@@ -6,6 +6,7 @@ import {
   type ConsoleSiteMatch,
   type ConsoleSiteResponse,
   type ConsoleSiteServer,
+  type ConsoleSiteSignups,
   type ConsoleSiteStory,
   HOLDABLE_LOCALES,
   type LocaleHoldRecord,
@@ -59,6 +60,7 @@ export class ConsoleSiteService {
       acting: await this.part('acting', async () => (await this.console.right(by)).kind),
       owner: by.owner === true,
       switches: await this.part('switches', () => this.incident.records()),
+      signups: await this.part('signups', () => this.signups()),
       hidden_stories: await this.part('hidden_stories', () => this.incident.hiddenStories()),
       features: await this.part('features', () => this.homepage.featuredMatches()),
       languages: await this.part('languages', async () => languagesOf(await this.holds.records())),
@@ -92,6 +94,15 @@ export class ConsoleSiteService {
     return this.incident.stories([...new Set(ids)].slice(0, FOUND_MAX));
   }
 
+  /** Closed by the server first: the page can neither close nor open under it (D-592). */
+  private async signups(): Promise<ConsoleSiteSignups> {
+    const { closedOnServer, last } = await this.identity.signups();
+    return {
+      state: closedOnServer ? 'closed_on_server' : last?.closed === true ? 'closed' : 'open',
+      last: last === null ? null : { by: last.by, at: last.at, reason: last.reason },
+    };
+  }
+
   /**
    * What only the server sets, one word each and each written out here: the
    * answer never follows from which variables there are, so none can slip in.
@@ -101,7 +112,6 @@ export class ConsoleSiteService {
     const post = await this.channelPost.health();
     const text = this.intelligence.describe();
     return {
-      signups: this.identity.signupsOpen() ? 'open' : 'closed',
       email: onOff(delivery.email.state === 'configured'),
       push: onOff(delivery.push.state === 'configured'),
       channel_post: onOff(post.channel.state === 'configured' && post.scheduled),

@@ -492,6 +492,7 @@ describe('IdentityService.onEmailVerified', () => {
       },
       { take: async () => ({ ok: true }) } as never,
       {} as never,
+      {} as never,
     );
     return { service, marked };
   }

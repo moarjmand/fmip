@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  Param,
-  Post,
-  Req,
-  Res,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import type {
   ConsoleMemberActing,
   ConsoleMemberAddressResponse,
@@ -18,8 +9,12 @@ import type {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ConsolePeople } from '../agents-console/console-people.service';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
-import { SIGNED_OUT, answerAct, consolePerson, invalid } from '../console-acting/console-replies';
-import { refuseOverRate } from '../rate-limits/rate-limits.service';
+import {
+  answerAct,
+  consolePerson,
+  invalid,
+  passwordAgain,
+} from '../console-acting/console-replies';
 import { type ActionOutcome, ConsoleMemberActions } from './internal/member-actions';
 import { checkReason, checkStatusChange, isMemberId } from './internal/members-rules';
 import { noSuchMember } from './internal/replies';
@@ -30,9 +25,6 @@ const REFUSED = {
   owner_only: "An account that holds a role is for the console's owner.",
   deleted: 'The account was deleted.',
 } satisfies Partial<Record<ConsoleMemberActing, string>>;
-
-/** Wrong passwords here lock the name for 15 minutes, like a sign-in's (T-2286). */
-const LOCKED_SECONDS = 15 * 60;
 
 /**
  * What the agents console does to a site member (T-2289, D-575). A console
@@ -60,20 +52,8 @@ export class ConsoleMemberActionsController {
     if (!checked.ok) throw invalid(checked.fields);
     if (!isMemberId(id)) throw noSuchMember();
     const { status, reason, password } = checked.value;
-    switch (await this.people.confirmPassword(by, password)) {
-      case 'wrong':
-        throw invalid({ password: 'That is not your console password.' });
-      case 'signed_out':
-        throw new UnauthorizedException(SIGNED_OUT);
-      case 'locked':
-        return refuseOverRate(
-          reply,
-          { ok: false, retryAfterSeconds: LOCKED_SECONDS },
-          'Too many wrong passwords.',
-        );
-      case 'right':
-        return answer(reply, await this.actions.setStatus(by, id.toLowerCase(), status, reason));
-    }
+    await passwordAgain(this.people, reply, by, password, 'an action on a member');
+    return answer(reply, await this.actions.setStatus(by, id.toLowerCase(), status, reason));
   }
 
   @Post('sessions/end')

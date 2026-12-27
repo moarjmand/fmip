@@ -2,6 +2,7 @@ import {
   HOMEPAGE_FEATURE_MAX_HOURS,
   HOMEPAGE_FEATURE_MIN_HOURS,
   type ConsoleSiteFeatureRequest,
+  type ConsoleSiteOpenSignupsRequest,
   type ConsoleSiteOrderRequest,
   type ConsoleSiteTakeBackRequest,
 } from '@fmip/contracts';
@@ -103,6 +104,20 @@ export function checkTakeBack(body: unknown): Checked<ConsoleSiteTakeBackRequest
     fields.seen = 'Which change this takes back, as it was read.';
   return reason.ok && Object.keys(fields).length === 0
     ? { ok: true, value: { reason: reason.value, seen: seen as string } }
+    : { ok: false, fields };
+}
+
+/** Sign-ups opened again: a change taken back, with the console password typed again. */
+export function checkOpenSignups(body: unknown): Checked<ConsoleSiteOpenSignupsRequest> {
+  const given = fieldsOf(body, ['reason', 'seen', 'password']);
+  if (!given.ok) return given;
+  const { password, ...rest } = given.value;
+  const change = checkTakeBack(rest);
+  const fields = change.ok ? {} : { ...change.fields };
+  if (typeof password !== 'string' || password === '' || password.length > 200)
+    fields.password = 'Your console password.';
+  return change.ok && Object.keys(fields).length === 0
+    ? { ok: true, value: { ...change.value, password: password as string } }
     : { ok: false, fields };
 }
 
