@@ -26,6 +26,8 @@ import {
   removeRequestImage,
 } from '@/lib/console-actions';
 import { apiErrorWords } from './words';
+import { useT } from '#console-t';
+import { plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * Pictures on the teammate requests (T-1731, D-357), the console's only
@@ -51,8 +53,6 @@ const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
 const UPLOAD_HEADER = 'x-fmip-console-upload';
 const MB = CONSOLE_REQUEST_IMAGE_MAX_BYTES / 1024 / 1024;
 
-const fa = (n: number): string => new Intl.NumberFormat('fa-IR').format(n);
-
 /** Where the console's pages reach a picture: under the base, never the API. */
 export const pictureUrl = (base: string, requestId: string, imageId: string, thumb = false) =>
   `${base}/request-images/${requestId}/${imageId}${thumb ? '?size=thumb' : ''}`;
@@ -73,14 +73,24 @@ export function sniffKind(head: Uint8Array): Kind {
 }
 
 /** Why a file cannot go, in Persian; `null` when it can. */
-export function fileProblem(name: string, size: number, kind: Kind): string | null {
+export function fileProblem(name: string, size: number, kind: Kind, t: ConsoleT): string | null {
   const label = `«${name}»`;
-  if (size === 0) return `${label} خالی است.`;
+  if (size === 0) return t(`${label} خالی است.`, `${label} is empty.`);
   if (size > CONSOLE_REQUEST_IMAGE_MAX_BYTES)
-    return `${label} بزرگ‌تر از ${fa(MB)} مگابایت است؛ نسخهٔ کوچک‌تری بفرستید.`;
+    return t(
+      `${label} بزرگ‌تر از ${t.n(MB)} مگابایت است؛ نسخهٔ کوچک‌تری بفرستید.`,
+      `${label} is larger than ${t.n(MB)} MB; send a smaller copy.`,
+    );
   if (kind === 'heic')
-    return `${label} عکس آیفون با قالب اچ‌ئی‌آی‌سی است و اینجا خوانده نمی‌شود؛ از آن اسکرین‌شات بگیرید یا جی‌پگ بفرستید.`;
-  if (kind === null) return `${label} تصویر پی‌ان‌جی، جی‌پگ، وب‌پی یا گیف نیست.`;
+    return t(
+      `${label} عکس آیفون با قالب اچ‌ئی‌آی‌سی است و اینجا خوانده نمی‌شود؛ از آن اسکرین‌شات بگیرید یا جی‌پگ بفرستید.`,
+      `${label} is an iPhone photo in HEIC format and cannot be read here; take a screenshot of it or send a JPEG.`,
+    );
+  if (kind === null)
+    return t(
+      `${label} تصویر پی‌ان‌جی، جی‌پگ، وب‌پی یا گیف نیست.`,
+      `${label} is not a PNG, JPEG, WebP or GIF image.`,
+    );
   return null;
 }
 
@@ -88,16 +98,20 @@ export function fileProblem(name: string, size: number, kind: Kind): string | nu
 async function screen(
   files: File[],
   room: number,
+  t: ConsoleT,
 ): Promise<{ accepted: File[]; problems: string[] }> {
   const accepted: File[] = [];
   const problems: string[] = [];
   for (const file of files) {
     const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-    const problem = fileProblem(file.name || 'تصویر', file.size, sniffKind(head));
+    const problem = fileProblem(file.name || t('تصویر', 'image'), file.size, sniffKind(head), t);
     if (problem !== null) problems.push(problem);
     else if (accepted.length >= room)
       problems.push(
-        `هر درخواست حداکثر ${fa(CONSOLE_REQUEST_IMAGES_MAX)} تصویر دارد؛ «${file.name || 'تصویر'}» اضافه نشد.`,
+        t(
+          `هر درخواست حداکثر ${t.n(CONSOLE_REQUEST_IMAGES_MAX)} تصویر دارد؛ «${file.name || 'تصویر'}» اضافه نشد.`,
+          `A request holds at most ${plural(CONSOLE_REQUEST_IMAGES_MAX, 'image')}; “${file.name || 'image'}” was not added.`,
+        ),
       );
     else accepted.push(file);
   }
@@ -128,6 +142,7 @@ function upload(
   file: File,
   caption: string,
   onProgress: (share: number) => void,
+  t: ConsoleT,
 ): Promise<Uploaded> {
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
@@ -146,9 +161,19 @@ function upload(
       } catch {
         message = undefined;
       }
-      resolve({ ok: false, message: apiErrorWords(message, 'تصویر بارگذاری نشد.') });
+      resolve({
+        ok: false,
+        message: apiErrorWords(message, t('تصویر بارگذاری نشد.', 'The image was not uploaded.'), t),
+      });
     };
-    xhr.onerror = () => resolve({ ok: false, message: 'اتصال قطع شد؛ تصویر بارگذاری نشد.' });
+    xhr.onerror = () =>
+      resolve({
+        ok: false,
+        message: t(
+          'اتصال قطع شد؛ تصویر بارگذاری نشد.',
+          'The connection dropped; the image was not uploaded.',
+        ),
+      });
     xhr.send(file);
   });
 }
@@ -211,6 +236,7 @@ export function AttachZone({
   disabled?: boolean;
   dragging?: boolean;
 }) {
+  const t = useT();
   const take = (input: HTMLInputElement) => {
     if (input.files !== null && input.files.length > 0) onFiles(Array.from(input.files));
     input.value = '';
@@ -226,21 +252,49 @@ export function AttachZone({
     >
       {full ? (
         <p className="text-sm text-muted">
-          این درخواست {fa(CONSOLE_REQUEST_IMAGES_MAX)} تصویر دارد؛ برای افزودن، یکی را حذف کنید.
+          {t(
+            <>
+              این درخواست {t.n(CONSOLE_REQUEST_IMAGES_MAX)} تصویر دارد؛ برای افزودن، یکی را حذف
+              کنید.
+            </>,
+            <>
+              This request has {plural(CONSOLE_REQUEST_IMAGES_MAX, 'image')}; remove one to add
+              another.
+            </>,
+          )}
         </p>
       ) : (
         <>
           <p className="text-sm text-fg">
-            تصویر را اینجا بکشید و رها کنید، از کلیپ‌بورد بچسبانید (
-            <kbd dir="ltr" className="rounded-sm border border-default px-1 text-xs">
-              Ctrl+V
-            </kbd>
-            ) یا انتخاب کنید.
+            {t(
+              <>
+                تصویر را اینجا بکشید و رها کنید، از کلیپ‌بورد بچسبانید (
+                <kbd dir="ltr" className="rounded-sm border border-default px-1 text-xs">
+                  Ctrl+V
+                </kbd>
+                ) یا انتخاب کنید.
+              </>,
+              <>
+                Drag and drop an image here, paste it from the clipboard ({' '}
+                <kbd dir="ltr" className="rounded-sm border border-default px-1 text-xs">
+                  {' '}
+                  Ctrl+V{' '}
+                </kbd>{' '}
+                ) or choose one.
+              </>,
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <label className={BUTTON}>
-              <span aria-hidden="true">＋</span>
-              انتخاب تصویر
+              {t(
+                <>
+                  <span aria-hidden="true">＋</span>
+                  انتخاب تصویر
+                </>,
+                <>
+                  <span aria-hidden="true">＋</span> Choose image
+                </>,
+              )}
               <input
                 type="file"
                 accept={ACCEPT}
@@ -251,7 +305,7 @@ export function AttachZone({
               />
             </label>
             <label className={`${BUTTON} hidden pointer-coarse:inline-flex`}>
-              گرفتن عکس
+              {t('گرفتن عکس', 'Take a photo')}
               <input
                 type="file"
                 accept="image/*"
@@ -263,9 +317,20 @@ export function AttachZone({
             </label>
           </div>
           <p className="text-xs text-caption">
-            <span dir="ltr">PNG · JPEG · WebP · GIF</span>؛ هر تصویر تا {fa(MB)} مگابایت، حداکثر{' '}
-            {fa(CONSOLE_REQUEST_IMAGES_MAX)} تصویر. همهٔ اطلاعات پنهان عکس (مثل مکان) پاک می‌شود.
-            {remaining < CONSOLE_REQUEST_IMAGES_MAX && ` ${fa(remaining)} جای خالی مانده.`}
+            {t(
+              <>
+                <span dir="ltr">PNG · JPEG · WebP · GIF</span>؛ هر تصویر تا {t.n(MB)} مگابایت،
+                حداکثر {t.n(CONSOLE_REQUEST_IMAGES_MAX)} تصویر. همهٔ اطلاعات پنهان عکس (مثل مکان)
+                پاک می‌شود.
+                {remaining < CONSOLE_REQUEST_IMAGES_MAX && ` ${t.n(remaining)} جای خالی مانده.`}
+              </>,
+              <>
+                <span dir="ltr">PNG · JPEG · WebP · GIF</span>; up to {t.n(MB)} MB per image, at
+                most {plural(CONSOLE_REQUEST_IMAGES_MAX, 'image')}. All hidden photo information
+                (such as location) is removed.{' '}
+                {remaining < CONSOLE_REQUEST_IMAGES_MAX && ` ${plural(remaining, 'slot')} left.`}
+              </>,
+            )}
           </p>
         </>
       )}
@@ -285,9 +350,14 @@ export function PendingStrip({
   onRemove: (key: string) => void;
   captions?: boolean;
 }) {
+  const t = useT();
   if (pending.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-3" aria-label="تصویرهای پیوست" data-testid="pending-strip">
+    <ul
+      className="flex flex-wrap gap-3"
+      aria-label={t('تصویرهای پیوست', 'Attached images')}
+      data-testid="pending-strip"
+    >
       {pending.map((p) => (
         <li
           key={p.key}
@@ -307,7 +377,10 @@ export function PendingStrip({
               <button
                 type="button"
                 onClick={() => onRemove(p.key)}
-                aria-label={`حذف «${p.file.name || 'تصویر'}»`}
+                aria-label={t(
+                  `حذف «${p.file.name || 'تصویر'}»`,
+                  `Remove “${p.file.name || 'image'}”`,
+                )}
                 className={`absolute end-1 top-1 grid size-7 place-items-center rounded-full bg-fg text-sm leading-none text-canvas ${FOCUS}`}
               >
                 ×
@@ -317,7 +390,7 @@ export function PendingStrip({
           {p.state === 'uploading' ? (
             <div
               role="progressbar"
-              aria-label="بارگذاری"
+              aria-label={t('بارگذاری', 'Uploading')}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(p.progress * 100)}
@@ -334,8 +407,8 @@ export function PendingStrip({
               onChange={(event) => onCaption(p.key, event.currentTarget.value)}
               maxLength={CONSOLE_REQUEST_IMAGE_CAPTION_MAX}
               dir="auto"
-              placeholder="توضیح (اختیاری)"
-              aria-label="توضیح تصویر"
+              placeholder={t('توضیح (اختیاری)', 'Caption (optional)')}
+              aria-label={t('توضیح تصویر', 'Image caption')}
               className={`${INPUT} min-h-9 px-2 text-xs`}
             />
           ) : null}
@@ -415,6 +488,7 @@ function pastedFiles(event: ClipboardEvent | ReactClipboardEvent): File[] {
  * caption and progress; what could not go is said, per picture, in Persian.
  */
 export function NewRequestForm({ base }: { base: string }) {
+  const t = useT();
   const form = useRef<HTMLFormElement>(null);
   const { pending, setPending, patch, drop } = usePending();
   const [problems, setProblems] = useState<string[]>([]);
@@ -427,7 +501,7 @@ export function NewRequestForm({ base }: { base: string }) {
 
   const add = async (files: File[]) => {
     if (files.length === 0) return;
-    const { accepted, problems: found } = await screen(files, room);
+    const { accepted, problems: found } = await screen(files, room, t);
     setProblems(found);
     setPending((list) => [...list, ...accepted.map(pendingOf)]);
   };
@@ -441,16 +515,24 @@ export function NewRequestForm({ base }: { base: string }) {
       setStatus({ error: null, done: null });
       const created = await createRequest({ error: null, done: null }, data);
       if (created.error !== null || created.id === undefined) {
-        setStatus({ error: created.error ?? 'درخواست ثبت نشد.', done: null });
+        setStatus({
+          error: created.error ?? t('درخواست ثبت نشد.', 'The request was not saved.'),
+          done: null,
+        });
         return;
       }
       const failed: string[] = [];
       for (const p of pending) {
         patch(p.key, { state: 'uploading', progress: 0, error: null });
-        const sent = await upload(base, created.id, p.file, p.caption, (share) =>
-          patch(p.key, { progress: share }),
+        const sent = await upload(
+          base,
+          created.id,
+          p.file,
+          p.caption,
+          (share) => patch(p.key, { progress: share }),
+          t,
         );
-        if (!sent.ok) failed.push(`«${p.file.name || 'تصویر'}»: ${sent.message}`);
+        if (!sent.ok) failed.push(`«${p.file.name || t('تصویر', 'image')}»: ${sent.message}`);
         drop(p.key);
       }
       element.reset();
@@ -461,11 +543,17 @@ export function NewRequestForm({ base }: { base: string }) {
               error: null,
               done:
                 pending.length === 0
-                  ? 'درخواست ثبت شد.'
-                  : `درخواست با ${fa(pending.length)} تصویر ثبت شد.`,
+                  ? t('درخواست ثبت شد.', 'Request saved.')
+                  : t(
+                      `درخواست با ${t.n(pending.length)} تصویر ثبت شد.`,
+                      `Request saved with ${plural(pending.length, 'image')}.`,
+                    ),
             }
           : {
-              error: `درخواست ثبت شد، اما ${fa(failed.length)} تصویر بارگذاری نشد؛ می‌توانید روی کارت درخواست دوباره اضافه کنید.`,
+              error: t(
+                `درخواست ثبت شد، اما ${t.n(failed.length)} تصویر بارگذاری نشد؛ می‌توانید روی کارت درخواست دوباره اضافه کنید.`,
+                `The request was saved, but ${plural(failed.length, 'image')} did not upload; you can add them again on the request card.`,
+              ),
               done: null,
             },
       );
@@ -487,18 +575,18 @@ export function NewRequestForm({ base }: { base: string }) {
       data-testid="new-request-form"
     >
       <label className="flex flex-col gap-1 text-xs text-muted">
-        عنوان
+        {t('عنوان', 'Title')}
         <input
           name="title"
           required
           maxLength={CONSOLE_REQUEST_TITLE_MAX}
           dir="auto"
-          placeholder="هم‌تیمی چه می‌خواهد؟"
+          placeholder={t('هم‌تیمی چه می‌خواهد؟', 'What does the teammate want?')}
           className={INPUT}
         />
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted">
-        جزئیات (اختیاری)
+        {t('جزئیات (اختیاری)', 'Details (optional)')}
         <textarea
           name="body"
           rows={3}
@@ -508,7 +596,9 @@ export function NewRequestForm({ base }: { base: string }) {
         />
       </label>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-xs text-muted">تصویر (اختیاری)</legend>
+        <legend className="mb-1 text-xs text-muted">
+          {t('تصویر (اختیاری)', 'Image (optional)')}
+        </legend>
         <AttachZone
           onFiles={(files) => void add(files)}
           remaining={room}
@@ -523,12 +613,19 @@ export function NewRequestForm({ base }: { base: string }) {
         <Problems problems={problems} />
       </fieldset>
       <label className="flex items-center gap-2 text-sm text-fg">
-        <input type="checkbox" name="priority" value="high" />
-        فوری
+        {t(
+          <>
+            <input type="checkbox" name="priority" value="high" />
+            فوری
+          </>,
+          <>
+            <input type="checkbox" name="priority" value="high" /> Urgent
+          </>,
+        )}
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={busy} className={PRIMARY}>
-          {busy ? '…' : 'ثبت درخواست'}
+          {busy ? '…' : t('ثبت درخواست', 'Save request')}
         </button>
         <p role="status" aria-live="polite" className="text-sm">
           {status.error !== null && <span className="text-danger">{status.error}</span>}
@@ -573,6 +670,7 @@ export function CardImages({
   images: ConsoleRequestImage[];
   open: boolean;
 }) {
+  const t = useT();
   const anchor = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement | null>(null);
   const { pending, setPending, patch, drop } = usePending();
@@ -586,7 +684,7 @@ export function CardImages({
 
   const add = async (files: File[]) => {
     if (!open || files.length === 0) return;
-    const { accepted, problems: found } = await screen(files, room);
+    const { accepted, problems: found } = await screen(files, room, t);
     setProblems(found);
     if (accepted.length === 0) return;
     const queued = accepted.map(pendingOf);
@@ -595,13 +693,18 @@ export function CardImages({
       const failed: string[] = [];
       for (const p of queued) {
         patch(p.key, { state: 'uploading', progress: 0 });
-        const sent = await upload(base, requestId, p.file, '', (share) =>
-          patch(p.key, { progress: share }),
+        const sent = await upload(
+          base,
+          requestId,
+          p.file,
+          '',
+          (share) => patch(p.key, { progress: share }),
+          t,
         );
         if (sent.ok) drop(p.key);
         else {
           patch(p.key, { state: 'failed', error: sent.message });
-          failed.push(`«${p.file.name || 'تصویر'}»: ${sent.message}`);
+          failed.push(`«${p.file.name || t('تصویر', 'image')}»: ${sent.message}`);
         }
       }
       setProblems((list) => [...list, ...failed]);
@@ -634,7 +737,7 @@ export function CardImages({
           <summary
             className={`inline-flex min-h-touch cursor-pointer items-center rounded-control px-2 text-sm text-accent ${FOCUS}`}
           >
-            افزودن تصویر
+            {t('افزودن تصویر', 'Add image')}
           </summary>
           <div className="mt-2 flex flex-col gap-2">
             <AttachZone
@@ -669,11 +772,13 @@ export function Gallery({
   images: ConsoleRequestImage[];
   editable: boolean;
 }) {
+  const t = useT();
   const [index, setIndex] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const remove = (image: ConsoleRequestImage) => {
-    if (!window.confirm('این تصویر از درخواست حذف شود؟')) return;
+    if (!window.confirm(t('این تصویر از درخواست حذف شود؟', 'Remove this image from the request?')))
+      return;
     startTransition(async () => {
       const done = await removeRequestImage(requestId, image.id);
       setMessage(done.error);
@@ -688,14 +793,21 @@ export function Gallery({
   };
   return (
     <>
-      <ul className="flex flex-wrap gap-2" aria-label="تصویرهای درخواست" data-testid="thumbnails">
+      <ul
+        className="flex flex-wrap gap-2"
+        aria-label={t('تصویرهای درخواست', 'Request images')}
+        data-testid="thumbnails"
+      >
         {images.map((image, i) => (
           <li key={image.id} className="flex w-28 flex-col gap-1 sm:w-32">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setIndex(i)}
-                aria-label={`بزرگ‌نمایی تصویر ${fa(image.position)}${image.caption ? `: ${image.caption}` : ''}`}
+                aria-label={t(
+                  `بزرگ‌نمایی تصویر ${t.n(image.position)}${image.caption ? `: ${image.caption}` : ''}`,
+                  `Enlarge image ${t.n(image.position)}${image.caption ? `: ${image.caption}` : ''}`,
+                )}
                 className={`block w-full overflow-hidden rounded-control border border-default bg-canvas ${FOCUS}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- a private picture behind the console session, not an optimisable asset */}
@@ -704,7 +816,10 @@ export function Gallery({
                   width={image.thumb_width}
                   height={image.thumb_height}
                   loading="lazy"
-                  alt={image.caption ?? `تصویر ${fa(image.position)}`}
+                  alt={
+                    image.caption ??
+                    t(`تصویر ${t.n(image.position)}`, `Image ${t.n(image.position)}`)
+                  }
                   className="aspect-[4/3] w-full object-cover"
                 />
               </button>
@@ -712,7 +827,10 @@ export function Gallery({
                 <button
                   type="button"
                   onClick={() => remove(image)}
-                  aria-label={`حذف تصویر ${fa(image.position)}`}
+                  aria-label={t(
+                    `حذف تصویر ${t.n(image.position)}`,
+                    `Delete image ${t.n(image.position)}`,
+                  )}
                   className={`absolute end-1 top-1 grid size-7 place-items-center rounded-full bg-fg text-sm leading-none text-canvas ${FOCUS}`}
                 >
                   ×
@@ -724,8 +842,11 @@ export function Gallery({
                 defaultValue={image.caption ?? ''}
                 maxLength={CONSOLE_REQUEST_IMAGE_CAPTION_MAX}
                 dir="auto"
-                placeholder="توضیح (اختیاری)"
-                aria-label={`توضیح تصویر ${fa(image.position)}`}
+                placeholder={t('توضیح (اختیاری)', 'Caption (optional)')}
+                aria-label={t(
+                  `توضیح تصویر ${t.n(image.position)}`,
+                  `Caption of image ${t.n(image.position)}`,
+                )}
                 onBlur={(event) => caption(image, event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
@@ -780,6 +901,7 @@ export function Lightbox({
   index: number | null;
   onIndex: (index: number | null) => void;
 }) {
+  const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
   const shown = index === null ? null : (images[index] ?? null);
@@ -795,9 +917,11 @@ export function Lightbox({
   const move = (step: number) => {
     if (index !== null && count > 0) onIndex((index + step + count) % count);
   };
+  // The next picture stands to the left in Persian and to the right in English.
+  const toTheLeft = t.dir === 'rtl' ? 1 : -1;
   const keys = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
-    if (event.key === 'ArrowLeft') move(1);
-    else if (event.key === 'ArrowRight') move(-1);
+    if (event.key === 'ArrowLeft') move(toTheLeft);
+    else if (event.key === 'ArrowRight') move(-toTheLeft);
     else return;
     event.preventDefault();
   };
@@ -808,15 +932,15 @@ export function Lightbox({
     if (start.current === null) return;
     const dx = event.clientX - start.current;
     start.current = null;
-    // Right to left: dragging to the right brings in the next picture.
-    if (Math.abs(dx) > 50) move(dx > 0 ? 1 : -1);
+    // Dragging to the right brings in the picture that stands to the left.
+    if (Math.abs(dx) > 50) move(dx > 0 ? toTheLeft : -toTheLeft);
   };
 
   return (
     <dialog
       ref={dialog}
       data-testid="lightbox"
-      aria-label="نمایش تصویر"
+      aria-label={t('نمایش تصویر', 'Image viewer')}
       onClose={() => onIndex(null)}
       onKeyDown={keys}
       onClick={(event) => {
@@ -826,7 +950,14 @@ export function Lightbox({
     >
       <div className="flex max-h-[100dvh] flex-col gap-2 p-2 sm:p-4">
         <div className="flex items-center justify-between gap-2 text-sm text-fg">
-          <span>{shown === null ? '' : `تصویر ${fa((index ?? 0) + 1)} از ${fa(count)}`}</span>
+          <span>
+            {shown === null
+              ? ''
+              : t(
+                  `تصویر ${t.n((index ?? 0) + 1)} از ${t.n(count)}`,
+                  `Image ${t.n((index ?? 0) + 1)} of ${t.n(count)}`,
+                )}
+          </span>
           <div className="flex items-center gap-2">
             {shown !== null && (
               <a
@@ -834,13 +965,13 @@ export function Lightbox({
                 download={`request-${requestId.slice(0, 8)}-${shown.position}.webp`}
                 className={`inline-flex min-h-touch items-center rounded-control border border-strong px-3 text-fg hover:bg-surface-raised ${FOCUS}`}
               >
-                دانلود
+                {t('دانلود', 'Download')}
               </a>
             )}
             <button
               type="button"
               onClick={() => onIndex(null)}
-              aria-label="بستن"
+              aria-label={t('بستن', 'Close')}
               className={`grid size-11 place-items-center rounded-control text-2xl leading-none text-fg hover:bg-surface-raised ${FOCUS}`}
             >
               ×
@@ -859,7 +990,9 @@ export function Lightbox({
               src={pictureUrl(base, requestId, shown.id)}
               width={shown.width}
               height={shown.height}
-              alt={shown.caption ?? `تصویر ${fa(shown.position)}`}
+              alt={
+                shown.caption ?? t(`تصویر ${t.n(shown.position)}`, `Image ${t.n(shown.position)}`)
+              }
               draggable={false}
               className="max-h-[78dvh] w-auto max-w-full select-none rounded-control object-contain"
             />
@@ -869,18 +1002,18 @@ export function Lightbox({
               <button
                 type="button"
                 onClick={() => move(-1)}
-                aria-label="تصویر قبلی"
+                aria-label={t('تصویر قبلی', 'Previous image')}
                 className={`absolute start-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-strong bg-surface text-2xl text-fg ${FOCUS}`}
               >
-                ›
+                {t('›', '‹')}
               </button>
               <button
                 type="button"
                 onClick={() => move(1)}
-                aria-label="تصویر بعدی"
+                aria-label={t('تصویر بعدی', 'Next image')}
                 className={`absolute end-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-strong bg-surface text-2xl text-fg ${FOCUS}`}
               >
-                ‹
+                {t('‹', '›')}
               </button>
             </>
           )}

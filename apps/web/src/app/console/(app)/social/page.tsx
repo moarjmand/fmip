@@ -4,8 +4,12 @@ import { consoleBase } from '@/lib/console-base';
 import { SocialTab, socialTabOf } from '../../social';
 import { usageRange } from '../../social-usage';
 import { Card, PageTitle } from '../../ui';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'شبکه‌های اجتماعی' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('شبکه‌های اجتماعی', 'Social media') };
+}
 
 /**
  * «شبکه‌های اجتماعی» (T-1836, D-427): the social posts' queue and controls,
@@ -17,6 +21,7 @@ export default async function ConsoleSocialPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await consoleT();
   const query = await searchParams;
   const one = (key: string): string | undefined => {
     const value = query[key];
@@ -26,10 +31,13 @@ export default async function ConsoleSocialPage({
   if (!result.ok) {
     return (
       <>
-        <PageTitle>شبکه‌های اجتماعی</PageTitle>
+        <PageTitle>{t('شبکه‌های اجتماعی', 'Social media')}</PageTitle>
         <Card>
           <p role="alert" className="text-sm text-danger">
-            وضعیت پست‌ها اکنون خوانده نمی‌شود؛ کمی بعد صفحه را دوباره باز کنید.
+            {t(
+              'وضعیت پست‌ها اکنون خوانده نمی‌شود؛ کمی بعد صفحه را دوباره باز کنید.',
+              'The posts’ status cannot be read right now; open the page again a little later.',
+            )}
           </p>
         </Card>
       </>
