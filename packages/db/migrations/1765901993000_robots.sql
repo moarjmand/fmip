@@ -15,12 +15,16 @@
 -- The last three are append-only: a robot's pick can be worked out again from
 -- its facts and its rule, and neither moves (rules 5 and 8).
 --
--- New tables, and one unique key on `user_account`, a table of a few rows.
+-- New tables, and one unique key each on `user_account` and `user_prediction`,
+-- tables of a few rows.
 
 SET LOCAL lock_timeout = '5s';
 
--- So that `robot` can say in its key that the account is a robot's.
+-- So that `robot` can say in its key that the account is a robot's, and a
+-- call that the prediction is that robot's of that match.
 ALTER TABLE user_account ADD CONSTRAINT user_account_id_kind_key UNIQUE (id, kind);
+ALTER TABLE user_prediction
+  ADD CONSTRAINT user_prediction_id_whose_key UNIQUE (id, user_id, fixture_id);
 
 CREATE TABLE robot (
   user_id    uuid PRIMARY KEY,
@@ -60,6 +64,8 @@ CREATE TABLE robot_facts (
   facts       jsonb NOT NULL,
   gathered_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT robot_facts_once UNIQUE (fixture_id, shape),
+  -- So that a call can say in its key which match its facts are of.
+  CONSTRAINT robot_facts_whose UNIQUE (id, fixture_id),
   CONSTRAINT robot_facts_shape_check CHECK (shape > 0),
   CONSTRAINT robot_facts_object CHECK (jsonb_typeof(facts) = 'object')
 );
@@ -79,11 +85,16 @@ CREATE TABLE robot_call (
   sentence      text,
   said_en       text,
   said_fa       text,
-  facts_id      uuid REFERENCES robot_facts (id) ON DELETE RESTRICT,
-  prediction_id uuid UNIQUE REFERENCES user_prediction (id) ON DELETE RESTRICT,
+  facts_id      uuid,
+  prediction_id uuid UNIQUE,
   called_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (robot_id, fixture_id),
   FOREIGN KEY (robot_id, rule_version) REFERENCES robot_rule (robot_id, version) ON DELETE RESTRICT,
+  -- The facts are this match's, and the prediction this robot's of this match.
+  CONSTRAINT robot_call_facts_fkey FOREIGN KEY (facts_id, fixture_id)
+    REFERENCES robot_facts (id, fixture_id) ON DELETE RESTRICT,
+  CONSTRAINT robot_call_prediction_fkey FOREIGN KEY (prediction_id, robot_id, fixture_id)
+    REFERENCES user_prediction (id, user_id, fixture_id) ON DELETE RESTRICT,
   CONSTRAINT robot_call_outcome_check CHECK (outcome IN ('picked', 'passed', 'missed')),
   CONSTRAINT robot_call_reason_format CHECK (reason ~ '^[a-z]+(_[a-z]+)*$'),
   CONSTRAINT robot_call_said_whole CHECK (
@@ -124,4 +135,5 @@ DROP TABLE robot_call;
 DROP TABLE robot_facts;
 DROP TABLE robot_rule;
 DROP TABLE robot;
+ALTER TABLE user_prediction DROP CONSTRAINT user_prediction_id_whose_key;
 ALTER TABLE user_account DROP CONSTRAINT user_account_id_kind_key;

@@ -29,8 +29,13 @@ export interface SideFacts {
 
 export interface MatchFacts {
   fixture_id: string;
-  /** Neither side is at home. */
-  neutral: boolean;
+  /**
+   * Whether the side named first plays at its own ground: false on ground
+   * marked neutral, null where our records cannot tell. The feed does not say
+   * which ground is neutral, so a match is not taken for a home match unless
+   * something says that it is one (rule 3).
+   */
+  at_home: boolean | null;
   home: SideFacts;
   away: SideFacts;
 }
