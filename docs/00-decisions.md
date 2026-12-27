@@ -1123,3 +1123,20 @@ Accepted · 2026-12-26 · T-2290 · From the UI review of 2026-12-25, wave two, 
 **Rejected.** *Folded sections on one page*: the page would still ask for everything, and a folded form that was refused would hide its own answer. *Separate routes (`/settings/privacy`)*: the forms refresh `/settings`, and one address with a parameter keeps that true for all of them. *Alerts as a fifth tab*: that page has a table of its own and is reached from Following and from the notifications page.
 
 **Consequences.** An old link to `/settings#restrictions`, `#download-data` or `#delete-account` now opens Account. The site writes none of them any more.
+
+
+## D-579 — All competitions is one list at every width
+
+Accepted · 2026-12-26 · T-2293 · Supersedes D-283 (the tiles and the cards) and D-301 item 7's exception for the page from 768px · Follows D-207, rules 1, 3, 4 and 7
+
+**Context.** From 768px the page showed its competitions twice: a tile for each country, then every country again with a card for each competition. Of its 25 countries 15 have one competition, so the reader scrolled past the same list two times, and neither said what a competition does today. A phone has read one list since D-301, by region, with each competition's next match, and the header's menu shows that list on a desktop. The interface review of 2026-12-25 proposed the phone's form for the desktop, and the maintainer approved its proposals.
+
+**Decision.**
+1. The page is the menu's list at every width: one column on a phone, two from 768px, three from 1280px, each region a card that is never broken across two columns. The order, the statuses, the filter and the All / Today / Live toggles are the menu's.
+2. The filter is still a form a reader without a script can send (`?q=`), and the address still follows what is typed.
+3. An older address of a country (`?country=eng`) opens the list filtered by that country's name; a country we do not follow, or a region's old word, opens the whole list.
+4. The tiles, the cards, the region marks, the flag component and their six catalogue entries are removed. The API still sends a country's flag and a competition's season.
+
+**Rejected.** *Keeping the tiles above the one list*: a chooser as long as what it chooses from. *The header panel's five tracks on the page*: they need the menu's width, and leave a long empty column under the short regions. *Flags beside the group names*: a group is a region, not a country.
+
+**Consequences.** The season a competition is in is read on its own page and no longer in the list. The page and the header's menu cannot disagree, because one component draws both.

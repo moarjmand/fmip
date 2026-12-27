@@ -94,7 +94,7 @@ export interface CompetitionsResponse {
 
 /**
  * One competition in the directory (T-1433): the header's competitions bar
- * and the All competitions page. Its country is named so the page can group
+ * and the All competitions page. Its country is named so a reader can filter
  * by it; a continental or international competition has none.
  */
 export interface CompetitionDirectoryEntry {

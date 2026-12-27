@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3253), grouped by folder, with one line on
+Every file in the repository (3249), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -312,7 +312,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 363
+- [`apps/web/src/components`](#appswebsrccomponents) — 359
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -2938,7 +2938,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | All competitions (T-1433, T-1612): every league and cup we follow, from our own API (`GET /competitions/directory`), grouped -- international, then continental, then each country. |
+| `page.tsx` | All competitions (T-1433): every league and cup we follow, from our own API (`GET /competitions/directory`), by region, each with what it is doing today in the reader's zone -- the list the header's menu opens (T-1643,… |
 
 ## apps/web/src/app/[locale]/contact
 
@@ -3654,13 +3654,11 @@ machine, `docs/18-handover.md`.
 | `competition-order-admin.tsx` | The competitions' order (T-1162, D-154): where each competition sits on the scores page and the homepage after a member's favourites, in the order readers meet them now. |
 | `competition-page.spec.tsx` | The competition page's shared modules (T-1385, D-203): the follow control, live freshness, every module's coverage as a badge, the season in figures and the players' boards. |
 | `competition-page.tsx` | The competition page's shared modules, first drawn for the Hybrid design (T-1385, D-203): the panels the club, player and coach pages also use, the follow form, the players' boards, the season in figures and the coverag… |
-| `competitions-directory.spec.tsx` | The All competitions page's list (T-1433, T-1612), drawn: the groups, the chooser's tiles, the filter, the words in Persian, and only logical CSS. |
-| `competitions-directory.tsx` | A group as the page hands it over: its heading and its count already in the reader's words. |
 | `competitions-menu-panel.tsx` | The competitions menu's panel and list (T-1643, D-301), the code a reader fetches only when they first point at, focus or open Competitions: the header's shell (`competitions-menu-view.tsx`) loads it lazily, so no page… |
 | `competitions-menu-tonight.spec.ts` | The menu past midnight (T-2292): last night's matches in play are live in it, its others are gone. |
 | `competitions-menu-view.tsx` | The competitions menu in the header (T-1643, D-301): the nav's Competitions trigger and the panel's shell, the only parts on every page's first load (D-264). |
 | `competitions-menu.spec.tsx` | The competitions menu drawn (T-1643, D-301): every competition by region with its status, the counts and toggles from today's scores, nothing guessed when an answer is missing, Persian on /fa, the trigger a link without… |
-| `competitions-menu.tsx` | The competitions menu (T-1643, D-301): every competition at once, grouped by region, each with what it is doing today -- the header's Competitions panel from 1024px, and the competitions page's list on a phone. |
+| `competitions-menu.tsx` | The competitions menu (T-1643, D-301): every competition at once, grouped by region, each with what it is doing today -- the header's Competitions panel from 1024px, and the competitions page's list at every width (T-22… |
 | `compose-rules-link.spec.tsx` | Tests for `compose-rules-link`. |
 | `compose-rules-link.tsx` | "Community rules" beside a composer's send button (T-2039, design des-2026-12-06 3(b)): the rules in plain words, one tap from where a member writes. |
 | `contributors-admin.spec.ts` | Contributors on the web (T-612): the same four actions as the API -- grant, pause, resume, withdraw -- each with a reason, and eligibility kept apart from the grant as the contract keeps them apart. |
@@ -3668,8 +3666,6 @@ machine, `docs/18-handover.md`.
 | `conversation-controls.tsx` | The composer (blueprint 8.3, T-224). A plain form over a server action (`sendMessageAction`): it works without JavaScript, and there is **no socket behind it** — T-230 is the transport, and this surface is correct befor… |
 | `conversation.spec.ts` | The conversation surface's guards (T-224). |
 | `conversation.tsx` | A member's call on a shared prediction card, in words. |
-| `country-flag.spec.tsx` | Country flags and region marks (T-1612, D-283): a flag from our own origin in a flag's 4:3 shape (T-1611), or a neutral dashed box with the country's code that cannot pass for a flag (rule 3); a globe and a map for the… |
-| `country-flag.tsx` | A country's flag, and the two region marks beside it (T-1612, D-283). |
 | `data-export.spec.ts` | Download my data on the page (T-846, D-158). |
 | `data-quality-admin.spec.tsx` | The data-quality page (T-821): open findings by check and competition, linked, reviewable. |
 | `data-quality-admin.tsx` | Data-quality findings over the stored feed (T-820, T-821): when each check last ran, open findings per competition and check, and each open finding with links to the match or team it names. |
@@ -4076,8 +4072,8 @@ machine, `docs/18-handover.md`.
 | `competition-overview.ts` | The Hybrid competition page's pure helpers (T-1385, D-203): which tab the URL opens, the links that keep the season, the round the Overview calls "this matchweek", fixtures grouped by round, and the league's figures cou… |
 | `competition.spec.ts` | Tests for `competition`. |
 | `competition.ts` | The competition page's pure helpers (T-035): the season the URL selects, the links that keep it, and how a fixture and a form run read. |
-| `competitions-directory.spec.ts` | The competitions directory's choices (T-1433): the bar's slice of the product's order, the page's groups, and the filter. |
-| `competitions-directory.ts` | The competitions directory's pure choices (T-1433): what the header's competitions bar shows, how the All competitions page groups every competition, and what its filter matches. |
+| `competitions-directory.spec.ts` | What the All competitions page's filter opens with (T-1433, T-2293). |
+| `competitions-directory.ts` | How many competitions a rail names before "All competitions" covers the rest. |
 | `competitions-menu-actions.ts` | The competitions menu's list, drawn by the server when the header's panel asks (T-1643, D-301): on the first opening of a page -- or a hover of its trigger just before -- and again on an opening once what it has is more… |
 | `competitions-menu-state.ts` | The competitions menu's client side (T-1643, D-301): whether it is open, who opened it, and the shape of what it draws. |
 | `competitions-menu.spec.ts` | The competitions menu's rules (T-1643, D-301): which group each competition is filed under, its order there, its status, and what the filter and the toggles keep. |
@@ -4378,7 +4374,7 @@ machine, `docs/18-handover.md`.
 | `club.spec.ts` | The club page in the Stadiomind Club board (T-1499, T-1529, D-267), with the seed behind it, in English, Persian and the RTL pseudo-locale, on a 390px phone and a 1440px desktop. |
 | `competition-page.spec.ts` | The competition page in the Stadiomind design (T-1498, D-265) with the API and the seed behind it, in English, Persian and the right-to-left pseudo-locale, on a 390 px phone and a 1440 px desktop: the header and the six… |
 | `competitions-menu.spec.ts` | The competitions menu with the seed behind it (T-1643, D-301): every competition at once, grouped by region, each a link to its page; the filter narrows by name as the reader types; All, Today and Live keep what their c… |
-| `competitions.spec.ts` | The All competitions page with the seed behind it (T-1433): it groups every competition (international, then continental, then each country), filters by name or country as the reader types, and opens a competition's pag… |
+| `competitions.spec.ts` | The All competitions page with the seed behind it (T-1433, T-2293): every competition once, by region, at every width; it filters by name or country as the reader types, and opens a competition's page. |
 | `console-policy.spec.ts` | Every page of the agents console under its enforced content policy (T-1881), signed in, under the site's path and on the console's own host: each page answers with the policy, is styled and drawn, and the browser refuse… |
 | `first-pick.spec.ts` | What a new member sees first (T-1964, D-467): the end of the first run is "Not picked yet" (`registerAndVerify` asserts the landing), and on a phone every chip of its filter row is whole, in English and in Persian. |
 | `font-swap.spec.ts` | The page does not move when its fonts arrive (T-1536). |

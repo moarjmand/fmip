@@ -19691,44 +19691,14 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "competitions.metaDescription": {
-    "source": "Every league and cup Stadiomind follows, grouped by country and region, each with its own page.",
-    "text": "همهٔ لیگ‌ها و جام‌هایی که Stadiomind دنبال می‌کند، به تفکیک کشور و منطقه، هر کدام با صفحهٔ خودش.",
+    "source": "Every league and cup Stadiomind follows, grouped by region, each with its own page.",
+    "text": "همهٔ لیگ‌ها و جام‌هایی که Stadiomind دنبال می‌کند، به تفکیک منطقه، هر کدام با صفحهٔ خودش.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "competitions.lead": {
-    "source": "Every league and cup we follow, grouped by country and region. Choose one to open its page: table, matches, players and the model in that league.",
-    "text": "همهٔ لیگ‌ها و جام‌هایی که دنبال می‌کنیم، به تفکیک کشور و منطقه. یکی را انتخاب کنید تا صفحه‌اش باز شود: جدول، بازی‌ها، بازیکنان و مدل آماری در آن لیگ.",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.filter": {
-    "source": "Find a competition or country",
-    "text": "جست‌وجوی رقابت یا کشور",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.jump": {
-    "source": "Countries and regions",
-    "text": "کشورها و منطقه‌ها",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.group.international": {
-    "source": "International",
-    "text": "بین‌المللی",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.group.continental": {
-    "source": "Continental",
-    "text": "قاره‌ای",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.noMatch": {
-    "source": "No competition we follow matches this search.",
-    "text": "هیچ رقابتی از رقابت‌هایی که دنبال می‌کنیم با این جست‌وجو جور نیست.",
+    "source": "Every league and cup we follow, grouped by region. Choose one to open its page: table, matches, players and the model in that league.",
+    "text": "همهٔ لیگ‌ها و جام‌هایی که دنبال می‌کنیم، به تفکیک منطقه. یکی را انتخاب کنید تا صفحه‌اش باز شود: جدول، بازی‌ها، بازیکنان و مدل آماری در آن لیگ.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -19741,12 +19711,6 @@
   "competitions.empty": {
     "source": "No competitions are followed yet.",
     "text": "هنوز هیچ رقابتی دنبال نمی‌شود.",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "competitions.region.all": {
-    "source": "All",
-    "text": "همه",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
