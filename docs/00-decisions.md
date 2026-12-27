@@ -1290,3 +1290,19 @@ Accepted · 2026-12-28 · T-2360 · Carries out D-610 point 4
 5. No robot is shown to a visitor before a person has read the Persian.
 
 **Rejected.** *A language model writing each time*: livelier, but it cannot be checked before it is read. *Repeating a sentence sooner*: it makes the robot look like a broken form.
+
+## D-613 — When a robot answers, and what is kept of it
+
+Accepted · 2026-12-28 · T-2361 · Carries out D-610 points 4, 5 and 8
+
+**Context.** D-610 fixes that a robot predicts once a match, about a day ahead, through the members' own service. How many matches, how fast, and what happens when the job was down had to be settled before the first robot runs.
+
+**Decision.**
+1. Every ten minutes the job takes three matches at most, the nearest first, of those that begin within 24 hours. That is 18 picks an hour a robot, under the ceiling a person has. A day's matches are the first forty by the competitions' own order.
+2. A match's facts are gathered once and stored, and every robot answers on the same ones. The answer is a pick, a pass with its reason, or a miss, once a match, and is never changed.
+3. A match reached less than an hour before kick-off is written down as missed and never predicted. A match from before a robot was started is not its own, and nothing is written of it.
+4. The words of a pick stand in `robot_call`, in both languages. The prediction's own `explanation` stays empty: it is one text in one language, and a member's.
+5. The job runs where the other scheduled jobs run. It needs no switch of its own: with no robot started, a tick reads one table and ends.
+6. A pick tells no friend and sends no notification.
+
+**Rejected.** *All of a day's matches at once*: it would meet the hourly ceiling and lose picks. *Predicting late rather than writing a miss*: a pick made with the line-ups known is another kind of pick, and the record would mix them.

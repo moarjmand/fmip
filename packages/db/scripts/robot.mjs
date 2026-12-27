@@ -2,6 +2,7 @@
  * Create, start, stop and list the site's robots (T-2358, D-610).
  *
  *     docker compose run --rm migrate node scripts/robot.mjs --list
+ *     docker compose run --rm migrate node scripts/robot.mjs --check
  *     docker compose run --rm migrate node scripts/robot.mjs --create all \
  *       --by <administrator's address> --reason "<why>"
  *     docker compose run --rm migrate node scripts/robot.mjs --stop form \
@@ -17,7 +18,8 @@
  * here: that waits for the maintainer's yes (T-2391).
  *
  * Every change names an administrator and a reason and writes one `audit_log`
- * row a robot (rule 10).
+ * row a robot (rule 10). `--list` and `--check` write nothing: the second looks
+ * for a robot in every column closed to them, and should find none.
  */
 
 import { readFileSync } from 'node:fs';
@@ -34,6 +36,7 @@ const COMMANDS = ['create', 'start', 'stop'];
 
 const USAGE = `Usage:
   node scripts/robot.mjs --list
+  node scripts/robot.mjs --check
   node scripts/robot.mjs --create|--start|--stop <name|all> --by <address> --reason "<why>"
 
   <name> is one of ${NAMES.join(', ')}.
@@ -41,8 +44,10 @@ const USAGE = `Usage:
 
 /** The command in these arguments, or the reason there is none. */
 export function parseArgs(argv) {
-  if (argv.length === 1 && argv[0] === '--list') return { command: 'list' };
-  if (argv.includes('--list')) return { error: '--list takes no other options.' };
+  for (const look of ['list', 'check']) {
+    if (argv.length === 1 && argv[0] === `--${look}`) return { command: look };
+    if (argv.includes(`--${look}`)) return { error: `--${look} takes no other options.` };
+  }
 
   const flags = new Map();
   for (let i = 0; i < argv.length; i += 2) {
@@ -56,7 +61,8 @@ export function parseArgs(argv) {
   }
 
   const asked = COMMANDS.filter((command) => flags.has(command));
-  if (asked.length !== 1) return { error: 'Give one of --list, --create, --start or --stop.' };
+  if (asked.length !== 1)
+    return { error: 'Give one of --list, --check, --create, --start or --stop.' };
   const [command] = asked;
   const which = flags.get(command);
   if (which !== 'all' && !NAMES.includes(which)) {
@@ -194,6 +200,51 @@ export async function list(client, say = console.log) {
   return 0;
 }
 
+/**
+ * Looks for a robot in every column closed to them (T-2351), as the database
+ * itself lists those: the guard refuses such a row, and this says that none
+ * came in another way. Read only; the exit code says whether it found one.
+ */
+export async function check(client, say = console.log, refuse = console.error) {
+  await client.query('BEGIN READ ONLY');
+  try {
+    await client.query("SET LOCAL statement_timeout = '60s'");
+    const { rows: robots } = await client.query(
+      "SELECT array_agg(id) AS ids FROM user_account WHERE kind = 'robot'",
+    );
+    const { rows: closed } = await client.query(
+      `SELECT tgrelid::regclass::text AS relation, encode(tgargs, 'escape') AS columns
+         FROM pg_trigger
+        WHERE tgfoid = 'refuse_robot_row()'::regprocedure AND NOT tgisinternal
+        ORDER BY 1`,
+    );
+    const ids = robots[0].ids ?? [];
+    let columns = 0;
+    let found = 0;
+    for (const { relation, columns: named } of closed) {
+      for (const column of named.split('\\000').filter((one) => one !== '')) {
+        columns += 1;
+        const { rows } = await client.query(
+          `SELECT count(*)::int AS robots FROM ${relation}
+            WHERE ${client.escapeIdentifier(column)} = ANY($1::uuid[])`,
+          [ids],
+        );
+        if (rows[0].robots === 0) continue;
+        found += rows[0].robots;
+        refuse(`${relation}.${column}: ${rows[0].robots} row(s) of a robot.`);
+      }
+    }
+    if (columns === 0) {
+      refuse('No column is closed to robots on this database: the guard is missing.');
+      return 1;
+    }
+    say(`${ids.length} robot(s), ${columns} closed column(s), ${found} row(s) found.`);
+    return found === 0 ? 0 : 1;
+  } finally {
+    await client.query('ROLLBACK');
+  }
+}
+
 function connectionString() {
   const file = process.env.DATABASE_URL_FILE;
   if (file !== undefined && file !== '') return readFileSync(file, 'utf8').trim();
@@ -214,7 +265,9 @@ async function main() {
   const client = new pg.Client({ connectionString: connectionString() });
   await client.connect();
   try {
-    return parsed.command === 'list' ? await list(client) : await change(client, parsed);
+    if (parsed.command === 'list') return await list(client);
+    if (parsed.command === 'check') return await check(client);
+    return await change(client, parsed);
   } finally {
     await client.end();
   }

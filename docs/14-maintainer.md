@@ -611,12 +611,15 @@ no page makes one; a command does, from the list in the repository:
 
 ```bash
 docker compose run --rm migrate node scripts/robot.mjs --list
+docker compose run --rm migrate node scripts/robot.mjs --check
 docker compose run --rm migrate node scripts/robot.mjs --create all \
   --by you@your-domain --reason "why"
 ```
 
 A robot is made stopped and hidden. `--start` and `--stop` take the same two
-words, a name or `all`, and decide only whether it predicts new matches. No
+words, a name or `all`, and decide only whether it predicts new matches.
+`--check` writes nothing: it looks for a robot in every table where only people
+may be, and should find none. No
 command shows a robot to visitors: that waits for your yes and for the lawyer's
 answer (T-2390, T-2391).
 

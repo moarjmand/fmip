@@ -37,6 +37,7 @@ import { WatchdogModule } from './modules/watchdog/watchdog.module';
 import { FailureCountsModule } from './modules/failure-counts/failure-counts.module';
 import { DataQualityModule } from './modules/data-quality/data-quality.module';
 import { RetentionModule } from './modules/retention/retention.module';
+import { RobotsModule } from './modules/robots/robots.module';
 import { ActivityModule } from './modules/activity/activity.module';
 import { RateLimitsModule } from './modules/rate-limits/rate-limits.module';
 import { HomepageModule } from './modules/homepage/homepage.module';
@@ -97,6 +98,7 @@ import { RatingThresholdsModule } from './modules/rating-thresholds/rating-thres
     FailureCountsModule,
     DataQualityModule,
     RetentionModule,
+    RobotsModule,
     ActivityModule,
     RateLimitsModule,
     HomepageModule,

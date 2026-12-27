@@ -166,8 +166,8 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [
     `${MODULES}/predictions/internal/prediction-store.ts`,
     'user_account',
-    1,
-    'those of the ids given whom the match concerns: the caller’s members',
+    2,
+    'those of the ids given whom the match concerns: the caller’s members; and whether one account is a robot',
   ],
   [
     `${MODULES}/predictions/internal/prediction-store.ts`,
@@ -339,8 +339,8 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [
     `${SCRIPTS}/robot.mjs`,
     'user_account',
-    2,
-    'the robot it was asked for, by its own name; and the operator, by e-mail and an admin role',
+    3,
+    'the robot it was asked for, by its own name; every robot, to look for where none may be; and the operator, by e-mail and an admin role',
   ],
   [`${SCRIPTS}/team-merge.mjs`, 'user_account', 1, OPERATOR],
   [`${SCRIPTS}/viewing.mjs`, 'user_account', 1, OPERATOR],

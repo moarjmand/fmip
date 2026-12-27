@@ -124,29 +124,57 @@ export class PredictionsService {
 
   async submit(who: Submitter, fixtureId: string, body: unknown): Promise<SubmitOutcome> {
     if (!who.emailVerified) return { kind: 'email_unverified' };
+    const { outcome, first } = await this.write(who.id, fixtureId, body);
+    // A first prediction only: a revision is the same news (T-832), and
+    // the same call again (T-2037) is no news at all.
+    if (first) await this.tellFriends(who.id, fixtureId);
+    return outcome;
+  }
+
+  /**
+   * A robot's prediction (T-2361, D-610 point 5): the same check, lock and
+   * hourly ceiling as a person's. It has no e-mail address to confirm and no
+   * friends to tell. Whose account it is, the database says, not the caller.
+   */
+  async submitAsRobot(
+    robotId: string,
+    fixtureId: string,
+    body: unknown,
+  ): Promise<SubmitOutcome | { kind: 'not_a_robot' }> {
+    if (!(await this.store.isRobot(robotId))) return { kind: 'not_a_robot' };
+    return (await this.write(robotId, fixtureId, body)).outcome;
+  }
+
+  /** The one way a prediction is written; `first` when the match had none of theirs before. */
+  private async write(
+    userId: string,
+    fixtureId: string,
+    body: unknown,
+  ): Promise<{ outcome: SubmitOutcome; first: boolean }> {
+    const refused = (outcome: SubmitOutcome) => ({ outcome, first: false });
     const fixture = await this.store.fixtureLock(fixtureId);
-    if (fixture === null) return { kind: 'unknown_fixture' };
+    if (fixture === null) return refused({ kind: 'unknown_fixture' });
     // Kick-off, or the match ever in play, or not scheduled or postponed
     // (T-2026, D-493): a stopped match given a later kick-off stays locked.
     if (lockReached(fixture, this.clock())) {
-      return { kind: 'locked', locksAt: fixture.kickoffAt.toISOString() };
+      return refused({ kind: 'locked', locksAt: fixture.kickoffAt.toISOString() });
     }
     const validated = validateSubmission(body);
-    if (!validated.ok) return { kind: 'invalid', fields: validated.fields };
+    if (!validated.ok) return refused({ kind: 'invalid', fields: validated.fields });
     try {
-      const { prediction, appended } = await this.store.submit(who.id, fixtureId, validated.value);
-      // A first prediction only: a revision is the same news (T-832), and
-      // the same call again (T-2037) is no news at all.
-      if (appended && prediction.versions.length === 1) await this.tellFriends(who.id, fixtureId);
-      return { kind: 'submitted', prediction };
+      const { prediction, appended } = await this.store.submit(userId, fixtureId, validated.value);
+      return {
+        outcome: { kind: 'submitted', prediction },
+        first: appended && prediction.versions.length === 1,
+      };
     } catch (error: unknown) {
       // The database clock is the authority (T-051): a request that crossed
       // the kick-off instant, or an API clock running behind, ends here.
       if (error instanceof PredictionLockedError) {
-        return { kind: 'locked', locksAt: fixture.kickoffAt.toISOString() };
+        return refused({ kind: 'locked', locksAt: fixture.kickoffAt.toISOString() });
       }
       // The database's ceiling on versions an hour (T-2037).
-      if (error instanceof PredictionRateLimitedError) return { kind: 'rate_limited' };
+      if (error instanceof PredictionRateLimitedError) return refused({ kind: 'rate_limited' });
       throw error;
     }
   }
