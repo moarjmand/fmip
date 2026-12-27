@@ -4,6 +4,7 @@ import { consoleInvitation } from '@/lib/console-api';
 import { ConsoleForm } from '../../../console-form';
 import { inputClass } from '../../../ui';
 import { consoleT } from '@/lib/console-t-server';
+import { Own } from '../../../own';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -40,7 +41,9 @@ export default async function ConsoleInvitationPage({
             <h1 className="text-lg font-bold">
               {t(
                 <>ساخت حساب کنسول برای {invitation.data.display_name}</>,
-                <>Create a console account for {invitation.data.display_name}</>,
+                <>
+                  Create a console account for <Own>{invitation.data.display_name}</Own>
+                </>,
               )}
             </h1>
             <p className="mt-1 mb-5 text-sm text-muted">

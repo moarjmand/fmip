@@ -1,5 +1,5 @@
 import type { WatchdogCondition, WatchdogEventKind, WatchdogLevel } from '@fmip/contracts';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /** The words of the server page (T-2274, D-566): words for every key the watchdog writes. */
 
@@ -77,7 +77,7 @@ const NAMES: Record<string, Words> = {
 /** A key the console has no words for, as the watchdog wrote it. */
 const asIs = (key: string): Words => ({ fa: key, en: key });
 
-export function conditionWords(key: string, t: ConsoleT = CONSOLE_T.fa): string {
+export function conditionWords(key: string, t: ConsoleT): string {
   const cut = key.indexOf(':');
   const kind = cut === -1 ? key : key.slice(0, cut);
   const target = cut === -1 ? '' : key.slice(cut + 1);
@@ -175,7 +175,7 @@ export const EVENT_WORDS: Record<WatchdogEventKind, Words> = {
 };
 
 /** Seconds as «۳ روز و ۴ ساعت»: the two largest units that are not zero. */
-export function duration(seconds: number, t: ConsoleT = CONSOLE_T.fa): string {
+export function duration(seconds: number, t: ConsoleT): string {
   const s = Math.max(0, Math.round(seconds));
   if (s < 60) return t(`${t.n(s)} ثانیه`, plural(s, 'second'));
   const minutes = Math.floor(s / 60);
@@ -195,7 +195,7 @@ export function duration(seconds: number, t: ConsoleT = CONSOLE_T.fa): string {
 }
 
 /** Bytes in the binary units the server's own tools use. */
-export function bytes(value: number, t: ConsoleT = CONSOLE_T.fa): string {
+export function bytes(value: number, t: ConsoleT): string {
   const units = [
     t('بایت', 'bytes'),
     t('کیلوبایت', 'KB'),
@@ -211,10 +211,10 @@ export function bytes(value: number, t: ConsoleT = CONSOLE_T.fa): string {
   return `${t.n(i === 3 ? Math.round(n * 10) / 10 : Math.round(n))} ${units[i] ?? ''}`;
 }
 
-export const percentWords = (value: number, t: ConsoleT = CONSOLE_T.fa): string =>
+export const percentWords = (value: number, t: ConsoleT): string =>
   t.percent(Math.round(value * 10) / 10);
 
-export function observedWords(condition: WatchdogCondition, t: ConsoleT = CONSOLE_T.fa): string {
+export function observedWords(condition: WatchdogCondition, t: ConsoleT): string {
   if (condition.observed === null) return '—';
   if (condition.threshold.unit === 'seconds') return duration(condition.observed, t);
   if (condition.threshold.unit === 'percent') return percentWords(condition.observed, t);

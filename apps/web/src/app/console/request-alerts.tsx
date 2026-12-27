@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { registerReminderDevice, setRequestAlerts } from '@/lib/console-actions';
 import { useT } from '#console-t';
-import { type Words } from '@/lib/console-lang';
+import type { Words } from '@/lib/console-lang';
 
 /**
  * «اعلان درخواست‌های تازه» (T-1832, D-425): a browser notification when

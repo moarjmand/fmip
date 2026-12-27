@@ -16,7 +16,7 @@ import {
   consolePcState,
   wallClock,
 } from '@fmip/contracts/console';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 import { WITHHELD_WORDS, findingParts, titleWithheld } from './triage';
 
 /**
@@ -44,7 +44,7 @@ export const AGENT_TITLES: Record<string, Words> = {
   'social-media': { fa: 'شبکه‌های اجتماعی', en: 'Social media' },
   'growth-analyst': { fa: 'تحلیلگر رشد', en: 'Growth analyst' },
 };
-export const agentTitle = (name: string, t: ConsoleT = CONSOLE_T.fa): string =>
+export const agentTitle = (name: string, t: ConsoleT): string =>
   AGENT_TITLES[name] === undefined ? name : t(AGENT_TITLES[name]);
 
 /**
@@ -117,7 +117,7 @@ export const AGENT_DESCRIPTIONS: Record<string, Words> = {
     en: 'Measures the sign-up and return funnel, weekly cohorts, follows and community predictions from the site’s own database with read-only SQL, and reports totals only; adds no tracker.',
   },
 };
-export const agentDescription = (name: string, t: ConsoleT = CONSOLE_T.fa): string =>
+export const agentDescription = (name: string, t: ConsoleT): string =>
   t(
     AGENT_DESCRIPTIONS[name] ?? {
       fa: 'شرح فارسی این عامل هنوز در کنسول نوشته نشده است.',
@@ -158,7 +158,7 @@ const PLAIN_WORDS: Record<string, string> = {
   'Its past reports': 'گزارش‌های قبلی‌اش',
   'Its own memory': 'حافظه‌ی خودش',
 };
-export const plain = (words: string, t: ConsoleT = CONSOLE_T.fa): string =>
+export const plain = (words: string, t: ConsoleT): string =>
   t.lang === 'en'
     ? words
     : (
@@ -192,11 +192,6 @@ export const STATUS_WORDS: Record<string, Words> = {
 /** A status in words, or as it came when the console does not know it. */
 export const statusWords = (status: string, t: ConsoleT): string =>
   STATUS_WORDS[status] === undefined ? status : t(STATUS_WORDS[status]);
-
-/** The Persian forms, for the files that do not ask for the page's language yet (T-2299). */
-export const when = CONSOLE_T.fa.when;
-export const fa = (n: number): string => CONSOLE_T.fa.n(n);
-export const ago = CONSOLE_T.fa.ago;
 
 export const inputClass =
   'min-h-touch w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus';
@@ -242,11 +237,7 @@ export interface Freshness {
  * synced, which is not "nothing exists". The limits and the sync's times are
  * `@fmip/contracts/console`'s.
  */
-export function freshness(
-  loadedAt: string | null,
-  now: Date,
-  t: ConsoleT = CONSOLE_T.fa,
-): Freshness {
+export function freshness(loadedAt: string | null, now: Date, t: ConsoleT): Freshness {
   const pc = consolePcState(loadedAt, now);
   const next = t.clock(pc.nextSlot);
   const base = { state: pc.state, word: t(HEARTBEAT_WORDS[pc.state]), next };
@@ -322,7 +313,7 @@ const syncTimes = (separator: string, t: ConsoleT): string =>
  * the one list of its times, and the next one. With the computer silent or
  * never seen no next time is named.
  */
-export function syncSentence(fresh: Freshness, t: ConsoleT = CONSOLE_T.fa): string {
+export function syncSentence(fresh: Freshness, t: ConsoleT): string {
   const times = CONSOLE_SYNC_TIMES.length;
   const often = t(
     `هم‌گام‌سازی روزی ${COUNT_WORDS[times]?.fa ?? t.n(times)} بار است (${syncTimes('، ', t)}؛ وقت تهران)`,

@@ -17,7 +17,7 @@ import {
 } from './triage';
 import { Badge, FindingTitle, STATUS_WORDS, SeverityBadge, agentTitle } from './ui';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT } from '@/lib/console-lang';
+import { plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * The findings page's server pieces (T-1908, D-456 point 2): a row with its
@@ -41,7 +41,7 @@ export const OWNER_ONLY_WORDS = {
 export function triageView(
   finding: ConsoleFinding,
   context: TriageContext,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): TriageView {
   const days = snoozeDays(finding.severity, context.now, t);
   const pending = finding.pending ?? null;
@@ -56,7 +56,8 @@ export function triageView(
         : {
             commandId: pending.command_id,
             kind: pending.kind,
-            asked: `${pending.requested_by} · ${t.when(pending.requested_at)}`,
+            by: pending.requested_by,
+            at: t.when(pending.requested_at),
             until: pending.until === null ? null : t.when(pending.until, false),
             taken: pending.taken === true,
           },

@@ -198,9 +198,9 @@ export function ConsoleNav({
     summary.current?.focus();
   };
 
-  // A count that was not read («؟») is not work that waits.
+  // A count that was not read is not work that waits.
   const waits = groups.some((group) =>
-    group.items.some((item) => item.badge && item.badge !== UNREAD_BADGE),
+    group.items.some((item) => item.badge && item.badge !== t(UNREAD_BADGE)),
   );
 
   return (

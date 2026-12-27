@@ -10,7 +10,7 @@ import {
   isoToDay,
   wallClock,
 } from '@fmip/contracts/console';
-import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import type { ConsoleT, Words } from '@/lib/console-lang';
 
 /**
  * Finding triage on the findings page (T-1908, D-456 point 2), the pure part:
@@ -170,11 +170,7 @@ export interface SnoozeDays {
  * ahead of Tehran's, so every day here is after it, and the last one is the
  * API's own limit from the UTC day.
  */
-export function snoozeDays(
-  severity: ConsoleSeverity,
-  now: Date,
-  t: ConsoleT = CONSOLE_T.fa,
-): SnoozeDays {
+export function snoozeDays(severity: ConsoleSeverity, now: Date, t: ConsoleT): SnoozeDays {
   const limit = snoozeLimit(severity);
   const utc = isoToDay(now.toISOString().slice(0, 10)) ?? 0;
   const tehran = isoToDay(wallClock(now, CONSOLE_SYNC_TIME_ZONE).date) ?? utc;
@@ -195,11 +191,7 @@ export function snoozeDays(
  * is back" while it is silent or never seen, and no time when a sync is
  * overdue or the heartbeat was not read.
  */
-export function nextSyncWords(
-  heartbeat: ConsoleHeartbeat | null,
-  now: Date,
-  t: ConsoleT = CONSOLE_T.fa,
-): string {
+export function nextSyncWords(heartbeat: ConsoleHeartbeat | null, now: Date, t: ConsoleT): string {
   if (heartbeat === null)
     return t('در هم‌گام‌سازی بعدی انجام می‌شود.', 'It is done at the next sync.');
   const pc = consolePcState(heartbeat.loaded_at, now);

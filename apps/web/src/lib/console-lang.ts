@@ -55,6 +55,8 @@ export interface ConsoleT {
   ago(minutes: number): string;
   /** A list's separator: «، » or ", ". */
   readonly comma: string;
+  /** The direction of a text the data brought, where it is not the page's: Persian on the English console. */
+  own(text: string | null | undefined): 'rtl' | undefined;
 }
 
 const LOCALE: Record<ConsoleLang, string> = { fa: 'fa-IR', en: 'en-GB' };
@@ -91,6 +93,8 @@ function make(lang: ConsoleLang): ConsoleT {
     lang,
     dir: lang === 'fa' ? ('rtl' as const) : ('ltr' as const),
     comma: lang === 'fa' ? '، ' : ', ',
+    own: (text: string | null | undefined) =>
+      lang === 'en' && /[\u0600-\u06ff]/.test(text ?? '') ? ('rtl' as const) : undefined,
     or: (words: Words | undefined, other: string) => (words === undefined ? other : words[lang]),
     n,
     percent: (value: number, options?: Intl.NumberFormatOptions) =>

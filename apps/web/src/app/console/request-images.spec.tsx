@@ -2,6 +2,7 @@ import type { ConsoleRequestImage } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { isConsoleUpload, UPLOAD_HEADER } from './request-images/picture-route';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 vi.mock('@/lib/console-actions', () => {
   const action = async () => ({ error: null, done: null });
@@ -281,15 +282,17 @@ describe('choosing a file', () => {
   });
 
   it('says in Persian why a file cannot go', () => {
-    expect(fileProblem('a.png', 9 * 1024 * 1024, 'png')).toContain('بزرگ‌تر از ۸ مگابایت');
-    expect(fileProblem('a.heic', 1000, 'heic')).toContain('اسکرین‌شات');
-    expect(fileProblem('a.pdf', 1000, null)).toContain('نیست');
-    expect(fileProblem('a.png', 0, 'png')).toContain('خالی');
-    expect(fileProblem('a.png', 1000, 'png')).toBeNull();
+    expect(fileProblem('a.png', 9 * 1024 * 1024, 'png', CONSOLE_T.fa)).toContain(
+      'بزرگ‌تر از ۸ مگابایت',
+    );
+    expect(fileProblem('a.heic', 1000, 'heic', CONSOLE_T.fa)).toContain('اسکرین‌شات');
+    expect(fileProblem('a.pdf', 1000, null, CONSOLE_T.fa)).toContain('نیست');
+    expect(fileProblem('a.png', 0, 'png', CONSOLE_T.fa)).toContain('خالی');
+    expect(fileProblem('a.png', 1000, 'png', CONSOLE_T.fa)).toBeNull();
     for (const text of [
-      fileProblem('x', 9 * 1024 * 1024, 'png'),
-      fileProblem('x', 1, 'heic'),
-      fileProblem('x', 1, null),
+      fileProblem('x', 9 * 1024 * 1024, 'png', CONSOLE_T.fa),
+      fileProblem('x', 1, 'heic', CONSOLE_T.fa),
+      fileProblem('x', 1, null, CONSOLE_T.fa),
     ])
       expect(text).not.toMatch(/[A-Za-z]{2,}/);
   });

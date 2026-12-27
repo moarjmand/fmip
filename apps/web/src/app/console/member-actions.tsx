@@ -6,7 +6,7 @@ import { CONSOLE_MEMBER_REASON_MAX } from '@fmip/contracts/console';
 import { type MemberActionState, actOnMember } from '@/lib/console-actions';
 import { ACTING_WORDS } from './member-words';
 import { useT } from '#console-t';
-import { CONSOLE_T, type ConsoleT } from '@/lib/console-lang';
+import type { ConsoleT } from '@/lib/console-lang';
 
 /**
  * What a console person does to a member (T-2289, D-575): see the whole
@@ -52,7 +52,7 @@ const SECONDARY = `${BUTTON} border border-strong bg-canvas text-fg`;
 const FIELD =
   'w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus';
 
-export function rowsOf(view: MemberActionsView, t: ConsoleT = CONSOLE_T.fa): Row[] {
+export function rowsOf(view: MemberActionsView, t: ConsoleT): Row[] {
   return [
     {
       key: 'address',

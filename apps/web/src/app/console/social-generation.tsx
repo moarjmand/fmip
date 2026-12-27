@@ -17,6 +17,7 @@ import { ConsoleForm } from './console-form';
 import { Badge, Card, inputClass } from './ui';
 import { useT } from '#console-t';
 import { plural, type Words } from '@/lib/console-lang';
+import { Own } from './own';
 
 /**
  * «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the
@@ -124,7 +125,7 @@ function LastChange({ g }: { g: SocialGenerationState }) {
             </>,
             <>
               <bdi dir="ltr">{g.changed_by ?? '—'}</bdi> · {t.when(g.changed_at)} · reason:{' '}
-              {g.reason ?? '—'}
+              <Own>{g.reason ?? '—'}</Own>
             </>,
           )}
         </>
@@ -485,7 +486,8 @@ function MatchRow({ m }: { m: SocialGenerationMatch }) {
               <bdi dir="ltr">{m.choice.by}</bdi> · {t.when(m.choice.at)} · دلیل: {m.choice.reason}
             </>,
             <>
-              <bdi dir="ltr">{m.choice.by}</bdi> · {t.when(m.choice.at)} · reason: {m.choice.reason}
+              <bdi dir="ltr">{m.choice.by}</bdi> · {t.when(m.choice.at)} · reason:{' '}
+              <Own>{m.choice.reason}</Own>
             </>,
           )}
         </p>
@@ -664,7 +666,7 @@ export function DailyLimits({
               <>
                 Last change for <bdi dir="ltr">{networkWords(l.network)}</bdi>:{' '}
                 <bdi dir="ltr">{l.changed_by ?? '—'}</bdi> · {t.when(l.changed_at)} · reason:{' '}
-                {l.reason ?? '—'}
+                <Own>{l.reason ?? '—'}</Own>
               </>,
             )}
           </p>

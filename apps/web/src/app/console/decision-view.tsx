@@ -13,7 +13,8 @@ import { direction, inline } from './markdown';
 import { Badge, Chevron, STATUS_WORDS, agentTitle } from './ui';
 import { deciderWords } from './words';
 import { useT } from '#console-t';
-import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import type { ConsoleT, Words } from '@/lib/console-lang';
+import { Own } from './own';
 
 /**
  * A decision desk's question (T-2137, T-2210, T-2230): each open one is one
@@ -77,7 +78,7 @@ export function paragraphs(text: string, limit = 320): string[] {
 }
 
 /** Who raised a question, in Persian: the engineering session, an agent's title, or as written. */
-export function raiserWords(from: string | null | undefined, t: ConsoleT = CONSOLE_T.fa): string {
+export function raiserWords(from: string | null | undefined, t: ConsoleT): string {
   if (from === null || from === undefined || from === '') return t('نامشخص', 'Unknown');
   if (from === 'engineering-session') return t('جلسه‌ی مهندسی', 'Engineering session');
   if (from === 'maintainer') return t('مصطفی', 'Mostafa');
@@ -165,7 +166,9 @@ function Evidence({ evidence }: { evidence: readonly ConsoleDecisionEvidence[] }
               rel="noopener noreferrer"
               className="inline-flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <span>{item.label}</span>
+              <span>
+                <Own>{item.label}</Own>
+              </span>
               <span className="text-xs text-caption no-underline" dir="ltr">
                 {hostOf(item.url)}
               </span>
@@ -175,7 +178,7 @@ function Evidence({ evidence }: { evidence: readonly ConsoleDecisionEvidence[] }
           ) : (
             <div className="flex flex-col gap-1">
               <span className="text-fg">
-                {item.label}
+                <Own>{item.label}</Own>
                 <span className="ms-2 text-xs text-caption">
                   {t('· فایل روی رایانه‌ی نگهدارنده', '· file on the maintainer’s computer')}
                 </span>
@@ -231,7 +234,7 @@ export function OpenDecision({
         <summary className="flex min-h-touch cursor-pointer list-none items-center gap-3 rounded-card p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <h3 id={titleId} className="text-sm leading-relaxed font-bold text-fg md:text-base">
-              {inline(decision.title)}
+              <Own text={decision.title}>{inline(decision.title)}</Own>
             </h3>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
               <Badge tone="border-accent text-accent">

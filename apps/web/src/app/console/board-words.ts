@@ -58,19 +58,21 @@ export type Priority = keyof typeof PRIORITIES;
 const isPriority = (label: string): label is Priority => Object.hasOwn(PRIORITIES, label);
 
 export const priorityOf = (labels: string[]): Priority | null => labels.find(isPriority) ?? null;
-export const priorityWords = (priority: Priority, t: ConsoleT = CONSOLE_T.fa): string =>
-  t(PRIORITIES[priority]);
+export const priorityWords = (priority: Priority, t: ConsoleT): string => t(PRIORITIES[priority]);
 export const topicsOf = (labels: string[]): string[] => labels.filter((l) => !isPriority(l));
-export const labelWords = (label: string, t: ConsoleT = CONSOLE_T.fa): string =>
+export const labelWords = (label: string, t: ConsoleT): string =>
   isPriority(label) ? t(PRIORITIES[label]) : t.or(LABELS[label], label);
 
-/** What a person typed in the labels field, in either language, back to the stored keys. */
-export function labelsFromWords(text: string): string[] {
+/** The words a label is known by: Persian everywhere, and English on the English console alone. */
+const languagesOf = (t: ConsoleT): readonly ConsoleT[] =>
+  t.lang === 'fa' ? [CONSOLE_T.fa] : [CONSOLE_T.fa, CONSOLE_T.en];
+
+/** What a person typed in the labels field, back to the stored keys. */
+export function labelsFromWords(text: string, t: ConsoleT): string[] {
   const keys = new Map(
-    [...Object.entries(PRIORITIES), ...Object.entries(LABELS)].flatMap(([key, words]) => [
-      [words.fa, key] as const,
-      [words.en.toLowerCase(), key] as const,
-    ]),
+    [...Object.entries(PRIORITIES), ...Object.entries(LABELS)].flatMap(([key, words]) =>
+      languagesOf(t).map((l) => [l(words).toLowerCase(), key] as const),
+    ),
   );
   return [
     ...new Set(
@@ -126,15 +128,11 @@ export interface BoardFilter {
   who: string;
 }
 
-export function matches(card: ConsoleBoardCard, filter: BoardFilter): boolean {
+export function matches(card: ConsoleBoardCard, filter: BoardFilter, t: ConsoleT): boolean {
   if (filter.label !== '' && !card.labels.includes(filter.label)) return false;
   if (filter.who !== '' && (card.assignee ?? '') !== filter.who) return false;
   if (filter.q === '') return true;
-  // A label is found by its word in either language.
-  const labels = card.labels.flatMap((l) => [
-    labelWords(l, CONSOLE_T.fa),
-    labelWords(l, CONSOLE_T.en),
-  ]);
+  const labels = card.labels.flatMap((l) => languagesOf(t).map((lang) => labelWords(l, lang)));
   const text = plain([card.title, card.body, ...labels].join(' '));
   return plain(filter.q)
     .split(' ')

@@ -8,7 +8,7 @@ import type {
   ConsoleMemberSort,
 } from '@fmip/contracts';
 import { CONSOLE_MEMBER_FILTERS, CONSOLE_MEMBER_SORTS } from '@fmip/contracts/console';
-import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import type { ConsoleT, Words } from '@/lib/console-lang';
 
 /** The words of the console's pages of the site's members (T-2288, D-575). */
 
@@ -144,10 +144,10 @@ export function membersQueryOf(
  */
 export function nameWords(
   member: ConsoleMemberRow,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): { name: string; handle: string | null } {
   return member.status === 'deleted'
-    ? { name: t('عضو حذف‌شده', 'Deleted member'), handle: null }
+    ? { name: t('عضو حذف‌شده', 'Deleted account'), handle: null }
     : { name: member.display_name, handle: `@${member.username}` };
 }
 
@@ -157,7 +157,7 @@ const ROLE_WORDS: Record<string, Words> = {
   moderator: { fa: 'ناظر', en: 'Moderator' },
   editor: { fa: 'نویسنده', en: 'Editor' },
 };
-export const roleWords = (role: string, t: ConsoleT = CONSOLE_T.fa): string =>
+export const roleWords = (role: string, t: ConsoleT): string =>
   t(ROLE_WORDS[role] ?? { fa: 'نقش ناشناخته', en: 'Unknown role' });
 
 export interface MemberMark {
@@ -169,7 +169,7 @@ const RED = 'border-danger text-danger';
 const AMBER = 'border-warning text-warning';
 
 /** How an account stands, worst first: every mark is words, never a colour alone. */
-export function memberMarks(member: ConsoleMemberRow, t: ConsoleT = CONSOLE_T.fa): MemberMark[] {
+export function memberMarks(member: ConsoleMemberRow, t: ConsoleT): MemberMark[] {
   if (member.status === 'deleted')
     return [
       { key: 'deleted', words: t('حذف‌شده', 'Deleted'), tone: 'border-default text-caption' },
@@ -186,13 +186,13 @@ export function memberMarks(member: ConsoleMemberRow, t: ConsoleT = CONSOLE_T.fa
 }
 
 /** How long ago; null is "no visit is kept", which is not "never". */
-export function sinceWords(iso: string | null, now: Date, t: ConsoleT = CONSOLE_T.fa): string {
+export function sinceWords(iso: string | null, now: Date, t: ConsoleT): string {
   if (iso === null) return t('نگه داشته نشده', 'Not kept');
   return t.ago(Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000)));
 }
 
 /** The day an account was opened, with its year: an account outlives one. */
-export const joinedWords = (iso: string, t: ConsoleT = CONSOLE_T.fa): string =>
+export const joinedWords = (iso: string, t: ConsoleT): string =>
   t.date(new Date(iso), {
     timeZone: 'Asia/Tehran',
     day: 'numeric',
@@ -204,7 +204,7 @@ const LANGUAGE = {
   fa: new Intl.DisplayNames('fa', { type: 'language' }),
   en: new Intl.DisplayNames('en', { type: 'language' }),
 };
-export function languageWords(tag: string, t: ConsoleT = CONSOLE_T.fa): string {
+export function languageWords(tag: string, t: ConsoleT): string {
   try {
     return LANGUAGE[t.lang].of(tag) ?? tag;
   } catch {
@@ -309,7 +309,7 @@ const STATUS_CHANGE: Record<AccountStatus, Words> = {
 export function historyWords(
   action: string,
   status: AccountStatus | null,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): string | null {
   if (action === 'user.status')
     return status === null

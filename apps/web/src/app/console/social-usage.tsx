@@ -3,7 +3,7 @@ import type { SocialLlmUse, SocialUsage, SocialUsageDay } from '@fmip/contracts'
 import { LLM_LIST_PRICES } from '@fmip/contracts/console';
 import { Badge, Card } from './ui';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * «مصرف منابع» (T-2147 over T-2146's figures, D-522 point 5): what generating
@@ -39,7 +39,7 @@ const maxKnown = (days: SocialUsageDay[], pick: (d: SocialUsageDay) => number | 
 };
 
 /** Bytes in Persian: «۱۹٫۴ مگابایت». */
-export const bytesWords = (bytes: number, t: ConsoleT = CONSOLE_T.fa): string =>
+export const bytesWords = (bytes: number, t: ConsoleT): string =>
   bytes >= 1024 ** 3
     ? t(
         `${t.n(Math.round((bytes / 1024 ** 3) * 10) / 10)} گیگابایت`,
@@ -50,7 +50,7 @@ export const bytesWords = (bytes: number, t: ConsoleT = CONSOLE_T.fa): string =>
         `${t.n(Math.round((bytes / 1024 ** 2) * 10) / 10)} MB`,
       );
 /** A duration in Persian: seconds under two minutes, else minutes. */
-export const msWords = (ms: number, t: ConsoleT = CONSOLE_T.fa): string =>
+export const msWords = (ms: number, t: ConsoleT): string =>
   ms < 120_000
     ? t(`${t.n(Math.round(ms / 100) / 10)} ثانیه`, `${t.n(Math.round(ms / 100) / 10)} s`)
     : t(`${t.n(Math.round(ms / 6_000) / 10)} دقیقه`, `${t.n(Math.round(ms / 6_000) / 10)} min`);

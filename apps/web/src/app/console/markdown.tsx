@@ -230,8 +230,13 @@ function List({ items }: { items: Item[] }) {
 /** A brief, a report or a result. Headings start at `h3`: the page and its card have `h1` and `h2`. */
 export function Markdown({ text }: { text: string }) {
   const t = useT();
+  // On the English console a Persian text is Persian as a whole: its list marks and columns too.
+  const own = t.lang === 'en' && direction(text) === 'rtl' ? 'rtl' : undefined;
   return (
-    <div className="flex max-w-measure flex-col gap-3 text-sm leading-7 break-words text-muted">
+    <div
+      dir={own}
+      className="flex max-w-measure flex-col gap-3 text-sm leading-7 break-words text-muted"
+    >
       {blocks(text).map((block, i) => {
         switch (block.kind) {
           case 'heading': {

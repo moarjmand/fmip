@@ -13,7 +13,6 @@ import {
   PostCaption,
   QUIET_BUTTON,
   type QueueItem,
-  REJECT_REASONS,
   SENSITIVE_WORDS,
   STATE_WORDS,
   UnknownPost,
@@ -22,9 +21,9 @@ import {
   matchName,
 } from './social-parts';
 import { Badge, inputClass } from './ui';
-import { SOCIAL_GATE_WORDS } from './words';
+import { REJECT_REASONS, SOCIAL_GATE_WORDS } from './words';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT } from '@/lib/console-lang';
+import { plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * «میز انتشار» (T-2214, the maintainer's choice of 2026-12-23): the approval
@@ -75,7 +74,7 @@ export function deskOrder(items: readonly QueueItem[]): QueueItem[] {
 export function timeLeft(
   until: string,
   now: Date,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): { words: string; urgent: boolean } {
   const minutes = Math.floor((Date.parse(until) - now.getTime()) / 60_000);
   if (!Number.isFinite(minutes))
@@ -320,7 +319,8 @@ function Reject({ waiting }: { waiting: SocialConsolePost[] }) {
               key={why.en}
               className="inline-flex min-h-touch items-center gap-1.5 rounded-pill border border-default px-3"
             >
-              <input type="radio" name="why" value={t(why)} defaultChecked={i === 0} /> {t(why)}
+              {/* What is sent is the same in either language (`auditReasonWords` says it again). */}
+              <input type="radio" name="why" value={why.fa} defaultChecked={i === 0} /> {t(why)}
             </label>
           ))}
         </fieldset>

@@ -18,7 +18,7 @@ import {
 import { textWidth, wrap } from './schematic';
 import { useT } from '#console-t';
 import { Flow, FlowText } from './svg-flow';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * The forecast model as a drawing (T-1752, D-371), server-rendered SVG as
@@ -41,10 +41,7 @@ export const INPUT_STATE_WORDS = {
 } as const;
 
 /** One input's count and freshness, in words, from what the API counted. */
-export function inputWords(
-  state: ConsoleModelInputState | undefined,
-  t: ConsoleT = CONSOLE_T.fa,
-): string {
+export function inputWords(state: ConsoleModelInputState | undefined, t: ConsoleT): string {
   if (state === undefined) return t('شمرده نشد', 'Not counted');
   const newest =
     state.newest_at === null

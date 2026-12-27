@@ -15,7 +15,7 @@ import { CardImages } from './request-images';
 import { Markdown } from './markdown';
 import { Badge, inputClass } from './ui';
 import { useT } from '#console-t';
-import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import type { ConsoleT, Words } from '@/lib/console-lang';
 
 /**
  * Teammate requests (T-1728, D-354), drawn on the server: each request as a
@@ -78,7 +78,7 @@ export function decisionNote(
 }
 
 /** What one history line says. */
-export function eventWords(event: ConsoleRequestEvent, t: ConsoleT = CONSOLE_T.fa): string {
+export function eventWords(event: ConsoleRequestEvent, t: ConsoleT): string {
   const to = event.to_status === null ? '' : t(REQUEST_STATUS_WORDS[event.to_status]);
   switch (event.kind) {
     case 'created':

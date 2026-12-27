@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSOLE_MEMBER_FILTERS } from '@fmip/contracts/console';
 import { memberMarks, membersHref, membersQueryOf, sinceWords } from './member-words';
 import { MEMBERS_NOW, MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 /**
  * The console's pages of the site's members (T-2288, D-575): each number
@@ -97,8 +98,11 @@ describe('the list of members', () => {
     for (const words of ['ایمیل تأییدنشده', 'گزارش بی‌پاسخ', 'تعلیق‌شده', 'نویسنده', 'عادی']) {
       expect(html, words).toContain(words);
     }
-    expect(memberMarks(MEMBER_ROWS[4]!).map((mark) => mark.key)).toEqual(['appeals', 'restricted']);
-    expect(memberMarks({ ...MEMBER_ROWS[4]!, status: 'deleted' })).toHaveLength(1);
+    expect(memberMarks(MEMBER_ROWS[4]!, CONSOLE_T.fa).map((mark) => mark.key)).toEqual([
+      'appeals',
+      'restricted',
+    ]);
+    expect(memberMarks({ ...MEMBER_ROWS[4]!, status: 'deleted' }, CONSOLE_T.fa)).toHaveLength(1);
   });
 
   it('never calls an unread list empty, and tells an empty search from an empty site', async () => {
@@ -128,8 +132,10 @@ describe('the list of members', () => {
   });
 
   it('tells no visit kept from never', () => {
-    expect(sinceWords(null, new Date(MEMBERS_NOW))).toBe('نگه داشته نشده');
-    expect(sinceWords(MEMBER_ROWS[0]!.last_seen_at, new Date(MEMBERS_NOW))).toBe('۳ ساعت پیش');
+    expect(sinceWords(null, new Date(MEMBERS_NOW), CONSOLE_T.fa)).toBe('نگه داشته نشده');
+    expect(sinceWords(MEMBER_ROWS[0]!.last_seen_at, new Date(MEMBERS_NOW), CONSOLE_T.fa)).toBe(
+      '۳ ساعت پیش',
+    );
   });
 });
 

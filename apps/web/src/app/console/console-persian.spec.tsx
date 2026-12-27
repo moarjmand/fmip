@@ -1054,6 +1054,35 @@ function persianLeft(html: string, data: readonly string[]): string[] {
     .filter((text) => /[\u0600-\u06ff]/.test(text));
 }
 
+/** Persian a page shows with no direction of its own: in an English line its words change places. */
+function undirected(html: string): string[] {
+  const out: string[] = [];
+  const open: { tag: string; own: boolean }[] = [];
+  for (const [, close, tag, rest, text] of html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .matchAll(/<(\/?)([a-z][\w-]*)((?:"[^"]*"|[^">])*)>|([^<]+)/gi)) {
+    if (text !== undefined) {
+      const shown = !open.some((o) => /^(script|style|option|title|textarea)$/.test(o.tag));
+      if (shown && /[\u0600-\u06ff]/.test(text) && !open.some((o) => o.own)) out.push(text.trim());
+    } else if (close === '/') {
+      const at = open.findLastIndex((o) => o.tag === tag);
+      if (at >= 0) open.length = at;
+    } else if (!/\/$/.test(rest!) && !/^(input|img|br|hr|link|meta|path)$/.test(tag!)) {
+      open.push({ tag: tag!, own: tag === 'bdi' || /\sdir(?:ection)?=/.test(rest!) });
+    }
+  }
+  return out;
+}
+
+/** What a page's forms send without a person typing: hidden fields, choices and buttons. */
+const sentValues = (html: string): string[] =>
+  [...html.matchAll(/<(input|option|button)\b((?:"[^"]*"|[^">])*)>/g)].flatMap(([, tag, rest]) => {
+    const of = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(rest!)?.[1];
+    const typed = tag === 'input' && !/^(hidden|radio|checkbox)$/.test(of('type') ?? 'text');
+    const value = of('value');
+    return typed || value === undefined ? [] : [`${tag} ${of('name') ?? ''}=${decode(value)}`];
+  });
+
 /** The social page's every tab (T-2147), and the usage tab at each range, as one markup. */
 async function socialTabs(): Promise<string> {
   const page = (await import('./(app)/social/page')).default;
@@ -1429,6 +1458,23 @@ describe('the Persian-only scan', () => {
       expect(persianLeft(html, data)).toEqual([]);
       expect(html).not.toMatch(/undefined|\[object Object\]/);
     });
+
+    it('finds Persian that takes the direction of the line around it', () => {
+      const mixed = '<p>Card: کارت</p><p dir="auto"><b>کارت</b></p><p>Card: <bdi>کارت</bdi></p>';
+      expect(undirected(mixed)).toEqual(['Card: کارت']);
+    });
+
+    // But the event's form, which opens in the reader's own calendar and says which (`calendar`).
+    const forms = pages.filter(([name]) => name !== 'the calendar week with an event open');
+    it.each(forms)('sends the API the same from %s in either language', async (_, page) => {
+      const english = sentValues(await page());
+      fixtures.lang = undefined;
+      expect(english).toEqual(sentValues(await page()));
+    });
+
+    it.each(pages)('gives what %s holds in Persian its own direction', async (_, page) => {
+      expect(undirected(await page()).filter((text) => text !== 'بدنه')).toEqual([]);
+    });
   });
 
   // T-2206: a heading that says where one is, and ids that name one thing each.
@@ -1575,11 +1621,11 @@ describe('the Persian-only scan', () => {
       'console.user_enabled',
       'console.sessions_ended',
     ]) {
-      const { words, known } = auditActionWords(action);
+      const { words, known } = auditActionWords(action, CONSOLE_T.fa);
       expect(known, action).toBe(true);
       expect(words).toMatch(/[؀-ۿ]/);
     }
-    expect(auditReasonWords('invitation made for Mohammad')).toBe(
+    expect(auditReasonWords('invitation made for Mohammad', CONSOLE_T.fa)).toBe(
       'دعوت‌نامه برای Mohammad ساخته شد',
     );
   });
@@ -1594,11 +1640,11 @@ describe('the Persian-only scan', () => {
       'checklist.item_removed',
       'checklist.note_added',
     ]) {
-      const { words, known } = auditActionWords(action);
+      const { words, known } = auditActionWords(action, CONSOLE_T.fa);
       expect(known, action).toBe(true);
       expect(words).toMatch(/[؀-ۿ]/);
     }
-    expect(auditActionWords('checklist.section_created').words).toBe(
+    expect(auditActionWords('checklist.section_created', CONSOLE_T.fa).words).toBe(
       'بخش تازه در فهرست راه‌اندازی',
     );
   });

@@ -17,6 +17,7 @@ import {
   topicCounts,
   topicsOf,
 } from './desks';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 vi.mock('./console-link', () => ({
   ConsoleLink: ({ children, ...rest }: { children: ReactNode; href: string }) => (
@@ -162,10 +163,10 @@ describe('what a desk holds (T-2230, D-542)', () => {
   });
 
   it('says a menu count it could not read is not known, never none (rule 3)', () => {
-    expect(menuBadge(3, 'مورد')).toEqual({ badge: '۳', badgeLabel: 'مورد' });
-    expect(menuBadge(0, 'مورد').badge).toBeNull();
+    expect(menuBadge(3, 'مورد', CONSOLE_T.fa)).toEqual({ badge: '۳', badgeLabel: 'مورد' });
+    expect(menuBadge(0, 'مورد', CONSOLE_T.fa).badge).toBeNull();
     for (const unread of [null, undefined])
-      expect(menuBadge(unread, 'مورد')).toEqual({
+      expect(menuBadge(unread, 'مورد', CONSOLE_T.fa)).toEqual({
         badge: '؟',
         badgeLabel: 'تعداد مورد خوانده نشد',
       });

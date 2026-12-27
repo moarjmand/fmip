@@ -1,5 +1,5 @@
 import type { ConsoleModelInputKey } from '@fmip/contracts';
-import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import type { ConsoleT, Words } from '@/lib/console-lang';
 
 /**
  * What each forecast-model version is made of, in Persian (T-1729, D-355;
@@ -584,7 +584,7 @@ function rowWords(row: MatrixRow, number: VersionNumber): Words | null {
 export function matrixCell(
   row: MatrixRow,
   number: VersionNumber,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): { use: Use; words: string | null; changed: boolean } {
   const use = hasElement(row.span, number);
   const base = baseOf(number);

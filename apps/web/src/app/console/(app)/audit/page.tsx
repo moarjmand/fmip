@@ -5,7 +5,7 @@ import { consoleAudit } from '@/lib/console-api';
 import { Pager } from '../../pager';
 import { Card, PageTitle } from '../../ui';
 import { auditActionWords, auditReasonWords } from '../../words';
-import { type Words } from '@/lib/console-lang';
+import type { Words } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
 
 export async function generateMetadata(): Promise<Metadata> {

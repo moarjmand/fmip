@@ -4,6 +4,7 @@ import { consoleSnapshot } from '@/lib/console-api';
 import { Markdown } from '../../markdown';
 import { Card, PageTitle, agentTitle } from '../../ui';
 import { consoleT } from '@/lib/console-t-server';
+import { Own } from '../../own';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -79,7 +80,9 @@ export default async function ConsoleReportsPage({ searchParams }: Search) {
               <div className="max-h-[calc(100dvh-9rem)] overflow-y-auto">{list}</div>
             </Card>
           </div>
-          <Card title={chosen === undefined ? t('گزارشی نیست', 'No report') : chosen.title}>
+          <Card
+            title={chosen === undefined ? t('گزارشی نیست', 'No report') : <Own>{chosen.title}</Own>}
+          >
             {chosen === undefined ? (
               <p className="text-sm text-muted">
                 {t('هنوز گزارشی نرسیده.', 'No report has arrived yet.')}

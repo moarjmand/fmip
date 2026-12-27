@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FINDINGS, FIXTURE_HEARTBEAT, FIXTURE_NOW } from './findings.fixture';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 /**
  * Finding triage on the findings page (T-1908, D-456 point 2 and its
@@ -267,31 +268,31 @@ describe('a finding that needs triage', () => {
 
   it('offers tomorrow, three days and next week in Tehran days, and no day past the limit', () => {
     // 11:00 in Tehran on 22 November: tomorrow is the 23rd.
-    const major = snoozeDays('major', FIXTURE_NOW);
+    const major = snoozeDays('major', FIXTURE_NOW, CONSOLE_T.fa);
     expect(major.choices.map((c) => c.until)).toEqual(['2026-11-23', '2026-11-25', '2026-11-29']);
     expect([major.min, major.max, major.limit]).toEqual([
       '2026-11-23',
       '2026-12-06',
       CONSOLE_SNOOZE_MAX_DAYS_SEVERE,
     ]);
-    const minor = snoozeDays('minor', FIXTURE_NOW);
+    const minor = snoozeDays('minor', FIXTURE_NOW, CONSOLE_T.fa);
     expect([minor.max, minor.limit]).toEqual(['2027-02-20', CONSOLE_SNOOZE_MAX_DAYS]);
     // 01:00 in Tehran on the 23rd is still the 22nd in UTC: tomorrow is the 24th here, and the
     // last day is counted from the server's UTC day, so the API refuses none of them.
-    const night = snoozeDays('critical', new Date('2026-11-22T21:30:00.000Z'));
+    const night = snoozeDays('critical', new Date('2026-11-22T21:30:00.000Z'), CONSOLE_T.fa);
     expect(night.choices.map((c) => c.until)).toEqual(['2026-11-24', '2026-11-26', '2026-11-30']);
     expect(night.max).toBe('2026-12-06');
-    const view = triageView(byId(NEEDS), context());
+    const view = triageView(byId(NEEDS), context(), CONSOLE_T.fa);
     // The view carries the two ends only; the list is built in the browser when the form opens.
     expect([view.snooze.min, view.snooze.max]).toEqual(['2026-11-23', '2026-12-06']);
     expect(JSON.stringify(view).length).toBeLessThan(1200);
-    const days = snoozeDayOptions(view.snooze.min, view.snooze.max);
+    const days = snoozeDayOptions(view.snooze.min, view.snooze.max, CONSOLE_T.fa);
     expect(days).toHaveLength(14);
     expect(days[0]).toEqual({ until: '2026-11-23', label: 'دوشنبه ۲ آذر' });
     expect(days.at(-1)?.until).toBe('2026-12-06');
     // Never more than the longest snooze, whatever the two ends say.
-    expect(snoozeDayOptions('2026-11-23', '2028-01-01')).toHaveLength(90);
-    expect(snoozeDayOptions('nope', '2026-12-06')).toEqual([]);
+    expect(snoozeDayOptions('2026-11-23', '2028-01-01', CONSOLE_T.fa)).toHaveLength(90);
+    expect(snoozeDayOptions('nope', '2026-12-06', CONSOLE_T.fa)).toEqual([]);
     expect(view.snooze.choices[0]?.label).toBe('فردا · ۲ آذر');
     expect(view.snooze.limit).toContain('۱۴ روز');
   });
@@ -346,13 +347,19 @@ describe('a command that waits', () => {
     expect(taken).not.toContain('۱۵:۲۵');
     // The computer silent: the command waits until it is back, and no time is named.
     const silent = { ...FIXTURE_HEARTBEAT, loaded_at: '2026-11-20T05:58:00.000Z' };
-    expect(nextSyncWords(silent, FIXTURE_NOW)).toBe('رایانه خاموش است؛ تا برگردد در صف می‌ماند.');
-    expect(nextSyncWords({ loaded_at: null, queued: null }, FIXTURE_NOW)).not.toMatch(/[۰-۹]/);
-    expect(nextSyncWords(null, FIXTURE_NOW)).toBe('در هم‌گام‌سازی بعدی انجام می‌شود.');
-    // A sync overdue inside its grace: "the next sync", without a time.
-    expect(nextSyncWords(FIXTURE_HEARTBEAT, new Date('2026-11-22T12:10:00.000Z'))).toBe(
+    expect(nextSyncWords(silent, FIXTURE_NOW, CONSOLE_T.fa)).toBe(
+      'رایانه خاموش است؛ تا برگردد در صف می‌ماند.',
+    );
+    expect(nextSyncWords({ loaded_at: null, queued: null }, FIXTURE_NOW, CONSOLE_T.fa)).not.toMatch(
+      /[۰-۹]/,
+    );
+    expect(nextSyncWords(null, FIXTURE_NOW, CONSOLE_T.fa)).toBe(
       'در هم‌گام‌سازی بعدی انجام می‌شود.',
     );
+    // A sync overdue inside its grace: "the next sync", without a time.
+    expect(
+      nextSyncWords(FIXTURE_HEARTBEAT, new Date('2026-11-22T12:10:00.000Z'), CONSOLE_T.fa),
+    ).toBe('در هم‌گام‌سازی بعدی انجام می‌شود.');
   });
 
   it('shows a snooze that waits with its day', () => {
@@ -451,7 +458,7 @@ describe('a security finding', () => {
 
 describe('a refused command', () => {
   it('is announced in a role="alert", and a taken one in a role="status"', () => {
-    const view = triageView(byId(NEEDS), context());
+    const view = triageView(byId(NEEDS), context(), CONSOLE_T.fa);
     world.state = { error: 'این حساب نمی‌تواند.', done: null };
     const refused = renderToStaticMarkup(<FindingTriage view={view} />);
     expect(refused).toMatch(/<p role="alert"[^>]*>این حساب نمی‌تواند\.<\/p>/);
@@ -463,20 +470,21 @@ describe('a refused command', () => {
     const waiting = triageView(
       { ...byId(NEEDS), pending: byId(PENDING_REJECT).pending },
       context(),
+      CONSOLE_T.fa,
     );
     const taken = renderToStaticMarkup(<FindingTriage view={waiting} />);
     expect(taken).toMatch(/<p role="status" aria-live="polite"[^>]*>قبول ثبت شد\.<\/p>/);
     expect(taken).not.toContain('role="alert"');
     // Once the snapshot has moved on, an old success line is not left beside the new state.
     const later = renderToStaticMarkup(
-      <FindingTriage view={triageView(byId(ACCEPTED_TASK), context())} />,
+      <FindingTriage view={triageView(byId(ACCEPTED_TASK), context(), CONSOLE_T.fa)} />,
     );
     expect(later).not.toContain('قبول ثبت شد.');
   });
 
   it('is worded in Persian for every refusal the API makes', () => {
     const persian = (message: string) => {
-      const words = apiErrorWords(message, 'FALLBACK');
+      const words = apiErrorWords(message, 'FALLBACK', CONSOLE_T.fa);
       expect(words, message).not.toBe('FALLBACK');
       expect(words, message).not.toMatch(/[A-Za-z]{2,}/);
       return words;
@@ -512,8 +520,10 @@ describe('a refused command', () => {
       'Planned; no task was made: the push failed',
       'Withdrawn on the console.',
     ])
-      expect(outcomeWords(outcome).replace(/T-\d+/, ''), outcome).not.toMatch(/[A-Za-z]{2,}/);
-    expect(auditActionWords('command.finding_withdraw')).toEqual({
+      expect(outcomeWords(outcome, CONSOLE_T.fa).replace(/T-\d+/, ''), outcome).not.toMatch(
+        /[A-Za-z]{2,}/,
+      );
+    expect(auditActionWords('command.finding_withdraw', CONSOLE_T.fa)).toEqual({
       words: 'انصراف از دستور یافته',
       known: true,
     });

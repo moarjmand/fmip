@@ -189,6 +189,7 @@ function charts(report: ConsoleServerReport, t: ConsoleT): ServerChartProps[] {
   };
   // The first bucket may begin before the window does: it is drawn at the edge.
   const drawn = report.points.filter((p) => Date.parse(p.at) + base.bucketMs > from);
+  const words = (v: number) => percentWords(v, t);
   const series = (
     pick: (p: ConsoleServerPoint) => number | null,
     words: (v: number) => string,
@@ -248,7 +249,7 @@ function charts(report: ConsoleServerReport, t: ConsoleT): ServerChartProps[] {
       note: mean,
       points: series(
         (p) => p.cpu,
-        percentWords,
+        words,
         (p) => p.cpu_max,
       ),
       limit: limit('cpu'),
@@ -261,7 +262,7 @@ function charts(report: ConsoleServerReport, t: ConsoleT): ServerChartProps[] {
       note: mean,
       points: series(
         (p) => p.memory,
-        percentWords,
+        words,
         (p) => p.memory_max,
       ),
       limit: limit('memory'),
@@ -272,7 +273,7 @@ function charts(report: ConsoleServerReport, t: ConsoleT): ServerChartProps[] {
       title: t('دیسک', 'Disk'),
       now: share(now.disk) === null ? '—' : percentWords(share(now.disk) ?? 0, t),
       note: t('سهم پرشده از کل دیسک', 'Filled share of the whole disk'),
-      points: series((p) => p.disk, percentWords),
+      points: series((p) => p.disk, words),
       limit: limit('disk'),
     },
     {
@@ -284,7 +285,7 @@ function charts(report: ConsoleServerReport, t: ConsoleT): ServerChartProps[] {
         'سهمی از زمان که کاری منتظر خواندن یا نوشتن بود',
         'Share of time some work was waiting to read or write',
       ),
-      points: series((p) => p.io_wait, percentWords),
+      points: series((p) => p.io_wait, words),
     },
     {
       ...base,
@@ -340,7 +341,10 @@ function charts(report: ConsoleServerReport, t: ConsoleT): ServerChartProps[] {
         `محور از ${t.n(low)} گیگابایت شروع می‌شود، نه از صفر`,
         `The axis starts at ${t.n(low)} GB, not at zero`,
       ),
-      points: series((p) => p.database_bytes, bytes),
+      points: series(
+        (p) => p.database_bytes,
+        (v) => bytes(v, t),
+      ),
     },
   ];
 }

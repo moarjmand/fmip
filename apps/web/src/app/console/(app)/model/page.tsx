@@ -74,7 +74,8 @@ import { Badge, Card, PageTitle } from '../../ui';
 import { useT } from '#console-t';
 import { plural, type ConsoleT } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
-import { type Words } from '@/lib/console-lang';
+import type { Words } from '@/lib/console-lang';
+import { Own } from '../../own';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -120,17 +121,6 @@ const roleAndVerdict = (
         `${roleWords(report, v, t)} · ${t(VERDICT_BADGE[verdict.result])}`,
       )
     : roleWords(report, v, t);
-
-const SECTIONS: { id: string; title: Words }[] = [
-  { id: 'now', title: { fa: 'الان', en: 'Now' } },
-  { id: 'model', title: { fa: 'مدل چطور ساخته شده', en: 'How the model is built' } },
-  { id: 'records', title: { fa: 'کارنامه‌ی هر نسخه', en: 'Each version’s record' } },
-  { id: 'compare', title: { fa: 'مقایسه‌ی نسخه‌ها', en: 'Comparing the versions' } },
-  { id: 'calibration', title: { fa: 'calibration و روند', en: 'Calibration and trend' } },
-  { id: 'ledger', title: { fa: 'دفتر آزمایش‌ها', en: 'Test ledger' } },
-  { id: 'unknown', title: { fa: 'آنچه نمی‌دانیم', en: 'What we do not know' } },
-  { id: 'words', title: { fa: 'واژه‌ها', en: 'Glossary' } },
-];
 
 /**
  * The forecast model, in full (T-1729, D-355; rebuilt T-1752, D-371): what
@@ -237,6 +227,17 @@ export default async function ConsoleModelPage({
 }
 
 // --- Navigation -------------------------------------------------------------------
+
+const SECTIONS: { id: string; title: Words }[] = [
+  { id: 'now', title: { fa: 'الان', en: 'Now' } },
+  { id: 'model', title: { fa: 'مدل چطور ساخته شده', en: 'How the model is built' } },
+  { id: 'records', title: { fa: 'کارنامه‌ی هر نسخه', en: 'Each version’s record' } },
+  { id: 'compare', title: { fa: 'مقایسه‌ی نسخه‌ها', en: 'Comparing the versions' } },
+  { id: 'calibration', title: { fa: 'calibration و روند', en: 'Calibration and trend' } },
+  { id: 'ledger', title: { fa: 'دفتر آزمایش‌ها', en: 'Test ledger' } },
+  { id: 'unknown', title: { fa: 'آنچه نمی‌دانیم', en: 'What we do not know' } },
+  { id: 'words', title: { fa: 'واژه‌ها', en: 'Glossary' } },
+];
 
 /** The parts of the page; a query alone, so the link holds under any base path. */
 function PageNav({ part }: { part: string }) {
@@ -951,7 +952,7 @@ function Next({
       <ul className="mt-1 list-disc ps-5 text-sm leading-7 text-fg">
         {due.map((e) => (
           <li key={e.key}>
-            {t.when(e.due_on, false)}: <bdi>{e.title}</bdi>
+            {t.when(e.due_on, false)}: <bdi dir={t.own(e.title)}>{e.title}</bdi>
             {e.decisions.length > 0 && ` (${e.decisions.join(t('، ', ', '))})`}.
             {e.due_on !== null && e.due_on < today
               ? t(
@@ -996,7 +997,7 @@ function Next({
               <>
                 Open question on the decision desk:{' '}
                 <Link href="/decisions" className="text-accent underline">
-                  {d.title}
+                  <Own>{d.title}</Own>
                 </Link>
               </>,
             )}
