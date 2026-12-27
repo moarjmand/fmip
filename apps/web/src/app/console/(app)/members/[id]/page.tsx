@@ -22,10 +22,16 @@ import {
   roleWords,
   sinceWords,
 } from '../../../member-words';
-import { Badge, Card, PageTitle, Stat, fa, when } from '../../../ui';
+import { Badge, Card, PageTitle, Stat } from '../../../ui';
+import { useT } from '#console-t';
+import { plural } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
 /** No name here: a browser keeps its tabs' titles in its history. */
-export const metadata: Metadata = { title: 'عضو سایت' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('عضو سایت', 'Site member') };
+}
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -40,6 +46,7 @@ const LINK =
  * named. A part that could not be read says so.
  */
 export default async function ConsoleMemberPage({ params }: Props) {
+  const t = await consoleT();
   const { id } = await params;
   const result = await consoleMember(id);
   if (!result.ok && result.status === 404) notFound();
@@ -47,10 +54,13 @@ export default async function ConsoleMemberPage({ params }: Props) {
     return (
       <>
         <Back />
-        <PageTitle>عضو سایت</PageTitle>
+        <PageTitle>{t('عضو سایت', 'Site member')}</PageTitle>
         <Card>
           <p role="alert" className="text-sm text-danger">
-            اطلاعات این عضو اکنون خوانده نمی‌شود؛ کمی بعد صفحه را دوباره باز کنید.
+            {t(
+              'اطلاعات این عضو اکنون خوانده نمی‌شود؛ کمی بعد صفحه را دوباره باز کنید.',
+              'This member’s details cannot be read right now; open the page again shortly.',
+            )}
           </p>
         </Card>
       </>
@@ -59,8 +69,8 @@ export default async function ConsoleMemberPage({ params }: Props) {
   const { data } = result;
   const { member } = data;
   const deleted = member.status === 'deleted';
-  const marks = memberMarks(member);
-  const { name, handle } = nameWords(member);
+  const marks = memberMarks(member, t);
+  const { name, handle } = nameWords(member, t);
   // The moderators' decisions are listed with their reports; twice would be noise.
   const history =
     data.moderation === null
@@ -83,7 +93,7 @@ export default async function ConsoleMemberPage({ params }: Props) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="flex flex-wrap gap-1">
             {marks.length === 0 ? (
-              <Badge>عادی</Badge>
+              <Badge>{t('عادی', 'Normal')}</Badge>
             ) : (
               marks.map((mark) => (
                 <Badge key={mark.key} tone={mark.tone}>
@@ -99,7 +109,7 @@ export default async function ConsoleMemberPage({ params }: Props) {
               rel="noreferrer"
               className={LINK}
             >
-              صفحه‌ی او در سایت
+              {t('صفحه‌ی او در سایت', 'Their page on the site')}
             </a>
           )}
         </div>
@@ -109,30 +119,39 @@ export default async function ConsoleMemberPage({ params }: Props) {
 
       <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
         <Account data={data} />
-        <Card title="فعالیت">
+        <Card title={t('فعالیت', 'Activity')}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <Stat label="پیش‌بینی، همه" value={fa(member.predictions)} />
-            <Stat label="پیش‌بینی، ۲۸ روز" value={fa(data.activity.predictions_28d)} />
+            <Stat label={t('پیش‌بینی، همه', 'Predictions, all')} value={t.n(member.predictions)} />
+            <Stat
+              label={t('پیش‌بینی، ۲۸ روز', 'Predictions, 28 days')}
+              value={t.n(data.activity.predictions_28d)}
+            />
             {/* Deletion clears these: a nought then would be a made-up one (rule 3). */}
             {!deleted && (
               <>
-                <Stat label="دنبال‌شده" value={fa(data.activity.follows)} />
-                <Stat label="دوست" value={fa(data.activity.friends)} />
-                <Stat label="گروه" value={fa(data.activity.groups)} />
+                <Stat label={t('دنبال‌شده', 'Following')} value={t.n(data.activity.follows)} />
+                <Stat label={t('دوست', 'Friends')} value={t.n(data.activity.friends)} />
+                <Stat label={t('گروه', 'Groups')} value={t.n(data.activity.groups)} />
               </>
             )}
           </div>
           <p className="mt-3 text-sm text-muted">
             {data.activity.last_predicted_at === null
-              ? 'هنوز پیش‌بینی‌ای نکرده است.'
-              : `آخرین پیش‌بینی: ${when(data.activity.last_predicted_at)}.`}{' '}
-            فقط شمارش‌ها اینجاست؛ خود پیش‌بینی‌ها و پیام‌ها نشان داده نمی‌شوند.
+              ? t('هنوز پیش‌بینی‌ای نکرده است.', 'Has made no prediction yet.')
+              : t(
+                  `آخرین پیش‌بینی: ${t.when(data.activity.last_predicted_at)}.`,
+                  `Last prediction: ${t.when(data.activity.last_predicted_at)}.`,
+                )}{' '}
+            {t(
+              'فقط شمارش‌ها اینجاست؛ خود پیش‌بینی‌ها و پیام‌ها نشان داده نمی‌شوند.',
+              'Only counts are here; the predictions and messages themselves are not shown.',
+            )}
           </p>
         </Card>
       </div>
 
       {!deleted && (
-        <Card title="اقدام‌ها">
+        <Card title={t('اقدام‌ها', 'Actions')}>
           <MemberActions
             view={{
               id: member.id,
@@ -145,33 +164,49 @@ export default async function ConsoleMemberPage({ params }: Props) {
         </Card>
       )}
 
-      <Card title="گزارش‌ها و محدودیت‌ها">
+      <Card title={t('گزارش‌ها و محدودیت‌ها', 'Reports and restrictions')}>
         {data.moderation === null ? (
           <p role="alert" className="text-sm text-danger">
-            گزارش‌ها و محدودیت‌های این عضو خوانده نشد؛ یعنی نمی‌دانیم، نه این‌که چیزی نیست.
+            {t(
+              'گزارش‌ها و محدودیت‌های این عضو خوانده نشد؛ یعنی نمی‌دانیم، نه این‌که چیزی نیست.',
+              'This member’s reports and restrictions could not be read; that means we do not know, not that there is nothing.',
+            )}
           </p>
         ) : (
           <Moderation moderation={data.moderation} />
         )}
       </Card>
 
-      <Card title="کارهایی که روی این حساب شده">
+      <Card title={t('کارهایی که روی این حساب شده', 'Actions taken on this account')}>
         {history === null ? (
           <p role="alert" className="text-sm text-danger">
-            کارنامه‌ی این حساب خوانده نشد؛ یعنی نمی‌دانیم، نه این‌که کاری نشده.
+            {t(
+              'کارنامه‌ی این حساب خوانده نشد؛ یعنی نمی‌دانیم، نه این‌که کاری نشده.',
+              'This account’s log could not be read; that means we do not know, not that nothing was done.',
+            )}
           </p>
         ) : history.length === 0 ? (
-          <p className="text-sm text-muted">جز آنچه بالا آمده، کاری روی این حساب ثبت نشده است.</p>
+          <p className="text-sm text-muted">
+            {t(
+              'جز آنچه بالا آمده، کاری روی این حساب ثبت نشده است.',
+              'Apart from what is shown above, no action on this account is recorded.',
+            )}
+          </p>
         ) : (
           <ul className="flex flex-col">
             {history.map((entry, i) => {
-              const words = historyWords(entry.action, entry.status);
+              const words = historyWords(entry.action, entry.status, t);
               return (
                 <Entry key={`${entry.at}-${i}`} at={entry.at} text={entry.reason}>
                   {words ?? <bdi dir="ltr">{entry.action}</bdi>}
                   <span className="font-normal text-muted">
                     {' '}
-                    · {entry.actor === null ? 'خود عضو' : <bdi dir="ltr">{entry.actor}</bdi>}
+                    ·{' '}
+                    {entry.actor === null ? (
+                      t('خود عضو', 'The member')
+                    ) : (
+                      <bdi dir="ltr">{entry.actor}</bdi>
+                    )}
                   </span>
                 </Entry>
               );
@@ -180,14 +215,19 @@ export default async function ConsoleMemberPage({ params }: Props) {
         )}
         {(data.history?.length ?? 0) >= CONSOLE_MEMBER_HISTORY_SHOWN && (
           <p className="mt-3 text-sm text-muted">
-            فقط {fa(CONSOLE_MEMBER_HISTORY_SHOWN)} کار آخر خوانده شده است.
+            {t(
+              <>فقط {t.n(CONSOLE_MEMBER_HISTORY_SHOWN)} کار آخر خوانده شده است.</>,
+              <>Only the last {plural(CONSOLE_MEMBER_HISTORY_SHOWN, 'action')} have been read.</>,
+            )}
           </p>
         )}
       </Card>
       {deleted && (
         <p className="text-sm text-muted">
-          این حساب حذف شده است: نام، ایمیل، ورودها، دنبال‌شده‌ها و دوستی‌هایش پاک شده‌اند. آنچه
-          مانده برای درست ماندن نتیجه‌ها و کارنامه‌هاست.
+          {t(
+            'این حساب حذف شده است: نام، ایمیل، ورودها، دنبال‌شده‌ها و دوستی‌هایش پاک شده‌اند. آنچه مانده برای درست ماندن نتیجه‌ها و کارنامه‌هاست.',
+            'This account is deleted: its name, e-mail, sign-ins, follows and friendships are erased. What remains keeps results and track records correct.',
+          )}
         </p>
       )}
     </>
@@ -195,48 +235,57 @@ export default async function ConsoleMemberPage({ params }: Props) {
 }
 
 function Back() {
+  const t = useT();
   return (
     <Link href="/members" className={`${LINK} self-start`}>
-      همه‌ی کاربران
+      {t('همه‌ی کاربران', 'All members')}
     </Link>
   );
 }
 
 /** What a person has to answer, said before anything else. */
 function Waiting({ member }: { member: ConsoleMemberResponse['member'] }) {
+  const t = useT();
   if (member.open_reports + member.open_appeals === 0) return null;
   const waits = [
-    member.open_reports > 0 ? `${fa(member.open_reports)} گزارش` : null,
-    member.open_appeals > 0 ? `${fa(member.open_appeals)} اعتراض` : null,
+    member.open_reports > 0
+      ? t(`${t.n(member.open_reports)} گزارش`, `${plural(member.open_reports, 'report')}`)
+      : null,
+    member.open_appeals > 0
+      ? t(`${t.n(member.open_appeals)} اعتراض`, `${plural(member.open_appeals, 'appeal')}`)
+      : null,
   ].filter((words) => words !== null);
   return (
     <section
-      aria-label="منتظر پاسخ"
+      aria-label={t('منتظر پاسخ', 'Waiting for an answer')}
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-card border border-danger bg-surface p-4"
     >
-      <p className="text-sm font-bold text-fg">{waits.join(' و ')} بی‌پاسخ مانده است.</p>
+      <p className="text-sm font-bold text-fg">
+        {t(<>{waits.join(' و ')} بی‌پاسخ مانده است.</>, <>Unanswered: {waits.join(' and ')}.</>)}
+      </p>
       <a
         href={`${siteUrl()}/fa/admin/moderation`}
         target="_blank"
         rel="noreferrer"
         className={LINK}
       >
-        رسیدگی در بخش ناظران سایت
+        {t('رسیدگی در بخش ناظران سایت', 'Handle it in the site’s moderator area')}
       </a>
     </section>
   );
 }
 
 function Account({ data }: { data: ConsoleMemberResponse }) {
+  const t = useT();
   const { member } = data;
   const now = new Date(data.generated_at);
   const mail = data.verification_mail;
   return (
-    <Card title="حساب">
+    <Card title={t('حساب', 'Account')}>
       <dl className="flex flex-col text-sm">
-        <Line name="ایمیل">
+        <Line name={t('ایمیل', 'E-mail')}>
           {data.email_masked === null ? (
-            'پاک شده است'
+            t('پاک شده است', 'Erased')
           ) : (
             <>
               <bdi dir="ltr" className="break-all">
@@ -244,53 +293,75 @@ function Account({ data }: { data: ConsoleMemberResponse }) {
               </bdi>
               <span className="block text-xs text-muted">
                 {data.email_verified_at === null
-                  ? 'تأیید نشده'
-                  : `تأییدشده در ${when(data.email_verified_at, false)}`}
+                  ? t('تأیید نشده', 'Not verified')
+                  : t(
+                      `تأییدشده در ${t.when(data.email_verified_at, false)}`,
+                      `Verified on ${t.when(data.email_verified_at, false)}`,
+                    )}
               </span>
             </>
           )}
         </Line>
         {data.email_verified_at === null && data.email_masked !== null && (
-          <Line name="ایمیل تأیید">
+          <Line name={t('ایمیل تأیید', 'Verification e-mail')}>
             {mail === null
-              ? 'سابقه‌ای نیست؛ سابقه‌ی فرستادن حدود یک هفته نگه داشته می‌شود'
-              : `${MAIL_WORDS[mail.outcome]}، ${when(mail.at)}`}
+              ? t(
+                  'سابقه‌ای نیست؛ سابقه‌ی فرستادن حدود یک هفته نگه داشته می‌شود',
+                  'No record; records of sending are kept for about a week',
+                )
+              : t(
+                  `${t(MAIL_WORDS[mail.outcome])}، ${t.when(mail.at)}`,
+                  `${t(MAIL_WORDS[mail.outcome])}, ${t.when(mail.at)}`,
+                )}
           </Line>
         )}
-        <Line name="عضو از">{joinedWords(member.created_at)}</Line>
+        <Line name={t('عضو از', 'Member since')}>{joinedWords(member.created_at, t)}</Line>
         {member.status !== 'deleted' && (
           <>
-            <Line name="آخرین بازدید">
+            <Line name={t('آخرین بازدید', 'Last seen')}>
               {member.last_seen_at === null ? (
-                'بازدیدی نگه داشته نشده است'
+                t('بازدیدی نگه داشته نشده است', 'No visit is kept')
               ) : (
                 <>
-                  {sinceWords(member.last_seen_at, now)}
-                  <span className="block text-xs text-muted">{when(member.last_seen_at)}</span>
+                  {sinceWords(member.last_seen_at, now, t)}
+                  <span className="block text-xs text-muted">{t.when(member.last_seen_at)}</span>
                 </>
               )}
             </Line>
-            <Line name="ورودهای باز">
-              {data.sessions === 0 ? 'ندارد' : `${fa(data.sessions)} دستگاه یا مرورگر`}
+            <Line name={t('ورودهای باز', 'Open sign-ins')}>
+              {data.sessions === 0
+                ? t('ندارد', 'None')
+                : t(
+                    `${t.n(data.sessions)} دستگاه یا مرورگر`,
+                    `${plural(data.sessions, 'device or browser', 'devices or browsers')}`,
+                  )}
             </Line>
-            <Line name="اعلان">
+            <Line name={t('اعلان', 'Notifications')}>
               {data.push_devices === 0
-                ? 'روشن نکرده است'
-                : `روی ${fa(data.push_devices)} دستگاه روشن`}
+                ? t('روشن نکرده است', 'Has not turned them on')
+                : t(
+                    `روی ${t.n(data.push_devices)} دستگاه روشن`,
+                    `On for ${plural(data.push_devices, 'device')}`,
+                  )}
             </Line>
-            <Line name="زبان">
-              {data.language === null ? 'پاک شده است' : languageWords(data.language)}
+            <Line name={t('زبان', 'Language')}>
+              {data.language === null
+                ? t('پاک شده است', 'Erased')
+                : languageWords(data.language, t)}
             </Line>
-            <Line name="نقش در سایت">
+            <Line name={t('نقش در سایت', 'Role on the site')}>
               {data.role_grants.length === 0 ? (
-                'ندارد'
+                t('ندارد', 'None')
               ) : (
                 <ul className="flex flex-col gap-1">
                   {data.role_grants.map((grant) => (
                     <li key={grant.role}>
-                      {roleWords(grant.role)}
+                      {roleWords(grant.role, t)}
                       <span className="block text-xs text-muted">
-                        از {when(grant.granted_at, false)}
+                        {t(
+                          <>از {t.when(grant.granted_at, false)}</>,
+                          <>since {t.when(grant.granted_at, false)}</>,
+                        )}
                       </span>
                     </li>
                   ))}
@@ -327,6 +398,7 @@ function Entry({
   dayOnly?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <li className="flex flex-col gap-0.5 border-t border-default py-2.5 text-sm first:border-t-0 first:pt-0 last:pb-0">
       <p className="font-bold text-fg">{children}</p>
@@ -337,24 +409,39 @@ function Entry({
       )}
       {answer !== undefined && (
         <p className="break-words whitespace-pre-line text-muted">
-          پاسخ: <bdi>{answer}</bdi>
+          {t(
+            <>
+              پاسخ: <bdi>{answer}</bdi>
+            </>,
+            <>
+              Answer: <bdi>{answer}</bdi>
+            </>,
+          )}
         </p>
       )}
       <time dateTime={at} className="text-xs text-caption">
-        {when(at, !dayOnly)}
+        {t.when(at, !dayOnly)}
       </time>
     </li>
   );
 }
 
 function Moderation({ moderation }: { moderation: ConsoleMemberModeration }) {
+  const t = useT();
   const { reports, decisions, sanctions, appeals } = moderation;
   if (reports.length + decisions.length + sanctions.length + appeals.length === 0)
-    return <p className="text-sm text-muted">گزارش، محدودیت یا تصمیمی درباره‌ی این عضو نیست.</p>;
+    return (
+      <p className="text-sm text-muted">
+        {t(
+          'گزارش، محدودیت یا تصمیمی درباره‌ی این عضو نیست.',
+          'There is no report, restriction or decision about this member.',
+        )}
+      </p>
+    );
   return (
     <div className="flex flex-col gap-5">
       {appeals.length > 0 && (
-        <Part title="اعتراض‌های او" count={appeals.length}>
+        <Part title={t('اعتراض‌های او', 'Their appeals')} count={appeals.length}>
           {appeals.map((appeal) => (
             <Entry
               key={appeal.id}
@@ -363,10 +450,15 @@ function Moderation({ moderation }: { moderation: ConsoleMemberModeration }) {
               answer={appeal.answer?.reason}
             >
               {appeal.answer !== null ? (
-                ANSWER_WORDS[appeal.answer.outcome]
+                t(ANSWER_WORDS[appeal.answer.outcome])
               ) : (
                 <span className="text-danger">
-                  {appeal.overdue ? 'بی‌پاسخ؛ از مهلت قول‌داده‌شده گذشته' : 'بی‌پاسخ'}
+                  {appeal.overdue
+                    ? t(
+                        'بی‌پاسخ؛ از مهلت قول‌داده‌شده گذشته',
+                        'Unanswered; past the promised deadline',
+                      )
+                    : t('بی‌پاسخ', 'Unanswered')}
                 </span>
               )}
             </Entry>
@@ -374,46 +466,49 @@ function Moderation({ moderation }: { moderation: ConsoleMemberModeration }) {
         </Part>
       )}
       {reports.length > 0 && (
-        <Part title="گزارش‌ها درباره‌ی او" count={reports.length}>
+        <Part title={t('گزارش‌ها درباره‌ی او', 'Reports about them')} count={reports.length}>
           {reports.map((report, i) => (
             <Entry key={`${report.day}-${i}`} at={report.day} dayOnly>
-              {REASON_WORDS[report.reason]}{' '}
+              {t(REASON_WORDS[report.reason])}{' '}
               {report.answered ? (
-                <span className="font-normal text-muted">(رسیدگی شده)</span>
+                <span className="font-normal text-muted">{t('(رسیدگی شده)', '(handled)')}</span>
               ) : (
-                <span className="text-danger">(بی‌پاسخ)</span>
+                <span className="text-danger">{t('(بی‌پاسخ)', '(unanswered)')}</span>
               )}
             </Entry>
           ))}
         </Part>
       )}
       {sanctions.length > 0 && (
-        <Part title="محدودیت‌ها" count={sanctions.length}>
+        <Part title={t('محدودیت‌ها', 'Restrictions')} count={sanctions.length}>
           {sanctions.map((sanction) => (
             <Entry
               key={sanction.id}
               at={sanction.starts_at}
               text={sanction.lift_reason ?? undefined}
             >
-              {SCOPE_WORDS[sanction.scope]}{' '}
+              {t(SCOPE_WORDS[sanction.scope])}{' '}
               <span className={`font-normal ${sanction.active ? 'text-warning' : 'text-muted'}`}>
                 {sanction.lifted_at !== null
-                  ? `(برداشته شد، ${when(sanction.lifted_at, false)})`
+                  ? t(
+                      `(برداشته شد، ${t.when(sanction.lifted_at, false)})`,
+                      `(lifted, ${t.when(sanction.lifted_at, false)})`,
+                    )
                   : sanction.ends_at === null
-                    ? '(بی‌پایان)'
+                    ? t('(بی‌پایان)', '(no end)')
                     : sanction.active
-                      ? `(تا ${when(sanction.ends_at)})`
-                      : '(تمام شده)'}
+                      ? t(`(تا ${t.when(sanction.ends_at)})`, `(until ${t.when(sanction.ends_at)})`)
+                      : t('(تمام شده)', '(ended)')}
               </span>
             </Entry>
           ))}
         </Part>
       )}
       {decisions.length > 0 && (
-        <Part title="تصمیم‌ها" count={decisions.length}>
+        <Part title={t('تصمیم‌ها', 'Decisions')} count={decisions.length}>
           {decisions.map((decision) => (
             <Entry key={decision.id} at={decision.created_at} text={decision.reason}>
-              {OUTCOME_WORDS[decision.outcome]}
+              {t(OUTCOME_WORDS[decision.outcome])}
               <span className="font-normal text-muted">
                 {' '}
                 · <bdi dir="ltr">{decision.moderator}</bdi>
@@ -427,10 +522,11 @@ function Moderation({ moderation }: { moderation: ConsoleMemberModeration }) {
 }
 
 function Part({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  const t = useT();
   return (
     <section aria-label={title}>
       <h3 className="mb-2 text-sm font-bold text-muted">
-        {title} ({fa(count)})
+        {title} ({t.n(count)})
       </h3>
       <ul className="flex flex-col">{children}</ul>
     </section>
