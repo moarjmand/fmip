@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { MAX_EXPLANATION_LENGTH } from '@fmip/contracts';
 import type { MatchFacts } from './facts';
 import { figuresOf, say } from './say';
+import { FORM_GAP, FORM_MATCHES, STRENGTH_GAP } from './rules';
 import { FIGURES, SENTENCES } from './sentences';
+import { AT_HOME, STEP, STORED_HISTORY_DAYS } from './strength';
 
 /**
  * What the robots say (T-2360, D-610 point 4): written beforehand in both
@@ -51,6 +53,49 @@ describe('the sentences', () => {
     }
   });
 
+  it('spell a number of the rule only while the rule has it', () => {
+    /** What a robot's sentences may spell out, in English and Persian, and the number it stands for. */
+    const SPELLED: Record<string, [en: RegExp, fa: RegExp, is: number, now: number][]> = {
+      form: [
+        [/\bsix\b/i, /شش/, 6, FORM_MATCHES],
+        [/\beighteen\b/i, /هجده/, 18, 3 * FORM_MATCHES],
+        [/\bhalf\b/i, /نیم/, 0.5, FORM_GAP / FORM_MATCHES],
+      ],
+      ledger: [
+        [/\bfour years\b/i, /چهار سال/, 4, STORED_HISTORY_DAYS / 365.25],
+        [/\bsixty\b/i, /شصت/, 60, AT_HOME],
+        [/\bforty\b/i, /چهل/, 40, STRENGTH_GAP],
+        [/\btwenty\b/i, /بیست/, 20, STEP],
+      ],
+      skeptic: [[/\bsix\b/i, /شش/, 6, FORM_MATCHES]],
+    };
+    const NUMBER = /\b(?:four|five|six|seven|eight|nine|ten|\w+teen|\w+ty|hundred|half)\b/i;
+    const NOT_ONE = /^(?:pretty|empty|thirsty|city|party|plenty)$/i;
+    for (const [robot, sentences] of Object.entries(SENTENCES)) {
+      for (const { key, en, fa } of sentences) {
+        const spelled = (SPELLED[robot] ?? []).filter(([word]) => word.test(en));
+        for (const [, persian, is, now] of spelled) {
+          expect([key, now]).toEqual([key, is]);
+          expect([key, persian.test(fa)]).toEqual([key, true]);
+        }
+        // Any other number word is one nobody holds to its rule.
+        const left = spelled.reduce((text, [word]) => text.replace(word, ''), written(en));
+        const loose = left.match(NUMBER)?.[0];
+        expect([key, loose !== undefined && !NOT_ONE.test(loose) ? loose : null]).toEqual([
+          key,
+          null,
+        ]);
+      }
+    }
+  });
+
+  it('never speak of today: they are written a day before', () => {
+    for (const { key, en, fa } of ALL)
+      expect([key, /\b(?:today|tonight|tomorrow)\b/i.test(en), /امروز|امشب|فردا/.test(fa)]).toEqual(
+        [key, false, false],
+      );
+  });
+
   it('claim nothing a rule cannot know, and never speak of a bet', () => {
     for (const { key, en, fa } of ALL) {
       expect([key, en.match(BANNED_EN)?.[0], fa.match(BANNED_FA)?.[0]]).toEqual([
@@ -94,7 +139,7 @@ const played = (letters: string) =>
   }));
 const MATCH: MatchFacts = {
   fixture_id: '00000000-0000-4000-8000-000000000001',
-  neutral: false,
+  at_home: true,
   home: { recent: played('wwwwdl'), rank: 1, strength: 1600.4, seen: 40 },
   away: { recent: played('llldwd'), rank: 12, strength: 1449.6, seen: 40 },
 };
@@ -110,7 +155,8 @@ describe('a robot speaking', () => {
       away_strength: 1450,
       gap: 210,
     });
-    expect(figuresOf({ ...MATCH, neutral: true }).gap).toBe(150);
+    expect(figuresOf({ ...MATCH, at_home: false }).gap).toBe(150);
+    expect(figuresOf({ ...MATCH, at_home: null }).gap).toBeNull();
   });
 
   it('says a sentence that fits its pick, with each language’s digits', () => {
@@ -136,9 +182,10 @@ describe('a robot speaking', () => {
     expect(say('coin', { home: 1, away: 1 }, MATCH, used)).toBeNull();
   });
 
-  it('is quiet where nobody is at home', () => {
+  it('is quiet where nobody is at home, or nobody knows', () => {
     for (const robot of Object.keys(SENTENCES))
-      expect(say(robot, { home: 2, away: 1 }, { ...MATCH, neutral: true }, new Set())).toBeNull();
+      for (const at_home of [false, null])
+        expect(say(robot, { home: 2, away: 1 }, { ...MATCH, at_home }, new Set())).toBeNull();
   });
 
   it('says the same of the same match, and passes over a sentence whose figure is missing', () => {
