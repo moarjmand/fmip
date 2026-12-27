@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3266), grouped by folder, with one line on
+Every file in the repository (3269), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -157,7 +157,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/watchdog/internal`](#appsapisrcmoduleswatchdoginternal) — 7
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
-- [`apps/api/src/testing`](#appsapisrctesting) — 3
+- [`apps/api/src/testing`](#appsapisrctesting) — 4
 - [`apps/api/src/text`](#appsapisrctext) — 4
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
@@ -342,11 +342,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 93
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 252
+- [`packages/db/migrations`](#packagesdbmigrations) — 253
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 31
+- [`packages/db/src`](#packagesdbsrc) — 32
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -1067,7 +1067,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `user_prediction` / `prediction_version` and `rating_snapshot` directly rather than through the predictions and reputation services. That is… |
+| `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `person_prediction` (the community is people: a robot's pick is never a vote, D-610) / `prediction_version` and `rating_snapshot` directly r… |
 | `distribution.ts` | Turning a fixture's standing predictions into the two distributions blueprint 6.6 asks for (T-134). |
 
 ## apps/api/src/modules/console-members
@@ -2330,6 +2330,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `cleanup.spec.ts` | The cleanup convention, made enforceable (`docs/03-project-map.md`). |
 | `cleanup.ts` | Deleting the rows a cascade cannot reach, without turning a guard off for everybody else. **The bug this exists to stop happening a third time.** Immutable tables are guarded by `refuse_change()` triggers, so a spec's o… |
+| `robot.ts` | One robot account for a spec (T-2352, D-610): the only shape the database takes, with no e-mail address, country or accepted rules. |
 | `settled-pick.ts` | Settled picks for a database spec, each on a fixture of its own in a season only this spec uses (T-2061). |
 
 ## apps/api/src/text
@@ -5048,6 +5049,7 @@ machine, `docs/18-handover.md`.
 | `1765901965000_console-member-lookup.sql` | The agents console's page of the site's members (T-2288, D-575). |
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
 | `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
+| `1765901991000_robot-guards.sql` | A robot's row is refused wherever a member acts (T-2351, D-610 point 2). |
 
 ## packages/db/scripts
 
@@ -5115,6 +5117,7 @@ machine, `docs/18-handover.md`.
 | `person-candidates.spec.ts` | T-1864 (D-446 points 2 and 4): `person_duplicate_candidates()`, the function the data-quality check and `catalog.mjs --person-candidates` both read, and the operator's commands `--merge-people` (one pair, a batch file,… |
 | `person-merge.spec.ts` | `merge_person` and `merge_person_undo` (T-1863, D-446), against the real schema. |
 | `person-rename.spec.ts` | `catalog.mjs --rename-person` / `--rename-persons` (T-2020, D-487): a person's name put right by an administrator, audited with the previous value, all or nothing, never a mapping or a merge; and `--adopt-people` holds… |
+| `robot-guards.spec.ts` | A robot has a place in few tables, and somebody decided which (T-2351, D-610). |
 | `round-stage-twins.spec.ts` | The round rule -- the season's stage named as a match's round or as its first words, the longest name first -- is written three times (T-2010, rev-2026-12-02-02): `IngestStore.stageId` (what every poll derives), `catalo… |
 | `season-display-label.spec.ts` | `season_display_label` (T-1483, D-256): a season played within one calendar year is shown by its year; every other label is shown as stored. |
 | `seed.spec.ts` | Tests for `seed`. |
