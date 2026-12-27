@@ -57,6 +57,9 @@ const card = (over: Partial<ScoreCard>): ScoreCard => ({
   ...over,
 });
 
+/** 00:04 in Tehran, while matches that kicked off at 23:15 there are in play. */
+const NIGHT = new Date('2026-12-26T20:34:00.000Z');
+
 describe('readScoresQuery', () => {
   it('prefers ?tz, then the member zone, then UTC, and computes today in it', () => {
     expect(readScoresQuery({}, null, NOW)).toMatchObject({
@@ -91,6 +94,15 @@ describe('links', () => {
   it('builds the API query for one day in the zone', () => {
     expect(apiQuery(q)).toBe('from=2025-01-07&to=2025-01-07&tz=Asia%2FTehran');
     expect(apiQuery({ ...q, live: true, favourites: true })).toContain('live=1&favourites=1');
+  });
+
+  it('asks from the day before in today’s Live view, since a late match is in play past midnight', () => {
+    const today = { ...readScoresQuery({ live: '1' }, 'Asia/Tehran', NIGHT) };
+    expect(today.date).toBe('2026-12-27');
+    expect(apiQuery(today)).toBe('from=2026-12-26&to=2026-12-27&tz=Asia%2FTehran&live=1');
+    // Another day's live view, and every other view, is that day alone.
+    expect(apiQuery({ ...today, date: '2026-12-20' })).toContain('from=2026-12-20&to=2026-12-20');
+    expect(apiQuery({ ...today, live: false })).toContain('from=2026-12-27&to=2026-12-27');
   });
 
   it('keeps state across page links and drops what is default', () => {

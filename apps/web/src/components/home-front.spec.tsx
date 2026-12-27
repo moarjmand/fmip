@@ -337,6 +337,14 @@ describe('the big match', () => {
     expect(live).not.toContain('A new version follows');
   });
 
+  it('says that a match in play past midnight began yesterday (T-2292)', () => {
+    const late = card({ status: 'live', minute: 67, scores: scored(2, 1) });
+    expect(big({ hero: { card: late, slot: 'live' } })).toContain('Today ·');
+    const night = big({ hero: { card: late, slot: 'live', sinceYesterday: true } });
+    expect(night).toContain('Yesterday ·');
+    expect(night).not.toContain('Today ·');
+  });
+
   it('draws a dash, never a number or the kick-off time, for a featured match whose stored scores contradict each other (T-1819, D-414)', () => {
     const finished = card({ status: 'finished', minute: null });
     const html = big({

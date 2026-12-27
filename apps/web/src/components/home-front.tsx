@@ -486,7 +486,7 @@ export function BigMatch({
   const round = roundOf === null ? null : stageName(locale, roundOf);
   const day =
     slot === 'today' || slot === 'live'
-      ? t(l, 'scores.today')
+      ? t(l, hero.sinceYesterday === true ? 'scores.yesterday' : 'scores.today')
       : formatDate(l, card.kickoff_at, timeZone, {
           weekday: 'short',
           day: 'numeric',
