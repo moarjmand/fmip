@@ -1628,6 +1628,24 @@ describe('the Persian-only scan', () => {
     }
   });
 
+  // T-2321: a page is headed by the name its link has, so whoever pressed it knows they arrived.
+  it.each(['fa', 'en'] as const)('heads each page as the menu names it, in %s', async (lang) => {
+    fixtures.lang = lang;
+    const headed = async (path: string) => {
+      const { default: Page } = (await import(`./(app)${path}/page`)) as {
+        default: (props: { searchParams: Promise<object> }) => Promise<ReactNode>;
+      };
+      const html = await render(Page({ searchParams: params({}) }));
+      return /<h1[^>]*>(.*?)<\/h1>/s.exec(html)?.[1];
+    };
+    const menu = await render((await import('./(app)/layout')).default({ children: null }));
+    for (const path of ['/board', '/calendar', '/checklist', '/canvas', '/providers', '/audit']) {
+      const name = new RegExp(`<a [^>]*href="[^"]*${path}"[^>]*>(.*?)</a>`, 's').exec(menu)?.[1];
+      expect(name, path).toMatch(/\S/);
+      expect(await headed(path), path).toBe(name!.replace(/<[^>]*>/g, ''));
+    }
+  });
+
   it('names each desk in its title (T-2230)', async () => {
     const { generateMetadata } = await import('./(app)/desk/[desk]/page');
     const title = async (desk: string) =>

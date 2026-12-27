@@ -276,7 +276,7 @@ describe('the English view', () => {
   it('turns only the page’s own container English and left to right', async () => {
     const html = await page({ lang: 'en' });
     expect(html).toMatch(/^<div class="canvas-page flex flex-col gap-3" lang="en" dir="ltr"/);
-    expect(html).toContain('<h1 class="text-xl font-bold">Business model canvas</h1>');
+    expect(html).toContain('<h1 class="text-xl font-bold">Business canvas</h1>');
     expect(html).toContain('Who are we building for?');
     expect(html).toContain(SEGMENT.text_en);
     expect(html).toContain(PARTNER.note_en);

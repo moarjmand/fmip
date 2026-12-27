@@ -196,7 +196,7 @@ export function MemberActions({ view }: { view: MemberActionsView }) {
                     setChoice({ under: state, open: open === row.key ? null : row.key })
                   }
                 >
-                  {open === row.key ? t('بستن', 'Close') : t('انتخاب…', 'Choose…')}
+                  {open === row.key ? t('بستن', 'Close') : `${row.submit}…`}
                   <span className="sr-only"> {row.title}</span>
                 </button>
               )}
