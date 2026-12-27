@@ -13,7 +13,6 @@ import { AdminService } from '../../admin/admin.service';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
 import { ConsolePeople } from '../../agents-console/console-people.service';
 import { IdentityService } from '../../identity/identity.service';
-import { overCeiling } from './ceiling';
 
 /** Confirmation mails a member is sent from here in 24 hours. */
 export const RESENDS_A_DAY = 3;
@@ -211,7 +210,12 @@ export class ConsoleMemberActions {
       if (target === null) return { kind: 'missing' };
       const right = await this.right(by, target, client);
       if (right.acting !== 'ready') return { kind: 'refused', acting: right.acting };
-      const limited = await overCeiling(client, by, ceiling, coveredBy(ceiling));
+      const limited = await this.consoleAudit.overCeiling(
+        client,
+        by.id,
+        ceiling,
+        coveredBy(ceiling),
+      );
       if (limited !== null) return { kind: 'limited', retryAfterSeconds: limited };
       const done = await step(client, right.actorId, target);
       if (done.kind === 'conflict') return done;

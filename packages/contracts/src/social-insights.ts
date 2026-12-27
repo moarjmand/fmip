@@ -177,12 +177,15 @@ export interface SocialInsightPost extends SocialInsightPostName {
   /** The post on the network, when its address is known. */
   url: string | null;
   published_at: string;
-  /** Of a clip. */
+  /** Of a clip: its file's id, whose poster is kept when the file is not, and its length. */
+  video_id: string | null;
   duration_ms: number | null;
   reading: SocialInsightReading;
   at_week: SocialInsightAtWeek;
   /** The headline count as first read at each of these ages (`SOCIAL_TRAIL_DAYS`). */
   trail: ({ day: number; as_of: string } & SocialInsightFigure)[];
+  /** What the console's people said of it. */
+  marks: SocialMark[];
 }
 
 /** Why an approved post never went out. */
@@ -333,6 +336,8 @@ export interface SocialInsightComparison {
 /** One thing to try next, with what it rests on. Never done by itself (D-601). */
 export type SocialSuggestion =
   | { kind: 'turn_on' }
+  /** Its last posts are old enough to compare: write down what it showed. */
+  | { kind: 'conclude'; network: SocialNetwork; experiment: string; title: string }
   | { kind: 'reading_refused'; refusal: SocialReadRefusal; since: string }
   | { kind: 'no_counts'; posts: number }
   | {
@@ -403,5 +408,149 @@ export interface SocialInsightsView {
   /** Published in the last `SOCIAL_INSIGHT_DAYS`, newest first. */
   posts: SocialInsightPost[];
   comparisons: SocialInsightComparison[];
+  /** Newest first; the open ones, and those begun in the last `SOCIAL_EXPERIMENT_SHOWN_DAYS`. */
+  experiments: SocialExperiment[];
+  /** Typed by a person, oldest first, over `SOCIAL_FOLLOWERS_SHOWN_DAYS`. */
+  followers: SocialFollowerCount[];
   suggestions: SocialSuggestion[];
+}
+
+// ---------------------------------------------------------------------------
+// What the team learns, written down (T-2333, D-602). Nothing here changes
+// what is posted.
+// ---------------------------------------------------------------------------
+
+export const SOCIAL_MARK_VERDICTS = ['good', 'weak'] as const;
+export type SocialMarkVerdict = (typeof SOCIAL_MARK_VERDICTS)[number];
+/** What made a post good or weak. */
+export const SOCIAL_MARK_ABOUT = [
+  /** The match it was about. */
+  'match',
+  /** What it chose to say. */
+  'angle',
+  'caption',
+  /** Whether it can be read on a phone. */
+  'readability',
+  /** How a clip opens, and its pace. */
+  'clip_pace',
+  'timing',
+  /** Something wrong, old or oddly named. */
+  'wrong_fact',
+] as const;
+export type SocialMarkAbout = (typeof SOCIAL_MARK_ABOUT)[number];
+
+export const SOCIAL_NOTE_MAX = 500;
+export const SOCIAL_EXPERIMENT_TITLE_MAX = 120;
+export const SOCIAL_EXPERIMENT_TEXT_MAX = 1_000;
+/** The London days an experiment runs, first and last included. */
+export const SOCIAL_EXPERIMENT_DAYS = { least: 7, most: 56 } as const;
+/** The days before an experiment it is read against, at most. */
+export const SOCIAL_BASELINE_DAYS = 28;
+
+/** `PUT /console/social/insights/posts/:id/mark`: the caller's own; `DELETE` takes it back. */
+export interface SocialMarkChange {
+  verdict: SocialMarkVerdict;
+  about: SocialMarkAbout;
+  note?: string;
+}
+
+export interface SocialMark {
+  by: string;
+  /** The reader's own. */
+  mine: boolean;
+  verdict: SocialMarkVerdict;
+  about: SocialMarkAbout;
+  note: string | null;
+  marked_at: string;
+}
+
+/** `POST /console/social/insights/experiments`. */
+export interface SocialExperimentStart {
+  network: SocialNetwork;
+  title: string;
+  /** The one thing that is done differently. */
+  change: string;
+  expected: string;
+  /** London days, `YYYY-MM-DD`, both included; the first is today or later. */
+  from: string;
+  until: string;
+}
+
+/** `POST /console/social/insights/experiments/:id/end`. */
+export interface SocialExperimentEnd {
+  conclusion: string;
+}
+
+/**
+ * What an experiment's posts did against those of as many days before it.
+ * "After", never "because of": other things changed too.
+ */
+export type SocialExperimentResult =
+  /** Its days have not come. */
+  | { state: 'planned' }
+  /** Ended before its first day. */
+  | { state: 'not_run' }
+  | { state: 'running' }
+  /** Over, and its last posts are not seven days old: readable from this time. */
+  | { state: 'counting'; from: string }
+  | {
+      state: 'up' | 'down' | 'no_clear_difference' | 'too_few' | 'unsure';
+      before: SocialInsightSpread;
+      during: SocialInsightSpread;
+      /** The later median over the earlier one; null as `wins` is, without both, or over 0. */
+      ratio: number | null;
+      /** Of all pairs, how many the later days win, a tie being half; null under `SOCIAL_DIRECTION_FROM` a side. */
+      wins: number | null;
+    };
+
+/** How long an ended experiment stays on the page, from its first day. */
+export const SOCIAL_EXPERIMENT_SHOWN_DAYS = 180;
+/** How far ahead one may be planned. */
+export const SOCIAL_EXPERIMENT_AHEAD_DAYS = 30;
+/** How far back a follower count may be typed, and how many days of them are shown. */
+export const SOCIAL_FOLLOWERS_BACK_DAYS = 7;
+export const SOCIAL_FOLLOWERS_SHOWN_DAYS = 182;
+
+export interface SocialExperiment extends SocialExperimentStart {
+  id: string;
+  by: string;
+  created_at: string;
+  ended_at: string | null;
+  ended_by: string | null;
+  conclusion: string | null;
+  /** The days it is read against: as many as it ran, 28 at most, up to the day before it. */
+  baseline: { from: string; until: string };
+  result: SocialExperimentResult;
+}
+
+/** `PUT /console/social/insights/followers`: a network's followers, read off its page by a person. */
+export interface SocialFollowersChange {
+  network: SocialNetwork;
+  /** A London day, `YYYY-MM-DD`: today or up to a week back. */
+  day: string;
+  followers: number;
+}
+
+export interface SocialFollowerCount {
+  network: SocialNetwork;
+  day: string;
+  followers: number;
+  by: string;
+}
+
+/** Why reading is turned on or off, or what was read deleted. */
+export const SOCIAL_READING_REASON_MAX = 500;
+
+/** `POST /console/social/insights/reading`. */
+export interface SocialReadingChange {
+  on: boolean;
+  reason: string;
+}
+
+/** `POST /console/social/insights/delete`: everything read is deleted and reading turned off. */
+export interface SocialReadingsDelete {
+  reason: string;
+}
+export interface SocialReadingsDeleted {
+  readings: number;
 }

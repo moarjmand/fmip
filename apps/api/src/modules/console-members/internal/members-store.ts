@@ -9,7 +9,6 @@ import {
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
-import { overCeiling } from './ceiling';
 import { type MembersQuery, maskEmail } from './members-rules';
 
 /** The `rate_limit` row of a lookup by a whole address (T-2288). */
@@ -230,7 +229,9 @@ export class ConsoleMembersStore {
    */
   async lookup(email: string, by: ConsoleMe): Promise<LookupOutcome> {
     return this.transaction(async (client) => {
-      const limited = await overCeiling(client, by, LOOKUP_CEILING, [LOOKUP_ACTION]);
+      const limited = await this.consoleAudit.overCeiling(client, by.id, LOOKUP_CEILING, [
+        LOOKUP_ACTION,
+      ]);
       if (limited !== null) return { kind: 'limited', retryAfterSeconds: limited };
       const { rows } = await client.query<{ id: string }>(
         `SELECT id FROM user_account

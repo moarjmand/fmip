@@ -60,6 +60,7 @@ const post = (sentDaysAgo: number, more: Partial<PublishedPost> = {}): Published
   body: 'Full time',
   url: 'https://www.instagram.com/p/abc/',
   sent_at: daysAgo(sentDaysAgo),
+  video_id: null,
   duration_ms: null,
   competition_id: `competition ${n % 6}`,
   competition_rank: 3,
@@ -90,11 +91,15 @@ const view = (
 ) =>
   insightsView({
     now: NOW,
+    since: daysAgo(90),
     reading: READING,
     posts: posts.map(([p]) => p),
     readings: new Map(posts.flatMap(([p, at]) => (at === null ? [] : [[p.id, read(p, at)]]))),
     checks: new Map(),
     outcomes: OUTCOMES,
+    marks: new Map(),
+    experiments: [],
+    followers: [],
     ...more,
   });
 
@@ -430,5 +435,78 @@ describe('what to try next (T-2332, D-601)', () => {
     ]) as [PublishedPost, Record<number, Figures>][];
     const [last] = view(some).suggestions.slice(-1);
     expect(last).toMatchObject({ kind: 'keep_collecting', network: 'instagram', need: 8 });
+  });
+});
+
+describe('experiments beside the posts (T-2333, D-602)', () => {
+  const experiment = (from: number, until: number, more = {}): InsightsInput['experiments'][0] => ({
+    id: 'an experiment',
+    network: 'instagram',
+    title: 'Clips before the match',
+    change: 'Clips.',
+    expected: 'More reach.',
+    from: daysAgo(from).toISOString().slice(0, 10),
+    until: daysAgo(until).toISOString().slice(0, 10),
+    by: 'a person',
+    created_at: daysAgo(from + 1),
+    ended_at: null,
+    ended_by: null,
+    conclusion: null,
+    ...more,
+  });
+  /** One post a day, `reach` at seven days. */
+  const run = (from: number, days: number, reach: number) =>
+    Array.from(
+      { length: days },
+      (_, i) =>
+        [post(from - i), { 7: { reach: reach + i } }] as [PublishedPost, Record<number, Figures>],
+    );
+
+  it('are read against older posts than the page shows', () => {
+    const posts = [...run(80, 20, 200), ...run(100, 20, 100)];
+    const { posts: shown, experiments } = view(posts, { experiments: [experiment(80, 61)] });
+    expect(experiments[0]).toMatchObject({
+      created_at: daysAgo(81).toISOString(),
+      ended_at: null,
+      result: { state: 'up', before: { posts: 20 }, during: { posts: 20 } },
+    });
+    expect(shown.every((p) => p.published_at >= daysAgo(90).toISOString())).toBe(true);
+    expect(shown.length).toBeLessThan(posts.length);
+  });
+
+  it('that can be read ask for their conclusion, and no other change is offered meanwhile', () => {
+    const cards = run(45, 14, 100).map(([p, r]): [PublishedPost, Record<number, Figures>] => [
+      { ...p, medium: 'card' },
+      r,
+    ]);
+    const clips = run(44.9, 14, 300).map(([p, r]): [PublishedPost, Record<number, Figures>] => [
+      { ...p, medium: 'clip' },
+      r,
+    ]);
+    const kinds = (experiments: InsightsInput['experiments']) =>
+      view([...cards, ...clips], { experiments }).suggestions.map((s) => s.kind);
+    expect(kinds([])).toContain('more_of');
+    expect(kinds([experiment(3, -10)])).not.toContain('more_of');
+    expect(kinds([experiment(3, -10)])).not.toContain('conclude');
+    expect(kinds([experiment(40, 30)])).toContain('conclude');
+    // One of another network leaves this one's suggestions alone.
+    expect(kinds([experiment(3, -10, { network: 'x' })])).toContain('more_of');
+    const done = { ended_at: daysAgo(20), ended_by: 'a person', conclusion: 'It did.' };
+    expect(kinds([experiment(40, 30, done)])).not.toContain('conclude');
+  });
+
+  it("a post carries what the console's people said of it", () => {
+    const p = post(3);
+    const mark = {
+      by: 'a person',
+      mine: true,
+      verdict: 'weak' as const,
+      about: 'caption' as const,
+      note: null,
+      marked_at: daysAgo(1).toISOString(),
+    };
+    const shown = view([[p, null]], { marks: new Map([[p.id, [mark]]]) }).posts;
+    expect(shown[0]!.marks).toEqual([mark]);
+    expect(view([[p, null]]).posts[0]!.marks).toEqual([]);
   });
 });

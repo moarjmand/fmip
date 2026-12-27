@@ -45,6 +45,7 @@ export interface PublishedPost extends SocialInsightPostName {
   url: string | null;
   /** When the job sent it (`SentPost.sentAt`): its age and its hour are counted from here. */
   sent_at: Date;
+  video_id: string | null;
   duration_ms: number | null;
   /** The match's competition, by its id: the name on the post may change between two. */
   competition_id: string | null;
@@ -230,10 +231,13 @@ export class SocialLedger {
   async published(since: Date, until: Date): Promise<PublishedPost[]> {
     const { rows } = await this.pool.query<
       NamedRow &
-        Pick<PublishedPost, 'body' | 'url' | 'sent_at' | 'duration_ms' | 'competition_rank'>
+        Pick<
+          PublishedPost,
+          'body' | 'url' | 'sent_at' | 'video_id' | 'duration_ms' | 'competition_rank'
+        >
     >(
       `SELECT p.id, p.network, p.kind, p.payload, p.body, p.claimed_at AS sent_at, l.provider_url AS url,
-              v.duration_ms,
+              v.id AS video_id, v.duration_ms,
               CASE WHEN jsonb_typeof(p.inputs->'competition_rank') = 'number'
                    THEN (p.inputs->>'competition_rank')::int END AS competition_rank
          FROM social_post p
@@ -248,10 +252,20 @@ export class SocialLedger {
       body: row.body,
       url: row.url,
       sent_at: row.sent_at,
+      video_id: row.video_id,
       duration_ms: row.duration_ms,
       competition_id: competitionOf(row.payload),
       competition_rank: row.competition_rank,
     }));
+  }
+
+  /** Whether a post went out: where a post ends, so it stays so (T-2333). */
+  async isPublished(id: string): Promise<boolean> {
+    const { rows } = await this.pool.query(
+      `SELECT 1 FROM social_post WHERE id = $1 AND state = 'published'`,
+      [id],
+    );
+    return rows.length === 1;
   }
 
   /**

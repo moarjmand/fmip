@@ -714,7 +714,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         // The canvas (D-441) and the members (D-575) are the console's posture:
         // SameSite cookie, no change on GET, no form-encoded body reaches a handler.
         const writes = [...routes].filter(
-          (r) => isWrite(r) && / \/console\/(canvas|members)\//.test(r),
+          (r) => isWrite(r) && / \/console\/(canvas|members|social)\//.test(r),
         );
         expect(writes.length).toBeGreaterThanOrEqual(10);
         const accepted: string[] = [];

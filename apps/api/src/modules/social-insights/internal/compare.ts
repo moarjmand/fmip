@@ -89,6 +89,46 @@ const clearlyHigher = (a: readonly number[], b: readonly number[]): boolean => {
 const withoutBest = (values: readonly number[]): number[] =>
   [...values].sort((a, b) => b - a).slice(1);
 
+/** Two sides of posts and which is clearly higher, also without each side's best post. */
+export interface SideBySide {
+  a: SocialInsightSpread;
+  b: SocialInsightSpread;
+  /** Whether each side has the posts a direction needs; without them the next two are null. */
+  directed: boolean;
+  /** a's median over b's. */
+  ratio: number | null;
+  /** Of all pairs, how many a wins. */
+  wins: number | null;
+  higher: boolean;
+  lower: boolean;
+  /** Too many counts of a side may be "not reported". */
+  unsure: boolean;
+}
+
+export function sideBySide(
+  a: readonly Pick<Comparable, 'value'>[],
+  b: readonly Pick<Comparable, 'value'>[],
+): SideBySide {
+  const [va, vb] = [sure(a), sure(b)];
+  const [sa, sb] = [spread(a), spread(b)];
+  const directed = Math.min(va.length, vb.length) >= SOCIAL_DIRECTION_FROM;
+  const over = (x: readonly number[], y: readonly number[]) =>
+    directed && clearlyHigher(x, y) && clearlyHigher(withoutBest(x), withoutBest(y));
+  return {
+    a: sa,
+    b: sb,
+    directed,
+    ratio:
+      !directed || sa.median === null || sb.median === null || sb.median === 0
+        ? null
+        : sa.median / sb.median,
+    wins: directed ? winShare(va, vb) : null,
+    higher: over(va, vb),
+    lower: over(vb, va),
+    unsure: tooUnsure(a) || tooUnsure(b),
+  };
+}
+
 /** How far apart two groups' mixes of something are: 0 the same, 1 nothing in common. */
 function apart(a: readonly (string | null)[], b: readonly (string | null)[]): number {
   const share = (of: readonly (string | null)[], key: string | null) =>
@@ -154,43 +194,36 @@ export function compare(
     .slice(0, 2);
   if (groups.length < 2) return null;
   const [first, second] = groups as [(typeof groups)[0], (typeof groups)[0]];
-  const enough = Math.min(sure(first.posts).length, sure(second.posts).length);
-  const directed = enough >= SOCIAL_DIRECTION_FROM;
+  const { directed } = sideBySide(first.posts, second.posts);
   const firstWins = winShare(sure(first.posts), sure(second.posts));
   // Until there are enough, which of the two is ahead is not said, by their order either.
   const swapped = directed
     ? firstWins !== null && firstWins < 0.5
     : order.indexOf(second.key) < order.indexOf(first.key);
   const [a, b] = swapped ? [second, first] : [first, second];
-  const [va, vb] = [sure(a.posts), sure(b.posts)];
-  const higher =
-    directed && clearlyHigher(va, vb) && clearlyHigher(withoutBest(va), withoutBest(vb));
-  const unsure = tooUnsure(a.posts) || tooUnsure(b.posts);
+  const { higher, unsure, ratio, wins } = sideBySide(a.posts, b.posts);
   const tangled = tangledWith(by, a.posts, b.posts);
-  const share = directed ? winShare(va, vb) : null;
   const [ga, gb] = [group(a), group(b)];
+  const enough = Math.min(ga.posts, gb.posts);
   return {
     network,
     by,
     groups: [ga, gb],
     verdict: unsure ? 'unsure' : !directed ? 'too_few' : higher ? 'higher' : 'no_clear_difference',
-    ratio:
-      !directed || ga.median === null || gb.median === null || gb.median === 0
-        ? null
-        : ga.median / gb.median,
-    wins: share,
+    ratio,
+    wins,
     tangled,
     strong:
       higher &&
       !unsure &&
       enough >= SOCIAL_SUGGEST_FROM &&
-      share !== null &&
-      share >= STRONG_WINS &&
+      wins !== null &&
+      wins >= STRONG_WINS &&
       tangled.length === 0,
   };
 }
 
-const sure = (posts: readonly Comparable[]): number[] =>
+const sure = (posts: readonly Pick<Comparable, 'value'>[]): number[] =>
   posts.flatMap((p) => (p.value === 'unsure' ? [] : [p.value]));
 
 const group = (g: { key: SocialGroupKey; posts: readonly Comparable[] }): SocialInsightGroup => ({
