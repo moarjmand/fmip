@@ -482,7 +482,7 @@ criterion of T-074.
 | What a rollout would do, without doing it (T-1998) | `bash deploy/rollout.sh --dry-run` |
 | Back to the previous release's images, no build (T-1998) | `bash deploy/rollout.sh --rollback`, then `19-launch-runbook.md` §6 |
 | Give the API its own database role, or renew its grants (T-2270) | `bash deploy/app-role.sh`, then `bash deploy/rollout.sh api`; `--check` only checks. Back: take `APP_DB_USER` and `APP_DB_PASSWORD` out of `.env` and roll out again |
-| Close or reopen sign-ups (T-1970, D-462) | `SIGNUPS_CLOSED=on` (or `off`) in `.env`, then `bash deploy/rollout.sh api` (during a match: `--during-match="<why>"`) |
+| Close or reopen sign-ups (T-1970, D-462) | On the console's page «مدیریت سایت», with no deploy (T-2308, D-592). Or the server's own switch, which is over it: `SIGNUPS_CLOSED=on` (or `off`) in `.env`, then `bash deploy/rollout.sh api` (during a match: `--during-match="<why>"`) |
 
 **Change `SIGNUPS_CLOSED` only with `bash deploy/rollout.sh api`**, never with
 a bare `docker compose up -d`: any value other than `on` or `off` stops the API

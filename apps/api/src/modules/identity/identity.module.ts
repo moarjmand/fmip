@@ -15,6 +15,7 @@ import { PostgresIdentityStore } from './internal/identity-store';
 import { PostgresPlatformRulesStore } from './internal/platform-rules-store';
 import { DeliveryMailer } from './internal/delivery-mailer';
 import { MAILER } from './internal/mailer';
+import { PostgresSignupSwitchStore } from './internal/signup-switch-store';
 import { sessionSecretFromEnv } from './internal/tokens';
 
 /**
@@ -85,6 +86,7 @@ export function identityOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): Id
     IdentityService,
     PostgresIdentityStore,
     PostgresPlatformRulesStore,
+    PostgresSignupSwitchStore,
     PostgresAccountDeletionStore,
     PostgresDataExportStore,
     AuthRateLimiter,

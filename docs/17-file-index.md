@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3309), grouped by folder, with one line on
+Every file in the repository (3312), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -103,7 +103,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/homepage`](#appsapisrcmoduleshomepage) — 4
 - [`apps/api/src/modules/homepage/internal`](#appsapisrcmoduleshomepageinternal) — 1
 - [`apps/api/src/modules/identity`](#appsapisrcmodulesidentity) — 15
-- [`apps/api/src/modules/identity/internal`](#appsapisrcmodulesidentityinternal) — 15
+- [`apps/api/src/modules/identity/internal`](#appsapisrcmodulesidentityinternal) — 16
 - [`apps/api/src/modules/incident`](#appsapisrcmodulesincident) — 4
 - [`apps/api/src/modules/incident/internal`](#appsapisrcmodulesincidentinternal) — 1
 - [`apps/api/src/modules/ingestion`](#appsapisrcmodulesingestion) — 24
@@ -281,7 +281,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 109
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 110
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -350,7 +350,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 253
+- [`packages/db/migrations`](#packagesdbmigrations) — 254
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -1497,6 +1497,7 @@ machine, `docs/18-handover.md`.
 | `mailer.ts` | Outbound e-mail as a port. The identity service composes messages; how they leave the process is a deployment decision: the delivery port's e-mail channel (D-073, `DeliveryMailer`). `LogMailer` prints a message whole, w… |
 | `password.ts` | Constant-time comparison against a stored hash. |
 | `platform-rules-store.ts` | The version in force: the highest version number published, compared as numbers (`1.10.0` after `1.9.0`), never by timestamp, so a clock cannot reorder two publications (T-931, D-113). |
+| `signup-switch-store.ts` | How the console last left sign-ups; `by` is the site account's name. |
 | `status-mail.spec.ts` | Tests for `status-mail`. |
 | `status-mail.ts` | What the message about an account's status needs to know (T-2287, D-574). |
 | `tokens.ts` | Opaque tokens for sessions and e-mailed links. |
@@ -3406,6 +3407,7 @@ machine, `docs/18-handover.md`.
 | `not-found.tsx` | A console page that is not there (T-1725, D-352): an agent the snapshot does not have, or a path the console does not know. |
 | `own.tsx` | What a person or an agent wrote, inside a line of the console's own (T-2299, D-584): on the English console a Persian text keeps its own direction, where the line around it would put its words in another order. |
 | `pager.tsx` | How many pages a list of `total` rows has, and the one asked for, kept inside them. |
+| `password-words.ts` | The console password asked for again before a change, wherever one asks (T-2289, T-2308). |
 | `providers.fixture.ts` | The data providers' comparison as the snapshot carries it (T-1830, D-423): the publisher's fixture `packages/console-publisher/fixtures/providers-comparison.json` after its check. |
 | `providers.spec.tsx` | The data providers' comparison page (T-1830, D-423): the weighted total counts only scored criteria and says how much weight that is, sorting puts a provider with nothing to sort by last, the filters live in the address… |
 | `providers.tsx` | The football data providers' comparison on the console (T-1830, D-423), drawn on the server from what the snapshot carries: the matrix, the plans, a card per provider. |
@@ -5139,6 +5141,7 @@ machine, `docs/18-handover.md`.
 | `1765901965000_console-member-lookup.sql` | The agents console's page of the site's members (T-2288, D-575). |
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
 | `1765901970000_console-site-ceilings.sql` | What the agents console changes of the site's settings (T-2304, D-590). |
+| `1765901971000_signup-switch.sql` | Sign-ups closed from the agents console (T-2308, D-592). |
 | `1765901980000_social-insight.sql` | T-2331 (D-600): how our social posts were received, read once or twice a day from the service that sends them, and kept. |
 
 ## packages/db/scripts
