@@ -15,8 +15,12 @@ import {
   tagCounts,
 } from '../../canvas-words';
 import '../../canvas.css';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'بوم کسب‌وکار' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('بوم کسب‌وکار', 'Business canvas') };
+}
 
 type Param = string | string[] | undefined;
 type Props = { searchParams: Promise<{ canvas?: Param; lang?: Param; tag?: Param }> };
@@ -36,10 +40,9 @@ const TAB_OFF = 'border-default bg-surface text-muted hover:border-strong hover:
 
 /**
  * The business model canvas (T-1856, D-441): the nine blocks in the classic
- * layout (`canvas.css`), every card in Persian by default and in English
- * with `?lang=en` (D-441's exception to D-352: only this page's own
- * container turns English and left to right; the console's frame stays
- * Persian), tag filters with counts (`?tag=`), the bin and the canvas's
+ * layout (`canvas.css`), every card in the console's language by default and
+ * in the other with `?lang=en` or `?lang=fa` (D-441, D-584: only this page's
+ * own container turns then; the frame stays as it is), tag filters with counts (`?tag=`), the bin and the canvas's
  * history, a JSON download and a print layout. Server-rendered; the card
  * controls are the one client part (`canvas-card.tsx`).
  *
@@ -51,7 +54,9 @@ const TAB_OFF = 'border-default bg-surface text-muted hover:border-strong hover:
  */
 export default async function ConsoleCanvasPage({ searchParams }: Props) {
   const params = await searchParams;
-  const lang: CanvasLang = one(params.lang) === 'en' ? 'en' : 'fa';
+  const site = await consoleT();
+  const asked = one(params.lang);
+  const lang: CanvasLang = asked === 'en' || asked === 'fa' ? asked : site.lang;
   const rawCanvas = one(params.canvas);
   const canvas: ConsoleCanvasKey = (CONSOLE_CANVAS_KEYS as readonly unknown[]).includes(rawCanvas)
     ? (rawCanvas as ConsoleCanvasKey)
@@ -61,12 +66,14 @@ export default async function ConsoleCanvasPage({ searchParams }: Props) {
     ? (rawTag as ConsoleCanvasTag)
     : undefined;
   const w = CANVAS_WORDS[lang];
-  const english = lang === 'en' ? ({ lang: 'en', dir: 'ltr' } as const) : {};
+  // The page's own container turns only when its language is not the console's.
+  const own = lang === site.lang ? {} : { lang, dir: lang === 'fa' ? 'rtl' : 'ltr' };
 
   const href = (next: { lang?: CanvasLang; tag?: ConsoleCanvasTag; canvas?: ConsoleCanvasKey }) => {
     const query = new URLSearchParams();
     if ((next.canvas ?? canvas) === 'teammate') query.set('canvas', 'teammate');
-    if ((next.lang ?? lang) === 'en') query.set('lang', 'en');
+    const shown = next.lang ?? lang;
+    if (shown !== site.lang) query.set('lang', shown);
     if (next.tag !== undefined) query.set('tag', next.tag);
     const q = query.toString();
     return `/canvas${q === '' ? '' : `?${q}`}`;
@@ -116,7 +123,7 @@ export default async function ConsoleCanvasPage({ searchParams }: Props) {
   const result = await consoleCanvas(canvas);
   if (!result.ok) {
     return (
-      <div className="canvas-page flex flex-col gap-3" {...english}>
+      <div className="canvas-page flex flex-col gap-3" {...own}>
         {head}
         <p
           id="canvas-panel"
@@ -134,7 +141,7 @@ export default async function ConsoleCanvasPage({ searchParams }: Props) {
   const shown = tag === undefined ? cards.length : counts[tag];
 
   return (
-    <div className="canvas-page flex flex-col gap-3" {...english} data-testid="canvas-page">
+    <div className="canvas-page flex flex-col gap-3" {...own} data-testid="canvas-page">
       <CanvasToasts lang={lang} canvas={canvas}>
         {head}
         {/*

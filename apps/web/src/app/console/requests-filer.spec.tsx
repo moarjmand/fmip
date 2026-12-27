@@ -121,8 +121,8 @@ describe('the filer on a card', () => {
   it('says the filer is not known rather than leave it blank', async () => {
     const { RequestCard, UNKNOWN_FILER } = await import('./requests');
     const html = renderToStaticMarkup(<RequestCard request={request({ created_by: '' })} />);
-    expect(UNKNOWN_FILER).toBe('ثبت‌کننده نامشخص');
-    expect(html).toContain(UNKNOWN_FILER);
+    expect(UNKNOWN_FILER.fa).toBe('ثبت‌کننده نامشخص');
+    expect(html).toContain(UNKNOWN_FILER.fa);
     expect(html).not.toContain('data-testid="filer"');
   });
 });
