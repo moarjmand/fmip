@@ -630,8 +630,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
        SELECT $1, 'created', $2 FROM generate_series(1, (SELECT per_hour FROM rate_limit WHERE action = 'console_request'))`,
       [rows[0]!.request_id, PERSON.id],
     );
+    const refusals = async (): Promise<number> =>
+      (
+        await pool.query<{ n: number }>(
+          `SELECT coalesce(sum(count), 0)::int AS n FROM rate_refusal WHERE action = 'console_request'`,
+        )
+      ).rows[0]!.n;
+    const counted = await refusals();
     const over = await ask(late);
     expect(over.status).toBe(429);
+    // The count of refusals is kept, though nothing else of the step is.
+    expect(await refusals()).toBeGreaterThan(counted);
     expect(over.body.message).toMatch(/^That is the most changes to the requests an hour allows\./);
     expect(await requestsMade()).toBe(before + 1);
     const notes = (await call<CompetitorNotesResponse>('GET', 'competitor-notes')).body.notes;

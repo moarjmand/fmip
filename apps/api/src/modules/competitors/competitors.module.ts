@@ -18,8 +18,8 @@ import {
 /**
  * The agents console's page of the site's competitors (T-2370 to T-2378,
  * D-620). Owns the `competitor_*` tables and the pictures' own volume. Of the
- * console it takes the session and the audit; nothing here opens an address
- * of a competitor, by design.
+ * console it takes the session, the audit, the ceilings and the filing of a
+ * request; nothing here opens an address of a competitor, by design.
  */
 @Module({
   imports: [AgentsConsoleModule, FailureCountsModule, PicturesModule],
