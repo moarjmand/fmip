@@ -39,7 +39,7 @@ const MEMBERS = `
     LEFT JOIN (SELECT user_id, max(last_seen_at) AS last_seen_at
                  FROM session GROUP BY user_id) visit ON visit.user_id = u.id
     LEFT JOIN (SELECT p.user_id, count(DISTINCT p.id)::int AS n, max(v.submitted_at) AS last_at
-                 FROM user_prediction p JOIN prediction_version v ON v.prediction_id = p.id
+                 FROM person_prediction p JOIN prediction_version v ON v.prediction_id = p.id
                 GROUP BY p.user_id) pick ON pick.user_id = u.id
     LEFT JOIN (SELECT subject_id, count(*)::int AS n FROM report
                 WHERE decision_id IS NULL AND subject_type = 'member'
@@ -179,7 +179,7 @@ export class ConsoleMembersStore {
                 WHERE user_id = u.id AND revoked_at IS NULL AND expires_at > now())::int AS sessions,
               (SELECT count(*) FROM push_subscription WHERE user_id = u.id)::int AS push_devices,
               (SELECT count(DISTINCT p.id)
-                 FROM user_prediction p JOIN prediction_version v ON v.prediction_id = p.id
+                 FROM person_prediction p JOIN prediction_version v ON v.prediction_id = p.id
                 WHERE p.user_id = u.id AND v.submitted_at >= now() - interval '28 days')::int
                 AS predictions_28d,
               (SELECT count(*) FROM followed_entity WHERE user_id = u.id)::int AS follows,
