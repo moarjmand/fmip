@@ -93,6 +93,8 @@ export const COMPETITOR_PICTURE_NOTE_MIN = 3;
 export const COMPETITOR_PICTURE_NOTE_MAX = 500;
 export const COMPETITOR_REASON_MAX = 300;
 export const COMPETITOR_NOTE_MAX = 600;
+/** Where an idea was seen, as the request it becomes says it. */
+export const COMPETITOR_SEEN_MAX = 800;
 export const COMPETITOR_COMPARISON_TITLE_MAX = 120;
 export const COMPETITOR_COMPARISON_CONCLUSION_MAX = 1000;
 
@@ -103,6 +105,8 @@ export interface CompetitorPicture {
   device: CompetitorDevice;
   /** The day the person saw the page so (`YYYY-MM-DD`). */
   seen_on: string;
+  /** Seen in the last thirty days: its page may hold a newer one of the other width. */
+  fresh: boolean;
   /** What is compared. */
   note: string;
   added_by: string;
@@ -182,7 +186,7 @@ export interface CompetitorsResponse {
   /** What the pictures take of the room they may. */
   storage: { bytes: number; limit: number; pictures: number };
   comparisons: number;
-  ideas: number;
+  notes: number;
 }
 
 /** Whose page a picture is of, where it stands apart from its page. */

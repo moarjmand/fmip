@@ -85,12 +85,16 @@ const toNote = (row: NoteRow): CompetitorNote => ({
   written_at: row.written_at.toISOString(),
 });
 
+const isFresh = (seenOn: string, today: string): boolean =>
+  seenOn >= addDays(today, -COMPETITOR_FRESH_DAYS);
+
 /** A picture past its day is gone from the page from that day, whenever its files go. */
 const toPicture = (row: PictureRow, today: string, notes: CompetitorNote[]): CompetitorPicture => ({
   id: row.id,
   page_id: row.page_id,
   device: row.device,
   seen_on: row.seen_on,
+  fresh: isFresh(row.seen_on, today),
   note: row.note,
   added_by: row.added_by,
   added_at: row.added_at.toISOString(),
@@ -137,7 +141,7 @@ export function toPage(row: PageRow, pictures: CompetitorPicture[], today: strin
     kept.find((picture) => picture.device === device) ?? null;
   const latest = { phone: newest('phone'), desktop: newest('desktop') };
   const last = kept[0]?.seen_on ?? null;
-  const old = last !== null && last < addDays(today, -COMPETITOR_FRESH_DAYS);
+  const old = last !== null && !isFresh(last, today);
   // A page that had pictures and has none left wants one all the more: it does
   // not leave the list on the day its last picture goes.
   const wanted = old || (last === null && pictures.length > 0);
@@ -219,11 +223,11 @@ export class CompetitorReads {
           ORDER BY g.archived_at IS NOT NULL, ${TOPIC_ORDER}, g.kind, g.created_at, g.url`,
       ),
       this.pictures(this.pool, 'TRUE', [], today),
-      this.pool.query<{ bytes: string; pictures: number; comparisons: number; ideas: number }>(
+      this.pool.query<{ bytes: string; pictures: number; comparisons: number; notes: number }>(
         `SELECT coalesce(sum(byte_size + thumb_byte_size), 0)::text AS bytes,
                 count(*)::int AS pictures,
                 (SELECT count(*)::int FROM competitor_comparison) AS comparisons,
-                (SELECT count(*)::int FROM competitor_note WHERE kind = 'idea') AS ideas
+                (SELECT count(*)::int FROM competitor_note) AS notes
            FROM competitor_picture WHERE removed_at IS NULL`,
       ),
     ]);
@@ -245,7 +249,7 @@ export class CompetitorReads {
         pictures: total.pictures,
       },
       comparisons: total.comparisons,
-      ideas: total.ideas,
+      notes: total.notes,
     };
   }
 

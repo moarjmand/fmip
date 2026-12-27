@@ -42,6 +42,12 @@ export function checked<T>(answer: Checked<T>): T {
 export const nothingThere = (): NotFoundException =>
   new NotFoundException({ error: 'not_found', message: 'No such thing here.' } satisfies ApiError);
 
+const CEILING_WORDS: Record<string, string> = {
+  [PICTURE_CEILING]: 'That is the most pictures an hour allows.',
+  // The requests page's own sentence: an idea that becomes a request counts there too.
+  console_request: 'That is the most changes to the requests an hour allows.',
+};
+
 /** A write's outcome as the route's answer: its value, or 404, 409 or 429. */
 export function settled<T>(outcome: Outcome<T>, reply: FastifyReply): T {
   switch (outcome.kind) {
@@ -58,9 +64,7 @@ export function settled<T>(outcome: Outcome<T>, reply: FastifyReply): T {
       return refuseOverRate(
         reply,
         { ok: false, retryAfterSeconds: outcome.retryAfterSeconds },
-        outcome.ceiling === PICTURE_CEILING
-          ? 'That is the most pictures an hour allows.'
-          : 'That is the most changes an hour allows.',
+        CEILING_WORDS[outcome.ceiling] ?? 'That is the most changes an hour allows.',
       );
   }
 }

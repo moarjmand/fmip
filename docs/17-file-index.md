@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3285), grouped by folder, with one line on
+Every file in the repository (3286), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -55,7 +55,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
 - [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 7
 - [`apps/api/src/modules/admin/internal`](#appsapisrcmodulesadmininternal) — 2
-- [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 13
+- [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 14
 - [`apps/api/src/modules/agents-console/internal`](#appsapisrcmodulesagents-consoleinternal) — 26
 - [`apps/api/src/modules/analysis`](#appsapisrcmodulesanalysis) — 5
 - [`apps/api/src/modules/analysis/internal`](#appsapisrcmodulesanalysisinternal) — 1
@@ -873,6 +873,7 @@ machine, `docs/18-handover.md`.
 | `console-checklist.http.spec.ts` | T-1840 (D-428) against the real schema: the pre-launch checklist's routes refuse without a console session; the seed is both lists, every item not started and unassigned; an item is added, changed (status, assignee, tex… |
 | `console-people.service.ts` | What a console password typed again was: `right`; `wrong`; `signed_out`, wrong once too often, so the name is locked and its sessions are ended; or `locked`, not looked at because the name is locked already. |
 | `console-request-events.service.ts` | A request just filed: what a listener may tell others, nothing more. |
+| `console-requests.service.ts` | A teammate request made from another page of the console (T-2376, D-620): the same row, history, audit and hourly ceiling as one written on the requests page. |
 | `console-sessions.service.ts` | The console's session, for a read-only console page another module serves (T-1729: the forecast model's page): the person behind the request's `fmip_console` cookie, or null. |
 
 ## apps/api/src/modules/agents-console/internal

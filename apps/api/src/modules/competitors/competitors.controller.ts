@@ -30,7 +30,7 @@ import {
   checkCompetitorChanges,
   checkPage,
   checkPageChanges,
-  checkRequestId,
+  checkSeen,
 } from './internal/competitor-rules';
 import { CompetitorWrites, type Outcome } from './internal/competitor-writes';
 
@@ -132,17 +132,17 @@ export class CompetitorsController {
     return { generated_at: now.toISOString(), notes: await this.reads.notes(now) };
   }
 
-  /** The teammate request a note became. */
-  @Patch('competitor-notes/:id')
-  async noteBecame(
+  /** An idea becomes a teammate request; the answer's id is the request's. */
+  @Post('competitor-notes/:id/request')
+  async requestFrom(
     @Param('id') id: string,
     @Body() body: unknown,
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<CompetitorMade> {
     const by = await consolePerson(this.sessions, request);
-    const requestId = checked(checkRequestId(body));
-    return this.made(await this.writes.noteBecame(this.id(id), requestId, by), reply);
+    const seen = checked(checkSeen(body));
+    return this.made(await this.writes.requestFrom(this.id(id), seen, by), reply);
   }
 
   @Delete('competitor-notes/:id')

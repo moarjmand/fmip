@@ -326,7 +326,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'POST /console/competitor-pages/:id/ask',
       'POST /console/competitor-pictures/:id/remove',
       'POST /console/competitor-pictures/:id/notes',
-      'PATCH /console/competitor-notes/:id',
+      'POST /console/competitor-notes/:id/request',
       'DELETE /console/competitor-notes/:id',
       'POST /console/competitor-comparisons',
       'PATCH /console/competitor-comparisons/:id',
