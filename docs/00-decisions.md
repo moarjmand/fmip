@@ -1297,3 +1297,13 @@ Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over c
 **Rejected.** *A third name in `incident_switch`*: that module asks identity who is signed in, so identity cannot ask it back, and its readers keep a copy for five seconds. *The console writing the environment file*: it would give a page the server's secrets. *The password for closing too*: a stop would then wait for whoever locked the name. *Opening from here what the server closed*: the server's switch is what is left when the console itself is not trusted.
 
 **Consequences.** Migration `1765901971000`. One short read more for a sign-up refused here, two for one that goes through. A registration already being written when the door closes is finished. The server's command line has no command for this switch: with the console out of reach, `SIGNUPS_CLOSED` closes, and a closing made on the console waits for the console to be opened. A release from before this one does not know the row, so a rollback to it opens what the console had closed: `SIGNUPS_CLOSED=on` goes first (runbook section 6).
+
+## D-586 — A group's invitation names its origin to the site itself
+
+Accepted · 2026-12-28 · T-2323 · Amends the page of an invite link in D-132 (T-1021), as D-585 did the console's
+
+**Context.** D-585 left this page out. A group's invite link is a key as well, so its page asked for no referrer. A browser that posts the button's form itself, before the page's script has loaded or without it, then sends `Origin: null`, and Next refuses the server action: whoever opened the link on a slow phone and pressed the button at once got an error.
+
+**Decision.** The page asks for `same-origin`. Another site still learns nothing, the origin included. Only requests to our own host carry the address, which that host has just served and has in its access log already. The one page that reads a `Referer` is the sign-up page (D-415), which keeps the kind of page for one of ours and never its path.
+
+**Rejected.** *The same change on a "called it" card*: it has no form of its own, so its `no-referrer` costs nothing and stays.
