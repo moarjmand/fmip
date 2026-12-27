@@ -1,5 +1,7 @@
 import { type ConsoleMessage, type ConsoleMessageStatus } from '@fmip/contracts';
-import { Badge, agentTitle, when } from './ui';
+import { Badge, agentTitle } from './ui';
+import { useT } from '#console-t';
+import type { Words } from '@/lib/console-lang';
 
 /**
  * The chat with an agent (T-1722, D-350), drawn on the server: no model
@@ -8,12 +10,18 @@ import { Badge, agentTitle, when } from './ui';
  * is, and a failed one says why.
  */
 
-export const MESSAGE_STATUS_WORDS: Record<ConsoleMessageStatus, string> = {
+export const MESSAGE_STATUS_WORDS: Record<ConsoleMessageStatus, Words> = {
   // On demand since 2026-11-04 (T-1733): no fixed delay is promised.
-  queued: 'در صف — هر وقت نگهدارنده پاسخ‌ها را اجرا کند جواب می‌آید',
-  answering: 'رایانه آن را برداشته؛ عامل در حال نوشتن جواب است',
-  answered: 'جواب داده شد',
-  failed: 'جوابی نیامد',
+  queued: {
+    fa: 'در صف — هر وقت نگهدارنده پاسخ‌ها را اجرا کند جواب می‌آید',
+    en: 'Queued — the answer comes when the maintainer runs the replies',
+  },
+  answering: {
+    fa: 'رایانه آن را برداشته؛ عامل در حال نوشتن جواب است',
+    en: 'The computer has picked it up; the agent is writing its answer',
+  },
+  answered: { fa: 'جواب داده شد', en: 'Answered' },
+  failed: { fa: 'جوابی نیامد', en: 'No answer came' },
 };
 
 const STATUS_TONE: Record<ConsoleMessageStatus, string> = {
@@ -24,6 +32,7 @@ const STATUS_TONE: Record<ConsoleMessageStatus, string> = {
 };
 
 function MessageBubble({ message }: { message: ConsoleMessage }) {
+  const t = useT();
   const fromAgent = message.author_kind === 'agent';
   return (
     <li
@@ -37,9 +46,9 @@ function MessageBubble({ message }: { message: ConsoleMessage }) {
       >
         <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-caption">
           <span className="font-bold text-fg" dir="auto">
-            {fromAgent ? agentTitle(message.author) : message.author}
+            {fromAgent ? agentTitle(message.author, t) : message.author}
           </span>
-          <span>{when(message.created_at)}</span>
+          <span>{t.when(message.created_at)}</span>
         </div>
         <p className="whitespace-pre-wrap break-words text-sm text-fg" dir="auto">
           {message.body}
@@ -47,7 +56,9 @@ function MessageBubble({ message }: { message: ConsoleMessage }) {
       </div>
       {message.status !== null && message.status !== 'answered' && (
         <div className="flex flex-col gap-1">
-          <Badge tone={STATUS_TONE[message.status]}>{MESSAGE_STATUS_WORDS[message.status]}</Badge>
+          <Badge tone={STATUS_TONE[message.status]}>
+            {t(MESSAGE_STATUS_WORDS[message.status])}
+          </Badge>
           {message.status === 'failed' && message.failure !== null && (
             <span className="text-xs text-danger" dir="auto">
               {message.failure}
@@ -61,16 +72,19 @@ function MessageBubble({ message }: { message: ConsoleMessage }) {
 
 /** The conversation, oldest first, the newest at the end. */
 export function ChatThread({ messages }: { messages: ConsoleMessage[] }) {
+  const t = useT();
   if (messages.length === 0) {
     return (
       <p className="text-sm text-muted">
-        هنوز پیامی نیامده. سؤال بپرسید یا کاری پیشنهاد کنید؛ عامل جواب می‌دهد، ولی روی سرور کاری
-        انجام نمی‌دهد.
+        {t(
+          'هنوز پیامی نیامده. سؤال بپرسید یا کاری پیشنهاد کنید؛ عامل جواب می‌دهد، ولی روی سرور کاری انجام نمی‌دهد.',
+          'No messages yet. Ask a question or suggest some work; the agent answers, but does nothing on the server.',
+        )}
       </p>
     );
   }
   return (
-    <ol className="flex flex-col gap-3" aria-label="گفتگو">
+    <ol className="flex flex-col gap-3" aria-label={t('گفتگو', 'Chat')}>
       {messages.map((message) => (
         <MessageBubble key={message.id} message={message} />
       ))}

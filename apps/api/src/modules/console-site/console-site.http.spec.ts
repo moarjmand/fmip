@@ -304,15 +304,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
 
     it('lists an order set one competition after another as one change', async () => {
       const actor = siteIds['boss'];
-      const set = (at: string, reason: string, locale: string | null = null) =>
+      const twice = randomUUID();
+      const set = (at: string, reason: string, locale: string | null = null, id = twice) =>
         pool.query(
           `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, next, created_at)
            VALUES ($1, 'catalog.competition_order_set', 'competition', $2, $3, $4, $5)`,
-          [actor, randomUUID(), reason, locale === null ? {} : { locale }, at],
+          [actor, id, reason, locale === null ? {} : { locale }, at],
         );
       try {
-        for (const minute of ['05', '06', '07'])
-          await set(`2099-01-01T10:${minute}:00Z`, 'by hand');
+        // One of them moved twice: it is still one competition.
+        for (const minute of ['04', '05']) await set(`2099-01-01T10:${minute}:00Z`, 'by hand');
+        for (const minute of ['06', '07'])
+          await set(`2099-01-01T10:${minute}:00Z`, 'by hand', null, randomUUID());
         await set('2099-01-01T10:08:00Z', 'by hand', 'en');
         await set('2099-01-01T10:09:00Z', 'another reason');
         const { changes } = await page();

@@ -31,7 +31,7 @@ export class ConsoleSiteStore {
     }>(
       `WITH change AS (
          SELECT a.actor_id, a.action, max(a.created_at) AS created_at, a.reason,
-                count(*)::int AS count, a.next ->> 'locale' AS locale,
+                count(DISTINCT a.target_id)::int AS count, a.next ->> 'locale' AS locale,
                 min(a.target_type) AS target_type, min(a.target_id) AS target_id
            FROM audit_log a
           WHERE a.action = ANY($1)

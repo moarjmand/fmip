@@ -1,13 +1,22 @@
 import { ConsoleLink as Link } from '@/app/console/console-link';
+import { useT } from '#console-t';
 
 /** The calendar's two pages (T-1788, D-391): the calendar, and the subscriptions it reminds of. */
 export function CalendarTabs({ current }: { current: 'calendar' | 'subscriptions' }) {
+  const t = useT();
   const tabs = [
-    ['calendar', '/calendar', 'تقویم'],
-    ['subscriptions', '/calendar/subscriptions', 'خریدها و اشتراک‌ها'],
+    ['calendar', '/calendar', t('تقویم', 'Calendar')],
+    [
+      'subscriptions',
+      '/calendar/subscriptions',
+      t('خریدها و اشتراک‌ها', 'Purchases and subscriptions'),
+    ],
   ] as const;
   return (
-    <nav aria-label="بخش‌های تقویم" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+    <nav
+      aria-label={t('بخش‌های تقویم', 'Calendar sections')}
+      className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]"
+    >
       <ul className="flex gap-1.5">
         {tabs.map(([key, href, words]) => (
           <li key={key}>
