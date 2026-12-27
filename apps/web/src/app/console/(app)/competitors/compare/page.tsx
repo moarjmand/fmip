@@ -6,6 +6,7 @@ import {
   LINK,
   compareHref,
   comparedIds,
+  comparedWords,
   competitorsHref,
   dayWithYear,
 } from '../../../competitor-words';
@@ -76,7 +77,7 @@ export default async function ConsoleComparePage({ searchParams }: Props) {
     <>
       {back}
       <h1 className="text-xl font-bold text-fg">
-        {kept === undefined ? t('مقایسه', 'Side by side') : <bdi>{kept.title}</bdi>}
+        {kept === undefined ? comparedWords(pictures, t) : <bdi>{kept.title}</bdi>}
       </h1>
       {unread && (
         <p role="alert" className="text-sm text-danger">

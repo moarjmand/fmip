@@ -6,6 +6,7 @@ import type {
   CompetitorPage,
   CompetitorPageKind,
   CompetitorPicture,
+  CompetitorPictureOf,
   CompetitorTopic,
   CoverageState,
 } from '@fmip/contracts';
@@ -14,6 +15,7 @@ import {
   COMPETITOR_DEVICES,
   COMPETITOR_FIELDS,
   COMPETITOR_TOPICS,
+  competitorKeepDays,
 } from '@fmip/contracts/console';
 import type { ConsoleT, Words } from '@/lib/console-lang';
 
@@ -90,6 +92,13 @@ export function pageName(
   if (page.label !== null) return page.label;
   return page.topic === 'account' ? t(KIND_WORDS[page.kind]) : t(TOPIC_WORDS[page.topic]);
 }
+
+/** Where the form that adds a picture stands on a page of a competitor. */
+export const ADD_FORM = 'add-picture';
+
+/** The day in Tehran, as a date field takes it. */
+export const tehranDay = (at: string): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date(at));
 
 /** A page's address as a person reads it: the host, and no `www.`. */
 export function hostOf(url: string): string {
@@ -181,11 +190,67 @@ export function competitorsHref(query: Partial<CompetitorsQuery> = {}): string {
 export const pageHref = (pageId: string, pictureId?: string): string =>
   `/competitors/${pageId}${pictureId === undefined ? '' : `?picture=${pictureId}`}`;
 
+/** One page a picture can be added to, as a list to choose from names it. */
+export interface AddTarget {
+  id: string;
+  url: string;
+  words: string;
+  keepDays: number;
+  account: boolean;
+}
+export interface AddGroup {
+  words: string;
+  pages: AddTarget[];
+}
+
 /** How a comparison is looked at: each picture by itself, or one over the other. */
 export interface CompareLook {
   /** The panes scroll each by itself; together unless said. */
   apart: boolean;
   over: boolean;
+}
+
+/** What a comparison is called: its subject and width too, where the pictures share them. */
+export function comparedWords(
+  pictures: readonly Pick<CompetitorPictureOf, 'page' | 'device'>[],
+  t: ConsoleT,
+): string {
+  const topics = new Set(pictures.map((one) => one.page.topic));
+  const devices = new Set(pictures.map((one) => one.device));
+  return [
+    t('مقایسه', 'Side by side'),
+    ...(topics.size === 1 ? [...topics].map((topic) => t(TOPIC_WORDS[topic])) : []),
+    ...(devices.size === 1 ? [...devices].map((device) => t(DEVICE_WORDS[device])) : []),
+  ].join(t.comma);
+}
+
+/** The pages a picture may be added to: the ones due first, then each competitor's. */
+export function addGroups(competitors: readonly Competitor[], t: ConsoleT): AddGroup[] {
+  const target = (page: CompetitorPage, words: string): AddTarget => ({
+    id: page.id,
+    url: page.url,
+    words,
+    keepDays: competitorKeepDays(page.kind),
+    account: page.topic === 'account',
+  });
+  const due = duePages(competitors);
+  const first = new Set(due.map(({ page }) => page.id));
+  return [
+    {
+      words: t('عکس تازه می‌خواهند', 'They want a new picture'),
+      pages: due.map(({ competitor, page }) =>
+        target(page, `${nameOf(competitor, t)}${t.comma}${pageName(page, t)}`),
+      ),
+    },
+    ...competitors
+      .filter((one) => !one.archived)
+      .map((competitor) => ({
+        words: nameOf(competitor, t),
+        pages: competitor.pages
+          .filter((page) => page.mode === 'by_hand' && !page.archived && !first.has(page.id))
+          .map((page) => target(page, pageName(page, t))),
+      })),
+  ].filter((group) => group.pages.length > 0);
 }
 
 /** Pictures side by side, in their order: the whole comparison is in its address. */

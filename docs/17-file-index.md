@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3337), grouped by folder, with one line on
+Every file in the repository (3339), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -282,7 +282,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 117
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 119
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -3385,6 +3385,7 @@ machine, `docs/18-handover.md`.
 | `competitor-add.tsx` | Adding a picture of a competitor's page (T-2376, D-620): a person takes it in their own browser and brings it here by pasting (Ctrl+V anywhere on the page), by dropping it, or from its file; on a phone, from its gallery. |
 | `competitor-chips.tsx` | The rows of choices above a view of the page of competitors (T-2376). |
 | `competitor-compare.tsx` | Two to four pictures side by side (T-2377, D-620). |
+| `competitor-coverage.tsx` | How fresh what we hold is: a shape and a word, with the day. |
 | `competitor-due.tsx` | The pages wanting a new picture, and which to take first (T-2378, D-620). |
 | `competitor-first.tsx` | What to photograph first, while there is nothing to look at yet. |
 | `competitor-forms.tsx` | What a person fills in on the page of competitors (T-2376 to T-2378, D-620). |
@@ -3395,6 +3396,7 @@ machine, `docs/18-handover.md`.
 | `competitor-parts.tsx` | The pieces every view of the page of competitors is drawn from (T-2376, D-620). |
 | `competitor-picks.tsx` | The pictures chosen to stand side by side (T-2377, D-620): a mark on every picture, and a tray at the foot of the window that names them, lets each be taken out and opens the comparison. |
 | `competitor-pictures.spec.ts` | A competitor's picture on its way through the console (T-2376, D-620): only the console's own page can send one, its size is known before it is read, and what comes back is passed with the API's own headers and nothing… |
+| `competitor-quick-add.tsx` | A picture added from any part of the page (T-2376, D-620): which page it is of, then the same form as on that page. |
 | `competitor-saved.tsx` | The comparisons somebody kept, with what each one taught (T-2377, D-620). |
 | `competitor-subjects.tsx` | One subject at a time, our own page first: what a reader sees there and here. |
 | `competitor-viewer.tsx` | One picture, whole (T-2376, T-2378, D-620): it scrolls in its own frame and grows to four times, a phone's picture as wide as a phone and no wider. |

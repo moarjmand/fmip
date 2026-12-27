@@ -5,10 +5,12 @@ import { competitorKeepDays } from '@fmip/contracts/console';
 import { AddPicture } from '../../../competitor-add';
 import { ActButton, PageEditForm, RemovePictureForm } from '../../../competitor-forms';
 import { NoteLine } from '../../../competitor-note-line';
-import { Coverage, Name, OpenPage, Thumb, kindWords } from '../../../competitor-parts';
+import { Coverage } from '../../../competitor-coverage';
+import { Name, OpenPage, Thumb, kindWords } from '../../../competitor-parts';
 import { PickButton, PickThese, PickTray } from '../../../competitor-picks';
 import { PictureViewer } from '../../../competitor-viewer';
 import {
+  ADD_FORM,
   DEVICE_WORDS,
   FOCUS,
   LINK,
@@ -18,6 +20,7 @@ import {
   pageHref,
   pageName,
   pictureWords,
+  tehranDay,
 } from '../../../competitor-words';
 import { ConsoleLink as Link } from '../../../console-link';
 import { Card, PageTitle } from '../../../ui';
@@ -35,10 +38,6 @@ type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
-
-/** Tehran's day, as an input of a day takes it. */
-const today = (at: string): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date(at));
 
 /** One page of a competitor (T-2376, D-620): its pictures in time, and what was noted on them. */
 export default async function ConsoleCompetitorPage({ params, searchParams }: Props) {
@@ -89,7 +88,7 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <OpenPage url={page.url} />
           <span className="text-xs text-muted">{t(kindWords(page))}</span>
-          <Coverage page={page} picture={null} />
+          <Coverage page={page} picture={shown} />
         </div>
         {page.archived && (
           <p className="text-sm text-muted">
@@ -118,7 +117,19 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
           picture={shown}
           words={say(shown)}
           seen={say(shown)}
-          tools={<PickButton id={shown.id} words={say(shown)} className="min-h-touch px-3" />}
+          tools={
+            <>
+              <PickButton id={shown.id} words={say(shown)} className="min-h-touch px-3" />
+              {canAdd && (
+                <a
+                  href={`#${ADD_FORM}`}
+                  className={`inline-flex min-h-touch items-center rounded-control border border-strong bg-surface px-3 text-xs font-bold text-fg hover:bg-surface-raised ${FOCUS}`}
+                >
+                  {t('عکس تازه', 'New picture')} <span aria-hidden="true">&nbsp;↓</span>
+                </a>
+              )}
+            </>
+          }
         />
       )}
 
@@ -156,29 +167,26 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
       )}
 
       {canAdd ? (
-        <Card
-          title={
-            shown === null
-              ? t('اولین عکس این صفحه', 'The first picture of this page')
-              : t('افزودن عکس تازه', 'Add a new picture')
-          }
-        >
-          <AddPicture
-            key={page.id}
-            base={base}
-            pageId={page.id}
-            url={page.url}
-            today={today(answer.data.generated_at)}
-            keepDays={competitorKeepDays(page.kind)}
-            showing={shown?.id ?? null}
-            suggestions={[
-              t('چیدمان بالای صفحه', 'The top of the page'),
-              t('نمایش نتیجه‌ها', 'How results are shown'),
-              t('منو و راه‌ها', 'The menu and the ways in'),
-              t('فرم پست‌ها', 'The shape of the posts'),
-            ].slice(page.topic === 'account' ? 3 : 0, page.topic === 'account' ? 4 : 3)}
-          />
-        </Card>
+        <div id={ADD_FORM} className="scroll-mt-4">
+          <Card
+            title={
+              shown === null
+                ? t('اولین عکس این صفحه', 'The first picture of this page')
+                : t('افزودن عکس تازه', 'Add a new picture')
+            }
+          >
+            <AddPicture
+              key={page.id}
+              base={base}
+              pageId={page.id}
+              url={page.url}
+              today={tehranDay(answer.data.generated_at)}
+              keepDays={competitorKeepDays(page.kind)}
+              showing={shown?.id ?? null}
+              account={page.topic === 'account'}
+            />
+          </Card>
+        </div>
       ) : (
         !page.archived && (
           <Card>

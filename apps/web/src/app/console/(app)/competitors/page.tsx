@@ -6,8 +6,9 @@ import { ManageView } from '../../competitor-manage';
 import { NotesView } from '../../competitor-notes';
 import { PickTray } from '../../competitor-picks';
 import { SavedView } from '../../competitor-saved';
+import { QuickAdd } from '../../competitor-quick-add';
 import { SubjectsView } from '../../competitor-subjects';
-import { competitorsQueryOf, duePages } from '../../competitor-words';
+import { addGroups, competitorsQueryOf, duePages, tehranDay } from '../../competitor-words';
 import { Card, PageTitle } from '../../ui';
 import { consoleBase } from '@/lib/console-base';
 import {
@@ -67,7 +68,14 @@ export default async function ConsoleCompetitorsPage({ searchParams }: Props) {
   const { data } = answer;
   return (
     <>
-      {title}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        {title}
+        <QuickAdd
+          base={base}
+          today={tehranDay(data.generated_at)}
+          groups={addGroups(data.competitors, t)}
+        />
+      </div>
       <ViewTabs
         view={query.view}
         counts={{

@@ -17,8 +17,10 @@ import {
 } from './competitors.fixture';
 import { followed, moved } from './competitor-compare';
 import {
+  addGroups,
   compareHref,
   comparedIds,
+  comparedWords,
   competitorsHref,
   competitorsQueryOf,
   duePages,
@@ -28,6 +30,7 @@ import {
   likelyDevice,
   refusalWords,
   shownPicture,
+  tehranDay,
 } from './competitor-words';
 import { areaBetween } from './competitor-viewer';
 
@@ -147,6 +150,11 @@ describe('the addresses', () => {
     );
   });
 
+  it('takes a day from Tehran, where it turns before the server does', () => {
+    expect(tehranDay('2026-12-27T20:00:00.000Z')).toBe('2026-12-27');
+    expect(tehranDay('2026-12-27T21:00:00.000Z')).toBe('2026-12-28');
+  });
+
   it('names a page by its host', () => {
     expect(hostOf('https://www.example.org/a/b')).toBe('example.org');
     expect(hostOf('not an address')).toBe('not an address');
@@ -221,6 +229,28 @@ describe('side by side', () => {
     expect(html).toContain('روی هم');
   });
 
+  it('says of each picture whether it is recent or old, and leads to one more', async () => {
+    state.pictures = ok({
+      generated_at: '',
+      pictures: [pictureOf(OURS), pictureOf(THEIRS_BEFORE)],
+    });
+    const html = await compare({ p: `${OURS.id},${THEIRS_BEFORE.id}` });
+    expect(html.match(/تازه<\/span>/g)?.length).toBe(1);
+    expect(html.match(/قدیمی<\/span>/g)?.length).toBe(1);
+    expect(html).toContain('افزودن عکس دیگر به مقایسه');
+    const four = [OURS, THEIRS, THEIRS_BEFORE, WIDE];
+    state.pictures = ok({ generated_at: '', pictures: four.map((it) => pictureOf(it)) });
+    const full = await compare({ p: four.map((it) => it.id).join(',') });
+    expect(full).not.toContain('افزودن عکس دیگر به مقایسه');
+  });
+
+  it('is called by the subject and the width its pictures share', () => {
+    const [ours, theirs] = [pictureOf(OURS), pictureOf(THEIRS)];
+    expect(comparedWords([ours, theirs], CONSOLE_T.fa)).toBe('مقایسه، صفحه‌ی اول، گوشی');
+    const other = { page: { ...theirs.page, topic: 'news' as const }, device: 'desktop' as const };
+    expect(comparedWords([ours, other], CONSOLE_T.fa)).toBe('مقایسه');
+  });
+
   it('says what is gone instead of an empty pane, and what an address lacks', async () => {
     state.pictures = ok({
       generated_at: '',
@@ -274,6 +304,21 @@ describe('side by side', () => {
 });
 
 describe('the page', () => {
+  it('has one way in for a picture on every view: the due ones first, and never a link-only page', async () => {
+    for (const view of ['gallery', 'subjects', 'due', 'notes', 'saved', 'manage'])
+      expect(await list({ view })).toContain('aria-controls="quick-add"');
+    const groups = addGroups(COMPETITORS.competitors, CONSOLE_T.fa);
+    const due = duePages(COMPETITORS.competitors).map(({ page }) => page.id);
+    expect(groups[0]?.words).toBe('عکس تازه می‌خواهند');
+    expect(groups[0]?.pages.map((page) => page.id)).toEqual(due);
+    const ids = groups.flatMap((group) => group.pages.map((page) => page.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    const byHand = COMPETITORS.competitors
+      .filter((it) => !it.archived)
+      .flatMap((it) => it.pages.filter((page) => page.mode === 'by_hand' && !page.archived));
+    expect([...ids].sort()).toEqual(byHand.map((page) => page.id).sort());
+  });
+
   it('shows each picture with its day, and folds away the pages without one', async () => {
     const html = await list();
     expect(html).toContain(`/console/competitor-pictures/${THEIRS.id}?size=thumb`);
@@ -395,6 +440,16 @@ describe('one page of a competitor', () => {
     expect(await one({ picture: THEIRS_BEFORE.id })).toContain(
       `src="/console/competitor-pictures/${THEIRS_BEFORE.id}"`,
     );
+  });
+
+  it('calls the picture that is open recent or old, not the page', async () => {
+    expect(await one({ picture: THEIRS.id })).toContain('تازه</span>');
+    const before = await one({ picture: THEIRS_BEFORE.id });
+    expect(before).toContain('قدیمی</span>');
+    expect(before).not.toContain('تازه</span>');
+    // The form is far below a picture: a button beside the zoom leads to it.
+    expect(before).toContain('href="#add-picture"');
+    expect(before).toContain('id="add-picture"');
   });
 
   it('names the picture it would delete, and says when the one asked for is gone', async () => {

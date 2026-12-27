@@ -3,16 +3,19 @@
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { CompetitorPictureOf } from '@fmip/contracts';
-import { COMPETITOR_COMPARE_MIN } from '@fmip/contracts/console';
+import { COMPETITOR_COMPARE_MAX, COMPETITOR_COMPARE_MIN } from '@fmip/contracts/console';
 import Link from '@/components/ui/link';
 import { useT } from '#console-t';
+import { Coverage } from './competitor-coverage';
 import { setPicks } from './competitor-picks';
 import {
   type CompareLook,
   DEVICE_WORDS,
   FOCUS,
   NOTE_WORDS,
+  LINK,
   compareHref,
+  competitorsHref,
   dayWithYear,
   nameOf,
   pageHref,
@@ -33,6 +36,12 @@ import {
 const TOGGLE = `inline-flex min-h-touch items-center rounded-control border px-3 text-sm ${FOCUS}`;
 const PRESSED = 'border-fg bg-fg text-canvas';
 const PLAIN = 'border-strong bg-surface text-fg hover:bg-surface-raised';
+/** A pressed button says so with a mark, not by its colour alone. */
+const Pressed = () => (
+  <span aria-hidden="true" className="me-1.5">
+    ✓
+  </span>
+);
 
 /** Where a pane goes when another one is scrolled. */
 export function followed(
@@ -125,6 +134,7 @@ export function CompareBoard({
             onClick={() => show({ ...look, apart: together })}
             className={`${TOGGLE} ${together ? PRESSED : PLAIN}`}
           >
+            {together && <Pressed />}
             {t('با هم بالا و پایین شوند', 'Scroll together')}
           </button>
         )}
@@ -135,8 +145,17 @@ export function CompareBoard({
             onClick={() => show({ ...look, over: !over })}
             className={`${TOGGLE} ${over ? PRESSED : PLAIN}`}
           >
+            {over && <Pressed />}
             {t('روی هم', 'One over the other')}
           </button>
+        )}
+        {pictures.length < COMPETITOR_COMPARE_MAX && (
+          <Link
+            href={`${base}${competitorsHref()}`}
+            className={`inline-flex min-h-touch items-center px-1 ${LINK} text-sm`}
+          >
+            {t('افزودن عکس دیگر به مقایسه', 'Add another picture to it')}
+          </Link>
         )}
       </div>
       {over ? (
@@ -161,11 +180,11 @@ export function CompareBoard({
                     </Link>
                   </h2>
                   <p className="text-xs text-muted">
-                    <bdi>{pageName(one.page, t)}</bdi> · {t(DEVICE_WORDS[one.device])} ·{' '}
-                    {one.state === 'kept'
-                      ? t.when(one.seen_on, false)
-                      : dayWithYear(one.seen_on, t)}
+                    <bdi>{pageName(one.page, t)}</bdi>
+                    {one.state !== 'kept' &&
+                      ` · ${t(DEVICE_WORDS[one.device])} · ${dayWithYear(one.seen_on, t)}`}
                   </p>
+                  {one.state === 'kept' && <Coverage page={null} picture={one} />}
                 </div>
                 {one.state === 'kept' ? (
                   <div
@@ -183,14 +202,20 @@ export function CompareBoard({
                     onScroll={() => follow(one.id)}
                     className={`h-[70dvh] overflow-x-hidden overflow-y-auto overscroll-contain rounded-tile border border-default bg-surface-raised ${FOCUS}`}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- a private console picture */}
-                    <img
-                      src={pictureSrc(base, one.id)}
-                      width={one.width}
-                      height={one.height}
-                      alt={words}
-                      className={`mx-auto block h-auto w-full ${one.device === 'phone' ? 'max-w-96' : ''}`}
-                    />
+                    {/* On a phone a pane is too narrow to read: a tap opens the picture by itself. */}
+                    <Link
+                      href={`${base}${pageHref(one.page.id, one.id)}`}
+                      className={`block cursor-zoom-in ${FOCUS}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a private console picture */}
+                      <img
+                        src={pictureSrc(base, one.id)}
+                        width={one.width}
+                        height={one.height}
+                        alt={words}
+                        className={`mx-auto block h-auto w-full ${one.device === 'phone' ? 'max-w-96' : ''}`}
+                      />
+                    </Link>
                   </div>
                 ) : (
                   <div className="grid h-[70dvh] content-center gap-2 rounded-tile border border-dashed border-default p-4 text-center text-sm text-muted">

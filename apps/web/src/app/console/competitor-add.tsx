@@ -63,7 +63,7 @@ export function AddPicture({
   url,
   today,
   keepDays,
-  suggestions,
+  account,
   showing,
 }: {
   base: string;
@@ -72,12 +72,20 @@ export function AddPicture({
   /** Tehran's day, from the server. */
   today: string;
   keepDays: number;
-  /** Ready sentences for what is compared. */
-  suggestions: readonly string[];
+  /** A page of posts, not of a site: what one compares there is another thing. */
+  account: boolean;
   /** The picture open above the form, if any. */
   showing: string | null;
 }) {
   const t = useT();
+  // Ready sentences for what is compared.
+  const suggestions = account
+    ? [t('فرم پست‌ها', 'The shape of the posts')]
+    : [
+        t('چیدمان بالای صفحه', 'The top of the page'),
+        t('نمایش نتیجه‌ها', 'How results are shown'),
+        t('منو و راه‌ها', 'The menu and the ways in'),
+      ];
   const router = useRouter();
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [device, setDevice] = useState<CompetitorDevice>('phone');
@@ -220,8 +228,14 @@ export function AddPicture({
         const file = firstPicture(event.dataTransfer);
         if (file !== null) void take(file);
       }}
-      className="flex flex-col gap-4 md:flex-row md:items-start"
+      className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start"
     >
+      <p className="max-w-measure text-sm text-muted md:basis-full">
+        {t(
+          'عکس را خودتان از صفحه‌ی عمومی بگیرید و پیش از افزودن، نام، چهره یا پیام کاربران را از آن ببرید.',
+          'Take it yourself from a public page, and before you add it cut out members’ names, faces or messages.',
+        )}
+      </p>
       <div
         className={`flex shrink-0 flex-col items-center justify-center gap-3 rounded-tile border-2 border-dashed p-4 text-center md:w-72 ${
           dragging ? 'border-brand bg-surface-raised' : 'border-default bg-canvas'
@@ -246,12 +260,20 @@ export function AddPicture({
           </p>
         ) : (
           <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (blob:), not a page image */}
-            <img
-              src={chosen.preview}
-              alt={t('عکسی که انتخاب کردید', 'The picture you chose')}
-              className="max-h-64 w-full rounded-control border border-default object-contain object-top"
-            />
+            {/* A page's picture can be ten screens long: it is read at its width, by scrolling. */}
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={t('پیش‌نمایش عکس', 'The picture, before it is added')}
+              className={`max-h-72 w-full overflow-y-auto overscroll-contain rounded-control border border-default ${FOCUS}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (blob:), not a page image */}
+              <img
+                src={chosen.preview}
+                alt={t('عکسی که انتخاب کردید', 'The picture you chose')}
+                className="mx-auto block h-auto max-w-full"
+              />
+            </div>
             {chosen.size !== null && (
               <p dir="ltr" className="text-xs text-caption tabular-nums">
                 {chosen.size.width} × {chosen.size.height}
@@ -312,8 +334,9 @@ export function AddPicture({
                 onChange={(event) => setSeenOn(event.currentTarget.value)}
                 className={`${FIELD} w-auto`}
               />
-              <span className="text-xs text-muted">
-                {seenOn === today ? t('امروز', 'Today') : t.when(seenOn, false)}
+              <span className="text-xs whitespace-nowrap text-muted">
+                {seenOn === today && `${t('امروز', 'Today')}${t.comma}`}
+                {seenOn !== '' && t.when(seenOn, false)}
               </span>
             </span>
           </label>
@@ -364,6 +387,7 @@ export function AddPicture({
         )}
         {progress !== null && (
           <p className="text-xs text-muted">
+            {t('بارگذاری', 'Uploading')} {t.percent(Math.round(progress * 100))}.{' '}
             {t(
               'تا پایان بارگذاری همین‌جا بمانید: اگر بروید و بارگذاری نشود، خبری نمی‌گیرید.',
               'Stay until it is up: if you leave and it fails, nothing tells you.',
@@ -386,14 +410,24 @@ export function AddPicture({
           >
             {t('باز کردن صفحه', 'Open the page')} <span aria-hidden="true">↗</span>
           </a>
-          <p role="status" className={`text-sm ${said?.bad ? 'text-danger' : 'text-success'}`}>
-            {said?.words}
+          <p
+            role="status"
+            className={`text-sm ${said === null ? 'text-muted' : said.bad ? 'text-danger' : 'text-success'}`}
+          >
+            {said !== null
+              ? said.words
+              : progress !== null
+                ? null
+                : chosen === null
+                  ? t('اول عکس را انتخاب کنید.', 'Choose the picture first.')
+                  : !ready &&
+                    t('بنویسید چه چیزی را مقایسه می‌کنید.', 'Write what you are comparing.')}
           </p>
         </div>
         <p className="text-xs text-caption">
           {t(
-            `عکس را خودتان از صفحه‌ی عمومی بگیرید؛ نام، چهره یا پیام کاربران را از آن ببرید. عکس فقط در کنسول دیده می‌شود و پس از ${t.n(keepDays)} روز پاک می‌شود؛ یادداشت و لینک می‌ماند.`,
-            `Take it yourself from a public page, and cut out members' names, faces or messages. It is seen on the console only and deleted after ${keepDays} days; the note and the link stay.`,
+            `عکس فقط در کنسول دیده می‌شود و پس از ${t.n(keepDays)} روز پاک می‌شود؛ یادداشت و لینک می‌ماند.`,
+            `It is seen on the console only and deleted after ${keepDays} days; the note and the link stay.`,
           )}
         </p>
       </div>

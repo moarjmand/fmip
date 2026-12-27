@@ -7,9 +7,10 @@ import type {
 } from '@fmip/contracts';
 import { useT } from '#console-t';
 import { ConsoleLink as Link } from './console-link';
+import { Coverage } from './competitor-coverage';
 import { PickButton } from './competitor-picks';
 import {
-  COVERAGE_WORDS,
+  ADD_FORM,
   DEVICE_WORDS,
   FOCUS,
   KIND_WORDS,
@@ -22,6 +23,7 @@ import {
   pictureWords,
   shownPicture,
 } from './competitor-words';
+import { Chevron } from './ui';
 
 /** The pieces every view of the page of competitors is drawn from (T-2376, D-620). */
 
@@ -52,39 +54,7 @@ export function OpenPage({ url, children }: { url: string; children?: ReactNode 
   );
 }
 
-/**
- * How fresh what we hold is: a shape and a word, with the day. Beside a picture
- * it is that picture's own (rule 4): its page may hold a newer one of the other
- * width.
- */
-export function Coverage({
-  page,
-  picture,
-}: {
-  page: Pick<CompetitorPage, 'coverage'>;
-  picture: CompetitorPicture | null;
-}) {
-  const t = useT();
-  const words =
-    COVERAGE_WORDS[picture === null ? page.coverage : picture.fresh ? 'available' : 'delayed'];
-  return (
-    <span className="inline-flex items-center gap-1 text-xs text-muted">
-      <span className={words.tone}>
-        <span aria-hidden="true">{words.shape}</span> {t(words)}
-      </span>
-      {picture !== null && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span>{t.when(picture.seen_on, false)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{t(DEVICE_WORDS[picture.device])}</span>
-        </>
-      )}
-    </span>
-  );
-}
-
-/** The top of a picture, as wide as its cell. */
+/** The top of a picture, whole in its width: a computer's keeps both its sides. */
 export function Thumb({
   base,
   picture,
@@ -105,7 +75,7 @@ export function Thumb({
       alt={words}
       loading="lazy"
       decoding="async"
-      className={`w-full bg-canvas object-cover object-top ${className}`}
+      className={`w-full bg-canvas object-contain object-top ${className}`}
     />
   );
 }
@@ -163,7 +133,7 @@ export function BarePage({
   const t = useT();
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-default py-2 first:border-t-0">
-      <span className="min-w-0 flex-1 basis-48 text-sm text-fg">
+      <span className="min-w-0 basis-full text-sm text-fg sm:flex-1 sm:basis-48">
         {named && (
           <>
             <b>
@@ -184,7 +154,7 @@ export function BarePage({
         </Link>
       ) : (
         <Link
-          href={pageHref(page.id)}
+          href={`${pageHref(page.id)}#${ADD_FORM}`}
           aria-label={t(
             `افزودن عکس ${pageName(page, t)} ${nameOf(competitor, t)}`,
             `Add a picture of ${nameOf(competitor, t)}, ${pageName(page, t)}`,
@@ -253,11 +223,12 @@ export function CompetitorSection({
         </div>
       )}
       {bare.length > 0 && (
-        <details>
+        <details className="group">
           <summary
-            className={`flex min-h-touch cursor-pointer items-center text-sm text-muted marker:content-none ${FOCUS}`}
+            className={`flex min-h-touch cursor-pointer items-center gap-2 text-sm text-muted marker:content-none hover:text-fg ${FOCUS}`}
           >
-            <span className="underline underline-offset-4">
+            <Chevron className="group-open:rotate-180" />
+            <span>
               {device === null
                 ? t(`${t.n(bare.length)} صفحه‌ی بدون عکس`, `${bare.length} without a picture`)
                 : t(
@@ -305,11 +276,12 @@ export function WithoutPictures({
       <ul>
         {rows.map(({ competitor, pages }) => (
           <li key={competitor.id} className="border-t border-default first:border-t-0">
-            <details>
+            <details className="group">
               <summary
-                className={`flex min-h-touch cursor-pointer flex-wrap items-center gap-x-3 text-sm marker:content-none ${FOCUS}`}
+                className={`flex min-h-touch cursor-pointer flex-wrap items-center gap-x-3 text-sm marker:content-none hover:bg-surface-raised ${FOCUS}`}
               >
-                <b className="text-fg underline underline-offset-4">
+                <Chevron className="group-open:rotate-180" />
+                <b className="text-fg">
                   <Name one={competitor} />
                 </b>
                 {competitor.is_us && (
