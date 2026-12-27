@@ -124,7 +124,10 @@ export interface ConsoleSiteChange extends ConsoleSiteMark {
   entities: ConsoleSiteNamed[];
   /** The language an order is for; null for the default one and for every other change. */
   locale: string | null;
-  /** Competitions moved by one save; 1 for every other change. */
+  /**
+   * Competitions moved in one go: by one save, or one after another within an
+   * hour by the same person for the same reason. 1 for every other change.
+   */
   count: number;
 }
 

@@ -17,9 +17,12 @@ import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { PostgresConsoleStore } from '../agents-console/internal/console-store';
 import { ConsolePeople } from '../agents-console/console-people.service';
+import { ChannelPostService } from '../channel-post/channel-post.service';
+import { DeliveryService } from '../delivery/delivery.service';
 import { HomepageFeatureService } from '../homepage/homepage.service';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import { IncidentSwitchesService } from '../incident/incident.service';
+import { IntelligenceService } from '../intelligence/intelligence.service';
 import { ConsoleSiteModule } from './console-site.module';
 
 /**
@@ -268,6 +271,63 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
       for (const [field, word] of Object.entries(server!))
         expect(field === 'signups' ? ['open', 'closed'] : ['on', 'off'], field).toContain(word);
       expect(response.body).not.toContain('sentinel');
+    });
+
+    it('calls each channel on or off by its own state', async () => {
+      const set = (email: boolean, push: boolean, channel: boolean, text: boolean) => {
+        const state = (on: boolean) => ({ state: on ? 'configured' : 'absent' });
+        vi.spyOn(app.get(DeliveryService), 'describe').mockReturnValue({
+          email: state(email),
+          push: state(push),
+        } as never);
+        vi.spyOn(app.get(ChannelPostService), 'health').mockResolvedValue({
+          channel: state(channel),
+          scheduled: true,
+        } as never);
+        vi.spyOn(app.get(IntelligenceService), 'describe').mockReturnValue({
+          absent: !text,
+        } as never);
+      };
+      for (const only of [0, 1, 2, 3]) {
+        const on = [0, 1, 2, 3].map((index) => index === only);
+        set(on[0]!, on[1]!, on[2]!, on[3]!);
+        const words = on.map((one) => (one ? 'on' : 'off'));
+        expect((await page()).server, String(only)).toEqual({
+          signups: 'closed',
+          email: words[0],
+          push: words[1],
+          channel_post: words[2],
+          written_text: words[3],
+        });
+      }
+    });
+
+    it('lists an order set one competition after another as one change', async () => {
+      const actor = siteIds['boss'];
+      const set = (at: string, reason: string, locale: string | null = null) =>
+        pool.query(
+          `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, next, created_at)
+           VALUES ($1, 'catalog.competition_order_set', 'competition', $2, $3, $4, $5)`,
+          [actor, randomUUID(), reason, locale === null ? {} : { locale }, at],
+        );
+      try {
+        for (const minute of ['05', '06', '07'])
+          await set(`2099-01-01T10:${minute}:00Z`, 'by hand');
+        await set('2099-01-01T10:08:00Z', 'by hand', 'en');
+        await set('2099-01-01T10:09:00Z', 'another reason');
+        const { changes } = await page();
+        expect(
+          changes!.slice(0, 3).map(({ reason, locale, count, at }) => [reason, locale, count, at]),
+        ).toEqual([
+          ['another reason', null, 1, '2099-01-01T10:09:00.000Z'],
+          ['by hand', 'en', 1, '2099-01-01T10:08:00.000Z'],
+          ['by hand', null, 3, '2099-01-01T10:07:00.000Z'],
+        ]);
+      } finally {
+        await withTriggersOff(pool, async (client) => {
+          await client.query(`DELETE FROM audit_log WHERE actor_id = $1`, [actor]);
+        });
+      }
     });
 
     it('leaves the page standing when a part cannot be read, and does not call it off', async () => {

@@ -31,6 +31,22 @@ describe('why a setting is changed (T-2304)', () => {
         hidden.codePointAt(0)!.toString(16),
       ).toBe(false);
     expect(checkReason({ reason: 'asked by sara@example.test' }).ok).toBe(false);
+    // Drawn as nothing, though some of them are letters to Unicode.
+    for (const filler of [
+      '\u3164',
+      '\uFFA0',
+      '\u2800',
+      '\u034F',
+      '\u17B4',
+      '\u1160',
+      '\uFE0F',
+      '.',
+    ])
+      expect(
+        checkReason({ reason: filler.repeat(5) }).ok,
+        filler.codePointAt(0)!.toString(16),
+      ).toBe(false);
+    expect(checkReason({ reason: 'spam\u3164wave' }).ok).toBe(false);
   });
 
   it('takes these fields and no other', () => {
@@ -56,6 +72,12 @@ describe('what readers see beside a match (T-2304)', () => {
       'Title decider: first v. second',
       'مسابقه‌ی پایانی. ساعت ۲۱:۳۰',
       '2.5 goals a match so far',
+      'The best final of 2025-2026',
+      'The final of 27.12.2026',
+      'J.League title decider',
+      '1.FC Union for the first time',
+      'قهرمان ۱۴۰۴–۱۴۰۵ در برابر قهرمان جام',
+      'The derby \u26BD\uFE0F',
     ])
       expect(feature(note).ok, note).toBe(true);
   });
@@ -72,9 +94,13 @@ describe('what readers see beside a match (T-2304)', () => {
       'https://evil.test/x',
       'www.evil.test',
       'see evil.com now',
+      'see evil\uFF0Ecom now',
+      't.me/evil',
       'write to me@x',
       'call 0912 345 6789',
       'تماس: ۰۹۱۲۳۴۵۶۷۸۹',
+      '0912-3456-789',
+      '\u3164\u3164\u3164\u3164',
       '',
       undefined,
     ])
@@ -131,6 +157,11 @@ describe('looking something up (T-2303)', () => {
       `www.site.test/en/news/story/${id}`,
     ])
       expect(fieldsOf(story(link)), link).toEqual(['q']);
+  });
+
+  it('keeps an address and a control character out of the search, and out of the logs', () => {
+    for (const q of ['sara@example.test', 'sara＠example', 'sara%40example', 'a\0bc', 'ab\u0007'])
+      for (const check of [story, checkWords]) expect(fieldsOf(check(q)), q).toEqual(['q']);
   });
 
   it('takes words of a headline, and a name of at least two letters', () => {
