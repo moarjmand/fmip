@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { SocialNetwork } from '@fmip/contracts';
 import {
   type SocialChannelFault,
@@ -10,13 +9,26 @@ import {
   type SocialPublisherReadiness,
   SocialRefusal,
 } from '../social-publisher.port';
-import { type SecretBox, credentialAad } from './secret-box';
+import {
+  BUFFER_PROVIDER,
+  BUFFER_TIMEOUT_MS,
+  BufferClient,
+  type BufferClientOptions,
+  type GraphAnswer,
+  type SocialCredentialReader,
+  fingerprintOf,
+  messageOf,
+  refusesKey,
+  scrub,
+} from './buffer-client';
+import type { SecretBox } from './secret-box';
 import { fitsNetwork, videoMisfit } from './social-rules';
 
 /**
- * Buffer behind the social publisher port (T-1837, D-427 point 10): the only
- * file in the product that knows Buffer. `fetch` only, no dependency, the key
- * read from `social_credential` and opened here and nowhere else.
+ * Buffer behind the social publisher port (T-1837, D-427 point 10): what we
+ * send. Only `internal/buffer-*.ts` knows Buffer (D-600): how it is asked and
+ * the key are `buffer-client.ts`, how the posts were received
+ * `buffer-insights.ts`.
  *
  * What Buffer's documentation says (read 2026-11-16, developers.buffer.com):
  * - One GraphQL endpoint, `POST https://api.buffer.com`, `Authorization:
@@ -84,19 +96,13 @@ import { fitsNetwork, videoMisfit } from './social-rules';
  * below is scrubbed of it and cut short.
  */
 
-export const BUFFER_ENDPOINT = 'https://api.buffer.com';
-export const BUFFER_TIMEOUT_MS = 15_000;
 /**
  * A video post's creation (T-2148): Buffer reads the clip from our origin
  * before it answers, which took longer than 15 s on 2026-12-14 at 19:00 UTC
  * (both networks' posts went `unknown` while Buffer was still fetching).
  */
 export const BUFFER_VIDEO_TIMEOUT_MS = 90_000;
-export const BUFFER_MIN_GAP_MS = 2_000;
 export const BUFFER_CHANNELS_TTL_MS = 60 * 60 * 1000;
-/** A 429 that names no pause: wait out Buffer's shortest window. */
-export const BUFFER_DEFAULT_PAUSE_MS = 15 * 60 * 1000;
-export const BUFFER_PROVIDER = 'buffer';
 /** A failed channel lookup is not tried again for this long (Buffer's 600 requests a day). */
 export const BUFFER_LOOKUP_RETRY_MS = 15 * 60 * 1000;
 
@@ -172,37 +178,12 @@ function assetOf(post: SocialPublication): Record<string, unknown> {
   };
 }
 
-/** The encrypted key as stored; opened only here. */
-export interface StoredCredential {
-  id: string;
-  iv: Buffer;
-  tag: Buffer;
-  ciphertext: Buffer;
-}
-
-export interface SocialCredentialReader {
-  credential(provider: string): Promise<StoredCredential | null>;
-}
-
-export interface BufferOptions {
-  endpoint?: string;
-  timeoutMs?: number;
+export interface BufferOptions extends BufferClientOptions {
   /** A video post's creation; `BUFFER_VIDEO_TIMEOUT_MS` unless a spec says otherwise. */
   videoTimeoutMs?: number;
-  minGapMs?: number;
   channelsTtlMs?: number;
-  /** The clock and the wait, for the tests. */
-  clock?: () => number;
-  sleep?: (ms: number) => Promise<void>;
-}
-
-interface GraphAnswer {
-  status: number;
-  headers: Headers;
-  body: {
-    data?: Record<string, unknown> | null;
-    errors?: { message?: string; extensions?: { code?: string } }[];
-  } | null;
+  /** The one client the posts and the readings share; without it the publisher makes its own. */
+  client?: BufferClient;
 }
 
 interface BufferChannel {
@@ -226,17 +207,13 @@ class ChannelRefusal extends SocialRefusal {
 
 export class BufferPublisher implements SocialPublisher {
   readonly provider = BUFFER_PROVIDER;
-  private readonly endpoint: string;
+  private readonly client: BufferClient;
   private readonly timeoutMs: number;
   private readonly videoTimeoutMs: number;
-  private readonly minGapMs: number;
   private readonly channelsTtlMs: number;
   private readonly clock: () => number;
-  private readonly sleep: (ms: number) => Promise<void>;
-  /** Every publish runs after the one before it: one request at a time. */
+  /** Every publish runs after the one before it, its channel lookup with it. */
   private serial: Promise<unknown> = Promise.resolve();
-  private lastRequestAt = Number.NEGATIVE_INFINITY;
-  private pausedTill: number | null = null;
   private channels: { fingerprint: string; at: number; list: BufferChannel[] } | null = null;
   /**
    * When the channels last failed to be read with a key: not asked again
@@ -248,46 +225,41 @@ export class BufferPublisher implements SocialPublisher {
   private rejectedKey: string | null = null;
 
   constructor(
-    private readonly credentials: SocialCredentialReader,
-    private readonly box: SecretBox | null,
-    private readonly fetchImpl: typeof fetch = fetch,
+    credentials: SocialCredentialReader,
+    box: SecretBox | null,
+    fetchImpl: typeof fetch = fetch,
     options: BufferOptions = {},
   ) {
-    this.endpoint = options.endpoint ?? BUFFER_ENDPOINT;
+    this.client = options.client ?? new BufferClient(credentials, box, fetchImpl, options);
     this.timeoutMs = options.timeoutMs ?? BUFFER_TIMEOUT_MS;
     this.videoTimeoutMs = options.videoTimeoutMs ?? BUFFER_VIDEO_TIMEOUT_MS;
-    this.minGapMs = options.minGapMs ?? BUFFER_MIN_GAP_MS;
     this.channelsTtlMs = options.channelsTtlMs ?? BUFFER_CHANNELS_TTL_MS;
-    this.clock = options.clock ?? Date.now;
-    this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.clock = this.client.clock;
   }
 
   pausedUntil(now: Date = new Date(this.clock())): Date | null {
-    return this.pausedTill !== null && this.pausedTill > now.getTime()
-      ? new Date(this.pausedTill)
-      : null;
+    return this.client.pausedUntil(now);
   }
 
   async keyState(): Promise<SocialKeyState> {
-    const opened = await this.readKey();
+    const opened = await this.client.readKey();
     if (opened.state === 'set' && this.rejectedKey === fingerprintOf(opened.key)) return 'rejected';
     return opened.state;
   }
 
-  /** The key was entered or cleared: the channels, a failed lookup's wait and a rejection are forgotten. */
   /**
    * Looks a post up in Buffer (T-2149): the network's channel, its posts
    * created since `createdAfter`, newest first, the one whose text is ours
    * (compared by `lookupText`). Throws when Buffer cannot be asked now.
    */
   async lookup(query: SocialLookupQuery): Promise<SocialLookup> {
-    const opened = await this.readKey();
+    const opened = await this.client.readKey();
     if (opened.state !== 'set') throw new Error('no readable Buffer key to look the post up with');
     const key = opened.key;
     const channelId = await this.channelFor(query.network, key);
     const organizationId = this.channels?.list.find((c) => c.id === channelId)?.organizationId;
     if (organizationId === undefined) throw new Error('the channel has no organization');
-    const answer = await this.request(key, POSTS, {
+    const answer = await this.client.request(key, POSTS, {
       first: 50,
       input: {
         organizationId,
@@ -300,7 +272,7 @@ export class BufferPublisher implements SocialPublisher {
     const data = answer.body?.data ?? null;
     if (answer.status !== 200 || data === null || (answer.body?.errors?.length ?? 0) > 0) {
       throw new Error(
-        `buffer refused the post lookup (${answer.status}): ${this.messageOf(answer, key)}`,
+        `buffer refused the post lookup (${answer.status}): ${messageOf(answer, key)}`,
       );
     }
     const edges =
@@ -325,6 +297,7 @@ export class BufferPublisher implements SocialPublisher {
     return { found: 'pending' };
   }
 
+  /** The key was entered or cleared: the channels, a failed lookup's wait and a rejection are forgotten. */
   keyChanged(): void {
     this.channels = null;
     this.lookupFailed = null;
@@ -337,7 +310,7 @@ export class BufferPublisher implements SocialPublisher {
   ): Promise<SocialPublisherReadiness> {
     const until = this.pausedUntil(now);
     if (until !== null) return { ready: false, reason: 'paused', until };
-    const opened = await this.readKey();
+    const opened = await this.client.readKey();
     if (opened.state !== 'set') return { ready: false, reason: opened.state };
     if (this.rejectedKey === fingerprintOf(opened.key)) return { ready: false, reason: 'rejected' };
     if (network === undefined) return { ready: true };
@@ -356,7 +329,7 @@ export class BufferPublisher implements SocialPublisher {
         ready: false,
         reason: 'channel',
         fault: error instanceof ChannelRefusal ? error.fault : 'unread',
-        detail: this.scrub(message, opened.key),
+        detail: scrub(message, opened.key),
       };
     }
   }
@@ -391,9 +364,9 @@ export class BufferPublisher implements SocialPublisher {
     if (!fitsNetwork(post.text, post.network)) {
       throw SocialRefusal.beforeSend(`the text is longer than Buffer takes for ${post.network}`);
     }
-    let opened: Awaited<ReturnType<BufferPublisher['readKey']>>;
+    let opened: Awaited<ReturnType<BufferClient['readKey']>>;
     try {
-      opened = await this.readKey();
+      opened = await this.client.readKey();
     } catch (error) {
       // Nothing was sent: the stored key could not even be read.
       throw SocialRefusal.beforeSend(
@@ -413,7 +386,7 @@ export class BufferPublisher implements SocialPublisher {
 
     let answer: GraphAnswer;
     try {
-      answer = await this.request(
+      answer = await this.client.request(
         key,
         CREATE_POST,
         {
@@ -441,10 +414,10 @@ export class BufferPublisher implements SocialPublisher {
     } catch (error) {
       // No address or no listener: the request never left, so nothing was posted.
       if (NEVER_SENT.has(causeCode(error) ?? '')) {
-        throw SocialRefusal.beforeSend(`buffer unreachable: ${this.scrub(describe(error), key)}`);
+        throw SocialRefusal.beforeSend(`buffer unreachable: ${scrub(describe(error), key)}`);
       }
       // Sent, or perhaps sent: a timeout or a dropped connection says nothing of the outcome.
-      throw new Error(`buffer did not answer: ${this.scrub(describe(error), key)}`);
+      throw new Error(`buffer did not answer: ${scrub(describe(error), key)}`);
     }
     return this.outcome(answer, key);
   }
@@ -455,11 +428,11 @@ export class BufferPublisher implements SocialPublisher {
     this.refuseOnBadKey(answer, key);
     const { status, body } = answer;
     if (status >= 500 || status === 408) {
-      throw new Error(`buffer answered ${status}: ${this.messageOf(answer, key)}`);
+      throw new Error(`buffer answered ${status}: ${messageOf(answer, key)}`);
     }
     if (status >= 400) {
       this.channels = null;
-      throw new SocialRefusal(`buffer refused (${status}): ${this.messageOf(answer, key)}`);
+      throw new SocialRefusal(`buffer refused (${status}): ${messageOf(answer, key)}`);
     }
     if (body === null) throw new Error(`buffer answered ${status} with no readable body`);
     const result = (body.data?.createPost ?? null) as {
@@ -471,18 +444,16 @@ export class BufferPublisher implements SocialPublisher {
       const codes = (body.errors ?? []).map((e) => e.extensions?.code ?? '');
       if (codes.length > 0 && codes.every((c) => REFUSING_CODES.has(c))) {
         this.channels = null;
-        throw new SocialRefusal(
-          `buffer refused (${codes.join(',')}): ${this.messageOf(answer, key)}`,
-        );
+        throw new SocialRefusal(`buffer refused (${codes.join(',')}): ${messageOf(answer, key)}`);
       }
-      throw new Error(`buffer answered with no post: ${this.messageOf(answer, key)}`);
+      throw new Error(`buffer answered with no post: ${messageOf(answer, key)}`);
     }
     if (result.__typename === 'PostActionSuccess') {
       const id = result.post?.id;
       if (typeof id === 'string' && id.trim() !== '') return { providerRef: id };
       throw new Error('buffer took the post but named no reference');
     }
-    const message = this.scrub(result.message ?? 'no message', key);
+    const message = scrub(result.message ?? 'no message', key);
     if (result.__typename !== undefined && REFUSING_TYPES.has(result.__typename)) {
       this.channels = null;
       throw new SocialRefusal(`buffer refused (${result.__typename}): ${message}`);
@@ -518,7 +489,7 @@ export class BufferPublisher implements SocialPublisher {
           error instanceof SocialRefusal
             ? error
             : SocialRefusal.beforeSend(
-                `before posting, the Buffer channels could not be read: ${this.scrub(describe(error), key)}`,
+                `before posting, the Buffer channels could not be read: ${scrub(describe(error), key)}`,
               );
         // A rate limit has its own pause; anything else waits out the retry window.
         if (refusal.retryAfterMs === null && this.rejectedKey !== fingerprint)
@@ -546,7 +517,7 @@ export class BufferPublisher implements SocialPublisher {
   }
 
   private async listChannels(key: string): Promise<BufferChannel[]> {
-    const orgs = this.lookupData(await this.request(key, ORGANIZATIONS, {}), key);
+    const orgs = this.lookupData(await this.client.request(key, ORGANIZATIONS, {}), key);
     const account = orgs.account as { organizations?: { id?: unknown }[] } | null | undefined;
     const ids = (account?.organizations ?? [])
       .map((o) => o.id)
@@ -554,7 +525,7 @@ export class BufferPublisher implements SocialPublisher {
     const list: BufferChannel[] = [];
     for (const organizationId of ids) {
       const data = this.lookupData(
-        await this.request(key, CHANNELS, { input: { organizationId } }),
+        await this.client.request(key, CHANNELS, { input: { organizationId } }),
         key,
       );
       for (const c of (data.channels as Partial<BufferChannel>[] | null) ?? []) {
@@ -578,7 +549,7 @@ export class BufferPublisher implements SocialPublisher {
     const data = answer.body?.data ?? null;
     if (answer.status !== 200 || data === null || (answer.body?.errors?.length ?? 0) > 0) {
       throw SocialRefusal.beforeSend(
-        `before posting, Buffer refused the channel lookup (${answer.status}): ${this.messageOf(answer, key)}`,
+        `before posting, Buffer refused the channel lookup (${answer.status}): ${messageOf(answer, key)}`,
       );
     }
     return data;
@@ -586,12 +557,8 @@ export class BufferPublisher implements SocialPublisher {
 
   /** A 429, or Buffer's rate-limit code: the pause it names is kept, and the call refused. */
   private refuseOnRateLimit(answer: GraphAnswer): void {
-    const limited =
-      answer.status === 429 ||
-      (answer.body?.errors ?? []).some((e) => e.extensions?.code === 'RATE_LIMIT_EXCEEDED');
-    if (!limited) return;
-    const pause = pauseOf(answer.headers, this.clock());
-    this.pausedTill = this.clock() + pause;
+    const pause = this.client.pauseIfLimited(answer);
+    if (pause === null) return;
     this.channels = null;
     throw SocialRefusal.beforeSend(
       `buffer rate limit: paused for ${Math.round(pause / 1000)} s`,
@@ -608,81 +575,15 @@ export class BufferPublisher implements SocialPublisher {
    * entered again (`keyChanged`, or another key read from the database).
    */
   private refuseOnBadKey(answer: GraphAnswer, key: string): void {
-    const rejected =
-      answer.status === 401 ||
-      (answer.body?.errors ?? []).some((e) => e.extensions?.code === 'UNAUTHORIZED');
-    if (!rejected) return;
+    if (!refusesKey(answer)) return;
     this.rejectedKey = fingerprintOf(key);
     this.channels = null;
     this.lookupFailed = null;
     throw SocialRefusal.beforeSend(
-      `buffer rejected the key (${answer.status}): ${this.messageOf(answer, key)}`,
+      `buffer rejected the key (${answer.status}): ${messageOf(answer, key)}`,
     );
   }
-
-  private async request(
-    key: string,
-    query: string,
-    variables: Record<string, unknown>,
-    timeoutMs: number = this.timeoutMs,
-  ): Promise<GraphAnswer> {
-    const wait = this.lastRequestAt + this.minGapMs - this.clock();
-    if (wait > 0) await this.sleep(wait);
-    this.lastRequestAt = this.clock();
-    const response = await this.fetchImpl(this.endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      body: JSON.stringify({ query, variables }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    const body = (await response.json().catch(() => null)) as GraphAnswer['body'];
-    return { status: response.status, headers: response.headers, body };
-  }
-
-  private async readKey(): Promise<
-    { state: 'set'; key: string } | { state: 'not_set' | 'unreadable' }
-  > {
-    const row = await this.credentials.credential(BUFFER_PROVIDER);
-    if (row === null) return { state: 'not_set' };
-    if (this.box === null) return { state: 'unreadable' };
-    try {
-      const key = this.box.open(row, credentialAad(BUFFER_PROVIDER, row.id));
-      return key.trim() === '' ? { state: 'unreadable' } : { state: 'set', key };
-    } catch {
-      return { state: 'unreadable' };
-    }
-  }
-
-  private messageOf(answer: GraphAnswer, key: string): string {
-    const messages = (answer.body?.errors ?? [])
-      .map((e) => e.message ?? e.extensions?.code ?? '')
-      .filter((m) => m !== '');
-    return this.scrub(messages.length > 0 ? messages.join('; ') : 'no message', key);
-  }
-
-  /** The key out of any text from below, and the text cut short. */
-  private scrub(text: string, key: string): string {
-    const clean = key === '' ? text : text.split(key).join('<key>');
-    return clean.length > 300 ? `${clean.slice(0, 300)}...` : clean;
-  }
 }
-
-/** The pause a 429 names: `Retry-After` (seconds or a date), else `RateLimit`'s `t`, else 15 minutes. */
-export function pauseOf(headers: Headers, now: number = Date.now()): number {
-  const retry = headers.get('retry-after');
-  if (retry !== null) {
-    if (/^\d+$/.test(retry.trim())) return Number(retry.trim()) * 1000;
-    const at = Date.parse(retry);
-    if (!Number.isNaN(at) && at > now) return at - now;
-  }
-  const limit = headers.get('ratelimit');
-  const t = limit === null ? null : /(?:^|[;,\s])t=(\d+)/.exec(limit);
-  if (t !== null && t !== undefined) return Number(t[1]) * 1000;
-  return BUFFER_DEFAULT_PAUSE_MS;
-}
-
-/** A key's fingerprint, to tell keys apart without keeping one. */
-const fingerprintOf = (key: string): string => createHash('sha256').update(key).digest('hex');
 
 /** Connection failures that happen before a byte of the request is sent. */
 const NEVER_SENT = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED']);

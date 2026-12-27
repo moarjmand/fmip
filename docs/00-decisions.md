@@ -1196,3 +1196,21 @@ Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the
 **Rejected.** *Drop the lead's panel as well*: with one on the page it marks the first story and repeats nothing. *A stand-in photo*: rule 3.
 
 **Consequences.** On the day of the change the page of forty stories went from 8,300 to 5,800 pixels on a phone, from 7,000 to 4,300 on a desktop.
+
+
+## D-600 — How our posts were received is read from Buffer, kept by us, and off until a person turns it on
+
+Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew Buffer) · The maintainer asked on 2026-12-27 for a page that shows how the social posts are received and helps to improve them
+
+**Context.** The posts go out through Buffer (D-427), and nothing told us whether anyone saw them. Three sources could: Buffer's API, which gives each sent post's counts on every plan with the key that already publishes, once a day for 30 days (20 on X); Instagram's Graph API, free, but a Meta developer app and a new token; X's API, paid per read, with a developer account. Buffer gives no followers and no totals of a channel. It documents one trap: a metric the network left out of its report is listed with 0, so a 0 is "nothing, or not reported".
+
+**Decision.**
+1. Buffer is the source. No new account, key, cost or dependency. If the stored key turns out to lack the `insightsRead` scope, the page says so, and a new key is a person's to make.
+2. Reading is a port of its own, `SocialInsightsSource`, beside `SocialPublisher`. What the two share is `internal/buffer-client.ts`: the key, one request at a time, and the pause a 429 names, which is the account's. A reading refused for its key or its permission is never held against publishing. Only `internal/buffer-*.ts` knows Buffer.
+3. It reads the posts we sent, by the reference publishing recorded, and leaves out any other. The names we keep are a closed list; an unknown one, or a value that cannot be, is left out and counted. A 0 is kept as Buffer's 0; when it may be shown as none is D-601's.
+4. Each reading is a new row with the time Buffer took it (rule 5's way, for the same reason: what a post had on its seventh day must stay readable). Reading happens on a job of its own, at most every eleven hours and 40 requests a day, and never while the page is opened.
+5. Reading is off until a person turns it on in the console, with a reason, audited; turning it off is as easy, and one action deletes everything read. Buffer's API terms (read 2026-12-27) keep performance data out of public pages and other services, and ask for every copy to be deleted when the agreement ends. The figures are therefore shown on the console alone, never in a finding, a public page or this repository.
+
+**Rejected.** *Instagram's own API*: more metrics and the followers, for a new app, a review and a token to keep; it can be added behind the same port. *X's API*: paid. *Reading when the page is opened*: a person's visit would spend the account's requests and could pause publishing. *A row overwritten each day*: posts could only be compared at whatever age they happen to be.
+
+**Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333).

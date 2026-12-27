@@ -179,6 +179,8 @@ export {
   socialVideoFiles,
   socialVideoPropsProblems,
 } from './social-video';
+// T-2330: how the posts were received.
+export { SOCIAL_FIGURES, SOCIAL_READ_REFUSALS } from './social-insights';
 // The pre-launch checklist (T-1840, D-428; the third list and the agents' writes, T-1994, D-475).
 export {
   CONSOLE_CHECKLIST_AGENTS,
