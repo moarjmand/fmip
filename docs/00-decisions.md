@@ -1178,3 +1178,21 @@ Accepted · 2026-12-27 · T-2296 · Amends D-364 (the match page's follow on a p
 **Rejected.** *Two controls, a word and a way to stop*: twice the space on a phone, for something pressed rarely and undone with one more press. *The same button for the author of a post*: that one stands in a line of text, beside a name, and follows a member, not a team. *A question before stopping*: following again costs one press and loses nothing.
 
 **Consequences.** "Unfollow" and three other words for the same act leave the catalogues. In Persian the state reads «دنبال می‌کنید».
+
+
+## D-583 — The news page is one lead, then headlines with a crest
+
+Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the picture of a list row) and D-404 · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** D-284 gave every story a picture: a licensed photo, else a panel of pitch lines with its crests. One story in forty has a photo, so the page was the same pitch forty times, and on a phone four large ones stood between the lead and the list. The crest was drawn twice in a row, in the panel and in the chip under the headline.
+
+**Decision.**
+1. A first page is the lead and the list, in the section's own order; the row of four cards is gone.
+2. A list row without a photo has only its marks: the crests, logos or player photos we hold, two at most, or the tab bar's newspaper when we hold none. A licensed photo is still drawn, with its credit.
+3. A row is its headline and one line: the source, the time, and what the story is filed under, each name a link by id, 24px tall at every width (WCAG 2.5.8) where a chip was 44px on a phone: at 44px the line would be as tall as the chips it replaces, and the headline, the row's own link, is the large target. The chips and the summary stay on the lead.
+4. The home page's rows change with it, being the same picture; its lead and two cards keep the panel.
+5. The headline's direction is said by its heading alone. The link inside said `dir="auto"` too, which leaves it out of the heading's own reading, so every Persian headline was laid out left to right.
+
+**Rejected.** *Drop the lead's panel as well*: with one on the page it marks the first story and repeats nothing. *A stand-in photo*: rule 3.
+
+**Consequences.** On the day of the change the page of forty stories went from 8,300 to 5,800 pixels on a phone, from 7,000 to 4,300 on a desktop.

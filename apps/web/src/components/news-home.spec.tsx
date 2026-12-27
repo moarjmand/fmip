@@ -80,7 +80,9 @@ describe("the home page's news", () => {
 
   it('gives every story a picture: the photo where licensed, else the designed panel', () => {
     expect(html.match(/data-testid="news-image"/g)).toHaveLength(2);
-    expect(html.match(/data-testid="news-panel"/g)).toHaveLength(4);
+    expect(html.match(/data-testid="news-panel"/g)).toHaveLength(2);
+    // A row has only its marks, never the pitch (T-2297, D-583).
+    expect(html.match(/data-testid="news-marks"/g)).toHaveLength(2);
     // Every photo credited, once: under a card's photo, in a row's words.
     expect(html.match(/data-testid="news-image-credit"/g)).toHaveLength(2);
     const srcs = [...html.matchAll(/<img [^>]*src="([^"]*)"/g)].map((m) => m[1] ?? '');
@@ -121,7 +123,8 @@ describe("the home page's news", () => {
   });
 
   it("marks the publisher's words with their language and direction", () => {
-    expect(html).toMatch(/<a [^>]*lang="en" dir="auto"[^>]*data-testid="home-story-link"/);
+    expect(html).toMatch(/<h3 dir="auto"[^>]*><a [^>]*lang="en"[^>]*data-testid="home-story-link"/);
+    expect(html).not.toMatch(/<a [^>]*dir="auto"/);
   });
 
   it('says when the feeds are behind, and draws nothing with no story', () => {
