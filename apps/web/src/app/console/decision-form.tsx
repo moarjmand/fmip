@@ -130,7 +130,7 @@ export function DecisionForm({
                 )}
               </span>
               {option.detail !== null && (
-                <span className="text-sm leading-6 text-muted" dir="auto">
+                <span className="text-start text-sm leading-6 text-muted" dir="auto">
                   {inline(option.detail)}
                 </span>
               )}
