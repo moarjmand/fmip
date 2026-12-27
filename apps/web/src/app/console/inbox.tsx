@@ -7,8 +7,10 @@ import type {
 } from '@fmip/contracts';
 import { ConsoleLink as Link } from './console-link';
 import { DESK_TITLE, deskHref, deskView, deskWaiting, otherDesk } from './desks';
-import { WITHHELD_TITLE, titleWithheld } from './triage';
-import { Card, fa, when } from './ui';
+import { WITHHELD_WORDS, titleWithheld } from './triage';
+import { Card } from './ui';
+import { useT } from '#console-t';
+import { plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * «منتظر شما» (T-2209): everything in the console that waits on a person, one
@@ -33,14 +35,17 @@ export interface InboxRow {
 }
 
 /** The rows, from what the page read; a source that could not be read gives a row without a count. */
-export function inboxRows(sources: {
-  snapshot: ConsoleSnapshot;
-  commands: readonly ConsoleCommand[];
-  counts: ConsoleRequestCounts | null;
-  social: SocialConsoleWaiting | null;
-  /** The desk of the person who reads: theirs comes before the other's (T-2230). */
-  desk: ConsoleDesk;
-}): InboxRow[] {
+export function inboxRows(
+  sources: {
+    snapshot: ConsoleSnapshot;
+    commands: readonly ConsoleCommand[];
+    counts: ConsoleRequestCounts | null;
+    social: SocialConsoleWaiting | null;
+    /** The desk of the person who reads: theirs comes before the other's (T-2230). */
+    desk: ConsoleDesk;
+  },
+  t: ConsoleT,
+): InboxRow[] {
   const { snapshot, commands, counts, social } = sources;
   const deskRow = (desk: ConsoleDesk): InboxRow => {
     const view = deskView(snapshot, commands, desk);
@@ -50,12 +55,12 @@ export function inboxRows(sources: {
     return {
       key: desk,
       href: deskHref(desk),
-      label: DESK_TITLE[desk],
+      label: t(DESK_TITLE[desk]),
       count: deskWaiting(view),
       first:
         finding !== undefined
           ? titleWithheld(finding)
-            ? WITHHELD_TITLE
+            ? t(WITHHELD_WORDS)
             : finding.title
           : (question?.title ?? view.important[0]?.title ?? null),
       deadline: null,
@@ -66,7 +71,7 @@ export function inboxRows(sources: {
     {
       key: 'social',
       href: '/social',
-      label: 'پست منتظر تأیید',
+      label: t('پست منتظر تأیید', 'Posts waiting for approval'),
       count: social?.posts ?? null,
       first: null,
       deadline: social?.deadline ?? null,
@@ -76,7 +81,7 @@ export function inboxRows(sources: {
     {
       key: 'requests',
       href: '/requests',
-      label: 'درخواست باز هم‌تیمی',
+      label: t('درخواست باز هم‌تیمی', 'Open teammate requests'),
       count: counts?.open ?? null,
       first: null,
       deadline: null,
@@ -89,10 +94,13 @@ export function inboxRows(sources: {
 }
 
 export function Inbox({ rows, now }: { rows: readonly InboxRow[]; now: Date }) {
+  const t = useT();
   return (
-    <Card title="منتظر شما">
+    <Card title={t('منتظر شما', 'Waiting for you')}>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">چیزی منتظر شما نیست.</p>
+        <p className="text-sm text-muted">
+          {t('چیزی منتظر شما نیست.', 'Nothing is waiting for you.')}
+        </p>
       ) : (
         <ul className="flex flex-col">
           {rows.map((row) => {
@@ -106,7 +114,7 @@ export function Inbox({ rows, now }: { rows: readonly InboxRow[]; now: Date }) {
                   className="group flex min-h-touch items-center gap-3 rounded-control py-2.5"
                 >
                   <span className="grid h-9 min-w-9 flex-none place-items-center rounded-control bg-surface-raised px-2 text-base font-bold text-accent">
-                    {row.count === null ? '؟' : fa(row.count)}
+                    {row.count === null ? t('؟', '?') : t.n(row.count)}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-sm font-bold text-fg underline decoration-transparent underline-offset-4 group-hover:decoration-fg">
@@ -114,20 +122,34 @@ export function Inbox({ rows, now }: { rows: readonly InboxRow[]; now: Date }) {
                     </span>
                     {row.count === null && (
                       <span className="text-xs text-warning">
-                        شمارش خوانده نشد؛ یعنی نمی‌دانیم، نه این‌که چیزی نیست.
+                        {t(
+                          'شمارش خوانده نشد؛ یعنی نمی‌دانیم، نه این‌که چیزی نیست.',
+                          'The count could not be read; that means we do not know, not that there is nothing.',
+                        )}
                       </span>
                     )}
                     {row.critical !== undefined && row.critical > 0 && (
-                      <span className="text-xs text-danger">{fa(row.critical)} یافته‌ی بحرانی</span>
+                      <span className="text-xs text-danger">
+                        {t(
+                          <>{t.n(row.critical)} یافته‌ی بحرانی</>,
+                          <>{plural(row.critical, 'critical finding')}</>,
+                        )}
+                      </span>
                     )}
                     {row.first !== null && (
-                      <bdi dir="auto" className="line-clamp-1 text-xs text-muted">
+                      <bdi
+                        dir="auto"
+                        className={`line-clamp-1 text-xs text-muted ${t.lang === 'en' ? 'self-start' : ''}`.trim()}
+                      >
                         {row.first}
                       </bdi>
                     )}
                     {row.deadline !== null && (
                       <span className={`text-xs ${soon ? 'text-warning' : 'text-muted'}`}>
-                        نخستین مهلت: {when(row.deadline)}
+                        {t(
+                          <>نخستین مهلت: {t.when(row.deadline)}</>,
+                          <>First deadline: {t.when(row.deadline)}</>,
+                        )}
                       </span>
                     )}
                   </span>
