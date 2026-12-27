@@ -115,7 +115,9 @@ describe('the route', () => {
     apiRequest.mockResolvedValue(result);
     const response = await post('the password');
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe(`/en/settings?export=${reason}#download-data`);
+    expect(response.headers.get('location')).toBe(
+      `/en/settings?section=privacy&export=${reason}#download-data`,
+    );
   });
 
   it('asks the API nothing for a guest, an empty password, or a form from another site', async () => {

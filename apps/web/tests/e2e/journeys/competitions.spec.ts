@@ -2,10 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 /**
- * The All competitions page with the seed behind it (T-1433): it groups
- * every competition (international, then continental, then each country),
- * filters by name or country as the reader types, and opens a competition's
- * page. Keyboard and axe included. The competitions bar that once led here
+ * The All competitions page with the seed behind it (T-1433, T-2293): every
+ * competition once, by region, at every width; it filters by name or country
+ * as the reader types, and opens a competition's page. Keyboard and axe included. The competitions bar that once led here
  * (the matchday rail, T-1624) gave way to the moments rail (T-1642, D-300,
  * `moments-rail.spec.ts`).
  */
@@ -16,116 +15,75 @@ const LA_LIGA = '00000000-0000-4000-8000-000000000202';
 const WORLD_CUP = '00000000-0000-4000-8000-000000000206';
 
 test.describe('All competitions page', () => {
-  test('groups every competition and filters as the reader types', async ({ page }) => {
+  const FILTER = 'Filter competitions';
+
+  test('lists every competition once, and filters as the reader types', async ({ page }) => {
     await page.goto('/en/competitions');
-    const list = page.getByTestId('competitions-groups');
-    const groups = page.getByTestId('competitions-group');
-    await expect(groups.first()).toHaveAttribute('data-kind', 'international');
-    await expect(groups.nth(1)).toHaveAttribute('data-kind', 'continental');
-    await expect(groups.first().locator(`[data-competition="${WORLD_CUP}"]`)).toHaveCount(1);
-    const england = page.locator('section', {
-      has: page.getByRole('heading', { name: 'England' }),
-    });
-    await expect(england.getByTestId('competitions-item')).toHaveCount(2);
+    const list = page.getByTestId('competitions-list');
+    const rows = list.getByTestId('competitions-menu-item');
+    for (const id of [PREMIER_LEAGUE, LA_LIGA, WORLD_CUP])
+      await expect(page.locator(`main [data-competition="${id}"]`)).toHaveCount(1);
 
     // A country's name finds its competitions; a competition's name finds it.
-    await page.getByLabel('Find a competition or country').fill('spain');
-    await expect(page.getByTestId('competitions-item')).toHaveCount(1);
+    await page.getByRole('main').getByLabel(FILTER).fill('spain');
+    await expect(rows).toHaveCount(1);
     await expect(list.locator(`[data-competition="${LA_LIGA}"]`)).toBeVisible();
     await expect(page).toHaveURL(/\?q=spain$/);
 
-    await page.getByLabel('Find a competition or country').fill('nothing like this');
-    await expect(page.getByTestId('competitions-no-match')).toBeVisible();
+    await page.getByRole('main').getByLabel(FILTER).fill('nothing like this');
+    await expect(list.getByTestId('competitions-menu-no-match')).toBeVisible();
 
-    await page.getByLabel('Find a competition or country').fill('liga');
+    await page.getByRole('main').getByLabel(FILTER).fill('liga');
     await list.locator(`[data-competition="${LA_LIGA}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/en/competition/${LA_LIGA}`));
   });
 
-  test('answers a shared filtered address on the server', async ({ page }) => {
-    await page.goto('/en/competitions?q=premier');
-    await expect(page.getByLabel('Find a competition or country')).toHaveValue('premier');
-    await expect(page.getByTestId('competitions-item')).toHaveCount(1);
-  });
-
-  test('chooses a country from its tile, keeps it in the address, and All resets (T-1612)', async ({
-    page,
-  }) => {
+  test('stands in columns on a desktop, each group whole', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/en/competitions');
-    const chooser = page.getByRole('navigation', { name: 'Countries and regions' });
-    const all = chooser.locator('[data-region="all"]');
-    const england = chooser.locator('[data-region="eng"]');
-    await expect(all).toHaveAttribute('aria-current', 'true');
-    // Each tile names its country, how many competitions we follow there, and
-    // draws a flag or the neutral box -- never a stand-in (the seed has no flags).
-    await expect(england).toContainText('England');
-    await expect(england).toContainText('2 competitions');
-    await expect(england.getByTestId('country-flag')).toHaveAttribute(
-      'data-coverage',
-      /^(available|not_supplied)$/,
-    );
-    await expect(
-      chooser.locator('[data-region="international"] [data-testid="region-mark"]'),
-    ).toHaveCount(1);
-
-    await england.click();
-    await expect(page).toHaveURL(/\/en\/competitions\?country=eng$/);
-    await expect(england).toHaveAttribute('aria-current', 'true');
-    await expect(all).not.toHaveAttribute('aria-current', 'true');
-    await expect(page.getByTestId('competitions-group')).toHaveCount(1);
-    await expect(page.getByTestId('competitions-item')).toHaveCount(2);
-    await expect(page.getByTestId('competitions-chosen')).toContainText('England');
-
-    // The filter narrows inside the choice, and both stay in the address.
-    await page.getByLabel('Find a competition or country').fill('cup');
-    await expect(page.getByTestId('competitions-item')).toHaveCount(1);
-    await expect(page).toHaveURL(/\?country=eng&q=cup$/);
-
-    await page.getByLabel('Find a competition or country').fill('');
-    await all.click();
-    await expect(page).toHaveURL(/\/en\/competitions$/);
-    expect(await page.getByTestId('competitions-group').count()).toBeGreaterThan(2);
+    const boxes = await page
+      .getByTestId('competitions-list')
+      .getByTestId('competitions-menu-group')
+      .evaluateAll((groups) => groups.map((g) => [g.getClientRects().length, g.offsetLeft]));
+    expect(boxes.every(([pieces]) => pieces === 1)).toBe(true);
+    expect(new Set(boxes.map(([, start]) => start)).size).toBeGreaterThan(1);
   });
 
-  test('answers a shared chosen address on the server, with its season on each card', async ({
+  test('answers a shared address on the server, an older one of a country too', async ({
     page,
   }) => {
-    await page.goto(`/en/competitions?country=ENG`);
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Countries and regions' })
-        .locator('[data-region="eng"]'),
-    ).toHaveAttribute('aria-current', 'true');
-    await expect(page.getByTestId('competitions-group')).toHaveCount(1);
-    const premier = page
-      .getByTestId('competitions-groups')
-      .locator(`[data-competition="${PREMIER_LEAGUE}"]`);
-    await expect(premier).toContainText('League');
-    await expect(premier.getByTestId('competitions-item-season')).toHaveText(/^\d{4}(\/\d{2})?$/);
+    const rows = page.getByTestId('competitions-list').getByTestId('competitions-menu-item');
+    await page.goto('/en/competitions?q=premier');
+    await expect(page.getByRole('main').getByLabel(FILTER)).toHaveValue('premier');
+    await expect(rows).toHaveCount(1);
+    await page.goto('/en/competitions?country=ENG');
+    await expect(page.getByRole('main').getByLabel(FILTER)).toHaveValue('England');
+    await expect(rows).toHaveCount(2);
     // A country we do not follow opens the whole list, not an empty one.
     await page.goto('/en/competitions?country=atlantis');
-    expect(await page.getByTestId('competitions-group').count()).toBeGreaterThan(2);
+    expect(await rows.count()).toBeGreaterThan(2);
   });
 
-  test('is in Persian on /fa, with Persian digits', async ({ page }) => {
+  test('is in Persian on /fa', async ({ page }) => {
     await page.goto('/fa/competitions?country=eng');
-    const chooser = page.getByRole('navigation', { name: 'کشورها و منطقه‌ها' });
-    await expect(chooser.locator('[data-region="all"]')).toContainText('همه');
-    await expect(chooser.locator('[data-region="eng"]')).toContainText('۲ رقابت');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(
+      page.getByTestId('competitions-list').getByTestId('competitions-menu-item'),
+    ).toHaveCount(2);
   });
 
   test.describe('without a script', () => {
     test.use({ javaScriptEnabled: false });
 
-    test('a tile is a link the server answers', async ({ page }) => {
+    test('the filter is a form the server answers', async ({ page }) => {
       await page.goto('/en/competitions');
-      await page.locator('[data-region="esp"]').click();
-      await expect(page).toHaveURL(/\/en\/competitions\?country=esp$/);
-      await expect(page.getByTestId('competitions-group')).toHaveCount(1);
+      const filter = page.getByRole('main').getByLabel(FILTER);
+      await filter.fill('spain');
+      await filter.press('Enter');
+      await expect(page).toHaveURL(/\/en\/competitions\?q=spain$/);
       await expect(
-        page.getByTestId('competitions-groups').locator(`[data-competition="${LA_LIGA}"]`),
-      ).toBeVisible();
+        page.getByTestId('competitions-list').getByTestId('competitions-menu-item'),
+      ).toHaveCount(1);
     });
   });
 
@@ -133,9 +91,8 @@ test.describe('All competitions page', () => {
     test(`passes axe at ${width}px, target-size included`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/en/competitions');
-      // A phone reads the competitions menu's list (T-1643, D-301).
       await expect(
-        page.getByTestId(width < 768 ? 'competitions-menu-item' : 'competitions-item').first(),
+        page.getByTestId('competitions-list').getByTestId('competitions-menu-item').first(),
       ).toBeVisible();
       const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       expect(

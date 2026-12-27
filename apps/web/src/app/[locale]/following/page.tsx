@@ -31,6 +31,7 @@ import {
 import { pageMetadata } from '@/lib/seo';
 import { sessionCookieHeader } from '@/lib/session';
 import { Notice } from '@/components/ui';
+import { settingsHref } from '@/lib/settings-sections';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,7 +95,7 @@ export default async function FollowingPage({ params }: { params: Promise<{ loca
           <Link href={`/${locale}/following/saved`} className="underline" data-testid="saved-link">
             <Translated locale={locale} message="saved.title" />
           </Link>
-          <Link href={`/${locale}/settings`} className="underline">
+          <Link href={settingsHref(locale, 'following')} className="underline">
             <Translated locale={locale} message="feed.manage" />
           </Link>
           <Link

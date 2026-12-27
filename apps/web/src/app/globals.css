@@ -269,11 +269,16 @@
   }
 
   .moments-live {
-    @apply inline-flex items-center gap-2 text-sm font-extrabold whitespace-nowrap text-live tabular-nums;
+    @apply inline-flex min-h-6 items-center gap-2 text-sm font-extrabold whitespace-nowrap text-live tabular-nums;
 
     &[data-count='0'] {
       @apply text-caption;
     }
+  }
+
+  /* A link while something is live (T-2291): to every live match, not only the cards'. */
+  .moments-live-text {
+    @apply underline decoration-1 underline-offset-4;
   }
 
   .moments-dot {
@@ -916,8 +921,8 @@ body {
 
 /*
  * The competitions menu (T-1643, D-301, `components/competitions-menu*.tsx`):
- * the header's panel from 1024px and the competitions page's list on a
- * phone. `menu-panel`: the panel under the header, the container's width.
+ * the header's panel from 1024px and the competitions page's list
+ * (T-2293). `menu-panel`: the panel under the header, the container's width.
  * `menu-search`: the filter, a field ringed whole (its input draws no ring
  * of its own). `menu-row`: a competition, its logo, name and status, 36px tall
  * with a mouse and the 44px target with a finger (a phone's list makes every

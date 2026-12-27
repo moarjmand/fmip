@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from '@/components/ui/link';
-import { PRIVACY_VISIBILITIES } from '@fmip/contracts';
+import { Fragment, type ReactNode } from 'react';
+import { type OwnProfile, PRIVACY_VISIBILITIES } from '@fmip/contracts';
 import { AccountRestrictions } from '@/components/account-restrictions';
 import { ActionForm, type FieldOption } from '@/components/action-form';
 import { AppearanceSwitch } from '@/components/appearance-switch';
@@ -27,22 +28,32 @@ import {
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
 import { type Message, type MessageKey, interpolate, message, t } from '@/i18n/messages';
 import { sessionCookieHeader } from '@/lib/session';
-import type { Appearance } from '@/lib/appearance';
-import type { ThemePreference } from '@/lib/theme';
 import { readAppearance, readLite, readTheme } from '@/lib/theme-cookie';
 import { Button, Notice, TextField } from '@/components/ui';
+import { SectionTabs } from '@/components/ui/section-tabs';
 import { type DataExportRefusal, REFUSAL_MESSAGES, refusalFromQuery } from '@/lib/data-export';
+import {
+  SETTINGS_SECTIONS,
+  SETTINGS_SECTION_LABELS,
+  type SettingsSection,
+  settingsHref,
+  settingsSectionOf,
+} from '@/lib/settings-sections';
 
 // A member's own page: never indexed.
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
+  const section = settingsSectionOf((await searchParams).section);
+  const part = section === 'account' ? '' : `${t(lang, SETTINGS_SECTION_LABELS[section])} · `;
   return {
-    title: `${t(lang, 'nav.settings')} · Stadiomind`,
+    title: `${part}${t(lang, 'nav.settings')} · Stadiomind`,
     robots: { index: false, follow: false },
   };
 }
@@ -75,7 +86,8 @@ export default async function SettingsPage({
 }) {
   const { locale } = await params;
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
-  const exportRefusal = refusalFromQuery((await searchParams).export);
+  const query = await searchParams;
+  const section = settingsSectionOf(query.section);
   const cookie = await sessionCookieHeader();
   // A guest (no session, or one the API no longer knows) has no account to
   // set, but the appearance is this browser's and theirs to choose (blueprint
@@ -84,9 +96,8 @@ export default async function SettingsPage({
 
   if (result === null || !result.ok) {
     if (result === null || result.status === 401) {
-      const [theme, appearance] = await Promise.all([readTheme(), readAppearance()]);
       return (
-        <main className="mx-auto flex max-w-md flex-col gap-10 p-8">
+        <main className="mx-auto flex max-w-md flex-col gap-10 px-4 py-8 sm:px-8">
           <h1 className="text-2xl font-semibold">
             <Translated locale={locale} message="nav.settings" />
           </h1>
@@ -96,12 +107,12 @@ export default async function SettingsPage({
               <Translated locale={locale} message="nav.signIn" />
             </Link>
           </p>
-          <AppearanceSection locale={locale} theme={theme} appearance={appearance} />
+          {await AppearanceSection({ locale })}
         </main>
       );
     }
     return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 p-8">
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-8 sm:px-8">
         <h1 className="text-2xl font-semibold">
           <Translated locale={locale} message="nav.settings" />
         </h1>
@@ -112,24 +123,59 @@ export default async function SettingsPage({
     );
   }
 
-  const { profile, account, privacy, viewing_territory } = result.data;
-  const [following, teams, competitions, territories, theme, appearance, standing] =
-    await Promise.all([
-      fetchFollowing(cookie),
-      fetchTeams(),
-      fetchCompetitions(),
-      fetchTerritories(),
-      readTheme(),
-      readAppearance(),
-      fetchOwnStanding(cookie),
-    ]);
-
+  const { data } = result;
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-10 p-8">
-      <section className="flex flex-col gap-4">
+    <main className="mx-auto flex max-w-md flex-col gap-10 px-4 py-8 sm:px-8">
+      <div className="flex flex-col gap-4">
         <h1 className="text-2xl font-semibold">
-          <Translated locale={locale} message="settingsPage.profile" />
+          <Translated locale={locale} message="nav.settings" />
         </h1>
+        {/* T-2290: four short parts, each its own address, each asking the API for its own only. */}
+        <div className="border-b border-default">
+          <SectionTabs
+            label={t(lang, 'nav.settings')}
+            testId="settings-tab"
+            tabs={SETTINGS_SECTIONS.map((key) => ({
+              key,
+              href: settingsHref(locale, key),
+              label: t(lang, SETTINGS_SECTION_LABELS[key]),
+              current: key === section,
+            }))}
+          />
+        </div>
+      </div>
+      {/* Keyed: a form's message ("Profile saved.") belongs to its part and goes with it. */}
+      <Fragment key={section}>
+        {await PARTS[section]({ locale, lang, cookie, data, query })}
+      </Fragment>
+    </main>
+  );
+}
+
+interface Part {
+  locale: string;
+  lang: Locale;
+  cookie: string | undefined;
+  data: OwnProfile;
+  query: Record<string, string | string[] | undefined>;
+}
+
+const PARTS: Record<SettingsSection, (part: Part) => Promise<ReactNode>> = {
+  account: AccountPart,
+  appearance: AppearanceSection,
+  following: FollowingPart,
+  privacy: PrivacyPart,
+};
+
+async function AccountPart({ locale, lang, data }: Part) {
+  const { profile, account, viewing_territory } = data;
+  const territories = await fetchTerritories();
+  return (
+    <>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-xl font-semibold">
+          <Translated locale={locale} message="settingsPage.profile" />
+        </h2>
         <p className="text-sm text-muted">
           {interpolate(
             t(
@@ -173,39 +219,6 @@ export default async function SettingsPage({
         />
       </section>
 
-      <section className="flex flex-col gap-4">
-        <h2 className="text-xl font-semibold">
-          <Translated locale={locale} message="settingsPage.privacy" />
-        </h2>
-        <p className="text-sm text-muted">
-          <Translated locale={locale} message="settingsPage.privacyLead" />
-        </p>
-        <ActionForm
-          action={updatePrivacyAction.bind(null, locale)}
-          fields={[
-            {
-              name: 'profile_visibility',
-              label: t(lang, 'settingsPage.profileVisibility'),
-              type: 'select',
-              options: visibilityOptions(lang),
-              defaultValue: privacy.profile_visibility,
-            },
-            {
-              name: 'prediction_history_visibility',
-              label: t(lang, 'settingsPage.historyVisibility'),
-              type: 'select',
-              options: visibilityOptions(lang),
-              defaultValue: privacy.prediction_history_visibility,
-            },
-          ]}
-          submitLabel={t(lang, 'settingsPage.savePrivacy')}
-          testId="privacy-form"
-          labels={formLabels(lang)}
-        />
-      </section>
-
-      <AppearanceSection locale={locale} theme={theme} appearance={appearance} />
-
       <section id="territory" className="flex flex-col gap-4" data-testid="territory-section">
         <h2 className="text-xl font-semibold">
           <Translated locale={locale} message="settingsPage.territory.heading" />
@@ -244,18 +257,67 @@ export default async function SettingsPage({
         )}
       </section>
 
-      {following === null || teams === null || competitions === null ? (
-        <Notice tone="danger">
-          <Translated locale={locale} message="settingsPage.followingUnreachable" />
-        </Notice>
-      ) : (
-        <FollowingSection
-          locale={locale}
-          following={following}
-          teams={teams}
-          competitions={competitions}
+      <ChangePasswordSection locale={locale} />
+    </>
+  );
+}
+
+async function FollowingPart({ locale, cookie }: Part) {
+  const [following, teams, competitions] = await Promise.all([
+    fetchFollowing(cookie),
+    fetchTeams(),
+    fetchCompetitions(),
+  ]);
+  return following === null || teams === null || competitions === null ? (
+    <Notice tone="danger">
+      <Translated locale={locale} message="settingsPage.followingUnreachable" />
+    </Notice>
+  ) : (
+    <FollowingSection
+      locale={locale}
+      following={following}
+      teams={teams}
+      competitions={competitions}
+    />
+  );
+}
+
+/** Who sees what, what was decided about the account, a copy of its data, and deletion last. */
+async function PrivacyPart({ locale, lang, cookie, data, query }: Part) {
+  const { account, privacy } = data;
+  const standing = await fetchOwnStanding(cookie);
+  return (
+    <>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-xl font-semibold">
+          <Translated locale={locale} message="settingsPage.privacy" />
+        </h2>
+        <p className="text-sm text-muted">
+          <Translated locale={locale} message="settingsPage.privacyLead" />
+        </p>
+        <ActionForm
+          action={updatePrivacyAction.bind(null, locale)}
+          fields={[
+            {
+              name: 'profile_visibility',
+              label: t(lang, 'settingsPage.profileVisibility'),
+              type: 'select',
+              options: visibilityOptions(lang),
+              defaultValue: privacy.profile_visibility,
+            },
+            {
+              name: 'prediction_history_visibility',
+              label: t(lang, 'settingsPage.historyVisibility'),
+              type: 'select',
+              options: visibilityOptions(lang),
+              defaultValue: privacy.prediction_history_visibility,
+            },
+          ]}
+          submitLabel={t(lang, 'settingsPage.savePrivacy')}
+          testId="privacy-form"
+          labels={formLabels(lang)}
         />
-      )}
+      </section>
 
       {/* T-1973: what a moderator decided about the account, why, until when, and the appeal. */}
       <AccountRestrictions
@@ -264,12 +326,10 @@ export default async function SettingsPage({
         timeZone={account.timezone}
       />
 
-      <ChangePasswordSection locale={locale} />
-
-      <DataExportSection locale={locale} refusal={exportRefusal} />
+      <DataExportSection locale={locale} refusal={refusalFromQuery(query.export)} />
 
       <DeleteAccountSection locale={locale} username={account.username} />
-    </main>
+    </>
   );
 }
 
@@ -374,7 +434,7 @@ function DataExportSection({
           autoComplete="current-password"
           error={refusal === 'password' ? t(lang, REFUSAL_MESSAGES.password) : undefined}
         />
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="secondary" size="md" className="self-start">
           <Translated locale={locale} message="account.export.submit" />
         </Button>
       </form>
@@ -427,6 +487,7 @@ function DeleteAccountSection({ locale, username }: { locale: string; username: 
         ]}
         submitLabel={t(lang, 'account.delete.submit')}
         testId="delete-account-form"
+        danger
         labels={formLabels(lang)}
       />
     </section>
@@ -440,16 +501,8 @@ function DeleteAccountSection({ locale, username }: { locale: string; username: 
  * kept on the account as well. Lite mode (T-1387, D-205) last: this browser's
  * alone, never the account's, since a connection belongs to a device.
  */
-async function AppearanceSection({
-  locale,
-  theme,
-  appearance,
-}: {
-  locale: string;
-  theme: ThemePreference;
-  appearance: Appearance;
-}) {
-  const lite = await readLite();
+async function AppearanceSection({ locale }: { locale: string }) {
+  const [theme, appearance, lite] = await Promise.all([readTheme(), readAppearance(), readLite()]);
   return (
     <section id="appearance" className="flex flex-col gap-4" data-testid="appearance-section">
       <h2 className="text-xl font-semibold">

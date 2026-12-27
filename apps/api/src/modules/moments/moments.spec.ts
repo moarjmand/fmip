@@ -283,6 +283,29 @@ describe('big_one', () => {
     expect(momentOf(result, 'playing')).toMatchObject({ kind: 'big_one', side: null });
   });
 
+  it('keeps a match in play that began before midnight, until it ends (T-2292)', () => {
+    // NOW is after midnight in a zone far enough east, so these began "yesterday" there.
+    const timeZone = 'Pacific/Kiritimati';
+    const began = at(-HOUR * 14);
+    const late = { ...live('late', 30, [0, 1]), kickoff_at: began };
+    const next = card({ id: 'next', kickoff: at(3 * HOUR) });
+    const result = run({ cards: [late, next], timeZone, bigOneLive: true });
+    expect(idsOf(result, 'big_one')).toEqual(['late']);
+    const over = run({
+      cards: [{ ...late, status: 'finished' }, next],
+      timeZone,
+      bigOneLive: true,
+    });
+    expect(idsOf(over, 'big_one')).toEqual(['next']);
+    // Nor one the provider stopped answering for: it left at midnight (D-491).
+    const stuck = run({
+      cards: [{ ...late, freshness: 'awaiting_update' }, next],
+      timeZone,
+      bigOneLive: true,
+    });
+    expect(idsOf(stuck, 'big_one')).toEqual(['next']);
+  });
+
   it('gives way to a kind the hero earns on the pitch (T-1644)', () => {
     const result = run({ cards: [live('playing', 80, [1, 1])], bigOneLive: true });
     expect(kindOf(result, 'playing')).toBe('level_late');
@@ -556,11 +579,11 @@ describe('reading the request and the stored forecast', () => {
     expect(parseMomentsQuery({ timezone: '+03:30' })).toMatchObject({ ok: false });
   });
 
-  it('reads from two days before today to the end of the homepage’s fortnight', () => {
+  it('reads from two days before today to the end of the homepage’s days', () => {
     expect(readRange('UTC', NOW)).toEqual({
       today: '2026-10-29',
       from: '2026-10-27',
-      to: '2026-11-11',
+      to: '2026-11-10',
     });
     expect(readRange('Asia/Tehran', new Date('2026-10-29T21:00:00Z')).today).toBe('2026-10-30');
   });

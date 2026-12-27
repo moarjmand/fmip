@@ -5,7 +5,7 @@ import { stillToPlay } from '@fmip/contracts';
 import { Coverage, MoreLink, When, zoneWords } from '@/components/competition-page';
 import { EntityImage } from '@/components/entity-image';
 import { Score, ScorePair } from '@/components/score';
-import { FORM_LOOK } from '@/components/standings-table';
+import { ResultSquare } from '@/components/form-squares';
 import { Translated } from '@/components/translated';
 import { inlineTargetClasses } from '@/components/ui';
 import { cx } from '@/components/ui/cx';
@@ -121,13 +121,9 @@ const RESULT_WORD: Record<'W' | 'D' | 'L', MessageKey> = {
 /** The result from the club's side as a letter tile (the letter is the meaning, not the colour). */
 function ResultTile({ locale, result }: { locale: string; result: 'W' | 'D' | 'L' }) {
   return (
-    <span
-      data-result={result}
-      data-testid="result-letter"
-      className={`inline-grid size-6 shrink-0 place-items-center rounded-md text-xs font-extrabold ${FORM_LOOK[result]}`}
-    >
+    <ResultSquare result={result} testId="result-letter">
       {say(locale, FORM_KEY[result])}
-    </span>
+    </ResultSquare>
   );
 }
 

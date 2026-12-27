@@ -17,22 +17,20 @@ import {
  */
 
 describe('the header nav', () => {
-  it('is Matches, Competitions, Leaderboard, The model, News, Highlights, in that order (D-281)', () => {
+  it('is Matches, Competitions, The model, News, Highlights, in that order (D-281, D-577)', () => {
     expect(HEADER_NAV.map((link) => link.id)).toEqual([
       'matches',
       'competitions',
-      'leaderboard',
       'model',
       'news',
       'highlights',
     ]);
   });
 
-  it('leads each entry to a page of its own: Leaderboard to the prediction league', () => {
+  it('leads each entry to a page of its own', () => {
     expect(HEADER_NAV.map((link) => link.path)).toEqual([
       '/scores',
       '/competitions',
-      '/leaderboard',
       '/model-accuracy',
       '/news',
       '/highlights',
@@ -44,8 +42,9 @@ describe('the header nav', () => {
     expect(MORE_NAV.find((link) => link.path.startsWith('/scores'))?.id).toBe('analysis');
   });
 
-  it('keeps only the founder’s analysis and Watch under More', () => {
+  it('keeps the leaderboard until it is filled, the founder’s analysis and Watch under More', () => {
     expect(MORE_NAV.map((link) => [link.id, link.path])).toEqual([
+      ['leaderboard', '/leaderboard'],
       ['analysis', '/scores#analysis'],
       ['watch', '/watch'],
     ]);
@@ -61,28 +60,27 @@ describe('the header nav', () => {
     expect(currentLink('/en/competition/abc', HEADER_NAV)).toBe('competitions');
     expect(currentLink('/en/team/abc', HEADER_NAV)).toBe('competitions');
     expect(currentLink('/en/player/abc', HEADER_NAV)).toBe('competitions');
-    expect(currentLink('/en/leaderboard', HEADER_NAV, 'min=10')).toBe('leaderboard');
     expect(currentLink('/en/model-accuracy', HEADER_NAV)).toBe('model');
     expect(currentLink('/en/news/story/1', HEADER_NAV)).toBe('news');
     expect(currentLink('/fa/highlights', HEADER_NAV, 'page=2')).toBe('highlights');
   });
 
-  it('gives the picks to make to the Leaderboard entry, and the rest of the matches page to Matches', () => {
+  it('gives the whole matches page to Matches, the picks to make too (D-577)', () => {
     expect(PICKS_PATH).toBe('/scores?unpicked=1');
-    expect(currentLink('/en/scores', HEADER_NAV, 'unpicked=1')).toBe('leaderboard');
-    expect(currentLink('/fa/scores', HEADER_NAV, '?date=2026-10-26&unpicked=1')).toBe(
-      'leaderboard',
-    );
+    expect(currentLink('/en/scores', HEADER_NAV, 'unpicked=1')).toBe('matches');
+    expect(currentLink('/en/scores', MORE_NAV, 'unpicked=1')).toBeNull();
     expect(currentLink('/en/scores', HEADER_NAV, 'unpicked=0')).toBe('matches');
     expect(currentLink('/en/scores', HEADER_NAV, 'live=1')).toBe('matches');
-    // A view is that page alone, not the pages below it.
-    expect(currentLink('/en/match/abc', HEADER_NAV, 'unpicked=1')).toBe('matches');
+    // On a phone they are the Predict tab's; a view is that page alone, not the pages below it.
+    expect(currentLink('/fa/scores', TAB_BAR, '?date=2026-10-26&unpicked=1')).toBe('predict');
+    expect(currentLink('/en/match/abc', TAB_BAR, 'unpicked=1')).toBe('matches');
   });
 
   it('leaves the pages of More to More, so a page has one current link', () => {
-    for (const path of ['/en/analyses/abc', '/en/founder/abc', '/en/watch']) {
+    for (const path of ['/en/leaderboard', '/en/analyses/abc', '/en/founder/abc', '/en/watch']) {
       expect(currentLink(path, HEADER_NAV)).toBeNull();
     }
+    expect(currentLink('/en/leaderboard', MORE_NAV, 'min=10')).toBe('leaderboard');
     expect(currentLink('/en/analyses/abc', MORE_NAV)).toBe('analysis');
     expect(currentLink('/en/founder/abc', MORE_NAV)).toBe('analysis');
     expect(currentLink('/en/watch', MORE_NAV)).toBe('watch');

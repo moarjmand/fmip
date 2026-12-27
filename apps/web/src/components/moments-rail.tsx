@@ -529,10 +529,25 @@ export function momentsView({
     title: <MessageText message={message(lang, 'shell.moments.label')} />,
     lead: (
       <div className="moments-lead" data-testid="moments-lead">
-        <p className="moments-live" data-count={live} data-testid="moments-live">
-          <span aria-hidden="true" className={live > 0 ? 'live-dot moments-dot' : 'moments-dot'} />
-          <MessageText message={plural(lang, 'shell.moments.live', live)} />
-        </p>
+        {/* The count is of every live match, the cards only of some: it leads to them all (T-2291). */}
+        {live > 0 ? (
+          <Link
+            href={`/${locale}/scores?live=1`}
+            className="moments-live focus-inset"
+            data-count={live}
+            data-testid="moments-live"
+          >
+            <span aria-hidden="true" className="live-dot moments-dot" />
+            <span className="moments-live-text">
+              <MessageText message={plural(lang, 'shell.moments.live', live)} />
+            </span>
+          </Link>
+        ) : (
+          <p className="moments-live" data-count={0} data-testid="moments-live">
+            <span aria-hidden="true" className="moments-dot" />
+            <MessageText message={plural(lang, 'shell.moments.live', live)} />
+          </p>
+        )}
         <p className="moments-picked" data-testid="moments-picked">
           <MessageText message={plural(lang, 'shell.moments.picked', answer.today_count)} />
         </p>

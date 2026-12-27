@@ -3,7 +3,6 @@ import { Fragment, type ReactNode } from 'react';
 import type {
   CompetitionPage,
   ConferenceTable,
-  FormResult,
   GroupTable,
   LeagueZone,
   LeagueZoneKind,
@@ -187,16 +186,6 @@ const EDGE = {
   formEnd: 'pe-4 sm:pe-4.5',
   /** A line under a table that runs to its card's edges. */
   line: 'px-4 sm:px-4.5',
-};
-
-/**
- * A club's form in a match row of its own page (T-1386): each result its
- * own letter as well as its own look, so none rests on hue.
- */
-export const FORM_LOOK: Record<FormResult, string> = {
-  W: 'bg-accent text-on-accent',
-  D: 'bg-surface-raised text-fg',
-  L: 'border border-danger text-danger',
 };
 
 /** A goal difference with its sign: "+7", "−2", "0", in the locale's digits. */
