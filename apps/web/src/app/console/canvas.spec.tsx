@@ -282,7 +282,7 @@ describe('the English view', () => {
     expect(html).toContain(PARTNER.note_en);
     expect(html).toContain('First fill');
     expect(html).toContain('Print / save as PDF');
-    expect(html).toContain('Canvas history');
+    expect(html).toContain('History of the canvas');
     expect(html).not.toContain(SEGMENT.text_fa);
     // The way back to Persian is in Persian, right to left.
     expect(html).toMatch(/href="\/canvas" lang="fa" dir="rtl"[^>]*>بوم به فارسی</);
@@ -291,7 +291,7 @@ describe('the English view', () => {
   it('links the Persian view to the English one', async () => {
     const html = await page();
     expect(html).toMatch(/^<div class="canvas-page flex flex-col gap-3" data-testid="canvas-page"/);
-    expect(html).toMatch(/href="\/canvas\?lang=en" lang="en" dir="ltr"[^>]*>Canvas in English</);
+    expect(html).toMatch(/href="\/canvas\?lang=en" lang="en" dir="ltr"[^>]*>The canvas in English</);
   });
 });
 

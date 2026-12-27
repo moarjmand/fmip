@@ -167,7 +167,7 @@ export const CANVAS_WORDS = {
     filtered: (shown: string, total: string) => `${shown} کارت از ${total} با این برچسب.`,
     clear: 'برداشتن فیلتر',
     // The canvas alone, apart from the console's own language button (T-2320).
-    other: 'Canvas in English',
+    other: 'The canvas in English',
     otherTitle: 'نمای انگلیسی بوم',
     print: 'چاپ / ذخیره به PDF',
     json: 'دریافت JSON',
@@ -239,7 +239,7 @@ export const CANVAS_WORDS = {
     binEmpty: 'Nothing removed.',
     binNote: 'A removed card keeps its whole history and goes back to its place in its block.',
     removedBy: 'Removed by',
-    history: 'Canvas history',
+    history: 'History of the canvas',
     historyNote: 'The newest 100 changes, newest first.',
     historyEmpty: 'No changes yet; every card is from the first fill.',
     historyEmptyTeammate: 'No changes yet.',
