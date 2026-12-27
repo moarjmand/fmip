@@ -8,7 +8,9 @@
 /**
  * The counts kept of a post, in our words. Which of them a network supplies,
  * and for which kind of post, is the network's to say: one it does not offer
- * is absent, never zero.
+ * is absent, never zero. A 0 is the service's, and it writes 0 both for
+ * nothing and for a count the network left out of its report: on its own it is
+ * "none, or not reported" (D-601 says when it may be read as none).
  */
 export const SOCIAL_FIGURES = [
   /** People who saw it, each once. */

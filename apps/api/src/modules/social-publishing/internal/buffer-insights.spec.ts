@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { SOCIAL_READ_REFUSALS } from '@fmip/contracts/console';
-import type { SocialPublication } from '../social-publisher.port';
-import { BufferClient, type StoredCredential } from './buffer-client';
-import { BufferInsights, INSIGHTS_PAGE, INSIGHTS_PAGES_MAX } from './buffer-insights';
+import { type SocialPublication, SocialRefusal } from '../social-publisher.port';
+import {
+  BUFFER_ANSWER_MAX_BYTES,
+  BUFFER_DEFAULT_PAUSE_MS,
+  BUFFER_MAX_PAUSE_MS,
+  BufferClient,
+  type StoredCredential,
+  pauseOf,
+} from './buffer-client';
+import { BufferInsights, INSIGHTS_PAGE, INSIGHTS_REQUESTS_MAX } from './buffer-insights';
 import { BufferPublisher } from './buffer-publisher';
 import { SecretBox, credentialAad } from './secret-box';
 
@@ -36,7 +43,7 @@ interface Seen {
   redirect: string | undefined;
 }
 
-type Reply = () => Response | Promise<Response>;
+type Reply = (signal: AbortSignal) => Response | Promise<Response>;
 
 const page = (nodes: unknown[], next: string | null = null): Response =>
   json({
@@ -56,8 +63,25 @@ const node = (id: string, metrics: unknown, metricsUpdatedAt: string | null = AS
   metricsUpdatedAt,
 });
 
-/** Buffer, answering by operation: the readings' replies in turn, publishing always well. */
-function buffer(replies: { metrics?: Reply[]; organizations?: Reply } = {}) {
+/** A request nobody answers: it ends when the client gives up. */
+const hangs: Reply = (signal) =>
+  new Promise((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true }),
+  );
+/** An answer whose headers come and whose body does not. */
+const stalls =
+  (status: number): Reply =>
+  (signal) =>
+    new Response(
+      new ReadableStream({
+        start: (body) =>
+          signal.addEventListener('abort', () => body.error(signal.reason), { once: true }),
+      }),
+      { status },
+    );
+
+/** Buffer, answering by operation: the readings' replies in turn, publishing well unless told. */
+function buffer(replies: { metrics?: Reply[]; organizations?: Reply; create?: Reply } = {}) {
   const seen: Seen[] = [];
   const metrics = [...(replies.metrics ?? [])];
   let now = NOW;
@@ -65,24 +89,27 @@ function buffer(replies: { metrics?: Reply[]; organizations?: Reply } = {}) {
     const body = JSON.parse(String(init?.body)) as { query: string; variables: Seen['variables'] };
     const operation = /(?:query|mutation)\s+(\w+)/.exec(body.query)?.[1] ?? '?';
     seen.push({ operation, variables: body.variables, redirect: init?.redirect });
+    const signal = init!.signal!;
     switch (operation) {
       case 'FmipOrganizations':
         return (
-          replies.organizations?.() ??
+          replies.organizations?.(signal) ??
           json({ data: { account: { organizations: [{ id: 'org-1' }] } } })
         );
       case 'FmipPostMetrics':
-        return (metrics.length > 1 ? metrics.shift() : metrics[0])?.() ?? page([]);
+        return (metrics.length > 1 ? metrics.shift() : metrics[0])?.(signal) ?? page([]);
       case 'FmipChannels':
         return json({ data: { channels: [{ id: 'ch-x', service: 'twitter' }] } });
       default:
-        return json({
-          data: { createPost: { __typename: 'PostActionSuccess', post: { id: 'new' } } },
-        });
+        return (
+          replies.create?.(signal) ??
+          json({ data: { createPost: { __typename: 'PostActionSuccess', post: { id: 'new' } } } })
+        );
     }
   }) as typeof fetch;
   const credentials = { credential: async () => stored() };
   const client = new BufferClient(credentials, box, fetchImpl, {
+    timeoutMs: 40,
     clock: () => now,
     sleep: async (ms) => {
       now += ms;
@@ -90,11 +117,12 @@ function buffer(replies: { metrics?: Reply[]; organizations?: Reply } = {}) {
   });
   return {
     seen,
+    client,
     advance: (ms: number) => {
       now += ms;
     },
     insights: new BufferInsights(client),
-    publisher: new BufferPublisher(credentials, box, fetchImpl, { client }),
+    publisher: new BufferPublisher(credentials, box, fetchImpl, { client, timeoutMs: 40 }),
   };
 }
 
@@ -176,12 +204,15 @@ describe('the counts of our posts, from Buffer', () => {
               count('constructor', 5),
               count('somethingNew', 6),
               null,
+              // Named twice: which of the two is true cannot be told.
+              count('views', 900),
+              count('views', 0),
             ]),
           ]),
       ],
     });
     const answer = await read(b);
-    expect(answer).toMatchObject({ ok: true, dropped: 7 });
+    expect(answer).toMatchObject({ ok: true, dropped: 8 });
     if (answer.ok) {
       expect(answer.posts.get('p1')).toEqual({
         state: 'read',
@@ -226,13 +257,24 @@ describe('the counts of our posts, from Buffer', () => {
     expect(answer).toMatchObject({ ok: true, complete: true, requests: 3 });
     expect(found.seen.map((s) => s.variables.after)).toEqual([undefined, null, 'cursor-1']);
 
-    const endless = buffer({ metrics: [() => page([node('other', null)], 'again')] });
-    const gaveUp = await read(endless);
-    expect(gaveUp).toMatchObject({
+    let turned = 0;
+    const endless = buffer({
+      metrics: [() => page([node('other', null)], `cursor-${(turned += 1)}`)],
+    });
+    expect(await read(endless)).toMatchObject({
       ok: true,
       complete: false,
-      requests: 1 + INSIGHTS_PAGES_MAX,
+      requests: INSIGHTS_REQUESTS_MAX,
     });
+  });
+
+  it('asks no more than its share however many organizations Buffer lists, and each once', async () => {
+    const list = (ids: string[]) => () =>
+      json({ data: { account: { organizations: ids.map((id) => ({ id })) } } });
+    const many = buffer({ organizations: list(Array.from({ length: 2000 }, (_, i) => `o${i}`)) });
+    expect(await read(many)).toMatchObject({ complete: false, requests: INSIGHTS_REQUESTS_MAX });
+    const same = buffer({ organizations: list(['o1', 'o1', 'o1']) });
+    expect(await read(same)).toMatchObject({ complete: true, requests: 2 });
   });
 });
 
@@ -257,7 +299,12 @@ const FAILURES: [string, Parameters<typeof buffer>[0], (typeof SOCIAL_READ_REFUS
     },
     'no_permission',
   ],
-  ['a 403', { metrics: [() => json({}, 403)] }, 'no_permission'],
+  // Not Buffer's word that the key may not: something on the way may have said it.
+  [
+    'a 403 that names no reason',
+    { metrics: [() => new Response('<html>', { status: 403 })] },
+    'refused',
+  ],
   [
     'counts refused as UNAUTHORIZED right after the key was good',
     { metrics: [() => json({ errors: [{ extensions: { code: 'UNAUTHORIZED' } }] })] },
@@ -272,6 +319,38 @@ const FAILURES: [string, Parameters<typeof buffer>[0], (typeof SOCIAL_READ_REFUS
   ['a page of HTML', { metrics: [() => new Response('<html>')] }, 'unexpected'],
   ['another shape', { metrics: [() => json({ data: { posts: null } })] }, 'unexpected'],
   ['no list of organizations', { organizations: () => json({ data: {} }) }, 'unexpected'],
+  [
+    'an account with no organization we can ask about',
+    { organizations: () => json({ data: { account: { organizations: [{ id: 7 }, null] } } }) },
+    'unexpected',
+  ],
+  ['errors that are not a list', { metrics: [() => json({ errors: 'x' })] }, 'refused'],
+  ['an error that is nothing', { metrics: [() => json({ data: {}, errors: [null] })] }, 'refused'],
+  [
+    'a page that does not say whether there is another',
+    {
+      metrics: [() => json({ data: { posts: { edges: [], pageInfo: { hasNextPage: 'true' } } } })],
+    },
+    'unexpected',
+  ],
+  [
+    'the same page for ever',
+    { metrics: [() => page([node('other', null)], 'again')] },
+    'unexpected',
+  ],
+  [
+    'counts that are not a list',
+    { metrics: [() => page([node('p1', { reach: 5 })])] },
+    'unexpected',
+  ],
+  [
+    'an answer without an end',
+    { metrics: [() => new Response('x'.repeat(BUFFER_ANSWER_MAX_BYTES + 1))] },
+    'unexpected',
+  ],
+  ['a request that hangs', { metrics: [hangs] }, 'unreachable'],
+  ['a body that never comes', { metrics: [stalls(200)] }, 'unreachable'],
+  ['a refusal whose body never comes', { metrics: [stalls(502)] }, 'refused'],
   [
     'no answer',
     { metrics: [() => Promise.reject(new TypeError(`fetch failed ${KEY}`))] },
@@ -291,12 +370,47 @@ describe('whatever a reading meets, publishing goes on (D-600)', () => {
 
     expect(await b.publisher.keyState()).toBe('set');
     expect(b.publisher.pausedUntil()).toBeNull();
+    // An account that lists no organization has no channel to post to either.
+    if (replies?.organizations === undefined) {
+      await expect(b.publisher.publish(POST)).resolves.toEqual({ providerRef: 'new' });
+    }
   });
 
-  it('publishes right after a reading was refused for its permission', async () => {
-    const b = buffer({ metrics: [() => json({}, 403)] });
-    await read(b);
-    await expect(b.publisher.publish(POST)).resolves.toEqual({ providerRef: 'new' });
+  it('a reading stops at the next page when a post met the limit meanwhile', async () => {
+    const b = buffer({
+      metrics: [
+        () => {
+          b.client.pauseIfLimited({ status: 429, headers: new Headers(), body: null });
+          return page([], 'cursor-1');
+        },
+      ],
+    });
+    expect(await read(b)).toMatchObject({ ok: false, reason: 'paused', requests: 2 });
+  });
+
+  it('a pause is never longer than a day, nor one that cannot be', () => {
+    const now = NOW;
+    const pause = (value: string) => pauseOf(new Headers({ 'retry-after': value }), now);
+    expect(pause('86399')).toBe(86_399_000);
+    expect(pause('1000000000')).toBe(BUFFER_MAX_PAUSE_MS);
+    expect(pause('9'.repeat(400))).toBe(BUFFER_MAX_PAUSE_MS);
+    expect(pause('Mon, 01 Jan 2063 00:00:00 GMT')).toBe(BUFFER_MAX_PAUSE_MS);
+    expect(pause('soon')).toBe(BUFFER_DEFAULT_PAUSE_MS);
+  });
+
+  it('a post whose answer never comes is still unknown, and one whose refusal is a status still refused', async () => {
+    const outcome = async (create: Reply) =>
+      buffer({ create })
+        .publisher.publish(POST)
+        .then(
+          () => 'published',
+          (error: unknown) => (error instanceof SocialRefusal ? 'refused' : 'unknown'),
+        );
+    expect(await outcome(hangs)).toBe('unknown');
+    expect(await outcome(stalls(200))).toBe('unknown');
+    expect(await outcome(stalls(502))).toBe('unknown');
+    expect(await outcome(stalls(429))).toBe('refused');
+    expect(await outcome(() => json({ errors: [null] }))).toBe('unknown');
   });
 
   it("a 429 on a reading is the account's: publishing waits it out too, then goes on", async () => {

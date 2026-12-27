@@ -12,8 +12,9 @@ import { type SecretBox, credentialAad } from './secret-box';
  * posts we send, `buffer-insights.ts` for how they were received. A key the
  * readings are refused with is never held against publishing.
  *
- * `fetch` only, a redirect refused, and the key never in an error, a log line
- * or an answer: every message from below is scrubbed of it and cut short.
+ * `fetch` only, a redirect refused, an answer read to 2 MB and no further and
+ * held to the shape `GraphAnswer` says, and the key never in an error, a log
+ * line or an answer: every message from below is scrubbed of it and cut short.
  */
 
 export const BUFFER_ENDPOINT = 'https://api.buffer.com';
@@ -21,6 +22,10 @@ export const BUFFER_TIMEOUT_MS = 15_000;
 export const BUFFER_MIN_GAP_MS = 2_000;
 /** A 429 that names no pause: wait out Buffer's shortest window. */
 export const BUFFER_DEFAULT_PAUSE_MS = 15 * 60 * 1000;
+/** No pause is kept longer than this, whatever a 429 names: past it Buffer is asked again. */
+export const BUFFER_MAX_PAUSE_MS = 24 * 60 * 60 * 1000;
+/** Far more than any answer we ask for; a longer one is no answer. */
+export const BUFFER_ANSWER_MAX_BYTES = 2_000_000;
 export const BUFFER_PROVIDER = 'buffer';
 
 /** The encrypted key as stored; opened only here. */
@@ -133,9 +138,62 @@ export class BufferClient {
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
-    const body = (await response.json().catch(() => null)) as GraphAnswer['body'];
-    return { status: response.status, headers: response.headers, body };
+    let text: string | null = null;
+    try {
+      text = await textOf(response);
+    } catch (error) {
+      // A body that never came: a 4xx or 5xx has said enough, a 200 has said nothing.
+      if (response.ok) throw error;
+    }
+    return { status: response.status, headers: response.headers, body: bodyOf(text) };
   }
+}
+
+/** The answer's text; null when it is longer than any answer of ours. */
+async function textOf(response: Response): Promise<string | null> {
+  if (response.body === null) return null;
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks).toString('utf8');
+    length += value.byteLength;
+    if (length > BUFFER_ANSWER_MAX_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(Buffer.from(value));
+  }
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** GraphQL's answer, whatever came: an error we cannot read is still an error. */
+function bodyOf(text: string | null): GraphAnswer['body'] {
+  if (text === null) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isObject(raw)) return null;
+  const { data, errors } = raw;
+  const listed =
+    errors === undefined || errors === null ? [] : Array.isArray(errors) ? errors : [errors];
+  return {
+    data: isObject(data) ? data : null,
+    errors: listed.map((error: unknown) => {
+      if (!isObject(error)) return {};
+      const code = isObject(error.extensions) ? error.extensions.code : undefined;
+      return {
+        ...(typeof error.message === 'string' ? { message: error.message } : {}),
+        ...(typeof code === 'string' ? { extensions: { code } } : {}),
+      };
+    }),
+  };
 }
 
 /** Whether any of the answer's errors carries GraphQL's code. */
@@ -159,8 +217,15 @@ export function scrub(text: string, key: string): string {
   return clean.length > 300 ? `${clean.slice(0, 300)}...` : clean;
 }
 
-/** The pause a 429 names: `Retry-After` (seconds or a date), else `RateLimit`'s `t`, else 15 minutes. */
+/**
+ * The pause a 429 names: `Retry-After` (seconds or a date), else `RateLimit`'s
+ * `t`, else 15 minutes; never more than `BUFFER_MAX_PAUSE_MS`.
+ */
 export function pauseOf(headers: Headers, now: number = Date.now()): number {
+  return Math.min(namedPause(headers, now), BUFFER_MAX_PAUSE_MS);
+}
+
+function namedPause(headers: Headers, now: number): number {
   const retry = headers.get('retry-after');
   if (retry !== null) {
     if (/^\d+$/.test(retry.trim())) return Number(retry.trim()) * 1000;
