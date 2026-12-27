@@ -187,8 +187,8 @@ function MediaSwitch({ g, target }: { g: SocialGenerationState; target: 'clips' 
   const on = clips ? g.clips_on : g.cards_on;
   const serverOff = clips && !g.server_video;
   const title = clips
-    ? t('ساخت کلیپ ویدیویی', 'Video clip making')
-    : t('ساخت تصویر (کارت)', 'Image (card) making');
+    ? t('ساخت کلیپ ویدیویی', 'Video clips')
+    : t('ساخت تصویر (کارت)', 'Image cards');
   const id = `gen-${target}`;
   return (
     <section aria-labelledby={id} className="rounded-card border border-default bg-surface p-4">
@@ -217,7 +217,8 @@ function MediaSwitch({ g, target }: { g: SocialGenerationState; target: 'clips' 
       </p>
       {clips && (
         <p className={`mt-1 text-xs ${serverOff ? 'text-danger' : 'text-muted'}`}>
-          {t('کلید سرور', 'Server key')} <Ltr>SOCIAL_VIDEO</Ltr>:{' '}
+          {t('کلید سرور', 'Server key')} <Ltr>SOCIAL_VIDEO</Ltr>
+          {t(':', '')}{' '}
           {serverOff
             ? t(
                 'خاموش است؛ از این صفحه روشن نمی‌شود و باید روی سرور عوض شود.',

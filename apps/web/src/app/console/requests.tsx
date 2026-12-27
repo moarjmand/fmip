@@ -418,8 +418,8 @@ export function FilerBadge({ request }: { request: Pick<ConsoleRequestDetail, 'c
     <Badge tone="border-default text-caption">{t(UNKNOWN_FILER)}</Badge>
   ) : (
     <Badge tone="border-strong text-fg">
-      <span className="text-muted">{t('ثبت‌کننده:', 'Filed by:')}</span>
-      <span className="ms-1 font-bold" dir="auto" data-testid="filer">
+      <span className="me-1 text-muted">{t('ثبت‌کننده:', 'Filed by:')}</span>
+      <span className="font-bold" dir="auto" data-testid="filer">
         {name}
       </span>
     </Badge>
