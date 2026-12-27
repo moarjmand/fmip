@@ -5,6 +5,7 @@ import { ConsoleForm } from '../../../console-form';
 import { inputClass } from '../../../ui';
 import { consoleT } from '@/lib/console-t-server';
 import { Own } from '../../../own';
+import { LangSwitch } from '../../../lang-switch';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -98,6 +99,9 @@ export default async function ConsoleInvitationPage({
             </ConsoleForm>
           </>
         )}
+        <div className="mt-5 flex justify-center border-t border-default pt-4">
+          <LangSwitch />
+        </div>
       </div>
     </main>
   );
