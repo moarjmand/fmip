@@ -151,8 +151,8 @@ describe('the competition context panel', () => {
     const squares = html.match(
       /data-testid="competition-context-squares">[^]*?<\/span><\/span>/,
     )?.[0];
-    expect(squares).toMatch(/class="[^"]*bg-fg text-surface" data-result="W">W</);
-    expect(squares).toMatch(/class="[^"]*border-dashed[^"]*" data-result="L">L</);
+    expect(squares).toMatch(/data-result="W" class="[^"]*bg-fg text-surface">W</);
+    expect(squares).toMatch(/data-result="L" class="[^"]*border-dashed[^"]*">L</);
     expect(html).not.toMatch(
       /data-result="[WDL]"[^>]*(bg|text|border)-(accent|danger|success|live)/,
     );
@@ -206,11 +206,9 @@ describe('the competition context panel', () => {
     );
     expect(html.match(/data-testid="competition-context-squares"/g)).toHaveLength(1);
     // Persian letters, each in its own square.
-    expect(html.match(/data-result="[WDL]">[^<]+</g)).toEqual([
-      'data-result="D">م<',
-      'data-result="W">ب<',
-      'data-result="L">ش<',
-    ]);
+    expect(
+      [...html.matchAll(/data-result="([WDL])"[^>]*>([^<]+)</g)].map((m) => `${m[1]}${m[2]}`),
+    ).toEqual(['Dم', 'Wب', 'Lش']);
     expect(html).not.toContain('data-translation="untranslated"');
   });
 

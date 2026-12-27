@@ -1140,3 +1140,14 @@ Accepted · 2026-12-26 · T-2293 · Supersedes D-283 (the tiles and the cards) a
 **Rejected.** *Keeping the tiles above the one list*: a chooser as long as what it chooses from. *The header panel's five tracks on the page*: they need the menu's width, and leave a long empty column under the short regions. *Flags beside the group names*: a group is a region, not a country.
 
 **Consequences.** The season a competition is in is read on its own page and no longer in the list. The page and the header's menu cannot disagree, because one component draws both.
+
+
+## D-580 — The mark of a match's result has one drawing on the whole site
+
+Accepted · 2026-12-27 · T-2294 · Extends D-367 item 1 and D-377 · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** A won, drawn or lost match was drawn five ways: ink squares told apart by shape in the match page's context and in the tables (D-367, D-377); saffron, grey and red outline in a club's own rows; and green, grey and red in the match page's recent form and in a club's season. A reader who learned one had to learn the next, and two of the five rested on hue.
+
+**Decision.** One component, `ResultSquare`, draws a result everywhere, as D-367 decided: won filled, drawn outlined, lost dashed, in ink, always with its letter. It is 24px beside a row and 17px in a table's run. A spec refuses a second table of looks in any page or component. Where a result is a word of a sentence, not a mark, it stays the letter in bold: the home page's line on a followed club ("Last match · W 2–1").
+
+**Rejected.** *Green and red everywhere, as other sites do*: the match page keeps colour for what is live and for the reader's own pick, and red with green is the pair most often confused. *A word instead of the letter*: it does not fit a run of five.
