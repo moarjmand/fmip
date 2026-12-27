@@ -1075,13 +1075,15 @@ function undirected(html: string): string[] {
   return out;
 }
 
-/** What a page's forms send without a person typing: hidden fields, choices and buttons. */
+/** What a page's forms send without a person typing: hidden fields, choices and buttons, but the language's own. */
 const sentValues = (html: string): string[] =>
   [...html.matchAll(/<(input|option|button)\b((?:"[^"]*"|[^">])*)>/g)].flatMap(([, tag, rest]) => {
     const of = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(rest!)?.[1];
     const typed = tag === 'input' && !/^(hidden|radio|checkbox)$/.test(of('type') ?? 'text');
     const value = of('value');
-    return typed || value === undefined ? [] : [`${tag} ${of('name') ?? ''}=${decode(value)}`];
+    return typed || value === undefined || (of('name') === 'lang' && /^(fa|en)$/.test(value))
+      ? []
+      : [`${tag} ${of('name') ?? ''}=${decode(value)}`];
   });
 
 /** The social page's every tab (T-2147), and the usage tab at each range, as one markup. */
@@ -1442,7 +1444,15 @@ describe('the Persian-only scan', () => {
         api.consoleCanvas!('teammate'),
       ]);
       data = [
-        ...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, COMPETITOR_DATA, 'بدنه', 'فارسی']),
+        ...stringsIn([
+          answers,
+          MODEL_LAB,
+          MODEL_LAB_DECEMBER,
+          COMPETITOR_DATA,
+          'بدنه',
+          'فارسی',
+          'بوم به فارسی',
+        ]),
       ]
         .filter((text) => /[\u0600-\u06ff]/.test(text))
         .sort((a, b) => b.length - a.length);

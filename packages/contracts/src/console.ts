@@ -247,3 +247,14 @@ export {
   competitorKeepDays,
   isSocialKind,
 } from './console-competitors';
+// T-2303 (D-590): the site's settings page.
+export {
+  CONSOLE_SITE_ACTIONS,
+  CONSOLE_SITE_HISTORY,
+  CONSOLE_SITE_MATCH_DAYS,
+  CONSOLE_SITE_NOTE_MAX,
+  CONSOLE_SITE_NOTE_MIN,
+  CONSOLE_SITE_QUERY_MAX,
+  CONSOLE_SITE_REASON_MAX,
+  CONSOLE_SITE_REASON_MIN,
+} from './console-site';

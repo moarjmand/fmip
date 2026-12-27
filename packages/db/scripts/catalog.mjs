@@ -2247,20 +2247,36 @@ async function releaseVenue(client, options) {
  * default order is, with the language and the place it had before (rule 10).
  */
 async function setLocaleOrder(client, options) {
+  await client.query('BEGIN');
+  try {
+    const code = await setLocaleOrderWithin(client, options);
+    await client.query(code === 0 ? 'COMMIT' : 'ROLLBACK');
+    return code;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
+async function setLocaleOrderWithin(client, options) {
   const { rows } = await client.query(
-    `SELECT c.id, c.name,
-            (SELECT position FROM competition_display_order o
-              WHERE o.competition_id = c.id AND o.locale = $3) AS previous
+    `SELECT c.id, c.name
        FROM competition c
        JOIN provider_mapping pm ON pm.internal_id = c.id AND pm.entity_type = 'competition'
-      WHERE pm.provider = $1 AND pm.external_id = $2`,
-    [options.provider, options.competition, options.locale],
+      WHERE pm.provider = $1 AND pm.external_id = $2
+        FOR NO KEY UPDATE OF c`,
+    [options.provider, options.competition],
   );
   const found = rows[0];
   if (found === undefined) {
     console.error(`No competition is mapped to ${options.provider} ${options.competition}.`);
     return 1;
   }
+  // Read once the lock is held: a save from the console may just have moved it (D-591).
+  const { rows: held } = await client.query(
+    `SELECT position FROM competition_display_order WHERE competition_id = $1 AND locale = $2`,
+    [found.id, options.locale],
+  );
   if (options.order === null) {
     await client.query(
       `DELETE FROM competition_display_order WHERE competition_id = $1 AND locale = $2`,
@@ -2284,7 +2300,7 @@ async function setLocaleOrder(client, options) {
     { locale: options.locale, display_order: options.order },
     {
       reason: `the competitions' order for ${options.locale} readers`,
-      previous: { locale: options.locale, display_order: found.previous },
+      previous: { locale: options.locale, display_order: held[0]?.position ?? null },
     },
   );
   console.log(

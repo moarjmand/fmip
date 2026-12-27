@@ -5,6 +5,7 @@ import { signOut } from '@/lib/console-actions';
 import { consoleHeartbeat, consoleMe, consoleRequestCounts } from '@/lib/console-api';
 import { consoleBase, consoleUrl } from '@/lib/console-base';
 import { ConsoleNav, type ConsoleNavGroup } from '@/app/console/console-nav';
+import { LangSwitch } from '@/app/console/lang-switch';
 import { DESK_TITLE, menuBadge } from '@/app/console/desks';
 import { LiveHeartbeat } from '@/app/console/heartbeat-clock';
 import { consoleT } from '@/lib/console-t-server';
@@ -130,7 +131,10 @@ export default async function ConsoleAppLayout({ children }: { children: ReactNo
           <span dir={t.own(me.data.display_name)} className="min-w-0 truncate text-muted">
             {me.data.display_name}
           </span>
-          <form action={signOut} className="ms-auto">
+          <div className="ms-auto">
+            <LangSwitch />
+          </div>
+          <form action={signOut}>
             <button
               type="submit"
               className="min-h-touch rounded-control border border-strong px-3 text-sm text-fg"

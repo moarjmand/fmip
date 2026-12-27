@@ -60,6 +60,11 @@ const FIELDS: Record<string, Rule> = {
   'console-desks.ts:ConsoleDeskMove.by': { exempt: CONSOLE },
   // Who saved a comparison of competitors (T-2372): one of the console's accounts.
   'console-competitors.ts:CompetitorComparison.created_by': { exempt: CONSOLE },
+  // The site's settings on the console (T-2303): the administrator who changed
+  // one, by the stored username, and the publisher of a hidden story.
+  'console-site.ts:ConsoleSiteMark.by': { exempt: STAFF },
+  'console-site.ts:ConsoleSiteFeature.by': { exempt: STAFF },
+  'console-site.ts:ConsoleSiteStory.source': { exempt: 'a news publisher, not a member' },
   // The business model canvas (T-1856): the console accounts that change it, shown
   // only in the agents console; a card's source is a document or a decision, never a person.
   'console-canvas.ts:ConsoleCanvasPerson.display_name': { exempt: CONSOLE },

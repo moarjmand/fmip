@@ -242,7 +242,7 @@ const SECTIONS: { id: string; title: Words }[] = [
 /** The parts of the page; a query alone, so the link holds under any base path. */
 function PageNav({ part }: { part: string }) {
   const t = useT();
-  const parts = [...SECTIONS, { id: 'all', title: { fa: 'همه با هم', en: 'All together' } }];
+  const parts = [...SECTIONS, { id: 'all', title: { fa: 'همه با هم', en: 'All sections' } }];
   return (
     <nav
       aria-label={t('بخش‌های صفحه', 'Parts of the page')}
@@ -466,7 +466,7 @@ function NowSection({
                 )}
                 {record.log_loss !== null && (
                   <Tile
-                    label="log loss"
+                    label={t('log loss', 'Log loss')}
                     estimate={record.log_loss}
                     guess={ref.uniform_log_loss}
                     better="lower"
@@ -1571,7 +1571,7 @@ function RecordsSection({ report, verdicts }: { report: ConsoleModelReport; verd
                       )}
                     </div>
                     <div>
-                      <span className="text-xs text-muted">log loss</span>
+                      <span className="text-xs text-muted">{t('log loss', 'Log loss')}</span>
                       {figureCell(
                         v.record.log_loss,
                         ref.uniform_log_loss,
@@ -2218,7 +2218,7 @@ function PairCard({
                   <th className="p-2 text-start font-normal">
                     {t('درصد درست', 'Percent correct')}
                   </th>
-                  <th className="p-2 text-start font-normal">log loss</th>
+                  <th className="p-2 text-start font-normal">{t('log loss', 'Log loss')}</th>
                   <th className="p-2 text-start font-normal">Brier</th>
                   <th className="p-2 text-start font-normal">RPS</th>
                 </tr>
@@ -2954,7 +2954,7 @@ function Glossary() {
       ),
     ],
     [
-      'log loss',
+      t('log loss', 'Log loss'),
       t(
         'منفیِ لگاریتم احتمالی که مدل به نتیجه‌ی واقعی داده بود، میانگین روی مسابقه‌ها. هر چه کمتر بهتر؛ اطمینان زیاد به نتیجه‌ی غلط را سخت جریمه می‌کند.',
         'The negative logarithm of the probability the model gave to the actual outcome, averaged over the matches. Lower is better; it punishes great confidence in a wrong outcome hard.',
@@ -3003,7 +3003,7 @@ function Glossary() {
       ),
     ],
     [
-      'calibration',
+      t('calibration', 'Calibration'),
       t(
         'اینکه احتمال‌ها راست می‌گویند یا نه: از مسابقه‌هایی که مدل به یک نتیجه ۴۰٪ داده، باید حدود ۴۰٪ همان نتیجه را داده باشند.',
         'Whether the probabilities tell the truth: of the matches where the model gave an outcome 40%, about 40% should have ended in that outcome.',
@@ -3017,7 +3017,7 @@ function Glossary() {
       ),
     ],
     [
-      'shadow',
+      t('shadow', 'Shadow'),
       t(
         'نسخه‌ای که پیش‌بینی می‌کند و ثبت و سنجیده می‌شود، ولی روی سایت نمی‌آید.',
         'A version that makes forecasts which are recorded and scored, but not shown on the site.',

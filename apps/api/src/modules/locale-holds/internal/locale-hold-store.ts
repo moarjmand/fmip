@@ -3,12 +3,17 @@ import type { LocaleHoldRecord } from '@fmip/contracts';
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 
+/** `stale`: the hold the caller showed is no longer the one in force. */
+export type ReleaseOutcome = 'released' | 'not_held' | 'stale';
+
 /**
  * Holding back a language (T-1163, D-155): each hold and release with its
  * `audit_log` row in the same transaction (rule 10), target type `locale`.
  * One hold in force per locale is the schema's (`locale_hold_one_in_force`);
  * the writer reads it under the lock the unique index takes, so a race ends
- * as `already` rather than an error.
+ * as `already` rather than an error. Both changes are functions of a client,
+ * so the agents console can make one inside a transaction of its own (T-2302,
+ * D-591).
  */
 @Injectable()
 export class PostgresLocaleHoldStore {
@@ -52,77 +57,16 @@ export class PostgresLocaleHoldStore {
   }
 
   /** Holds `locale`; `already` when a hold is in force. */
-  async hold(locale: string, actorId: string, reason: string): Promise<'held' | 'already'> {
-    return this.transaction(async (client) => {
-      const inserted = await client.query<{ id: string; held_at: Date }>(
-        `INSERT INTO locale_hold (locale, held_by, reason) VALUES ($1, $2, $3)
-         ON CONFLICT (locale) WHERE released_at IS NULL DO NOTHING
-         RETURNING id, held_at`,
-        [locale, actorId, reason],
-      );
-      const hold = inserted.rows[0];
-      if (hold === undefined) return 'already';
-      const previous = await client.query<{
-        id: string;
-        reason: string;
-        held_at: Date;
-        release_reason: string | null;
-        released_at: Date | null;
-      }>(
-        `SELECT id, reason, held_at, release_reason, released_at FROM locale_hold
-          WHERE locale = $1 AND id <> $2 ORDER BY held_at DESC LIMIT 1`,
-        [locale, hold.id],
-      );
-      const last = previous.rows[0];
-      await audit(client, {
-        actorId,
-        action: 'locale.hold',
-        locale,
-        reason,
-        previous:
-          last === undefined
-            ? { held: false }
-            : {
-                held: false,
-                last_hold_id: last.id,
-                last_reason: last.reason,
-                last_held_at: last.held_at.toISOString(),
-                last_release_reason: last.release_reason,
-                last_released_at: last.released_at?.toISOString() ?? null,
-              },
-        next: { held: true, hold_id: hold.id, held_at: hold.held_at.toISOString() },
-      });
-      return 'held';
-    });
+  hold(locale: string, actorId: string, reason: string): Promise<'held' | 'already'> {
+    return this.transaction((client) => holdLocale(client, locale, actorId, reason));
   }
 
   /** Releases the hold in force; false when there is none. */
   async release(locale: string, actorId: string, reason: string): Promise<boolean> {
-    return this.transaction(async (client) => {
-      const { rows } = await client.query<{ id: string; reason: string; held_at: Date }>(
-        `UPDATE locale_hold
-            SET released_at = now(), released_by = $2, release_reason = $3
-          WHERE locale = $1 AND released_at IS NULL
-          RETURNING id, reason, held_at`,
-        [locale, actorId, reason],
-      );
-      const released = rows[0];
-      if (released === undefined) return false;
-      await audit(client, {
-        actorId,
-        action: 'locale.release',
-        locale,
-        reason,
-        previous: {
-          held: true,
-          hold_id: released.id,
-          reason: released.reason,
-          held_at: released.held_at.toISOString(),
-        },
-        next: { held: false, hold_id: released.id },
-      });
-      return true;
-    });
+    const outcome = await this.transaction((client) =>
+      releaseLocale(client, locale, actorId, reason),
+    );
+    return outcome === 'released';
   }
 
   private async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -139,6 +83,90 @@ export class PostgresLocaleHoldStore {
       client.release();
     }
   }
+}
+
+/** `locale` held back, inside the caller's transaction. */
+export async function holdLocale(
+  client: PoolClient,
+  locale: string,
+  actorId: string,
+  reason: string,
+): Promise<'held' | 'already'> {
+  const inserted = await client.query<{ id: string; held_at: Date }>(
+    `INSERT INTO locale_hold (locale, held_by, reason) VALUES ($1, $2, $3)
+     ON CONFLICT (locale) WHERE released_at IS NULL DO NOTHING
+     RETURNING id, held_at`,
+    [locale, actorId, reason],
+  );
+  const hold = inserted.rows[0];
+  if (hold === undefined) return 'already';
+  const previous = await client.query<{
+    id: string;
+    reason: string;
+    held_at: Date;
+    release_reason: string | null;
+    released_at: Date | null;
+  }>(
+    `SELECT id, reason, held_at, release_reason, released_at FROM locale_hold
+      WHERE locale = $1 AND id <> $2 ORDER BY held_at DESC LIMIT 1`,
+    [locale, hold.id],
+  );
+  const last = previous.rows[0];
+  await audit(client, {
+    actorId,
+    action: 'locale.hold',
+    locale,
+    reason,
+    previous:
+      last === undefined
+        ? { held: false }
+        : {
+            held: false,
+            last_hold_id: last.id,
+            last_reason: last.reason,
+            last_held_at: last.held_at.toISOString(),
+            last_release_reason: last.release_reason,
+            last_released_at: last.released_at?.toISOString() ?? null,
+          },
+    next: { held: true, hold_id: hold.id, held_at: hold.held_at.toISOString() },
+  });
+  return 'held';
+}
+
+/** The hold in force released, inside the caller's transaction. `seen` is the `held_at` the caller showed. */
+export async function releaseLocale(
+  client: PoolClient,
+  locale: string,
+  actorId: string,
+  reason: string,
+  seen?: string,
+): Promise<ReleaseOutcome> {
+  const { rows } = await client.query<{ id: string; reason: string; held_at: Date }>(
+    `SELECT id, reason, held_at FROM locale_hold
+      WHERE locale = $1 AND released_at IS NULL FOR UPDATE`,
+    [locale],
+  );
+  const released = rows[0];
+  if (released === undefined) return 'not_held';
+  if (seen !== undefined && released.held_at.toISOString() !== seen) return 'stale';
+  await client.query(
+    `UPDATE locale_hold SET released_at = now(), released_by = $2, release_reason = $3 WHERE id = $1`,
+    [released.id, actorId, reason],
+  );
+  await audit(client, {
+    actorId,
+    action: 'locale.release',
+    locale,
+    reason,
+    previous: {
+      held: true,
+      hold_id: released.id,
+      reason: released.reason,
+      held_at: released.held_at.toISOString(),
+    },
+    next: { held: false, hold_id: released.id },
+  });
+  return 'released';
 }
 
 async function audit(

@@ -1,6 +1,6 @@
 import webpush from 'web-push';
 import { NoRecipient, type OutboundPush, type PushChannel } from '../delivery.port';
-import { isPushServiceEndpoint } from '../push-endpoint';
+import { isPushServiceEndpoint } from './push-endpoint';
 import type { PostgresPushSubscriptionStore } from './push-subscriptions';
 
 /**
