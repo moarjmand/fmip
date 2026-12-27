@@ -11,6 +11,7 @@ import { SOCIAL_EXPERIMENT_SHOWN_DAYS, SOCIAL_FOLLOWERS_SHOWN_DAYS } from '@fmip
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
+import { overCeiling } from '../../console-acting/console-acting.service';
 import { type MarkGiven, addDays, londonDay } from './learning-rules';
 
 /** The `rate_limit` row of what a person writes here in a clock hour, and the actions it counts. */
@@ -269,7 +270,7 @@ export class SocialLearningStore {
     const c = await this.pool.connect();
     try {
       await c.query('BEGIN');
-      const wait = await this.audit.overCeiling(c, by.id, LEARNING_CEILING, LEARNING_ACTIONS);
+      const wait = await overCeiling(c, by, LEARNING_CEILING, LEARNING_ACTIONS);
       if (wait !== null) {
         await c.query('COMMIT');
         return { kind: 'limited', retryAfterSeconds: wait };
