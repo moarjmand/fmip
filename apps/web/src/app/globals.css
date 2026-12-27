@@ -269,11 +269,16 @@
   }
 
   .moments-live {
-    @apply inline-flex items-center gap-2 text-sm font-extrabold whitespace-nowrap text-live tabular-nums;
+    @apply inline-flex min-h-6 items-center gap-2 text-sm font-extrabold whitespace-nowrap text-live tabular-nums;
 
     &[data-count='0'] {
       @apply text-caption;
     }
+  }
+
+  /* A link while something is live (T-2291): to every live match, not only the cards'. */
+  .moments-live-text {
+    @apply underline decoration-1 underline-offset-4;
   }
 
   .moments-dot {

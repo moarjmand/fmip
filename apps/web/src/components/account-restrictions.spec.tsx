@@ -340,7 +340,7 @@ describe('Settings', () => {
 
   it('draws the section for a signed-in member only, after the guest has been answered', () => {
     const guest = PAGE.indexOf('data-testid="settings-guest"');
-    const member = PAGE.indexOf('const { profile, account, privacy, viewing_territory }');
+    const member = PAGE.indexOf('await PARTS[section]');
     const section = PAGE.indexOf('<AccountRestrictions');
     expect(guest).toBeGreaterThan(-1);
     expect(member).toBeGreaterThan(guest);

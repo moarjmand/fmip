@@ -10,8 +10,8 @@
  * in a section when it is the section or below it (`/match` covers
  * `/match/<id>`); `''` matches the homepage alone. A section may carry a
  * query (`/scores?unpicked=1`): it is that page in that view alone, and it
- * wins over a section without one, so the picks to make belong to
- * the Leaderboard entry while the rest of the matches page belongs to Matches.
+ * wins over a section without one, so the picks to make belong to the phone's
+ * Predict tab while the rest of the matches page belongs to Matches.
  */
 
 export interface ShellLink {
@@ -35,37 +35,32 @@ export const PICKS_PATH = '/scores?unpicked=1';
 const LEAGUES = ['/competitions', '/competition', '/team', '/player', '/coach'];
 
 /**
- * The header's nav (D-281, amending D-267 and D-269): Matches, Competitions,
- * Leaderboard, The model, News, Highlights -- football first, then the
- * members' prediction league and the model, then what to read and watch. The
- * wordmark leads home, so the homepage has no entry of its own.
- *
- * Each entry leads to a page of its own, and is current there: Leaderboard
- * is the prediction league (it led to the matches page, where Matches was
- * then the current entry), and the picks to make are its view of the
- * matches page. Highlights, a full page of clips, is no longer under More.
- * The entry is named for what it opens (T-1786, D-389): it was
- * "Predictions", the footer's column heading, while the footer, the page's
- * title and the entry's destination all said "Leaderboard".
+ * The header's nav (D-281, D-577): Matches, Competitions, The model, News,
+ * Highlights -- football first, then the model, then what to read and watch.
+ * The wordmark leads home, so the homepage has no entry of its own. Each
+ * entry leads to a page of its own, and is current there. The leaderboard
+ * waits under More while nobody has the settled picks to be ranked (T-2291).
  */
 export const HEADER_NAV: readonly ShellLink[] = [
   { id: 'matches', path: '/scores', match: ['/scores', '/match'] },
   { id: 'competitions', path: '/competitions', match: LEAGUES },
-  { id: 'leaderboard', path: '/leaderboard', match: ['/leaderboard', PICKS_PATH] },
   { id: 'model', path: '/model-accuracy', match: ['/model-accuracy'] },
   { id: 'news', path: '/news', match: ['/news'] },
   { id: 'highlights', path: '/highlights', match: ['/highlights'] },
 ];
 
 /**
- * The header's More (D-267, D-281): the founder's analysis, whose latest
- * pieces are a section of the matches page (there is no page of them alone),
- * and Watch. Each is current on its own pages, and More shows it; the
- * header's six do not claim them, so a page has one current link. What
+ * The header's More (D-267, D-281): the leaderboard, named for what it opens
+ * (T-1786, D-389) and here until it has ranked members (D-577); the founder's
+ * analysis, whose latest pieces are a section of the matches page (there is
+ * no page of them alone); and Watch. Each is current on its own pages, and
+ * More shows it; the header's five do not claim them, so a page has one
+ * current link. What
  * Stadiomind is and its rules are site information, not sections: they are
  * in the site footer (`FOOTER_NAV`).
  */
 export const MORE_NAV: readonly ShellLink[] = [
+  { id: 'leaderboard', path: '/leaderboard', match: ['/leaderboard'] },
   { id: 'analysis', path: '/scores#analysis', match: ['/analyses', '/founder'] },
   { id: 'watch', path: '/watch', match: ['/watch'] },
 ];

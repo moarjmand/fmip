@@ -1080,6 +1080,51 @@ Accepted · 2026-12-26 · T-2288 and T-2289 · Asked for by the maintainer · Fo
 **Consequences.** Two people read the members' data in one more place, so the privacy notice names it before it is published (T-1953), and how long the record of who saw an address is kept is for the lawyer. To stop a console account that is in the wrong hands, suspend the site account behind it, take its `admin` role away, or unlink or disable the console account; ending the site account's sessions is not enough, since the console does not use one. What was reported of a member can still be answered after they are suspended: moderators find every account but a deleted one.
 
 
+## D-577 — The leaderboard waits under More until somebody is on it
+
+Accepted · 2026-12-27 · T-2291 · From the UI review of 2026-12-25, wave two, which the maintainer approved · Amends D-281, follows D-388 and D-389
+
+**Context.** The leaderboard was the third of the header's six entries, and a member is ranked from 30 settled picks. Nobody has them yet, so a visitor's third choice led to a page that says it is empty. The rail above it said "3 live" while its cards showed one of the three, with no way to the others.
+
+**Decision.**
+1. The header has five entries: Matches, Competitions, The model, News, Highlights. More has the leaderboard first, then the founder's analysis and Watch. The footer, the phone's tabs and every link to the leaderboard stay.
+2. The picks to make (`/scores?unpicked=1`) belong to Matches in the header, since they are a view of its page; on a phone they stay the Predict tab's.
+3. When the leaderboard has ranked members, its entry returns to the header. A person moves it: the header does not ask the API who is ranked on every page.
+4. With a match in play the rail's live count is a link to every live match of the day; with none it is text. That list, the Live view of today, asks for the day before as well: a match that began at 23:15 in Tehran is in play after midnight there.
+
+**Rejected.** *Hiding the leaderboard*: it explains how the ranking works, and members who are collecting picks look for it. *Every live match as a card*: the rail picks a few by what is happening in them (D-300).
+
+**Consequences.** The task row keeps a box open for the way back.
+
+## D-578 — A match in play belongs to today until it ends
+
+Accepted · 2026-12-27 · T-2291 and T-2292 · Follows D-270, D-300 and D-302
+
+**Context.** The site's days are the reader's own (D-207). For a reader in Tehran the evening's matches in England, Spain and Belgium begin around 23:00 and end after midnight. At 00:00 they became yesterday's: the home page and the rail's first card went on to the next afternoon, and today's Live view said that nothing was in play, while three matches were.
+
+**Decision.** A match in play counts as today's until it ends, whatever day it began on: on the home page, on the rail, in the competitions menu and in today's Live view. When it ends it is under the day it began on, as before; the day strip and every date filter are unchanged. A match the provider has stopped answering for (`awaiting_update`, D-491) is not held past midnight: it may have ended hours ago. Of two in play, the day each began on decides nothing; the bigger leads.
+
+**Rejected.** *A day that begins at 05:00*: the matches of the next day in Asia and America would then be under the wrong date. *Yesterday's finished matches too*: the home page is about what is on and what comes.
+
+**Consequences.** The home page asks for the day before as well, so it looks 13 days ahead from today instead of 14, the most one request may span.
+
+
+## D-576 — Settings is four parts, each at its own address
+
+Accepted · 2026-12-26 · T-2290 · From the UI review of 2026-12-25, wave two, which the maintainer approved · Follows D-203, D-092 and D-570
+
+**Context.** Settings was one column of about six phone screens: the profile first, deleting the account last, and between them the appearance, the viewing territory, the follows, the decisions about the account and the password. A member who came for one of them scrolled past the others, and the page asked the API for all of them each time.
+
+**Decision.**
+1. Four parts under the site's own section tabs: **Account** (profile, viewing territory, password), **Appearance**, **Following** and **Privacy** (who sees what, decisions about the account, a copy of the data, deletion last).
+2. A part is `/settings?section=…`; Account is `/settings` without it, so every address already out there still opens the page. Links with an anchor name the part before it, through `settingsHref`.
+3. Each part asks the API for its own data only. A guest has Appearance alone, as before.
+
+**Rejected.** *Folded sections on one page*: the page would still ask for everything, and a folded form that was refused would hide its own answer. *Separate routes (`/settings/privacy`)*: the forms refresh `/settings`, and one address with a parameter keeps that true for all of them. *Alerts as a fifth tab*: that page has a table of its own and is reached from Following and from the notifications page.
+
+**Consequences.** An old link to `/settings#restrictions`, `#download-data` or `#delete-account` now opens Account. The site writes none of them any more.
+
+
 ## D-579 — All competitions is one list at every width
 
 Accepted · 2026-12-26 · T-2293 · Supersedes D-283 (the tiles and the cards) and D-301 item 7's exception for the page from 768px · Follows D-207, rules 1, 3, 4 and 7

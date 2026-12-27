@@ -61,6 +61,7 @@ import {
   accuracyFigure,
   allCards,
   featuredNotes,
+  fromTonight,
   heroMatch,
   heroVersion,
   homeBroadcasts,
@@ -192,10 +193,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // Round 2: the scores, asked without the session (D-200) so the groups come
   // in the competitions' stated order (D-154); the member's teams are lifted
   // here from what they follow.
-  const [scores, upset] = await Promise.all([
+  const [answer, upset] = await Promise.all([
     fetchScores(
       new URLSearchParams({
-        from: today,
+        // The day before, for what is still in play past midnight (T-2292).
+        from: shiftDate(today, -1),
         to: shiftDate(today, HOME_DAYS - 1),
         tz: timeZone,
       }).toString(),
@@ -204,6 +206,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     // T-1507 (D-265): the day's biggest miss, on the day the scores call today.
     fetchModelUpset({ date: today, tz: timeZone }),
   ]);
+  const scores = answer.ok
+    ? { ...answer, data: fromTonight(answer.data, today, timeZone) }
+    : answer;
   const upsetAnswer = upset.ok ? upset.data : null;
   const followedTeams = new Set(
     member
