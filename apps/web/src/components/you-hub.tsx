@@ -18,6 +18,7 @@ import { stepHref } from '@/lib/first-run';
 import { floorProgress, ratingLabel, tierLabel } from '@/lib/leaderboard';
 import { PICKS_PATH } from '@/lib/shell-nav';
 import { NAME_WRAP } from '@/lib/word-fit';
+import { settingsHref } from '@/lib/settings-sections';
 
 /**
  * A member's own page (T-2282, D-570), where the phone's You tab leads them:
@@ -179,7 +180,7 @@ export function YouHub({
             {follows.length > HUB_FOLLOWS && (
               <li>
                 <Link
-                  href={`/${locale}/settings`}
+                  href={settingsHref(locale, 'following')}
                   className="inline-flex min-h-touch items-center px-3 text-sm font-semibold underline"
                   data-testid="you-more-follows"
                 >

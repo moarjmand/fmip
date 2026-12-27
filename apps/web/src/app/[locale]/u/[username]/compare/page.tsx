@@ -13,6 +13,7 @@ import { pageMetadata } from '@/lib/seo';
 import { loginHref } from '@/lib/return-to';
 import { sessionCookieHeader } from '@/lib/session';
 import { Notice } from '@/components/ui';
+import { settingsHref } from '@/lib/settings-sections';
 
 export const dynamic = 'force-dynamic';
 
@@ -165,7 +166,7 @@ export default async function ComparePage({
           // it. Settings is where they change it.
           <p className="text-sm" data-testid="compare-mine-restricted">
             <Translated locale={locale} message="profile.compare.mineRestricted" />{' '}
-            <Link href={`/${locale}/settings`} className="underline">
+            <Link href={settingsHref(locale, 'privacy')} className="underline">
               <Translated locale={locale} message="profile.compare.privacyLink" />
             </Link>
           </p>

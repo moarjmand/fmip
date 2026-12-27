@@ -27,12 +27,11 @@ import { HEADER_NAV, MORE_NAV, type ShellLink, TAB_BAR, currentLink } from '@/li
 type Labels = Readonly<Record<string, Message>>;
 
 /**
- * The header's nav (D-263, D-267, D-281): Matches, Competitions,
- * Predictions, The model, News, Highlights (`HEADER_NAV`), then More
- * (`MORE_NAV`: the founder's analysis and Watch). In the bar from 1024px,
- * where More is a disclosure that drops below it; on a phone or a tablet it
+ * The header's nav (D-263, D-267, D-281): Matches, Competitions, The model,
+ * News, Highlights (`HEADER_NAV`), then More (`MORE_NAV`: the leaderboard,
+ * the founder's analysis and Watch). In the bar from 1024px, where More is a disclosure that drops below it; on a phone or a tablet it
  * is the list inside the header's Menu, where globals.css makes More no box
- * at all, so its two links are listed with the rest. The current entry is
+ * at all, so its links are listed with the rest. The current entry is
  * ink on the raised surface, as the Design System's header draws it
  * (`nav-entry` in globals.css); More is marked too when the page is one of
  * its own.

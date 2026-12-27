@@ -75,6 +75,8 @@ interface Props {
   labels?: { done: Message; working: Message };
   /** The submit button fills the form's width on a phone (T-1737). */
   wideSubmit?: boolean;
+  /** The form does what cannot be undone, so its button does not look like "save" (T-2290). */
+  danger?: boolean;
   /** A line under the submit button, inside the form. */
   footnote?: ReactNode;
 }
@@ -113,6 +115,7 @@ export function ActionForm({
   testId,
   labels,
   wideSubmit = false,
+  danger = false,
   footnote,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
@@ -251,7 +254,7 @@ export function ActionForm({
 
       <Button
         type="submit"
-        variant="primary"
+        variant={danger ? 'danger' : 'primary'}
         size="md"
         pending={pending}
         pendingLabel={labels === undefined ? 'Working…' : <MessageText message={labels.working} />}

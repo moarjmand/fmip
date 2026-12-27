@@ -18,7 +18,7 @@ import {
   plural,
 } from '@/i18n/messages';
 import { type ApiResult, fetchCompetitionDirectory, fetchScores } from '@/lib/api';
-import { foldName } from '@/lib/competitions-directory';
+import { foldName } from '@/lib/fold-name';
 import { NAME_WRAP } from '@/lib/word-fit';
 import {
   MENU_COLUMNS,
@@ -31,15 +31,16 @@ import {
   todayGroups,
 } from '@/lib/competitions-menu';
 import type { CompetitionsMenuView, MenuGroupView } from '@/lib/competitions-menu-state';
+import { fromTonight } from '@/lib/home';
 import { type KeptAnswer, sharedAnswer, stripBehindAt, stripIsBehind } from '@/lib/live-strip';
 import { railFixtures } from '@/lib/matchday-rail';
 import { zoneWords } from '@/lib/reader-time-zone';
-import { dateIn } from '@/lib/scores';
+import { dateIn, shiftDate } from '@/lib/scores';
 
 /**
  * The competitions menu (T-1643, D-301): every competition at once, grouped
  * by region, each with what it is doing today -- the header's Competitions
- * panel from 1024px, and the competitions page's list on a phone.
+ * panel from 1024px, and the competitions page's list at every width (T-2293).
  *
  * Two answers, each shared between readers for a few seconds as the rail's
  * are (`sharedAnswer`): the directory per language, and today's scores in
@@ -76,7 +77,9 @@ function langOf(locale: string): Locale {
 
 /**
  * The menu's two answers, as they were at `now`: the directory (`null` when
- * it could not be read) and today's scores in the zone (`null` likewise).
+ * it could not be read) and today's scores in the zone (`null` likewise),
+ * with what is still in play since before midnight (T-2292): the rail counts
+ * those live, so the menu must not say that nothing is.
  */
 export async function menuAnswers(
   locale: string,
@@ -92,14 +95,14 @@ export async function menuAnswers(
     sharedAnswer(DIRECTORY, lang, now, fetchCompetitionDirectory).catch(() => null),
     sharedAnswer(TODAY, `${today}|${timeZone}|${lang}`, now, () =>
       fetchScores(
-        new URLSearchParams({ from: today, to: today, tz: timeZone }).toString(),
+        new URLSearchParams({ from: shiftDate(today, -1), to: today, tz: timeZone }).toString(),
         undefined,
       ),
     ).catch(() => null),
   ]);
   return {
     directory: directory !== null && directory.ok ? directory.data.competitions : null,
-    scores: scores !== null && scores.ok ? scores.data : null,
+    scores: scores !== null && scores.ok ? fromTonight(scores.data, today, timeZone) : null,
   };
 }
 
