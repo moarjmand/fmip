@@ -475,7 +475,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
       url: `https://away-${RUN}.com/`,
       topic: 'home',
     });
+    const wanted = async () =>
+      (await call<CompetitorPageResponse>('GET', `competitor-pages/${its}`)).body.page.due;
+    await call('POST', `competitor-pages/${its}/ask`, { asked: true });
+    expect(await wanted()).toMatchObject({ why: 'asked' });
     await call('PATCH', `competitors/${rival}`, { archived: true });
+    // What cannot be added is not asked for.
+    expect(await wanted()).toBeNull();
     expect((await upload(its, await png())).statusCode).toBe(409);
     const more = { url: `https://away-${RUN}.com/news`, topic: 'news' };
     expect((await call('POST', `competitors/${rival}/pages`, more)).status).toBe(409);
@@ -564,14 +570,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
 
   it('refuses a part too small to see and drops half a character, never with a 500', async () => {
     const picture = await added();
-    const note = (body: string, w: number) =>
+    const note = (body: string, w: number, x = 0) =>
       call<ApiError>('POST', `competitor-pictures/${picture}/notes`, {
         kind: 'remark',
         body,
-        area: { x: 0, y: 0, w, h: 0.5 },
+        area: { x, y: 0, w, h: 0.5 },
       });
     expect((await note('Small', 1e-50)).status).toBe(400);
     expect((await note('Half \ud83d of one', 0.5)).status).toBe(201);
+    // Rounded where it was drawn, and to the edge when it is a hair past it.
+    expect((await note('Edge', 0.5001, 0.5)).status).toBe(201);
+    expect((await note('Corner', 0.5, 1e-50)).status).toBe(201);
+    expect((await note('Outside', 0.6, 0.5)).status).toBe(400);
   });
 
   it('stops at the ceilings of an hour, pictures and changes apart', async () => {

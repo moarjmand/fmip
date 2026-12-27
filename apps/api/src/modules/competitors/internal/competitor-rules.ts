@@ -300,6 +300,8 @@ export interface NoteInput {
 
 /** The smallest part anybody can see: a thousandth of a side. */
 const LEAST = 0.001;
+/** Four decimals are a tenth of a pixel on the largest picture; the column holds no more in truth. */
+const fourth = (value: number): number => Math.round(value * 10_000) / 10_000;
 const share = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 
@@ -311,18 +313,18 @@ export function checkNote(body: unknown): Checked<NoteInput> {
   let area: NoteInput['area'] = null;
   if (raw !== undefined && raw !== null) {
     const { x, y, w, h } = raw as Record<string, unknown>;
-    if (
-      share(x) &&
-      share(y) &&
-      share(w) &&
-      share(h) &&
-      w >= LEAST &&
-      h >= LEAST &&
-      x + w <= 1.0001 &&
-      y + h <= 1.0001
-    )
-      area = { x, y, w, h };
-    else f.refuse('area', 'A part inside the picture.');
+    // A part drawn to the very edge may add up to a hair past it: it ends there.
+    if (share(x) && share(y) && share(w) && share(h) && x + w <= 1.001 && y + h <= 1.001) {
+      const [left, top] = [fourth(x), fourth(y)];
+      area = {
+        x: left,
+        y: top,
+        w: fourth(Math.min(w, 1 - left)),
+        h: fourth(Math.min(h, 1 - top)),
+      };
+    }
+    if (area === null || area.w < LEAST || area.h < LEAST)
+      f.refuse('area', 'A part inside the picture.');
   }
   return f.done({ kind, body: text, area });
 }
