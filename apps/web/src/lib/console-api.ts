@@ -25,6 +25,7 @@ import type {
   ConsoleModelReport,
   ConsoleServerRange,
   ConsoleServerReport,
+  ConsoleSiteOrderResponse,
   ConsoleSiteResponse,
   ConsoleSnapshotResponse,
   SocialConsoleView,
@@ -175,6 +176,11 @@ export const consoleServer = (range: ConsoleServerRange) =>
 /** The site's settings (T-2303), with teams and competitions named in the console's language. */
 export const consoleSite = (lang: ConsoleLang) =>
   consoleCall<ConsoleSiteResponse>(`site?locale=${lang}`);
+/** The competitions' order (T-2307): the default one, or a language's own. */
+export const consoleSiteOrder = (of: string | null, lang: ConsoleLang) =>
+  consoleCall<ConsoleSiteOrderResponse>(
+    `site/order?locale=${lang}${of === null ? '' : `&for=${encodeURIComponent(of)}`}`,
+  );
 /** The site's members (T-2288): a page of the list, and one of them. */
 export const consoleMembers = (query: string) =>
   consoleCall<ConsoleMembersResponse>(`members${query}`);

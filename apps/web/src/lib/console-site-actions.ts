@@ -6,11 +6,12 @@ import type {
   ApiError,
   ConsoleSiteChangedResponse,
   ConsoleSiteMatchesResponse,
+  ConsoleSiteOrderSavedResponse,
   ConsoleSiteStoriesResponse,
 } from '@fmip/contracts';
 import { featureOffer, hideOffer, matchLines, storyLines } from '@/app/console/site-offers';
 import type { SiteAct, SiteChangeState, SiteFound } from '@/app/console/site-offers';
-import { storedReason } from '@/app/console/site-words';
+import { ORDER_CHANGED, storedReason } from '@/app/console/site-words';
 import { consoleCall } from './console-api';
 import { consoleUrl } from './console-base';
 import type { ConsoleT, Words } from './console-lang';
@@ -161,6 +162,50 @@ function refusal(status: number, error: ApiError | null, t: ConsoleT): string {
     'معلوم نیست ثبت شد یا نه؛ صفحه را دوباره باز کنید و ببینید.',
     'Whether it was recorded is not known; open the page again and see.',
   );
+}
+
+/**
+ * The competitions' order, saved whole (T-2307): the list and the one the page
+ * showed. When that one was changed meanwhile nothing is saved, and the page
+ * keeps the draft beside the new list.
+ */
+export async function saveSiteOrder(_: SiteChangeState, form: FormData): Promise<SiteChangeState> {
+  const t = await consoleT();
+  const refused = (error: string, conflict = false): SiteChangeState => ({
+    error,
+    done: null,
+    section: 'order',
+    conflict,
+  });
+  const order = idsOf(field(form, 'order'));
+  const seen = idsOf(field(form, 'seen'));
+  if (order === null || seen === null) return refused(refusal(400, null, t));
+  const result = await consoleCall<ConsoleSiteOrderSavedResponse>(
+    `site/order${field(form, 'for') === 'en' ? '?for=en' : ''}`,
+    { method: 'PUT', body: { reason: field(form, 'reason'), order, seen } },
+  );
+  if (result.status === 401) redirect(await consoleUrl('/login'));
+  if (!result.ok && result.status !== 409) return refused(refusal(result.status, result.error, t));
+  revalidatePath('/console', 'layout');
+  if (!result.ok) return refused(t(ORDER_CHANGED), true);
+  return {
+    error: null,
+    done: t(
+      'ترتیب ذخیره شد. تا یک دقیقه‌ی دیگر خواننده‌ها آن را می‌بینند.',
+      'The order is saved. Readers see it within a minute.',
+    ),
+    section: 'order',
+    conflict: false,
+  };
+}
+
+function idsOf(text: string): string[] | null {
+  try {
+    const list: unknown = JSON.parse(text);
+    return Array.isArray(list) && list.every((id) => typeof id === 'string') ? list : null;
+  } catch {
+    return null;
+  }
 }
 
 const NOT_FOUND_BY = {

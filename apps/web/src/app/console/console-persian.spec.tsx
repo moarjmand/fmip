@@ -30,7 +30,7 @@ import {
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
-import { siteInTrouble } from './site.fixture';
+import { orderAnswer, siteInTrouble } from './site.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
 
 /**
@@ -173,6 +173,7 @@ vi.mock('@/lib/console-actions', () => {
 });
 vi.mock('@/lib/console-site-actions', () => ({
   changeSite: async () => ({ error: null, done: null, section: null, conflict: false }),
+  saveSiteOrder: async () => ({ error: null, done: null, section: null, conflict: false }),
   findForSite: async () => ({ typed: '', error: null, found: null }),
 }));
 vi.mock('@/lib/console-api', () => {
@@ -202,6 +203,7 @@ vi.mock('@/lib/console-api', () => {
       ),
     // T-2306: the site's settings, with something of each kind paused, hidden, featured and held.
     consoleSite: () => ok(siteInTrouble()),
+    consoleSiteOrder: () => ok(orderAnswer()),
     // T-2288: the site's members.
     consoleMembers: () =>
       ok(
@@ -1314,6 +1316,11 @@ describe('the Persian-only scan', () => {
     ],
     ['the site’s settings', async () => render((await import('./(app)/settings/page')).default())],
     [
+      'the competitions’ order',
+      async () =>
+        render((await import('./(app)/settings/order/page')).default({ searchParams: params({}) })),
+    ],
+    [
       'the site’s members',
       async () =>
         render((await import('./(app)/members/page')).default({ searchParams: params({}) })),
@@ -1606,6 +1613,7 @@ describe('the Persian-only scan', () => {
       './(app)/requests/page',
       './(app)/server/page',
       './(app)/settings/page',
+      './(app)/settings/order/page',
       './(app)/social/page',
       './(open)/login/page',
       './(open)/invite/[token]/page',
