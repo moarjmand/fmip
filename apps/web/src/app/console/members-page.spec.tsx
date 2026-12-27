@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   lookup: null as Answer | null,
 }));
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');

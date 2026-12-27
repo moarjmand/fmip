@@ -44,7 +44,7 @@ describe('the version notes', () => {
     const fallback = Number(/^DEFAULT_XI = ([\d.]+)$/m.exec(source)?.[1]);
     const leagues = published!.divisions.filter((d) => d !== 'XL');
     const days = leagues.map((d) => Math.log(2) / (published!.per_division[d]?.xi ?? fallback));
-    const detail = PIPELINE_STEPS.find((s) => s.title.startsWith('وزن زمانی'))!.detail;
+    const detail = PIPELINE_STEPS.find((s) => s.title.fa.startsWith('وزن زمانی'))!.detail.fa;
     expect(Math.round(Math.min(...days))).toBe(107);
     expect(Math.round(Math.max(...days) / 100) * 100).toBe(1400);
     expect(leagues.filter((d) => published!.per_division[d] === undefined)).toHaveLength(10);

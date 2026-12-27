@@ -66,7 +66,7 @@ describe('a request card (T-1728)', () => {
   it('draws a new request: the request at the start, an empty result box, its actions', () => {
     const html = render(request());
     expect(html).toContain('data-status="new"');
-    expect(html).toContain(REQUEST_STATUS_WORDS.new);
+    expect(html).toContain(REQUEST_STATUS_WORDS.new.fa);
     expect(html).toContain('جدول لیگ آمریکا دو کنفرانس شود');
     expect(html).toContain('هم‌تیمی گفت\nشرق و غرب جدا');
     expect(html).toContain('نتیجه‌ی پیگیری');
@@ -111,7 +111,7 @@ describe('a request card (T-1728)', () => {
         ],
       }),
     );
-    expect(html).toContain(REQUEST_STATUS_WORDS.in_progress);
+    expect(html).toContain(REQUEST_STATUS_WORDS.in_progress.fa);
     expect(html).toContain('شاخه‌ی t-1800 باز شد.');
     expect(html).not.toContain('هنوز نتیجه‌ای ثبت نشده');
     expect(html).toContain('Claude');
@@ -173,7 +173,7 @@ describe('a request card (T-1728)', () => {
         result_at: '2026-11-03T12:00:00.000Z',
       }),
     );
-    expect(html).toContain(REQUEST_STATUS_WORDS.done);
+    expect(html).toContain(REQUEST_STATUS_WORDS.done.fa);
     expect(html).toContain('بازگشایی');
     expect(html).not.toContain('>لغو<');
     expect(html).not.toContain('ویرایش');

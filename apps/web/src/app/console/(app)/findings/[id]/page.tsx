@@ -14,25 +14,25 @@ import {
   similarFindings,
   titleWithheld,
 } from '../../../triage';
-import {
-  Badge,
-  Card,
-  PageTitle,
-  FindingTitle,
-  STATUS_WORDS,
-  SeverityBadge,
-  when,
-} from '../../../ui';
+import { Badge, Card, PageTitle, FindingTitle, STATUS_WORDS, SeverityBadge } from '../../../ui';
+import { useT } from '#console-t';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'یافته' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('یافته', 'Finding') };
+}
 
 /** One part of the finding as the agent wrote it (English or Persian, its own direction), or that it was not supplied. */
 function Part({ title, text }: { title: string; text: string }) {
+  const t = useT();
   return (
     <section>
       <h2 className="text-sm font-bold text-fg">{title}</h2>
       {text === '' ? (
-        <p className="mt-1 text-sm text-caption">در این هم‌گام‌سازی نیامده است.</p>
+        <p className="mt-1 text-sm text-caption">
+          {t('در این هم‌گام‌سازی نیامده است.', 'Did not come in this sync.')}
+        </p>
       ) : (
         <p dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm text-muted">
           {text}
@@ -55,6 +55,7 @@ const Step = ({ children }: { children: ReactNode }) => (
  * computer holds.
  */
 export default async function ConsoleFindingPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await consoleT();
   const raw = (await params).id;
   let id = raw;
   try {
@@ -74,29 +75,36 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
       href="/findings"
       className="inline-flex min-h-9 items-center text-sm font-semibold text-accent underline underline-offset-4"
     >
-      بازگشت به یافته‌ها
+      {t('بازگشت به یافته‌ها', 'Back to findings')}
     </Link>
   );
   if (finding === undefined)
     return (
       <>
-        <PageTitle>این یافته پیدا نشد</PageTitle>
+        <PageTitle>{t('این یافته پیدا نشد', 'This finding was not found')}</PageTitle>
         <Card>
           <p className="text-sm text-muted">
             {result.ok
-              ? 'یافته‌ای با این شناسه در آخرین هم‌گام‌سازی نیست؛ شاید شناسه درست نیست یا هنوز از رایانه نرسیده است.'
-              : 'یافته‌ها خوانده نشدند؛ کمی بعد دوباره امتحان کنید.'}
+              ? t(
+                  'یافته‌ای با این شناسه در آخرین هم‌گام‌سازی نیست؛ شاید شناسه درست نیست یا هنوز از رایانه نرسیده است.',
+                  'No finding with this id is in the latest sync; the id may be wrong, or it has not arrived from the computer yet.',
+                )
+              : t(
+                  'یافته‌ها خوانده نشدند؛ کمی بعد دوباره امتحان کنید.',
+                  'The findings could not be read; try again shortly.',
+                )}
           </p>
           {back}
         </Card>
       </>
     );
 
-  const view = triageView(finding, {
+  const context = {
     heartbeat: heartbeat.ok ? heartbeat.data : null,
     me: me.ok ? me.data : null,
     now: new Date(),
-  });
+  };
+  const view = triageView(finding, context, t);
   const withheld = titleWithheld(finding);
   const parts = findingParts(finding.detail);
   const similar = similarFindings(finding, all);
@@ -106,13 +114,15 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
 
   return (
     <div className={`flex flex-col gap-5 ${fixed ? 'pb-[var(--triage-bar,18rem)] md:pb-0' : ''}`}>
-      <nav aria-label="مسیر">{back}</nav>
+      <nav aria-label={t('مسیر', 'Path')}>{back}</nav>
       <Card>
         <FindingMeta finding={finding} />
         <h1 className="mt-2 text-lg font-bold text-fg">
           <FindingTitle finding={finding} />
         </h1>
-        <p className="mt-1 text-xs text-caption">گروه: {GROUP_WORDS[view.group]}</p>
+        <p className="mt-1 text-xs text-caption">
+          {t(<>گروه: {t(GROUP_WORDS[view.group])}</>, <>Group: {t(GROUP_WORDS[view.group])}</>)}
+        </p>
       </Card>
 
       <div className="grid gap-5 md:grid-cols-3 md:items-start">
@@ -120,32 +130,61 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
           <Card>
             {finding.detail === null ? (
               <p className="text-sm text-muted">
-                عنوان، شواهد و پیشنهاد این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود. تصمیم با
-                شناسه‌ی یافته ثبت می‌شود.
+                {t(
+                  'عنوان، شواهد و پیشنهاد این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود. تصمیم با شناسه‌ی یافته ثبت می‌شود.',
+                  'This security finding’s title, evidence and proposal are not shown in the console. The decision is recorded against the finding’s id.',
+                )}
               </p>
             ) : (
               <div className="flex flex-col gap-4">
-                <Part title="شواهد" text={parts.evidence} />
-                <Part title="علت احتمالی" text={parts.cause} />
-                <Part title="پیشنهاد" text={parts.proposal} />
+                <Part title={t('شواهد', 'Evidence')} text={parts.evidence} />
+                <Part title={t('علت احتمالی', 'Likely cause')} text={parts.cause} />
+                <Part title={t('پیشنهاد', 'Proposal')} text={parts.proposal} />
               </div>
             )}
           </Card>
 
-          <Card title="تاریخچه">
+          <Card title={t('تاریخچه', 'History')}>
             <ol className="flex flex-col gap-3">
-              <Step>نخستین بار دیده شد: {when(finding.opened_at, false)}</Step>
+              <Step>
+                {t(
+                  <>نخستین بار دیده شد: {t.when(finding.opened_at, false)}</>,
+                  <>First seen: {t.when(finding.opened_at, false)}</>,
+                )}
+              </Step>
               {view.group !== 'needs' && (
                 <Step>
-                  آخرین وضعیت: {STATUS_WORDS[finding.status] ?? finding.status}
-                  {finding.until != null && <> · تا {when(finding.until, false)}</>}
+                  {t(
+                    <>آخرین وضعیت: {t.or(STATUS_WORDS[finding.status], finding.status)}</>,
+                    <>Latest status: {t.or(STATUS_WORDS[finding.status], finding.status)}</>,
+                  )}
+                  {finding.until != null && (
+                    <>
+                      {' '}
+                      {t(
+                        <>· تا {t.when(finding.until, false)}</>,
+                        <>· until {t.when(finding.until, false)}</>,
+                      )}
+                    </>
+                  )}
                   {view.by !== null && (
                     <>
                       {' '}
-                      · از{' '}
-                      <bdi dir="ltr" className="font-mono">
-                        {view.by}
-                      </bdi>
+                      {t(
+                        <>
+                          · از{' '}
+                          <bdi dir="ltr" className="font-mono">
+                            {view.by}
+                          </bdi>
+                        </>,
+                        <>
+                          · by{' '}
+                          <bdi dir="ltr" className="font-mono">
+                            {' '}
+                            {view.by}{' '}
+                          </bdi>
+                        </>,
+                      )}
                     </>
                   )}
                   {parts.triage !== '' && (
@@ -160,16 +199,37 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
               )}
               {view.task !== null && (
                 <Step>
-                  ردیف کار:{' '}
-                  <bdi dir="ltr" className="font-mono">
-                    {view.task}
-                  </bdi>
+                  {t(
+                    <>
+                      ردیف کار:{' '}
+                      <bdi dir="ltr" className="font-mono">
+                        {view.task}
+                      </bdi>
+                    </>,
+                    <>
+                      Task row:{' '}
+                      <bdi dir="ltr" className="font-mono">
+                        {' '}
+                        {view.task}{' '}
+                      </bdi>
+                    </>,
+                  )}
                 </Step>
               )}
-              {view.pending !== null && <Step>دستور در انتظار رایانه: {view.pending.asked}</Step>}
+              {view.pending !== null && (
+                <Step>
+                  {t(
+                    <>دستور در انتظار رایانه: {view.pending.asked}</>,
+                    <>Command waiting for the computer: {view.pending.asked}</>,
+                  )}
+                </Step>
+              )}
             </ol>
             <p className="mt-3 text-xs text-caption">
-              هم‌گام‌سازی فقط آخرین وضعیت هر یافته را می‌آورد؛ تاریخچه‌ی خط‌به‌خط آن روی رایانه است.
+              {t(
+                'هم‌گام‌سازی فقط آخرین وضعیت هر یافته را می‌آورد؛ تاریخچه‌ی خط‌به‌خط آن روی رایانه است.',
+                'The sync brings only each finding’s latest status; its line-by-line history is on the computer.',
+              )}
             </p>
           </Card>
         </div>
@@ -177,12 +237,20 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
         <div className="flex flex-col gap-5">
           <TriageBar fixed={fixed} labelledBy="triage-title">
             <h2 id="triage-title" className="mb-2 text-base font-bold text-fg">
-              تصمیم
+              {t('تصمیم', 'Decision')}
             </h2>
             {view.group === 'closed' && view.pending === null ? (
               <p className="text-sm text-muted">
-                این یافته بسته است ({STATUS_WORDS[finding.status] ?? finding.status}) و تصمیمی
-                نمی‌خواهد.
+                {t(
+                  <>
+                    این یافته بسته است ({t.or(STATUS_WORDS[finding.status], finding.status)}) و
+                    تصمیمی نمی‌خواهد.
+                  </>,
+                  <>
+                    This finding is closed ({t.or(STATUS_WORDS[finding.status], finding.status)})
+                    and needs no decision.
+                  </>,
+                )}
               </p>
             ) : (
               <FindingTriage view={view} labelledBy="triage-title" />
@@ -190,7 +258,7 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
           </TriageBar>
 
           {view.group === 'needs' && (
-            <Card title="صفحه‌ی تصمیم">
+            <Card title={t('صفحه‌ی تصمیم', 'Decision desk')}>
               <DeskMoves floating={false}>
                 <div className="flex flex-col gap-3">
                   {moved !== null && <MovedLine moved={moved} />}
@@ -198,7 +266,7 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
                     href={deskHref(findingDesk(finding))}
                     className="inline-flex min-h-9 w-fit items-center text-sm font-semibold text-accent underline underline-offset-4"
                   >
-                    {DESK_TITLE[findingDesk(finding)]}
+                    {t(DESK_TITLE[findingDesk(finding)])}
                   </Link>
                   {view.pending === null && !isSecurityFinding(finding) && (
                     <DeskMoveButton
@@ -213,12 +281,18 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
             </Card>
           )}
 
-          <Card title="شبیه‌ها">
+          <Card title={t('شبیه‌ها', 'Similar')}>
             {similar.length === 0 ? (
               <p className="text-sm text-muted">
                 {withheld
-                  ? 'عنوان این یافته در کنسول نمایش داده نمی‌شود، پس شبیه‌هایش را فقط از روی پیوندها می‌شود گفت؛ پیوندی نیست.'
-                  : 'یافته‌ی دیگری درباره‌ی همین موضوع در آخرین هم‌گام‌سازی نیست.'}
+                  ? t(
+                      'عنوان این یافته در کنسول نمایش داده نمی‌شود، پس شبیه‌هایش را فقط از روی پیوندها می‌شود گفت؛ پیوندی نیست.',
+                      'This finding’s title is not shown in the console, so similar ones can only be told from links; there is no link.',
+                    )
+                  : t(
+                      'یافته‌ی دیگری درباره‌ی همین موضوع در آخرین هم‌گام‌سازی نیست.',
+                      'No other finding on the same subject is in the latest sync.',
+                    )}
               </p>
             ) : (
               <ul className="flex flex-col gap-3">
@@ -226,7 +300,7 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
                   <li key={other.id} className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <SeverityBadge severity={other.severity} />
-                      <Badge>{STATUS_WORDS[other.status] ?? other.status}</Badge>
+                      <Badge>{t.or(STATUS_WORDS[other.status], other.status)}</Badge>
                       <span className="text-xs text-caption" dir="ltr">
                         {other.id}
                       </span>

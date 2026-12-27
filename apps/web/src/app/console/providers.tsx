@@ -9,7 +9,9 @@ import type {
 import { CONSOLE_PROVIDER_STATUSES } from '@fmip/contracts/console';
 import type { ReactNode } from 'react';
 import { ConsoleLink as Link } from '@/app/console/console-link';
-import { Badge, fa, when } from './ui';
+import { Badge } from './ui';
+import { useT } from '#console-t';
+import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * The football data providers' comparison on the console (T-1830, D-423),
@@ -21,10 +23,10 @@ import { Badge, fa, when } from './ui';
  * «تأییدنشده» wherever it is shown, and can be left out of the total.
  */
 
-export const STATUS_WORDS: Record<ConsoleProviderStatus, string> = {
-  current: 'ارائه‌دهنده‌ی فعلی',
-  candidate: 'نامزد',
-  'not-suitable': 'نامناسب',
+export const STATUS_WORDS: Record<ConsoleProviderStatus, Words> = {
+  current: { fa: 'ارائه‌دهنده‌ی فعلی', en: 'Current provider' },
+  candidate: { fa: 'نامزد', en: 'Candidate' },
+  'not-suitable': { fa: 'نامناسب', en: 'Not suitable' },
 };
 
 const STATUS_TONE: Record<ConsoleProviderStatus, string> = {
@@ -33,10 +35,10 @@ const STATUS_TONE: Record<ConsoleProviderStatus, string> = {
   'not-suitable': 'border-default text-caption',
 };
 
-export const CONFIDENCE_WORDS: Record<ConsoleProviderConfidence, string> = {
-  high: 'اطمینان زیاد',
-  medium: 'اطمینان متوسط',
-  low: 'اطمینان کم',
+export const CONFIDENCE_WORDS: Record<ConsoleProviderConfidence, Words> = {
+  high: { fa: 'اطمینان زیاد', en: 'High confidence' },
+  medium: { fa: 'اطمینان متوسط', en: 'Medium confidence' },
+  low: { fa: 'اطمینان کم', en: 'Low confidence' },
 };
 
 const CONFIDENCE_TONE: Record<ConsoleProviderConfidence, string> = {
@@ -62,7 +64,7 @@ const SCORE_TONE: Record<number, string> = {
   5: 'bg-rating-good/60',
 };
 
-export const UNVERIFIED = 'تأییدنشده';
+export const UNVERIFIED: Words = { fa: 'تأییدنشده', en: 'Unverified' };
 
 /**
  * A provider's fact on one criterion, read as an own property only, so a
@@ -161,23 +163,23 @@ export function sortProviders(
     .map((x) => x.p);
 }
 
-/** A score to one decimal, in Persian digits. */
-export const scoreText = (value: number): string =>
-  new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(
-    value,
-  );
+/** A score to one decimal, in the page's digits. */
+export const scoreText = (value: number, t: ConsoleT = CONSOLE_T.fa): string =>
+  t.n(value, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
-const percent = (share: number): string =>
-  new Intl.NumberFormat('fa-IR', { style: 'percent', maximumFractionDigits: 0 }).format(share);
+const percent = (share: number, t: ConsoleT): string =>
+  t.n(share, { style: 'percent', maximumFractionDigits: 0 });
 
 // --- Pieces ------------------------------------------------------------------------
 
 export function StatusBadge({ status }: { status: ConsoleProviderStatus }) {
-  return <Badge tone={STATUS_TONE[status]}>{STATUS_WORDS[status]}</Badge>;
+  const t = useT();
+  return <Badge tone={STATUS_TONE[status]}>{t(STATUS_WORDS[status])}</Badge>;
 }
 
 export function ConfidenceBadge({ confidence }: { confidence: ConsoleProviderConfidence | null }) {
-  if (confidence === null) return <Badge>اطمینان نامشخص</Badge>;
+  const t = useT();
+  if (confidence === null) return <Badge>{t('اطمینان نامشخص', 'Confidence unknown')}</Badge>;
   const bars = CONFIDENCE_BARS[confidence];
   return (
     <Badge tone={CONFIDENCE_TONE[confidence]}>
@@ -190,18 +192,19 @@ export function ConfidenceBadge({ confidence }: { confidence: ConsoleProviderCon
           />
         ))}
       </span>
-      {CONFIDENCE_WORDS[confidence]}
+      {t(CONFIDENCE_WORDS[confidence])}
     </Badge>
   );
 }
 
 export function UnverifiedBadge() {
+  const t = useT();
   return (
     <Badge tone="border-warning text-warning">
       <span aria-hidden="true" className="me-1">
-        ؟
+        {t('؟', '?')}
       </span>
-      {UNVERIFIED}
+      {t(UNVERIFIED)}
     </Badge>
   );
 }
@@ -214,16 +217,17 @@ export function ScoreCell({
   fact: ConsoleProviderFact | undefined;
   muted: boolean;
 }) {
+  const t = useT();
   if (fact === undefined)
     return (
-      <span className="text-xs text-caption" title="داده نیامده">
-        —<span className="sr-only">داده نیامده</span>
+      <span className="text-xs text-caption" title={t('داده نیامده', 'No data')}>
+        —<span className="sr-only">{t('داده نیامده', 'No data')}</span>
       </span>
     );
   if (fact.score === null)
     return (
       <span className="text-xs text-caption" title={fact.value_fa}>
-        بی‌نمره
+        {t('بی‌نمره', 'No score')}
       </span>
     );
   return (
@@ -232,17 +236,17 @@ export function ScoreCell({
         // Left out of a verified-only total: drawn without its tint, its number still there.
         muted ? 'bg-surface text-caption line-through' : `${SCORE_TONE[fact.score]} text-fg`
       } ${fact.verified ? 'border border-transparent' : 'border border-dashed border-warning'}`}
-      title={`${fact.value_fa}${fact.verified ? '' : ` (${UNVERIFIED})`}`}
+      title={`${fact.value_fa}${fact.verified ? '' : ` (${t(UNVERIFIED)})`}`}
       data-score={fact.score}
       data-verified={fact.verified}
     >
-      {fa(fact.score)}
+      {t.n(fact.score)}
       {!fact.verified && (
         <>
           <span aria-hidden="true" className="ms-0.5 text-xs text-fg">
-            ؟
+            {t('؟', '?')}
           </span>
-          <span className="sr-only"> {UNVERIFIED}</span>
+          <span className="sr-only"> {t(UNVERIFIED)}</span>
         </>
       )}
     </span>
@@ -250,17 +254,27 @@ export function ScoreCell({
 }
 
 export function TotalCell({ total }: { total: Total }) {
-  if (total.value === null) return <span className="text-xs text-caption">بی‌نمره</span>;
+  const t = useT();
+  if (total.value === null)
+    return <span className="text-xs text-caption">{t('بی‌نمره', 'No score')}</span>;
   const whole = total.counted === total.of;
   return (
     <span className="flex flex-col items-start gap-0.5">
       <span className="text-base font-bold text-fg">
-        {scoreText(total.value)}
-        <span className="ms-1 text-xs font-normal text-caption">از ۵</span>
+        {scoreText(total.value, t)}
+        <span className="ms-1 text-xs font-normal text-caption">{t('از ۵', 'out of 5')}</span>
       </span>
       <span className={`text-xs ${whole ? 'text-caption' : 'text-warning'}`}>
-        {fa(total.counted)} از {fa(total.of)} معیار
-        {!whole && ` · ${percent(total.weight_share)} وزن`}
+        {t(
+          <>
+            {t.n(total.counted)} از {t.n(total.of)} معیار
+            {!whole && ` · ${percent(total.weight_share, t)} وزن`}
+          </>,
+          <>
+            {t.n(total.counted)} of {plural(total.of, 'criterion', 'criteria')}{' '}
+            {!whole && ` · ${percent(total.weight_share, t)} of the weight`}
+          </>,
+        )}
       </span>
     </span>
   );
@@ -279,12 +293,13 @@ function TotalBar({ total }: { total: Total }) {
   );
 }
 
-export function priceText(plan: ConsoleProviderPlan) {
-  if (plan.price_month === null) return <span className="text-caption">منتشر نشده</span>;
-  if (plan.price_month === 0) return <span>رایگان</span>;
+export function priceText(plan: ConsoleProviderPlan, t: ConsoleT = CONSOLE_T.fa) {
+  if (plan.price_month === null)
+    return <span className="text-caption">{t('منتشر نشده', 'Not published')}</span>;
+  if (plan.price_month === 0) return <span>{t('رایگان', 'Free')}</span>;
   return (
     <span>
-      {new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(plan.price_month)}{' '}
+      {t.n(plan.price_month, { maximumFractionDigits: 2 })}{' '}
       {plan.currency !== null && (
         <span dir="ltr" className="text-xs text-muted">
           {plan.currency}
@@ -298,11 +313,11 @@ export function priceText(plan: ConsoleProviderPlan) {
 export const dirOf = (words: string | null): 'ltr' | 'rtl' =>
   words !== null && !/[\u0600-\u06FF]/.test(words) ? 'ltr' : 'rtl';
 
-export function trialText(plan: ConsoleProviderPlan): string {
+export function trialText(plan: ConsoleProviderPlan, t: ConsoleT = CONSOLE_T.fa): string {
   if (plan.trial_note !== null) return plan.trial_note;
-  if (plan.trial === true) return 'دارد';
-  if (plan.trial === false) return 'ندارد';
-  return 'نامشخص';
+  if (plan.trial === true) return t('دارد', 'Yes');
+  if (plan.trial === false) return t('ندارد', 'No');
+  return t('نامشخص', 'Unknown');
 }
 
 const hostOf = (url: string): string => {
@@ -314,6 +329,7 @@ const hostOf = (url: string): string => {
 };
 
 function Source({ fact }: { fact: ConsoleProviderFact }) {
+  const t = useT();
   if (fact.source_url !== null)
     return (
       <a
@@ -327,7 +343,7 @@ function Source({ fact }: { fact: ConsoleProviderFact }) {
       </a>
     );
   if (fact.source_note !== null) return <span dir="auto">{fact.source_note}</span>;
-  return <span className="text-caption">منبع نیامده</span>;
+  return <span className="text-caption">{t('منبع نیامده', 'No source given')}</span>;
 }
 
 // --- The provider card -------------------------------------------------------------
@@ -341,6 +357,7 @@ export function ProviderCard({
   criteria: readonly ConsoleProviderCriterion[];
   verifiedOnly: boolean;
 }) {
+  const t = useT();
   const total = weightedTotal(provider, criteria, verifiedOnly);
   const unverified = criteria.filter((c) => factOf(provider, c.key)?.verified === false).length;
   return (
@@ -358,7 +375,14 @@ export function ProviderCard({
           <ConfidenceBadge confidence={provider.confidence} />
           {unverified > 0 && (
             <Badge tone="border-warning text-warning">
-              {fa(unverified)} واقعیت {UNVERIFIED}
+              {t(
+                <>
+                  {t.n(unverified)} واقعیت {UNVERIFIED.fa}
+                </>,
+                <>
+                  {UNVERIFIED.en}: {plural(unverified, 'fact')}
+                </>,
+              )}
             </Badge>
           )}
         </div>
@@ -375,7 +399,7 @@ export function ProviderCard({
         )}
         <div className="flex max-w-sm flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3 text-sm text-muted">
-            <span>جمع وزنی</span>
+            <span>{t('جمع وزنی', 'Weighted total')}</span>
             <TotalCell total={total} />
           </div>
           <TotalBar total={total} />
@@ -386,24 +410,41 @@ export function ProviderCard({
       </header>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <ListBlock title="نقاط قوت" items={provider.pros_fa} glyph="+" tone="text-success" />
-        <ListBlock title="نقاط ضعف" items={provider.cons_fa} glyph="−" tone="text-danger" />
+        <ListBlock
+          title={t('نقاط قوت', 'Strengths')}
+          items={provider.pros_fa}
+          glyph="+"
+          tone="text-success"
+        />
+        <ListBlock
+          title={t('نقاط ضعف', 'Weaknesses')}
+          items={provider.cons_fa}
+          glyph="−"
+          tone="text-danger"
+        />
       </div>
 
       <dl className="grid gap-3 text-sm md:grid-cols-2">
         <div className="rounded-tile bg-surface-raised p-3">
-          <dt className="text-xs font-bold text-muted">مجوز و نمایش عمومی</dt>
-          <dd className="mt-1 text-fg">{provider.licence_fa ?? 'نیامده'}</dd>
+          <dt className="text-xs font-bold text-muted">
+            {t('مجوز و نمایش عمومی', 'Licence and public display')}
+          </dt>
+          <dd className="mt-1 text-fg">{provider.licence_fa ?? t('نیامده', 'Not given')}</dd>
         </div>
         <div className="rounded-tile bg-surface-raised p-3">
-          <dt className="text-xs font-bold text-muted">تحریم و پرداخت</dt>
-          <dd className="mt-1 text-fg">{provider.sanctions_fa ?? 'نیامده'}</dd>
+          <dt className="text-xs font-bold text-muted">
+            {t('تحریم و پرداخت', 'Sanctions and payment')}
+          </dt>
+          <dd className="mt-1 text-fg">{provider.sanctions_fa ?? t('نیامده', 'Not given')}</dd>
         </div>
       </dl>
 
       <details className="group">
         <summary className="min-h-touch cursor-pointer text-sm font-bold text-fg">
-          واقعیت‌ها با منبع ({fa(Object.keys(provider.facts).length)})
+          {t(
+            <>واقعیت‌ها با منبع ({t.n(Object.keys(provider.facts).length)})</>,
+            <>Facts with sources ({t.n(Object.keys(provider.facts).length)})</>,
+          )}
         </summary>
         <ul className="mt-2 flex flex-col divide-y divide-default">
           {criteria.map((criterion) => {
@@ -416,16 +457,37 @@ export function ProviderCard({
                   {fact !== undefined && !fact.verified && <UnverifiedBadge />}
                 </div>
                 {fact === undefined ? (
-                  <p className="text-sm text-caption">پژوهش درباره‌ی این معیار چیزی نیاورده است.</p>
+                  <p className="text-sm text-caption">
+                    {t(
+                      'پژوهش درباره‌ی این معیار چیزی نیاورده است.',
+                      'The research found nothing on this criterion.',
+                    )}
+                  </p>
                 ) : (
                   <>
                     <p className="text-sm text-fg">{fact.value_fa}</p>
                     <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                       <span>
-                        منبع: <Source fact={fact} />
+                        {t(
+                          <>
+                            منبع: <Source fact={fact} />
+                          </>,
+                          <>
+                            Source: <Source fact={fact} />
+                          </>,
+                        )}
                       </span>
                       <span>
-                        بررسی: {fact.checked === null ? 'روزش نیامده' : when(fact.checked, false)}
+                        {t(
+                          <>
+                            بررسی:{' '}
+                            {fact.checked === null ? 'روزش نیامده' : t.when(fact.checked, false)}
+                          </>,
+                          <>
+                            Checked:{' '}
+                            {fact.checked === null ? 'date not given' : t.when(fact.checked, false)}
+                          </>,
+                        )}
                       </span>
                     </p>
                   </>
@@ -450,11 +512,12 @@ function ListBlock({
   glyph: string;
   tone: string;
 }) {
+  const t = useT();
   return (
     <div>
       <h4 className="text-sm font-bold text-fg">{title}</h4>
       {items.length === 0 ? (
-        <p className="mt-1 text-sm text-caption">نیامده</p>
+        <p className="mt-1 text-sm text-caption">{t('نیامده', 'Not given')}</p>
       ) : (
         <ul className="mt-1 flex flex-col gap-1 text-sm text-fg">
           {items.map((item) => (
@@ -534,6 +597,7 @@ export function SortHead({
   children: ReactNode;
   firstDir?: SortDir;
 }) {
+  const t = useT();
   const active = view.sort === sort;
   const dir: SortDir = active ? (view.dir === 'desc' ? 'asc' : 'desc') : firstDir;
   return (
@@ -548,7 +612,11 @@ export function SortHead({
         {active ? (view.dir === 'desc' ? '▼' : '▲') : '↕'}
       </span>
       {active && (
-        <span className="sr-only">{view.dir === 'desc' ? 'مرتب: نزولی' : 'مرتب: صعودی'}</span>
+        <span className="sr-only">
+          {view.dir === 'desc'
+            ? t('مرتب: نزولی', 'Sorted: descending')
+            : t('مرتب: صعودی', 'Sorted: ascending')}
+        </span>
       )}
     </Link>
   );

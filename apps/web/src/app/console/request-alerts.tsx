@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { registerReminderDevice, setRequestAlerts } from '@/lib/console-actions';
+import { useT } from '#console-t';
+import { type Words } from '@/lib/console-lang';
 
 /**
  * «اعلان درخواست‌های تازه» (T-1832, D-425): a browser notification when
@@ -40,17 +42,32 @@ export function alertView({
   return subscribed ? 'on' : 'on_elsewhere';
 }
 
-export const ALERT_WORDS: Record<AlertView, string> = {
-  checking: 'در حال بررسی این مرورگر…',
-  absent: 'فرستادن اعلان روی این سرور روشن نیست؛ درخواست‌های تازه فقط در همین صفحه دیده می‌شوند.',
-  unsupported:
-    'این مرورگر اعلان نمی‌گیرد. در آیفون، کنسول را با «افزودن به صفحهٔ اصلی» نصب کنید و از همان باز کنید.',
-  denied:
-    'مرورگر اعلان این نشانی را مسدود کرده است؛ از تنظیمات سایت در مرورگر اجازه دهید و صفحه را دوباره باز کنید.',
-  on: 'روشن است: وقتی کس دیگری درخواستی ثبت کند، روی این مرورگر اعلان می‌آید.',
-  on_elsewhere:
-    'برای شما روشن است، ولی این مرورگر هنوز اعلان نمی‌گیرد؛ اعلان‌ها به مرورگرهای دیگرتان می‌رود.',
-  off: 'خاموش است: درخواست‌های تازه اعلان نمی‌شوند.',
+export const ALERT_WORDS: Record<AlertView, Words> = {
+  checking: { fa: 'در حال بررسی این مرورگر…', en: 'Checking this browser…' },
+  absent: {
+    fa: 'فرستادن اعلان روی این سرور روشن نیست؛ درخواست‌های تازه فقط در همین صفحه دیده می‌شوند.',
+    en: 'Sending notifications is not turned on for this server; new requests show only on this page.',
+  },
+  unsupported: {
+    fa: 'این مرورگر اعلان نمی‌گیرد. در آیفون، کنسول را با «افزودن به صفحهٔ اصلی» نصب کنید و از همان باز کنید.',
+    en: 'This browser does not get notifications. On an iPhone, install the console with “Add to Home Screen” and open it from there.',
+  },
+  denied: {
+    fa: 'مرورگر اعلان این نشانی را مسدود کرده است؛ از تنظیمات سایت در مرورگر اجازه دهید و صفحه را دوباره باز کنید.',
+    en: 'The browser has blocked notifications for this address; allow them in the browser’s site settings and open the page again.',
+  },
+  on: {
+    fa: 'روشن است: وقتی کس دیگری درخواستی ثبت کند، روی این مرورگر اعلان می‌آید.',
+    en: 'On: when someone else files a request, this browser gets a notification.',
+  },
+  on_elsewhere: {
+    fa: 'برای شما روشن است، ولی این مرورگر هنوز اعلان نمی‌گیرد؛ اعلان‌ها به مرورگرهای دیگرتان می‌رود.',
+    en: 'On for you, but this browser does not get notifications yet; they go to your other browsers.',
+  },
+  off: {
+    fa: 'خاموش است: درخواست‌های تازه اعلان نمی‌شوند.',
+    en: 'Off: new requests are not notified.',
+  },
 };
 
 /** A VAPID key, base64url, as the bytes `PushManager.subscribe` takes. */
@@ -77,6 +94,7 @@ export function RequestAlerts({
   workerUrl: string;
   scope: string;
 }) {
+  const t = useT();
   const [support, setSupport] = useState<Support>('checking');
   const [subscribed, setSubscribed] = useState(false);
   const [wanted, setWanted] = useState(initiallyWanted);
@@ -122,7 +140,12 @@ export function RequestAlerts({
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
         if (permission === 'denied') setSupport('denied');
-        setMessage('بدون اجازهٔ مرورگر اعلانی نمی‌آید.');
+        setMessage(
+          t(
+            'بدون اجازهٔ مرورگر اعلانی نمی‌آید.',
+            'No notification arrives without the browser’s permission.',
+          ),
+        );
         return;
       }
       const registration = await navigator.serviceWorker.register(workerUrl, { scope });
@@ -146,7 +169,12 @@ export function RequestAlerts({
       }
       setWanted(true);
     } catch {
-      setMessage('روشن کردن اعلان ممکن نشد. دوباره امتحان کنید.');
+      setMessage(
+        t(
+          'روشن کردن اعلان ممکن نشد. دوباره امتحان کنید.',
+          'Could not turn notifications on. Try again.',
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -160,7 +188,7 @@ export function RequestAlerts({
       if (!set.ok) setMessage(set.error);
       else setWanted(false);
     } catch {
-      setMessage('خاموش کردن ممکن نشد.');
+      setMessage(t('خاموش کردن ممکن نشد.', 'Could not turn them off.'));
     } finally {
       setBusy(false);
     }
@@ -172,7 +200,7 @@ export function RequestAlerts({
     <div className="flex flex-col gap-2" data-testid="request-alerts" data-view={view}>
       <div className="flex items-center justify-between gap-3">
         <span id="request-alerts-label" className="text-sm font-bold text-fg">
-          اعلان درخواست‌های تازه
+          {t('اعلان درخواست‌های تازه', 'New request notifications')}
         </span>
         <button
           type="button"
@@ -195,7 +223,7 @@ export function RequestAlerts({
         role="status"
         aria-live="polite"
       >
-        {busy ? '…' : ALERT_WORDS[view]}
+        {busy ? '…' : t(ALERT_WORDS[view])}
       </p>
       {view === 'on_elsewhere' && support === 'ready' && (
         <button
@@ -204,14 +232,15 @@ export function RequestAlerts({
           disabled={busy}
           className="min-h-touch self-start rounded-control border border-strong px-3 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
         >
-          این مرورگر هم اعلان بگیرد
+          {t('این مرورگر هم اعلان بگیرد', 'Notify this browser too')}
         </button>
       )}
       {message !== null && <p className="text-sm text-danger">{message}</p>}
       <p className="text-xs text-caption">
-        فقط درخواست‌هایی که دیگران ثبت می‌کنند اعلان می‌شوند، نه درخواست خود شما؛ در اعلان فقط نام
-        ثبت‌کننده و عنوان درخواست می‌آید. در آیفون، اعلان فقط وقتی می‌رسد که کنسول با «افزودن به
-        صفحهٔ اصلی» نصب شده و از همان باز شده باشد. خاموش کردن، یادآورهای تقویم را خاموش نمی‌کند.
+        {t(
+          'فقط درخواست‌هایی که دیگران ثبت می‌کنند اعلان می‌شوند، نه درخواست خود شما؛ در اعلان فقط نام ثبت‌کننده و عنوان درخواست می‌آید. در آیفون، اعلان فقط وقتی می‌رسد که کنسول با «افزودن به صفحهٔ اصلی» نصب شده و از همان باز شده باشد. خاموش کردن، یادآورهای تقویم را خاموش نمی‌کند.',
+          'Only requests that others file are notified, not your own; a notification carries only the filer’s name and the request’s title. On an iPhone, notifications arrive only when the console has been installed with “Add to Home Screen” and opened from there. Turning them off does not turn off calendar reminders.',
+        )}
       </p>
     </div>
   );

@@ -14,6 +14,7 @@ import { conditionWords, duration, groupOf } from './server-words';
 
 const state = vi.hoisted(() => ({ report: null as unknown, ok: true, asked: '' }));
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock('@/app/console/console-link', () => ({
   ConsoleLink: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (

@@ -8,6 +8,7 @@ import { byUrgency, isLate, labelsFromWords, matches, quietDays } from './board-
 
 const state = vi.hoisted(() => ({ cards: [] as unknown[], ok: true }));
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/app/console/console-link', () => ({
   ConsoleLink: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>

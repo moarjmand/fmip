@@ -71,7 +71,7 @@ const { Pager, pageOf } = await import('./pager');
 const { inputClass } = await import('./ui');
 const {
   TRIAGE_GROUPS,
-  WITHHELD_TITLE,
+  WITHHELD_WORDS,
   findingParts,
   nextSyncWords,
   rejectReason,
@@ -427,7 +427,7 @@ describe('a finding someone has decided', () => {
 describe('a security finding', () => {
   it('gives an account that is not the owner the reason, and no button', () => {
     const html = row(SECURITY, MATE);
-    expect(html).toContain(OWNER_ONLY_WORDS);
+    expect(html).toContain(OWNER_ONLY_WORDS.fa);
     expect(buttons(html)).toEqual([]);
     // The owner has the three buttons, by id.
     expect(buttons(row(SECURITY, OWNER))).toEqual(['قبول', 'رد…', 'به تعویق…']);
@@ -439,7 +439,7 @@ describe('a security finding', () => {
   it('never draws the title while the detail is withheld, whatever the snapshot carries', () => {
     for (const me of [OWNER, MATE]) {
       const html = row(SECURITY, me);
-      expect(html).toContain(WITHHELD_TITLE);
+      expect(html).toContain(WITHHELD_WORDS.fa);
       expect(html).not.toContain('must not draw');
     }
     // Released by the computer (its detail came): the title is its own again.
@@ -685,9 +685,9 @@ describe("a finding's own page", () => {
   it('keeps a withheld security finding to its id, for the owner and for the other account', async () => {
     world.me = MATE;
     const html = await page(SECURITY);
-    expect(html).toContain(WITHHELD_TITLE);
+    expect(html).toContain(WITHHELD_WORDS.fa);
     expect(html).not.toContain('must not draw');
-    expect(html).toContain(OWNER_ONLY_WORDS);
+    expect(html).toContain(OWNER_ONLY_WORDS.fa);
     expect(buttons(html)).toEqual([]);
     expect(html).not.toMatch(/<h2[^>]*>شواهد<\/h2>/);
     world.me = OWNER;
@@ -704,23 +704,23 @@ describe("a finding's own page", () => {
 
   it('reads nothing from the phrase the snapshot carries in place of a withheld title (T-1948)', () => {
     // The page's phrase is the one the computer and the server write.
-    expect(WITHHELD_TITLE).toBe(CONSOLE_WITHHELD_FINDING_TITLE);
+    expect(WITHHELD_WORDS.fa).toBe(CONSOLE_WITHHELD_FINDING_TITLE);
     // As the API answers since T-1948: every withheld security finding has the same "title".
     const sent = FINDINGS.map((f) =>
-      f.agent === 'security' && f.detail === null ? { ...f, title: WITHHELD_TITLE } : f,
+      f.agent === 'security' && f.detail === null ? { ...f, title: WITHHELD_WORDS.fa } : f,
     );
-    const withheld = sent.filter((f) => f.title === WITHHELD_TITLE);
+    const withheld = sent.filter((f) => f.title === WITHHELD_WORDS.fa);
     expect(withheld.length).toBeGreaterThan(1);
     // Two findings with the same phrase are not the same subject, and it is like no real title.
     for (const one of withheld) expect(similarFindings(one, sent)).toEqual([]);
     for (const one of sent)
       expect(
-        similarFindings(one, sent).filter((f) => f.title === WITHHELD_TITLE),
+        similarFindings(one, sent).filter((f) => f.title === WITHHELD_WORDS.fa),
         one.id,
       ).toEqual([]);
     // The row draws the phrase once, as the withheld mark and not as a title of its own.
-    const html = row(SECURITY, OWNER, { title: WITHHELD_TITLE });
-    expect(html.split(WITHHELD_TITLE)).toHaveLength(2);
+    const html = row(SECURITY, OWNER, { title: WITHHELD_WORDS.fa });
+    expect(html.split(WITHHELD_WORDS.fa)).toHaveLength(2);
     expect(html).toContain('data-withheld="title"');
     // The groups and their counts come from the status alone, whatever the title.
     expect(triageCounts(sent)).toEqual(triageCounts(FINDINGS));

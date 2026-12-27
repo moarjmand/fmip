@@ -16,7 +16,9 @@ import {
   versionNumber,
 } from './model-notes';
 import { textWidth, wrap } from './schematic';
-import { fa, when } from './ui';
+import { useT } from '#console-t';
+import { Flow, FlowText } from './svg-flow';
+import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * The forecast model as a drawing (T-1752, D-371), server-rendered SVG as
@@ -32,40 +34,67 @@ import { fa, when } from './ui';
 // --- Words -------------------------------------------------------------------
 
 export const INPUT_STATE_WORDS = {
-  available: 'در دسترس',
-  limited: 'ناکامل',
-  not_supplied: 'موجود نیست',
-  delayed: 'با تأخیر',
+  available: { fa: 'در دسترس', en: 'available' },
+  limited: { fa: 'ناکامل', en: 'incomplete' },
+  not_supplied: { fa: 'موجود نیست', en: 'not available' },
+  delayed: { fa: 'با تأخیر', en: 'delayed' },
 } as const;
 
 /** One input's count and freshness, in words, from what the API counted. */
-export function inputWords(state: ConsoleModelInputState | undefined): string {
-  if (state === undefined) return 'شمرده نشد';
-  const newest = state.newest_at === null ? '' : `؛ تازه‌ترین ${when(state.newest_at, false)}`;
-  const word = INPUT_STATE_WORDS[state.coverage];
+export function inputWords(
+  state: ConsoleModelInputState | undefined,
+  t: ConsoleT = CONSOLE_T.fa,
+): string {
+  if (state === undefined) return t('شمرده نشد', 'Not counted');
+  const newest =
+    state.newest_at === null
+      ? ''
+      : t(
+          `؛ تازه‌ترین ${t.when(state.newest_at, false)}`,
+          `; newest ${t.when(state.newest_at, false)}`,
+        );
+  const word = t(INPUT_STATE_WORDS[state.coverage]);
   switch (state.key) {
     case 'results':
-      return `${fa(state.count)} مسابقه در پنجره‌ی ۱۱۰۰ روزه، ${fa(state.groups ?? 0)} لیگ${
-        (state.late_groups ?? 0) > 0
-          ? `؛ در ${fa(state.late_groups ?? 0)} لیگ${
-              state.late_of == null ? '' : ` از ${fa(state.late_of)} لیگ این نسخه`
-            } نتیجه‌ی بازی‌های اخیر هنوز نیامده`
-          : ''
-      }${newest} — ${word}`;
+      return t(
+        `${t.n(state.count)} مسابقه در پنجره‌ی ۱۱۰۰ روزه، ${t.n(state.groups ?? 0)} لیگ${
+          (state.late_groups ?? 0) > 0
+            ? `؛ در ${t.n(state.late_groups ?? 0)} لیگ${
+                state.late_of == null ? '' : ` از ${t.n(state.late_of)} لیگ این نسخه`
+              } نتیجه‌ی بازی‌های اخیر هنوز نیامده`
+            : ''
+        }${newest} — ${word}`,
+        `${plural(state.count, 'match', 'matches')} in the 1,100-day window, ${plural(state.groups ?? 0, 'league')}${(state.late_groups ?? 0) > 0 ? `; recent results still missing in ${state.late_of == null ? plural(state.late_groups ?? 0, 'league') : `${t.n(state.late_groups ?? 0)} of this version’s ${plural(state.late_of, 'league')}`}` : ''}${newest} — ${word}`,
+      );
     case 'cross_league':
-      return `${fa(state.count)} مسابقه در پنجره${newest}${
-        (state.left_out ?? []).length > 0
-          ? `؛ ${fa(state.left_out.length)} رقابت عمداً در این شمار نیست (D-304)`
-          : ''
-      } — ${word}`;
+      return t(
+        `${t.n(state.count)} مسابقه در پنجره${newest}${
+          (state.left_out ?? []).length > 0
+            ? `؛ ${t.n(state.left_out.length)} رقابت عمداً در این شمار نیست (D-304)`
+            : ''
+        } — ${word}`,
+        `${plural(state.count, 'match', 'matches')} in the window${newest}${(state.left_out ?? []).length > 0 ? `; ${plural(state.left_out.length, 'competition')} deliberately not counted here (D-304)` : ''} — ${word}`,
+      );
     case 'own_elo':
-      return `${fa(state.count)} باشگاه${newest} — ${word}`;
+      return t(
+        `${t.n(state.count)} باشگاه${newest} — ${word}`,
+        `${plural(state.count, 'club')}${newest} — ${word}`,
+      );
     case 'expected_goals':
-      return `برای ${fa(state.count)} از ${fa(state.of ?? 0)} مسابقه‌ی تمام‌شده‌ی ۹۰ روز اخیر — ${word}`;
+      return t(
+        `برای ${t.n(state.count)} از ${t.n(state.of ?? 0)} مسابقه‌ی تمام‌شده‌ی ۹۰ روز اخیر — ${word}`,
+        `For ${t.n(state.count)} of ${plural(state.of ?? 0, 'match', 'matches')} finished in the last 90 days — ${word}`,
+      );
     case 'lineups':
-      return `هر دو ترکیب برای ${fa(state.count)} از ${fa(state.of ?? 0)} مسابقه‌ی ۳۰ روز اخیر — ${word}`;
+      return t(
+        `هر دو ترکیب برای ${t.n(state.count)} از ${t.n(state.of ?? 0)} مسابقه‌ی ۳۰ روز اخیر — ${word}`,
+        `Both line-ups for ${t.n(state.count)} of ${plural(state.of ?? 0, 'match', 'matches')} in the last 30 days — ${word}`,
+      );
     case 'absences':
-      return `برای ${fa(state.count)} مسابقه${newest} — ${word}`;
+      return t(
+        `برای ${t.n(state.count)} مسابقه${newest} — ${word}`,
+        `For ${plural(state.count, 'match', 'matches')}${newest} — ${word}`,
+      );
   }
 }
 
@@ -119,14 +148,18 @@ const TONE: Record<Item['tone'], string> = {
   outside: 'fill-canvas stroke-muted',
 };
 
-const PILL_WORDS: Record<Pill, string> = {
-  used: 'به‌کار می‌رود',
-  new: 'از این نسخه به‌کار می‌رود',
-  not: 'به‌کار نمی‌رود',
-  silent: 'به مدل می‌رسد یا نام برده شده، ولی اثری ندارد',
+const PILL_WORDS: Record<Pill, Words> = {
+  used: { fa: 'به‌کار می‌رود', en: 'used' },
+  new: { fa: 'از این نسخه به‌کار می‌رود', en: 'used from this version on' },
+  not: { fa: 'به‌کار نمی‌رود', en: 'not used' },
+  silent: {
+    fa: 'به مدل می‌رسد یا نام برده شده، ولی اثری ندارد',
+    en: 'reaches the model or is named, but has no effect',
+  },
 };
 
 function PillRow({ pills, right, y }: { pills: Box['pills']; right: number; y: number }) {
+  const t = useT();
   return (
     <g data-part="pills">
       {pills.map((pill, i) => {
@@ -134,7 +167,7 @@ function PillRow({ pills, right, y }: { pills: Box['pills']; right: number; y: n
         const filled = pill.state === 'used' || pill.state === 'new';
         return (
           <g key={pill.version}>
-            <title>{`${pill.version}: ${PILL_WORDS[pill.state]}`}</title>
+            <title>{`${pill.version}: ${t(PILL_WORDS[pill.state])}`}</title>
             <rect
               x={x}
               y={y}
@@ -145,17 +178,17 @@ function PillRow({ pills, right, y }: { pills: Box['pills']; right: number; y: n
               strokeWidth={1}
               strokeDasharray={pill.state === 'silent' ? '3 2' : undefined}
             />
-            <text
+            <FlowText
               x={x + PILL_W / 2}
               y={y + 11.5}
-              textAnchor="middle"
-              direction="ltr"
+              align="middle"
+              latin
               fontSize={10.5}
               fontWeight={700}
               className={filled ? 'fill-surface' : 'fill-caption'}
             >
               {`${pill.state === 'new' ? '+' : ''}${versionNumber(pill.version).slice(0, 3)}`}
-            </text>
+            </FlowText>
           </g>
         );
       })}
@@ -178,31 +211,27 @@ function BoxView({ box, right, top }: { box: Box; right: number; top: number }) 
         strokeDasharray={box.tone === 'outside' ? '4 3' : undefined}
       />
       {box.lines.map((line, i) => (
-        <text
+        <FlowText
           key={`l${i}`}
           x={right - PAD}
           y={top + PAD + 12.5 + i * LH}
-          direction="rtl"
-          textAnchor="start"
           fontSize={LABEL}
           fontWeight={700}
           className="fill-fg"
         >
           {line}
-        </text>
+        </FlowText>
       ))}
       {box.detailLines.map((line, i) => (
-        <text
+        <FlowText
           key={`d${i}`}
           x={right - PAD}
           y={top + PAD + 11 + box.lines.length * LH + i * DLH}
-          direction="rtl"
-          textAnchor="start"
           fontSize={DETAIL}
           className="fill-muted"
         >
           {line}
-        </text>
+        </FlowText>
       ))}
       {box.pills.length > 0 && (
         <PillRow
@@ -228,17 +257,9 @@ function stack(heights: number[], top: number, gap: number): number[] {
 
 function Title({ text, right, y }: { text: string; right: number; y: number }) {
   return (
-    <text
-      x={right}
-      y={y}
-      direction="rtl"
-      textAnchor="start"
-      fontSize={13}
-      fontWeight={700}
-      className="fill-muted"
-    >
+    <FlowText x={right} y={y} fontSize={13} fontWeight={700} className="fill-muted">
       {text}
-    </text>
+    </FlowText>
   );
 }
 
@@ -330,33 +351,33 @@ function pillsOf(
   });
 }
 
-function parts(inputs: readonly ConsoleModelInputState[], shown: readonly string[]) {
+function parts(inputs: readonly ConsoleModelInputState[], shown: readonly string[], t: ConsoleT) {
   const byKey = new Map(inputs.map((i) => [i.key, i]));
   const inputItems: Item[] = PIPELINE_INPUTS.map((input) => ({
-    label: input.title,
+    label: t(input.title),
     details: [
-      input.source,
-      input.input === null ? (input.plain ?? '') : inputWords(byKey.get(input.input)),
+      t(input.source),
+      input.input === null ? t.or(input.plain, '') : inputWords(byKey.get(input.input), t),
     ].filter((d) => d !== ''),
     pills: pillsOf(input, shown),
     tone: 'input',
   }));
   const stepItems: Item[] = PIPELINE_STEPS.map((step, i) => ({
-    label: `${fa(i + 1)}. ${step.title}`,
-    details: [step.detail],
+    label: `${t.n(i + 1)}. ${t(step.title)}`,
+    details: [t(step.detail)],
     pills: pillsOf(step, shown),
     tone: 'step',
   }));
   const outputItems: Item[] = PIPELINE_OUTPUTS.map((output) => ({
-    label: output.title,
-    details: [output.detail],
+    label: t(output.title),
+    details: [t(output.detail)],
     pills: [],
     tone: 'output',
   }));
   const outsideItems: Item[] = [
     ...PIPELINE_OUTSIDE.map((item) => ({
-      label: item.title,
-      details: [item.detail, inputWords(byKey.get(item.input))],
+      label: t(item.title),
+      details: [t(item.detail), inputWords(byKey.get(item.input), t)],
       pills: shown.map((version) => ({
         version,
         state: item.silent === true ? ('silent' as const) : ('not' as const),
@@ -365,8 +386,13 @@ function parts(inputs: readonly ConsoleModelInputState[], shown: readonly string
       href: '?part=ledger',
     })),
     {
-      label: 'و هر عامل دیگری که آزموده شد',
-      details: ['استراحت، مربی، انگیزه، سابقه‌ی رودررو، … → دفتر آزمایش‌ها'],
+      label: t('و هر عامل دیگری که آزموده شد', 'And every other factor tested'),
+      details: [
+        t(
+          'استراحت، مربی، انگیزه، سابقه‌ی رودررو، … → دفتر آزمایش‌ها',
+          'Rest, coach, motivation, head-to-head, … → test ledger',
+        ),
+      ],
       pills: [],
       tone: 'outside' as const,
       href: '?part=ledger',
@@ -375,22 +401,31 @@ function parts(inputs: readonly ConsoleModelInputState[], shown: readonly string
   return { inputItems, stepItems, outputItems, outsideItems };
 }
 
-const LEGEND: { kind: 'used' | 'new' | 'not' | 'silent' | 'outside' | 'arrow'; label: string }[] = [
-  { kind: 'used', label: 'این نسخه به‌کارش می‌برد' },
-  { kind: 'new', label: 'نخستین نسخه‌ی ذخیره‌شده که به‌کارش برد' },
-  { kind: 'not', label: 'به‌کار نمی‌برد' },
-  { kind: 'silent', label: 'می‌رسد یا نام برده شده، ولی اثری ندارد' },
-  { kind: 'outside', label: 'بیرون از مدل' },
-  { kind: 'arrow', label: 'جهت کار' },
+const LEGEND: { kind: 'used' | 'new' | 'not' | 'silent' | 'outside' | 'arrow'; label: Words }[] = [
+  { kind: 'used', label: { fa: 'این نسخه به‌کارش می‌برد', en: 'This version uses it' } },
+  {
+    kind: 'new',
+    label: { fa: 'نخستین نسخه‌ی ذخیره‌شده که به‌کارش برد', en: 'First stored version to use it' },
+  },
+  { kind: 'not', label: { fa: 'به‌کار نمی‌برد', en: 'Does not use it' } },
+  {
+    kind: 'silent',
+    label: {
+      fa: 'می‌رسد یا نام برده شده، ولی اثری ندارد',
+      en: 'Arrives or is named, but has no effect',
+    },
+  },
+  { kind: 'outside', label: { fa: 'بیرون از مدل', en: 'Outside the model' } },
+  { kind: 'arrow', label: { fa: 'جهت کار', en: 'Flow' } },
 ];
 
 /** The legend's entries placed from the inline start, wrapping; and its height. */
-function legendLayout(w: number) {
+function legendLayout(w: number, t: ConsoleT) {
   const rows: { entry: (typeof LEGEND)[number]; dx: number; dy: number }[] = [];
   let dx = 0;
   let dy = 0;
   for (const entry of LEGEND) {
-    const ew = PILL_W + 6 + textWidth(entry.label, 11.5) + 18;
+    const ew = PILL_W + 6 + textWidth(t(entry.label), 11.5) + 18;
     if (dx > 0 && dx + ew > w) {
       dx = 0;
       dy += 22;
@@ -402,10 +437,11 @@ function legendLayout(w: number) {
 }
 
 function Legend({ id, w, right, top }: { id: string; w: number; right: number; top: number }) {
-  const { rows } = legendLayout(w);
+  const t = useT();
+  const { rows } = legendLayout(w, t);
   return (
     <g data-section="legend">
-      <Title text="راهنما" right={right} y={top + 15} />
+      <Title text={t('راهنما', 'Key')} right={right} y={top + 15} />
       {rows.map(({ entry, dx: x0, dy: y0 }) => {
         const x = right - x0;
         const y = top + HEAD + y0;
@@ -440,11 +476,11 @@ function Legend({ id, w, right, top }: { id: string; w: number; right: number; t
                   strokeWidth={1}
                   strokeDasharray={entry.kind === 'silent' ? '3 2' : undefined}
                 />
-                <text
+                <FlowText
                   x={x - PILL_W / 2}
                   y={y + 11.5}
-                  textAnchor="middle"
-                  direction="ltr"
+                  align="middle"
+                  latin
                   fontSize={10.5}
                   fontWeight={700}
                   className={
@@ -452,19 +488,12 @@ function Legend({ id, w, right, top }: { id: string; w: number; right: number; t
                   }
                 >
                   {entry.kind === 'new' ? '+0.6' : '0.6'}
-                </text>
+                </FlowText>
               </>
             )}
-            <text
-              x={x - PILL_W - 6}
-              y={y + 12}
-              direction="rtl"
-              textAnchor="start"
-              fontSize={11.5}
-              className="fill-muted"
-            >
-              {entry.label}
-            </text>
+            <FlowText x={x - PILL_W - 6} y={y + 12} fontSize={11.5} className="fill-muted">
+              {t(entry.label)}
+            </FlowText>
           </g>
         );
       })}
@@ -483,12 +512,13 @@ function Drawing({
   shown: readonly string[];
   layout: 'wide' | 'narrow';
 }) {
+  const t = useT();
   const id = `model-schematic-${layout}`;
   const wide = layout === 'wide';
   const W = wide ? 1048 : 300;
   const inner = W - 2 * M;
   const right = W - M;
-  const { inputItems, stepItems, outputItems, outsideItems } = parts(inputs, shown);
+  const { inputItems, stepItems, outputItems, outsideItems } = parts(inputs, shown, t);
   const nodes: ReactNode[] = [];
   let y = M;
   if (wide) {
@@ -502,7 +532,7 @@ function Drawing({
     nodes.push(
       <Column
         key="i"
-        title="داده‌ی ورودی: آنچه انبار الان دارد"
+        title={t('داده‌ی ورودی: آنچه انبار الان دارد', 'Input data: what the store has now')}
         boxes={ins}
         right={rights[0]!}
         top={y}
@@ -510,13 +540,20 @@ function Drawing({
       />,
       <Column
         key="s"
-        title={`خط‌لوله‌ی یک پیش‌بینی: ${MODEL_NAME}`}
+        title={t(`خط‌لوله‌ی یک پیش‌بینی: ${MODEL_NAME}`, `One forecast’s pipeline: ${MODEL_NAME}`)}
         boxes={steps}
         right={rights[1]!}
         top={y}
         section="steps"
       />,
-      <Column key="o" title="خروجی" boxes={outs} right={rights[2]!} top={y} section="outputs" />,
+      <Column
+        key="o"
+        title={t('خروجی', 'Output')}
+        boxes={outs}
+        right={rights[2]!}
+        top={y}
+        section="outputs"
+      />,
     );
     for (let i = 0; i < 2; i += 1) {
       const ay = y + HEAD + Math.min(heights[i]!, heights[i + 1]!, 140) / 2;
@@ -549,7 +586,10 @@ function Drawing({
           strokeDasharray="6 4"
         />
         <Title
-          text="آزموده‌شده و بیرون مانده: هیچ نسخه‌ای نمی‌خواند"
+          text={t(
+            'آزموده‌شده و بیرون مانده: هیچ نسخه‌ای نمی‌خواند',
+            'Tested and left out: no version reads it',
+          )}
           right={right - PAD}
           y={y + 17}
         />
@@ -568,7 +608,7 @@ function Drawing({
     nodes.push(
       <Column
         key="i"
-        title="داده‌ی ورودی: آنچه انبار الان دارد"
+        title={t('داده‌ی ورودی: آنچه انبار الان دارد', 'Input data: what the store has now')}
         boxes={ins}
         right={right}
         top={y}
@@ -581,7 +621,7 @@ function Drawing({
     nodes.push(
       <Column
         key="s"
-        title={`خط‌لوله‌ی یک پیش‌بینی: ${MODEL_NAME}`}
+        title={t(`خط‌لوله‌ی یک پیش‌بینی: ${MODEL_NAME}`, `One forecast’s pipeline: ${MODEL_NAME}`)}
         boxes={steps}
         right={right}
         top={y}
@@ -592,7 +632,14 @@ function Drawing({
     down('d1');
     const outs = outputItems.map((i) => measure(i, inner));
     nodes.push(
-      <Column key="o" title="خروجی" boxes={outs} right={right} top={y} section="outputs" />,
+      <Column
+        key="o"
+        title={t('خروجی', 'Output')}
+        boxes={outs}
+        right={right}
+        top={y}
+        section="outputs"
+      />,
     );
     y += columnHeight(outs) + 24;
     const outs2 = outsideItems.map((i) => measure(i, inner - 2 * PAD));
@@ -614,7 +661,11 @@ function Drawing({
           strokeWidth={1}
           strokeDasharray="6 4"
         />
-        <Title text="آزموده‌شده و بیرون مانده" right={right - PAD} y={y + 17} />
+        <Title
+          text={t('آزموده‌شده و بیرون مانده', 'Tested and left out')}
+          right={right - PAD}
+          y={y + 17}
+        />
         {outs2.map((box, i) => (
           <BoxView key={i} box={box} right={right - PAD} top={tops[i] as number} />
         ))}
@@ -623,19 +674,24 @@ function Drawing({
     y += bh + 20;
   }
   nodes.push(<Legend key="g" id={id} w={inner} right={right} top={y} />);
-  y += legendLayout(inner).height + M;
+  y += legendLayout(inner, t).height + M;
   return (
     <svg
       viewBox={`0 0 ${W} ${Math.ceil(y)}`}
       role="img"
       aria-labelledby={`${id}-title ${id}-desc`}
-      direction="rtl"
+      direction={t.dir}
       className="block h-auto w-full"
       data-layout={layout}
     >
-      <title id={`${id}-title`}>مدل پیش‌بینی از چه ساخته شده است</title>
+      <title id={`${id}-title`}>
+        {t('مدل پیش‌بینی از چه ساخته شده است', 'What the forecast model is made of')}
+      </title>
       <desc id={`${id}-desc`}>
-        {`${fa(inputItems.length)} ورودی، ${fa(stepItems.length)} گام و ${fa(outputItems.length)} خروجی؛ ${fa(PIPELINE_OUTSIDE.length)} داده‌ی آزموده‌شده بیرون از مدل. هر گل‌میخ یک نسخه است: ${shown.map(versionNumber).join('، ')}.`}
+        {t(
+          `${t.n(inputItems.length)} ورودی، ${t.n(stepItems.length)} گام و ${t.n(outputItems.length)} خروجی؛ ${t.n(PIPELINE_OUTSIDE.length)} داده‌ی آزموده‌شده بیرون از مدل. هر گل‌میخ یک نسخه است: ${shown.map(versionNumber).join('، ')}.`,
+          `${plural(inputItems.length, 'input')}, ${plural(stepItems.length, 'step')} and ${plural(outputItems.length, 'output')}; ${plural(PIPELINE_OUTSIDE.length, 'kind')} of tested data outside the model. Each pill is a version: ${shown.map(versionNumber).join(', ')}.`,
+        )}
       </desc>
       <defs>
         <marker
@@ -650,7 +706,7 @@ function Drawing({
           <path d="M0 0 L10 5 L0 10 z" className="fill-caption" />
         </marker>
       </defs>
-      {nodes}
+      <Flow width={W}>{nodes}</Flow>
     </svg>
   );
 }
@@ -682,14 +738,20 @@ const MARK: Record<'used' | 'not' | 'silent', string> = { used: '●', not: '○
 
 /** Every version as a column, oldest at the inline start; a changed cell says so in a word. */
 export function MakeupMatrix({ place }: { place: (number: VersionNumber) => string }) {
+  const t = useT();
   return (
     <div className="overflow-x-auto" data-testid="makeup-matrix">
       <table className="w-full min-w-[40rem] text-sm">
-        <caption className="sr-only">ترکیب هر نسخه: هر ستون یک نسخه، هر ردیف یک جزء</caption>
+        <caption className="sr-only">
+          {t(
+            'ترکیب هر نسخه: هر ستون یک نسخه، هر ردیف یک جزء',
+            'The make-up of each version: each column a version, each row a part',
+          )}
+        </caption>
         <thead className="text-xs text-caption">
           <tr>
             <th className="sticky inset-inline-start-0 bg-surface p-2 text-start font-normal">
-              جزء
+              {t('جزء', 'Part')}
             </th>
             {VERSION_ORDER.map((number) => {
               const note = MODEL_VERSIONS[number];
@@ -724,16 +786,18 @@ export function MakeupMatrix({ place }: { place: (number: VersionNumber) => stri
                 scope="row"
                 className="sticky inset-inline-start-0 bg-surface p-2 text-start font-normal"
               >
-                <span className="block text-fg">{row.title}</span>
+                <span className="block text-fg">{t(row.title)}</span>
                 <span className="block text-xs text-caption" dir="ltr">
                   {row.technical}
                 </span>
                 {row.outside && (
-                  <span className="block text-xs text-caption">بیرون از همه‌ی نسخه‌ها</span>
+                  <span className="block text-xs text-caption">
+                    {t('بیرون از همه‌ی نسخه‌ها', 'Outside every version')}
+                  </span>
                 )}
               </th>
               {VERSION_ORDER.map((number) => {
-                const cell = matrixCell(row, number);
+                const cell = matrixCell(row, number, t);
                 return (
                   <td
                     key={number}
@@ -743,16 +807,21 @@ export function MakeupMatrix({ place }: { place: (number: VersionNumber) => stri
                       <span
                         aria-label={
                           cell.use === 'used'
-                            ? 'دارد'
+                            ? t('دارد', 'Has it')
                             : cell.use === 'silent'
-                              ? 'به مدل می‌رسد، ولی اثری ندارد'
-                              : 'ندارد'
+                              ? t(
+                                  'به مدل می‌رسد، ولی اثری ندارد',
+                                  'Reaches the model, but has no effect',
+                                )
+                              : t('ندارد', 'Does not have it')
                         }
                       >
                         {MARK[cell.use]}
                       </span>
                     )}
-                    {cell.changed && <span className="ms-1 text-xs text-model">تازه</span>}
+                    {cell.changed && (
+                      <span className="ms-1 text-xs text-model">{t('تازه', 'new')}</span>
+                    )}
                   </td>
                 );
               })}
@@ -766,6 +835,7 @@ export function MakeupMatrix({ place }: { place: (number: VersionNumber) => stri
 
 /** What each version changed from the one it was made from, in one line each. */
 export function VersionDeltas({ place }: { place: (number: VersionNumber) => string }) {
+  const t = useT();
   return (
     <ol className="flex flex-col gap-1.5 text-sm leading-7" data-testid="version-deltas">
       {VERSION_ORDER.map((number) => {
@@ -778,7 +848,7 @@ export function VersionDeltas({ place }: { place: (number: VersionNumber) => str
             <span className="text-xs text-caption">
               {place(number)} · {note.decision}
             </span>
-            <span className="text-fg">: {note.delta}</span>
+            <span className="text-fg">: {t(note.delta)}</span>
           </li>
         );
       })}
@@ -788,27 +858,49 @@ export function VersionDeltas({ place }: { place: (number: VersionNumber) => str
 
 // --- How versions are compared --------------------------------------------------
 
-const METHOD_STEPS: { label: string; detail: string }[] = [
+const METHOD_STEPS: { label: Words; detail: Words }[] = [
   {
-    label: '۱. همان مسابقه‌ها',
-    detail: 'فقط مسابقه‌هایی که هر دو نسخه پیش از سوت آغاز پیش‌بینی کرده‌اند',
+    label: { fa: '۱. همان مسابقه‌ها', en: '1. The same matches' },
+    detail: {
+      fa: 'فقط مسابقه‌هایی که هر دو نسخه پیش از سوت آغاز پیش‌بینی کرده‌اند',
+      en: 'Only matches that both versions forecast before kick-off',
+    },
   },
   {
-    label: '۲. آخرین پیش‌بینی هر طرف پیش از شروع',
-    detail: 'هر مسابقه یک بار؛ پیش‌بینیِ پس از شروع ذخیره می‌شود و هرگز شمرده نمی‌شود (D-209)',
+    label: {
+      fa: '۲. آخرین پیش‌بینی هر طرف پیش از شروع',
+      en: '2. Each side’s last forecast before kick-off',
+    },
+    detail: {
+      fa: 'هر مسابقه یک بار؛ پیش‌بینیِ پس از شروع ذخیره می‌شود و هرگز شمرده نمی‌شود (D-209)',
+      en: 'Each match once; a forecast after kick-off is stored and never counted (D-209)',
+    },
   },
-  { label: '۳. چهار معیار', detail: 'درصد درست، log loss، Brier و RPS روی همان مسابقه‌ها' },
   {
-    label: '۴. اختلاف جفتی',
-    detail: 'میانگین اختلاف log loss هر مسابقه و بازه‌ی ۹۵٪ آن؛ منفی یعنی نسخه‌ی موضوع بهتر',
+    label: { fa: '۳. چهار معیار', en: '3. Four metrics' },
+    detail: {
+      fa: 'درصد درست، log loss، Brier و RPS روی همان مسابقه‌ها',
+      en: 'Percent correct, log loss, Brier and RPS on the same matches',
+    },
   },
   {
-    label: '۵. حکم، طبق قاعده',
-    detail: 'فقط وقتی شمار کامل است و فقط یک بار، در پایش هفتگی؛ ارتقا با نگهدارنده (D-082)',
+    label: { fa: '۴. اختلاف جفتی', en: '4. Paired difference' },
+    detail: {
+      fa: 'میانگین اختلاف log loss هر مسابقه و بازه‌ی ۹۵٪ آن؛ منفی یعنی نسخه‌ی موضوع بهتر',
+      en: 'Mean log loss difference per match, with its 95% interval; negative means the version in question is better',
+    },
+  },
+  {
+    label: { fa: '۵. حکم، طبق قاعده', en: '5. Verdict, by the rule' },
+    detail: {
+      fa: 'فقط وقتی شمار کامل است و فقط یک بار، در پایش هفتگی؛ ارتقا با نگهدارنده (D-082)',
+      en: 'Only at the full count and only once, in the weekly watch; promotion is up to the maintainer (D-082)',
+    },
   },
 ];
 
 function MethodDrawing({ layout }: { layout: 'wide' | 'narrow' }) {
+  const t = useT();
   const id = `method-${layout}`;
   const wide = layout === 'wide';
   const W = wide ? 1048 : 300;
@@ -816,7 +908,7 @@ function MethodDrawing({ layout }: { layout: 'wide' | 'narrow' }) {
   const right = W - M;
   const boxW = wide ? (inner - 4 * 34) / 5 : inner;
   const boxes = METHOD_STEPS.map((step) =>
-    measure({ label: step.label, details: [step.detail], pills: [], tone: 'step' }, boxW),
+    measure({ label: t(step.label), details: [t(step.detail)], pills: [], tone: 'step' }, boxW),
   );
   const h = Math.max(...boxes.map((b) => b.h));
   const nodes: ReactNode[] = [];
@@ -856,11 +948,16 @@ function MethodDrawing({ layout }: { layout: 'wide' | 'narrow' }) {
       viewBox={`0 0 ${W} ${Math.ceil(height)}`}
       role="img"
       aria-labelledby={`${id}-title`}
-      direction="rtl"
+      direction={t.dir}
       className="block h-auto w-full"
       data-layout={layout}
     >
-      <title id={`${id}-title`}>دو نسخه چطور با هم سنجیده می‌شوند: پنج گام</title>
+      <title id={`${id}-title`}>
+        {t(
+          'دو نسخه چطور با هم سنجیده می‌شوند: پنج گام',
+          'How two versions are scored against each other: five steps',
+        )}
+      </title>
       <defs>
         <marker
           id={`${id}-arrow`}
@@ -874,12 +971,13 @@ function MethodDrawing({ layout }: { layout: 'wide' | 'narrow' }) {
           <path d="M0 0 L10 5 L0 10 z" className="fill-caption" />
         </marker>
       </defs>
-      {nodes}
+      <Flow width={W}>{nodes}</Flow>
     </svg>
   );
 }
 
 export function MethodSchematic() {
+  const t = useT();
   return (
     <div data-testid="method-schematic">
       <div className="hidden lg:block">
@@ -890,8 +988,8 @@ export function MethodSchematic() {
       </div>
       <ol className="sr-only">
         {METHOD_STEPS.map((step) => (
-          <li key={step.label}>
-            {step.label}: {step.detail}
+          <li key={step.label.en}>
+            {t(step.label)}: {t(step.detail)}
           </li>
         ))}
       </ol>

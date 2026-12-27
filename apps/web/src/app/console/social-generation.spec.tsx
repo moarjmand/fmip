@@ -6,6 +6,7 @@ import { SOCIAL_VIEW } from './social.fixture';
 import { GenerationPanel, OUTCOMES, clipsRun, drafted } from './social-generation';
 import { apiErrorWords, auditActionWords } from './words';
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/lib/console-actions', () => {
   const action = async () => ({ error: null, done: null });
   return { setSocialDailyLimits: action, setSocialGeneration: action, chooseSocialMatch: action };
@@ -62,7 +63,7 @@ describe('the generation controls (T-2145, D-522)', () => {
     expect(clipsRun(view.generation)).toBe(false);
     const current = [...html.matchAll(/<li aria-current="true"[\s\S]*?<\/li>/g)];
     expect(current).toHaveLength(1);
-    expect(current[0]![0]).toContain(OUTCOMES[1]!.words);
+    expect(current[0]![0]).toContain(OUTCOMES[1]!.words.fa);
   });
 
   it('offers resuming all when both media are off, and marks nothing-new current', () => {

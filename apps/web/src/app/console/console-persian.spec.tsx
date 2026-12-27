@@ -16,9 +16,11 @@ import {
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CONSOLE_T, consoleLangOf } from '@/lib/console-lang';
 import { CALENDAR, CALENDAR_PUSH } from './calendar.fixture';
 import { CANVAS, TEAMMATE_EMPTY } from './canvas.fixture';
 import { CHECKLIST } from './checklist.fixture';
+import { ConsoleLangProvider } from './lang-context';
 import {
   MODEL_LAB,
   MODEL_LAB_DECEMBER,
@@ -31,13 +33,14 @@ import { condition, serverReport } from './server-report.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
 
 /**
- * The console is Persian only (T-1725, D-352), and each agent page draws how
- * the agent works. Every console page is rendered on fixtures whose free
- * text is Persian, while the English the API and the publisher really send
+ * The console is Persian, with English a button away (T-1725, D-352; T-2299,
+ * D-584), and each agent page draws how the agent works. Every console page
+ * is rendered on fixtures whose free text is Persian, while the English the API and the publisher really send
  * (access areas, memory labels, audit actions, command outcomes, who
  * decided, an agent's English description) goes through as it does in
  * production; a Latin word outside `dir="ltr"` that is not a technical term
- * fails the scan.
+ * fails the scan. Then every page is rendered in English, where the only
+ * Persian left is what the fixtures say: people's and agents' own words.
  */
 
 /** Every key the watchdog writes a condition under, so each has its Persian name (T-2274). */
@@ -78,6 +81,8 @@ const CONDITION_KEYS = [
 ];
 
 const fixtures = vi.hoisted(() => ({
+  /** The language the browser asks for; undefined is a browser that never chose. */
+  lang: undefined as 'en' | undefined,
   snapshot: null as unknown,
   invitationOk: true,
   social: null as unknown,
@@ -87,7 +92,13 @@ const fixtures = vi.hoisted(() => ({
 }));
 
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ get: () => undefined, set: () => undefined }),
+  cookies: async () => ({
+    get: (name: string) =>
+      name === 'fmip_console_lang' && fixtures.lang !== undefined
+        ? { name, value: fixtures.lang }
+        : undefined,
+    set: () => undefined,
+  }),
   headers: async () => new Headers(),
 }));
 vi.mock('next/navigation', () => ({
@@ -967,7 +978,37 @@ function englishWords(html: string): string[] {
 const params = <T,>(value: T) => Promise.resolve(value);
 
 async function render(node: ReactNode | Promise<ReactNode>): Promise<string> {
-  return renderToStaticMarkup(<>{await node}</>);
+  return renderToStaticMarkup(
+    <ConsoleLangProvider lang={consoleLangOf(fixtures.lang)}>{await node}</ConsoleLangProvider>,
+  );
+}
+
+/** Every string inside an answer, the longest first. */
+function stringsIn(value: unknown, out: Set<string> = new Set()): Set<string> {
+  if (typeof value === 'string') out.add(value);
+  else if (typeof value === 'object' && value !== null)
+    for (const item of Object.values(value)) stringsIn(item, out);
+  return out;
+}
+
+/** What is Persian on a page once the data's own words are taken out. */
+function persianLeft(html: string, data: readonly string[]): string[] {
+  const visible = html
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  const texts = [
+    ...visible.matchAll(/>([^<]+)</g),
+    ...visible.matchAll(/\s(?:placeholder|aria-label|title|alt)="([^"]*)"/g),
+  ].map((m) => decode(m[1]!));
+  return texts
+    .filter((text) => /[\u0600-\u06ff]/.test(text))
+    .map((text) => {
+      const words = text.trim();
+      // A piece of the data (one line of a report), or the data inside our sentence.
+      if (data.some((d) => d.includes(words))) return '';
+      return data.reduce((rest, d) => (rest.includes(d) ? rest.split(d).join('') : rest), words);
+    })
+    .filter((text) => /[\u0600-\u06ff]/.test(text));
 }
 
 /** The social page's every tab (T-2147), and the usage tab at each range, as one markup. */
@@ -984,6 +1025,7 @@ async function socialTabs(): Promise<string> {
 }
 
 beforeEach(() => {
+  fixtures.lang = undefined;
   fixtures.model = undefined;
   fixtures.snapshot = SNAPSHOT;
   fixtures.invitationOk = true;
@@ -1267,13 +1309,10 @@ describe('the Persian-only scan', () => {
     ],
     [
       'a page that failed',
-      async () =>
-        render(
-          (await import('./(app)/error')).default({
-            error: new Error('boom'),
-            retry: () => undefined,
-          }),
-        ),
+      async () => {
+        const { default: Failed } = await import('./(app)/error');
+        return render(<Failed error={new Error('boom')} retry={() => undefined} />);
+      },
     ],
   ];
 
@@ -1283,6 +1322,40 @@ describe('the Persian-only scan', () => {
     expect(englishWords(html)).toEqual([]);
     // T-1906: «هم‌گام‌سازی» is written with its half-space on every page.
     expect(html).not.toContain('همگام');
+  });
+
+  // T-2299: the same pages with the English cookie.
+  describe('in English', () => {
+    let data: string[] = [];
+    beforeEach(async () => {
+      fixtures.lang = 'en';
+      const api = (await import('@/lib/console-api')) as unknown as Record<
+        string,
+        (...args: unknown[]) => Promise<unknown>
+      >;
+      const names = Object.keys(api).filter((name) => typeof api[name] === 'function');
+      const answers = await Promise.all([
+        ...names.map((name) => api[name]!()),
+        api.consoleCanvas!('teammate'),
+      ]);
+      data = [...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, 'بدنه', 'فارسی'])]
+        .filter((text) => /[\u0600-\u06ff]/.test(text))
+        .sort((a, b) => b.length - a.length);
+    });
+
+    it('finds a Persian word of the console among the data’s own', () => {
+      expect(persianLeft('<p>گزارش: کارت آزمایشی</p>', ['کارت آزمایشی'])).toEqual(['گزارش: ']);
+      expect(persianLeft('<p title="نام">Card “کارت آزمایشی”</p>', ['کارت آزمایشی'])).toEqual([
+        'نام',
+      ]);
+    });
+
+    it.each(pages)('renders %s with no Persian of its own', async (_, page) => {
+      const html = await page();
+      expect(html.length).toBeGreaterThan(100);
+      expect(persianLeft(html, data)).toEqual([]);
+      expect(html).not.toMatch(/undefined|\[object Object\]/);
+    });
   });
 
   // T-2206: a heading that says where one is, and ids that name one thing each.
@@ -1457,7 +1530,7 @@ describe('the Persian-only scan', () => {
     );
   });
 
-  it('gives every page a Persian title', async () => {
+  it('gives every page a title in each language', async () => {
     for (const path of [
       './(app)/audit/page',
       './(app)/board/page',
@@ -1478,8 +1551,13 @@ describe('the Persian-only scan', () => {
       './(open)/login/page',
       './(open)/invite/[token]/page',
     ]) {
-      const { metadata } = (await import(path)) as { metadata: { title: string } };
-      expect(englishWords(`<p>${metadata.title}</p>`), path).toEqual([]);
+      const { generateMetadata } = (await import(path)) as {
+        generateMetadata: () => Promise<{ title: string }>;
+      };
+      fixtures.lang = undefined;
+      expect(englishWords(`<p>${(await generateMetadata()).title}</p>`), path).toEqual([]);
+      fixtures.lang = 'en';
+      expect((await generateMetadata()).title, path).toMatch(/^[A-Z][\x20-\x7e’]+$/);
     }
   });
 
@@ -1510,14 +1588,17 @@ describe('the Persian-only scan', () => {
     expect(html).not.toMatch(/\b(ml|mr|pl|pr|left|right|border-l|border-r)-/);
   });
 
-  it('keeps the document Persian and right to left', () => {
+  it('keeps the document Persian and right to left until a browser asks for English', () => {
     const layout = readFileSync(join(__dirname, 'layout.tsx'), 'utf8');
-    expect(layout).toContain('<html lang="fa" dir="rtl">');
+    expect(layout).toContain('<html lang={t.lang} dir={t.dir}>');
+    for (const unset of [undefined, '', 'de', 'EN']) expect(consoleLangOf(unset)).toBe('fa');
+    expect([CONSOLE_T.fa.lang, CONSOLE_T.fa.dir]).toEqual(['fa', 'rtl']);
+    expect([CONSOLE_T.en.lang, CONSOLE_T.en.dir]).toEqual(['en', 'ltr']);
   });
 });
 
 describe('the agents', () => {
-  it('gives every agent of the team a Persian title and description', async () => {
+  it('gives every agent of the team a title and description in each language', async () => {
     const { AGENT_DESCRIPTIONS, AGENT_TITLES } = await import('./ui');
     const team = readdirSync(join(__dirname, '..', '..', '..', '..', '..', '.claude', 'agents'))
       .filter((name) => name.endsWith('.md'))
@@ -1527,9 +1608,12 @@ describe('the agents', () => {
       expect(AGENT_TITLES[name], name).toBeDefined();
       expect(AGENT_DESCRIPTIONS[name], name).toBeDefined();
       expect(
-        englishWords(`<p>${AGENT_TITLES[name]} ${AGENT_DESCRIPTIONS[name]}</p>`),
+        englishWords(`<p>${AGENT_TITLES[name]!.fa} ${AGENT_DESCRIPTIONS[name]!.fa}</p>`),
         name,
       ).toEqual([]);
+      expect(`${AGENT_TITLES[name]!.en} ${AGENT_DESCRIPTIONS[name]!.en}`, name).not.toMatch(
+        /[\u0600-\u06ff]|undefined/,
+      );
     }
   });
 });
@@ -1546,7 +1630,7 @@ describe('the schematic', () => {
       words.SECTION_WORDS,
     ]) {
       for (const [kind, label] of Object.entries(table)) {
-        expect(englishWords(`<p>${label}</p>`), kind).toEqual([]);
+        expect(englishWords(`<p>${label.fa}</p>`), kind).toEqual([]);
       }
     }
   });

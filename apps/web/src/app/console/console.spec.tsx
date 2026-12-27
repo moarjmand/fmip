@@ -207,13 +207,13 @@ describe('the console pieces', () => {
     expect(html).toContain('Three minor findings.');
     expect(html).toContain('What did you find?\nToday.');
     expect(html).toContain('&lt;b&gt;not markup&lt;/b&gt;');
-    expect(html).toContain(MESSAGE_STATUS_WORDS.queued);
-    expect(MESSAGE_STATUS_WORDS.queued).toContain('هر وقت نگهدارنده');
-    expect(html).toContain(MESSAGE_STATUS_WORDS.answering);
-    expect(html).toContain(MESSAGE_STATUS_WORDS.failed);
+    expect(html).toContain(MESSAGE_STATUS_WORDS.queued.fa);
+    expect(MESSAGE_STATUS_WORDS.queued.fa).toContain('هر وقت نگهدارنده');
+    expect(html).toContain(MESSAGE_STATUS_WORDS.answering.fa);
+    expect(html).toContain(MESSAGE_STATUS_WORDS.failed.fa);
     expect(html).toContain('The run timed out.');
     // An answered message shows its reply, not a badge.
-    expect(html).not.toContain(MESSAGE_STATUS_WORDS.answered);
+    expect(html).not.toContain(MESSAGE_STATUS_WORDS.answered.fa);
     // Logical sides only (rule 7).
     expect(html).not.toMatch(/\b(ml|mr|pl|pr|left|right)-/);
     expect(renderToStaticMarkup(<ChatThread messages={[]} />)).toContain('هنوز پیامی نیامده');
