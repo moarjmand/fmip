@@ -861,8 +861,8 @@
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
   "home.key.empty": {
-    "source": "No match is scheduled in the next two weeks.",
-    "text": "در دو هفته‌ی آینده هیچ بازی‌ای برنامه‌ریزی نشده است.",
+    "source": "No match is scheduled in the coming days.",
+    "text": "در روزهای پیش رو هیچ بازی‌ای برنامه‌ریزی نشده است.",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
