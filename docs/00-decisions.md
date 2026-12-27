@@ -1268,3 +1268,21 @@ Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew
 **Rejected.** *Instagram's own API*: more metrics and the followers, for a new app, a review and a token to keep; it can be added behind the same port. *X's API*: paid. *Reading when the page is opened*: a person's visit would spend the account's requests and could pause publishing. *A row overwritten each day*: posts could only be compared at whatever age they happen to be.
 
 **Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333).
+
+
+## D-592 — Sign-ups are closed from the console, and opened with the console password
+
+Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over closing alone and over leaving it on the server · Extends D-590 and D-591; amends D-590 point 4 for this one change; D-459 and D-462 stand
+
+**Context.** Closing sign-ups took an edit of the server's environment and a rollout of the API: a minute for somebody at a computer with the key, and not at all from a phone while bots are making accounts. Every other stop is on the page «مدیریت سایت» since D-590. This one differs in the other direction: opening sign-ups lets strangers in, which opening the chat does not.
+
+**Decision.**
+1. Sign-ups are closed when the server says so (`SIGNUPS_CLOSED=on`) **or** the console does (`signup_switch`, one row at most). The console neither opens nor closes them while the server has them closed; its own row stays as it was and holds again when the server opens.
+2. Closing takes a reason and nothing else, from any console account with an active site administrator behind it, and no ceiling refuses it. Opening takes a reason, the closing it saw, **and the console password**, under the sign-in's own count of five wrong ones, and counts in `console_site_change`. A name locked from the sign-in form can still close, in a session that is open. The fifth wrong password typed inside the console ends that person's sessions too (D-575), so for those 15 minutes the other person closes, or the server does. A wrong one is audited with what it was asked for.
+3. The row is read at every sign-up and kept in no memory: a copy of a few seconds is right for a pause of the chat and wrong for a door. A read that fails is a sign-up refused, never one let through, and the page then says it does not know.
+4. The identity module owns the row, because it owns the door. What a visitor is told is unchanged: 403 `registration_closed` and the same sentence for both switches, so nobody outside learns which one it was.
+5. The audit has `signups.close` and `signups.open` with the reason and what was before, and the console's audit its own row. The password is in neither.
+
+**Rejected.** *A third name in `incident_switch`*: that module asks identity who is signed in, so identity cannot ask it back, and its readers keep a copy for five seconds. *The console writing the environment file*: it would give a page the server's secrets. *The password for closing too*: a stop would then wait for whoever locked the name. *Opening from here what the server closed*: the server's switch is what is left when the console itself is not trusted.
+
+**Consequences.** Migration `1765901971000`. One short read more for a sign-up refused here, two for one that goes through. A registration already being written when the door closes is finished. The server's command line has no command for this switch: with the console out of reach, `SIGNUPS_CLOSED` closes, and a closing made on the console waits for the console to be opened. A release from before this one does not know the row, so a rollback to it opens what the console had closed: `SIGNUPS_CLOSED=on` goes first (runbook section 6).

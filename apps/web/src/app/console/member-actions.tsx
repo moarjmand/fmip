@@ -6,6 +6,7 @@ import { CONSOLE_MEMBER_REASON_MAX } from '@fmip/contracts/console';
 import { type MemberActionState, actOnMember } from '@/lib/console-actions';
 import { DANGER, FIELD, PRIMARY, SECONDARY } from './form-styles';
 import { ACTING_WORDS } from './member-words';
+import { PASSWORD_WORDS } from './password-words';
 import { useT } from '#console-t';
 import type { ConsoleT } from '@/lib/console-lang';
 
@@ -290,15 +291,8 @@ export function ActionForm({
       </label>
       {row.password && (
         <label className="flex flex-col gap-1 md:max-w-sm">
-          <span className="text-sm font-bold text-fg">
-            {t('رمز کنسول خودتان', 'Your own console password')}
-          </span>
-          <span className="text-xs text-muted">
-            {t(
-              'تا کسی که کنسول باز شما را دارد نتواند این کار را بکند.',
-              'So that someone holding your open console cannot do this.',
-            )}
-          </span>
+          <span className="text-sm font-bold text-fg">{t(PASSWORD_WORDS.label)}</span>
+          <span className="text-xs text-muted">{t(PASSWORD_WORDS.why)}</span>
           <input
             ref={password}
             type="password"

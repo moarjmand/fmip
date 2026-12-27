@@ -274,7 +274,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
   },
   // T-2304 (D-590): what the console changes of the site's settings. Counted
   // from the person's own `console_audit` rows this hour, in the change's
-  // transaction; pausing has none (`EXEMPT`).
+  // transaction; pausing and closing sign-ups have none (`EXEMPT`).
   {
     action: 'console_site_publish',
     subject: 'console_user',
@@ -286,7 +286,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     action: 'console_site_change',
     subject: 'console_user',
     enforced: 'api',
-    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved.",
+    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved, sign-ups opened again.",
     routes: [
       'POST /console/site/switches/:name/resume',
       'POST /console/site/stories/:id/hide',
@@ -295,6 +295,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'POST /console/site/languages/:locale/hold',
       'POST /console/site/languages/:locale/release',
       'PUT /console/site/order',
+      'POST /console/site/signups/open',
     ],
   },
   // T-1880: a test message is a request from the API to a push service for each
@@ -532,6 +533,9 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   // T-2304 (D-590): stopping the members' writing is never refused by a count.
   'POST /console/site/switches/:name/pause':
     'Pauses the chat or the match panels from the agents console: one of two switches, set in place, so a repeat is refused as already paused; opening it again is what is counted.',
+  // T-2308 (D-592): nor is closing the door to new accounts.
+  'POST /console/site/signups/close':
+    'Closes sign-ups from the agents console: one switch, set in place, so a repeat is refused as already closed; opening them again asks for the console password and is what is counted.',
   // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'DELETE /console/commands/:id': CONSOLE_PERSON,
   'POST /console/board': CONSOLE_PERSON,
