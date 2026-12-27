@@ -80,8 +80,8 @@ export const SWITCH_WORDS: Record<IncidentSwitchName, SwitchWords> = {
     pause: {
       button: PAUSE,
       confirm: {
-        fa: 'گفت‌وگوی عضوها متوقف شود؟ تا حدود ۵ ثانیه‌ی دیگر هیچ‌کس پیام، رشته‌ی گروهی تازه یا نظرسنجی تازه نمی‌فرستد. نوشته‌های قبلی خوانا می‌ماند و چیزی پاک نمی‌شود. بحث عمومی بازی‌ها باز می‌ماند.',
-        en: 'Pause the members’ chat? In about 5 seconds nobody can send a message, a new group thread or a new poll. What was written stays readable and nothing is deleted. The public discussion of matches stays open.',
+        fa: 'گفت‌وگوی عضوها متوقف شود؟ تا حدود ۵ ثانیه‌ی دیگر هیچ‌کس پیام، رشته‌ی گروهی تازه یا نظرسنجی تازه نمی‌فرستد. نوشته‌های قبلی خوانا می‌ماند و چیزی پاک نمی‌شود. بحث عمومی بازی‌ها با این کار عوض نمی‌شود.',
+        en: 'Pause the members’ chat? In about 5 seconds nobody can send a message, a new group thread or a new poll. What was written stays readable and nothing is deleted. This does not change the public discussion of matches.',
       },
       submit: { fa: 'گفت‌وگو را متوقف کن', en: 'Pause the chat' },
     },
@@ -103,8 +103,8 @@ export const SWITCH_WORDS: Record<IncidentSwitchName, SwitchWords> = {
     pause: {
       button: PAUSE,
       confirm: {
-        fa: 'بحث عمومی بازی‌ها متوقف شود؟ تا حدود ۵ ثانیه‌ی دیگر هیچ‌کس نظر تازه نمی‌فرستد. نظرهای قبلی خوانا می‌ماند و چیزی پاک نمی‌شود. گفت‌وگوی خصوصی و گروهی عضوها باز می‌ماند.',
-        en: 'Pause the public discussion of matches? In about 5 seconds nobody can send a new comment. Earlier comments stay readable and nothing is deleted. The members’ private and group chat stays open.',
+        fa: 'بحث عمومی بازی‌ها متوقف شود؟ تا حدود ۵ ثانیه‌ی دیگر هیچ‌کس نظر تازه نمی‌فرستد. نظرهای قبلی خوانا می‌ماند و چیزی پاک نمی‌شود. گفت‌وگوی خصوصی و گروهی عضوها با این کار عوض نمی‌شود.',
+        en: 'Pause the public discussion of matches? In about 5 seconds nobody can send a new comment. Earlier comments stay readable and nothing is deleted. This does not change the members’ private and group chat.',
       },
       submit: { fa: 'بحث را متوقف کن', en: 'Pause the discussion' },
     },
@@ -150,16 +150,16 @@ export const STORY_WORDS = {
   hide: {
     button: { fa: 'پنهان کن…', en: 'Hide…' },
     confirm: {
-      fa: 'این خبر از همه‌جای سایت برداشته شود؟ صفحه‌ی خودش بی‌درنگ بسته می‌شود؛ از صفحه‌ی اول تا یک دقیقه و از صفحه‌ی تیم‌ها، رقابت‌ها و بازیکن‌ها تا پنج دقیقه‌ی دیگر می‌رود. پاک نمی‌شود و می‌توانید برش گردانید.',
-      en: 'Take this story off the whole site? Its own page closes at once; it leaves the home page within a minute, and the pages of teams, competitions and players within five. It is not deleted, and you can bring it back.',
+      fa: 'این خبر از دید همه‌ی خواننده‌ها برداشته شود؟ صفحه‌ی خودش بی‌درنگ بسته می‌شود؛ از صفحه‌ی اول تا یک دقیقه و نیم و از صفحه‌ی تیم‌ها، رقابت‌ها و بازیکن‌ها تا شش دقیقه‌ی دیگر می‌رود. اعلانی که پیش‌تر رسیده روی گوشی می‌ماند، و عکس خبر در حافظه‌ی Cloudflare تا وقتی آنجا دستی پاک شود. خود خبر پاک نمی‌شود و می‌توانید برش گردانید.',
+      en: 'Take this story away from every reader? Its own page closes at once; it leaves the home page within a minute and a half, and the pages of teams, competitions and players within six minutes. A notification already delivered stays on the phone, and the story’s picture stays in Cloudflare’s cache until it is cleared there by hand. The story itself is not deleted, and you can bring it back.',
     },
     submit: { fa: 'خبر را پنهان کن', en: 'Hide the story' },
   },
   show: {
     button: { fa: 'دوباره نشان بده…', en: 'Show again…' },
     confirm: {
-      fa: 'این خبر دوباره برای همه دیده شود؟ تا پنج دقیقه‌ی دیگر به همه‌ی فهرست‌ها برمی‌گردد.',
-      en: 'Show this story to everybody again? Within five minutes it is back in every list.',
+      fa: 'این خبر دوباره برای همه دیده شود؟ تا شش دقیقه‌ی دیگر به همه‌ی فهرست‌ها برمی‌گردد.',
+      en: 'Show this story to everybody again? Within six minutes it is back in every list.',
     },
     submit: { fa: 'خبر را نشان بده', en: 'Show the story' },
   },
@@ -231,8 +231,8 @@ export function holdWords(locale: string): ChangeWords {
   return {
     button: { fa: 'کنار بگذار…', en: 'Set aside…' },
     confirm: {
-      fa: `${fa} کنار گذاشته شود؟ از درخواست بعدی، ${fa} از انتخاب زبان برداشته می‌شود و صفحه‌های ${fa} به انگلیسی پاسخ می‌دهند. پیوندهای اعلان‌ها هم انگلیسی ساخته می‌شود. ترجمه‌ها پاک نمی‌شود${persian ? ' و کنسول فارسی می‌ماند' : ''}.`,
-      en: `Set ${en} aside? From the next request ${en} leaves the choice of language and the ${en} pages answer in English. The links of notifications are made in English too. No translation is deleted${persian ? ', and the console stays in Persian' : ''}.`,
+      fa: `${fa} کنار گذاشته شود؟ از درخواست بعدی، ${fa} از انتخاب زبان برداشته می‌شود، کسی که سایت را بی زبان در نشانی باز کند به انگلیسی می‌رسد، و پیوند اعلان‌ها انگلیسی ساخته می‌شود. صفحه‌های ${fa} بسته نمی‌شوند و با نشانی خودشان خوانده می‌شوند، ولی از گوگل و جست‌وجوهای دیگر کنار می‌روند و برگشتنشان بعد از عرضه‌ی دوباره زمان می‌برد. ترجمه‌ها پاک نمی‌شود${persian ? ' و کنسول فارسی می‌ماند' : ''}.`,
+      en: `Set ${en} aside? From the next request ${en} leaves the choice of language, whoever opens the site without a language in the address gets English, and the links of notifications are made in English. The ${en} pages are not closed and can be read at their own address, but they leave Google and other searches, and coming back after they are offered again takes time. No translation is deleted${persian ? ', and the console stays in Persian' : ''}.`,
     },
     submit: { fa: `${fa} را کنار بگذار`, en: `Set ${en} aside` },
   };
@@ -242,8 +242,8 @@ export function releaseWords(locale: string): ChangeWords {
   return {
     button: { fa: 'دوباره عرضه کن…', en: 'Offer again…' },
     confirm: {
-      fa: `${fa} دوباره عرضه شود؟ از درخواست بعدی در انتخاب زبان دیده می‌شود و صفحه‌هایش به ${fa} پاسخ می‌دهند.`,
-      en: `Offer ${en} again? From the next request it is in the choice of language and its pages answer in ${en}.`,
+      fa: `${fa} دوباره عرضه شود؟ از درخواست بعدی در انتخاب زبان دیده می‌شود، به کسی که آن را انتخاب کرده دوباره همان نشان داده می‌شود، و جست‌وجوها دوباره اجازه دارند صفحه‌هایش را نشان بدهند؛ برگشتن به نتیجه‌ها زمان می‌برد.`,
+      en: `Offer ${en} again? From the next request it is in the choice of language, whoever chose it gets it again, and searches may show its pages again; coming back into their results takes time.`,
     },
     submit: { fa: `${fa} را عرضه کن`, en: `Offer ${en}` },
   };
@@ -379,6 +379,14 @@ export const ELSEWHERE: readonly {
     site: '/admin/news-sources',
   },
   {
+    title: { fa: 'وضعیت پوشش', en: 'Coverage' },
+    what: {
+      fa: 'سایت درباره‌ی هر فصل چه چیزی را کامل، محدود یا نداشته می‌گوید.',
+      en: 'What the site says it has, has in part or does not have for each season.',
+    },
+    site: '/admin',
+  },
+  {
     title: { fa: 'آستانه‌های امتیاز', en: 'Rating thresholds' },
     what: {
       fa: 'از چند پیش‌بینی به بعد امتیاز یک عضو قطعی است.',
@@ -420,6 +428,12 @@ export const orderName = (locale: string | null, t: ConsoleT): string =>
     ? t('ترتیب رقابت‌ها، پیش‌فرض', 'Competition order, default')
     : t(`ترتیب رقابت‌ها، ${siteIn(locale).fa}`, `Competition order, ${siteIn(locale).en}`);
 
+/** An order somebody changed under a draft: from the API's answer, or once the page was read again. */
+export const ORDER_CHANGED: Words = {
+  fa: 'ترتیب در این فاصله عوض شده است و چیزی ذخیره نشد. پیش‌نویس شما مانده و جابه‌جایی‌ها از روی ترتیب تازه حساب شده است؛ دوباره مرور کنید.',
+  en: 'The order changed in the meantime and nothing was saved. Your draft is kept, and its moves are counted from the new order; review it again.',
+};
+
 /** What saving an order will do, and to whom, before it is saved (T-2307). */
 export function orderReaders(
   order: Pick<ConsoleSiteOrderResponse, 'locale' | 'own'>,
@@ -427,13 +441,18 @@ export function orderReaders(
   t: ConsoleT,
 ): string {
   const where = t(
-    'تا نیم دقیقه‌ی دیگر رقابت‌ها در صفحه‌ی بازی‌ها، صفحه‌ی اول و فهرست‌ها به این ترتیب می‌آیند',
-    'Within half a minute the competitions come in this order on the matches page, the home page and the lists',
+    'تا یک دقیقه‌ی دیگر رقابت‌ها در صفحه‌ی بازی‌ها، صفحه‌ی اول و فهرست‌ها به این ترتیب می‌آیند',
+    'Within a minute the competitions come in this order on the matches page, the home page and the lists',
   );
+  // `BIG_COMPETITIONS` of the site's own home page (D-154, D-263).
+  const big = {
+    fa: 'شش رقابت اول، بازی بزرگ صفحه‌ی اول را هم تعیین می‌کنند.',
+    en: 'The first six also decide the home page’s big match.',
+  };
   if (order.locale === null)
     return t(
-      `${where}؛ برای خواننده‌های فارسی و هر زبانی که ترتیب خودش را ندارد.`,
-      `${where}, for Persian readers and every language that has no order of its own.`,
+      `${where}؛ برای خواننده‌های فارسی و هر زبانی که ترتیب خودش را ندارد. ${big.fa} پست روزانه‌ی تلگرام هم به همین ترتیب است.`,
+      `${where}, for Persian readers and every language that has no order of its own. ${big.en} The daily Telegram post follows this order too.`,
     );
   const site = siteIn(order.locale);
   if (count === 0)
@@ -442,8 +461,8 @@ export function orderReaders(
       `Readers of the ${site.en} see the default order again.`,
     );
   const only = t(
-    `${where}؛ فقط برای خواننده‌های ${site.fa}.`,
-    `${where}, for readers of the ${site.en} only.`,
+    `${where}؛ فقط برای خواننده‌های ${site.fa}. ${big.fa}`,
+    `${where}, for readers of the ${site.en} only. ${big.en}`,
   );
   return order.own
     ? only
