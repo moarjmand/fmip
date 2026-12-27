@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useT } from '#console-t';
 import type {
   ConsoleAgent,
   ConsoleFinding,
@@ -15,82 +16,120 @@ import {
   consolePcState,
   wallClock,
 } from '@fmip/contracts/console';
-import { WITHHELD_TITLE, findingParts, titleWithheld } from './triage';
-import { tehranClock as clock } from './words';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { WITHHELD_WORDS, findingParts, titleWithheld } from './triage';
 
 /**
- * The agents console's building blocks (D-340): server components only, in
- * Persian for the maintainer and the teammate, with the site's tokens and
+ * The agents console's building blocks (D-340): drawn on the server and
+ * in the browser, in the page's language (T-2299), with the site's tokens and
  * logical properties (rule 7).
  */
 
-/** Each agent's role in Persian, beside its name. */
-export const AGENT_TITLES: Record<string, string> = {
-  'chief-of-staff': 'مدیر دفتر',
-  'data-auditor': 'بازرس داده',
-  'ops-release': 'عملیات و انتشار',
-  'qa-engineer': 'مهندس کیفیت',
-  'code-reviewer': 'بازبین کد',
-  'model-scientist': 'دانشمند مدل',
-  architect: 'معمار',
-  designer: 'طراح',
-  security: 'امنیت',
-  'product-strategist': 'محصول و راهبرد',
-  'content-community': 'محتوا و جامعه',
-  'business-adviser': 'مشاور کسب‌وکار',
-  'marketing-manager': 'مدیر بازاریابی',
-  'seo-search': 'جست‌وجو و سئو',
-  'social-media': 'شبکه‌های اجتماعی',
-  'growth-analyst': 'تحلیلگر رشد',
+/** Each agent's role, beside its name. */
+export const AGENT_TITLES: Record<string, Words> = {
+  'chief-of-staff': { fa: 'مدیر دفتر', en: 'Chief of staff' },
+  'data-auditor': { fa: 'بازرس داده', en: 'Data auditor' },
+  'ops-release': { fa: 'عملیات و انتشار', en: 'Operations and release' },
+  'qa-engineer': { fa: 'مهندس کیفیت', en: 'QA engineer' },
+  'code-reviewer': { fa: 'بازبین کد', en: 'Code reviewer' },
+  'model-scientist': { fa: 'دانشمند مدل', en: 'Model scientist' },
+  architect: { fa: 'معمار', en: 'Architect' },
+  designer: { fa: 'طراح', en: 'Designer' },
+  security: { fa: 'امنیت', en: 'Security' },
+  'product-strategist': { fa: 'محصول و راهبرد', en: 'Product and strategy' },
+  'content-community': { fa: 'محتوا و جامعه', en: 'Content and community' },
+  'business-adviser': { fa: 'مشاور کسب‌وکار', en: 'Business adviser' },
+  'marketing-manager': { fa: 'مدیر بازاریابی', en: 'Marketing manager' },
+  'seo-search': { fa: 'جست‌وجو و سئو', en: 'Search and SEO' },
+  'social-media': { fa: 'شبکه‌های اجتماعی', en: 'Social media' },
+  'growth-analyst': { fa: 'تحلیلگر رشد', en: 'Growth analyst' },
 };
-export const agentTitle = (name: string): string => AGENT_TITLES[name] ?? name;
+export const agentTitle = (name: string, t: ConsoleT): string =>
+  AGENT_TITLES[name] === undefined ? name : t(AGENT_TITLES[name]);
 
 /**
- * Each agent's job in one Persian sentence (T-1725, D-352), shown instead of
+ * Each agent's job in one sentence (T-1725, D-352), shown instead of
  * its file's English description; a console spec fails on an agent without one.
  */
-export const AGENT_DESCRIPTIONS: Record<string, string> = {
-  'chief-of-staff':
-    'یافته‌ها و گزارش‌های همه‌ی عامل‌ها، PRها و تصمیم‌های منتظر را می‌خواند و هر روز یک صفحه خلاصه‌ی فارسی با گزینه‌ها و پیشنهادش برای نگهدارنده می‌نویسد؛ هماهنگ می‌کند و چیزی نمی‌سازد، merge یا deploy نمی‌کند.',
-  'data-auditor':
-    'درستی داده‌ی production و سایت زنده را با بررسی‌های فقط‌خواندنی می‌سنجد (نتیجه‌ها، جدول‌ها، ترکیب‌ها، موجودیت‌های تکراری، کارهای کهنه، پیش‌بینی‌ها) و برای هر خطا اصلاح و بررسی تازه پیشنهاد می‌کند؛ داده را عوض نمی‌کند.',
-  'ops-release':
-    'سرور، کانتینرها، دیسک، پشتیبان‌ها، کارهای دریافت داده و پاسخ سایت را با snapshot فقط‌خواندنی می‌پاید و فهرست بررسی پیش و پس از هر deploy را اجرا می‌کند؛ سرور را تغییر نمی‌دهد.',
-  'qa-engineer':
-    'آزمون‌های هر PR را بررسی و اجرا می‌کند، هر روز سایت زنده را در دو زبان و در عرض گوشی و دسکتاپ می‌گردد و اسکرین‌شات‌های پیش از انتشار را می‌گیرد؛ آزمون را فقط به درخواست نشست مهندسی می‌نویسد.',
-  'code-reviewer':
-    'هر شاخه یا PR را با چشم تازه در برابر قواعد CLAUDE.md و خطاهای شناخته‌شده بازبینی می‌کند و حکم APPROVE یا CHANGES REQUESTED با یافته‌های فایل و خط می‌دهد؛ ویرایش، commit یا merge نمی‌کند.',
-  'model-scientist':
-    'کارنامه‌ی زنده‌ی مدل پیش‌بینی (log loss، Brier، calibration، نسخه‌ی منتشرشده در برابر shadow) را می‌پاید و آمادگی ارتقا را طبق D-139 می‌سنجد؛ نسخه‌ای را ارتقا یا ویرایش نمی‌کند.',
-  architect:
-    'پیش از هر تغییر بزرگ دو یا سه گزینه با پیامدهایشان می‌چیند، یکی را پیشنهاد و تصمیمش را پیش‌نویس می‌کند و هر ماه مرز ماژول‌ها و دفتر بدهی فنی را بررسی می‌کند؛ کد را ویرایش نمی‌کند.',
-  designer:
-    'هر تغییر دیدنی را پیش از ساخت روی داده‌ی واقعی در design system می‌کشد و صفحه‌ها و اسکرین‌شات‌ها را از نظر سلسله‌مراتب، دسترس‌پذیری، RTL و حالت تاریک بازبینی می‌کند؛ کد را ویرایش نمی‌کند.',
-  security:
-    'PRها را از نظر مجوز، ورودی، SQL، XSS، رازها و وابستگی‌ها بازبینی می‌کند و سرور و سایت را دوره‌ای با snapshot فقط‌خواندنی می‌سنجد؛ کد یا سرور را تغییر نمی‌دهد.',
-  'product-strategist':
-    'درخواست‌ها و بازخوردها را به کار با معیار پذیرش تبدیل و اولویت‌بندی می‌کند، رقبا را زیر نظر دارد و سلامت جست‌وجو و اشتراک‌گذاری را فقط‌خواندنی بررسی می‌کند؛ چیزی نمی‌سازد.',
-  'content-community':
-    'خبرخوان‌ها (منبع خاموش یا خراب، مجوز تصویر، فقط فوتبال)، صف بازبینی جامعه و متن فارسی و راست‌به‌چپ را می‌پاید و پرونده آماده می‌کند؛ منتشر نمی‌کند و درباره‌ی بازبینی تصمیم نمی‌گیرد.',
-  'business-adviser':
-    'دفتر مجوز همه‌ی منابع داده، خبر و تصویر، هزینه‌ها و تکلیف‌های حریم خصوصی را نگه می‌دارد و تصمیم‌های پولی و حقوقی را به شکل گزینه با هزینه و ریسک می‌نویسد؛ مشاوره‌ی حقوقی یا مالی نیست و چیزی نمی‌خرد.',
-  'marketing-manager':
-    'برنامه‌ی رشد (مخاطب، جایگاه، پیام، کانال‌ها، تقویم کمپین) را نگه می‌دارد، اولویت‌های جست‌وجو، شبکه‌های اجتماعی و تحلیلگر رشد را می‌چیند و گزارش دوشنبه را می‌نویسد؛ منتشر نمی‌کند، خرج نمی‌کند و حساب باز نمی‌کند.',
-  'seo-search':
-    'دیده‌شدن در Google و پاسخ‌های هوش مصنوعی را می‌سنجد: کلیدواژه‌ها، robots و sitemap، داده‌ی ساختاریافته، canonical و hreflang، عنوان‌ها و کارت‌های اشتراک، هر یافته با URL دقیقش؛ سایت را ویرایش نمی‌کند.',
-  'social-media':
-    'از داده‌ی واقعی سایت پیش‌نویس پست‌های Telegram، Instagram و X به فارسی و انگلیسی می‌نویسد تا نگهدارنده تأیید و منتشر کند؛ خودش منتشر نمی‌کند و وارد هیچ شبکه‌ای نمی‌شود.',
-  'growth-analyst':
-    'قیف ثبت‌نام و بازگشت، گروه‌های هفتگی، دنبال‌کردن‌ها و پیش‌بینی‌های جامعه را از پایگاه داده‌ی خود سایت با SQL فقط‌خواندنی می‌سنجد و فقط شمار کلی گزارش می‌کند؛ ردیاب اضافه نمی‌کند.',
+export const AGENT_DESCRIPTIONS: Record<string, Words> = {
+  'chief-of-staff': {
+    fa: 'یافته‌ها و گزارش‌های همه‌ی عامل‌ها، PRها و تصمیم‌های منتظر را می‌خواند و هر روز یک صفحه خلاصه‌ی فارسی با گزینه‌ها و پیشنهادش برای نگهدارنده می‌نویسد؛ هماهنگ می‌کند و چیزی نمی‌سازد، merge یا deploy نمی‌کند.',
+    en: 'Reads every agent’s findings and reports, the open PRs and the decisions that wait, and writes the maintainer a one-page Persian brief each day with options and a recommendation; coordinates, and never builds, merges or deploys.',
+  },
+  'data-auditor': {
+    fa: 'درستی داده‌ی production و سایت زنده را با بررسی‌های فقط‌خواندنی می‌سنجد (نتیجه‌ها، جدول‌ها، ترکیب‌ها، موجودیت‌های تکراری، کارهای کهنه، پیش‌بینی‌ها) و برای هر خطا اصلاح و بررسی تازه پیشنهاد می‌کند؛ داده را عوض نمی‌کند.',
+    en: 'Checks that the production data and the live site are right, read-only (results, tables, line-ups, duplicate entities, stale jobs, forecasts), and proposes a fix and a new check for each error; never changes data.',
+  },
+  'ops-release': {
+    fa: 'سرور، کانتینرها، دیسک، پشتیبان‌ها، کارهای دریافت داده و پاسخ سایت را با snapshot فقط‌خواندنی می‌پاید و فهرست بررسی پیش و پس از هر deploy را اجرا می‌کند؛ سرور را تغییر نمی‌دهد.',
+    en: 'Watches the server, containers, disk, backups, ingestion jobs and the site’s answers through a read-only snapshot, and runs the checklist before and after each deploy; never changes the server.',
+  },
+  'qa-engineer': {
+    fa: 'آزمون‌های هر PR را بررسی و اجرا می‌کند، هر روز سایت زنده را در دو زبان و در عرض گوشی و دسکتاپ می‌گردد و اسکرین‌شات‌های پیش از انتشار را می‌گیرد؛ آزمون را فقط به درخواست نشست مهندسی می‌نویسد.',
+    en: 'Reviews and runs each PR’s tests, walks the live site daily in two languages at phone and desktop widths, and takes the screenshots before a release; writes tests only when the engineering session asks.',
+  },
+  'code-reviewer': {
+    fa: 'هر شاخه یا PR را با چشم تازه در برابر قواعد CLAUDE.md و خطاهای شناخته‌شده بازبینی می‌کند و حکم APPROVE یا CHANGES REQUESTED با یافته‌های فایل و خط می‌دهد؛ ویرایش، commit یا merge نمی‌کند.',
+    en: 'Reviews each branch or PR with fresh eyes against CLAUDE.md’s rules and the known failure modes, and returns APPROVE or CHANGES REQUESTED with file and line; never edits, commits or merges.',
+  },
+  'model-scientist': {
+    fa: 'کارنامه‌ی زنده‌ی مدل پیش‌بینی (log loss، Brier، calibration، نسخه‌ی منتشرشده در برابر shadow) را می‌پاید و آمادگی ارتقا را طبق D-139 می‌سنجد؛ نسخه‌ای را ارتقا یا ویرایش نمی‌کند.',
+    en: 'Watches the forecast model’s live record (log loss, Brier, calibration, the published version against the shadow) and judges readiness for promotion by D-139; never promotes or edits a version.',
+  },
+  architect: {
+    fa: 'پیش از هر تغییر بزرگ دو یا سه گزینه با پیامدهایشان می‌چیند، یکی را پیشنهاد و تصمیمش را پیش‌نویس می‌کند و هر ماه مرز ماژول‌ها و دفتر بدهی فنی را بررسی می‌کند؛ کد را ویرایش نمی‌کند.',
+    en: 'Before each large change, lays out two or three options with their consequences, recommends one and drafts the decision; checks the module boundaries and the tech-debt register monthly; never edits code.',
+  },
+  designer: {
+    fa: 'هر تغییر دیدنی را پیش از ساخت روی داده‌ی واقعی در design system می‌کشد و صفحه‌ها و اسکرین‌شات‌ها را از نظر سلسله‌مراتب، دسترس‌پذیری، RTL و حالت تاریک بازبینی می‌کند؛ کد را ویرایش نمی‌کند.',
+    en: 'Draws each visible change on real data in the design system before it is built, and reviews pages and screenshots for hierarchy, accessibility, RTL and dark mode; never edits code.',
+  },
+  security: {
+    fa: 'PRها را از نظر مجوز، ورودی، SQL، XSS، رازها و وابستگی‌ها بازبینی می‌کند و سرور و سایت را دوره‌ای با snapshot فقط‌خواندنی می‌سنجد؛ کد یا سرور را تغییر نمی‌دهد.',
+    en: 'Reviews PRs for authorisation, input, SQL, XSS, secrets and dependencies, and checks the server and site regularly with a read-only snapshot; never changes the code or the server.',
+  },
+  'product-strategist': {
+    fa: 'درخواست‌ها و بازخوردها را به کار با معیار پذیرش تبدیل و اولویت‌بندی می‌کند، رقبا را زیر نظر دارد و سلامت جست‌وجو و اشتراک‌گذاری را فقط‌خواندنی بررسی می‌کند؛ چیزی نمی‌سازد.',
+    en: 'Turns requests and feedback into tasks with acceptance criteria and priorities, watches the competitors, and checks search and sharing health read-only; never builds.',
+  },
+  'content-community': {
+    fa: 'خبرخوان‌ها (منبع خاموش یا خراب، مجوز تصویر، فقط فوتبال)، صف بازبینی جامعه و متن فارسی و راست‌به‌چپ را می‌پاید و پرونده آماده می‌کند؛ منتشر نمی‌کند و درباره‌ی بازبینی تصمیم نمی‌گیرد.',
+    en: 'Watches the news feeds (a silent or failing source, image licences, football only), the moderation queue and the Persian, right-to-left text, and prepares cases; never publishes and never decides moderation.',
+  },
+  'business-adviser': {
+    fa: 'دفتر مجوز همه‌ی منابع داده، خبر و تصویر، هزینه‌ها و تکلیف‌های حریم خصوصی را نگه می‌دارد و تصمیم‌های پولی و حقوقی را به شکل گزینه با هزینه و ریسک می‌نویسد؛ مشاوره‌ی حقوقی یا مالی نیست و چیزی نمی‌خرد.',
+    en: 'Keeps the licence register of every data, news and image source, the costs and the privacy duties, and writes money and legal decisions as options with cost and risk; it is not legal or financial advice and buys nothing.',
+  },
+  'marketing-manager': {
+    fa: 'برنامه‌ی رشد (مخاطب، جایگاه، پیام، کانال‌ها، تقویم کمپین) را نگه می‌دارد، اولویت‌های جست‌وجو، شبکه‌های اجتماعی و تحلیلگر رشد را می‌چیند و گزارش دوشنبه را می‌نویسد؛ منتشر نمی‌کند، خرج نمی‌کند و حساب باز نمی‌کند.',
+    en: 'Keeps the growth plan (audience, positioning, message, channels, campaign calendar), sets the priorities of search, social media and the growth analyst, and writes the Monday report; never publishes, spends or opens an account.',
+  },
+  'seo-search': {
+    fa: 'دیده‌شدن در Google و پاسخ‌های هوش مصنوعی را می‌سنجد: کلیدواژه‌ها، robots و sitemap، داده‌ی ساختاریافته، canonical و hreflang، عنوان‌ها و کارت‌های اشتراک، هر یافته با URL دقیقش؛ سایت را ویرایش نمی‌کند.',
+    en: 'Measures visibility in Google and in AI answers: keywords, robots and sitemap, structured data, canonical and hreflang, titles and share cards, every finding with its exact URL; never edits the site.',
+  },
+  'social-media': {
+    fa: 'از داده‌ی واقعی سایت پیش‌نویس پست‌های Telegram، Instagram و X به فارسی و انگلیسی می‌نویسد تا نگهدارنده تأیید و منتشر کند؛ خودش منتشر نمی‌کند و وارد هیچ شبکه‌ای نمی‌شود.',
+    en: 'Drafts Telegram, Instagram and X posts in Persian and English from the site’s real data for the maintainer to approve and publish; never publishes and never signs in to a network.',
+  },
+  'growth-analyst': {
+    fa: 'قیف ثبت‌نام و بازگشت، گروه‌های هفتگی، دنبال‌کردن‌ها و پیش‌بینی‌های جامعه را از پایگاه داده‌ی خود سایت با SQL فقط‌خواندنی می‌سنجد و فقط شمار کلی گزارش می‌کند؛ ردیاب اضافه نمی‌کند.',
+    en: 'Measures the sign-up and return funnel, weekly cohorts, follows and community predictions from the site’s own database with read-only SQL, and reports totals only; adds no tracker.',
+  },
 };
-export const agentDescription = (name: string): string =>
-  AGENT_DESCRIPTIONS[name] ?? 'شرح فارسی این عامل هنوز در کنسول نوشته نشده است.';
+export const agentDescription = (name: string, t: ConsoleT): string =>
+  t(
+    AGENT_DESCRIPTIONS[name] ?? {
+      fa: 'شرح فارسی این عامل هنوز در کنسول نوشته نشده است.',
+      en: 'This agent has no description in the console yet.',
+    },
+  );
 
-export const SEVERITY_WORDS: Record<ConsoleSeverity, string> = {
-  critical: 'بحرانی',
-  major: 'مهم',
-  minor: 'جزئی',
-  info: 'اطلاع',
+export const SEVERITY_WORDS: Record<ConsoleSeverity, Words> = {
+  critical: { fa: 'بحرانی', en: 'Critical' },
+  major: { fa: 'مهم', en: 'Major' },
+  minor: { fa: 'جزئی', en: 'Minor' },
+  info: { fa: 'اطلاع', en: 'Info' },
 };
 
 /**
@@ -119,92 +158,61 @@ const PLAIN_WORDS: Record<string, string> = {
   'Its past reports': 'گزارش‌های قبلی‌اش',
   'Its own memory': 'حافظه‌ی خودش',
 };
-export const plain = (words: string): string =>
-  (
-    PLAIN_WORDS[words] ??
-    words.replace(/^Reports in /, 'گزارش‌ها در ').replace(/^Skill: /, 'مهارت: ')
-  ).replace(/\/$/, ''); // a trailing slash jumps to the wrong end in right-to-left text
+export const plain = (words: string, t: ConsoleT): string =>
+  t.lang === 'en'
+    ? words
+    : (
+        PLAIN_WORDS[words] ??
+        words.replace(/^Reports in /, 'گزارش‌ها در ').replace(/^Skill: /, 'مهارت: ')
+      ).replace(/\/$/, ''); // a trailing slash jumps to the wrong end in right-to-left text
 
-export const SCHEDULE_WORDS: Record<string, string> = {
-  daily: 'روزانه',
-  weekly: 'هفتگی',
-  monthly: 'ماهانه',
-  'on-demand': 'هر وقت خواسته شود',
+export const SCHEDULE_WORDS: Record<string, Words> = {
+  daily: { fa: 'روزانه', en: 'Daily' },
+  weekly: { fa: 'هفتگی', en: 'Weekly' },
+  monthly: { fa: 'ماهانه', en: 'Monthly' },
+  'on-demand': { fa: 'هر وقت خواسته شود', en: 'On demand' },
 };
 
-export const STATUS_WORDS: Record<string, string> = {
-  open: 'باز',
-  fixed: 'رفع شده',
-  wontfix: 'رفع نمی‌شود',
-  duplicate: 'تکراری',
+export const STATUS_WORDS: Record<string, Words> = {
+  open: { fa: 'باز', en: 'Open' },
+  fixed: { fa: 'رفع شده', en: 'Fixed' },
+  wontfix: { fa: 'رفع نمی‌شود', en: 'Won’t fix' },
+  duplicate: { fa: 'تکراری', en: 'Duplicate' },
   // T-1907: a person's triage. «پذیرفته», as D-456 point 2 has it for `planned`.
-  planned: 'پذیرفته',
-  rejected: 'رد شده',
-  snoozed: 'به تعویق افتاده',
-  queued: 'در صف',
-  taken: 'برداشته شد',
-  done: 'انجام شد',
-  failed: 'ناموفق',
-  cancelled: 'لغو شد',
+  planned: { fa: 'پذیرفته', en: 'Accepted' },
+  rejected: { fa: 'رد شده', en: 'Rejected' },
+  snoozed: { fa: 'به تعویق افتاده', en: 'Snoozed' },
+  queued: { fa: 'در صف', en: 'Queued' },
+  taken: { fa: 'برداشته شد', en: 'Taken' },
+  done: { fa: 'انجام شد', en: 'Done' },
+  failed: { fa: 'ناموفق', en: 'Failed' },
+  cancelled: { fa: 'لغو شد', en: 'Cancelled' },
 };
 
-const TEHRAN = 'Asia/Tehran';
-
-// Made once (T-2208): a formatter costs far more to make than to use, and a
-// list made one or two for every date and number on it.
-const DAY = new Intl.DateTimeFormat('fa-IR', { timeZone: TEHRAN, day: 'numeric', month: 'long' });
-const DAY_TIME = new Intl.DateTimeFormat('fa-IR', {
-  timeZone: TEHRAN,
-  day: 'numeric',
-  month: 'long',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-const NUMBER = new Intl.NumberFormat('fa-IR');
-
-/** A time in Persian, in Tehran time. */
-export function when(iso: string | null, withTime = true): string {
-  if (iso === null || iso === '') return '—';
-  const date = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return (withTime ? DAY_TIME : DAY).format(date);
-}
-
-export const fa = (n: number): string => NUMBER.format(n);
+/** A status in words, or as it came when the console does not know it. */
+export const statusWords = (status: string, t: ConsoleT): string =>
+  STATUS_WORDS[status] === undefined ? status : t(STATUS_WORDS[status]);
 
 export const inputClass =
   'min-h-touch w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus';
 
 // --- The computer's heartbeat (T-1906, D-456) --------------------------------
 
-const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
-/** A wall-clock time such as `09:25` in Persian digits. */
-const faClock = (time: string): string => time.replace(/\d/g, (d) => FA_DIGITS[Number(d)] ?? d);
-
 /** An instant's day and time in Tehran, «۲۸ آبان ۰۱:۵۴». */
-function dayAndClock(date: Date): string {
-  return `${DAY.format(date)} ${clock(date)}`;
-}
+const dayAndClock = (date: Date, t: ConsoleT): string =>
+  `${t.date(date, { timeZone: CONSOLE_SYNC_TIME_ZONE, day: 'numeric', month: 'long' })} ${t.clock(date)}`;
 
 const sameDay = (a: Date, b: Date): boolean =>
   wallClock(a, CONSOLE_SYNC_TIME_ZONE).date === wallClock(b, CONSOLE_SYNC_TIME_ZONE).date;
 
-/** How long ago, from whole minutes: minutes under an hour, hours under two days, then days. */
-export function ago(minutes: number): string {
-  if (minutes < 1) return 'کمتر از یک دقیقه پیش';
-  if (minutes < 60) return `${fa(minutes)} دقیقه پیش`;
-  if (minutes < 48 * 60) return `${fa(Math.floor(minutes / 60))} ساعت پیش`;
-  return `${fa(Math.floor(minutes / (24 * 60)))} روز پیش`;
-}
-
-const HEARTBEAT_WORDS: Record<ConsoleHeartbeatState, string> = {
-  fresh: 'هم‌گام',
-  late: 'دیر شده',
-  silent: 'خاموش',
-  never: 'بی‌داده',
+const HEARTBEAT_WORDS: Record<ConsoleHeartbeatState, Words> = {
+  fresh: { fa: 'هم‌گام', en: 'In sync' },
+  late: { fa: 'دیر شده', en: 'Late' },
+  silent: { fa: 'خاموش', en: 'Off' },
+  never: { fa: 'بی‌داده', en: 'No data' },
 };
 
-/** What the last sync says about the computer, in Persian (rule 4). */
+/** What the last sync says about the computer (rule 4). */
 export interface Freshness {
   state: ConsoleHeartbeatState;
   /** The state as one word, shown beside its shape. */
@@ -229,62 +237,96 @@ export interface Freshness {
  * synced, which is not "nothing exists". The limits and the sync's times are
  * `@fmip/contracts/console`'s.
  */
-export function freshness(loadedAt: string | null, now: Date): Freshness {
+export function freshness(loadedAt: string | null, now: Date, t: ConsoleT): Freshness {
   const pc = consolePcState(loadedAt, now);
-  const next = clock(pc.nextSlot);
-  const base = { state: pc.state, word: HEARTBEAT_WORDS[pc.state], next };
+  const next = t.clock(pc.nextSlot);
+  const base = { state: pc.state, word: t(HEARTBEAT_WORDS[pc.state]), next };
   if (pc.lastSync === null || pc.ageMinutes === null)
     return {
       ...base,
-      title: 'هنوز هیچ هم‌گام‌سازی از رایانه نرسیده است',
+      title: t(
+        'هنوز هیچ هم‌گام‌سازی از رایانه نرسیده است',
+        'No sync has arrived from the computer yet',
+      ),
       since: '',
-      detail:
+      detail: t(
         'یافته‌ها، گزارش‌ها و وضعیت عامل‌ها خالی‌اند چون از رایانه نیامده‌اند، نه چون چیزی نیست.',
+        'The findings, the reports and the agents’ state are empty because nothing has come from the computer, not because there is nothing.',
+      ),
     };
-  const age = ago(pc.ageMinutes);
-  const stamp = dayAndClock(pc.lastSync);
+  const age = t.ago(pc.ageMinutes);
+  const stamp = dayAndClock(pc.lastSync, t);
   if (pc.state === 'silent')
     return {
       ...base,
-      title: 'رایانه خاموش است؛ دستورها در صف می‌مانند.',
+      title: t(
+        'رایانه خاموش است؛ دستورها در صف می‌مانند.',
+        'The computer is off; commands wait in the queue.',
+      ),
       since: '',
-      detail: `آخرین هم‌گام‌سازی: ${stamp}، ${age}. در این مدت هیچ عاملی اجرا نشده و یافته‌ها و گزارش‌ها همان زمان‌اند.`,
+      detail: t(
+        `آخرین هم‌گام‌سازی: ${stamp}، ${age}. در این مدت هیچ عاملی اجرا نشده و یافته‌ها و گزارش‌ها همان زمان‌اند.`,
+        `Last sync: ${stamp}, ${age}. No agent has run since then, and the findings and reports are from that time.`,
+      ),
     };
   const today = sameDay(pc.lastSync, now);
   if (pc.state === 'late')
     return {
       ...base,
-      title: 'هم‌گام‌سازی دیر شده؛',
-      since: `آخرین: ${age} (${stamp})`,
+      title: t('هم‌گام‌سازی دیر شده؛', 'The sync is late;'),
+      since: t(`آخرین: ${age} (${stamp})`, `last one ${age} (${stamp})`),
       // What is known: a sync that was due did not arrive. Whether the agents
       // ran on the computer meanwhile is not, so it is not said.
-      detail: `هم‌گام‌سازی نوبت ${pc.missedSlot === null ? 'پیش' : clock(pc.missedSlot)} نرسیده است. آنچه می‌بینید از آخرین هم‌گام‌سازی در ${today ? clock(pc.lastSync) : stamp} است.`,
+      detail: t(
+        `هم‌گام‌سازی نوبت ${pc.missedSlot === null ? 'پیش' : t.clock(pc.missedSlot)} نرسیده است. آنچه می‌بینید از آخرین هم‌گام‌سازی در ${today ? t.clock(pc.lastSync) : stamp} است.`,
+        `The ${pc.missedSlot === null ? 'last' : t.clock(pc.missedSlot)} sync has not arrived. What you see is from the last sync, at ${today ? t.clock(pc.lastSync) : stamp}.`,
+      ),
     };
   return {
     ...base,
-    title: 'آخرین هم‌گام‌سازی:',
-    since: `${age} (${today ? `امروز ${clock(pc.lastSync)}` : stamp})`,
+    title: t('آخرین هم‌گام‌سازی:', 'Last sync:'),
+    since: `${age} (${today ? t(`امروز ${t.clock(pc.lastSync)}`, `today ${t.clock(pc.lastSync)}`) : stamp})`,
     detail:
       pc.dueSlot === null
-        ? `هم‌گام‌سازی بعدی حدود ${next}. دستورها و پیام‌های تازه تا آن‌وقت در صف می‌مانند.`
-        : `هم‌گام‌سازی نوبت ${clock(pc.dueSlot)} هنوز نرسیده است. دستورها و پیام‌های تازه تا رسیدنش در صف می‌مانند.`,
+        ? t(
+            `هم‌گام‌سازی بعدی حدود ${next}. دستورها و پیام‌های تازه تا آن‌وقت در صف می‌مانند.`,
+            `The next sync is at about ${next}. New commands and messages wait in the queue until then.`,
+          )
+        : t(
+            `هم‌گام‌سازی نوبت ${t.clock(pc.dueSlot)} هنوز نرسیده است. دستورها و پیام‌های تازه تا رسیدنش در صف می‌مانند.`,
+            `The ${t.clock(pc.dueSlot)} sync has not arrived yet. New commands and messages wait in the queue until it does.`,
+          ),
   };
 }
 
-const COUNT_WORDS: Record<number, string> = { 1: 'یک', 2: 'دو', 3: 'سه', 4: 'چهار' };
-const syncTimes = (separator: string): string => CONSOLE_SYNC_TIMES.map(faClock).join(separator);
+const COUNT_WORDS: Record<number, Words> = {
+  1: { fa: 'یک', en: 'once' },
+  2: { fa: 'دو', en: 'twice' },
+  3: { fa: 'سه', en: 'three times' },
+  4: { fa: 'چهار', en: 'four times' },
+};
+const syncTimes = (separator: string, t: ConsoleT): string =>
+  CONSOLE_SYNC_TIMES.map(t.digits).join(separator);
 
 /**
  * The sentence above an agent's controls: how often the computer syncs, from
  * the one list of its times, and the next one. With the computer silent or
  * never seen no next time is named.
  */
-export function syncSentence(fresh: Freshness): string {
+export function syncSentence(fresh: Freshness, t: ConsoleT): string {
   const times = CONSOLE_SYNC_TIMES.length;
-  const often = `هم‌گام‌سازی روزی ${COUNT_WORDS[times] ?? fa(times)} بار است (${syncTimes('، ')}؛ وقت تهران)`;
+  const often = t(
+    `هم‌گام‌سازی روزی ${COUNT_WORDS[times]?.fa ?? t.n(times)} بار است (${syncTimes('، ', t)}؛ وقت تهران)`,
+    `The computer syncs ${COUNT_WORDS[times]?.en ?? `${times} times`} a day (${syncTimes(', ', t)}, Tehran time)`,
+  );
   const next =
-    fresh.state === 'silent' || fresh.state === 'never' ? '.' : `؛ بعدی حدود ${fresh.next}.`;
-  return `هر دستور در صف می‌ماند تا رایانه آن را بردارد. ${often}${next}`;
+    fresh.state === 'silent' || fresh.state === 'never'
+      ? '.'
+      : t(`؛ بعدی حدود ${fresh.next}.`, `; the next at about ${fresh.next}.`);
+  return t(
+    `هر دستور در صف می‌ماند تا رایانه آن را بردارد. ${often}${next}`,
+    `A command waits in the queue until the computer takes it. ${often}${next}`,
+  );
 }
 
 type HeartbeatLook = ConsoleHeartbeatState | 'unread';
@@ -355,13 +397,25 @@ function HeartbeatIcon({ look }: { look: HeartbeatLook }) {
 
 /** The sync's timetable and what "late" and "silent" mean, from the same constants the state uses. */
 function SyncSchedule() {
+  const t = useT();
   const grace =
-    CONSOLE_SYNC_GRACE_MINUTES === 60 ? 'یک ساعت' : `${fa(CONSOLE_SYNC_GRACE_MINUTES)} دقیقه`;
+    CONSOLE_SYNC_GRACE_MINUTES === 60
+      ? t('یک ساعت', 'one hour')
+      : t(`${t.n(CONSOLE_SYNC_GRACE_MINUTES)} دقیقه`, plural(CONSOLE_SYNC_GRACE_MINUTES, 'minute'));
   return (
     <>
-      برنامه‌ی هم‌گام‌سازی (وقت تهران): <b className="font-bold">{syncTimes(' · ')}</b> و اجرای
-      روزانه‌ی تیم {faClock(CONSOLE_DAILY_RUN_TIME)}. «دیر شده» یعنی {grace} از نوبت گذشته؛ «خاموش»
-      یعنی بیش از {fa(CONSOLE_SILENT_HOURS)} ساعت.
+      {t(
+        <>
+          برنامه‌ی هم‌گام‌سازی (وقت تهران): <b className="font-bold">{syncTimes(' · ', t)}</b> و
+          اجرای روزانه‌ی تیم {t.digits(CONSOLE_DAILY_RUN_TIME)}. «دیر شده» یعنی {grace} از نوبت
+          گذشته؛ «خاموش» یعنی بیش از {t.n(CONSOLE_SILENT_HOURS)} ساعت.
+        </>,
+        <>
+          Sync times (Tehran): <b className="font-bold">{syncTimes(' · ', t)}</b>, and the team’s
+          daily run at {t.digits(CONSOLE_DAILY_RUN_TIME)}. “Late” means {grace} past a sync time;
+          “off” means more than {t.n(CONSOLE_SILENT_HOURS)} hours.
+        </>,
+      )}
     </>
   );
 }
@@ -389,15 +443,20 @@ export function PcHeartbeat({
   now: Date;
   compact?: boolean;
 }) {
-  const fresh = heartbeat === null ? null : freshness(heartbeat.loaded_at, now);
+  const t = useT();
+  const fresh = heartbeat === null ? null : freshness(heartbeat.loaded_at, now, t);
   const look: HeartbeatLook = fresh?.state ?? 'unread';
   const tone = HEARTBEAT_TONE[look];
-  const word = fresh?.word ?? 'نامعلوم';
-  const title = fresh?.title ?? 'وضعیت رایانه خوانده نشد';
+  const word = fresh?.word ?? t('نامعلوم', 'Unknown');
+  const title =
+    fresh?.title ?? t('وضعیت رایانه خوانده نشد', 'The computer’s state could not be read');
   const since = fresh?.since ?? '';
   const detail =
     fresh?.detail ??
-    'زمان آخرین هم‌گام‌سازی از سرور خوانده نشد؛ این یعنی نمی‌دانیم، نه این‌که رایانه خاموش است. صفحه را دوباره باز کنید.';
+    t(
+      'زمان آخرین هم‌گام‌سازی از سرور خوانده نشد؛ این یعنی نمی‌دانیم، نه این‌که رایانه خاموش است. صفحه را دوباره باز کنید.',
+      'The time of the last sync could not be read from the server; that means we do not know, not that the computer is off. Open the page again.',
+    );
   const heading = (
     <span className="block text-[0.9375rem] font-bold text-fg">
       <span role={compact ? undefined : 'status'}>
@@ -431,18 +490,33 @@ export function PcHeartbeat({
           <ul className="mt-2 flex flex-wrap gap-x-2 gap-y-1.5">
             {fresh.state !== 'never' && queued !== null && (
               <>
-                <li className={HEARTBEAT_CHIP}>{fa(queued.commands)} دستور در صف</li>
-                <li className={HEARTBEAT_CHIP}>{fa(queued.messages)} پیام در صف</li>
+                <li className={HEARTBEAT_CHIP}>
+                  {t(
+                    <>{t.n(queued.commands)} دستور در صف</>,
+                    <>{plural(queued.commands, 'command')} queued</>,
+                  )}
+                </li>
+                <li className={HEARTBEAT_CHIP}>
+                  {t(
+                    <>{t.n(queued.messages)} پیام در صف</>,
+                    <>{plural(queued.messages, 'message')} queued</>,
+                  )}
+                </li>
               </>
             )}
-            <li className={HEARTBEAT_CHIP}>مدل، تقویم و یادآورها بدون رایانه کار می‌کنند</li>
+            <li className={HEARTBEAT_CHIP}>
+              {t(
+                'مدل، تقویم و یادآورها بدون رایانه کار می‌کنند',
+                'The model, the calendar and the reminders work without the computer',
+              )}
+            </li>
           </ul>
           <p className="mt-1.5 hidden text-xs text-caption md:block">
             <SyncSchedule />
           </p>
           <details className="mt-1.5 md:hidden">
             <summary className="min-h-6 cursor-pointer text-[0.8125rem] leading-6 font-semibold text-accent">
-              برنامه‌ی هم‌گام‌سازی
+              {t('برنامه‌ی هم‌گام‌سازی', 'Sync times')}
             </summary>
             <p className="mt-1 text-xs text-caption">
               <SyncSchedule />
@@ -559,9 +633,10 @@ export function Badge({
   );
 }
 
-export const SeverityBadge = ({ severity }: { severity: ConsoleSeverity }) => (
-  <Badge tone={SEVERITY_TONE[severity]}>{SEVERITY_WORDS[severity]}</Badge>
-);
+export function SeverityBadge({ severity }: { severity: ConsoleSeverity }) {
+  const t = useT();
+  return <Badge tone={SEVERITY_TONE[severity]}>{t(SEVERITY_WORDS[severity])}</Badge>;
+}
 
 export function Stat({
   label,
@@ -582,7 +657,11 @@ export function Stat({
 
 /** Findings per run, newest at the inline end: a bar a run. */
 export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
-  if (runs.length === 0) return <p className="text-sm text-muted">هنوز اجرایی ثبت نشده.</p>;
+  const t = useT();
+  if (runs.length === 0)
+    return (
+      <p className="text-sm text-muted">{t('هنوز اجرایی ثبت نشده.', 'No run recorded yet.')}</p>
+    );
   const ordered = [...runs].reverse();
   const most = Math.max(1, ...ordered.map((run) => run.findings));
   // Many runs scroll inside their own box, not the page (T-1906: on a 375 px
@@ -591,13 +670,16 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
     <div
       className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-focus"
       role="group"
-      aria-label="نمودار اجراها؛ برای دیدن همه به پهلو بلغزانید"
+      aria-label={t(
+        'نمودار اجراها؛ برای دیدن همه به پهلو بلغزانید',
+        'Chart of the runs; swipe sideways to see them all',
+      )}
       tabIndex={0}
     >
       <div className="flex items-end gap-1.5" style={{ blockSize: '7rem' }} data-testid="runs">
         {ordered.map((run) => (
           <div key={run.at} className="flex min-w-6 flex-1 flex-col items-center justify-end gap-1">
-            <span className="text-xs text-muted">{fa(run.findings)}</span>
+            <span className="text-xs text-muted">{t.n(run.findings)}</span>
             <div
               className={
                 run.status === 'failed'
@@ -605,9 +687,12 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
                   : 'w-full rounded-t-sm bg-brand'
               }
               style={{ blockSize: `${Math.max(4, (run.findings / most) * 64)}px` }}
-              title={`${when(run.at, false)}: ${fa(run.findings)} یافته`}
+              title={t(
+                `${t.when(run.at, false)}: ${t.n(run.findings)} یافته`,
+                `${t.when(run.at, false)}: ${plural(run.findings, 'finding')}`,
+              )}
             />
-            <span className="text-xs text-caption">{when(run.at, false)}</span>
+            <span className="text-xs text-caption">{t.when(run.at, false)}</span>
           </div>
         ))}
       </div>
@@ -617,14 +702,15 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
 
 /**
  * A finding's title (T-1908, D-456 point 3; the withheld title was decided
- * on 2026-11-22, T-1948): as written, in `bdi dir="auto"` so an English title
- * keeps its own direction inside the Persian page; and for a security
+ * on 2026-11-22, T-1948): as written, in `bdi dir="auto"` so a title keeps
+ * its own direction whichever way the page runs; and for a security
  * finding whose detail is withheld, a fixed phrase in its place, whatever
  * the snapshot carries.
  */
 export function FindingTitle({ finding }: { finding: ConsoleFinding }) {
+  const t = useT();
   return titleWithheld(finding) ? (
-    <span data-withheld="title">{WITHHELD_TITLE}</span>
+    <span data-withheld="title">{t(WITHHELD_WORDS)}</span>
   ) : (
     <bdi dir="auto">{finding.title}</bdi>
   );
@@ -632,11 +718,12 @@ export function FindingTitle({ finding }: { finding: ConsoleFinding }) {
 
 /**
  * A finding's detail as the computer wrote it, its labelled paragraphs worded
- * in Persian (T-1908): the evidence, the likely cause, the proposal, and a
+ * in the page's language (T-1908): the evidence, the likely cause, the proposal, and a
  * person's triage line, which is the computer's own English and stays
  * left to right.
  */
 export function FindingDetail({ detail }: { detail: string }) {
+  const t = useT();
   const parts = findingParts(detail);
   const block = 'mt-1 whitespace-pre-wrap break-words text-sm text-muted';
   return (
@@ -648,12 +735,26 @@ export function FindingDetail({ detail }: { detail: string }) {
       )}
       {parts.cause !== '' && (
         <p className={block}>
-          علت احتمالی: <bdi dir="auto">{parts.cause}</bdi>
+          {t(
+            <>
+              علت احتمالی: <bdi dir="auto">{parts.cause}</bdi>
+            </>,
+            <>
+              Likely cause: <bdi dir="auto">{parts.cause}</bdi>
+            </>,
+          )}
         </p>
       )}
       {parts.proposal !== '' && (
         <p className={block}>
-          پیشنهاد: <bdi dir="auto">{parts.proposal}</bdi>
+          {t(
+            <>
+              پیشنهاد: <bdi dir="auto">{parts.proposal}</bdi>
+            </>,
+            <>
+              Proposal: <bdi dir="auto">{parts.proposal}</bdi>
+            </>,
+          )}
         </p>
       )}
       {parts.triage !== '' && (
@@ -666,16 +767,17 @@ export function FindingDetail({ detail }: { detail: string }) {
 }
 
 export function FindingRow({ finding }: { finding: ConsoleFinding }) {
+  const t = useT();
   return (
     <li className="border-b border-default py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
         <SeverityBadge severity={finding.severity} />
-        <Badge>{STATUS_WORDS[finding.status] ?? finding.status}</Badge>
+        <Badge>{statusWords(finding.status, t)}</Badge>
         <span className="text-xs text-caption" dir="ltr">
           {finding.id}
         </span>
         <span className="text-xs text-caption">
-          · {agentTitle(finding.agent)} · {when(finding.opened_at, false)}
+          · {agentTitle(finding.agent, t)} · {t.when(finding.opened_at, false)}
         </span>
       </div>
       <p className="mt-1 text-sm font-bold text-fg">
@@ -683,12 +785,17 @@ export function FindingRow({ finding }: { finding: ConsoleFinding }) {
       </p>
       {finding.detail === null ? (
         <p className="mt-1 text-xs text-caption">
-          جزئیات این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود.
+          {t(
+            'جزئیات این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود.',
+            'The details of this security finding are not shown in the console.',
+          )}
         </p>
       ) : (
         finding.detail !== '' && (
           <details className="mt-1">
-            <summary className="cursor-pointer text-xs text-muted">جزئیات</summary>
+            <summary className="cursor-pointer text-xs text-muted">
+              {t('جزئیات', 'Details')}
+            </summary>
             <FindingDetail detail={finding.detail} />
           </details>
         )

@@ -10,7 +10,7 @@ import {
   isoToDay,
   wallClock,
 } from '@fmip/contracts/console';
-import { tehranClock } from './words';
+import type { ConsoleT, Words } from '@/lib/console-lang';
 
 /**
  * Finding triage on the findings page (T-1908, D-456 point 2), the pure part:
@@ -24,12 +24,12 @@ import { tehranClock } from './words';
 export const TRIAGE_GROUPS = ['needs', 'accepted', 'rejected', 'snoozed', 'closed'] as const;
 export type TriageGroup = (typeof TRIAGE_GROUPS)[number];
 
-export const GROUP_WORDS: Record<TriageGroup, string> = {
-  needs: 'نیاز به تصمیم',
-  accepted: 'پذیرفته',
-  rejected: 'رد شده',
-  snoozed: 'به تعویق افتاده',
-  closed: 'بسته',
+export const GROUP_WORDS: Record<TriageGroup, Words> = {
+  needs: { fa: 'نیاز به تصمیم', en: 'Needs a decision' },
+  accepted: { fa: 'پذیرفته', en: 'Accepted' },
+  rejected: { fa: 'رد شده', en: 'Rejected' },
+  snoozed: { fa: 'به تعویق افتاده', en: 'Snoozed' },
+  closed: { fa: 'بسته', en: 'Closed' },
 };
 
 /**
@@ -84,7 +84,10 @@ export const isSecurityFinding = (finding: Pick<ConsoleFinding, 'id' | 'agent'>)
  * does not, and nothing sorts or filters by a title). The id still names it,
  * and the actions work by id.
  */
-export const WITHHELD_TITLE = CONSOLE_WITHHELD_FINDING_TITLE;
+export const WITHHELD_WORDS: Words = {
+  fa: CONSOLE_WITHHELD_FINDING_TITLE,
+  en: 'A security finding, whose title and details are not shown here',
+};
 export const titleWithheld = (finding: Pick<ConsoleFinding, 'id' | 'agent' | 'detail'>): boolean =>
   isSecurityFinding(finding) && finding.detail === null;
 
@@ -167,15 +170,15 @@ export interface SnoozeDays {
  * ahead of Tehran's, so every day here is after it, and the last one is the
  * API's own limit from the UTC day.
  */
-export function snoozeDays(severity: ConsoleSeverity, now: Date): SnoozeDays {
+export function snoozeDays(severity: ConsoleSeverity, now: Date, t: ConsoleT): SnoozeDays {
   const limit = snoozeLimit(severity);
   const utc = isoToDay(now.toISOString().slice(0, 10)) ?? 0;
   const tehran = isoToDay(wallClock(now, CONSOLE_SYNC_TIME_ZONE).date) ?? utc;
   const max = utc + limit;
   const choices = [
-    { label: 'فردا', days: 1 },
-    { label: 'سه روز دیگر', days: 3 },
-    { label: 'هفته‌ی بعد', days: 7 },
+    { label: t('فردا', 'Tomorrow'), days: 1 },
+    { label: t('سه روز دیگر', 'In three days'), days: 3 },
+    { label: t('هفته‌ی بعد', 'Next week'), days: 7 },
   ]
     .filter(({ days }) => tehran + days <= max)
     .map(({ label, days }) => ({ label, until: dayToIso(tehran + days) }));
@@ -188,13 +191,21 @@ export function snoozeDays(severity: ConsoleSeverity, now: Date): SnoozeDays {
  * is back" while it is silent or never seen, and no time when a sync is
  * overdue or the heartbeat was not read.
  */
-export function nextSyncWords(heartbeat: ConsoleHeartbeat | null, now: Date): string {
-  if (heartbeat === null) return 'در هم‌گام‌سازی بعدی انجام می‌شود.';
+export function nextSyncWords(heartbeat: ConsoleHeartbeat | null, now: Date, t: ConsoleT): string {
+  if (heartbeat === null)
+    return t('در هم‌گام‌سازی بعدی انجام می‌شود.', 'It is done at the next sync.');
   const pc = consolePcState(heartbeat.loaded_at, now);
   if (pc.state === 'silent' || pc.state === 'never')
-    return 'رایانه خاموش است؛ تا برگردد در صف می‌ماند.';
-  if (pc.dueSlot !== null) return 'در هم‌گام‌سازی بعدی انجام می‌شود.';
-  return `هم‌گام‌سازی بعدی حدود ${tehranClock(pc.nextSlot)} است.`;
+    return t(
+      'رایانه خاموش است؛ تا برگردد در صف می‌ماند.',
+      'The computer is off; it waits in the queue until it is back.',
+    );
+  if (pc.dueSlot !== null)
+    return t('در هم‌گام‌سازی بعدی انجام می‌شود.', 'It is done at the next sync.');
+  return t(
+    `هم‌گام‌سازی بعدی حدود ${t.clock(pc.nextSlot)} است.`,
+    `The next sync is at about ${t.clock(pc.nextSlot)}.`,
+  );
 }
 
 const words = (title: string): Set<string> =>

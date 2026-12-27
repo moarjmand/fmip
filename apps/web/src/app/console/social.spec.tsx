@@ -6,7 +6,9 @@ import { SOCIAL_TABS, SocialTab, generationWords, historyDays, socialTabOf } fro
 import { deskOrder, lastDecision, timeLeft } from './social-desk';
 import { KIND_WORDS, UnknownPost, queueItems } from './social-parts';
 import { apiErrorWords, auditActionWords } from './words';
+import { CONSOLE_T } from '@/lib/console-lang';
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/lib/console-actions', () => {
   const action = async () => ({ error: null, done: null });
   return {
@@ -199,13 +201,15 @@ describe('the social tab (T-1836)', () => {
   });
 
   it("words the API's refusals in Persian, naming a failing gate", () => {
-    expect(apiErrorWords('A gate fails now: freshness, coverage.', 'x')).toBe(
+    expect(apiErrorWords('A gate fails now: freshness, coverage.', 'x', CONSOLE_T.fa)).toBe(
       'این پست اکنون از شرط‌ها نمی‌گذرد: تازگی داده، پوشش داده.',
     );
-    expect(apiErrorWords('Only the console owner changes a level.', 'x')).toContain('مالک');
-    expect(apiErrorWords('A kind is raised only after 14 clean posts in a row.', 'x')).toContain(
-      '۱۴',
+    expect(apiErrorWords('Only the console owner changes a level.', 'x', CONSOLE_T.fa)).toContain(
+      'مالک',
     );
+    expect(
+      apiErrorWords('A kind is raised only after 14 clean posts in a row.', 'x', CONSOLE_T.fa),
+    ).toContain('۱۴');
   });
 });
 
@@ -299,16 +303,19 @@ describe('the publishing desk (T-2214)', () => {
 
   it('says what is left before a post lapses, and never a time that has passed as left', () => {
     const now = new Date('2026-12-23T12:00:00Z');
-    expect(timeLeft('2026-12-23T16:50:00Z', now)).toEqual({
+    expect(timeLeft('2026-12-23T16:50:00Z', now, CONSOLE_T.fa)).toEqual({
       words: '۴ ساعت و ۵۰ دقیقه مانده',
       urgent: false,
     });
-    expect(timeLeft('2026-12-23T12:45:00Z', now)).toEqual({
+    expect(timeLeft('2026-12-23T12:45:00Z', now, CONSOLE_T.fa)).toEqual({
       words: '۴۵ دقیقه مانده',
       urgent: true,
     });
-    expect(timeLeft('2026-12-26T12:00:00Z', now).words).toBe('۳ روز مانده');
-    expect(timeLeft('2026-12-23T11:59:00Z', now)).toEqual({ words: 'مهلت گذشته', urgent: true });
+    expect(timeLeft('2026-12-26T12:00:00Z', now, CONSOLE_T.fa).words).toBe('۳ روز مانده');
+    expect(timeLeft('2026-12-23T11:59:00Z', now, CONSOLE_T.fa)).toEqual({
+      words: 'مهلت گذشته',
+      urgent: true,
+    });
   });
 
   it('puts the networks of one post on one line of the history, and filters it by outcome', () => {
@@ -318,9 +325,9 @@ describe('the publishing desk (T-2214)', () => {
       { ...post, id: 'b', network: 'instagram' as const },
       { ...post, id: 'c', network: 'x' as const },
     ];
-    expect(historyDays(pair).map((d) => d.rows.map((row) => row.map((p) => p.id)))).toEqual([
-      [['a', 'b'], ['c']],
-    ]);
+    expect(
+      historyDays(pair, CONSOLE_T.fa).map((d) => d.rows.map((row) => row.map((p) => p.id))),
+    ).toEqual([[['a', 'b'], ['c']]]);
     const log = (show?: string) =>
       renderToStaticMarkup(
         <SocialTab
@@ -393,7 +400,7 @@ describe('a video post in the social tab (T-1940)', () => {
       'video_full_time_result',
       'video_weekly_model_check',
     ] as const) {
-      expect(html).toContain(KIND_WORDS[kind]);
+      expect(html).toContain(KIND_WORDS[kind].fa);
       expect(input(posted, 'type="hidden"', 'name="kind"', `value="${kind}"`)).toBe(true);
     }
     // A clip whose file was deleted says so, and offers no player.
@@ -410,7 +417,7 @@ describe('a video post in the social tab (T-1940)', () => {
       'file_delete',
       'file_restore',
     ]) {
-      const { words, known } = auditActionWords(`social.video_${step}`);
+      const { words, known } = auditActionWords(`social.video_${step}`, CONSOLE_T.fa);
       expect(known, step).toBe(true);
       expect(words).not.toMatch(/[A-Za-z]/);
     }
@@ -421,7 +428,7 @@ describe('a video post in the social tab (T-1940)', () => {
     expect(input(forms(teammate).join(''), 'name="kind"', 'value="video_matchday_preview"')).toBe(
       false,
     );
-    expect(teammate).toContain(KIND_WORDS.video_matchday_preview);
+    expect(teammate).toContain(KIND_WORDS.video_matchday_preview.fa);
   });
 });
 
@@ -448,7 +455,10 @@ describe('the page in tabs (T-2147)', () => {
 
   it('words generation in the strip from the two switches and the server key', () => {
     const gen = (g: Partial<SocialConsoleView['generation']>) =>
-      generationWords({ ...SOCIAL_VIEW, generation: { ...SOCIAL_VIEW.generation, ...g } });
+      generationWords(
+        { ...SOCIAL_VIEW, generation: { ...SOCIAL_VIEW.generation, ...g } },
+        CONSOLE_T.fa,
+      );
     expect(gen({})).toEqual({ words: 'کلیپ و کارت', stopped: false });
     expect(gen({ clips_on: false })).toEqual({ words: 'فقط کارت', stopped: false });
     expect(gen({ server_video: false })).toEqual({ words: 'فقط کارت', stopped: false });
