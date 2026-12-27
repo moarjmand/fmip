@@ -24,7 +24,7 @@ const PL_2025 = '00000000-0000-4000-8000-000000000302';
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
 /** A language and a day no other row has, so a site-wide count is this spec's. */
 const LANGUAGE = 'qab';
-const DAY = '1999-02-03';
+const DAY = '2098-02-03';
 
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('counts of people only', () => {
   let pool: Pool;
