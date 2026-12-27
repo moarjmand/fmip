@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3268), grouped by folder, with one line on
+Every file in the repository (3264), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -325,7 +325,7 @@ machine, `docs/18-handover.md`.
 - [`deploy`](#deploy) — 18
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
-- [`docs`](#docs) — 39
+- [`docs`](#docs) — 35
 - [`docs/decisions`](#docsdecisions) — 6
 - [`docs/map`](#docsmap) — 17
 - [`docs/research`](#docsresearch) — 2
@@ -3482,7 +3482,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | Past this, no match has been scored for a while, and the page says so (rule 4). |
+| `page.tsx` | The forecast model, in full (T-1729, D-355; rebuilt T-1752, D-371): what is on the site and how good it is now, what the model is made of and what each version changed, every version's record, how versions are compared… |
 
 ## apps/web/src/app/console/(app)/providers
 
@@ -4497,13 +4497,9 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `00-decisions.md` | Decision log |
-| `00-decisions.md` | Decision log |
-| `00-decisions.md` | Decision log |
 | `01-roadmap.md` | Roadmap |
 | `02-architecture.md` | Architecture |
 | `03-project-map.md` | Project map |
-| `04-tasks-launch.md` | Launch phase tasks (D-459) |
-| `04-tasks-launch.md` | Launch phase tasks (D-459) |
 | `04-tasks-launch.md` | Launch phase tasks (D-459) |
 | `04-tasks-phase-1.md` | Phase 0 + Phase 1 task backlog |
 | `04-tasks-phase-10.md` | Phase 10 — News depth and community depth |

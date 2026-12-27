@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { byUrgency, isLate, labelsFromWords, matches, quietDays } from './board-words';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 /** The project board (T-2277): its order, its filters, and what it says of an old or late card. */
 
@@ -91,15 +92,27 @@ describe('the rules', () => {
   it('finds Persian however it is typed, in the title, the text and the label’s word', () => {
     const c = card({ title: 'بازی‌های زنده', body: 'کریکت', labels: ['legal'] });
     for (const q of ['بازي هاي', 'كريكت زنده', 'حقوقی', '']) {
-      expect(matches(c, { ...none, q }), q).toBe(true);
+      expect(matches(c, { ...none, q }, CONSOLE_T.fa), q).toBe(true);
     }
-    expect(matches(c, { ...none, q: 'زنده نیست' })).toBe(false);
-    expect(matches(c, { ...none, label: 'legal' })).toBe(true);
-    expect(matches(c, { ...none, who: 'محمد' })).toBe(false);
+    expect(matches(c, { ...none, q: 'زنده نیست' }, CONSOLE_T.fa)).toBe(false);
+    expect(matches(c, { ...none, label: 'legal' }, CONSOLE_T.fa)).toBe(true);
+    expect(matches(c, { ...none, who: 'محمد' }, CONSOLE_T.fa)).toBe(false);
   });
 
   it('keeps the stored keys when labels come back in words', () => {
-    expect(labelsFromWords('مهم، حقوقی, T-074،  ، مهم')).toEqual(['high', 'legal', 'T-074']);
+    const typed = 'مهم، حقوقی, T-074،  ، مهم';
+    for (const t of [CONSOLE_T.fa, CONSOLE_T.en])
+      expect(labelsFromWords(typed, t)).toEqual(['high', 'legal', 'T-074']);
+  });
+
+  // T-2299: a word is a key only where the page shows it as one.
+  it('knows the English words of the labels on the English console alone', () => {
+    expect(labelsFromWords('Design, high', CONSOLE_T.en)).toEqual(['redesign', 'high']);
+    expect(labelsFromWords('Design', CONSOLE_T.fa)).toEqual(['Design']);
+    const c = card({ title: 'کارت', body: '', labels: ['medium'] });
+    expect(matches(c, { ...none, q: 'norm' }, CONSOLE_T.en)).toBe(true);
+    expect(matches(c, { ...none, q: 'معمولی' }, CONSOLE_T.en)).toBe(true);
+    expect(matches(c, { ...none, q: 'norm' }, CONSOLE_T.fa)).toBe(false);
   });
 });
 

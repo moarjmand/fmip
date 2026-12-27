@@ -23,7 +23,7 @@ import {
 import { labelsFromWords } from '@/app/console/board-words';
 import { ADDRESS_SIGN, membersHref } from '@/app/console/member-words';
 import { nextSyncWords } from '@/app/console/triage';
-import { apiErrorWords, queuedWords } from '@/app/console/words';
+import { apiErrorWords, queuedWords, TRIAGE_REASONS } from '@/app/console/words';
 import { applyConsoleCookie, consoleCall, consoleHeartbeat } from './console-api';
 import { consoleUrl } from './console-base';
 import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
@@ -379,8 +379,8 @@ export async function triageFinding(
         kind === 'finding.reject'
           ? field(form, 'reason')
           : kind === 'finding.accept'
-            ? t('قبول از صفحه‌ی یافته‌ها', 'Accepted from the findings page')
-            : t('تعویق از صفحه‌ی یافته‌ها', 'Snoozed from the findings page'),
+            ? TRIAGE_REASONS.accept.fa
+            : TRIAGE_REASONS.snooze.fa,
     },
   });
   if (!result.ok)
@@ -542,18 +542,18 @@ export async function refreshRequests(): Promise<void> {
 }
 
 /** A card's fields as its form sends them; an empty name or date is none (T-2277). */
-const cardOf = (form: FormData) => ({
+const cardOf = (form: FormData, t: ConsoleT) => ({
   title: field(form, 'title'),
   body: field(form, 'body'),
   column: field(form, 'column'),
-  labels: labelsFromWords(field(form, 'labels')),
+  labels: labelsFromWords(field(form, 'labels'), t),
   assignee: field(form, 'assignee') || null,
   due_on: field(form, 'due_on') || null,
 });
 
 export async function addCard(_: ConsoleFormState, form: FormData): Promise<ConsoleFormState> {
   const t = await consoleT();
-  const result = await consoleCall('board', { method: 'POST', body: cardOf(form) });
+  const result = await consoleCall('board', { method: 'POST', body: cardOf(form, t) });
   if (!result.ok)
     return failed(result.error?.message, t('کارت اضافه نشد.', 'The card was not added.'), t);
   revalidatePath('/console/board');
@@ -564,7 +564,7 @@ export async function editCard(_: ConsoleFormState, form: FormData): Promise<Con
   const t = await consoleT();
   const result = await consoleCall(`board/${encodeURIComponent(field(form, 'id'))}`, {
     method: 'PATCH',
-    body: { ...cardOf(form), updated_at: field(form, 'updated_at') },
+    body: { ...cardOf(form, t), updated_at: field(form, 'updated_at') },
   });
   if (!result.ok)
     return failed(result.error?.message, t('کارت ذخیره نشد.', 'The card was not saved.'), t);

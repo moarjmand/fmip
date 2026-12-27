@@ -122,17 +122,6 @@ const roleAndVerdict = (
       )
     : roleWords(report, v, t);
 
-const SECTIONS: { id: string; title: Words }[] = [
-  { id: 'now', title: { fa: 'الان', en: 'Now' } },
-  { id: 'model', title: { fa: 'مدل چطور ساخته شده', en: 'How the model is built' } },
-  { id: 'records', title: { fa: 'کارنامه‌ی هر نسخه', en: 'Each version’s record' } },
-  { id: 'compare', title: { fa: 'مقایسه‌ی نسخه‌ها', en: 'Comparing the versions' } },
-  { id: 'calibration', title: { fa: 'calibration و روند', en: 'Calibration and trend' } },
-  { id: 'ledger', title: { fa: 'دفتر آزمایش‌ها', en: 'Test ledger' } },
-  { id: 'unknown', title: { fa: 'آنچه نمی‌دانیم', en: 'What we do not know' } },
-  { id: 'words', title: { fa: 'واژه‌ها', en: 'Glossary' } },
-];
-
 /**
  * The forecast model, in full (T-1729, D-355; rebuilt T-1752, D-371): what
  * is on the site and how good it is now, what the model is made of and what
@@ -238,6 +227,17 @@ export default async function ConsoleModelPage({
 }
 
 // --- Navigation -------------------------------------------------------------------
+
+const SECTIONS: { id: string; title: Words }[] = [
+  { id: 'now', title: { fa: 'الان', en: 'Now' } },
+  { id: 'model', title: { fa: 'مدل چطور ساخته شده', en: 'How the model is built' } },
+  { id: 'records', title: { fa: 'کارنامه‌ی هر نسخه', en: 'Each version’s record' } },
+  { id: 'compare', title: { fa: 'مقایسه‌ی نسخه‌ها', en: 'Comparing the versions' } },
+  { id: 'calibration', title: { fa: 'calibration و روند', en: 'Calibration and trend' } },
+  { id: 'ledger', title: { fa: 'دفتر آزمایش‌ها', en: 'Test ledger' } },
+  { id: 'unknown', title: { fa: 'آنچه نمی‌دانیم', en: 'What we do not know' } },
+  { id: 'words', title: { fa: 'واژه‌ها', en: 'Glossary' } },
+];
 
 /** The parts of the page; a query alone, so the link holds under any base path. */
 function PageNav({ part }: { part: string }) {

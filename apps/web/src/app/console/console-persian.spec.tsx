@@ -1031,6 +1031,15 @@ function undirected(html: string): string[] {
   return out;
 }
 
+/** What a page's forms send without a person typing: hidden fields, choices and buttons. */
+const sentValues = (html: string): string[] =>
+  [...html.matchAll(/<(input|option|button)\b((?:"[^"]*"|[^">])*)>/g)].flatMap(([, tag, rest]) => {
+    const of = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(rest!)?.[1];
+    const typed = tag === 'input' && !/^(hidden|radio|checkbox)$/.test(of('type') ?? 'text');
+    const value = of('value');
+    return typed || value === undefined ? [] : [`${tag} ${of('name') ?? ''}=${decode(value)}`];
+  });
+
 /** The social page's every tab (T-2147), and the usage tab at each range, as one markup. */
 async function socialTabs(): Promise<string> {
   const page = (await import('./(app)/social/page')).default;
@@ -1380,6 +1389,14 @@ describe('the Persian-only scan', () => {
     it('finds Persian that takes the direction of the line around it', () => {
       const mixed = '<p>Card: کارت</p><p dir="auto"><b>کارت</b></p><p>Card: <bdi>کارت</bdi></p>';
       expect(undirected(mixed)).toEqual(['Card: کارت']);
+    });
+
+    // But the event's form, which opens in the reader's own calendar and says which (`calendar`).
+    const forms = pages.filter(([name]) => name !== 'the calendar week with an event open');
+    it.each(forms)('sends the API the same from %s in either language', async (_, page) => {
+      const english = sentValues(await page());
+      fixtures.lang = undefined;
+      expect(english).toEqual(sentValues(await page()));
     });
 
     it.each(pages)('gives what %s holds in Persian its own direction', async (_, page) => {

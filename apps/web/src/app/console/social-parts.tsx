@@ -104,15 +104,6 @@ export const LEVEL_WORDS = {
   automatic: { fa: 'خودکار', en: 'Automatic' },
 } as const;
 
-/** Why a post is rejected: the design's chips; the person's note follows. */
-export const REJECT_REASONS = [
-  { fa: 'داده‌ی نادرست', en: 'Wrong data' },
-  { fa: 'متن یا لحن', en: 'Text or tone' },
-  { fa: 'بازی مهم نیست', en: 'Not an important match' },
-  { fa: 'تکراری', en: 'Duplicate' },
-  { fa: 'دیگر', en: 'Other' },
-];
-
 export const DANGER_BUTTON =
   'min-h-touch rounded-control border border-danger px-4 text-sm font-bold text-danger disabled:opacity-60';
 export const QUIET_BUTTON =
@@ -183,7 +174,18 @@ export const Ltr = ({ children, className = '' }: { children: ReactNode; classNa
 export function Reason({ text }: { text: string }) {
   const t = useT();
   const words = auditReasonWords(text, t);
-  if (t.own(words) !== undefined) return <Own>{words}</Own>;
+  if (t.own(words) !== undefined) {
+    // One of the console's own reasons before the person's note: each in its own direction.
+    const own = words.indexOf(': ') + 2;
+    return own > 1 && t.own(words.slice(0, own)) === undefined ? (
+      <>
+        {words.slice(0, own)}
+        <Own>{words.slice(own)}</Own>
+      </>
+    ) : (
+      <Own>{words}</Own>
+    );
+  }
   return /[A-Za-z]{2,}/.test(words) ? <Ltr>{words}</Ltr> : <span>{words}</span>;
 }
 

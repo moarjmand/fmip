@@ -693,10 +693,35 @@ const CANVAS_FIELD_WORDS: Record<string, string> = {
   source: 'منبع',
 };
 
-/** The reasons the API writes itself; a person's own reason is shown as written. */
+/** Why a post is rejected: the design's chips; the person's note follows. */
+export const REJECT_REASONS = [
+  { fa: 'داده‌ی نادرست', en: 'Wrong data' },
+  { fa: 'متن یا لحن', en: 'Text or tone' },
+  { fa: 'بازی مهم نیست', en: 'Not an important match' },
+  { fa: 'تکراری', en: 'Duplicate' },
+  { fa: 'دیگر', en: 'Other' },
+];
+
+/** What the findings page writes as the reason of an acceptance or a snooze. */
+export const TRIAGE_REASONS = {
+  accept: { fa: 'قبول از صفحه‌ی یافته‌ها', en: 'Accepted from the findings page' },
+  snooze: { fa: 'تعویق از صفحه‌ی یافته‌ها', en: 'Snoozed from the findings page' },
+} satisfies Record<string, Words>;
+
+/**
+ * The reasons the API writes itself; a person's own reason is shown as written.
+ * A reason the console wrote for a person is stored in Persian whichever
+ * language they read, so one choice is one reason in the audit; the English
+ * console words it again here.
+ */
 export function auditReasonWords(reason: string, t: ConsoleT): string {
-  if (t.lang === 'en')
+  if (t.lang === 'en') {
+    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS)].find(
+      ({ fa }) => reason === fa || reason.startsWith(`${fa}: `),
+    );
+    if (stored !== undefined) return stored.en + reason.slice(stored.fa.length);
     return reason.replace(/^locked until \S+(?=;|$)/, 'locked for a while after failed tries');
+  }
   const system: [RegExp, (m: RegExpExecArray) => string][] = [
     [/^signed in$/, () => 'وارد شد'],
     [/^looked up by a whole address$/, () => 'با ایمیل کامل'],
