@@ -20,7 +20,12 @@ import { ConsolePeople } from '../agents-console/console-people.service';
 import { ChannelPostService } from '../channel-post/channel-post.service';
 import { DeliveryService } from '../delivery/delivery.service';
 import { HomepageFeatureService } from '../homepage/homepage.service';
-import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
+import {
+  DEFAULT_IDENTITY_OPTIONS,
+  IDENTITY_OPTIONS,
+  IdentityService,
+  hashPassword,
+} from '../identity/identity.service';
 import { IncidentSwitchesService } from '../incident/incident.service';
 import { IntelligenceService } from '../intelligence/intelligence.service';
 import { ConsoleSiteModule } from './console-site.module';
@@ -38,7 +43,8 @@ const SCHEMA = `t2303_${RUN}`;
 const ENGLAND = '00000000-0000-4000-8000-000000000101';
 const PL_2025 = '00000000-0000-4000-8000-000000000302';
 const REGULAR_SEASON = '00000000-0000-4000-8000-000000000401';
-const OWN_TABLES = ['incident_switch', 'locale_hold', 'homepage_feature'];
+const OWN_TABLES = ['incident_switch', 'locale_hold', 'homepage_feature', 'signup_switch'];
+const PASSWORD = 'a console password for the spec';
 const OWNER: ConsoleMe = {
   id: randomUUID(),
   username: `cs_${RUN}_owner`,
@@ -62,6 +68,14 @@ const SECRETS = {
 describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's settings", () => {
   let app: NestFastifyApplication;
   let pool: Pool;
+  /** The server's own word on sign-ups, as `SIGNUPS_CLOSED` would set it. */
+  const identity = {
+    ...DEFAULT_IDENTITY_OPTIONS,
+    sessionSecret: 'test-secret-'.repeat(4),
+    webBaseUrl: 'https://site.test',
+    cookieSecure: false,
+    signupsClosed: false,
+  };
   let store: PostgresConsoleStore;
   let as: ConsoleMe | null = OWNER;
   const siteIds: Record<string, string> = {};
@@ -107,13 +121,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
       .overrideProvider(CONSOLE_OPTIONS)
       .useValue({ secret: 'console-site-secret-'.repeat(3), cookieSecure: false })
       .overrideProvider(IDENTITY_OPTIONS)
-      .useValue({
-        ...DEFAULT_IDENTITY_OPTIONS,
-        sessionSecret: 'test-secret-'.repeat(4),
-        webBaseUrl: 'https://site.test',
-        cookieSecure: false,
-        signupsClosed: true,
-      })
+      .useValue(identity)
       .overrideProvider(ConsoleSessions)
       .useValue({ person: async () => as })
       .compile();
@@ -123,8 +131,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
     store = app.get(PostgresConsoleStore);
     for (const person of [OWNER, MATE])
       await pool.query(
-        `INSERT INTO console_user (id, username, display_name, password_hash) VALUES ($1, $2, $3, 'x')`,
-        [person.id, person.username, person.display_name],
+        `INSERT INTO console_user (id, username, display_name, password_hash) VALUES ($1, $2, $3, $4)`,
+        [person.id, person.username, person.display_name, await hashPassword(PASSWORD)],
       );
     await siteAccount('boss', 'admin');
     await siteAccount('second', 'admin');
@@ -169,6 +177,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
 
   beforeEach(async () => {
     as = OWNER;
+    identity.signupsClosed = false;
     vi.restoreAllMocks();
     await withTriggersOff(pool, async (client) => {
       await client.query(`DELETE FROM console_audit WHERE actor_id = ANY($1::uuid[])`, [PEOPLE]);
@@ -257,19 +266,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
       expect((await page()).acting).toBe('link_closed');
     });
 
-    it('says of the server exactly five words, and never what is set there', async () => {
+    it('says of the server exactly four words, and never what is set there', async () => {
       const response = await get();
       const { server } = response.json<ConsoleSiteResponse>();
       expect(Object.keys(server!).sort()).toEqual([
         'channel_post',
         'email',
         'push',
-        'signups',
         'written_text',
       ]);
-      expect(server!.signups).toBe('closed');
       for (const [field, word] of Object.entries(server!))
-        expect(field === 'signups' ? ['open', 'closed'] : ['on', 'off'], field).toContain(word);
+        expect(['on', 'off'], field).toContain(word);
       expect(response.body).not.toContain('sentinel');
     });
 
@@ -293,7 +300,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
         set(on[0]!, on[1]!, on[2]!, on[3]!);
         const words = on.map((one) => (one ? 'on' : 'off'));
         expect((await page()).server, String(only)).toEqual({
-          signups: 'closed',
           email: words[0],
           push: words[1],
           channel_post: words[2],
@@ -383,6 +389,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
       ['switches/chat/resume', back],
       [`stories/${story}/hide`, change],
       [`stories/${story}/show`, back],
+      ['signups/close', change],
+      ['signups/open', { ...back, password: PASSWORD }],
       [`matches/${fixture}/feature`, feature],
       [`matches/${fixture}/clear`, back],
       ['languages/fr/hold', change],
@@ -483,6 +491,160 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
       expect(await code(post('switches/signups/pause'))).toBe(404);
     });
 
+    describe('sign-ups (T-2308, D-592)', () => {
+      const register = async (name: string) => {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/auth/register',
+          payload: {
+            username: `cs_${RUN}_${name}`,
+            display_name: 'Newcomer',
+            email: `cs_${RUN}_${name}@example.test`,
+            password: 'correct horse battery staple',
+            country_id: ENGLAND,
+            preferred_language: 'en',
+            timezone: 'UTC',
+            accept_rules: true,
+          },
+        });
+        const { rows: made } = await pool.query<{ id: string }>(
+          `SELECT id FROM user_account WHERE username = $1`,
+          [`cs_${RUN}_${name}`],
+        );
+        if (made[0] !== undefined)
+          await pool.query(`DELETE FROM user_account WHERE id = $1`, [made[0].id]);
+        return { status: response.statusCode, error: response.json<ApiError>().error, made };
+      };
+      const refused = { status: 403, error: 'registration_closed', made: [] };
+      const open = (seen: string, password = PASSWORD) =>
+        post('signups/open', { ...change, seen, password });
+
+      it('closes the door at once, and says who did', async () => {
+        expect((await page()).signups).toEqual({ state: 'open', last: null });
+        expect(await code(post('signups/close', { reason: 'bots' }))).toBe(200);
+        expect(await register('during')).toEqual(refused);
+        const { signups, changes } = await page();
+        expect(signups).toMatchObject({
+          state: 'closed',
+          last: { by: `cs_${RUN}_boss`, reason: 'bots' },
+        });
+        expect(changes![0]).toMatchObject({
+          action: 'signups.close',
+          by: `cs_${RUN}_boss`,
+          at: signups!.last!.at,
+          about: null,
+          entities: [],
+        });
+        expect(await code(post('signups/close'))).toBe(409);
+      });
+
+      it('opens it for the console password alone, and writes the password nowhere', async () => {
+        expect(await code(post('signups/close', { reason: 'bots' }))).toBe(200);
+        const seen = (await page()).signups!.last!.at;
+        // The password first, then that it is still the closing the page showed.
+        const wrong = await open(seen, 'not it');
+        expect(wrong.statusCode).toBe(400);
+        expect(wrong.json<ApiError>().fields).toHaveProperty('password');
+        for (const password of ['', undefined, 7])
+          expect(await code(post('signups/open', { ...change, seen, password }))).toBe(400);
+        expect(await code(open(back.seen))).toBe(409);
+        expect(await register('still')).toEqual(refused);
+        expect(await code(open(seen))).toBe(200);
+        expect((await register('after')).status).toBe(201);
+        expect(await code(open(seen))).toBe(409);
+
+        expect((await page()).signups).toMatchObject({
+          state: 'open',
+          last: { reason: 'the spec asks' },
+        });
+        const { rows: kept } = await pool.query<{
+          action: string;
+          previous: unknown;
+          next: unknown;
+        }>(`SELECT action, previous, next FROM audit_log WHERE actor_id = $1 ORDER BY created_at`, [
+          siteIds['boss'],
+        ]);
+        expect(kept).toEqual([
+          { action: 'signups.close', previous: { closed: false }, next: { closed: true } },
+          {
+            action: 'signups.open',
+            previous: { closed: true, reason: 'bots', changed_at: seen },
+            next: { closed: false },
+          },
+        ]);
+        const { rows: console } = await pool.query<{ kept: string }>(
+          `SELECT concat(action, reason, previous, next) AS kept FROM console_audit WHERE actor_id = $1`,
+          [OWNER.id],
+        );
+        const written = console.map((row) => row.kept).join(' ');
+        expect(written).toContain('site.signups_opened');
+        for (const password of [PASSWORD, 'not it']) expect(written).not.toContain(password);
+      });
+
+      it('neither opens nor closes what the server closed, whatever its own row says', async () => {
+        expect(await code(post('signups/close'))).toBe(200);
+        const seen = (await page()).signups!.last!.at;
+        identity.signupsClosed = true;
+        expect((await page()).signups).toMatchObject({ state: 'closed_on_server' });
+        expect(await register('server')).toEqual(refused);
+        expect(await code(open(seen))).toBe(409);
+        expect(await code(post('signups/close'))).toBe(409);
+        expect(await register('server')).toEqual(refused);
+        // The server opens again: the console's own closing still stands.
+        identity.signupsClosed = false;
+        expect((await page()).signups).toMatchObject({ state: 'closed' });
+        expect(await register('server')).toEqual(refused);
+      });
+
+      it('makes no account while the switch cannot be read, and the page says it does not know', async () => {
+        const ask = pool.query.bind(pool) as (...asked: unknown[]) => Promise<unknown>;
+        vi.spyOn(pool, 'query').mockImplementation(((...asked: unknown[]) =>
+          String(asked[0]).includes('signup_switch')
+            ? Promise.reject(new Error('spec'))
+            : ask(...asked)) as never);
+        expect(await register('blind')).toMatchObject({ status: 500, made: [] });
+        const answer = await page();
+        expect(answer.signups).toBeNull();
+        expect(answer.switches).toHaveLength(2);
+      });
+
+      // The spec's sessions are a stand-in: that the fifth one also ends the real
+      // ones is held by the members' actions, which ask the same way.
+      it('locks the name after five wrong passwords, and closing asks no lock', async () => {
+        expect(await code(post('signups/close'))).toBe(200);
+        const seen = (await page()).signups!.last!.at;
+        try {
+          for (const status of [400, 400, 400, 400, 401, 429])
+            expect(await code(open(seen, 'not it'))).toBe(status);
+          // Not even the right one, until the lock is over.
+          expect(await code(open(seen))).toBe(429);
+          expect((await page()).signups!.state).toBe('closed');
+          const { rows: refused } = await pool.query<{ reason: string }>(
+            `SELECT reason FROM console_audit
+              WHERE actor_id = $1 AND action = 'console.password_refused'`,
+            [OWNER.id],
+          );
+          expect(refused).toEqual(
+            Array(4).fill({ reason: 'wrong password before opening sign-ups' }),
+          );
+          await pool.query(`TRUNCATE ${SCHEMA}.signup_switch`);
+          expect(await code(post('signups/close'))).toBe(200);
+        } finally {
+          await pool.query(
+            `UPDATE console_user SET failed_logins = 0, locked_until = NULL WHERE id = $1`,
+            [OWNER.id],
+          );
+        }
+      });
+
+      it('lets two closings end as one', async () => {
+        const both = await Promise.all([code(post('signups/close')), code(post('signups/close'))]);
+        expect(both.sort()).toEqual([200, 409]);
+        expect((await rows()).site).toHaveLength(1);
+        expect(await app.get(IdentityService).signupsOpen()).toBe(false);
+      });
+    });
+
     it('hides a story and shows it again', async () => {
       expect(await code(post(`stories/${randomUUID()}/hide`))).toBe(404);
       expect(await code(post('stories/x/hide'))).toBe(404);
@@ -572,6 +734,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
       ]);
       expect(both.sort()).toEqual([200, 429]);
       expect(await code(post('switches/chat/pause'))).toBe(200);
+      expect(await code(post('signups/close'))).toBe(200);
+      const { at } = (await page()).signups!.last!;
+      expect(await code(post('signups/open', { ...change, seen: at, password: PASSWORD }))).toBe(
+        429,
+      );
     });
 
     it('never writes a ceiling, whatever is asked', async () => {

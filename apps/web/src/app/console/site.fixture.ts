@@ -94,8 +94,8 @@ export function siteAnswer(over: Partial<ConsoleSiteResponse> = {}): ConsoleSite
         changed: mark(78 * 24 * 60, 'برای خواننده‌ی انگلیسی'),
       },
     ],
+    signups: { state: 'open', last: null },
     server: {
-      signups: 'open',
       email: 'on',
       push: 'on',
       channel_post: 'on',
@@ -165,6 +165,7 @@ export const siteInTrouble = (over: Partial<ConsoleSiteResponse> = {}): ConsoleS
       },
       usual.switches![1]!,
     ],
+    signups: { state: 'closed', last: mark(41, 'حساب‌های ساختگی') },
     hidden_stories: [SITE_STORY],
     features: [
       {
@@ -183,6 +184,14 @@ export const siteInTrouble = (over: Partial<ConsoleSiteResponse> = {}): ConsoleS
         ...mark(23, 'موج هرزنامه'),
         action: 'incident.pause',
         about: 'chat',
+        entities: [],
+        locale: null,
+        count: 1,
+      },
+      {
+        ...mark(41, 'حساب‌های ساختگی'),
+        action: 'signups.close',
+        about: null,
         entities: [],
         locale: null,
         count: 1,

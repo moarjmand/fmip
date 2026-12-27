@@ -78,10 +78,10 @@ vi.mock('@/lib/console-api', () => ({
 
 const { SiteSettings } = await import('./site-settings');
 const { SiteChangeForm, SiteForms } = await import('./site-change');
-const { clearOffer, featureOffer, languageOffer, showOffer, switchOffer } =
+const { clearOffer, featureOffer, languageOffer, showOffer, signupsOffer, switchOffer } =
   await import('./site-offers');
 const { changeWords } = await import('./site-words');
-const { auditReasonWords } = await import('./words');
+const { auditActionWords, auditReasonWords } = await import('./words');
 const { changeSite, findForSite } = await import('@/lib/console-site-actions');
 
 const fa = CONSOLE_T.fa;
@@ -122,11 +122,12 @@ describe('how each setting stands (T-2306)', () => {
       'sample_admin',
       'پایان آزمایش',
       'هنوز تغییری ثبت نشده است.',
+      'ثبت‌نام باز',
       'هیچ خبری پنهان نیست',
       '۱۶ از ۴۹ رقابت جا دارد',
       'اول‌ها: لیگ برتر خلیج فارس',
       'ترتیب رقابت‌ها: ۷ رقابت جابه‌جا شد',
-      'اکنون چیزی متوقف، پنهان یا کنار گذاشته نشده است.',
+      'اکنون چیزی متوقف، بسته، پنهان یا کنار گذاشته نشده است.',
     ])
       expect(html, words).toContain(words);
   });
@@ -136,6 +137,7 @@ describe('how each setting stands (T-2306)', () => {
     const notices = html.slice(0, html.indexOf('<nav'));
     for (const [words, target] of [
       ['گفت‌وگوی عضوها متوقف است', 'setting-chat'],
+      ['ثبت‌نام بسته است', 'setting-signups'],
       ['۱ خبر پنهان است', 'setting-stories'],
       ['اسپانیایی کنار گذاشته شده است', 'setting-language-es'],
     ] as const) {
@@ -144,6 +146,7 @@ describe('how each setting stands (T-2306)', () => {
       expect(html).toContain(`id="${target}"`);
     }
     expect(text(html)).toContain('از ۲۳ دقیقه پیش متوقف است.');
+    expect(text(html)).toContain('از ۴۱ دقیقه پیش بسته است.');
     for (const link of html.matchAll(/href="#([^"]+)"/g)) expect(html).toContain(`id="${link[1]}"`);
   });
 
@@ -151,6 +154,7 @@ describe('how each setting stands (T-2306)', () => {
     const html = draw(
       siteAnswer({
         switches: null,
+        signups: null,
         hidden_stories: null,
         features: null,
         languages: null,
@@ -162,18 +166,30 @@ describe('how each setting stands (T-2306)', () => {
     expect(html.match(/نه این‌که خاموش است/g)!.length).toBe(11);
     for (const words of ['خاموش<', 'بسته<', 'هیچ خبری پنهان نیست', 'هیچ بازی‌ای<'])
       expect(html, words).not.toContain(words);
-    expect(text(html)).not.toContain('اکنون چیزی متوقف، پنهان یا کنار گذاشته نشده است');
+    expect(text(html)).not.toContain('اکنون چیزی متوقف');
   });
 
   it('names a state of the server without its value, and marks an unusual one', () => {
-    const html = draw(
-      siteAnswer({ server: { ...siteAnswer().server!, signups: 'closed', email: 'off' } }),
-      { noindex: true, contact: false },
-    );
+    const html = draw(siteAnswer({ server: { ...siteAnswer().server!, email: 'off' } }), {
+      noindex: true,
+      contact: false,
+    });
     const said = text(html);
-    for (const words of ['ثبت‌نام بسته', 'جست‌وجو بسته', 'تماس تنظیم نشده', 'ایمیل خاموش'])
+    for (const words of ['جست‌وجو بسته', 'تماس تنظیم نشده', 'ایمیل خاموش'])
       expect(said, words).toContain(words);
     expect(html).not.toMatch(/SIGNUPS|SITE_|SMTP|@[a-z]/);
+  });
+
+  it('says who closed sign-ups, and offers nothing under what the server closed', () => {
+    const last = { by: 'sample_admin', at: SITE_NOW, reason: 'پایان حمله' };
+    const html = draw(siteAnswer({ signups: { state: 'closed_on_server', last } }));
+    expect(html).toContain('href="#setting-signups"');
+    expect(text(html)).toContain('روی سرور بسته شده است و از این صفحه باز نمی‌شود.');
+    expect(text(html)).toContain('پایان حمله');
+    expect(buttons(html).join(' ')).not.toContain('ثبت‌نام');
+    const open = text(draw(siteAnswer({ signups: { state: 'open', last } })));
+    expect(open).toContain('پایان حمله');
+    expect(open).not.toContain('ثبت‌نام بسته است');
   });
 
   it('lists only the languages that are ready or held, and names the rest', () => {
@@ -188,12 +204,14 @@ describe('who may change it (T-2306)', () => {
     expect(buttons(draw())).toEqual([
       'متوقف کن… گفت‌وگوی عضوها',
       'متوقف کن… بحث عمومی بازی‌ها',
+      'ببند… ثبت‌نام',
       'کنار بگذار… فارسی',
       'کنار بگذار… اسپانیایی',
     ]);
     expect(buttons(draw(siteInTrouble()))).toEqual([
       'دوباره باز کن… گفت‌وگوی عضوها',
       'متوقف کن… بحث عمومی بازی‌ها',
+      'دوباره باز کن… ثبت‌نام',
       `دوباره نشان بده… ${SITE_STORY.headline}`,
       'بردار… پرسپولیس – استقلال',
       'کنار بگذار… فارسی',
@@ -216,7 +234,7 @@ describe('who may change it (T-2306)', () => {
 
   it("leaves a language to the console's owner", () => {
     const html = draw(siteAnswer({ owner: false }));
-    expect(buttons(html)).toHaveLength(2);
+    expect(buttons(html)).toHaveLength(3);
     expect(html).toContain('کنار گذاشتن یک زبان با مالک کنسول است.');
   });
 });
@@ -248,6 +266,28 @@ describe('a change (T-2306)', () => {
     expect(feature).not.toMatch(/<select[^>]*name=/);
   });
 
+  it('closes sign-ups with a reason, and opens them with the console password too', () => {
+    const close = form(signupsOffer(usual.signups!, fa)!);
+    expect(close).toContain('از همین حالا کسی نمی‌تواند حساب تازه بسازد');
+    expect(close).toContain('عضوهای فعلی مثل همیشه وارد می‌شوند');
+    expect(close.match(/aria-pressed="false"/g)).toHaveLength(4);
+    expect(close).not.toMatch(/type="password"|name="seen"/);
+    const open = form(signupsOffer(trouble.signups!, fa)!);
+    expect(open).toMatch(/<input[^>]*type="password"[^>]*autoComplete="current-password"/i);
+    expect(open).toContain(`name="seen" value="${trouble.signups!.last!.at}"`);
+    expect(open).toContain('ثبت‌نام را باز کن');
+    // No other change asks for it, or it would be typed out of habit.
+    for (const offer of [
+      switchOffer(trouble.switches![0]!, fa),
+      showOffer(SITE_STORY, fa),
+      languageOffer(
+        trouble.languages!.find((one) => one.held !== null)!,
+        fa,
+      ),
+    ])
+      expect(form(offer), offer.act).not.toContain('type="password"');
+  });
+
   it('offers a time that lasts until the match is over, and says when none does', () => {
     const kickoff = Date.parse(SITE_MATCH.kickoff_at);
     const early = 'پیش از پایان بازی تمام می‌شود';
@@ -273,11 +313,15 @@ describe('a change (T-2306)', () => {
       [switchOffer(open!, fa), switchOffer(paused!, fa)],
       [switchOffer(paused!, fa), switchOffer({ ...paused!, changed_at: SITE_NOW }, fa)],
       [languageOffer({ ...spanish, held: null }, fa), languageOffer(spanish, fa)],
+      [signupsOffer(usual.signups!, fa)!, signupsOffer(trouble.signups!, fa)!],
     ] as const) {
       world.opened = opened;
       const html = form(offered);
       expect(html).toContain('این تنظیم در این فاصله عوض شده است');
       expect(html).toContain(opened.confirm);
+      // «بستن» alone would read as closing sign-ups.
+      expect(html).toContain('>بستن فرم<');
+      expect(html).not.toContain('>بستن<');
       // Nothing is left to send it with.
       expect(html).not.toContain('type="submit"');
     }
@@ -321,6 +365,12 @@ describe('a change (T-2306)', () => {
     for (const [fields, path, body] of [
       [{ do: 'pause', target: 'chat', seen }, 'site/switches/chat/pause', {}],
       [{ do: 'resume', target: 'chat', seen }, 'site/switches/chat/resume', { seen }],
+      [{ do: 'close', target: 'signups', password: 'x' }, 'site/signups/close', {}],
+      [
+        { do: 'open', target: 'signups', seen, password: ' a pass ' },
+        'site/signups/open',
+        { seen, password: ' a pass ' },
+      ],
       [{ do: 'hide', target: 'a' }, 'site/stories/a/hide', {}],
       [{ do: 'show', target: 'a', seen }, 'site/stories/a/show', { seen }],
       [
@@ -337,7 +387,7 @@ describe('a change (T-2306)', () => {
       expect(state.done, path).toBeTruthy();
       expect(world.asked.at(-1)).toEqual({ path, body: { reason: 'موج هرزنامه', ...body } });
     }
-    expect(world.read).toBe(8);
+    expect(world.read).toBe(10);
   });
 
   it('knows no other change, whatever name is sent', async () => {
@@ -349,16 +399,24 @@ describe('a change (T-2306)', () => {
   it('puts each refusal into words of its own, and reads the page again when it had changed', async () => {
     const pause = { do: 'pause', target: 'chat', section: 'urgent' };
     const said: (string | null)[] = [];
+    const forPassword: boolean[] = [];
     for (const answer of [
       refused(400, { fields: { reason: 'x' } }),
       refused(400, { fields: { note: 'x' } }),
       refused(403),
       refused(404),
       refused(429),
+      refused(429, { message: 'Too many wrong passwords.' }),
+      refused(400, { fields: { password: 'x' } }),
       refused(500),
-    ])
-      said.push((await send(pause, answer)).error);
-    expect(new Set(said).size).toBe(6);
+    ]) {
+      const state = await send(pause, answer);
+      said.push(state.error);
+      forPassword.push(state.password === true);
+    }
+    expect(new Set(said).size).toBe(8);
+    // Where the hand goes back to: the password's own two, and no other.
+    expect(forPassword).toEqual([false, false, false, false, false, true, true, false]);
     expect(world.read).toBe(0);
     const stale = await send(pause, refused(409));
     expect(stale).toMatchObject({ conflict: true, section: 'urgent', done: null });
@@ -453,10 +511,23 @@ describe('finding a story or a match (T-2306)', () => {
 });
 
 describe('every change has its words', () => {
+  it("in the console's own audit, a wrong password with what it was for", () => {
+    for (const lang of ['fa', 'en'] satisfies ConsoleLang[]) {
+      const t = CONSOLE_T[lang];
+      for (const action of ['site.signups_closed', 'site.signups_opened'])
+        expect(auditActionWords(action, t).known, `${lang} ${action}`).toBe(true);
+    }
+    const said = ['an action on a member', 'opening sign-ups'].map((purpose) =>
+      auditReasonWords(`wrong password before ${purpose}`, CONSOLE_T.fa),
+    );
+    expect(said).toEqual(['پیش از کار روی یک عضو', 'پیش از باز کردن ثبت‌نام']);
+  });
+
   it('in the history too', () => {
     const html = text(draw(siteInTrouble()));
     for (const words of [
       'توقف گفت‌وگوی عضوها',
+      'بسته شدن ثبت‌نام',
       'کنار گذاشتن اسپانیایی',
       'ویژه شدن بازی: پرسپولیس – استقلال',
       `پنهان شدن خبر: ${SITE_STORY.headline}`,
@@ -489,6 +560,9 @@ describe('in English (T-2299, D-584)', () => {
       'Members’ chat: paused',
       '1 story hidden',
       'Paused 23 minutes ago.',
+      'Closed 41 minutes ago.',
+      'Sign-ups closed',
+      'Fake accounts',
       'Default: open.',
       '16 of 49 competitions placed',
       'Spanish set aside',

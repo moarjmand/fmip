@@ -23,10 +23,11 @@ import { changeSite, findForSite } from '@/lib/console-site-actions';
 import { DANGER, FIELD, PRIMARY, SECONDARY } from './form-styles';
 import type { SiteChangeState, SiteFound, SiteOffer } from './site-offers';
 import { FEATURE_HOURS, REASON_HINT, featureHoursFor, type SiteSection } from './site-words';
+import { PASSWORD_WORDS } from './password-words';
 import { Badge } from './ui';
 import { Own } from './own';
 import { useT } from '#console-t';
-import { plural } from '@/lib/console-lang';
+import { type Words, plural } from '@/lib/console-lang';
 
 /**
  * Changing a setting on the console's page «مدیریت سایت» (T-2306, D-590). A
@@ -41,6 +42,9 @@ import { plural } from '@/lib/console-lang';
  */
 
 const NOTHING: SiteChangeState = { error: null, done: null, section: null, conflict: false };
+
+/** Not «بستن» alone: beside sign-ups that would read as closing them, and nothing would have been. */
+const CLOSE_FORM: Words = { fa: 'بستن فرم', en: 'Close this form' };
 
 interface Forms {
   state: SiteChangeState;
@@ -123,7 +127,7 @@ export function SiteChange({ offer }: { offer: SiteOffer }) {
         className={offer.danger === true ? DANGER : SECONDARY}
         onClick={() => setOpen(mine ? null : offer.key)}
       >
-        {mine ? t('بستن', 'Close') : offer.button}
+        {mine ? t(CLOSE_FORM) : offer.button}
         <span className="sr-only">
           {' '}
           <Own>{offer.about}</Own>
@@ -165,6 +169,7 @@ export function SiteChangeForm({ offer: offered, close }: { offer: SiteOffer; cl
   }, [state, hours]);
   const first = useRef<HTMLInputElement>(null);
   const why = useRef<HTMLTextAreaElement>(null);
+  const password = useRef<HTMLInputElement>(null);
   const said = useId();
   const short = useId();
   useEffect(() => (first.current ?? why.current)?.focus(), []);
@@ -172,7 +177,9 @@ export function SiteChangeForm({ offer: offered, close }: { offer: SiteOffer; cl
   const [before] = useState(state);
   const refused = state === before ? null : state.error;
   useEffect(() => {
-    if (refused !== null) (first.current ?? why.current)?.focus();
+    if (refused === null) return;
+    const again = state.password === true ? password.current : null;
+    (again ?? first.current ?? why.current)?.focus();
   }, [state, refused]);
   const described = refused === null ? undefined : said;
   return (
@@ -279,6 +286,22 @@ export function SiteChangeForm({ offer: offered, close }: { offer: SiteOffer; cl
           </div>
         )}
       </div>
+      {offer.password === true && (
+        <label className="flex flex-col gap-1 md:max-w-sm">
+          <span className="text-sm font-bold text-fg">{t(PASSWORD_WORDS.label)}</span>
+          <span className="text-xs text-muted">{t(PASSWORD_WORDS.why)}</span>
+          <input
+            ref={password}
+            type="password"
+            name="password"
+            required
+            autoComplete="current-password"
+            dir="ltr"
+            aria-describedby={described}
+            className={`${FIELD} min-h-touch`}
+          />
+        </label>
+      )}
       <div role="alert" id={said}>
         {changed ? (
           <p className="rounded-tile border border-warning p-3 text-sm text-fg">
@@ -304,7 +327,7 @@ export function SiteChangeForm({ offer: offered, close }: { offer: SiteOffer; cl
           </button>
         )}
         <button type="button" disabled={busy} onClick={close} className={SECONDARY}>
-          {changed ? t('بستن', 'Close') : t('انصراف', 'Cancel')}
+          {changed ? t(CLOSE_FORM) : t('انصراف', 'Cancel')}
         </button>
       </div>
     </form>

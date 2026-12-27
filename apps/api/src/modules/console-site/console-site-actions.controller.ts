@@ -17,12 +17,19 @@ import {
   type IncidentSwitchName,
 } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { ConsolePeople } from '../agents-console/console-people.service';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
-import { answerAct, consolePerson, invalid } from '../console-acting/console-replies';
+import {
+  answerAct,
+  consolePerson,
+  invalid,
+  passwordAgain,
+} from '../console-acting/console-replies';
 import { ConsoleSiteActions, type SiteOutcome } from './internal/site-actions';
 import {
   type Checked,
   checkFeature,
+  checkOpenSignups,
   checkReason,
   checkTakeBack,
   isId,
@@ -40,6 +47,7 @@ const REFUSED = { owner_only: "A language is the console owner's to hold back." 
 export class ConsoleSiteActionsController {
   constructor(
     private readonly sessions: ConsoleSessions,
+    private readonly people: ConsolePeople,
     private readonly actions: ConsoleSiteActions,
   ) {}
 
@@ -67,6 +75,32 @@ export class ConsoleSiteActionsController {
     const by = await consolePerson(this.sessions, request);
     const change = checked(checkTakeBack(body));
     return answer(reply, await this.actions.resume(by, switchName(name), change));
+  }
+
+  @Post('signups/close')
+  @HttpCode(200)
+  async closeSignups(
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<ConsoleSiteChangedResponse> {
+    const by = await consolePerson(this.sessions, request);
+    const reason = checked(checkReason(body));
+    return answer(reply, await this.actions.closeSignups(by, reason));
+  }
+
+  /** The one change here that opens a door, so it asks for the console password (D-592). */
+  @Post('signups/open')
+  @HttpCode(200)
+  async openSignups(
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<ConsoleSiteChangedResponse> {
+    const by = await consolePerson(this.sessions, request);
+    const { password, ...change } = checked(checkOpenSignups(body));
+    await passwordAgain(this.people, reply, by, password, 'opening sign-ups');
+    return answer(reply, await this.actions.openSignups(by, change));
   }
 
   @Post('stories/:id/hide')
