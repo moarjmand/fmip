@@ -1,7 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AdminCompetition } from '@fmip/contracts';
+import type { AdminCompetition, ConsoleSiteMark, ConsoleSiteNamed } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+
+export const ORDER_ACTION = 'catalog.competition_order_set';
+
+/** The last change of one order, whoever made it: the site, the console or the server's script. */
+export interface LastOrderChange extends ConsoleSiteMark {
+  /** What moved: each competition's place before, null when it had none; undefined when nobody recorded it. */
+  moved: { id: string; previous: number | null | undefined }[];
+}
 
 /**
  * The competitions' order in the console (T-1162, D-154): the same write
@@ -32,6 +40,54 @@ export class PostgresCompetitionOrderStore {
       [locale],
     );
     return rows;
+  }
+
+  /** How many have a place in this order, of how many, and the first few by name. */
+  async summary(
+    locale: string | null,
+    first: number,
+  ): Promise<{ placed: number; total: number; first: ConsoleSiteNamed[] }> {
+    const all = await this.competitions(locale);
+    const placed = all.filter((c) => c.display_order !== null);
+    return {
+      placed: placed.length,
+      total: all.length,
+      first: placed.slice(0, first).map(({ id, name }) => ({ id, name })),
+    };
+  }
+
+  /** The newest change of this order; the rows of one save have one author and one instant. */
+  async last(locale: string | null): Promise<LastOrderChange | null> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      by: string;
+      at: Date;
+      reason: string;
+      recorded: boolean;
+      previous: number | null;
+    }>(
+      `WITH newest AS (
+         SELECT actor_id, created_at FROM audit_log
+          WHERE action = '${ORDER_ACTION}' AND next ->> 'locale' IS NOT DISTINCT FROM $1
+          ORDER BY created_at DESC, id DESC LIMIT 1
+       )
+       SELECT a.target_id AS id, u.username AS by, a.created_at AS at, a.reason,
+              COALESCE(a.previous ? 'display_order', false) AS recorded,
+              (a.previous ->> 'display_order')::int AS previous
+         FROM newest n
+         JOIN audit_log a ON a.actor_id = n.actor_id AND a.created_at = n.created_at
+          AND a.action = '${ORDER_ACTION}' AND a.next ->> 'locale' IS NOT DISTINCT FROM $1
+         JOIN user_account u ON u.id = a.actor_id`,
+      [locale],
+    );
+    const one = rows[0];
+    if (one === undefined) return null;
+    return {
+      by: one.by,
+      at: one.at.toISOString(),
+      reason: one.reason,
+      moved: rows.map((row) => ({ id: row.id, previous: row.recorded ? row.previous : undefined })),
+    };
   }
 
   /**
