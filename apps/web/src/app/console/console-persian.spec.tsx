@@ -1440,7 +1440,9 @@ describe('the Persian-only scan', () => {
         ...names.map((name) => api[name]!()),
         api.consoleCanvas!('teammate'),
       ]);
-      data = [...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, COMPETITOR_DATA, 'بدنه', 'فارسی'])]
+      data = [
+        ...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, COMPETITOR_DATA, 'بدنه', 'فارسی']),
+      ]
         .filter((text) => /[\u0600-\u06ff]/.test(text))
         .sort((a, b) => b.length - a.length);
     });
