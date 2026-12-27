@@ -1037,7 +1037,7 @@ const sentValues = (html: string): string[] =>
     const of = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(rest!)?.[1];
     const typed = tag === 'input' && !/^(hidden|radio|checkbox)$/.test(of('type') ?? 'text');
     const value = of('value');
-    return typed || value === undefined || of('name') === 'lang'
+    return typed || value === undefined || (of('name') === 'lang' && /^(fa|en)$/.test(value))
       ? []
       : [`${tag} ${of('name') ?? ''}=${decode(value)}`];
   });
@@ -1369,7 +1369,9 @@ describe('the Persian-only scan', () => {
         ...names.map((name) => api[name]!()),
         api.consoleCanvas!('teammate'),
       ]);
-      data = [...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, 'بدنه', 'فارسی'])]
+      data = [
+        ...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, 'بدنه', 'فارسی', 'بوم به فارسی']),
+      ]
         .filter((text) => /[\u0600-\u06ff]/.test(text))
         .sort((a, b) => b.length - a.length);
     });

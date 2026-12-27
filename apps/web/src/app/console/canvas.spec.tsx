@@ -244,8 +244,8 @@ describe('the bin and the history', () => {
       'کارت را افزود',
     ]);
     expect(CANVAS.history.map((e) => historyWords(e, 'en'))).toEqual([
-      'restored the card from the bin',
-      'moved the card to the bin',
+      'restored the removed card',
+      'removed the card',
       'moved the card from place 2 to 1',
       'moved the card from Customer segments to Channels',
       'changed the tag from Assumption to Validated',
@@ -282,16 +282,16 @@ describe('the English view', () => {
     expect(html).toContain(PARTNER.note_en);
     expect(html).toContain('First fill');
     expect(html).toContain('Print / save as PDF');
-    expect(html).toContain('History of the canvas');
+    expect(html).toContain('Canvas history');
     expect(html).not.toContain(SEGMENT.text_fa);
     // The way back to Persian is in Persian, right to left.
-    expect(html).toMatch(/href="\/canvas" lang="fa" dir="rtl"[^>]*>فارسی</);
+    expect(html).toMatch(/href="\/canvas" lang="fa" dir="rtl"[^>]*>بوم به فارسی</);
   });
 
   it('links the Persian view to the English one', async () => {
     const html = await page();
     expect(html).toMatch(/^<div class="canvas-page flex flex-col gap-3" data-testid="canvas-page"/);
-    expect(html).toMatch(/href="\/canvas\?lang=en" lang="en" dir="ltr"[^>]*>English</);
+    expect(html).toMatch(/href="\/canvas\?lang=en" lang="en" dir="ltr"[^>]*>Canvas in English</);
   });
 });
 

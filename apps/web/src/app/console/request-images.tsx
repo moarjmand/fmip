@@ -997,6 +997,7 @@ export function Lightbox({
               className="max-h-[78dvh] w-auto max-w-full select-none rounded-control object-contain"
             />
           )}
+          {/* The browser turns these two marks round in a right-to-left text. */}
           {count > 1 && (
             <>
               <button
@@ -1005,7 +1006,7 @@ export function Lightbox({
                 aria-label={t('تصویر قبلی', 'Previous image')}
                 className={`absolute start-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-strong bg-surface text-2xl text-fg ${FOCUS}`}
               >
-                {t('›', '‹')}
+                ‹
               </button>
               <button
                 type="button"
@@ -1013,7 +1014,7 @@ export function Lightbox({
                 aria-label={t('تصویر بعدی', 'Next image')}
                 className={`absolute end-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-strong bg-surface text-2xl text-fg ${FOCUS}`}
               >
-                {t('‹', '›')}
+                ›
               </button>
             </>
           )}

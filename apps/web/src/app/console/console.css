@@ -38,10 +38,16 @@
   /*
    * And a name, a title or a line of it stands where the page's own lines
    * start, while its words run their own way. A text of several lines
-   * (`whitespace-pre-*`) keeps its own side.
+   * (`whitespace-pre-*`, `text-start`) keeps its own side.
    */
   .console-root:lang(en)
-    [dir='auto']:not(input, textarea, [class*='whitespace-pre'], [class*='text-center']) {
+    [dir='auto']:not(
+      input,
+      textarea,
+      [class*='whitespace-pre'],
+      [class*='text-center'],
+      [class*='text-start']
+    ) {
     text-align: -webkit-match-parent;
     text-align: match-parent;
   }

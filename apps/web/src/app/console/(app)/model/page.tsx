@@ -242,7 +242,7 @@ const SECTIONS: { id: string; title: Words }[] = [
 /** The parts of the page; a query alone, so the link holds under any base path. */
 function PageNav({ part }: { part: string }) {
   const t = useT();
-  const parts = [...SECTIONS, { id: 'all', title: { fa: 'همه با هم', en: 'All together' } }];
+  const parts = [...SECTIONS, { id: 'all', title: { fa: 'همه با هم', en: 'All sections' } }];
   return (
     <nav
       aria-label={t('بخش‌های صفحه', 'Parts of the page')}
