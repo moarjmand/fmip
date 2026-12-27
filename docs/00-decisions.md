@@ -1202,7 +1202,7 @@ Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the
 
 Accepted · 2026-12-27 · T-2300 to T-2307 · The maintainer asked for the page on 2026-12-27 and left its content to the engineering session with the agents' advice · Extends D-488, D-153, D-154, D-207 and D-155; acts as D-575 decided
 
-**Context.** What the site does can be changed at run time in some fifteen places: pages under `/admin` on the site, two command-line tools on the server, and the environment file with a rollout. Nobody can see them together, and some ask for an id nobody has at hand. `docs/20-site-settings.md` lists every one, with who may change it, how it is recorded and how soon readers see it. On that day production had used two of them: the competitions' order (62 times, mostly by the script) and the chat switch, once, in a drill.
+**Context.** What the site does can be changed at run time in some fifteen places: pages under `/admin` on the site, two command-line tools on the server, and the environment file with a rollout. Nobody can see them together, and some ask for an id nobody has at hand. `docs/20-site-settings.md` lists every one, with who may change it, how it is recorded and how soon readers see it. Of the seven this page changes, production had used two by that day: the competitions' order (62 times, mostly by the script) and the chat switch, once, in a drill.
 
 **Decision.**
 1. The console gets one page, «مدیریت سایت», in the group «سامانه». It **changes** what exists already and is safe at run time: the chat and the match panels paused and opened, a news story hidden and shown again, the match put first on the home page, the competitions' order for every language and for English alone, and a ready language held back.

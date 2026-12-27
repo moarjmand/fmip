@@ -70,7 +70,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
-- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 5
+- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 4
+- [`apps/api/src/modules/console-acting/internal`](#appsapisrcmodulesconsole-actinginternal) — 1
 - [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 6
 - [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 5
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
@@ -1075,11 +1076,16 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
 | `console-acting.module.ts` | How the console changes the site (T-2301, D-591): `ConsoleActing`, and the answers its pages share (`console-replies.ts`). |
 | `console-acting.service.ts` | A change of the site made by a console person (D-575, D-591): one transaction in which the right to act is read, the ceiling counted, the change made by the module that owns it, the right read once more, and the console… |
 | `console-replies.ts` | Asked for before anything typed is judged, so a stranger learns nothing from a refusal. |
 | `owners-within.spec.ts` | T-2302 (D-591) against the real schema: what the modules that own a setting promise somebody who changes it inside a transaction of their own. |
+
+## apps/api/src/modules/console-acting/internal
+
+| File | What it is |
+|---|---|
+| `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
 
 ## apps/api/src/modules/console-members
 
