@@ -302,7 +302,11 @@ describe('the page', () => {
         third!,
       ],
     });
-    for (const query of [{ device: 'phone' }, { view: 'subjects', topic: 'home' }]) {
+    const asked: Record<string, string>[] = [
+      { device: 'phone' },
+      { view: 'subjects', topic: 'home' },
+    ];
+    for (const query of asked) {
       const html = await list(query);
       expect(html).toContain(`competitor-pictures/${THEIRS_BEFORE.id}`);
       expect(html).toContain('قدیمی');
