@@ -66,47 +66,54 @@ export type ImageFetch = (url: string) => Promise<ImageDownload>;
  * Downloads a photo with the same name in the user agent as the feed reader,
  * stops reading past `IMAGE_MAX_BYTES`, and follows no redirect: a photo that
  * moved off the agency's host is no longer the one the provenance check saw.
+ *
+ * It answers, and never throws (T-2298): a connection may also be cut while
+ * the bytes come, and one photo cut part-way used to end the whole feed run,
+ * at the same story every hour. Such a story goes out without its photo.
  */
 export function fetchImage(fetchImpl: typeof fetch = fetch): ImageFetch {
   return async (url) => {
-    let response: Response;
     try {
-      response = await fetchImpl(url, {
-        headers: {
-          'user-agent': `${NEWS_USER_AGENT}/1.0`,
-          accept: 'image/jpeg, image/png, image/webp',
-        },
-        signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
-        redirect: 'manual',
-      });
+      return await download(fetchImpl, url);
     } catch (error: unknown) {
       return {
         ok: false,
         reason: `download failed: ${error instanceof Error ? error.message : String(error)}`,
       };
     }
-    if (response.status !== 200 || response.body === null) {
-      return { ok: false, reason: `the image answered ${response.status}` };
-    }
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    const reader = response.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > IMAGE_MAX_BYTES) {
-        await reader.cancel();
-        return { ok: false, reason: `the file is over ${IMAGE_MAX_BYTES} bytes` };
-      }
-      chunks.push(value);
-    }
-    const bytes = new Uint8Array(size);
-    let at = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, at);
-      at += chunk.byteLength;
-    }
-    return { ok: true, bytes, contentType: response.headers.get('content-type') };
   };
+}
+
+async function download(fetchImpl: typeof fetch, url: string): Promise<ImageDownload> {
+  const response = await fetchImpl(url, {
+    headers: {
+      'user-agent': `${NEWS_USER_AGENT}/1.0`,
+      accept: 'image/jpeg, image/png, image/webp',
+    },
+    signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
+    redirect: 'manual',
+  });
+  if (response.status !== 200 || response.body === null) {
+    return { ok: false, reason: `the image answered ${response.status}` };
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = response.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > IMAGE_MAX_BYTES) {
+      await reader.cancel();
+      return { ok: false, reason: `the file is over ${IMAGE_MAX_BYTES} bytes` };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return { ok: true, bytes, contentType: response.headers.get('content-type') };
 }
