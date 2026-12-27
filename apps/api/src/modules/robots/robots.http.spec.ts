@@ -34,6 +34,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
   const teams = [strong, weak, fresh, other];
   const fixtures: string[] = [];
   const names = ['homeside', 'form', 'skeptic', 'coin'];
+  const [cup, ground] = [randomUUID(), randomUUID()];
   const ids: Record<string, string> = {};
   let person = '';
 
@@ -42,12 +43,23 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     home: string,
     away: string,
     score: [number, number] | null = null,
+    of: { round?: string; stage?: string; venue?: string; heard?: Date } = {},
   ): Promise<string> {
     const id = randomUUID();
     fixtures.push(id);
     await pool.query(
-      `INSERT INTO fixture (id, season_id, kickoff_at, status) VALUES ($1, $2, $3, $4)`,
-      [id, season, kickoff, score === null ? 'scheduled' : 'finished'],
+      `INSERT INTO fixture (id, season_id, kickoff_at, status, round, stage_id, venue_id, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        id,
+        season,
+        kickoff,
+        score === null ? 'scheduled' : 'finished',
+        of.round ?? 'Regular Season - 1',
+        of.stage ?? null,
+        of.venue ?? null,
+        of.heard ?? new Date(),
+      ],
     );
     await pool.query(
       `INSERT INTO fixture_participant (fixture_id, side, team_id)
@@ -74,10 +86,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     ).rows;
   const callOf = async (name: string, fixtureId: string) =>
     (await calls(fixtureId)).find((call) => call.robot_id === ids[name]);
-  /** Ticks until this run's robots owe nothing. */
+  /** Ticks until this run's robots have nothing left to do. */
   async function work(now: Date): Promise<void> {
     robots.setClock(() => now);
-    for (let i = 0; i < 20; i += 1) if ((await robots.tick()).matches === 0) return;
+    for (let i = 0; i < 20; i += 1) {
+      const { picked, passed, missed } = await robots.tick();
+      if (picked + passed + missed === 0) return;
+    }
     throw new Error('the robots never finished');
   }
 
@@ -97,6 +112,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
        VALUES ($1, $2, $3, $4, $5)`,
       [season, competition, `robots-${RUN}`, at(-24 * 200), at(24 * 100)],
     );
+    await pool.query(
+      `INSERT INTO stage (id, season_id, name, kind, sort_order) VALUES ($1, $2, 'Cup', 'knockout', 1)`,
+      [cup, season],
+    );
+    await pool.query(`INSERT INTO venue (id, name) VALUES ($1, $2)`, [ground, `Robots ${RUN}`]);
     for (const [i, id] of teams.entries())
       await pool.query(`INSERT INTO team (id, name, kind, gender) VALUES ($1, $2, 'club', 'men')`, [
         id,
@@ -109,6 +129,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
         i % 2 === 0 ? strong : weak,
         i % 2 === 0 ? weak : strong,
         i % 2 === 0 ? [2, 0] : [0, 1],
+        i === 10 ? { venue: ground } : {},
       );
     for (const name of names) {
       const id = await insertRobot(pool, `${name}${RUN}`);
@@ -157,6 +178,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     await pool.query(`DELETE FROM rate_window WHERE user_id = ANY($1::uuid[])`, [accounts]);
     await pool.query(`DELETE FROM user_account WHERE id = ANY($1::uuid[])`, [accounts]);
     await pool.query(`DELETE FROM fixture WHERE season_id = $1`, [season]);
+    await pool.query(`DELETE FROM stage WHERE id = $1`, [cup]);
+    await pool.query(`DELETE FROM venue WHERE id = $1`, [ground]);
     await pool.query(`DELETE FROM season WHERE id = $1`, [season]);
     await pool.query(`DELETE FROM competition WHERE id = $1`, [competition]);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [teams]);
@@ -208,7 +231,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     expect(rows).toHaveLength(1);
     expect(rows[0]!.facts).toMatchObject({
       fixture_id: id,
-      neutral: false,
+      at_home: true,
       home: { rank: 2, seen: 12, recent: expect.arrayContaining([{ scored: 0, conceded: 2 }]) },
       away: { rank: 1, seen: 12 },
     });
@@ -234,6 +257,134 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     for (const name of names)
       expect(await callOf(name, id)).toMatchObject({ outcome: 'missed', reason: 'late' });
     expect(await predictions.own(ids['homeside']!, id)).toBeNull();
+  });
+
+  it('count the ground only where something says whose it is', async () => {
+    const day = 24 * 6;
+    const store = app.get(RobotsStore, { strict: false });
+    // A league's final comes with no stage, a cup's with one; neither names a home.
+    const final = await match(at(day + 12), strong, weak, null, { round: 'Final' });
+    const elsewhere = await match(at(day + 13), weak, strong, null, { stage: cup, venue: ground });
+    const theirs = await match(at(day + 14), strong, weak, null, { stage: cup, venue: ground });
+    const round = await match(at(day + 15), weak, strong);
+    const marked = await match(at(day + 16), strong, weak, null, { venue: ground });
+    await pool.query(`UPDATE fixture SET is_neutral_venue = true WHERE id = $1`, [marked]);
+
+    const owed = await store.owed(Object.values(ids), at(day), 100);
+    const home = new Map(owed.map((one) => [one.fixture_id, one.at_home]));
+    expect([final, elsewhere, theirs, round, marked].map((id) => home.get(id))).toEqual([
+      null,
+      null,
+      true,
+      true,
+      false,
+    ]);
+    await work(at(day));
+    expect(await callOf('homeside', final)).toMatchObject({
+      outcome: 'passed',
+      reason: 'ground_not_known',
+    });
+    expect(await callOf('homeside', marked)).toMatchObject({ reason: 'neutral_ground' });
+  });
+
+  it('answer the matches still in time first, whatever was slept through', async () => {
+    const day = 24 * 14;
+    const slept: string[] = [];
+    for (let i = 0; i < 5; i += 1) slept.push(await match(at(day - 3 + i / 2), strong, weak));
+    const ahead = await match(at(day + 1.5), strong, weak);
+    robots.setClock(() => at(day));
+    expect(await robots.tick()).toMatchObject({ matches: 1, missed: 5 * names.length });
+    expect(await callOf('form', ahead)).toMatchObject({ outcome: 'picked' });
+    for (const id of slept)
+      expect(await callOf('form', id)).toMatchObject({ outcome: 'missed', reason: 'late' });
+  });
+
+  it('do not call a miss what was never theirs to answer', async () => {
+    const day = 24 * 18;
+    const many: string[] = [];
+    for (let i = 0; i < MATCHES_A_DAY; i += 1) many.push(await match(at(day + 12), strong, weak));
+    // The forty-first, until one is put off half an hour before it begins.
+    const next = await match(at(day + 12.1), strong, weak);
+    const store = app.get(RobotsStore, { strict: false });
+    const late = async () =>
+      (await store.late(Object.values(ids), at(day + 12), 100)).map((one) => one.fixture_id);
+    expect(await late()).not.toContain(next);
+    await pool.query(`UPDATE fixture SET status = 'postponed' WHERE id = $1`, [many[0]]);
+    expect(await late()).not.toContain(next);
+    expect(await late()).toContain(many[1]);
+    await pool.query(`UPDATE fixture SET status = 'cancelled' WHERE id = ANY($1::uuid[])`, [
+      [...many, next],
+    ]);
+
+    // One the feed first told us of when it was about to begin.
+    const sudden = await match(at(day + 24), strong, weak, null, { heard: at(day + 23.5) });
+    expect(
+      (await store.late(Object.values(ids), at(day + 24), 100)).map((one) => one.fixture_id),
+    ).not.toContain(sudden);
+  });
+
+  it('do the rest when one robot or one match fails, and only then fail', async () => {
+    const day = 24 * 22;
+    const store = app.get(RobotsStore, { strict: false });
+    const first = await match(at(day + 12), strong, weak);
+    const second = await match(at(day + 13), weak, strong);
+    const real = predictions.submitAsRobot.bind(predictions);
+    const broken = vi
+      .spyOn(predictions, 'submitAsRobot')
+      .mockImplementation(async (robotId, fixtureId, body) => {
+        if (robotId === ids['form'] || fixtureId === first) throw new Error('a fault of the spec');
+        return real(robotId, fixtureId, body);
+      });
+    robots.setClock(() => at(day));
+    await expect(robots.tick()).rejects.toThrow(/5 failure\(s\).*a fault of the spec/);
+    expect(await calls(first)).toEqual([]);
+    expect(await callOf('homeside', second)).toMatchObject({ outcome: 'picked' });
+    expect(await callOf('form', second)).toBeUndefined();
+    broken.mockRestore();
+    // The next look owes what is left, and nothing twice.
+    await work(at(day));
+    expect(await calls(first)).toHaveLength(names.length);
+    expect(await calls(second)).toHaveLength(names.length);
+    expect(await store.owed(Object.values(ids), at(day), 100)).toEqual([]);
+  });
+
+  it('say nothing in the name of a rule this code does not have', async () => {
+    const day = 24 * 26;
+    const id = await match(at(day + 12), strong, weak);
+    const acting = vi
+      .spyOn(app.get(RobotsStore, { strict: false }), 'acting')
+      .mockResolvedValue(
+        names.map((name) => ({ id: ids[name]!, name, version: name === 'form' ? 2 : 1 })),
+      );
+    robots.setClock(() => at(day));
+    await expect(robots.tick()).rejects.toThrow('form: its rule is version 2, this code has 1');
+    expect(await callOf('form', id)).toBeUndefined();
+    expect(await callOf('homeside', id)).toMatchObject({ outcome: 'picked' });
+    acting.mockImplementation(async () =>
+      names.map((name) => ({ id: ids[name]!, name, version: 1 })),
+    );
+    await work(at(day));
+    expect(await callOf('form', id)).toMatchObject({ outcome: 'picked' });
+  });
+
+  it('write down a pick whose note was lost, and not as a miss', async () => {
+    const day = 24 * 30;
+    const id = await match(at(day + 12), strong, weak);
+    const store = app.get(RobotsStore, { strict: false });
+    const lost = vi.spyOn(store, 'picked').mockRejectedValue(new Error('the connection went'));
+    robots.setClock(() => at(day));
+    await expect(robots.tick()).rejects.toThrow('the connection went');
+    lost.mockRestore();
+    expect(await callOf('homeside', id)).toBeUndefined();
+    const pick = await predictions.own(ids['homeside']!, id);
+    expect(pick).not.toBeNull();
+
+    await work(at(day + 11.5));
+    expect(await callOf('homeside', id)).toMatchObject({
+      outcome: 'picked',
+      reason: null,
+      prediction_id: pick!.id,
+    });
   });
 
   it('leave alone a match more than a day away, and one from before they were started', async () => {

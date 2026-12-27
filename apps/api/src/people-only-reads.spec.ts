@@ -342,6 +342,12 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     3,
     'the robot it was asked for, by its own name; every robot, to look for where none may be; and the operator, by e-mail and an admin role',
   ],
+  [
+    `${SCRIPTS}/robot.mjs`,
+    'user_prediction',
+    1,
+    'the robots’ own picks, to look for one with no note of the rule that made it',
+  ],
   [`${SCRIPTS}/team-merge.mjs`, 'user_account', 1, OPERATOR],
   [`${SCRIPTS}/viewing.mjs`, 'user_account', 1, OPERATOR],
 ];

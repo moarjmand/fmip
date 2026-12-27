@@ -619,7 +619,9 @@ docker compose run --rm migrate node scripts/robot.mjs --create all \
 A robot is made stopped and hidden. `--start` and `--stop` take the same two
 words, a name or `all`, and decide only whether it predicts new matches.
 `--check` writes nothing: it looks for a robot in every table where only people
-may be, and should find none. No
+may be, and should find none. After a deploy that changes a rule, `--rule` with the
+same two words writes its new version; until then that robot makes no pick and
+the watchdog says that the `robots` job fails. No
 command shows a robot to visitors: that waits for your yes and for the lawyer's
 answer (T-2390, T-2391).
 

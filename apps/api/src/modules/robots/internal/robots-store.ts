@@ -12,18 +12,22 @@ export interface ActingRobot {
   version: number;
 }
 
-/** A match some robot still owes an answer on. */
-export interface OwedMatch {
+/** A match some robot has not answered on. */
+export interface Unanswered {
   fixture_id: string;
+  /** The acting robots that have not answered. */
+  robot_ids: string[];
+}
+
+/** One that can still be answered in time. */
+export interface OwedMatch extends Unanswered {
   season_id: string;
-  kickoff_at: Date;
-  neutral: boolean;
+  /** Whose ground it is, as `MatchFacts` has it. */
+  at_home: boolean | null;
   home_team_id: string;
   away_team_id: string;
   /** Set when the match is one of a group's, whose table is then the one that counts. */
   group: { stageId: string; name: string } | null;
-  /** The acting robots that have not answered. */
-  robot_ids: string[];
 }
 
 /** The most matches of one day (UTC) the robots answer on, the first competitions first. */
@@ -33,6 +37,31 @@ export const HOURS_AHEAD = 24;
 export const HOURS_TOO_LATE = 1;
 /** Days a robot does not repeat a sentence. */
 export const QUIET_DAYS = 7;
+
+/**
+ * The matches from two days back to the end of the day after tomorrow (UTC),
+ * each with its place in its day by the competitions' own order. `counted`
+ * says which matches take a place.
+ */
+const listed = (counted: string): string => `
+  SELECT f.id, f.season_id, f.stage_id, f.group_name, f.round, f.kickoff_at, f.status,
+         f.venue_id, f.is_neutral_venue, f.created_at, c.kind AS competition_kind,
+         row_number() OVER (
+           PARTITION BY (f.kickoff_at AT TIME ZONE 'UTC')::date
+           ORDER BY c.display_order NULLS LAST, c.tier NULLS LAST, f.kickoff_at, f.id
+         ) AS place
+    FROM fixture f
+    JOIN season s ON s.id = f.season_id
+    JOIN competition c ON c.id = s.competition_id
+   WHERE f.kickoff_at >= date_trunc('day', $2::timestamptz - interval '2 days', 'UTC')
+     AND f.kickoff_at < date_trunc('day', $2::timestamptz + interval '3 days', 'UTC')
+     AND c.is_active AND ${counted}`;
+
+/** The robots of `$1` that act, were started in time for match `l`, and have not answered on it. */
+const SILENT = `
+  JOIN robot r ON r.user_id = ANY($1::uuid[]) AND r.acting
+              AND l.kickoff_at > r.updated_at + interval '${HOURS_TOO_LATE} hours'
+  LEFT JOIN robot_call done ON done.robot_id = r.user_id AND done.fixture_id = l.id`;
 
 @Injectable()
 export class RobotsStore {
@@ -52,53 +81,82 @@ export class RobotsStore {
   }
 
   /**
-   * The matches these robots, if they act, have not answered on, the nearest first: the
-   * first forty of their day, from a day ahead back to those that kicked off
-   * within the last two days, so that a match slept through is written down as
-   * missed. A match from before a robot was last started is not its own.
+   * The matches that can still be answered in time and that these robots have
+   * not answered on, the soonest first: those of the first forty of their day
+   * that begin between an hour and a day from now.
+   *
+   * The feed never says that a ground is neutral, so a match is at home only
+   * where something says so: it is one of a league's own rounds, or the side
+   * has played at home at that venue within the year. A league's finals come
+   * under its rounds with no stage, so the round's name is asked too.
    */
   async owed(robotIds: string[], now: Date, limit: number): Promise<OwedMatch[]> {
     const { rows } = await this.pool.query<
       Omit<OwedMatch, 'group'> & { stage_id: string | null; group_name: string | null }
     >(
-      `WITH listed AS (
-         SELECT f.id, f.season_id, f.kickoff_at, f.is_neutral_venue, f.stage_id, f.group_name,
-                row_number() OVER (
-                  PARTITION BY (f.kickoff_at AT TIME ZONE 'UTC')::date
-                  ORDER BY c.display_order NULLS LAST, c.tier NULLS LAST, f.kickoff_at, f.id
-                ) AS place
-           FROM fixture f
-           JOIN season s ON s.id = f.season_id
-           JOIN competition c ON c.id = s.competition_id
-          WHERE f.kickoff_at >= date_trunc('day', $1::timestamptz - interval '2 days', 'UTC')
-            AND f.kickoff_at < date_trunc('day', $1::timestamptz + interval '3 days', 'UTC')
-            AND f.status NOT IN ('postponed', 'cancelled')
-            AND c.is_active
-       )
-       SELECT l.id AS fixture_id, l.season_id, l.kickoff_at, l.is_neutral_venue AS neutral,
-              l.stage_id, l.group_name, h.team_id AS home_team_id, a.team_id AS away_team_id,
-              array_agg(r.user_id ORDER BY r.user_id) AS robot_ids
-         FROM listed l
+      `WITH listed AS (${listed(`f.status NOT IN ('postponed', 'cancelled')`)}),
+            due AS (
+         SELECT l.*, x.robot_ids
+           FROM listed l
+           JOIN LATERAL (SELECT array_agg(r.user_id ORDER BY r.user_id) AS robot_ids
+                           FROM (SELECT 1) one ${SILENT}
+                          WHERE done.robot_id IS NULL) x ON x.robot_ids IS NOT NULL
+          WHERE l.place <= ${MATCHES_A_DAY} AND l.status = 'scheduled'
+            AND l.kickoff_at >= $2::timestamptz + interval '${HOURS_TOO_LATE} hours'
+            AND l.kickoff_at <= $2::timestamptz + interval '${HOURS_AHEAD} hours'
+          ORDER BY l.kickoff_at, l.id
+          LIMIT $3)
+       SELECT l.id AS fixture_id, l.season_id, l.stage_id, l.group_name, l.robot_ids,
+              h.team_id AS home_team_id, a.team_id AS away_team_id,
+              CASE
+                WHEN l.is_neutral_venue THEN false
+                WHEN l.competition_kind = 'league'
+                     AND COALESCE(st.kind, 'league') IN ('league', 'group')
+                     AND l.round !~* 'final|play-?off|knock' THEN true
+                WHEN EXISTS (
+                  SELECT 1 FROM fixture_participant me JOIN fixture g ON g.id = me.fixture_id
+                   WHERE me.team_id = h.team_id AND me.side = 'home' AND g.venue_id = l.venue_id
+                     AND g.status = 'finished' AND NOT g.is_neutral_venue
+                     AND g.kickoff_at < $2 AND g.kickoff_at > $2::timestamptz - interval '1 year'
+                ) THEN true
+              END AS at_home
+         FROM due l
          JOIN fixture_participant h ON h.fixture_id = l.id AND h.side = 'home'
          JOIN fixture_participant a ON a.fixture_id = l.id AND a.side = 'away'
-         JOIN robot r ON r.user_id = ANY($6::uuid[]) AND r.acting
-                     AND l.kickoff_at > r.updated_at + make_interval(hours => $3)
-         LEFT JOIN robot_call done ON done.robot_id = r.user_id AND done.fixture_id = l.id
-        WHERE l.place <= $4
-          AND l.kickoff_at > $1::timestamptz - interval '2 days'
-          AND l.kickoff_at <= $1::timestamptz + make_interval(hours => $2)
-          AND done.robot_id IS NULL
-        GROUP BY l.id, l.season_id, l.kickoff_at, l.is_neutral_venue, l.stage_id, l.group_name,
-                 h.team_id, a.team_id
-        ORDER BY l.kickoff_at, l.id
-        LIMIT $5`,
-      [now, HOURS_AHEAD, HOURS_TOO_LATE, MATCHES_A_DAY, limit, robotIds],
+         LEFT JOIN stage st ON st.id = l.stage_id
+        ORDER BY l.kickoff_at, l.id`,
+      [robotIds, now, limit],
     );
     return rows.map(({ stage_id, group_name, ...match }) => ({
       ...match,
       group:
         stage_id === null || group_name === null ? null : { stageId: stage_id, name: group_name },
     }));
+  }
+
+  /**
+   * The matches of the last two days that these robots did not answer on while
+   * there was time. It has to have been theirs then: a match we heard of later
+   * was not, nor one that came into the forty when another was put off, so
+   * here the matches put off keep their place.
+   */
+  async late(robotIds: string[], now: Date, limit: number): Promise<Unanswered[]> {
+    const { rows } = await this.pool.query<Unanswered>(
+      `WITH listed AS (${listed('true')})
+       SELECT l.id AS fixture_id, array_agg(r.user_id ORDER BY r.user_id) AS robot_ids
+         FROM listed l ${SILENT}
+        WHERE l.place <= ${MATCHES_A_DAY} AND done.robot_id IS NULL
+          AND l.status NOT IN ('postponed', 'cancelled')
+          AND (SELECT count(*) FROM fixture_participant p WHERE p.fixture_id = l.id) = 2
+          AND l.created_at < l.kickoff_at - interval '${HOURS_TOO_LATE} hours'
+          AND l.kickoff_at > $2::timestamptz - interval '2 days'
+          AND l.kickoff_at < $2::timestamptz + interval '${HOURS_TOO_LATE} hours'
+        GROUP BY l.id, l.kickoff_at
+        ORDER BY l.kickoff_at, l.id
+        LIMIT $3`,
+      [robotIds, now, limit],
+    );
+    return rows;
   }
 
   /** The last matches of each side before `before`, newest first, by the score at full time. */

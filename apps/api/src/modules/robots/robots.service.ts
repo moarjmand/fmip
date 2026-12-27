@@ -5,7 +5,7 @@ import { StandingsService } from '../standings/standings.service';
 import type { MatchFacts } from './internal/facts';
 import {
   type ActingRobot,
-  HOURS_TOO_LATE,
+  MATCHES_A_DAY,
   type OwedMatch,
   RobotsStore,
 } from './internal/robots-store';
@@ -15,8 +15,11 @@ import { type Strength, strengths, UNSEEN } from './internal/strength';
 
 /** Matches a tick: with a tick every ten minutes, eighteen an hour a robot. */
 export const MATCHES_A_TICK = 3;
+/** Matches a tick may write down as missed: no pick is made of them, so they wait for nothing. */
+const LATE_A_TICK = 40;
 
 export interface RobotsTickReport {
+  /** Those answered in time. */
   matches: number;
   picked: number;
   passed: number;
@@ -29,6 +32,9 @@ export interface RobotsTickReport {
  * answers on them, once: a pick, through the members' own service and lock, or
  * a pass with its reason. A match nobody answered on in time is written down
  * as missed, never predicted late.
+ *
+ * One robot or one match that fails stops no other: the tick does the rest,
+ * and only then fails, so that the watchdog sees it.
  */
 @Injectable()
 export class RobotsService {
@@ -51,29 +57,55 @@ export class RobotsService {
     const acting = await this.store.acting();
     if (acting.length === 0) return report;
     const now = this.clock();
-    const owed = await this.store.owed(
-      acting.map((robot) => robot.id),
-      now,
-      MATCHES_A_TICK,
-    );
+    const failures: string[] = [];
+    const trying = async (what: string, work: () => Promise<void>): Promise<void> => {
+      try {
+        await work();
+      } catch (error: unknown) {
+        failures.push(`${what}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
+
+    // A pick is kept under a version of the rule, so it is made by that version or not at all.
+    const able = acting.filter(({ name, version }) => {
+      const here = RULES[name]?.version;
+      if (here !== version)
+        failures.push(`${name}: its rule is version ${version}, this code has ${here ?? 'none'}`);
+      return here === version;
+    });
+    const idsOf = (robots: ActingRobot[]): string[] => robots.map((robot) => robot.id);
+
     // Worked out once a tick, and only when some match needs it.
     let strong: Map<string, Strength> | null = null;
-    for (const match of owed) {
-      const robots = acting.filter((robot) => match.robot_ids.includes(robot.id));
-      report.matches += 1;
-      if (match.kickoff_at.getTime() - now.getTime() < HOURS_TOO_LATE * 3_600_000) {
-        for (const robot of robots) await this.store.missed(robot, match.fixture_id, 'late');
-        report.missed += robots.length;
-        continue;
-      }
-      let kept = await this.store.factsOf(match.fixture_id);
-      if (kept === null) {
-        strong ??= strengths(await this.store.results(now));
-        kept = await this.store.keepFacts(await this.gather(match, now, strong));
-      }
-      for (const robot of robots) report[await this.answer(robot, kept, now)] += 1;
+    // More than a tick's worth: a match that fails again and again holds up none after it.
+    for (const match of await this.store.owed(idsOf(able), now, 2 * MATCHES_A_DAY)) {
+      if (report.matches === MATCHES_A_TICK) break;
+      await trying(match.fixture_id, async () => {
+        let kept = await this.store.factsOf(match.fixture_id);
+        if (kept === null) {
+          strong ??= strengths(await this.store.results(now));
+          kept = await this.store.keepFacts(await this.gather(match, now, strong));
+        }
+        const { id, facts } = kept;
+        let answered = 0;
+        for (const robot of able.filter((one) => match.robot_ids.includes(one.id)))
+          await trying(`${robot.name} on ${match.fixture_id}`, async () => {
+            report[await this.answer(robot, { id, facts }, now)] += 1;
+            answered += 1;
+          });
+        if (answered > 0) report.matches += 1;
+      });
     }
-    if (report.matches > 0) this.log.log('answered', { event: 'robots.tick', ...report });
+    for (const match of await this.store.late(idsOf(acting), now, LATE_A_TICK))
+      for (const robot of acting.filter((one) => match.robot_ids.includes(one.id)))
+        await trying(`${robot.name} late on ${match.fixture_id}`, async () => {
+          report[await this.unanswered(robot, match.fixture_id, 'late')] += 1;
+        });
+
+    if (report.picked + report.passed + report.missed > 0)
+      this.log.log('answered', { event: 'robots.tick', ...report });
+    if (failures.length > 0)
+      throw new Error(`${failures.length} failure(s): ${failures.slice(0, 5).join('; ')}`);
     return report;
   }
 
@@ -95,7 +127,7 @@ export class RobotsService {
     });
     return {
       fixture_id: match.fixture_id,
-      neutral: match.neutral,
+      at_home: match.at_home,
       home: side(match.home_team_id),
       away: side(match.away_team_id),
     };
@@ -108,9 +140,7 @@ export class RobotsService {
     now: Date,
   ): Promise<'picked' | 'passed' | 'missed'> {
     const { facts } = kept;
-    const rule = RULES[robot.name];
-    if (rule === undefined) throw new Error(`no rule is written for the robot ${robot.name}`);
-    const verdict = rule(facts);
+    const verdict = RULES[robot.name]!.judge(facts);
     if ('pass' in verdict) {
       await this.store.passed(robot, facts.fixture_id, kept.id, verdict.pass);
       return 'passed';
@@ -126,11 +156,29 @@ export class RobotsService {
       await this.store.picked(robot, facts.fixture_id, kept.id, outcome.prediction.id, said);
       return 'picked';
     }
-    if (outcome.kind === 'locked') {
-      await this.store.missed(robot, facts.fixture_id, 'locked');
+    if (outcome.kind === 'locked') return this.unanswered(robot, facts.fixture_id, 'locked');
+    throw new Error(`the pick was refused: ${outcome.kind}`);
+  }
+
+  /**
+   * A match with no answer kept and no time left. The pick is written before
+   * the note of it, so a stop between the two leaves a pick that stands: that
+   * is no miss, and its note is written now, without the words that were lost.
+   */
+  private async unanswered(
+    robot: ActingRobot,
+    fixtureId: string,
+    reason: 'late' | 'locked',
+  ): Promise<'picked' | 'missed'> {
+    const pick = await this.predictions.own(robot.id, fixtureId);
+    if (pick === null) {
+      await this.store.missed(robot, fixtureId, reason);
       return 'missed';
     }
-    throw new Error(`the pick of ${robot.name} was refused: ${outcome.kind}`);
+    const kept = await this.store.factsOf(fixtureId);
+    if (kept === null) throw new Error('its pick stands and the facts of it are not kept');
+    await this.store.picked(robot, fixtureId, kept.id, pick.id, null);
+    return 'picked';
   }
 }
 

@@ -1299,11 +1299,15 @@ Accepted · 2026-12-28 · T-2361 · Carries out D-610 points 4, 5 and 8
 **Context.** D-610 fixes that a robot predicts once a match, about a day ahead, through the members' own service. How many matches, how fast, and what happens when the job was down had to be settled before the first robot runs.
 
 **Decision.**
-1. Every ten minutes the job takes three matches at most, the nearest first, of those that begin within 24 hours. That is 18 picks an hour a robot, under the ceiling a person has. A day's matches are the first forty by the competitions' own order.
+1. Every ten minutes the job takes three matches at most, the soonest first, of those that begin between one and 24 hours from now. That is 18 picks an hour a robot, under the ceiling a person has. A day's matches are the first forty by the competitions' own order.
 2. A match's facts are gathered once and stored, and every robot answers on the same ones. The answer is a pick, a pass with its reason, or a miss, once a match, and is never changed.
-3. A match reached less than an hour before kick-off is written down as missed and never predicted. A match from before a robot was started is not its own, and nothing is written of it.
-4. The words of a pick stand in `robot_call`, in both languages. The prediction's own `explanation` stays empty: it is one text in one language, and a member's.
-5. The job runs where the other scheduled jobs run. It needs no switch of its own: with no robot started, a tick reads one table and ends.
-6. A pick tells no friend and sends no notification.
+3. A match not answered on an hour before kick-off is written down as missed and never predicted. Misses are written apart from the three, so that after an outage they hold up no match still in time. Nothing is written of a match that was not the robot's while there was time: one from before it was started, one the feed told us of too late, and one that came into the forty when another was put off. A match moved to another day in its last hours leaves no trace of its old place, so there the next in line may still be written down as missed.
+4. A pick is written before the note of it. Where the note was lost, the pick stands and its note is written at the next look, not a miss.
+5. A pick is made by the version of the rule it is kept under. A robot whose rule in the database has another version than the running code makes no pick, and the job fails until `robot.mjs --rule` has written the new one. One robot or one match that fails stops no other.
+6. The words of a pick stand in `robot_call`, in both languages. The prediction's own `explanation` stays empty: it is one text in one language, and a member's.
+7. The job runs where the other scheduled jobs run. It needs no switch of its own: with no robot started, a tick reads one table and ends.
+8. A pick tells no friend and sends no notification.
+
+**Cost.** `fixture-turn.mjs` refuses a match somebody has predicted, and the robots predict a day's first forty a day ahead: a match whose sides the feed turns after that can no longer be turned by the command. Until T-2392 it has to be turned before then, or stands as it is.
 
 **Rejected.** *All of a day's matches at once*: it would meet the hourly ceiling and lose picks. *Predicting late rather than writing a miss*: a pick made with the line-ups known is another kind of pick, and the record would mix them.
