@@ -28,6 +28,7 @@ import type {
   ConsoleSnapshotResponse,
   SocialConsoleView,
   SocialConsoleWaiting,
+  SocialInsightsView,
 } from '@fmip/contracts';
 import { consoleBase } from './console-base';
 
@@ -204,6 +205,8 @@ export const consoleCalendarPush = () => consoleCall<ConsoleCalendarPush>('calen
 export const consoleSocial = () => consoleCall<SocialConsoleView>('social');
 /** What waits for approval, a count and a deadline: the overview's (T-2209). */
 export const consoleSocialWaiting = () => consoleCall<SocialConsoleWaiting>('social/waiting');
+/** How the published posts were received (T-2334, D-601). */
+export const consoleSocialInsights = () => consoleCall<SocialInsightsView>('social/insights');
 /** The pre-launch checklist (T-1840, D-428): both lists, their items, notes and history, and the people. */
 export const consoleChecklist = () => consoleCall<ConsoleChecklist>('checklist');
 /**
