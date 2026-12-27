@@ -110,6 +110,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
         [target],
       )
     ).rows;
+  const requestsMade = async (): Promise<number> =>
+    (
+      await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM console_request WHERE created_by = $1`,
+        [PERSON.id],
+      )
+    ).rows[0]!.n;
   const pageOf = async (id: string) =>
     (await call<CompetitorPageResponse>('GET', `competitor-pages/${id}`)).body;
 
@@ -159,6 +166,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
       await client.query(`DELETE FROM competitor_picture WHERE added_by = $1`, [PERSON.id]);
       await client.query(`DELETE FROM competitor_page WHERE created_by = $1`, [PERSON.id]);
       await client.query(`DELETE FROM competitor WHERE created_by = $1`, [PERSON.id]);
+      await client.query(`DELETE FROM console_request_event WHERE actor_id = $1`, [PERSON.id]);
       await client.query(`DELETE FROM console_request WHERE created_by = $1`, [PERSON.id]);
       await client.query(`DELETE FROM console_audit WHERE actor_id = $1`, [PERSON.id]);
       await client.query(`DELETE FROM console_user WHERE id = $1`, [PERSON.id]);
@@ -186,7 +194,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
       ['POST', `competitor-pictures/${picture}/remove`],
       ['POST', `competitor-pictures/${picture}/notes`],
       ['GET', 'competitor-notes'],
-      ['PATCH', `competitor-notes/${id}`],
+      ['POST', `competitor-notes/${id}/request`],
       ['DELETE', `competitor-notes/${id}`],
       ['GET', 'competitor-comparisons'],
       ['POST', 'competitor-comparisons'],
@@ -459,7 +467,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
     await call('POST', `competitor-pages/${own}/ask`, { asked: true });
     expect((await due()).due).toMatchObject({ why: 'asked', asked_by: PERSON.display_name });
     await added(own, { device: 'desktop' });
-    expect(await due()).toMatchObject({ coverage: 'available', due: null, kept: 2 });
+    // The page is covered again; the picture of the other width is as old as it was.
+    expect(await due()).toMatchObject({
+      coverage: 'available',
+      due: null,
+      kept: 2,
+      latest: { phone: { fresh: false }, desktop: { fresh: true } },
+    });
     // The day its last picture goes it is wanted all the more.
     await pool.query(
       `UPDATE competitor_picture SET seen_on = $2::date - 100, expires_on = $2::date
@@ -507,17 +521,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
       body: 'Ours could do this',
       area,
     });
-    const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO console_request (title, created_by) VALUES ('An idea', $1) RETURNING id`,
-      [PERSON.id],
+    const seen = 'Rival, home page, 26 December';
+    expect((await call('POST', `competitor-notes/${randomUUID()}/request`, { seen })).status).toBe(
+      404,
     );
-    const request = rows[0]!.id;
-    expect(
-      (await call('PATCH', `competitor-notes/${note}`, { request_id: randomUUID() })).status,
-    ).toBe(404);
-    expect((await call('PATCH', `competitor-notes/${note}`, { request_id: request })).status).toBe(
-      200,
+    expect((await call('POST', `competitor-notes/${note}/request`, {})).status).toBe(400);
+    const request = await made(`competitor-notes/${note}/request`, { seen });
+    const { rows } = await pool.query<{ title: string; body: string; created_by: string }>(
+      `SELECT title, body, created_by FROM console_request WHERE id = $1`,
+      [request],
     );
+    expect(rows[0]).toEqual({
+      title: 'Ours could do this',
+      body: `Ours could do this\n\n${seen}`,
+      created_by: PERSON.id,
+    });
+    // Pressed again, or from the other person's open list: told so, and nothing is made.
+    const again = await call<ApiError>('POST', `competitor-notes/${note}/request`, { seen });
+    expect(again.status).toBe(409);
+    expect(again.body.message).toBe('This idea is a request already.');
+    expect(await requestsMade()).toBe(1);
     const notes = (await call<CompetitorNotesResponse>('GET', 'competitor-notes')).body.notes;
     expect(notes.find((each) => each.id === note)).toMatchObject({
       kind: 'idea',
@@ -582,6 +605,37 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
     expect((await note('Edge', 0.5001, 0.5)).status).toBe(201);
     expect((await note('Corner', 0.5, 1e-50)).status).toBe(201);
     expect((await note('Outside', 0.6, 0.5)).status).toBe(400);
+  });
+
+  it('makes one request of an idea pressed twice at once, and none past the hour’s ceiling', async () => {
+    const picture = await added();
+    const idea = () =>
+      made(`competitor-pictures/${picture}/notes`, { kind: 'idea', body: 'Try it' });
+    const ask = (note: string) =>
+      call<ApiError>('POST', `competitor-notes/${note}/request`, { seen: 'Rival, home page' });
+    const before = await requestsMade();
+    const twice = await idea();
+    const both = await Promise.all([ask(twice), ask(twice)]);
+    expect(both.map((one) => one.status).sort()).toEqual([201, 409]);
+    expect(await requestsMade()).toBe(before + 1);
+
+    // The requests' own ceiling holds here too, and a refusal leaves nothing half made.
+    const late = await idea();
+    const { rows } = await pool.query<{ request_id: string }>(
+      `SELECT request_id FROM competitor_note WHERE id = $1`,
+      [twice],
+    );
+    await pool.query(
+      `INSERT INTO console_request_event (request_id, kind, actor_id)
+       SELECT $1, 'created', $2 FROM generate_series(1, (SELECT per_hour FROM rate_limit WHERE action = 'console_request'))`,
+      [rows[0]!.request_id, PERSON.id],
+    );
+    const over = await ask(late);
+    expect(over.status).toBe(429);
+    expect(over.body.message).toMatch(/^That is the most changes to the requests an hour allows\./);
+    expect(await requestsMade()).toBe(before + 1);
+    const notes = (await call<CompetitorNotesResponse>('GET', 'competitor-notes')).body.notes;
+    expect(notes.find((each) => each.id === late)?.request_id).toBeNull();
   });
 
   it('stops at the ceilings of an hour, pictures and changes apart', async () => {

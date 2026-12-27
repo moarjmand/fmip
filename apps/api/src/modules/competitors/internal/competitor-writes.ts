@@ -1,10 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { CompetitorPageKind, ConsoleMe } from '@fmip/contracts';
-import { COMPETITOR_STORAGE_MAX_BYTES, competitorKeepDays } from '@fmip/contracts/console';
+import {
+  COMPETITOR_STORAGE_MAX_BYTES,
+  CONSOLE_REQUEST_TITLE_MAX,
+  competitorKeepDays,
+} from '@fmip/contracts/console';
 import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import type { ProcessedImage } from '../../../pictures/upload';
+import type { FiledRequest } from '../../agents-console/console-request-events.service';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
+import { ConsoleRequests } from '../../agents-console/console-requests.service';
 import type {
   ComparisonInput,
   CompetitorInput,
@@ -52,13 +58,13 @@ export const REFUSED = {
   same: 'This very picture is already here.',
   full: 'The room for pictures is full: take some away first.',
   gone: 'This picture is gone already.',
+  requested: 'This idea is a request already.',
 } as const;
 
 export type Outcome<T> =
-  | { kind: 'done'; value: T }
-  | { kind: 'missing' }
-  | { kind: 'refused'; reason: string }
-  | { kind: 'limited'; ceiling: string; retryAfterSeconds: number };
+  { kind: 'done'; value: T } | { kind: 'missing' } | { kind: 'refused'; reason: string } | Limited;
+
+type Limited = { kind: 'limited'; ceiling: string; retryAfterSeconds: number };
 
 type Step<T> =
   | {
@@ -72,7 +78,7 @@ type Step<T> =
   | Not;
 
 /** Why a write is not made. */
-type Not = { kind: 'missing' } | { kind: 'refused'; reason: string };
+type Not = { kind: 'missing' } | { kind: 'refused'; reason: string } | Limited;
 
 const refused = (reason: string): Not => ({ kind: 'refused', reason });
 
@@ -106,6 +112,7 @@ export class CompetitorWrites {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly audit: ConsoleAudit,
+    private readonly requests: ConsoleRequests,
   ) {}
 
   addCompetitor(input: CompetitorInput, by: ConsoleMe): Promise<Outcome<string>> {
@@ -318,16 +325,40 @@ export class CompetitorWrites {
     });
   }
 
-  /** The teammate request a note became; the request itself is the requests' own. */
-  noteBecame(id: string, requestId: string, by: ConsoleMe): Promise<Outcome<string>> {
-    return this.write<string>('competitor.note_changed', by, async (client) => {
-      const before = await this.locked(client, 'competitor_note', id);
-      if (before === null) return { kind: 'missing' };
-      const known = await client.query(`SELECT 1 FROM console_request WHERE id = $1`, [requestId]);
-      if (known.rowCount === 0) return { kind: 'missing' };
-      await this.update(client, 'competitor_note', id, { request_id: requestId });
-      return done(id, { request_id: before['request_id'] }, { request_id: requestId });
+  /**
+   * An idea becomes a teammate request, once: the request and the note's name
+   * for it are one transaction, so a refusal leaves neither, and a second press
+   * (or the other person's open list) is told that it is one already.
+   */
+  async requestFrom(id: string, seen: string, by: ConsoleMe): Promise<Outcome<string>> {
+    let filed: FiledRequest | null = null;
+    const outcome = await this.write<string>('competitor.note_changed', by, async (client) => {
+      const note = await this.locked(client, 'competitor_note', id);
+      if (note === null) return { kind: 'missing' };
+      if (note['request_id'] !== null) return refused(REFUSED.requested);
+      const body = note['body'] as string;
+      const made = await this.requests.file(
+        client,
+        {
+          title: [...body].slice(0, CONSOLE_REQUEST_TITLE_MAX).join(''),
+          body: `${body}\n\n${seen}`,
+          priority: 'normal',
+        },
+        by,
+      );
+      if (made.kind === 'limited') return made;
+      filed = made.request;
+      await this.update(client, 'competitor_note', id, { request_id: made.request.id });
+      return {
+        kind: 'done',
+        value: made.request.id,
+        target: id,
+        previous: { request_id: null },
+        next: { request_id: made.request.id },
+      };
     });
+    if (outcome.kind === 'done' && filed !== null) this.requests.told(filed);
+    return outcome;
   }
 
   removeNote(id: string, by: ConsoleMe): Promise<Outcome<string>> {
@@ -431,7 +462,8 @@ export class CompetitorWrites {
       }
       const outcome = await step(client);
       if (outcome.kind !== 'done') {
-        await client.query('ROLLBACK');
+        // Nothing is written before a refusal but the count of an hour's ceiling.
+        await client.query(outcome.kind === 'limited' ? 'COMMIT' : 'ROLLBACK');
         return outcome;
       }
       await this.audit.write(client, {

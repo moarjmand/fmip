@@ -13,6 +13,7 @@ import {
   COMPETITOR_PICTURE_NOTE_MAX,
   COMPETITOR_PICTURE_NOTE_MIN,
   COMPETITOR_REASON_MAX,
+  COMPETITOR_SEEN_MAX,
   COMPETITOR_SUMMARY_MAX,
   COMPETITOR_TERMS_MAX,
   COMPETITOR_TOPICS,
@@ -329,11 +330,10 @@ export function checkNote(body: unknown): Checked<NoteInput> {
   return f.done({ kind, body: text, area });
 }
 
-export function checkRequestId(body: unknown): Checked<string> {
+/** Where an idea was seen, in the reader's own words: the last line of the request it becomes. */
+export function checkSeen(body: unknown): Checked<string> {
   const f = fieldsOf(body);
-  const id = f.body['request_id'];
-  if (typeof id !== 'string' || !UUID.test(id)) f.refuse('request_id', 'A request.');
-  return f.done(typeof id === 'string' ? id : '');
+  return f.done(f.text('seen', COMPETITOR_SEEN_MAX) ?? '');
 }
 
 export interface ComparisonInput {

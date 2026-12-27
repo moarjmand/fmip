@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3304), grouped by folder, with one line on
+Every file in the repository (3314), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -55,7 +55,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
 - [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 7
 - [`apps/api/src/modules/admin/internal`](#appsapisrcmodulesadmininternal) — 2
-- [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 13
+- [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 14
 - [`apps/api/src/modules/agents-console/internal`](#appsapisrcmodulesagents-consoleinternal) — 26
 - [`apps/api/src/modules/analysis`](#appsapisrcmodulesanalysis) — 5
 - [`apps/api/src/modules/analysis/internal`](#appsapisrcmodulesanalysisinternal) — 1
@@ -278,7 +278,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 107
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 115
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -324,7 +324,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 279
+- [`apps/web/src/lib`](#appswebsrclib) — 280
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -878,6 +878,7 @@ machine, `docs/18-handover.md`.
 | `console-checklist.http.spec.ts` | T-1840 (D-428) against the real schema: the pre-launch checklist's routes refuse without a console session; the seed is both lists, every item not started and unassigned; an item is added, changed (status, assignee, tex… |
 | `console-people.service.ts` | What a console password typed again was: `right`; `wrong`; `signed_out`, wrong once too often, so the name is locked and its sessions are ended; or `locked`, not looked at because the name is locked already. |
 | `console-request-events.service.ts` | A request just filed: what a listener may tell others, nothing more. |
+| `console-requests.service.ts` | A teammate request made from another page of the console (T-2376, D-620): the same row, history, audit and hourly ceiling as one written on the requests page. |
 | `console-sessions.service.ts` | The console's session, for a read-only console page another module serves (T-1729: the forecast model's page): the person behind the request's `fmip_console` cookie, or null. |
 
 ## apps/api/src/modules/agents-console/internal
@@ -3340,13 +3341,21 @@ machine, `docs/18-handover.md`.
 | `checklist.spec.tsx` | The pre-launch checklist's page (T-1840, D-428): the three lists as tabs with their progress (the third, T-1994 / D-475, the agents' team's own review, with the team named as the author of what it wrote), a section's pr… |
 | `checklist.tsx` | The pre-launch checklist's server-drawn pieces (T-1840, D-428): the progress bar of a list or a section (done, in progress, blocked, not started, over the items that count; «لازم نیست» leaves the count), a section's car… |
 | `competitor-add.tsx` | Adding a picture of a competitor's page (T-2376, D-620): a person takes it in their own browser and brings it here by pasting (Ctrl+V anywhere on the page), by dropping it, or from its file; on a phone, from its gallery. |
+| `competitor-chips.tsx` | The rows of choices above a view of the page of competitors (T-2376). |
 | `competitor-compare.tsx` | Two to four pictures side by side (T-2377, D-620). |
+| `competitor-due.tsx` | The pages wanting a new picture, and which to take first (T-2378, D-620). |
+| `competitor-first.tsx` | What to photograph first, while there is nothing to look at yet. |
 | `competitor-forms.tsx` | What a person fills in on the page of competitors (T-2376 to T-2378, D-620). |
+| `competitor-gallery.tsx` | Every competitor with its newest pictures, as the chips narrow them (T-2376, D-620). |
+| `competitor-manage.tsx` | Who is on the list, and which of their pages: the one place both are changed. |
+| `competitor-note-line.tsx` | A remark on a picture, with its kind as a mark and a word (T-2376). |
+| `competitor-notes.tsx` | What was noted on the pictures, the newest first (T-2378, D-620). |
 | `competitor-parts.tsx` | The pieces every view of the page of competitors is drawn from (T-2376, D-620). |
 | `competitor-picks.tsx` | The pictures chosen to stand side by side (T-2377, D-620): a mark on every picture, and a tray at the foot of the window that names them, lets each be taken out and opens the comparison. |
 | `competitor-pictures.spec.ts` | A competitor's picture on its way through the console (T-2376, D-620): only the console's own page can send one, its size is known before it is read, and what comes back is passed with the API's own headers and nothing… |
+| `competitor-saved.tsx` | The comparisons somebody kept, with what each one taught (T-2377, D-620). |
+| `competitor-subjects.tsx` | One subject at a time, our own page first: what a reader sees there and here. |
 | `competitor-viewer.tsx` | One picture, whole (T-2376, T-2378, D-620): it scrolls in its own frame and grows to four times, a phone's picture as wide as a phone and no wider. |
-| `competitor-views.tsx` | The views of the page of competitors (T-2376 to T-2378, D-620). |
 | `competitor-words.ts` | The words and the addresses of the page of competitors (T-2376, D-620). |
 | `competitors.fixture.ts` | A list of competitors for the specs (T-2376, D-620): three of them, four pictures. |
 | `competitors.spec.tsx` | The console's page of competitors (T-2376 to T-2378, D-620): the pictures are ours and private, a page without one says so and is never drawn as if it had (rule 3), an old one is called old (rule 4), and a comparison is… |
@@ -3504,7 +3513,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | Two to four pictures beside each other (T-2377, D-620); which ones is in the address. |
+| `page.tsx` | Two to four pictures beside each other (T-2377, D-620); which ones, and how, is in the address. |
 
 ## apps/web/src/app/console/(app)/data-decisions
 
@@ -4174,6 +4183,7 @@ machine, `docs/18-handover.md`.
 | `console-actions.ts` | The agents console's forms (D-340), as server actions: each posts to the API with the console's cookie and comes back to the page with what happened. |
 | `console-api.ts` | The agents console's calls to the API (D-340), made by the web server with the console's own cookie, `fmip_console`, which lives on the console's host only. |
 | `console-base.ts` | The agents console's base path for this request (D-341): '' on its own host, `CONSOLE_PATH` (e.g. |
+| `console-competitor-actions.spec.ts` | What the forms of the page of competitors really send (T-2376 to T-2378, D-620). |
 | `console-competitor-actions.ts` | What a person changes on the page of competitors (T-2376 to T-2378, D-620), as server actions: each posts to the API with the console's cookie. |
 | `console-competitors.ts` | What the page of competitors reads (T-2376, D-620). |
 | `console-headers.ts` | The response headers of every agents-console route (T-1881, D-340, D-341): never framed, never cached, never indexed, no referrer, and an enforced content policy that names only what the console loads. |
