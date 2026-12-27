@@ -291,7 +291,9 @@ describe('the English view', () => {
   it('links the Persian view to the English one', async () => {
     const html = await page();
     expect(html).toMatch(/^<div class="canvas-page flex flex-col gap-3" data-testid="canvas-page"/);
-    expect(html).toMatch(/href="\/canvas\?lang=en" lang="en" dir="ltr"[^>]*>The canvas in English</);
+    expect(html).toMatch(
+      /href="\/canvas\?lang=en" lang="en" dir="ltr"[^>]*>The canvas in English</,
+    );
   });
 });
 
