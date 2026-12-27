@@ -568,7 +568,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `SKILL.md` | Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left displa… |
-| `content-watch.sql` | The content and community agent's daily read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
+| `content-watch.sql` | The content and community agent's weekly read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
 
 ## .claude/skills/daily-brief
 
@@ -671,7 +671,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `SKILL.md` | Social media desk for FMIP / Stadiomind - reviews the console's queue of X and Instagram posts against the live site, and drafts the Persian and English Telegram, X and Instagram posts the templates do not make (big mat… |
 | `check-drafts.mjs` | X's weighted length: a link 23, most Latin and punctuation 1, anything else 2 (as the API's rules). |
-| `social-drafts.sql` | The social media agent's daily read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to th… |
+| `social-drafts.sql` | The social media agent's weekly read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to th… |
 | `test-check-drafts.mjs` | Runs check-drafts.mjs on the skill's golden cases (T-2135): `node --test .claude/skills/social-drafts/test-check-drafts.mjs`. |
 
 ## .claude/skills/team-charter

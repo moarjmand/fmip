@@ -16,7 +16,8 @@ like), some of them general sports feeds whose other sports the filter removes.
 
 1. `bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql`. It shows:
    - sources by kind and language;
-   - the last 24 hours' fetches, and sources failing every fetch;
+   - the last 7 days' fetches, sources failing every fetch in the last 24 hours, and sources with
+     failed or partial fetches in the week, recovered or not;
    - directly fetched feeds silent for 7 days, and feeds without an image licence record;
    - open reports by age, and moderation decisions and active sanctions.
 

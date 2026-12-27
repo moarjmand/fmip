@@ -29,7 +29,7 @@ Never draft again what the channel or the queue already carries, in any wording.
 ## Weekly (Mondays)
 
 1. `bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql`: the
-   channel's posts of the last three days, the founder's analyses of the last 48 hours, the day's
+   channel's posts of the last three days, the founder's analyses of the last 7 days, the day's
    matches, the queue by state, the posts waiting for a person (with their template and any
    sensitive reason), and the switch and whether a key is set (never the key).
 2. **The queue's review.** For each waiting post of the day's shortlist (at most ten), read the
