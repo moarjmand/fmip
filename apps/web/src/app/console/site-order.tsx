@@ -57,6 +57,8 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
     dirty &&
     !over &&
     ((state.conflict && work.under !== state) || !sameOrder(work.from ?? saved, saved));
+  // Somebody else, or an answer that never came, already made it the draft.
+  const met = !over && work.draft !== null && !dirty;
   const review = dirty && !over && !changed && work.review;
   const { moved, shifted } = orderMoves(saved, draft, touched);
 
@@ -75,13 +77,16 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
     if (state.done !== null) answer.current?.focus();
   }, [state]);
   useEffect(() => {
-    if (changed) answer.current?.focus();
-  }, [changed]);
+    if (changed || met) answer.current?.focus();
+  }, [changed, met]);
   useLeaveWarning(dirty && !busy, t(LEAVE));
 
   const set = (next: string[] | null, reviewing = false, by = touched) => {
     if (over || next === null) setReason('');
-    setWork({ under: state, draft: next, review: reviewing, from: saved, touched: by });
+    // Moved up and down again is no draft: a later order of somebody else's must stand.
+    const kept = next !== null && !sameOrder(next, saved) ? next : null;
+    const mine = kept === null ? [] : by;
+    setWork({ under: state, draft: kept, review: reviewing, from: saved, touched: mine });
   };
   const move = (one: ConsoleSiteCompetition, place: number | null, control: string) => {
     const next = placedAt(draft, one.id, place);
@@ -108,11 +113,18 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
         aria-live="polite"
         className="text-sm outline-none empty:hidden"
       >
-        {(state.done !== null || changed) && (
+        {(state.done !== null || changed || met) && (
           <p
             className={`rounded-tile border p-3 text-fg ${changed ? 'border-warning' : 'border-success'}`}
           >
-            {changed ? t(ORDER_CHANGED) : state.done}
+            {changed
+              ? t(ORDER_CHANGED)
+              : met
+                ? t(
+                    'ترتیب همین حالا همان است که چیده بودید و چیزی برای ذخیره نمانده است.',
+                    'The order is already the one you arranged, and nothing is left to save.',
+                  )
+                : state.done}
           </p>
         )}
       </div>

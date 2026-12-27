@@ -218,9 +218,10 @@ describe('an order that changed under a draft (T-2307)', () => {
     expect(html).toContain('مرور و ذخیره');
   });
 
-  it('is no matter when the draft is what the order now is', () => {
+  it('is said to be the draft already, when it is', () => {
     world.work = { draft: ids.slice(0, 5), review: true, from: ids.slice(0, 4) };
-    expect(draw()).not.toMatch(/جابه‌جایی ذخیره‌نشده|عوض شده است/);
+    expect(draw()).not.toMatch(/جابه‌جایی ذخیره‌نشده|عوض شده است|مرور پیش از ذخیره/);
+    expect(draw()).toContain('همان است که چیده بودید');
   });
 });
 
