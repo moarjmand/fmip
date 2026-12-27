@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3264), grouped by folder, with one line on
+Every file in the repository (3265), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -325,7 +325,7 @@ machine, `docs/18-handover.md`.
 - [`deploy`](#deploy) — 18
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
-- [`docs`](#docs) — 35
+- [`docs`](#docs) — 36
 - [`docs/decisions`](#docsdecisions) — 6
 - [`docs/map`](#docsmap) — 17
 - [`docs/research`](#docsresearch) — 2
@@ -4530,6 +4530,7 @@ machine, `docs/18-handover.md`.
 | `16-model-factors-report.md` | The model factors report (Phase 14, T-1661) |
 | `18-handover.md` | Handover: starting on another account or another machine |
 | `19-launch-runbook.md` | 19 — Launch-day safety runbook (the three invitation weeks) |
+| `20-site-settings.md` | The site's settings: where each one lives |
 | `product-blueprint.md` | Product blueprint |
 
 ## docs/decisions
