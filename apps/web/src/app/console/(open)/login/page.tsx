@@ -1,20 +1,31 @@
 import type { Metadata } from 'next';
 import { signIn } from '@/lib/console-actions';
+import { consoleT } from '@/lib/console-t-server';
 import { ConsoleForm } from '../../console-form';
 import { inputClass } from '../../ui';
 
-export const metadata: Metadata = { title: 'ورود' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await consoleT())('ورود', 'Sign in') };
+}
 
 /** Signing in to the console (T-1696, D-340): the console's own name and password. */
-export default function ConsoleSignInPage() {
+export default async function ConsoleSignInPage() {
+  const t = await consoleT();
   return (
     <main className="page-frame flex min-h-dvh items-center justify-center py-10">
       <div className="w-full max-w-sm rounded-card border border-default bg-surface p-6">
-        <h1 className="text-lg font-bold">ورود به کنسول عامل‌ها</h1>
-        <p className="mt-1 mb-5 text-sm text-muted">حساب کنسول جدا از حساب سایت است.</p>
-        <ConsoleForm action={signIn} submit="ورود">
+        <h1 className="text-lg font-bold">
+          {t('ورود به کنسول عامل‌ها', 'Sign in to the agents console')}
+        </h1>
+        <p className="mt-1 mb-5 text-sm text-muted">
+          {t(
+            'حساب کنسول جدا از حساب سایت است.',
+            'A console account is separate from a site account.',
+          )}
+        </p>
+        <ConsoleForm action={signIn} submit={t('ورود', 'Sign in')}>
           <label className="flex flex-col gap-1 text-sm">
-            نام کاربری
+            {t('نام کاربری', 'Username')}
             <input
               name="username"
               autoComplete="username"
@@ -24,7 +35,7 @@ export default function ConsoleSignInPage() {
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            رمز
+            {t('رمز', 'Password')}
             <input
               name="password"
               type="password"

@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { SOCIAL_VIEW } from './social.fixture';
 import { GenerationPanel, OUTCOMES, clipsRun, drafted } from './social-generation';
 import { apiErrorWords, auditActionWords } from './words';
+import { CONSOLE_T } from '@/lib/console-lang';
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/lib/console-actions', () => {
   const action = async () => ({ error: null, done: null });
   return { setSocialDailyLimits: action, setSocialGeneration: action, chooseSocialMatch: action };
@@ -62,7 +64,7 @@ describe('the generation controls (T-2145, D-522)', () => {
     expect(clipsRun(view.generation)).toBe(false);
     const current = [...html.matchAll(/<li aria-current="true"[\s\S]*?<\/li>/g)];
     expect(current).toHaveLength(1);
-    expect(current[0]![0]).toContain(OUTCOMES[1]!.words);
+    expect(current[0]![0]).toContain(OUTCOMES[1]!.words.fa);
   });
 
   it('offers resuming all when both media are off, and marks nothing-new current', () => {
@@ -95,15 +97,17 @@ describe('the generation controls (T-2145, D-522)', () => {
   });
 
   it("words the API's new refusals and audit actions in Persian", () => {
-    expect(apiErrorWords('No such match.', 'x')).toBe('این بازی پیدا نشد.');
-    expect(apiErrorWords('A choice is skip, add or null.', 'x')).toBe(
+    expect(apiErrorWords('No such match.', 'x', CONSOLE_T.fa)).toBe('این بازی پیدا نشد.');
+    expect(apiErrorWords('A choice is skip, add or null.', 'x', CONSOLE_T.fa)).toBe(
       'انتخاب بازی درست فرستاده نشد.',
     );
-    expect(apiErrorWords('pairs_off lists only forecast_pre_match:x.', 'x')).toBe(
+    expect(apiErrorWords('pairs_off lists only forecast_pre_match:x.', 'x', CONSOLE_T.fa)).toBe(
       'نوع یا شبکه‌ی ناشناخته‌ای فرستاده شد.',
     );
-    expect(auditActionWords('social.generation').words).toBe('کلیدهای تولید');
-    expect(auditActionWords('social.generation_match').words).toBe('انتخاب بازی برای تولید');
+    expect(auditActionWords('social.generation', CONSOLE_T.fa).words).toBe('کلیدهای تولید');
+    expect(auditActionWords('social.generation_match', CONSOLE_T.fa).words).toBe(
+      'انتخاب بازی برای تولید',
+    );
   });
 });
 
@@ -163,11 +167,11 @@ describe('how many posts a day (T-2276, D-567)', () => {
   });
 
   it('words its audit action and refusals in Persian', () => {
-    expect(auditActionWords('social.daily_limit').words).toBe('تعداد پست در روز');
-    expect(apiErrorWords('A daily limit is 2, 3, 4 or 5.', 'x')).toBe(
+    expect(auditActionWords('social.daily_limit', CONSOLE_T.fa).words).toBe('تعداد پست در روز');
+    expect(apiErrorWords('A daily limit is 2, 3, 4 or 5.', 'x', CONSOLE_T.fa)).toBe(
       'تعداد پست در روز باید از ۲ تا ۵ باشد.',
     );
-    expect(apiErrorWords('limits names a number for a network.', 'x')).toBe(
+    expect(apiErrorWords('limits names a number for a network.', 'x', CONSOLE_T.fa)).toBe(
       'تعداد پست در روز درست فرستاده نشد.',
     );
   });

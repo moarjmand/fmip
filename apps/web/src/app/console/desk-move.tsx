@@ -15,6 +15,7 @@ import { CONSOLE_DESK_NOTE_MAX } from '@fmip/contracts/console';
 import { moveDeskItem } from '@/lib/console-actions';
 import { DESK_PERSON, otherDesk } from './desks';
 import { inputClass } from './ui';
+import { useT } from '#console-t';
 
 /**
  * Handing an item to the other desk (T-2230, D-542). A moved item leaves the
@@ -55,6 +56,7 @@ const PRIMARY = `${BUTTON} bg-brand text-on-brand`;
 const SECONDARY = `${BUTTON} border border-strong bg-canvas text-fg`;
 
 export function DeskMoves({ floating, children }: { floating: boolean; children: ReactNode }) {
+  const t = useT();
   const [busy, start] = useTransition();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const line = useRef<HTMLDivElement>(null);
@@ -65,7 +67,10 @@ export function DeskMoves({ floating, children }: { floating: boolean; children:
       try {
         error = (await moveDeskItem({ kind: item.kind, target: item.id, to, note })).error;
       } catch {
-        error = 'انتقال ثبت نشد؛ اتصال را بررسی کنید و دوباره امتحان کنید.';
+        error = t(
+          'انتقال ثبت نشد؛ اتصال را بررسی کنید و دوباره امتحان کنید.',
+          'The move was not saved; check the connection and try again.',
+        );
       }
       setOutcome({ item, to: error === null ? to : null, error, undone });
     });
@@ -109,7 +114,15 @@ export function DeskMoves({ floating, children }: { floating: boolean; children:
           >
             <p className="min-w-0 flex-1 basis-56">
               <span className="font-bold text-success">
-                {said.undone ? 'برگشت به' : 'رفت به'} صفحه‌ی {DESK_PERSON[said.to!]}
+                {t(
+                  <>
+                    {said.undone ? 'برگشت به' : 'رفت به'} صفحه‌ی {t(DESK_PERSON[said.to!])}
+                  </>,
+                  <>
+                    {said.undone ? 'Moved back to' : 'Moved to'} the page waiting for{' '}
+                    {t(DESK_PERSON[said.to!])}
+                  </>,
+                )}
               </span>
               <bdi dir="auto" className="line-clamp-2 text-muted">
                 {said.item.title}
@@ -123,11 +136,11 @@ export function DeskMoves({ floating, children }: { floating: boolean; children:
                   className={SECONDARY}
                   onClick={() => run(said.item, otherDesk(said.to!), '', true)}
                 >
-                  برگرداندن
+                  {t('برگرداندن', 'Undo')}
                 </button>
               )}
               <button type="button" className={SECONDARY} onClick={() => setOutcome(null)}>
-                بستن
+                {t('بستن', 'Close')}
               </button>
             </span>
           </div>
@@ -139,6 +152,7 @@ export function DeskMoves({ floating, children }: { floating: boolean; children:
 
 /** «انتقال به محمد…»: opens an optional note for the other person, then moves. */
 export function DeskMoveButton({ item, desk }: { item: DeskItem; desk: ConsoleDesk }) {
+  const t = useT();
   const moves = useContext(MovesContext);
   const [open, setOpen] = useState(false);
   const note = useRef<HTMLTextAreaElement>(null);
@@ -146,7 +160,7 @@ export function DeskMoveButton({ item, desk }: { item: DeskItem; desk: ConsoleDe
   const wasOpen = useRef(false);
   const noteId = useId();
   const to = otherDesk(desk);
-  const person = DESK_PERSON[to];
+  const person = t(DESK_PERSON[to]);
   useEffect(() => {
     if (open) note.current?.focus();
     else if (wasOpen.current) button.current?.focus();
@@ -176,7 +190,7 @@ export function DeskMoveButton({ item, desk }: { item: DeskItem; desk: ConsoleDe
         >
           <path d="M3 7h13l-3-3M17 13H4l3 3" />
         </svg>
-        انتقال به {person}
+        {t(<>انتقال به {person}</>, <>Move to {person}</>)}
       </button>
     );
   return (
@@ -189,7 +203,14 @@ export function DeskMoveButton({ item, desk }: { item: DeskItem; desk: ConsoleDe
     >
       <label htmlFor={noteId} className="flex flex-col gap-1 text-sm">
         <span className="font-bold text-fg">
-          یادداشت برای {person} <span className="font-normal text-caption">(اختیاری)</span>
+          {t(
+            <>
+              یادداشت برای {person} <span className="font-normal text-caption">(اختیاری)</span>
+            </>,
+            <>
+              Note for {person} <span className="font-normal text-caption">(optional)</span>
+            </>,
+          )}
         </span>
         <textarea
           id={noteId}
@@ -208,7 +229,9 @@ export function DeskMoveButton({ item, desk }: { item: DeskItem; desk: ConsoleDe
       )}
       <span className="flex flex-wrap gap-2">
         <button type="submit" disabled={moves.busy} className={PRIMARY}>
-          {moves.busy ? 'در حال انتقال…' : `انتقال به ${person}`}
+          {moves.busy
+            ? t('در حال انتقال…', 'Moving…')
+            : t(`انتقال به ${person}`, `Move to ${person}`)}
         </button>
         <button
           type="button"
@@ -216,7 +239,7 @@ export function DeskMoveButton({ item, desk }: { item: DeskItem; desk: ConsoleDe
           className={SECONDARY}
           onClick={() => setOpen(false)}
         >
-          بستن
+          {t('بستن', 'Close')}
         </button>
       </span>
     </form>

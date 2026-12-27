@@ -10,13 +10,11 @@ import {
   BellMark,
   type CalendarQuery,
   EventRow,
-  MONTHS_G,
-  MONTHS_J,
   MonthGrid,
   WeekColumns,
   dateWords,
   eventsOn,
-  faInt,
+  monthName,
   hrefWith,
   monthOf,
   other,
@@ -26,13 +24,19 @@ import {
   shortDate,
   weekStart,
   weekdayWords,
+  wholeNumber,
 } from '../../calendar';
 import { EventEditor, type EventDraft, blankDraft } from '../../calendar-editor';
 import { CalendarPush } from '../../calendar-push';
 import { CalendarTabs } from '../../calendar-tabs';
-import { Card, PageTitle, when } from '../../ui';
+import { Card, PageTitle } from '../../ui';
+import { plural, type ConsoleT } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'تقویم و یادآورها' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('تقویم و یادآورها', 'Calendar and reminders') };
+}
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -44,32 +48,40 @@ const seg = (on: boolean) =>
   }`;
 
 /** The heading over the month, the week or the list, with the other calendar under it. */
-function heading(query: CalendarQuery): { title: string; sub: string } {
+function heading(query: CalendarQuery, t: ConsoleT): { title: string; sub: string } {
   const { basis } = query;
   if (query.view === 'week') {
     const start = weekStart(query.at);
     return {
-      title: `هفتهٔ ${shortDate(basis, start)} تا ${shortDate(basis, start + 6)}`,
-      sub: `${shortDate(other(basis), start)} تا ${dateWords(other(basis), start + 6)}`,
+      title: t(
+        `هفتهٔ ${shortDate(basis, start, t)} تا ${shortDate(basis, start + 6, t)}`,
+        `Week of ${shortDate(basis, start, t)} to ${shortDate(basis, start + 6, t)}`,
+      ),
+      sub: t(
+        `${shortDate(other(basis), start, t)} تا ${dateWords(other(basis), start + 6, t)}`,
+        `${shortDate(other(basis), start, t)} to ${dateWords(other(basis), start + 6, t)}`,
+      ),
     };
   }
   if (query.view === 'agenda')
     return {
-      title: `${faInt(AGENDA_DAYS)} روز از ${dateWords(basis, query.at)}`,
-      sub: dateWords(other(basis), query.at),
+      title: t(
+        `${wholeNumber(AGENDA_DAYS, t)} روز از ${dateWords(basis, query.at, t)}`,
+        `${plural(AGENDA_DAYS, 'day')} from ${dateWords(basis, query.at, t)}`,
+      ),
+      sub: dateWords(other(basis), query.at, t),
     };
   const { first, length } = monthOf(basis, query.at);
   const p = dayIn(basis, first);
-  const names = (b: typeof basis) => (b === 'j' ? MONTHS_J : MONTHS_G);
   const a = dayIn(other(basis), first);
   const z = dayIn(other(basis), first + length - 1);
-  const otherNames = names(other(basis));
+  const otherName = (m: number) => monthName(other(basis), m, t);
   return {
-    title: `${names(basis)[p.m - 1]} ${faInt(p.y)}`,
+    title: `${monthName(basis, p.m, t)} ${wholeNumber(p.y, t)}`,
     sub:
       a.m === z.m
-        ? `${otherNames[a.m - 1]} ${faInt(a.y)}`
-        : `${otherNames[a.m - 1]}${a.y !== z.y ? ` ${faInt(a.y)}` : ''} – ${otherNames[z.m - 1]} ${faInt(z.y)}`,
+        ? `${otherName(a.m)} ${wholeNumber(a.y, t)}`
+        : `${otherName(a.m)}${a.y !== z.y ? ` ${wholeNumber(a.y, t)}` : ''} – ${otherName(z.m)} ${wholeNumber(z.y, t)}`,
   };
 }
 
@@ -82,6 +94,7 @@ function heading(query: CalendarQuery): { title: string; sub: string } {
  * how many browsers took them. Server-rendered; the forms are server actions.
  */
 export default async function ConsoleCalendarPage({ searchParams }: Props) {
+  const t = await consoleT();
   const raw = await searchParams;
   const [result, push, base] = await Promise.all([
     consoleCalendar(),
@@ -91,19 +104,22 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
   if (!result.ok)
     return (
       <>
-        <PageTitle>تقویم و یادآورها</PageTitle>
+        <PageTitle>{t('تقویم و یادآورها', 'Calendar and reminders')}</PageTitle>
         <Card>
           <p className="text-sm text-danger">
-            تقویم خوانده نشد. چند لحظهٔ دیگر صفحه را دوباره باز کنید.
+            {t(
+              'تقویم خوانده نشد. چند لحظهٔ دیگر صفحه را دوباره باز کنید.',
+              'The calendar could not be read. Open the page again in a few moments.',
+            )}
           </p>
         </Card>
       </>
     );
   const data = result.data;
   const today = isoToDay(data.today) ?? 0;
-  const query = readQuery(raw, today);
+  const query = readQuery(raw, today, t);
   const events = data.events;
-  const { title, sub } = heading(query);
+  const { title, sub } = heading(query, t);
 
   // The editor: an event to change, or a new one (from a day, or from a subscription's renewal).
   let draft: EventDraft | null = null;
@@ -119,7 +135,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
     if (subscription !== undefined) {
       draft = {
         ...draft,
-        ...renewalDraft(subscription),
+        ...renewalDraft(subscription, t),
         time: '09:00',
         repeat: 'monthly',
         basis: 'g',
@@ -152,11 +168,12 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-bold">تقویم و یادآورها</h1>
+        <h1 className="text-xl font-bold">{t('تقویم و یادآورها', 'Calendar and reminders')}</h1>
         <p className="max-w-measure text-sm text-muted">
-          تقویم مشترک تیم: یادداشت‌ها، جلسه‌ها و تمدیدها، با تکرار و یادآوری. یادآور هر رویداد سر
-          وقتش به مرورگرهایی که یادآور را روشن کرده‌اند فرستاده می‌شود. همهٔ ساعت‌ها به وقت تهران
-          است.
+          {t(
+            'تقویم مشترک تیم: یادداشت‌ها، جلسه‌ها و تمدیدها، با تکرار و یادآوری. یادآور هر رویداد سر وقتش به مرورگرهایی که یادآور را روشن کرده‌اند فرستاده می‌شود. همهٔ ساعت‌ها به وقت تهران است.',
+            'The team’s shared calendar: notes, meetings and renewals, with repeats and reminders. Each event’s reminder is sent on time to the browsers that have reminders turned on. All times are Tehran time.',
+          )}
         </p>
       </div>
       <CalendarTabs current="calendar" />
@@ -171,14 +188,14 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
               <span className="text-xs text-muted">{sub}</span>
             </div>
             <nav
-              aria-label="نمای تقویم"
+              aria-label={t('نمای تقویم', 'Calendar view')}
               className="inline-flex rounded-pill border border-default bg-surface p-0.5"
             >
               {(
                 [
-                  ['month', 'ماه'],
-                  ['week', 'هفته'],
-                  ['agenda', 'فهرست'],
+                  ['month', t('ماه', 'Month')],
+                  ['week', t('هفته', 'Week')],
+                  ['agenda', t('فهرست', 'List')],
                 ] as const
               ).map(([view, words]) => (
                 <Link
@@ -192,7 +209,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
               ))}
             </nav>
             <nav
-              aria-label="گاه‌شماری"
+              aria-label={t('گاه‌شماری', 'Calendar system')}
               className="inline-flex rounded-pill border border-default bg-surface p-0.5"
             >
               <Link
@@ -200,21 +217,21 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
                 aria-current={query.basis === 'j' ? 'page' : undefined}
                 className={seg(query.basis === 'j')}
               >
-                شمسی
+                {t('شمسی', 'Solar Hijri')}
               </Link>
               <Link
                 href={hrefWith(query, { cal: 'g' })}
                 aria-current={query.basis === 'g' ? 'page' : undefined}
                 className={seg(query.basis === 'g')}
               >
-                میلادی
+                {t('میلادی', 'Gregorian')}
               </Link>
             </nav>
             <div className="flex items-center gap-1">
               <Link
                 href={nav(step.prev)}
                 className="inline-grid size-11 place-items-center rounded-control text-muted hover:bg-surface-raised hover:text-fg"
-                aria-label="پیشین"
+                aria-label={t('پیشین', 'Previous')}
               >
                 <svg
                   aria-hidden="true"
@@ -241,12 +258,12 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
                 })}
                 className="inline-flex min-h-touch items-center rounded-control border border-strong px-3 text-sm font-bold text-fg"
               >
-                امروز
+                {t('امروز', 'Today')}
               </Link>
               <Link
                 href={nav(step.next)}
                 className="inline-grid size-11 place-items-center rounded-control text-muted hover:bg-surface-raised hover:text-fg"
-                aria-label="بعدی"
+                aria-label={t('بعدی', 'Next')}
               >
                 <svg
                   aria-hidden="true"
@@ -268,7 +285,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
               href={hrefWith(query, { new: dayToIso(query.day), event: null, sub: null })}
               className="inline-flex min-h-touch items-center gap-1 rounded-control bg-brand px-4 text-sm font-bold text-on-brand"
             >
-              + رویداد تازه
+              {t('+ رویداد تازه', '+ New event')}
             </Link>
           </div>
 
@@ -278,17 +295,19 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
         </section>
 
         <aside
-          aria-label="روز و یادآورها"
+          aria-label={t('روز و یادآورها', 'Day and reminders')}
           className={`flex min-w-0 flex-col gap-4 ${editing ? 'order-first lg:order-none' : ''}`}
         >
           {missing && (
-            <Card title="این رویداد دیگر نیست">
-              <p className="text-sm text-muted">شاید هم‌تیمی آن را حذف کرده باشد.</p>
+            <Card title={t('این رویداد دیگر نیست', 'This event no longer exists')}>
+              <p className="text-sm text-muted">
+                {t('شاید هم‌تیمی آن را حذف کرده باشد.', 'Your teammate may have deleted it.')}
+              </p>
               <Link
                 href={closeHref}
                 className="mt-2 inline-flex min-h-touch items-center text-sm text-accent"
               >
-                بازگشت به تقویم
+                {t('بازگشت به تقویم', 'Back to the calendar')}
               </Link>
             </Card>
           )}
@@ -312,22 +331,26 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
                   id="day-title"
                   className={`text-base font-bold ${weekday(query.day) === 5 ? 'text-danger' : ''}`}
                 >
-                  {weekdayWords(query.day)} {dateWords(query.basis, query.day)}
+                  {weekdayWords(query.day, t)} {dateWords(query.basis, query.day, t)}
                   {query.day === today && (
-                    <span className="ms-2 text-xs font-normal text-accent">امروز</span>
+                    <span className="ms-2 text-xs font-normal text-accent">
+                      {t('امروز', 'Today')}
+                    </span>
                   )}
                 </h2>
-                <p className="text-xs text-muted">{dateWords(other(query.basis), query.day)}</p>
+                <p className="text-xs text-muted">{dateWords(other(query.basis), query.day, t)}</p>
               </div>
               <Link
                 href={hrefWith(query, { new: dayToIso(query.day), event: null, sub: null })}
                 className="inline-flex min-h-touch shrink-0 items-center rounded-control border border-strong px-3 text-sm font-bold text-fg"
               >
-                + رویداد
+                {t('+ رویداد', '+ Event')}
               </Link>
             </div>
             {selected.length === 0 ? (
-              <p className="py-2 text-sm text-muted">برای این روز چیزی ثبت نشده است.</p>
+              <p className="py-2 text-sm text-muted">
+                {t('برای این روز چیزی ثبت نشده است.', 'Nothing is recorded for this day.')}
+              </p>
             ) : (
               <ul className="flex flex-col">
                 {selected.map((event) => (
@@ -346,21 +369,34 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
             className="rounded-card border border-default bg-surface p-4"
           >
             <h2 id="upcoming-title" className="mb-2 flex items-center gap-2 text-base font-bold">
-              <BellMark size={16} />
-              {faInt(UPCOMING_DAYS)} روز آینده
-              <span className="rounded-pill bg-surface-raised px-2 text-xs font-normal text-muted">
-                {faInt(upcoming.length)}
-              </span>
+              {t(
+                <>
+                  <BellMark size={16} />
+                  {wholeNumber(UPCOMING_DAYS, t)} روز آینده
+                  <span className="rounded-pill bg-surface-raised px-2 text-xs font-normal text-muted">
+                    {wholeNumber(upcoming.length, t)}
+                  </span>
+                </>,
+                <>
+                  <BellMark size={16} /> Next {plural(UPCOMING_DAYS, 'day')}{' '}
+                  <span className="rounded-pill bg-surface-raised px-2 text-xs font-normal text-muted">
+                    {' '}
+                    {wholeNumber(upcoming.length, t)}{' '}
+                  </span>
+                </>,
+              )}
             </h2>
             {upcoming.length === 0 ? (
-              <p className="text-sm text-muted">در دو هفتهٔ آینده چیزی نیست.</p>
+              <p className="text-sm text-muted">
+                {t('در دو هفتهٔ آینده چیزی نیست.', 'Nothing in the next two weeks.')}
+              </p>
             ) : (
               <ul className="flex flex-col">
                 {upcoming.slice(0, 12).map(({ day, event }) => (
                   <EventRow
                     key={`${event.id}-${day}`}
                     event={event}
-                    meta={day === today ? 'امروز' : shortDate(query.basis, day)}
+                    meta={day === today ? t('امروز', 'Today') : shortDate(query.basis, day, t)}
                     href={hrefWith(query, {
                       day: dayToIso(day),
                       at: dayToIso(day),
@@ -379,7 +415,7 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
             className="rounded-card border border-default bg-surface p-4"
           >
             <h2 id="reminders-title" className="mb-2 text-base font-bold">
-              یادآور روی این مرورگر
+              {t('یادآور روی این مرورگر', 'Reminders on this browser')}
             </h2>
             <CalendarPush
               configured={push.ok && push.data.state === 'configured'}
@@ -388,9 +424,13 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
               workerUrl={`${base}/reminders-worker`}
               scope={`${base}/`}
             />
-            <h3 className="mt-4 mb-1 text-sm font-bold">آخرین یادآورهای فرستاده</h3>
+            <h3 className="mt-4 mb-1 text-sm font-bold">
+              {t('آخرین یادآورهای فرستاده', 'Latest reminders sent')}
+            </h3>
             {data.recent_reminders.length === 0 ? (
-              <p className="text-sm text-muted">هنوز یادآوری فرستاده نشده است.</p>
+              <p className="text-sm text-muted">
+                {t('هنوز یادآوری فرستاده نشده است.', 'No reminder has been sent yet.')}
+              </p>
             ) : (
               <ul className="flex flex-col text-sm [&>li+li]:border-t [&>li+li]:border-default">
                 {data.recent_reminders.map((r) => (
@@ -399,11 +439,22 @@ export default async function ConsoleCalendarPage({ searchParams }: Props) {
                       {r.title}
                     </span>
                     <span className="text-xs text-muted">
-                      برای {shortDate(query.basis, isoToDay(r.occurs_on) ?? today)} ·{' '}
-                      {when(r.sent_at)} ·{' '}
+                      {t(
+                        <>
+                          برای {shortDate(query.basis, isoToDay(r.occurs_on) ?? today, t)} ·{' '}
+                          {t.when(r.sent_at)} ·{' '}
+                        </>,
+                        <>
+                          For {shortDate(query.basis, isoToDay(r.occurs_on) ?? today, t)} ·{' '}
+                          {t.when(r.sent_at)} ·{' '}
+                        </>,
+                      )}
                       {r.devices === 0
-                        ? 'هیچ مرورگری روشن نبود'
-                        : `به ${faInt(r.delivered)} از ${faInt(r.devices)} مرورگر رسید`}
+                        ? t('هیچ مرورگری روشن نبود', 'No browser had reminders on')
+                        : t(
+                            `به ${wholeNumber(r.delivered, t)} از ${wholeNumber(r.devices, t)} مرورگر رسید`,
+                            `Reached ${wholeNumber(r.delivered, t)} of ${plural(r.devices, 'browser')}`,
+                          )}
                     </span>
                   </li>
                 ))}

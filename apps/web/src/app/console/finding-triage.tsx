@@ -10,6 +10,9 @@ import {
 } from '@fmip/contracts/console';
 import { type ConsoleFormState, triageFinding } from '@/lib/console-actions';
 import type { TriageGroup } from './triage';
+import { useT } from '#console-t';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { Own } from './own';
 
 /**
  * A finding's triage, on its row and on its own page (T-1908, D-456 point 2).
@@ -33,8 +36,9 @@ import type { TriageGroup } from './triage';
 export interface TriagePendingView {
   commandId: string;
   kind: ConsoleFindingCommandKind;
-  /** Who asked and when, worded: «مریم · ۲ آذر، ۱۰:۱۵». */
-  asked: string;
+  /** Who asked, and when in words: «۲ آذر، ۱۰:۱۵». */
+  by: string;
+  at: string;
   /** A snooze's day, worded; null otherwise. */
   until: string | null;
   /** The computer has it: it can no longer be withdrawn. */
@@ -83,34 +87,38 @@ const QUIET =
 const FIELD =
   'w-full rounded-control border border-strong bg-canvas px-3 py-2 text-sm text-fg focus:outline-2 focus:outline-focus';
 
-const PENDING_TITLE: Record<ConsoleFindingCommandKind, string> = {
-  'finding.accept': 'پذیرفته · در انتظار',
-  'finding.reject': 'رد · در انتظار',
-  'finding.snooze': 'تعویق · در انتظار',
+const PENDING_TITLE: Record<ConsoleFindingCommandKind, Words> = {
+  'finding.accept': { fa: 'پذیرفته · در انتظار', en: 'Accepted · pending' },
+  'finding.reject': { fa: 'رد · در انتظار', en: 'Rejected · pending' },
+  'finding.snooze': { fa: 'تعویق · در انتظار', en: 'Snoozed · pending' },
 };
-const PENDING_WHAT: Record<ConsoleFindingCommandKind, string> = {
-  'finding.accept': 'قبول',
-  'finding.reject': 'رد',
-  'finding.snooze': 'تعویق',
+const PENDING_WHAT: Record<ConsoleFindingCommandKind, Words> = {
+  'finding.accept': { fa: 'قبول', en: 'Acceptance' },
+  'finding.reject': { fa: 'رد', en: 'Rejection' },
+  'finding.snooze': { fa: 'تعویق', en: 'Snooze' },
 };
 
 type Open = 'reject' | 'snooze' | null;
 
-/** A day as «شنبه ۳ آذر», in the Solar Hijri calendar and Tehran's day. */
-const dayWords = new Intl.DateTimeFormat('fa-IR', {
+/** A day as «شنبه ۳ آذر» or "Saturday 24 November": the language's own calendar, Tehran's day. */
+const DAY = {
   timeZone: CONSOLE_SYNC_TIME_ZONE,
   weekday: 'long',
   day: 'numeric',
   month: 'long',
-});
+} as const;
 
 /** Every day from `min` to `max`, worded; never more than the API's longest snooze. */
-export function snoozeDayOptions(min: string, max: string): { label: string; until: string }[] {
+export function snoozeDayOptions(
+  min: string,
+  max: string,
+  t: ConsoleT,
+): { label: string; until: string }[] {
   const [first, last] = [isoToDay(min), isoToDay(max)];
   if (first === null || last === null) return [];
   return Array.from({ length: Math.min(Math.max(0, last - first + 1), 90) }, (_, index) => {
     const until = dayToIso(first + index);
-    return { until, label: dayWords.format(new Date(`${until}T12:00:00Z`)) };
+    return { until, label: t.date(new Date(`${until}T12:00:00Z`), DAY) };
   });
 }
 
@@ -161,6 +169,7 @@ export function TriageBar({
 }
 
 export function FindingTriage({ view, labelledBy }: { view: TriageView; labelledBy?: string }) {
+  const t = useT();
   const [state, run, busy] = useActionState<ConsoleFormState, FormData>(triageFinding, {
     error: null,
     done: null,
@@ -220,36 +229,67 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
       className="flex flex-col gap-2 text-sm"
       role="group"
       aria-labelledby={labelledBy}
-      aria-label={labelledBy === undefined ? 'تصمیم درباره‌ی این یافته' : undefined}
+      aria-label={
+        labelledBy === undefined
+          ? t('تصمیم درباره‌ی این یافته', 'Decision on this finding')
+          : undefined
+      }
       data-triage={view.id}
     >
       {pending !== null && (
         <div className="rounded-tile border border-dashed border-strong bg-surface-raised p-3">
           <p className="font-bold text-fg">
-            {PENDING_TITLE[pending.kind]}
-            {pending.until !== null && <span className="font-normal"> · تا {pending.until}</span>}
+            {t(PENDING_TITLE[pending.kind])}
+            {pending.until !== null && (
+              <span className="font-normal">
+                {' '}
+                {t(<>· تا {pending.until}</>, <>· until {pending.until}</>)}
+              </span>
+            )}
           </p>
           <p className="mt-1 text-muted">
-            {PENDING_WHAT[pending.kind]} ثبت شده، ولی رایانه هنوز آن را انجام نداده است.{' '}
+            {t(
+              <>{t(PENDING_WHAT[pending.kind])} ثبت شده، ولی رایانه هنوز آن را انجام نداده است. </>,
+              <>
+                {t(PENDING_WHAT[pending.kind])} recorded, but the computer has not carried it out
+                yet.{' '}
+              </>,
+            )}
             {pending.taken
-              ? 'رایانه دستور را برداشته و در حال انجام آن است؛ نتیجه با هم‌گام‌سازی بعدی همین‌جا می‌آید.'
+              ? t(
+                  'رایانه دستور را برداشته و در حال انجام آن است؛ نتیجه با هم‌گام‌سازی بعدی همین‌جا می‌آید.',
+                  'The computer has picked up the command and is carrying it out; the result arrives here with the next sync.',
+                )
               : view.nextSync}{' '}
-            تا آن‌وقت وضعیت یافته همان است که بود.
+            {t(
+              'تا آن‌وقت وضعیت یافته همان است که بود.',
+              'Until then the finding’s status stays as it was.',
+            )}
           </p>
           {pending.kind === 'finding.accept' && (
             <p className="mt-1 text-xs text-caption">
-              ردیف کار هنوز ساخته نشده است؛ شناسه‌اش بعد از ساخته‌شدن همین‌جا می‌آید.
+              {t(
+                'ردیف کار هنوز ساخته نشده است؛ شناسه‌اش بعد از ساخته‌شدن همین‌جا می‌آید.',
+                'The task row has not been created yet; its id appears here once it is.',
+              )}
             </p>
           )}
-          <p className="mt-1 text-xs text-caption">{pending.asked}</p>
+          <p className="mt-1 text-xs text-caption">
+            <Own>{pending.by}</Own> · {pending.at}
+          </p>
           {pending.taken ? (
-            <p className="mt-2 text-xs text-caption">دیگر نمی‌شود از این دستور انصراف داد.</p>
+            <p className="mt-2 text-xs text-caption">
+              {t(
+                'دیگر نمی‌شود از این دستور انصراف داد.',
+                'This command can no longer be withdrawn.',
+              )}
+            </p>
           ) : (
             <form action={run} className="mt-2">
               <input type="hidden" name="kind" value="withdraw" />
               <input type="hidden" name="command" value={pending.commandId} />
               <button type="submit" disabled={busy} className={QUIET}>
-                انصراف از این دستور
+                {t('انصراف از این دستور', 'Withdraw this command')}
               </button>
             </form>
           )}
@@ -260,22 +300,44 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
         <div className="rounded-tile bg-surface-raised p-3">
           {view.task !== null ? (
             <p className="font-bold text-fg">
-              پذیرفته · ردیف کار{' '}
-              <bdi dir="ltr" className="font-mono">
-                {view.task}
-              </bdi>
+              {t(
+                <>
+                  پذیرفته · ردیف کار{' '}
+                  <bdi dir="ltr" className="font-mono">
+                    {view.task}
+                  </bdi>
+                </>,
+                <>
+                  Accepted · task row{' '}
+                  <bdi dir="ltr" className="font-mono">
+                    {' '}
+                    {view.task}{' '}
+                  </bdi>
+                </>,
+              )}
             </p>
           ) : view.privateTask ? (
-            <p className="font-bold text-fg">پذیرفته · کار به‌صورت خصوصی پیش‌نویس شد</p>
+            <p className="font-bold text-fg">
+              {t('پذیرفته · کار به‌صورت خصوصی پیش‌نویس شد', 'Accepted · task drafted privately')}
+            </p>
           ) : (
-            <p className="font-bold text-fg">پذیرفته · در انتظار</p>
+            <p className="font-bold text-fg">{t('پذیرفته · در انتظار', 'Accepted · pending')}</p>
           )}
           <p className="mt-1 text-muted">
             {view.task !== null
-              ? 'پذیرفته یعنی ردیف کار ساخته شده است، نه اینکه کار شروع شده باشد.'
+              ? t(
+                  'پذیرفته یعنی ردیف کار ساخته شده است، نه اینکه کار شروع شده باشد.',
+                  'Accepted means the task row has been created, not that work has started.',
+                )
               : view.privateTask
-                ? 'یافته‌ی امنیتی ردیف عمومی ندارد؛ کارش فقط روی رایانه‌ی نگهدارنده نوشته شده و هنوز شروع نشده است.'
-                : 'رایانه هنوز ردیف کار را نساخته است؛ شناسه‌اش بعد از ساخته‌شدن همین‌جا می‌آید. پذیرفته یعنی کاری برایش ساخته می‌شود، نه اینکه شروع شده باشد.'}
+                ? t(
+                    'یافته‌ی امنیتی ردیف عمومی ندارد؛ کارش فقط روی رایانه‌ی نگهدارنده نوشته شده و هنوز شروع نشده است.',
+                    'A security finding has no public row; its task is written only on the maintainer’s computer and has not started yet.',
+                  )
+                : t(
+                    'رایانه هنوز ردیف کار را نساخته است؛ شناسه‌اش بعد از ساخته‌شدن همین‌جا می‌آید. پذیرفته یعنی کاری برایش ساخته می‌شود، نه اینکه شروع شده باشد.',
+                    'The computer has not created the task row yet; its id appears here once it is. Accepted means a task will be created for it, not that it has started.',
+                  )}
           </p>
           {view.by !== null && <DecidedBy by={view.by} />}
         </div>
@@ -283,18 +345,32 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
 
       {pending === null && view.group === 'rejected' && (
         <div className="rounded-tile bg-surface-raised p-3">
-          <p className="font-bold text-fg">رد شده</p>
+          <p className="font-bold text-fg">{t('رد شده', 'Rejected')}</p>
           {view.reason !== null ? (
             <p className="mt-1 text-muted">
-              دلیل: <bdi dir="auto">{view.reason}</bdi>
+              {t(
+                <>
+                  دلیل: <bdi dir="auto">{view.reason}</bdi>
+                </>,
+                <>
+                  Reason: <bdi dir="auto">{view.reason}</bdi>
+                </>,
+              )}
             </p>
           ) : (
-            <p className="mt-1 text-muted">دلیل رد در این هم‌گام‌سازی نیامده است.</p>
+            <p className="mt-1 text-muted">
+              {t(
+                'دلیل رد در این هم‌گام‌سازی نیامده است.',
+                'The reason for rejection did not come in this sync.',
+              )}
+            </p>
           )}
           {view.by !== null && <DecidedBy by={view.by} />}
           <p className="mt-2 text-xs text-caption">
-            بازگشایی از کنسول هنوز ممکن نیست: رایانه برای آن دستوری نمی‌شناسد. اگر موضوع دوباره دیده
-            شود، عامل یافته را خودش باز می‌کند.
+            {t(
+              'بازگشایی از کنسول هنوز ممکن نیست: رایانه برای آن دستوری نمی‌شناسد. اگر موضوع دوباره دیده شود، عامل یافته را خودش باز می‌کند.',
+              'Reopening from the console is not possible yet: the computer knows no command for it. If the matter is seen again, the agent reopens the finding itself.',
+            )}
           </p>
         </div>
       )}
@@ -302,10 +378,17 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
       {pending === null && view.group === 'snoozed' && (
         <div className="rounded-tile bg-surface-raised p-3">
           <p className="font-bold text-fg">
-            به تعویق افتاده
-            {view.until !== null && <span> · تا {view.until}</span>}
+            {t('به تعویق افتاده', 'Snoozed')}
+            {view.until !== null && (
+              <span> {t(<>· تا {view.until}</>, <>· until {view.until}</>)}</span>
+            )}
           </p>
-          <p className="mt-1 text-muted">از آن روز خودش دوباره به «نیاز به تصمیم» برمی‌گردد.</p>
+          <p className="mt-1 text-muted">
+            {t(
+              'از آن روز خودش دوباره به «نیاز به تصمیم» برمی‌گردد.',
+              'From that day it returns to “Needs a decision” by itself.',
+            )}
+          </p>
           {view.by !== null && <DecidedBy by={view.by} />}
           {view.refusal === null && !deciding && (
             <button
@@ -313,7 +396,7 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
               className={`${QUIET} mt-1`}
               onClick={() => setChoice({ under: state, open: null, deciding: true })}
             >
-              همین حالا تصمیم بگیرم
+              {t('همین حالا تصمیم بگیرم', 'Decide now')}
             </button>
           )}
         </div>
@@ -332,7 +415,7 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
               <input type="hidden" name="kind" value="finding.accept" />
               <input type="hidden" name="target" value={view.id} />
               <button ref={acceptButton} type="submit" disabled={busy} className={PRIMARY}>
-                قبول
+                {t('قبول', 'Accept')}
               </button>
             </form>
             <button
@@ -343,7 +426,7 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
               className={SECONDARY}
               onClick={() => setOpen(open === 'reject' ? null : 'reject')}
             >
-              رد…
+              {t('رد…', 'Reject…')}
             </button>
             <button
               ref={snoozeButton}
@@ -353,7 +436,7 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
               className={SECONDARY}
               onClick={() => setOpen(open === 'snooze' ? null : 'snooze')}
             >
-              به تعویق…
+              {t('به تعویق…', 'Snooze…')}
             </button>
           </div>
 
@@ -365,10 +448,18 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
               <input type="hidden" name="kind" value="finding.reject" />
               <input type="hidden" name="target" value={view.id} />
               <label className="flex flex-col gap-1">
-                <span className="font-bold text-fg">دلیل رد</span>
+                <span className="font-bold text-fg">{t('دلیل رد', 'Reason for rejecting')}</span>
                 <span className="text-xs text-caption">
-                  دست‌کم {new Intl.NumberFormat('fa-IR').format(CONSOLE_REJECT_REASON_MIN)} نویسه؛
-                  روی یافته می‌ماند و عامل‌ها آن را می‌خوانند.
+                  {t(
+                    <>
+                      دست‌کم {t.n(CONSOLE_REJECT_REASON_MIN)} نویسه؛ روی یافته می‌ماند و عامل‌ها آن
+                      را می‌خوانند.
+                    </>,
+                    <>
+                      At least {plural(CONSOLE_REJECT_REASON_MIN, 'character')}; it stays on the
+                      finding and the agents read it.
+                    </>,
+                  )}
                 </span>
                 <textarea
                   ref={reason}
@@ -383,10 +474,10 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
               </label>
               <div className="flex flex-wrap gap-2">
                 <button type="submit" disabled={busy} className={PRIMARY}>
-                  {busy ? '…' : 'ثبت رد'}
+                  {busy ? '…' : t('ثبت رد', 'Record rejection')}
                 </button>
                 <button type="button" className={SECONDARY} onClick={() => setOpen(null)}>
-                  بستن
+                  {t('بستن', 'Close')}
                 </button>
               </div>
             </form>
@@ -397,7 +488,7 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
               <form action={run} className="flex flex-col gap-2">
                 <input type="hidden" name="kind" value="finding.snooze" />
                 <input type="hidden" name="target" value={view.id} />
-                <span className="font-bold text-fg">تا چه روزی؟</span>
+                <span className="font-bold text-fg">{t('تا چه روزی؟', 'Until which day?')}</span>
                 <div className="flex flex-wrap gap-2">
                   {view.snooze.choices.map((choice, index) => (
                     <button
@@ -418,13 +509,15 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
                 <input type="hidden" name="kind" value="finding.snooze" />
                 <input type="hidden" name="target" value={view.id} />
                 <label className="flex flex-col gap-1">
-                  <span className="font-bold text-fg">یا یک تاریخ دیگر</span>
+                  <span className="font-bold text-fg">
+                    {t('یا یک تاریخ دیگر', 'Or another date')}
+                  </span>
                   <span className="text-xs text-caption">{view.snooze.limit}</span>
                   <select name="until" required defaultValue="" className={`${FIELD} min-h-touch`}>
                     <option value="" disabled>
-                      روز را انتخاب کنید
+                      {t('روز را انتخاب کنید', 'Choose the day')}
                     </option>
-                    {snoozeDayOptions(view.snooze.min, view.snooze.max).map((day) => (
+                    {snoozeDayOptions(view.snooze.min, view.snooze.max, t).map((day) => (
                       <option key={day.until} value={day.until}>
                         {day.label}
                       </option>
@@ -433,10 +526,10 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <button type="submit" disabled={busy} className={PRIMARY}>
-                    {busy ? '…' : 'ثبت تعویق'}
+                    {busy ? '…' : t('ثبت تعویق', 'Record snooze')}
                   </button>
                   <button type="button" className={SECONDARY} onClick={() => setOpen(null)}>
-                    بستن
+                    {t('بستن', 'Close')}
                   </button>
                 </div>
               </form>
@@ -460,12 +553,24 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
 }
 
 function DecidedBy({ by }: { by: string }) {
+  const t = useT();
   return (
     <p className="mt-1 text-xs text-caption">
-      تصمیم از:{' '}
-      <bdi dir="ltr" className="font-mono">
-        {by}
-      </bdi>
+      {t(
+        <>
+          تصمیم از:{' '}
+          <bdi dir="ltr" className="font-mono">
+            {by}
+          </bdi>
+        </>,
+        <>
+          Decided by:{' '}
+          <bdi dir="ltr" className="font-mono">
+            {' '}
+            {by}{' '}
+          </bdi>
+        </>,
+      )}
     </p>
   );
 }
