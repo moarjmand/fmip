@@ -24,6 +24,7 @@ vi.mock('next/headers', () => ({
 vi.mock('@/app/console/console-link', () => ({
   ConsoleLink: ({ children, ...rest }: ComponentProps<'a'>) => <a {...rest}>{children}</a>,
 }));
+vi.mock('@/lib/social-insights-actions', () => ({}));
 vi.mock('#console-t', async () => {
   const { CONSOLE_T: made } = await import('@/lib/console-lang');
   return { useT: () => made[cookie.lang ?? 'fa'] };

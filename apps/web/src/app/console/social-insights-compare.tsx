@@ -114,7 +114,7 @@ export function Comparisons({ view }: { view: SocialInsightsView }) {
       <Card title={t('چه چیزی بیشتر دیده می‌شود؟', 'What is seen more?')}>
         <p className="max-w-measure text-sm text-muted">
           {t(
-            `هر پست با عدد روز ${t.n(SOCIAL_COMPARE_AT_DAYS)}مش مقایسه می‌شود تا پست‌های قدیمی جلو نیفتند، و هر شبکه جداست. هر نقطه یک پست است و خط ایستاده میانه‌ی گروه.`,
+            `هر پست با عددش در ${t.n(SOCIAL_COMPARE_AT_DAYS)} روزگی مقایسه می‌شود تا پست‌های قدیمی جلو نیفتند، و هر شبکه جداست. هر نقطه یک پست است و خط ایستاده میانه‌ی گروه.`,
             `Each post is compared by its count on day ${t.n(SOCIAL_COMPARE_AT_DAYS)}, so older posts are not ahead for their age, and each network stands alone. A dot is a post; the upright line is the group’s middle.`,
           )}
         </p>

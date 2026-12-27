@@ -3,6 +3,7 @@ import { consoleSocialInsights } from '@/lib/console-api';
 import { consoleBase } from '@/lib/console-base';
 import { consoleT } from '@/lib/console-t-server';
 import { SocialInsights } from '../../../social-insights';
+import { Experiments, Followers, PostMarks, ReadingControl } from '../../../social-insights-forms';
 import { NETWORK_ORDER } from '../../../social-insights-words';
 import { Card, PageTitle } from '../../../ui';
 
@@ -48,6 +49,11 @@ export default async function ConsoleSocialInsightsPage({
         post: typeof asked.post === 'string' ? asked.post : null,
         all: asked.show === 'all',
       }}
-    />
+      control={<ReadingControl view={result.data} />}
+      mark={(post) => <PostMarks post={post} />}
+    >
+      <Experiments view={result.data} />
+      <Followers view={result.data} />
+    </SocialInsights>
   );
 }

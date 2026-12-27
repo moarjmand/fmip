@@ -13,6 +13,12 @@ import type { LastRead } from './read-due';
 export const READINGS_KEPT_MONTHS = 25;
 export const RUNS_KEPT_DAYS = 90;
 
+/** A run that may ask, and when the switch it was opened under was last turned. */
+export interface OpenedRun {
+  run: string;
+  switched: Date | null;
+}
+
 /** What a run did, as it is recorded. */
 export interface RunReport {
   refusal: SocialReadRefusal | null;
@@ -183,10 +189,11 @@ export class SocialReadingStore {
     mostRequests: number,
     due: (last: Omit<LastRead, 'keySetAt'>) => boolean,
     now: Date,
-  ): Promise<{ run: string } | 'off' | 'not_due'> {
+  ): Promise<OpenedRun | 'off' | 'not_due'> {
     return this.tx(async (c) => {
       await c.query(`SELECT pg_advisory_xact_lock(hashtext('social_insight_run'))`);
-      if (!(await this.heldOn(c))) return 'off';
+      const held = await this.held(c);
+      if (!held.on) return 'off';
       const { rows } = await c.query<{
         at: Date | null;
         finished: boolean;
@@ -211,18 +218,19 @@ export class SocialReadingStore {
          VALUES ($1, $2, $3, $4, 0, 0, 0) RETURNING id`,
         [source, now.toISOString(), mostRequests, asked],
       );
-      return { run: opened.rows[0]!.id };
+      return { run: opened.rows[0]!.id, switched: held.changed };
     });
   }
 
   /**
    * Keeps what a run brought and settles the run, in one transaction. Null
-   * when reading was turned off meanwhile: nothing is kept but what the run
-   * cost. The switch is held while this writes, so a person who turns reading
-   * off and deletes what was read is never followed by one more reading.
+   * when reading was turned off meanwhile, also when it is on again: nothing
+   * is kept but what the run cost. The switch is held while this writes, so a
+   * person who turns reading off and deletes what was read is never followed
+   * by one more reading of before.
    */
   async record(
-    run: string,
+    { run, switched }: OpenedRun,
     source: string,
     asked: readonly SentPost[],
     answer: SocialReadings,
@@ -237,7 +245,8 @@ export class SocialReadingStore {
       dropped: answer.ok ? answer.dropped : 0,
     };
     return this.tx(async (c) => {
-      if (!(await this.heldOn(c))) {
+      const held = await this.held(c);
+      if (!held.on || held.changed?.getTime() !== switched?.getTime()) {
         await c.query(`UPDATE social_insight_run SET requests = $2 WHERE id = $1`, [
           run,
           report.requests,
@@ -380,11 +389,11 @@ export class SocialReadingStore {
   }
 
   /** Whether reading is on, held so until the transaction ends. */
-  private async heldOn(c: PoolClient): Promise<boolean> {
-    const { rows } = await c.query<{ reading_on: boolean }>(
-      `SELECT reading_on FROM social_insight_switch FOR SHARE`,
+  private async held(c: PoolClient): Promise<{ on: boolean; changed: Date | null }> {
+    const { rows } = await c.query<{ on: boolean; changed: Date | null }>(
+      `SELECT reading_on AS "on", changed_at AS changed FROM social_insight_switch FOR SHARE`,
     );
-    return rows[0]?.reading_on === true;
+    return rows[0] ?? { on: false, changed: null };
   }
 
   private async tx<T>(work: (c: PoolClient) => Promise<T>): Promise<T> {

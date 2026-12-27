@@ -19,6 +19,7 @@ import {
   figureValue,
   lengthWords,
 } from './social-insights-words';
+import { MarkChip } from './social-insights-forms';
 import { Ltr, cardSrc, videoSrc } from './social-parts';
 import { Card } from './ui';
 
@@ -196,13 +197,22 @@ function PostRow({
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <Ltr className="truncate text-start text-sm font-semibold">{postName(post)}</Ltr>
+          <Ltr className="max-w-full self-start truncate text-sm font-semibold">
+            {postName(post)}
+          </Ltr>
           <span className="text-xs text-muted">{postKind(post, t)}</span>
           <span className="text-xs text-caption">
             <Ltr>{NETWORK_NAME[post.network]}</Ltr> · {t.when(post.published_at)}
           </span>
+          {post.marks.length > 0 && (
+            <span className="flex flex-wrap gap-x-3 text-muted">
+              {post.marks.map((m) => (
+                <MarkChip key={m.by} mark={m} />
+              ))}
+            </span>
+          )}
         </span>
-        <span className="flex w-24 shrink-0 flex-col items-end text-end">
+        <span className="flex w-20 shrink-0 md:w-28 flex-col items-end text-end">
           {headline.value !== null && (
             <span className="text-base font-bold tabular-nums">{headline.value}</span>
           )}
@@ -244,12 +254,15 @@ function PostSheet({
             rel="noopener noreferrer"
             className="inline-flex min-h-touch items-center text-accent underline underline-offset-4"
           >
-            {t(
-              <>
-                دیدن پست در <Ltr>{NETWORK_NAME[post.network]}</Ltr>
-              </>,
-              <>See the post on {NETWORK_NAME[post.network]}</>,
-            )}
+            {/* One child: in a flex line the space before the network's name would be lost. */}
+            <span>
+              {t(
+                <>
+                  دیدن پست در <Ltr>{NETWORK_NAME[post.network]}</Ltr>
+                </>,
+                <>See the post on {NETWORK_NAME[post.network]}</>,
+              )}
+            </span>
           </a>
         )}
         {post.match !== null && (
@@ -271,14 +284,13 @@ function PostSheet({
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+          <p className="flex flex-wrap items-center gap-x-4 text-xs text-muted">
             <span>
               {t(
                 <>آمار {t.when(reading.as_of)}، از Buffer</>,
                 <>Counts of {t.when(reading.as_of)}, from Buffer</>,
               )}
             </span>
-            <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5">
               <PostMark medium={post.medium} open={reading.counting === 'going'} />
               {t(COUNTING_WORDS[reading.counting])}

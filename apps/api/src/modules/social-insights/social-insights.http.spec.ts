@@ -384,6 +384,16 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         ]);
       });
 
+      it('keeps nothing of before when it was turned off and on again under a run', async () => {
+        source.next = async () => {
+          await turn(false);
+          await turn(true);
+          return source.found({ [recent.ref]: counts(hoursAgo(9), 41) });
+        };
+        expect(await scheduler.collect(NOW)).toEqual({ kind: 'off' });
+        expect(await rows(`SELECT 1 FROM social_post_reading`)).toEqual([]);
+      });
+
       it('waits for a person who is turning it off, and then keeps nothing', async () => {
         const c = await pool.connect();
         try {
