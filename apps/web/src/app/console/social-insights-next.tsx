@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { SocialInsightsView, SocialNotReadyReason, SocialSuggestion } from '@fmip/contracts';
-import { SOCIAL_DIRECTION_FROM } from '@fmip/contracts/console';
+import { SOCIAL_SUGGEST_FROM } from '@fmip/contracts/console';
 import { useT } from '#console-t';
 import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 import { ConsoleLink } from './console-link';
@@ -41,7 +41,8 @@ interface Line {
   go: { href: string; words: string } | null;
 }
 
-function lineOf(s: SocialSuggestion, t: ConsoleT): Line {
+/** `held`: whether we have counts from before, however old. */
+function lineOf(s: SocialSuggestion, t: ConsoleT, held: boolean): Line {
   const queue = { href: '/social', words: t('صف تأیید', 'Approval queue') };
   const settings = { href: '/social?tab=set', words: t('تنظیمات', 'Settings') };
   const net = 'network' in s ? <Ltr>{NETWORK_NAME[s.network]}</Ltr> : null;
@@ -51,10 +52,15 @@ function lineOf(s: SocialSuggestion, t: ConsoleT): Line {
       return {
         key: s.kind,
         title: t('خواندن آمار پست‌ها را روشن کنید', 'Turn on the reading of the posts’ counts'),
-        why: t(
-          'تا روشن نشود نمی‌دانیم چند نفر پست‌ها را دیده‌اند. سرور روزی یکی‌دو بار از Buffer می‌پرسد.',
-          'Until then we do not know how many saw the posts. The server asks Buffer once or twice a day.',
-        ),
+        why: held
+          ? t(
+              'خواندن خاموش است و عددهای صفحه دیگر نو نمی‌شوند؛ پست‌های تازه هم عددی نمی‌گیرند.',
+              'Reading is off: the numbers here no longer change, and new posts get none.',
+            )
+          : t(
+              'تا روشن نشود نمی‌دانیم چند نفر پست‌ها را دیده‌اند. سرور روزی یکی‌دو بار از Buffer می‌پرسد.',
+              'Until then we do not know how many saw the posts. The server asks Buffer once or twice a day.',
+            ),
         go: { href: '#reading', words: t('روشن کردن', 'Turn it on') },
       };
     case 'conclude':
@@ -225,14 +231,14 @@ function Go({ href, words }: { href: string; words: string }) {
 
 export function NextSteps({ view }: { view: SocialInsightsView }) {
   const t = useT();
-  const lines = view.suggestions.map((s) => lineOf(s, t));
+  const lines = view.suggestions.map((s) => lineOf(s, t, view.reading.newest_as_of !== null));
   return (
     <Card title={t('قدم بعدی', 'What to try next')}>
       {lines.length === 0 ? (
         <p className="text-sm text-muted">
           {t(
-            `اکنون چیزی برای پیشنهاد نیست. پیشنهاد فقط وقتی می‌آید که از هر گروه دست‌کم ${t.n(SOCIAL_DIRECTION_FROM)} پست هفت‌روزه باشد و فرقشان روشن باشد، یا پستی از دست رفته باشد.`,
-            `Nothing to suggest now. A suggestion comes only when each group has at least ${t.n(SOCIAL_DIRECTION_FROM)} posts seven days old and a clear difference, or when posts were lost.`,
+            `اکنون چیزی برای پیشنهاد نیست. «بیشتر سراغ این بروید» فقط وقتی می‌آید که از هر گروه دست‌کم ${t.n(SOCIAL_SUGGEST_FROM)} پست هفت‌روزه باشد و فرقشان روشن باشد.`,
+            `Nothing to suggest now. “Do more of this” comes only when each group has at least ${t.n(SOCIAL_SUGGEST_FROM)} posts seven days old and a clear difference.`,
           )}
         </p>
       ) : (

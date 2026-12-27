@@ -72,7 +72,7 @@ describe('the forms of the analytics page (T-2335, D-602)', () => {
       });
     }
     consoleCall.mockClear();
-    for (const typed of ['', '1.2k', '-5', '12.5', 'many']) {
+    for (const typed of ['', '1.2k', '-5', '12.5', '12,5', '1,25', '1,2500', 'many']) {
       expect((await count(typed)).error, typed).toBe('Write the number in full.');
     }
     expect(consoleCall).not.toHaveBeenCalled();
@@ -93,6 +93,19 @@ describe('the forms of the analytics page (T-2335, D-602)', () => {
       method: 'POST',
       body: { reason },
     });
+  });
+
+  it('never says that nothing was deleted when no answer came', async () => {
+    const sure = form({ reason: 'The agreement ends.', sure: 'yes' });
+    for (const status of [0, 500, 502, 503]) {
+      consoleCall.mockResolvedValue(refused(status));
+      const { error } = await actions.deleteSocialReadings(BEFORE, sure);
+      expect(error, String(status)).toContain('it may or may not be done');
+    }
+    consoleCall.mockResolvedValue(refused(404));
+    expect((await actions.deleteSocialReadings(BEFORE, sure)).error).toBe(
+      'Nothing was deleted; try again.',
+    );
   });
 
   it('turns reading on or off with its reason', async () => {
@@ -130,9 +143,13 @@ describe('the forms of the analytics page (T-2335, D-602)', () => {
         'You are signed out of the console; sign in again.',
         'ورود شما به کنسول تمام شده؛ دوباره وارد شوید.',
       ],
-      [refused(0), 'It was not saved; try again.', 'ذخیره نشد؛ دوباره امتحان کنید.'],
       [
-        refused(500, { message: 'constructor' }),
+        refused(0),
+        'No answer came from the server, so it may or may not be done; open the page again to see.',
+        'از سرور پاسخی نیامد و معلوم نیست انجام شد یا نه؛ صفحه را دوباره باز کنید و ببینید.',
+      ],
+      [
+        refused(400, { message: 'constructor' }),
         'It was not saved; try again.',
         'ذخیره نشد؛ دوباره امتحان کنید.',
       ],

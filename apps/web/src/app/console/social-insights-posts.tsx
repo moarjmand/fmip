@@ -4,7 +4,6 @@ import { SOCIAL_COUNTED_DAYS, SOCIAL_HEADLINE } from '@fmip/contracts/console';
 import { useT } from '#console-t';
 import type { ConsoleT } from '@/lib/console-lang';
 import { ConsoleLink } from './console-link';
-import { PostMark } from './social-insights-dots';
 import {
   COUNTING_WORDS,
   EXPECTED,
@@ -83,11 +82,14 @@ export function headlineOf(
 
 export function InsightPosts({
   posts,
+  reading,
   query,
   base,
   mark,
 }: {
   posts: SocialInsightPost[];
+  /** Whether counts are read now: a young post is promised a comparison only then. */
+  reading: boolean;
   query: InsightsQuery;
   base: string;
   /** What a person says of a post, in its sheet (T-2335). */
@@ -134,6 +136,7 @@ export function InsightPosts({
               <PostRow
                 key={post.id}
                 post={post}
+                reading={reading}
                 open={post.id === query.post}
                 query={query}
                 base={base}
@@ -157,12 +160,14 @@ export function InsightPosts({
 
 function PostRow({
   post,
+  reading,
   open,
   query,
   base,
   mark,
 }: {
   post: SocialInsightPost;
+  reading: boolean;
   open: boolean;
   query: InsightsQuery;
   base: string;
@@ -220,16 +225,18 @@ function PostRow({
           <span className="text-xs text-muted">{headline.words}</span>
         </span>
       </ConsoleLink>
-      {open && <PostSheet post={post} mark={mark} />}
+      {open && <PostSheet post={post} reads={reading} mark={mark} />}
     </li>
   );
 }
 
 function PostSheet({
   post,
+  reads,
   mark,
 }: {
   post: SocialInsightPost;
+  reads: boolean;
   mark?: (post: SocialInsightPost) => ReactNode;
 }) {
   const t = useT();
@@ -292,8 +299,7 @@ function PostSheet({
                 <>Counts of {t.when(reading.as_of)}, from Buffer</>,
               )}
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <PostMark medium={post.medium} open={reading.counting === 'going'} />
+            <span>
               {t(COUNTING_WORDS[reading.counting])}
               {reading.counting === 'going' &&
                 t(
@@ -346,7 +352,7 @@ function PostSheet({
         <h3 className="text-sm font-bold">
           {t('در سن برابر با پست‌های دیگر', 'At the same age as the other posts')}
         </h3>
-        <p className="text-muted">{atWeekWords(post.at_week, t)}</p>
+        <p className="text-muted">{atWeekWords(post.at_week, t, reads)}</p>
         {post.trail.length > 0 && (
           <ul className="flex flex-wrap gap-x-4 text-muted">
             {post.trail.map((step) => (

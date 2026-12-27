@@ -1,4 +1,5 @@
 import type {
+  SocialExperiment,
   SocialExperimentResult,
   SocialInsightSpread,
   SocialMarkAbout,
@@ -14,6 +15,8 @@ import {
   SOCIAL_FOLLOWERS_BACK_DAYS,
   SOCIAL_NOTE_MAX,
   SOCIAL_READING_REASON_MAX,
+  SOCIAL_TIME_ZONE,
+  wallClock,
 } from '@fmip/contracts/console';
 import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
 import { ratioWords, tangleList } from './social-insights-words';
@@ -84,6 +87,11 @@ export const FORM_WORDS = {
     fa: 'در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.',
     en: 'This hour’s limit is reached; try again next hour.',
   },
+  /** The connection was cut or the server failed: it may have been done all the same. */
+  noAnswer: {
+    fa: 'از سرور پاسخی نیامد و معلوم نیست انجام شد یا نه؛ صفحه را دوباره باز کنید و ببینید.',
+    en: 'No answer came from the server, so it may or may not be done; open the page again to see.',
+  },
 } satisfies Record<string, Words>;
 
 /** The API's refusals that say more than "not saved". */
@@ -140,12 +148,27 @@ export const RESULT_NAME: Record<SocialExperimentResult['state'], Words> = {
   down: { fa: 'پس از تغییر کمتر دیده شد', en: 'Seen less after the change' },
   no_clear_difference: { fa: 'فرق روشنی نداشت', en: 'No clear difference' },
   too_few: { fa: 'پست کافی نداشت', en: 'Too few posts' },
-  not_counted: { fa: 'پست‌ها عددی ندارند', en: 'The posts have no counts' },
+  not_counted: { fa: 'عدد کافی ندارد', en: 'Too few counts' },
   unsure: { fa: 'نمی‌شود گفت', en: 'Cannot be said' },
 };
 
-/** What its posts allow to be said, and what they do not. */
-export function resultWords(result: SocialExperimentResult, t: ConsoleT): string {
+/** A moment's day in London, the posting day. */
+export const londonDay = (iso: string): string => wallClock(new Date(iso), SOCIAL_TIME_ZONE).date;
+
+/** The last day an experiment really ran: the day it was ended, when that came before its own last. */
+export function ranUntil(e: Pick<SocialExperiment, 'from' | 'until' | 'ended_at'>): string {
+  const ended = e.ended_at === null ? e.until : londonDay(e.ended_at);
+  return ended >= e.from && ended < e.until ? ended : e.until;
+}
+const daysIn = (from: string, until: string): number =>
+  Math.round((Date.parse(until) - Date.parse(from)) / 86_400_000) + 1;
+
+/** What its posts allow to be said, and what they do not; each side with the days it was counted over. */
+export function resultWords(
+  experiment: Pick<SocialExperiment, 'from' | 'until' | 'ended_at' | 'baseline' | 'result'>,
+  t: ConsoleT,
+): string {
+  const { result, baseline } = experiment;
   switch (result.state) {
     case 'planned':
       return t('از روز شروعش پست‌ها شمرده می‌شوند.', 'Its posts are counted from its first day.');
@@ -166,7 +189,16 @@ export function resultWords(result: SocialExperimentResult, t: ConsoleT): string
       );
     default: {
       const { published, before, during, tangled } = result;
-      const groups = `${sideWords(published.before, before, { fa: 'پیش از آن', en: 'Before' }, t)}${t('؛ ', '; ')}${sideWords(published.during, during, { fa: 'در آن روزها', en: 'in those days' }, t)}.`;
+      const [earlier, its] = [
+        daysIn(baseline.from, baseline.until),
+        daysIn(experiment.from, ranUntil(experiment)),
+      ];
+      const ago = {
+        fa: `${t.n(earlier)} روز پیش از آن (از ${t.when(baseline.from, false)})`,
+        en: `The ${plural(earlier, 'day')} before (from ${t.when(baseline.from, false)})`,
+      };
+      const own = { fa: `${t.n(its)} روز آزمایش`, en: `its ${plural(its, 'day')}` };
+      const groups = `${sideWords(published.before, before, ago, t)}${t('؛ ', '; ')}${sideWords(published.during, during, own, t)}.`;
       const ratio = ratioWords(result.ratio, t);
       const more =
         result.state === 'up' || result.state === 'down'
@@ -180,10 +212,15 @@ export function resultWords(result: SocialExperimentResult, t: ConsoleT): string
                 ` At least ${t.n(SOCIAL_DIRECTION_FROM)} posts are needed on each side.`,
               )
             : result.state === 'not_counted'
-              ? t(
-                  ' این پست‌ها منتشر شدند، ولی شبکه عددی برایشان نداده یا به‌موقع خوانده نشده؛ پس چیزی نمی‌شود گفت.',
-                  ' These posts went out, but the network gave no count for them or it was not read in time, so nothing can be said.',
-                )
+              ? before.posts + during.posts > 0
+                ? t(
+                    ` بعضی از این پست‌ها عدد روز هفتم ندارند؛ از هر طرف دست‌کم ${t.n(SOCIAL_DIRECTION_FROM)} پست با آن عدد لازم است.`,
+                    ` Some of these posts have no seventh-day count; at least ${t.n(SOCIAL_DIRECTION_FROM)} with one are needed on each side.`,
+                  )
+                : t(
+                    ' این پست‌ها منتشر شدند، ولی شبکه عددی برایشان نداده یا به‌موقع خوانده نشده؛ پس چیزی نمی‌شود گفت.',
+                    ' These posts went out, but the network gave no count for them or it was not read in time, so nothing can be said.',
+                  )
               : result.state === 'unsure'
                 ? t(
                     ' صفرهای زیادی هست که شاید «گزارش‌نشده» باشند.',

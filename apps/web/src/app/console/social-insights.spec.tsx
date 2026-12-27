@@ -63,6 +63,36 @@ describe('the page on how the posts were received (T-2334, D-603)', () => {
     expect(said).toContain('The sending of all posts has been stopped since');
   });
 
+  it('is never green without a count, and speaks of none it does not hold', () => {
+    const bare = (view: SocialInsightsView) =>
+      text(page({ ...view, reading: { ...view.reading, newest_as_of: null } }));
+    // Read again after a deletion, or with a key that is given nothing.
+    const none = { ...INSIGHTS, reading: { ...INSIGHTS.reading, newest_as_of: null } };
+    expect(readingState(none)).toBe('none');
+    expect(bare(INSIGHTS)).toContain('Reading is on; we hold no count yet Last read from Buffer:');
+    expect(bare(INSIGHTS)).not.toContain('up to date');
+    expect(bare(INSIGHTS_REFUSED)).toContain('The Buffer key works, but may not read the counts.');
+    expect(bare(INSIGHTS_REFUSED)).not.toContain('The numbers here');
+    expect(bare(INSIGHTS_OLD)).toContain('Nothing has been read for over two days. ');
+    expect(bare(INSIGHTS_OLD)).not.toContain('The counts are old');
+  });
+
+  it('says of the counts it still holds, when reading was turned off, that they are held', () => {
+    const young = POSTS.find((p) => p.at_week.state === 'counting')!;
+    const off = {
+      ...INSIGHTS,
+      reading: { ...INSIGHTS.reading, on: false },
+      suggestions: [{ kind: 'turn_on' as const }],
+    };
+    const said = text(page(off, { post: young.id }));
+    expect(said).toContain('Nothing is read any more. The counts below are from the last readings');
+    expect(said).toContain('the numbers here no longer change, and new posts get none');
+    expect(said).toContain('it is not compared with the rest until that is on');
+    expect(said).not.toContain('knows only our own side');
+    expect(said).not.toContain('we do not know how many saw');
+    expect(said).not.toContain('Compared with the other posts from');
+  });
+
   it('claims nothing on the first day', () => {
     expect(readingState(INSIGHTS_EMPTY)).toBe('off');
     const said = text(page(INSIGHTS_EMPTY));

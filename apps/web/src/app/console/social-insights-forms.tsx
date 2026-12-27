@@ -6,6 +6,7 @@ import type {
   SocialNetwork,
 } from '@fmip/contracts';
 import {
+  SOCIAL_BASELINE_DAYS,
   SOCIAL_EXPERIMENT_AHEAD_DAYS,
   SOCIAL_EXPERIMENT_DAYS,
   SOCIAL_EXPERIMENT_TEXT_MAX,
@@ -15,8 +16,6 @@ import {
   SOCIAL_MARK_VERDICTS,
   SOCIAL_NOTE_MAX,
   SOCIAL_READING_REASON_MAX,
-  SOCIAL_TIME_ZONE,
-  wallClock,
 } from '@fmip/contracts/console';
 import type { ReactNode } from 'react';
 import { useT } from '#console-t';
@@ -35,6 +34,8 @@ import {
   ABOUT_WORDS,
   RESULT_NAME,
   VERDICT_WORDS,
+  londonDay,
+  ranUntil,
   resultWords,
 } from './social-insights-forms-words';
 import { LastingForm, SaidHere } from './social-insights-said';
@@ -53,7 +54,6 @@ import { Badge, Card, inputClass } from './ui';
 const DAY_MS = 86_400_000;
 const addDays = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-const londonDay = (iso: string): string => wallClock(new Date(iso), SOCIAL_TIME_ZONE).date;
 
 /** A label over its control, with a line of help under it. */
 function Labelled({
@@ -159,8 +159,8 @@ export function ReadingControl({ view }: { view: SocialInsightsView }) {
               <div className="flex max-w-measure flex-col gap-3 pb-2">
                 <p className="text-danger">
                   {t(
-                    'همه‌ی آمارهایی که از Buffer خوانده شده پاک می‌شود و خواندن آمار خاموش می‌شود. آمار پاک‌شده را نمی‌شود برگرداند. نتیجه‌ی آزمایش‌ها هم از دست می‌رود. نظرها، آزمایش‌ها و دنبال‌کننده‌ها می‌مانند، با هر عددی که در متنشان نوشته باشید.',
-                    'Every count read from Buffer is deleted and reading is turned off. Deleted counts cannot be brought back. The experiments lose their results. Marks, experiments and followers stay, with any count typed in their text.',
+                    'همه‌ی آمارهایی که از Buffer خوانده شده پاک می‌شود و خواندن آمار خاموش می‌شود. آمار پاک‌شده را نمی‌شود برگرداند. نتیجه‌ی آزمایش‌ها هم از دست می‌رود. نظرها، آزمایش‌ها و دنبال‌کننده‌ها می‌مانند، با هر عددی که در متنشان نوشته باشید. نسخه‌های پشتیبان تا ۹۰ روز یک کپی از آمار دارند.',
+                    'Every count read from Buffer is deleted and reading is turned off. Deleted counts cannot be brought back. The experiments lose their results. Marks, experiments and followers stay, with any count typed in their text. The backups keep a copy of the counts for up to 90 days.',
                   )}
                 </p>
                 <LastingForm
@@ -248,7 +248,9 @@ export function PostMarks({ post }: { post: SocialInsightPost }) {
             ))}
           </ul>
         )}
-        <ConsoleForm
+        <LastingForm
+          // A new form for each saved mark: one taken back leaves no verdict standing in it.
+          key={mine?.marked_at ?? 'none'}
           action={markSocialPost}
           submit={
             mine === undefined ? t('ثبت نظر', 'Save my mark') : t('تغییر نظر', 'Change my mark')
@@ -308,7 +310,7 @@ export function PostMarks({ post }: { post: SocialInsightPost }) {
               className={AREA}
             />
           </Labelled>
-        </ConsoleForm>
+        </LastingForm>
         {mine !== undefined && (
           <LastingForm
             action={unmarkSocialPost}
@@ -334,6 +336,7 @@ function ExperimentRow({ experiment }: { experiment: SocialExperiment }) {
   const t = useT();
   const { result } = experiment;
   const open = experiment.ended_at === null;
+  const last = ranUntil(experiment);
   // Its days are over and its posts can be read: only the conclusion is missing.
   const due = open && !['planned', 'running', 'counting', 'not_run'].includes(result.state);
   const said: [string, string][] = [
@@ -356,7 +359,13 @@ function ExperimentRow({ experiment }: { experiment: SocialExperiment }) {
         </div>
         <p className="text-xs text-muted">
           <Ltr>{NETWORK_NAME[experiment.network]}</Ltr> · {t.when(experiment.from, false)}{' '}
-          {t('تا', 'to')} {t.when(experiment.until, false)} · <Own>{experiment.by}</Own>
+          {t('تا', 'to')} {t.when(last, false)}
+          {last !== experiment.until &&
+            t(
+              ` (زودتر پایان یافت؛ برنامه تا ${t.when(experiment.until, false)} بود)`,
+              ` (ended early; planned to ${t.when(experiment.until, false)})`,
+            )}{' '}
+          · <Own>{experiment.by}</Own>
         </p>
         <dl className="flex max-w-measure flex-col gap-1 text-sm">
           {said.map(([name, words]) => (
@@ -368,7 +377,7 @@ function ExperimentRow({ experiment }: { experiment: SocialExperiment }) {
             </div>
           ))}
         </dl>
-        <p className="max-w-measure text-sm">{resultWords(result, t)}</p>
+        <p className="max-w-measure text-sm">{resultWords(experiment, t)}</p>
         {open && (
           <details open={due}>
             <summary className={SUMMARY}>
@@ -416,137 +425,139 @@ export function Experiments({ view }: { view: SocialInsightsView }) {
   return (
     <section id="experiments" aria-label={t('آزمایش‌ها', 'Experiments')} className="scroll-mt-4">
       <Card title={t('آزمایش‌ها', 'Experiments')}>
-        <p className="mb-3 max-w-measure text-sm text-muted">
-          {t(
-            'یک تغییر، در یک شبکه، برای چند هفته: پیش از شروع بنویسید چه را عوض می‌کنید و چه انتظاری دارید. بعد، پست‌های آن روزها با همان تعداد روز پیش از آن سنجیده می‌شوند. نوشتن آزمایش هیچ پستی را عوض نمی‌کند؛ خود تغییر با شماست.',
-            'One change, on one network, for a few weeks: write what you change and what you expect before it starts. Later its posts are read against those of as many days before. Writing it down changes no post; making the change is up to you.',
-          )}
-        </p>
-        {view.experiments.length === 0 ? (
-          <p className="rounded-tile border border-dashed border-default p-4 text-sm text-muted">
-            {t('هنوز آزمایشی نوشته نشده است.', 'No experiment is written down yet.')}
-          </p>
-        ) : (
-          <ul className="divide-y divide-default">
-            {view.experiments.map((experiment) => (
-              <ExperimentRow key={experiment.id} experiment={experiment} />
-            ))}
-          </ul>
-        )}
-        {free.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">
+        <SaidHere>
+          <p className="mb-3 max-w-measure text-sm text-muted">
             {t(
-              'هر شبکه یک آزمایش باز دارد؛ آزمایش بعدی پس از نوشتن نتیجه‌ی آن شروع می‌شود.',
-              'Each network has an open experiment; the next one starts once its conclusion is written.',
+              `یک تغییر، در یک شبکه، برای چند هفته: پیش از شروع بنویسید چه را عوض می‌کنید و چه انتظاری دارید. بعد، پست‌های آن روزها با همان تعداد روز پیش از آن (حداکثر ${t.n(SOCIAL_BASELINE_DAYS)} روز) سنجیده می‌شوند. نوشتن آزمایش هیچ پستی را عوض نمی‌کند؛ خود تغییر با شماست.`,
+              `One change, on one network, for a few weeks: write what you change and what you expect before it starts. Later its posts are read against those of as many days before, ${t.n(SOCIAL_BASELINE_DAYS)} at most. Writing it down changes no post; making the change is up to you.`,
             )}
           </p>
-        ) : (
-          <details className="mt-3">
-            <summary className={SUMMARY}>
-              {t('نوشتن آزمایش تازه', 'Write down a new experiment')}
-            </summary>
-            <ConsoleForm
-              action={startSocialExperiment}
-              submit={t('ثبت آزمایش', 'Save the experiment')}
-              className="flex max-w-measure flex-col gap-3 pt-2"
-            >
-              <Labelled
-                label={t('شبکه', 'Network')}
-                help={t(
-                  'در هر شبکه یک آزمایش در هر زمان.',
-                  'One experiment at a time on a network.',
-                )}
+          {view.experiments.length === 0 ? (
+            <p className="rounded-tile border border-dashed border-default p-4 text-sm text-muted">
+              {t('هنوز آزمایشی نوشته نشده است.', 'No experiment is written down yet.')}
+            </p>
+          ) : (
+            <ul className="divide-y divide-default">
+              {view.experiments.map((experiment) => (
+                <ExperimentRow key={experiment.id} experiment={experiment} />
+              ))}
+            </ul>
+          )}
+          {free.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">
+              {t(
+                'هر شبکه یک آزمایش باز دارد؛ آزمایش بعدی پس از نوشتن نتیجه‌ی آن شروع می‌شود.',
+                'Each network has an open experiment; the next one starts once its conclusion is written.',
+              )}
+            </p>
+          ) : (
+            <details className="mt-3">
+              <summary className={SUMMARY}>
+                {t('نوشتن آزمایش تازه', 'Write down a new experiment')}
+              </summary>
+              <LastingForm
+                action={startSocialExperiment}
+                submit={t('ثبت آزمایش', 'Save the experiment')}
+                className="flex max-w-measure flex-col gap-3 pt-2"
               >
-                <select
-                  name="network"
-                  required
-                  defaultValue={free[0]}
-                  dir="ltr"
-                  className={inputClass}
+                <Labelled
+                  label={t('شبکه', 'Network')}
+                  help={t(
+                    'در هر شبکه یک آزمایش در هر زمان.',
+                    'One experiment at a time on a network.',
+                  )}
                 >
-                  {free.map((network) => (
-                    <option key={network} value={network}>
-                      {NETWORK_NAME[network]}
-                    </option>
-                  ))}
-                </select>
-              </Labelled>
-              <Labelled label={t('نام کوتاه', 'Short name')}>
-                <input
-                  name="title"
-                  required
-                  minLength={3}
-                  maxLength={SOCIAL_EXPERIMENT_TITLE_MAX}
-                  dir="auto"
-                  className={inputClass}
-                />
-              </Labelled>
-              <Labelled
-                label={t('چه چیزی را عوض می‌کنیم؟', 'What do we change?')}
-                help={t('فقط یک چیز.', 'One thing only.')}
-              >
-                <textarea
-                  name="change"
-                  rows={2}
-                  required
-                  minLength={3}
-                  maxLength={SOCIAL_EXPERIMENT_TEXT_MAX}
-                  dir="auto"
-                  className={AREA}
-                />
-              </Labelled>
-              <Labelled
-                label={t('چه انتظاری داریم؟', 'What do we expect?')}
-                help={t('پس از ثبت عوض نمی‌شود.', 'It cannot be changed once saved.')}
-              >
-                <textarea
-                  name="expected"
-                  rows={2}
-                  required
-                  minLength={3}
-                  maxLength={SOCIAL_EXPERIMENT_TEXT_MAX}
-                  dir="auto"
-                  className={AREA}
-                />
-              </Labelled>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Labelled label={t('روز شروع (میلادی)', 'First day')}>
-                  <input
-                    type="date"
-                    name="from"
+                  <select
+                    name="network"
                     required
+                    defaultValue={free[0]}
                     dir="ltr"
-                    min={addDays(today, 1)}
-                    max={addDays(today, SOCIAL_EXPERIMENT_AHEAD_DAYS)}
-                    defaultValue={addDays(today, 1)}
+                    className={inputClass}
+                  >
+                    {free.map((network) => (
+                      <option key={network} value={network}>
+                        {NETWORK_NAME[network]}
+                      </option>
+                    ))}
+                  </select>
+                </Labelled>
+                <Labelled label={t('نام کوتاه', 'Short name')}>
+                  <input
+                    name="title"
+                    required
+                    minLength={3}
+                    maxLength={SOCIAL_EXPERIMENT_TITLE_MAX}
+                    dir="auto"
                     className={inputClass}
                   />
                 </Labelled>
-                <Labelled label={t('روز پایان (میلادی)', 'Last day')}>
-                  <input
-                    type="date"
-                    name="until"
+                <Labelled
+                  label={t('چه چیزی را عوض می‌کنیم؟', 'What do we change?')}
+                  help={t('فقط یک چیز.', 'One thing only.')}
+                >
+                  <textarea
+                    name="change"
+                    rows={2}
                     required
-                    dir="ltr"
-                    min={addDays(today, SOCIAL_EXPERIMENT_DAYS.least)}
-                    max={addDays(
-                      today,
-                      SOCIAL_EXPERIMENT_AHEAD_DAYS + SOCIAL_EXPERIMENT_DAYS.most - 1,
-                    )}
-                    defaultValue={addDays(today, 21)}
-                    className={inputClass}
+                    minLength={3}
+                    maxLength={SOCIAL_EXPERIMENT_TEXT_MAX}
+                    dir="auto"
+                    className={AREA}
                   />
                 </Labelled>
-              </div>
-              <p className="text-xs text-muted">
-                {t(
-                  `روزها میلادی و به وقت لندن‌اند؛ ${t.n(SOCIAL_EXPERIMENT_DAYS.least)} تا ${t.n(SOCIAL_EXPERIMENT_DAYS.most)} روز.`,
-                  `London days, ${t.n(SOCIAL_EXPERIMENT_DAYS.least)} to ${t.n(SOCIAL_EXPERIMENT_DAYS.most)} of them.`,
-                )}
-              </p>
-            </ConsoleForm>
-          </details>
-        )}
+                <Labelled
+                  label={t('چه انتظاری داریم؟', 'What do we expect?')}
+                  help={t('پس از ثبت عوض نمی‌شود.', 'It cannot be changed once saved.')}
+                >
+                  <textarea
+                    name="expected"
+                    rows={2}
+                    required
+                    minLength={3}
+                    maxLength={SOCIAL_EXPERIMENT_TEXT_MAX}
+                    dir="auto"
+                    className={AREA}
+                  />
+                </Labelled>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Labelled label={t('روز شروع (میلادی)', 'First day')}>
+                    <input
+                      type="date"
+                      name="from"
+                      required
+                      dir="ltr"
+                      min={addDays(today, 1)}
+                      max={addDays(today, SOCIAL_EXPERIMENT_AHEAD_DAYS)}
+                      defaultValue={addDays(today, 1)}
+                      className={inputClass}
+                    />
+                  </Labelled>
+                  <Labelled label={t('روز پایان (میلادی)', 'Last day')}>
+                    <input
+                      type="date"
+                      name="until"
+                      required
+                      dir="ltr"
+                      min={addDays(today, SOCIAL_EXPERIMENT_DAYS.least)}
+                      max={addDays(
+                        today,
+                        SOCIAL_EXPERIMENT_AHEAD_DAYS + SOCIAL_EXPERIMENT_DAYS.most - 1,
+                      )}
+                      defaultValue={addDays(today, 21)}
+                      className={inputClass}
+                    />
+                  </Labelled>
+                </div>
+                <p className="text-xs text-muted">
+                  {t(
+                    `روزها میلادی و به وقت لندن‌اند؛ ${t.n(SOCIAL_EXPERIMENT_DAYS.least)} تا ${t.n(SOCIAL_EXPERIMENT_DAYS.most)} روز.`,
+                    `London days, ${t.n(SOCIAL_EXPERIMENT_DAYS.least)} to ${t.n(SOCIAL_EXPERIMENT_DAYS.most)} of them.`,
+                  )}
+                </p>
+              </LastingForm>
+            </details>
+          )}
+        </SaidHere>
       </Card>
     </section>
   );

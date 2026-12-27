@@ -52,16 +52,21 @@ export const STALE_AFTER_MS = 2 * DAY_MS;
 const minutesSince = (iso: string, now: Date): number =>
   Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));
 
-/** Whether the counts are being read, as one word for the strip's colour. */
+/**
+ * Whether the counts are being read, as one word for the strip's colour.
+ * `none`: the readings go through and we hold no count, as after a deletion
+ * or with a key that is given none; never the green of `ok`.
+ */
 export function readingState(
   view: SocialInsightsView,
-): 'off' | 'waiting' | 'refused' | 'old' | 'ok' {
+): 'off' | 'waiting' | 'refused' | 'old' | 'none' | 'ok' {
   const { reading } = view;
   if (!reading.on) return 'off';
   if (reading.refused_since !== null) return 'refused';
   if (reading.last_good_at === null) return 'waiting';
   const now = new Date(view.checked_at).getTime();
-  return now - new Date(reading.last_good_at).getTime() > STALE_AFTER_MS ? 'old' : 'ok';
+  if (now - new Date(reading.last_good_at).getTime() > STALE_AFTER_MS) return 'old';
+  return reading.newest_as_of === null ? 'none' : 'ok';
 }
 
 /** Whether the counts can be trusted today; the switch itself is at the end of the page. */
@@ -71,11 +76,15 @@ function ReadingStrip({ view }: { view: SocialInsightsView }) {
   const state = readingState(view);
   const now = new Date(view.checked_at);
   const good = reading.last_good_at;
+  const held = reading.newest_as_of !== null;
   const words = {
     off: t('خواندن آمار خاموش است', 'Reading of counts is off'),
     waiting: t('خواندن آمار روشن است؛ هنوز پاسخی نیامده', 'Reading is on; no answer yet'),
     refused: t('آمار خوانده نمی‌شود', 'The counts are not being read'),
-    old: t('آمار قدیمی است', 'The counts are old'),
+    old: held
+      ? t('آمار قدیمی است', 'The counts are old')
+      : t('آمار خوانده نمی‌شود', 'The counts are not being read'),
+    none: t('خواندن آمار روشن است؛ هنوز عددی نداریم', 'Reading is on; we hold no count yet'),
     ok: t('آمار به‌روز است', 'The counts are up to date'),
   }[state];
   const tone = {
@@ -83,6 +92,7 @@ function ReadingStrip({ view }: { view: SocialInsightsView }) {
     waiting: 'bg-caption',
     refused: 'bg-danger',
     old: 'bg-warning',
+    none: 'bg-caption',
     ok: 'bg-success',
   }[state];
   return (
@@ -110,27 +120,44 @@ function ReadingStrip({ view }: { view: SocialInsightsView }) {
       {state === 'refused' && reading.last_run?.refusal != null && (
         <p role="alert" className="max-w-measure text-danger">
           {t(REFUSAL_WORDS[reading.last_run.refusal])}{' '}
-          {good === null
-            ? null
-            : t(
-                'عددهای این صفحه از آخرین خواندن درست‌اند.',
-                'The numbers here are from the last good reading.',
-              )}
+          {held &&
+            t(
+              'عددهای این صفحه از آخرین خواندن درست‌اند.',
+              'The numbers here are from the last good reading.',
+            )}
         </p>
       )}
       {state === 'old' && (
         <p className="max-w-measure text-warning">
-          {t(
-            'بیش از دو روز است که چیزی خوانده نشده؛ عددهای زیر مال همان زمان‌اند.',
-            'Nothing has been read for over two days; the numbers below are from that time.',
-          )}
+          {held
+            ? t(
+                'بیش از دو روز است که چیزی خوانده نشده؛ عددهای زیر مال همان زمان‌اند.',
+                'Nothing has been read for over two days; the numbers below are from that time.',
+              )
+            : t(
+                'بیش از دو روز است که چیزی خوانده نشده.',
+                'Nothing has been read for over two days.',
+              )}
         </p>
       )}
       {state === 'off' && (
         <p className="max-w-measure text-muted">
+          {held
+            ? t(
+                'دیگر چیزی خوانده نمی‌شود. عددهای زیر مال آخرین خواندن‌اند و زیادتر نمی‌شوند.',
+                'Nothing is read any more. The counts below are from the last readings and will not grow.',
+              )
+            : t(
+                'تا خواندن روشن نشود این صفحه فقط از کارهای خود ما خبر دارد: چه ساخته شد، چه تأیید شد، چه رفت و چرا نرفت.',
+                'Until it is on, this page knows only our own side: what was made, approved and published, and why some did not go.',
+              )}
+        </p>
+      )}
+      {(state === 'ok' || state === 'none' || state === 'waiting') && (
+        <p className="text-xs text-caption">
           {t(
-            'تا خواندن روشن نشود این صفحه فقط از کارهای خود ما خبر دارد: چه ساخته شد، چه تأیید شد، چه رفت و چرا نرفت.',
-            'Until it is on, this page knows only our own side: what was made, approved and published, and why some did not go.',
+            'سرور روزی یکی‌دو بار از Buffer می‌خواند؛ باز کردن این صفحه چیزی نمی‌پرسد.',
+            'The server reads Buffer once or twice a day; opening this page asks it nothing.',
           )}
         </p>
       )}
@@ -384,8 +411,8 @@ function Weeks({ view }: { view: SocialInsightsView }) {
       </div>
       <p className="mt-2 text-xs text-caption">
         {t(
-          'هر خبر یک بار شمرده می‌شود (یک بازی و یک موضوع)، در هر شبکه و هر شکلی. هفته به وقت لندن و از دوشنبه است. «—» یعنی هنوز تأییدی در کار نبود.',
-          'A story (one match, one subject) counts once, on whichever network and in whatever form. Weeks are London’s, from Monday. “—” means nothing was being approved yet.',
+          'هر خبر یک بار شمرده می‌شود (یک بازی و یک موضوع)، در هر شبکه و هر شکلی. هفته به وقت لندن و از دوشنبه است. «—» یعنی هنوز تأییدی در کار نبود، یا آن هفته هیچ پستی را یک نفر تأیید نکرد.',
+          'A story (one match, one subject) counts once, on whichever network and in whatever form. Weeks are London’s, from Monday. “—” means nothing was being approved yet, or that no person approved a post that week.',
         )}
       </p>
     </Card>
@@ -639,7 +666,13 @@ export function SocialInsights({
       </div>
       <EveryPost view={view} query={query} base={base} />
       <Comparisons view={view} />
-      <InsightPosts posts={view.posts} query={query} base={base} mark={mark} />
+      <InsightPosts
+        posts={view.posts}
+        reading={view.reading.on}
+        query={query}
+        base={base}
+        mark={mark}
+      />
       {children}
       {control}
     </>

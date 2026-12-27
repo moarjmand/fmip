@@ -566,7 +566,6 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     fa: 'خاموش کردن اعلان درخواست‌های تازه',
     en: 'New-request notifications off',
   },
-  // The social posts (T-1836, D-427): a person's actions and the job's own.
   // T-2335: what people write down about the posts, under names of its own (D-602).
   'social_learning.mark': { fa: 'نظر درباره‌ی پست', en: 'Mark on a post' },
   'social_learning.unmark': { fa: 'برداشتن نظر', en: 'Mark taken back' },
@@ -578,6 +577,7 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     fa: 'پاک کردن آمار پست‌ها',
     en: 'Posts’ counts deleted',
   },
+  // The social posts (T-1836, D-427): a person's actions and the job's own.
   'social.approve': { fa: 'تأیید پست', en: 'Post approved' },
   'social.reject': { fa: 'رد پست', en: 'Post rejected' },
   'social.edit': { fa: 'ویرایش متن پست', en: 'Post text edited' },
