@@ -93,7 +93,7 @@ export function MovedLine({ moved }: { moved: ConsoleDeskMove }) {
         )}
       </p>
       {moved.note !== null && (
-        <p dir="auto" className="mt-1 text-sm leading-6 text-fg">
+        <p dir="auto" className="mt-1 text-start text-sm leading-6 text-fg">
           {moved.note}
         </p>
       )}

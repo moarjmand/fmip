@@ -584,8 +584,8 @@ function Drawing({
         />
         <Title
           text={t(
-            'آزموده‌شده و بیرون مانده: هیچ نسخه‌ای نمی‌خواند',
-            'Tested and left out: no version reads it',
+            'بیرون از محاسبه: در هیچ نسخه‌ای اثری ندارد',
+            'Outside the calculation: no effect in any version',
           )}
           right={right - PAD}
           y={y + 17}
@@ -659,7 +659,7 @@ function Drawing({
           strokeDasharray="6 4"
         />
         <Title
-          text={t('آزموده‌شده و بیرون مانده', 'Tested and left out')}
+          text={t('بیرون از محاسبه‌ی هر نسخه', 'Outside every version’s calculation')}
           right={right - PAD}
           y={y + 17}
         />
