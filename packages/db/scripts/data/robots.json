@@ -4,8 +4,8 @@
     "display_name": "Agent Homeside",
     "display_name_fa": "ربات میزبان",
     "version": 1,
-    "rule_en": "Always the home side, 2–1.",
-    "rule_fa": "همیشه میزبان، ۲–۱."
+    "rule_en": "Always the home side, 2–1. On neutral ground nobody is at home, and it passes.",
+    "rule_fa": "همیشه میزبان، ۲–۱. در زمین بی‌طرف کسی میزبان نیست و نظر نمی‌دهد."
   },
   {
     "name": "form",
