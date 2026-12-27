@@ -245,8 +245,7 @@ export class IdentityService {
    * cannot be read throws, so no account is made on a guess (D-592).
    */
   async signupsOpen(): Promise<boolean> {
-    if (this.options.signupsClosed) return false;
-    return (await this.signupSwitch.read())?.closed !== true;
+    return !this.options.signupsClosed && !(await this.signupSwitch.closed());
   }
 
   /** Who closed sign-ups, the server or the console, and the console's last change. */

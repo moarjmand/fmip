@@ -177,7 +177,9 @@ export function SiteChangeForm({ offer: offered, close }: { offer: SiteOffer; cl
   const [before] = useState(state);
   const refused = state === before ? null : state.error;
   useEffect(() => {
-    if (refused !== null) (first.current ?? password.current ?? why.current)?.focus();
+    if (refused === null) return;
+    const again = state.password === true ? password.current : null;
+    (again ?? first.current ?? why.current)?.focus();
   }, [state, refused]);
   const described = refused === null ? undefined : said;
   return (

@@ -65,6 +65,8 @@ reason, «ثبت‌نام را ببند». It holds from the next sign-up, with 
 says who closed them, when and why. Use the server's switch below when the console cannot be
 reached, or when nobody may open them from a browser: it is over the console's, which then says
 «روی سرور بسته شده است» and offers no button.
+**Signed out just now by five wrong console passwords?** That name cannot sign in for 15 minutes:
+the other person closes them on the page, or use the server's switch.
 
 The server's switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
 (#967) and deployed:** the running api reads the line, so closing sign-ups needs no new release,
@@ -98,6 +100,7 @@ sign-ups cannot wait for the final whistle, so say why:
   API says it once at start-up while the switch is on). A sign-up from a private
   window gets the sentence above, and the maintainer still signs in.
 - **Good result (reopened):** the same grep prints `0`, and the sign-up form takes a new account.
+  Still refused? The console closed them as well: open them on its page «مدیریت سایت».
   An account made only to test this is a test account: list it for T-1970's clean-up.
 
 ## 3. Suspend a member, and how they appeal
@@ -217,6 +220,11 @@ A deploy is `git pull --ff-only` on the server, then `bash deploy/rollout.sh` (`
 §6). A rollout that fails rolls itself back: a new container that never turns healthy is
 removed, the old one keeps serving, and `ROLLOUT_EXIT` is non-zero. This section is for a
 rollout that succeeded and is wrong.
+
+**Were sign-ups closed on the console's page (section 2)?** A release from before T-2308 does not
+read that switch, so a rollback to it opens them again without a word: set `SIGNUPS_CLOSED=on` in
+`.env` first (section 2). And roll `api` back together with `web`, never `api` alone: the page «مدیریت سایت»
+does not open on an older `api`.
 
 **Deploys in these weeks: the match guard (T-1998).** `rollout.sh` changes nothing and exits
 **3** while a match at least one member predicted is live, kicks off within 30 minutes, or kicked
@@ -1227,6 +1235,7 @@ Never `docker compose down`, never restart Postgres, never remove a volume.
 
 ### 14.4 Roll back the last release (**writes**)
 
+0. Sign-ups closed on the console's page? Section 6 first: an older release opens them.
 1. `cd /opt/fmip; tmux ls` (no `deploy` session running); `git reflog -3 --date=iso` (line 2 is the release
    before); `git diff --stat <line-2 sha> HEAD -- deploy/` (did the bad release change the compose file?).
 2. `bash deploy/rollout.sh --rollback --dry-run`: names which services differ and which images it would swap.
@@ -1248,7 +1257,8 @@ Only when data is lost or wrong and a rollback cannot help. `07-backups.md`, "Re
 newest good dump into `fmip_restore` beside live (about 5 minutes of one vCPU, **measured** 307 s at 32.1M
 rows), inspect it, stop `api` and `model`, rename the two databases, bring the stack up. Before the swap, say
 in writing which matches' picks are lost (14.1). Keep the broken database as `fmip_broken` until the
-maintainer signs off. Afterwards run the data auditor's invariants and `check-setup.sh`.
+maintainer signs off. Afterwards run the data auditor's invariants and `check-setup.sh`, and look at sign-ups
+and the pauses on the console's page «مدیریت سایت»: they are back to what they were when the dump was made.
 
 ### 14.6 What members are told
 

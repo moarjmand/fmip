@@ -81,7 +81,7 @@ const { SiteChangeForm, SiteForms } = await import('./site-change');
 const { clearOffer, featureOffer, languageOffer, showOffer, signupsOffer, switchOffer } =
   await import('./site-offers');
 const { changeWords } = await import('./site-words');
-const { auditReasonWords } = await import('./words');
+const { auditActionWords, auditReasonWords } = await import('./words');
 const { changeSite, findForSite } = await import('@/lib/console-site-actions');
 
 const fa = CONSOLE_T.fa;
@@ -399,6 +399,7 @@ describe('a change (T-2306)', () => {
   it('puts each refusal into words of its own, and reads the page again when it had changed', async () => {
     const pause = { do: 'pause', target: 'chat', section: 'urgent' };
     const said: (string | null)[] = [];
+    const forPassword: boolean[] = [];
     for (const answer of [
       refused(400, { fields: { reason: 'x' } }),
       refused(400, { fields: { note: 'x' } }),
@@ -408,9 +409,14 @@ describe('a change (T-2306)', () => {
       refused(429, { message: 'Too many wrong passwords.' }),
       refused(400, { fields: { password: 'x' } }),
       refused(500),
-    ])
-      said.push((await send(pause, answer)).error);
+    ]) {
+      const state = await send(pause, answer);
+      said.push(state.error);
+      forPassword.push(state.password === true);
+    }
     expect(new Set(said).size).toBe(8);
+    // Where the hand goes back to: the password's own two, and no other.
+    expect(forPassword).toEqual([false, false, false, false, false, true, true, false]);
     expect(world.read).toBe(0);
     const stale = await send(pause, refused(409));
     expect(stale).toMatchObject({ conflict: true, section: 'urgent', done: null });
@@ -505,6 +511,18 @@ describe('finding a story or a match (T-2306)', () => {
 });
 
 describe('every change has its words', () => {
+  it("in the console's own audit, a wrong password with what it was for", () => {
+    for (const lang of ['fa', 'en'] satisfies ConsoleLang[]) {
+      const t = CONSOLE_T[lang];
+      for (const action of ['site.signups_closed', 'site.signups_opened'])
+        expect(auditActionWords(action, t).known, `${lang} ${action}`).toBe(true);
+    }
+    const said = ['an action on a member', 'opening sign-ups'].map((purpose) =>
+      auditReasonWords(`wrong password before ${purpose}`, CONSOLE_T.fa),
+    );
+    expect(said).toEqual(['پیش از کار روی یک عضو', 'پیش از باز کردن ثبت‌نام']);
+  });
+
   it('in the history too', () => {
     const html = text(draw(siteInTrouble()));
     for (const words of [

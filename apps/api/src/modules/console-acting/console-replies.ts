@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import type { ApiError, ConsoleMe } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { ConsolePeople } from '../agents-console/console-people.service';
+import type { ConsolePeople, PasswordPurpose } from '../agents-console/console-people.service';
 import type { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { refuseOverRate } from '../rate-limits/rate-limits.service';
 import type { ActOutcome, NoSiteRight } from './console-acting.service';
@@ -43,8 +43,9 @@ export async function passwordAgain(
   reply: FastifyReply,
   by: ConsoleMe,
   password: string,
+  purpose: PasswordPurpose,
 ): Promise<void> {
-  switch (await people.confirmPassword(by, password)) {
+  switch (await people.confirmPassword(by, password, purpose)) {
     case 'right':
       return;
     case 'wrong':

@@ -604,6 +604,8 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     fa: 'باز کردن گفت‌وگو یا بحث سایت',
     en: 'Site chat or discussion opened',
   },
+  'site.signups_closed': { fa: 'بستن ثبت‌نام سایت', en: 'Site sign-ups closed' },
+  'site.signups_opened': { fa: 'باز کردن ثبت‌نام سایت', en: 'Site sign-ups opened' },
   'site.story_hidden': { fa: 'پنهان کردن خبر سایت', en: 'Site story hidden' },
   'site.story_shown': { fa: 'نشان دادن دوباره‌ی خبر سایت', en: 'Site story shown again' },
   'site.match_featured': { fa: 'بازی ویژه‌ی صفحه‌ی اول', en: 'Home page match featured' },
@@ -647,8 +649,8 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     en: 'Site administrator account unlinked',
   },
   'console.password_refused': {
-    fa: 'رمز نادرست پیش از کار روی یک عضو',
-    en: 'Wrong password before an action on a member',
+    fa: 'رمز نادرست، وقتی کنسول دوباره آن را پرسید',
+    en: 'Wrong password when the console asked for it again',
   },
   // T-1994 (D-475): a section the agents' team added to its own review.
   'checklist.section_created': {
@@ -747,7 +749,8 @@ export function auditReasonWords(reason: string, t: ConsoleT): string {
     [/^looked up by a whole address$/, () => 'با ایمیل کامل'],
     [/^withdrawn on the console$/, () => 'انصراف در کنسول'],
     [/^wrong name or password$/, () => 'نام یا رمز نادرست'],
-    [/^wrong password before an action on a member$/, () => 'رمز نادرست'],
+    [/^wrong password before an action on a member$/, () => 'پیش از کار روی یک عضو'],
+    [/^wrong password before opening sign-ups$/, () => 'پیش از باز کردن ثبت‌نام'],
     [
       /^locked until \S+; \d+ session\(s\) ended$/,
       () => 'قفل پس از چند رمز نادرست؛ ورودهای باز همین نام بسته شد',

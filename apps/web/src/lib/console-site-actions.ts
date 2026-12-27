@@ -143,7 +143,11 @@ export async function changeSite(_: SiteChangeState, form: FormData): Promise<Si
     },
   );
   if (result.status === 401) redirect(await consoleUrl('/login'));
-  if (!result.ok && result.status !== 409) return refused(refusal(result.status, result.error, t));
+  if (!result.ok && result.status !== 409)
+    return {
+      ...refused(refusal(result.status, result.error, t)),
+      password: aboutPassword(result.status, result.error),
+    };
   revalidatePath('/console', 'layout');
   if (!result.ok) return refused(t(CONFLICT_WORDS), true);
   return { error: null, done: t(change.done), section, conflict: false };
@@ -154,9 +158,13 @@ const CONFLICT_WORDS: Words = {
   en: 'It changed in the meantime. See how it stands now and decide again.',
 };
 
+const aboutPassword = (status: number, error: ApiError | null): boolean =>
+  status === 429 ? passwordLocked(error?.message) : error?.fields?.password !== undefined;
+
 function refusal(status: number, error: ApiError | null, t: ConsoleT): string {
+  if (aboutPassword(status, error))
+    return t(status === 429 ? PASSWORD_WORDS.locked : PASSWORD_WORDS.wrong);
   if (status === 400) {
-    if (error?.fields?.password !== undefined) return t(PASSWORD_WORDS.wrong);
     if (error?.fields?.note !== undefined)
       return t(
         'یادداشت یک خط است، از ۳ تا ۱۶۰ نویسه، بی پیوند، نشانی و شماره‌ی تلفن.',
@@ -182,7 +190,6 @@ function refusal(status: number, error: ApiError | null, t: ConsoleT): string {
       'دیگر چنین چیزی در سایت نیست؛ صفحه را دوباره باز کنید.',
       'It is no longer on the site; open the page again.',
     );
-  if (status === 429 && passwordLocked(error?.message)) return t(PASSWORD_WORDS.locked);
   if (status === 429)
     return t(
       'این کار در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.',

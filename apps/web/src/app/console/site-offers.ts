@@ -29,7 +29,16 @@ import {
  */
 
 export type SiteAct =
-  'pause' | 'resume' | 'close' | 'open' | 'hide' | 'show' | 'feature' | 'clear' | 'hold' | 'release';
+  | 'pause'
+  | 'resume'
+  | 'close'
+  | 'open'
+  | 'hide'
+  | 'show'
+  | 'feature'
+  | 'clear'
+  | 'hold'
+  | 'release';
 
 export interface SiteOffer {
   /** Its own on the page. */
@@ -61,6 +70,8 @@ export interface SiteChangeState {
   section: string | null;
   /** Refused because it is no longer as the page showed it. */
   conflict: boolean;
+  /** Refused for the password, so that is where the hand goes back to. */
+  password?: boolean;
 }
 
 export interface SiteFoundRow {

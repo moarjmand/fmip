@@ -608,7 +608,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
         expect(answer.switches).toHaveLength(2);
       });
 
-      it('locks the name after five wrong passwords, and closing still works', async () => {
+      // The spec's sessions are a stand-in: that the fifth one also ends the real
+      // ones is held by the members' actions, which ask the same way.
+      it('locks the name after five wrong passwords, and closing asks no lock', async () => {
         expect(await code(post('signups/close'))).toBe(200);
         const seen = (await page()).signups!.last!.at;
         try {
@@ -617,6 +619,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
           // Not even the right one, until the lock is over.
           expect(await code(open(seen))).toBe(429);
           expect((await page()).signups!.state).toBe('closed');
+          const { rows: refused } = await pool.query<{ reason: string }>(
+            `SELECT reason FROM console_audit
+              WHERE actor_id = $1 AND action = 'console.password_refused'`,
+            [OWNER.id],
+          );
+          expect(refused).toEqual(
+            Array(4).fill({ reason: 'wrong password before opening sign-ups' }),
+          );
           await pool.query(`TRUNCATE ${SCHEMA}.signup_switch`);
           expect(await code(post('signups/close'))).toBe(200);
         } finally {

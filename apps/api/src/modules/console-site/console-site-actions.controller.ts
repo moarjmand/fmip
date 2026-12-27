@@ -99,7 +99,7 @@ export class ConsoleSiteActionsController {
   ): Promise<ConsoleSiteChangedResponse> {
     const by = await consolePerson(this.sessions, request);
     const { password, ...change } = checked(checkOpenSignups(body));
-    await passwordAgain(this.people, reply, by, password);
+    await passwordAgain(this.people, reply, by, password, 'opening sign-ups');
     return answer(reply, await this.actions.openSignups(by, change));
   }
 

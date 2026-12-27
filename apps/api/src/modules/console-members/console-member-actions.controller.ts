@@ -52,7 +52,7 @@ export class ConsoleMemberActionsController {
     if (!checked.ok) throw invalid(checked.fields);
     if (!isMemberId(id)) throw noSuchMember();
     const { status, reason, password } = checked.value;
-    await passwordAgain(this.people, reply, by, password);
+    await passwordAgain(this.people, reply, by, password, 'an action on a member');
     return answer(reply, await this.actions.setStatus(by, id.toLowerCase(), status, reason));
   }
 

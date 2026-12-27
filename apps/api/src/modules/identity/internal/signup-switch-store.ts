@@ -24,7 +24,13 @@ export type OpenOutcome = 'opened' | 'not_closed' | 'stale';
 export class PostgresSignupSwitchStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  /** Null when nobody ever closed them here. */
+  /** The door's own question, of this row and nothing else. */
+  async closed(): Promise<boolean> {
+    const { rows } = await this.pool.query<{ closed: boolean }>(`SELECT closed FROM signup_switch`);
+    return rows[0]?.closed === true;
+  }
+
+  /** The console's last change; null when nobody ever closed them here. */
   async read(): Promise<SignupSwitch | null> {
     const { rows } = await this.pool.query<Omit<SignupSwitch, 'at'> & { at: Date }>(
       `SELECT s.closed, u.username AS by, s.changed_at AS at, s.reason
