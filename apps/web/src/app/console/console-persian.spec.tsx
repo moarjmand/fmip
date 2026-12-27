@@ -27,6 +27,16 @@ import {
   MODEL_REPORT,
   MODEL_REPORT_DECEMBER,
 } from './model-report.fixture';
+import {
+  COMPARISONS,
+  COMPETITORS,
+  NOTES,
+  OURS,
+  THEIRS,
+  pageAnswer,
+  pictureOf,
+  uuid,
+} from './competitors.fixture';
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
@@ -168,6 +178,36 @@ vi.mock('@/lib/console-actions', () => {
     moveCanvasCard: async () => ({ ok: true, error: null, id: null }),
     removeCanvasCard: async () => ({ ok: true, error: null, id: null }),
     restoreCanvasCard: async () => ({ ok: true, error: null, id: null }),
+  };
+});
+// T-2376: the page of competitors.
+vi.mock('@/lib/console-competitor-actions', () => {
+  const action = async () => ({ error: null, done: null });
+  return {
+    saveCompetitor: action,
+    archiveCompetitor: action,
+    addCompetitorPage: action,
+    editCompetitorPage: action,
+    archiveCompetitorPage: action,
+    askForPicture: action,
+    removeCompetitorPicture: action,
+    addCompetitorNote: action,
+    removeCompetitorNote: action,
+    requestFromNote: action,
+    saveComparison: action,
+    removeComparison: action,
+  };
+});
+vi.mock('@/lib/console-competitors', () => {
+  const ok = <T,>(data: T) =>
+    Promise.resolve({ ok: true as const, status: 200, data, setCookie: null });
+  return {
+    consoleCompetitors: () => ok(COMPETITORS),
+    consoleCompetitorPage: () => ok(pageAnswer()),
+    consoleCompetitorPictures: () =>
+      ok({ generated_at: '', pictures: [pictureOf(OURS), pictureOf(THEIRS)] }),
+    consoleCompetitorNotes: () => ok(NOTES),
+    consoleCompetitorComparisons: () => ok(COMPARISONS),
   };
 });
 vi.mock('@/lib/console-api', () => {
@@ -991,6 +1031,9 @@ function stringsIn(value: unknown, out: Set<string> = new Set()): Set<string> {
   return out;
 }
 
+/** What the competitors' pages are given (T-2376): their Persian is people's own. */
+const COMPETITOR_DATA = [COMPETITORS, pageAnswer(), NOTES, COMPARISONS];
+
 /** What is Persian on a page once the data's own words are taken out. */
 function persianLeft(html: string, data: readonly string[]): string[] {
   const visible = html
@@ -1288,6 +1331,36 @@ describe('the Persian-only scan', () => {
           }),
         ),
     ],
+    ...['gallery', 'subjects', 'due', 'notes', 'saved', 'manage'].map(
+      (view): [string, () => Promise<string>] => [
+        `the competitors: ${view}`,
+        async () =>
+          render(
+            (await import('./(app)/competitors/page')).default({
+              searchParams: params({ view }),
+            }),
+          ),
+      ],
+    ),
+    [
+      'one page of a competitor',
+      async () =>
+        render(
+          (await import('./(app)/competitors/[id]/page')).default({
+            params: params({ id: uuid(20) }),
+            searchParams: params({}),
+          }),
+        ),
+    ],
+    [
+      'the competitors compared',
+      async () =>
+        render(
+          (await import('./(app)/competitors/compare/page')).default({
+            searchParams: params({ p: `${OURS.id},${THEIRS.id}` }),
+          }),
+        ),
+    ],
     [
       'the header',
       async () => render((await import('./(app)/layout')).default({ children: <p>بدنه</p> })),
@@ -1338,7 +1411,7 @@ describe('the Persian-only scan', () => {
         ...names.map((name) => api[name]!()),
         api.consoleCanvas!('teammate'),
       ]);
-      data = [...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, 'بدنه', 'فارسی'])]
+      data = [...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, COMPETITOR_DATA, 'بدنه', 'فارسی'])]
         .filter((text) => /[\u0600-\u06ff]/.test(text))
         .sort((a, b) => b.length - a.length);
     });
@@ -1538,6 +1611,9 @@ describe('the Persian-only scan', () => {
       './(app)/calendar/subscriptions/page',
       './(app)/canvas/page',
       './(app)/checklist/page',
+      './(app)/competitors/page',
+      './(app)/competitors/[id]/page',
+      './(app)/competitors/compare/page',
       './(app)/findings/page',
       './(app)/findings/[id]/page',
       './(app)/members/page',

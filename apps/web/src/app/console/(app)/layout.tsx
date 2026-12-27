@@ -33,6 +33,7 @@ const NAV = [
     links: [
       ['/reports', { fa: 'گزارش‌ها', en: 'Reports' }],
       ['/model', { fa: 'مدل پیش‌بینی', en: 'Forecast model' }],
+      ['/competitors', { fa: 'رقیب‌ها', en: 'Competitors' }],
     ],
   },
   {
