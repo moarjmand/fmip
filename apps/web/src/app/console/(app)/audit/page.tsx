@@ -104,7 +104,9 @@ export default async function ConsoleAuditPage({ searchParams }: Search) {
                             </p>
                           )}
                           <p className="text-xs break-all text-caption" dir="ltr">
-                            <span className="block text-end">{entry.target}</span>
+                            <span className={t.lang === 'fa' ? 'block text-end' : undefined}>
+                              {entry.target}
+                            </span>
                           </p>
                         </div>
                       </li>

@@ -417,7 +417,7 @@ export function DecidedDecision({ decision, site }: { decision: ConsoleDecision;
           {decision.options.length > 0 && (
             <ul className="flex flex-col gap-1">
               {decision.options.map((option) => (
-                <li key={option.key} dir="auto">
+                <li key={option.key} dir="auto" className="text-start">
                   {option.label === decision.answer ? '● ' : '○ '}
                   {option.label}
                 </li>
