@@ -203,7 +203,11 @@ export const FEATURE_HOURS: readonly (readonly [number, Words])[] = [
   [168, { fa: 'یک هفته', en: 'One week' }],
   [336, { fa: 'دو هفته', en: 'Two weeks' }],
 ];
-export const FEATURE_HOURS_FIRST = 24;
+const FEATURE_HOURS_LEAST = 24;
+/** The choice that lasts until this match is over, a day at least; the longest when none does. */
+export const featureHoursFor = (covers: number): number =>
+  (FEATURE_HOURS.find(([hours]) => hours >= Math.max(covers, FEATURE_HOURS_LEAST)) ??
+    FEATURE_HOURS.at(-1)!)[0];
 
 /** Every language the site has, by its name. */
 const LANGUAGE_NAMES: Record<string, Words> = {
