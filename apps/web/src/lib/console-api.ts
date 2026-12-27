@@ -25,11 +25,13 @@ import type {
   ConsoleModelReport,
   ConsoleServerRange,
   ConsoleServerReport,
+  ConsoleSiteResponse,
   ConsoleSnapshotResponse,
   SocialConsoleView,
   SocialConsoleWaiting,
 } from '@fmip/contracts';
 import { consoleBase } from './console-base';
+import type { ConsoleLang } from './console-lang';
 
 /**
  * The agents console's calls to the API (D-340), made by the web server with
@@ -170,6 +172,9 @@ export const consoleAudit = (by: ConsoleAuditBy, page: number) =>
 export const consoleModel = () => consoleCall<ConsoleModelReport>('model');
 export const consoleServer = (range: ConsoleServerRange) =>
   consoleCall<ConsoleServerReport>(`server?range=${range}`);
+/** The site's settings (T-2303), with teams and competitions named in the console's language. */
+export const consoleSite = (lang: ConsoleLang) =>
+  consoleCall<ConsoleSiteResponse>(`site?locale=${lang}`);
 /** The site's members (T-2288): a page of the list, and one of them. */
 export const consoleMembers = (query: string) =>
   consoleCall<ConsoleMembersResponse>(`members${query}`);
