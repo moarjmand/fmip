@@ -174,7 +174,12 @@ describe('one post (T-2332, D-601)', () => {
     // Asked about once, hours after it went out: that it is old by now is no answer.
     expect(state(6, 'none_yet', daysAgo(5.6)).state).toBe('none_yet');
     expect(state(2, 'undated').state).toBe('undated');
-    expect(state(40, 'not_listed')).toMatchObject({ state: 'not_listed', counting: 'cut_short' });
+    // Asked about to the end of its days, and never counted: nothing more will come.
+    expect(state(40, 'not_listed')).toMatchObject({ state: 'not_listed', counting: 'ended' });
+    expect(state(40, 'none_yet', daysAgo(20))).toMatchObject({
+      state: 'none_given',
+      counting: 'cut_short',
+    });
   });
 
   it('a network stops counting: X after twenty days, Instagram after thirty', () => {

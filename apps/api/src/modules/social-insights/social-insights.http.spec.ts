@@ -874,6 +874,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         });
         const stopped = await moduleRef.get(SocialInsightsService).view(person.id, NOW);
         expect(stopped.stopped_since).toBe('2051-06-20T10:00:00.000Z');
+        // Nothing is sent while the service does not answer: that lost a post as surely.
+        vi.spyOn(moduleRef.get(PostgresSocialDayStore), 'networkStates').mockResolvedValueOnce(
+          new Map([
+            [
+              'x',
+              {
+                reason: 'channel_unread',
+                since: new Date('2051-06-17T07:31:00Z'),
+                checked_at: new Date('2051-06-20T11:35:00Z'),
+              },
+            ],
+          ]),
+        );
+        const unread = await moduleRef.get(SocialInsightsService).view(NOW);
+        expect(unread.networks[0]).toMatchObject({ network: 'x', ready: null });
+        expect(unread.outcomes.find((o) => o.network === 'x')!.lost.not_connected).toBe(1);
       });
 
       it('says what waits, and that there is room for it', () => {

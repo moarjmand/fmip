@@ -304,10 +304,8 @@ export class SocialLedger {
       const heldHere = held.filter((h) => h.network === network);
       const limit = limits.find((l) => l.network === network)!;
       const state = states.get(network);
-      const down =
-        state === undefined || state.reason === null || NO_ANSWER.includes(state.reason)
-          ? null
-          : state.since;
+      // Nothing is sent while the publisher does not answer either, whatever the network's own state.
+      const down = state === undefined || state.reason === null ? null : state.since;
       const outcome: SocialInsightOutcome = {
         network,
         approved: rows.length,
