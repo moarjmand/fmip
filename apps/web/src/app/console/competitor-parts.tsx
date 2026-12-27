@@ -277,4 +277,62 @@ export function CompetitorSection({
   );
 }
 
+/**
+ * The competitors with nothing to look at, in one short list below the others:
+ * a section each would put the pictures of the last one far down the page.
+ */
+export function WithoutPictures({
+  rows,
+  device,
+}: {
+  rows: { competitor: Competitor; pages: CompetitorPage[] }[];
+  device: CompetitorDevice | null;
+}) {
+  const t = useT();
+  return (
+    <section
+      aria-labelledby="competitors-without"
+      className="flex flex-col gap-2 border-t border-default pt-5"
+    >
+      <h2 id="competitors-without" className="text-lg font-bold text-fg">
+        {device === null
+          ? t('هنوز عکسی ندارند', 'No picture yet')
+          : t(
+              `روی ${t(DEVICE_WORDS[device])} عکسی ندارند`,
+              `No picture on a ${t(DEVICE_WORDS[device]).toLowerCase()}`,
+            )}
+      </h2>
+      <ul>
+        {rows.map(({ competitor, pages }) => (
+          <li key={competitor.id} className="border-t border-default first:border-t-0">
+            <details>
+              <summary
+                className={`flex min-h-touch cursor-pointer flex-wrap items-center gap-x-3 text-sm marker:content-none ${FOCUS}`}
+              >
+                <b className="text-fg underline underline-offset-4">
+                  <Name one={competitor} />
+                </b>
+                {competitor.is_us && (
+                  <span className="text-muted">{t('سایت خودمان', 'Our own site')}</span>
+                )}
+                <span className="text-muted">
+                  {t(
+                    `${t.n(pages.length)} صفحه`,
+                    `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`,
+                  )}
+                </span>
+              </summary>
+              <ul className="ps-4 pb-2">
+                {pages.map((page) => (
+                  <BarePage key={page.id} competitor={competitor} page={page} />
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export const kindWords = (page: Pick<CompetitorPage, 'kind'>) => KIND_WORDS[page.kind];

@@ -65,12 +65,18 @@ export function ActButton({
   className?: string;
 }) {
   const t = useT();
+  const router = useRouter();
   const [asked, setAsked] = useState(false);
   const [state, setState] = useState<ConsoleFormState>({ error: null, done: null });
   const [pending, start] = useTransition();
   const run = (): void => {
     setAsked(false);
-    start(async () => setState(await act()));
+    start(async () => {
+      const next = await act();
+      setState(next);
+      // Refused: mostly somebody else has done it already, and the page should show it.
+      if (next.error !== null) router.refresh();
+    });
   };
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
@@ -144,7 +150,13 @@ export function CompetitorForm({ one }: { one?: Competitor }) {
           />
         </Labelled>
         <Labelled words={t('گروه', 'Group')}>
-          <select name="field" defaultValue={one?.field ?? 'persian'} className={FIELD}>
+          {/* Keyed by what is kept: a list does not follow its default, and would send the old choice. */}
+          <select
+            key={one?.field}
+            name="field"
+            defaultValue={one?.field ?? 'persian'}
+            className={FIELD}
+          >
             {COMPETITOR_FIELDS.map((field) => (
               <option key={field} value={field}>
                 {t(FIELD_WORDS[field])}
@@ -179,7 +191,7 @@ function TopicField({ value }: { value?: string }) {
   const t = useT();
   return (
     <Labelled words={t('موضوع', 'Subject')}>
-      <select name="topic" defaultValue={value ?? 'home'} className={FIELD}>
+      <select key={value} name="topic" defaultValue={value ?? 'home'} className={FIELD}>
         {COMPETITOR_TOPICS.map((topic) => (
           <option key={topic} value={topic}>
             {t(TOPIC_WORDS[topic])}

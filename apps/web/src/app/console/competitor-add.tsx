@@ -51,6 +51,12 @@ const isText = (event: ClipboardEvent): boolean =>
   (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) &&
   (event.clipboardData?.getData('text/plain') ?? '') !== '';
 
+/** Whether a remark on the picture above is half written: opening another picture would lose it. */
+const remarkBegun = (): boolean =>
+  Array.from(document.querySelectorAll<HTMLTextAreaElement>('textarea[data-remark]')).some(
+    (field) => field.value.trim() !== '',
+  );
+
 export function AddPicture({
   base,
   pageId,
@@ -58,6 +64,7 @@ export function AddPicture({
   today,
   keepDays,
   suggestions,
+  showing,
 }: {
   base: string;
   pageId: string;
@@ -67,6 +74,8 @@ export function AddPicture({
   keepDays: number;
   /** Ready sentences for what is compared. */
   suggestions: readonly string[];
+  /** The picture open above the form, if any. */
+  showing: string | null;
 }) {
   const t = useT();
   const router = useRouter();
@@ -174,7 +183,9 @@ export function AddPicture({
       forget();
       setNote('');
       setSaid({ bad: false, words: t('عکس اضافه شد.', 'Picture added.') });
-      router.replace(`${base}${pageHref(pageId, answer?.id)}`, { scroll: false });
+      // The new picture opens, unless a remark on the one that is open is being written.
+      const next = showing !== null && remarkBegun() ? showing : answer?.id;
+      router.replace(`${base}${pageHref(pageId, next)}`, { scroll: false });
       router.refresh();
     };
     xhr.onerror = () => {
@@ -350,6 +361,14 @@ export function AddPicture({
               style={{ inlineSize: `${Math.round(progress * 100)}%` }}
             />
           </div>
+        )}
+        {progress !== null && (
+          <p className="text-xs text-muted">
+            {t(
+              'تا پایان بارگذاری همین‌جا بمانید: اگر بروید و بارگذاری نشود، خبری نمی‌گیرید.',
+              'Stay until it is up: if you leave and it fails, nothing tells you.',
+            )}
+          </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <button

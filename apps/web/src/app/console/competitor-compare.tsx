@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { CompetitorPictureOf } from '@fmip/contracts';
 import { COMPETITOR_COMPARE_MIN } from '@fmip/contracts/console';
@@ -66,7 +67,12 @@ export function CompareBoard({
   look: CompareLook;
 }) {
   const t = useT();
-  const [look, setLook] = useState(opened);
+  // The address says how they are looked at, so a walk away and back finds it as it was left.
+  const address: URLSearchParams | null = useSearchParams();
+  const look: CompareLook =
+    address === null
+      ? opened
+      : { apart: address.get('apart') === '1', over: address.get('over') === '1' };
   const panes = useRef(new Map<string, HTMLDivElement>());
   /** The pane under the hand: only its scroll moves the others, so none answers back. */
   const leader = useRef<string | null>(null);
@@ -107,7 +113,6 @@ export function CompareBoard({
   const href = (next: readonly string[], as = look): string =>
     `${base}${compareHref(next, saved, as)}`;
   const show = (next: CompareLook): void => {
-    setLook(next);
     window.history.replaceState(null, '', href(ids, next));
   };
   return (

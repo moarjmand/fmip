@@ -114,6 +114,7 @@ vi.mock('next/headers', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => '/findings',
   useRouter: () => ({ refresh: () => undefined }),
+  useSearchParams: () => null,
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },

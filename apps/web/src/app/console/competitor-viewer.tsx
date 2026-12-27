@@ -302,6 +302,7 @@ export function PictureViewer({
             </div>
           </fieldset>
           <textarea
+            data-remark=""
             value={body}
             onChange={(event) => setBody(event.currentTarget.value)}
             maxLength={COMPETITOR_NOTE_MAX}

@@ -3,7 +3,7 @@ import { COMPETITOR_DEVICES, COMPETITOR_FIELDS } from '@fmip/contracts/console';
 import { useT } from '#console-t';
 import { Chips, chip } from './competitor-chips';
 import { FirstPictures } from './competitor-first';
-import { CompetitorSection } from './competitor-parts';
+import { CompetitorSection, WithoutPictures } from './competitor-parts';
 import {
   type CompetitorsQuery,
   DEVICE_WORDS,
@@ -11,6 +11,7 @@ import {
   LINK,
   competitorsHref,
   galleryOf,
+  shownPicture,
 } from './competitor-words';
 import { ConsoleLink as Link } from './console-link';
 import { Card } from './ui';
@@ -28,6 +29,9 @@ export function GalleryView({
   const t = useT();
   const open = data.competitors.filter((one) => !one.archived);
   const shown = galleryOf(data.competitors, query);
+  const pictured = (row: (typeof shown)[number]): boolean =>
+    row.pages.some((page) => shownPicture(page, query.device) !== null);
+  const without = shown.filter((row) => !pictured(row));
   const none = data.storage.pictures === 0;
   const href = (change: Partial<CompetitorsQuery>): string =>
     competitorsHref({ field: query.field, device: query.device, held: query.held, ...change });
@@ -96,7 +100,7 @@ export function GalleryView({
           </p>
         </Card>
       )}
-      {shown.map(({ competitor, pages }) => (
+      {shown.filter(pictured).map(({ competitor, pages }) => (
         <CompetitorSection
           key={competitor.id}
           base={base}
@@ -105,6 +109,7 @@ export function GalleryView({
           device={query.device}
         />
       ))}
+      {without.length > 0 && <WithoutPictures rows={without} device={query.device} />}
     </>
   );
 }

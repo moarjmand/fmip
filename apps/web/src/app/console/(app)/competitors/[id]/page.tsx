@@ -170,6 +170,7 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
             url={page.url}
             today={today(answer.data.generated_at)}
             keepDays={competitorKeepDays(page.kind)}
+            showing={shown?.id ?? null}
             suggestions={[
               t('چیدمان بالای صفحه', 'The top of the page'),
               t('نمایش نتیجه‌ها', 'How results are shown'),

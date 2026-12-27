@@ -53,6 +53,7 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => undefined, replace: () => undefined }),
+  useSearchParams: () => null,
   notFound: () => {
     throw new Error('NOT_FOUND');
   },
@@ -312,9 +313,25 @@ describe('the page', () => {
       expect(html).toContain('قدیمی');
       expect(html).not.toContain('تازه</span>');
     }
-    expect(await list({ device: 'phone' })).toContain('۱ صفحه که روی گوشی عکس ندارد');
+    expect(await list({ device: 'phone' })).toContain('روی گوشی عکسی ندارند');
     expect(await list({ view: 'subjects' })).toContain('از صفحه‌ی خودمان روی گوشی هنوز عکسی نیست');
     expect(await list({ device: 'desktop' })).toContain('تازه</span>');
+  });
+
+  it('gathers those with no picture in one list, below every one that has some', async () => {
+    const [ours, theirs, third] = COMPETITORS.competitors;
+    const bare = theirs!.pages.map((one) => ({ ...one, latest: { phone: null, desktop: null } }));
+    state.list = ok({
+      ...COMPETITORS,
+      competitors: [{ ...theirs!, pages: bare }, ours!, { ...third!, pages: [] }],
+    });
+    const html = await list();
+    const start = html.indexOf('هنوز عکسی ندارند');
+    expect(start).toBeGreaterThan(html.indexOf(`competitor-pictures/${OURS.id}`));
+    expect(html.slice(start)).toContain(theirs!.name_fa ?? theirs!.name);
+    expect(html.slice(start)).toContain(bare[0]!.url);
+    expect(html).not.toContain(`id="competitor-${theirs!.id}"`);
+    expect(await list({ held: '1' })).not.toContain('هنوز عکسی ندارند');
   });
 
   it('says where to start while there is no picture', async () => {

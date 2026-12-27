@@ -40,7 +40,7 @@ export function SavedView({
                 one.pictures.map((picture) => picture.id),
                 one.id,
               )}
-              className={`underline-offset-4 hover:underline ${FOCUS}`}
+              className={`inline-flex min-h-8 items-center underline-offset-4 hover:underline ${FOCUS}`}
             >
               <bdi>{one.title}</bdi>
             </Link>
