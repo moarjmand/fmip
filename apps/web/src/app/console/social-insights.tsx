@@ -30,6 +30,7 @@ import {
   LOSS_WORDS,
   NETWORK_NAME,
   NETWORK_ORDER,
+  NUMBERS,
   REFUSAL_WORDS,
   minutesWords,
 } from './social-insights-words';
@@ -63,7 +64,8 @@ export function readingState(
   return now - new Date(reading.last_good_at).getTime() > STALE_AFTER_MS ? 'old' : 'ok';
 }
 
-function ReadingStrip({ view, control }: { view: SocialInsightsView; control?: ReactNode }) {
+/** Whether the counts can be trusted today; the switch itself is at the end of the page. */
+function ReadingStrip({ view }: { view: SocialInsightsView }) {
   const t = useT();
   const { reading } = view;
   const state = readingState(view);
@@ -85,9 +87,8 @@ function ReadingStrip({ view, control }: { view: SocialInsightsView; control?: R
   }[state];
   return (
     <section
-      id="reading"
       aria-label={t('وضعیت آمار', 'State of the counts')}
-      className={`flex scroll-mt-4 flex-col gap-2 rounded-card border bg-surface px-4 py-3 text-sm ${state === 'refused' ? 'border-danger' : state === 'old' ? 'border-warning' : 'border-default'}`}
+      className={`flex flex-col gap-2 rounded-card border bg-surface px-4 py-3 text-sm ${state === 'refused' ? 'border-danger' : state === 'old' ? 'border-warning' : 'border-default'}`}
     >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
         <p className="flex items-center gap-2 font-bold">
@@ -133,7 +134,6 @@ function ReadingStrip({ view, control }: { view: SocialInsightsView; control?: R
           )}
         </p>
       )}
-      {control}
     </section>
   );
 }
@@ -203,10 +203,15 @@ function Tiles({ view }: { view: SocialInsightsView }) {
         sub={
           rows[0] === undefined
             ? t('در همین بازه', 'in the same time')
-            : t(
-                `بیشتر چون: ${LOSS_WORDS[rows[0].cause].name.fa}`,
-                `Mostly: ${LOSS_WORDS[rows[0].cause].name.en.toLowerCase()}`,
-              )
+            : rows[0].cause === 'not_recorded'
+              ? t(
+                  `علت ${t.n(rows[0].total)} تا ثبت نشده`,
+                  `${t.n(rows[0].total)} without a recorded cause`,
+                )
+              : t(
+                  `بیشترین علت: ${LOSS_WORDS[rows[0].cause].name.fa} (${t.n(rows[0].total)})`,
+                  `Most often: ${LOSS_WORDS[rows[0].cause].name.en.toLowerCase()} (${t.n(rows[0].total)})`,
+                )
         }
       />
       <Tile
@@ -252,6 +257,12 @@ function Losses({ view }: { view: SocialInsightsView }) {
         </p>
       ) : (
         <>
+          <p className="text-xs text-muted">
+            {t(
+              `پست‌هایی که در ${t.n(SOCIAL_LOSS_DAYS)} روز گذشته تأیید شدند`,
+              `Of the posts approved in the last ${t.n(SOCIAL_LOSS_DAYS)} days`,
+            )}
+          </p>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-default text-xs text-muted">
@@ -277,7 +288,7 @@ function Losses({ view }: { view: SocialInsightsView }) {
                   {NETWORK_ORDER.map((n) => (
                     <td
                       key={n}
-                      className={`py-2 text-end tabular-nums ${row.of[n] === 0 ? 'text-caption' : 'font-bold'}`}
+                      className={`py-2 text-end ${NUMBERS} ${row.of[n] === 0 ? 'text-caption' : 'font-bold'}`}
                     >
                       {t.n(row.of[n])}
                     </td>
@@ -325,7 +336,7 @@ function Weeks({ view }: { view: SocialInsightsView }) {
   const before = (week: string) =>
     from === null ||
     new Date(`${week}T00:00:00Z`).getTime() + 7 * DAY_MS <= new Date(from).getTime();
-  const cell = 'py-2 text-end tabular-nums';
+  const cell = `py-2 text-end ${NUMBERS}`;
   return (
     <Card title={t('هفته به هفته', 'Week by week')}>
       <div className="overflow-x-auto">
@@ -477,10 +488,7 @@ function EveryPost({
             [
               'card',
               true,
-              t(
-                'توخالی: عدد روز هفتم ندارد یا هنوز نرسیده',
-                'Hollow: no seventh-day count, or not there yet',
-              ),
+              t('توخالی: عددش مال روز هفتم نیست', 'Hollow: its count is not of the seventh day'),
             ],
           ] as const
         ).map(([medium, open, words]) => (
@@ -564,7 +572,7 @@ export function SocialInsights({
   view: SocialInsightsView;
   query: InsightsQuery;
   base?: string;
-  /** The switch of reading, a person's marks and the experiments (T-2335). */
+  /** The switch of reading, a person's marks, and the experiments with the followers (T-2335). */
   control?: ReactNode;
   mark?: (post: SocialInsightPost) => ReactNode;
   children?: ReactNode;
@@ -599,17 +607,41 @@ export function SocialInsights({
           )}
         </p>
       )}
-      <ReadingStrip view={view} control={control} />
+      {/* A phone's first screen says what to do; the way to the weekly work is beside it. */}
+      <ReadingStrip view={view} />
+      <nav aria-label={t('بخش‌های صفحه', 'Parts of the page')} className="flex flex-wrap gap-x-5">
+        {(
+          [
+            ['#posts', t('پست‌ها', 'Posts')],
+            ['#compare', t('مقایسه‌ها', 'Comparisons')],
+            ...(children === undefined
+              ? []
+              : [
+                  ['#experiments', t('آزمایش‌ها', 'Experiments')],
+                  ['#followers', t('دنبال‌کننده‌ها', 'Followers')],
+                ]),
+          ] as [string, string][]
+        ).map(([href, words]) => (
+          <a
+            key={href}
+            href={href}
+            className="inline-flex min-h-touch items-center text-sm text-accent underline underline-offset-4"
+          >
+            {words}
+          </a>
+        ))}
+      </nav>
+      <NextSteps view={view} />
       <Tiles view={view} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
-        <NextSteps view={view} />
         <Losses view={view} />
+        <Weeks view={view} />
       </div>
       <EveryPost view={view} query={query} base={base} />
       <Comparisons view={view} />
-      <Weeks view={view} />
-      {children}
       <InsightPosts posts={view.posts} query={query} base={base} mark={mark} />
+      {children}
+      {control}
     </>
   );
 }

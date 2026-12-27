@@ -12,6 +12,7 @@ import {
   GROUP_WORDS,
   NETWORK_NAME,
   NETWORK_ORDER,
+  NUMBERS,
   verdictWords,
 } from './social-insights-words';
 import { Ltr } from './social-parts';
@@ -81,7 +82,7 @@ function Answered({ c }: { c: SocialInsightComparison }) {
             <dd className="order-3 col-span-2 sm:order-none sm:col-span-1">
               <Lane values={g.values} middle={g.median} top={top} />
             </dd>
-            <dd className="text-end text-sm tabular-nums">
+            <dd className={`text-end text-sm ${NUMBERS}`}>
               {g.median === null ? (
                 <span className="text-muted">{t('میانه ندارد', 'No middle yet')}</span>
               ) : (
@@ -105,10 +106,12 @@ export function Comparisons({ view }: { view: SocialInsightsView }) {
     const own = view.comparisons.filter((c) => c.network === network);
     return {
       network,
+      posts: view.posts.some((p) => p.network === network),
       ready: own.filter((c) => c.verdict !== 'too_few'),
       early: own.filter((c) => c.verdict === 'too_few'),
     };
-  }).filter((n) => n.ready.length + n.early.length > 0);
+  });
+  const any = networks.some((n) => n.ready.length + n.early.length > 0);
   return (
     <section id="compare" aria-label={t('مقایسه‌ها', 'Comparisons')} className="scroll-mt-4">
       <Card title={t('چه چیزی بیشتر دیده می‌شود؟', 'What is seen more?')}>
@@ -118,7 +121,7 @@ export function Comparisons({ view }: { view: SocialInsightsView }) {
             `Each post is compared by its count on day ${t.n(SOCIAL_COMPARE_AT_DAYS)}, so older posts are not ahead for their age, and each network stands alone. A dot is a post; the upright line is the group’s middle.`,
           )}
         </p>
-        {networks.length === 0 ? (
+        {!any ? (
           <p className="mt-3 rounded-tile border border-dashed border-default p-4 text-sm text-muted">
             {t(
               'هنوز دو گروه برای مقایسه نیست. وقتی پست‌ها به هفت روز برسند و آمارشان خوانده شود، مقایسه‌ها اینجا می‌آیند.',
@@ -127,45 +130,58 @@ export function Comparisons({ view }: { view: SocialInsightsView }) {
           </p>
         ) : (
           <div className="mt-4 flex flex-col gap-6">
-            {networks.map((n) => (
-              <div key={n.network} className="flex flex-col gap-3">
-                <h3 className="flex flex-wrap items-baseline gap-x-2 border-b border-default pb-1 text-sm font-bold">
-                  <Ltr>{NETWORK_NAME[n.network]}</Ltr>
-                  <span className="text-xs font-normal text-muted">
-                    {t(FIGURE_WORDS[SOCIAL_HEADLINE[n.network]].name)}
-                  </span>
-                </h3>
-                {n.ready.length > 0 && (
-                  <ul className="divide-y divide-default">
-                    {n.ready.map((c) => (
-                      <Answered key={c.by} c={c} />
-                    ))}
-                  </ul>
-                )}
-                {n.early.length > 0 && (
-                  <div className="flex flex-col gap-2 rounded-tile border border-dashed border-default p-3">
-                    <h4 className="text-xs text-muted">
+            {networks
+              .filter((n) => n.posts)
+              .map((n) => (
+                <div key={n.network} className="flex flex-col gap-3">
+                  <h3 className="flex flex-wrap items-baseline gap-x-2 border-b border-default pb-1 text-sm font-bold">
+                    <Ltr>{NETWORK_NAME[n.network]}</Ltr>
+                    <span className="text-xs font-normal text-muted">
+                      {t(FIGURE_WORDS[SOCIAL_HEADLINE[n.network]].name)}
+                    </span>
+                  </h3>
+                  {n.ready.length + n.early.length === 0 && (
+                    <p className="text-sm text-muted">
                       {t(
-                        `هنوز زود است؛ از هر گروه ${t.n(SOCIAL_DIRECTION_FROM)} پست لازم است:`,
-                        `Too early to say; ${t.n(SOCIAL_DIRECTION_FROM)} posts are needed in each group:`,
+                        'هنوز عددی برای مقایسه نیست؛ دلیلش کنار هر پست در فهرست آمده است.',
+                        'No counts to compare yet; the list says why beside each post.',
                       )}
-                    </h4>
-                    <ul className="flex flex-col gap-1 text-sm">
-                      {n.early.map((c) => (
-                        <li key={c.by} className="flex flex-wrap items-baseline gap-x-2">
-                          <span>{t(COMPARE_WORDS[c.by])}</span>
-                          <span className="text-xs text-muted">
-                            {c.groups
-                              .map((g) => `${t(GROUP_WORDS[g.key])}: ${t.n(g.posts)}`)
-                              .join(t.comma)}
-                          </span>
-                        </li>
+                    </p>
+                  )}
+                  {n.ready.length > 0 && (
+                    <ul className="divide-y divide-default">
+                      {n.ready.map((c) => (
+                        <Answered key={c.by} c={c} />
                       ))}
                     </ul>
-                  </div>
-                )}
-              </div>
-            ))}
+                  )}
+                  {n.early.length > 0 && (
+                    <div className="flex flex-col gap-2 rounded-tile border border-dashed border-default p-3">
+                      <h4 className="text-xs text-muted">
+                        {t(
+                          `هنوز زود است؛ از هر گروه ${t.n(SOCIAL_DIRECTION_FROM)} پست لازم است:`,
+                          `Too early to say; ${t.n(SOCIAL_DIRECTION_FROM)} posts are needed in each group:`,
+                        )}
+                      </h4>
+                      <ul className="flex flex-col gap-2 text-sm">
+                        {n.early.map((c) => (
+                          <li
+                            key={c.by}
+                            className="flex flex-col sm:flex-row sm:items-baseline sm:gap-x-2"
+                          >
+                            <span>{t(COMPARE_WORDS[c.by])}</span>
+                            <span className="text-xs text-muted">
+                              {c.groups
+                                .map((g) => `${t(GROUP_WORDS[g.key])}: ${t.n(g.posts)}`)
+                                .join(t.comma)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ))}
           </div>
         )}
         {view.posts.length > 0 && !view.posts.some((p) => /[\u0600-\u06ff]/.test(p.body)) && (

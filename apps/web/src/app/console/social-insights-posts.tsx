@@ -12,6 +12,7 @@ import {
   MEDIUM_WORDS,
   NETWORK_NAME,
   NETWORK_ORDER,
+  NUMBERS,
   NO_COUNTS_SHORT,
   NO_COUNTS_WORDS,
   SUBJECT_WORDS,
@@ -197,7 +198,7 @@ function PostRow({
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <Ltr className="max-w-full self-start truncate text-sm font-semibold">
+          <Ltr className="line-clamp-2 max-w-full self-start text-sm font-semibold">
             {postName(post)}
           </Ltr>
           <span className="text-xs text-muted">{postKind(post, t)}</span>
@@ -212,9 +213,9 @@ function PostRow({
             </span>
           )}
         </span>
-        <span className="flex w-20 shrink-0 md:w-28 flex-col items-end text-end">
+        <span className="flex w-20 shrink-0 flex-col md:w-28 items-end text-end">
           {headline.value !== null && (
-            <span className="text-base font-bold tabular-nums">{headline.value}</span>
+            <span className={`text-base font-bold ${NUMBERS}`}>{headline.value}</span>
           )}
           <span className="text-xs text-muted">{headline.words}</span>
         </span>

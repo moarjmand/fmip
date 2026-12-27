@@ -111,6 +111,12 @@ export const figureValue = (figure: SocialFigure, value: number, t: ConsoleT): s
   figure === 'watch_avg_ms' || figure === 'watch_total_ms' ? lengthWords(value, t) : t.n(value);
 
 /** Why a post that was approved did not go out, and what it means. */
+/**
+ * Digits of one width in a column of numbers, in English only: the Persian face's own tabular
+ * digits stand far apart (measured: ten of ۱ are 2.3 times as wide), so 20 reads as 2 and 0.
+ */
+export const NUMBERS = '[&:lang(en)]:tabular-nums';
+
 export const LOSS_WORDS: Record<SocialLossCause, { name: Words; means: Words }> = {
   too_late: {
     name: { fa: 'دیر تأیید شد', en: 'Approved too late' },

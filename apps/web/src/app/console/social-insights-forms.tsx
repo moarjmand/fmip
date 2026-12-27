@@ -37,7 +37,8 @@ import {
   VERDICT_WORDS,
   resultWords,
 } from './social-insights-forms-words';
-import { NETWORK_NAME, NETWORK_ORDER } from './social-insights-words';
+import { LastingForm, SaidHere } from './social-insights-said';
+import { NETWORK_NAME, NETWORK_ORDER, NUMBERS } from './social-insights-words';
 import { DANGER_BUTTON, Ltr, QUIET_BUTTON } from './social-parts';
 import { Badge, Card, inputClass } from './ui';
 
@@ -82,103 +83,114 @@ export function ReadingControl({ view }: { view: SocialInsightsView }) {
   const t = useT();
   const { reading } = view;
   return (
-    <div className="flex flex-col gap-1">
-      {reading.changed_at !== null && (
-        <p className="text-xs text-muted">
-          {reading.on ? t('روشن شده در', 'Turned on') : t('خاموش شده در', 'Turned off')}{' '}
-          {t.when(reading.changed_at)}
-          {reading.changed_by !== null && (
-            <>
-              {' '}
-              {t('به دست', 'by')} <Own>{reading.changed_by}</Own>
-            </>
-          )}
-          {reading.reason !== null && reading.reason !== '' && (
-            <>
-              {' · '}
-              <Own>{reading.reason}</Own>
-            </>
-          )}
-        </p>
-      )}
-      <details>
-        <summary className={SUMMARY}>
-          {reading.on
-            ? t('خاموش کردن خواندن آمار', 'Turn the reading of counts off')
-            : t('روشن کردن خواندن آمار', 'Turn the reading of counts on')}
-        </summary>
-        <div className="flex max-w-measure flex-col gap-3 pb-2">
-          <p className="text-muted">
-            {reading.on
-              ? t(
-                  'با خاموش کردن، سرور دیگر چیزی از Buffer نمی‌پرسد. آنچه تا امروز خوانده شده می‌ماند و انتشار پست‌ها تغییری نمی‌کند.',
-                  'Once off, the server asks Buffer nothing more. What was read so far stays, and publishing does not change.',
-                )
-              : t(
-                  'سرور روزی یکی‌دو بار آمار پست‌های خودمان را با همان کلید انتشار از Buffer می‌پرسد: فقط جمع‌ها، بی هیچ نامی. این عددها فقط در کنسول دیده می‌شوند و انتشار پست‌ها تغییری نمی‌کند.',
-                  'Once or twice a day the server asks Buffer for the counts of our own posts, with the key that publishes them: totals only, no names. They are shown on the console alone, and publishing does not change.',
-                )}
-          </p>
-          <ConsoleForm
-            action={setSocialReading}
-            submit={
-              reading.on
-                ? t('خواندن را خاموش کن', 'Turn reading off')
-                : t('خواندن را روشن کن', 'Turn reading on')
-            }
-            submitClassName={reading.on ? DANGER_BUTTON : undefined}
-          >
-            <input type="hidden" name="on" value={reading.on ? 'false' : 'true'} />
-            <Labelled
-              label={t('دلیل', 'Reason')}
-              help={t('در سابقه‌ی کنسول می‌ماند.', 'It is kept in the console’s log.')}
-            >
-              <input
-                name="reason"
-                required
-                minLength={3}
-                maxLength={SOCIAL_READING_REASON_MAX}
-                className={inputClass}
-              />
-            </Labelled>
-          </ConsoleForm>
-        </div>
-      </details>
-      {reading.newest_as_of !== null && (
-        <details>
-          <summary className={SUMMARY}>
-            {t('پاک کردن همه‌ی آمارهای خوانده‌شده', 'Delete every count that was read')}
-          </summary>
-          <div className="flex max-w-measure flex-col gap-3 pb-2">
-            <p className="text-danger">
-              {t(
-                'همه‌ی عددهای این صفحه پاک می‌شوند، خواندن هم خاموش می‌شود و برنمی‌گردد. نتیجه‌ی آزمایش‌ها هم از دست می‌رود. نظرها، آزمایش‌ها و دنبال‌کننده‌ها می‌مانند، با هر عددی که در متنشان نوشته باشید.',
-                'Every count on this page is deleted, reading is turned off, and it cannot be undone. The experiments lose their results. Marks, experiments and followers stay, with any count typed in their text.',
+    <section
+      id="reading"
+      aria-label={t('خواندن آمار', 'Reading of counts')}
+      className="scroll-mt-4"
+    >
+      <Card title={t('خواندن آمار', 'Reading of counts')}>
+        <SaidHere className="flex flex-col gap-1 text-sm">
+          {reading.changed_at !== null && (
+            <p className="text-xs text-muted">
+              {reading.on ? t('روشن شده در', 'Turned on') : t('خاموش شده در', 'Turned off')}{' '}
+              {t.when(reading.changed_at)}
+              {reading.changed_by !== null && (
+                <>
+                  {' '}
+                  {t('به دست', 'by')} <Own>{reading.changed_by}</Own>
+                </>
+              )}
+              {reading.reason !== null && reading.reason !== '' && (
+                <>
+                  {' · '}
+                  <Own>{reading.reason}</Own>
+                </>
               )}
             </p>
-            <ConsoleForm
-              action={deleteSocialReadings}
-              submit={t('همه را پاک کن', 'Delete them all')}
-              submitClassName={DANGER_BUTTON}
-            >
-              <Labelled label={t('دلیل', 'Reason')}>
-                <input
-                  name="reason"
-                  required
-                  minLength={3}
-                  maxLength={SOCIAL_READING_REASON_MAX}
-                  className={inputClass}
-                />
-              </Labelled>
-              <label className="flex min-h-touch items-center gap-2">
-                <input type="checkbox" name="sure" value="yes" required className="size-5" />
-                {t('می‌دانم که برنمی‌گردد.', 'I know it cannot be undone.')}
-              </label>
-            </ConsoleForm>
-          </div>
-        </details>
-      )}
-    </div>
+          )}
+          <details open={!reading.on}>
+            <summary className={SUMMARY}>
+              {reading.on
+                ? t('خاموش کردن خواندن آمار', 'Turn the reading of counts off')
+                : t('روشن کردن خواندن آمار', 'Turn the reading of counts on')}
+            </summary>
+            <div className="flex max-w-measure flex-col gap-3 pb-2">
+              <p className="text-muted">
+                {reading.on
+                  ? t(
+                      'با خاموش کردن، سرور دیگر چیزی از Buffer نمی‌پرسد. آنچه تا امروز خوانده شده می‌ماند و انتشار پست‌ها تغییری نمی‌کند.',
+                      'Once off, the server asks Buffer nothing more. What was read so far stays, and publishing does not change.',
+                    )
+                  : t(
+                      'سرور روزی یکی‌دو بار آمار پست‌های خودمان را با همان کلید انتشار از Buffer می‌پرسد: فقط جمع‌ها، بی هیچ نامی. این عددها فقط در کنسول دیده می‌شوند و انتشار پست‌ها تغییری نمی‌کند.',
+                      'Once or twice a day the server asks Buffer for the counts of our own posts, with the key that publishes them: totals only, no names. They are shown on the console alone, and publishing does not change.',
+                    )}
+              </p>
+              <LastingForm
+                action={setSocialReading}
+                submit={
+                  reading.on
+                    ? t('خواندن را خاموش کن', 'Turn reading off')
+                    : t('خواندن را روشن کن', 'Turn reading on')
+                }
+                submitClassName={reading.on ? DANGER_BUTTON : undefined}
+              >
+                <input type="hidden" name="on" value={reading.on ? 'false' : 'true'} />
+                <Labelled
+                  label={t('دلیل', 'Reason')}
+                  help={t('در سابقه‌ی کنسول می‌ماند.', 'It is kept in the console’s log.')}
+                >
+                  <input
+                    name="reason"
+                    required
+                    minLength={3}
+                    maxLength={SOCIAL_READING_REASON_MAX}
+                    className={inputClass}
+                  />
+                </Labelled>
+              </LastingForm>
+            </div>
+          </details>
+          {reading.newest_as_of !== null && (
+            <details>
+              <summary className={SUMMARY}>
+                {t('پاک کردن همه‌ی آمارهای خوانده‌شده', 'Delete every count that was read')}
+              </summary>
+              <div className="flex max-w-measure flex-col gap-3 pb-2">
+                <p className="text-danger">
+                  {t(
+                    'همه‌ی آمارهایی که از Buffer خوانده شده پاک می‌شود و خواندن آمار خاموش می‌شود. آمار پاک‌شده را نمی‌شود برگرداند. نتیجه‌ی آزمایش‌ها هم از دست می‌رود. نظرها، آزمایش‌ها و دنبال‌کننده‌ها می‌مانند، با هر عددی که در متنشان نوشته باشید.',
+                    'Every count read from Buffer is deleted and reading is turned off. Deleted counts cannot be brought back. The experiments lose their results. Marks, experiments and followers stay, with any count typed in their text.',
+                  )}
+                </p>
+                <LastingForm
+                  action={deleteSocialReadings}
+                  submit={t('همه را پاک کن', 'Delete them all')}
+                  submitClassName={DANGER_BUTTON}
+                >
+                  <Labelled label={t('دلیل', 'Reason')}>
+                    <input
+                      name="reason"
+                      required
+                      minLength={3}
+                      maxLength={SOCIAL_READING_REASON_MAX}
+                      className={inputClass}
+                    />
+                  </Labelled>
+                  <label className="flex min-h-touch items-center gap-2">
+                    <input type="checkbox" name="sure" value="yes" required className="size-5" />
+                    {t(
+                      'می‌دانم که آمار پاک‌شده برنمی‌گردد.',
+                      'I know the counts cannot be brought back.',
+                    )}
+                  </label>
+                </LastingForm>
+              </div>
+            </details>
+          )}
+        </SaidHere>
+      </Card>
+    </section>
   );
 }
 
@@ -213,98 +225,100 @@ export function PostMarks({ post }: { post: SocialInsightPost }) {
   return (
     <section
       aria-label={t('نظر ما', 'What we think of it')}
-      className="flex flex-col gap-3 border-t border-default pt-3 text-sm"
+      className="border-t border-default pt-3 text-sm"
     >
-      <h3 className="text-sm font-bold">{t('نظر ما', 'What we think of it')}</h3>
-      {post.marks.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {post.marks.map((mark) => (
-            <li key={mark.by} className="flex flex-col">
-              <span className="flex flex-wrap items-center gap-x-2">
-                <Own>{mark.by}</Own>
-                <MarkChip mark={mark} />
-                <span className="text-muted">{t(ABOUT_WORDS[mark.about])}</span>
-                <span className="text-xs text-caption">{t.when(mark.marked_at, false)}</span>
-              </span>
-              {mark.note !== null && (
-                <p className="max-w-measure whitespace-pre-line text-muted">
-                  <Own>{mark.note}</Own>
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <ConsoleForm
-        action={markSocialPost}
-        submit={
-          mine === undefined ? t('ثبت نظر', 'Save my mark') : t('تغییر نظر', 'Change my mark')
-        }
-        className="flex max-w-measure flex-col gap-3"
-      >
-        <input type="hidden" name="post" value={post.id} />
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 font-semibold">
-            {t('این پست چطور بود؟', 'How was this post?')}
-          </legend>
-          <div className="flex gap-2">
-            {SOCIAL_MARK_VERDICTS.map((verdict) => (
-              <label
-                key={verdict}
-                className="flex min-h-touch flex-1 cursor-pointer items-center justify-center gap-2 rounded-control border border-strong px-3 has-checked:border-fg has-checked:bg-canvas has-checked:font-bold has-focus-visible:outline-2 has-focus-visible:outline-focus"
-              >
-                <input
-                  type="radio"
-                  name="verdict"
-                  value={verdict}
-                  required
-                  defaultChecked={mine?.verdict === verdict}
-                  className="size-4"
-                />
-                <VerdictSign verdict={verdict} />
-                {t(VERDICT_WORDS[verdict])}
-              </label>
+      <SaidHere className="flex flex-col gap-3">
+        <h3 className="text-sm font-bold">{t('نظر ما', 'What we think of it')}</h3>
+        {post.marks.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {post.marks.map((mark) => (
+              <li key={mark.by} className="flex flex-col">
+                <span className="flex flex-wrap items-center gap-x-2">
+                  <Own>{mark.by}</Own>
+                  <MarkChip mark={mark} />
+                  <span className="text-muted">{t(ABOUT_WORDS[mark.about])}</span>
+                  <span className="text-xs text-caption">{t.when(mark.marked_at, false)}</span>
+                </span>
+                {mark.note !== null && (
+                  <p className="max-w-measure whitespace-pre-line text-muted">
+                    <Own>{mark.note}</Own>
+                  </p>
+                )}
+              </li>
             ))}
-          </div>
-        </fieldset>
-        <Labelled label={t('بیشتر به خاطر', 'Mostly because of')}>
-          <select name="about" required defaultValue={mine?.about ?? ''} className={inputClass}>
-            <option value="" disabled>
-              {t('انتخاب کنید', 'Choose')}
-            </option>
-            {SOCIAL_MARK_ABOUT.map((about) => (
-              <option key={about} value={about}>
-                {t(ABOUT_WORDS[about])}
-              </option>
-            ))}
-          </select>
-        </Labelled>
-        <Labelled
-          label={t('یادداشت (اختیاری)', 'Note (optional)')}
-          help={t(
-            'نظر شما برای یادگیری است و هیچ پستی را عوض نمی‌کند. عددهای آمار را اینجا ننویسید: با پاک کردن آمار، یادداشت می‌ماند.',
-            'Your mark is for learning; it changes no post. Write no counts here: when the counts are deleted, the note stays.',
-          )}
-        >
-          <textarea
-            name="note"
-            rows={2}
-            maxLength={SOCIAL_NOTE_MAX}
-            defaultValue={mine?.note ?? ''}
-            dir="auto"
-            className={AREA}
-          />
-        </Labelled>
-      </ConsoleForm>
-      {mine !== undefined && (
+          </ul>
+        )}
         <ConsoleForm
-          action={unmarkSocialPost}
-          submit={t('برداشتن نظر من', 'Take my mark back')}
-          submitClassName={QUIET_BUTTON}
+          action={markSocialPost}
+          submit={
+            mine === undefined ? t('ثبت نظر', 'Save my mark') : t('تغییر نظر', 'Change my mark')
+          }
+          className="flex max-w-measure flex-col gap-3"
         >
           <input type="hidden" name="post" value={post.id} />
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 font-semibold">
+              {t('این پست چطور بود؟', 'How was this post?')}
+            </legend>
+            <div className="flex gap-2">
+              {SOCIAL_MARK_VERDICTS.map((verdict) => (
+                <label
+                  key={verdict}
+                  className="flex min-h-touch flex-1 cursor-pointer items-center justify-center gap-2 rounded-control border border-strong px-3 has-checked:border-fg has-checked:bg-canvas has-checked:font-bold has-focus-visible:outline-2 has-focus-visible:outline-focus"
+                >
+                  <input
+                    type="radio"
+                    name="verdict"
+                    value={verdict}
+                    required
+                    defaultChecked={mine?.verdict === verdict}
+                    className="size-4"
+                  />
+                  <VerdictSign verdict={verdict} />
+                  {t(VERDICT_WORDS[verdict])}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <Labelled label={t('بیشتر به خاطر', 'Mostly because of')}>
+            <select name="about" required defaultValue={mine?.about ?? ''} className={inputClass}>
+              <option value="" disabled>
+                {t('انتخاب کنید', 'Choose')}
+              </option>
+              {SOCIAL_MARK_ABOUT.map((about) => (
+                <option key={about} value={about}>
+                  {t(ABOUT_WORDS[about])}
+                </option>
+              ))}
+            </select>
+          </Labelled>
+          <Labelled
+            label={t('یادداشت (اختیاری)', 'Note (optional)')}
+            help={t(
+              'نظر شما برای یادگیری است و هیچ پستی را عوض نمی‌کند. عددهای آمار را اینجا ننویسید: با پاک کردن آمار، یادداشت می‌ماند.',
+              'Your mark is for learning; it changes no post. Write no counts here: when the counts are deleted, the note stays.',
+            )}
+          >
+            <textarea
+              name="note"
+              rows={2}
+              maxLength={SOCIAL_NOTE_MAX}
+              defaultValue={mine?.note ?? ''}
+              dir="auto"
+              className={AREA}
+            />
+          </Labelled>
         </ConsoleForm>
-      )}
+        {mine !== undefined && (
+          <LastingForm
+            action={unmarkSocialPost}
+            submit={t('برداشتن نظر من', 'Take my mark back')}
+            submitClassName={QUIET_BUTTON}
+          >
+            <input type="hidden" name="post" value={post.id} />
+          </LastingForm>
+        )}
+      </SaidHere>
     </section>
   );
 }
@@ -323,70 +337,72 @@ function ExperimentRow({ experiment }: { experiment: SocialExperiment }) {
   // Its days are over and its posts can be read: only the conclusion is missing.
   const due = open && !['planned', 'running', 'counting', 'not_run'].includes(result.state);
   const said: [string, string][] = [
-    [t('چه تغییر کرد', 'What changed'), experiment.change],
+    [t('تغییر', 'The change'), experiment.change],
     [t('انتظار', 'What was expected'), experiment.expected],
     ...(experiment.conclusion === null
       ? []
       : [[t('نتیجه‌گیری', 'Conclusion'), experiment.conclusion] as [string, string]]),
   ];
   return (
-    <li className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-bold">
-          <Own>{experiment.title}</Own>
-        </h3>
-        <Badge tone={RESULT_TONE[result.state] ?? 'border-default text-muted'}>
-          {t(RESULT_NAME[result.state])}
-        </Badge>
-      </div>
-      <p className="text-xs text-muted">
-        <Ltr>{NETWORK_NAME[experiment.network]}</Ltr> · {t.when(experiment.from, false)}{' '}
-        {t('تا', 'to')} {t.when(experiment.until, false)} · <Own>{experiment.by}</Own>
-      </p>
-      <dl className="flex max-w-measure flex-col gap-1 text-sm">
-        {said.map(([name, words]) => (
-          <div key={name}>
-            <dt className="text-xs text-muted">{name}</dt>
-            <dd className="whitespace-pre-line">
-              <Own>{words}</Own>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="max-w-measure text-sm">{resultWords(result, t)}</p>
-      {open && (
-        <details open={due}>
-          <summary className={SUMMARY}>
-            {due
-              ? t('نوشتن نتیجه و پایان', 'Write the conclusion and end it')
-              : t('پایان دادن زودتر از موعد', 'End it before its time')}
-          </summary>
-          <ConsoleForm
-            action={endSocialExperiment}
-            submit={t('پایان آزمایش', 'End the experiment')}
-            className="flex max-w-measure flex-col gap-3"
-          >
-            <input type="hidden" name="experiment" value={experiment.id} />
-            <Labelled
-              label={t('چه نتیجه‌ای گرفتیم؟', 'What did we conclude?')}
-              help={t(
-                'با جمله بنویسید، بی عدد و بی نام: این متن می‌ماند، حتی اگر آمارها پاک شوند، و دیگر عوض نمی‌شود.',
-                'Write it in words, without counts or names: it stays even when the counts are deleted, and cannot be changed.',
-              )}
+    <li className="py-4 first:pt-0 last:pb-0">
+      <SaidHere className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-sm font-bold">
+            <Own>{experiment.title}</Own>
+          </h3>
+          <Badge tone={RESULT_TONE[result.state] ?? 'border-default text-muted'}>
+            {t(RESULT_NAME[result.state])}
+          </Badge>
+        </div>
+        <p className="text-xs text-muted">
+          <Ltr>{NETWORK_NAME[experiment.network]}</Ltr> · {t.when(experiment.from, false)}{' '}
+          {t('تا', 'to')} {t.when(experiment.until, false)} · <Own>{experiment.by}</Own>
+        </p>
+        <dl className="flex max-w-measure flex-col gap-1 text-sm">
+          {said.map(([name, words]) => (
+            <div key={name}>
+              <dt className="text-xs text-muted">{name}</dt>
+              <dd className="whitespace-pre-line">
+                <Own>{words}</Own>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="max-w-measure text-sm">{resultWords(result, t)}</p>
+        {open && (
+          <details open={due}>
+            <summary className={SUMMARY}>
+              {due
+                ? t('نوشتن نتیجه و پایان', 'Write the conclusion and end it')
+                : t('پایان دادن زودتر از موعد', 'End it before its time')}
+            </summary>
+            <LastingForm
+              action={endSocialExperiment}
+              submit={t('پایان آزمایش', 'End the experiment')}
+              className="flex max-w-measure flex-col gap-3"
             >
-              <textarea
-                name="conclusion"
-                rows={3}
-                required
-                minLength={3}
-                maxLength={SOCIAL_EXPERIMENT_TEXT_MAX}
-                dir="auto"
-                className={AREA}
-              />
-            </Labelled>
-          </ConsoleForm>
-        </details>
-      )}
+              <input type="hidden" name="experiment" value={experiment.id} />
+              <Labelled
+                label={t('چه نتیجه‌ای گرفتیم؟', 'What did we conclude?')}
+                help={t(
+                  'با جمله بنویسید، بی عدد و بی نام: این متن می‌ماند، حتی اگر آمارها پاک شوند، و دیگر عوض نمی‌شود.',
+                  'Write it in words, without counts or names: it stays even when the counts are deleted, and cannot be changed.',
+                )}
+              >
+                <textarea
+                  name="conclusion"
+                  rows={3}
+                  required
+                  minLength={3}
+                  maxLength={SOCIAL_EXPERIMENT_TEXT_MAX}
+                  dir="auto"
+                  className={AREA}
+                />
+              </Labelled>
+            </LastingForm>
+          </details>
+        )}
+      </SaidHere>
     </li>
   );
 }
@@ -494,7 +510,7 @@ export function Experiments({ view }: { view: SocialInsightsView }) {
                 />
               </Labelled>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Labelled label={t('روز شروع', 'First day')}>
+                <Labelled label={t('روز شروع (میلادی)', 'First day')}>
                   <input
                     type="date"
                     name="from"
@@ -506,7 +522,7 @@ export function Experiments({ view }: { view: SocialInsightsView }) {
                     className={inputClass}
                   />
                 </Labelled>
-                <Labelled label={t('روز پایان', 'Last day')}>
+                <Labelled label={t('روز پایان (میلادی)', 'Last day')}>
                   <input
                     type="date"
                     name="until"
@@ -593,10 +609,10 @@ export function Followers({ view }: { view: SocialInsightsView }) {
                           <th scope="row" className="py-1.5 text-start font-normal">
                             {t.when(row.day, false)}
                           </th>
-                          <td className="py-1.5 text-end font-bold tabular-nums">
+                          <td className={`py-1.5 text-end font-bold ${NUMBERS}`}>
                             {t.n(row.followers)}
                           </td>
-                          <td className="py-1.5 text-end tabular-nums text-muted">
+                          <td className={`py-1.5 text-end text-muted ${NUMBERS}`}>
                             {row.change === null ? (
                               '—'
                             ) : (

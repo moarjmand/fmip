@@ -128,7 +128,7 @@ describe('what a person writes down about the posts (T-2335, D-602)', () => {
     const on = render(<ReadingControl view={INSIGHTS} />);
     expect(control(on, 'on')).toContain('value="false"');
     expect(control(on, 'sure')).toContain('required');
-    expect(text(on)).toContain('it cannot be undone');
+    expect(text(on)).toContain('Deleted counts cannot be brought back');
   });
 
   it('gives every field a name a screen reader says', () => {
