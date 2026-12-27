@@ -126,6 +126,41 @@ export const PAUSE_REASONS: readonly Words[] = [
   { fa: 'خطای فنی', en: 'Technical fault' },
 ];
 
+/** Closing the door to new accounts, and opening it for the console password (T-2308, D-592). */
+export const SIGNUP_WORDS = {
+  title: { fa: 'ثبت‌نام', en: 'Sign-ups' },
+  what: {
+    fa: 'ساختن حساب تازه در سایت. عضوهای فعلی در هر حال وارد می‌شوند.',
+    en: 'Making a new account on the site. Members who have one sign in either way.',
+  },
+  close: {
+    button: { fa: 'ببند…', en: 'Close…' },
+    confirm: {
+      fa: 'ثبت‌نام بسته شود؟ از همین حالا کسی نمی‌تواند حساب تازه بسازد و به هر که فرم ثبت‌نام را بفرستد گفته می‌شود که فعلاً بسته است. عضوهای فعلی مثل همیشه وارد می‌شوند و چیزی پاک نمی‌شود. باز کردن دوباره‌اش رمز کنسول می‌خواهد.',
+      en: 'Close sign-ups? From now on nobody can make a new account, and whoever sends the sign-up form is told that it is closed for now. Members sign in as always and nothing is deleted. Opening them again takes the console password.',
+    },
+    submit: { fa: 'ثبت‌نام را ببند', en: 'Close sign-ups' },
+  },
+  open: {
+    button: RESUME,
+    confirm: {
+      fa: 'ثبت‌نام دوباره باز شود؟ از همین حالا هر کسی می‌تواند حساب تازه بسازد. اگر برای یک حمله بسته شده بود، اول مطمئن شوید که تمام شده است.',
+      en: 'Open sign-ups again? From now on anybody can make a new account. If they were closed because of an attack, make sure first that it is over.',
+    },
+    submit: { fa: 'ثبت‌نام را باز کن', en: 'Open sign-ups' },
+  },
+  onServer: {
+    fa: 'روی سرور بسته شده است و از این صفحه باز نمی‌شود. تغییرش ویرایش تنظیمات سرور و انتشار دوباره می‌خواهد.',
+    en: 'They were closed on the server and cannot be opened from this page. Changing that takes an edit of the server’s settings and a new release.',
+  },
+} as const satisfies Record<string, Words | ChangeWords>;
+
+/** What is usually behind closed sign-ups. */
+export const SIGNUP_REASONS: readonly Words[] = [
+  { fa: 'حساب‌های ساختگی', en: 'Fake accounts' },
+  ...PAUSE_REASONS,
+];
+
 /** Under every field that asks why. */
 export const REASON_HINT: Words = {
   fa: `با نام شما در کارنامه می‌ماند؛ خواننده‌ها آن را نمی‌بینند. تا ${CONSOLE_T.fa.n(CONSOLE_SITE_REASON_MAX)} نویسه.`,
@@ -134,10 +169,10 @@ export const REASON_HINT: Words = {
 
 /** One tap is one reason in the audit, in Persian whichever language it was tapped in (D-584). */
 export const storedReason = (typed: string): string =>
-  PAUSE_REASONS.find(({ en }) => en === typed.trim())?.fa ?? typed;
+  SIGNUP_REASONS.find(({ en }) => en === typed.trim())?.fa ?? typed;
 export const reasonWords = (reason: string, t: ConsoleT): string =>
   t.or(
-    PAUSE_REASONS.find(({ fa }) => fa === reason),
+    SIGNUP_REASONS.find(({ fa }) => fa === reason),
     reason,
   );
 
@@ -268,6 +303,7 @@ const OPEN: Words = { fa: 'باز', en: 'Open' };
 const CLOSED: Words = { fa: 'بسته', en: 'Closed' };
 export const STATE_WORDS = {
   open: OPEN,
+  closed: CLOSED,
   paused: { fa: 'متوقف', en: 'Paused' },
   offered: { fa: 'عرضه می‌شود', en: 'Offered' },
   held: { fa: 'کنار گذاشته شده', en: 'Set aside' },
@@ -281,15 +317,6 @@ export function serverRows(server: ConsoleSiteResponse['server'], web: SiteWebSt
         ? { fa: 'روشن', en: 'On' }
         : { fa: 'خاموش', en: 'Off' };
   return [
-    {
-      title: { fa: 'ثبت‌نام', en: 'Sign-ups' },
-      what: {
-        fa: 'آیا کسی می‌تواند حساب تازه بسازد.',
-        en: 'Whether anybody can make a new account.',
-      },
-      state: server === null ? null : server.signups === 'open' ? OPEN : CLOSED,
-      unusual: server?.signups === 'closed',
-    },
     {
       title: { fa: 'موتورهای جست‌وجو', en: 'Search engines' },
       what: {
@@ -491,6 +518,10 @@ export function changeWords(
           : t(`باز شدن ${title.fa}`, `${title.en} opened again`);
       return { words: words.trim(), about: null };
     }
+    case 'signups.close':
+      return { words: t('بسته شدن ثبت‌نام', 'Sign-ups closed'), about: null };
+    case 'signups.open':
+      return { words: t('باز شدن ثبت‌نام', 'Sign-ups opened again'), about: null };
     case 'locale.hold':
     case 'locale.release': {
       const { fa, en } = nameOf(change.about ?? '');
@@ -546,6 +577,12 @@ export function siteNotices(
         words: t(`${fa} متوقف است`, `${en}: paused`),
       });
     }
+  if (data.signups !== null && data.signups.state !== 'open')
+    notices.push({
+      key: 'signups',
+      href: '#setting-signups',
+      words: t('ثبت‌نام بسته است', 'Sign-ups are closed'),
+    });
   const hidden = data.hidden_stories?.length ?? 0;
   if (hidden > 0)
     notices.push({
