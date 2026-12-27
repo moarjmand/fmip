@@ -394,15 +394,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
             return source.found({ [recent.ref]: counts(hoursAgo(9), 41) });
           };
           const outcome = scheduler.collect(NOW);
-          await vi.waitFor(async () => {
-            expect(
-              await rows(
-                `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'
-                  AND datname = current_database()
-                  AND query LIKE '%social_insight_switch FOR SHARE%'`,
-              ),
-            ).toHaveLength(1);
-          });
+          await vi.waitFor(
+            async () => {
+              expect(
+                await rows(
+                  `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+                    AND datname = current_database()
+                    AND query LIKE '%social_insight_switch FOR SHARE%'`,
+                ),
+              ).toHaveLength(1);
+            },
+            // The default second is too short on a busy computer.
+            { timeout: 15_000 },
+          );
           await c.query('COMMIT');
           expect(await outcome).toEqual({ kind: 'off' });
         } finally {
@@ -874,6 +878,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         });
         const stopped = await moduleRef.get(SocialInsightsService).view(person.id, NOW);
         expect(stopped.stopped_since).toBe('2051-06-20T10:00:00.000Z');
+        // Nothing is sent while the service does not answer: that lost a post as surely.
+        vi.spyOn(moduleRef.get(PostgresSocialDayStore), 'networkStates').mockResolvedValueOnce(
+          new Map([
+            [
+              'x',
+              {
+                reason: 'channel_unread',
+                since: new Date('2051-06-17T07:31:00Z'),
+                checked_at: new Date('2051-06-20T11:35:00Z'),
+              },
+            ],
+          ]),
+        );
+        const unread = await moduleRef.get(SocialInsightsService).view(person.id, NOW);
+        expect(unread.networks[0]).toMatchObject({ network: 'x', ready: null });
+        expect(unread.outcomes.find((o) => o.network === 'x')!.lost.not_connected).toBe(1);
       });
 
       it('says what waits, and that there is room for it', () => {

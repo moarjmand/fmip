@@ -83,32 +83,35 @@ export function slotWindows(from: Date, to: Date): SlotWindow[] {
 const valueAt = <T>(over: Over<T>, at: Date): T | null =>
   over.filter((o) => o.from <= at).at(-1)?.value ?? null;
 
-/** What kept a free slot from being used; null when nothing on record did. */
-function blockOf(
-  w: SlotWindow,
-  past: NetworkPast,
-): 'not_connected' | 'stopped' | 'day_full' | null {
-  // The publisher notes a fault the first time it looks, within a tick or two of the slot's time.
-  if (past.down_since !== null && past.down_since.getTime() <= w.from.getTime() + 2 * TICK_MS) {
-    return 'not_connected';
-  }
-  // The parts of its time between two changes of the settings, each long enough to be looked in.
+/** Of several blocks, the one nobody chose first: a limit is meant to leave posts behind. */
+const BLOCKS = ['not_connected', 'stopped', 'day_full'] as const;
+type Block = (typeof BLOCKS)[number];
+const foremost = (blocks: readonly Block[]): Block => BLOCKS.find((b) => blocks.includes(b))!;
+
+/** What kept a free slot from being used through all of its time; null when some of it was open. */
+function blockOf(w: SlotWindow, past: NetworkPast): Block | null {
+  // A fault is noted when the publisher next looks, a tick or two after it began.
+  const down =
+    past.down_since === null || past.down_since >= w.to
+      ? null
+      : new Date(Math.max(w.from.getTime(), past.down_since.getTime() - 2 * TICK_MS));
+  // The parts of its time between two changes, each long enough to be looked in.
   const changes = [...past.limits, ...past.stopped]
     .map((o) => o.from)
+    .concat(down ?? [])
     .filter((at) => at > w.from && at < w.to)
     .sort((a, b) => a.getTime() - b.getTime());
   const starts = [w.from, ...changes];
-  const parts = starts.filter(
-    (at, i) => (starts[i + 1] ?? w.to).getTime() - at.getTime() >= TICK_MS,
-  );
-  const running = parts.filter((at) => valueAt(past.stopped, at) !== true);
-  if (running.length === 0 && parts.length > 0) return 'stopped';
-  const full = running.every((at) => {
-    const limit = valueAt(past.limits, at);
-    const held = past.held.filter((h) => h.post_day === w.day && h.taken_at <= at);
-    return limit !== null && held.length >= limit;
-  });
-  return full && running.length > 0 ? 'day_full' : null;
+  const blocks = starts
+    .filter((at, i) => (starts[i + 1] ?? w.to).getTime() - at.getTime() >= TICK_MS)
+    .map((at): Block | null => {
+      if (down !== null && at >= down) return 'not_connected';
+      if (valueAt(past.stopped, at) === true) return 'stopped';
+      const limit = valueAt(past.limits, at);
+      const held = past.held.filter((h) => h.post_day === w.day && h.taken_at <= at);
+      return limit !== null && held.length >= limit ? 'day_full' : null;
+    });
+  return blocks.length === 0 || blocks.includes(null) ? null : foremost(blocks as Block[]);
 }
 
 /**
@@ -128,9 +131,7 @@ export function lossCause(post: EndedPost, past: NetworkPast): SocialLossCause {
     return windows.every((w) => taken(w)! <= post.approved_at) ? 'too_late' : 'crowded';
   }
   const blocks = free.map((w) => blockOf(w, past));
-  if (blocks.includes(null)) return 'not_recorded';
-  // Of several, the one nobody chose first: a limit is meant to leave posts behind.
-  return (['not_connected', 'stopped', 'day_full'] as const).find((b) => blocks.includes(b))!;
+  return blocks.includes(null) ? 'not_recorded' : foremost(blocks as Block[]);
 }
 
 /**

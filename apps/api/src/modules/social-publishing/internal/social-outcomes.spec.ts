@@ -139,6 +139,25 @@ describe('why an approved post never went out (T-2332, D-601)', () => {
     );
   });
 
+  it('a fault first seen after its end is not why, and one that follows a stop is', () => {
+    expect(lossCause(post({ approved_at: at('16:52') }), past({ down_since: at('17:01') }))).toBe(
+      'not_recorded',
+    );
+    // Stopped until 16:00, and not connected from then on: no minute of it was open.
+    const stopped = [
+      { from: at('09:00'), value: true },
+      { from: at('16:00'), value: false },
+    ];
+    const own = post({ approved_at: at('15:00') });
+    const held2 = [held(2, '11:00')];
+    expect(lossCause(own, past({ held: held2, stopped, down_since: at('16:00') }))).toBe(
+      'not_connected',
+    );
+    expect(lossCause(own, past({ held: held2, stopped, down_since: at('16:30') }))).toBe(
+      'not_recorded',
+    );
+  });
+
   it('a few minutes the publisher may never have looked in are no time to go', () => {
     const own = post({ approved_at: at('15:28'), expires_at: at('17:00') });
     expect(slotWindows(own.approved_at, own.expires_at).map((w) => w.slot)).toEqual([3]);
