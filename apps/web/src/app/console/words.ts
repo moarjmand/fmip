@@ -604,6 +604,10 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     fa: 'باز کردن گفت‌وگو یا بحث سایت',
     en: 'Site chat or discussion opened',
   },
+  // The site's robots (T-2363, D-615).
+  'robots.stopped': { fa: 'توقف ربات‌های سایت', en: 'Site robots stopped' },
+  'robots.started': { fa: 'روشن کردن ربات‌های سایت', en: 'Site robots started' },
+  'robots.hidden': { fa: 'پنهان کردن ربات‌های سایت', en: 'Site robots hidden' },
   'site.signups_closed': { fa: 'بستن ثبت‌نام سایت', en: 'Site sign-ups closed' },
   'site.signups_opened': { fa: 'باز کردن ثبت‌نام سایت', en: 'Site sign-ups opened' },
   'site.story_hidden': { fa: 'پنهان کردن خبر سایت', en: 'Site story hidden' },

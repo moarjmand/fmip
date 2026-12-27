@@ -1,0 +1,358 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  ConsoleRobot,
+  ConsoleRobotCall,
+  ConsoleRobotMark,
+  ConsoleRobotOutcome,
+  ConsoleRobotRecord,
+  ConsoleRobotResponse,
+  ConsoleRobotRule,
+} from '@fmip/contracts';
+import { CONSOLE_ROBOT_CALLS_PAGE } from '@fmip/contracts/console';
+import type { Pool, PoolClient } from 'pg';
+import { PG_POOL } from '../../../database/database.module';
+
+/** What a change did, or why it did nothing. */
+export type RobotsChange =
+  | { kind: 'done'; changed: string[] }
+  /** No robot of that name, or none at all. */
+  | { kind: 'missing' }
+  /** Every one named stands so already. */
+  | { kind: 'already' }
+  /** One of them was started or stopped after the page was read. */
+  | { kind: 'stale' };
+
+/** One robot by the word of its username, or null for all of them. */
+export type Which = string | null;
+
+interface RobotRow extends ConsoleRobotRecord {
+  id: string;
+  name: string;
+  username: string;
+  display_name: string;
+  acting: boolean;
+  shown: boolean;
+  switched_at: Date;
+  version: number;
+  rule_en: string;
+  rule_fa: string;
+  rule_since: Date;
+  last_answer_at: Date | null;
+  change: string | null;
+  change_by: string | null;
+  change_at: Date | null;
+  change_reason: string | null;
+}
+
+interface Standing {
+  id: string;
+  name: string;
+  acting: boolean;
+  shown: boolean;
+  switched_at: Date;
+}
+
+const NAME = `substr(u.username, length('agent-') + 1)`;
+
+/**
+ * The robots as the team sees and stops them (T-2363, D-615): each one's rule,
+ * what it did, and its record, counted from the stored picks and the newest
+ * settlement of each, so that it can be worked out again (rule 8). Nothing
+ * here goes into a member's rating, a board or the consensus.
+ */
+@Injectable()
+export class RobotsDeskStore {
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  async robots(which: Which): Promise<(ConsoleRobot & { id: string })[]> {
+    const { rows } = await this.pool.query<RobotRow>(
+      `SELECT r.user_id AS id, ${NAME} AS name, u.username, u.display_name, r.acting,
+              u.status = 'active' AS shown, r.updated_at AS switched_at,
+              rule.version, rule.rule_en, rule.rule_fa, rule.created_at AS rule_since,
+              calls.*, record.*,
+              mark.change, mark.change_by, mark.change_at, mark.change_reason
+         FROM robot r
+         JOIN user_account u ON u.id = r.user_id
+         JOIN LATERAL (
+           SELECT version, rule_en, rule_fa, created_at FROM robot_rule
+            WHERE robot_id = r.user_id ORDER BY version DESC LIMIT 1) rule ON true
+         CROSS JOIN LATERAL (
+           SELECT count(*) FILTER (WHERE c.outcome = 'picked')::int AS picked,
+                  count(*) FILTER (WHERE c.outcome = 'passed')::int AS passed,
+                  count(*) FILTER (WHERE c.outcome = 'missed')::int AS missed,
+                  max(c.called_at) AS last_answer_at
+             FROM robot_call c WHERE c.robot_id = r.user_id) calls
+         CROSS JOIN LATERAL (
+           SELECT count(*) FILTER (WHERE last.status = 'settled')::int AS settled,
+                  count(*) FILTER (WHERE last.status = 'void')::int AS void,
+                  count(*) FILTER (WHERE last.outcome_correct)::int AS outcome_right,
+                  count(*) FILTER (WHERE last.score_correct)::int AS score_right
+             FROM (SELECT DISTINCT ON (s.prediction_id) s.status, s.outcome_correct, s.score_correct
+                     FROM robot_call c JOIN settlement s ON s.prediction_id = c.prediction_id
+                    WHERE c.robot_id = r.user_id
+                    ORDER BY s.prediction_id, s.settled_at DESC, s.id DESC) last) record
+         LEFT JOIN LATERAL (
+           SELECT substr(a.action, length('robot.') + 1) AS change, by.username AS change_by,
+                  a.created_at AS change_at, a.reason AS change_reason
+             FROM audit_log a JOIN user_account by ON by.id = a.actor_id
+            WHERE a.target_type = 'robot' AND a.target_id = r.user_id::text
+            ORDER BY a.created_at DESC, a.id DESC LIMIT 1) mark ON true
+        WHERE $1::text IS NULL OR u.username = 'agent-' || $1
+        ORDER BY u.username`,
+      [which],
+    );
+    return rows.map(robotOf);
+  }
+
+  /** When the robots last gathered the facts of a match. */
+  async lookedAt(): Promise<Date | null> {
+    const { rows } = await this.pool.query<{ at: Date | null }>(
+      `SELECT max(gathered_at) AS at FROM robot_facts`,
+    );
+    return rows[0]?.at ?? null;
+  }
+
+  async rules(robotId: string): Promise<ConsoleRobotRule[]> {
+    const { rows } = await this.pool.query<{
+      version: number;
+      en: string;
+      fa: string;
+      since: Date;
+    }>(
+      `SELECT version, rule_en AS en, rule_fa AS fa, created_at AS since
+         FROM robot_rule WHERE robot_id = $1 ORDER BY version DESC`,
+      [robotId],
+    );
+    return rows.map((row) => ({ ...row, since: row.since.toISOString() }));
+  }
+
+  async reasons(robotId: string): Promise<ConsoleRobotResponse['reasons']> {
+    const { rows } = await this.pool.query<ConsoleRobotResponse['reasons'][number]>(
+      `SELECT outcome, reason, count(*)::int AS count FROM robot_call
+        WHERE robot_id = $1 AND reason IS NOT NULL
+        GROUP BY outcome, reason ORDER BY count(*) DESC, reason`,
+      [robotId],
+    );
+    return rows;
+  }
+
+  /** A page of its answers, the latest match first. */
+  async calls(
+    robotId: string,
+    outcome: ConsoleRobotOutcome | null,
+    page: number,
+  ): Promise<ConsoleRobotCall[]> {
+    const { rows } = await this.pool.query<CallRow>(
+      `SELECT c.outcome, c.reason, c.said_en, c.said_fa, c.rule_version, c.called_at,
+              f.id AS fixture_id, f.kickoff_at, f.status,
+              comp.id AS competition_id, comp.name AS competition_name,
+              home.id AS home_id, home.name AS home_name, away.id AS away_id, away.name AS away_name,
+              pick.home_goals, pick.away_goals, pick.confidence,
+              last.status AS settlement, last.actual_home, last.actual_away,
+              last.outcome_correct, last.score_correct
+         FROM (SELECT c.*, f.kickoff_at FROM robot_call c JOIN fixture f ON f.id = c.fixture_id
+                WHERE c.robot_id = $1 AND ($2::text IS NULL OR c.outcome = $2)
+                ORDER BY f.kickoff_at DESC, f.id
+                LIMIT ${CONSOLE_ROBOT_CALLS_PAGE} OFFSET $3) c
+         JOIN fixture f ON f.id = c.fixture_id
+         JOIN season s ON s.id = f.season_id
+         JOIN competition comp ON comp.id = s.competition_id
+         JOIN fixture_participant h ON h.fixture_id = f.id AND h.side = 'home'
+         JOIN team home ON home.id = h.team_id
+         JOIN fixture_participant a ON a.fixture_id = f.id AND a.side = 'away'
+         JOIN team away ON away.id = a.team_id
+         LEFT JOIN LATERAL (
+           SELECT home_goals, away_goals, confidence FROM prediction_version
+            WHERE prediction_id = c.prediction_id ORDER BY version_number DESC LIMIT 1) pick ON true
+         LEFT JOIN LATERAL (
+           SELECT status, actual_home, actual_away, outcome_correct, score_correct FROM settlement
+            WHERE prediction_id = c.prediction_id
+            ORDER BY settled_at DESC, id DESC LIMIT 1) last ON true
+        ORDER BY f.kickoff_at DESC, f.id`,
+      [robotId, outcome, (page - 1) * CONSOLE_ROBOT_CALLS_PAGE],
+    );
+    return rows.map(callOf);
+  }
+
+  /** `acting` for one robot or all, in the caller's transaction, with a row in the site's audit for each. */
+  async switchWithin(
+    client: PoolClient,
+    which: Which,
+    acting: boolean,
+    by: { actorId: string; reason: string; seen: string | null },
+  ): Promise<RobotsChange> {
+    const all = await this.standing(client, which, 'r');
+    if (all.length === 0) return { kind: 'missing' };
+    const moved = all.filter((robot) => robot.acting !== acting);
+    if (moved.length === 0) return { kind: 'already' };
+    const { seen } = by;
+    if (seen !== null && all.some((robot) => robot.switched_at.toISOString() > seen))
+      return { kind: 'stale' };
+    await client.query(`UPDATE robot SET acting = $2 WHERE user_id = ANY($1::uuid[])`, [
+      moved.map((robot) => robot.id),
+      acting,
+    ]);
+    const action = acting ? 'robot.started' : 'robot.stopped';
+    await this.record(client, action, moved, by, { acting: !acting }, { acting });
+    return { kind: 'done', changed: moved.map((robot) => robot.name) };
+  }
+
+  /** Hides one robot or all from visitors, in one statement: nobody sees half of them gone. */
+  async hideWithin(
+    client: PoolClient,
+    which: Which,
+    by: { actorId: string; reason: string },
+  ): Promise<RobotsChange> {
+    const all = await this.standing(client, which, 'r, u');
+    if (all.length === 0) return { kind: 'missing' };
+    const moved = all.filter((robot) => robot.shown);
+    if (moved.length === 0) return { kind: 'already' };
+    await client.query(
+      `UPDATE user_account SET status = 'suspended'
+        WHERE id = ANY($1::uuid[]) AND kind = 'robot'`,
+      [moved.map((robot) => robot.id)],
+    );
+    await this.record(
+      client,
+      'robot.hidden',
+      moved,
+      by,
+      { status: 'active' },
+      { status: 'suspended' },
+    );
+    return { kind: 'done', changed: moved.map((robot) => robot.name) };
+  }
+
+  private async standing(client: PoolClient, which: Which, held: string): Promise<Standing[]> {
+    const { rows } = await client.query<Standing>(
+      `SELECT r.user_id AS id, ${NAME} AS name, r.acting, u.status = 'active' AS shown,
+              r.updated_at AS switched_at
+         FROM robot r JOIN user_account u ON u.id = r.user_id
+        WHERE $1::text IS NULL OR u.username = 'agent-' || $1
+        ORDER BY u.username
+          FOR UPDATE OF ${held}`,
+      [which],
+    );
+    return rows;
+  }
+
+  private async record(
+    client: PoolClient,
+    action: string,
+    robots: Standing[],
+    by: { actorId: string; reason: string },
+    previous: object,
+    next: object,
+  ): Promise<void> {
+    await client.query(
+      `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+       SELECT $1, $2, 'robot', id, $3, $4::jsonb, $5::jsonb FROM unnest($6::text[]) AS moved(id)`,
+      [
+        by.actorId,
+        action,
+        by.reason,
+        JSON.stringify(previous),
+        JSON.stringify(next),
+        robots.map((robot) => robot.id),
+      ],
+    );
+  }
+}
+
+function robotOf(row: RobotRow): ConsoleRobot & { id: string } {
+  return {
+    id: row.id,
+    name: row.name,
+    username: row.username,
+    display_name: row.display_name,
+    acting: row.acting,
+    shown: row.shown,
+    rule: {
+      version: row.version,
+      en: row.rule_en,
+      fa: row.rule_fa,
+      since: row.rule_since.toISOString(),
+    },
+    record: {
+      picked: row.picked,
+      passed: row.passed,
+      missed: row.missed,
+      settled: row.settled,
+      void: row.void,
+      outcome_right: row.outcome_right,
+      score_right: row.score_right,
+    },
+    last_answer_at: row.last_answer_at?.toISOString() ?? null,
+    switched_at: row.switched_at.toISOString(),
+    last_change:
+      row.change === null
+        ? null
+        : {
+            change: row.change as ConsoleRobotMark['change'],
+            by: row.change_by!,
+            at: row.change_at!.toISOString(),
+            reason: row.change_reason!,
+          },
+  };
+}
+
+interface CallRow {
+  outcome: ConsoleRobotOutcome;
+  reason: string | null;
+  said_en: string | null;
+  said_fa: string | null;
+  rule_version: number;
+  called_at: Date;
+  fixture_id: string;
+  kickoff_at: Date;
+  status: string;
+  competition_id: string;
+  competition_name: string;
+  home_id: string;
+  home_name: string;
+  away_id: string;
+  away_name: string;
+  home_goals: number | null;
+  away_goals: number | null;
+  confidence: number | null;
+  settlement: 'settled' | 'void' | null;
+  actual_home: number | null;
+  actual_away: number | null;
+  outcome_correct: boolean | null;
+  score_correct: boolean | null;
+}
+
+function callOf(row: CallRow): ConsoleRobotCall {
+  const { said_en: en, said_fa: fa, home_goals, away_goals, confidence } = row;
+  return {
+    match: {
+      id: row.fixture_id,
+      kickoff_at: row.kickoff_at.toISOString(),
+      status: row.status,
+      competition: { id: row.competition_id, name: row.competition_name },
+      home: { id: row.home_id, name: row.home_name },
+      away: { id: row.away_id, name: row.away_name },
+    },
+    outcome: row.outcome,
+    reason: row.reason,
+    pick:
+      home_goals === null || away_goals === null || confidence === null
+        ? null
+        : { home: home_goals, away: away_goals, confidence },
+    said: en === null || fa === null ? null : { en, fa },
+    rule_version: row.rule_version,
+    answered_at: row.called_at.toISOString(),
+    result:
+      row.settlement === null
+        ? null
+        : row.settlement === 'void'
+          ? { kind: 'void' }
+          : {
+              kind: 'settled',
+              home: row.actual_home!,
+              away: row.actual_away!,
+              outcome_right: row.outcome_correct!,
+              score_right: row.score_correct === true,
+            },
+  };
+}

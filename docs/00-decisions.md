@@ -1379,3 +1379,23 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 6. Two sentences say what most matches do: that they have a winner, and that they have fewer goals than Goals says. Of our 47,851 finished matches of four years, 24.2 per cent ended level and 68 per cent had under four goals.
 
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
+
+## D-615 — The console shows what the robots do, stops them, and hides them
+
+Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
+
+**Context.** D-610 lets the team stop and hide the robots at once. Until now that was a command on the server, which one person runs, and nobody could see a robot's record without a query.
+
+**Decision.**
+1. A page of the agents console lists the robots: each one's rule in its newest version, how many matches it picked, passed on and missed, and how its picks came out. A robot's own page has every version of its rule, why it did not pick, and its answers match by match.
+2. The record is counted when the page is read, from the stored answers and the newest settlement of each pick (rule 8). It is right results and exact scores out of settled picks, never a rating or points, and it stands beside no forecast and no member's record (rule 6).
+3. The page changes three things, for one robot or for all: stop, start, hide. Each asks for a reason, is made as the linked site administrator (D-591), and leaves one row a robot in the site's audit and one in the console's, with what was before.
+4. A stopped robot answers on no new match from its next look on, ten minutes at most. What it said stands and is settled. Matches that go by meanwhile are not written down as missed.
+5. Starting is on the page as well as on the server, so that a stop can be taken back by the one who made it. It names the last switch the person saw, and is refused when somebody has stopped or started one since. It counts under the console's hourly ceiling; stopping and hiding never do.
+6. Hiding all is one statement in one transaction: nobody sees half of them gone. Hiding does not stop, and stopping does not hide: a robot may work unseen, as in its first weeks.
+7. No button shows a robot to visitors. That waits for the pages that name it as a robot (T-2391) and for the maintainer's word.
+8. Making a robot and changing its rule stay with the command: both need the code that has the rule.
+
+**Cost.** The records are counted anew on each read: about forty answers a day a robot. A year of twelve robots is 175,000 rows; when the page takes over a second, the counts get a table of their own.
+
+**Rejected.** *A button that shows a robot*: one press would put it before every visitor before the pages say what it is. *One switch that stops and hides*: the shadow weeks need a robot that works and is not seen. *The records in the members' rating tables*: D-610 keeps the two apart.
