@@ -44,6 +44,7 @@ import { ModelUpsetModule } from './modules/model-upset/model-upset.module';
 import { MomentsModule } from './modules/moments/moments.module';
 import { SocialCardModule } from './modules/social-publishing/social-card.module';
 import { AgentsConsoleModule } from './modules/agents-console/agents-console.module';
+import { CompetitorsModule } from './modules/competitors/competitors.module';
 import { ConsoleMembersModule } from './modules/console-members/console-members.module';
 import { ConsoleModelModule } from './modules/console-model/console-model.module';
 import { ConsoleServerModule } from './modules/console-server/console-server.module';
@@ -106,6 +107,7 @@ import { RatingThresholdsModule } from './modules/rating-thresholds/rating-thres
     LocaleHoldsModule,
     IncidentModule,
     AgentsConsoleModule,
+    CompetitorsModule,
     ConsoleMembersModule,
     ConsoleModelModule,
     ConsoleServerModule,

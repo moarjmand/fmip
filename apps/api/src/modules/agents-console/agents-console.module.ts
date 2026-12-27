@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PicturesModule } from '../../pictures/pictures.module';
 import { sessionSecretFromEnv } from '../identity/identity.service';
 import {
   AgentsConsoleController,
@@ -19,7 +20,6 @@ import { PostgresChecklistStore } from './internal/checklist-store';
 import { PostgresConsoleStore } from './internal/console-store';
 import { PostgresDeskStore } from './internal/desk-store';
 import { PostgresRequestStore } from './internal/request-store';
-import { ImageBodyParser } from './internal/image-body';
 import {
   REQUEST_IMAGE_FILES,
   RequestImageFiles,
@@ -32,6 +32,7 @@ import {
  * helpers, through its public file; nothing else reads these tables.
  */
 @Module({
+  imports: [PicturesModule],
   controllers: [
     AgentsConsoleController,
     ConsoleCalendarController,
@@ -59,7 +60,6 @@ import {
     // T-1838 (D-427): the audit writer, for the social posts' console actions.
     ConsoleAudit,
     // T-1731 (D-357): the requests' pictures, private on the media volume.
-    ImageBodyParser,
     {
       provide: REQUEST_IMAGE_FILES,
       useFactory: (): RequestImageFiles => new RequestImageFiles(consoleMediaDir()),

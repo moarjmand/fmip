@@ -40,6 +40,8 @@ ENV NODE_ENV=production
 RUN mkdir -p /data/media && chown node:node /data/media
 # The clips' volume (T-1942), shared with the renderer, which writes as the same user.
 RUN mkdir -p /data/social-videos && chown node:node /data/social-videos
+# The console's pictures of competitors (T-2373, D-620), on a volume of their own.
+RUN mkdir -p /data/competitors && chown node:node /data/competitors
 # Run as a non-root user; the node image ships one.
 USER node
 COPY --from=build --chown=node:node /tmp/api/node_modules ./node_modules

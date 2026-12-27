@@ -18,7 +18,8 @@ import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { writeConsoleAudit } from './console-store';
 import { imageKeys } from './request-image-files';
-import { IMAGE_CEILING, STORED_TYPE, type ProcessedImage, type UploadType } from './request-images';
+import { STORED_TYPE, type ProcessedImage, type UploadType } from '../../../pictures/upload';
+import { IMAGE_CEILING } from './request-images';
 
 /**
  * Teammate requests (T-1728, D-354) and their pictures (T-1731, D-357): the
