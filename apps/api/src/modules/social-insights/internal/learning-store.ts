@@ -187,7 +187,10 @@ export class SocialLearningStore {
   // -------------------------------------------------------------------------
 
   /** Each post's marks, the reader's own first. */
-  async marksOf(posts: readonly { id: string }[], reader: string): Promise<Map<string, SocialMark[]>> {
+  async marksOf(
+    posts: readonly { id: string }[],
+    reader: string,
+  ): Promise<Map<string, SocialMark[]>> {
     const { rows } = await this.pool.query<
       { post_id: string; person: string; person_name: string; marked_at: Date } & MarkGiven
     >(

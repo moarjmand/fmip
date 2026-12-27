@@ -61,7 +61,8 @@ function textOf(value: unknown, most: number, lines: 'one' | 'many'): string | n
   if (letters(text) < LEAST_LETTERS || text.length > most || UNFIT.test(text)) return null;
   return lines === 'one' && text.includes('\n') ? null : text;
 }
-const lengthWords = (most: number): string => `${LEAST_LETTERS} to ${most} characters of plain text.`;
+const lengthWords = (most: number): string =>
+  `${LEAST_LETTERS} to ${most} characters of plain text.`;
 
 /** A real day of the calendar as `YYYY-MM-DD`. */
 const isDay = (value: unknown): value is string =>
@@ -116,7 +117,10 @@ export function checkExperiment(body: unknown, now: Date): Checked<SocialExperim
     fields['from'] = `A day from today, at most ${SOCIAL_EXPERIMENT_AHEAD_DAYS} days ahead.`;
   }
   const { least, most } = SOCIAL_EXPERIMENT_DAYS;
-  if (!isDay(until) || (isDay(from) && (daysIn(from, until) < least || daysIn(from, until) > most))) {
+  if (
+    !isDay(until) ||
+    (isDay(from) && (daysIn(from, until) < least || daysIn(from, until) > most))
+  ) {
     fields['until'] = `${least} to ${most} days, the first and the last included.`;
   }
   return answer(fields, () => ({
