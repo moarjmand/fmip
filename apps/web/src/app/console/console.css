@@ -41,7 +41,7 @@
    * (`whitespace-pre-*`, `text-start`) keeps its own side.
    */
   .console-root:lang(en)
-    [dir='auto']:not(
+    :is([dir='auto'], [data-written]):not(
       input,
       textarea,
       [class*='whitespace-pre'],

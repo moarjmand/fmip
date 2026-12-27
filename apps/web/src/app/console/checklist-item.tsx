@@ -31,6 +31,7 @@ import {
 import { inputClass } from './ui';
 import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
+import { written } from './markdown';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const SELECT = `min-h-touch w-full rounded-control border bg-canvas text-sm ${FOCUS}`;
@@ -283,7 +284,7 @@ function Notes({ item, pending, run }: { item: ConsoleChecklistItem; pending: bo
                 </span>
                 <span>{t.when(note.created_at)}</span>
               </p>
-              <p className="whitespace-pre-line text-sm leading-7 text-fg" dir="auto">
+              <p className="whitespace-pre-line text-sm leading-7 text-fg" {...written(note.body)}>
                 {note.body}
               </p>
             </li>

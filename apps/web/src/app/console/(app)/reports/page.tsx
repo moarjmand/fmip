@@ -1,7 +1,7 @@
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import type { Metadata } from 'next';
 import { consoleSnapshot } from '@/lib/console-api';
-import { Markdown } from '../../markdown';
+import { Markdown, written } from '../../markdown';
 import { Card, PageTitle, agentTitle } from '../../ui';
 import { consoleT } from '@/lib/console-t-server';
 import { Own } from '../../own';
@@ -34,7 +34,7 @@ export default async function ConsoleReportsPage({ searchParams }: Search) {
             aria-current={report === chosen ? 'page' : undefined}
             className={`flex min-h-touch flex-col justify-center rounded-control px-2 py-2 text-sm hover:bg-surface-raised ${report === chosen ? 'bg-surface-raised' : ''}`}
           >
-            <span className="font-bold text-fg" dir="auto">
+            <span className="font-bold text-fg" {...written(report.title)}>
               {report.title}
             </span>
             <span className="text-xs text-caption">

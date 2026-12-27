@@ -28,6 +28,7 @@ import {
 import { apiErrorWords } from './words';
 import { useT } from '#console-t';
 import { plural, type ConsoleT } from '@/lib/console-lang';
+import { written } from './markdown';
 
 /**
  * Pictures on the teammate requests (T-1731, D-357), the console's only
@@ -858,7 +859,10 @@ export function Gallery({
               />
             ) : (
               image.caption !== null && (
-                <p className="line-clamp-2 break-words text-xs text-muted" dir="auto">
+                <p
+                  className="line-clamp-2 break-words text-xs text-muted"
+                  {...written(image.caption)}
+                >
                   {image.caption}
                 </p>
               )
@@ -1020,7 +1024,7 @@ export function Lightbox({
           )}
         </div>
         {shown !== null && shown.caption !== null && (
-          <p className="break-words text-center text-sm text-fg" dir="auto">
+          <p className="break-words text-center text-sm text-fg" {...written(shown.caption)}>
             {shown.caption}
           </p>
         )}

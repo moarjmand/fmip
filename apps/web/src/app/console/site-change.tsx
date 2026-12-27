@@ -27,6 +27,7 @@ import { Badge } from './ui';
 import { Own } from './own';
 import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
 
 /**
  * Changing a setting on the console's page «مدیریت سایت» (T-2306, D-590). A
@@ -84,7 +85,9 @@ export function SiteForms({ children }: { children: ReactNode }) {
 export function SiteSaid({ section }: { section: SiteSection }) {
   const { state } = useForms();
   const said = useRef<HTMLDivElement>(null);
-  const words = state.section !== section ? null : state.conflict ? state.error : state.done;
+  const worded = useWordedNow(state);
+  const words =
+    state.section !== section || !worded ? null : state.conflict ? state.error : state.done;
   useEffect(() => {
     if (words !== null) said.current?.focus();
   }, [state, words]);
@@ -170,7 +173,8 @@ export function SiteChangeForm({ offer: offered, close }: { offer: SiteOffer; cl
   useEffect(() => (first.current ?? why.current)?.focus(), []);
   // An answer from before this form opened was given to another.
   const [before] = useState(state);
-  const refused = state === before ? null : state.error;
+  const worded = useWordedNow(state);
+  const refused = state === before || !worded ? null : state.error;
   useEffect(() => {
     if (refused !== null) (first.current ?? why.current)?.focus();
   }, [state, refused]);
@@ -337,6 +341,7 @@ export function SitePick({
   else if (seen.state !== state)
     setSeen({ found, state, gone: seen.gone || state.error === null || state.conflict });
   const current = !seen.gone;
+  const worded = useWordedNow(found);
   const said = useId();
   const [typed, setTyped] = useState('');
   return (
@@ -367,7 +372,7 @@ export function SitePick({
         <p id={said} role="status" className="text-sm text-muted empty:hidden">
           {!current
             ? null
-            : (found.error ??
+            : ((worded ? found.error : null) ??
               (found.found === null
                 ? null
                 : found.found.length === 0

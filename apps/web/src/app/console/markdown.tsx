@@ -14,10 +14,27 @@ const INLINE =
 
 /**
  * Which way a line runs. `dir="auto"` goes by the first letter, so a Persian
- * point that opens with an identifier would run left to right among the others.
+ * title that opens with an identifier would run left to right, and an English
+ * one that opens with a quoted Persian word right to left. Its words decide
+ * (T-2322): Persian among its identifiers is still Persian, and English that
+ * quotes a Persian word or two is still English.
  */
-export const direction = (text: string): 'rtl' | 'auto' =>
-  /[\u0600-\u06ff]/.test(text) ? 'rtl' : 'auto';
+export function direction(text: string): 'rtl' | 'ltr' | 'auto' {
+  let [persian, latin] = [0, 0];
+  for (const word of text.split(/\s+/)) {
+    if (/(?=\p{L})\p{Script=Arabic}/u.test(word)) persian += 1;
+    else if (/[A-Za-z]/.test(word)) latin += 1;
+  }
+  if (persian === 0) return 'auto';
+  return persian * 2 >= latin ? 'rtl' : 'ltr';
+}
+
+/**
+ * The direction of what a person or an agent wrote, on an element of its own
+ * (T-2322). The mark keeps it at the side the English console's own lines start
+ * at (`console.css`), whichever way its words run.
+ */
+export const written = (text: string) => ({ dir: direction(text), 'data-written': '' });
 
 /** A line's bold, code and links. */
 export function inline(text: string): ReactNode[] {

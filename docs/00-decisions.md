@@ -1218,6 +1218,17 @@ Accepted · 2026-12-27 · T-2299, T-2320 · Amends D-352 (Persian only) and D-44
 **Consequences.** A new page of the console is written in both languages, and `console-persian.spec.tsx` renders every page in each: no English word in the Persian one, no Persian in the English one but what the data brought. It also refuses Persian that takes the direction of the English line around it. Reminders and pushes are worded by the API and stay Persian for now.
 
 
+## D-585 — An invitation to the console names its origin to the console itself
+
+Accepted · 2026-12-27 · T-2322 · Amends the invitation page of D-340 (T-1696)
+
+**Context.** The invitation's address is a key, so its page asked for no referrer at all. Under that policy a browser that posts a form itself sends `Origin: null`, and Next refuses a server action whose origin is not the host's. The account form and the language button there did nothing until the page's script had loaded, and nothing at all without it.
+
+**Decision.** The page asks for `same-origin`, as the rest of the console does. Another site still learns nothing, the origin included; only requests to the console's own host carry the address, which that host has just served.
+
+**Rejected.** *`null` among Next's allowed origins*: a sandboxed frame on any site sends the same. *The group invitation of the site*: the same fault, in a page that a spec holds to no referrer (T-1021); left as it is.
+
+
 ## D-590 — The site's settings are changed from one page of the console
 
 Accepted · 2026-12-27 · T-2300 to T-2307 · The maintainer asked for the page on 2026-12-27 and left its content to the engineering session with the agents' advice · Extends D-488, D-153, D-154, D-207 and D-155; acts as D-575 decided

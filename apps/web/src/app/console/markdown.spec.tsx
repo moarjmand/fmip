@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Markdown, blocks } from './markdown';
+import { Markdown, blocks, direction, written } from './markdown';
 
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
 
@@ -58,6 +58,21 @@ describe("the agents' Markdown (T-2212)", () => {
   it('runs a Persian line right to left though it opens with an identifier', () => {
     expect(html('- qa-2026-12-15 باز است')).toMatch(/<li[^>]*dir="rtl"/);
     expect(html('- all English')).toMatch(/<li[^>]*dir="auto"/);
+  });
+
+  // T-2322: the words decide, not the first letter.
+  it.each([
+    ['PR 1284 در CI رد شد', 'rtl'],
+    ['«PR 1284» و console-headers.spec.ts در CI Verify رد شد', 'rtl'],
+    ['کلید API', 'rtl'],
+    ['«منتشر شد» label stays on the board after the card has moved', 'ltr'],
+    ['The title «نتیجه‌ی زنده» wraps at 375 px on the league page', 'ltr'],
+    ['A header is missing', 'auto'],
+    ['۱۲ → 14', 'auto'],
+    ['', 'auto'],
+  ])('runs %j by its words: %s', (text, way) => {
+    expect(direction(text)).toBe(way);
+    expect(written(text)).toEqual({ dir: way, 'data-written': '' });
   });
 
   it('loses no word, and ends, on text that is not quite Markdown', () => {

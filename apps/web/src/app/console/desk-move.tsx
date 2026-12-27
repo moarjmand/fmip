@@ -16,6 +16,7 @@ import { moveDeskItem } from '@/lib/console-actions';
 import { DESK_PERSON, otherDesk } from './desks';
 import { inputClass } from './ui';
 import { useT } from '#console-t';
+import { direction } from './markdown';
 
 /**
  * Handing an item to the other desk (T-2230, D-542). A moved item leaves the
@@ -124,7 +125,7 @@ export function DeskMoves({ floating, children }: { floating: boolean; children:
                   </>,
                 )}
               </span>
-              <bdi dir="auto" className="line-clamp-2 text-muted">
+              <bdi dir={direction(said.item.title)} className="line-clamp-2 text-muted">
                 {said.item.title}
               </bdi>
             </p>

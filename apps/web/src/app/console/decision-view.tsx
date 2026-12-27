@@ -313,7 +313,7 @@ export function OpenDecision({
                   <span className="font-bold text-success">
                     {t('پاسخ ثبت شد:', 'Answer recorded:')}{' '}
                   </span>
-                  <span dir="auto">{chosen}</span>
+                  <span dir={direction(chosen)}>{chosen}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {t(
@@ -397,7 +397,7 @@ export function DecidedDecision({ decision, site }: { decision: ConsoleDecision;
           </span>
           <span className="text-xs text-muted">
             <span className="text-fg">{t('انتخاب:', 'Choice:')} </span>
-            <span dir="auto">{decision.answer ?? '—'}</span>
+            <span dir={direction(decision.answer ?? '')}>{decision.answer ?? '—'}</span>
             {' · '}
             {deciderWords(decision.decided_by, t) || t('نامشخص', 'Unknown')}
             {decision.decided_at !== null ? ` · ${t.when(decision.decided_at, false)}` : ''}
@@ -420,7 +420,7 @@ export function DecidedDecision({ decision, site }: { decision: ConsoleDecision;
           {decision.options.length > 0 && (
             <ul className="flex flex-col gap-1">
               {decision.options.map((option) => (
-                <li key={option.key} dir="auto" className="text-start">
+                <li key={option.key} dir={direction(option.label)} className="text-start">
                   {option.label === decision.answer ? '● ' : '○ '}
                   {option.label}
                 </li>
