@@ -118,9 +118,9 @@ export type SocialReadingState =
 /** Whether the network still counts a post for the service (`SOCIAL_COUNTED_DAYS`). */
 export type SocialCounting =
   | 'going'
-  /** Its days are over, and we read to their end: these are its last counts. */
+  /** Its days are over, and we asked to their end: what we hold is all there will be. */
   | 'ended'
-  /** Its days are over, and we were not reading at their end: it may have had more. */
+  /** Its days are over, and we did not ask at their end: it may have had more. */
   | 'cut_short';
 
 export interface SocialInsightReading {
@@ -216,7 +216,8 @@ export interface SocialInsightLoss extends SocialInsightPostName {
 
 /**
  * What became of the posts approved on a network in the last `SOCIAL_LOSS_DAYS`.
- * One whose automatic approval the job took back is approved no longer, and is not in it.
+ * One whose approval was taken back on its way (by the job, or when it was marked sensitive)
+ * is approved no longer, and is not in it.
  */
 export interface SocialInsightOutcome {
   network: SocialNetwork;

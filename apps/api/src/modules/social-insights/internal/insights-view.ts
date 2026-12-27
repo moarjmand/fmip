@@ -173,9 +173,9 @@ function readingView(
   readings: PostReadings | undefined,
   input: InsightsInput,
 ): SocialInsightReading {
-  const counting = countingOf(post, readings, input.now);
+  const check = input.checks.get(post.id);
+  const counting = countingOf(post, readings, check, input.now);
   if (readings === undefined) {
-    const check = input.checks.get(post.id);
     const state: SocialReadingState =
       check === undefined || check.found === 'read'
         ? 'not_read'
@@ -207,12 +207,16 @@ function readingView(
 function countingOf(
   post: PublishedPost,
   readings: PostReadings | undefined,
+  check: PostCheck | undefined,
   now: Date,
 ): SocialCounting {
   const days = SOCIAL_COUNTED_DAYS[post.network];
   if (daysBetween(post.sent_at, now) < days) return 'going';
-  const readTo = readings === undefined ? null : daysBetween(post.sent_at, readings.latest.as_of);
-  return readTo !== null && readTo >= days - TO_THE_END_DAYS ? 'ended' : 'cut_short';
+  // Asked near the end, with no newer count or none at all: there is no more to come either.
+  const asked = [readings?.latest.as_of, check?.checked_at].filter((at) => at !== undefined);
+  return asked.some((at) => daysBetween(post.sent_at, at) >= days - TO_THE_END_DAYS)
+    ? 'ended'
+    : 'cut_short';
 }
 
 /** Whether the network lately gave this count, above 0, for another post of ours of the same kind. */
