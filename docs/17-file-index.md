@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3251), grouped by folder, with one line on
+Every file in the repository (3253), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -259,7 +259,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/[locale]/rules`](#appswebsrcapplocalerules) — 2
 - [`apps/web/src/app/[locale]/scores`](#appswebsrcapplocalescores) — 8
 - [`apps/web/src/app/[locale]/search`](#appswebsrcapplocalesearch) — 2
-- [`apps/web/src/app/[locale]/settings`](#appswebsrcapplocalesettings) — 1
+- [`apps/web/src/app/[locale]/settings`](#appswebsrcapplocalesettings) — 2
 - [`apps/web/src/app/[locale]/settings/data-export`](#appswebsrcapplocalesettingsdata-export) — 1
 - [`apps/web/src/app/[locale]/settings/notifications`](#appswebsrcapplocalesettingsnotifications) — 1
 - [`apps/web/src/app/[locale]/team/[id]`](#appswebsrcapplocaleteamid) — 2
@@ -316,7 +316,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 273
+- [`apps/web/src/lib`](#appswebsrclib) — 274
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -3171,6 +3171,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | "Done." and "Working…" for every form on the page, in the reader's language. |
+| `settings-page.spec.tsx` | Settings in four parts (T-2290): each part is an address of its own, holds its own forms and no other's, and asks the API for nothing the reader does not see. |
 
 ## apps/web/src/app/[locale]/settings/data-export
 
@@ -4251,6 +4252,7 @@ machine, `docs/18-handover.md`.
 | `session.ts` | The reader's address for the API's rate limits on the account forms (T-810) and `/ask` (T-838), if known. |
 | `set-cookie.spec.ts` | Tests for `set-cookie`. |
 | `set-cookie.ts` | Reads the session out of the API's `Set-Cookie` header so the web app can set the same cookie on its own origin (D-027). |
+| `settings-sections.ts` | The four parts of Settings (T-2290): one page of six screens became four short ones, each at its own address. |
 | `share-card.spec.ts` | T-520: a share card says what its page says and nothing more, the same way for everybody who sees the chat it was pasted into. |
 | `share-card.ts` | The words on a share card (T-520): the picture a chat app shows when a link to a match or a table is pasted into it. |
 | `share-image.spec.ts` | Tests for `share-image`. |

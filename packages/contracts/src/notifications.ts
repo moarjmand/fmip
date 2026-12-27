@@ -572,7 +572,8 @@ export function notificationPath(
         return `/${locale}/admin/contributors`;
       // A decision about the member's own account opens where it is kept:
       // Settings, with the restriction, its reason and the appeal (T-1973).
-      if (notification.kind === 'moderation_decision') return `/${locale}/settings#restrictions`;
+      if (notification.kind === 'moderation_decision')
+        return `/${locale}/settings?section=privacy#restrictions`;
       if (label === null) return null;
       // An achievement opens the member's own list of them (T-946).
       return `/${locale}/u/${encodeURIComponent(label)}${
@@ -597,7 +598,7 @@ export function notificationPath(
         : `/${locale}/predictions`;
     case 'sanction':
       // A member's own standing, which is where an appeal starts.
-      return `/${locale}/settings`;
+      return `/${locale}/settings?section=privacy#restrictions`;
     case 'briefing':
       // The briefing lives on the Following page, above the feed it was
       // written from (T-432).
