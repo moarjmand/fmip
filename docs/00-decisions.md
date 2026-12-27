@@ -1206,7 +1206,7 @@ Accepted · 2026-12-27 · T-2299, T-2320 · Amends D-352 (Persian only) and D-44
 
 **Decision.**
 1. Every page of the console, its sign-in and its error pages are in both languages. Persian is what a browser gets that never chose.
-2. The choice belongs to the browser, as the theme does: a cookie of the console's own, `fmip_console_lang`, a year, under the console's base path. It is set by a button in the menu and on the sign-in page.
+2. The choice belongs to the browser, as the theme does: a cookie of the console's own, `fmip_console_lang`, a year, under the console's base path. It is set by a button in the menu, on the sign-in page and on an invitation, named in the language it leads to.
 3. Both languages stand side by side where they are used: `t('فارسی', 'English')`, from `await consoleT()` in a page and `useT()` in any component, server or client. A table of words holds `{ fa, en }`. There is no catalogue and no key, so a sentence cannot lose its other half, and the compiler refuses a table shown without its language.
 4. Numbers, days, clocks and relative times come from the same `t`. English writes the Gregorian calendar first and Persian the Solar Hijri; hours are Tehran's in both.
 5. What people and agents wrote (findings, reports, requests, posts, the research's own words) is shown as it was written, each with its own direction (`t.own(text)`, or `<Own>` inside a line). Nothing is translated by a machine. What the console sends is the same from either language: a reason it writes for a person is stored in Persian, and worded again where it is read.

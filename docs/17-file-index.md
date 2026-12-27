@@ -3360,6 +3360,8 @@ machine, `docs/18-handover.md`.
 | `inbox.spec.tsx` | Tests for `inbox`. |
 | `inbox.tsx` | «منتظر شما» (T-2209): everything in the console that waits on a person, one row a kind, the nearest deadline first. |
 | `lang-context.tsx` | The page's language for its client components (T-2299); the root layout provides it. |
+| `lang-switch.spec.tsx` | Tests for `lang-switch`. |
+| `lang-switch.tsx` | The button that reads the console in the other language (T-2320, D-584). |
 | `layout.tsx` | The agents console's root (D-340): its own `<html>`, apart from the site's `[locale]` layout. |
 | `markdown.spec.tsx` | Tests for `markdown`. |
 | `markdown.tsx` | The Markdown the agents write their briefs and reports in, drawn as what it means (T-2212). |
