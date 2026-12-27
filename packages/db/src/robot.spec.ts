@@ -220,7 +220,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
 
   it('starts and stops one, keeping what it was before', async () => {
     await administrator();
-    expect(await run('start', ['form'])).toBe(0);
+    expect(await run('start', ['form'])).toBe(1);
     expect(said.at(-1)).toContain('has not been made yet');
     await run('create', ['form', 'coin']);
     await run('start', ['form']);
@@ -292,6 +292,35 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
       ),
     ).toBe('23514');
     expect(await call('passed', 'too_few_matches', facts.id)).toBeNull();
+    // The facts of another match are not this one's.
+    const other = await one<{ id: string }>(
+      `INSERT INTO fixture (season_id, kickoff_at, status)
+       SELECT season_id, kickoff_at, status FROM fixture WHERE id = $1 RETURNING id`,
+      [fixture.id],
+    );
+    expect(
+      await refused(
+        `INSERT INTO robot_call (robot_id, fixture_id, rule_version, outcome, reason, facts_id)
+         VALUES ($1, $2, 1, 'passed', 'too_few_matches', $3)`,
+        [id, other.id, facts.id],
+      ),
+    ).toBe('23503');
+    // Nor is another account's prediction this robot's pick.
+    const theirs = await one<{ id: string }>(
+      `INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2) RETURNING id`,
+      [adminId, other.id],
+    );
+    const otherFacts = await one<{ id: string }>(
+      `INSERT INTO robot_facts (fixture_id, shape, facts) VALUES ($1, 1, '{"home": {}}') RETURNING id`,
+      [other.id],
+    );
+    expect(
+      await refused(
+        `INSERT INTO robot_call (robot_id, fixture_id, rule_version, outcome, facts_id, prediction_id)
+         VALUES ($1, $2, 1, 'picked', $3, $4)`,
+        [id, other.id, otherFacts.id, theirs.id],
+      ),
+    ).toBe('23503');
     // One a match.
     expect(await call('missed', 'late', null)).toBe('23505');
     for (const [table, set] of [

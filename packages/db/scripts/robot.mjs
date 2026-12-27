@@ -128,9 +128,12 @@ async function create(client, robot, actorId, reason) {
   return 'is made, stopped and hidden.';
 }
 
+class NotMade extends Error {}
+
 async function act(client, robot, acting, actorId, reason) {
   const found = await standing(client, robot.name);
-  if (found === null) return 'has not been made yet. Nothing written.';
+  if (found === null)
+    throw new NotMade(`${robot.display_name} has not been made yet. Nothing written.`);
   if (found.acting === acting) {
     return acting ? 'acts already. Nothing written.' : 'is stopped already. Nothing written.';
   }
@@ -176,7 +179,9 @@ export async function change(client, options, say = console.log, refuse = consol
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
-    throw error;
+    if (!(error instanceof NotMade)) throw error;
+    refuse(error.message);
+    return 1;
   }
   for (const line of lines) say(line);
   return 0;

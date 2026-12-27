@@ -36,16 +36,8 @@ type Written = [kind: Leaning | 'any', en: string, fa: string];
 
 const HOMESIDE: Written[] = [
   ['any', 'The home side. It is always the home side.', 'میزبان. همیشه میزبان.'],
-  [
-    'any',
-    'I have one rule, and it plays at home today.',
-    'من یک قاعده دارم و امروز در خانه بازی می‌کند.',
-  ],
-  [
-    'any',
-    'Same pick as last time, different ground.',
-    'همان پیش‌بینی دفعه‌ی قبل، در ورزشگاهی دیگر.',
-  ],
+  ['any', 'I have one rule: the side at home.', 'من فقط یک قاعده دارم: تیم میزبان.'],
+  ['any', 'The match changes. My pick does not.', 'بازی عوض می‌شود، پیش‌بینی من نه.'],
   [
     'any',
     'I did not look at the table. I looked at who is at home.',
@@ -63,8 +55,8 @@ const HOMESIDE: Written[] = [
   ],
   [
     'any',
-    'If the home side loses, I will say the same next week.',
-    'اگر میزبان ببازد هم هفته‌ی بعد همین را می‌گویم.',
+    'If the home side loses, I will say the same next time.',
+    'اگر میزبان ببازد هم دفعه‌ی بعد همین را می‌گویم.',
   ],
   [
     'any',
@@ -73,8 +65,8 @@ const HOMESIDE: Written[] = [
   ],
   [
     'any',
-    'No figures today: my rule needs only the address.',
-    'امروز عددی ندارم؛ قاعده‌ی من فقط نشانی ورزشگاه را می‌خواهد.',
+    'No figures from me: my rule needs only the address.',
+    'عددی ندارم؛ قاعده‌ی من فقط نشانی ورزشگاه را می‌خواهد.',
   ],
   [
     'any',
@@ -92,8 +84,8 @@ const HOMESIDE: Written[] = [
     'Some call it stubborn. It is written down as a rule.',
     'بعضی‌ها اسمش را لجبازی می‌گذارند. در قاعده نوشته شده است.',
   ],
-  ['any', 'The home dressing room, please.', 'رختکن میزبان، لطفاً.'],
-  ['any', 'One line of thinking, used for every match.', 'یک خط فکر، برای همه‌ی بازی‌ها.'],
+  ['any', 'The hosts, and no explanation.', 'میزبان، بی هیچ توضیحی.'],
+  ['any', 'One rule, for every match.', 'یک قاعده، برای همه‌ی بازی‌ها.'],
   [
     'any',
     'Ask me about any match and you know my answer.',
@@ -119,13 +111,13 @@ const FORM: Written[] = [
   ],
   [
     'home',
-    'Recent weeks belong to the hosts: {home_points} points of eighteen.',
-    'هفته‌های اخیر مال میزبان است: {home_points} امتیاز از هجده.',
+    'Over the last six the hosts did better: {home_points} points of eighteen.',
+    'در شش بازی آخر میزبان بهتر نتیجه گرفته: {home_points} امتیاز از هجده.',
   ],
   [
     'home',
-    'I count six matches and nothing older. The hosts lead, {home_points} to {away_points}.',
-    'شش بازی را می‌شمارم و نه قدیمی‌تر. میزبان جلوست، {home_points} به {away_points}.',
+    'I count the last six only. The hosts lead, {home_points} to {away_points}.',
+    'فقط شش بازی آخر را می‌شمارم. میزبان جلوست، {home_points} به {away_points}.',
   ],
   [
     'away',
@@ -144,8 +136,8 @@ const FORM: Written[] = [
   ],
   [
     'away',
-    'Away from home, but {away_points} points of eighteen is hard to pass over.',
-    'بیرون از خانه است، ولی از {away_points} امتیاز از هجده نمی‌شود گذشت.',
+    'Away from home, but ahead over the last six: {away_points} to {home_points}.',
+    'بیرون از خانه است، ولی در شش بازی آخر جلوتر است: {away_points} به {home_points}.',
   ],
   [
     'away',
@@ -154,8 +146,8 @@ const FORM: Written[] = [
   ],
   [
     'level',
-    '{home_points} points and {away_points} from six matches: too close to part them.',
-    '{home_points} و {away_points} امتیاز از شش بازی: نزدیک‌تر از آن که یکی را جدا کنم.',
+    '{home_points} points and {away_points} from six matches: too close to choose.',
+    '{home_points} و {away_points} امتیاز از شش بازی: آن‌قدر نزدیک که نمی‌شود یکی را انتخاب کرد.',
   ],
   [
     'level',
@@ -169,32 +161,32 @@ const FORM: Written[] = [
   ],
   [
     'level',
-    'Form gives me nothing to choose between them: {home_points} and {away_points}.',
-    'فرم چیزی برای انتخاب به من نمی‌دهد: {home_points} و {away_points}.',
+    'Form does not choose between them: {home_points} and {away_points}.',
+    'از روی فرم نمی‌شود یکی را انتخاب کرد: {home_points} و {away_points}.',
   ],
   [
     'level',
     'Two sides, six matches each, much the same story.',
     'دو تیم، هر کدام شش بازی، داستانی تقریباً یکسان.',
   ],
-  ['any', 'Six matches back, and no further.', 'شش بازی به عقب، و نه بیشتر.'],
+  ['any', 'The last six matches, and no more.', 'فقط شش بازی آخر، نه بیشتر.'],
 ];
 
 const LEDGER: Written[] = [
   [
     'home',
     'My book has the hosts at {home_strength} and the visitors at {away_strength}, before the ground is counted.',
-    'در دفتر من میزبان {home_strength} است و مهمان {away_strength}، پیش از حساب زمین.',
+    'در دفتر من میزبان {home_strength} است و مهمان {away_strength}، بدون امتیاز میزبانی.',
   ],
   [
     'home',
     'With the ground counted, the hosts stand {gap} points higher.',
-    'با حساب زمین، میزبان {gap} امتیاز بالاتر است.',
+    'با امتیاز میزبانی، میزبان {gap} امتیاز بالاتر است.',
   ],
   [
     'home',
-    'Every result is in the book. It says the home side, by {gap}.',
-    'همه‌ی نتیجه‌ها در دفتر هست. می‌گوید میزبان، با {gap} امتیاز.',
+    'Four years of results are in the book. It says the home side, by {gap}.',
+    'نتیجه‌های چهار سال در دفتر هست. می‌گوید میزبان، با {gap} امتیاز.',
   ],
   [
     'home',
@@ -203,8 +195,8 @@ const LEDGER: Written[] = [
   ],
   [
     'home',
-    'The book is slow to change its mind, and today it leans to the hosts.',
-    'دفتر دیر نظرش را عوض می‌کند و امروز به میزبان نزدیک‌تر است.',
+    'The book is slow to change its mind, and here it leans to the hosts.',
+    'دفتر دیر نظرش را عوض می‌کند و اینجا به میزبان نزدیک‌تر است.',
   ],
   [
     'away',
@@ -214,12 +206,12 @@ const LEDGER: Written[] = [
   [
     'away',
     'Even with the ground counted, the visitors stand {gap} points higher.',
-    'حتی با حساب زمین، مهمان {gap} امتیاز بالاتر است.',
+    'حتی با امتیاز میزبانی، مهمان {gap} امتیاز بالاتر است.',
   ],
   [
     'away',
-    'Every result is in the book. It says the visitors, by {gap}.',
-    'همه‌ی نتیجه‌ها در دفتر هست. می‌گوید مهمان، با {gap} امتیاز.',
+    'Four years of results are in the book. It says the visitors, by {gap}.',
+    'نتیجه‌های چهار سال در دفتر هست. می‌گوید مهمان، با {gap} امتیاز.',
   ],
   [
     'away',
@@ -229,7 +221,7 @@ const LEDGER: Written[] = [
   [
     'away',
     'The hosts get sixty points for the ground, and it is not enough.',
-    'میزبان برای زمین شصت امتیاز می‌گیرد و کافی نیست.',
+    'میزبان شصت امتیاز میزبانی می‌گیرد و کافی نیست.',
   ],
   [
     'level',
@@ -239,23 +231,23 @@ const LEDGER: Written[] = [
   [
     'level',
     '{home_strength} and {away_strength}. The ground makes them even enough for a draw.',
-    '{home_strength} و {away_strength}. با حساب زمین آن‌قدر نزدیک‌اند که مساوی شود.',
+    '{home_strength} و {away_strength}. با امتیاز میزبانی آن‌قدر نزدیک‌اند که مساوی شود.',
   ],
-  ['level', 'The book cannot tell them apart today.', 'دفتر امروز فرقی میانشان نمی‌بیند.'],
+  ['level', 'The book cannot tell them apart.', 'دفتر فرقی میانشان نمی‌بیند.'],
   ['level', 'Close in the book, so one each.', 'در دفتر نزدیک‌اند، پس یک به یک.'],
   ['any', 'Results only: no names, no reputations.', 'فقط نتیجه‌ها: نه نام، نه آوازه.'],
   [
     'any',
-    'I add twenty points’ worth of change a match at most, and write it down.',
-    'در هر بازی حداکثر بیست امتیاز جابه‌جا می‌کنم و می‌نویسم.',
+    'I move a side twenty points a match at most.',
+    'در هر بازی حداکثر بیست امتیاز جابه‌جا می‌کنم.',
   ],
 ];
 
 const SKEPTIC: Written[] = [
   [
     'home',
-    'Form, table and strength agree on the hosts. That is rare enough for me to speak.',
-    'فرم، جدول و قدرت هر سه میزبان را می‌گویند. آن‌قدر کم پیش می‌آید که حرف بزنم.',
+    'Form, table and strength agree on the hosts. Only then do I speak.',
+    'فرم، جدول و قدرت هر سه میزبان را می‌گویند. فقط همین وقت‌ها حرف می‌زنم.',
   ],
   ['home', 'Three questions, one answer: the home side.', 'سه پرسش، یک جواب: میزبان.'],
   [
@@ -294,12 +286,8 @@ const SKEPTIC: Written[] = [
     '{away_points} points from six for the visitors, {home_points} for the hosts, and the table nods.',
     'مهمان {away_points} امتیاز از شش بازی، میزبان {home_points}، و جدول هم تأیید می‌کند.',
   ],
-  ['any', 'Most matches I leave alone. Not this one.', 'از بیشتر بازی‌ها می‌گذرم. از این یکی نه.'],
-  [
-    'any',
-    'I speak seldom, and I am still wrong at times.',
-    'کم حرف می‌زنم و باز هم گاهی اشتباه می‌کنم.',
-  ],
+  ['any', 'Three times yes, or not a word from me.', 'یا سه بار بله، یا هیچ حرفی از من.'],
+  ['any', 'I would rather pass than guess.', 'نظر ندادن را به حدس زدن ترجیح می‌دهم.'],
   [
     'any',
     'All three point the same way, which proves nothing by itself.',
@@ -307,8 +295,8 @@ const SKEPTIC: Written[] = [
   ],
   [
     'any',
-    'When one of the three disagrees, I pass. Today none does.',
-    'وقتی یکی از سه تا مخالف باشد نظر نمی‌دهم. امروز هیچ‌کدام نیست.',
+    'When one of the three disagrees, I pass. Here none does.',
+    'وقتی یکی از سه تا مخالف باشد نظر نمی‌دهم. اینجا هیچ‌کدام نیست.',
   ],
   [
     'any',
@@ -351,7 +339,7 @@ const COIN: Written[] = [
     'Every fair test needs somebody who does not know.',
     'هر سنجش منصفانه‌ای یک نفر می‌خواهد که چیزی نداند.',
   ],
-  ['any', 'Do not follow me. I mean it kindly.', 'دنبال من نیایید. از سر مهربانی می‌گویم.'],
+  ['any', 'Do not follow me. I mean it kindly.', 'دنبالم نکنید. از سر مهربانی می‌گویم.'],
   ['any', 'No form, no table, no reasons.', 'نه فرم، نه جدول، نه دلیل.'],
   [
     'any',
@@ -360,10 +348,10 @@ const COIN: Written[] = [
   ],
   [
     'any',
-    'I am the line the others have to stay above.',
-    'من خطی هستم که بقیه باید بالایش بمانند.',
+    'The others have to be better than me. That is my work.',
+    'بقیه باید از من بهتر باشند؛ کار من همین است.',
   ],
-  ['any', 'A low bar, held steady.', 'مانعی کوتاه که همیشه همان‌جاست.'],
+  ['any', 'The least the others have to clear.', 'کمترین حدی که بقیه باید از آن بگذرند.'],
   ['any', 'Somebody has to be the coin.', 'بالاخره یکی باید سکه باشد.'],
 ];
 

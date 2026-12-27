@@ -29,7 +29,7 @@ const side = (last: string, rank: number | null, strength = START, seen = 30): S
 });
 const match = (home: SideFacts, away: SideFacts, over: Partial<MatchFacts> = {}): MatchFacts => ({
   fixture_id: '00000000-0000-4000-8000-000000000001',
-  neutral: false,
+  at_home: true,
   home,
   away,
   ...over,
@@ -45,7 +45,8 @@ const EXAMPLES: Record<string, [string, MatchFacts, string][]> = {
   'homeside 1': [
     ['whoever plays', AWAY_ON_TOP, '2-1 c3 home_advantage'],
     ['with nothing known', TOO_NEW, '2-1 c3 home_advantage'],
-    ['with nobody at home', { ...EVEN, neutral: true }, 'neutral_ground'],
+    ['with nobody at home', { ...EVEN, at_home: false }, 'neutral_ground'],
+    ['not knowing whose ground it is', { ...EVEN, at_home: null }, 'ground_not_known'],
   ],
   'form 1': [
     ['level form', EVEN, '1-1 c2 form'],
@@ -53,6 +54,9 @@ const EXAMPLES: Record<string, [string, MatchFacts, string][]> = {
     ['the away side in form', AWAY_ON_TOP, '1-2 c3 form'],
     // Nine points against six from six: half a point a match is not over half a point.
     ['ahead by just half a point', match(side('wwwlll', 1), side('wwllll', 2)), '1-1 c2 form'],
+    // In sixths of a point these two are a hair over a half; in points they are not.
+    ['fourteen to eleven', match(side('wwwwdd', 1), side('wwwddl', 2)), '1-1 c2 form'],
+    ['seven to four', match(side('lllldw', 1), side('wwdlll', 2)), '1-1 c2 form'],
     ['ahead by a little more', match(side('wwwdll', 1), side('wwllll', 2)), '2-1 c3 form'],
     [
       'an older match does not count',
@@ -63,7 +67,8 @@ const EXAMPLES: Record<string, [string, MatchFacts, string][]> = {
   ],
   'ledger 1': [
     ['level sides: home counts for sixty', EVEN, '2-1 c3'],
-    ['level sides on neutral ground', { ...EVEN, neutral: true }, '1-1 c2'],
+    ['level sides on neutral ground', { ...EVEN, at_home: false }, '1-1 c2'],
+    ['not knowing whose ground it is', { ...EVEN, at_home: null }, 'ground_not_known'],
     ['the home side weaker by twenty-one', match(side('', 1, 1479), side('', 2)), '1-1 c2'],
     ['the home side weaker by twenty', match(side('', 1, 1480), side('', 2)), '2-1 c3'],
     ['the away side stronger by a hundred', match(side('', 1), side('', 2, 1600)), '1-2 c3'],
@@ -79,6 +84,11 @@ const EXAMPLES: Record<string, [string, MatchFacts, string][]> = {
       'not_agreed',
     ],
     ['a cup: no table', match({ ...HOME_ON_TOP.home, rank: null }, HOME_ON_TOP.away), 'no_table'],
+    [
+      'ahead by just half a point a match',
+      match(side('wwwwdd', 1, 1600), side('wwwddl', 9, 1450)),
+      'not_agreed',
+    ],
     ['too few matches', TOO_NEW, 'too_few_matches'],
   ],
   'coin 1': [
@@ -99,7 +109,9 @@ const said = (verdict: Verdict): string =>
 
 describe('the rules', () => {
   it('are the list’s, each at a version with examples', () => {
-    expect(Object.keys(RULES).sort()).toEqual(LISTED.map((robot) => robot.name).sort());
+    expect(
+      Object.fromEntries(Object.entries(RULES).map(([name, one]) => [name, one.version])),
+    ).toEqual(Object.fromEntries(LISTED.map((robot) => [robot.name, robot.version])));
     expect(Object.keys(EXAMPLES).sort()).toEqual(
       LISTED.map((robot) => `${robot.name} ${robot.version}`).sort(),
     );
@@ -107,7 +119,7 @@ describe('the rules', () => {
 
   for (const [version, examples] of Object.entries(EXAMPLES)) {
     it.each(examples)(`${version}: %s`, (_, facts, expected) => {
-      const rule = RULES[version.split(' ')[0]!]!;
+      const rule = RULES[version.split(' ')[0]!]!.judge;
       const before = structuredClone(facts);
       expect(said(rule(facts))).toBe(expected);
       // The same facts, the same pick; and the facts are left as they were.
@@ -117,9 +129,9 @@ describe('the rules', () => {
   }
 
   it('say only what a prediction may hold', () => {
-    for (const rule of Object.values(RULES)) {
+    for (const { judge } of Object.values(RULES)) {
       for (const facts of [EVEN, HOME_ON_TOP, AWAY_ON_TOP, TOO_NEW]) {
-        const verdict = rule(facts);
+        const verdict = judge(facts);
         if ('pass' in verdict) {
           expect(PASS_REASONS).toContain(verdict.pass);
           expect(verdict.pass).toMatch(/^[a-z]+(_[a-z]+)*$/);
@@ -181,7 +193,7 @@ describe('the strengths', () => {
 
 /** What a robot may never read (D-610 point 4). */
 const FORBIDDEN =
-  /from '[^']*\/(?:forecast|founder|analysis|consensus|intelligence|summaries|model-upset|console-model)\b|\bforecast|founder_|community_analysis|consensus|power_index|bookmaker|\bodds\b/i;
+  /from '[^']*\/(?:forecast|founder|analysis|consensus|intelligence|summaries|model-upset|console-model)\b|\bforecast|founder_|community_analysis|consensus|power_index|bookmaker|\bodds\b|\b(?:user|person)_prediction\b|\bprediction_version\b|\bsettlement\b|\btraining\.|callsOn/i;
 
 describe('what the robots read', () => {
   const files = (readdirSync(resolve(HERE, '..'), { recursive: true }) as string[]).filter(
@@ -205,6 +217,8 @@ describe('what the robots read', () => {
       'SELECT home FROM forecast_version',
       'const odds = 2.1;',
       'JOIN founder_analysis_version v',
+      'SELECT outcome FROM person_prediction',
+      'FROM training.elo e',
     ])
       expect(FORBIDDEN.test(code(line))).toBe(true);
     expect(FORBIDDEN.test(code('// never the odds\nconst goals = 2;'))).toBe(false);

@@ -21,6 +21,7 @@ export interface Pick {
 
 export const PASS_REASONS = [
   'neutral_ground',
+  'ground_not_known',
   'too_few_matches',
   'no_table',
   'not_agreed',
@@ -28,13 +29,20 @@ export const PASS_REASONS = [
 export type PassReason = (typeof PASS_REASONS)[number];
 
 export type Verdict = { pick: Pick } | { pass: PassReason };
-export type Rule = (facts: MatchFacts) => Verdict;
+export interface Rule {
+  /** The version this code is; a pick is kept under it, so the list must hold the same. */
+  version: number;
+  judge: (facts: MatchFacts) => Verdict;
+}
 
 type Side = 'home' | 'away' | 'neither';
 
 export const FORM_MATCHES = 6;
-/** Points a match by which one side's form must lead. */
-export const FORM_GAP = 0.5;
+/**
+ * Points over the six by which one side's form must lead: more than half a
+ * point a match. Counted whole, since sixths of a point are not exact.
+ */
+export const FORM_GAP = 3;
 export const STRENGTH_GAP = 40;
 /** A strength measured in fewer matches is still mostly the number it began with. */
 export const STRENGTH_SEEN = 10;
@@ -56,11 +64,11 @@ const towards = (side: Side, confidence: number, reasons: PredictionReasonTag[])
 const points = (match: PlayedMatch): number =>
   match.scored > match.conceded ? 3 : match.scored === match.conceded ? 1 : 0;
 
-/** Points a match over the last six, or null when it has not played six. */
+/** Points from the last six, or null when it has not played six. */
 export function form(side: SideFacts): number | null {
   if (side.recent.length < FORM_MATCHES) return null;
   const last = side.recent.slice(0, FORM_MATCHES);
-  return last.reduce((sum, match) => sum + points(match), 0) / FORM_MATCHES;
+  return last.reduce((sum, match) => sum + points(match), 0);
 }
 
 /** Who is ahead, or neither when it is by `gap` or less. */
@@ -72,14 +80,21 @@ function byForm(facts: MatchFacts): Side | null {
   return home === null || away === null ? null : ahead(home, away, FORM_GAP);
 }
 
-/** How much stronger the home side is, its ground counted; below zero, the visitors. */
-export const strengthGap = (facts: MatchFacts): number =>
-  facts.home.strength + (facts.neutral ? 0 : AT_HOME) - facts.away.strength;
+/**
+ * How much stronger the home side is, its ground counted; below zero, the
+ * visitors. Null where nobody can say whether the ground counts.
+ */
+export const strengthGap = (facts: MatchFacts): number | null =>
+  facts.at_home === null
+    ? null
+    : facts.home.strength + (facts.at_home ? AT_HOME : 0) - facts.away.strength;
 
-function byStrength(facts: MatchFacts): Side | null {
-  if (facts.home.seen < STRENGTH_SEEN || facts.away.seen < STRENGTH_SEEN) return null;
+function byStrength(facts: MatchFacts): { side: Side } | { pass: PassReason } {
+  if (facts.home.seen < STRENGTH_SEEN || facts.away.seen < STRENGTH_SEEN)
+    return { pass: 'too_few_matches' };
   const gap = strengthGap(facts);
-  return gap >= STRENGTH_GAP ? 'home' : gap <= -STRENGTH_GAP ? 'away' : 'neither';
+  if (gap === null) return { pass: 'ground_not_known' };
+  return { side: gap >= STRENGTH_GAP ? 'home' : gap <= -STRENGTH_GAP ? 'away' : 'neither' };
 }
 
 /** The three faces of a coin, from the match's own id: FNV-1a over its characters. */
@@ -92,33 +107,45 @@ export function coin(fixtureId: string): number {
   return (hash >>> 8) % 3;
 }
 
+const homeside = (facts: MatchFacts): Verdict =>
+  facts.at_home === null
+    ? { pass: 'ground_not_known' }
+    : facts.at_home
+      ? pick(2, 1, 3, ['home_advantage'])
+      : { pass: 'neutral_ground' };
+
+function formRule(facts: MatchFacts): Verdict {
+  const side = byForm(facts);
+  if (side === null) return { pass: 'too_few_matches' };
+  return towards(side, side === 'neither' ? 2 : 3, ['form']);
+}
+
+function ledger(facts: MatchFacts): Verdict {
+  const strong = byStrength(facts);
+  if ('pass' in strong) return strong;
+  return towards(strong.side, strong.side === 'neither' ? 2 : 3, []);
+}
+
+function skeptic(facts: MatchFacts): Verdict {
+  const recent = byForm(facts);
+  if (recent === null) return { pass: 'too_few_matches' };
+  const strong = byStrength(facts);
+  if ('pass' in strong) return strong;
+  const { home, away } = facts;
+  if (home.rank === null || away.rank === null) return { pass: 'no_table' };
+  const higher: Side = home.rank < away.rank ? 'home' : away.rank < home.rank ? 'away' : 'neither';
+  if (recent === 'neither' || recent !== strong.side || recent !== higher)
+    return { pass: 'not_agreed' };
+  return towards(recent, 4, ['form']);
+}
+
+const tossed = (facts: MatchFacts): Verdict =>
+  towards((['home', 'neither', 'away'] as const)[coin(facts.fixture_id)]!, 1, []);
+
 export const RULES: Record<string, Rule> = {
-  homeside: (facts) =>
-    facts.neutral ? { pass: 'neutral_ground' } : pick(2, 1, 3, ['home_advantage']),
-
-  form: (facts) => {
-    const side = byForm(facts);
-    if (side === null) return { pass: 'too_few_matches' };
-    return towards(side, side === 'neither' ? 2 : 3, ['form']);
-  },
-
-  ledger: (facts) => {
-    const side = byStrength(facts);
-    if (side === null) return { pass: 'too_few_matches' };
-    return towards(side, side === 'neither' ? 2 : 3, []);
-  },
-
-  skeptic: (facts) => {
-    const [recent, strong] = [byForm(facts), byStrength(facts)];
-    if (recent === null || strong === null) return { pass: 'too_few_matches' };
-    const { home, away } = facts;
-    if (home.rank === null || away.rank === null) return { pass: 'no_table' };
-    const higher: Side =
-      home.rank < away.rank ? 'home' : away.rank < home.rank ? 'away' : 'neither';
-    if (recent === 'neither' || recent !== strong || recent !== higher)
-      return { pass: 'not_agreed' };
-    return towards(recent, 4, ['form']);
-  },
-
-  coin: (facts) => towards((['home', 'neither', 'away'] as const)[coin(facts.fixture_id)]!, 1, []),
+  homeside: { version: 1, judge: homeside },
+  form: { version: 1, judge: formRule },
+  ledger: { version: 1, judge: ledger },
+  skeptic: { version: 1, judge: skeptic },
+  coin: { version: 1, judge: tossed },
 };
