@@ -16,7 +16,7 @@ import { SOCIAL_AUTOMATION_ACTOR, SOCIAL_TIME_ZONE } from '@fmip/contracts/conso
 import { DatabaseError, Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
-import type { StoredCredential } from './buffer-publisher';
+import type { StoredCredential } from './buffer-client';
 import type { SealedSecret } from './secret-box';
 import {
   type RunEvent,
