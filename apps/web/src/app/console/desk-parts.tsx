@@ -16,7 +16,8 @@ import { FindingTriage } from './finding-triage';
 import { type TriageContext, findingHref, triageView } from './findings';
 import { findingParts, isSecurityFinding, titleWithheld } from './triage';
 import { direction, inline } from './markdown';
-import { Badge, Chevron, FindingTitle, SeverityBadge, agentTitle, fa, when } from './ui';
+import { Badge, Chevron, FindingTitle, SeverityBadge, agentTitle } from './ui';
+import { useT } from '#console-t';
 
 /**
  * The decision desks' server pieces (T-2230, D-542): the switch between the
@@ -26,10 +27,13 @@ import { Badge, Chevron, FindingTitle, SeverityBadge, agentTitle, fa, when } fro
 
 /** Said when the sent answers were not read: what is answered may still be listed as waiting (rule 3). */
 export function AnswersUnread() {
+  const t = useT();
   return (
     <p role="status" className="rounded-card border border-warning p-3 text-sm text-fg">
-      پاسخ‌هایی که ثبت شده‌اند اکنون خوانده نشدند. شاید موردی که پاسخ گرفته هنوز اینجا «منتظر» دیده
-      شود. کمی بعد صفحه را دوباره باز کنید.
+      {t(
+        'پاسخ‌هایی که ثبت شده‌اند اکنون خوانده نشدند. شاید موردی که پاسخ گرفته هنوز اینجا «منتظر» دیده شود. کمی بعد صفحه را دوباره باز کنید.',
+        'Recorded answers could not be read right now. An item that has been answered may still show here as waiting. Open the page again shortly.',
+      )}
     </p>
   );
 }
@@ -42,8 +46,9 @@ export function DeskSwitch({
   current: ConsoleDesk;
   counts: Record<ConsoleDesk, number>;
 }) {
+  const t = useT();
   return (
-    <nav aria-label="دو صفحه‌ی تصمیم">
+    <nav aria-label={t('دو صفحه‌ی تصمیم', 'The two decision desks')}>
       <ul className="grid grid-cols-2 gap-1 rounded-card border border-default bg-surface p-1">
         {CONSOLE_DESKS.map((desk) => (
           <li key={desk}>
@@ -53,9 +58,9 @@ export function DeskSwitch({
               data-desk={desk}
               className={`flex min-h-touch items-center justify-center gap-2 rounded-control px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${desk === current ? 'bg-fg font-bold text-canvas' : 'text-muted hover:bg-surface-raised'}`}
             >
-              <span className="sr-only">{DESK_TITLE[desk]}: </span>
-              {DESK_PERSON[desk]}
-              <span className="text-xs">{fa(counts[desk])}</span>
+              <span className="sr-only">{t(DESK_TITLE[desk])}: </span>
+              {t(DESK_PERSON[desk])}
+              <span className="text-xs">{t.n(counts[desk])}</span>
             </Link>
           </li>
         ))}
@@ -66,12 +71,26 @@ export function DeskSwitch({
 
 /** Who sent an item from which desk, when, and what they wrote. */
 export function MovedLine({ moved }: { moved: ConsoleDeskMove }) {
+  const t = useT();
   return (
     <div data-moved="true" className="rounded-tile border-s-2 border-brand bg-surface-raised p-3">
       <p className="text-xs text-muted">
-        {personWords(moved.by)} این را از صفحه‌ی{' '}
-        {personWords(moved.by) === DESK_PERSON[moved.from] ? 'خودش' : DESK_PERSON[moved.from]}{' '}
-        فرستاد · {when(moved.at)}
+        {t(
+          <>
+            {personWords(moved.by, t)} این را از صفحه‌ی{' '}
+            {personWords(moved.by, t) === t(DESK_PERSON[moved.from])
+              ? 'خودش'
+              : t(DESK_PERSON[moved.from])}{' '}
+            فرستاد · {t.when(moved.at)}
+          </>,
+          <>
+            {personWords(moved.by, t)} sent this from the page waiting for{' '}
+            {personWords(moved.by, t) === t(DESK_PERSON[moved.from])
+              ? 'them'
+              : t(DESK_PERSON[moved.from])}{' '}
+            · {t.when(moved.at)}
+          </>,
+        )}
       </p>
       {moved.note !== null && (
         <p dir="auto" className="mt-1 text-sm leading-6 text-fg">
@@ -107,6 +126,7 @@ export function DeskFinding({
   finding: ConsoleFinding;
   context: TriageContext;
 }) {
+  const t = useT();
   const titleId = `df-${finding.id.replace(/[^A-Za-z0-9-]/g, '')}`;
   const withheld = titleWithheld(finding);
   const parts = findingParts(finding.detail);
@@ -125,17 +145,26 @@ export function DeskFinding({
             </h3>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
               <SeverityBadge severity={finding.severity} />
-              <Badge tone="border-accent text-accent">{TOPIC_WORDS[findingTopic(finding)]}</Badge>
+              <Badge tone="border-accent text-accent">
+                {t(TOPIC_WORDS[findingTopic(finding)])}
+              </Badge>
               {waits && (
-                <Badge tone="border-success text-success">تصمیم ثبت شد · منتظر رایانه</Badge>
+                <Badge tone="border-success text-success">
+                  {t('تصمیم ثبت شد · منتظر رایانه', 'Decision recorded · waiting for the computer')}
+                </Badge>
               )}
               <span>
-                {agentTitle(finding.agent)} · {when(finding.opened_at, false)}
+                {agentTitle(finding.agent, t)} · {t.when(finding.opened_at, false)}
               </span>
               {/* Every withheld title is the same phrase: the id is what tells them apart. */}
               {withheld && <span dir="ltr">{finding.id}</span>}
               {moved !== null && (
-                <span className="text-fg">· فرستاده‌ی {personWords(moved.by)}</span>
+                <span className="text-fg">
+                  {t(
+                    <>· فرستاده‌ی {personWords(moved.by, t)}</>,
+                    <>· sent over by {personWords(moved.by, t)}</>,
+                  )}
+                </span>
               )}
             </span>
           </span>
@@ -148,24 +177,28 @@ export function DeskFinding({
           {moved !== null && <MovedLine moved={moved} />}
           {withheld ? (
             <p className="text-sm text-muted">
-              عنوان و جزئیات این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود؛ تصمیم با شناسه ثبت
-              می‌شود.
+              {t(
+                'عنوان و جزئیات این یافته‌ی امنیتی در کنسول نمایش داده نمی‌شود؛ تصمیم با شناسه ثبت می‌شود.',
+                'This security finding’s title and details are not shown in the console; the decision is recorded against its id.',
+              )}
             </p>
           ) : (
             <>
-              <Part title="پیشنهاد" text={parts.proposal} />
-              <Part title="علت احتمالی" text={parts.cause} />
-              <Part title="شواهد" text={parts.evidence} clamp />
+              <Part title={t('پیشنهاد', 'Proposal')} text={parts.proposal} />
+              <Part title={t('علت احتمالی', 'Likely cause')} text={parts.cause} />
+              <Part title={t('شواهد', 'Evidence')} text={parts.evidence} clamp />
             </>
           )}
           <Link
             href={findingHref(finding.id)}
             className="inline-flex min-h-9 w-fit items-center text-sm font-semibold text-accent underline underline-offset-4"
           >
-            {withheld ? 'صفحه‌ی این یافته' : 'همه‌ی شواهد و یافته‌های شبیه'}
+            {withheld
+              ? t('صفحه‌ی این یافته', 'This finding’s page')
+              : t('همه‌ی شواهد و یافته‌های شبیه', 'All evidence and similar findings')}
           </Link>
           <section className="border-t border-default pt-4">
-            <FindingTriage view={triageView(finding, context)} labelledBy={titleId} />
+            <FindingTriage view={triageView(finding, context, t)} labelledBy={titleId} />
           </section>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-2">
             {!waits && !isSecurityFinding(finding) && (

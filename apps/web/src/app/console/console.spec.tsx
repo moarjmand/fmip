@@ -23,6 +23,7 @@ import {
 import { LiveHeartbeat, LiveSyncSentence, agedClock } from './heartbeat-clock';
 import { FindingRow, PcHeartbeat, RunsBars, freshness, syncSentence } from './ui';
 import { queuedWords } from './words';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 const nav = vi.hoisted(() => ({ pathname: '/' }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -207,13 +208,13 @@ describe('the console pieces', () => {
     expect(html).toContain('Three minor findings.');
     expect(html).toContain('What did you find?\nToday.');
     expect(html).toContain('&lt;b&gt;not markup&lt;/b&gt;');
-    expect(html).toContain(MESSAGE_STATUS_WORDS.queued);
-    expect(MESSAGE_STATUS_WORDS.queued).toContain('هر وقت نگهدارنده');
-    expect(html).toContain(MESSAGE_STATUS_WORDS.answering);
-    expect(html).toContain(MESSAGE_STATUS_WORDS.failed);
+    expect(html).toContain(MESSAGE_STATUS_WORDS.queued.fa);
+    expect(MESSAGE_STATUS_WORDS.queued.fa).toContain('هر وقت نگهدارنده');
+    expect(html).toContain(MESSAGE_STATUS_WORDS.answering.fa);
+    expect(html).toContain(MESSAGE_STATUS_WORDS.failed.fa);
     expect(html).toContain('The run timed out.');
     // An answered message shows its reply, not a badge.
-    expect(html).not.toContain(MESSAGE_STATUS_WORDS.answered);
+    expect(html).not.toContain(MESSAGE_STATUS_WORDS.answered.fa);
     // Logical sides only (rule 7).
     expect(html).not.toMatch(/\b(ml|mr|pl|pr|left|right)-/);
     expect(renderToStaticMarkup(<ChatThread messages={[]} />)).toContain('هنوز پیامی نیامده');
@@ -222,7 +223,7 @@ describe('the console pieces', () => {
   it("words the commands' limits and a refused push address in Persian (T-1880)", async () => {
     const { apiErrorWords, auditActionWords, auditReasonWords } = await import('./words');
     const persian = (message: string) => {
-      const words = apiErrorWords(message, 'FALLBACK');
+      const words = apiErrorWords(message, 'FALLBACK', CONSOLE_T.fa);
       expect(words, message).not.toBe('FALLBACK');
       expect(words, message).not.toMatch(/[A-Za-z]{2,}/);
       return words;
@@ -241,11 +242,11 @@ describe('the console pieces', () => {
     expect(
       persian('That is the most test messages an hour allows. Try again in 3 minutes.'),
     ).toContain('پیام‌های آزمایشی');
-    expect(auditActionWords('calendar.push_test')).toEqual({
+    expect(auditActionWords('calendar.push_test', CONSOLE_T.fa)).toEqual({
       words: 'پیام آزمایشی یادآور',
       known: true,
     });
-    expect(auditReasonWords('test message asked')).toBe('پیام آزمایشی خواسته شد');
+    expect(auditReasonWords('test message asked', CONSOLE_T.fa)).toBe('پیام آزمایشی خواسته شد');
   });
 });
 
@@ -263,7 +264,7 @@ describe("the computer's heartbeat (T-1906)", () => {
 
   it('words the four states at fixed clocks (rule 4)', () => {
     // Synced today at 09:28, read at 11:30.
-    expect(freshness('2026-11-19T05:58:00Z', at('2026-11-19T08:00:00Z'))).toEqual({
+    expect(freshness('2026-11-19T05:58:00Z', at('2026-11-19T08:00:00Z'), CONSOLE_T.fa)).toEqual({
       state: 'fresh',
       word: 'هم‌گام',
       title: 'آخرین هم‌گام‌سازی:',
@@ -272,7 +273,7 @@ describe("the computer's heartbeat (T-1906)", () => {
       next: '۱۵:۲۵',
     });
     // The mock-up's snapshot, read at 10:26: 09:25 was missed by more than an hour.
-    expect(freshness(LOADED, at('2026-11-19T06:56:00Z'))).toEqual({
+    expect(freshness(LOADED, at('2026-11-19T06:56:00Z'), CONSOLE_T.fa)).toEqual({
       state: 'late',
       word: 'دیر شده',
       title: 'هم‌گام‌سازی دیر شده؛',
@@ -281,7 +282,7 @@ describe("the computer's heartbeat (T-1906)", () => {
       next: '۱۵:۲۵',
     });
     // Thirty hours on: the computer is taken to be off.
-    expect(freshness(LOADED, at('2026-11-20T04:24:00Z'))).toEqual({
+    expect(freshness(LOADED, at('2026-11-20T04:24:00Z'), CONSOLE_T.fa)).toEqual({
       state: 'silent',
       word: 'خاموش',
       title: 'رایانه خاموش است؛ دستورها در صف می‌مانند.',
@@ -290,7 +291,7 @@ describe("the computer's heartbeat (T-1906)", () => {
         'آخرین هم‌گام‌سازی: ۲۸ آبان ۰۱:۵۴، ۳۰ ساعت پیش. در این مدت هیچ عاملی اجرا نشده و یافته‌ها و گزارش‌ها همان زمان‌اند.',
       next: '۰۹:۲۵',
     });
-    expect(freshness(null, at('2026-11-19T08:00:00Z'))).toEqual({
+    expect(freshness(null, at('2026-11-19T08:00:00Z'), CONSOLE_T.fa)).toEqual({
       state: 'never',
       word: 'بی‌داده',
       title: 'هنوز هیچ هم‌گام‌سازی از رایانه نرسیده است',
@@ -303,43 +304,47 @@ describe("the computer's heartbeat (T-1906)", () => {
 
   it('holds the two limits to the minute: 60 past a slot, 26 hours', () => {
     const synced = '2026-11-19T05:58:00Z';
-    expect(freshness(synced, at('2026-11-19T12:55:00Z')).state).toBe('fresh');
-    expect(freshness(synced, at('2026-11-19T12:56:00Z')).state).toBe('late');
-    expect(freshness(synced, at('2026-11-20T07:58:00Z')).state).toBe('late');
-    expect(freshness(synced, at('2026-11-20T07:59:00Z')).state).toBe('silent');
+    expect(freshness(synced, at('2026-11-19T12:55:00Z'), CONSOLE_T.fa).state).toBe('fresh');
+    expect(freshness(synced, at('2026-11-19T12:56:00Z'), CONSOLE_T.fa).state).toBe('late');
+    expect(freshness(synced, at('2026-11-20T07:58:00Z'), CONSOLE_T.fa).state).toBe('late');
+    expect(freshness(synced, at('2026-11-20T07:59:00Z'), CONSOLE_T.fa).state).toBe('silent');
   });
 
   it('a late sync says only what is known: it did not arrive, and what is shown is older', () => {
-    const late = freshness(LOADED, at('2026-11-19T06:56:00Z'));
+    const late = freshness(LOADED, at('2026-11-19T06:56:00Z'), CONSOLE_T.fa);
     // Whether the agents ran on the computer meanwhile is not known here.
     expect(late.detail).not.toMatch(/اجرا نمی‌شوند|اجرا نشده|خاموش/);
     expect(late.title).not.toContain('خاموش');
     // Two minutes before its slot (the computer's clock runs ahead) is that slot's sync.
-    expect(freshness('2026-11-19T05:53:00Z', at('2026-11-19T06:56:00Z')).state).toBe('fresh');
+    expect(freshness('2026-11-19T05:53:00Z', at('2026-11-19T06:56:00Z'), CONSOLE_T.fa).state).toBe(
+      'fresh',
+    );
   });
 
   it('never calls a slot "next" that has already passed, and dates a sync that is not of today', () => {
     // 10:15 on the mock-up's clock: 09:25 has passed, inside its hour of grace.
-    const due = freshness(LOADED, at('2026-11-19T06:45:00Z'));
+    const due = freshness(LOADED, at('2026-11-19T06:45:00Z'), CONSOLE_T.fa);
     expect(due.state).toBe('fresh');
     expect(due.detail).toBe(
       'هم‌گام‌سازی نوبت ۰۹:۲۵ هنوز نرسیده است. دستورها و پیام‌های تازه تا رسیدنش در صف می‌مانند.',
     );
     // Synced last night at 21:31, read at 08:00: yesterday's, so the day is named.
-    const overnight = freshness('2026-11-18T18:01:00Z', at('2026-11-19T04:30:00Z'));
+    const overnight = freshness('2026-11-18T18:01:00Z', at('2026-11-19T04:30:00Z'), CONSOLE_T.fa);
     expect(overnight.since).toBe('۱۰ ساعت پیش (۲۷ آبان ۲۱:۳۱)');
     expect(overnight.detail).toContain('حدود ۰۹:۲۵');
     // Late on a sync of the day before: "what you see is from" carries the day too.
-    expect(freshness('2026-11-18T12:00:00Z', at('2026-11-19T07:00:00Z')).detail).toContain(
-      'آنچه می‌بینید از آخرین هم‌گام‌سازی در ۲۷ آبان ۱۵:۳۰ است',
+    expect(
+      freshness('2026-11-18T12:00:00Z', at('2026-11-19T07:00:00Z'), CONSOLE_T.fa).detail,
+    ).toContain('آنچه می‌بینید از آخرین هم‌گام‌سازی در ۲۷ آبان ۱۵:۳۰ است');
+    expect(
+      freshness('2026-11-19T07:59:40Z', at('2026-11-19T08:00:00Z'), CONSOLE_T.fa).since,
+    ).toContain('کمتر از یک دقیقه پیش');
+    expect(
+      freshness('2026-11-19T07:35:00Z', at('2026-11-19T08:00:00Z'), CONSOLE_T.fa).since,
+    ).toContain('۲۵ دقیقه پیش');
+    expect(freshness(LOADED, at('2026-11-22T08:00:00Z'), CONSOLE_T.fa).detail).toContain(
+      '۳ روز پیش',
     );
-    expect(freshness('2026-11-19T07:59:40Z', at('2026-11-19T08:00:00Z')).since).toContain(
-      'کمتر از یک دقیقه پیش',
-    );
-    expect(freshness('2026-11-19T07:35:00Z', at('2026-11-19T08:00:00Z')).since).toContain(
-      '۲۵ دقیقه پیش',
-    );
-    expect(freshness(LOADED, at('2026-11-22T08:00:00Z')).detail).toContain('۳ روز پیش');
   });
 
   it('draws a bar with a word and a shape for each state, never colour alone', () => {
@@ -378,7 +383,7 @@ describe("the computer's heartbeat (T-1906)", () => {
       [null, '2026-11-19T08:00:00Z'],
     ];
     for (const [loaded, now] of cases) {
-      const fresh = freshness(loaded, at(now));
+      const fresh = freshness(loaded, at(now), CONSOLE_T.fa);
       const html = bar({ loaded_at: loaded, queued }, now);
       // The box itself is no live region: its sentences change with the clock.
       expect(/^<div [^>]*>/.exec(html)?.[0], fresh.state).not.toContain('role=');
@@ -390,12 +395,12 @@ describe("the computer's heartbeat (T-1906)", () => {
       expect(region.slice(0, region.indexOf(fresh.title)), fresh.state).toContain(fresh.word);
     }
     // An hour later in the same state the announced words are the same; only the age moved.
-    const first = freshness('2026-11-19T05:58:00Z', at('2026-11-19T08:00:00Z'));
-    const later = freshness('2026-11-19T05:58:00Z', at('2026-11-19T09:00:00Z'));
+    const first = freshness('2026-11-19T05:58:00Z', at('2026-11-19T08:00:00Z'), CONSOLE_T.fa);
+    const later = freshness('2026-11-19T05:58:00Z', at('2026-11-19T09:00:00Z'), CONSOLE_T.fa);
     expect(later.title).toBe(first.title);
     expect(later.since).not.toBe(first.since);
-    expect(freshness(LOADED, at('2026-11-19T08:56:00Z')).title).toBe(
-      freshness(LOADED, at('2026-11-19T06:56:00Z')).title,
+    expect(freshness(LOADED, at('2026-11-19T08:56:00Z'), CONSOLE_T.fa).title).toBe(
+      freshness(LOADED, at('2026-11-19T06:56:00Z'), CONSOLE_T.fa).title,
     );
   });
 
@@ -464,12 +469,20 @@ describe("the computer's heartbeat (T-1906)", () => {
     expect(html).not.toContain('در صف');
     expect(html).not.toContain('<details');
 
-    expect(syncSentence(freshness('2026-11-19T05:58:00Z', at('2026-11-19T08:00:00Z')))).toBe(
+    expect(
+      syncSentence(
+        freshness('2026-11-19T05:58:00Z', at('2026-11-19T08:00:00Z'), CONSOLE_T.fa),
+        CONSOLE_T.fa,
+      ),
+    ).toBe(
       'هر دستور در صف می‌ماند تا رایانه آن را بردارد. هم‌گام‌سازی روزی سه بار است (۰۹:۲۵، ۱۵:۲۵، ۲۱:۲۵؛ وقت تهران)؛ بعدی حدود ۱۵:۲۵.',
     );
     // With the computer silent, or never seen, no next time is named.
     for (const loaded of [LOADED, null]) {
-      const sentence = syncSentence(freshness(loaded, at('2026-11-20T04:24:00Z')));
+      const sentence = syncSentence(
+        freshness(loaded, at('2026-11-20T04:24:00Z'), CONSOLE_T.fa),
+        CONSOLE_T.fa,
+      );
       expect(sentence).toContain('روزی سه بار است (۰۹:۲۵، ۱۵:۲۵، ۲۱:۲۵؛ وقت تهران).');
       expect(sentence).not.toContain('بعدی');
     }
@@ -478,24 +491,26 @@ describe("the computer's heartbeat (T-1906)", () => {
   it("names the next slot in a queued command's success line only when one can be promised", () => {
     const beat = (loaded_at: string | null): ConsoleHeartbeat => ({ loaded_at, queued });
     // Syncing: the schedule's next slot.
-    expect(queuedWords(beat('2026-11-19T05:58:00Z'), at('2026-11-19T08:00:00Z'))).toBe(
-      'ثبت شد. رایانه در هم‌گام‌سازی بعدی (حدود ۱۵:۲۵) آن را انجام می‌دهد.',
-    );
-    expect(queuedWords(beat('2026-11-19T17:58:00Z'), at('2026-11-19T18:30:00Z'))).toContain(
-      '(حدود ۰۹:۲۵)',
-    );
+    expect(
+      queuedWords(beat('2026-11-19T05:58:00Z'), at('2026-11-19T08:00:00Z'), CONSOLE_T.fa),
+    ).toBe('ثبت شد. رایانه در هم‌گام‌سازی بعدی (حدود ۱۵:۲۵) آن را انجام می‌دهد.');
+    expect(
+      queuedWords(beat('2026-11-19T17:58:00Z'), at('2026-11-19T18:30:00Z'), CONSOLE_T.fa),
+    ).toContain('(حدود ۰۹:۲۵)');
     // Late: the computer may be back by the next slot, which is named as the schedule's.
-    expect(queuedWords(beat(LOADED), at('2026-11-19T06:56:00Z'))).toContain('(حدود ۱۵:۲۵)');
+    expect(queuedWords(beat(LOADED), at('2026-11-19T06:56:00Z'), CONSOLE_T.fa)).toContain(
+      '(حدود ۱۵:۲۵)',
+    );
     // Silent or never seen: the command waits, and no time is promised (design spec, section 6).
     for (const loaded of [LOADED, null]) {
-      const words = queuedWords(beat(loaded), at('2026-11-20T04:24:00Z'));
+      const words = queuedWords(beat(loaded), at('2026-11-20T04:24:00Z'), CONSOLE_T.fa);
       expect(words).toBe('ثبت شد. دستور در صف می‌ماند تا رایانه برگردد.');
       expect(words).not.toMatch(/[۰-۹]{2}:[۰-۹]{2}/);
     }
     // A sync overdue inside its grace, or the heartbeat unread: "the next sync", without a time.
     for (const words of [
-      queuedWords(beat(LOADED), at('2026-11-19T06:45:00Z')),
-      queuedWords(null, at('2026-11-19T08:00:00Z')),
+      queuedWords(beat(LOADED), at('2026-11-19T06:45:00Z'), CONSOLE_T.fa),
+      queuedWords(null, at('2026-11-19T08:00:00Z'), CONSOLE_T.fa),
     ]) {
       expect(words).toBe('ثبت شد. رایانه در هم‌گام‌سازی بعدی آن را انجام می‌دهد.');
     }
@@ -542,7 +557,10 @@ describe("the computer's heartbeat (T-1906)", () => {
       renderToStaticMarkup(<LiveHeartbeat heartbeat={beat} renderedAt={rendered} compact />),
     ).toBe(bar(beat, '2026-11-19T08:00:00Z', true));
     expect(renderToStaticMarkup(<LiveSyncSentence heartbeat={beat} renderedAt={rendered} />)).toBe(
-      syncSentence(freshness(beat.loaded_at, at('2026-11-19T08:00:00Z'))),
+      syncSentence(
+        freshness(beat.loaded_at, at('2026-11-19T08:00:00Z'), CONSOLE_T.fa),
+        CONSOLE_T.fa,
+      ),
     );
     expect(renderToStaticMarkup(<LiveSyncSentence heartbeat={null} renderedAt={rendered} />)).toBe(
       'هر دستور در صف می‌ماند تا رایانه آن را بردارد.',
@@ -550,7 +568,11 @@ describe("the computer's heartbeat (T-1906)", () => {
 
     // Left open and untouched, the same bar becomes late, then silent, by the clock alone.
     const after = (hours: number) =>
-      freshness(beat.loaded_at, new Date(agedClock(rendered, wrong, wrong + hours * 3_600_000)));
+      freshness(
+        beat.loaded_at,
+        new Date(agedClock(rendered, wrong, wrong + hours * 3_600_000)),
+        CONSOLE_T.fa,
+      );
     expect(after(0).state).toBe('fresh');
     expect(after(5).state).toBe('late');
     expect(after(25).state).toBe('silent');

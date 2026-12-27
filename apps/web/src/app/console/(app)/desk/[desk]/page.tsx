@@ -26,7 +26,9 @@ import {
   topicsOf,
 } from '../../../desks';
 import { Pager, pageOf } from '../../../pager';
-import { Card, Chevron, PageTitle, fa, inputClass } from '../../../ui';
+import { Card, Chevron, PageTitle, inputClass } from '../../../ui';
+import { useT } from '#console-t';
+import { consoleT } from '@/lib/console-t-server';
 
 type Props = {
   params: Promise<{ desk: string }>;
@@ -34,8 +36,9 @@ type Props = {
 };
 
 export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
+  const t = await consoleT();
   const { desk } = await params;
-  return { title: isDesk(desk) ? DESK_TITLE[desk] : 'منتظر تصمیم' };
+  return { title: isDesk(desk) ? t(DESK_TITLE[desk]) : t('منتظر تصمیم', 'Waiting for a decision') };
 }
 
 /** How many findings a list holds at a time, and how many decided questions a page. */
@@ -52,6 +55,7 @@ const HISTORY = 25;
  * never an empty list that looks real (rule 3).
  */
 export default async function ConsoleDeskPage({ params, searchParams }: Props) {
+  const t = await consoleT();
   const { desk } = await params;
   if (!isDesk(desk)) notFound();
   const [query, snapshotResult, commandsResult, heartbeat, me, action] = await Promise.all([
@@ -65,11 +69,13 @@ export default async function ConsoleDeskPage({ params, searchParams }: Props) {
   if (!snapshotResult.ok) {
     return (
       <>
-        <PageTitle>{DESK_TITLE[desk]}</PageTitle>
+        <PageTitle>{t(DESK_TITLE[desk])}</PageTitle>
         <Card>
           <p role="alert" className="text-sm text-danger">
-            تصمیم‌ها اکنون خوانده نمی‌شوند؛ این یعنی نمی‌دانیم، نه این‌که تصمیمی نیست. کمی بعد صفحه
-            را دوباره باز کنید.
+            {t(
+              'تصمیم‌ها اکنون خوانده نمی‌شوند؛ این یعنی نمی‌دانیم، نه این‌که تصمیمی نیست. کمی بعد صفحه را دوباره باز کنید.',
+              'Decisions cannot be read right now; that means we do not know, not that there is nothing to decide. Open the page again shortly.',
+            )}
           </p>
         </Card>
       </>
@@ -79,10 +85,13 @@ export default async function ConsoleDeskPage({ params, searchParams }: Props) {
   if (snapshot === null) {
     return (
       <>
-        <PageTitle>{DESK_TITLE[desk]}</PageTitle>
-        <Card title="هنوز چیزی نرسیده">
+        <PageTitle>{t(DESK_TITLE[desk])}</PageTitle>
+        <Card title={t('هنوز چیزی نرسیده', 'Nothing has arrived yet')}>
           <p className="text-sm text-muted">
-            پرسش‌ها و یافته‌ها با نخستین هم‌گام‌سازی رایانه اینجا دیده می‌شوند.
+            {t(
+              'پرسش‌ها و یافته‌ها با نخستین هم‌گام‌سازی رایانه اینجا دیده می‌شوند.',
+              'Questions and findings appear here with the computer’s first sync.',
+            )}
           </p>
         </Card>
       </>
@@ -105,26 +114,29 @@ export default async function ConsoleDeskPage({ params, searchParams }: Props) {
       <DeskSwitch current={desk} counts={counts} />
       <PageTitle
         note={`${topicsOf(desk)
-          .map((topic) => TOPIC_WORDS[topic])
-          .join('، ')}.`}
+          .map((topic) => t(TOPIC_WORDS[topic]))
+          .join(t('، ', ', '))}.`}
       >
-        {DESK_TITLE[desk]}
+        {t(DESK_TITLE[desk])}
       </PageTitle>
 
       {!commandsResult.ok && <AnswersUnread />}
 
       <div className="flex flex-col gap-3">
-        <ul className="flex gap-4 border-b border-default text-sm" aria-label="وضعیت">
+        <ul
+          className="flex gap-4 border-b border-default text-sm"
+          aria-label={t('وضعیت', 'Status')}
+        >
           <Tab
             href={deskHref(desk, { topic: query.topic, q: query.q })}
             current={!decided}
-            label="منتظر تصمیم"
+            label={t('منتظر تصمیم', 'Waiting for a decision')}
             count={counts[desk]}
           />
           <Tab
             href={deskHref(desk, { topic: query.topic, q: query.q, show: 'decided' })}
             current={decided}
-            label="تصمیم‌گرفته"
+            label={t('تصمیم‌گرفته', 'Decided')}
             count={allHistory.length}
           />
         </ul>
@@ -132,12 +144,12 @@ export default async function ConsoleDeskPage({ params, searchParams }: Props) {
           {decided && <input type="hidden" name="show" value="decided" />}
           {query.topic !== 'all' && <input type="hidden" name="topic" value={query.topic} />}
           <label className="min-w-0 flex-1 md:max-w-md">
-            <span className="sr-only">جست‌وجو در این صفحه</span>
+            <span className="sr-only">{t('جست‌وجو در این صفحه', 'Search this page')}</span>
             <input
               type="search"
               name="q"
               defaultValue={query.q}
-              placeholder="جست‌وجو در عنوان، متن یا شناسه"
+              placeholder={t('جست‌وجو در عنوان، متن یا شناسه', 'Search title, text or id')}
               dir="auto"
               className={inputClass}
             />
@@ -146,14 +158,14 @@ export default async function ConsoleDeskPage({ params, searchParams }: Props) {
             type="submit"
             className="min-h-touch rounded-control border border-strong px-4 text-sm font-bold text-fg hover:bg-surface-raised"
           >
-            جست‌وجو
+            {t('جست‌وجو', 'Search')}
           </button>
           {filtered && (
             <Link
               href={deskHref(desk, { show: query.show })}
               className="inline-flex min-h-touch items-center px-2 text-sm text-muted underline underline-offset-4"
             >
-              پاک کردن
+              {t('پاک کردن', 'Clear')}
             </Link>
           )}
         </form>
@@ -191,6 +203,7 @@ function Tab({
   label: string;
   count: number;
 }) {
+  const t = useT();
   return (
     <li>
       <Link
@@ -199,7 +212,7 @@ function Tab({
         className={`-mb-px inline-flex min-h-touch items-center gap-1.5 border-b-2 px-1 ${current ? 'border-brand font-bold text-fg' : 'border-transparent text-muted hover:text-fg'}`}
       >
         {label}
-        <span className="text-xs">{fa(count)}</span>
+        <span className="text-xs">{t.n(count)}</span>
       </Link>
     </li>
   );
@@ -216,11 +229,12 @@ function Section({
   count: number;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h2 id={id} className="text-base font-bold text-fg">
         {/* A count in parentheses: a middle dot beside Persian digits reads as «۰». */}
-        {title} ({fa(count)})
+        {title} ({t.n(count)})
       </h2>
       {children}
     </section>
@@ -244,6 +258,7 @@ function Waiting({
   commands: Parameters<typeof pendingAnswer>[1];
   context: Parameters<typeof DeskFinding>[0]['context'];
 }) {
+  const t = useT();
   // A critical finding is said before any question; the rest of the important ones after them.
   const critical = view.important.filter((f) => f.severity === 'critical');
   const major = view.important.filter((f) => f.severity !== 'critical');
@@ -260,7 +275,7 @@ function Waiting({
         className={`inline-flex min-h-9 items-center gap-1.5 rounded-pill border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${query.topic === topic ? 'border-fg bg-fg text-canvas' : 'border-default text-muted hover:border-strong'}`}
       >
         {label}
-        {count !== null && count > 0 && <span className="text-xs">{fa(count)}</span>}
+        {count !== null && count > 0 && <span className="text-xs">{t.n(count)}</span>}
       </Link>
     </li>
   );
@@ -275,11 +290,11 @@ function Waiting({
   return (
     <>
       {shown.length > 1 && (
-        <nav aria-label="موضوع">
+        <nav aria-label={t('موضوع', 'Subject')}>
           {/* One row to be drawn along on a phone, where eleven topics would fill the screen. */}
           <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:flex-wrap md:overflow-visible md:p-0">
-            {chip('all', 'همه‌ی موضوع‌ها', null)}
-            {shown.map(({ topic, count }) => chip(topic, TOPIC_WORDS[topic], count))}
+            {chip('all', t('همه‌ی موضوع‌ها', 'All subjects'), null)}
+            {shown.map(({ topic, count }) => chip(topic, t(TOPIC_WORDS[topic]), count))}
           </ul>
         </nav>
       )}
@@ -287,13 +302,23 @@ function Waiting({
       {nothing && (
         <p className="rounded-card border border-default bg-surface p-4 text-sm text-muted">
           {filtered
-            ? 'با این موضوع یا جست‌وجو چیزی منتظر تصمیم نیست.'
-            : `چیزی منتظر تصمیم ${DESK_PERSON[desk]} نیست.`}
+            ? t(
+                'با این موضوع یا جست‌وجو چیزی منتظر تصمیم نیست.',
+                'Nothing waiting for a decision matches this subject or search.',
+              )
+            : t(
+                `چیزی منتظر تصمیم ${t(DESK_PERSON[desk])} نیست.`,
+                `Nothing is waiting for ${t(DESK_PERSON[desk])} to decide.`,
+              )}
         </p>
       )}
 
       {critical.length > 0 && (
-        <Section id="desk-critical" title="یافته‌های بحرانی" count={critical.length}>
+        <Section
+          id="desk-critical"
+          title={t('یافته‌های بحرانی', 'Critical findings')}
+          count={critical.length}
+        >
           <ul className="flex flex-col gap-2">
             {critical.map((finding) => (
               <DeskFinding key={finding.id} finding={finding} context={context} />
@@ -303,7 +328,11 @@ function Waiting({
       )}
 
       {view.questions.length > 0 && (
-        <Section id="desk-questions" title="پرسش‌ها" count={view.questions.length}>
+        <Section
+          id="desk-questions"
+          title={t('پرسش‌ها', 'Questions')}
+          count={view.questions.length}
+        >
           <ul className="flex flex-col gap-2">
             {view.questions.map((decision) => (
               <OpenDecision key={decision.id} decision={decision} pending={null} site={siteUrl()} />
@@ -313,7 +342,11 @@ function Waiting({
       )}
 
       {major.length > 0 && (
-        <Section id="desk-important" title="یافته‌های مهم" count={major.length}>
+        <Section
+          id="desk-important"
+          title={t('یافته‌های مهم', 'Major findings')}
+          count={major.length}
+        >
           <ul className="flex flex-col gap-2">
             {pageIn(major, important.page).map((finding) => (
               <DeskFinding key={finding.id} finding={finding} context={context} />
@@ -322,7 +355,7 @@ function Waiting({
           <Pager
             {...important}
             hrefOf={(to) => `${deskHref(desk, { ...query, important: String(to) })}#desk-important`}
-            label="صفحه‌های یافته‌های مهم"
+            label={t('صفحه‌های یافته‌های مهم', 'Major findings pages')}
           />
         </Section>
       )}
@@ -333,7 +366,12 @@ function Waiting({
           className="group/minor rounded-card border border-default bg-surface"
         >
           <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-2 rounded-card px-4 py-3 text-base font-bold text-fg focus-visible:outline-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
-            <h2 id="desk-minor">یافته‌های جزئی ({fa(view.minor.length)})</h2>
+            <h2 id="desk-minor">
+              {t(
+                <>یافته‌های جزئی ({t.n(view.minor.length)})</>,
+                <>Minor findings ({t.n(view.minor.length)})</>,
+              )}
+            </h2>
             <Chevron className="group-open/minor:rotate-180" />
           </summary>
           <div className="flex flex-col gap-3 border-t border-default p-3">
@@ -346,14 +384,18 @@ function Waiting({
               {...minor}
               // «1» is written out, so the way back to the first page keeps the list open.
               hrefOf={(to) => `${deskHref(desk, { ...query, minor: `${to}` })}#desk-minor`}
-              label="صفحه‌های یافته‌های جزئی"
+              label={t('صفحه‌های یافته‌های جزئی', 'Minor findings pages')}
             />
           </div>
         </details>
       )}
 
       {waits > 0 && (
-        <Section id="desk-answered" title="پاسخ‌داده، منتظر رایانه" count={waits}>
+        <Section
+          id="desk-answered"
+          title={t('پاسخ‌داده، منتظر رایانه', 'Answered, waiting for the computer')}
+          count={waits}
+        >
           <ul className="flex flex-col gap-2">
             {answered.questions.map((decision) => (
               <OpenDecision
@@ -384,12 +426,23 @@ function History({
   decisions: ReturnType<typeof deskHistory>;
   filtered: boolean;
 }) {
+  const t = useT();
   const { page, pages } = pageOf(query.page, decisions.length, HISTORY);
   return (
-    <Card title={`تصمیم‌های گرفته‌شده (${fa(decisions.length)})`}>
+    <Card
+      title={t(
+        `تصمیم‌های گرفته‌شده (${t.n(decisions.length)})`,
+        `Decisions made (${t.n(decisions.length)})`,
+      )}
+    >
       {decisions.length === 0 ? (
         <p className="text-sm text-muted">
-          {filtered ? 'با این جست‌وجو تصمیمی نیست.' : 'هنوز تصمیمی در این صفحه ثبت نشده.'}
+          {filtered
+            ? t('با این جست‌وجو تصمیمی نیست.', 'No decision matches this search.')
+            : t(
+                'هنوز تصمیمی در این صفحه ثبت نشده.',
+                'No decision has been recorded on this page yet.',
+              )}
         </p>
       ) : (
         <ul className="flex flex-col">
@@ -402,7 +455,7 @@ function History({
         page={page}
         pages={pages}
         hrefOf={(to) => deskHref(desk, { ...query, page: String(to) })}
-        label="صفحه‌های تصمیم‌های گرفته‌شده"
+        label={t('صفحه‌های تصمیم‌های گرفته‌شده', 'Pages of decisions made')}
       />
     </Card>
   );
