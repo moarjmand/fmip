@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3260), grouped by folder, with one line on
+Every file in the repository (3268), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -53,7 +53,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/database`](#appsapisrcdatabase) — 12
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
-- [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 7
+- [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 8
 - [`apps/api/src/modules/admin/internal`](#appsapisrcmodulesadmininternal) — 2
 - [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 13
 - [`apps/api/src/modules/agents-console/internal`](#appsapisrcmodulesagents-consoleinternal) — 27
@@ -70,12 +70,15 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
-- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 5
+- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 4
+- [`apps/api/src/modules/console-acting/internal`](#appsapisrcmodulesconsole-actinginternal) — 1
 - [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 6
 - [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 5
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
 - [`apps/api/src/modules/console-reminders`](#appsapisrcmodulesconsole-reminders) — 7
 - [`apps/api/src/modules/console-server`](#appsapisrcmodulesconsole-server) — 3
+- [`apps/api/src/modules/console-site`](#appsapisrcmodulesconsole-site) — 4
+- [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 3
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
@@ -847,6 +850,7 @@ machine, `docs/18-handover.md`.
 | `admin.service.ts` | The administration area (blueprint 16, T-070, D-046): reads across the platform for an operator, and the two high-impact writes Phase 1 has — an account's status and a season's declared coverage — each in one transactio… |
 | `competition-order.controller.ts` | The competitions' order in the console (T-1162, D-154), administrators only, as `catalog.mjs --set-order` is the operator's: `GET /admin/competitions` lists every competition in the order readers meet them, `PUT /admin/… |
 | `competition-order.http.spec.ts` | The competitions' order in the console (T-1162, D-154): administrators only; a place from 1 or `null` to clear it, always with a reason; the same audit action as `catalog.mjs --set-order`, now with the previous place; t… |
+| `competition-order.service.ts` | The competitions named in one line about an order. |
 
 ## apps/api/src/modules/admin/internal
 
@@ -1075,11 +1079,16 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
 | `console-acting.module.ts` | How the console changes the site (T-2301, D-591): `ConsoleActing`, and the answers its pages share (`console-replies.ts`). |
 | `console-acting.service.ts` | A change of the site made by a console person (D-575, D-591): one transaction in which the right to act is read, the ceiling counted, the change made by the module that owns it, the right read once more, and the console… |
 | `console-replies.ts` | Asked for before anything typed is judged, so a stranger learns nothing from a refusal. |
 | `owners-within.spec.ts` | T-2302 (D-591) against the real schema: what the modules that own a setting promise somebody who changes it inside a transaction of their own. |
+
+## apps/api/src/modules/console-acting/internal
+
+| File | What it is |
+|---|---|
+| `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
 
 ## apps/api/src/modules/console-members
 
@@ -1129,6 +1138,23 @@ machine, `docs/18-handover.md`.
 | `console-server.controller.ts` | One reading serves everybody who looks within it: the page renews itself each minute. |
 | `console-server.http.spec.ts` | T-2274 against the real schema: `GET /console/server` refuses without a console session and an unknown range, answers its live parts, and draws the stored samples in buckets, a gap staying a gap. |
 | `console-server.module.ts` | The agents console's server page (T-2274, D-566), apart from the console's own module for the reason `console-model` is: the console's command-line tool imports that one and needs none of this. |
+
+## apps/api/src/modules/console-site
+
+| File | What it is |
+|---|---|
+| `console-site.controller.ts` | The agents console's page of the site's settings (T-2303, D-590): a console session required, for either of its people. |
+| `console-site.http.spec.ts` | T-2303 and T-2304 (D-590) against the real schema: the page of the site's settings. |
+| `console-site.module.ts` | The agents console's page of the site's settings (T-2303, D-590). |
+| `console-site.service.ts` | The most matches and stories a search offers. |
+
+## apps/api/src/modules/console-site/internal
+
+| File | What it is |
+|---|---|
+| `site-rules.spec.ts` | Tests for `site-rules`. |
+| `site-rules.ts` | What a body or a search was, or what is wrong with it, field by field. |
+| `site-store.ts` | The last changes of the settings on the page, whoever made them: this page, the site's own pages and the server's command all write `audit_log`, so that is what is read (T-2303, D-590 point 5). |
 
 ## apps/api/src/modules/conversations
 

@@ -4,9 +4,9 @@ import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../database/database.module';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { ConsolePeople } from '../agents-console/console-people.service';
-import { overCeiling } from './ceiling';
+import { overCeiling } from './internal/ceiling';
 
-export { overCeiling } from './ceiling';
+export { overCeiling } from './internal/ceiling';
 
 /** Why a console person may not act on the site at all. */
 export type NoSiteRight =
