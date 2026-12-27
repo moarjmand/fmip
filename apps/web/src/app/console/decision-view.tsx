@@ -313,7 +313,7 @@ export function OpenDecision({
                   <span className="font-bold text-success">
                     {t('پاسخ ثبت شد:', 'Answer recorded:')}{' '}
                   </span>
-                  <span dir={direction(chosen)}>{chosen}</span>
+                  <span dir={direction(chosen ?? '')}>{chosen}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {t(
