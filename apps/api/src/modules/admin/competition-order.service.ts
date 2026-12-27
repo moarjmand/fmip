@@ -76,19 +76,21 @@ const shown = (c: ListedCompetition): ConsoleSiteCompetition => ({
 /**
  * The list as it was before its last change: today's places with that change's
  * own put back. Null when one of them was not recorded, because a guess would
- * be offered as "the order before".
+ * be offered as "the order before". Two of one place come by country and name,
+ * as they did on the site.
  */
 export function listBefore(
-  all: readonly Pick<ListedCompetition, 'id' | 'display_order'>[],
+  all: readonly Pick<ListedCompetition, 'id' | 'display_order' | 'by_name'>[],
   last: LastOrderChange,
 ): string[] | null {
   const places = new Map(all.map((c) => [c.id, c.display_order]));
+  const byName = new Map(all.map((c) => [c.id, c.by_name]));
   for (const { id, previous } of last.moved) {
     if (previous === undefined) return null;
     if (places.has(id)) places.set(id, previous);
   }
   return [...places]
     .filter((one): one is [string, number] => one[1] !== null)
-    .sort((a, b) => a[1] - b[1])
+    .sort((a, b) => a[1] - b[1] || byName.get(a[0])! - byName.get(b[0])!)
     .map(([id]) => id);
 }

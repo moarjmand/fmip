@@ -1144,7 +1144,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `console-site-actions.controller.ts` | What the agents console changes of the site's settings (T-2304, D-590). |
-| `console-site-order.controller.ts` | The language with an order of its own (D-207); every other follows the default one. |
+| `console-site-order.controller.ts` | The competitions' order from the agents console (T-2305, D-590): the whole list read, and saved whole. |
 | `console-site-order.http.spec.ts` | T-2305 (D-590) against the real schema: the competitions' order read and saved whole from the console. |
 | `console-site.controller.ts` | The agents console's page of the site's settings (T-2303, D-590): a console session required, for either of its people. |
 | `console-site.http.spec.ts` | T-2303 and T-2304 (D-590) against the real schema: the page of the site's settings. |

@@ -11,7 +11,11 @@ export interface LastOrderChange extends ConsoleSiteMark {
   moved: { id: string; previous: number | null | undefined }[];
 }
 
-export type ListedCompetition = AdminCompetition & { country_id: string | null };
+export type ListedCompetition = AdminCompetition & {
+  country_id: string | null;
+  /** Where it comes by country and name alone, which is what decides between two of one place. */
+  by_name: number;
+};
 
 export type OrderSaved =
   /** `previous` is the list it replaced; `moved` counts the competitions whose place changed. */
@@ -44,7 +48,7 @@ export class PostgresCompetitionOrderStore {
   /** Every competition, in the order the scores page meets them: stated places first, then by country (international first) and name, as `fixtures/internal/arrange.ts` groups them. */
   async competitions(locale: string | null = null): Promise<AdminCompetition[]> {
     const all = await this.listed(locale);
-    return all.map(({ country_id: _, ...competition }) => competition);
+    return all.map(({ country_id: _, by_name: __, ...competition }) => competition);
   }
 
   /** The same with the country's id, which is what a name is found by in another language. */
@@ -55,11 +59,12 @@ export class PostgresCompetitionOrderStore {
     const { rows } = await runner.query<ListedCompetition>(
       `SELECT c.id, c.name, c.short_name, co.id AS country_id, co.name AS country,
               CASE WHEN $1::text IS NULL THEN c.display_order ELSE o.position END AS display_order,
-              c.is_active
+              c.is_active,
+              (row_number() OVER (ORDER BY COALESCE(co.name, ''), c.name, c.id))::int AS by_name
          FROM competition c
          LEFT JOIN country co ON co.id = c.country_id
          LEFT JOIN competition_display_order o ON o.competition_id = c.id AND o.locale = $1
-        ORDER BY 6 NULLS LAST, COALESCE(co.name, ''), c.name, c.id`,
+        ORDER BY 6 NULLS LAST, 8`,
       [locale],
     );
     return rows;
@@ -211,7 +216,12 @@ export class PostgresCompetitionOrderStore {
     return row === undefined ? null : { previous: row.previous, auditId: row.audit_id };
   }
 
-  /** A language's own place (D-207): the row written or removed and the audit row, in one statement. */
+  /**
+   * A language's own place (D-207): the row written or removed and the audit
+   * row, in one statement. The competition is locked by a statement before it:
+   * the place is another table's row, and one read by the statement that
+   * waited would be the place before the change it waited for.
+   */
   private async setLocaleOrder(
     actorId: string,
     competitionId: string,
@@ -219,14 +229,18 @@ export class PostgresCompetitionOrderStore {
     reason: string,
     locale: string,
   ): Promise<{ previous: number | null; auditId: string } | null> {
-    const { rows } = await this.pool.query<{ previous: number | null; audit_id: string }>(
-      `WITH target AS (
-         SELECT id FROM competition WHERE id = $2 FOR UPDATE
-       ), before AS (
-         SELECT t.id,
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT 1 FROM competition WHERE id = $1 FOR NO KEY UPDATE`, [
+        competitionId,
+      ]);
+      const { rows } = await client.query<{ previous: number | null; audit_id: string }>(
+        `WITH before AS (
+         SELECT c.id,
                 (SELECT o.position FROM competition_display_order o
-                  WHERE o.competition_id = t.id AND o.locale = $5) AS position
-           FROM target t
+                  WHERE o.competition_id = c.id AND o.locale = $5) AS position
+           FROM competition c WHERE c.id = $2
        ), removed AS (
          DELETE FROM competition_display_order o
           USING before b
@@ -247,9 +261,16 @@ export class PostgresCompetitionOrderStore {
          RETURNING id
        )
        SELECT b.position AS previous, r.id AS audit_id FROM before b, recorded r`,
-      [actorId, competitionId, order, reason, locale],
-    );
-    const row = rows[0];
-    return row === undefined ? null : { previous: row.previous, auditId: row.audit_id };
+        [actorId, competitionId, order, reason, locale],
+      );
+      await client.query('COMMIT');
+      const row = rows[0];
+      return row === undefined ? null : { previous: row.previous, auditId: row.audit_id };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

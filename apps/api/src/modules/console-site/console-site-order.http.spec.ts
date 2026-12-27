@@ -8,21 +8,22 @@ import type {
   ConsoleSiteOrderSavedResponse,
   ConsoleSiteResponse,
 } from '@fmip/contracts';
-import { Pool } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Pool, type PoolClient } from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule, PG_POOL } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
 import { CONSOLE_OPTIONS } from '../agents-console/agents-console.controller';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { PostgresConsoleStore } from '../agents-console/internal/console-store';
+import { PostgresCompetitionOrderStore } from '../admin/internal/competition-order-store';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
 import { ConsoleSiteModule } from './console-site.module';
 
 /**
  * T-2305 (D-590) against the real schema: the competitions' order read and
- * saved whole from the console. The competitions and their places are this
- * suite's own copies, first on the `search_path`, so the order other suites
- * read is never moved.
+ * saved whole from the console. The competitions, their places and the site's
+ * audit are this suite's own copies, first on the `search_path`, so the order
+ * other suites read is never moved, nor theirs read here.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`.slice(-8);
@@ -60,7 +61,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the whole or
   beforeAll(async () => {
     const setup = new Pool({ connectionString: DATABASE_URL });
     await setup.query(`CREATE SCHEMA ${SCHEMA}`);
-    for (const table of ['competition', 'competition_display_order'])
+    for (const table of ['competition', 'competition_display_order', 'audit_log'])
       await setup.query(`CREATE TABLE ${SCHEMA}.${table} (LIKE public.${table} INCLUDING ALL)`);
     await setup.end();
     pool = new Pool({ connectionString: DATABASE_URL, options: `-c search_path=${SCHEMA},public` });
@@ -101,9 +102,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the whole or
     as = PERSON;
     await withTriggersOff(pool, async (client) => {
       await client.query(`DELETE FROM console_audit WHERE actor_id = $1`, [PERSON.id]);
-      await client.query(`DELETE FROM audit_log WHERE actor_id = $1`, [boss]);
     });
-    await pool.query(`TRUNCATE ${SCHEMA}.competition, ${SCHEMA}.competition_display_order`);
+    await pool.query(
+      `TRUNCATE ${SCHEMA}.competition, ${SCHEMA}.competition_display_order, ${SCHEMA}.audit_log`,
+    );
     for (const [id, name, place] of [
       [A, 'Alpha', 10],
       [B, 'Beta', 20],
@@ -242,6 +244,64 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the whole or
     expect((await save([B, A], [A, B], '', ' ')).statusCode).toBe(400);
     expect(ids((await read()).placed)).toEqual([A, B]);
     expect(await audits()).toEqual([]);
+  });
+
+  it('knows the list before when two had one place: by country and name, as readers met them', async () => {
+    await pool.query(`UPDATE ${SCHEMA}.competition SET display_order = 10`);
+    const before = ids((await read()).placed);
+    expect(before).toEqual([A, B, D, C]);
+    expect((await save([C, D, B, A], before)).statusCode).toBe(200);
+    expect((await read()).last?.before).toEqual(before);
+  });
+
+  /** What a second change says when it began while a save, not yet committed, held the order. */
+  const afterSave = async <T>(second: (client: PoolClient) => Promise<T>): Promise<T> => {
+    expect((await save([A], [], '?for=en')).statusCode).toBe(200);
+    const [saving, waiting] = [await pool.connect(), await pool.connect()];
+    try {
+      const { rows } = await saving.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      await saving.query('BEGIN');
+      expect(await order().saveWithin(saving, { ...ENGLISH(), order: [B, A], seen: [A] })).toEqual({
+        kind: 'saved',
+        previous: [A],
+        moved: 2,
+      });
+      await waiting.query('BEGIN');
+      const answer = second(waiting);
+      await vi.waitFor(
+        async () => {
+          const blocked = await pool.query(
+            'SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))',
+            [rows[0]!.pid],
+          );
+          expect(blocked.rowCount).toBe(1);
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+      await saving.query('COMMIT');
+      return await answer;
+    } finally {
+      for (const client of [saving, waiting]) {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+    }
+  };
+  const order = () => app.get(PostgresCompetitionOrderStore, { strict: false });
+  const ENGLISH = () => ({ locale: 'en', actorId: boss, reason: 'at the same moment' });
+
+  it('compares the list with what is there once another save is done', async () => {
+    const second = afterSave((client) =>
+      order().saveWithin(client, { ...ENGLISH(), order: [A, C], seen: [A] }),
+    );
+    expect(await second).toEqual({ kind: 'stale' });
+    expect(ids((await read('?for=en')).placed)).toEqual([B, A]);
+  });
+
+  it('records for one place, set from the site, the one it had once the save is done', async () => {
+    const second = afterSave(() => order().setOrder(boss, A, null, 'one place', 'en'));
+    expect(await second).toMatchObject({ previous: 2 });
+    expect(ids((await read('?for=en')).placed)).toEqual([B]);
   });
 
   it('says it does not know the list before when a place was not recorded', async () => {

@@ -11,7 +11,7 @@ import { answerAct, consolePerson, invalid } from '../console-acting/console-rep
 import { ConsoleSiteActions } from './internal/site-actions';
 import { checkOrder } from './internal/site-rules';
 
-/** The language with an order of its own (D-207); every other follows the default one. */
+// The language with an order of its own (D-207); every other follows the default one.
 const OWN_ORDER = 'en';
 
 /**
