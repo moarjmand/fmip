@@ -57,9 +57,18 @@ bash .claude/skills/growth-funnel/launch-measure.sh <invitation date yyyy-mm-dd>
 
 **Not every switch needs a deploy.** Pausing the chat or the match panels, and hiding one news
 story, are database switches set in seconds with no `.env` edit and no rollout (T-2016, D-488):
-section 12, step 2a. Closing sign-ups is still the `.env` switch below.
+section 12, step 2a.
 
-The switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
+**The quick way (T-2308, D-592):** the console's page «مدیریت سایت» → «ثبت‌نام» → «ببند…», a
+reason, «ثبت‌نام را ببند». It holds from the next sign-up, with no rollout, during a match too.
+«دوباره باز کن…» opens them again and asks for the console password. The page's list of changes
+says who closed them, when and why. Use the server's switch below when the console cannot be
+reached, or when nobody may open them from a browser: it is over the console's, which then says
+«روی سرور بسته شده است» and offers no button.
+**Signed out just now by five wrong console passwords?** That name cannot sign in for 15 minutes:
+the other person closes them on the page, or use the server's switch.
+
+The server's switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
 (#967) and deployed:** the running api reads the line, so closing sign-ups needs no new release,
 only the `.env` edit and `rollout.sh api` below (T-2075 corrected the earlier "not deployed yet").
 Change it only with `rollout.sh api`, never with a bare
@@ -91,6 +100,7 @@ sign-ups cannot wait for the final whistle, so say why:
   API says it once at start-up while the switch is on). A sign-up from a private
   window gets the sentence above, and the maintainer still signs in.
 - **Good result (reopened):** the same grep prints `0`, and the sign-up form takes a new account.
+  Still refused? The console closed them as well: open them on its page «مدیریت سایت».
   An account made only to test this is a test account: list it for T-1970's clean-up.
 
 ## 3. Suspend a member, and how they appeal
@@ -210,6 +220,11 @@ A deploy is `git pull --ff-only` on the server, then `bash deploy/rollout.sh` (`
 §6). A rollout that fails rolls itself back: a new container that never turns healthy is
 removed, the old one keeps serving, and `ROLLOUT_EXIT` is non-zero. This section is for a
 rollout that succeeded and is wrong.
+
+**Were sign-ups closed on the console's page (section 2)?** A release from before T-2308 does not
+read that switch, so a rollback to it opens them again without a word: set `SIGNUPS_CLOSED=on` in
+`.env` first (section 2). And roll `api` back together with `web`, never `api` alone: the page «مدیریت سایت»
+does not open on an older `api`.
 
 **Deploys in these weeks: the match guard (T-1998).** `rollout.sh` changes nothing and exits
 **3** while a match at least one member predicted is live, kicks off within 30 minutes, or kicked
@@ -988,8 +1003,9 @@ mkdir -p E:/FMIP/ops/incidents && ssh fmip-prod 'tar -C ~ -czf - incident-<stamp
 
 ### 4. Close sign-ups (writes; about a minute)
 
-The switch and its command are in section 2; during a match the guard (section 6) needs the
-reason:
+At once from the console's page «مدیریت سایت» (section 2). When the console itself may be in
+other hands, use the server's switch, which no page opens. It and its command are in section 2;
+during a match the guard (section 6) needs the reason:
 `bash deploy/rollout.sh --during-match="security incident <yyyy-mm-dd>: closing sign-ups" api`.
 
 - **Good result:** as in section 2: the rollout ends without an error, and
@@ -1202,9 +1218,10 @@ is not a trigger.
    `docker compose exec -T api node dist/cli/incident.js pause --switch chat --by <admin> --reason "<why>"`,
    then `--switch panel`. Reading, reactions, removals and reports keep working. Undo: `resume`.
 2. **Hide one story** (**writes**; seconds, but kept news boxes clear within 60 s and entity news lists within 5 minutes, D-503; do not restart the API to hurry it): `incident.js hide-story --id <uuid> --by <admin> --reason "<why>"`.
-3. **Close sign-ups** (**writes**; about a minute, a rollout of `api` only): section 2. During a predicted
+3. **Close sign-ups** (**writes**): on the console's page «مدیریت سایت», at once, with no deploy; or
+   the server's switch, about a minute, a rollout of `api` only: section 2. For the second, during a predicted
    match add `--during-match="closing sign-ups: <why>"`. Members who have an account keep signing in.
-   Check: `docker compose logs --since 5m api | grep -c identity.signups_closed` prints 1 or more.
+   Check of the second: `docker compose logs --since 5m api | grep -c identity.signups_closed` prints 1 or more.
 4. **Shed load** (**writes**; minutes, `.env` plus `rollout.sh api`): `09-deploy.md` section 10, "What is
    shed first at a match-day peak".
 5. **Cloudflare, in front of the server** (proposal, **not written, not tested, the maintainer's account**):
@@ -1218,6 +1235,7 @@ Never `docker compose down`, never restart Postgres, never remove a volume.
 
 ### 14.4 Roll back the last release (**writes**)
 
+0. Sign-ups closed on the console's page? Section 6 first: an older release opens them.
 1. `cd /opt/fmip; tmux ls` (no `deploy` session running); `git reflog -3 --date=iso` (line 2 is the release
    before); `git diff --stat <line-2 sha> HEAD -- deploy/` (did the bad release change the compose file?).
 2. `bash deploy/rollout.sh --rollback --dry-run`: names which services differ and which images it would swap.
@@ -1239,7 +1257,8 @@ Only when data is lost or wrong and a rollback cannot help. `07-backups.md`, "Re
 newest good dump into `fmip_restore` beside live (about 5 minutes of one vCPU, **measured** 307 s at 32.1M
 rows), inspect it, stop `api` and `model`, rename the two databases, bring the stack up. Before the swap, say
 in writing which matches' picks are lost (14.1). Keep the broken database as `fmip_broken` until the
-maintainer signs off. Afterwards run the data auditor's invariants and `check-setup.sh`.
+maintainer signs off. Afterwards run the data auditor's invariants and `check-setup.sh`, and look at sign-ups
+and the pauses on the console's page «مدیریت سایت»: they are back to what they were when the dump was made.
 
 ### 14.6 What members are told
 
