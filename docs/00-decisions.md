@@ -1218,6 +1218,17 @@ Accepted · 2026-12-27 · T-2299, T-2320 · Amends D-352 (Persian only) and D-44
 **Consequences.** A new page of the console is written in both languages, and `console-persian.spec.tsx` renders every page in each: no English word in the Persian one, no Persian in the English one but what the data brought. It also refuses Persian that takes the direction of the English line around it. Reminders and pushes are worded by the API and stay Persian for now.
 
 
+## D-585 — An invitation to the console names its origin to the console itself
+
+Accepted · 2026-12-27 · T-2322 · Amends the invitation page of D-340 (T-1696)
+
+**Context.** The invitation's address is a key, so its page asked for no referrer at all. Under that policy a browser that posts a form itself sends `Origin: null`, and Next refuses a server action whose origin is not the host's. The account form and the language button there did nothing until the page's script had loaded, and nothing at all without it.
+
+**Decision.** The page asks for `same-origin`, as the rest of the console does. Another site still learns nothing, the origin included; only requests to the console's own host carry the address, which that host has just served.
+
+**Rejected.** *`null` among Next's allowed origins*: a sandboxed frame on any site sends the same. *The group invitation of the site*: the same fault, in a page that a spec holds to no referrer (T-1021); a task of its own, T-2323.
+
+
 ## D-590 — The site's settings are changed from one page of the console
 
 Accepted · 2026-12-27 · T-2300 to T-2307 · The maintainer asked for the page on 2026-12-27 and left its content to the engineering session with the agents' advice · Extends D-488, D-153, D-154, D-207 and D-155; acts as D-575 decided
@@ -1277,7 +1288,7 @@ Accepted · 2026-12-27 · T-2308 · The maintainer chose it on 2026-12-27 over c
 
 **Decision.**
 1. Sign-ups are closed when the server says so (`SIGNUPS_CLOSED=on`) **or** the console does (`signup_switch`, one row at most). The console neither opens nor closes them while the server has them closed; its own row stays as it was and holds again when the server opens.
-2. Closing takes a reason and nothing else, from any console account with an active site administrator behind it, and no ceiling refuses it. Opening takes a reason, the closing it saw, **and the console password**, under the sign-in's own count of five wrong ones, and counts in `console_site_change`. A name locked from the sign-in form can still close, in a session that is open. The fifth wrong password typed inside the console ends that person's sessions too (D-575), so for those 15 minutes the other person closes, or the server does. A wrong one is audited with what it was asked for.
+2. Closing takes a reason and nothing else, from any console account with an active site administrator behind it, and no ceiling refuses it. Opening takes a reason, the closing it saw, **and the console password**, under the sign-in's own count of five wrong ones, and counts in `console_site_change`. A name locked from the sign-in form can still close, in a session that is open. The fifth wrong password typed inside the console ends that person's sessions too (D-575), so for those 15 minutes the other person closes, or the server does. A wrong one is audited with what it was asked for, and the fifth as the lock it brings.
 3. The row is read at every sign-up and kept in no memory: a copy of a few seconds is right for a pause of the chat and wrong for a door. A read that fails is a sign-up refused, never one let through, and the page then says it does not know.
 4. The identity module owns the row, because it owns the door. What a visitor is told is unchanged: 403 `registration_closed` and the same sentence for both switches, so nobody outside learns which one it was.
 5. The audit has `signups.close` and `signups.open` with the reason and what was before, and the console's audit its own row. The password is in neither.

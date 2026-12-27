@@ -131,7 +131,8 @@ describe('the actions offered', () => {
   });
 
   it('names each button by what it shows and what it opens', () => {
-    expect(draw()).toMatch(/>انتخاب…<span class="sr-only"> تعلیق حساب<\/span>/);
+    expect(draw()).toMatch(/>حساب را تعلیق کن…<span class="sr-only"> تعلیق حساب<\/span>/);
+    expect(draw()).toMatch(/>پایان بده…<span class="sr-only"> پایان دادن به همه‌ی ورودها<\/span>/);
     expect(draw()).not.toContain('aria-label=');
   });
 });
