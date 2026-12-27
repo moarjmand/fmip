@@ -1,0 +1,163 @@
+import type {
+  ConsoleSiteFeature,
+  ConsoleSiteLanguage,
+  ConsoleSiteMatch,
+  ConsoleSiteStory,
+  IncidentSwitchRecord,
+} from '@fmip/contracts';
+import type { ConsoleT } from '@/lib/console-lang';
+import {
+  type ChangeWords,
+  FEATURE_WORDS,
+  PAUSE_REASONS,
+  STORY_WORDS,
+  SWITCH_WORDS,
+  type SiteSection,
+  holdWords,
+  languageName,
+  matchName,
+  releaseWords,
+} from './site-words';
+
+/**
+ * What may be changed now, as the page offers it (T-2306): one button, what
+ * it will do, and what the form sends. Built on the server, in the page and
+ * in its searches, and handed whole to `SiteChange`.
+ */
+
+export type SiteAct =
+  'pause' | 'resume' | 'hide' | 'show' | 'feature' | 'clear' | 'hold' | 'release';
+
+export interface SiteOffer {
+  /** Its own on the page. */
+  key: string;
+  section: SiteSection;
+  /** What it is about, said with the button to a screen reader; the data's own name keeps its direction. */
+  about: string;
+  act: SiteAct;
+  target: string;
+  /** For a change that takes one back: which one, by its instant. */
+  seen?: string;
+  button: string;
+  /** What will happen, and when, before it is sent. */
+  confirm: string;
+  submit: string;
+  danger?: boolean;
+  /** One tap in place of a sentence. */
+  reasons?: readonly string[];
+}
+
+export interface SiteChangeState {
+  error: string | null;
+  done: string | null;
+  /** The part of the page it was said to; null before the first change. */
+  section: string | null;
+  /** Refused because it is no longer as the page showed it. */
+  conflict: boolean;
+}
+
+export interface SiteFoundRow {
+  id: string;
+  title: string;
+  detail: string;
+  /** Why nothing can be done with it, beside its title. */
+  mark: string | null;
+  offer: SiteOffer | null;
+}
+export interface SiteFound {
+  typed: string;
+  error: string | null;
+  /** Null before the first search and after one that failed. */
+  found: SiteFoundRow[] | null;
+}
+
+const changeIn = ({ button, confirm, submit }: ChangeWords, t: ConsoleT) => ({
+  button: t(button),
+  confirm: t(confirm),
+  submit: t(submit),
+});
+
+export function switchOffer(one: IncidentSwitchRecord, t: ConsoleT): SiteOffer {
+  const words = SWITCH_WORDS[one.name];
+  const shared = {
+    key: one.name,
+    section: 'urgent',
+    about: t(words.title),
+    target: one.name,
+  } as const;
+  return one.paused
+    ? { ...shared, ...changeIn(words.resume, t), act: 'resume', seen: one.changed_at ?? '' }
+    : {
+        ...shared,
+        ...changeIn(words.pause, t),
+        act: 'pause',
+        danger: true,
+        reasons: PAUSE_REASONS.map((reason) => t(reason)),
+      };
+}
+
+const headline = (story: ConsoleSiteStory, t: ConsoleT): string =>
+  story.headline ?? t('خبری که متنش دیگر نیست', 'A story whose words are gone');
+
+export const hideOffer = (story: ConsoleSiteStory, t: ConsoleT): SiteOffer => ({
+  ...changeIn(STORY_WORDS.hide, t),
+  key: `hide-${story.id}`,
+  section: 'urgent',
+  about: headline(story, t),
+  act: 'hide',
+  target: story.id,
+  danger: true,
+});
+export const showOffer = (story: ConsoleSiteStory, t: ConsoleT): SiteOffer => ({
+  ...changeIn(STORY_WORDS.show, t),
+  key: `show-${story.id}`,
+  section: 'urgent',
+  about: headline(story, t),
+  act: 'show',
+  target: story.id,
+  seen: story.hidden?.at ?? '',
+});
+export const storyLines = (story: ConsoleSiteStory, t: ConsoleT) => ({
+  id: story.id,
+  title: headline(story, t),
+  detail: [story.source, story.published_at === null ? null : t.when(story.published_at)]
+    .filter((part) => part !== null)
+    .join(' · '),
+  mark: story.hidden === null ? null : t('پنهان است', 'Hidden'),
+});
+
+export const featureOffer = (match: ConsoleSiteMatch, t: ConsoleT): SiteOffer => ({
+  ...changeIn(FEATURE_WORDS.feature, t),
+  key: `feature-${match.id}`,
+  section: 'home',
+  about: matchName(match, t),
+  act: 'feature',
+  target: match.id,
+});
+export const clearOffer = (feature: ConsoleSiteFeature, t: ConsoleT): SiteOffer => ({
+  ...changeIn(FEATURE_WORDS.clear, t),
+  key: `clear-${feature.match.id}`,
+  section: 'home',
+  about: matchName(feature.match, t),
+  act: 'clear',
+  target: feature.match.id,
+  seen: feature.featured_at,
+});
+export const matchLines = (match: ConsoleSiteMatch, t: ConsoleT) => ({
+  id: match.id,
+  title: matchName(match, t),
+  detail: `${match.competition.name} · ${t.when(match.kickoff_at)}`,
+  mark: null,
+});
+
+export function languageOffer(one: ConsoleSiteLanguage, t: ConsoleT): SiteOffer {
+  const shared = {
+    key: `language-${one.locale}`,
+    section: 'languages',
+    about: languageName(one.locale, t),
+    target: one.locale,
+  } as const;
+  return one.held === null
+    ? { ...shared, ...changeIn(holdWords(one.locale), t), act: 'hold', danger: true }
+    : { ...shared, ...changeIn(releaseWords(one.locale), t), act: 'release', seen: one.held.at };
+}
