@@ -19,9 +19,10 @@ export class SocialInsightsService {
 
   async view(now = new Date()): Promise<SocialInsightsView> {
     const since = new Date(now.getTime() - SOCIAL_INSIGHT_DAYS * 86_400_000);
-    const [posts, outcomes, reading] = await Promise.all([
-      this.ledger.published(since),
-      this.ledger.outcomes(now, SOCIAL_INSIGHT_WEEKS),
+    // One after another: each asks a few things at once, of a pool the public's requests share.
+    const outcomes = await this.ledger.outcomes(now, SOCIAL_INSIGHT_WEEKS);
+    const [posts, reading] = await Promise.all([
+      this.ledger.published(since, now),
       this.store.state(),
     ]);
     const [readings, checks] = await Promise.all([

@@ -26,6 +26,7 @@ import {
 /** A post as it is compared: its groups, and its count when it has a sure one. */
 export interface Comparable {
   published_at: Date;
+  /** Its id. */
   competition: string | null;
   groups: Partial<Record<SocialCompareBy, SocialGroupKey>>;
   /** `unsure`: a 0 that may be "not reported". */
@@ -153,32 +154,30 @@ export function compare(
     .slice(0, 2);
   if (groups.length < 2) return null;
   const [first, second] = groups as [(typeof groups)[0], (typeof groups)[0]];
-  const wins = winShare(sure(first.posts), sure(second.posts));
-  const swapped = wins !== null && wins < 0.5;
+  const enough = Math.min(sure(first.posts).length, sure(second.posts).length);
+  const directed = enough >= SOCIAL_DIRECTION_FROM;
+  const firstWins = winShare(sure(first.posts), sure(second.posts));
+  // Until there are enough, which of the two is ahead is not said, by their order either.
+  const swapped = directed
+    ? firstWins !== null && firstWins < 0.5
+    : order.indexOf(second.key) < order.indexOf(first.key);
   const [a, b] = swapped ? [second, first] : [first, second];
   const [va, vb] = [sure(a.posts), sure(b.posts)];
-  const enough = Math.min(va.length, vb.length);
   const higher =
-    enough >= SOCIAL_DIRECTION_FROM &&
-    clearlyHigher(va, vb) &&
-    clearlyHigher(withoutBest(va), withoutBest(vb));
+    directed && clearlyHigher(va, vb) && clearlyHigher(withoutBest(va), withoutBest(vb));
   const unsure = tooUnsure(a.posts) || tooUnsure(b.posts);
   const tangled = tangledWith(by, a.posts, b.posts);
-  const share = wins === null ? null : swapped ? 1 - wins : wins;
+  const share = directed ? winShare(va, vb) : null;
   const [ga, gb] = [group(a), group(b)];
   return {
     network,
     by,
     groups: [ga, gb],
-    verdict: unsure
-      ? 'unsure'
-      : enough < SOCIAL_DIRECTION_FROM
-        ? 'too_few'
-        : higher
-          ? 'higher'
-          : 'no_clear_difference',
+    verdict: unsure ? 'unsure' : !directed ? 'too_few' : higher ? 'higher' : 'no_clear_difference',
     ratio:
-      ga.median === null || gb.median === null || gb.median === 0 ? null : ga.median / gb.median,
+      !directed || ga.median === null || gb.median === null || gb.median === 0
+        ? null
+        : ga.median / gb.median,
     wins: share,
     tangled,
     strong:

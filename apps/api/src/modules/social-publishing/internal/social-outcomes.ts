@@ -25,11 +25,16 @@ export interface EndedPost {
   network_refused: boolean;
 }
 
+/** A setting's values over time, oldest first; before the first nothing is known of it. */
+export type Over<T> = readonly { from: Date; value: T }[];
+
 /** What is known of a post's network over the time it could have gone. */
 export interface NetworkPast {
   held: readonly HeldSlot[];
-  /** The day's limit, and since when it holds; before it the five slots were the only bound. */
-  limit: { posts: number; since: Date };
+  /** The day's limit; before the first of it the five slots were the only bound. */
+  limits: Over<number>;
+  /** Whether a person had stopped all publishing. */
+  stopped: Over<boolean>;
   /** Since when the network could not be posted to; null while it can, or when nobody looked. */
   down_since: Date | null;
 }
@@ -42,13 +47,16 @@ interface SlotWindow {
 }
 
 const DAY_MS = 86_400_000;
+/** The publisher looks for a free slot this often: a shorter time may pass between two looks. */
+const TICK_MS = 5 * 60_000;
 /** No post is good for longer than this: a bound on the days looked through, whatever a row says. */
 export const LONGEST_DAYS = 31;
 
 /**
- * The slots usable between two instants. A slot can be taken from its time
- * until the next one's, the day's last until the quiet hours, as `dueSlot`
- * gives them out.
+ * The slots usable between two instants, each with the part of its time that
+ * lies between them. A slot can be taken from its time until the next one's,
+ * the day's last until the quiet hours, as `dueSlot` gives them out; a part
+ * the publisher may never have looked in is no time to go.
  */
 export function slotWindows(from: Date, to: Date): SlotWindow[] {
   const windows: SlotWindow[] = [];
@@ -63,32 +71,66 @@ export function slotWindows(from: Date, to: Date): SlotWindow[] {
     const quiet = wallTimeToInstant(isoToDay(day)!, QUIET_FROM_MINUTES, SOCIAL_TIME_ZONE);
     starts.forEach((start, i) => {
       const end = starts[i + 1] ?? quiet;
-      if (end > from && start < to) windows.push({ day, slot: i + 1, from: start, to: end });
+      const window = { from: start > from ? start : from, to: end < to ? end : to };
+      if (window.to.getTime() - window.from.getTime() >= TICK_MS) {
+        windows.push({ day, slot: i + 1, ...window });
+      }
     });
   }
   return windows;
 }
 
-/** Why an approved post ended without going out. */
+const valueAt = <T>(over: Over<T>, at: Date): T | null =>
+  over.filter((o) => o.from <= at).at(-1)?.value ?? null;
+
+/** What kept a free slot from being used; null when nothing on record did. */
+function blockOf(
+  w: SlotWindow,
+  past: NetworkPast,
+): 'not_connected' | 'stopped' | 'day_full' | null {
+  // The publisher notes a fault the first time it looks, within a tick or two of the slot's time.
+  if (past.down_since !== null && past.down_since.getTime() <= w.from.getTime() + 2 * TICK_MS) {
+    return 'not_connected';
+  }
+  // The parts of its time between two changes of the settings, each long enough to be looked in.
+  const changes = [...past.limits, ...past.stopped]
+    .map((o) => o.from)
+    .filter((at) => at > w.from && at < w.to)
+    .sort((a, b) => a.getTime() - b.getTime());
+  const starts = [w.from, ...changes];
+  const parts = starts.filter(
+    (at, i) => (starts[i + 1] ?? w.to).getTime() - at.getTime() >= TICK_MS,
+  );
+  const running = parts.filter((at) => valueAt(past.stopped, at) !== true);
+  if (running.length === 0 && parts.length > 0) return 'stopped';
+  const full = running.every((at) => {
+    const limit = valueAt(past.limits, at);
+    const held = past.held.filter((h) => h.post_day === w.day && h.taken_at <= at);
+    return limit !== null && held.length >= limit;
+  });
+  return full && running.length > 0 ? 'day_full' : null;
+}
+
+/**
+ * Why an approved post ended without going out, from what was on record while
+ * it could still go: nothing that happened after its end is a reason.
+ */
 export function lossCause(post: EndedPost, past: NetworkPast): SocialLossCause {
   if (post.state === 'superseded') return 'forecast_changed';
   if (post.last_error !== VALIDITY_ENDED) return 'check_failed';
   if (post.network_refused) return 'network_refused';
   const windows = slotWindows(post.approved_at, post.expires_at);
   const taken = (w: SlotWindow) =>
-    past.held.find((h) => h.post_day === w.day && h.slot === w.slot)?.taken_at ?? null;
+    past.held.find((h) => h.post_day === w.day && h.slot === w.slot && h.taken_at < w.to)
+      ?.taken_at ?? null;
   const free = windows.filter((w) => taken(w) === null);
   if (free.length === 0) {
     return windows.every((w) => taken(w)! <= post.approved_at) ? 'too_late' : 'crowded';
   }
-  const open = free.filter((w) => {
-    if (w.to <= past.limit.since) return true;
-    const held = past.held.filter((h) => h.post_day === w.day && h.taken_at < w.to);
-    return held.length < past.limit.posts;
-  });
-  if (open.length === 0) return 'day_full';
-  const down = past.down_since;
-  return down !== null && open.every((w) => w.to > down) ? 'not_connected' : 'not_recorded';
+  const blocks = free.map((w) => blockOf(w, past));
+  if (blocks.includes(null)) return 'not_recorded';
+  // Of several, the one nobody chose first: a limit is meant to leave posts behind.
+  return (['not_connected', 'stopped', 'day_full'] as const).find((b) => blocks.includes(b))!;
 }
 
 /**
@@ -112,8 +154,8 @@ export function roomFor(
   for (const w of slotWindows(now, last)) {
     if ((used.get(w.day) ?? 0) >= limit) continue;
     if (held.some((h) => h.post_day === w.day && h.slot === w.slot)) continue;
-    const from = w.from > now ? w.from : now;
-    while (left.length > 0 && left[0]! <= from) left.shift();
+    // It must still be good when the publisher looks.
+    while (left.length > 0 && left[0]!.getTime() < w.from.getTime() + TICK_MS) left.shift();
     if (left.length === 0) break;
     left.shift();
     used.set(w.day, (used.get(w.day) ?? 0) + 1);

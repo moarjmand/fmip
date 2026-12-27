@@ -32,11 +32,15 @@ const OUTCOMES: PostOutcomes = {
   wait: null,
   weeks: [],
   approvals_from: null,
+  stopped_since: null,
   waiting: [],
-  networks: [
-    { network: 'x', ready: true, reason: null, since: daysAgo(3).toISOString() },
-    { network: 'instagram', ready: true, reason: null, since: daysAgo(3).toISOString() },
-  ],
+  networks: (['x', 'instagram'] as const).map((network) => ({
+    network,
+    ready: true,
+    reason: null,
+    since: daysAgo(3).toISOString(),
+    checked_at: daysAgo(0.1).toISOString(),
+  })),
 };
 
 let n = 0;
@@ -57,6 +61,7 @@ const post = (sentDaysAgo: number, more: Partial<PublishedPost> = {}): Published
   url: 'https://www.instagram.com/p/abc/',
   sent_at: daysAgo(sentDaysAgo),
   duration_ms: null,
+  competition_id: `competition ${n % 6}`,
   competition_rank: 3,
   ...more,
 });
@@ -104,7 +109,7 @@ describe('one post (T-2332, D-601)', () => {
       reading: {
         state: 'counted',
         as_of: daysAgo(1).toISOString(),
-        settled: false,
+        counting: 'going',
         figures: { reach: { value: 99 } },
       },
       at_week: { state: 'known', value: 95 },
@@ -114,9 +119,19 @@ describe('one post (T-2332, D-601)', () => {
         { day: 7, value: 95 },
       ],
     });
-    // Neither our rank nor anything of the service's leaves with it.
-    expect(Object.keys(shown!)).not.toContain('competition_rank');
-    expect(Object.keys(shown!)).not.toContain('sent_at');
+    // Neither our rank nor anything publishing keeps for itself leaves with it.
+    for (const own of ['competition_rank', 'competition_id', 'sent_at']) {
+      expect(Object.keys(shown!)).not.toContain(own);
+    }
+  });
+
+  it('on its way there a 0 is not told apart from a count that was left out either', () => {
+    const p = post(12, { network: 'x' });
+    const [shown] = view([[p, { 1: { impressions: 0 }, 3: { impressions: 4 } }]]).posts;
+    expect(shown!.trail).toEqual([
+      expect.objectContaining({ day: 1, value: 0, unsure: true }),
+      { day: 3, value: 4, as_of: daysAgo(9).toISOString() },
+    ]);
   });
 
   it('is compared by its seventh day, its eighth when that was missed, and by no other', () => {
@@ -137,25 +152,36 @@ describe('one post (T-2332, D-601)', () => {
   });
 
   it('says why there are no counts', () => {
-    const state = (sent: number, found?: 'none_yet' | 'undated' | 'not_listed') => {
+    const state = (
+      sent: number,
+      found?: 'none_yet' | 'undated' | 'not_listed',
+      checked_at = daysAgo(0),
+    ) => {
       const p = post(sent);
       return view([[p, null]], {
-        checks: new Map(found === undefined ? [] : [[p.id, { found }]]),
+        checks: new Map(found === undefined ? [] : [[p.id, { found, checked_at }]]),
       }).posts[0]!.reading;
     };
-    expect(state(1)).toEqual({ state: 'not_read', as_of: null, settled: false, figures: {} });
+    expect(state(1)).toEqual({ state: 'not_read', as_of: null, counting: 'going', figures: {} });
     expect(state(1, 'none_yet').state).toBe('none_yet');
     // After two days there should be some: not "not yet" any more.
     expect(state(2, 'none_yet').state).toBe('none_given');
+    // Asked about once, hours after it went out: that it is old by now is no answer.
+    expect(state(6, 'none_yet', daysAgo(5.6)).state).toBe('none_yet');
     expect(state(2, 'undated').state).toBe('undated');
-    expect(state(40, 'not_listed')).toMatchObject({ state: 'not_listed', settled: true });
+    expect(state(40, 'not_listed')).toMatchObject({ state: 'not_listed', counting: 'cut_short' });
   });
 
   it('a network stops counting: X after twenty days, Instagram after thirty', () => {
-    const settled = (network: 'x' | 'instagram', sent: number) =>
-      view([[post(sent, { network }), null]]).posts[0]!.reading.settled;
-    expect([settled('x', 19), settled('x', 20)]).toEqual([false, true]);
-    expect([settled('instagram', 29), settled('instagram', 30)]).toEqual([false, true]);
+    const counting = (network: 'x' | 'instagram', sent: number, readTo: number) =>
+      view([[post(sent, { network }), { [readTo]: { likes: 1 } }]]).posts[0]!.reading.counting;
+    expect([counting('x', 19, 18), counting('x', 20, 19)]).toEqual(['going', 'ended']);
+    expect([counting('instagram', 29, 28), counting('instagram', 30, 28)]).toEqual([
+      'going',
+      'ended',
+    ]);
+    // Reading was off when its days ended: the last counts we hold are not its last.
+    expect(counting('instagram', 40, 10)).toBe('cut_short');
   });
 
   describe('a 0', () => {
@@ -247,6 +273,24 @@ describe('the posts together (T-2332, D-601)', () => {
     expect(view(many(9, 200, 50)).suggestions.map((s) => s.kind)).not.toContain('more_of');
   });
 
+  it('knows a competition by its id, whatever name each post carries', () => {
+    const one = many(12, 200, 50).map(([p, at], i): [PublishedPost, Record<number, Figures>] => [
+      {
+        ...p,
+        competition_id: p.medium === 'clip' ? 'one competition' : p.competition_id,
+        match: { ...p.match!, competition: i < 12 ? 'Old name' : 'New name' },
+      },
+      at,
+    ]);
+    const v = view(one);
+    expect(v.comparisons.find((c) => c.by === 'medium')).toMatchObject({
+      verdict: 'higher',
+      tangled: ['competition'],
+      strong: false,
+    });
+    expect(v.suggestions.map((s) => s.kind)).not.toContain('more_of');
+  });
+
   it('groups by what a post says, the hour and day in London, and the match', () => {
     const sent = (iso: string, more: Partial<PublishedPost> = {}) =>
       [post(0, { sent_at: new Date(iso), ...more }), { 7: { reach: 5 } }] as [
@@ -298,7 +342,11 @@ describe('what to try next (T-2332, D-601)', () => {
     const posts = Array.from({ length: count }, () => post(sent));
     return view(
       posts.map((p) => [p, null]),
-      { checks: new Map(posts.map((p) => [p.id, { found: 'none_yet' as const }])) },
+      {
+        checks: new Map(
+          posts.map((p) => [p.id, { found: 'none_yet' as const, checked_at: daysAgo(0) }]),
+        ),
+      },
     );
   };
 
@@ -343,13 +391,32 @@ describe('what to try next (T-2332, D-601)', () => {
           { network: 'instagram', posts: 6, room: 2, first_ends_at: daysAgo(-1).toISOString() },
         ],
         networks: [
-          { network: 'x', ready: false, reason: 'channel_none', since: daysAgo(3).toISOString() },
-          { network: 'instagram', ready: null, reason: null, since: null },
+          {
+            network: 'x',
+            ready: false,
+            reason: 'channel_none',
+            since: daysAgo(3).toISOString(),
+            checked_at: daysAgo(0).toISOString(),
+          },
+          // The service did not answer about it: that is no fault of the network's.
+          {
+            network: 'instagram',
+            ready: null,
+            reason: 'paused',
+            since: daysAgo(0).toISOString(),
+            checked_at: daysAgo(0).toISOString(),
+          },
         ],
       },
     });
     expect(v.suggestions).toEqual([
-      { kind: 'connect', network: 'x', since: daysAgo(3).toISOString(), waiting: 4 },
+      {
+        kind: 'connect',
+        network: 'x',
+        reason: 'channel_none',
+        since: daysAgo(3).toISOString(),
+        waiting: 4,
+      },
       { kind: 'too_many', network: 'instagram', waiting: 6, room: 2 },
       { kind: 'approve_sooner', lost: 6, approved: 30, wait_minutes: 700 },
       { kind: 'choose_fewer', network: 'instagram', lost: 4, approved: 20 },

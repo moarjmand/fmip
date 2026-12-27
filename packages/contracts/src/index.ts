@@ -495,6 +495,7 @@ export type {
 // How the posts were received (T-2330, D-600); the runtime values are in './console'.
 export type {
   SocialCompareBy,
+  SocialCounting,
   SocialFigure,
   SocialGroupKey,
   SocialInsightAtWeek,

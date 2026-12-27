@@ -1,4 +1,5 @@
 import type {
+  SocialCounting,
   SocialFigure,
   SocialInsightAtWeek,
   SocialInsightComparison,
@@ -48,6 +49,7 @@ export interface PostReadings {
 
 export interface PostCheck {
   found: 'read' | 'none_yet' | 'undated' | 'not_listed';
+  checked_at: Date;
 }
 
 export interface InsightsInput {
@@ -74,6 +76,9 @@ export const READ_AT_AGES: readonly number[] = [
 
 /** The provider takes counts once a day: a post without any after two days should have some. */
 export const COUNTS_BY_DAYS = 2;
+
+/** Read this close to the end of a post's counted days, its counts are its last. */
+const TO_THE_END_DAYS = 2;
 
 /** Why a count of how many saw it is not an action: nobody has to do anything to be counted. */
 const SEEN: readonly SocialFigure[] = ['reach', 'impressions', 'views'];
@@ -104,7 +109,7 @@ export function insightsView(input: InsightsInput): SocialInsightsView {
     if (at.state !== 'known' && at.state !== 'unsure') return;
     comparable.get(post.network)!.push({
       published_at: post.sent_at,
-      competition: post.match?.competition ?? null,
+      competition: post.competition_id,
       groups: groupsOf(post),
       value: at.state === 'known' ? at.value : 'unsure',
     });
@@ -127,6 +132,7 @@ export function insightsView(input: InsightsInput): SocialInsightsView {
     wait: outcomes.wait,
     weeks: outcomes.weeks,
     approvals_from: outcomes.approvals_from,
+    stopped_since: outcomes.stopped_since,
     waiting: outcomes.waiting,
     posts,
     comparisons,
@@ -136,12 +142,19 @@ export function insightsView(input: InsightsInput): SocialInsightsView {
 
 function postView(post: PublishedPost, input: InsightsInput): SocialInsightPost {
   const readings = input.readings.get(post.id);
-  const { sent_at, competition_rank: _rank, url, ...name } = post;
   const headline = SOCIAL_HEADLINE[post.network];
+  // Each by its name: a field publishing adds for itself does not leave with the rest.
   return {
-    ...name,
-    url: postAddress(post.network, url),
-    published_at: sent_at.toISOString(),
+    id: post.id,
+    network: post.network,
+    subject: post.subject,
+    medium: post.medium,
+    match: post.match,
+    week: post.week,
+    body: post.body,
+    url: postAddress(post.network, post.url),
+    published_at: post.sent_at.toISOString(),
+    duration_ms: post.duration_ms,
     reading: readingView(post, readings, input),
     at_week: atWeek(post, readings, input.now),
     trail: SOCIAL_TRAIL_DAYS.flatMap((day) => {
@@ -149,7 +162,8 @@ function postView(post: PublishedPost, input: InsightsInput): SocialInsightPost 
       const value = at?.figures[headline];
       return at === undefined || value === undefined
         ? []
-        : [{ day, as_of: at.as_of.toISOString(), value }];
+        : // As `atWeek` has it: a 0 here is not told apart from a count that was left out.
+          [{ day, as_of: at.as_of.toISOString(), value, ...(value === 0 && { unsure: true }) }];
     }),
   };
 }
@@ -159,17 +173,18 @@ function readingView(
   readings: PostReadings | undefined,
   input: InsightsInput,
 ): SocialInsightReading {
-  const age = daysBetween(post.sent_at, input.now);
-  const settled = age >= SOCIAL_COUNTED_DAYS[post.network];
+  const counting = countingOf(post, readings, input.now);
   if (readings === undefined) {
-    const found = input.checks.get(post.id)?.found;
+    const check = input.checks.get(post.id);
     const state: SocialReadingState =
-      found === undefined || found === 'read'
+      check === undefined || check.found === 'read'
         ? 'not_read'
-        : found === 'none_yet' && age >= COUNTS_BY_DAYS
+        : // By its age when we asked: that it is older today says nothing of its counts.
+          check.found === 'none_yet' &&
+            daysBetween(post.sent_at, check.checked_at) >= COUNTS_BY_DAYS
           ? 'none_given'
-          : found;
-    return { state, as_of: null, settled, figures: {} };
+          : check.found;
+    return { state, as_of: null, counting, figures: {} };
   }
   const { latest, highest } = readings;
   const seen = SEEN.some((f) => (latest.figures[f] ?? 0) > 0);
@@ -186,7 +201,18 @@ function readingView(
         suppliedElsewhere(figure, post, input));
     figures[figure] = sure ? { value } : { value, unsure: true };
   }
-  return { state: 'counted', as_of: latest.as_of.toISOString(), settled, figures };
+  return { state: 'counted', as_of: latest.as_of.toISOString(), counting, figures };
+}
+
+function countingOf(
+  post: PublishedPost,
+  readings: PostReadings | undefined,
+  now: Date,
+): SocialCounting {
+  const days = SOCIAL_COUNTED_DAYS[post.network];
+  if (daysBetween(post.sent_at, now) < days) return 'going';
+  const readTo = readings === undefined ? null : daysBetween(post.sent_at, readings.latest.as_of);
+  return readTo !== null && readTo >= days - TO_THE_END_DAYS ? 'ended' : 'cut_short';
 }
 
 /** Whether the network lately gave this count, above 0, for another post of ours of the same kind. */
@@ -273,10 +299,10 @@ export function suggest(view: Omit<SocialInsightsView, 'suggestions'>): SocialSu
     if (!counted && without >= LOST_FROM) out.push({ kind: 'no_counts', posts: without });
   }
 
-  for (const { network, ready, since } of view.networks) {
-    if (ready !== false || since === null) continue;
+  for (const { network, ready, reason, since } of view.networks) {
+    if (ready !== false || reason === null || since === null) continue;
     const waiting = view.waiting.find((w) => w.network === network)?.posts ?? 0;
-    out.push({ kind: 'connect', network, since, waiting });
+    out.push({ kind: 'connect', network, reason, since, waiting });
   }
   for (const { network, posts, room } of view.waiting) {
     if (posts > room) out.push({ kind: 'too_many', network, waiting: posts, room });

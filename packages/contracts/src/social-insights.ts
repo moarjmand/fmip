@@ -115,12 +115,19 @@ export type SocialReadingState =
   /** It has not been asked about this post. */
   | 'not_read';
 
+/** Whether the network still counts a post for the service (`SOCIAL_COUNTED_DAYS`). */
+export type SocialCounting =
+  | 'going'
+  /** Its days are over, and we read to their end: these are its last counts. */
+  | 'ended'
+  /** Its days are over, and we were not reading at their end: it may have had more. */
+  | 'cut_short';
+
 export interface SocialInsightReading {
   state: SocialReadingState;
   /** When the service took the counts from the network. */
   as_of: string | null;
-  /** The service no longer asks the network about this post: these are its last counts. */
-  settled: boolean;
+  counting: SocialCounting;
   /** Only what the network supplies for the post; an absent one is "not supplied". */
   figures: Partial<Record<SocialFigure, SocialInsightFigure>>;
 }
@@ -134,7 +141,7 @@ export type SocialInsightAtWeek =
   | { state: 'late' }
   | { state: 'unsure' }
   | { state: 'not_supplied' }
-  /** Old enough, and never counted. */
+  /** Old enough, and not counted on its seventh or eighth day. */
   | { state: 'not_counted' };
 
 export interface SocialInsightMatch {
@@ -175,7 +182,7 @@ export interface SocialInsightPost extends SocialInsightPostName {
   reading: SocialInsightReading;
   at_week: SocialInsightAtWeek;
   /** The headline count as first read at each of these ages (`SOCIAL_TRAIL_DAYS`). */
-  trail: { day: number; as_of: string; value: number }[];
+  trail: ({ day: number; as_of: string } & SocialInsightFigure)[];
 }
 
 /** Why an approved post never went out. */
@@ -188,6 +195,8 @@ export const SOCIAL_LOSS_CAUSES = [
   'day_full',
   /** The network could not be posted to. */
   'not_connected',
+  /** A person had stopped all publishing. */
+  'stopped',
   /** The forecast on the match's page changed. */
   'forecast_changed',
   /** A check refused it when its turn came. */
@@ -205,7 +214,10 @@ export interface SocialInsightLoss extends SocialInsightPostName {
   cause: SocialLossCause;
 }
 
-/** What became of the posts approved on a network in the last `SOCIAL_LOSS_DAYS`. */
+/**
+ * What became of the posts approved on a network in the last `SOCIAL_LOSS_DAYS`.
+ * One whose automatic approval the job took back is approved no longer, and is not in it.
+ */
 export interface SocialInsightOutcome {
   network: SocialNetwork;
   approved: number;
@@ -240,10 +252,15 @@ export interface SocialInsightWaiting {
 
 export interface SocialInsightNetwork {
   network: SocialNetwork;
-  /** Whether it could be posted to when last tried; null: not tried since that is recorded. */
+  /**
+   * Whether it could be posted to when last tried. Null: not tried since that
+   * is recorded, or (with a reason) the service did not answer about it.
+   */
   ready: boolean | null;
   reason: SocialNotReadyReason | null;
   since: string | null;
+  /** When it was last tried. */
+  checked_at: string | null;
   headline: SocialFigure;
   /** Published posts shown. */
   posts: number;
@@ -291,15 +308,21 @@ export type SocialVerdict =
   /** The first is clearly higher, and still is without each side's best post. */
   | 'higher';
 
-/** Two groups of one network's posts, the two with the most, the higher first. */
+/**
+ * Two groups of one network's posts, the two with the most: the higher first
+ * once there are enough, in `SOCIAL_GROUPS`' order before that.
+ */
 export interface SocialInsightComparison {
   network: SocialNetwork;
   by: SocialCompareBy;
   groups: [SocialInsightGroup, SocialInsightGroup];
   verdict: SocialVerdict;
-  /** The first's median over the second's; null without both, or over 0. */
+  /** The first's median over the second's; null as `wins` is, without both, or over 0. */
   ratio: number | null;
-  /** Of all pairs, how many the first wins, a tie being half: 0 to 1. */
+  /**
+   * Of all pairs, how many the first wins, a tie being half: 0 to 1. Null
+   * under `SOCIAL_DIRECTION_FROM` a side, where no direction is claimed.
+   */
   wins: number | null;
   /** What else differs between the two. */
   tangled: SocialTangle[];
@@ -312,7 +335,13 @@ export type SocialSuggestion =
   | { kind: 'turn_on' }
   | { kind: 'reading_refused'; refusal: SocialReadRefusal; since: string }
   | { kind: 'no_counts'; posts: number }
-  | { kind: 'connect'; network: SocialNetwork; since: string; waiting: number }
+  | {
+      kind: 'connect';
+      network: SocialNetwork;
+      reason: SocialNotReadyReason;
+      since: string;
+      waiting: number;
+    }
   | { kind: 'too_many'; network: SocialNetwork; waiting: number; room: number }
   /** Approved when no publishing time was left. */
   | { kind: 'approve_sooner'; lost: number; approved: number; wait_minutes: number | null }
@@ -368,6 +397,8 @@ export interface SocialInsightsView {
   weeks: SocialInsightWeek[];
   /** When a post was first approved; the weeks before it knew no approval. */
   approvals_from: string | null;
+  /** Since when a person has all publishing stopped; null while it is not. */
+  stopped_since: string | null;
   waiting: SocialInsightWaiting[];
   /** Published in the last `SOCIAL_INSIGHT_DAYS`, newest first. */
   posts: SocialInsightPost[];

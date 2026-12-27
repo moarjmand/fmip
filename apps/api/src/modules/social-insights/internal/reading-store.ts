@@ -145,11 +145,11 @@ export class SocialReadingStore {
 
   /** What the last good run found of each post; one never asked about is absent. */
   async checksOf(posts: readonly { id: string }[]): Promise<Map<string, PostCheck>> {
-    const { rows } = await this.pool.query<{ post_id: string; found: PostCheck['found'] }>(
-      `SELECT post_id, found FROM social_post_reading_check WHERE post_id = ANY ($1::uuid[])`,
+    const { rows } = await this.pool.query<{ post_id: string } & PostCheck>(
+      `SELECT post_id, found, checked_at FROM social_post_reading_check WHERE post_id = ANY ($1::uuid[])`,
       [posts.map((p) => p.id)],
     );
-    return new Map(rows.map((r) => [r.post_id, { found: r.found }]));
+    return new Map(rows.map(({ post_id, ...check }) => [post_id, check]));
   }
 
   /** Lets go of what is past its time, whether anything is read or not. */

@@ -884,7 +884,7 @@ export interface NetworkState {
 }
 
 /** The publisher could not be asked: no word on the channel either way. */
-const NO_ANSWER: readonly (SocialNotReadyReason | null)[] = ['paused', 'channel_unread'];
+export const NO_ANSWER: readonly (SocialNotReadyReason | null)[] = ['paused', 'channel_unread'];
 const CHANNEL_FAULTS: readonly (SocialNotReadyReason | null)[] = [
   'channel_none',
   'channel_many',

@@ -28,7 +28,8 @@ const post = (more: Partial<EndedPost> = {}): EndedPost => ({
 });
 const past = (more: Partial<NetworkPast> = {}): NetworkPast => ({
   held: [],
-  limit: { posts: 5, since: at('00:00') },
+  limits: [],
+  stopped: [{ from: new Date(0), value: false }],
   down_since: null,
   ...more,
 });
@@ -83,25 +84,93 @@ describe('why an approved post never went out (T-2332, D-601)', () => {
 
   it('the day was full: a time was free, and the limit reached', () => {
     const two = [held(1, '07:30'), held(2, '11:00')];
-    const limited = { posts: 2, since: at('00:00', '2051-06-01') };
-    expect(lossCause(post(), past({ held: two, limit: limited }))).toBe('day_full');
+    const limits = [{ from: at('00:00', '2051-06-01'), value: 2 }];
+    expect(lossCause(post(), past({ held: two, limits }))).toBe('day_full');
     // Before there was a limit, that was not why.
-    expect(
-      lossCause(post(), past({ held: two, limit: { posts: 2, since: at('00:00', '2051-06-20') } })),
-    ).toBe('not_recorded');
+    const later = [{ from: at('00:00', '2051-06-20'), value: 2 }];
+    expect(lossCause(post(), past({ held: two, limits: later }))).toBe('not_recorded');
     // One taken only after the free time had passed did not fill the day.
     expect(
       lossCause(
         post({ expires_at: at('15:00') }),
-        past({ held: [held(1, '07:30'), held(5, '20:45')], limit: limited }),
+        past({ held: [held(1, '07:30'), held(5, '20:45')], limits }),
       ),
     ).toBe('not_recorded');
+  });
+
+  it('the day was full by the limit of that day, whatever it is today', () => {
+    const two = [held(1, '07:30'), held(2, '11:00')];
+    const raised = (from: Date) => [
+      { from: at('00:00', '2051-06-01'), value: 2 },
+      { from, value: 4 },
+    ];
+    expect(lossCause(post(), past({ held: two, limits: raised(at('09:00', '2051-06-16')) }))).toBe(
+      'day_full',
+    );
+    // Raised while its last free time, 15:30 to 17:00, was still running: it could have gone.
+    expect(lossCause(post(), past({ held: two, limits: raised(at('16:00')) }))).toBe(
+      'not_recorded',
+    );
+    // Raised too late for the publisher to look again.
+    expect(lossCause(post(), past({ held: two, limits: raised(at('16:57')) }))).toBe('day_full');
+  });
+
+  it('stopped: a person had stopped all publishing through every free time', () => {
+    const stopped = (from: string, to?: string) => [
+      { from: new Date(0), value: false },
+      { from: at(from), value: true },
+      ...(to === undefined ? [] : [{ from: at(to), value: false }]),
+    ];
+    expect(lossCause(post(), past({ stopped: stopped('09:00') }))).toBe('stopped');
+    expect(lossCause(post(), past({ stopped: stopped('09:00', '18:30') }))).toBe('stopped');
+    // It was running for part of its times, and nothing says why it did not go then.
+    expect(lossCause(post(), past({ stopped: stopped('09:00', '16:00') }))).toBe('not_recorded');
+    expect(lossCause(post(), past({ stopped: stopped('16:00') }))).toBe('not_recorded');
+  });
+
+  it('nothing that happened after its end is why', () => {
+    // Approved in the third slot's time and over at 17:00; taken by another at 17:30.
+    const own = post({ approved_at: at('15:35') });
+    expect(lossCause(own, past({ held: [held(3, '17:30')] }))).toBe('not_recorded');
+    expect(lossCause(own, past({ held: [held(3, '16:30')] }))).toBe('crowded');
+    expect(lossCause(own, past({ down_since: at('17:58') }))).toBe('not_recorded');
+    expect(lossCause(own, past({ stopped: [{ from: at('17:10'), value: true }] }))).toBe(
+      'not_recorded',
+    );
+  });
+
+  it('a few minutes the publisher may never have looked in are no time to go', () => {
+    const own = post({ approved_at: at('15:28'), expires_at: at('17:00') });
+    expect(slotWindows(own.approved_at, own.expires_at).map((w) => w.slot)).toEqual([3]);
+    expect(lossCause(own, past({ held: [held(3, '15:31')] }))).toBe('crowded');
+    expect(lossCause(post({ approved_at: at('16:57') }), past())).toBe('too_late');
+  });
+
+  it('of several, the fault before the stop, and the limit last', () => {
+    const own = post({ expires_at: at('19:00') });
+    const two = [held(1, '07:30'), held(2, '11:00')];
+    const limits = [{ from: at('00:00', '2051-06-01'), value: 2 }];
+    expect(lossCause(own, past({ held: two, limits, down_since: at('18:05') }))).toBe(
+      'not_connected',
+    );
+    expect(
+      lossCause(own, past({ held: two, limits, stopped: [{ from: at('17:59'), value: true }] })),
+    ).toBe('stopped');
   });
 
   it('not connected: only when it is known to have been so at every free time', () => {
     expect(lossCause(post(), past({ down_since: at('09:00') }))).toBe('not_connected');
     // Known only since the second of its two free times.
     expect(lossCause(post(), past({ down_since: at('16:00') }))).toBe('not_recorded');
+    // The publisher notes it the first time it looks, minutes after the time begins.
+    const third = post({ approved_at: at('15:00') });
+    expect(lossCause(third, past({ held: [held(2, '11:00')], down_since: at('15:35') }))).toBe(
+      'not_connected',
+    );
+    // In the last minutes of its time only, it could have gone before.
+    expect(lossCause(third, past({ held: [held(2, '11:00')], down_since: at('16:58') }))).toBe(
+      'not_recorded',
+    );
     expect(lossCause(post(), past())).toBe('not_recorded');
   });
 

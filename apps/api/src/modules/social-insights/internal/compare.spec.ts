@@ -52,13 +52,17 @@ describe('two groups of posts (T-2332, D-601)', () => {
 
   it('says nothing of a difference on fewer than eight a side', () => {
     const seven = compare('instagram', 'medium', [...clips(7, 100), ...cards(20, 10)])!;
-    expect(seven).toMatchObject({ verdict: 'too_few', strong: false, wins: 1 });
-    // The higher is first, whichever has more posts.
-    expect(seven.groups.map((g) => [g.key, g.posts])).toEqual([
-      ['clip', 7],
+    expect(seven).toMatchObject({ verdict: 'too_few', strong: false, wins: null, ratio: null });
+    // Nor does their order say it: it is the same whichever is higher.
+    const keys = (c: typeof seven) => c.groups.map((g) => [g.key, g.posts]);
+    expect(keys(seven)).toEqual([
       ['card', 20],
+      ['clip', 7],
     ]);
-    expect(seven.groups[0].values[0]).toBe(106);
+    expect(keys(compare('instagram', 'medium', [...clips(7, 1), ...cards(20, 100)])!)).toEqual(
+      keys(seven),
+    );
+    expect(seven.groups[1].values[0]).toBe(106);
   });
 
   it('from eight says which is higher, from twelve suggests it', () => {

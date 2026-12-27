@@ -24,9 +24,9 @@ import type { Pool } from 'pg';
 import { PG_POOL } from '../../database/database.module';
 import { ConsoleAudit } from '../agents-console/console-audit.service';
 import { PostgresSocialDayStore } from './internal/social-day-store';
-import { type HeldSlot, lossCause, roomFor } from './internal/social-outcomes';
+import { type HeldSlot, type Over, lossCause, roomFor } from './internal/social-outcomes';
 import { PostgresSocialPostStore } from './internal/social-post-store';
-import { NETWORK_REFUSED, londonDay } from './internal/social-rules';
+import { NETWORK_REFUSED, NO_ANSWER, londonDay } from './internal/social-rules';
 import { SOCIAL_PUBLISHER, type SocialPublisher } from './social-publisher.port';
 
 /** One of our posts that went out, and the provider's reference to it. */
@@ -46,6 +46,8 @@ export interface PublishedPost extends SocialInsightPostName {
   /** When the job sent it (`SentPost.sentAt`): its age and its hour are counted from here. */
   sent_at: Date;
   duration_ms: number | null;
+  /** The match's competition, by its id: the name on the post may change between two. */
+  competition_id: string | null;
   /** The match's place in the site's competition order when drafted; null after every ranked one. */
   competition_rank: number | null;
 }
@@ -56,6 +58,7 @@ export interface PostOutcomes {
   losses: SocialInsightLoss[];
   weeks: SocialInsightWeek[];
   approvals_from: string | null;
+  stopped_since: string | null;
   /** The middle time from draft to a person's approval of the posts approved lately. */
   wait: SocialInsightWeek['wait'];
   waiting: SocialInsightWaiting[];
@@ -64,6 +67,7 @@ export interface PostOutcomes {
     ready: boolean | null;
     reason: SocialNotReadyReason | null;
     since: string | null;
+    checked_at: string | null;
   }[];
 }
 
@@ -98,9 +102,57 @@ const SUBJECT_SQL = `CASE p.kind ${SOCIAL_VIDEO_FORMATS.map(
     `WHEN '${SOCIAL_VIDEO_KIND_OF[f]}' THEN '${SOCIAL_VIDEO_CARD_KIND[f] ?? 'weekly_model_check'}'`,
 ).join(' ')} ELSE p.kind END`;
 
-/** The middle wait of posts `p`, each edited from `e` when it was. */
+/** Each post `id` with when its caption was first drafted, however often it was edited since. */
+const DRAFTED_SQL = `drafted AS (
+  SELECT id, created_at AS first FROM social_post WHERE edited_from IS NULL
+  UNION ALL
+  SELECT e.id, d.first FROM social_post e JOIN drafted d ON d.id = e.edited_from
+)`;
+/** The middle wait of posts `p` from their first draft `d` to a person's approval. */
 const WAIT_MINUTES_SQL = `percentile_cont(0.5) WITHIN GROUP (
-  ORDER BY extract(epoch FROM p.approved_at - coalesce(e.created_at, p.created_at))) / 60`;
+  ORDER BY extract(epoch FROM p.approved_at - d.first)) / 60`;
+
+/** The audited acts a lost post's cause is read from. */
+const PAST_ACTIONS = ['social.finish', 'social.settle', 'social.daily_limit', 'social.kill'];
+type PastAct = Awaited<ReturnType<ConsoleAudit['history']>>[number];
+
+const fieldOf = (value: unknown, name: string): unknown =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[name] : null;
+
+/** The posts the network refused: said at once, or found when an unanswered one was settled. */
+const refusedByNetwork = (past: readonly PastAct[]): Set<string> =>
+  new Set(
+    past
+      .filter((a) =>
+        a.action === 'social.finish'
+          ? a.reason === NETWORK_REFUSED
+          : a.action === 'social.settle' && fieldOf(a.next, 'state') === 'refused',
+      )
+      .map((a) => a.target_id),
+  );
+
+/**
+ * A setting's values over time, from its audited changes: what the first
+ * change replaced holds from `from`, and with no change the present one does.
+ */
+function overTime<T>(
+  past: readonly PastAct[],
+  action: string,
+  target: string | null,
+  field: string,
+  present: T,
+  from: Date,
+): Over<T> {
+  const changes = past.filter(
+    (a) => a.action === action && (target === null || a.target_id === target),
+  );
+  const values = changes.map((a) => ({ from: a.created_at, value: fieldOf(a.next, field) as T }));
+  const [first] = changes;
+  const start =
+    values.filter((v) => v.from <= from).at(-1)?.value ??
+    (first === undefined ? present : (fieldOf(first.previous, field) as T));
+  return [{ from, value: start }, ...values.filter((v) => v.from > from)];
+}
 
 /** What a post says and by what, from its kind and its frozen payload. */
 function nameOf(row: NamedRow): SocialInsightPostName {
@@ -136,6 +188,9 @@ function nameOf(row: NamedRow): SocialInsightPostName {
   };
 }
 
+const competitionOf = (payload: Partial<SocialPostPayload>): string | null =>
+  'competition' in payload ? (payload.competition?.id ?? null) : null;
+
 const daysBefore = (now: Date, days: number): Date => new Date(now.getTime() - days * 86_400_000);
 
 /**
@@ -154,14 +209,14 @@ export class SocialLedger {
     @Inject(SOCIAL_PUBLISHER) private readonly publisher: SocialPublisher,
   ) {}
 
-  /** The posts published from a time on, newest first. */
-  async sent(since: Date): Promise<SentPost[]> {
+  /** The posts published between two times, newest first. */
+  async sent(since: Date, until: Date): Promise<SentPost[]> {
     const { rows } = await this.pool.query<SentPost>(
       `SELECT id, network, provider_ref AS "providerRef", claimed_at AS "sentAt"
          FROM social_post
-        WHERE state = 'published' AND published_at >= $1
+        WHERE state = 'published' AND published_at BETWEEN $1 AND $2
         ORDER BY published_at DESC`,
-      [since.toISOString()],
+      [since.toISOString(), until.toISOString()],
     );
     return rows;
   }
@@ -171,8 +226,8 @@ export class SocialLedger {
     return (await this.posts.credentialRecord(this.publisher.provider))?.set_at ?? null;
   }
 
-  /** The posts published from a time on, with what they said and where they are, newest first. */
-  async published(since: Date): Promise<PublishedPost[]> {
+  /** The posts sent between two times, with what they said and where they are, newest first. */
+  async published(since: Date, until: Date): Promise<PublishedPost[]> {
     const { rows } = await this.pool.query<
       NamedRow &
         Pick<PublishedPost, 'body' | 'url' | 'sent_at' | 'duration_ms' | 'competition_rank'>
@@ -184,9 +239,9 @@ export class SocialLedger {
          FROM social_post p
          LEFT JOIN social_post_lookup l ON l.post_id = p.id
          LEFT JOIN social_video v ON v.id = p.video_id
-        WHERE p.state = 'published' AND p.claimed_at >= $1
+        WHERE p.state = 'published' AND p.claimed_at BETWEEN $1 AND $2
         ORDER BY p.claimed_at DESC, p.id`,
-      [since.toISOString()],
+      [since.toISOString(), until.toISOString()],
     );
     return rows.map((row) => ({
       ...nameOf(row),
@@ -194,6 +249,7 @@ export class SocialLedger {
       url: row.url,
       sent_at: row.sent_at,
       duration_ms: row.duration_ms,
+      competition_id: competitionOf(row.payload),
       competition_rank: row.competition_rank,
     }));
   }
@@ -204,20 +260,27 @@ export class SocialLedger {
    */
   async outcomes(now: Date, weeks: number): Promise<PostOutcomes> {
     const since = daysBefore(now, SOCIAL_LOSS_DAYS);
-    const [approved, held, limits, limitFrom, states, refused, stories, wait, approvals] =
-      await Promise.all([
-        this.approvedSince(since),
-        this.heldFrom(since),
-        this.days.limits(),
-        this.limitFrom(),
-        this.days.networkStates(),
-        this.audit.targetsOf('social.finish', NETWORK_REFUSED, since),
-        this.storyWeeks(now, weeks),
-        this.waitSince(since),
-        this.pool.query<{ first: Date | null }>(
-          `SELECT min(approved_at) AS first FROM social_post WHERE approved_at IS NOT NULL`,
-        ),
-      ]);
+    // Three at a time: the pool is shared with the public's requests.
+    const [approved, held, past] = await Promise.all([
+      this.approvedBetween(since, now),
+      this.heldBetween(since, now),
+      this.audit.history(PAST_ACTIONS, since),
+    ]);
+    const [limits, limitFrom, states] = await Promise.all([
+      this.days.limits(),
+      this.limitFrom(),
+      this.days.networkStates(),
+    ]);
+    const [stories, wait, stop] = await Promise.all([
+      this.storyWeeks(now, weeks),
+      this.waitBetween(since, now),
+      this.posts.switchState(),
+    ]);
+    const approvals = await this.pool.query<{ first: Date | null }>(
+      `SELECT min(approved_at) AS first FROM social_post WHERE approved_at IS NOT NULL`,
+    );
+    const refused = refusedByNetwork(past);
+    const stopped = overTime(past, 'social.kill', null, 'stopped', stop.stopped, new Date(0));
 
     const losses: SocialInsightLoss[] = [];
     const outcomes: SocialInsightOutcome[] = [];
@@ -227,6 +290,10 @@ export class SocialLedger {
       const heldHere = held.filter((h) => h.network === network);
       const limit = limits.find((l) => l.network === network)!;
       const state = states.get(network);
+      const down =
+        state === undefined || state.reason === null || NO_ANSWER.includes(state.reason)
+          ? null
+          : state.since;
       const outcome: SocialInsightOutcome = {
         network,
         approved: rows.length,
@@ -250,11 +317,16 @@ export class SocialLedger {
             },
             {
               held: heldHere,
-              limit: {
-                posts: limit.limit,
-                since: limit.changed_at === null ? (limitFrom ?? now) : new Date(limit.changed_at),
-              },
-              down_since: state === undefined || state.reason === null ? null : state.since,
+              limits: overTime(
+                past,
+                'social.daily_limit',
+                network,
+                'daily_limit',
+                limit.limit,
+                limitFrom ?? now,
+              ),
+              stopped,
+              down_since: down,
             },
           );
           outcome.lost[cause] = (outcome.lost[cause] ?? 0) + 1;
@@ -289,46 +361,53 @@ export class SocialLedger {
       wait,
       weeks: stories,
       approvals_from: approvals.rows[0]?.first?.toISOString() ?? null,
+      stopped_since: stop.stopped ? (stop.changed_at?.toISOString() ?? null) : null,
       waiting,
       networks: SOCIAL_NETWORKS.map((network) => {
         const state = states.get(network);
         return {
           network,
-          ready: state === undefined ? null : state.reason === null,
+          ready:
+            state === undefined || NO_ANSWER.includes(state.reason) ? null : state.reason === null,
           reason: state?.reason ?? null,
           since: state?.since.toISOString() ?? null,
+          checked_at: state?.checked_at.toISOString() ?? null,
         };
       }),
     };
   }
 
   /** From draft to a person's approval; an edited caption waited since its first draft. */
-  private async waitSince(since: Date): Promise<SocialInsightWeek['wait']> {
+  private async waitBetween(since: Date, until: Date): Promise<SocialInsightWeek['wait']> {
     const { rows } = await this.pool.query<{ minutes: number | null; posts: number }>(
-      `SELECT ${WAIT_MINUTES_SQL}::float8 AS minutes, count(*)::int AS posts
-         FROM social_post p LEFT JOIN social_post e ON e.id = p.edited_from
-        WHERE p.approved_at >= $1 AND p.approved_by_name <> $2`,
-      [since.toISOString(), SOCIAL_AUTOMATION_ACTOR],
+      `WITH RECURSIVE ${DRAFTED_SQL}
+       SELECT ${WAIT_MINUTES_SQL}::float8 AS minutes, count(*)::int AS posts
+         FROM social_post p JOIN drafted d ON d.id = p.id
+        WHERE p.approved_at BETWEEN $1 AND $2 AND p.approved_by_name <> $3`,
+      [since.toISOString(), until.toISOString(), SOCIAL_AUTOMATION_ACTOR],
     );
     const { minutes, posts } = rows[0]!;
     return minutes === null ? null : { minutes: Math.round(minutes), posts };
   }
 
-  private async approvedSince(since: Date): Promise<ApprovedRow[]> {
+  private async approvedBetween(since: Date, until: Date): Promise<ApprovedRow[]> {
     const { rows } = await this.pool.query<ApprovedRow>(
       `SELECT id, network, kind, payload, state, approved_at, expires_at, updated_at, last_error
-         FROM social_post WHERE approved_at >= $1`,
-      [since.toISOString()],
+         FROM social_post WHERE approved_at BETWEEN $1 AND $2`,
+      [since.toISOString(), until.toISOString()],
     );
     return rows;
   }
 
-  /** The slots held from a time's London day on. */
-  private async heldFrom(since: Date): Promise<(HeldSlot & { network: SocialNetwork })[]> {
+  /** The slots of a time's London day and after, taken by another time. */
+  private async heldBetween(
+    since: Date,
+    until: Date,
+  ): Promise<(HeldSlot & { network: SocialNetwork })[]> {
     const { rows } = await this.pool.query<HeldSlot & { network: SocialNetwork }>(
       `SELECT network, post_day::text AS post_day, slot, claimed_at AS taken_at
-         FROM social_post WHERE slot IS NOT NULL AND post_day >= $1::date`,
-      [londonDay(since)],
+         FROM social_post WHERE slot IS NOT NULL AND post_day >= $1::date AND claimed_at <= $2`,
+      [londonDay(since), until.toISOString()],
     );
     return rows;
   }
@@ -348,7 +427,7 @@ export class SocialLedger {
    */
   private async storyWeeks(now: Date, weeks: number): Promise<SocialInsightWeek[]> {
     const { rows } = await this.pool.query<WeekRow>(
-      `WITH story AS (
+      `WITH RECURSIVE ${DRAFTED_SQL}, story AS (
          SELECT coalesce(p.fixture_id::text, p.subject_key) AS about, ${SUBJECT_SQL} AS says,
                 min(p.created_at) AS first,
                 bool_or(p.approved_at IS NOT NULL) AS approved,
@@ -358,9 +437,9 @@ export class SocialLedger {
        ), told AS (
          SELECT date_trunc('week', first AT TIME ZONE $2)::date AS week, * FROM story
        ), wait AS (
-         SELECT date_trunc('week', p.created_at AT TIME ZONE $2)::date AS week,
+         SELECT date_trunc('week', d.first AT TIME ZONE $2)::date AS week,
                 ${WAIT_MINUTES_SQL} AS minutes, count(*)::int AS posts
-           FROM social_post p LEFT JOIN social_post e ON e.id = p.edited_from
+           FROM social_post p JOIN drafted d ON d.id = p.id
           WHERE p.approved_at IS NOT NULL AND p.approved_by_name <> $4 GROUP BY 1
        )
        SELECT to_char(w.week, 'YYYY-MM-DD') AS week,
