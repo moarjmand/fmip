@@ -21,7 +21,7 @@ import {
 import { changeSite, findForSite } from '@/lib/console-site-actions';
 import { DANGER, FIELD, PRIMARY, SECONDARY } from './form-styles';
 import type { SiteChangeState, SiteFound, SiteOffer } from './site-offers';
-import { FEATURE_HOURS, FEATURE_HOURS_FIRST, REASON_HINT, type SiteSection } from './site-words';
+import { FEATURE_HOURS, REASON_HINT, featureHoursFor, type SiteSection } from './site-words';
 import { Badge } from './ui';
 import { Own } from './own';
 import { useT } from '#console-t';
@@ -151,10 +151,11 @@ export function SiteChangeForm({ offer, close }: { offer: SiteOffer; close: () =
   // action, and a refused one must keep what was typed.
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
-  const [hours, setHours] = useState(String(FEATURE_HOURS_FIRST));
+  const [hours, setHours] = useState(String(featureHoursFor(offer.covers ?? 0)));
   const first = useRef<HTMLInputElement>(null);
   const why = useRef<HTMLTextAreaElement>(null);
   const said = useId();
+  const short = useId();
   useEffect(() => (first.current ?? why.current)?.focus(), []);
   // An answer from before this form opened was given to another.
   const [before] = useState(state);
@@ -209,6 +210,7 @@ export function SiteChangeForm({ offer, close }: { offer: SiteOffer; close: () =
               name="hours"
               value={hours}
               onChange={(event) => setHours(event.target.value)}
+              aria-describedby={short}
               className={`${FIELD} min-h-touch`}
             >
               {FEATURE_HOURS.map(([count, words]) => (
@@ -218,6 +220,13 @@ export function SiteChangeForm({ offer, close }: { offer: SiteOffer; close: () =
               ))}
             </select>
           </label>
+          <p id={short} role="status" className="text-sm font-bold text-warning empty:hidden">
+            {Number(hours) < (offer.covers ?? 0) &&
+              t(
+                'این مدت پیش از پایان بازی تمام می‌شود و بازی زودتر از بالای صفحه‌ی اول برداشته می‌شود.',
+                'This time is over before the match is, and the match leaves the top of the home page early.',
+              )}
+          </p>
         </>
       )}
       <div className="flex flex-col gap-2">
