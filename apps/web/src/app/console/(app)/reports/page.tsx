@@ -59,7 +59,8 @@ export default async function ConsoleReportsPage({ searchParams }: Search) {
           </p>
         </Card>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-5">
+        // One column no wider than the page: a long path in a report widened it on a phone (T-2322).
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-5">
           {/* On a phone the list folds above the report, not a screenful of it before the first line (T-2212). */}
           <details className="rounded-card border border-default bg-surface lg:hidden">
             <summary className="flex min-h-touch cursor-pointer items-center px-4 text-sm font-bold text-accent">

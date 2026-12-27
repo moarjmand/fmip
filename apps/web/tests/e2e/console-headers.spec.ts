@@ -153,6 +153,10 @@ test.describe('the console’s sign-in page in a browser', () => {
       // T-2322: the answer was worded in English, so it goes; what was typed stays.
       await expect(page.locator('form [role="status"] span')).toHaveCount(0);
       await expect(page.locator('input[name="username"]')).toHaveValue('nobody');
+      // Back in the answer's language, it stays gone: it was read.
+      await page.getByRole('button', { name: 'English', exact: true }).click();
+      await expect(html).toHaveAttribute('dir', 'ltr');
+      await expect(page.locator('form [role="status"] span')).toHaveCount(0);
       expect(await refused()).toEqual([]);
     });
   }

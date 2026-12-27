@@ -28,6 +28,7 @@ import {
 import { apiErrorWords } from './words';
 import { useT } from '#console-t';
 import { plural, type ConsoleT } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
 import { written } from './markdown';
 
 /**
@@ -776,10 +777,12 @@ export function Gallery({
   const t = useT();
   const [index, setIndex] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const worded = useWordedNow(message);
   const [, startTransition] = useTransition();
   const remove = (image: ConsoleRequestImage) => {
     if (!window.confirm(t('این تصویر از درخواست حذف شود؟', 'Remove this image from the request?')))
       return;
+    setMessage(null);
     startTransition(async () => {
       const done = await removeRequestImage(requestId, image.id);
       setMessage(done.error);
@@ -787,6 +790,7 @@ export function Gallery({
   };
   const caption = (image: ConsoleRequestImage, value: string) => {
     if (value.trim() === (image.caption ?? '')) return;
+    setMessage(null);
     startTransition(async () => {
       const done = await captionRequestImage(requestId, image.id, value);
       setMessage(done.error);
@@ -870,7 +874,7 @@ export function Gallery({
           </li>
         ))}
       </ul>
-      {message !== null && (
+      {worded && message !== null && (
         <p role="alert" className="text-xs text-danger">
           {message}
         </p>

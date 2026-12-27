@@ -704,7 +704,10 @@ export function RunsBars({ runs }: { runs: ConsoleAgent['runs'] }) {
               `${t.when(run.at, false)}: ${plural(run.findings, 'finding')}`,
             )}
           />
-          <span className="text-xs text-caption">{shortDay(run.at, t)}</span>
+          {/* Two lines for every date, wrapped or not, so the bars stand on one line. */}
+          <span className="min-h-[2lh] text-center text-xs text-caption">
+            {shortDay(run.at, t)}
+          </span>
         </div>
       ))}
     </div>

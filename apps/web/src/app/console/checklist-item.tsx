@@ -31,6 +31,7 @@ import {
 import { inputClass } from './ui';
 import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
 import { written } from './markdown';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
@@ -71,6 +72,7 @@ export function ChecklistItemRow({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const worded = useWordedNow(error);
   const [pending, start] = useTransition();
   const [shown, show] = useOptimistic(
     { status: item.status, assignee: item.assignee },
@@ -179,7 +181,7 @@ export function ChecklistItemRow({
       </div>
 
       <p role="status" aria-live="polite" className="px-3 text-sm text-danger empty:hidden">
-        {error}
+        {worded && error}
       </p>
 
       {open && (

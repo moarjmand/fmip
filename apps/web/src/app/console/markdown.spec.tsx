@@ -68,11 +68,24 @@ describe("the agents' Markdown (T-2212)", () => {
     ['«منتشر شد» label stays on the board after the card has moved', 'ltr'],
     ['The title «نتیجه‌ی زنده» wraps at 375 px on the league page', 'ltr'],
     ['A header is missing', 'auto'],
-    ['۱۲ → 14', 'auto'],
+    ['۱۲ → 14', 'rtl'],
+    ['«نتیجه‌ی زنده»', 'rtl'],
+    ['بازبینی PR #1214 · t-2224-not-found-titles (T-2224)', 'rtl'],
+    ['بازبینی PR #916 — `t-1857-ask-known-name` (T-1857، D-442)', 'rtl'],
+    ['PR #901: bare «شطرنج» and «کبدی» hide filed Persian football headlines', 'ltr'],
+    ["fa shows finished FA Cup match as 'وقت اضافه' where en says AET", 'ltr'],
     ['', 'auto'],
   ])('runs %j by its words: %s', (text, way) => {
     expect(direction(text)).toBe(way);
     expect(written(text)).toEqual({ dir: way, 'data-written': '' });
+  });
+
+  it('keeps a Persian report’s lines and numbers on its own side, whatever they quote (T-2322)', () => {
+    expect(html('تسویه (`settleables`، `record`، `due`)')).toMatch(/<p[^>]*dir="rtl"/);
+    expect(html('## حکم: APPROVE WITH NOTES')).toMatch(/<h\d[^>]*dir="rtl"/);
+    expect(html('| نسخه | لاگ‌لاس |\n|---|---|\n| 0.8.0 | ۰٫۹۸ |')).toMatch(
+      /<td[^>]*dir="rtl"[^>]*>۰٫۹۸/,
+    );
   });
 
   it('loses no word, and ends, on text that is not quite Markdown', () => {

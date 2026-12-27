@@ -18,12 +18,18 @@ export const useT = (): ConsoleT => CONSOLE_T[useContext(Lang)];
 
 /**
  * Whether a form's last answer was worded in the language the page has now
- * (T-2322). The server words an answer once, so after the language button it is
- * taken away, not left in the other language; what was typed stays.
+ * (T-2322). An answer is worded once, so after the language button it is taken
+ * away, not left in the other language, and it does not come back with the
+ * first one: it was read. What was typed stays.
  */
-export function useWordedNow(answer: object): boolean {
+export function useWordedNow(answer: unknown): boolean {
   const lang = useContext(Lang);
-  const [given, setGiven] = useState({ answer, lang });
-  if (given.answer !== answer) setGiven({ answer, lang });
-  return given.answer !== answer || given.lang === lang;
+  const [given, setGiven] = useState<{ answer: unknown; lang: ConsoleLang | null }>({
+    answer,
+    lang,
+  });
+  const fresh = given.answer !== answer;
+  if (fresh) setGiven({ answer, lang });
+  else if (given.lang !== null && given.lang !== lang) setGiven({ answer, lang: null });
+  return fresh || given.lang === lang;
 }
