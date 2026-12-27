@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberActionState } from '@/lib/console-actions';
 import type { MemberActionsView } from './member-actions';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 /**
  * What the console does to a member (T-2289, D-575): each action says what it
@@ -20,6 +21,7 @@ const world = vi.hoisted(() => ({
   read: 0,
 }));
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('react', async (original) => ({
   ...(await original<typeof ReactModule>()),
   useActionState: () => [world.state, () => undefined, false],
@@ -144,7 +146,7 @@ describe('an open form', () => {
       sessions: 2,
       ...over,
     };
-    const row = rowsOf(view as MemberActionsView).find((r) => r.key === key)!;
+    const row = rowsOf(view as MemberActionsView, CONSOLE_T.fa).find((r) => r.key === key)!;
     return renderToStaticMarkup(
       <ActionForm
         row={row}

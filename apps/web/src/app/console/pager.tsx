@@ -1,5 +1,5 @@
+import { useT } from '#console-t';
 import { ConsoleLink as Link } from './console-link';
-import { fa } from './ui';
 
 /** How many pages a list of `total` rows has, and the one asked for, kept inside them. */
 export function pageOf(
@@ -28,6 +28,7 @@ export function Pager({
   /** Whether `pages` is the whole count; false when only "an older page follows" is known. */
   total?: boolean;
 }) {
+  const t = useT();
   if (pages <= 1) return null;
   const step = (to: number, words: string) =>
     to >= 1 && to <= pages ? (
@@ -42,12 +43,19 @@ export function Pager({
     );
   return (
     <nav aria-label={label} className="flex items-center justify-between gap-3 pt-4">
-      {step(page - 1, 'قبلی')}
+      {step(page - 1, t('قبلی', 'Previous'))}
       <p className="text-sm text-muted">
-        صفحه‌ی {fa(page)}
-        {total && ` از ${fa(pages)}`}
+        {t(
+          <>
+            صفحه‌ی {t.n(page)}
+            {total && ` از ${t.n(pages)}`}
+          </>,
+          <>
+            Page {t.n(page)} {total && ` of ${t.n(pages)}`}
+          </>,
+        )}
       </p>
-      {step(page + 1, 'بعدی')}
+      {step(page + 1, t('بعدی', 'Next'))}
     </nav>
   );
 }

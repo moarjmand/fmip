@@ -32,7 +32,7 @@ const CONSOLE =
 
 /** The console's pages of the site's members (T-2288): the stored record, but a deleted one is named so. */
 const CONSOLE_MEMBERS =
-  "the agents console's record of a member, whose `nameWords` names a deleted one in Persian";
+  "the agents console's record of a member, whose `nameWords` names a deleted one in the console's language";
 
 const FIELDS: Record<string, Rule> = {
   'console-members.ts:ConsoleMemberRow.display_name': { exempt: CONSOLE_MEMBERS },

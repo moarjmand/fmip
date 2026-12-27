@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3280), grouped by folder, with one line on
+Every file in the repository (3287), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -79,8 +79,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
-- [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 7
-- [`apps/api/src/modules/delivery/internal`](#appsapisrcmodulesdeliveryinternal) — 5
+- [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
+- [`apps/api/src/modules/delivery/internal`](#appsapisrcmodulesdeliveryinternal) — 7
 - [`apps/api/src/modules/failure-counts`](#appsapisrcmodulesfailure-counts) — 5
 - [`apps/api/src/modules/failure-counts/internal`](#appsapisrcmodulesfailure-countsinternal) — 3
 - [`apps/api/src/modules/feed-state`](#appsapisrcmodulesfeed-state) — 2
@@ -277,7 +277,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 92
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 95
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -318,7 +318,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 274
+- [`apps/web/src/lib`](#appswebsrclib) — 277
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -327,7 +327,7 @@ machine, `docs/18-handover.md`.
 - [`deploy`](#deploy) — 18
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
-- [`docs`](#docs) — 35
+- [`docs`](#docs) — 36
 - [`docs/decisions`](#docsdecisions) — 6
 - [`docs/map`](#docsmap) — 17
 - [`docs/research`](#docsresearch) — 2
@@ -570,7 +570,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `SKILL.md` | Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left displa… |
-| `content-watch.sql` | The content and community agent's daily read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
+| `content-watch.sql` | The content and community agent's weekly read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
 
 ## .claude/skills/daily-brief
 
@@ -673,7 +673,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `SKILL.md` | Social media desk for FMIP / Stadiomind - reviews the console's queue of X and Instagram posts against the live site, and drafts the Persian and English Telegram, X and Instagram posts the templates do not make (big mat… |
 | `check-drafts.mjs` | X's weighted length: a link 23, most Latin and punctuation 1, anything else 2 (as the API's rules). |
-| `social-drafts.sql` | The social media agent's daily read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to th… |
+| `social-drafts.sql` | The social media agent's weekly read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to t… |
 | `test-check-drafts.mjs` | Runs check-drafts.mjs on the skill's golden cases (T-2135): `node --test .claude/skills/social-drafts/test-check-drafts.mjs`. |
 
 ## .claude/skills/team-charter
@@ -1172,13 +1172,13 @@ machine, `docs/18-handover.md`.
 | `delivery.port.ts` | Thrown by a channel that exists when this member has nowhere to receive on it -- no device registered for push. |
 | `delivery.service.ts` | What happened on one channel: absent, sent, failed, or skipped because this member has nowhere to receive on it (no device; an address the provider refuses as unknown, T-1967). |
 | `delivery.spec.ts` | The port's honest half (T-330): with no provider, both channels are absent and say so; a provider name this build cannot drive stops the process instead of silently becoming "absent"; delivering into absence is an outco… |
-| `push-endpoint.spec.ts` | The push services a subscription may name (T-1880): the browsers' own, over https on the default port, and nothing a caller could point elsewhere. |
-| `push-endpoint.ts` | Which addresses a Web Push subscription may name (T-1880). |
 
 ## apps/api/src/modules/delivery/internal
 
 | File | What it is |
 |---|---|
+| `push-endpoint.spec.ts` | The push services a subscription may name (T-1880): the browsers' own, over https on the default port, and nothing a caller could point elsewhere. |
+| `push-endpoint.ts` | Which addresses a Web Push subscription may name (T-1880). |
 | `push-subscriptions.ts` | A member's devices for Web Push (T-330, D-074): one row per browser registration -- the endpoint its push service handed out and the two keys a message is encrypted with. |
 | `smtp-email.spec.ts` | The SMTP channel (D-073): named without its connection or its sender it refuses to start; with both, every message goes out from the configured sender with the recipient, subject and text the port handed it. |
 | `smtp-email.ts` | The e-mail channel (T-330, D-073): SMTP, which every transactional e-mail service speaks and no vendor owns, so the deployment chooses the service and this build does not. |
@@ -2155,13 +2155,13 @@ machine, `docs/18-handover.md`.
 | `compare.spec.ts` | Posts of one group, a day apart, each of a competition of its own. |
 | `compare.ts` | Comparing two groups of one network's posts by their headline count at seven days (T-2332, D-601). |
 | `experiment-result.spec.ts` | Ten days from Monday 1 May 2051, in London an hour ahead of UTC. |
-| `experiment-result.ts` | What an experiment's posts did against those of the days before it (T-2333, D-602), by the same rules two groups are compared with (D-601). |
+| `experiment-result.ts` | What an experiment's posts did against those of the days before it (T-2333, D-602), by the same rules two groups are compared with (D-601), what else differs between them included. |
 | `insights-view.spec.ts` | Readings of a post at some ages, the last the latest, as the store gives them. |
 | `insights-view.ts` | How our posts were received, put together for the console (T-2332, D-601): pure, from what publishing recorded and what was read of the counts. |
 | `learning-rules.spec.ts` | 00:30 in London on 11 June, still the 10th in UTC. |
 | `learning-rules.ts` | What a console person may write down about the posts (T-2333, D-602): each body is judged here, in the words of its own fields, before anything is read or written. |
 | `learning-store.ts` | The `rate_limit` row of what a person writes here in a clock hour, and the actions it counts. |
-| `read-due.spec.ts` | The most requests a reading sends, here. |
+| `read-due.spec.ts` | Tests for `read-due`. |
 | `read-due.ts` | When the counts are read again (T-2331, D-600). |
 | `reading-store.ts` | How long a reading is kept, and a run's record; pruned here only. |
 
@@ -3327,14 +3327,14 @@ machine, `docs/18-handover.md`.
 | `canvas.tsx` | The business model canvas's server-drawn pieces (T-1856, D-441): the sheet with its nine numbered cells and their cards (`canvas.css` lays them out), the bin of removed cards with their restore, and the canvas's history. |
 | `chat.tsx` | The chat with an agent (T-1722, D-350), drawn on the server: no model answers here. |
 | `checklist-item.tsx` | One checklist item (T-1840, D-428), the page's one client part: its status and who must do it in front of it, changed in place (the page shows the new value at once and the server's answer after); a toggle opens its not… |
-| `checklist-words.ts` | The pre-launch checklist's words and arithmetic (T-1840, D-428), shared by the server-drawn page and its one client part: the lists' and statuses' Persian, the tones that make a status readable at a glance, who an assig… |
+| `checklist-words.ts` | The pre-launch checklist's words and arithmetic (T-1840, D-428), shared by the server-drawn page and its one client part: the lists' and statuses' words, the tones that make a status readable at a glance, who an assigne… |
 | `checklist.fixture.ts` | The pre-launch checklist's answer (T-1840, D-428) as the API sends it, cut to two sections per seeded list, with one item in every status, every kind of assignee, a note and a history of each kind of change; and (T-1994… |
 | `checklist.spec.tsx` | The pre-launch checklist's page (T-1840, D-428): the three lists as tabs with their progress (the third, T-1994 / D-475, the agents' team's own review, with the team named as the author of what it wrote), a section's pr… |
 | `checklist.tsx` | The pre-launch checklist's server-drawn pieces (T-1840, D-428): the progress bar of a list or a section (done, in progress, blocked, not started, over the items that count; «لازم نیست» leaves the count), a section's car… |
 | `console-form.tsx` | A console form whose action answers with what happened (D-340): the outcome is said under the button, in a live region, and the button waits while the action runs. |
 | `console-link.tsx` | The site's link with a console path put under the request's base (D-341). |
-| `console-nav.tsx` | One menu entry: the console path, its link under the base, its Persian label. |
-| `console-persian.spec.tsx` | The console is Persian only (T-1725, D-352), and each agent page draws how the agent works. |
+| `console-nav.tsx` | One menu entry: the console path, its link under the base, its label. |
+| `console-persian.spec.tsx` | The console is Persian, with English a button away (T-1725, D-352; T-2299, D-584), and each agent page draws how the agent works. |
 | `console.css` | — |
 | `console.spec.tsx` | The agents console's web side (T-1698, D-340): served on its own host only, its cookie read back from the API's, and an open security finding shown without its detail. |
 | `decision-form.tsx` | One option as the form draws it: a radio card with its label, what it does, and the asker's mark. |
@@ -3352,6 +3352,7 @@ machine, `docs/18-handover.md`.
 | `heartbeat-clock.tsx` | The heartbeat bar's clock (T-1906, D-456). |
 | `inbox.spec.tsx` | Tests for `inbox`. |
 | `inbox.tsx` | «منتظر شما» (T-2209): everything in the console that waits on a person, one row a kind, the nearest deadline first. |
+| `lang-context.tsx` | The page's language for its client components (T-2299); the root layout provides it. |
 | `layout.tsx` | The agents console's root (D-340): its own `<html>`, apart from the site's `[locale]` layout. |
 | `markdown.spec.tsx` | Tests for `markdown`. |
 | `markdown.tsx` | The Markdown the agents write their briefs and reports in, drawn as what it means (T-2212). |
@@ -3370,6 +3371,7 @@ machine, `docs/18-handover.md`.
 | `model-report.fixture.ts` | Stand-in answers for the console's model page (T-1729; every version, T-1752): `MODEL_REPORT` is `GET /console/model` as the API of this branch answered it on 2026-11-06 over a read-only copy of production's forecasts a… |
 | `model-schematic.tsx` | The forecast model as a drawing (T-1752, D-371), server-rendered SVG as the agent schematic (D-352): what goes in, with what the store holds of it now; the steps of one forecast; what comes out; and, apart in a dashed b… |
 | `not-found.tsx` | A console page that is not there (T-1725, D-352): an agent the snapshot does not have, or a path the console does not know. |
+| `own.tsx` | What a person or an agent wrote, inside a line of the console's own (T-2299, D-584): on the English console a Persian text keeps its own direction, where the line around it would put its words in another order. |
 | `pager.tsx` | How many pages a list of `total` rows has, and the one asked for, kept inside them. |
 | `providers.fixture.ts` | The data providers' comparison as the snapshot carries it (T-1830, D-423): the publisher's fixture `packages/console-publisher/fixtures/providers-comparison.json` after its check. |
 | `providers.spec.tsx` | The data providers' comparison page (T-1830, D-423): the weighted total counts only scored criteria and says how much weight that is, sorting puts a provider with nothing to sort by last, the filters live in the address… |
@@ -3386,7 +3388,7 @@ machine, `docs/18-handover.md`.
 | `server-page.spec.tsx` | The console's server page (T-2274, D-566): what it says when all is well, when something is not, and when a part did not answer, which is never shown as a zero or as healthy (rules 3 and 4). |
 | `server-refresh.tsx` | «به‌روز شد … پیش», the button, and the renewal each minute while the tab is seen. |
 | `server-report.fixture.ts` | An answer of `GET /console/server` for the page's specs (T-2274), near the real figures of 2026-12-25. |
-| `server-words.ts` | The words of the server page (T-2274, D-566): Persian for every key the watchdog writes. |
+| `server-words.ts` | The words of the server page (T-2274, D-566): words for every key the watchdog writes. |
 | `social-desk.tsx` | «میز انتشار» (T-2214, the maintainer's choice of 2026-12-23): the approval queue as a desk of three parts, the queue, the post as it will be seen, and what was checked beside the decision. |
 | `social-generation.spec.tsx` | Tests for `social-generation`. |
 | `social-generation.tsx` | «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the social desk makes, apart from the kill switch that stops publishing. "Stop all", the clip and card switches with what each combination does, each co… |
@@ -3398,15 +3400,16 @@ machine, `docs/18-handover.md`.
 | `social.fixture.ts` | The social tab's answer (T-1836) for `social.spec.tsx` and the console's Persian scan: the approved design's matches (2026-11-15), one post of each state, with the English the API really sends (captions, the job's reaso… |
 | `social.spec.tsx` | Every tab of the page (T-2147) as one markup, so each assertion finds its part. |
 | `social.tsx` | The agents console's «شبکه‌های اجتماعی» tab (T-1836, D-427, the approved design of 2026-11-15): the queue with each post's card and its English captions inside `dir="ltr"`, approve, reject with a reason, a caption's wor… |
+| `svg-flow.tsx` | A drawing that runs with its page (T-2320, D-584). |
 | `triage.ts` | Finding triage on the findings page (T-1908, D-456 point 2), the pure part: which of the five groups a finding is in, what its page may say of a command not applied yet, the days a snooze may name, and what the publishe… |
-| `ui.tsx` | The agents console's building blocks (D-340): server components only, in Persian for the maintainer and the teammate, with the site's tokens and logical properties (rule 7). |
-| `words.ts` | The console's Persian for what reaches it in English (T-1725, D-352): the API's error messages, the audit trail's actions and system reasons, the computer's command outcomes and who decided. |
+| `ui.tsx` | The agents console's building blocks (D-340): drawn on the server and in the browser, in the page's language (T-2299), with the site's tokens and logical properties (rule 7). |
+| `words.ts` | The console's words for what reaches it in English (T-1725, D-352): the API's error messages, the audit trail's actions and system reasons, the computer's command outcomes and who decided. |
 
 ## apps/web/src/app/console/(app)
 
 | File | What it is |
 |---|---|
-| `error.tsx` | A console page that failed to render (T-1725, D-352): the header stays, the content says so in Persian and offers to try again. |
+| `error.tsx` | A console page that failed to render (T-1725, D-352): the header stays, the content says so in words and offers to try again. |
 | `layout.tsx` | Every console page but sign-in and the invitation (D-340): no session, no page. |
 | `not-found.tsx` | A page that is not in the console, inside its frame (T-2206): the menu stays, so the way back is there. |
 | `page.tsx` | The console's first page (T-1698, D-340): what waits on a person, then the day's brief and how the team is (T-2209). |
@@ -3457,7 +3460,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `page.tsx` | The business model canvas (T-1856, D-441): the nine blocks in the classic layout (`canvas.css`), every card in Persian by default and in English with `?lang=en` (D-441's exception to D-352: only this page's own containe… |
+| `page.tsx` | The business model canvas (T-1856, D-441): the nine blocks in the classic layout (`canvas.css`), every card in the console's language by default and in the other with `?lang=en` or `?lang=fa` (D-441, D-584: only this pa… |
 
 ## apps/web/src/app/console/(app)/checklist
 
@@ -4123,6 +4126,9 @@ machine, `docs/18-handover.md`.
 | `console-base.ts` | The agents console's base path for this request (D-341): '' on its own host, `CONSOLE_PATH` (e.g. |
 | `console-headers.ts` | The response headers of every agents-console route (T-1881, D-340, D-341): never framed, never cached, never indexed, no referrer, and an enforced content policy that names only what the console loads. |
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
+| `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
+| `console-lang.ts` | The console's two languages (T-2299, D-584): Persian, the default, and English. |
+| `console-t-server.ts` | The language this browser asked for (T-2299), read once a request. |
 | `contributor-actions.ts` | Granting, pausing, resuming and withdrawing a contributor from the web (T-612), over the audited API of T-250. |
 | `contributor-flags.spec.ts` | Tests for `contributor-flags`. |
 | `contributor-flags.ts` | The words for a contributor flag on the console (T-1031, D-137). |
@@ -4556,6 +4562,7 @@ machine, `docs/18-handover.md`.
 | `16-model-factors-report.md` | The model factors report (Phase 14, T-1661) |
 | `18-handover.md` | Handover: starting on another account or another machine |
 | `19-launch-runbook.md` | 19 — Launch-day safety runbook (the three invitation weeks) |
+| `20-site-settings.md` | The site's settings: where each one lives |
 | `product-blueprint.md` | Product blueprint |
 
 ## docs/decisions

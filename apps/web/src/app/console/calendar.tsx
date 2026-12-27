@@ -18,13 +18,16 @@ import {
 } from '@fmip/contracts/console';
 import type { CSSProperties, ReactNode } from 'react';
 import { ConsoleLink as Link } from '@/app/console/console-link';
+import { useT } from '#console-t';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * The console's calendar (T-1788, D-391), drawn on the server: the month,
  * the week and the list, the selected day, and the words and colours they
  * share. Days are the contracts' day numbers, so the page and the reminder
- * run agree on which day an event falls on. Persian only (D-352): the
- * Solar Hijri calendar first, the Gregorian beside it.
+ * run agree on which day an event falls on. The calendar
+ * of the page's language comes first and the other beside it: Solar Hijri in
+ * Persian, Gregorian in English (T-2320, D-584).
  */
 
 export type CalendarView = 'month' | 'week' | 'agenda';
@@ -39,64 +42,80 @@ export interface CalendarQuery {
   day: number;
 }
 
-export const MONTHS_J = [
-  'فروردین',
-  'اردیبهشت',
-  'خرداد',
-  'تیر',
-  'مرداد',
-  'شهریور',
-  'مهر',
-  'آبان',
-  'آذر',
-  'دی',
-  'بهمن',
-  'اسفند',
+export const MONTHS_J: readonly Words[] = [
+  { fa: 'فروردین', en: 'Farvardin' },
+  { fa: 'اردیبهشت', en: 'Ordibehesht' },
+  { fa: 'خرداد', en: 'Khordad' },
+  { fa: 'تیر', en: 'Tir' },
+  { fa: 'مرداد', en: 'Mordad' },
+  { fa: 'شهریور', en: 'Shahrivar' },
+  { fa: 'مهر', en: 'Mehr' },
+  { fa: 'آبان', en: 'Aban' },
+  { fa: 'آذر', en: 'Azar' },
+  { fa: 'دی', en: 'Dey' },
+  { fa: 'بهمن', en: 'Bahman' },
+  { fa: 'اسفند', en: 'Esfand' },
 ];
-export const MONTHS_G = [
-  'ژانویه',
-  'فوریه',
-  'مارس',
-  'آوریل',
-  'مه',
-  'ژوئن',
-  'ژوئیه',
-  'اوت',
-  'سپتامبر',
-  'اکتبر',
-  'نوامبر',
-  'دسامبر',
+export const MONTHS_G: readonly Words[] = [
+  { fa: 'ژانویه', en: 'January' },
+  { fa: 'فوریه', en: 'February' },
+  { fa: 'مارس', en: 'March' },
+  { fa: 'آوریل', en: 'April' },
+  { fa: 'مه', en: 'May' },
+  { fa: 'ژوئن', en: 'June' },
+  { fa: 'ژوئیه', en: 'July' },
+  { fa: 'اوت', en: 'August' },
+  { fa: 'سپتامبر', en: 'September' },
+  { fa: 'اکتبر', en: 'October' },
+  { fa: 'نوامبر', en: 'November' },
+  { fa: 'دسامبر', en: 'December' },
 ];
 /** Sunday first, as `weekday` counts. */
-const WEEKDAYS = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
-const WEEKDAYS_SHORT = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش'];
+const WEEKDAYS = [
+  { fa: 'یکشنبه', en: 'Sunday' },
+  { fa: 'دوشنبه', en: 'Monday' },
+  { fa: 'سه‌شنبه', en: 'Tuesday' },
+  { fa: 'چهارشنبه', en: 'Wednesday' },
+  { fa: 'پنجشنبه', en: 'Thursday' },
+  { fa: 'جمعه', en: 'Friday' },
+  { fa: 'شنبه', en: 'Saturday' },
+];
+const WEEKDAYS_SHORT = [
+  { fa: 'ی', en: 'Su' },
+  { fa: 'د', en: 'Mo' },
+  { fa: 'س', en: 'Tu' },
+  { fa: 'چ', en: 'We' },
+  { fa: 'پ', en: 'Th' },
+  { fa: 'ج', en: 'Fr' },
+  { fa: 'ش', en: 'Sa' },
+];
 /** The Iranian week starts on Saturday. */
 const WEEK_START = 6;
 const FRIDAY = 5;
 
 export const REPEAT_WORDS = {
-  none: 'بدون تکرار',
-  daily: 'هر روز',
-  weekly: 'هر هفته',
-  monthly: 'هر ماه',
-  yearly: 'هر سال',
+  none: { fa: 'بدون تکرار', en: 'Does not repeat' },
+  daily: { fa: 'هر روز', en: 'Daily' },
+  weekly: { fa: 'هر هفته', en: 'Weekly' },
+  monthly: { fa: 'هر ماه', en: 'Monthly' },
+  yearly: { fa: 'هر سال', en: 'Yearly' },
 } as const;
-export const REMIND_WORDS: Record<string, string> = {
-  '': 'بدون یادآوری',
-  '0': 'سر وقت',
-  '15': '۱۵ دقیقه پیش از آن',
-  '60': 'یک ساعت پیش از آن',
-  '1440': 'یک روز پیش از آن',
+export const REMIND_WORDS: Record<string, Words> = {
+  '': { fa: 'بدون یادآوری', en: 'No reminder' },
+  '0': { fa: 'سر وقت', en: 'At the time' },
+  '15': { fa: '۱۵ دقیقه پیش از آن', en: '15 minutes before' },
+  '60': { fa: 'یک ساعت پیش از آن', en: '1 hour before' },
+  '1440': { fa: 'یک روز پیش از آن', en: '1 day before' },
 };
-export const COLOR_WORDS: Record<ConsoleEventColor, string> = {
-  blue: 'آبی',
-  green: 'سبز',
-  amber: 'زرد',
-  orange: 'نارنجی',
-  pink: 'سرخابی',
-  purple: 'بنفش',
-  teal: 'سبزآبی',
-  violet: 'ارغوانی',
+export const COLOR_WORDS: Record<ConsoleEventColor, Words> = {
+  blue: { fa: 'آبی', en: 'Blue' },
+  green: { fa: 'سبز', en: 'Green' },
+  amber: { fa: 'زرد', en: 'Yellow' },
+  orange: { fa: 'نارنجی', en: 'Orange' },
+  pink: { fa: 'سرخابی', en: 'Pink' },
+  purple: { fa: 'بنفش', en: 'Purple' },
+  teal: { fa: 'سبزآبی', en: 'Teal' },
+  violet: { fa: 'ارغوانی', en: 'Violet' },
 };
 /** The tokens' event colours (`--event-*` in `tokens.css`), mixed there into the surface and the text so they read in both themes. */
 const COLOR_VALUES: Record<ConsoleEventColor, string> = {
@@ -109,13 +128,13 @@ const COLOR_VALUES: Record<ConsoleEventColor, string> = {
   teal: 'var(--event-teal)',
   violet: 'var(--event-violet)',
 };
-export const SUBSCRIPTION_STATUS_WORDS: Record<ConsoleSubscriptionStatus, string> = {
-  failing: 'فوری، از کار افتاده',
-  active: 'فعال',
-  limited: 'رایگان با محدودیت',
-  not_taken: 'گرفته نشده',
-  unused: 'استفاده نمی‌شود',
-  retired: 'کنار گذاشته',
+export const SUBSCRIPTION_STATUS_WORDS: Record<ConsoleSubscriptionStatus, Words> = {
+  failing: { fa: 'فوری، از کار افتاده', en: 'Urgent, not working' },
+  active: { fa: 'فعال', en: 'Active' },
+  limited: { fa: 'رایگان با محدودیت', en: 'Free with limits' },
+  not_taken: { fa: 'گرفته نشده', en: 'Not taken' },
+  unused: { fa: 'استفاده نمی‌شود', en: 'Not in use' },
+  retired: { fa: 'کنار گذاشته', en: 'Retired' },
 };
 export const SUBSCRIPTION_STATUS_TONE: Record<ConsoleSubscriptionStatus, string> = {
   failing: 'border-danger text-danger',
@@ -132,30 +151,24 @@ const TINT = 'event-tint';
 export const isColor = (value: unknown): value is ConsoleEventColor =>
   (CONSOLE_EVENT_COLORS as readonly unknown[]).includes(value);
 
-/** Persian digits without grouping (a year is ۱۴۰۵, not ۱٬۴۰۵). */
-export const faInt = (n: number): string =>
-  new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(n);
-export const faTime = (time: string): string =>
-  time
-    .split(':')
-    .map((part) => new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format(Number(part)))
-    .join(':');
+/** The language's digits without grouping (a year is ۱۴۰۵, not ۱٬۴۰۵). */
+export const wholeNumber = (n: number, t: ConsoleT): string => t.n(n, { useGrouping: false });
 
-const monthName = (basis: ConsoleEventBasis, m: number): string =>
-  (basis === 'j' ? MONTHS_J : MONTHS_G)[m - 1] ?? '';
-export const dateWords = (basis: ConsoleEventBasis, day: number): string => {
+export const monthName = (basis: ConsoleEventBasis, m: number, t: ConsoleT): string =>
+  t.or((basis === 'j' ? MONTHS_J : MONTHS_G)[m - 1], '');
+export const dateWords = (basis: ConsoleEventBasis, day: number, t: ConsoleT): string => {
   const p = dayIn(basis, day);
-  return `${faInt(p.d)} ${monthName(basis, p.m)} ${faInt(p.y)}`;
+  return `${wholeNumber(p.d, t)} ${monthName(basis, p.m, t)} ${wholeNumber(p.y, t)}`;
 };
-export const shortDate = (basis: ConsoleEventBasis, day: number): string => {
+export const shortDate = (basis: ConsoleEventBasis, day: number, t: ConsoleT): string => {
   const p = dayIn(basis, day);
-  return `${faInt(p.d)} ${monthName(basis, p.m)}`;
+  return `${wholeNumber(p.d, t)} ${monthName(basis, p.m, t)}`;
 };
 export const other = (basis: ConsoleEventBasis): ConsoleEventBasis => (basis === 'j' ? 'g' : 'j');
-export const weekdayWords = (day: number): string => WEEKDAYS[weekday(day)] ?? '';
+export const weekdayWords = (day: number, t: ConsoleT): string => t.or(WEEKDAYS[weekday(day)], '');
 /** Both calendars: the page's first, the other after a dot. */
-export const bothDates = (basis: ConsoleEventBasis, day: number): string =>
-  `${dateWords(basis, day)} · ${dateWords(other(basis), day)}`;
+export const bothDates = (basis: ConsoleEventBasis, day: number, t: ConsoleT): string =>
+  `${dateWords(basis, day, t)} · ${dateWords(other(basis), day, t)}`;
 
 /** The first day of the month `at` is in, and that month's length. */
 export function monthOf(basis: ConsoleEventBasis, at: number): { first: number; length: number } {
@@ -208,22 +221,24 @@ export function hrefWith(
   return `/calendar?${params.toString()}`;
 }
 
-/** Reads the page's query; anything unreadable falls back to today, the month, Solar Hijri. */
+/** Reads the page's query; anything unreadable falls back to today, the month, the language's own calendar. */
 export function readQuery(
   raw: Record<string, string | string[] | undefined>,
   today: number,
+  t: ConsoleT,
 ): CalendarQuery & { event: string | null; newOn: number | null; sub: string | null } {
   const one = (key: string): string | undefined => {
     const value = raw[key];
     return typeof value === 'string' ? value : undefined;
   };
   const view = one('view');
+  const cal = one('cal');
   const day = isoToDay(one('day') ?? '') ?? today;
   const event = one('event');
   const sub = one('sub');
   return {
     view: view === 'week' || view === 'agenda' ? view : 'month',
-    basis: one('cal') === 'g' ? 'g' : 'j',
+    basis: cal === 'g' || cal === 'j' ? cal : t.lang === 'fa' ? 'j' : 'g',
     at: isoToDay(one('at') ?? '') ?? day,
     day,
     event: event !== undefined && /^[0-9a-f-]{36}$/.test(event) ? event : null,
@@ -286,6 +301,7 @@ export function EventRow({
   /** Title over its time, for the week's narrow columns. */
   compact?: boolean;
 }) {
+  const t = useT();
   return (
     <li>
       <Link
@@ -308,17 +324,17 @@ export function EventRow({
         </span>
         <span className="flex shrink-0 items-center gap-1 text-xs text-muted">
           {meta !== undefined && <span>{meta}</span>}
-          {event.time !== null && <span>{faTime(event.time)}</span>}
+          {event.time !== null && <span>{t.digits(event.time)}</span>}
           {event.repeat !== 'none' && (
-            <span title={REPEAT_WORDS[event.repeat]}>
+            <span title={t(REPEAT_WORDS[event.repeat])}>
               <RepeatMark />
-              <span className="sr-only">{REPEAT_WORDS[event.repeat]}</span>
+              <span className="sr-only">{t(REPEAT_WORDS[event.repeat])}</span>
             </span>
           )}
           {event.remind_minutes !== null && (
-            <span title="یادآوری دارد">
+            <span title={t('یادآوری دارد', 'Has a reminder')}>
               <BellMark />
-              <span className="sr-only">یادآوری دارد</span>
+              <span className="sr-only">{t('یادآوری دارد', 'Has a reminder')}</span>
             </span>
           )}
         </span>
@@ -338,6 +354,7 @@ export function MonthGrid({
   events: readonly ConsoleCalendarEvent[];
   today: number;
 }) {
+  const t = useT();
   const { basis } = query;
   const { first, length } = monthOf(basis, query.at);
   const offset = (weekday(first) - WEEK_START + 7) % 7;
@@ -350,8 +367,8 @@ export function MonthGrid({
       <div aria-hidden="true" className="contents">
         {heads.map((w) => (
           <div key={w} className="truncate pb-1 text-center text-xs font-bold text-muted">
-            <span className="hidden sm:inline">{WEEKDAYS[w]}</span>
-            <span className="sm:hidden">{WEEKDAYS_SHORT[w]}</span>
+            <span className="hidden sm:inline">{t.or(WEEKDAYS[w], '')}</span>
+            <span className="sm:hidden">{t.or(WEEKDAYS_SHORT[w], '')}</span>
           </div>
         ))}
       </div>
@@ -369,7 +386,7 @@ export function MonthGrid({
               <Link
                 key={day}
                 aria-current={isToday ? 'date' : undefined}
-                aria-label={`${weekdayWords(day)} ${bothDates(basis, day)}${selected ? '، روز انتخاب‌شده' : ''}${on.length > 0 ? `، ${faInt(on.length)} رویداد` : ''}`}
+                aria-label={`${weekdayWords(day, t)} ${bothDates(basis, day, t)}${selected ? t('، روز انتخاب‌شده', ', selected day') : ''}${on.length > 0 ? t(`، ${wholeNumber(on.length, t)} رویداد`, `, ${plural(on.length, 'event')}`) : ''}`}
                 href={hrefWith(query, { day: dayToIso(day), event: null, new: null })}
                 className={`flex min-h-14 min-w-0 flex-col gap-1 rounded-tile border p-1 text-start sm:min-h-24 sm:p-1.5 focus-visible:outline-2 focus-visible:outline-focus ${
                   selected
@@ -389,12 +406,12 @@ export function MonthGrid({
                           : 'text-fg'
                     }`}
                   >
-                    {faInt(p.d)}
+                    {wholeNumber(p.d, t)}
                   </b>
                   <small className="truncate text-xs text-caption">
-                    {faInt(q.d)}
+                    {wholeNumber(q.d, t)}
                     {(q.d === 1 || day === start) && (
-                      <span className="hidden sm:inline"> {monthName(second, q.m)}</span>
+                      <span className="hidden sm:inline"> {monthName(second, q.m, t)}</span>
                     )}
                   </small>
                 </span>
@@ -404,7 +421,7 @@ export function MonthGrid({
                       key={event.id}
                       dir="auto"
                       title={
-                        event.time !== null ? `${faTime(event.time)} ${event.title}` : event.title
+                        event.time !== null ? `${t.digits(event.time)} ${event.title}` : event.title
                       }
                       className={`line-clamp-2 break-words rounded-[6px] px-1.5 py-0.5 text-xs font-bold leading-4 ${TINT}`}
                       style={colorStyle(event.color)}
@@ -413,7 +430,9 @@ export function MonthGrid({
                     </span>
                   ))}
                   {on.length > 3 && (
-                    <span className="px-1 text-xs text-muted">+{faInt(on.length - 3)}</span>
+                    <span className="px-1 text-xs text-muted">
+                      +{wholeNumber(on.length - 3, t)}
+                    </span>
                   )}
                 </span>
                 {on.length > 0 && (
@@ -447,6 +466,7 @@ export function WeekColumns({
   events: readonly ConsoleCalendarEvent[];
   today: number;
 }) {
+  const t = useT();
   const start = weekStart(query.at);
   return (
     <ol className="grid gap-2 md:grid-cols-7" data-testid="week">
@@ -468,12 +488,12 @@ export function WeekColumns({
               <span
                 className={`text-sm font-bold ${weekday(day) === FRIDAY ? 'text-danger' : 'text-fg'}`}
               >
-                {weekdayWords(day)}
+                {weekdayWords(day, t)}
               </span>
-              <span className="text-xs text-muted">{shortDate(query.basis, day)}</span>
+              <span className="text-xs text-muted">{shortDate(query.basis, day, t)}</span>
             </Link>
             {on.length === 0 ? (
-              <p className="px-1 text-xs text-caption">چیزی نیست</p>
+              <p className="px-1 text-xs text-caption">{t('چیزی نیست', 'Nothing')}</p>
             ) : (
               <ul className="flex flex-col">
                 {on.map((event) => (
@@ -490,7 +510,7 @@ export function WeekColumns({
               href={hrefWith(query, { day: dayToIso(day), new: dayToIso(day), event: null })}
               className="mt-auto inline-flex min-h-touch items-center rounded-control px-1 text-xs text-muted hover:text-fg"
             >
-              + رویداد
+              {t('+ رویداد', '+ Event')}
             </Link>
           </li>
         );
@@ -512,6 +532,7 @@ export function Agenda({
   events: readonly ConsoleCalendarEvent[];
   today: number;
 }) {
+  const t = useT();
   const days = Array.from({ length: AGENDA_DAYS }, (_, i) => query.at + i)
     .map((day) => ({ day, on: eventsOn(events, day) }))
     .filter((d) => d.on.length > 0);
@@ -521,7 +542,16 @@ export function Agenda({
         className="rounded-tile border border-dashed border-strong p-6 text-center text-sm text-muted"
         data-testid="agenda"
       >
-        در {faInt(AGENDA_DAYS)} روز از {dateWords(query.basis, query.at)} چیزی ثبت نشده است.
+        {t(
+          <>
+            در {wholeNumber(AGENDA_DAYS, t)} روز از {dateWords(query.basis, query.at, t)} چیزی ثبت
+            نشده است.
+          </>,
+          <>
+            Nothing recorded in the {plural(AGENDA_DAYS, 'day')} from{' '}
+            {dateWords(query.basis, query.at, t)}.
+          </>,
+        )}
       </p>
     );
   return (
@@ -534,11 +564,11 @@ export function Agenda({
                 day === today ? 'text-accent' : weekday(day) === FRIDAY ? 'text-danger' : 'text-fg'
               }
             >
-              {weekdayWords(day)} {dateWords(query.basis, day)}
-              {day === today && ' · امروز'}
+              {weekdayWords(day, t)} {dateWords(query.basis, day, t)}
+              {day === today && t(' · امروز', ' · Today')}
             </span>
             <span className="text-xs font-normal text-caption">
-              {dateWords(other(query.basis), day)}
+              {dateWords(other(query.basis), day, t)}
             </span>
           </h3>
           <ul className="flex flex-col">
@@ -559,6 +589,7 @@ export function Agenda({
 // --- The subscriptions -------------------------------------------------------------------
 
 export function SubscriptionStatus({ subscription }: { subscription: ConsoleSubscription }) {
+  const t = useT();
   return (
     <span className="flex flex-col items-start gap-0.5">
       <span
@@ -566,7 +597,7 @@ export function SubscriptionStatus({ subscription }: { subscription: ConsoleSubs
           SUBSCRIPTION_STATUS_TONE[subscription.status]
         }`}
       >
-        {SUBSCRIPTION_STATUS_WORDS[subscription.status]}
+        {t(SUBSCRIPTION_STATUS_WORDS[subscription.status])}
       </span>
       {subscription.status_note !== '' && (
         <span className="text-xs text-muted" dir="auto">
@@ -601,20 +632,34 @@ export function ManageLink({ subscription }: { subscription: ConsoleSubscription
 }
 
 /** A renewal reminder's draft for a subscription: monthly by the Gregorian calendar, a day before at 09:00. */
-export function renewalDraft(subscription: ConsoleSubscription): {
+export function renewalDraft(
+  subscription: ConsoleSubscription,
+  t: ConsoleT,
+): {
   title: string;
   note: string;
   color: ConsoleEventColor;
 } {
   const lines = [
-    subscription.plan !== '' ? `طرح: ${subscription.plan}` : '',
-    subscription.price !== '' ? `قیمت: ${subscription.price}` : '',
-    subscription.renewal !== '' ? `تمدید: ${subscription.renewal}` : '',
-    subscription.manage_url !== null ? `مدیریت: ${subscription.manage_url}` : '',
-    subscription.renew_on === null ? 'تاریخ را با داشبورد سرویس تطبیق دهید.' : '',
+    subscription.plan !== '' ? t(`طرح: ${subscription.plan}`, `Plan: ${subscription.plan}`) : '',
+    subscription.price !== ''
+      ? t(`قیمت: ${subscription.price}`, `Price: ${subscription.price}`)
+      : '',
+    subscription.renewal !== ''
+      ? t(`تمدید: ${subscription.renewal}`, `Renewal: ${subscription.renewal}`)
+      : '',
+    subscription.manage_url !== null
+      ? t(`مدیریت: ${subscription.manage_url}`, `Manage: ${subscription.manage_url}`)
+      : '',
+    subscription.renew_on === null
+      ? t(
+          'تاریخ را با داشبورد سرویس تطبیق دهید.',
+          'Check the date against the service’s dashboard.',
+        )
+      : '',
   ].filter((line) => line !== '');
   return {
-    title: `تمدید ${subscription.name}`,
+    title: t(`تمدید ${subscription.name}`, `Renew ${subscription.name}`),
     note: lines.join('\n'),
     color: subscription.status === 'failing' ? 'pink' : 'orange',
   };

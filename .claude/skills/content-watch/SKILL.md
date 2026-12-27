@@ -1,13 +1,13 @@
 ---
 name: content-watch
-description: Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left display of what readers see. Use daily, when a source misbehaves, or when the community grows.
+description: Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left display of what readers see. Use weekly, when a source misbehaves, or when the community grows.
 ---
 
 # Content and community (T-1694, D-339)
 
 The method of the `content-community` agent. Read `.claude/skills/team-charter/SKILL.md` first.
 
-## Daily
+## Weekly (Mondays)
 
 The site is `https://traveltohormuz.ir` (`/en/news`, `/fa/news`). Source kinds: `licensed` are
 GNews's publishers, read through GNews (never fetched one by one); `rss` are feeds fetched directly
@@ -16,12 +16,13 @@ like), some of them general sports feeds whose other sports the filter removes.
 
 1. `bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql`. It shows:
    - sources by kind and language;
-   - the last 24 hours' fetches, and sources failing every fetch;
+   - the last 7 days' fetches, sources failing every fetch in the last 24 hours, and sources with
+     failed or partial fetches in the week, recovered or not;
    - directly fetched feeds silent for 7 days, and feeds without an image licence record;
    - open reports by age, and moderation decisions and active sanctions.
 
    GNews's publishers (`licensed`) are read through GNews, so their silence is not a finding.
-   One source above about 30% of a day's articles crowds the "Latest" list: a finding.
+   One source above about 30% of the week's articles crowds the "Latest" list: a finding.
    An image is shown only from a source with a recorded licence (`news-image-store.ts`), so a feed
    without one shows headlines and summaries only: a coverage gap for the business adviser, not a
    breach. A feed whose cards carry images without a licence record would be a breach.
@@ -37,7 +38,8 @@ like), some of them general sports feeds whose other sports the filter removes.
    there is a finding (a source stored with the wrong language), and so is broken direction.
    Football's family is in scope: futsal and beach soccer, men's and women's, youth (D-321).
 3. Write findings (prefix `cnt`) for:
-   - a source failing all day;
+   - a source failing all day, or in a tenth or more of the week's fetches
+     though it recovered (fewer: a line in the report);
    - a feed silent for a week;
    - a class of non-football item that keeps coming (`finding.mjs list --agent data-auditor --search news`:
      the closed ones too, since a class closed story by story is the one to report): the word or the source that lets it through, the word that would stop it
