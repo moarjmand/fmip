@@ -26,7 +26,6 @@ import {
   galleryOf,
   hostOf,
   likelyDevice,
-  oursLike,
   refusalWords,
   shownPicture,
 } from './competitor-words';
@@ -142,6 +141,9 @@ describe('the addresses', () => {
     expect(comparedIds(`${ids[0]},${ids[0]},../x,`)).toEqual([ids[0]]);
     expect(comparedIds(undefined)).toEqual([]);
     expect(compareHref([ids[0]!, ids[1]!])).toBe(`/competitors/compare?p=${ids[0]},${ids[1]}`);
+    expect(compareHref([ids[0]!, ids[1]!], ids[2], { apart: true, over: true })).toBe(
+      `/competitors/compare?p=${ids[0]},${ids[1]}&saved=${ids[2]}&apart=1&over=1`,
+    );
   });
 
   it('names a page by its host', () => {
@@ -183,11 +185,6 @@ describe('what is shown', () => {
     }));
     expect(firstPages(bare).map((it) => it.page.id)).toEqual([uuid(10), uuid(20), uuid(21)]);
     expect(firstPages(COMPETITORS.competitors)).toEqual([]);
-  });
-
-  it('finds our own page of the same subject and width', () => {
-    expect(oursLike(COMPETITORS.competitors, 'home', 'phone')?.id).toBe(OURS.id);
-    expect(oursLike(COMPETITORS.competitors, 'home', 'desktop')).toBeNull();
   });
 
   it('guesses the device from the shape', () => {
@@ -246,6 +243,32 @@ describe('side by side', () => {
     const html = await compare({ p: `${OURS.id},${THEIRS.id}`, saved: uuid(700) });
     expect(html).toContain('صفحه‌ی اول ما و رقیب یکم');
     expect(html).toContain('بازی‌های زنده را بالاتر بیاوریم.');
+    expect(html).not.toContain('با آنچه ذخیره شده یکی نیست');
+    // A picture moved a place keeps the title, says what differs and leads back.
+    state.pictures = ok({ generated_at: '', pictures: [pictureOf(THEIRS), pictureOf(OURS)] });
+    const other = await compare({ p: `${THEIRS.id},${OURS.id}`, saved: uuid(700) });
+    expect(other).toContain('صفحه‌ی اول ما و رقیب یکم');
+    expect(other).toContain('با آنچه ذخیره شده یکی نیست');
+    expect(other).toContain(`p=${OURS.id},${THEIRS.id}&amp;saved=${uuid(700)}`);
+  });
+
+  it('never offers to save again what it could not read, and says when it is saved no more', async () => {
+    const query = { p: `${OURS.id},${THEIRS.id}`, saved: uuid(700) };
+    state.saved = down;
+    const unread = await compare(query);
+    expect(unread).toContain('role="alert"');
+    expect(unread).toContain('مقایسه‌ی ذخیره‌شده خوانده نشد');
+    expect(unread).not.toContain('name="pictures"');
+    state.saved = ok({ ...COMPARISONS, comparisons: [] });
+    const gone = await compare(query);
+    expect(gone).toContain('این مقایسه دیگر ذخیره نیست');
+    expect(gone).toContain('name="pictures"');
+  });
+
+  it('opens as the address says it is looked at', async () => {
+    const p = `${OURS.id},${THEIRS.id}`;
+    expect(await compare({ p, apart: '1' })).toContain('aria-pressed="false"');
+    expect(await compare({ p, over: '1' })).toContain('data-testid="overlaid"');
   });
 });
 
@@ -261,6 +284,33 @@ describe('the page', () => {
       html.match(/rel="noreferrer noopener"/g)?.length,
     );
     expect(html).not.toContain('<iframe');
+  });
+
+  it('calls a picture recent or old by its own day, not by a newer one of the other width', async () => {
+    const [ours, theirs, third] = COMPETITORS.competitors;
+    const both = {
+      ...theirs!.pages[0]!,
+      coverage: 'available' as const,
+      latest: { phone: THEIRS_BEFORE, desktop: { ...WIDE, seen_on: '2026-12-26', fresh: true } },
+    };
+    state.list = ok({
+      ...COMPETITORS,
+      competitors: [
+        // Of our own page there is a computer's picture alone.
+        { ...ours!, pages: [{ ...ours!.pages[0]!, latest: { phone: null, desktop: WIDE } }] },
+        { ...theirs!, pages: [both] },
+        third!,
+      ],
+    });
+    for (const query of [{ device: 'phone' }, { view: 'subjects', topic: 'home' }]) {
+      const html = await list(query);
+      expect(html).toContain(`competitor-pictures/${THEIRS_BEFORE.id}`);
+      expect(html).toContain('قدیمی');
+      expect(html).not.toContain('تازه</span>');
+    }
+    expect(await list({ device: 'phone' })).toContain('۱ صفحه که روی گوشی عکس ندارد');
+    expect(await list({ view: 'subjects' })).toContain('از صفحه‌ی خودمان روی گوشی هنوز عکسی نیست');
+    expect(await list({ device: 'desktop' })).toContain('تازه</span>');
   });
 
   it('says where to start while there is no picture', async () => {
@@ -326,6 +376,17 @@ describe('one page of a competitor', () => {
     );
   });
 
+  it('names the picture it would delete, and says when the one asked for is gone', async () => {
+    const html = await one({ picture: THEIRS_BEFORE.id });
+    expect(html).toContain('برداشتن همیشگی عکس ۲۹ آبان، گوشی');
+    expect(html).toContain(`name="id" value="${THEIRS_BEFORE.id}"`);
+    expect(html).not.toContain('عکسی که باز کردید دیگر نیست');
+    const gone = await one({ picture: uuid(104) });
+    expect(gone).toContain('عکسی که باز کردید دیگر نیست');
+    expect(gone).toContain('این تازه‌ترین عکس صفحه است');
+    expect(gone).toContain('<details open=""');
+  });
+
   it('takes no picture of a page kept as a link', async () => {
     const answer = pageAnswer();
     state.page = ok(
@@ -367,6 +428,15 @@ describe('small things', () => {
     expect(refusalWords(message, 'نشد', CONSOLE_T.fa)).toBe('همین عکس قبلاً اضافه شده است.');
     expect(refusalWords(message, 'no', CONSOLE_T.en)).toBe(message);
     expect(refusalWords('Something else', 'نشد', CONSOLE_T.fa)).toBe('نشد');
+    // As the API says it: with how long to wait after it.
+    for (const what of ['pictures', 'changes'])
+      expect(
+        refusalWords(
+          `That is the most ${what} an hour allows. Try again in 12 minutes.`,
+          'نشد',
+          CONSOLE_T.fa,
+        ),
+      ).toContain('به سقف');
   });
 
   it('has a subject for every topic the API knows', () => {

@@ -19,6 +19,10 @@ import type { ConsoleT, Words } from '@/lib/console-lang';
 
 /** The words and the addresses of the page of competitors (T-2376, D-620). Pure. */
 
+export const FOCUS =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+export const LINK = `text-accent underline underline-offset-4 ${FOCUS}`;
+
 export const FIELD_WORDS: Record<CompetitorField, Words> = {
   persian: { fa: 'فارسی‌زبان‌ها', en: 'Persian sites' },
   scores: { fa: 'نتیجه‌ی زنده', en: 'Live scores' },
@@ -96,6 +100,15 @@ export function hostOf(url: string): string {
   }
 }
 
+/** A day with its year: what is left of a picture stays here for years. */
+export const dayWithYear = (day: string, t: ConsoleT): string =>
+  t.date(new Date(day.length === 10 ? `${day}T12:00:00Z` : day), {
+    timeZone: 'Asia/Tehran',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
 /** What a picture shows, for one who cannot see it: whose page, which, the width and the day. */
 export function pictureWords(
   owner: Pick<Competitor, 'name' | 'name_fa'>,
@@ -168,9 +181,26 @@ export function competitorsHref(query: Partial<CompetitorsQuery> = {}): string {
 export const pageHref = (pageId: string, pictureId?: string): string =>
   `/competitors/${pageId}${pictureId === undefined ? '' : `?picture=${pictureId}`}`;
 
+/** How a comparison is looked at: each picture by itself, or one over the other. */
+export interface CompareLook {
+  /** The panes scroll each by itself; together unless said. */
+  apart: boolean;
+  over: boolean;
+}
+
 /** Pictures side by side, in their order: the whole comparison is in its address. */
-export const compareHref = (ids: readonly string[], saved?: string): string =>
-  `/competitors/compare?p=${ids.join(',')}${saved === undefined ? '' : `&saved=${saved}`}`;
+export function compareHref(
+  ids: readonly string[],
+  saved: string | null = null,
+  look: CompareLook = { apart: false, over: false },
+): string {
+  const more = [
+    ...(saved === null ? [] : [`saved=${saved}`]),
+    ...(look.apart ? ['apart=1'] : []),
+    ...(look.over ? ['over=1'] : []),
+  ];
+  return `/competitors/compare?${[`p=${ids.join(',')}`, ...more].join('&')}`;
+}
 
 const PICTURE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -256,17 +286,6 @@ export function firstPages(
     .slice(0, limit);
 }
 
-/** Our own page of the same subject: what a rival's picture is set beside. */
-export function oursLike(
-  competitors: readonly Competitor[],
-  topic: CompetitorTopic,
-  device: CompetitorDevice,
-): CompetitorPicture | null {
-  const ours = competitors.find((one) => one.is_us);
-  const page = ours?.pages.find((one) => one.topic === topic && !one.archived);
-  return page?.latest[device] ?? null;
-}
-
 /** The width a picture was most likely taken at, from its shape; the person can change it. */
 export function likelyDevice(width: number, height: number): CompetitorDevice {
   return height >= width * 1.5 && width <= 1320 && width !== 1280 ? 'phone' : 'desktop';
@@ -295,6 +314,7 @@ export const COMPETITOR_REFUSALS: readonly (readonly [RegExp, string])[] = [
   [/^This very picture is already here\.$/, 'همین عکس قبلاً اضافه شده است.'],
   [/^The room for pictures is full/, 'جای عکس‌ها پر است؛ اول چند عکس را بردارید.'],
   [/^This picture is gone already\.$/, 'این عکس دیگر اینجا نیست.'],
+  [/^This idea is a request already\.$/, 'این ایده پیش از این درخواست شده است.'],
   [/^The picture is too tall/, 'عکس بیش از حد بلند است؛ همان بخشی را که مهم است ببرید و بفرستید.'],
   [/^A whole https address/, 'نشانی کامل یک صفحه‌ی عمومی که با https شروع شود.'],
   [/^The day you saw it\.$/, 'روزی را که صفحه را دیدید بنویسید.'],
@@ -302,11 +322,11 @@ export const COMPETITOR_REFUSALS: readonly (readonly [RegExp, string])[] = [
   [/^Pictures of this page are kept/, 'این عکس از مدت نگهداری این صفحه قدیمی‌تر است.'],
   [/^\d* ?to \d different pictures\.$/, 'دو تا چهار عکس متفاوت انتخاب کنید.'],
   [
-    /^That is the most pictures an hour allows\.$/,
+    /^That is the most pictures an hour allows\./,
     'به سقف عکس‌های این ساعت رسیدید؛ کمی بعد ادامه دهید.',
   ],
   [
-    /^That is the most changes an hour allows\.$/,
+    /^That is the most changes an hour allows\./,
     'به سقف تغییرهای این ساعت رسیدید؛ کمی بعد ادامه دهید.',
   ],
   [/^This is needed\.$/, 'این را هم پر کنید.'],

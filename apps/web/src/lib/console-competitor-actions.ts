@@ -1,8 +1,13 @@
 'use server';
 
-import type { ApiError, CompetitorMade, CompetitorNoteKind } from '@fmip/contracts';
+import type {
+  ApiError,
+  CompetitorDevice,
+  CompetitorMade,
+  CompetitorNoteKind,
+} from '@fmip/contracts';
 import { revalidatePath } from 'next/cache';
-import { refusalWords } from '@/app/console/competitor-words';
+import { DEVICE_WORDS, refusalWords } from '@/app/console/competitor-words';
 import { apiErrorWords } from '@/app/console/words';
 import type { ConsoleFormState } from './console-actions';
 import { type ConsoleResult, consoleCall } from './console-api';
@@ -28,6 +33,20 @@ function refusal(error: ApiError | null, fallback: string, t: ConsoleT): string 
   return refusalWords(message, apiErrorWords(message, fallback, t), t);
 }
 
+/**
+ * What the person changed since the form was opened (`was`): another's later
+ * change to a field they did not touch is not undone by an old open form.
+ */
+function changed(form: FormData, now: Record<string, unknown>): Record<string, unknown> {
+  let was: Record<string, unknown> = {};
+  try {
+    was = JSON.parse(text(form, 'was')) as Record<string, unknown>;
+  } catch {
+    // A new one has nothing before it: all of it is sent.
+  }
+  return Object.fromEntries(Object.entries(now).filter(([name, value]) => was[name] !== value));
+}
+
 async function change(
   path: string,
   init: { method: 'POST' | 'PATCH' | 'DELETE'; body?: unknown },
@@ -50,13 +69,13 @@ export async function saveCompetitor(
     known === '' ? 'competitors' : `competitors/${id(known)}`,
     {
       method: known === '' ? 'POST' : 'PATCH',
-      body: {
+      body: changed(form, {
         name: text(form, 'name'),
         name_fa: text(form, 'name_fa'),
         field: text(form, 'field'),
         summary: text(form, 'summary'),
         main: form.get('main') === 'on',
-      },
+      }),
     },
     (t) => ({
       done: t('ذخیره شد.', 'Saved.'),
@@ -105,11 +124,13 @@ export async function editCompetitorPage(
     {
       method: 'PATCH',
       body: {
-        url: text(form, 'url'),
-        topic: text(form, 'topic'),
-        label: text(form, 'label'),
-        mode: form.get('pictures') === 'on' ? 'by_hand' : 'link_only',
-        terms_note: text(form, 'terms_note'),
+        ...changed(form, {
+          url: text(form, 'url'),
+          topic: text(form, 'topic'),
+          label: text(form, 'label'),
+          mode: form.get('pictures') === 'on' ? 'by_hand' : 'link_only',
+          terms_note: text(form, 'terms_note'),
+        }),
         // Only a fresh reading is recorded: an old one is not renewed by saving the form.
         ...(form.get('terms_read') === 'on' ? { terms_read: true } : {}),
       },
@@ -147,10 +168,14 @@ export async function removeCompetitorPicture(
   return change(
     `competitor-pictures/${id(text(form, 'id'))}/remove`,
     { method: 'POST', body: { reason: text(form, 'reason') } },
-    (t) => ({
-      done: t('عکس برداشته شد.', 'The picture was taken away.'),
-      failed: t('عکس برداشته نشد.', 'The picture was not taken away.'),
-    }),
+    (t) => {
+      const device = DEVICE_WORDS[text(form, 'device') as CompetitorDevice];
+      const which = `${t.when(text(form, 'seen_on'), false)}${t.comma}${t.or(device, '')}`;
+      return {
+        done: t(`عکس ${which} برداشته شد.`, `Taken away: ${which}.`),
+        failed: t(`عکس ${which} برداشته نشد.`, `Not taken away: ${which}.`),
+      };
+    },
   );
 }
 
@@ -181,35 +206,14 @@ export async function removeCompetitorNote(noteId: string): Promise<ConsoleFormS
   }));
 }
 
-/**
- * An idea becomes a teammate request in one step: the request is written
- * first, with where the idea was seen, and the note then names it. A note
- * left without its request says so, and nothing is written twice.
- */
-export async function requestFromNote(
-  noteId: string,
-  title: string,
-  body: string,
-): Promise<ConsoleFormState> {
-  const t = await consoleT();
-  const made = await consoleCall<{ id: string }>('requests', {
-    method: 'POST',
-    body: { title: [...title].slice(0, 200).join(''), body, priority: 'normal' },
-  });
-  if (!made.ok)
-    return {
-      error: refusal(made.error, t('درخواست ثبت نشد.', 'The request was not recorded.'), t),
-      done: null,
-    };
+/** An idea becomes a teammate request, once: the API writes both, or neither. */
+export async function requestFromNote(noteId: string, seen: string): Promise<ConsoleFormState> {
   return change(
-    `competitor-notes/${id(noteId)}`,
-    { method: 'PATCH', body: { request_id: made.data.id } },
-    () => ({
+    `competitor-notes/${id(noteId)}/request`,
+    { method: 'POST', body: { seen } },
+    (t) => ({
       done: t('به درخواست‌ها رفت.', 'It is now a request.'),
-      failed: t(
-        'درخواست ثبت شد، ولی به این یادداشت وصل نشد.',
-        'The request was recorded, but this note does not name it.',
-      ),
+      failed: t('درخواست ثبت نشد.', 'The request was not recorded.'),
     }),
   );
 }

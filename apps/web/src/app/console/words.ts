@@ -599,7 +599,6 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'console.user_disabled': { fa: 'غیرفعال کردن حساب', en: 'Account disabled' },
   'console.user_enabled': { fa: 'فعال کردن دوباره‌ی حساب', en: 'Account enabled again' },
   'console.sessions_ended': { fa: 'پایان دادن به نشست‌های حساب', en: 'Account sessions ended' },
-  // The site's members (T-2288).
   // T-2378: the page of competitors.
   'competitor.added': { fa: 'رقیب تازه', en: 'New competitor' },
   'competitor.changed': { fa: 'تغییر رقیب', en: 'Competitor changed' },
@@ -621,6 +620,7 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'competitor.compared': { fa: 'ذخیره‌ی مقایسه‌ی رقیب‌ها', en: 'Comparison saved' },
   'competitor.comparison_changed': { fa: 'تغییر مقایسه‌ی رقیب‌ها', en: 'Comparison changed' },
   'competitor.comparison_removed': { fa: 'پاک کردن مقایسه‌ی رقیب‌ها', en: 'Comparison deleted' },
+  // The site's members (T-2288).
   'member.email_lookup': {
     fa: 'جست‌وجوی عضو سایت با ایمیل',
     en: 'Site member looked up by e-mail',

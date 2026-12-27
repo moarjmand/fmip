@@ -14,7 +14,8 @@ import { useT } from '#console-t';
 import type { ConsoleFormState } from '@/lib/console-actions';
 import { addCompetitorNote, removeCompetitorNote } from '@/lib/console-competitor-actions';
 import { ActButton, RequestFromNote, SECOND } from './competitor-forms';
-import { DEVICE_WORDS, NOTE_WORDS, pictureSrc } from './competitor-words';
+import { NoteLine } from './competitor-note-line';
+import { DEVICE_WORDS, FOCUS, NOTE_WORDS, pictureSrc } from './competitor-words';
 
 /**
  * One picture, whole (T-2376, T-2378, D-620): it scrolls in its own frame and
@@ -24,7 +25,6 @@ import { DEVICE_WORDS, NOTE_WORDS, pictureSrc } from './competitor-words';
  * The part is never required, so a remark can be written by keyboard alone.
  */
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
 
 type Area = NonNullable<CompetitorNote['area']>;
@@ -201,6 +201,10 @@ export function PictureViewer({
                 onPointerUp={() => {
                   from.current = null;
                 }}
+                // The system may take the touch away: the part drawn so far stays.
+                onPointerCancel={() => {
+                  from.current = null;
+                }}
               />
             )}
           </div>
@@ -236,20 +240,7 @@ export function PictureViewer({
                   picked === note.id ? 'border-brand' : 'border-default'
                 }`}
               >
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                  <span className="grid size-5 place-items-center rounded-full bg-fg text-canvas tabular-nums">
-                    {t.n(index + 1)}
-                  </span>
-                  <span className="font-bold text-fg">
-                    <span aria-hidden="true">{NOTE_WORDS[note.kind].mark}</span>{' '}
-                    {t(NOTE_WORDS[note.kind])}
-                  </span>
-                  <bdi>{note.written_by}</bdi>
-                  <span>{t.when(note.written_at, false)}</span>
-                </p>
-                <p className="text-sm break-words text-fg" dir="auto">
-                  {note.body}
-                </p>
+                <NoteLine note={note} number={index + 1} />
                 <div className="flex flex-wrap items-center gap-2">
                   {note.area !== null && (
                     <button
@@ -269,9 +260,7 @@ export function PictureViewer({
                       {t('درخواست شده است', 'It is a request')}
                     </a>
                   ) : (
-                    note.kind === 'idea' && (
-                      <RequestFromNote noteId={note.id} body={note.body} seen={seen} />
-                    )
+                    note.kind === 'idea' && <RequestFromNote noteId={note.id} seen={seen} />
                   )}
                   <ActButton
                     act={() => removeCompetitorNote(note.id)}

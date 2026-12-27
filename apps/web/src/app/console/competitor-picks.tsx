@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { COMPETITOR_COMPARE_MAX, COMPETITOR_COMPARE_MIN } from '@fmip/contracts/console';
 import Link from '@/components/ui/link';
 import { useT } from '#console-t';
-import { compareHref, comparedIds, pictureSrc } from './competitor-words';
+import { FOCUS, compareHref, comparedIds, pictureSrc } from './competitor-words';
 
 /**
  * The pictures chosen to stand side by side (T-2377, D-620): a mark on every
@@ -75,8 +75,6 @@ export function togglePick(pick: Pick): void {
 }
 export const setPicks = (list: readonly Pick[]): void =>
   write({ list: list.slice(0, COMPETITOR_COMPARE_MAX), full: false });
-
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** The mark on a picture: pressed, it is in the tray. */
 export function PickButton({ id, words, className = '' }: Pick & { className?: string }) {

@@ -2,8 +2,13 @@ import type { Metadata } from 'next';
 import { COMPETITOR_COMPARE_MIN } from '@fmip/contracts/console';
 import { CompareBoard } from '../../../competitor-compare';
 import { ComparisonForm } from '../../../competitor-forms';
-import { LINK } from '../../../competitor-parts';
-import { comparedIds, competitorsHref } from '../../../competitor-words';
+import {
+  LINK,
+  compareHref,
+  comparedIds,
+  competitorsHref,
+  dayWithYear,
+} from '../../../competitor-words';
 import { ConsoleLink as Link } from '../../../console-link';
 import { Card } from '../../../ui';
 import { consoleBase } from '@/lib/console-base';
@@ -17,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-/** Two to four pictures beside each other (T-2377, D-620); which ones is in the address. */
+/** Two to four pictures beside each other (T-2377, D-620); which ones, and how, is in the address. */
 export default async function ConsoleComparePage({ searchParams }: Props) {
   const t = await consoleT();
   const query = await searchParams;
@@ -30,6 +35,9 @@ export default async function ConsoleComparePage({ searchParams }: Props) {
   ]);
   const kept =
     saved?.ok === true ? saved.data.comparisons.find((one) => one.id === wanted) : undefined;
+  // Not read is not the same as not there: a form offered then would save it twice.
+  const unread = saved !== null && !saved.ok;
+  const inOrder = kept?.pictures.map((one) => one.id) ?? [];
   const pictures = answer?.ok === true ? answer.data.pictures : [];
   const missing = ids.length - pictures.length;
   const back = (
@@ -70,6 +78,39 @@ export default async function ConsoleComparePage({ searchParams }: Props) {
       <h1 className="text-xl font-bold text-fg">
         {kept === undefined ? t('مقایسه', 'Side by side') : <bdi>{kept.title}</bdi>}
       </h1>
+      {unread && (
+        <p role="alert" className="text-sm text-danger">
+          {t(
+            'مقایسه‌ی ذخیره‌شده خوانده نشد، پس عنوان و نتیجه‌اش اینجا نیست. کمی بعد صفحه را دوباره باز کنید.',
+            'The saved comparison could not be read, so its title and conclusion are missing here. Open the page again shortly.',
+          )}
+        </p>
+      )}
+      {wanted !== null && !unread && kept === undefined && (
+        <p className="text-sm text-muted">
+          {t(
+            'این مقایسه دیگر ذخیره نیست؛ اگر لازم است دوباره ذخیره‌اش کنید.',
+            'This comparison is no longer saved; save it again if you need it.',
+          )}
+        </p>
+      )}
+      {kept !== undefined && (
+        <p className="text-xs text-muted">
+          {t('ذخیره‌شده', 'Saved')} · <bdi>{kept.created_by}</bdi> ·{' '}
+          {dayWithYear(kept.updated_at, t)}
+        </p>
+      )}
+      {kept !== undefined && inOrder.join() !== ids.join() && (
+        <p className="text-sm text-muted">
+          {t(
+            'عکس‌ها یا ترتیبشان با آنچه ذخیره شده یکی نیست؛ «ذخیره» فقط عنوان و نتیجه را عوض می‌کند.',
+            'The pictures or their order differ from what is saved; “Save” changes the title and conclusion alone.',
+          )}{' '}
+          <Link href={compareHref(inOrder, kept.id)} className={LINK}>
+            {t('برگشت به ذخیره‌شده', 'Back to what is saved')}
+          </Link>
+        </p>
+      )}
       {missing > 0 && (
         <p className="text-sm text-muted">
           {t(
@@ -83,22 +124,29 @@ export default async function ConsoleComparePage({ searchParams }: Props) {
           {kept.conclusion}
         </p>
       )}
-      <CompareBoard base={base} pictures={pictures} />
-      <Card
-        title={
-          kept === undefined
-            ? t('از این مقایسه چه می‌آموزیم؟', 'What does it teach us?')
-            : t('تغییر عنوان و نتیجه', 'Change the title and conclusion')
-        }
-      >
-        <ComparisonForm
-          key={kept?.id ?? 'new'}
-          pictures={pictures.map((one) => one.id)}
-          {...(kept === undefined
-            ? {}
-            : { id: kept.id, title: kept.title, conclusion: kept.conclusion })}
-        />
-      </Card>
+      <CompareBoard
+        base={base}
+        pictures={pictures}
+        saved={kept?.id ?? (unread ? wanted : null)}
+        look={{ apart: query['apart'] === '1', over: query['over'] === '1' }}
+      />
+      {!unread && (
+        <Card
+          title={
+            kept === undefined
+              ? t('از این مقایسه چه می‌آموزیم؟', 'What does it teach us?')
+              : t('تغییر عنوان و نتیجه', 'Change the title and conclusion')
+          }
+        >
+          <ComparisonForm
+            key={kept?.id ?? 'new'}
+            pictures={pictures.map((one) => one.id)}
+            {...(kept === undefined
+              ? {}
+              : { id: kept.id, title: kept.title, conclusion: kept.conclusion })}
+          />
+        </Card>
+      )}
     </>
   );
 }

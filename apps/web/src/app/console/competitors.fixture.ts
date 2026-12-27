@@ -37,6 +37,7 @@ export const picture = (
   page_id: uuid(page),
   device: 'phone',
   seen_on: '2026-12-26',
+  fresh: true,
   note: 'چیدمان بالای صفحه',
   added_by: 'محمد',
   added_at: '2026-12-26T09:00:00.000Z',
@@ -95,8 +96,14 @@ const one = (n: number, over: Partial<Competitor>): Competitor => ({
 
 export const OURS = picture(100, 10, { notes: [note()] });
 export const THEIRS = picture(101, 20, { seen_on: '2026-12-25', note: 'نوار بازی‌های زنده' });
-export const THEIRS_BEFORE = picture(102, 20, { seen_on: '2026-11-20' });
-export const WIDE = picture(103, 21, { device: 'desktop', width: 1440, height: 3000 });
+export const THEIRS_BEFORE = picture(102, 20, { seen_on: '2026-11-20', fresh: false });
+export const WIDE = picture(103, 21, {
+  device: 'desktop',
+  seen_on: '2026-11-10',
+  fresh: false,
+  width: 1440,
+  height: 3000,
+});
 
 export const COMPETITORS: CompetitorsResponse = {
   generated_at: COMPETITORS_NOW,
@@ -149,7 +156,7 @@ export const COMPETITORS: CompetitorsResponse = {
   ],
   storage: { bytes: 12 * 1024 * 1024, limit: 1024 * 1024 * 1024, pictures: 4 },
   comparisons: 1,
-  ideas: 1,
+  notes: 3,
 };
 
 /** A picture as it stands apart from its page. */

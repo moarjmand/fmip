@@ -7,9 +7,12 @@ import Link from '@/components/ui/link';
 import { useT } from '#console-t';
 import { setPicks } from './competitor-picks';
 import {
+  type CompareLook,
   DEVICE_WORDS,
+  FOCUS,
   NOTE_WORDS,
   compareHref,
+  dayWithYear,
   nameOf,
   pageHref,
   pageName,
@@ -23,10 +26,9 @@ import {
  * the top, since the page is the same; two different sites keep the same
  * share of their length, since one may be three times as long. Two pictures
  * of one width can also lie one over the other, with a line to draw across.
- * Which pictures, and in what order, is all in the address.
+ * Which pictures, in what order and how they are looked at is all in the address.
  */
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const TOGGLE = `inline-flex min-h-touch items-center rounded-control border px-3 text-sm ${FOCUS}`;
 const PRESSED = 'border-fg bg-fg text-canvas';
 const PLAIN = 'border-strong bg-surface text-fg hover:bg-surface-raised';
@@ -54,27 +56,33 @@ export const moved = (ids: readonly string[], at: number, by: -1 | 1): string[] 
 export function CompareBoard({
   base,
   pictures,
+  saved = null,
+  look: opened,
 }: {
   base: string;
   pictures: readonly CompetitorPictureOf[];
+  /** The kept comparison this is, so that a moved picture does not lose its title. */
+  saved?: string | null;
+  look: CompareLook;
 }) {
   const t = useT();
-  const [together, setTogether] = useState(true);
-  const [over, setOver] = useState(false);
+  const [look, setLook] = useState(opened);
   const panes = useRef(new Map<string, HTMLDivElement>());
   /** The pane under the hand: only its scroll moves the others, so none answers back. */
   const leader = useRef<string | null>(null);
   const ids = pictures.map((one) => one.id);
   const kept = pictures.filter((one) => one.state === 'kept');
+  const together = !look.apart;
   const samePage = new Set(pictures.map((one) => one.page_id)).size === 1;
   const stackable =
     kept.length === 2 && pictures.length === 2 && kept[0]!.device === kept[1]!.device;
+  const over = look.over && stackable;
 
-  // The tray holds what is on this page, so a walk back to the gallery goes on from here.
+  // The tray holds what can be seen on this page, so a walk back to the gallery goes on from here.
   const key = ids.join(',');
   useEffect(() => {
     setPicks(
-      pictures.map((one) => ({
+      kept.map((one) => ({
         id: one.id,
         words: pictureWords(one.competitor, one.page, one, t),
       })),
@@ -96,7 +104,12 @@ export function CompareBoard({
     }
   };
 
-  const href = (next: readonly string[]): string => `${base}${compareHref(next)}`;
+  const href = (next: readonly string[], as = look): string =>
+    `${base}${compareHref(next, saved, as)}`;
+  const show = (next: CompareLook): void => {
+    setLook(next);
+    window.history.replaceState(null, '', href(ids, next));
+  };
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -104,7 +117,7 @@ export function CompareBoard({
           <button
             type="button"
             aria-pressed={together}
-            onClick={() => setTogether(!together)}
+            onClick={() => show({ ...look, apart: together })}
             className={`${TOGGLE} ${together ? PRESSED : PLAIN}`}
           >
             {t('با هم بالا و پایین شوند', 'Scroll together')}
@@ -114,14 +127,14 @@ export function CompareBoard({
           <button
             type="button"
             aria-pressed={over}
-            onClick={() => setOver(!over)}
+            onClick={() => show({ ...look, over: !over })}
             className={`${TOGGLE} ${over ? PRESSED : PLAIN}`}
           >
             {t('روی هم', 'One over the other')}
           </button>
         )}
       </div>
-      {over && stackable ? (
+      {over ? (
         <Overlaid base={base} under={kept[0]!} above={kept[1]!} />
       ) : (
         <ul
@@ -144,7 +157,9 @@ export function CompareBoard({
                   </h2>
                   <p className="text-xs text-muted">
                     <bdi>{pageName(one.page, t)}</bdi> · {t(DEVICE_WORDS[one.device])} ·{' '}
-                    {t.when(one.seen_on, false)}
+                    {one.state === 'kept'
+                      ? t.when(one.seen_on, false)
+                      : dayWithYear(one.seen_on, t)}
                   </p>
                 </div>
                 {one.state === 'kept' ? (
@@ -182,7 +197,6 @@ export function CompareBoard({
                           )
                         : t('این عکس برداشته شده است.', 'This picture was taken away.')}
                     </p>
-                    <p dir="auto">{one.note}</p>
                   </div>
                 )}
                 <p className="text-sm break-words text-fg" dir="auto">

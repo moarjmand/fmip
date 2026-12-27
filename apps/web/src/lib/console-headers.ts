@@ -70,12 +70,20 @@ export function consoleContentPolicy(nonce: string, development = false): string
  */
 export const CONSOLE_PICTURE_POLICY = "default-src 'none'; sandbox; frame-ancestors 'none'";
 
-/** Whether a console route (`/console/...`) is a request picture's, or a social clip's file (T-1940). */
-export function isConsolePicture(pathname: string): boolean {
-  return (
-    pathname.startsWith('/console/request-images/') || pathname.startsWith('/console/social-video/')
-  );
-}
+/**
+ * Where a console route (`/console/...`) answers bytes or an upload, not a page: a
+ * request's picture, a social clip's file (T-1940), a competitor's picture and
+ * its upload (T-2376).
+ */
+const PICTURE_ROUTES = [
+  '/console/request-images/',
+  '/console/social-video/',
+  '/console/competitor-pictures/',
+  '/console/competitor-pages/',
+] as const;
+
+export const isConsolePicture = (pathname: string): boolean =>
+  PICTURE_ROUTES.some((route) => pathname.startsWith(route));
 
 /**
  * What a console answer carries besides its content policy. Also on the 404

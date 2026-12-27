@@ -105,7 +105,9 @@ describe('a console answer', () => {
   it.each([
     [SITE, '/agents/request-images/1/2'],
     [CONSOLE, '/request-images/1'],
-  ])('keeps a request picture’s own policy on %s%s: nothing loads or runs', async (host, path) => {
+    [CONSOLE, '/competitor-pictures/1'],
+    [SITE, '/agents/competitor-pages/1/pictures'],
+  ])('keeps a picture’s own policy on %s%s: nothing loads or runs', async (host, path) => {
     const response = await ask(host, path);
     expect(response.headers.get('Content-Security-Policy')).toBe(
       "default-src 'none'; sandbox; frame-ancestors 'none'",

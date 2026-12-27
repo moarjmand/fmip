@@ -1,15 +1,13 @@
 import type { Metadata } from 'next';
-import { duePages, competitorsQueryOf } from '../../competitor-words';
+import { ViewTabs } from '../../competitor-chips';
+import { DueView } from '../../competitor-due';
+import { GalleryView } from '../../competitor-gallery';
+import { ManageView } from '../../competitor-manage';
+import { NotesView } from '../../competitor-notes';
 import { PickTray } from '../../competitor-picks';
-import {
-  DueView,
-  GalleryView,
-  ManageView,
-  NotesView,
-  SavedView,
-  SubjectsView,
-  ViewTabs,
-} from '../../competitor-views';
+import { SavedView } from '../../competitor-saved';
+import { SubjectsView } from '../../competitor-subjects';
+import { competitorsQueryOf, duePages } from '../../competitor-words';
 import { Card, PageTitle } from '../../ui';
 import { consoleBase } from '@/lib/console-base';
 import {
@@ -74,7 +72,7 @@ export default async function ConsoleCompetitorsPage({ searchParams }: Props) {
         view={query.view}
         counts={{
           due: duePages(data.competitors).length,
-          notes: data.ideas,
+          notes: data.notes,
           saved: data.comparisons,
         }}
       />

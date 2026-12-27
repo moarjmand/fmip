@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type {
   Competitor,
   CompetitorDevice,
-  CompetitorNote,
   CompetitorPage,
   CompetitorPicture,
 } from '@fmip/contracts';
@@ -12,8 +11,9 @@ import { PickButton } from './competitor-picks';
 import {
   COVERAGE_WORDS,
   DEVICE_WORDS,
+  FOCUS,
   KIND_WORDS,
-  NOTE_WORDS,
+  LINK,
   hostOf,
   nameOf,
   pageHref,
@@ -24,10 +24,6 @@ import {
 } from './competitor-words';
 
 /** The pieces every view of the page of competitors is drawn from (T-2376, D-620). */
-
-export const FOCUS =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
-export const LINK = `text-accent underline underline-offset-4 ${FOCUS}`;
 
 /** A competitor's name: Latin letters keep their own direction inside a Persian line. */
 export function Name({ one }: { one: Pick<Competitor, 'name' | 'name_fa'> }) {
@@ -56,7 +52,11 @@ export function OpenPage({ url, children }: { url: string; children?: ReactNode 
   );
 }
 
-/** How fresh what we hold of a page is: a shape and a word, with the day. */
+/**
+ * How fresh what we hold is: a shape and a word, with the day. Beside a picture
+ * it is that picture's own (rule 4): its page may hold a newer one of the other
+ * width.
+ */
 export function Coverage({
   page,
   picture,
@@ -65,7 +65,8 @@ export function Coverage({
   picture: CompetitorPicture | null;
 }) {
   const t = useT();
-  const words = COVERAGE_WORDS[page.coverage];
+  const words =
+    COVERAGE_WORDS[picture === null ? page.coverage : picture.fresh ? 'available' : 'delayed'];
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted">
       <span className={words.tone}>
@@ -215,7 +216,9 @@ export function CompetitorSection({
     return picture === null ? [] : [{ page, picture }];
   });
   const bare = pages.filter((page) => shownPicture(page, device) === null);
-  const summary = t.lang === 'fa' ? competitor.summary : (competitor.summary_en ?? null);
+  // A sentence a person wrote has no English beside it: it is shown as it was written.
+  const summary =
+    t.lang === 'fa' ? competitor.summary : (competitor.summary_en ?? competitor.summary);
   return (
     <section
       aria-labelledby={`competitor-${competitor.id}`}
@@ -230,7 +233,11 @@ export function CompetitorSection({
             </span>
           )}
         </h2>
-        {summary !== null && <p className="max-w-measure text-sm text-muted">{summary}</p>}
+        {summary !== null && (
+          <p className="max-w-measure text-sm text-muted" dir="auto">
+            {summary}
+          </p>
+        )}
       </div>
       {shown.length > 0 && (
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
@@ -251,7 +258,12 @@ export function CompetitorSection({
             className={`flex min-h-touch cursor-pointer items-center text-sm text-muted marker:content-none ${FOCUS}`}
           >
             <span className="underline underline-offset-4">
-              {t(`${t.n(bare.length)} صفحه‌ی بدون عکس`, `${bare.length} without a picture`)}
+              {device === null
+                ? t(`${t.n(bare.length)} صفحه‌ی بدون عکس`, `${bare.length} without a picture`)
+                : t(
+                    `${t.n(bare.length)} صفحه که روی ${t(DEVICE_WORDS[device])} عکس ندارد`,
+                    `${bare.length} without a picture on a ${t(DEVICE_WORDS[device]).toLowerCase()}`,
+                  )}
             </span>
           </summary>
           <ul>
@@ -262,31 +274,6 @@ export function CompetitorSection({
         </details>
       )}
     </section>
-  );
-}
-
-/** A remark on a picture, with its kind as a mark and a word. */
-export function NoteLine({ note, number }: { note: CompetitorNote; number?: number }) {
-  const t = useT();
-  const kind = NOTE_WORDS[note.kind];
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-        {number !== undefined && (
-          <span className="grid size-5 place-items-center rounded-full bg-fg text-canvas tabular-nums">
-            {t.n(number)}
-          </span>
-        )}
-        <span className="font-bold text-fg">
-          <span aria-hidden="true">{kind.mark}</span> {t(kind)}
-        </span>
-        <bdi>{note.written_by}</bdi>
-        <span>{t.when(note.written_at, false)}</span>
-      </p>
-      <p className="text-sm break-words text-fg" dir="auto">
-        {note.body}
-      </p>
-    </div>
   );
 }
 

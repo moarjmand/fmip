@@ -10,7 +10,7 @@ import {
   COMPETITOR_PICTURE_NOTE_MIN,
 } from '@fmip/contracts/console';
 import { useT } from '#console-t';
-import { DEVICE_WORDS, likelyDevice, pageHref, refusalWords } from './competitor-words';
+import { DEVICE_WORDS, FOCUS, likelyDevice, pageHref, refusalWords } from './competitor-words';
 import { fileProblem, sniffKind } from './request-images';
 import { UPLOAD_HEADER } from './request-images/picture-route';
 import { apiErrorWords } from './words';
@@ -24,7 +24,6 @@ import { apiErrorWords } from './words';
  * but the plain link beside it.
  */
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const FIELD =
   'min-h-touch w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus';
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
@@ -46,6 +45,11 @@ const sizeOf = (url: string): Promise<{ width: number; height: number } | null> 
 
 const firstPicture = (data: DataTransfer | null): File | null =>
   Array.from(data?.files ?? []).find((file) => file.type.startsWith('image/')) ?? null;
+
+/** Text pasted into a field stays text: a spreadsheet puts a picture of it beside it. */
+const isText = (event: ClipboardEvent): boolean =>
+  (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) &&
+  (event.clipboardData?.getData('text/plain') ?? '') !== '';
 
 export function AddPicture({
   base,
@@ -81,7 +85,32 @@ export function AddPicture({
       return null;
     });
 
+  // The page may be left while a picture is on its way: the picture is still
+  // stored, and its end moves nobody and says nothing.
+  const here = useRef(true);
+  const preview = useRef<string | null>(null);
+  useEffect(() => {
+    preview.current = chosen?.preview ?? null;
+  }, [chosen]);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      if (preview.current !== null) URL.revokeObjectURL(preview.current);
+    };
+  }, []);
+
   async function take(file: File): Promise<void> {
+    if (progress !== null) {
+      setSaid({
+        bad: true,
+        words: t(
+          'عکس قبلی هنوز بارگذاری می‌شود؛ بعد از آن، این یکی را انتخاب کنید.',
+          'The last picture is still going up; choose this one after it.',
+        ),
+      });
+      return;
+    }
     const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
     const name = file.name === '' ? t('تصویر', 'Picture') : file.name;
     const problem = fileProblem(name, file.size, sniffKind(head), t);
@@ -89,11 +118,11 @@ export function AddPicture({
       setSaid({ bad: true, words: problem ?? '' });
       return;
     }
-    const preview = URL.createObjectURL(file);
-    const size = await sizeOf(preview);
+    const url = URL.createObjectURL(file);
+    const size = await sizeOf(url);
     setChosen((old) => {
       if (old !== null) URL.revokeObjectURL(old.preview);
-      return { file, preview, size };
+      return { file, preview: url, size };
     });
     if (size !== null) setDevice(likelyDevice(size.width, size.height));
     setSaid(null);
@@ -108,7 +137,7 @@ export function AddPicture({
   useEffect(() => {
     const paste = (event: ClipboardEvent): void => {
       const file = firstPicture(event.clipboardData);
-      if (file === null) return;
+      if (file === null || isText(event)) return;
       event.preventDefault();
       void latest.current(file);
     };
@@ -129,6 +158,7 @@ export function AddPicture({
       if (sent.lengthComputable) setProgress(sent.loaded / sent.total);
     };
     xhr.onload = () => {
+      if (!here.current) return;
       setProgress(null);
       let answer: (Partial<ApiError> & Partial<CompetitorMade>) | null = null;
       try {

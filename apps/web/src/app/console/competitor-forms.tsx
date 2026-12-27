@@ -1,7 +1,8 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { type ReactNode, useState, useTransition } from 'react';
-import type { Competitor, CompetitorPage } from '@fmip/contracts';
+import type { Competitor, CompetitorPage, CompetitorPicture } from '@fmip/contracts';
 import {
   COMPETITOR_COMPARISON_CONCLUSION_MAX,
   COMPETITOR_COMPARISON_TITLE_MAX,
@@ -9,6 +10,7 @@ import {
   COMPETITOR_LABEL_MAX,
   COMPETITOR_NAME_MAX,
   COMPETITOR_REASON_MAX,
+  COMPETITOR_SEEN_MAX,
   COMPETITOR_SUMMARY_MAX,
   COMPETITOR_TERMS_MAX,
   COMPETITOR_TOPICS,
@@ -24,12 +26,11 @@ import {
   saveCompetitor,
   saveComparison,
 } from '@/lib/console-competitor-actions';
-import { FIELD_WORDS, TOPIC_WORDS } from './competitor-words';
+import { DEVICE_WORDS, FIELD_WORDS, FOCUS, TOPIC_WORDS } from './competitor-words';
 import { ConsoleForm } from './console-form';
 
 /** What a person fills in on the page of competitors (T-2376 to T-2378, D-620). */
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const FIELD =
   'min-h-touch w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus';
 export const SECOND = `min-h-touch rounded-control border border-strong bg-surface px-3 text-sm text-fg hover:bg-surface-raised disabled:opacity-60 ${FOCUS}`;
@@ -42,6 +43,11 @@ function Labelled({ words, children }: { words: string; children: ReactNode }) {
     </label>
   );
 }
+
+/** What the form opened with: only what was changed since is sent, so an old form undoes nobody's work. */
+const Was = ({ fields }: { fields: Record<string, string | boolean> }) => (
+  <input type="hidden" name="was" value={JSON.stringify(fields)} />
+);
 
 /**
  * One press that changes something and says how it went. With `sure`, the
@@ -103,7 +109,20 @@ export function CompetitorForm({ one }: { one?: Competitor }) {
       action={saveCompetitor}
       submit={one === undefined ? t('افزودن رقیب', 'Add the competitor') : t('ذخیره', 'Save')}
     >
-      {one !== undefined && <input type="hidden" name="id" value={one.id} />}
+      {one !== undefined && (
+        <>
+          <input type="hidden" name="id" value={one.id} />
+          <Was
+            fields={{
+              name: one.name,
+              name_fa: one.name_fa ?? '',
+              field: one.field,
+              summary: one.summary ?? '',
+              main: one.main,
+            }}
+          />
+        </>
+      )}
       <div className="grid gap-3 md:grid-cols-3">
         <Labelled words={t('نام به لاتین', 'Name')}>
           <input
@@ -203,6 +222,15 @@ export function PageEditForm({ page }: { page: CompetitorPage }) {
   return (
     <ConsoleForm action={editCompetitorPage} submit={t('ذخیره', 'Save')}>
       <input type="hidden" name="id" value={page.id} />
+      <Was
+        fields={{
+          url: page.url,
+          topic: page.topic,
+          label: page.label ?? '',
+          mode: page.mode,
+          terms_note: page.terms_note ?? '',
+        }}
+      />
       <div className="grid gap-3 md:grid-cols-[2fr_1fr_1fr]">
         <Labelled words={t('نشانی', 'Address')}>
           <input
@@ -255,19 +283,27 @@ export function PageEditForm({ page }: { page: CompetitorPage }) {
   );
 }
 
-export function RemovePictureForm({ pictureId }: { pictureId: string }) {
+/** Names the picture it takes away, before and after: once one is gone, the next one stands in its place. */
+export function RemovePictureForm({
+  picture,
+}: {
+  picture: Pick<CompetitorPicture, 'id' | 'seen_on' | 'device'>;
+}) {
   const t = useT();
+  const which = `${t.when(picture.seen_on, false)}${t.comma}${t(DEVICE_WORDS[picture.device])}`;
   return (
     <ConsoleForm
       action={removeCompetitorPicture}
-      submit={t('برداشتن همیشگی عکس', 'Take the picture away for good')}
+      submit={t(`برداشتن همیشگی عکس ${which}`, `Take away for good: ${which}`)}
       submitClassName={`${SECOND} border-danger text-danger`}
     >
-      <input type="hidden" name="id" value={pictureId} />
+      <input type="hidden" name="id" value={picture.id} />
+      <input type="hidden" name="seen_on" value={picture.seen_on} />
+      <input type="hidden" name="device" value={picture.device} />
       <p className="text-sm text-muted">
         {t(
-          'فایل عکس پاک می‌شود و برنمی‌گردد؛ روز، توضیح و یادداشت‌هایش می‌ماند.',
-          'Its file is deleted and does not come back; its day, note and remarks stay.',
+          `فایل عکس ${which} پاک می‌شود و برنمی‌گردد؛ روز، توضیح و یادداشت‌هایش می‌ماند.`,
+          `The file of ${which} is deleted and does not come back; its day, note and remarks stay.`,
         )}
       </p>
       <Labelled words={t('دلیل', 'Reason')}>
@@ -296,9 +332,20 @@ export function ComparisonForm({
   conclusion?: string | null;
 }) {
   const t = useT();
+  const router = useRouter();
+  // Once saved, the address names it: the same form then changes it, and never saves a second one.
+  const save: typeof saveComparison = async (state, form) => {
+    const answer = await saveComparison(state, form);
+    if (id === undefined && answer.error === null && typeof answer.id === 'string') {
+      const here = new URL(window.location.href);
+      here.searchParams.set('saved', answer.id);
+      router.replace(`${here.pathname}${here.search}`, { scroll: false });
+    }
+    return answer;
+  };
   return (
     <ConsoleForm
-      action={saveComparison}
+      action={save}
       submit={id === undefined ? t('ذخیره‌ی مقایسه', 'Save the comparison') : t('ذخیره', 'Save')}
     >
       {id !== undefined && <input type="hidden" name="id" value={id} />}
@@ -335,17 +382,17 @@ export function ComparisonForm({
 /** An idea becomes a teammate request, with where it was seen. */
 export function RequestFromNote({
   noteId,
-  body,
   seen,
 }: {
   noteId: string;
-  body: string;
-  /** Whose page, which and when: the request's second line. */
+  /** Whose page, which and when: the request's last line. */
   seen: string;
 }) {
   const t = useT();
   return (
-    <ActButton act={() => requestFromNote(noteId, body, `${body}\n\n${seen}`)}>
+    <ActButton
+      act={() => requestFromNote(noteId, [...seen].slice(0, COMPETITOR_SEEN_MAX).join(''))}
+    >
       {t('درخواستش کن', 'Make it a request')}
     </ActButton>
   );

@@ -4,21 +4,16 @@ import type { CompetitorPicture } from '@fmip/contracts';
 import { competitorKeepDays } from '@fmip/contracts/console';
 import { AddPicture } from '../../../competitor-add';
 import { ActButton, PageEditForm, RemovePictureForm } from '../../../competitor-forms';
-import {
-  Coverage,
-  FOCUS,
-  LINK,
-  Name,
-  NoteLine,
-  OpenPage,
-  Thumb,
-  kindWords,
-} from '../../../competitor-parts';
+import { NoteLine } from '../../../competitor-note-line';
+import { Coverage, Name, OpenPage, Thumb, kindWords } from '../../../competitor-parts';
 import { PickButton, PickThese, PickTray } from '../../../competitor-picks';
 import { PictureViewer } from '../../../competitor-viewer';
 import {
   DEVICE_WORDS,
+  FOCUS,
+  LINK,
   competitorsHref,
+  dayWithYear,
   nameOf,
   pageHref,
   pageName,
@@ -69,6 +64,8 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
   const kept = pictures.filter((one) => one.state === 'kept');
   const gone = pictures.filter((one) => one.state !== 'kept');
   const shown = kept.find((one) => one.id === query['picture']) ?? kept[0] ?? null;
+  // A link to one that is gone never passes another off as it.
+  const asked = gone.some((one) => one.id === query['picture']);
   const say = (one: CompetitorPicture): string => pictureWords(competitor, page, one, t);
   // The two newest of one width: what changed since last time, in one press.
   const twins = kept.filter((one) => one.device === (shown ?? kept[0])?.device).slice(0, 2);
@@ -101,6 +98,19 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
         )}
       </div>
 
+      {asked && (
+        <p className="text-sm text-muted">
+          {shown === null
+            ? t(
+                'عکسی که باز کردید دیگر نیست؛ توضیح و یادداشت‌هایش پایین همین صفحه مانده است.',
+                'The picture you opened is gone; its note and remarks are still further down this page.',
+              )
+            : t(
+                'عکسی که باز کردید دیگر نیست؛ توضیح و یادداشت‌هایش پایین همین صفحه مانده است. این تازه‌ترین عکس صفحه است.',
+                'The picture you opened is gone; its note and remarks are still further down this page. This is the newest one.',
+              )}
+        </p>
+      )}
       {shown !== null && (
         <PictureViewer
           key={shown.id}
@@ -154,6 +164,7 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
           }
         >
           <AddPicture
+            key={page.id}
             base={base}
             pageId={page.id}
             url={page.url}
@@ -190,7 +201,7 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
           </ActButton>
         )}
         {gone.length > 0 && (
-          <details className="rounded-card border border-default bg-surface">
+          <details open={asked} className="rounded-card border border-default bg-surface">
             <summary
               className={`flex min-h-12 cursor-pointer items-center px-4 text-sm text-fg marker:content-none ${FOCUS}`}
             >
@@ -203,7 +214,7 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
               {gone.map((one) => (
                 <li key={one.id} className="flex flex-col gap-2 text-sm">
                   <p className="text-muted">
-                    {t.when(one.seen_on, false)}
+                    {dayWithYear(one.seen_on, t)}
                     {t.comma}
                     {t(DEVICE_WORDS[one.device])}
                     {t.comma}
@@ -251,7 +262,7 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
                 )}
               </p>
             )}
-            {shown !== null && <RemovePictureForm key={shown.id} pictureId={shown.id} />}
+            {shown !== null && <RemovePictureForm picture={shown} />}
             <ActButton act={archiveCompetitorPage.bind(null, page.id, !page.archived)}>
               {page.archived
                 ? t('برگرداندن این صفحه', 'Bring this page back')
