@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3284), grouped by folder, with one line on
+Every file in the repository (3288), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -279,7 +279,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 95
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 99
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -3358,6 +3358,7 @@ machine, `docs/18-handover.md`.
 | `finding-triage.tsx` | A finding's triage, on its row and on its own page (T-1908, D-456 point 2). |
 | `findings.fixture.ts` | Findings in every state the findings page draws (T-1908), for `finding-triage.spec.tsx` and local screenshots. |
 | `findings.tsx` | The findings page's server pieces (T-1908, D-456 point 2): a row with its triage, the five counts, and the view the client part is handed. |
+| `form-styles.ts` | The buttons and fields of the console's forms that open under a row (T-2289, T-2306). |
 | `heartbeat-clock.tsx` | The heartbeat bar's clock (T-1906, D-456). |
 | `inbox.spec.tsx` | Tests for `inbox`. |
 | `inbox.tsx` | «منتظر شما» (T-2209): everything in the console that waits on a person, one row a kind, the nearest deadline first. |
@@ -3398,6 +3399,9 @@ machine, `docs/18-handover.md`.
 | `server-refresh.tsx` | «به‌روز شد … پیش», the button, and the renewal each minute while the tab is seen. |
 | `server-report.fixture.ts` | An answer of `GET /console/server` for the page's specs (T-2274), near the real figures of 2026-12-25. |
 | `server-words.ts` | The words of the server page (T-2274, D-566): words for every key the watchdog writes. |
+| `site-offers.ts` | What may be changed now, as the page offers it (T-2306): one button, what it will do, and what the form sends. |
+| `site-words.ts` | The words of the console's page «مدیریت سایت» (T-2306, D-590), in both of its languages: what each setting is, what a change will do, and who made the last one. |
+| `site.fixture.ts` | Made-up settings for the specs and the screenshots (T-2306): real competitions, nobody real. |
 | `social-desk.tsx` | «میز انتشار» (T-2214, the maintainer's choice of 2026-12-23): the approval queue as a desk of three parts, the queue, the post as it will be seen, and what was checked beside the decision. |
 | `social-generation.spec.tsx` | Tests for `social-generation`. |
 | `social-generation.tsx` | «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the social desk makes, apart from the kill switch that stops publishing. "Stop all", the clip and card switches with what each combination does, each co… |
