@@ -292,7 +292,7 @@ describe('the page', () => {
 
   it('lists what is due with the reason, the notes, what is saved, and the list itself', async () => {
     const due = await list({ view: 'due' });
-    expect(due).toContain('محمد عکس تازه خواسته');
+    expect(due).toContain('<bdi>محمد</bdi> عکس تازه خواسته');
     const notes = await list({ view: 'notes' });
     expect(notes).toContain('درخواستش کن');
     expect(notes).toContain('درخواست شده است');
