@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { signIn } from '@/lib/console-actions';
 import { consoleT } from '@/lib/console-t-server';
 import { ConsoleForm } from '../../console-form';
+import { LangSwitch } from '../../lang-switch';
 import { inputClass } from '../../ui';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -46,6 +47,9 @@ export default async function ConsoleSignInPage() {
             />
           </label>
         </ConsoleForm>
+        <div className="mt-5 flex justify-center border-t border-default pt-4">
+          <LangSwitch />
+        </div>
       </div>
     </main>
   );

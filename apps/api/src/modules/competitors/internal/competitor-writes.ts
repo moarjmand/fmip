@@ -11,6 +11,7 @@ import type { ProcessedImage } from '../../../pictures/upload';
 import type { FiledRequest } from '../../agents-console/console-request-events.service';
 import { ConsoleAudit } from '../../agents-console/console-audit.service';
 import { ConsoleRequests } from '../../agents-console/console-requests.service';
+import { overCeiling } from '../../console-acting/console-acting.service';
 import type {
   ComparisonInput,
   CompetitorInput,
@@ -209,7 +210,7 @@ export class CompetitorWrites {
       await client.query('BEGIN');
       // The person first and the page unlocked: every write locks in that order,
       // so two pictures added at once wait for each other and never cross.
-      const wait = await this.audit.overCeiling(client, by, PICTURE_CEILING, [ADDED]);
+      const wait = await overCeiling(client, by, PICTURE_CEILING, [ADDED]);
       if (wait !== null) {
         // The refusal is counted (T-811), so this much is kept.
         await client.query('COMMIT');
@@ -455,7 +456,7 @@ export class CompetitorWrites {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const wait = await this.audit.overCeiling(client, by, ceiling, counted);
+      const wait = await overCeiling(client, by, ceiling, counted);
       if (wait !== null) {
         await client.query('COMMIT');
         return { kind: 'limited', ceiling, retryAfterSeconds: wait };
