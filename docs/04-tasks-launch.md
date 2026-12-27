@@ -406,3 +406,14 @@ has seen screenshots.
 | `[ ]` T-2306 | **The page «مدیریت سایت»** (VISIBLE; D-590) | T-2304 | `- [ ]` each setting: what it does, how it stands, its default, who changed it last, when and why; `- [ ]` a change says what will happen before it is made and what did after; `- [ ]` read-only, unread, stale and refused each say so in words; `- [ ]` keyboard and screen reader, 24 px targets, no sideways scroll at 360 px, light and dark; `- [ ]` screenshots approved |
 | `[ ]` T-2307 | **The competitions' order, by button and by number** (VISIBLE; D-590). Up, down and "to place…", no dragging; the draft is reviewed before it is saved, and the list before the last save can be put back | T-2305, T-2306 | `- [ ]` moved without a mouse, the focus stays with the row and its new place is said; `- [ ]` the review lists every move from and to; `- [ ]` screenshots approved |
 | `[ ]` T-2308 | **Sign-ups closed from the console** (waits for the maintainer; D-590). A `signups` switch beside `SIGNUPS_CLOSED`: closed when either says so | the maintainer's decision, T-2304 | `- [ ]` decided |
+
+### The Stadio Mind logo, header and stand (2026-12-27)
+
+The maintainer chose them from pictures on 2026-12-26 and 2026-12-27
+(`E:/FMIP/ops/reports/designer/2026-12-26-brand-preview/`); D-630 says what was
+decided.
+
+| Task | What | Depends on | Acceptance criteria |
+|---|---|---|---|
+| `[ ]` T-2400 | **The new header, and the home page's stand with the slogan** (VISIBLE; D-630). The logo in the header and the footer; the ball on the line under the current entry; on the home page the seats, the large logo and "Where football thinks together" in dots; "A forecast model that shows its record in public" gone from the home page in both languages | the maintainer's choice of 2026-12-27 | `- [ ]` one row from 1024px in English and Persian, nothing past the frame, no sideways scroll from 320px; `- [ ]` nothing moves on load; `- [ ]` one copy of every link, keyboard focus visible on each, axe clean on Day and Night; `- [ ]` the first-load budgets hold; `- [ ]` real-data screenshots approved; `- [ ]` deployed |
+| `[ ]` T-2401 | **The favicon, the app icons, the share cards and the social pictures in the new logo** (VISIBLE; D-630). A small sign of it has to be drawn first: the whole logo cannot be read at 32px | T-2400 deployed, the desk's answers on the ball and the letters | `- [ ]` drawn and approved; `- [ ]` built |

@@ -1268,3 +1268,23 @@ Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew
 **Rejected.** *Instagram's own API*: more metrics and the followers, for a new app, a review and a token to keep; it can be added behind the same port. *X's API*: paid. *Reading when the page is opened*: a person's visit would spend the account's requests and could pause publishing. *A row overwritten each day*: posts could only be compared at whatever age they happen to be.
 
 **Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333).
+
+
+## D-630 — The Stadio Mind logo, the ball on the line, and a stand with the slogan on the home page
+
+Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the header and the footer, and D-421's strap on the home page · Amends D-263 and D-267 (turquoise is no longer the model's alone: the logo has its own), D-281 and T-1991 (the header's search field) · The maintainer chose the logo, the menu and the slogan's design from pictures on 2026-12-26 and 2026-12-27
+
+**Context.** The maintainer brought a logo of their own (two arcs over "Stadio Mind", a football for the last o) and chose, from ten each, the menu "the ball on the line" and the slogan "Where football thinks together" set as supporters' dots. The amber and the grounds stay as they are.
+
+**Decision.**
+1. The logo is one drawing in the theme's colours (`BrandLogo`, the `--token-mark` colours), in the header and the footer. The product's name stays "Stadiomind", as text beside it: titles, addresses and what a screen reader says do not change.
+2. The logo's turquoise is a token of its own. It colours the logo, the stand and the slogan's second line and no figure, label or control; what the model says keeps `--token-model` and its word "Model" (rule 6).
+3. In the bar the current entry is ink, with the ball under it on the header's line; below 1024px the ball rolls along the line as the page is read, by the browser's scroll timeline and no script, and not where less motion is asked for.
+4. The home page alone has a stand over the header: rows of seats round the logo, a few lit, and the slogan in the same dots. It scrolls away, and the header then shows the logo. One copy of every link: the header's home link lies over the stand's logo, and on a phone the header itself lies over the stand.
+5. The slogan is English in every language, as the logo is, and is text for a screen reader.
+6. "A forecast model that shows its record in public" leaves the home page, in every language, with its link. The model's record is one press away in the header ("The model"). The line stays in the page description, on About and on the share cards until the maintainer says otherwise.
+7. From 1280px search is a magnifier that opens into the same field, 18rem wide, over the nav's end. In the row it had 112px beside a guest's two buttons.
+
+**Rejected.** *The logo as a picture file for each theme*: a request more, and a flash when the theme changes. *The seats as markup*: 20 KB in every page; they are masks a page asks for only where they are drawn. *A second header for the home page's phone*: every link twice for a keyboard and a screen reader.
+
+**Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.

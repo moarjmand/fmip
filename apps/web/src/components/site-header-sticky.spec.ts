@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 const HERE = __dirname;
 const STYLES = readFileSync(join(HERE, '..', 'app', 'globals.css'), 'utf8');
+const BRAND = readFileSync(join(HERE, '..', 'app', 'brand', 'brand.css'), 'utf8');
 const HEADER = readFileSync(join(HERE, 'site-header.tsx'), 'utf8');
 const MATCH = readFileSync(join(HERE, 'match-centre-view.tsx'), 'utf8');
 const TABS = readFileSync(join(HERE, 'shell-nav.tsx'), 'utf8');
@@ -49,7 +50,7 @@ const BLOCK = STYLES.indexOf('The sticky header (T-1759, D-376');
 describe('the header sticks (T-1759, D-376)', () => {
   it('is the header itself, by two classes, with no script and no height of its own', () => {
     expect(HEADER).toContain('<header className="site-header ');
-    expect(HEADER).toContain('className={`site-bar page-frame flex items-center');
+    expect(HEADER).toContain('className="site-bar page-frame flex items-center');
     expect(HEADER).not.toMatch(/<header className="relative/);
     expect(HEADER).not.toMatch(/\bmin-h-15\b|\blg:h-16\b/);
     expect(HEADER).not.toMatch(/^'use client'/);
@@ -71,16 +72,18 @@ describe('the header sticks (T-1759, D-376)', () => {
     expect(PICK).toMatch(/fixed inset-x-0 bottom-0 z-20 /);
   });
 
-  it('is 48px on a phone (its hairline included) and 56px from 768px', () => {
+  it('is 48px on a phone (its line included) and 56px from 768px', () => {
     expect(rule(':root', BLOCK)).toMatch(/^--site-header-height: 3rem;/);
-    expect(rule('.site-bar', BLOCK)).toBe('min-block-size: calc(3rem - 1px);');
+    expect(rule('.site-bar', BLOCK)).toBe('min-block-size: 3rem;');
     const md = media('(width >= 48rem)', BLOCK).body;
     expect(md).toMatch(/:root \{\s*--site-header-height: 3\.5rem;\s*\}/);
     expect(md).toMatch(/\.site-bar \{\s*min-block-size: 3\.5rem;\s*\}/);
     const lg = media('(width >= 64rem)', BLOCK).body;
     expect(lg).toMatch(/\.site-bar \{\s*block-size: 3\.5rem;\s*\}/);
-    // The hairline is the phone's alone, so 56px from 768px is the bar's own.
-    expect(HEADER).toContain('border-b border-default bg-surface md:border-b-0');
+    // The line the ball lies on is painted inside the header (T-2400, D-630): it adds no height.
+    expect(HEADER).toContain('<header className="site-header bg-canvas">');
+    expect(BRAND).toMatch(/\.site-header \{\s*background-image: linear-gradient/);
+    expect(BRAND).not.toMatch(/\.site-header \{[^}]*\bborder/);
   });
 
   it('lets a jump land clear of it, only where there is one (not the agents console)', () => {

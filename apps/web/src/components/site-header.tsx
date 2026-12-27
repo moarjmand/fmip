@@ -1,9 +1,10 @@
 import { cookies } from 'next/headers';
 import Link from '@/components/ui/link';
 import { cache } from 'react';
-import { BrandMark } from '@/components/brand-mark';
+import { BrandLogo } from '@/components/brand-logo';
 import { CompetitionsMenu } from '@/components/competitions-menu';
 import { HeldLanguageNotice } from '@/components/held-language-notice';
+import { HomeStand } from '@/components/home-stand';
 import { Translated } from '@/components/translated';
 import { LanguagePicker } from '@/components/language-picker';
 import { MomentsRail } from '@/components/moments-rail';
@@ -86,24 +87,26 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The one header (D-199, Stadiomind D-263, D-267). It follows the theme, as
- * the Design System's header does: the raised surface on a phone, the page's
- * ground from 768px, where the matchday rail continues it below.
+ * The one header (D-199, Stadiomind D-263, D-267; the Stadio Mind logo and
+ * the ball on the line, T-2400, D-630). It stands on the page's ground, with a
+ * 2px line at its foot.
  *
  * From 1024px one row, always (T-1534: a row that wrapped when Archivo
- * arrived moved the whole page): the wordmark, the nav (Matches,
- * Competitions, Predictions, The model, News, Highlights, then More with
- * the founder's analysis and Watch; D-281), then at the end the search
- * field, the language picker (a globe and the page's language, D-281), the
- * theme (Auto, Day, Night) and Sign in or the member's menu. The search
- * field is what gives way: it shrinks first, down to 7.5rem, where its word
- * is still whole, and then a member's handle is cut short (T-1991); below
- * 1280px it is a search link, the mark stands without its name and the
- * row's gaps and the nav's padding are tighter. On a phone or a tablet it
- * is the wordmark, search and the Menu (`<details>`, no script), which holds
- * the nav, the language, the theme and the account; on a phone the five main
- * sections are also in the bottom tab bar. What Stadiomind is and its rules
- * are in the site footer (`site-footer.tsx`).
+ * arrived moved the whole page): the logo, the nav (Matches, Competitions,
+ * The model, News, Highlights, then More with the leaderboard, the founder's
+ * analysis and Watch; D-577), the ball under the current entry, then at the
+ * end search, the language picker (a globe and the page's language, D-281),
+ * the theme (Auto, Day, Night) and Sign in or the member's menu. Search is a
+ * magnifier that opens into a field; where a member's handle is long, the
+ * handle is what is cut (T-1991). Below 1280px search is a link and the row
+ * is tighter. On a phone or a tablet it is the logo, search and the Menu
+ * (`<details>`, no script), which holds the nav, the language, the theme and
+ * the account; on a phone the five main sections are also in the bottom tab
+ * bar. What Stadiomind is and its rules are in the site footer
+ * (`site-footer.tsx`).
+ *
+ * On the home page the stand (`home-stand.tsx`) carries the large logo above
+ * it, and the header shows its own once the stand has scrolled away.
  *
  * One copy of every link: from 1024px `.site-menu` in globals.css makes the
  * disclosure `display: contents` (where `::details-content` can be styled),
@@ -158,43 +161,30 @@ export async function SiteHeader({
   const item = 'flex min-h-touch items-center px-3';
   // The header's square tools: search on a phone, the Menu (D-263's 44px buttons).
   const tool =
-    'flex size-touch items-center justify-center rounded-control border border-default bg-surface text-muted';
+    'flex size-touch items-center justify-center rounded-control text-muted hover:text-fg';
 
   return (
     <>
+      {/* The home page's stand over the header: the logo, the seats and the
+        slogan (T-2400, D-630). Nothing on any other page. */}
+      <HomeStand />
       {/* Sticky, 48px on a phone and 56px from 768px, but on the match page
         (T-1759, D-376): `.site-header` and `.site-bar` in globals.css, no
         script. Only the bar is in it; the notices follow it and scroll away. */}
-      <header className="site-header border-b border-default bg-surface md:border-b-0 md:bg-canvas">
+      <header className="site-header bg-canvas">
         <nav
           aria-label={primary.text}
           lang={primary.lang}
-          // A guest's bar carries two account buttons (T-1736, D-358), so from
-          // 1280px it keeps the tighter gaps of 1024px to 1279px (D-281) and
-          // the search field keeps its room. 8px from 1024px (T-1786, D-389):
-          // "Leaderboard" is wider than "Predictions" was, and a guest's
-          // English row at 1024px already ran into the page's gutter.
-          className={`site-bar page-frame flex items-center gap-x-2 ${
-            me === null ? '' : 'xl:gap-x-4'
-          }`}
+          className="site-bar page-frame flex items-center gap-x-0.5 xl:gap-x-1"
         >
           <Link
             href={href('')}
-            className="me-auto flex min-h-touch items-center gap-2.5 font-latin text-fg lg:-order-2 lg:me-0 lg:shrink-0"
+            className="site-home me-auto flex min-h-touch items-center rounded-control lg:-order-2 lg:me-3 lg:shrink-0 xl:me-6"
             data-testid="nav-home"
           >
-            {/* The mark in the colours of the ground it stands on (D-267):
-              the header follows the theme, so both are drawn and globals.css
-              shows the one the theme asks for. */}
-            <BrandMark size={26} ground="day" className="brand-mark-day shrink-0" />
-            <BrandMark size={26} ground="night" className="brand-mark-night shrink-0" />
-            {/* The wordmark (D-262): Archivo 850 at 125% width, in capitals by
-              CSS so a screen reader says the name rather than its letters.
-              From 1024px to 1279px the mark stands alone so the row holds
-              (T-1534), the name kept for a screen reader. */}
-            <span className="text-base leading-none font-[850] tracking-wide uppercase font-stretch-expanded lg:text-lg lg:max-xl:sr-only">
-              Stadiomind
-            </span>
+            {/* The name is the text; the logo is its picture (T-2400, D-630). */}
+            <span className="sr-only">Stadiomind</span>
+            <BrandLogo detail="small" className="site-logo" />
           </Link>
           {/* On a phone and a tablet, search is in the header (D-263); from
               1024px it follows the nav, and from 1280px it is the field in
@@ -203,7 +193,7 @@ export async function SiteHeader({
             href={href('/search')}
             aria-label={search.text}
             lang={search.lang}
-            className={`${tool} lg:ms-auto lg:shrink-0 xl:hidden`}
+            className={`${tool} lg:ms-auto lg:w-9 lg:shrink-0 xl:hidden`}
             data-testid="nav-search"
           >
             <Icon>
@@ -230,56 +220,48 @@ export async function SiteHeader({
               <PrimaryNav
                 locale={locale}
                 labels={resolved(lang, NAV_LABELS)}
-                // For a guest the entries keep their 1024px padding from 1280px too.
-                // 2px between entries in the bar (T-1786, D-389): each has its own padding.
-                className={`flex flex-col lg:-order-1 lg:shrink-0 lg:flex-row lg:items-center lg:gap-0.5 ${
-                  me === null ? 'xl:[&_.nav-entry]:px-1.5' : ''
-                }`}
+                // `primary-nav` (brand.css): the entries' padding in the bar and the ball under the current one.
+                className="primary-nav flex flex-col lg:-order-1 lg:shrink-0 lg:flex-row lg:items-center"
               />
-              {/* The Design System's search field: a plain GET form, so it
-                  works before any script, landing on the search page. It is
-                  what gives way (T-1534): it takes the room the rest leave,
-                  up to 16rem; below 1280px it folds into the search link.
-                  Beside a member's menu it starts from 7.5rem and never goes
-                  below it (T-1991): its icon, its word whole ("Search",
-                  «جستجو») and the room Chrome keeps for a search field's
-                  clear button; where the row is tighter, the handle is cut
-                  instead. A guest's row has nothing else that gives way, so
-                  there the field still shrinks to its icon: a floor pushed
-                  the English row 7.3px into the gutter at a 1280px window
-                  with a scrollbar, where the field is 112.7px and its word
-                  still whole (rev-2026-11-30-08). */}
-              <form
-                action={href('/search')}
-                role="search"
-                className={`site-search relative hidden xl:ms-auto xl:flex xl:max-w-64 xl:grow ${
-                  me === null ? 'xl:min-w-11 xl:basis-64' : 'xl:min-w-30 xl:basis-30'
-                }`}
-                data-testid="nav-search-form"
-              >
-                <label className="flex h-11 w-full min-w-0 items-center overflow-hidden gap-2 rounded-control border border-strong bg-surface px-3 text-caption focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
-                  <Icon>
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="m20 20-4-4" />
-                  </Icon>
-                  <span className="sr-only" lang={search.lang}>
-                    {search.text}
-                  </span>
-                  {/* Suggestions while typing (T-1844, D-435); the list hangs from the form. */}
-                  {/* No Suspense: the layout reads cookies, so every page renders per
-                      request and the field is drawn in place, the term in the server's
-                      HTML (as shell-nav.tsx reads useSearchParams, T-1850 review). */}
-                  <HeaderSearchFieldLazy
-                    locale={locale}
-                    words={suggestWords(locale)}
-                    // Its own name: the list and the live region inside the label must not join it.
-                    label={search.text}
-                    placeholder={placeholder.text}
-                    inputClassName="w-full min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-caption"
-                    testId="nav-search-input"
-                  />
-                </label>
-              </form>
+              {/* The search field: a plain GET form, so it works before any
+                  script, landing on the search page. A magnifier at rest, it
+                  opens to 18rem over the nav's end when it has the focus
+                  (T-2400, D-630; `site-search` in brand.css), so the row no
+                  longer has to leave it room; below 1280px it is the search
+                  link. */}
+              <div className="site-search-slot hidden xl:ms-auto xl:block">
+                <form
+                  action={href('/search')}
+                  role="search"
+                  className="site-search"
+                  data-testid="nav-search-form"
+                >
+                  <label className="focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
+                    <span className="site-search-icon">
+                      <Icon>
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-4-4" />
+                      </Icon>
+                    </span>
+                    <span className="sr-only" lang={search.lang}>
+                      {search.text}
+                    </span>
+                    {/* Suggestions while typing (T-1844, D-435); the list hangs from the form. */}
+                    {/* No Suspense: the layout reads cookies, so every page renders per
+                        request and the field is drawn in place, the term in the server's
+                        HTML (as shell-nav.tsx reads useSearchParams, T-1850 review). */}
+                    <HeaderSearchFieldLazy
+                      locale={locale}
+                      words={suggestWords(locale)}
+                      // Its own name: the list and the live region inside the label must not join it.
+                      label={search.text}
+                      placeholder={placeholder.text}
+                      inputClassName="site-search-input"
+                      testId="nav-search-input"
+                    />
+                  </label>
+                </form>
+              </div>
               {/* The globe (D-281): nothing until a second language is finished (T-306) and not held back (T-1163). */}
               <LanguagePicker
                 languages={offeredLanguages(offeredGiven(holds))}
@@ -290,7 +272,7 @@ export async function SiteHeader({
                 <ThemeSwitch locale={locale} current={theme} variant="compact" />
               </div>
               {me === null ? (
-                <div className="flex flex-col lg:flex-row lg:items-center lg:gap-2">
+                <div className="flex flex-col lg:flex-row lg:items-center">
                   {/* A guest's Settings is the appearance alone: text size, contrast, motion (T-621).
                       In the phone's Menu only (T-1736, D-358): the desktop bar gives
                       its place to Create account, and the footer links Settings on
@@ -310,17 +292,17 @@ export async function SiteHeader({
                       is the view's filled one, globals.css does not draw it
                       (`header-create-account`, T-1737). 10px of padding in the
                       bar (T-1786, D-389), so a guest's English row fits at 1024px. */}
-                  <div className="mt-1 flex flex-col gap-2 lg:mt-0 lg:flex-row-reverse lg:items-center">
+                  <div className="mt-1 flex flex-col gap-2 lg:mt-0 lg:flex-row-reverse lg:items-center lg:gap-1">
                     <Link
                       href={href('/register')}
-                      className="header-create-account inline-flex h-11 items-center justify-center rounded-control border border-brand bg-brand px-4 text-sm font-extrabold whitespace-nowrap text-on-brand hover:brightness-95 lg:px-2.5"
+                      className="header-create-account inline-flex h-11 items-center justify-center rounded-control border border-brand bg-brand px-4 text-sm font-extrabold whitespace-nowrap text-on-brand hover:brightness-95 lg:h-10 lg:rounded-[0.75rem] lg:px-3 xl:px-4"
                       data-testid="nav-create-account"
                     >
                       <Translated locale={locale} message="shell.register" />
                     </Link>
                     <Link
                       href={href('/login')}
-                      className="inline-flex h-11 items-center justify-center rounded-control border border-strong px-4 text-sm font-bold whitespace-nowrap hover:bg-surface-raised lg:px-2.5"
+                      className="inline-flex h-11 items-center justify-center rounded-control border border-strong px-4 text-sm font-bold whitespace-nowrap hover:bg-surface-raised lg:border-transparent lg:px-2 xl:px-3"
                       data-testid="nav-sign-in"
                     >
                       <Translated locale={locale} message="nav.signIn" />

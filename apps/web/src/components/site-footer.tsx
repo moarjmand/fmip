@@ -1,5 +1,5 @@
 import Link from '@/components/ui/link';
-import { BrandMark } from '@/components/brand-mark';
+import { BrandLogo } from '@/components/brand-logo';
 import { FeedbackLink, feedbackAddress } from '@/components/feedback-link';
 import { LanguagePicker } from '@/components/language-picker';
 import { MessageText } from '@/components/message-text';
@@ -73,14 +73,11 @@ export async function SiteFooter({ locale }: { locale: string }) {
         <div className="flex flex-col gap-3">
           <Link
             href={href('')}
-            className="flex min-h-touch items-center gap-2.5 self-start font-latin text-fg"
+            className="flex min-h-touch items-center self-start rounded-control"
             data-testid="footer-home"
           >
-            <BrandMark size={26} ground="day" className="brand-mark-day shrink-0" />
-            <BrandMark size={26} ground="night" className="brand-mark-night shrink-0" />
-            <span className="text-base leading-none font-[850] tracking-wide uppercase font-stretch-expanded">
-              Stadiomind
-            </span>
+            <span className="sr-only">Stadiomind</span>
+            <BrandLogo detail="small" className="h-12 w-auto" />
           </Link>
           <p className="max-w-sm text-sm text-muted" data-testid="footer-tagline">
             <Translated locale={lang} message="shell.footer.tagline" />
