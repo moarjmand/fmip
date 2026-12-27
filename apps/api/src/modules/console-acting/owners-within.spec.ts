@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { Pool, type PoolClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule, PG_POOL } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
 import { HomepageModule } from '../homepage/homepage.module';
@@ -145,16 +145,36 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
     }, 60_000);
 
     it('orders two first writes of a switch: one changes it, the other is told how it stands', async () => {
-      const pause = () =>
-        within((client) =>
-          incident.setSwitchWithin(client, {
-            name: 'panel',
-            paused: true,
-            actorId,
-            reason: 'at the same moment',
-          }),
+      const pause = (client: PoolClient) =>
+        incident.setSwitchWithin(client, {
+          name: 'panel',
+          paused: true,
+          actorId,
+          reason: 'at the same moment',
+        });
+      const first = await pool.connect();
+      try {
+        const { rows } = await first.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+        await first.query('BEGIN');
+        expect(await pause(first)).toBe('changed');
+        const second = within(pause);
+        // The second has begun and waits for the first, which has not committed.
+        await vi.waitFor(
+          async () => {
+            const waiting = await pool.query(
+              'SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))',
+              [rows[0]!.pid],
+            );
+            expect(waiting.rowCount).toBe(1);
+          },
+          { timeout: 10_000, interval: 50 },
         );
-      expect((await Promise.all([pause(), pause()])).sort()).toEqual(['changed', 'unchanged']);
+        await first.query('COMMIT');
+        expect(await second).toBe('unchanged');
+      } finally {
+        await first.query('ROLLBACK');
+        first.release();
+      }
       expect(await audits('panel')).toEqual(['incident.pause']);
     });
 
