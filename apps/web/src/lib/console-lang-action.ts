@@ -15,7 +15,8 @@ export async function setConsoleLang(form: FormData): Promise<void> {
     name: CONSOLE_LANG_COOKIE,
     value: consoleLangOf(form.get('lang')),
     httpOnly: true,
-    sameSite: 'strict',
+    // Not strict: a page opened from a link in a mail is in the language too.
+    sameSite: 'lax',
     path: (await consoleBase()) || '/',
     maxAge: CONSOLE_LANG_MAX_AGE,
     secure: process.env.NODE_ENV === 'production',

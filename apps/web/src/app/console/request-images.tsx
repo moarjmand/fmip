@@ -917,9 +917,11 @@ export function Lightbox({
   const move = (step: number) => {
     if (index !== null && count > 0) onIndex((index + step + count) % count);
   };
+  // The next picture stands to the left in Persian and to the right in English.
+  const toTheLeft = t.dir === 'rtl' ? 1 : -1;
   const keys = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
-    if (event.key === 'ArrowLeft') move(1);
-    else if (event.key === 'ArrowRight') move(-1);
+    if (event.key === 'ArrowLeft') move(toTheLeft);
+    else if (event.key === 'ArrowRight') move(-toTheLeft);
     else return;
     event.preventDefault();
   };
@@ -930,8 +932,8 @@ export function Lightbox({
     if (start.current === null) return;
     const dx = event.clientX - start.current;
     start.current = null;
-    // Right to left: dragging to the right brings in the next picture.
-    if (Math.abs(dx) > 50) move(dx > 0 ? 1 : -1);
+    // Dragging to the right brings in the picture that stands to the left.
+    if (Math.abs(dx) > 50) move(dx > 0 ? toTheLeft : -toTheLeft);
   };
 
   return (
@@ -1003,7 +1005,7 @@ export function Lightbox({
                 aria-label={t('تصویر قبلی', 'Previous image')}
                 className={`absolute start-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-strong bg-surface text-2xl text-fg ${FOCUS}`}
               >
-                ›
+                {t('›', '‹')}
               </button>
               <button
                 type="button"
@@ -1011,7 +1013,7 @@ export function Lightbox({
                 aria-label={t('تصویر بعدی', 'Next image')}
                 className={`absolute end-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-strong bg-surface text-2xl text-fg ${FOCUS}`}
               >
-                ‹
+                {t('‹', '›')}
               </button>
             </>
           )}

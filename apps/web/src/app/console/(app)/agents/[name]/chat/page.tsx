@@ -50,7 +50,7 @@ export default async function ConsoleAgentChatPage({ params, searchParams }: Pro
     <>
       <div className="flex flex-col gap-2">
         <Link href={`/agents/${encodeURIComponent(name)}`} className="text-sm text-accent">
-          → {agentTitle(name, t)}
+          {t('→', '←')} {agentTitle(name, t)}
         </Link>
         <div className="flex items-center gap-3">
           <AgentPortrait name={name} size={56} />

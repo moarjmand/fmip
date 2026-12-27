@@ -268,7 +268,7 @@ export default async function ConsoleBoardPage({
     who: asked.who ?? '',
   };
   const filtered = filter.q !== '' || filter.label !== '' || filter.who !== '';
-  const cards = all.filter((card) => matches(card, filter));
+  const cards = all.filter((card) => matches(card, filter, t));
   const open = all.filter((card) => card.column !== 'done');
   const names = new Set(all.flatMap((card) => (card.assignee === null ? [] : [card.assignee])));
   const people = [...new Set([...PEOPLE, ...names])];
@@ -327,8 +327,8 @@ export default async function ConsoleBoardPage({
         >
           <option value="">{t('همه‌ی برچسب‌ها', 'All labels')}</option>
           {labels.map((label) => (
-            <option key={label} value={label}>
-              <Own>{labelWords(label, t)}</Own>
+            <option key={label} value={label} dir={t.own(labelWords(label, t))}>
+              {labelWords(label, t)}
             </option>
           ))}
         </select>
