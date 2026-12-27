@@ -42,8 +42,10 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
  */
 const HOSTS: readonly (readonly [string, CompetitorPageKind])[] = [
   ['instagram.com', 'instagram'],
+  ['instagr.am', 'instagram'],
   ['x.com', 'x'],
   ['twitter.com', 'x'],
+  ['t.co', 'x'],
   ['t.me', 'telegram'],
   ['telegram.me', 'telegram'],
   ['youtube.com', 'youtube'],
@@ -51,6 +53,7 @@ const HOSTS: readonly (readonly [string, CompetitorPageKind])[] = [
   ['tiktok.com', 'tiktok'],
   ['facebook.com', 'facebook'],
   ['fb.com', 'facebook'],
+  ['fb.me', 'facebook'],
   ['threads.net', 'threads'],
   ['threads.com', 'threads'],
   ['aparat.com', 'aparat'],
@@ -92,6 +95,8 @@ const clean = (value: string): string =>
     .replace(/\r\n?/g, '\n')
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
+    // Half of a pair (an emoji cut in two) is no character, and Postgres refuses it.
+    .replace(/\p{Surrogate}/gu, '')
     .trim();
 
 /** Collects the refusals of a body, field by field. */
@@ -293,6 +298,8 @@ export interface NoteInput {
   area: { x: number; y: number; w: number; h: number } | null;
 }
 
+/** The smallest part anybody can see: a thousandth of a side. */
+const LEAST = 0.001;
 const share = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 
@@ -309,8 +316,8 @@ export function checkNote(body: unknown): Checked<NoteInput> {
       share(y) &&
       share(w) &&
       share(h) &&
-      w > 0 &&
-      h > 0 &&
+      w >= LEAST &&
+      h >= LEAST &&
       x + w <= 1.0001 &&
       y + h <= 1.0001
     )

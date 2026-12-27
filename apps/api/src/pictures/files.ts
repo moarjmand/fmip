@@ -6,7 +6,17 @@
  */
 
 import { createReadStream, type ReadStream } from 'node:fs';
-import { mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  lstat,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -113,7 +123,8 @@ export class PictureFiles {
       for (const name of await names(join(top, owner))) {
         if (keep.has(`${this.folder}/${owner}/${name}`)) continue;
         const path = join(top, owner, name);
-        const info = await stat(path).catch(() => null);
+        // The entry itself, not what a link points at.
+        const info = await lstat(path).catch(() => null);
         if (info === null || !info.isFile() || info.mtime >= before) continue;
         await rm(path, { force: true });
         removed += 1;

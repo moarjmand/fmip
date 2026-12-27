@@ -13,6 +13,7 @@ import type {
   CompetitorPicturesResponse,
   CompetitorsResponse,
 } from '@fmip/contracts';
+import { COMPETITOR_STORAGE_MAX_BYTES } from '@fmip/contracts/console';
 import { Pool } from 'pg';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -459,6 +460,37 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
     expect((await due()).due).toMatchObject({ why: 'asked', asked_by: PERSON.display_name });
     await added(own, { device: 'desktop' });
     expect(await due()).toMatchObject({ coverage: 'available', due: null, kept: 2 });
+    // The day its last picture goes it is wanted all the more.
+    await pool.query(
+      `UPDATE competitor_picture SET seen_on = $2::date - 100, expires_on = $2::date
+        WHERE page_id = $1`,
+      [own, TODAY],
+    );
+    expect(await due()).toMatchObject({ coverage: 'not_supplied', due: { why: 'old' }, gone: 2 });
+  });
+
+  it('takes nothing for a competitor that was put away, and nothing past the room', async () => {
+    const rival = await made('competitors', { name: `Away ${RUN}`, field: 'media' });
+    const its = await made(`competitors/${rival}/pages`, {
+      url: `https://away-${RUN}.com/`,
+      topic: 'home',
+    });
+    await call('PATCH', `competitors/${rival}`, { archived: true });
+    expect((await upload(its, await png())).statusCode).toBe(409);
+    const more = { url: `https://away-${RUN}.com/news`, topic: 'news' };
+    expect((await call('POST', `competitors/${rival}/pages`, more)).status).toBe(409);
+    await call('PATCH', `competitors/${rival}`, { archived: false });
+
+    const big = await added(its);
+    await pool.query(`UPDATE competitor_picture SET byte_size = $2 WHERE id = $1`, [
+      big,
+      COMPETITOR_STORAGE_MAX_BYTES,
+    ]);
+    const full = await upload(its, await png());
+    expect(full.statusCode).toBe(409);
+    expect(full.json<ApiError>().message).toMatch(/^The room for pictures is full/);
+    await call('POST', `competitor-pictures/${big}/remove`, { reason: 'Room' });
+    expect((await upload(its, await png())).statusCode).toBe(201);
   });
 
   it('notes a part of a picture, turns an idea into a request, and saves a comparison', async () => {
@@ -516,6 +548,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('console comp
       action: 'competitor.note_removed',
       previous: { body: 'Ours could do this' },
     });
+  });
+
+  it('stores pictures of one page sent together, and sends a third one back unread', async () => {
+    const pictures = [await png(), await png(), await png()];
+    const sent = await Promise.all(pictures.map((bytes) => upload(page, bytes)));
+    const codes = sent.map((one) => one.statusCode).sort();
+    // Two at once from one person; none of them ends in the database's own quarrel.
+    expect(codes).toEqual([201, 201, 429]);
+    const late = sent.find((one) => one.statusCode === 429)!;
+    expect(late.headers['retry-after']).toBe('5');
+    // The places are given back.
+    expect((await upload(page, await png())).statusCode).toBe(201);
+  });
+
+  it('refuses a part too small to see and drops half a character, never with a 500', async () => {
+    const picture = await added();
+    const note = (body: string, w: number) =>
+      call<ApiError>('POST', `competitor-pictures/${picture}/notes`, {
+        kind: 'remark',
+        body,
+        area: { x: 0, y: 0, w, h: 0.5 },
+      });
+    expect((await note('Small', 1e-50)).status).toBe(400);
+    expect((await note('Half \ud83d of one', 0.5)).status).toBe(201);
   });
 
   it('stops at the ceilings of an hour, pictures and changes apart', async () => {

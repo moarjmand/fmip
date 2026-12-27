@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PictureFiles, pictureKeys } from './files';
@@ -14,6 +15,28 @@ import { IMAGE_REFUSALS, PAGE_PROFILE, processUpload } from './upload';
  */
 const solid = (width: number, height: number) =>
   sharp({ create: { width, height, channels: 3, background: { r: 200, g: 60, b: 20 } } });
+
+/** A PNG that says its size and depth and holds almost nothing: no test draws 240 MB. */
+function headerOnly(width: number, height: number, depth: 8 | 16): Buffer {
+  const chunk = (type: string, body: Buffer): Buffer => {
+    const named = Buffer.concat([Buffer.from(type, 'latin1'), body]);
+    const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    size.writeUInt32BE(body.length);
+    sum.writeUInt32BE(crc32(named));
+    return Buffer.concat([size, named, sum]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  // Depth, red green blue and alpha, and the only compression, filter and order.
+  head.set([depth, 6, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', head),
+    chunk('IDAT', deflateSync(Buffer.alloc(64))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 describe('a page picture', () => {
   it('keeps a long page as it is, and its thumbnail is the top of it', async () => {
@@ -60,6 +83,16 @@ describe('a page picture', () => {
     // The teammate requests go on taking it, narrowed.
     const request = await processUpload(tall, 'image/png');
     expect(request.ok && request.value.full.height).toBe(2400);
+  });
+
+  it('refuses more pixels than the memory they may take, however few bytes they came in', async () => {
+    // Thirty million pixels of sixteen bits: under the pixel limit, 240 MB in memory.
+    const deep = headerOnly(6000, 5000, 16);
+    expect((await sharp(deep).metadata()).depth).toBe('ushort');
+    expect(await processUpload(deep, 'image/png', PAGE_PROFILE)).toEqual({
+      ok: false,
+      reason: IMAGE_REFUSALS.tooManyPixels,
+    });
   });
 
   it('is not enlarged when it is small', async () => {

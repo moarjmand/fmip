@@ -152,7 +152,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('competitors'
       `SELECT p.url FROM competitor_page p JOIN competitor c ON c.id = p.competitor_id
         WHERE p.created_by IS NULL AND c.created_by IS NULL AND c.name <> 'Spec rival'
           AND (p.mode = 'link_only') <> (p.kind = 'x'
-               OR (p.kind = 'site' AND c.name IN ('FotMob', 'OneFootball', 'BBC Sport')))`,
+               OR (p.kind = 'site' AND c.name IN
+                   ('FotMob', 'OneFootball', 'BBC Sport', 'ESPN', 'Flashscore')))`,
     );
     expect(wrong.rows).toEqual([]);
   });

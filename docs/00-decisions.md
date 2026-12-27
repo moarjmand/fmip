@@ -1235,4 +1235,4 @@ Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575
 
 **Consequences.** Two additive migrations: the tables, and the first nineteen of them (our own site and eighteen rivals the product strategist opened that day, with their pages and the accounts their own sites name); no backfill. A new volume in the compose file and its directory in `apps/api/Dockerfile`. Comparison in time reaches back six months at most. The page is as fresh as the two people keep it; the list of pages due for a picture is what holds that. Losing the server's disk loses the pictures.
 
-**Links only at the start:** FotMob, OneFootball and the BBC, and every X account, whose terms also restrict copying by hand. The page's row says who read which terms and when, and changing it is audited.
+**Links only at the start:** the sites of FotMob, OneFootball, the BBC, ESPN and Flashscore, and every X account, whose terms also restrict copying by hand. The page's row says who read which terms and when, and changing it is audited.

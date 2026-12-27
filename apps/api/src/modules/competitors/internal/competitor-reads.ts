@@ -137,6 +137,9 @@ export function toPage(row: PageRow, pictures: CompetitorPicture[], today: strin
   const latest = { phone: newest('phone'), desktop: newest('desktop') };
   const last = kept[0]?.seen_on ?? null;
   const old = last !== null && last < addDays(today, -COMPETITOR_FRESH_DAYS);
+  // A page that had pictures and has none left wants one all the more: it does
+  // not leave the list on the day its last picture goes.
+  const wanted = old || (last === null && pictures.length > 0);
   return {
     id: row.id,
     competitor_id: row.competitor_id,
@@ -164,7 +167,7 @@ export function toPage(row: PageRow, pictures: CompetitorPicture[], today: strin
         ? null
         : row.asked_at !== null
           ? { why: 'asked', asked_by: row.asked_by, asked_at: row.asked_at.toISOString() }
-          : old
+          : wanted
             ? { why: 'old', asked_by: null, asked_at: null }
             : null,
     archived: row.archived_at !== null,

@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3258), grouped by folder, with one line on
+Every file in the repository (3279), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -158,7 +158,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 14
 - [`apps/api/src/modules/watchdog/internal`](#appsapisrcmoduleswatchdoginternal) — 7
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
-- [`apps/api/src/pictures`](#appsapisrcpictures) — 5
+- [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
 - [`apps/api/src/testing`](#appsapisrctesting) — 3
 - [`apps/api/src/text`](#appsapisrctext) — 4
@@ -342,7 +342,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 93
+- [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 253
@@ -2343,6 +2343,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `at-once.ts` | How many uploads are read and decoded at the same time (T-2373, D-620). |
 | `body.ts` | The raw body of a picture upload (T-1731, D-357; shared since T-2370). |
 | `files.ts` | Private pictures on disk (T-1731, D-357; shared since T-2370, D-620): one folder a use, under it one folder an owner (a request, a page), and in it `<picture>.webp` and `<picture>-thumb.webp`. |
 | `pictures.module.ts` | The one body parser of the picture upload routes (T-2370): imported by every module with one. |

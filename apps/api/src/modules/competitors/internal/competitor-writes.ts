@@ -48,6 +48,7 @@ export const REFUSED = {
   holdsPictures: 'This page still holds pictures: take them away first.',
   linkOnly: 'Only a link is kept for this page, so it takes no picture.',
   putAway: 'This page is put away.',
+  rivalAway: 'This competitor is put away: bring it back first.',
   same: 'This very picture is already here.',
   full: 'The room for pictures is full: take some away first.',
   gone: 'This picture is gone already.',
@@ -87,6 +88,7 @@ const CONSTRAINTS: Record<string, string> = {
 
 interface PageRow {
   id: string;
+  competitor_id: string;
   kind: CompetitorPageKind;
   mode: string;
   asked_at: Date | null;
@@ -142,6 +144,7 @@ export class CompetitorWrites {
     return this.write<string>('competitor.page_added', by, async (client) => {
       const owner = await this.locked(client, 'competitor', competitorId);
       if (owner === null) return { kind: 'missing' };
+      if (owner['archived_at'] !== null) return refused(REFUSED.rivalAway);
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO competitor_page (competitor_id, kind, topic, label, url, mode, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
@@ -197,14 +200,19 @@ export class CompetitorWrites {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const { page, not } = await this.openPage(client, id);
-      if (page === null) return not;
+      // The person first and the page unlocked: every write locks in that order,
+      // so two pictures added at once wait for each other and never cross.
       const wait = await this.audit.overCeiling(client, by, PICTURE_CEILING, [ADDED]);
       if (wait !== null) {
         // The refusal is counted (T-811), so this much is kept.
         await client.query('COMMIT');
         return { kind: 'limited', ceiling: PICTURE_CEILING, retryAfterSeconds: wait };
       }
+      const { rows } = await client.query<PageRow>(`SELECT * FROM competitor_page WHERE id = $1`, [
+        id,
+      ]);
+      const { page, not } = await this.opened(client, rows[0] ?? null);
+      if (page === null) return not;
       if ((await this.stored(client)) >= COMPETITOR_STORAGE_MAX_BYTES) return refused(REFUSED.full);
       return { kind: 'done', value: page.kind };
     } finally {
@@ -476,15 +484,29 @@ export class CompetitorWrites {
   }
 
   /** A page that takes pictures, locked; or why it does not. */
-  private async openPage(
-    client: PoolClient,
-    id: string,
-  ): Promise<{ page: PageRow; not: null } | { page: null; not: Not }> {
-    const page = (await this.locked(client, 'competitor_page', id)) as PageRow | null;
-    if (page === null) return { page: null, not: { kind: 'missing' } };
-    if (page.archived_at !== null) return { page: null, not: refused(REFUSED.putAway) };
-    if (page.mode === 'link_only') return { page: null, not: refused(REFUSED.linkOnly) };
+  private async openPage(client: PoolClient, id: string): Promise<Opened> {
+    return this.opened(
+      client,
+      (await this.locked(client, 'competitor_page', id)) as PageRow | null,
+    );
+  }
+
+  /** Whether a page takes pictures now, or why it does not. */
+  private async opened(client: PoolClient, page: PageRow | null): Promise<Opened> {
+    const not = (why: Not): Opened => ({ page: null, not: why });
+    if (page === null) return not({ kind: 'missing' });
+    if (page.archived_at !== null) return not(refused(REFUSED.putAway));
+    if (page.mode === 'link_only') return not(refused(REFUSED.linkOnly));
+    if (await this.away(client, page.competitor_id)) return not(refused(REFUSED.rivalAway));
     return { page, not: null };
+  }
+
+  private async away(client: PoolClient, competitorId: string): Promise<boolean> {
+    const { rows } = await client.query<{ away: boolean }>(
+      `SELECT archived_at IS NOT NULL AS away FROM competitor WHERE id = $1`,
+      [competitorId],
+    );
+    return rows[0]?.away === true;
   }
 
   private async stored(client: PoolClient): Promise<number> {
@@ -504,11 +526,29 @@ export class CompetitorWrites {
     return this.write<string>(action, by, async (client) => {
       const before = await this.locked(client, table, id);
       if (before === null) return { kind: 'missing' };
+      // What a comparison held goes with it, so the record names the pictures.
+      const pictures =
+        table === 'competitor_comparison'
+          ? (
+              await client.query<{ picture_id: string }>(
+                `SELECT picture_id FROM competitor_comparison_picture
+                  WHERE comparison_id = $1 ORDER BY position`,
+                [id],
+              )
+            ).rows.map((row) => row.picture_id)
+          : undefined;
       await client.query(`DELETE FROM ${table} WHERE id = $1`, [id]);
-      return { kind: 'done', value: id, target: id, previous: before };
+      return {
+        kind: 'done',
+        value: id,
+        target: id,
+        previous: pictures === undefined ? before : { ...before, pictures },
+      };
     });
   }
 }
+
+type Opened = { page: PageRow; not: null } | { page: null; not: Not };
 
 type Table =
   | 'competitor'
