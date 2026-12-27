@@ -1630,7 +1630,7 @@ describe('the Persian-only scan', () => {
 
   // T-2321: a page is headed by the name its link has, so whoever pressed it knows they arrived.
   it.each(['fa', 'en'] as const)('heads each page as the menu names it, in %s', async (lang) => {
-    fixtures.lang = lang;
+    fixtures.lang = lang === 'en' ? lang : undefined;
     const headed = async (path: string) => {
       const { default: Page } = (await import(`./(app)${path}/page`)) as {
         default: (props: { searchParams: Promise<object> }) => Promise<ReactNode>;
