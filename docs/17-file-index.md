@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3268), grouped by folder, with one line on
+Every file in the repository (3271), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -70,7 +70,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
-- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 3
+- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 4
 - [`apps/api/src/modules/console-acting/internal`](#appsapisrcmodulesconsole-actinginternal) — 1
 - [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 6
 - [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 5
@@ -108,7 +108,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/ingestion/internal`](#appsapisrcmodulesingestioninternal) — 97
 - [`apps/api/src/modules/intelligence`](#appsapisrcmodulesintelligence) — 4
 - [`apps/api/src/modules/intelligence/internal`](#appsapisrcmodulesintelligenceinternal) — 4
-- [`apps/api/src/modules/locale-holds`](#appsapisrcmoduleslocale-holds) — 3
+- [`apps/api/src/modules/locale-holds`](#appsapisrcmoduleslocale-holds) — 4
 - [`apps/api/src/modules/locale-holds/internal`](#appsapisrcmoduleslocale-holdsinternal) — 1
 - [`apps/api/src/modules/localised-names`](#appsapisrcmoduleslocalised-names) — 5
 - [`apps/api/src/modules/localised-names/internal`](#appsapisrcmoduleslocalised-namesinternal) — 2
@@ -341,7 +341,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 93
+- [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 251
@@ -1079,6 +1079,7 @@ machine, `docs/18-handover.md`.
 | `console-acting.module.ts` | How the console changes the site (T-2301, D-591): `ConsoleActing`, and the answers its pages share (`console-replies.ts`). |
 | `console-acting.service.ts` | A change of the site made by a console person (D-575, D-591): one transaction in which the right to act is read, the ceiling counted, the change made by the module that owns it, the right read once more, and the console… |
 | `console-replies.ts` | Asked for before anything typed is judged, so a stranger learns nothing from a refusal. |
+| `owners-within.spec.ts` | T-2302 (D-591) against the real schema: what the modules that own a setting promise somebody who changes it inside a transaction of their own. |
 
 ## apps/api/src/modules/console-acting/internal
 
@@ -1486,7 +1487,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `incident-store.ts` | The incident switches' SQL (T-2016, D-488): `incident_switch` and `story_hidden`. |
+| `incident-store.ts` | `stale`: the change it takes back is no longer the one in force. |
 
 ## apps/api/src/modules/ingestion
 
@@ -1644,12 +1645,13 @@ machine, `docs/18-handover.md`.
 | `locale-holds.controller.ts` | Holding back a language that is ready (T-1163, D-155). |
 | `locale-holds.http.spec.ts` | Holding back a language (T-1163, D-155): administrators only, each hold and release with a reason and an audit row carrying what was there before; one hold in force per language; English is never held; a guest reads whi… |
 | `locale-holds.module.ts` | Holding back a language that is ready (T-1163, D-155): owns `locale_hold`. |
+| `locale-holds.service.ts` | The language holds' public surface (T-2302, D-591), for the agents console: the holds there are and were, and the two changes inside its transaction. |
 
 ## apps/api/src/modules/locale-holds/internal
 
 | File | What it is |
 |---|---|
-| `locale-hold-store.ts` | Holding back a language (T-1163, D-155): each hold and release with its `audit_log` row in the same transaction (rule 10), target type `locale`. |
+| `locale-hold-store.ts` | `stale`: the hold the caller showed is no longer the one in force. |
 
 ## apps/api/src/modules/localised-names
 
@@ -4724,6 +4726,7 @@ machine, `docs/18-handover.md`.
 | `console-providers.ts` | The football data providers' comparison on the agents console (T-1830, D-423): which data API the project could buy from, measured on the project's own criteria. |
 | `console-requests.ts` | The teammate requests' runtime constants (T-1728, D-354; pictures T-1731, D-357), on the console's entry point only (`./console`). |
 | `console-server.ts` | The agents console's server page (T-2274, D-566): what the machine under the site uses, now and over time. |
+| `console-site.ts` | The agents console's page of the site's settings (T-2303 to T-2305, D-590): what the page changes, the states only the server sets, and the last changes whoever made them. |
 | `console.ts` | The agents console's runtime constants (T-1728, T-1729, T-1752, T-1830), on their own entry point `@fmip/contracts/console`: the main barrel is in every public page's first-load bundle, and these are only the console's… |
 | `contributor.ts` | Approval to post on a public match panel (blueprint 9.4 and 10.2, T-250). |
 | `conversations.ts` | Conversations (blueprint 8.3, T-220). **Order is a sequence, not a time.** Every message carries `seq`, unique and increasing within its conversation, and every question a client asks about order is asked in those terms. |
