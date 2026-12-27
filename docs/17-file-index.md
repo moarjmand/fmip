@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3279), grouped by folder, with one line on
+Every file in the repository (3281), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -279,7 +279,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 95
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 97
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -675,7 +675,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `SKILL.md` | Social media desk for FMIP / Stadiomind - reviews the console's queue of X and Instagram posts against the live site, and drafts the Persian and English Telegram, X and Instagram posts the templates do not make (big mat… |
 | `check-drafts.mjs` | X's weighted length: a link 23, most Latin and punctuation 1, anything else 2 (as the API's rules). |
-| `social-drafts.sql` | The social media agent's weekly read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to th… |
+| `social-drafts.sql` | The social media agent's weekly read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to t… |
 | `test-check-drafts.mjs` | Runs check-drafts.mjs on the skill's golden cases (T-2135): `node --test .claude/skills/social-drafts/test-check-drafts.mjs`. |
 
 ## .claude/skills/team-charter
@@ -3358,6 +3358,8 @@ machine, `docs/18-handover.md`.
 | `inbox.spec.tsx` | Tests for `inbox`. |
 | `inbox.tsx` | «منتظر شما» (T-2209): everything in the console that waits on a person, one row a kind, the nearest deadline first. |
 | `lang-context.tsx` | The page's language for its client components (T-2299); the root layout provides it. |
+| `lang-switch.spec.tsx` | Tests for `lang-switch`. |
+| `lang-switch.tsx` | The button that reads the console in the other language (T-2320, D-584). |
 | `layout.tsx` | The agents console's root (D-340): its own `<html>`, apart from the site's `[locale]` layout. |
 | `markdown.spec.tsx` | Tests for `markdown`. |
 | `markdown.tsx` | The Markdown the agents write their briefs and reports in, drawn as what it means (T-2212). |
