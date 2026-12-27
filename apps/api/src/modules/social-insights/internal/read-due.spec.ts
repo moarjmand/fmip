@@ -10,7 +10,7 @@ const last = (hours: number, refusal: SocialReadRefusal | null = null): LastRead
   keySetAt: ago(1000),
   requests: 3,
 });
-/** The most requests a reading sends, here. */
+// The most requests a reading sends, here.
 const MOST = 10;
 
 describe('when the counts are read again (D-600)', () => {

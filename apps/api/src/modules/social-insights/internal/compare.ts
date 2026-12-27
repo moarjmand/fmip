@@ -155,9 +155,9 @@ const mostlyOne = (of: readonly Comparable[]): boolean =>
       of.filter((q) => q.competition === p.competition).length > of.length / 2,
   );
 
-/** What differs between two groups beside what they are compared by. */
+/** What differs between two groups beside what they are compared by, if by anything. */
 export function tangledWith(
-  by: SocialCompareBy,
+  by: SocialCompareBy | null,
   a: readonly Comparable[],
   b: readonly Comparable[],
 ): SocialTangle[] {
@@ -165,7 +165,7 @@ export function tangledWith(
   const found: SocialTangle[] = SOCIAL_COMPARE_BY.filter(
     (other) =>
       other !== by &&
-      other !== SAME_THING[by] &&
+      (by === null || other !== SAME_THING[by]) &&
       apart(
         a.map((p) => p.groups[other] ?? null),
         b.map((p) => p.groups[other] ?? null),

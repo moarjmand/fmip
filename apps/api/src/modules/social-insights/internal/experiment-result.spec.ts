@@ -1,23 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import type { Comparable } from './compare';
-import { type ExperimentDays, baselineOf, experimentResult, ranUntil } from './experiment-result';
+import {
+  type DatedPost,
+  type ExperimentDays,
+  baselineOf,
+  experimentResult,
+  ranUntil,
+} from './experiment-result';
+import { londonDay } from './learning-rules';
 
 /** Ten days from Monday 1 May 2051, in London an hour ahead of UTC. */
 const E: ExperimentDays = { from: '2051-05-01', until: '2051-05-10', ended_at: null };
 const DAY_MS = 86_400_000;
 const LATER = new Date('2051-06-20T12:00:00Z');
 
+type Value = number | 'unsure' | null;
+/** A post sent at a time, with its count; null: published, and never counted at seven days. */
+const sent = (at: Date, value: Value, groups: Comparable['groups'] = {}): DatedPost => ({
+  day: londonDay(at),
+  counted: value === null ? null : { published_at: at, competition: null, groups, value },
+});
 /** One post a day from a day on, with these counts. */
-const daily = (from: string, values: (number | 'unsure')[]): Comparable[] =>
-  values.map((value, i) => ({
-    published_at: new Date(Date.parse(`${from}T12:00:00Z`) + i * DAY_MS),
-    competition: null,
-    groups: {},
-    value,
-  }));
+const daily = (from: string, values: Value[], groups?: Comparable['groups']): DatedPost[] =>
+  values.map((value, i) =>
+    sent(new Date(Date.parse(`${from}T12:00:00Z`) + i * DAY_MS), value, groups),
+  );
 const LOW = [10, 12, 9, 11, 10, 13, 8, 12, 11, 10];
 const HIGH = LOW.map((v) => v * 2);
-const read = (before: (number | 'unsure')[], during: (number | 'unsure')[], e = E, now = LATER) =>
+const read = (before: Value[], during: Value[], e = E, now = LATER) =>
   experimentResult(e, [...daily('2051-04-21', before), ...daily('2051-05-01', during)], now);
 
 describe("an experiment's days (T-2333, D-602)", () => {
@@ -59,6 +69,8 @@ describe('what an experiment showed (T-2333, D-602)', () => {
       before: { posts: 10, median: 10.5 },
       during: { posts: 10, median: 21 },
       ratio: 2,
+      published: { before: 10, during: 10 },
+      tangled: [],
     });
     expect(read(HIGH, LOW)).toMatchObject({ state: 'down', ratio: 0.5 });
     expect(read(LOW, LOW)).toMatchObject({ state: 'no_clear_difference', wins: 0.5 });
@@ -77,20 +89,45 @@ describe('what an experiment showed (T-2333, D-602)', () => {
     });
   });
 
-  it('counts a post on the London day it was sent, and no other day', () => {
-    const at = (iso: string, value: number): Comparable => ({
-      published_at: new Date(iso),
-      competition: null,
-      groups: {},
-      value,
+  it('tells posts whose counts are missing from posts that were never published', () => {
+    // X gives no impressions: ten went out on each side, and none can be compared.
+    const none = LOW.map(() => null);
+    expect(read(none, none)).toMatchObject({
+      state: 'not_counted',
+      published: { before: 10, during: 10 },
+      before: { posts: 0, median: null },
+      during: { posts: 0, median: null },
+      ratio: null,
+      wins: null,
     });
+    expect(read(LOW, [null, null, null, ...HIGH.slice(3)])).toMatchObject({
+      state: 'not_counted',
+      during: { posts: 7 },
+    });
+    expect(read(LOW, HIGH.slice(3))).toMatchObject({ published: { before: 10, during: 7 } });
+  });
+
+  it('names what else changed with it, the days themselves aside', () => {
+    const cards = daily('2051-04-21', LOW, { medium: 'card', moment: 'after' });
+    const clips = daily('2051-05-01', HIGH, { medium: 'clip', moment: 'before' });
+    expect(experimentResult(E, [...cards, ...clips], LATER)).toMatchObject({
+      state: 'up',
+      tangled: ['medium', 'moment'],
+    });
+  });
+
+  it('counts a post on the London day it was sent, and no other day', () => {
+    const at = (iso: string, value: number): DatedPost => sent(new Date(iso), value);
     // 23:30 UTC on 30 April is already 1 May; 23:30 on 10 May is the 11th, after the end.
     const result = experimentResult(
       E,
       [at('2051-04-30T23:30:00Z', 5), at('2051-05-10T23:30:00Z', 6), at('2051-04-20T22:30:00Z', 7)],
       LATER,
     );
-    expect(result).toMatchObject({ during: { posts: 1, highest: 5 }, before: { posts: 0 } });
+    expect(result).toMatchObject({
+      published: { before: 0, during: 1 },
+      during: { posts: 1, highest: 5 },
+    });
   });
 
   it('that ended before it began was never run', () => {

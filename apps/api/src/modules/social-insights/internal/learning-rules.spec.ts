@@ -36,10 +36,16 @@ describe('a mark (T-2333, D-602)', () => {
   it('keeps a Persian half-space and a line break, and no mark that turns a line over', () => {
     const note = (text: string) => checkMark({ verdict: 'good', about: 'match', note: text });
     expect(note('می\u200cشود\r\nخط دوم')).toMatchObject({ value: { note: 'می\u200cشود\nخط دوم' } });
-    for (const bad of ['abc\u0000def', 'abc\u202edef', 'abc\u2067def', 'abc\u001bdef', 'a\tbcd']) {
+    // The last is half an emoji, which the audit's jsonb does not take.
+    const unfit = ['abc\u0000def', 'abc\u202edef', 'abc\u2067def', 'abc\u001bdef', 'a\tbcd'];
+    for (const bad of [...unfit, 'abc\ud83ddef']) {
       expect(refused(note(bad)), JSON.stringify(bad)).toEqual(['note']);
     }
-    expect(refused(note('\u200c\u200c\u200c'))).toEqual(['note']);
+    expect(note('خوب بود \u{1f44d}').ok).toBe(true);
+    // Marks and fillers that show nothing are no words.
+    for (const empty of ['\u200c\u200c\u200c', '\u3164\u3164\u3164', '... !']) {
+      expect(refused(note(empty)), JSON.stringify(empty)).toEqual(['note']);
+    }
     expect(refused(note('a'.repeat(501)))).toEqual(['note']);
     expect(note('a'.repeat(500)).ok).toBe(true);
   });
@@ -51,14 +57,14 @@ describe('an experiment (T-2333, D-602)', () => {
     title: 'Clips before the match',
     change: 'Every preview goes out as a clip.',
     expected: 'Reach goes up by a third.',
-    from: '2051-06-11',
-    until: '2051-06-24',
+    from: '2051-06-12',
+    until: '2051-06-25',
   };
 
-  it('is written before it starts: today in London is the first day it may have', () => {
+  it('is written before it starts: tomorrow in London is the first day it may have', () => {
     expect(checkExperiment(plan, NOW)).toEqual({ ok: true, value: plan });
-    // Yesterday in London, though UTC still has it.
-    expect(refused(checkExperiment({ ...plan, from: '2051-06-10' }, NOW))).toEqual(['from']);
+    // Today in London, though UTC is a day behind: what went out today is not of the change.
+    expect(refused(checkExperiment({ ...plan, from: '2051-06-11' }, NOW))).toEqual(['from']);
     expect(checkExperiment({ ...plan, from: '2051-07-11', until: '2051-07-20' }, NOW).ok).toBe(
       true,
     );
@@ -69,10 +75,10 @@ describe('an experiment (T-2333, D-602)', () => {
 
   it('runs a week at least and eight at most, both days counted', () => {
     const until = (day: string) => refused(checkExperiment({ ...plan, until: day }, NOW));
-    expect(until('2051-06-16')).toEqual(['until']);
-    expect(until('2051-06-17')).toEqual([]);
-    expect(until('2051-08-05')).toEqual([]);
-    expect(until('2051-08-06')).toEqual(['until']);
+    expect(until('2051-06-17')).toEqual(['until']);
+    expect(until('2051-06-18')).toEqual([]);
+    expect(until('2051-08-06')).toEqual([]);
+    expect(until('2051-08-07')).toEqual(['until']);
     expect(until('2051-06-31')).toEqual(['until']);
     expect(until('24 June')).toEqual(['until']);
   });

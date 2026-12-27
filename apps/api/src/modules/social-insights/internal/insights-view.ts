@@ -31,7 +31,13 @@ import {
 } from '@fmip/contracts/console';
 import type { PostOutcomes, PublishedPost } from '../../social-publishing/social-ledger.service';
 import { type Comparable, compare, spread } from './compare';
-import { baselineOf, experimentResult, networksInExperiment } from './experiment-result';
+import {
+  type DatedPost,
+  baselineOf,
+  experimentResult,
+  networksInExperiment,
+} from './experiment-result';
+import { londonDay } from './learning-rules';
 import type { StoredExperiment } from './learning-store';
 
 /**
@@ -115,8 +121,9 @@ export function insightsView(input: InsightsInput): SocialInsightsView {
   const { now, outcomes } = input;
   const shown = input.posts.filter((p) => p.sent_at >= input.since);
   const posts = shown.map((post) => postView(post, input));
-  const all = comparables(input.posts, input);
   const comparable = comparables(shown, input);
+  // Each post's day is worked out once, however many experiments there are.
+  const dated = datedPosts(input);
   const comparisons = SOCIAL_NETWORKS.flatMap((network) =>
     SOCIAL_COMPARE_BY.flatMap((by) => compare(network, by, comparable.get(network)!) ?? []),
   );
@@ -144,7 +151,7 @@ export function insightsView(input: InsightsInput): SocialInsightsView {
       created_at: e.created_at.toISOString(),
       ended_at: e.ended_at?.toISOString() ?? null,
       baseline: baselineOf(e),
-      result: experimentResult(e, all.get(e.network)!, now),
+      result: experimentResult(e, dated.get(e.network)!, now),
     })),
     followers: input.followers,
   };
@@ -154,18 +161,35 @@ export function insightsView(input: InsightsInput): SocialInsightsView {
 /** Each network's posts that can be compared: old enough, and counted at the right age. */
 function comparables(
   posts: readonly PublishedPost[],
-  { readings, now }: InsightsInput,
+  input: InsightsInput,
 ): Map<SocialNetwork, Comparable[]> {
   const out = new Map<SocialNetwork, Comparable[]>(SOCIAL_NETWORKS.map((n) => [n, []]));
   for (const post of posts) {
-    const at = atWeek(post, readings.get(post.id), now);
-    if (at.state !== 'known' && at.state !== 'unsure') continue;
-    out.get(post.network)!.push({
-      published_at: post.sent_at,
-      competition: post.competition_id,
-      groups: groupsOf(post),
-      value: at.state === 'known' ? at.value : 'unsure',
-    });
+    const counted = comparableOf(post, input);
+    if (counted !== null) out.get(post.network)!.push(counted);
+  }
+  return out;
+}
+
+function comparableOf(post: PublishedPost, { readings, now }: InsightsInput): Comparable | null {
+  const at = atWeek(post, readings.get(post.id), now);
+  if (at.state !== 'known' && at.state !== 'unsure') return null;
+  return {
+    published_at: post.sent_at,
+    competition: post.competition_id,
+    groups: groupsOf(post),
+    value: at.state === 'known' ? at.value : 'unsure',
+  };
+}
+
+/** Every published post on its London day, for the experiments; none when there are none. */
+function datedPosts(input: InsightsInput): Map<SocialNetwork, DatedPost[]> {
+  const out = new Map<SocialNetwork, DatedPost[]>(SOCIAL_NETWORKS.map((n) => [n, []]));
+  if (input.experiments.length === 0) return out;
+  for (const post of input.posts) {
+    out
+      .get(post.network)!
+      .push({ day: londonDay(post.sent_at), counted: comparableOf(post, input) });
   }
   return out;
 }

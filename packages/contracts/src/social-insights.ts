@@ -472,7 +472,7 @@ export interface SocialExperimentStart {
   /** The one thing that is done differently. */
   change: string;
   expected: string;
-  /** London days, `YYYY-MM-DD`, both included; the first is today or later. */
+  /** London days, `YYYY-MM-DD`, both included; the first is tomorrow or later. */
   from: string;
   until: string;
 }
@@ -495,9 +495,18 @@ export type SocialExperimentResult =
   /** Over, and its last posts are not seven days old: readable from this time. */
   | { state: 'counting'; from: string }
   | {
-      state: 'up' | 'down' | 'no_clear_difference' | 'too_few' | 'unsure';
+      /**
+       * `too_few`: fewer than `SOCIAL_DIRECTION_FROM` were published on a side.
+       * `not_counted`: enough were, and too few of them have a count at seven
+       * days (the network gives none, or none was read then, or it was deleted).
+       */
+      state: 'up' | 'down' | 'no_clear_difference' | 'too_few' | 'not_counted' | 'unsure';
+      /** The posts published on each side, counted or not. */
+      published: { before: number; during: number };
       before: SocialInsightSpread;
       during: SocialInsightSpread;
+      /** What else differs between the two sides' counted posts, the days themselves aside. */
+      tangled: SocialTangle[];
       /** The later median over the earlier one; null as `wins` is, without both, or over 0. */
       ratio: number | null;
       /** Of all pairs, how many the later days win, a tie being half; null under `SOCIAL_DIRECTION_FROM` a side. */

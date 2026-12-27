@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3286), grouped by folder, with one line on
+Every file in the repository (3296), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -79,8 +79,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
-- [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 7
-- [`apps/api/src/modules/delivery/internal`](#appsapisrcmodulesdeliveryinternal) — 5
+- [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
+- [`apps/api/src/modules/delivery/internal`](#appsapisrcmodulesdeliveryinternal) — 7
 - [`apps/api/src/modules/failure-counts`](#appsapisrcmodulesfailure-counts) — 5
 - [`apps/api/src/modules/failure-counts/internal`](#appsapisrcmodulesfailure-countsinternal) — 3
 - [`apps/api/src/modules/feed-state`](#appsapisrcmodulesfeed-state) — 2
@@ -277,7 +277,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 95
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 103
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -301,6 +301,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/requests`](#appswebsrcappconsoleapprequests) — 1
 - [`apps/web/src/app/console/(app)/server`](#appswebsrcappconsoleappserver) — 1
 - [`apps/web/src/app/console/(app)/social`](#appswebsrcappconsoleappsocial) — 1
+- [`apps/web/src/app/console/(app)/social/analytics`](#appswebsrcappconsoleappsocialanalytics) — 1
 - [`apps/web/src/app/console/(open)/invite/[token]`](#appswebsrcappconsoleopeninvitetoken) — 1
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
 - [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 16
@@ -327,7 +328,7 @@ machine, `docs/18-handover.md`.
 - [`deploy`](#deploy) — 18
 - [`deploy/certs`](#deploycerts) — 1
 - [`deploy/preview`](#deploypreview) — 2
-- [`docs`](#docs) — 35
+- [`docs`](#docs) — 36
 - [`docs/decisions`](#docsdecisions) — 6
 - [`docs/map`](#docsmap) — 17
 - [`docs/research`](#docsresearch) — 2
@@ -570,7 +571,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `SKILL.md` | Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left displa… |
-| `content-watch.sql` | The content and community agent's daily read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
+| `content-watch.sql` | The content and community agent's weekly read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
 
 ## .claude/skills/daily-brief
 
@@ -673,7 +674,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `SKILL.md` | Social media desk for FMIP / Stadiomind - reviews the console's queue of X and Instagram posts against the live site, and drafts the Persian and English Telegram, X and Instagram posts the templates do not make (big mat… |
 | `check-drafts.mjs` | X's weighted length: a link 23, most Latin and punctuation 1, anything else 2 (as the API's rules). |
-| `social-drafts.sql` | The social media agent's daily read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to th… |
+| `social-drafts.sql` | The social media agent's weekly read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to t… |
 | `test-check-drafts.mjs` | Runs check-drafts.mjs on the skill's golden cases (T-2135): `node --test .claude/skills/social-drafts/test-check-drafts.mjs`. |
 
 ## .claude/skills/team-charter
@@ -1172,13 +1173,13 @@ machine, `docs/18-handover.md`.
 | `delivery.port.ts` | Thrown by a channel that exists when this member has nowhere to receive on it -- no device registered for push. |
 | `delivery.service.ts` | What happened on one channel: absent, sent, failed, or skipped because this member has nowhere to receive on it (no device; an address the provider refuses as unknown, T-1967). |
 | `delivery.spec.ts` | The port's honest half (T-330): with no provider, both channels are absent and say so; a provider name this build cannot drive stops the process instead of silently becoming "absent"; delivering into absence is an outco… |
-| `push-endpoint.spec.ts` | The push services a subscription may name (T-1880): the browsers' own, over https on the default port, and nothing a caller could point elsewhere. |
-| `push-endpoint.ts` | Which addresses a Web Push subscription may name (T-1880). |
 
 ## apps/api/src/modules/delivery/internal
 
 | File | What it is |
 |---|---|
+| `push-endpoint.spec.ts` | The push services a subscription may name (T-1880): the browsers' own, over https on the default port, and nothing a caller could point elsewhere. |
+| `push-endpoint.ts` | Which addresses a Web Push subscription may name (T-1880). |
 | `push-subscriptions.ts` | A member's devices for Web Push (T-330, D-074): one row per browser registration -- the endpoint its push service handed out and the two keys a message is encrypted with. |
 | `smtp-email.spec.ts` | The SMTP channel (D-073): named without its connection or its sender it refuses to start; with both, every message goes out from the configured sender with the recipient, subject and text the port handed it. |
 | `smtp-email.ts` | The e-mail channel (T-330, D-073): SMTP, which every transactional e-mail service speaks and no vendor owns, so the deployment chooses the service and this build does not. |
@@ -2155,13 +2156,13 @@ machine, `docs/18-handover.md`.
 | `compare.spec.ts` | Posts of one group, a day apart, each of a competition of its own. |
 | `compare.ts` | Comparing two groups of one network's posts by their headline count at seven days (T-2332, D-601). |
 | `experiment-result.spec.ts` | Ten days from Monday 1 May 2051, in London an hour ahead of UTC. |
-| `experiment-result.ts` | What an experiment's posts did against those of the days before it (T-2333, D-602), by the same rules two groups are compared with (D-601). |
+| `experiment-result.ts` | What an experiment's posts did against those of the days before it (T-2333, D-602), by the same rules two groups are compared with (D-601), what else differs between them included. |
 | `insights-view.spec.ts` | Readings of a post at some ages, the last the latest, as the store gives them. |
 | `insights-view.ts` | How our posts were received, put together for the console (T-2332, D-601): pure, from what publishing recorded and what was read of the counts. |
 | `learning-rules.spec.ts` | 00:30 in London on 11 June, still the 10th in UTC. |
 | `learning-rules.ts` | What a console person may write down about the posts (T-2333, D-602): each body is judged here, in the words of its own fields, before anything is read or written. |
 | `learning-store.ts` | The `rate_limit` row of what a person writes here in a clock hour, and the actions it counts. |
-| `read-due.spec.ts` | The most requests a reading sends, here. |
+| `read-due.spec.ts` | Tests for `read-due`. |
 | `read-due.ts` | When the counts are read again (T-2331, D-600). |
 | `reading-store.ts` | How long a reading is kept, and a run's record; pruned here only. |
 
@@ -3394,6 +3395,14 @@ machine, `docs/18-handover.md`.
 | `social-generation.tsx` | «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the social desk makes, apart from the kill switch that stops publishing. "Stop all", the clip and card switches with what each combination does, each co… |
 | `social-guide.spec.tsx` | Tests for `social-guide`. |
 | `social-guide.tsx` | The «شبکه‌های اجتماعی» tab's own guide (T-2138): what every part of the page does, the one-time set-up, the slots and validity, the gates, the two-person rule, automation and what to do when something goes wrong, for th… |
+| `social-insights-compare.tsx` | Two groups of one network's posts side by side (T-2334, D-601): each post a dot at its count on the seventh day, on one scale, with the middle marked. |
+| `social-insights-dots.tsx` | Every post of one network as a mark (T-2334, D-603): when it went out along the plot, how many saw it up it. |
+| `social-insights-next.tsx` | What to try next (T-2334, D-601): each line one thing a person can do, with the numbers it rests on and where it is done. |
+| `social-insights-posts.tsx` | Every published post with its counts (T-2334, D-603): the newest first, one line each, and the chosen one's sheet under its own line (`?post=`), so a post has an address and the page needs no script to open it. |
+| `social-insights-words.ts` | The words of the page on how the social posts were received (T-2334, D-603), each in both of the console's languages. |
+| `social-insights.fixture.ts` | The answer of `GET /console/social/insights` for the specs and the console's two-language scan (T-2334): made-up posts and counts, one of every state the page words. |
+| `social-insights.spec.tsx` | What a person reads: the text without the tags. |
+| `social-insights.tsx` | «بازخورد پست‌ها» (T-2334, D-603): how the social posts were received, and what to do about it. |
 | `social-parts.tsx` | What the social page's parts share (T-1836, D-427; a file of its own since T-2214): the words for kinds, states and reasons, and one post's caption, clip, edit and settling. |
 | `social-usage.spec.tsx` | Tests for `social-usage`. |
 | `social-usage.tsx` | «مصرف منابع» (T-2147 over T-2146's figures, D-522 point 5): what generating and publishing used, from what the database records only. |
@@ -3545,6 +3554,12 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | «شبکه‌های اجتماعی» (T-1836, D-427): the social posts' queue and controls, one read of `GET /console/social`. |
+
+## apps/web/src/app/console/(app)/social/analytics
+
+| File | What it is |
+|---|---|
+| `page.tsx` | «بازخورد پست‌ها» (T-2334, D-603): one read of `GET /console/social/insights`. |
 
 ## apps/web/src/app/console/(open)/invite/[token]
 
@@ -4562,6 +4577,7 @@ machine, `docs/18-handover.md`.
 | `16-model-factors-report.md` | The model factors report (Phase 14, T-1661) |
 | `18-handover.md` | Handover: starting on another account or another machine |
 | `19-launch-runbook.md` | 19 — Launch-day safety runbook (the three invitation weeks) |
+| `20-site-settings.md` | The site's settings: where each one lives |
 | `product-blueprint.md` | Product blueprint |
 
 ## docs/decisions
