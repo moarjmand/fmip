@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { linePaths } from './server-chart';
 import { NOW, condition, serverReport as report } from './server-report.fixture';
 import { conditionWords, duration, groupOf } from './server-words';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 /**
  * The console's server page (T-2274, D-566): what it says when all is well,
@@ -14,6 +15,7 @@ import { conditionWords, duration, groupOf } from './server-words';
 
 const state = vi.hoisted(() => ({ report: null as unknown, ok: true, asked: '' }));
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock('@/app/console/console-link', () => ({
   ConsoleLink: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
@@ -195,7 +197,7 @@ describe('the words', () => {
       'cloudflare_ranges',
       'elo_source',
     ]) {
-      expect(conditionWords(key), key).toMatch(/[آ-ی]/);
+      expect(conditionWords(key, CONSOLE_T.fa), key).toMatch(/[آ-ی]/);
     }
     expect(groupOf('server_disk')).toBe('server');
     expect(groupOf('ingest:live')).toBe('data');
@@ -205,9 +207,9 @@ describe('the words', () => {
   });
 
   it('says a length of time in its two largest units', () => {
-    expect(duration(42)).toBe('۴۲ ثانیه');
-    expect(duration(3600)).toBe('۱ ساعت');
-    expect(duration(93_600)).toBe('۱ روز و ۲ ساعت');
+    expect(duration(42, CONSOLE_T.fa)).toBe('۴۲ ثانیه');
+    expect(duration(3600, CONSOLE_T.fa)).toBe('۱ ساعت');
+    expect(duration(93_600, CONSOLE_T.fa)).toBe('۱ روز و ۲ ساعت');
   });
 });
 

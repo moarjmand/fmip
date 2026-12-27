@@ -42,8 +42,11 @@ describe('alertView', () => {
   });
 
   it('words every state in Persian, with the iPhone way for an unsupported browser', () => {
-    for (const words of Object.values(ALERT_WORDS)) expect(words).toMatch(/[؀-ۿ]/);
-    expect(ALERT_WORDS.unsupported).toContain('افزودن به صفحهٔ اصلی');
+    for (const words of Object.values(ALERT_WORDS)) {
+      expect(words.fa).toMatch(/[؀-ۿ]/);
+      expect(words.en).not.toMatch(/[؀-ۿ]/);
+    }
+    expect(ALERT_WORDS.unsupported.fa).toContain('افزودن به صفحهٔ اصلی');
   });
 });
 
@@ -73,7 +76,7 @@ describe('the switch on the server', () => {
   it('says so when the server cannot send', () => {
     const html = render(false);
     expect(html).toContain('data-view="absent"');
-    expect(html).toContain(ALERT_WORDS.absent);
+    expect(html).toContain(ALERT_WORDS.absent.fa);
   });
 
   it('uses logical sides only', () => {

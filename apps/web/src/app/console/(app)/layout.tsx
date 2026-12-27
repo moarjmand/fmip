@@ -7,6 +7,7 @@ import { consoleBase, consoleUrl } from '@/lib/console-base';
 import { ConsoleNav, type ConsoleNavGroup } from '@/app/console/console-nav';
 import { DESK_TITLE, menuBadge } from '@/app/console/desks';
 import { LiveHeartbeat } from '@/app/console/heartbeat-clock';
+import { consoleT } from '@/lib/console-t-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,40 +17,40 @@ export const dynamic = 'force-dynamic';
  */
 const NAV = [
   {
-    title: 'کارهای شما',
+    title: { fa: 'کارهای شما', en: 'Your work' },
     links: [
-      ['/', 'نمای کلی'],
+      ['/', { fa: 'نمای کلی', en: 'Overview' }],
       // T-2230 (D-542): one desk a person, in place of «تصمیم‌ها» and «تصمیم‌های داده».
       ['/desk/mostafa', DESK_TITLE.mostafa],
       ['/desk/mohammad', DESK_TITLE.mohammad],
-      ['/requests', 'درخواست‌های هم‌تیمی'],
-      ['/social', 'شبکه‌های اجتماعی'],
-      ['/findings', 'یافته‌ها'],
+      ['/requests', { fa: 'درخواست‌های هم‌تیمی', en: 'Teammate requests' }],
+      ['/social', { fa: 'شبکه‌های اجتماعی', en: 'Social media' }],
+      ['/findings', { fa: 'یافته‌ها', en: 'Findings' }],
     ],
   },
   {
-    title: 'خواندن',
+    title: { fa: 'خواندن', en: 'Reading' },
     links: [
-      ['/reports', 'گزارش‌ها'],
-      ['/model', 'مدل پیش‌بینی'],
+      ['/reports', { fa: 'گزارش‌ها', en: 'Reports' }],
+      ['/model', { fa: 'مدل پیش‌بینی', en: 'Forecast model' }],
     ],
   },
   {
-    title: 'برنامه',
+    title: { fa: 'برنامه', en: 'Planning' },
     links: [
-      ['/board', 'تابلوی پروژه'],
-      ['/calendar', 'تقویم و یادآورها'],
-      ['/checklist', 'فهرست راه‌اندازی'],
-      ['/canvas', 'بوم کسب‌وکار'],
+      ['/board', { fa: 'تابلوی پروژه', en: 'Project board' }],
+      ['/calendar', { fa: 'تقویم و یادآورها', en: 'Calendar and reminders' }],
+      ['/checklist', { fa: 'فهرست راه‌اندازی', en: 'Launch checklist' }],
+      ['/canvas', { fa: 'بوم کسب‌وکار', en: 'Business canvas' }],
     ],
   },
   {
-    title: 'سامانه',
+    title: { fa: 'سامانه', en: 'System' },
     links: [
-      ['/members', 'کاربران سایت'],
-      ['/server', 'وضعیت سرور'],
-      ['/providers', 'ارائه‌دهنده‌های داده'],
-      ['/audit', 'کارنامه‌ی کنسول'],
+      ['/members', { fa: 'کاربران سایت', en: 'Site members' }],
+      ['/server', { fa: 'وضعیت سرور', en: 'Server status' }],
+      ['/providers', { fa: 'ارائه‌دهنده‌های داده', en: 'Data providers' }],
+      ['/audit', { fa: 'کارنامه‌ی کنسول', en: 'Console log' }],
     ],
   },
 ] as const;
@@ -60,6 +61,7 @@ const NAV = [
  * maps them under `app/console`.
  */
 export default async function ConsoleAppLayout({ children }: { children: ReactNode }) {
+  const t = await consoleT();
   const me = await consoleMe();
   if (!me.ok) redirect(await consoleUrl('/login'));
   // The open requests' count for the menu (T-1728), and the computer's
@@ -71,29 +73,38 @@ export default async function ConsoleAppLayout({ children }: { children: ReactNo
   // «؟» where it could not be read: no badge would look like nothing waiting.
   const beat = heartbeat.ok ? heartbeat.data : null;
   const waiting: Record<string, { count: number | null | undefined; label: string }> = {
-    '/requests': { count: counts.ok ? counts.data.open : null, label: 'درخواست باز' },
-    '/desk/mostafa': { count: beat?.desks?.mostafa, label: 'مورد منتظر تصمیم' },
-    '/desk/mohammad': { count: beat?.desks?.mohammad, label: 'مورد منتظر تصمیم' },
+    '/requests': {
+      count: counts.ok ? counts.data.open : null,
+      label: t('درخواست باز', 'open requests'),
+    },
+    '/desk/mostafa': {
+      count: beat?.desks?.mostafa,
+      label: t('مورد منتظر تصمیم', 'items waiting for a decision'),
+    },
+    '/desk/mohammad': {
+      count: beat?.desks?.mohammad,
+      label: t('مورد منتظر تصمیم', 'items waiting for a decision'),
+    },
   };
   const base = await consoleBase();
   const groups: ConsoleNavGroup[] = await Promise.all(
     NAV.map(async (group) => ({
-      title: group.title,
+      title: t(group.title),
       items: await Promise.all(
         group.links.map(async ([path, label]) => {
           const badge = waiting[path];
           return {
             path,
-            label,
+            label: t(label),
             href: await consoleUrl(path),
-            ...(badge === undefined ? {} : menuBadge(badge.count, badge.label)),
+            ...(badge === undefined ? {} : menuBadge(badge.count, badge.label, t)),
           };
         }),
       ),
     })),
   );
-  // T-1871: the menu is a column at the inline-start edge (the right, in
-  // Persian) from 1024px, sticky at the window's height with its own scroll.
+  // T-1871: the menu is a column at the inline-start edge (the right in
+  // Persian, the left in English) from 1024px, sticky at the window's height with its own scroll.
   // Below that one row that stays at the top (T-2207): the menu's button and
   // the console's name; the account is inside the menu it opens.
   return (
@@ -103,17 +114,27 @@ export default async function ConsoleAppLayout({ children }: { children: ReactNo
           href="/"
           className="me-auto inline-flex min-h-touch items-center text-base font-bold text-fg lg:me-0 lg:px-6"
         >
-          کنسول عامل‌ها
-          <span className="ms-2 text-xs font-normal text-caption">Stadiomind</span>
+          {t(
+            <>
+              کنسول عامل‌ها
+              <span className="ms-2 text-xs font-normal text-caption">Stadiomind</span>
+            </>,
+            <>
+              Agents console{' '}
+              <span className="ms-2 text-xs font-normal text-caption">Stadiomind</span>
+            </>,
+          )}
         </Link>
         <ConsoleNav groups={groups} base={base} renderedAt={now.getTime()}>
-          <span className="min-w-0 truncate text-muted">{me.data.display_name}</span>
+          <span dir={t.own(me.data.display_name)} className="min-w-0 truncate text-muted">
+            {me.data.display_name}
+          </span>
           <form action={signOut} className="ms-auto">
             <button
               type="submit"
               className="min-h-touch rounded-control border border-strong px-3 text-sm text-fg"
             >
-              خروج
+              {t('خروج', 'Sign out')}
             </button>
           </form>
         </ConsoleNav>
