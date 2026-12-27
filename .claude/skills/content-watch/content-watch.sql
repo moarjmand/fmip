@@ -18,7 +18,7 @@ SELECT s.name, count(*), left(max(f.error), 120)
 
 \echo == sources with failed or partial fetches in the last 7 days, recovered or not (source | failed | partial | of | first | last | last error)
 SELECT s.name, count(*) FILTER (WHERE f.status = 'failed') AS failed, count(*) FILTER (WHERE f.status = 'partial') AS partial, count(*) AS of,
-       min(f.started_at) FILTER (WHERE f.status <> 'succeeded') AS first, max(f.started_at) FILTER (WHERE f.status <> 'succeeded') AS last,
+       min(f.started_at) FILTER (WHERE f.status IN ('failed', 'partial')) AS first, max(f.started_at) FILTER (WHERE f.status IN ('failed', 'partial')) AS last,
        left((array_agg(f.error ORDER BY f.started_at DESC) FILTER (WHERE f.error IS NOT NULL))[1], 120) AS error
   FROM news_fetch f JOIN news_source s ON s.id = f.source_id
  WHERE f.started_at > now() - interval '7 days' AND s.dropped_at IS NULL
