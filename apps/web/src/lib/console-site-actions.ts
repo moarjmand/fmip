@@ -42,32 +42,32 @@ const CHANGES: Record<SiteAct, { path: (target: string) => string; back: boolean
     path: (id) => `stories/${id}/hide`,
     back: false,
     done: {
-      fa: 'خبر پنهان شد. تا پنج دقیقه‌ی دیگر از همه‌ی فهرست‌ها هم می‌رود.',
-      en: 'The story is hidden. Within five minutes it is gone from every list too.',
+      fa: 'خبر پنهان شد. تا شش دقیقه‌ی دیگر از همه‌ی فهرست‌ها هم می‌رود.',
+      en: 'The story is hidden. Within six minutes it is gone from every list too.',
     },
   },
   show: {
     path: (id) => `stories/${id}/show`,
     back: true,
     done: {
-      fa: 'خبر دوباره دیده می‌شود. تا پنج دقیقه‌ی دیگر به همه‌ی فهرست‌ها برمی‌گردد.',
-      en: 'The story is shown again. Within five minutes it is back in every list.',
+      fa: 'خبر دوباره دیده می‌شود. تا شش دقیقه‌ی دیگر به همه‌ی فهرست‌ها برمی‌گردد.',
+      en: 'The story is shown again. Within six minutes it is back in every list.',
     },
   },
   feature: {
     path: (id) => `matches/${id}/feature`,
     back: false,
     done: {
-      fa: 'ثبت شد. تا نیم دقیقه‌ی دیگر صفحه‌ی اول آن را می‌داند.',
-      en: 'Recorded. Within half a minute the home page knows it.',
+      fa: 'ثبت شد. تا یک دقیقه‌ی دیگر صفحه‌ی اول آن را می‌داند.',
+      en: 'Recorded. Within a minute the home page knows it.',
     },
   },
   clear: {
     path: (id) => `matches/${id}/clear`,
     back: true,
     done: {
-      fa: 'برداشته شد. تا نیم دقیقه‌ی دیگر از صفحه‌ی اول می‌رود.',
-      en: 'Taken off. Within half a minute it is gone from the home page.',
+      fa: 'برداشته شد. تا یک دقیقه‌ی دیگر از صفحه‌ی اول می‌رود.',
+      en: 'Taken off. Within a minute it is gone from the home page.',
     },
   },
   hold: {
@@ -229,15 +229,23 @@ const NOT_FOUND_BY = {
 /**
  * What of the typed text goes into the search's address, which logs keep: a
  * link without its query, its hash and any password in it, and nothing at all
- * for a link of some other page or an e-mail address. Whether the link is of
- * this site is the API's to say.
+ * for a link of some other page or an e-mail address. A shared story comes as
+ * its headline and the link, and a link may come without its https. Whether the
+ * link is of this site is the API's to say.
  */
 function searchable(typed: string): string | null {
-  if (/^https?:\/\//i.test(typed)) {
-    const url = URL.parse(typed);
-    return url !== null && url.pathname.includes('/news/story/') ? url.origin + url.pathname : null;
-  }
-  return /[@＠﹫]/.test(typed) ? null : typed;
+  const link = typed
+    .split(/\s+/)
+    .find(
+      (word) =>
+        word.includes('://') ||
+        (word.includes('?') && word.includes('=')) ||
+        (word.includes('.') && word.includes('/')),
+    );
+  if (link === undefined) return /[@＠﹫]/.test(typed) ? null : typed;
+  const at = link.search(/https?:\/\//i);
+  const url = URL.parse(at === -1 ? `https://${link}` : link.slice(at));
+  return url !== null && url.pathname.includes('/news/story/') ? url.origin + url.pathname : null;
 }
 
 /** A story by its link or its words, or a match by a team, each with the change it may be given. */
