@@ -64,9 +64,7 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
   if (!result.ok) {
     return (
       <>
-        <h1 className="text-xl font-bold">
-          {t('فهرست بررسی پیش از راه‌اندازی', 'Pre-launch checklist')}
-        </h1>
+        <h1 className="text-xl font-bold">{t('فهرست راه‌اندازی', 'Launch checklist')}</h1>
         <p className="text-sm text-danger" role="alert">
           {t(
             'فهرست خوانده نشد. کمی بعد دوباره امتحان کنید.',
@@ -113,9 +111,7 @@ export default async function ConsoleChecklistPage({ searchParams }: Props) {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-bold">
-          {t('فهرست بررسی پیش از راه‌اندازی', 'Pre-launch checklist')}
-        </h1>
+        <h1 className="text-xl font-bold">{t('فهرست راه‌اندازی', 'Launch checklist')}</h1>
         <p className="max-w-measure text-sm text-muted">
           {t(
             'هر مورد را با وضعیت و مسئولش در همان ردیف تغییر دهید؛ یادداشت‌ها، تاریخچه‌ی تغییرها و مدیریت مورد (ویرایش متن، انتقال، ترتیب، حذف با دلیل) با دکمه‌ی «یادداشت» باز می‌شود. هر تغییر با نام و زمان در تاریخچه‌ی مورد و کارنامه‌ی کنسول می‌ماند.',

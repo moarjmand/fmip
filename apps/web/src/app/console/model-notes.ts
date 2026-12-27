@@ -188,7 +188,7 @@ export const MODEL_VERSIONS: Record<VersionNumber, ModelVersionNote> = {
     fate: 'never_shipped',
     decision: 'D-329',
     delta: {
-      fa: 'همان 0.7.0 با وزن زمانی و مهار تازه برای نُه لیگ؛ روی فصل کنارگذاشته از معیار رد نشد و هرگز به shadow نرفت.',
+      fa: 'همان 0.7.0 با وزن زمانی و مهار تازه برای نُه لیگ؛ روی فصل کنارگذاشته معیار را نگذراند و هرگز به shadow نرفت.',
       en: 'The same as 0.7.0 with a new time weight and shrinkage for nine leagues; on the held-out season it did not meet the bar and never went to shadow.',
     },
     verdict: {
