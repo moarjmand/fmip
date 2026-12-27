@@ -17,6 +17,7 @@
 --
 -- New tables, and one unique key each on `user_account` and `user_prediction`,
 -- tables of a few rows.
+-- migration-check: allow big-table: user_prediction holds 10 rows on production (2026-12-27); the same key took 52 ms on 112 rows and 0.74 s on 100,000 on a busy PC, T-2358
 
 SET LOCAL lock_timeout = '5s';
 
