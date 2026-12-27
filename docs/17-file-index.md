@@ -4239,7 +4239,7 @@ machine, `docs/18-handover.md`.
 | `score-card-products.ts` | What the scores card says about the model, the community and viewing (T-940, D-114, blueprint 4.1), reduced on the server to the few plain values a row needs, so the client receives a line per card and not a forecast. *… |
 | `scores-filters.spec.ts` | Tests for `scores-filters`. |
 | `scores-filters.ts` | The scores page's country, competition and stage filters (T-633, blueprint 4.1). |
-| `scores.spec.ts` | Tests for `scores`. |
+| `scores.spec.ts` | 00:04 in Tehran, while matches that kicked off at 23:15 there are in play. |
 | `scores.ts` | The scores page's pure helpers (T-031): which day the page shows, the yesterday / today / next-five-days strip, how a card's status and kick-off read in the viewer's zone. |
 | `search-suggest.spec.ts` | The suggestions under a search field (T-1844, D-435): what is asked, kept, grouped and said. |
 | `search-suggest.ts` | The suggestions under a search field while a reader types (T-1844, D-435): teams, competitions and players only, at most six, grouped by kind in the results page's order. |

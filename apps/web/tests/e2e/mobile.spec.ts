@@ -179,7 +179,6 @@ for (const width of [1280, 1440]) {
       'nav-home',
       'nav-matches',
       'nav-competitions',
-      'nav-leaderboard',
       'nav-model',
       'nav-news',
       'nav-highlights',

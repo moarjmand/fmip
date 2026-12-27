@@ -170,7 +170,10 @@ export default async function ScoresPage({
   ) {
     for (const [start, end] of NEXT_DAY_WINDOWS) {
       const ahead = await fetchScores(
-        apiQuery({ ...q, date: shiftDate(q.date, start) }, shiftDate(q.date, end)),
+        apiQuery(
+          { ...q, ...viewFlags('all'), date: shiftDate(q.date, start) },
+          shiftDate(q.date, end),
+        ),
         cookie,
       );
       nextDay = ahead.ok ? firstMatchDay(ahead.data, q.timezone) : null;

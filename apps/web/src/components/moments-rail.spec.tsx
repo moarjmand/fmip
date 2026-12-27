@@ -161,7 +161,13 @@ describe('the rail on a match day', () => {
 
   it('leads with the live count, what the cards were picked from and Leagues', () => {
     expect(out).toContain('data-testid="moments-rail"');
-    expect(out).toMatch(/data-testid="moments-live"[^>]*>.*live-dot moments-dot.*3 live<\/p>/);
+    expect(out).toMatch(
+      /data-testid="moments-live"[^>]*>.*live-dot moments-dot.*3 live<\/span><\/a>/,
+    );
+    // The cards are only some of them, so the count leads to them all (T-2291).
+    expect(/<a [^>]*data-testid="moments-live"[^>]*>/.exec(out)?.[0]).toContain(
+      'href="/en/scores?live=1"',
+    );
     expect(out).toContain(
       'Picked from 42 matches by what is happening and what the model expected',
     );
@@ -177,6 +183,8 @@ describe('the rail on a match day', () => {
     expect(quiet).toContain('data-count="0"');
     expect(quiet).not.toContain('live-dot');
     expect(quiet).toContain('0 live');
+    // Nothing to lead to, so it is no link (T-2291).
+    expect(quiet).toMatch(/<p [^>]*data-testid="moments-live"/);
   });
 
   it('draws a card per moment in the answer’s order, each a link to its match', () => {

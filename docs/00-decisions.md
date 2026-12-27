@@ -1078,3 +1078,20 @@ Accepted · 2026-12-26 · T-2288 and T-2289 · Asked for by the maintainer · Fo
 **Rejected.** *Acting with the console account alone*: `audit_log` names a site account (D-046), and a second kind of actor in it would leave every reader of that table to guess. *A console password for every action*: people learn to type it without reading; it is asked where a mistake locks a person out. *Moving the moderators' pages here at once*: they work on the site, and the member's page links to them.
 
 **Consequences.** Two people read the members' data in one more place, so the privacy notice names it before it is published (T-1953), and how long the record of who saw an address is kept is for the lawyer. To stop a console account that is in the wrong hands, suspend the site account behind it, take its `admin` role away, or unlink or disable the console account; ending the site account's sessions is not enough, since the console does not use one. What was reported of a member can still be answered after they are suspended: moderators find every account but a deleted one.
+
+
+## D-577 — The leaderboard waits under More until somebody is on it
+
+Accepted · 2026-12-27 · T-2291 · From the UI review of 2026-12-25, wave two, which the maintainer approved · Amends D-281, follows D-388 and D-389
+
+**Context.** The leaderboard was the third of the header's six entries, and a member is ranked from 30 settled picks. Nobody has them yet, so a visitor's third choice led to a page that says it is empty. The rail above it said "3 live" while its cards showed one of the three, with no way to the others.
+
+**Decision.**
+1. The header has five entries: Matches, Competitions, The model, News, Highlights. More has the leaderboard first, then the founder's analysis and Watch. The footer, the phone's tabs and every link to the leaderboard stay.
+2. The picks to make (`/scores?unpicked=1`) belong to Matches in the header, since they are a view of its page; on a phone they stay the Predict tab's.
+3. When the leaderboard has ranked members, its entry returns to the header. A person moves it: the header does not ask the API who is ranked on every page.
+4. With a match in play the rail's live count is a link to every live match of the day; with none it is text. That list, the Live view of today, asks for the day before as well: a match that began at 23:15 in Tehran is in play after midnight there.
+
+**Rejected.** *Hiding the leaderboard*: it explains how the ranking works, and members who are collecting picks look for it. *Every live match as a card*: the rail picks a few by what is happening in them (D-300).
+
+**Consequences.** The task row keeps a box open for the way back.
