@@ -7,17 +7,17 @@
 -- the match is chosen from.
 --
 -- `link_only`: the sites whose terms also restrict copying by hand (FotMob,
--- OneFootball, BBC) and every X account, until somebody who may decide says
--- otherwise on the page itself, which is audited.
+-- OneFootball, BBC, ESPN, Flashscore) and every X account, until somebody who
+-- may decide says otherwise on the page itself, which is audited.
 
 INSERT INTO competitor (name, name_fa, field, summary, summary_en, main, position, is_us) VALUES
   ('Stadiomind', 'استادیومایند', 'persian', NULL, NULL, true, 0, true),
-  ('Varzesh3', 'ورزش سه', 'persian', 'بزرگ‌ترین مخاطب فارسی در میان آنچه شمردیم (تلگرام ۱٫۳ میلیون با تیک) و اپ در بازار و مایکت؛ ما اپ نداریم.',
-   'Largest Persian audience we counted (1.3M on Telegram, verified) and apps on Bazaar and Myket; we have no app.', true, 1, false),
+  ('Varzesh3', 'ورزش سه', 'persian', 'بزرگ‌ترین مخاطب فارسی در میان آنچه شمردیم (تلگرام ۱٫۳ میلیون با تیک، دی ۱۴۰۵) و اپ در بازار و مایکت؛ ما اپ نداریم.',
+   'Largest Persian audience we counted (1.3M on Telegram, verified, December 2026) and apps on Bazaar and Myket; we have no app.', true, 1, false),
   ('Sofascore', 'سوفااسکور', 'scores', 'معیار صفحهٔ بازی و رتبهٔ بازیکن؛ پوشش و اپ بسیار گسترده‌تر از ما.',
    'The benchmark for match pages and player ratings; far wider coverage and apps.', true, 2, false),
-  ('Football360', 'فوتبال ۳۶۰', 'persian', 'رسانهٔ فارسی با پیش‌بینی و فانتزی در اپ؛ تلگرام ۴۱۴ هزار با تیک.',
-   'Persian publisher with prediction and fantasy games in its app; 414K on Telegram, verified.', true, 3, false),
+  ('Football360', 'فوتبال ۳۶۰', 'persian', 'رسانهٔ فارسی با پیش‌بینی و فانتزی در اپ؛ تلگرام ۴۱۴ هزار با تیک، دی ۱۴۰۵.',
+   'Persian publisher with prediction and fantasy games in its app; 414K on Telegram, verified, December 2026.', true, 3, false),
   ('FotMob', 'فوت‌ماب', 'scores', 'خانهٔ شخصی‌شده بر پایهٔ دنبال‌کردن، صفحهٔ آمار و اپ قوی.',
    'Follow-based personal home, stats pages and a strong app.', true, 4, false),
   ('Footballi', 'فوتبالی', 'persian', 'نزدیک‌ترین هم‌جنس فارسی ما (نتیجهٔ زنده و صفحهٔ بازی) با اپ و ویدیو.',
@@ -47,7 +47,9 @@ INSERT INTO competitor (name, name_fa, field, summary, summary_en, main, positio
   ('GOAL', 'گل', 'media', 'ناشر فوتبال با شبکه‌های اجتماعی بزرگ؛ برای خبر و قالب پست.',
    'Football publisher with large social accounts; for news and post formats.', false, 17, false),
   ('Understat', 'آندرستت', 'statistics', 'xG رایگان و سادهٔ شش لیگ اروپایی؛ الگوی نمایش عدد.',
-   'Simple free xG for top European leagues; a model for showing numbers.', false, 18, false);
+   'Simple free xG for top European leagues; a model for showing numbers.', false, 18, false)
+-- One the down below had to keep, with its pictures, is there already.
+ON CONFLICT DO NOTHING;
 
 INSERT INTO competitor_page (competitor_id, kind, topic, url, mode)
 SELECT c.id, v.kind, v.topic, v.url, v.mode
@@ -146,7 +148,7 @@ SELECT c.id, v.kind, v.topic, v.url, v.mode
   ('Tarafdari', 'x', 'account', 'https://x.com/Tarafdaricom', 'link_only'),
   ('Tarafdari', 'youtube', 'account', 'https://www.youtube.com/@TarafdariPlus', 'by_hand'),
   ('Tarafdari', 'aparat', 'account', 'https://www.aparat.com/Tarafdari.com', 'by_hand'),
-  ('Flashscore', 'site', 'home', 'https://www.flashscore.com/', 'by_hand'),
+  ('Flashscore', 'site', 'home', 'https://www.flashscore.com/', 'link_only'),
   ('Flashscore', 'app', 'store', 'https://apps.apple.com/gb/app/id766443283', 'by_hand'),
   ('OneFootball', 'site', 'home', 'https://onefootball.com/en/home', 'link_only'),
   ('OneFootball', 'site', 'today', 'https://onefootball.com/en/matches', 'link_only'),
@@ -189,11 +191,11 @@ SELECT c.id, v.kind, v.topic, v.url, v.mode
   ('Sports Mole', 'facebook', 'account', 'https://www.facebook.com/sportsmole/', 'by_hand'),
   ('WhoScored', 'site', 'home', 'https://www.whoscored.com/', 'by_hand'),
   ('WhoScored', 'app', 'store', 'https://apps.apple.com/gb/app/id940048063', 'by_hand'),
-  ('ESPN', 'site', 'home', 'https://www.espn.com/soccer/', 'by_hand'),
-  ('ESPN', 'site', 'today', 'https://www.espn.com/soccer/scoreboard', 'by_hand'),
-  ('ESPN', 'site', 'competition', 'https://www.espn.com/soccer/standings/_/league/eng.1', 'by_hand'),
-  ('ESPN', 'site', 'team', 'https://www.espn.com/soccer/team/_/id/359/arsenal', 'by_hand'),
-  ('ESPN', 'site', 'match', 'https://www.espn.com/soccer/scoreboard', 'by_hand'),
+  ('ESPN', 'site', 'home', 'https://www.espn.com/soccer/', 'link_only'),
+  ('ESPN', 'site', 'today', 'https://www.espn.com/soccer/scoreboard', 'link_only'),
+  ('ESPN', 'site', 'competition', 'https://www.espn.com/soccer/standings/_/league/eng.1', 'link_only'),
+  ('ESPN', 'site', 'team', 'https://www.espn.com/soccer/team/_/id/359/arsenal', 'link_only'),
+  ('ESPN', 'site', 'match', 'https://www.espn.com/soccer/scoreboard', 'link_only'),
   ('ESPN', 'app', 'store', 'https://apps.apple.com/gb/app/id317469184', 'by_hand'),
   ('ESPN', 'instagram', 'account', 'https://www.instagram.com/espnfc/', 'by_hand'),
   ('ESPN', 'x', 'account', 'https://x.com/ESPNFC', 'link_only'),
@@ -216,11 +218,13 @@ SELECT c.id, v.kind, v.topic, v.url, v.mode
   ('Understat', 'site', 'team', 'https://understat.com/team/Arsenal/2026', 'by_hand'),
   ('Understat', 'site', 'match', 'https://understat.com/league/EPL', 'by_hand')
   ) AS v (competitor, kind, topic, url, mode)
-  JOIN competitor c ON c.name = v.competitor;
+  JOIN competitor c ON c.name = v.competitor
+ON CONFLICT DO NOTHING;
 
 -- Down Migration
 
--- What people added stays; a competitor or a page they have used is kept too.
+-- What people added stays, and a page with a picture, with its competitor. Any
+-- other of these pages goes, whatever was set on it since.
 DELETE FROM competitor_page p
  WHERE p.created_by IS NULL
    AND NOT EXISTS (SELECT 1 FROM competitor_picture x WHERE x.page_id = p.id);

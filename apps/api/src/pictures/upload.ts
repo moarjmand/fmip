@@ -33,6 +33,18 @@ export const STORED_TYPE = 'image/webp';
  */
 export const MAX_INPUT_PIXELS = 50_000_000;
 
+/**
+ * The most memory its pixels may take, all channels at their own depth: 50
+ * million pixels of a screenshot, and far fewer of a sixteen-bit picture,
+ * which the number of pixels alone would let through at twice the size.
+ */
+export const MAX_DECODED_BYTES = 200_000_000;
+/** A picture still being decoded after this is given up: the next one waits for it. */
+const DECODE_SECONDS = 20;
+
+/** Bytes of one channel of one pixel, by sharp's name for the depth. */
+const DEPTH_BYTES: Record<string, number> = { ushort: 2, short: 2, uint: 4, int: 4, float: 4 };
+
 /** WebP quality of the stored picture and of the thumbnail: text in a screenshot stays sharp. */
 export const FULL_QUALITY = 86;
 export const THUMB_QUALITY = 76;
@@ -167,15 +179,19 @@ export function processUpload(
 ): Promise<Checked<ProcessedImage>> {
   return oneAtATime(async () => {
     const input = (): Sharp =>
-      sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error', pages: 1 });
+      sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error', pages: 1 }).timeout({
+        seconds: DECODE_SECONDS,
+      });
     let format: string | undefined;
     let pixels: number;
+    let decoded: number;
     let shape: { width: number; height: number };
     try {
       const meta = await input().metadata();
       format = meta.format;
       const [wide, high] = [meta.width ?? 0, meta.height ?? 0];
       pixels = wide * high;
+      decoded = pixels * (meta.channels ?? 4) * (DEPTH_BYTES[meta.depth ?? ''] ?? 1);
       // Orientations 5 to 8 lie on their side: `rotate()` below swaps the two.
       shape =
         (meta.orientation ?? 1) >= 5
@@ -191,7 +207,8 @@ export function processUpload(
     }
     if (format !== DECODER_FORMAT[type] || pixels <= 0)
       return { ok: false, reason: IMAGE_REFUSALS.unreadable };
-    if (pixels > MAX_INPUT_PIXELS) return { ok: false, reason: IMAGE_REFUSALS.tooManyPixels };
+    if (pixels > MAX_INPUT_PIXELS || decoded > MAX_DECODED_BYTES)
+      return { ok: false, reason: IMAGE_REFUSALS.tooManyPixels };
     if (
       profile.refuseTooTall &&
       shape.height * Math.min(1, profile.full.width / shape.width) > profile.full.height

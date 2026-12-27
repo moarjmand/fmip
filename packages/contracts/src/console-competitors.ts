@@ -155,7 +155,7 @@ export interface CompetitorPage {
   /** Pictures still there, and those whose files are gone. */
   kept: number;
   gone: number;
-  /** A new picture is wanted: somebody asked, or the newest one is old. */
+  /** A new picture is wanted: somebody asked, the newest one is old, or none is left. */
   due: { why: 'asked' | 'old'; asked_by: string | null; asked_at: string | null } | null;
   archived: boolean;
 }
@@ -205,7 +205,7 @@ export interface CompetitorPicturesResponse {
   pictures: CompetitorPictureOf[];
 }
 
-/** `GET /console/competitor-notes`: what was noted, the newest first. */
+/** `GET /console/competitor-notes`: what was noted, the newest first, 300 at most. */
 export interface CompetitorNotesResponse {
   generated_at: string;
   notes: (CompetitorNote & { picture: CompetitorPictureOf })[];
@@ -221,7 +221,7 @@ export interface CompetitorComparison {
   pictures: CompetitorPictureOf[];
 }
 
-/** `GET /console/competitor-comparisons`. */
+/** `GET /console/competitor-comparisons`: the newest first, 200 at most. */
 export interface CompetitorComparisonsResponse {
   generated_at: string;
   comparisons: CompetitorComparison[];

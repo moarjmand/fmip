@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3264), grouped by folder, with one line on
+Every file in the repository (3304), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -158,7 +158,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/watchdog`](#appsapisrcmoduleswatchdog) — 14
 - [`apps/api/src/modules/watchdog/internal`](#appsapisrcmoduleswatchdoginternal) — 7
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
-- [`apps/api/src/pictures`](#appsapisrcpictures) — 5
+- [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
 - [`apps/api/src/testing`](#appsapisrctesting) — 3
 - [`apps/api/src/text`](#appsapisrctext) — 4
@@ -278,7 +278,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 95
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 107
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -289,6 +289,9 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/calendar/subscriptions`](#appswebsrcappconsoleappcalendarsubscriptions) — 1
 - [`apps/web/src/app/console/(app)/canvas`](#appswebsrcappconsoleappcanvas) — 1
 - [`apps/web/src/app/console/(app)/checklist`](#appswebsrcappconsoleappchecklist) — 1
+- [`apps/web/src/app/console/(app)/competitors`](#appswebsrcappconsoleappcompetitors) — 1
+- [`apps/web/src/app/console/(app)/competitors/[id]`](#appswebsrcappconsoleappcompetitorsid) — 1
+- [`apps/web/src/app/console/(app)/competitors/compare`](#appswebsrcappconsoleappcompetitorscompare) — 1
 - [`apps/web/src/app/console/(app)/data-decisions`](#appswebsrcappconsoleappdata-decisions) — 1
 - [`apps/web/src/app/console/(app)/decisions`](#appswebsrcappconsoleappdecisions) — 1
 - [`apps/web/src/app/console/(app)/desk/[desk]`](#appswebsrcappconsoleappdeskdesk) — 1
@@ -304,6 +307,8 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/social`](#appswebsrcappconsoleappsocial) — 1
 - [`apps/web/src/app/console/(open)/invite/[token]`](#appswebsrcappconsoleopeninvitetoken) — 1
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
+- [`apps/web/src/app/console/competitor-pages/[id]/pictures`](#appswebsrcappconsolecompetitor-pagesidpictures) — 1
+- [`apps/web/src/app/console/competitor-pictures/[id]`](#appswebsrcappconsolecompetitor-picturesid) — 1
 - [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 16
 - [`apps/web/src/app/console/reminders-worker`](#appswebsrcappconsolereminders-worker) — 1
 - [`apps/web/src/app/console/request-images`](#appswebsrcappconsolerequest-images) — 1
@@ -319,7 +324,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 277
+- [`apps/web/src/lib`](#appswebsrclib) — 279
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 32
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -342,7 +347,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 93
+- [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 253
@@ -2343,6 +2348,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `at-once.ts` | How many uploads are read and decoded at the same time (T-2373, D-620). |
 | `body.ts` | The raw body of a picture upload (T-1731, D-357; shared since T-2370). |
 | `files.ts` | Private pictures on disk (T-1731, D-357; shared since T-2370, D-620): one folder a use, under it one folder an owner (a request, a page), and in it `<picture>.webp` and `<picture>-thumb.webp`. |
 | `pictures.module.ts` | The one body parser of the picture upload routes (T-2370): imported by every module with one. |
@@ -3333,6 +3339,17 @@ machine, `docs/18-handover.md`.
 | `checklist.fixture.ts` | The pre-launch checklist's answer (T-1840, D-428) as the API sends it, cut to two sections per seeded list, with one item in every status, every kind of assignee, a note and a history of each kind of change; and (T-1994… |
 | `checklist.spec.tsx` | The pre-launch checklist's page (T-1840, D-428): the three lists as tabs with their progress (the third, T-1994 / D-475, the agents' team's own review, with the team named as the author of what it wrote), a section's pr… |
 | `checklist.tsx` | The pre-launch checklist's server-drawn pieces (T-1840, D-428): the progress bar of a list or a section (done, in progress, blocked, not started, over the items that count; «لازم نیست» leaves the count), a section's car… |
+| `competitor-add.tsx` | Adding a picture of a competitor's page (T-2376, D-620): a person takes it in their own browser and brings it here by pasting (Ctrl+V anywhere on the page), by dropping it, or from its file; on a phone, from its gallery. |
+| `competitor-compare.tsx` | Two to four pictures side by side (T-2377, D-620). |
+| `competitor-forms.tsx` | What a person fills in on the page of competitors (T-2376 to T-2378, D-620). |
+| `competitor-parts.tsx` | The pieces every view of the page of competitors is drawn from (T-2376, D-620). |
+| `competitor-picks.tsx` | The pictures chosen to stand side by side (T-2377, D-620): a mark on every picture, and a tray at the foot of the window that names them, lets each be taken out and opens the comparison. |
+| `competitor-pictures.spec.ts` | A competitor's picture on its way through the console (T-2376, D-620): only the console's own page can send one, its size is known before it is read, and what comes back is passed with the API's own headers and nothing… |
+| `competitor-viewer.tsx` | One picture, whole (T-2376, T-2378, D-620): it scrolls in its own frame and grows to four times, a phone's picture as wide as a phone and no wider. |
+| `competitor-views.tsx` | The views of the page of competitors (T-2376 to T-2378, D-620). |
+| `competitor-words.ts` | The words and the addresses of the page of competitors (T-2376, D-620). |
+| `competitors.fixture.ts` | A list of competitors for the specs (T-2376, D-620): three of them, four pictures. |
+| `competitors.spec.tsx` | The console's page of competitors (T-2376 to T-2378, D-620): the pictures are ours and private, a page without one says so and is never drawn as if it had (rule 3), an old one is called old (rule 4), and a comparison is… |
 | `console-form.tsx` | A console form whose action answers with what happened (D-340): the outcome is said under the button, in a live region, and the button waits while the action runs. |
 | `console-link.tsx` | The site's link with a console path put under the request's base (D-341). |
 | `console-nav.tsx` | One menu entry: the console path, its link under the base, its label. |
@@ -3403,6 +3420,7 @@ machine, `docs/18-handover.md`.
 | `social.spec.tsx` | Every tab of the page (T-2147) as one markup, so each assertion finds its part. |
 | `social.tsx` | The agents console's «شبکه‌های اجتماعی» tab (T-1836, D-427, the approved design of 2026-11-15): the queue with each post's card and its English captions inside `dir="ltr"`, approve, reject with a reason, a caption's wor… |
 | `svg-flow.tsx` | A drawing that runs with its page (T-2320, D-584). |
+| `tab-strip.tsx` | A row of tabs that is wider than a phone: it opens with the current one in sight. |
 | `triage.ts` | Finding triage on the findings page (T-1908, D-456 point 2), the pure part: which of the five groups a finding is in, what its page may say of a command not applied yet, the days a snooze may name, and what the publishe… |
 | `ui.tsx` | The agents console's building blocks (D-340): drawn on the server and in the browser, in the page's language (T-2299), with the site's tokens and logical properties (rule 7). |
 | `words.ts` | The console's words for what reaches it in English (T-1725, D-352): the API's error messages, the audit trail's actions and system reasons, the computer's command outcomes and who decided. |
@@ -3469,6 +3487,24 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | The pre-launch checklist (T-1840, D-428): three tabs, the family-and-friends launch, the public launch and (T-1994, D-475) the agents' team's own pre-launch review, which the agents write from the server's command line… |
+
+## apps/web/src/app/console/(app)/competitors
+
+| File | What it is |
+|---|---|
+| `page.tsx` | What the competitors' sites and accounts look like (T-2376, D-620), in the pictures we took of them: to look at, to set side by side with ours, and to write down what each teaches. |
+
+## apps/web/src/app/console/(app)/competitors/[id]
+
+| File | What it is |
+|---|---|
+| `page.tsx` | One page of a competitor (T-2376, D-620): its pictures in time, and what was noted on them. |
+
+## apps/web/src/app/console/(app)/competitors/compare
+
+| File | What it is |
+|---|---|
+| `page.tsx` | Two to four pictures beside each other (T-2377, D-620); which ones is in the address. |
 
 ## apps/web/src/app/console/(app)/data-decisions
 
@@ -3559,6 +3595,18 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | Signing in to the console (T-1696, D-340): the console's own name and password. |
+
+## apps/web/src/app/console/competitor-pages/[id]/pictures
+
+| File | What it is |
+|---|---|
+| `route.ts` | A picture somebody took of a competitor's page (T-2376, D-620), from the console's own page to the API's `POST /console/competitor-pages/:id/pictures`, as a request's picture goes (`request-images/[requestId]/route.ts`)… |
+
+## apps/web/src/app/console/competitor-pictures/[id]
+
+| File | What it is |
+|---|---|
+| `route.ts` | A picture of a competitor's page (T-2376, D-620), or with `?size=thumb` its thumbnail, for the console's page: asked of the API with the console's cookie and streamed through with its headers (`private, no-store`, the s… |
 
 ## apps/web/src/app/console/portraits
 
@@ -4126,6 +4174,8 @@ machine, `docs/18-handover.md`.
 | `console-actions.ts` | The agents console's forms (D-340), as server actions: each posts to the API with the console's cookie and comes back to the page with what happened. |
 | `console-api.ts` | The agents console's calls to the API (D-340), made by the web server with the console's own cookie, `fmip_console`, which lives on the console's host only. |
 | `console-base.ts` | The agents console's base path for this request (D-341): '' on its own host, `CONSOLE_PATH` (e.g. |
+| `console-competitor-actions.ts` | What a person changes on the page of competitors (T-2376 to T-2378, D-620), as server actions: each posts to the API with the console's cookie. |
+| `console-competitors.ts` | What the page of competitors reads (T-2376, D-620). |
 | `console-headers.ts` | The response headers of every agents-console route (T-1881, D-340, D-341): never framed, never cached, never indexed, no referrer, and an enforced content policy that names only what the console loads. |
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
