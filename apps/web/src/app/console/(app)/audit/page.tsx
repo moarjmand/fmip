@@ -3,16 +3,21 @@ import type { ConsoleAuditBy, ConsoleAuditEntry } from '@fmip/contracts';
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import { consoleAudit } from '@/lib/console-api';
 import { Pager } from '../../pager';
-import { Card, PageTitle, when } from '../../ui';
-import { auditActionWords, auditReasonWords, tehranClock } from '../../words';
+import { Card, PageTitle } from '../../ui';
+import { auditActionWords, auditReasonWords } from '../../words';
+import type { Words } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
-export const metadata: Metadata = { title: 'کارنامه‌ی کنسول' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await consoleT();
+  return { title: t('کارنامه‌ی کنسول', 'Console log') };
+}
 
 type Search = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-const TABS: { by: ConsoleAuditBy; label: string }[] = [
-  { by: 'people', label: 'آدم‌ها و عامل‌ها' },
-  { by: 'automation', label: 'کارهای خودکار سرور' },
+const TABS: { by: ConsoleAuditBy; label: Words }[] = [
+  { by: 'people', label: { fa: 'آدم‌ها و عامل‌ها', en: 'People and agents' } },
+  { by: 'automation', label: { fa: 'کارهای خودکار سرور', en: 'The server’s automatic work' } },
 ];
 
 /**
@@ -21,6 +26,7 @@ const TABS: { by: ConsoleAuditBy; label: string }[] = [
  * entries in ten and buried them. A day is a heading, an entry a row.
  */
 export default async function ConsoleAuditPage({ searchParams }: Search) {
+  const t = await consoleT();
   const query = await searchParams;
   const by: ConsoleAuditBy = query.by === 'automation' ? 'automation' : 'people';
   const asked =
@@ -30,13 +36,13 @@ export default async function ConsoleAuditPage({ searchParams }: Search) {
     `/audit${by === 'people' ? '?' : '?by=automation&'}page=${page}`.replace(/[?&]page=1$/, '');
   const days = new Map<string, ConsoleAuditEntry[]>();
   for (const entry of result.ok ? result.data.entries : []) {
-    const day = when(entry.at, false);
+    const day = t.when(entry.at, false);
     days.set(day, [...(days.get(day) ?? []), entry]);
   }
   return (
     <>
-      <PageTitle>کارنامه‌ی کنسول</PageTitle>
-      <nav aria-label="چه کسی" className="flex flex-wrap gap-2">
+      <PageTitle>{t('کارنامه‌ی کنسول', 'Console log')}</PageTitle>
+      <nav aria-label={t('چه کسی', 'Whose')} className="flex flex-wrap gap-2">
         {TABS.map((tab) => (
           <Link
             key={tab.by}
@@ -44,18 +50,23 @@ export default async function ConsoleAuditPage({ searchParams }: Search) {
             aria-current={tab.by === by ? 'true' : undefined}
             className={`inline-flex min-h-touch items-center rounded-pill border px-4 text-sm ${tab.by === by ? 'border-fg bg-fg text-canvas' : 'border-default text-muted hover:border-strong'}`}
           >
-            {tab.label}
+            {t(tab.label)}
           </Link>
         ))}
       </nav>
       <Card>
         {!result.ok ? (
           <p role="alert" className="text-sm text-danger">
-            کارنامه اکنون خوانده نمی‌شود؛ کمی بعد صفحه را دوباره باز کنید.
+            {t(
+              'کارنامه اکنون خوانده نمی‌شود؛ کمی بعد صفحه را دوباره باز کنید.',
+              'The log cannot be read now; open the page again in a little while.',
+            )}
           </p>
         ) : days.size === 0 ? (
           <p className="text-sm text-muted">
-            {asked > 1 ? 'در این صفحه چیزی نیست.' : 'هنوز کاری ثبت نشده.'}
+            {asked > 1
+              ? t('در این صفحه چیزی نیست.', 'There is nothing on this page.')
+              : t('هنوز کاری ثبت نشده.', 'Nothing recorded yet.')}
           </p>
         ) : (
           <div className="flex flex-col gap-5">
@@ -64,14 +75,14 @@ export default async function ConsoleAuditPage({ searchParams }: Search) {
                 <h2 className="pb-1 text-sm font-bold text-fg">{day}</h2>
                 <ul className="flex flex-col">
                   {entries.map((entry, i) => {
-                    const action = auditActionWords(entry.action);
+                    const action = auditActionWords(entry.action, t);
                     return (
                       <li
                         key={`${entry.at}-${i}`}
                         className="grid grid-cols-[3rem_1fr] gap-x-3 border-t border-default py-2.5 text-sm"
                       >
                         <time dateTime={entry.at} className="text-muted tabular-nums">
-                          {tehranClock(new Date(entry.at))}
+                          {t.clock(new Date(entry.at))}
                         </time>
                         <div className="flex min-w-0 flex-col gap-0.5">
                           <p className="text-fg">
@@ -89,7 +100,7 @@ export default async function ConsoleAuditPage({ searchParams }: Search) {
                           </p>
                           {entry.reason !== '' && (
                             <p className="break-words text-muted" dir="auto">
-                              {auditReasonWords(entry.reason)}
+                              {auditReasonWords(entry.reason, t)}
                             </p>
                           )}
                           <p className="text-xs break-all text-caption" dir="ltr">
@@ -110,7 +121,7 @@ export default async function ConsoleAuditPage({ searchParams }: Search) {
             pages={result.data.more ? asked + 1 : asked}
             total={false}
             hrefOf={href}
-            label="صفحه‌های کارنامه"
+            label={t('صفحه‌های کارنامه', 'Pages of the log')}
           />
         )}
       </Card>

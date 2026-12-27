@@ -376,3 +376,12 @@ approved so far, more expired unpublished than were published.
 | `[x]` T-2333 | **What the team learns is written down** (not visible; D-602). A person marks a post good or weak with a reason, starts and ends an experiment, writes the followers down once a week, turns reading on or off, and deletes what was read | T-2332 | `- [x]` each is audited with who, when, why and the value before; `- [x]` nothing here changes what is posted |
 | `[ ]` T-2334 | **The page: `/social/analytics`** (VISIBLE; D-602). In Persian and English, on a phone and a desktop, light and dark; linked from the social page | T-2332 | `- [ ]` real-data screenshots and the maintainer's yes before a deploy; `- [ ]` the empty, stale and failed states each say what they are |
 | `[ ]` T-2335 | **The page's forms** (VISIBLE). Marks, experiments, followers and the switch of T-2333, on the page | T-2333, T-2334 | `- [ ]` as T-2334; `- [ ]` each form says what it will and will not do |
+
+## K. The console in English (2026-12-27)
+
+The maintainer's request: the agents console can also be read in English (D-584).
+
+| ID | Task | Depends | Acceptance |
+|---|---|---|---|
+| `[x]` T-2299 | **Every page of the console has its English** (not visible: nothing sets the language yet). One function gives a page its words, numbers and times in the language of the browser; every page, form, message, diagram and chart is written in both | none | `- [x]` `console-persian.spec.tsx`: every page rendered in English shows no Persian but what the data brought, and in Persian no English; `- [x]` the Persian pages are the same HTML as before the change, compared page by page |
+| `[ ]` T-2320 | **The button that changes the language** (VISIBLE, console only), in the menu and on the sign-in page | T-2299 | `- [ ]` pressing it keeps the page and turns its language and direction; `- [ ]` screenshots in both languages, at phone and desktop widths, light and dark, approved by the maintainer |
