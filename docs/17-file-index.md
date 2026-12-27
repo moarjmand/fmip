@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3266), grouped by folder, with one line on
+Every file in the repository (3274), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -144,10 +144,10 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
 - [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
-- [`apps/api/src/modules/social-insights`](#appsapisrcmodulessocial-insights) — 3
-- [`apps/api/src/modules/social-insights/internal`](#appsapisrcmodulessocial-insightsinternal) — 3
+- [`apps/api/src/modules/social-insights`](#appsapisrcmodulessocial-insights) — 5
+- [`apps/api/src/modules/social-insights/internal`](#appsapisrcmodulessocial-insightsinternal) — 7
 - [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 19
-- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 25
+- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 27
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 7
 - [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 3
@@ -2143,14 +2143,20 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `social-insights-scheduler.service.ts` | Reads how our posts were received (T-2331, D-600), on a queue of its own and on the one instance that runs the jobs (`INGESTION_SCHEDULE=on`): apart from the publishing tick, so neither waits for the other or fails with… |
+| `social-insights.controller.ts` | `GET /console/social/insights` (T-2332, D-601): how the social posts were received, for the agents console alone, behind its own session as every console route is. |
 | `social-insights.http.spec.ts` | How our posts were received, against the real schema with a stubbed source (T-2331, D-600): no real request, no real figure. |
 | `social-insights.module.ts` | How the social posts were received (T-2331, D-600). |
+| `social-insights.service.ts` | What the console's page on the posts' reception shows (T-2332, D-601): what publishing recorded of the posts, read through `SocialLedger`, against the counts kept of them. |
 
 ## apps/api/src/modules/social-insights/internal
 
 | File | What it is |
 |---|---|
-| `read-due.spec.ts` | Tests for `read-due`. |
+| `compare.spec.ts` | Posts of one group, a day apart, each of a competition of its own. |
+| `compare.ts` | Comparing two groups of one network's posts by their headline count at seven days (T-2332, D-601). |
+| `insights-view.spec.ts` | Readings of a post at some ages, the last the latest, as the store gives them. |
+| `insights-view.ts` | How our posts were received, put together for the console (T-2332, D-601): pure, from what publishing recorded and what was read of the counts. |
+| `read-due.spec.ts` | The most requests a reading sends, here. |
 | `read-due.ts` | When the counts are read again (T-2331, D-600). |
 | `reading-store.ts` | How long a reading is kept, and a run's record; pruned here only. |
 
@@ -2196,6 +2202,8 @@ machine, `docs/18-handover.md`.
 | `secret-box.ts` | The social publisher's key at rest (T-1837, D-427 point 9): AES-256-GCM with a 32-byte key derived by HKDF-SHA256 from `SESSION_SECRET`, info `fmip/social-credential/v1`, `node:crypto` only -- no new variable, no depend… |
 | `social-day-store.ts` | How long a day's order is kept; written and pruned here only. |
 | `social-generation-store.ts` | The `social_generation` row (T-2144, D-522). |
+| `social-outcomes.spec.ts` | London is an hour ahead of UTC on these days: the slots are at 07:30, 11:00, 15:30, 18:00, 20:45. |
+| `social-outcomes.ts` | Why an approved post never went out, and how many of those waiting still can (T-2332, D-601): pure, from the slot rules the publisher keeps (`dueSlot`, `withinLimit`) and the slots that were held. |
 | `social-post-store.ts` | The social posts' tables (T-1838, D-427): `social_post`, `social_automation` and `social_switch`, and the publisher's sealed key `social_credential` (T-1837), written only here. |
 | `social-rules.spec.ts` | Tests for `social-rules`. |
 | `social-rules.ts` | Posts to X and Instagram, the pure part (T-1834, D-427): the gates, the sensitive-topic check, the fixed templates of the three kinds, the daily cap as slots of a Europe/London day, the state machine and the automation… |

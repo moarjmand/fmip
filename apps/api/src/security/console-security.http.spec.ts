@@ -728,6 +728,20 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect(accepted, 'console writes that took a form-encoded body').toEqual([]);
       });
 
+      it('every read of the agents console refuses a guest (T-2332)', async () => {
+        // Read before there is an account: its 256-bit token is the right to it.
+        const byToken = 'GET /console/invitations/:token';
+        const reads = [...routes].filter((r) => /^GET \/console\//.test(r) && r !== byToken);
+        expect(reads.length).toBeGreaterThanOrEqual(20);
+        const accepted: string[] = [];
+        for (const route of reads) {
+          const { method, path } = parts(route);
+          const response = await inject(method, concrete(path), undefined);
+          if (response.statusCode !== 401) accepted.push(`${route} -> ${response.statusCode}`);
+        }
+        expect(accepted, 'console reads a guest was not refused (401) by').toEqual([]);
+      });
+
       it('every /me route refuses a guest', async () => {
         const accepted: string[] = [];
         for (const route of [...routes].filter((r) => / \/me(\/|$)/.test(r))) {

@@ -63,4 +63,14 @@ export class ConsoleAudit {
     );
     return rows;
   }
+
+  /** What an action was done to since a time, for one stated reason: the targets' ids (T-2332). */
+  async targetsOf(action: string, reason: string, since: Date): Promise<Set<string>> {
+    const { rows } = await this.pool.query<{ target_id: string }>(
+      `SELECT DISTINCT target_id FROM console_audit
+        WHERE created_at >= $1 AND action = $2 AND reason = $3`,
+      [since.toISOString(), action, reason],
+    );
+    return new Set(rows.map((r) => r.target_id));
+  }
 }

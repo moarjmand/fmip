@@ -1214,3 +1214,23 @@ Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew
 **Rejected.** *Instagram's own API*: more metrics and the followers, for a new app, a review and a token to keep; it can be added behind the same port. *X's API*: paid. *Reading when the page is opened*: a person's visit would spend the account's requests and could pause publishing. *A row overwritten each day*: posts could only be compared at whatever age they happen to be.
 
 **Consequences.** Migration `1765901980000`. X may supply little: Buffer says X does not report impressions through its API, and the page says "not supplied" there. The followers are not in it (T-2333).
+
+## D-601 — How our posts' counts are read against each other: few claims, each with its posts
+
+Accepted · 2026-12-27 · T-2332 · Builds on D-600 · Asked of the growth analyst, the social editor and the business adviser on the same day
+
+**Context.** We publish a handful of posts a day and have published a few dozen. At that size a mean is one lucky post, a "best hour" is noise, and a page of such figures teaches the wrong lesson. Two groups of our posts also tend to differ in several ways at once: so far every clip was a preview and every card a result. And the counts come with a trap (D-600): a 0 may mean "not reported".
+
+**Decision.**
+1. **One count a network, never pooled.** Instagram's posts are compared by the people they reached, X's by times shown. Every other count is shown beside it and ranks nothing.
+2. **At one age.** A post is compared by its count as first read on its seventh or eighth day. Younger, it is "still counting" with the date it will be ready; first read later, it is "late" and shown but never compared.
+3. **Medians, and how often one beats the other.** Five posts before a middle is given. Eight a side before a direction, and then only when the middle is at least 1.3 times the other's, seven of ten pairs agree, and both hold without each side's best post. Twelve a side, three of four pairs and no other difference before it becomes a suggestion.
+4. **What else differs is named.** Two groups whose mix of format, moment, time of day, day, match or period is more than about a third apart, or of which one is mostly one competition, are "different in more than one way": the page then asks for the missing mix instead of naming a winner.
+5. **A 0 is shown as none** only for an action (a like, a save), on a post somebody is known to have seen, when the network gave that count for another post of ours like it in the last 30 days, and the post never had more. Otherwise it is "0, or not reported", and a group with more than a quarter of those has no middle.
+6. **A missing count says why**: the network does not offer it, it has not been counted yet, it should have been and was not (two days), the service does not list the post, or we never asked. Never 0, never an estimate.
+7. **The way to publication is counted in stories** (one match and one thing said of it) by the week of the first draft, and an approved post that ended unpublished gets one cause from what was recorded: approved when no publishing time was left, every time after it taken by others, the day's limit, the network not connected, the forecast changed, a check, the network's refusal. When a time was free and none of these is on record, it says so.
+8. **A suggestion is only shown.** Each says what it rests on and how many posts, a person decides, and nothing in the publisher reads this module.
+
+**Rejected.** *An engagement rate*: a ratio of two small numbers, one of which may be a false 0. *A best-time chart and a ranking of competitions*: months away from enough posts. *Significance tests*: a p-value on eight posts chosen by hand says more than it knows. *Changing the order or the limits by what was learned*: the maintainer asked for suggestions a person accepts.
+
+**Consequences.** On the first day nearly every comparison says "too few posts" and how many are missing; what the page can say at once is how approved posts are lost. The thresholds are constants in the contract, so the page can state them.
