@@ -48,11 +48,11 @@ describe('the Following page when nothing is followed', () => {
   });
 
   it('names what each button follows, links by id, and offers two ways further', () => {
-    expect(STEPS).toContain('<span className="sr-only"> {name}</span>');
+    expect(STEPS).toContain('name={name}');
     expect(STEPS).toContain('`/${locale}/competition/${competition.id}`');
     expect(STEPS).toContain('`/${locale}/team/${team.id}`');
     expect(STEPS).toContain('`/${locale}/search`');
-    expect(STEPS).toContain('`/${locale}/settings`');
+    expect(STEPS).toContain("settingsHref(locale, 'following')");
   });
 
   it('shows every word through the catalogue, with the ranking rule stated', () => {

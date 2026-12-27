@@ -1,3 +1,4 @@
+import { FollowSubmit } from '@/components/follow-submit';
 import Link from '@/components/ui/link';
 import type { ReactNode } from 'react';
 import type {
@@ -24,7 +25,7 @@ import { PushOfferFor } from '@/components/push-offer-for';
 import { Stamp } from '@/components/stamp';
 import { conferenceName } from '@/components/standings-table';
 import { Translated } from '@/components/translated';
-import { Button, ButtonLink, CoverageBadge, Icon } from '@/components/ui';
+import { ButtonLink, CoverageBadge, Icon } from '@/components/ui';
 import { cx } from '@/components/ui/cx';
 import { formatDate, formatNumber } from '@/i18n/format';
 import type { MessageKey } from '@/i18n/messages';
@@ -304,19 +305,12 @@ export function EntityFollow({
       <input type="hidden" name="entity_type" value={entityType} />
       <input type="hidden" name="entity_id" value={entityId} />
       {offered && !followed && <FollowIntentMark />}
+      <FollowSubmit locale={locale} followed={followed} primary />
       {followed && (
-        <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent">
-          <Icon name="check" size={16} />
+        <span className="sr-only">
           <Translated locale={locale} message={followingKey} />
-        </p>
+        </span>
       )}
-      <Button type="submit" variant={followed ? 'secondary' : 'primary'} size="md">
-        {!followed && <Icon name="bell" size={18} />}
-        <Translated
-          locale={locale}
-          message={followed ? 'competitionPage.follow.stop' : 'competitionPage.follow.start'}
-        />
-      </Button>
     </form>
   );
   if (!followed || entityType === 'person' || name === undefined) return form;
@@ -388,10 +382,7 @@ export function CardFollow({
       <input type="hidden" name="entity_type" value={entityType} />
       <input type="hidden" name="entity_id" value={entityId} />
       <FollowIntentMark />
-      <Button type="submit" size="md">
-        <Icon name="bell" size={18} />
-        <Translated locale={locale} message="competitionPage.follow.start" />
-      </Button>
+      <FollowSubmit locale={locale} followed={false} />
     </form>
   );
 }

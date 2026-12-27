@@ -27,7 +27,7 @@ export async function POST(
   const back = (reason: DataExportRefusal) =>
     new Response(null, {
       status: 303,
-      headers: { location: `/${locale}/settings?export=${reason}#download-data` },
+      headers: { location: `/${locale}/settings?section=privacy&export=${reason}#download-data` },
     });
 
   if (!sameSite(request)) return back('signed_out');

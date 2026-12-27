@@ -921,8 +921,8 @@ body {
 
 /*
  * The competitions menu (T-1643, D-301, `components/competitions-menu*.tsx`):
- * the header's panel from 1024px and the competitions page's list on a
- * phone. `menu-panel`: the panel under the header, the container's width.
+ * the header's panel from 1024px and the competitions page's list
+ * (T-2293). `menu-panel`: the panel under the header, the container's width.
  * `menu-search`: the filter, a field ringed whole (its input draws no ring
  * of its own). `menu-row`: a competition, its logo, name and status, 36px tall
  * with a mouse and the 44px target with a finger (a phone's list makes every

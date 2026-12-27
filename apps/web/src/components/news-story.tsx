@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { NewsEntity, NewsStoryCard } from '@fmip/contracts';
 import Link from '@/components/ui/link';
 import { EntityImage, type EntityImageKind } from '@/components/entity-image';
@@ -14,19 +15,18 @@ import { STORY_TYPE_KEY, entityHref, orderedEntities, recentAge, storyHref } fro
 /**
  * One story on the news front page (T-1570; T-1613, D-284): the publisher's
  * words, their name and time, the way back to them, and what the story is
- * filed under. Three shapes over the same card:
+ * filed under. Two shapes over the same card (T-2297, D-583):
  *
  * - `lead`: the first story, its picture beside its words on a desktop;
- * - `card`: the row under it, the picture above the headline;
- * - `row`: the compact list, a small picture on the inline start.
+ * - `row`: every other one, a headline with its marks on the inline start.
  *
- * The picture is the licensed photo with its credit, or the designed panel
- * of the story's crests or its source's name (`NewsVisual`), never a stand-in
- * photo (rule 3). The publisher's headline and summary carry the story's
+ * The picture is the licensed photo with its credit, or, on the lead, the
+ * designed panel of the story's crests or its source's name (`NewsVisual`),
+ * never a stand-in photo (rule 3). The publisher's headline and summary carry the story's
  * language and their own direction; the reader's words around them stay the
  * page's.
  */
-export type NewsStoryVariant = 'lead' | 'card' | 'row';
+export type NewsStoryVariant = 'lead' | 'row';
 
 export function NewsStory({
   card,
@@ -47,15 +47,14 @@ export function NewsStory({
 }) {
   const H = (headingLevel ?? (variant === 'lead' ? 2 : 3)) === 2 ? 'h2' : 'h3';
   const lead = variant === 'lead';
-  const row = variant === 'row';
   const photo = drawableNewsImage(card.image) ? card.image : null;
   return (
     <article
       className={cx(
         'min-w-0',
-        lead && 'grid items-center gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8',
-        variant === 'card' && 'flex flex-col gap-2.5',
-        row && 'flex items-start gap-3 sm:gap-4',
+        lead
+          ? 'grid items-center gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8'
+          : 'flex items-start gap-3 sm:gap-4',
       )}
       data-testid="story"
       data-variant={variant}
@@ -63,17 +62,22 @@ export function NewsStory({
       <NewsVisual
         card={card}
         locale={locale}
-        size={lead ? 'lead' : row ? 'thumb' : 'card'}
+        size={lead ? 'lead' : 'thumb'}
         eager={lead}
         panelOnPhone={!lead}
       />
-      <div className={cx('flex min-w-0 flex-col', lead ? 'gap-3' : 'gap-1.5')}>
+      <div className={cx('flex min-w-0 flex-col', lead ? 'gap-3' : 'gap-1')}>
         {lead ? (
           <StoryTypeTag locale={locale} type={card.type} />
         ) : (
           <StoryKicker card={card} locale={locale} />
         )}
-        {/* The heading's block takes the headline's direction, so an English one on /fa sits flush left like its summary. */}
+        {/*
+          The heading's block takes the headline's direction, so an English one
+          on /fa sits flush left like its summary. Only the heading says
+          `dir="auto"`: a link inside it that says so too is left out of the
+          count, and every Persian headline was laid out left to right (T-2297).
+        */}
         {/*
           The headline in the interface face (T-1805, D-403): someone else's
           headline is never set in the serif that marks the founder's voice.
@@ -81,9 +85,9 @@ export function NewsStory({
         <H
           dir="auto"
           className={cx(
-            lead && 'text-[1.375rem] leading-tight font-bold sm:text-display-1 lg:text-display-2',
-            variant === 'card' && 'text-lg leading-snug font-bold',
-            row && 'text-base leading-snug font-semibold sm:text-lg',
+            lead
+              ? 'text-[1.375rem] leading-tight font-bold sm:text-display-1 lg:text-display-2'
+              : 'text-base leading-snug font-semibold',
           )}
         >
           {/*
@@ -96,20 +100,14 @@ export function NewsStory({
             rel="noopener"
             className="decoration-accent decoration-2 underline-offset-4 hover:underline"
             lang={card.language}
-            dir="auto"
             data-testid="story-link"
           >
             {card.headline}
           </a>
         </H>
-        {card.summary !== null && variant !== 'card' && (
+        {lead && card.summary !== null && (
           <p
-            className={cx(
-              'text-muted',
-              lead
-                ? 'line-clamp-3 text-sm sm:line-clamp-none sm:text-base'
-                : 'line-clamp-2 text-sm max-sm:hidden',
-            )}
+            className="line-clamp-3 text-sm text-muted sm:line-clamp-none sm:text-base"
             lang={card.language}
             dir="auto"
             data-testid="story-summary"
@@ -118,7 +116,7 @@ export function NewsStory({
           </p>
         )}
         <Meta card={card} locale={locale} timeZone={timeZone} now={now} lead={lead} />
-        {row && photo !== null && (
+        {!lead && photo !== null && (
           <Pictured>
             <NewsImageCredit image={photo} locale={locale} />
           </Pictured>
@@ -131,7 +129,7 @@ export function NewsStory({
             {card.breaking.note}
           </p>
         )}
-        <NewsTags entities={card.entities} locale={locale} />
+        {lead && <NewsTags entities={card.entities} locale={locale} />}
         {/*
           The way to the story's page only when it holds a second report
           (T-1805, D-404): "Story, languages and other reports" under every
@@ -192,7 +190,10 @@ export function StoryKicker({ card, locale }: { card: NewsStoryCard; locale: str
   );
 }
 
-/** The source and the time, on every card; the lead also says the byline and links the source. */
+/**
+ * The source and the time, on every story. The lead also says the byline and
+ * links the source; a row names what it is filed under, each a link by id.
+ */
 function Meta({
   card,
   locale,
@@ -235,6 +236,25 @@ function Meta({
       )}
       <span aria-hidden="true">·</span>
       <StoryTime card={card} locale={locale} timeZone={timeZone} now={now} />
+      {/* A row's marks are a picture; what it is filed under is said, and linked, here. */}
+      {!lead &&
+        orderedEntities(card.entities).map((entity) => (
+          <Fragment key={`${entity.entity_type}:${entity.entity_id}`}>
+            <span aria-hidden="true">·</span>
+            <Link
+              href={entityHref(locale, entity)}
+              className={inlineTargetClasses('underline underline-offset-4')}
+              data-testid="story-tag"
+              data-type={entity.entity_type}
+            >
+              {entity.entity_type === 'fixture' ? (
+                <Translated locale={locale} message="news.match" />
+              ) : (
+                <bdi>{entity.localised_name ?? entity.name}</bdi>
+              )}
+            </Link>
+          </Fragment>
+        ))}
     </p>
   );
 }

@@ -59,7 +59,7 @@ describe('follow controls on a story (T-941)', () => {
     expect(html).toContain('data-testid="story-follow"');
     expect(html).not.toContain('Mohamed Salah');
     // Liverpool is followed: said, and the button unfollows it.
-    expect(html).toMatch(/Liverpool.*story-following.*story-unfollow/s);
+    expect(html).toMatch(/Liverpool.*story-unfollow.*Following.*Stop following/s);
     expect(html).toContain('value="unfollow"');
     // The competition is not: the button follows it, and names it for a screen reader.
     expect(html).toContain('data-testid="story-follow-button"');

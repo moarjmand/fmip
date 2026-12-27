@@ -106,7 +106,7 @@ describe('the match page’s tools row (T-1743)', () => {
     expect(html).not.toContain('/login');
     // Following: the words to stop, and the push offer on a line of its own.
     const on = row({ signedIn: true, following: [followed] });
-    expect(on).toContain(EN['match.follow.stop']);
+    expect(on).toContain(EN['competitionPage.follow.stop']);
     expect(on).toContain(EN['match.follow.following']);
   });
 

@@ -24,7 +24,7 @@ import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
 import { type MessageKey, message, t } from '@/i18n/messages';
 import { zoneWords } from '@/lib/reader-time-zone';
 import { FilledMessage } from '@/components/filled-message';
-import { FORM_SQUARE } from '@/components/form-squares';
+import { ResultSquare } from '@/components/form-squares';
 import { LtrNumeric } from '@/components/score';
 import { COVERAGE_KEY } from '@/components/score-card';
 import { signedGap } from '@/components/standings-table';
@@ -249,13 +249,9 @@ function Table({
                   data-testid="competition-context-squares"
                 >
                   {side.form.map((result, index) => (
-                    <span
-                      key={index}
-                      className={`inline-grid size-6 place-items-center rounded-xs text-xs font-extrabold ${FORM_SQUARE[result]}`}
-                      data-result={result}
-                    >
+                    <ResultSquare key={index} result={result}>
                       {message(l, RESULT_KEY[result]).text}
-                    </span>
+                    </ResultSquare>
                   ))}
                 </span>
               )}

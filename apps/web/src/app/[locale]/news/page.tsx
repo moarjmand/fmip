@@ -89,12 +89,12 @@ type SectionAnswer = Awaited<ReturnType<typeof fetchNewsSection>>;
  * stories, each saying what it is computed from, and filters by country,
  * competition, team and language.
  *
- * A first page is a front page (T-1613, D-284): the lead story with its
- * picture, a row of cards, then the compact list, in the section's own
- * order; the unfiltered latest page also carries the heads of trending and
- * debate beside the list. A story's picture is its licensed photo, credited
- * (D-177), or a designed panel of what it is filed under -- never a stand-in
- * photo (rule 3).
+ * A first page is a front page (T-1613, D-284; T-2297, D-583): the lead story
+ * with its picture, then the compact list, in the section's own order; the
+ * unfiltered latest page also carries the heads of trending and debate
+ * beside the list. A story's picture is its licensed photo, credited
+ * (D-177); without one the lead has a designed panel of what it is filed
+ * under and a row only the marks of it -- never a stand-in photo (rule 3).
  *
  * Every card is a publisher's own words and a link back to them (D-061);
  * nothing here is a body. A section that holds nothing says why (rule 3),
@@ -158,7 +158,7 @@ export default async function NewsPage({
   const label = (key: MessageKey): string => t(resolved, key);
   const now = new Date().toISOString();
 
-  // T-1613 (D-284): a first page is a front page -- the lead, the cards, the list.
+  // T-1613 (D-284): a first page is a front page -- the lead, then the list (T-2297).
   // Latest mixes its publishers: the API does it for every reader but a
   // Persian one (T-1816, D-411); a Persian page keeps three in a row at most
   // within the page, as it did (T-1704).
@@ -283,28 +283,6 @@ export default async function NewsPage({
                 </div>
               )}
 
-              {front.cards.length > 0 && (
-                <section aria-labelledby="news-top">
-                  <h2 id="news-top" className="sr-only">
-                    <Translated locale={locale} message="newsPage.top" />
-                  </h2>
-                  <ol className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-                    {front.cards.map((card) => (
-                      <li key={card.story_id} className="min-w-0">
-                        <NewsStory
-                          card={card}
-                          locale={locale}
-                          timeZone={timeZone}
-                          now={now}
-                          variant="card"
-                        />
-                        {extras(card)}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              )}
-
               {(front.rest.length > 0 || rail !== null) && (
                 <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
                   {front.rest.length > 0 && (
@@ -320,7 +298,7 @@ export default async function NewsPage({
                       </h2>
                       <ol className="divide-y">
                         {front.rest.map((card) => (
-                          <li key={card.story_id} className="py-4">
+                          <li key={card.story_id} className="py-3">
                             <NewsStory
                               card={card}
                               locale={locale}

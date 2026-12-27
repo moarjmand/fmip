@@ -1,3 +1,4 @@
+import { FollowSubmit } from '@/components/follow-submit';
 import Link from '@/components/ui/link';
 import type { FollowSuggestionsResponse } from '@fmip/contracts';
 import { FollowIntentMark } from '@/components/push-offer-mark';
@@ -5,6 +6,7 @@ import { Translated } from '@/components/translated';
 import type { ApiResult } from '@/lib/api';
 import { followAction } from '@/lib/auth-actions';
 import { Notice } from '@/components/ui';
+import { settingsHref } from '@/lib/settings-sections';
 
 /**
  * What a member who follows nothing does next (T-622): never an empty page
@@ -121,7 +123,7 @@ export function FollowNextSteps({
         </li>
         <li>
           <Link
-            href={`/${locale}/settings`}
+            href={settingsHref(locale, 'following')}
             className="underline"
             data-testid="next-steps-everything"
           >
@@ -152,10 +154,13 @@ function FollowButton({
       <input type="hidden" name="entity_type" value={type} />
       <input type="hidden" name="entity_id" value={id} />
       <FollowIntentMark />
-      <button type="submit" className="text-sm underline" data-testid="next-steps-follow">
-        <Translated locale={locale} message="feed.nextSteps.follow" />
-        <span className="sr-only"> {name}</span>
-      </button>
+      <FollowSubmit
+        locale={locale}
+        followed={false}
+        name={name}
+        size="sm"
+        testId="next-steps-follow"
+      />
     </form>
   );
 }

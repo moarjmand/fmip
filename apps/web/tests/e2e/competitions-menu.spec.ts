@@ -115,7 +115,7 @@ test.describe('the competitions page on a phone, no API', () => {
     await page.getByTestId('tab-leagues').click();
     await expect(page).toHaveURL(/\/en\/competitions$/);
     await expect(page.getByTestId('competitions-unreachable')).toBeVisible();
-    await expect(page.getByTestId('competitions-phone')).toHaveCount(0);
+    await expect(page.getByTestId('competitions-list')).toHaveCount(0);
     // There is no panel on a phone.
     await expect(page.getByTestId('competitions-menu')).toBeHidden();
     const overflow = await page.evaluate(

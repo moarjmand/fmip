@@ -298,7 +298,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('agents conso
       null,
     );
     expect(unknown.statusCode).toBe(401);
-  });
+  }, 30_000); // some two dozen password checks, slow on purpose: 2.3 to 5 s on CI, past the 5 s default
 
   it('ends a session left idle for 12 hours; each use restarts its clock', async () => {
     const signedIn = await send('POST', 'session', { username: name, password: PASSWORD }, null);
