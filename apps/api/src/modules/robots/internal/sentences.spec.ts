@@ -26,7 +26,7 @@ const written = (text: string): string => text.replace(/\{[a-z_]+\}/g, '');
 const BANNED_EN =
   /\b(?:bets?|betting|odds|stake|wager|banker|tips?|sure|certain|guarantee\w*|lock|value|watch(?:ed|ing)?|saw|seen|heard|felt|feel\w*|believe|injur\w*|referee|suspen\w*|Stadiomind|AI|language model)\b/i;
 const BANNED_FA =
-  /شرط|ضریب|مطمئن|تضمین|حتم|قطع[اً]|دیدم|تماشا|شنیدم|حس (?:می|کرد)|احساس|باور دارم|مصدوم|داور|محروم|استادیومایند|هوش مصنوعی/;
+  /شرط|ضریب|مطمئن|تضمین|حتم|قطعا|قطعًا|دیدم|تماشا|شنیدم|حس (?:می|کرد)|احساس|باور دارم|مصدوم|داور|محروم|استادیومایند|هوش مصنوعی/;
 
 describe('the sentences', () => {
   it('are fifteen to twenty a robot, each said once and under its own key', () => {
@@ -66,6 +66,7 @@ describe('the sentences', () => {
     expect(BANNED_EN.test('A banker.')).toBe(true);
     expect(BANNED_FA.test('مطمئن باشید.')).toBe(true);
     expect(BANNED_FA.test('بازی را دیدم.')).toBe(true);
+    expect(BANNED_FA.test('قطعاً میزبان.')).toBe(true);
   });
 
   it('leave every robot something to say of each pick it can make', () => {
