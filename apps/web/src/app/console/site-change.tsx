@@ -412,6 +412,14 @@ const STALE_MINUTES = 5;
 export function SiteStale({ at }: { at: string }) {
   const t = useT();
   const [old, setOld] = useState(false);
+  // Its button goes once the page is read again, so the keyboard is given to
+  // the line that says so. `asked` is the reading it was pressed under.
+  const [asked, setAsked] = useState<string | null>(null);
+  const renewed = asked !== null && asked !== at;
+  const line = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (renewed) line.current?.focus();
+  }, [renewed]);
   useEffect(() => {
     const read = () => setOld(Date.now() - Date.parse(at) >= STALE_MINUTES * 60_000);
     read();
@@ -420,20 +428,23 @@ export function SiteStale({ at }: { at: string }) {
   }, [at]);
   return (
     <div
+      ref={line}
+      tabIndex={-1}
       className={
         old
-          ? 'flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning bg-surface p-3'
+          ? 'flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning bg-surface p-3 outline-none'
           : 'sr-only'
       }
     >
       <p role="status" className="text-sm font-bold text-fg">
-        {old &&
-          t(
-            `این صفحه بیش از ${t.n(STALE_MINUTES)} دقیقه پیش خوانده شده و شاید دیگر درست نباشد.`,
-            `This page was read more than ${t.n(STALE_MINUTES)} minutes ago and may no longer be right.`,
-          )}
+        {old
+          ? t(
+              `این صفحه بیش از ${t.n(STALE_MINUTES)} دقیقه پیش خوانده شده و شاید دیگر درست نباشد.`,
+              `This page was read more than ${t.n(STALE_MINUTES)} minutes ago and may no longer be right.`,
+            )
+          : renewed && t('صفحه دوباره خوانده شد.', 'The page was read again.')}
       </p>
-      {old && <ReadAgain />}
+      {old && <ReadAgain pressed={() => setAsked(at)} />}
     </div>
   );
 }
@@ -448,11 +459,18 @@ export function SiteReadAt({ words }: { words: string }) {
   );
 }
 
-function ReadAgain() {
+function ReadAgain({ pressed }: { pressed?: () => void }) {
   const t = useT();
   const router = useRouter();
   return (
-    <button type="button" className={SECONDARY} onClick={() => router.refresh()}>
+    <button
+      type="button"
+      className={SECONDARY}
+      onClick={() => {
+        pressed?.();
+        router.refresh();
+      }}
+    >
       {t('دوباره بخوان', 'Read again')}
     </button>
   );
