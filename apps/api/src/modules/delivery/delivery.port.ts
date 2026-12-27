@@ -3,6 +3,9 @@ import type { PostgresPushSubscriptionStore } from './internal/push-subscription
 import { SmtpEmailChannel, smtpSettingsFromEnv } from './internal/smtp-email';
 import { WebPushChannel, vapidSettingsFromEnv } from './internal/webpush';
 
+// Which addresses a push subscription may name: for the modules that take one from a caller.
+export { isPushServiceEndpoint } from './internal/push-endpoint';
+
 /**
  * Thrown by a channel that exists when this member has nowhere to receive
  * on it -- no device registered for push. The port records it as `skipped`:
