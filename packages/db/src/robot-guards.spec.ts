@@ -54,6 +54,7 @@ const STAFF = [
   'person_not_duplicate.decided_by',
   'rating_threshold_version.set_by',
   'sanction.lifted_by',
+  'signup_switch.changed_by',
   'story_breaking.cleared_by',
   'story_breaking.marked_by',
   'story_debate.cleared_by',
