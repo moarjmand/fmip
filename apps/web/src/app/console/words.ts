@@ -1,6 +1,7 @@
 import type { ConsoleCommandKind, ConsoleHeartbeat } from '@fmip/contracts';
 import { CONSOLE_SYNC_TIME_ZONE, consolePcState } from '@fmip/contracts/console';
 import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import { SIGNUP_REASONS } from './site-words';
 
 /**
  * The console's words for what reaches it in English (T-1725, D-352): the
@@ -594,6 +595,27 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'social.withdraw': { fa: 'پس گرفتن تأیید', en: 'Approval withdrawn' },
   'social.sensitive': { fa: 'علامت موضوع حساس', en: 'Marked as sensitive' },
   'console.owner_set': { fa: 'تعیین مالک کنسول', en: 'Console owner set' },
+  // The site's settings (T-2304, D-590).
+  'site.switch_paused': {
+    fa: 'توقف گفت‌وگو یا بحث سایت',
+    en: 'Site chat or discussion paused',
+  },
+  'site.switch_resumed': {
+    fa: 'باز کردن گفت‌وگو یا بحث سایت',
+    en: 'Site chat or discussion opened',
+  },
+  'site.signups_closed': { fa: 'بستن ثبت‌نام سایت', en: 'Site sign-ups closed' },
+  'site.signups_opened': { fa: 'باز کردن ثبت‌نام سایت', en: 'Site sign-ups opened' },
+  'site.story_hidden': { fa: 'پنهان کردن خبر سایت', en: 'Site story hidden' },
+  'site.story_shown': { fa: 'نشان دادن دوباره‌ی خبر سایت', en: 'Site story shown again' },
+  'site.match_featured': { fa: 'بازی ویژه‌ی صفحه‌ی اول', en: 'Home page match featured' },
+  'site.feature_ended': { fa: 'برداشتن بازی ویژه', en: 'Featured match taken off' },
+  'site.language_held': { fa: 'کنار گذاشتن زبان سایت', en: 'Site language set aside' },
+  'site.language_released': {
+    fa: 'عرضه‌ی دوباره‌ی زبان سایت',
+    en: 'Site language offered again',
+  },
+  'site.order_saved': { fa: 'ترتیب رقابت‌های سایت', en: 'Site competition order' },
   // T-1880: the account commands of the server's command line.
   'console.invitation_created': { fa: 'ساخت دعوت‌نامه', en: 'Invitation made' },
   'console.user_disabled': { fa: 'غیرفعال کردن حساب', en: 'Account disabled' },
@@ -627,8 +649,8 @@ const AUDIT_ACTIONS: Record<string, Words> = {
     en: 'Site administrator account unlinked',
   },
   'console.password_refused': {
-    fa: 'رمز نادرست پیش از کار روی یک عضو',
-    en: 'Wrong password before an action on a member',
+    fa: 'رمز نادرست، وقتی کنسول دوباره آن را پرسید',
+    en: 'Wrong password when the console asked for it again',
   },
   // T-1994 (D-475): a section the agents' team added to its own review.
   'checklist.section_created': {
@@ -716,7 +738,7 @@ export const TRIAGE_REASONS = {
  */
 export function auditReasonWords(reason: string, t: ConsoleT): string {
   if (t.lang === 'en') {
-    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS)].find(
+    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS), ...SIGNUP_REASONS].find(
       ({ fa }) => reason === fa || reason.startsWith(`${fa}: `),
     );
     if (stored !== undefined) return stored.en + reason.slice(stored.fa.length);
@@ -727,7 +749,8 @@ export function auditReasonWords(reason: string, t: ConsoleT): string {
     [/^looked up by a whole address$/, () => 'با ایمیل کامل'],
     [/^withdrawn on the console$/, () => 'انصراف در کنسول'],
     [/^wrong name or password$/, () => 'نام یا رمز نادرست'],
-    [/^wrong password before an action on a member$/, () => 'رمز نادرست'],
+    [/^wrong password before an action on a member$/, () => 'پیش از کار روی یک عضو'],
+    [/^wrong password before opening sign-ups$/, () => 'پیش از باز کردن ثبت‌نام'],
     [
       /^locked until \S+; \d+ session\(s\) ended$/,
       () => 'قفل پس از چند رمز نادرست؛ ورودهای باز همین نام بسته شد',

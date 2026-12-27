@@ -31,7 +31,7 @@ import { Own } from '../../own';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
-  return { title: t('مقایسه‌ی ارائه‌دهنده‌های داده', 'Data provider comparison') };
+  return { title: t('ارائه‌دهنده‌های داده', 'Data providers') };
 }
 
 /** Past this, the research is old enough that prices and terms may have changed (rule 4). */
@@ -69,7 +69,7 @@ export default async function ConsoleProvidersPage({ searchParams }: Props) {
   if (!snapshot.ok) {
     return (
       <>
-        <PageTitle>{t('مقایسه‌ی ارائه‌دهنده‌های داده', 'Data provider comparison')}</PageTitle>
+        <PageTitle>{t('ارائه‌دهنده‌های داده', 'Data providers')}</PageTitle>
         <Card>
           <p className="text-sm text-danger" role="alert">
             {t(
@@ -123,9 +123,7 @@ function Heading({
       : (new Date().getTime() - new Date(comparison.updated_at).getTime()) / 86_400_000;
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-xl font-bold">
-        {t('مقایسه‌ی ارائه‌دهنده‌های داده', 'Data provider comparison')}
-      </h1>
+      <h1 className="text-xl font-bold">{t('ارائه‌دهنده‌های داده', 'Data providers')}</h1>
       <p className="max-w-measure text-sm text-muted">
         {t(
           'ارائه‌دهنده‌های API داده‌ی فوتبال، سنجیده با معیارهای خود پروژه. این صفحه فقط آنچه پژوهش نوشته نشان می‌دهد؛ چیزی نمی‌خرد و تصمیمی نمی‌گیرد.',
