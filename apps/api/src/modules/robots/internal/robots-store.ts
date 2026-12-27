@@ -57,11 +57,27 @@ const listed = (counted: string): string => `
      AND f.kickoff_at < date_trunc('day', $2::timestamptz + interval '3 days', 'UTC')
      AND c.is_active AND ${counted}`;
 
+/** One of a league's own rounds. A league's finals come under its rounds with no stage, so the round's name is asked too. */
+const ownRound = (competitionKind: string, stageKind: string, round: string): string => `(
+  ${competitionKind} = 'league' AND COALESCE(${stageKind}, 'league') IN ('league', 'group')
+  AND ${round} !~* 'final|play-?off|knock')`;
+
 /** The robots of `$1` that act, were started in time for match `l`, and have not answered on it. */
 const SILENT = `
   JOIN robot r ON r.user_id = ANY($1::uuid[]) AND r.acting
               AND l.kickoff_at > r.updated_at + interval '${HOURS_TOO_LATE} hours'
   LEFT JOIN robot_call done ON done.robot_id = r.user_id AND done.fixture_id = l.id`;
+
+/**
+ * The score of match `f` as the match's page gives it (D-317): after extra
+ * time where it was played, and never the shoot-out.
+ */
+const PLAYED_OUT = `
+  JOIN LATERAL (
+    SELECT home, away FROM fixture_score
+     WHERE fixture_id = f.id AND kind IN ('current', 'full_time')
+     ORDER BY CASE kind WHEN 'current' THEN 0 ELSE 1 END
+     LIMIT 1) sc ON true`;
 
 @Injectable()
 export class RobotsStore {
@@ -86,9 +102,10 @@ export class RobotsStore {
    * that begin between an hour and a day from now.
    *
    * The feed never says that a ground is neutral, so a match is at home only
-   * where something says so: it is one of a league's own rounds, or the side
-   * has played at home at that venue within the year. A league's finals come
-   * under its rounds with no stage, so the round's name is asked too.
+   * where something says so: it is one of a league's own rounds, the venue is
+   * the club's own in our records, or the side was at home there in one of its
+   * league's own rounds within the year. No other match vouches for a ground:
+   * a semi-final somewhere would make a home of it for the final.
    */
   async owed(robotIds: string[], now: Date, limit: number): Promise<OwedMatch[]> {
     const { rows } = await this.pool.query<
@@ -110,19 +127,23 @@ export class RobotsStore {
               h.team_id AS home_team_id, a.team_id AS away_team_id,
               CASE
                 WHEN l.is_neutral_venue THEN false
-                WHEN l.competition_kind = 'league'
-                     AND COALESCE(st.kind, 'league') IN ('league', 'group')
-                     AND l.round !~* 'final|play-?off|knock' THEN true
+                WHEN ${ownRound('l.competition_kind', 'st.kind', 'l.round')} THEN true
+                WHEN t.home_venue_id = l.venue_id THEN true
                 WHEN EXISTS (
                   SELECT 1 FROM fixture_participant me JOIN fixture g ON g.id = me.fixture_id
+                    JOIN season gs ON gs.id = g.season_id
+                    JOIN competition gc ON gc.id = gs.competition_id
+                    LEFT JOIN stage gst ON gst.id = g.stage_id
                    WHERE me.team_id = h.team_id AND me.side = 'home' AND g.venue_id = l.venue_id
                      AND g.status = 'finished' AND NOT g.is_neutral_venue
                      AND g.kickoff_at < $2 AND g.kickoff_at > $2::timestamptz - interval '1 year'
+                     AND ${ownRound('gc.kind', 'gst.kind', 'g.round')}
                 ) THEN true
               END AS at_home
          FROM due l
          JOIN fixture_participant h ON h.fixture_id = l.id AND h.side = 'home'
          JOIN fixture_participant a ON a.fixture_id = l.id AND a.side = 'away'
+         JOIN team t ON t.id = h.team_id
          LEFT JOIN stage st ON st.id = l.stage_id
         ORDER BY l.kickoff_at, l.id`,
       [robotIds, now, limit],
@@ -159,7 +180,7 @@ export class RobotsStore {
     return rows;
   }
 
-  /** The last matches of each side before `before`, newest first, by the score at full time. */
+  /** The last matches of each side before `before`, newest first. */
   async recent(teamIds: string[], before: Date): Promise<Map<string, PlayedMatch[]>> {
     const { rows } = await this.pool.query<{ team_id: string; matches: PlayedMatch[] }>(
       `SELECT t.id AS team_id, COALESCE(m.matches, '[]'::jsonb) AS matches
@@ -172,7 +193,7 @@ export class RobotsStore {
                           CASE me.side WHEN 'home' THEN sc.away ELSE sc.home END AS conceded
                      FROM fixture_participant me
                      JOIN fixture f ON f.id = me.fixture_id
-                     JOIN fixture_score sc ON sc.fixture_id = f.id AND sc.kind = 'full_time'
+                     ${PLAYED_OUT}
                     WHERE me.team_id = t.id AND f.status = 'finished' AND f.kickoff_at < $2
                     ORDER BY f.kickoff_at DESC, f.id DESC
                     LIMIT ${RECENT_MATCHES}) x
@@ -182,7 +203,10 @@ export class RobotsStore {
     return new Map(rows.map((row) => [row.team_id, row.matches]));
   }
 
-  /** Every result the strengths are worked out of, the oldest first. */
+  /**
+   * Every result the strengths are worked out of, the oldest first: after
+   * ninety minutes, which is what a pick is settled by.
+   */
   async results(before: Date): Promise<Result[]> {
     const { rows } = await this.pool.query<Result>(
       `SELECT h.team_id AS home_team_id, a.team_id AS away_team_id,
