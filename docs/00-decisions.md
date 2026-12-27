@@ -1215,8 +1215,24 @@ Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the
 **Consequences.** On the Stats and Career tabs a long career is about twice as tall on a phone as it was, in exchange for never scrolling sideways. A new column has to be added to the list as well as to the table; a spec compares the two.
 
 
+## D-584 — The agents console is read in Persian or in English
 
+Accepted · 2026-12-27 · T-2299, T-2320 · Amends D-352 (Persian only) and D-441 (the canvas's own language) · The maintainer's request of the same day · Replaces the paused T-1922
 
+**Context.** D-352 made the console Persian only, and the canvas alone was read in English since D-441. The console is now read by people for whom English is easier, and by the maintainer himself beside documents written in English.
+
+**Decision.**
+1. Every page of the console, its sign-in and its error pages are in both languages. Persian is what a browser gets that never chose.
+2. The choice belongs to the browser, as the theme does: a cookie of the console's own, `fmip_console_lang`, a year, under the console's base path. It is set by a button in the menu and on the sign-in page.
+3. Both languages stand side by side where they are used: `t('فارسی', 'English')`, from `await consoleT()` in a page and `useT()` in any component, server or client. A table of words holds `{ fa, en }`. There is no catalogue and no key, so a sentence cannot lose its other half, and the compiler refuses a table shown without its language.
+4. Numbers, days, clocks and relative times come from the same `t`. English writes the Gregorian calendar first and Persian the Solar Hijri; hours are Tehran's in both.
+5. What people and agents wrote (findings, reports, requests, posts, the research's own words) is shown as it was written, each with its own direction (`t.own(text)`, or `<Own>` inside a line). Nothing is translated by a machine. What the console sends is the same from either language: a reason it writes for a person is stored in Persian, and worded again where it is read.
+6. The canvas opens in the console's language, and `?lang=` still asks for the other.
+7. A drawing whose order follows the reading direction is mirrored in English; a chart's axes run left to right in both.
+
+**Rejected.** *The site's catalogues*: next-intl belongs to the site's locales in the address, and the console has one address for both. *A language on the account*: it needs a migration and a call before the first paint, for two people on their own browsers; it can be added without touching a page. *An English console at an address of its own*: every link in a mail or a reminder would need to know who opens it.
+
+**Consequences.** A new page of the console is written in both languages, and `console-persian.spec.tsx` renders every page in each: no English word in the Persian one, no Persian in the English one but what the data brought. It also refuses Persian that takes the direction of the English line around it. Reminders and pushes are worded by the API and stay Persian for now.
 ## D-600 — How our posts were received is read from Buffer, kept by us, and off until a person turns it on
 
 Accepted · 2026-12-27 · T-2330, T-2331 · Amends D-427 point 10 (one file knew Buffer) · The maintainer asked on 2026-12-27 for a page that shows how the social posts are received and helps to improve them

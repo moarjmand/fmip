@@ -20,37 +20,40 @@ import {
   STATUS_WORDS,
   agentDescription,
   agentTitle,
-  fa,
   inputClass,
   plain,
-  when,
 } from '../../../ui';
 import { AgentSchematic } from '../../../schematic';
 import { COMMAND_WORDS, outcomeWords } from '../../../words';
+import { useT } from '#console-t';
+import { plural, type Words } from '@/lib/console-lang';
+import { consoleT } from '@/lib/console-t-server';
 
 type Params = { params: Promise<{ name: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  return { title: agentTitle((await params).name) };
+  const t = await consoleT();
+  return { title: agentTitle((await params).name, t) };
 }
 
-const SOURCE_WORDS: Record<ConsoleMemorySource['kind'], string> = {
-  instructions: 'دستورالعمل',
-  project: 'قواعد پروژه',
-  charter: 'منشور تیم',
-  skill: 'مهارت',
-  history: 'سابقه',
-  memory: 'حافظه‌ی خودش',
+const SOURCE_WORDS: Record<ConsoleMemorySource['kind'], Words> = {
+  instructions: { fa: 'دستورالعمل', en: 'Instructions' },
+  project: { fa: 'قواعد پروژه', en: 'Project rules' },
+  charter: { fa: 'منشور تیم', en: 'Team charter' },
+  skill: { fa: 'مهارت', en: 'Skill' },
+  history: { fa: 'سابقه', en: 'History' },
+  memory: { fa: 'حافظه‌ی خودش', en: 'Its own memory' },
 };
 
 function Reason() {
+  const t = useT();
   return (
     <input
       name="reason"
-      aria-label="دلیل"
+      aria-label={t('دلیل', 'Reason')}
       required
       maxLength={500}
-      placeholder="چرا؟ (در کارنامه ثبت می‌شود)"
+      placeholder={t('چرا؟ (در کارنامه ثبت می‌شود)', 'Why? (recorded in the log)')}
       className={inputClass}
     />
   );
@@ -58,6 +61,7 @@ function Reason() {
 
 /** One agent (T-1698, D-340): how it works, what it can touch, what feeds its memory and what it holds, its runs, and its controls. */
 export default async function ConsoleAgentPage({ params }: Params) {
+  const t = await consoleT();
   const { name } = await params;
   const [snapshotResult, commandsResult, heartbeatResult] = await Promise.all([
     consoleSnapshot(),
@@ -83,40 +87,40 @@ export default async function ConsoleAgentPage({ params }: Params) {
     <>
       <div className="flex flex-col gap-2">
         <Link href="/" className="text-sm text-accent">
-          → همه‌ی عامل‌ها
+          {t('→ همه‌ی عامل‌ها', '← All agents')}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <AgentPortrait name={agent.name} size={96} described />
-          <h1 className="text-xl font-bold">{agentTitle(agent.name)}</h1>
+          <h1 className="text-xl font-bold">{agentTitle(agent.name, t)}</h1>
           <span className="text-sm text-caption" dir="ltr">
             {agent.name}
           </span>
           {agent.paused ? (
-            <Badge tone="border-warning text-warning">متوقف</Badge>
+            <Badge tone="border-warning text-warning">{t('متوقف', 'Paused')}</Badge>
           ) : (
-            <Badge tone="border-success text-success">فعال</Badge>
+            <Badge tone="border-success text-success">{t('فعال', 'Active')}</Badge>
           )}
-          <Badge>مدل: {agent.model}</Badge>
-          <Badge>{SCHEDULE_WORDS[agent.schedule] ?? agent.schedule}</Badge>
+          <Badge>{t(<>مدل: {agent.model}</>, <>Model: {agent.model}</>)}</Badge>
+          <Badge>{t.or(SCHEDULE_WORDS[agent.schedule], agent.schedule)}</Badge>
         </div>
-        <p className="max-w-measure text-sm text-muted">{agentDescription(agent.name)}</p>
+        <p className="max-w-measure text-sm text-muted">{agentDescription(agent.name, t)}</p>
         <Link
           href={`/agents/${encodeURIComponent(agent.name)}/chat`}
           className="inline-flex min-h-touch w-fit items-center rounded-control border border-brand px-4 text-sm font-bold text-accent"
         >
-          گفتگو با این عامل
+          {t('گفتگو با این عامل', 'Chat with this agent')}
         </Link>
       </div>
 
-      <Card title="چطور کار می‌کند">
+      <Card title={t('چطور کار می‌کند', 'How it works')}>
         <AgentSchematic agent={agent} />
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="به چه چیزهایی دسترسی دارد">
+        <Card title={t('به چه چیزهایی دسترسی دارد', 'What it can access')}>
           <ul className="flex flex-col gap-3">
             {agent.access.map((group) => (
-              <li key={plain(group.area)} className="flex flex-col gap-1">
+              <li key={plain(group.area, t)} className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
                   <Badge
                     tone={
@@ -125,10 +129,10 @@ export default async function ConsoleAgentPage({ params }: Params) {
                         : 'border-default text-muted'
                     }
                   >
-                    {group.level === 'write' ? 'نوشتن' : 'خواندن'}
+                    {group.level === 'write' ? t('نوشتن', 'Write') : t('خواندن', 'Read')}
                   </Badge>
                   <span className="text-sm text-fg" dir="auto">
-                    {plain(group.area)}
+                    {plain(group.area, t)}
                   </span>
                 </div>
                 <span className="text-xs text-caption" dir="ltr">
@@ -138,30 +142,37 @@ export default async function ConsoleAgentPage({ params }: Params) {
             ))}
           </ul>
           <p className="mt-3 text-xs text-caption">
-            منشور تیم همه‌ی عامل‌ها را روی سرور فقط‌خواندنی نگه می‌دارد؛ هیچ عاملی داده‌ی سایت را
-            عوض نمی‌کند.
+            {t(
+              'منشور تیم همه‌ی عامل‌ها را روی سرور فقط‌خواندنی نگه می‌دارد؛ هیچ عاملی داده‌ی سایت را عوض نمی‌کند.',
+              'The team charter keeps every agent read-only on the server; no agent changes the site’s data.',
+            )}
           </p>
         </Card>
 
-        <Card title="حافظه‌اش از کجا تغذیه می‌شود">
+        <Card title={t('حافظه‌اش از کجا تغذیه می‌شود', 'What feeds its memory')}>
           <ul className="flex flex-col gap-2">
             {agent.memory.sources.map((source) => (
               <li
                 key={`${source.kind}-${source.path}`}
                 className="flex flex-wrap items-center gap-2 text-sm"
               >
-                <Badge>{SOURCE_WORDS[source.kind]}</Badge>
-                <span dir="auto">{plain(source.label)}</span>
+                <Badge>{t(SOURCE_WORDS[source.kind])}</Badge>
+                <span dir="auto">{plain(source.label, t)}</span>
                 <span className="text-xs text-caption" dir="ltr">
                   {source.path}
                 </span>
               </li>
             ))}
           </ul>
-          <h3 className="mt-4 mb-2 text-sm font-bold">آنچه الان در حافظه‌ی خودش دارد</h3>
+          <h3 className="mt-4 mb-2 text-sm font-bold">
+            {t('آنچه الان در حافظه‌ی خودش دارد', 'What its own memory holds now')}
+          </h3>
           {agent.memory.entries.length === 0 ? (
             <p className="text-sm text-muted">
-              هنوز چیزی ننوشته؛ از اجرای بعدی، آموخته‌هایش اینجا دیده می‌شود.
+              {t(
+                'هنوز چیزی ننوشته؛ از اجرای بعدی، آموخته‌هایش اینجا دیده می‌شود.',
+                'It has written nothing yet; what it learns from its next run will show here.',
+              )}
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -170,7 +181,7 @@ export default async function ConsoleAgentPage({ params }: Params) {
                   <details className="rounded-control border border-default p-2">
                     <summary className="cursor-pointer text-sm">
                       <span dir="ltr">{entry.path.split('/').at(-1)}</span>
-                      <span className="ms-2 text-xs text-caption">{when(entry.updated_at)}</span>
+                      <span className="ms-2 text-xs text-caption">{t.when(entry.updated_at)}</span>
                     </summary>
                     <pre
                       className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap text-xs text-muted"
@@ -186,18 +197,34 @@ export default async function ConsoleAgentPage({ params }: Params) {
         </Card>
       </div>
 
-      <Card title={`اجراها و یافته‌ها در هر اجرا · ${fa(open.length)} یافته‌ی باز`}>
+      <Card
+        title={t(
+          `اجراها و یافته‌ها در هر اجرا · ${t.n(open.length)} یافته‌ی باز`,
+          `Runs and findings per run · ${plural(open.length, 'open finding')}`,
+        )}
+      >
         <RunsBars runs={agent.runs} />
       </Card>
 
-      <Card title="کنترل">
+      <Card title={t('کنترل', 'Controls')}>
         <LiveHeartbeat heartbeat={heartbeat} renderedAt={renderedAt} compact />
         <p className="mb-4 text-sm text-muted">
-          <LiveSyncSentence heartbeat={heartbeat} renderedAt={renderedAt} /> نتیجه زیر «دستورها»
-          دیده می‌شود.
+          {t(
+            <>
+              <LiveSyncSentence heartbeat={heartbeat} renderedAt={renderedAt} /> نتیجه زیر «دستورها»
+              دیده می‌شود.
+            </>,
+            <>
+              <LiveSyncSentence heartbeat={heartbeat} renderedAt={renderedAt} /> The result shows
+              under “Commands”.
+            </>,
+          )}
         </p>
         <div className="grid gap-5 md:grid-cols-2">
-          <ConsoleForm action={queueCommand} submit={agent.paused ? 'ادامه بده' : 'متوقف کن'}>
+          <ConsoleForm
+            action={queueCommand}
+            submit={agent.paused ? t('ادامه بده', 'Resume') : t('متوقف کن', 'Pause')}
+          >
             <input
               type="hidden"
               name="kind"
@@ -206,15 +233,20 @@ export default async function ConsoleAgentPage({ params }: Params) {
             <input type="hidden" name="target" value={agent.name} />
             <Reason />
           </ConsoleForm>
-          <ConsoleForm action={queueCommand} submit="همین حالا اجرا کن">
+          <ConsoleForm action={queueCommand} submit={t('همین حالا اجرا کن', 'Run now')}>
             <input type="hidden" name="kind" value="agent.run" />
             <input type="hidden" name="target" value={agent.name} />
             <Reason />
           </ConsoleForm>
-          <ConsoleForm action={queueCommand} submit="مدل را عوض کن">
+          <ConsoleForm action={queueCommand} submit={t('مدل را عوض کن', 'Change the model')}>
             <input type="hidden" name="kind" value="agent.model" />
             <input type="hidden" name="target" value={agent.name} />
-            <select name="model" defaultValue={agent.model} className={inputClass} aria-label="مدل">
+            <select
+              name="model"
+              defaultValue={agent.model}
+              className={inputClass}
+              aria-label={t('مدل', 'Model')}
+            >
               {CONSOLE_AGENT_MODELS.map((model) => (
                 <option key={model} value={model}>
                   {model}
@@ -223,36 +255,38 @@ export default async function ConsoleAgentPage({ params }: Params) {
             </select>
             <Reason />
           </ConsoleForm>
-          <ConsoleForm action={queueCommand} submit="برنامه را عوض کن">
+          <ConsoleForm action={queueCommand} submit={t('برنامه را عوض کن', 'Change the schedule')}>
             <input type="hidden" name="kind" value="agent.schedule" />
             <input type="hidden" name="target" value={agent.name} />
             <select
               name="schedule"
               defaultValue={agent.schedule}
               className={inputClass}
-              aria-label="برنامه"
+              aria-label={t('برنامه', 'Schedule')}
             >
               {CONSOLE_AGENT_SCHEDULES.map((schedule) => (
                 <option key={schedule} value={schedule}>
-                  {SCHEDULE_WORDS[schedule]}
+                  {t.or(SCHEDULE_WORDS[schedule], schedule)}
                 </option>
               ))}
             </select>
             <Reason />
           </ConsoleForm>
         </div>
-        <h3 className="mt-5 mb-2 text-sm font-bold">دستورها</h3>
+        <h3 className="mt-5 mb-2 text-sm font-bold">{t('دستورها', 'Commands')}</h3>
         {commands.length === 0 ? (
-          <p className="text-sm text-muted">دستوری برای این عامل نیامده.</p>
+          <p className="text-sm text-muted">
+            {t('دستوری برای این عامل نیامده.', 'No command has come for this agent.')}
+          </p>
         ) : (
           <ul className="flex flex-col gap-1 text-sm">
             {commands.map((c) => (
               <li key={c.id} className="flex flex-wrap gap-2">
-                <Badge>{STATUS_WORDS[c.status]}</Badge>
-                <span>{COMMAND_WORDS[c.kind]}</span>
+                <Badge>{t.or(STATUS_WORDS[c.status], c.status)}</Badge>
+                <span>{t(COMMAND_WORDS[c.kind])}</span>
                 <span className="text-muted">
-                  <span dir="ltr">{c.requested_by}</span> · {when(c.requested_at)}
-                  {c.outcome !== null ? ` · ${outcomeWords(c.outcome)}` : ''}
+                  <span dir="ltr">{c.requested_by}</span> · {t.when(c.requested_at)}
+                  {c.outcome !== null ? ` · ${outcomeWords(c.outcome, t)}` : ''}
                 </span>
               </li>
             ))}
@@ -261,9 +295,11 @@ export default async function ConsoleAgentPage({ params }: Params) {
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="یافته‌های اخیر">
+        <Card title={t('یافته‌های اخیر', 'Recent findings')}>
           {findings.length === 0 ? (
-            <p className="text-sm text-muted">یافته‌ای ثبت نکرده.</p>
+            <p className="text-sm text-muted">
+              {t('یافته‌ای ثبت نکرده.', 'It has recorded no findings.')}
+            </p>
           ) : (
             <ul>
               {findings.slice(0, 10).map((finding) => (
@@ -272,9 +308,11 @@ export default async function ConsoleAgentPage({ params }: Params) {
             </ul>
           )}
         </Card>
-        <Card title="گزارش‌ها">
+        <Card title={t('گزارش‌ها', 'Reports')}>
           {reports.length === 0 ? (
-            <p className="text-sm text-muted">گزارشی ننوشته.</p>
+            <p className="text-sm text-muted">
+              {t('گزارشی ننوشته.', 'It has written no reports.')}
+            </p>
           ) : (
             <ul className="flex flex-col gap-2">
               {reports.map((report, index) => (
@@ -286,7 +324,7 @@ export default async function ConsoleAgentPage({ params }: Params) {
                   >
                     {report.title}
                   </Link>
-                  <span className="ms-2 text-xs text-caption">{when(report.date, false)}</span>
+                  <span className="ms-2 text-xs text-caption">{t.when(report.date, false)}</span>
                 </li>
               ))}
             </ul>

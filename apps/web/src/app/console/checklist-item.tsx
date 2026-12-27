@@ -28,7 +28,9 @@ import {
   byWords,
   historyWords,
 } from './checklist-words';
-import { fa, inputClass, when } from './ui';
+import { inputClass } from './ui';
+import { useT } from '#console-t';
+import { plural } from '@/lib/console-lang';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const SELECT = `min-h-touch w-full rounded-control border bg-canvas text-sm ${FOCUS}`;
@@ -64,6 +66,7 @@ export function ChecklistItemRow({
   first: boolean;
   last: boolean;
 }) {
+  const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +120,7 @@ export function ChecklistItemRow({
             className={`pointer-events-none absolute start-2.5 top-1/2 size-2.5 -translate-y-1/2 rounded-pill ${tone.dot}`}
           />
           <select
-            aria-label="وضعیت"
+            aria-label={t('وضعیت', 'Status')}
             value={shown.status}
             disabled={pending}
             onChange={(e) => {
@@ -128,14 +131,14 @@ export function ChecklistItemRow({
           >
             {CONSOLE_CHECKLIST_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {STATUS_WORDS[s]}
+                {t(STATUS_WORDS[s])}
               </option>
             ))}
           </select>
         </div>
 
         <select
-          aria-label="مسئول"
+          aria-label={t('مسئول', 'Assignee')}
           value={assigneeValue}
           disabled={pending}
           onChange={(e) => {
@@ -146,14 +149,14 @@ export function ChecklistItemRow({
             shown.assignee === null ? 'text-caption' : 'text-fg'
           }`}
         >
-          <option value="">{NOBODY_WORDS}</option>
+          <option value="">{t(NOBODY_WORDS)}</option>
           {choices.map((p) => (
             <option key={p.id} value={p.id} disabled={!p.enabled}>
               {p.display_name}
-              {p.owner ? ' (نگهدارنده)' : ''}
+              {p.owner ? t(' (نگهدارنده)', ' (maintainer)') : ''}
             </option>
           ))}
-          <option value="agents">{AGENTS_WORDS}</option>
+          <option value="agents">{t(AGENTS_WORDS)}</option>
         </select>
 
         <button
@@ -163,7 +166,11 @@ export function ChecklistItemRow({
           onClick={() => setOpen((o) => !o)}
           className={`${SECONDARY} col-span-2 md:col-span-1 md:col-start-4 md:row-start-1`}
         >
-          <span>{item.notes.length > 0 ? `${fa(item.notes.length)} یادداشت` : 'یادداشت'}</span>
+          <span>
+            {item.notes.length > 0
+              ? t(`${t.n(item.notes.length)} یادداشت`, `${plural(item.notes.length, 'note')}`)
+              : t('یادداشت', 'Notes')}
+          </span>
           <span aria-hidden="true" className="text-caption">
             {open ? '▴' : '▾'}
           </span>
@@ -189,9 +196,22 @@ export function ChecklistItemRow({
       )}
       {!open && item.updated_by !== null && (
         <p className="px-3 pb-2 text-xs text-caption">
-          آخرین تغییر:{' '}
-          <span dir="auto">{byWords(item.updated_by_kind ?? 'person', item.updated_by)}</span>،{' '}
-          {when(item.updated_at)}
+          {t(
+            <>
+              آخرین تغییر:{' '}
+              <span dir="auto">
+                {byWords(item.updated_by_kind ?? 'person', item.updated_by, t)}
+              </span>
+              ، {t.when(item.updated_at)}
+            </>,
+            <>
+              Last change:{' '}
+              <span dir="auto">
+                {byWords(item.updated_by_kind ?? 'person', item.updated_by, t)}
+              </span>
+              , {t.when(item.updated_at)}
+            </>,
+          )}
         </p>
       )}
     </li>
@@ -243,24 +263,25 @@ export function ItemDetail({
 }
 
 function Notes({ item, pending, run }: { item: ConsoleChecklistItem; pending: boolean; run: Run }) {
+  const t = useT();
   const [draft, setDraft] = useState('');
   const id = useId();
   return (
     <section aria-labelledby={`${id}-h`} className="flex flex-col gap-3">
       <h3 id={`${id}-h`} className="text-sm font-bold text-fg">
-        یادداشت‌ها
+        {t('یادداشت‌ها', 'Notes')}
       </h3>
       {item.notes.length === 0 ? (
-        <p className="text-sm text-caption">هنوز یادداشتی نیست.</p>
+        <p className="text-sm text-caption">{t('هنوز یادداشتی نیست.', 'No notes yet.')}</p>
       ) : (
         <ol className="flex flex-col gap-2">
           {item.notes.map((note) => (
             <li key={note.id} className="rounded-tile bg-surface-raised p-3">
               <p className="mb-1 flex flex-wrap gap-x-2 text-xs text-muted">
                 <span className="font-bold text-fg" dir="auto">
-                  {byWords(note.author_kind, note.author)}
+                  {byWords(note.author_kind, note.author, t)}
                 </span>
-                <span>{when(note.created_at)}</span>
+                <span>{t.when(note.created_at)}</span>
               </p>
               <p className="whitespace-pre-line text-sm leading-7 text-fg" dir="auto">
                 {note.body}
@@ -280,7 +301,7 @@ function Notes({ item, pending, run }: { item: ConsoleChecklistItem; pending: bo
         }}
       >
         <label htmlFor={`${id}-note`} className="sr-only">
-          یادداشت تازه
+          {t('یادداشت تازه', 'New note')}
         </label>
         <textarea
           id={`${id}-note`}
@@ -289,12 +310,12 @@ function Notes({ item, pending, run }: { item: ConsoleChecklistItem; pending: bo
           maxLength={CONSOLE_CHECKLIST_NOTE_MAX}
           rows={2}
           dir="auto"
-          placeholder="یادداشت تازه…"
+          placeholder={t('یادداشت تازه…', 'New note…')}
           className={`${inputClass} py-2 leading-7`}
         />
         <div>
           <button type="submit" disabled={pending || draft.trim() === ''} className={PRIMARY}>
-            افزودن یادداشت
+            {t('افزودن یادداشت', 'Add note')}
           </button>
         </div>
       </form>
@@ -311,24 +332,27 @@ function History({
   people: readonly ConsoleChecklistPerson[];
   sectionTitle: Record<string, string>;
 }) {
+  const t = useT();
   const id = useId();
-  const title = (sectionId: string) => sectionTitle[sectionId] ?? 'بخش دیگر';
+  const title = (sectionId: string) => sectionTitle[sectionId] ?? t('بخش دیگر', 'Another section');
   return (
     <section aria-labelledby={`${id}-h`} className="flex flex-col gap-2">
       <h3 id={`${id}-h`} className="text-sm font-bold text-fg">
-        تاریخچه‌ی تغییرها
+        {t('تاریخچه‌ی تغییرها', 'Change history')}
       </h3>
       {item.history.length === 0 ? (
-        <p className="text-sm text-caption">از فهرست اولیه؛ هنوز تغییری نکرده.</p>
+        <p className="text-sm text-caption">
+          {t('از فهرست اولیه؛ هنوز تغییری نکرده.', 'From the initial list; not changed yet.')}
+        </p>
       ) : (
         <ol className="flex flex-col gap-1.5 border-s-2 border-default ps-3">
           {[...item.history].reverse().map((event, i) => (
             <li key={`${event.created_at}-${i}`} className="text-sm leading-6">
               <span className="font-bold" dir="auto">
-                {byWords(event.actor_kind, event.actor)}
+                {byWords(event.actor_kind, event.actor, t)}
               </span>{' '}
-              <span className="text-muted">{historyWords(event, people, title)}</span>
-              <span className="block text-xs text-caption">{when(event.created_at)}</span>
+              <span className="text-muted">{historyWords(event, people, title, t)}</span>
+              <span className="block text-xs text-caption">{t.when(event.created_at)}</span>
             </li>
           ))}
         </ol>
@@ -352,6 +376,7 @@ function Manage({
   pending: boolean;
   run: Run;
 }) {
+  const t = useT();
   const id = useId();
   const [title, setTitle] = useState(item.title);
   const [section, setSection] = useState(item.section_id);
@@ -359,7 +384,7 @@ function Manage({
   return (
     <section aria-labelledby={`${id}-h`} className="flex flex-col gap-3">
       <h3 id={`${id}-h`} className="text-sm font-bold text-fg">
-        مدیریت مورد
+        {t('مدیریت مورد', 'Manage item')}
       </h3>
 
       <form
@@ -370,7 +395,7 @@ function Manage({
         }}
       >
         <label htmlFor={`${id}-title`} className="text-xs text-muted">
-          متن مورد
+          {t('متن مورد', 'Item text')}
         </label>
         <textarea
           id={`${id}-title`}
@@ -387,7 +412,7 @@ function Manage({
             disabled={pending || title.trim() === '' || title.trim() === item.title}
             className={SECONDARY}
           >
-            ذخیره‌ی متن
+            {t('ذخیره‌ی متن', 'Save text')}
           </button>
         </div>
       </form>
@@ -395,7 +420,7 @@ function Manage({
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <label htmlFor={`${id}-section`} className="text-xs text-muted">
-            بخش
+            {t('بخش', 'Section')}
           </label>
           <select
             id={`${id}-section`}
@@ -416,18 +441,29 @@ function Manage({
           onClick={() => void run(() => updateChecklistItem(item.id, { section_id: section }))}
           className={SECONDARY}
         >
-          انتقال
+          {t('انتقال', 'Move')}
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="ترتیب در بخش">
+      <div
+        className="flex flex-wrap gap-2"
+        role="group"
+        aria-label={t('ترتیب در بخش', 'Order in section')}
+      >
         <button
           type="button"
           disabled={pending || first}
           onClick={() => void run(() => moveChecklistItem(item.id, 'up'))}
           className={SECONDARY}
         >
-          <span aria-hidden="true">↑</span> بالاتر
+          {t(
+            <>
+              <span aria-hidden="true">↑</span> بالاتر
+            </>,
+            <>
+              <span aria-hidden="true">↑</span> Up
+            </>,
+          )}
         </button>
         <button
           type="button"
@@ -435,7 +471,14 @@ function Manage({
           onClick={() => void run(() => moveChecklistItem(item.id, 'down'))}
           className={SECONDARY}
         >
-          <span aria-hidden="true">↓</span> پایین‌تر
+          {t(
+            <>
+              <span aria-hidden="true">↓</span> پایین‌تر
+            </>,
+            <>
+              <span aria-hidden="true">↓</span> Down
+            </>,
+          )}
         </button>
       </div>
 
@@ -447,7 +490,10 @@ function Manage({
         }}
       >
         <label htmlFor={`${id}-reason`} className="text-xs text-muted">
-          حذف از فهرست — دلیل را بنویسید (در تاریخچه و کارنامه‌ی کنسول می‌ماند)
+          {t(
+            'حذف از فهرست — دلیل را بنویسید (در تاریخچه و کارنامه‌ی کنسول می‌ماند)',
+            'Remove from the list — write the reason (it stays in the history and the Console log)',
+          )}
         </label>
         <input
           id={`${id}-reason`}
@@ -459,7 +505,7 @@ function Manage({
         />
         <div>
           <button type="submit" disabled={pending || reason.trim() === ''} className={DANGER}>
-            حذف مورد
+            {t('حذف مورد', 'Delete item')}
           </button>
         </div>
       </form>

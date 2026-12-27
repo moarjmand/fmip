@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { agedClock } from './heartbeat-clock';
 import { duration } from './server-words';
+import { useT } from '#console-t';
 
 const EVERY_MS = 60_000;
 /**
@@ -15,6 +16,7 @@ export const RENEW_FOR_MS = 30 * 60_000;
 
 /** «به‌روز شد … پیش», the button, and the renewal each minute while the tab is seen. */
 export function ServerRefresh({ renderedAt }: { renderedAt: number }) {
+  const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [now, setNow] = useState(renderedAt);
@@ -51,8 +53,10 @@ export function ServerRefresh({ renderedAt }: { renderedAt: number }) {
   return (
     <div className="flex items-center gap-3 text-xs text-muted">
       <span data-testid="server-age">
-        {age < 10 ? 'همین حالا خوانده شد' : `${duration(age)} پیش خوانده شد`}
-        {resting && ' · به‌روزرسانی خودکار ایستاد'}
+        {age < 10
+          ? t('همین حالا خوانده شد', 'Read just now')
+          : t(`${duration(age, t)} پیش خوانده شد`, `Read ${duration(age, t)} ago`)}
+        {resting && t(' · به‌روزرسانی خودکار ایستاد', ' · automatic refresh stopped')}
       </span>
       <button
         type="button"
@@ -60,7 +64,7 @@ export function ServerRefresh({ renderedAt }: { renderedAt: number }) {
         onClick={() => start(() => router.refresh())}
         className="min-h-9 rounded-control border border-strong px-3 text-sm text-fg disabled:opacity-60"
       >
-        {pending ? 'در حال خواندن…' : 'به‌روز کن'}
+        {pending ? t('در حال خواندن…', 'Reading…') : t('به‌روز کن', 'Refresh')}
       </button>
     </div>
   );

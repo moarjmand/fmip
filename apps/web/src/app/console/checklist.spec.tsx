@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECKLIST, SECTION } from './checklist.fixture';
 import { ItemDetail } from './checklist-item';
 import { assigneeWords, byWords, historyWords, progressOf, whoKey } from './checklist-words';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 /**
  * The pre-launch checklist's page (T-1840, D-428): the three lists as tabs
@@ -74,9 +75,9 @@ describe('progress', () => {
 
 describe('words', () => {
   it('names every kind of assignee', () => {
-    expect(assigneeWords(null, people)).toBe('بدون مسئول');
-    expect(assigneeWords('agents', people)).toBe('تیم عامل‌ها (Claude)');
-    expect(assigneeWords(people[0]!.id, people)).toBe('مصطفی');
+    expect(assigneeWords(null, people, CONSOLE_T.fa)).toBe('بدون مسئول');
+    expect(assigneeWords('agents', people, CONSOLE_T.fa)).toBe('تیم عامل‌ها (Claude)');
+    expect(assigneeWords(people[0]!.id, people, CONSOLE_T.fa)).toBe('مصطفی');
     expect(whoKey(people[1]!.id, people)).toBe('mohammad');
     expect(whoKey(null, people)).toBe('none');
   });
@@ -84,7 +85,7 @@ describe('words', () => {
   it('says every kind of change in Persian, with its before and after', () => {
     const title = (id: string) => (id === SECTION.brand ? 'برند' : 'تأیید نهایی');
     const words = CHECKLIST.sections[0]!.items[0]!.history.map((e) =>
-      historyWords(e, people, title),
+      historyWords(e, people, title, CONSOLE_T.fa),
     );
     expect(words).toEqual([
       'وضعیت را از «شروع نشده» به «در حال انجام» تغییر داد',
@@ -105,13 +106,14 @@ describe('words', () => {
         },
         people,
         title,
+        CONSOLE_T.fa,
       ),
     ).toBe('مورد را حذف کرد؛ دلیل: تکراری');
   });
 
   it('names the agents’ team, never the API’s word for it, as an author (D-475)', () => {
-    expect(byWords('agents', 'agents')).toBe('تیم عامل‌ها (Claude)');
-    expect(byWords('person', 'محمد')).toBe('محمد');
+    expect(byWords('agents', 'agents', CONSOLE_T.fa)).toBe('تیم عامل‌ها (Claude)');
+    expect(byWords('person', 'محمد', CONSOLE_T.fa)).toBe('محمد');
   });
 });
 

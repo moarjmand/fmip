@@ -2,15 +2,16 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useT } from '#console-t';
 import Link from '@/components/ui/link';
 import { UNREAD_BADGE } from './desks';
 
-/** One menu entry: the console path, its link under the base, its Persian label. */
+/** One menu entry: the console path, its link under the base, its label. */
 export interface ConsoleNavItem {
   path: string;
   href: string;
   label: string;
-  /** The open requests' count in Persian digits beside the link (T-1728), or none. */
+  /** The open requests' count beside the link (T-1728), or none. */
   badge?: string | null;
   /** What the badge counts, for a screen reader (T-2137); «درخواست باز» when not given. */
   badgeLabel?: string;
@@ -121,7 +122,7 @@ const WIDE = '(width >= 64rem)';
  * summary opens the list as a panel that scrolls, with or without
  * JavaScript, since the links are in the server's HTML. From 1024px the
  * `<details>` is no box at all (`.console-menu` in globals.css) and the list
- * is a column at the inline-start edge (the right, in Persian) that scrolls
+ * is a column at the inline-start edge (the right in Persian, the left in English) that scrolls
  * by itself; a browser that cannot style a closed `<details>` keeps the
  * summary there instead. The page shown is marked `aria-current="page"`.
  * The links are in groups (T-2207), and what waits behind the closed menu is
@@ -140,6 +141,7 @@ export function ConsoleNav({
   /** When the server drew the layout; a new value means a new render arrived. */
   renderedAt?: number;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const summary = useRef<HTMLElement>(null);
   const current = consolePathname(usePathname() ?? '/', base);
@@ -196,14 +198,14 @@ export function ConsoleNav({
     summary.current?.focus();
   };
 
-  // A count that was not read («؟») is not work that waits.
+  // A count that was not read is not work that waits.
   const waits = groups.some((group) =>
-    group.items.some((item) => item.badge && item.badge !== UNREAD_BADGE),
+    group.items.some((item) => item.badge && item.badge !== t(UNREAD_BADGE)),
   );
 
   return (
     <nav
-      aria-label="منوی کنسول"
+      aria-label={t('منوی کنسول', 'Console menu')}
       className="order-first lg:order-none lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
     >
       <details
@@ -242,7 +244,11 @@ export function ConsoleNav({
               className="absolute -end-1 -top-1 size-3 rounded-pill border-2 border-surface bg-accent"
             />
           )}
-          <span className="sr-only">{waits ? 'فهرست؛ کارهایی منتظر شماست' : 'فهرست'}</span>
+          <span className="sr-only">
+            {waits
+              ? t('فهرست؛ کارهایی منتظر شماست', 'Menu; there is work waiting for you')
+              : t('فهرست', 'Menu')}
+          </span>
         </summary>
         <div className="absolute start-0 end-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-strong bg-surface px-4 pb-3 shadow-lg md:px-8 lg:static lg:flex lg:max-h-none lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-visible lg:border-b-0 lg:px-0 lg:pb-0 lg:shadow-none">
           <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-3">
@@ -267,7 +273,10 @@ export function ConsoleNav({
                         {item.badge && (
                           <span className="rounded-pill bg-brand px-1.5 text-xs font-bold text-on-brand">
                             {item.badge}
-                            <span className="sr-only"> {item.badgeLabel ?? 'درخواست باز'}</span>
+                            <span className="sr-only">
+                              {' '}
+                              {item.badgeLabel ?? t('درخواست باز', 'open requests')}
+                            </span>
                           </span>
                         )}
                       </Link>

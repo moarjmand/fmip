@@ -4,6 +4,12 @@
   "private": true,
   "description": "FMIP web application. Next.js App Router.",
   "license": "UNLICENSED",
+  "imports": {
+    "#console-t": {
+      "react-server": "./src/lib/console-t-server.ts",
+      "default": "./src/app/console/lang-context.tsx"
+    }
+  },
   "scripts": {
     "build": "next build",
     "dev": "next dev",
