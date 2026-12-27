@@ -183,13 +183,19 @@ const EXAMPLES: Record<string, [string, MatchFacts, string][]> = {
       '1-2 c2 fatigue',
     ],
     [
-      'an hour short of two days counts as one',
+      'an hour short of two days is not two',
       match(rested('2030-05-06T18:00:00Z'), rested('2030-05-04T19:00:00Z')),
       'rested_alike',
     ],
     [
       'a month against a week',
       match(rested('2030-04-10T18:00:00Z'), rested('2030-05-03T18:00:00Z')),
+      'rested_alike',
+    ],
+    // Four whole days against two, and twenty-five hours between them.
+    [
+      'a day and an hour more is not two days',
+      match(rested('2030-05-06T17:00:00Z'), rested('2030-05-07T18:00:00Z')),
       'rested_alike',
     ],
     ['no match before', match(rested(null), rested('2030-05-03T18:00:00Z')), 'too_few_matches'],

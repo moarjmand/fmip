@@ -8,6 +8,7 @@ import {
   meetingWins,
   rest,
   strengthGap,
+  UPSET_GAP,
 } from './rules';
 import { type Figure, type Leaning, SENTENCES, type Sentence } from './sentences';
 
@@ -44,6 +45,11 @@ export function figuresOf(facts: MatchFacts): Record<Figure, number | null> {
     away_let_in: theirTen?.conceded ?? null,
     many_draws: often ? ten!.draws + theirTen!.draws : null,
     close_gap: close ? gap : null,
+    // Up here: a gap of 150.4 is over a hundred and fifty, and 150 would not be.
+    wide_gap:
+      strengths !== null && Math.abs(strengths) > UPSET_GAP
+        ? Math.ceil(Math.abs(strengths))
+        : null,
     home_rest: rest(facts.home, facts),
     away_rest: rest(facts.away, facts),
     meetings: facts.meetings.length,

@@ -15,7 +15,7 @@ export const WALL: Written[] = [
     '{home_let_in} let in against {away_let_in}, over ten matches. One goal will do for the hosts.',
     '{home_let_in} گل خورده در برابر {away_let_in}، در ده بازی. برای میزبان یک گل بس است.',
   ],
-  ['home', 'The harder door to open is the home one.', 'دری که سخت‌تر باز می‌شود، درِ میزبان است.'],
+  ['home', 'The harder door to open is the home one.', 'دروازه‌ی میزبان سخت‌تر باز می‌شود.'],
   [
     'home',
     'I do not ask who scores. I ask who lets in less: the hosts.',
@@ -60,7 +60,7 @@ export const WALL: Written[] = [
   [
     'any',
     'Goals let in, ten matches back. I look at nothing else.',
-    'گل خورده، ده بازی به عقب. به چیز دیگری نگاه نمی‌کنم.',
+    'گل‌های خورده در ده بازی آخر؛ به چیز دیگری نگاه نمی‌کنم.',
   ],
   ['any', 'My scores are small. So is my rule.', 'نتیجه‌های من کوچک‌اند. قاعده‌ام هم همین‌طور.'],
   ['any', 'Brick by brick, and one goal at most.', 'آجر به آجر، و حداکثر یک گل.'],
@@ -95,18 +95,18 @@ export const UNDERDOG: Written[] = [
   ],
   [
     'away',
-    'My rule takes the lower side, even away from home.',
-    'قاعده‌ی من طرف تیم پایین‌تر را می‌گیرد، حتی بیرون از خانه.',
+    'My rule takes the weaker side, even away from home.',
+    'قاعده‌ی من طرف تیم ضعیف‌تر را می‌گیرد، حتی بیرون از خانه.',
   ],
   [
     'away',
-    'The strengths lean to the hosts. I lean the other way.',
-    'قدرت‌ها به سود میزبان است. من طرف دیگر را می‌گیرم.',
+    'The ground counted, the hosts are the stronger side. I lean the other way.',
+    'با امتیاز میزبانی، میزبان قوی‌تر است. من طرف دیگر را می‌گیرم.',
   ],
   [
     'level',
-    '{gap} points apart is too far for an upset. A draw, then.',
-    'با {gap} امتیاز فاصله، شگفتی دور است. پس مساوی.',
+    '{wide_gap} points apart is too far for an upset. A draw, then.',
+    'با {wide_gap} امتیاز فاصله، شگفتی بعید است. پس مساوی.',
   ],
   [
     'level',
@@ -175,7 +175,7 @@ export const DEADLOCK: Written[] = [
     'I keep quiet unless my rule sees a draw. Here it does.',
     'تا قاعده‌ام مساوی نبیند چیزی نمی‌گویم. اینجا می‌بیند.',
   ],
-  ['level', 'The scales stay where they are.', 'ترازو تکان نمی‌خورد.'],
+  ['level', 'My rule takes neither side.', 'قاعده‌ام طرف هیچ‌کدام را نمی‌گیرد.'],
   ['level', 'A goal, an answer, and that is that.', 'یک گل، یک جواب، و تمام.'],
   [
     'level',
@@ -244,8 +244,8 @@ export const GOALS: Written[] = [
     'بیشتر بازی‌ها کمتر از حرف من گل دارند. باز هم می‌گویم.',
   ],
   ['any', 'At least four goals, as always.', 'دست‌کم چهار گل، مثل همیشه.'],
-  ['any', 'One of us has to ask for goals.', 'یکی از ما باید گل بخواهد.'],
-  ['any', 'Ten matches back, goals scored, nothing else.', 'ده بازی به عقب، گل زده، و دیگر هیچ.'],
+  ['any', 'One of us has to ask for goals.', 'بالاخره یکی از ما باید طرفدار گل باشد.'],
+  ['any', 'Ten matches back, goals scored, nothing else.', 'گل‌های زده در ده بازی آخر، و دیگر هیچ.'],
 ];
 
 export const FRESH_LEGS: Written[] = [
@@ -300,7 +300,7 @@ export const FRESH_LEGS: Written[] = [
     'فقط دو روز استراحت بیشتر می‌خواهم، و مهمان آن را دارد.',
   ],
   ['any', 'I read the calendar, not the table.', 'تقویم را می‌خوانم، نه جدول را.'],
-  ['any', 'Legs first, names later.', 'اول پاها، بعد نام‌ها.'],
+  ['any', 'Legs first, names later.', 'اول پای تازه، بعد اسم تیم.'],
   [
     'any',
     'More than a week of rest counts as a week with me.',
@@ -322,7 +322,7 @@ export const MEMORY: Written[] = [
   [
     'home',
     'Of the last {meetings} meetings we have, the hosts won {home_wins} and the visitors {away_wins}.',
-    'از {meetings} دیدار آخری که ثبت داریم، میزبان {home_wins} بار برده و مهمان {away_wins} بار.',
+    'در {meetings} دیدار آخری که ثبت داریم، میزبان {home_wins} برد دارد و مهمان {away_wins}.',
   ],
   [
     'home',
@@ -342,7 +342,7 @@ export const MEMORY: Written[] = [
   [
     'away',
     'Of the last {meetings} meetings we have, the visitors won {away_wins} and the hosts {home_wins}.',
-    'از {meetings} دیدار آخری که ثبت داریم، مهمان {away_wins} بار برده و میزبان {home_wins} بار.',
+    'در {meetings} دیدار آخری که ثبت داریم، مهمان {away_wins} برد دارد و میزبان {home_wins}.',
   ],
   [
     'away',
@@ -364,16 +364,16 @@ export const MEMORY: Written[] = [
     'Even over {meetings} meetings, {home_wins} to {away_wins}. A draw.',
     'در {meetings} دیدار برابرند، {home_wins} به {away_wins}. مساوی.',
   ],
-  ['level', 'Neither has the upper hand over the other.', 'هیچ‌کدام بر دیگری دست بالا را ندارد.'],
+  ['level', 'Neither has the upper hand over the other.', 'هیچ‌کدام دست بالا را ندارد.'],
   [
     'level',
     'The past does not choose, so I do not either.',
-    'گذشته انتخابی نمی‌کند، پس من هم نمی‌کنم.',
+    'سابقه طرف کسی را نمی‌گیرد، من هم نمی‌گیرم.',
   ],
   [
     'any',
     'Five meetings back at most, and only between these two.',
-    'حداکثر پنج دیدار به عقب، و فقط میان همین دو.',
+    'حداکثر پنج دیدار آخر، و فقط میان همین دو.',
   ],
   [
     'any',
@@ -392,7 +392,7 @@ export const CHANCES: Written[] = [
   [
     'home',
     'Six measured matches back, the hosts made {home_xg} expected goals a match and allowed {home_xga}.',
-    'در شش بازی آخری که اندازه‌گیری شده، میزبان در هر بازی {home_xg} گل مورد انتظار ساخته و {home_xga} به حریف داده است.',
+    'میانگین گل مورد انتظار میزبان در شش بازی آخری که اندازه‌گیری شده {home_xg} است و حریفانش {home_xga}.',
   ],
   [
     'home',
@@ -407,7 +407,7 @@ export const CHANCES: Written[] = [
   [
     'away',
     'Six measured matches back, the visitors made {away_xg} expected goals a match and allowed {away_xga}.',
-    'در شش بازی آخری که اندازه‌گیری شده، مهمان در هر بازی {away_xg} گل مورد انتظار ساخته و {away_xga} به حریف داده است.',
+    'میانگین گل مورد انتظار مهمان در شش بازی آخری که اندازه‌گیری شده {away_xg} است و حریفانش {away_xga}.',
   ],
   [
     'away',

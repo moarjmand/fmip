@@ -58,11 +58,16 @@ export class RobotsService {
     if (acting.length === 0) return report;
     const now = this.clock();
     const failures: string[] = [];
+    // Each on its own line of the log: the job's failure has room for the first few.
+    const failed = (line: string): void => {
+      failures.push(line);
+      this.log.error(line);
+    };
     const trying = async (what: string, work: () => Promise<void>): Promise<void> => {
       try {
         await work();
       } catch (error: unknown) {
-        failures.push(`${what}: ${error instanceof Error ? error.message : String(error)}`);
+        failed(`${what}: ${error instanceof Error ? error.message : String(error)}`);
       }
     };
 
@@ -70,21 +75,21 @@ export class RobotsService {
     const able = acting.filter(({ name, version }) => {
       const here = RULES[name]?.version;
       if (here !== version)
-        failures.push(`${name}: its rule is version ${version}, this code has ${here ?? 'none'}`);
+        failed(`${name}: its rule is version ${version}, this code has ${here ?? 'none'}`);
       return here === version;
     });
     const idsOf = (robots: ActingRobot[]): string[] => robots.map((robot) => robot.id);
 
-    // Worked out once a tick, and only when some match needs it.
-    let strong: Map<string, Strength> | null = null;
+    // Worked out once a tick, and only when some match needs it; one that failed is not asked again.
+    let strong: Promise<Map<string, Strength>> | null = null;
     // More than a tick's worth: a match that fails again and again holds up none after it.
     for (const match of await this.store.owed(idsOf(able), now, 2 * MATCHES_A_DAY)) {
       if (report.matches === MATCHES_A_TICK) break;
       await trying(match.fixture_id, async () => {
         let kept = await this.store.factsOf(match.fixture_id);
         if (kept === null) {
-          strong ??= strengths(await this.store.results(now));
-          kept = await this.store.keepFacts(await this.gather(match, now, strong));
+          strong ??= this.store.results(now).then(strengths);
+          kept = await this.store.keepFacts(await this.gather(match, now, await strong));
         }
         const { id, facts } = kept;
         let answered = 0;
@@ -170,6 +175,7 @@ export class RobotsService {
    * A match with no answer kept and no time left. The pick is written before
    * the note of it, so a stop between the two leaves a pick that stands: that
    * is no miss, and its note is written now, without the words that were lost.
+   * Only where the rule still makes that pick: the note names its version.
    */
   private async unanswered(
     robot: ActingRobot,
@@ -183,6 +189,16 @@ export class RobotsService {
     }
     const kept = await this.store.factsOf(fixtureId);
     if (kept === null) throw new Error('its pick stands and the facts of it are not kept');
+    const verdict = RULES[robot.name]?.judge(kept.facts);
+    const { score, confidence } = pick.latest;
+    if (
+      verdict === undefined ||
+      'pass' in verdict ||
+      verdict.pick.home !== score?.home ||
+      verdict.pick.away !== score.away ||
+      verdict.pick.confidence !== confidence
+    )
+      throw new Error('its pick stands and this version of the rule does not make it');
     await this.store.picked(robot, fixtureId, kept.id, pick.id, null);
     return 'picked';
   }

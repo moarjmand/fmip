@@ -1,4 +1,4 @@
--- The social media agent's daily read (T-1721, D-349), read-only through the data auditor's runner:
+-- The social media agent's weekly read (T-1721, D-349), read-only through the data auditor's runner:
 -- bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql
 -- What the system already posted to the channel (never drafted again), and the founder's analyses
 -- published lately (drafted only as his, linking to the match page). No member data is read.
@@ -13,12 +13,12 @@ SELECT DISTINCT ON (kind) kind, day, left(messages[1], 700)
   FROM channel_post WHERE state = 'sent' AND kind IN ('forecast', 'results') AND day >= current_date - 2
  ORDER BY kind, day DESC;
 
-\echo == analyses of the founder published in the last 48 h (match page | kick-off UTC | version | published)
+\echo == analyses of the founder published in the last 7 days (match page | kick-off UTC | version | published)
 SELECT '/en/match/' || a.fixture_id, f.kickoff_at, v.version_number, v.published_at
   FROM founder_analysis_version v
   JOIN founder_analysis a ON a.id = v.analysis_id
   JOIN fixture f ON f.id = a.fixture_id
- WHERE v.published_at > now() - interval '48 hours'
+ WHERE v.published_at > now() - interval '7 days'
  ORDER BY v.published_at DESC LIMIT 10;
 
 \echo == matches today and yesterday (UTC) by status

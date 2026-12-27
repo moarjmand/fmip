@@ -112,6 +112,7 @@ export const DRAWS_USUAL = 6;
 export const CLOSE_GAP = 25;
 /** Goals over the last ten by which one side must have scored more: 0.3 a match. */
 export const GOALS_GAP = 3;
+/** Days more of rest, to the minute, that make a side the fresher one. */
 export const REST_GAP = 2;
 /** Days of rest beyond which more makes no difference. */
 export const REST_CAP = 7;
@@ -133,10 +134,20 @@ export function lastTen(
   };
 }
 
-/** Whole days between a side's last match and this one; null with none before. */
+const DAY_MS = 86_400_000;
+const restMs = (side: SideFacts, facts: MatchFacts): number | null =>
+  side.last_match_at === null
+    ? null
+    : Date.parse(facts.kickoff_at) - Date.parse(side.last_match_at);
+
+/**
+ * Whole days between a side's last match and this one, for a sentence; null
+ * with none before. The rule compares the time itself: twenty-five hours can
+ * be two whole days apart.
+ */
 export function rest(side: SideFacts, facts: MatchFacts): number | null {
-  if (side.last_match_at === null) return null;
-  return Math.floor((Date.parse(facts.kickoff_at) - Date.parse(side.last_match_at)) / 86_400_000);
+  const ms = restMs(side, facts);
+  return ms === null ? null : Math.floor(ms / DAY_MS);
 }
 
 /** Wins of each side in their meetings. */
@@ -251,10 +262,10 @@ function goals(facts: MatchFacts): Verdict {
 }
 
 function freshLegs(facts: MatchFacts): Verdict {
-  const [home, away] = [rest(facts.home, facts), rest(facts.away, facts)];
+  const [home, away] = [restMs(facts.home, facts), restMs(facts.away, facts)];
   if (home === null || away === null) return { pass: 'too_few_matches' };
-  const more = Math.min(home, REST_CAP) - Math.min(away, REST_CAP);
-  if (Math.abs(more) < REST_GAP) return { pass: 'rested_alike' };
+  const more = Math.min(home, REST_CAP * DAY_MS) - Math.min(away, REST_CAP * DAY_MS);
+  if (Math.abs(more) < REST_GAP * DAY_MS) return { pass: 'rested_alike' };
   return towards(more > 0 ? 'home' : 'away', 2, ['fatigue']);
 }
 

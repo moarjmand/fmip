@@ -8,6 +8,7 @@ import { insertRobot } from '../../testing/robot';
 import { PredictionsService } from '../predictions/predictions.service';
 import { SocialService } from '../social/social.service';
 import { MATCHES_A_DAY, RobotsStore } from './internal/robots-store';
+import { RULES } from './internal/rules';
 import { RobotsModule } from './robots.module';
 import { RobotsService } from './robots.service';
 
@@ -34,7 +35,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
   const teams = [strong, weak, fresh, other];
   const fixtures: string[] = [];
   const names = ['homeside', 'form', 'skeptic', 'coin', 'memory'];
-  const [cup, ground] = [randomUUID(), randomUUID()];
+  const [cup, ground, far] = [randomUUID(), randomUUID(), randomUUID()];
   const ids: Record<string, string> = {};
   let person = '';
 
@@ -116,12 +117,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
       `INSERT INTO stage (id, season_id, name, kind, sort_order) VALUES ($1, $2, 'Cup', 'knockout', 1)`,
       [cup, season],
     );
-    await pool.query(`INSERT INTO venue (id, name) VALUES ($1, $2)`, [ground, `Robots ${RUN}`]);
+    for (const [i, id] of [ground, far].entries())
+      await pool.query(`INSERT INTO venue (id, name) VALUES ($1, $2)`, [id, `Robots ${RUN} ${i}`]);
     for (const [i, id] of teams.entries())
-      await pool.query(`INSERT INTO team (id, name, kind, gender) VALUES ($1, $2, 'club', 'men')`, [
-        id,
-        `Robots ${RUN} ${i}`,
-      ]);
+      await pool.query(
+        `INSERT INTO team (id, name, kind, gender, home_venue_id) VALUES ($1, $2, 'club', 'men', $3)`,
+        [id, `Robots ${RUN} ${i}`, id === other ? far : null],
+      );
     // Twelve matches: one side wins them all, home and away.
     for (let i = 0; i < 12; i += 1)
       await match(
@@ -185,10 +187,10 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     await pool.query(`DELETE FROM user_account WHERE id = ANY($1::uuid[])`, [accounts]);
     await pool.query(`DELETE FROM fixture WHERE season_id = $1`, [season]);
     await pool.query(`DELETE FROM stage WHERE id = $1`, [cup]);
-    await pool.query(`DELETE FROM venue WHERE id = $1`, [ground]);
     await pool.query(`DELETE FROM season WHERE id = $1`, [season]);
     await pool.query(`DELETE FROM competition WHERE id = $1`, [competition]);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [teams]);
+    await pool.query(`DELETE FROM venue WHERE id = ANY($1::uuid[])`, [[ground, far]]);
     await pool.end();
     await app.close();
   });
@@ -283,29 +285,55 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
   it('count the ground only where something says whose it is', async () => {
     const day = 24 * 6;
     const store = app.get(RobotsStore, { strict: false });
+    // The semi-final of a cup on somebody else's ground, which nobody marked, vouches for nothing.
+    await match(at(day - 30), strong, weak, [1, 0], { stage: cup, venue: far });
+    await match(at(day - 29), strong, weak, [1, 0], { round: 'Semi-finals', venue: far });
     // A league's final comes with no stage, a cup's with one; neither names a home.
     const final = await match(at(day + 12), strong, weak, null, { round: 'Final' });
     const elsewhere = await match(at(day + 13), weak, strong, null, { stage: cup, venue: ground });
     const theirs = await match(at(day + 14), strong, weak, null, { stage: cup, venue: ground });
     const round = await match(at(day + 15), weak, strong);
     const marked = await match(at(day + 16), strong, weak, null, { venue: ground });
+    const cupFinal = await match(at(day + 17), strong, weak, null, { stage: cup, venue: far });
+    // The ground our records call the club's own.
+    const own = await match(at(day + 18), other, weak, null, { stage: cup, venue: far });
     await pool.query(`UPDATE fixture SET is_neutral_venue = true WHERE id = $1`, [marked]);
 
     const owed = await store.owed(Object.values(ids), at(day), 100);
     const home = new Map(owed.map((one) => [one.fixture_id, one.at_home]));
-    expect([final, elsewhere, theirs, round, marked].map((id) => home.get(id))).toEqual([
-      null,
-      null,
-      true,
-      true,
-      false,
-    ]);
+    expect(
+      [final, elsewhere, theirs, round, marked, cupFinal, own].map((id) => home.get(id)),
+    ).toEqual([null, null, true, true, false, null, true]);
     await work(at(day));
     expect(await callOf('homeside', final)).toMatchObject({
       outcome: 'passed',
       reason: 'ground_not_known',
     });
     expect(await callOf('homeside', marked)).toMatchObject({ reason: 'neutral_ground' });
+  });
+
+  it('read a match as its own page does: extra time counts, a shoot-out never', async () => {
+    const day = 24 * 8;
+    const long = await match(at(day - 40), fresh, other, [1, 1], { stage: cup });
+    const kicks = await match(at(day - 20), other, fresh, [0, 0], { stage: cup });
+    await pool.query(
+      `INSERT INTO fixture_score (fixture_id, kind, home, away)
+       VALUES ($1, 'current', 1, 2), ($2, 'current', 0, 0), ($2, 'penalties', 4, 3)`,
+      [long, kicks],
+    );
+    const store = app.get(RobotsStore, { strict: false });
+    const recent = await store.recent([fresh, other], at(day));
+    const met = [
+      { scored: 0, conceded: 0 },
+      { scored: 1, conceded: 2 },
+    ];
+    expect(recent.get(fresh)).toMatchObject(met);
+    expect(recent.get(fresh)).toHaveLength(2);
+    expect(recent.get(other)?.[1]).toMatchObject({ scored: 2, conceded: 1 });
+    expect(await store.meetings(fresh, other, at(day))).toEqual(met);
+    // A strength moves by what a pick is settled by, the score after ninety minutes.
+    const result = (await store.results(at(day))).filter((one) => one.home_team_id === fresh);
+    expect(result).toMatchObject([{ home_goals: 1, away_goals: 1 }]);
   });
 
   it('answer the matches still in time first, whatever was slept through', async () => {
@@ -399,6 +427,14 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the robots a
     expect(await callOf('homeside', id)).toBeUndefined();
     const pick = await predictions.own(ids['homeside']!, id);
     expect(pick).not.toBeNull();
+
+    // A rule that no longer makes that pick does not put its version to it.
+    const homeside = RULES['homeside']!;
+    const other = vi.spyOn(homeside, 'judge').mockReturnValue({ pass: 'neutral_ground' });
+    robots.setClock(() => at(day + 11.5));
+    await expect(robots.tick()).rejects.toThrow('this version of the rule does not make it');
+    expect(await callOf('homeside', id)).toBeUndefined();
+    other.mockRestore();
 
     await work(at(day + 11.5));
     expect(await callOf('homeside', id)).toMatchObject({

@@ -44,13 +44,13 @@
     "display_name": "Agent Wall",
     "display_name_fa": "ربات دیوار",
     "version": 1,
-    "rule_en": "The side that let in fewer goals in its last ten matches, 1–0. When both let in under 0.8 a match it is 0–0. It passes when they let in the same number, or either has played fewer than ten.",
-    "rule_fa": "تیمی که در ده بازی آخرش کمتر گل خورده، ۱–۰. اگر هر دو در هر بازی کمتر از ۰٫۸ گل خورده باشند، ۰–۰. اگر به یک اندازه گل خورده باشند یا یکی کمتر از ده بازی داشته باشد، نظر نمی‌دهد."
+    "rule_en": "The side that let in fewer goals in its last ten matches, 1–0. When both let in under 0.8 a match it is 0–0; otherwise the same number each is a pass. It passes too when either has played fewer than ten.",
+    "rule_fa": "تیمی که در ده بازی آخرش کمتر گل خورده، ۱–۰. اگر هر دو در هر بازی کمتر از ۰٫۸ گل خورده باشند، ۰–۰؛ وگرنه اگر به یک اندازه گل خورده باشند نظر نمی‌دهد. اگر یکی کمتر از ده بازی داشته باشد هم نظر نمی‌دهد."
   },
   {
     "name": "underdog",
     "display_name": "Agent Underdog",
-    "display_name_fa": "ربات ضعیف‌دوست",
+    "display_name_fa": "ربات ضعیف‌نواز",
     "version": 1,
     "rule_en": "The weaker side by the robots’ own strength ratings, 2–1, when the gap is 40 to 150 points, the ground counted. A bigger gap is 1–1; a smaller one is a pass. It passes too when it has seen either side fewer than ten times, or cannot tell whose ground it is.",
     "rule_fa": "تیم ضعیف‌تر از روی قدرتی که خود ربات‌ها حساب می‌کنند، ۲–۱، اگر با امتیاز میزبانی ۴۰ تا ۱۵۰ امتیاز فاصله باشد. فاصله‌ی بیشتر یعنی ۱–۱؛ در فاصله‌ی کمتر نظر نمی‌دهد. اگر یکی از دو تیم را کمتر از ده بار دیده باشد، یا نداند زمین مال کیست هم نظر نمی‌دهد."
@@ -84,8 +84,8 @@
     "display_name": "Agent Memory",
     "display_name_fa": "ربات حافظه",
     "version": 1,
-    "rule_en": "The side that won more of their last five meetings, 2–1; the same number is 1–1. It passes when they have met fewer than three times in our records.",
-    "rule_fa": "تیمی که از پنج دیدار آخرشان بیشتر برده، ۲–۱؛ برد برابر یعنی ۱–۱. اگر در داده‌های ما کمتر از سه دیدار داشته باشند، نظر نمی‌دهد."
+    "rule_en": "The side that won more of their last five meetings, 2–1; the same number is 1–1. A shoot-out counts as a draw. It passes when they have met fewer than three times in our records.",
+    "rule_fa": "تیمی که از پنج دیدار آخرشان بیشتر برده، ۲–۱؛ برد برابر یعنی ۱–۱. بازی‌ای که به پنالتی کشیده مساوی حساب می‌شود. اگر در داده‌های ما کمتر از سه دیدار داشته باشند، نظر نمی‌دهد."
   },
   {
     "name": "chances",

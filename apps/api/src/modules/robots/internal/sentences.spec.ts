@@ -104,6 +104,9 @@ describe('the sentences', () => {
         [/\bhalf\b/i, /نیم/, 0.5, CHANCES_GAP],
       ],
     };
+    /** A word by itself: `ده` stands in `خورده` too. */
+    const whole = (word: RegExp): RegExp =>
+      new RegExp(`(?<![\\u0620-\\u06ff])(?:${word.source})(?![\\u0620-\\u06ff])`);
     const NUMBER = /\b(?:four|five|six|seven|eight|nine|ten|\w+teen|\w+ty|hundred|half)\b/i;
     const NOT_ONE = /^(?:pretty|empty|thirsty|city|party|plenty)$/i;
     for (const [robot, sentences] of Object.entries(SENTENCES)) {
@@ -111,7 +114,7 @@ describe('the sentences', () => {
         const spelled = (SPELLED[robot] ?? []).filter(([word]) => word.test(en));
         for (const [, persian, is, now] of spelled) {
           expect([key, now]).toEqual([key, is]);
-          expect([key, persian.test(fa)]).toEqual([key, true]);
+          expect([key, whole(persian).test(fa)]).toEqual([key, true]);
         }
         // Any other number word is one nobody holds to its rule.
         const left = spelled.reduce((text, [word]) => text.replace(word, ''), written(en));

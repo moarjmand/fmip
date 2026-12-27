@@ -39,6 +39,7 @@ export const FIGURES = [
   /** Why Deadlock says level: draws in the two sides' twenty, or the gap; null where it is not why. */
   'many_draws',
   'close_gap',
+  'wide_gap',
   /** Whole days since the last match. */
   'home_rest',
   'away_rest',
@@ -308,7 +309,7 @@ const SKEPTIC: Written[] = [
     '{away_points} points from six for the visitors, {home_points} for the hosts, and the table nods.',
     'مهمان {away_points} امتیاز از شش بازی، میزبان {home_points}، و جدول هم تأیید می‌کند.',
   ],
-  ['any', 'Three times yes, or not a word from me.', 'یا سه بار بله، یا هیچ حرفی از من.'],
+  ['any', 'Three times yes, or not a word from me.', 'یا هر سه بله می‌گویند، یا حرفی نمی‌زنم.'],
   ['any', 'I would rather pass than guess.', 'نظر ندادن را به حدس زدن ترجیح می‌دهم.'],
   [
     'any',
