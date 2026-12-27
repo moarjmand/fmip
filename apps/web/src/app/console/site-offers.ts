@@ -2,6 +2,7 @@ import type {
   ConsoleSiteFeature,
   ConsoleSiteLanguage,
   ConsoleSiteMatch,
+  ConsoleSiteSignups,
   ConsoleSiteStory,
   IncidentSwitchRecord,
 } from '@fmip/contracts';
@@ -10,6 +11,8 @@ import {
   type ChangeWords,
   FEATURE_WORDS,
   PAUSE_REASONS,
+  SIGNUP_REASONS,
+  SIGNUP_WORDS,
   STORY_WORDS,
   SWITCH_WORDS,
   type SiteSection,
@@ -26,7 +29,7 @@ import {
  */
 
 export type SiteAct =
-  'pause' | 'resume' | 'hide' | 'show' | 'feature' | 'clear' | 'hold' | 'release';
+  'pause' | 'resume' | 'close' | 'open' | 'hide' | 'show' | 'feature' | 'clear' | 'hold' | 'release';
 
 export interface SiteOffer {
   /** Its own on the page. */
@@ -45,6 +48,8 @@ export interface SiteOffer {
   confirm: string;
   submit: string;
   danger?: boolean;
+  /** Asks for the console password as well. */
+  password?: boolean;
   /** One tap in place of a sentence. */
   reasons?: readonly string[];
 }
@@ -96,6 +101,36 @@ export function switchOffer(one: IncidentSwitchRecord, t: ConsoleT): SiteOffer {
         danger: true,
         reasons: PAUSE_REASONS.map((reason) => t(reason)),
       };
+}
+
+/** Null while the server itself has them closed: nothing here opens or closes them then. */
+export function signupsOffer(signups: ConsoleSiteSignups, t: ConsoleT): SiteOffer | null {
+  const shared = {
+    key: 'signups',
+    section: 'urgent',
+    about: t(SIGNUP_WORDS.title),
+    target: 'signups',
+  } as const;
+  switch (signups.state) {
+    case 'closed_on_server':
+      return null;
+    case 'closed':
+      return {
+        ...shared,
+        ...changeIn(SIGNUP_WORDS.open, t),
+        act: 'open',
+        seen: signups.last?.at ?? '',
+        password: true,
+      };
+    case 'open':
+      return {
+        ...shared,
+        ...changeIn(SIGNUP_WORDS.close, t),
+        act: 'close',
+        danger: true,
+        reasons: SIGNUP_REASONS.map((reason) => t(reason)),
+      };
+  }
 }
 
 const headline = (story: ConsoleSiteStory, t: ConsoleT): string =>

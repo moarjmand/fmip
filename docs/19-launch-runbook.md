@@ -57,9 +57,16 @@ bash .claude/skills/growth-funnel/launch-measure.sh <invitation date yyyy-mm-dd>
 
 **Not every switch needs a deploy.** Pausing the chat or the match panels, and hiding one news
 story, are database switches set in seconds with no `.env` edit and no rollout (T-2016, D-488):
-section 12, step 2a. Closing sign-ups is still the `.env` switch below.
+section 12, step 2a.
 
-The switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
+**The quick way (T-2308, D-592):** the console's page «مدیریت سایت» → «ثبت‌نام» → «ببند…», a
+reason, «ثبت‌نام را ببند». It holds from the next sign-up, with no rollout, during a match too.
+«دوباره باز کن…» opens them again and asks for the console password. The page's list of changes
+says who closed them, when and why. Use the server's switch below when the console cannot be
+reached, or when nobody may open them from a browser: it is over the console's, which then says
+«روی سرور بسته شده است» and offers no button.
+
+The server's switch is `SIGNUPS_CLOSED` in the server's `.env` (T-1970, D-462). **Merged 2026-11-27
 (#967) and deployed:** the running api reads the line, so closing sign-ups needs no new release,
 only the `.env` edit and `rollout.sh api` below (T-2075 corrected the earlier "not deployed yet").
 Change it only with `rollout.sh api`, never with a bare

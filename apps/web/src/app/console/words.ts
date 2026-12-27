@@ -1,7 +1,7 @@
 import type { ConsoleCommandKind, ConsoleHeartbeat } from '@fmip/contracts';
 import { CONSOLE_SYNC_TIME_ZONE, consolePcState } from '@fmip/contracts/console';
 import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
-import { PAUSE_REASONS } from './site-words';
+import { SIGNUP_REASONS } from './site-words';
 
 /**
  * The console's words for what reaches it in English (T-1725, D-352): the
@@ -736,7 +736,7 @@ export const TRIAGE_REASONS = {
  */
 export function auditReasonWords(reason: string, t: ConsoleT): string {
   if (t.lang === 'en') {
-    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS), ...PAUSE_REASONS].find(
+    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS), ...SIGNUP_REASONS].find(
       ({ fa }) => reason === fa || reason.startsWith(`${fa}: `),
     );
     if (stored !== undefined) return stored.en + reason.slice(stored.fa.length);

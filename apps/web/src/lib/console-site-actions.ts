@@ -10,6 +10,7 @@ import type {
   ConsoleSiteStoriesResponse,
 } from '@fmip/contracts';
 import { featureOffer, hideOffer, matchLines, storyLines } from '@/app/console/site-offers';
+import { PASSWORD_WORDS, passwordLocked } from '@/app/console/password-words';
 import type { SiteAct, SiteChangeState, SiteFound } from '@/app/console/site-offers';
 import { ORDER_CHANGED, storedReason } from '@/app/console/site-words';
 import { consoleCall } from './console-api';
@@ -34,10 +35,36 @@ const SOON: Words = {
   en: 'Recorded. It takes effect in about 5 seconds.',
 };
 
-/** The API's route of each change, whether it takes one back, and what is said once it is done. */
-const CHANGES: Record<SiteAct, { path: (target: string) => string; back: boolean; done: Words }> = {
+interface Change {
+  /** The API's route. */
+  path: (target: string) => string;
+  /** Whether it takes one back, and so says which. */
+  back: boolean;
+  /** Whether it is made with the console password typed again. */
+  password?: boolean;
+  /** What is said once it is made. */
+  done: Words;
+}
+const CHANGES: Record<SiteAct, Change> = {
   pause: { path: (name) => `switches/${name}/pause`, back: false, done: SOON },
   resume: { path: (name) => `switches/${name}/resume`, back: true, done: SOON },
+  close: {
+    path: () => 'signups/close',
+    back: false,
+    done: {
+      fa: 'ثبت‌نام بسته شد. از همین حالا حساب تازه‌ای ساخته نمی‌شود.',
+      en: 'Sign-ups are closed. From now on no new account is made.',
+    },
+  },
+  open: {
+    path: () => 'signups/open',
+    back: true,
+    password: true,
+    done: {
+      fa: 'ثبت‌نام باز شد. از همین حالا هر کسی می‌تواند حساب بسازد.',
+      en: 'Sign-ups are open. From now on anybody can make an account.',
+    },
+  },
   hide: {
     path: (id) => `stories/${id}/hide`,
     back: false,
@@ -108,6 +135,7 @@ export async function changeSite(_: SiteChangeState, form: FormData): Promise<Si
       body: {
         reason: storedReason(field(form, 'reason')),
         ...(change.back ? { seen: field(form, 'seen') } : {}),
+        ...(change.password === true ? { password: field(form, 'password') } : {}),
         ...(act === 'feature'
           ? { note: field(form, 'note'), hours: Number(field(form, 'hours')) }
           : {}),
@@ -128,6 +156,7 @@ const CONFLICT_WORDS: Words = {
 
 function refusal(status: number, error: ApiError | null, t: ConsoleT): string {
   if (status === 400) {
+    if (error?.fields?.password !== undefined) return t(PASSWORD_WORDS.wrong);
     if (error?.fields?.note !== undefined)
       return t(
         'یادداشت یک خط است، از ۳ تا ۱۶۰ نویسه، بی پیوند، نشانی و شماره‌ی تلفن.',
@@ -153,6 +182,7 @@ function refusal(status: number, error: ApiError | null, t: ConsoleT): string {
       'دیگر چنین چیزی در سایت نیست؛ صفحه را دوباره باز کنید.',
       'It is no longer on the site; open the page again.',
     );
+  if (status === 429 && passwordLocked(error?.message)) return t(PASSWORD_WORDS.locked);
   if (status === 429)
     return t(
       'این کار در این ساعت به سقف رسید؛ ساعت بعد دوباره امتحان کنید.',

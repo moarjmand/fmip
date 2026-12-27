@@ -32,6 +32,14 @@ import { MAILER, type MailOutcome, type Mailer, type OutboundMail } from './inte
 import { statusMail } from './internal/status-mail';
 import { type AcceptOutcome, PostgresPlatformRulesStore } from './internal/platform-rules-store';
 import { decoyHash, hashPassword, verifyPassword } from './internal/password';
+import {
+  type CloseOutcome,
+  type OpenOutcome,
+  PostgresSignupSwitchStore,
+  type SignupSwitch,
+  closeSignups,
+  openSignups,
+} from './internal/signup-switch-store';
 import { accountPasswordProblem } from './internal/validation';
 import { hashToken, newToken } from './internal/tokens';
 
@@ -104,7 +112,7 @@ export interface Limited {
 
 export type RegisterOutcome =
   | { kind: 'created'; user: AuthUser; sessionToken: string }
-  /** The close-sign-ups switch is on (T-1970): nothing was counted or written. */
+  /** Sign-ups are closed (T-1970, T-2308): nothing was counted or written. */
   | { kind: 'closed' }
   | Limited
   | { kind: 'conflict'; fields: Record<string, string> }
@@ -206,8 +214,9 @@ export type UserRole = 'admin' | 'founder' | 'moderator' | 'editor';
  *     link are rate limited per network address and per identifier typed
  *     (T-810, D-093), and the refusal is checked before the password is: it
  *     says when to try again and is the same whether or not an account exists.
- *   - While the close-sign-ups switch is on (`SIGNUPS_CLOSED=on`, T-1970) no
- *     account is created, and nothing else changes.
+ *   - While sign-ups are closed, on the server (`SIGNUPS_CLOSED=on`, T-1970)
+ *     or from the agents console (T-2308, D-592), no account is created, and
+ *     nothing else changes.
  */
 @Injectable()
 export class IdentityService {
@@ -222,6 +231,7 @@ export class IdentityService {
     @Inject(IDENTITY_OPTIONS) private readonly options: IdentityOptions,
     private readonly limits: AuthRateLimiter,
     private readonly rules: PostgresPlatformRulesStore,
+    private readonly signupSwitch: PostgresSignupSwitchStore,
   ) {
     // Said once at start-up, so the log answers "is the switch on?" (T-1970).
     if (options.signupsClosed) {
@@ -229,9 +239,41 @@ export class IdentityService {
     }
   }
 
-  /** False while the close-sign-ups switch is on (T-1970): `POST /auth/register` refuses. */
-  signupsOpen(): boolean {
-    return !this.options.signupsClosed;
+  /**
+   * False while sign-ups are closed: `POST /auth/register` refuses. The server
+   * is asked first, then the console's switch, afresh each time; one that
+   * cannot be read throws, so no account is made on a guess (D-592).
+   */
+  async signupsOpen(): Promise<boolean> {
+    if (this.options.signupsClosed) return false;
+    return (await this.signupSwitch.read())?.closed !== true;
+  }
+
+  /** Who closed sign-ups, the server or the console, and the console's last change. */
+  async signups(): Promise<{ closedOnServer: boolean; last: SignupSwitch | null }> {
+    return { closedOnServer: this.options.signupsClosed, last: await this.signupSwitch.read() };
+  }
+
+  /**
+   * Sign-ups closed inside the caller's transaction, for the agents console
+   * (D-591). What the server closed is the server's: neither change is made
+   * under it, so the console never says it opened what stays closed.
+   */
+  async closeSignupsWithin(
+    client: PoolClient,
+    actorId: string,
+    reason: string,
+  ): Promise<CloseOutcome | 'on_server'> {
+    return this.options.signupsClosed ? 'on_server' : closeSignups(client, actorId, reason);
+  }
+
+  async openSignupsWithin(
+    client: PoolClient,
+    actorId: string,
+    reason: string,
+    seen: string,
+  ): Promise<OpenOutcome | 'on_server'> {
+    return this.options.signupsClosed ? 'on_server' : openSignups(client, actorId, reason, seen);
   }
 
   async register(
@@ -240,7 +282,7 @@ export class IdentityService {
     clientIp: string | null = null,
   ): Promise<RegisterOutcome> {
     // Before the ceilings: a closed door counts no attempt against anyone.
-    if (!this.signupsOpen()) return { kind: 'closed' };
+    if (!(await this.signupsOpen())) return { kind: 'closed' };
 
     // Counted by the address's /64 on IPv6, again by its /48 under a higher
     // ceiling, and by the canonical e-mail, so neither a fresh address in the
