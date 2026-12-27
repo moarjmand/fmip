@@ -1196,3 +1196,37 @@ Accepted · 2026-12-27 · T-2297 · Amends D-284 (the row of four cards, and the
 **Rejected.** *Drop the lead's panel as well*: with one on the page it marks the first story and repeats nothing. *A stand-in photo*: rule 3.
 
 **Consequences.** On the day of the change the page of forty stories went from 8,300 to 5,800 pixels on a phone, from 7,000 to 4,300 on a desktop.
+
+
+## D-590 — The site's settings are changed from one page of the console
+
+Accepted · 2026-12-27 · T-2300 to T-2307 · The maintainer asked for the page on 2026-12-27 and left its content to the engineering session with the agents' advice · Extends D-488, D-153, D-154, D-207 and D-155; acts as D-575 decided
+
+**Context.** What the site does can be changed at run time in some fifteen places: pages under `/admin` on the site, two command-line tools on the server, and the environment file with a rollout. Nobody can see them together, and some ask for an id nobody has at hand. `docs/20-site-settings.md` lists every one, with who may change it, how it is recorded and how soon readers see it. On that day production had used two of them: the competitions' order (62 times, mostly by the script) and the chat switch, once, in a drill.
+
+**Decision.**
+1. The console gets one page, «مدیریت سایت», in the group «سامانه». It **changes** what exists already and is safe at run time: the chat and the match panels paused and opened, a news story hidden and shown again, the match put first on the home page, the competitions' order for every language and for English alone, and a ready language held back.
+2. It **shows** seven states that only the server sets: sign-ups open or closed, search engines allowed or not, the contact mailbox set or not, and whether e-mail, browser notifications, the Telegram post and the written summaries leave. One word each, from a fixed list of named fields. It never shows a value, a provider, an error's text or which part is missing, and no code walks the environment to fill it.
+3. It **links** to everything else that is a setting. Rating thresholds, a publisher's feed, coverage, the viewing lists, rate limits, story labels and campaigns stay where they are: they cannot be undone, or claim a right or a fact somebody has to check, or weaken a protection.
+4. Every change needs the person's own site administrator account behind the console account (D-575), a reason, and both audit rows in the change's own transaction. Holding a language is the console owner's. No change here asks for the console password: a stop must stay possible while somebody else locks the name by typing wrong ones.
+5. The page keeps no copy: it reads each setting from its owner, so a change made under `/admin` or on the server is there at the next load, with who made it, when and why. What could not be read says so, and is never drawn as "off".
+6. Undo is a new, ordinary change with its own reason. A change that takes back somebody's (opening what was paused, showing what was hidden, ending a feature, offering a held language) names the state it saw, and is refused when that has changed meanwhile. The competitions' order is saved whole, with the list the page showed.
+
+**Rejected.** *A table of settings, one row each*: it would move six tables' data, lose their own checks and rewrite the readers. *Calling the `/admin` routes*: they need a site session made for the console, and the two audits could part. *An announcement line, a maintenance notice, the site's name and footer*: nobody asked for one, and each is a sentence every reader sees without a review. *Rate limits here*: raising one opens a door, and lowering one lets a stranger lock members out with it.
+
+**Consequences.** Two ceilings a clock hour for a console account: `console_site_publish` (5), the one change that puts new words before readers, and `console_site_change` (20), the rest. Pausing is under neither, since each needs a counted opening between. Whether the console may also close sign-ups is the maintainer's to decide (T-2308): it would put a second switch beside the server's.
+
+
+## D-591 — A module's change can run inside the console's transaction
+
+Accepted · 2026-12-27 · T-2301 and T-2302 · Extends D-575 points 3 and 4
+
+**Context.** The console's actions on a member already ran as one transaction: the right to act, the ceiling, the change, the right again, two audits. The settings page needs the same for changes that five modules own, and each of those opened a transaction of its own, so the console's audit row could not commit with it.
+
+**Decision.**
+1. What was the members' own code is the module `console-acting`: its service reads which administrator stands behind a console account, counts the ceiling, runs a step and writes the console's audit. It owns no table and knows no setting.
+2. A module whose change the console makes exposes it on its public service as `…Within(client, …)`, the same function its own route and the server's command call in their own transaction. It writes the site's audit row itself and takes the lock the change needs, so the three ways in are ordered by one lock.
+3. A step neither takes a second connection nor makes a request. What a process keeps in memory is forgotten after the commit.
+4. A change that comes with what the page showed gives it to the owner's function, which compares it under that lock.
+
+**Rejected.** *The console writing the tables itself*: two places would know a setting's rules. *An event the owner applies later*: the console would say "saved" before it was.
