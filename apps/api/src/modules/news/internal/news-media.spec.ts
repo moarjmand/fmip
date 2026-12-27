@@ -53,6 +53,7 @@ describe('fetchImage', () => {
   const PHOTO = Buffer.alloc(200_000, 7);
   let server: Server;
   let base: string;
+  let closed: string;
   beforeAll(async () => {
     server = createServer((request, response) => {
       if (request.url === '/refused') {
@@ -68,6 +69,11 @@ describe('fetchImage', () => {
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    // A port that was open a moment ago: nobody answers there now.
+    const gone = createServer();
+    await new Promise<void>((resolve) => gone.listen(0, '127.0.0.1', resolve));
+    closed = `http://127.0.0.1:${(gone.address() as AddressInfo).port}`;
+    await new Promise((resolve) => gone.close(resolve));
   });
   afterAll(async () => {
     server.closeAllConnections();
@@ -92,6 +98,9 @@ describe('fetchImage', () => {
       ok: false,
       reason: 'the image answered 403',
     });
-    expect(await fetchImage()('http://127.0.0.1:1/none')).toMatchObject({ ok: false });
+    expect(await fetchImage()(`${closed}/none`)).toEqual({
+      ok: false,
+      reason: 'download failed: fetch failed',
+    });
   });
 });

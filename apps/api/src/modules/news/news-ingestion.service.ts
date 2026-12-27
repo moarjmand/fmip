@@ -215,10 +215,13 @@ export class NewsIngestionService {
     const newest = await this.store.newestVersion(article.id, language);
     let wrote = false;
     if (newest === null || !same(newest, fields)) {
+      // An article is seen for the first time until it has words: a run that
+      // was cut short left its row, and its story was never placed (T-2298).
+      const firstSeen = article.inserted || !(await this.store.hasWords(article.id));
       await this.store.addVersion(article.id, language, (newest?.version_number ?? 0) + 1, fields);
       wrote = true;
       // Which entities the report is about, and whether it is a story already here.
-      await this.clustering.place(article.id, article.inserted);
+      await this.clustering.place(article.id, firstSeen);
     } else if (!recategorised) {
       return false;
     }

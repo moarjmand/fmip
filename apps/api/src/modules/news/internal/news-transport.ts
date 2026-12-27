@@ -23,9 +23,9 @@ export const RETRY_AFTER_MS = 1_000;
  * turning it into JSON on the way in would be the transport deciding what a
  * feed is.
  *
- * A connection that is cut is asked once more, a second later (T-2280): one
- * publisher's network drops the first request of an hour part-way ("terminated")
- * and answers the next. Only that: an HTTP answer of any status is an answer,
+ * A connection that is cut is asked once more, a second later (T-2280): a
+ * publisher's network now and then drops one part-way ("terminated") and
+ * answers the next. Only that: an HTTP answer of any status is an answer,
  * and a request that ran out its time is not worth the same wait again.
  */
 export class FetchTransport implements Transport {

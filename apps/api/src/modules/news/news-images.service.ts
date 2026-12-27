@@ -172,6 +172,12 @@ export class NewsImagesService {
     if (root === null) return 'skipped';
     const downloaded = await this.download(imageUrl);
     if (!downloaded.ok) {
+      // Said in the log: the run itself succeeds without the photo (T-2298).
+      this.log.warn('news photo not fetched', {
+        event: 'news.photo_failed',
+        article: articleId,
+        reason: downloaded.reason,
+      });
       await this.store.record(articleId, imageUrl, 'failed', downloaded.reason, null);
       return 'failed';
     }
