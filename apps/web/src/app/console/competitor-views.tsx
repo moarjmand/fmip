@@ -363,11 +363,15 @@ export function SubjectsView({
 export function DueView({ data }: { data: CompetitorsResponse }) {
   const t = useT();
   const due = duePages(data.competitors);
-  const reason = (page: CompetitorPage): string => {
+  const reason = (page: CompetitorPage): ReactNode => {
     if (page.due?.why === 'asked')
       return t(
-        `${page.due.asked_by ?? ''} عکس تازه خواسته، ${t.when(page.due.asked_at, false)}`,
-        `${page.due.asked_by ?? ''} asked for a new one, ${t.when(page.due.asked_at, false)}`,
+        <>
+          <bdi>{page.due.asked_by}</bdi> عکس تازه خواسته، {t.when(page.due.asked_at, false)}
+        </>,
+        <>
+          <bdi>{page.due.asked_by}</bdi> asked for a new one, {t.when(page.due.asked_at, false)}
+        </>,
       );
     const last = shownPicture(page, null);
     return last === null
