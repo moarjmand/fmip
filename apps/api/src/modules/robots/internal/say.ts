@@ -47,9 +47,7 @@ export function figuresOf(facts: MatchFacts): Record<Figure, number | null> {
     close_gap: close ? gap : null,
     // Up here: a gap of 150.4 is over a hundred and fifty, and 150 would not be.
     wide_gap:
-      strengths !== null && Math.abs(strengths) > UPSET_GAP
-        ? Math.ceil(Math.abs(strengths))
-        : null,
+      strengths !== null && Math.abs(strengths) > UPSET_GAP ? Math.ceil(Math.abs(strengths)) : null,
     home_rest: rest(facts.home, facts),
     away_rest: rest(facts.away, facts),
     meetings: facts.meetings.length,

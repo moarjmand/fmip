@@ -262,7 +262,7 @@ describe('a robot speaking', () => {
     used.delete('chances.1');
     expect(say('chances', { home: 2, away: 1 }, LONG, used)).toMatchObject({
       en: 'Six measured matches back, the hosts made 1.8 expected goals a match and allowed 1.',
-      fa: 'در شش بازی آخری که اندازه‌گیری شده، میزبان در هر بازی ۱٫۸ گل مورد انتظار ساخته و ۱ به حریف داده است.',
+      fa: 'میانگین گل مورد انتظار میزبان در شش بازی آخری که اندازه‌گیری شده ۱٫۸ است و حریفانش ۱.',
     });
   });
 

@@ -245,7 +245,11 @@ export const GOALS: Written[] = [
   ],
   ['any', 'At least four goals, as always.', 'دست‌کم چهار گل، مثل همیشه.'],
   ['any', 'One of us has to ask for goals.', 'بالاخره یکی از ما باید طرفدار گل باشد.'],
-  ['any', 'Ten matches back, goals scored, nothing else.', 'گل‌های زده در ده بازی آخر، و دیگر هیچ.'],
+  [
+    'any',
+    'Ten matches back, goals scored, nothing else.',
+    'گل‌های زده در ده بازی آخر، و دیگر هیچ.',
+  ],
 ];
 
 export const FRESH_LEGS: Written[] = [
