@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3304), grouped by folder, with one line on
+Every file in the repository (3306), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -348,11 +348,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 253
+- [`packages/db/migrations`](#packagesdbmigrations) — 254
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 30
+- [`packages/db/src`](#packagesdbsrc) — 31
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -522,7 +522,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `MEMORY.md` | — |
-| `signup-rate-limit-map.md` | Sign-up and sign-in rate limits, the trusted client-address chain, the only account writer and the sign-ups switch, with facts already verified |
+| `signup-rate-limit-map.md` | Where the sign-up/sign-in rate limits and the trusted client-address chain live, and facts already verified (no prune job on auth_rate_window, no FK on rate_refusal) |
 | `weekly-check-baselines.md` | Normal values for the weekly server/site check (ports, SSH, failed logins, reboot pattern, D-332 header stages), how to read what the guard allows, and false alarms already ruled out |
 
 ## .claude/agent-memory/seo-search
@@ -5123,6 +5123,7 @@ machine, `docs/18-handover.md`.
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
 | `1765901970000_console-site-ceilings.sql` | What the agents console changes of the site's settings (T-2304, D-590). |
 | `1765901971000_signup-switch.sql` | Sign-ups closed from the agents console (T-2308, D-592). |
+| `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
 
 ## packages/db/scripts
 
@@ -5166,6 +5167,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `account-kind.spec.ts` | An account is a person or a robot, and never half of each (T-2350, D-610). |
 | `append-only-guards.spec.ts` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262, after T-2059 and T-2069): a TRUNCATE fires no row trigger, so without its own guard one statement empties a record that is otherwise append-only. |
 | `catalog-club-country.spec.ts` | `catalog.mjs --derive-club-country` (T-2014, D-484): a club with no country takes the one country of the domestic competitions it plays in; the exception list by provider id overrides or holds it; two countries, or inte… |
 | `catalog-colour.spec.ts` | `catalog.mjs --set-colour` (T-1416, D-218): an editor's club colour, which the shirts' derivation never overwrites, and `none` to hand the club back to it -- audited with the reason and the colour before (rule 10). |
