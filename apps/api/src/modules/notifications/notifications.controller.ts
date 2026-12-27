@@ -37,8 +37,8 @@ import {
   isNotificationKind,
 } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { isPushServiceEndpoint } from '../delivery/delivery.port';
 import { DeliveryService } from '../delivery/delivery.service';
-import { isPushServiceEndpoint } from '../delivery/push-endpoint';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import { RateLimitsService, refuseOverRate } from '../rate-limits/rate-limits.service';
 import { NotificationsService } from './notifications.service';

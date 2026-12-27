@@ -27,9 +27,9 @@ export const NEXT_STEP: Record<
   { column: ConsoleBoardColumn; words: Words }
 > = {
   backlog: { column: 'next', words: { fa: 'بگذار در نوبت', en: 'Queue it' } },
-  next: { column: 'doing', words: { fa: 'شروع شد', en: 'Mark started' } },
-  doing: { column: 'done', words: { fa: 'انجام شد', en: 'Mark done' } },
-  review: { column: 'done', words: { fa: 'انجام شد', en: 'Mark done' } },
+  next: { column: 'doing', words: { fa: 'شروع کن', en: 'Start it' } },
+  doing: { column: 'done', words: { fa: 'تمام کن', en: 'Finish it' } },
+  review: { column: 'done', words: { fa: 'تمام کن', en: 'Finish it' } },
 };
 
 /** The English label keys the board was moved in with (T-1700), in words; any other is shown as written. */

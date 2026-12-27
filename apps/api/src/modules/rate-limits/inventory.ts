@@ -272,6 +272,32 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'POST /console/members/:id/verification',
     ],
   },
+  // T-2304 (D-590): what the console changes of the site's settings. Counted
+  // from the person's own `console_audit` rows this hour, in the change's
+  // transaction; pausing and closing sign-ups have none (`EXEMPT`).
+  {
+    action: 'console_site_publish',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Matches put first on the site's home page from the agents console, each with a note every reader sees.",
+    routes: ['POST /console/site/matches/:id/feature'],
+  },
+  {
+    action: 'console_site_change',
+    subject: 'console_user',
+    enforced: 'api',
+    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved, sign-ups opened again.",
+    routes: [
+      'POST /console/site/switches/:name/resume',
+      'POST /console/site/stories/:id/hide',
+      'POST /console/site/stories/:id/show',
+      'POST /console/site/matches/:id/clear',
+      'POST /console/site/languages/:locale/hold',
+      'POST /console/site/languages/:locale/release',
+      'PUT /console/site/order',
+      'POST /console/site/signups/open',
+    ],
+  },
   // T-1880: a test message is a request from the API to a push service for each
   // of the caller's browsers. Counted from the person's own `calendar.push_test`
   // audit rows this hour, before anything is sent.
@@ -504,6 +530,12 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'DELETE /console/session': "Ends the caller's own console session; nothing is created.",
   'POST /console/invitations/accept':
     'Opens a console account from a one-time invitation made on the server: the token is 256 random bits and is spent by the first use.',
+  // T-2304 (D-590): stopping the members' writing is never refused by a count.
+  'POST /console/site/switches/:name/pause':
+    'Pauses the chat or the match panels from the agents console: one of two switches, set in place, so a repeat is refused as already paused; opening it again is what is counted.',
+  // T-2308 (D-592): nor is closing the door to new accounts.
+  'POST /console/site/signups/close':
+    'Closes sign-ups from the agents console: one switch, set in place, so a repeat is refused as already closed; opening them again asks for the console password and is what is counted.',
   // T-1908: withdrawing a finding's triage command still in the queue; it creates nothing.
   'DELETE /console/commands/:id': CONSOLE_PERSON,
   'POST /console/board': CONSOLE_PERSON,

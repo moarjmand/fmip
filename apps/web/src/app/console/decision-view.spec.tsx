@@ -134,7 +134,8 @@ describe('a question on a decision desk (T-2137, T-2230)', () => {
   it('links each entity to its page on the site in a new tab, and gives the sources', () => {
     const html = page();
     const match = CLAUSURA.entities![0]!;
-    expect(entityHref(SITE, match)).toBe(`${SITE}/fa/match/${match.id}`);
+    expect(entityHref(SITE, match, 'fa')).toBe(`${SITE}/fa/match/${match.id}`);
+    expect(entityHref(SITE, match, 'en')).toBe(`${SITE}/en/match/${match.id}`);
     expect(html).toContain(
       `href="${SITE}/fa/match/${match.id}" target="_blank" rel="noopener noreferrer"`,
     );
