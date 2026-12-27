@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3253), grouped by folder, with one line on
+Every file in the repository (3255), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -342,11 +342,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 92
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 251
+- [`packages/db/migrations`](#packagesdbmigrations) — 252
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 30
+- [`packages/db/src`](#packagesdbsrc) — 31
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -5036,6 +5036,7 @@ machine, `docs/18-handover.md`.
 | `1765901964000_social-daily-limit.sql` | T-2276 (D-567): how many social posts go out a day, chosen by a person. |
 | `1765901965000_console-member-lookup.sql` | The agents console's page of the site's members (T-2288, D-575). |
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
+| `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
 
 ## packages/db/scripts
 
@@ -5079,6 +5080,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `account-kind.spec.ts` | An account is a person or a robot, and never half of each (T-2350, D-610). |
 | `append-only-guards.spec.ts` | Every table whose rows refuse DELETE refuses TRUNCATE too (T-2262, after T-2059 and T-2069): a TRUNCATE fires no row trigger, so without its own guard one statement empties a record that is otherwise append-only. |
 | `catalog-club-country.spec.ts` | `catalog.mjs --derive-club-country` (T-2014, D-484): a club with no country takes the one country of the domestic competitions it plays in; the exception list by provider id overrides or holds it; two countries, or inte… |
 | `catalog-colour.spec.ts` | `catalog.mjs --set-colour` (T-1416, D-218): an editor's club colour, which the shirts' derivation never overwrites, and `none` to hand the club back to it -- audited with the reason and the colour before (rule 10). |
