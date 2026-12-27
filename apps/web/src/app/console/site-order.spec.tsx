@@ -19,6 +19,7 @@ const world = vi.hoisted(() => ({
     under?: unknown;
     draft: string[] | null;
     review: boolean;
+    from?: string[];
     touched?: string[];
   } | null,
   state: null as unknown,
@@ -65,6 +66,7 @@ vi.mock('@/lib/console-api', () => ({
 }));
 
 const { OrderEditor } = await import('./site-order');
+const { ORDER_CHANGED } = await import('./site-words');
 const { saveSiteOrder } = await import('@/lib/console-site-actions');
 
 const ids = SITE_COMPETITIONS.map((one) => one.id);
@@ -142,6 +144,8 @@ describe('the review (T-2307)', () => {
       'لالیگا : از جای ۴ برداشته می‌شود',
       '۳ رقابت دیگر فقط برای باز شدن جا',
       'برای خواننده‌های فارسی و هر زبانی که ترتیب خودش را ندارد',
+      'شش رقابت اول، بازی بزرگ صفحه‌ی اول را هم تعیین می‌کنند',
+      'پست روزانه‌ی تلگرام',
     ])
       expect(said, words).toContain(words);
     const hidden = (name: string) =>
@@ -186,7 +190,7 @@ describe('the review (T-2307)', () => {
     world.work = { under: NOTHING, draft: [ids[4]!, ...ids.slice(0, 4)], review: true };
     world.state = { error: 'عوض شده است', done: null, section: 'order', conflict: true };
     const html = draw();
-    expect(html).toContain('عوض شده است');
+    expect(html).toContain(ORDER_CHANGED.fa);
     expect(html).toContain('۱ جابه‌جایی ذخیره‌نشده');
     // Any other refusal stays in the review, beside the reason.
     world.state = { error: 'سقف این ساعت پر است', done: null, section: 'order', conflict: false };
@@ -195,6 +199,28 @@ describe('the review (T-2307)', () => {
     world.state = { error: null, done: 'ترتیب ذخیره شد.', section: 'order', conflict: false };
     expect(draw()).toContain('ترتیب ذخیره شد.');
     expect(draw()).not.toMatch(/جابه‌جایی ذخیره‌نشده|مرور پیش از ذخیره/);
+  });
+});
+
+describe('an order that changed under a draft (T-2307)', () => {
+  // The page is read again by itself once it is old: what it then shows was
+  // never seen by who made the draft, and must not be sent as if it was.
+  it('is said, and the review is closed before it can be saved', () => {
+    const draft = [ids[4]!, ...ids.slice(0, 4)];
+    world.work = { draft, review: true, from: ids.slice(0, 5) };
+    expect(draw()).toContain('مرور پیش از ذخیره');
+    expect(draw()).not.toContain(ORDER_CHANGED.fa);
+
+    world.work = { draft, review: true, from: [ids[1]!, ids[0]!, ...ids.slice(2, 5)] };
+    const html = draw();
+    expect(html).toContain(ORDER_CHANGED.fa);
+    expect(html).not.toContain('name="seen"');
+    expect(html).toContain('مرور و ذخیره');
+  });
+
+  it('is no matter when the draft is what the order now is', () => {
+    world.work = { draft: ids.slice(0, 5), review: true, from: ids.slice(0, 4) };
+    expect(draw()).not.toMatch(/جابه‌جایی ذخیره‌نشده|عوض شده است/);
   });
 });
 

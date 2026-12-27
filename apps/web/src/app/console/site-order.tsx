@@ -7,7 +7,7 @@ import { saveSiteOrder } from '@/lib/console-site-actions';
 import { FIELD, PRIMARY, SECONDARY } from './form-styles';
 import type { SiteChangeState } from './site-offers';
 import { type OrderMove, orderMoves, placedAt, plainName, sameOrder } from './site-order-moves';
-import { REASON_HINT, orderReaders } from './site-words';
+import { ORDER_CHANGED, REASON_HINT, orderReaders } from './site-words';
 import { Badge, Card } from './ui';
 import { Own } from './own';
 import { useT } from '#console-t';
@@ -38,10 +38,14 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
   const saved = data.placed.map((one) => one.id);
 
   // The draft goes once it is saved; a refusal, a conflict too, leaves it as it was.
+  // `from` is the list it was made from and the one that is sent as seen: the
+  // page may be read again under a draft, and somebody else's order must not
+  // pass for the one this person saw.
   const [work, setWork] = useState<{
     under: SiteChangeState;
     draft: string[] | null;
     review: boolean;
+    from?: string[];
     /** Those the person moved, for the review to name them and not a neighbour. */
     touched?: string[];
   }>({ under: state, draft: null, review: false });
@@ -49,14 +53,15 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
   const draft = (over ? null : work.draft)?.filter((id) => byId.has(id)) ?? saved;
   const touched = (over ? null : work.touched) ?? [];
   const dirty = !sameOrder(draft, saved);
-  const review =
+  const changed =
     dirty &&
     !over &&
-    work.review &&
-    (work.under === state || (state.error !== null && !state.conflict));
+    ((state.conflict && work.under !== state) || !sameOrder(work.from ?? saved, saved));
+  const review = dirty && !over && !changed && work.review;
   const { moved, shifted } = orderMoves(saved, draft, touched);
 
   const [said, setSaid] = useState('');
+  const [reason, setReason] = useState('');
   const list = useRef<HTMLDivElement>(null);
   const focus = useRef<string | null>(null);
   // A row that moves loses the keyboard; it is given back to the same control.
@@ -67,12 +72,17 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
   });
   const answer = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (state.done !== null || state.conflict) answer.current?.focus();
+    if (state.done !== null) answer.current?.focus();
   }, [state]);
+  useEffect(() => {
+    if (changed) answer.current?.focus();
+  }, [changed]);
   useLeaveWarning(dirty && !busy, t(LEAVE));
 
-  const set = (next: string[] | null, reviewing = false, by = touched) =>
-    setWork({ under: state, draft: next, review: reviewing, touched: by });
+  const set = (next: string[] | null, reviewing = false, by = touched) => {
+    if (over || next === null) setReason('');
+    setWork({ under: state, draft: next, review: reviewing, from: saved, touched: by });
+  };
   const move = (one: ConsoleSiteCompetition, place: number | null, control: string) => {
     const next = placedAt(draft, one.id, place);
     const at = next.indexOf(one.id);
@@ -88,9 +98,7 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
   const before = data.last?.before ?? null;
   const mayRestore =
     before !== null && !sameOrder(before, saved) && (data.locale !== null || before.length > 0);
-  const unplaced = all
-    .filter((one) => !draft.includes(one.id))
-    .sort((a, b) => all.indexOf(a) - all.indexOf(b));
+  const unplaced = all.filter((one) => !draft.includes(one.id));
   return (
     <div ref={list} className="flex flex-col gap-4">
       <div
@@ -100,11 +108,11 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
         aria-live="polite"
         className="text-sm outline-none empty:hidden"
       >
-        {(state.done !== null || state.conflict) && (
+        {(state.done !== null || changed) && (
           <p
-            className={`rounded-tile border p-3 text-fg ${state.conflict ? 'border-warning' : 'border-success'}`}
+            className={`rounded-tile border p-3 text-fg ${changed ? 'border-warning' : 'border-success'}`}
           >
-            {state.conflict ? state.error : state.done}
+            {changed ? t(ORDER_CHANGED) : state.done}
           </p>
         )}
       </div>
@@ -123,7 +131,12 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
           state={state}
           run={run}
           busy={busy}
-          back={() => set(draft)}
+          reason={reason}
+          setReason={setReason}
+          back={() => {
+            focus.current = 'review';
+            set(draft);
+          }}
         />
       ) : (
         <>
@@ -145,44 +158,60 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
                   type="button"
                   disabled={busy}
                   className={SECONDARY}
-                  onClick={() => set(before, true, [])}
+                  onClick={() => {
+                    if (!dirty || window.confirm(t(LEAVE))) set(before, true, []);
+                  }}
                 >
                   {t('ترتیب قبلی را بیاور…', 'Bring back the earlier order…')}
                 </button>
               )}
             </div>
           )}
-          <Card title={t(`جای‌دار (${t.n(draft.length)})`, `With a place (${t.n(draft.length)})`)}>
-            {draft.length === 0 ? (
-              <p className="text-sm text-muted">
-                {data.locale === null
-                  ? t('هیچ رقابتی جای مشخص ندارد.', 'No competition has a place of its own.')
-                  : t(
-                      'هیچ رقابتی اینجا جای خودش را ندارد؛ این زبان پیرو ترتیب پیش‌فرض است.',
-                      'No competition has a place of its own here; this language follows the default order.',
-                    )}
-              </p>
-            ) : (
-              <ol className="flex flex-col">
-                {draft.map((id, index) => (
-                  <PlacedRow
-                    key={id}
-                    one={byId.get(id)!}
-                    place={index + 1}
-                    count={draft.length}
-                    was={saved.indexOf(id) + 1}
-                    move={may ? move : null}
-                  />
-                ))}
-              </ol>
-            )}
-          </Card>
+          <div
+            role="group"
+            aria-label={t('رقابت‌های جای‌دار', 'Competitions with a place')}
+            data-control="placed"
+            tabIndex={-1}
+            className="outline-none"
+          >
+            <Card
+              title={t(`جای‌دار (${t.n(draft.length)})`, `With a place (${t.n(draft.length)})`)}
+            >
+              {draft.length === 0 ? (
+                <p className="text-sm text-muted">
+                  {data.locale === null
+                    ? t('هیچ رقابتی جای مشخص ندارد.', 'No competition has a place of its own.')
+                    : t(
+                        'هیچ رقابتی اینجا جای خودش را ندارد؛ این زبان پیرو ترتیب پیش‌فرض است.',
+                        'No competition has a place of its own here; this language follows the default order.',
+                      )}
+                </p>
+              ) : (
+                <ol className="flex flex-col">
+                  {draft.map((id, index) => (
+                    <PlacedRow
+                      key={id}
+                      one={byId.get(id)!}
+                      place={index + 1}
+                      count={draft.length}
+                      was={saved.indexOf(id) + 1}
+                      move={may ? move : null}
+                    />
+                  ))}
+                </ol>
+              )}
+            </Card>
+          </div>
           <Unplaced
             list={unplaced}
+            follows={data.locale !== null && draft.length === 0}
             add={may ? (one) => move(one, draft.length + 1, 'place') : null}
           />
           {dirty && may && (
-            <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-card border border-strong bg-surface p-3">
+            <div
+              data-draft-bar=""
+              className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-card border border-strong bg-surface p-3"
+            >
               <p className="me-auto text-sm font-bold text-fg">
                 {t(
                   `${t.n(moved.length)} جابه‌جایی ذخیره‌نشده`,
@@ -194,12 +223,18 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
                 className={SECONDARY}
                 onClick={() => {
                   setSaid(t('جابه‌جایی‌ها دور ریخته شد.', 'The moves were thrown away.'));
+                  focus.current = 'placed';
                   set(null, false, []);
                 }}
               >
                 {t('دور ریختن', 'Throw away')}
               </button>
-              <button type="button" className={PRIMARY} onClick={() => set(draft, true)}>
+              <button
+                type="button"
+                data-control="review"
+                className={PRIMARY}
+                onClick={() => set(draft, true)}
+              >
                 {t('مرور و ذخیره', 'Review and save')}
               </button>
             </div>
@@ -309,9 +344,12 @@ function Named({ one, note }: { one: ConsoleSiteCompetition; note?: string | nul
 /** The rest, found by a name or a country: they are many, and in no order of ours. */
 function Unplaced({
   list,
+  follows,
   add,
 }: {
   list: ConsoleSiteCompetition[];
+  /** The language has no order of its own, so these come in the default one. */
+  follows: boolean;
   add: ((one: ConsoleSiteCompetition) => void) | null;
 }) {
   const t = useT();
@@ -323,10 +361,15 @@ function Unplaced({
   return (
     <Card title={t(`بدون جا (${t.n(list.length)})`, `Without a place (${t.n(list.length)})`)}>
       <p className="mb-3 max-w-measure text-sm text-muted">
-        {t(
-          'بعد از جای‌دارها، به ترتیب کشور و نام می‌آیند.',
-          'They come after the ones with a place, by country and name.',
-        )}
+        {follows
+          ? t(
+              'تا وقتی این زبان ترتیب خودش را ندارد، همه به ترتیب پیش‌فرض می‌آیند.',
+              'While this language has no order of its own, all of them come in the default order.',
+            )
+          : t(
+              'بعد از جای‌دارها، به ترتیب کشور و نام می‌آیند.',
+              'They come after the ones with a place, by country and name.',
+            )}
       </p>
       {list.length > 8 && (
         <label className="mb-3 block md:max-w-md">
@@ -388,6 +431,8 @@ function Review({
   state,
   run,
   busy,
+  reason,
+  setReason,
   back,
 }: {
   data: ConsoleSiteOrderResponse;
@@ -399,10 +444,11 @@ function Review({
   state: SiteChangeState;
   run: (form: FormData) => void;
   busy: boolean;
+  reason: string;
+  setReason: (words: string) => void;
   back: () => void;
 }) {
   const t = useT();
-  const [reason, setReason] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const why = useRef<HTMLTextAreaElement>(null);
   const said = useId();

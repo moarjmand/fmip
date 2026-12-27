@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3294), grouped by folder, with one line on
+Every file in the repository (3299), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -279,7 +279,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 103
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 107
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -303,6 +303,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/requests`](#appswebsrcappconsoleapprequests) — 1
 - [`apps/web/src/app/console/(app)/server`](#appswebsrcappconsoleappserver) — 1
 - [`apps/web/src/app/console/(app)/settings`](#appswebsrcappconsoleappsettings) — 1
+- [`apps/web/src/app/console/(app)/settings/order`](#appswebsrcappconsoleappsettingsorder) — 1
 - [`apps/web/src/app/console/(app)/social`](#appswebsrcappconsoleappsocial) — 1
 - [`apps/web/src/app/console/(open)/invite/[token]`](#appswebsrcappconsoleopeninvitetoken) — 1
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
@@ -3403,6 +3404,10 @@ machine, `docs/18-handover.md`.
 | `site-change.tsx` | Changing a setting on the console's page «مدیریت سایت» (T-2306, D-590). |
 | `site-mark.tsx` | When, who and why; `lead` says what of, where the line above does not. |
 | `site-offers.ts` | What may be changed now, as the page offers it (T-2306): one button, what it will do, and what the form sends. |
+| `site-order-moves.spec.ts` | What the review of a new order says (T-2307): each move, and who only made room. |
+| `site-order-moves.ts` | What a draft of the competitions' order changes (T-2307, D-590), and the steps that make one. |
+| `site-order.spec.tsx` | The competitions' order on the console (T-2307, D-590): each row moved by button, a review that says every move before it is saved, and an answer for each way the save can end. |
+| `site-order.tsx` | The competitions' order (T-2307, D-590): up, down and "to place…", all by button, nothing dragged. |
 | `site-settings.spec.tsx` | The page «مدیریت سایت» (T-2306, D-590): each setting says how it stands, what it usually is and who changed it; a change says what it will do before it is sent; unread, read-only, refused and changed meanwhile are each… |
 | `site-settings.tsx` | The console's page «مدیریت سایت» (T-2306, D-590): every setting says what it does, how it stands, what it usually is, and who changed it last, when and why. |
 | `site-words.ts` | The words of the console's page «مدیریت سایت» (T-2306, D-590), in both of its languages: what each setting is, what a change will do, and who made the last one. |
@@ -3563,6 +3568,12 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | The site's settings (T-2306, D-590): what is changed at once, and what only the server sets, in one word each. |
+
+## apps/web/src/app/console/(app)/settings/order
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The competitions' order (T-2307, D-590): the default one, and English's own. |
 
 ## apps/web/src/app/console/(app)/social
 

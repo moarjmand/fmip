@@ -11,7 +11,7 @@ import type {
 } from '@fmip/contracts';
 import { featureOffer, hideOffer, matchLines, storyLines } from '@/app/console/site-offers';
 import type { SiteAct, SiteChangeState, SiteFound } from '@/app/console/site-offers';
-import { storedReason } from '@/app/console/site-words';
+import { ORDER_CHANGED, storedReason } from '@/app/console/site-words';
 import { consoleCall } from './console-api';
 import { consoleUrl } from './console-base';
 import type { ConsoleT, Words } from './console-lang';
@@ -187,19 +187,12 @@ export async function saveSiteOrder(_: SiteChangeState, form: FormData): Promise
   if (result.status === 401) redirect(await consoleUrl('/login'));
   if (!result.ok && result.status !== 409) return refused(refusal(result.status, result.error, t));
   revalidatePath('/console', 'layout');
-  if (!result.ok)
-    return refused(
-      t(
-        'ترتیب در این فاصله عوض شده است و چیزی ذخیره نشد. پیش‌نویس شما مانده و جابه‌جایی‌ها از روی ترتیب تازه حساب شده است؛ دوباره مرور کنید.',
-        'The order changed in the meantime and nothing was saved. Your draft is kept, and its moves are counted from the new order; review it again.',
-      ),
-      true,
-    );
+  if (!result.ok) return refused(t(ORDER_CHANGED), true);
   return {
     error: null,
     done: t(
-      'ترتیب ذخیره شد. تا نیم دقیقه‌ی دیگر خواننده‌ها آن را می‌بینند.',
-      'The order is saved. Readers see it within half a minute.',
+      'ترتیب ذخیره شد. تا یک دقیقه‌ی دیگر خواننده‌ها آن را می‌بینند.',
+      'The order is saved. Readers see it within a minute.',
     ),
     section: 'order',
     conflict: false,
