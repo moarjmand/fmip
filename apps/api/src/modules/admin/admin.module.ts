@@ -5,6 +5,7 @@ import { RatingThresholdsModule } from '../rating-thresholds/rating-thresholds.m
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { CompetitionOrderController } from './competition-order.controller';
+import { CompetitionOrderService } from './competition-order.service';
 import { PostgresCompetitionOrderStore } from './internal/competition-order-store';
 import { PostgresAdminStore } from './internal/admin-store';
 
@@ -18,7 +19,12 @@ import { PostgresAdminStore } from './internal/admin-store';
 @Module({
   imports: [IdentityModule, IngestionModule, RatingThresholdsModule],
   controllers: [AdminController, CompetitionOrderController],
-  providers: [AdminService, PostgresAdminStore, PostgresCompetitionOrderStore],
-  exports: [AdminService],
+  providers: [
+    AdminService,
+    CompetitionOrderService,
+    PostgresAdminStore,
+    PostgresCompetitionOrderStore,
+  ],
+  exports: [AdminService, CompetitionOrderService],
 })
 export class AdminModule {}

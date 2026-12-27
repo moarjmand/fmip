@@ -255,8 +255,8 @@ monthly the first Monday.
 
 | Schedule | Agents |
 |---|---|
-| daily | data-auditor, ops-release, qa-engineer, content-community, social-media (drafts only on a day worth posting), then chief-of-staff |
-| weekly (Monday) | model-scientist, seo-search, growth-analyst, then marketing-manager (it reads their fresh reports), before chief-of-staff |
+| daily | data-auditor, ops-release, qa-engineer, then chief-of-staff |
+| weekly (Monday) | content-community, social-media (the maintainer's choice of 2026-11-27: their silence on other days is not a fault), model-scientist, seo-search, growth-analyst, then marketing-manager (it reads their fresh reports), before chief-of-staff |
 | monthly | security, architect, product-strategist, business-adviser |
 | on demand | code-reviewer, designer |
 
