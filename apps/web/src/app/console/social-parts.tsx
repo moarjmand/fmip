@@ -348,7 +348,7 @@ export function EditCaption({ post }: { post: SocialConsolePost }) {
   return (
     <details className="text-sm">
       <summary className="inline-flex min-h-touch cursor-pointer items-center gap-1 text-muted">
-        {t('ویرایش متن', 'Edit text')} <Ltr>{post.network === 'x' ? 'X' : 'Instagram'}</Ltr>
+        {t('ویرایش متن', 'Edit text for')} <Ltr>{post.network === 'x' ? 'X' : 'Instagram'}</Ltr>
       </summary>
       <ConsoleForm
         action={editSocial}

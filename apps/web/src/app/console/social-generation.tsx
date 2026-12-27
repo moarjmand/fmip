@@ -217,7 +217,8 @@ function MediaSwitch({ g, target }: { g: SocialGenerationState; target: 'clips' 
       </p>
       {clips && (
         <p className={`mt-1 text-xs ${serverOff ? 'text-danger' : 'text-muted'}`}>
-          {t('کلید سرور', 'Server key')} <Ltr>SOCIAL_VIDEO</Ltr>:{' '}
+          {t('کلید سرور', 'Server key')} <Ltr>SOCIAL_VIDEO</Ltr>
+          {t(':', '')}{' '}
           {serverOff
             ? t(
                 'خاموش است؛ از این صفحه روشن نمی‌شود و باید روی سرور عوض شود.',
