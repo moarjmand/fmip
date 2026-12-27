@@ -1,8 +1,10 @@
+import { createServer, type Server } from 'node:http';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readMedia, writeMedia } from './news-media';
+import { fetchImage, readMedia, writeMedia } from './news-media';
 
 /**
  * `writeMedia` (T-1322; T-2050): a file is there whole or not at all, also
@@ -40,5 +42,65 @@ describe('writeMedia', () => {
       /escapes the media directory/,
     );
     expect(await readFile(join(root, '..', 'escape.webp')).catch(() => null)).toBeNull();
+  });
+});
+
+/**
+ * `fetchImage` (T-2298) against a real server, because the error of a cut
+ * connection comes from the body and not from the request.
+ */
+describe('fetchImage', () => {
+  const PHOTO = Buffer.alloc(200_000, 7);
+  let server: Server;
+  let base: string;
+  let closed: string;
+  beforeAll(async () => {
+    server = createServer((request, response) => {
+      if (request.url === '/refused') {
+        response.writeHead(403).end();
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': PHOTO.length });
+      if (request.url === '/whole') {
+        response.end(PHOTO);
+        return;
+      }
+      response.write(PHOTO.subarray(0, 65_000), () => setTimeout(() => response.destroy(), 20));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    // A port that was open a moment ago: nobody answers there now.
+    const gone = createServer();
+    await new Promise<void>((resolve) => gone.listen(0, '127.0.0.1', resolve));
+    closed = `http://127.0.0.1:${(gone.address() as AddressInfo).port}`;
+    await new Promise((resolve) => gone.close(resolve));
+  });
+  afterAll(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('answers with a whole photo', async () => {
+    const photo = await fetchImage()(`${base}/whole`);
+    expect(photo).toMatchObject({ ok: true, contentType: 'image/jpeg' });
+    expect(photo.ok && Buffer.from(photo.bytes).equals(PHOTO)).toBe(true);
+  });
+
+  it('answers that a photo was cut part-way instead of throwing', async () => {
+    expect(await fetchImage()(`${base}/cut`)).toEqual({
+      ok: false,
+      reason: 'download failed: terminated',
+    });
+  });
+
+  it('answers that a photo was refused, or that nobody was there', async () => {
+    expect(await fetchImage()(`${base}/refused`)).toEqual({
+      ok: false,
+      reason: 'the image answered 403',
+    });
+    expect(await fetchImage()(`${closed}/none`)).toEqual({
+      ok: false,
+      reason: 'download failed: fetch failed',
+    });
   });
 });

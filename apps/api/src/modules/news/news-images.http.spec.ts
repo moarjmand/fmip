@@ -516,4 +516,30 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news photos'
       },
     ]);
   });
+
+  it('places a story whose row an interrupted run left without words (T-2298)', async () => {
+    const story = await pool.query<{ id: string }>(`INSERT INTO story DEFAULT VALUES RETURNING id`);
+    await pool.query(
+      `INSERT INTO article (source_id, story_id, external_id, url) VALUES ($1, $2, $3, $4)`,
+      [plain, story.rows[0]!.id, `half-${RUN}`, `${PLAIN}/news/half`],
+    );
+    transport.answers.set(`${PLAIN}/rss`, { status: 200, body: feed(PLAIN, ['p1', 'half']) });
+    const run = await service.fetchSource({
+      id: plain,
+      name: 'Plain',
+      homepage_url: PLAIN,
+      feed_url: `${PLAIN}/rss`,
+      kind: 'rss',
+      rights: 'summary',
+      language: 'fa',
+    });
+    expect(run).toMatchObject({ itemsSeen: 2, itemsWritten: 1, partial: null });
+
+    const half = await article(plain, 'half');
+    const { rows } = await pool.query<{ promoted_article_id: string | null }>(
+      `SELECT promoted_article_id FROM story WHERE id = $1`,
+      [half.story_id],
+    );
+    expect(rows).toEqual([{ promoted_article_id: half.id }]);
+  });
 });
