@@ -140,6 +140,8 @@ test.describe('the console’s sign-in page in a browser', () => {
       await page.getByRole('button', { name: 'English', exact: true }).click();
       await expect(html).toHaveAttribute('lang', 'en');
       await expect(html).toHaveAttribute('dir', 'ltr');
+      // T-2322: in the face the console loads, not the site's Latin one that it does not.
+      await expect(page.locator('body')).toHaveCSS('font-family', /^"?Vazirmatn/);
       await expect(page.locator('h1')).toHaveText('Sign in to the agents console');
       await page.reload();
       await expect(html).toHaveAttribute('dir', 'ltr');
