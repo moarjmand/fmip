@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3267), grouped by folder, with one line on
+Every file in the repository (3279), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -53,7 +53,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/database`](#appsapisrcdatabase) — 12
 - [`apps/api/src/modules/activity`](#appsapisrcmodulesactivity) — 4
 - [`apps/api/src/modules/activity/internal`](#appsapisrcmodulesactivityinternal) — 3
-- [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 7
+- [`apps/api/src/modules/admin`](#appsapisrcmodulesadmin) — 8
 - [`apps/api/src/modules/admin/internal`](#appsapisrcmodulesadmininternal) — 2
 - [`apps/api/src/modules/agents-console`](#appsapisrcmodulesagents-console) — 13
 - [`apps/api/src/modules/agents-console/internal`](#appsapisrcmodulesagents-consoleinternal) — 27
@@ -70,17 +70,21 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
+- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 4
+- [`apps/api/src/modules/console-acting/internal`](#appsapisrcmodulesconsole-actinginternal) — 1
 - [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 6
-- [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 6
+- [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 5
 - [`apps/api/src/modules/console-model`](#appsapisrcmodulesconsole-model) — 3
 - [`apps/api/src/modules/console-reminders`](#appsapisrcmodulesconsole-reminders) — 7
 - [`apps/api/src/modules/console-server`](#appsapisrcmodulesconsole-server) — 3
+- [`apps/api/src/modules/console-site`](#appsapisrcmodulesconsole-site) — 4
+- [`apps/api/src/modules/console-site/internal`](#appsapisrcmodulesconsole-siteinternal) — 3
 - [`apps/api/src/modules/conversations`](#appsapisrcmodulesconversations) — 11
 - [`apps/api/src/modules/conversations/internal`](#appsapisrcmodulesconversationsinternal) — 2
 - [`apps/api/src/modules/data-quality`](#appsapisrcmodulesdata-quality) — 6
 - [`apps/api/src/modules/data-quality/internal`](#appsapisrcmodulesdata-qualityinternal) — 3
-- [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 7
-- [`apps/api/src/modules/delivery/internal`](#appsapisrcmodulesdeliveryinternal) — 5
+- [`apps/api/src/modules/delivery`](#appsapisrcmodulesdelivery) — 5
+- [`apps/api/src/modules/delivery/internal`](#appsapisrcmodulesdeliveryinternal) — 7
 - [`apps/api/src/modules/failure-counts`](#appsapisrcmodulesfailure-counts) — 5
 - [`apps/api/src/modules/failure-counts/internal`](#appsapisrcmodulesfailure-countsinternal) — 3
 - [`apps/api/src/modules/feed-state`](#appsapisrcmodulesfeed-state) — 2
@@ -106,7 +110,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/ingestion/internal`](#appsapisrcmodulesingestioninternal) — 97
 - [`apps/api/src/modules/intelligence`](#appsapisrcmodulesintelligence) — 4
 - [`apps/api/src/modules/intelligence/internal`](#appsapisrcmodulesintelligenceinternal) — 4
-- [`apps/api/src/modules/locale-holds`](#appsapisrcmoduleslocale-holds) — 3
+- [`apps/api/src/modules/locale-holds`](#appsapisrcmoduleslocale-holds) — 4
 - [`apps/api/src/modules/locale-holds/internal`](#appsapisrcmoduleslocale-holdsinternal) — 1
 - [`apps/api/src/modules/localised-names`](#appsapisrcmoduleslocalised-names) — 5
 - [`apps/api/src/modules/localised-names/internal`](#appsapisrcmoduleslocalised-namesinternal) — 2
@@ -275,7 +279,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 97
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 95
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -339,7 +343,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 93
+- [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 251
@@ -568,7 +572,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `SKILL.md` | Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left displa… |
-| `content-watch.sql` | The content and community agent's daily read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
+| `content-watch.sql` | The content and community agent's weekly read (T-1694, D-339), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/content-watch/content-watch.sql |
 
 ## .claude/skills/daily-brief
 
@@ -671,7 +675,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `SKILL.md` | Social media desk for FMIP / Stadiomind - reviews the console's queue of X and Instagram posts against the live site, and drafts the Persian and English Telegram, X and Instagram posts the templates do not make (big mat… |
 | `check-drafts.mjs` | X's weighted length: a link 23, most Latin and punctuation 1, anything else 2 (as the API's rules). |
-| `social-drafts.sql` | The social media agent's daily read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to th… |
+| `social-drafts.sql` | The social media agent's weekly read (T-1721, D-349), read-only through the data auditor's runner: bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql What the system already posted to th… |
 | `test-check-drafts.mjs` | Runs check-drafts.mjs on the skill's golden cases (T-2135): `node --test .claude/skills/social-drafts/test-check-drafts.mjs`. |
 
 ## .claude/skills/team-charter
@@ -846,6 +850,7 @@ machine, `docs/18-handover.md`.
 | `admin.service.ts` | The administration area (blueprint 16, T-070, D-046): reads across the platform for an operator, and the two high-impact writes Phase 1 has — an account's status and a season's declared coverage — each in one transactio… |
 | `competition-order.controller.ts` | The competitions' order in the console (T-1162, D-154), administrators only, as `catalog.mjs --set-order` is the operator's: `GET /admin/competitions` lists every competition in the order readers meet them, `PUT /admin/… |
 | `competition-order.http.spec.ts` | The competitions' order in the console (T-1162, D-154): administrators only; a place from 1 or `null` to clear it, always with a reason; the same audit action as `catalog.mjs --set-order`, now with the previous place; t… |
+| `competition-order.service.ts` | The competitions named in one line about an order. |
 
 ## apps/api/src/modules/admin/internal
 
@@ -1070,11 +1075,26 @@ machine, `docs/18-handover.md`.
 | `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `user_prediction` / `prediction_version` and `rating_snapshot` directly rather than through the predictions and reputation services. That is… |
 | `distribution.ts` | Turning a fixture's standing predictions into the two distributions blueprint 6.6 asks for (T-134). |
 
+## apps/api/src/modules/console-acting
+
+| File | What it is |
+|---|---|
+| `console-acting.module.ts` | How the console changes the site (T-2301, D-591): `ConsoleActing`, and the answers its pages share (`console-replies.ts`). |
+| `console-acting.service.ts` | A change of the site made by a console person (D-575, D-591): one transaction in which the right to act is read, the ceiling counted, the change made by the module that owns it, the right read once more, and the console… |
+| `console-replies.ts` | Asked for before anything typed is judged, so a stranger learns nothing from a refusal. |
+| `owners-within.spec.ts` | T-2302 (D-591) against the real schema: what the modules that own a setting promise somebody who changes it inside a transaction of their own. |
+
+## apps/api/src/modules/console-acting/internal
+
+| File | What it is |
+|---|---|
+| `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
+
 ## apps/api/src/modules/console-members
 
 | File | What it is |
 |---|---|
-| `console-member-actions.controller.ts` | Why a person may not act on a member (403), in the words the page's own notice is made from. |
+| `console-member-actions.controller.ts` | Why a person may not act on a member (403), beside the two reasons every act shares. |
 | `console-member-actions.http.spec.ts` | T-2289 (D-575) against the real schema: what the console does to a member. |
 | `console-members.controller.ts` | The agents console's page of the site's members (T-2288, D-575): a console session required, for either of its people. |
 | `console-members.http.spec.ts` | T-2288 against the real schema: `GET /console/members` and the lookup by address refuse without a console session; each filter lists whom it says and no one else, and counts what it lists; nothing in an answer is an add… |
@@ -1085,12 +1105,11 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `ceiling.ts` | Whether a console person has used up a ceiling's hour, counted from their own audit rows of the actions it covers; the seconds to wait, or null when there is room. |
 | `member-actions.ts` | Confirmation mails a member is sent from here in 24 hours. |
 | `members-rules.spec.ts` | Tests for `members-rules`. |
 | `members-rules.ts` | What one page of the list asks for, checked. |
 | `members-store.ts` | The `rate_limit` row of a lookup by a whole address (T-2288). |
-| `replies.ts` | Asked for before anything typed is judged, so a stranger learns nothing from a refusal. |
+| `replies.ts` | The same answer for an unknown id and for one that is no id. |
 
 ## apps/api/src/modules/console-model
 
@@ -1119,6 +1138,23 @@ machine, `docs/18-handover.md`.
 | `console-server.controller.ts` | One reading serves everybody who looks within it: the page renews itself each minute. |
 | `console-server.http.spec.ts` | T-2274 against the real schema: `GET /console/server` refuses without a console session and an unknown range, answers its live parts, and draws the stored samples in buckets, a gap staying a gap. |
 | `console-server.module.ts` | The agents console's server page (T-2274, D-566), apart from the console's own module for the reason `console-model` is: the console's command-line tool imports that one and needs none of this. |
+
+## apps/api/src/modules/console-site
+
+| File | What it is |
+|---|---|
+| `console-site.controller.ts` | The agents console's page of the site's settings (T-2303, D-590): a console session required, for either of its people. |
+| `console-site.http.spec.ts` | T-2303 and T-2304 (D-590) against the real schema: the page of the site's settings. |
+| `console-site.module.ts` | The agents console's page of the site's settings (T-2303, D-590). |
+| `console-site.service.ts` | The most matches and stories a search offers. |
+
+## apps/api/src/modules/console-site/internal
+
+| File | What it is |
+|---|---|
+| `site-rules.spec.ts` | Tests for `site-rules`. |
+| `site-rules.ts` | What a body or a search was, or what is wrong with it, field by field. |
+| `site-store.ts` | The last changes of the settings on the page, whoever made them: this page, the site's own pages and the server's command all write `audit_log`, so that is what is read (T-2303, D-590 point 5). |
 
 ## apps/api/src/modules/conversations
 
@@ -1171,13 +1207,13 @@ machine, `docs/18-handover.md`.
 | `delivery.port.ts` | Thrown by a channel that exists when this member has nowhere to receive on it -- no device registered for push. |
 | `delivery.service.ts` | What happened on one channel: absent, sent, failed, or skipped because this member has nowhere to receive on it (no device; an address the provider refuses as unknown, T-1967). |
 | `delivery.spec.ts` | The port's honest half (T-330): with no provider, both channels are absent and say so; a provider name this build cannot drive stops the process instead of silently becoming "absent"; delivering into absence is an outco… |
-| `push-endpoint.spec.ts` | The push services a subscription may name (T-1880): the browsers' own, over https on the default port, and nothing a caller could point elsewhere. |
-| `push-endpoint.ts` | Which addresses a Web Push subscription may name (T-1880). |
 
 ## apps/api/src/modules/delivery/internal
 
 | File | What it is |
 |---|---|
+| `push-endpoint.spec.ts` | The push services a subscription may name (T-1880): the browsers' own, over https on the default port, and nothing a caller could point elsewhere. |
+| `push-endpoint.ts` | Which addresses a Web Push subscription may name (T-1880). |
 | `push-subscriptions.ts` | A member's devices for Web Push (T-330, D-074): one row per browser registration -- the endpoint its push service handed out and the two keys a message is encrypted with. |
 | `smtp-email.spec.ts` | The SMTP channel (D-073): named without its connection or its sender it refuses to start; with both, every message goes out from the configured sender with the recipient, subject and text the port handed it. |
 | `smtp-email.ts` | The e-mail channel (T-330, D-073): SMTP, which every transactional e-mail service speaks and no vendor owns, so the deployment chooses the service and this build does not. |
@@ -1471,7 +1507,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `incident-store.ts` | The incident switches' SQL (T-2016, D-488): `incident_switch` and `story_hidden`. |
+| `incident-store.ts` | `stale`: the change it takes back is no longer the one in force. |
 
 ## apps/api/src/modules/ingestion
 
@@ -1629,12 +1665,13 @@ machine, `docs/18-handover.md`.
 | `locale-holds.controller.ts` | Holding back a language that is ready (T-1163, D-155). |
 | `locale-holds.http.spec.ts` | Holding back a language (T-1163, D-155): administrators only, each hold and release with a reason and an audit row carrying what was there before; one hold in force per language; English is never held; a guest reads whi… |
 | `locale-holds.module.ts` | Holding back a language that is ready (T-1163, D-155): owns `locale_hold`. |
+| `locale-holds.service.ts` | The language holds' public surface (T-2302, D-591), for the agents console: the holds there are and were, and the two changes inside its transaction. |
 
 ## apps/api/src/modules/locale-holds/internal
 
 | File | What it is |
 |---|---|
-| `locale-hold-store.ts` | Holding back a language (T-1163, D-155): each hold and release with its `audit_log` row in the same transaction (rule 10), target type `locale`. |
+| `locale-hold-store.ts` | `stale`: the hold the caller showed is no longer the one in force. |
 
 ## apps/api/src/modules/localised-names
 
@@ -3321,8 +3358,6 @@ machine, `docs/18-handover.md`.
 | `inbox.spec.tsx` | Tests for `inbox`. |
 | `inbox.tsx` | «منتظر شما» (T-2209): everything in the console that waits on a person, one row a kind, the nearest deadline first. |
 | `lang-context.tsx` | The page's language for its client components (T-2299); the root layout provides it. |
-| `lang-switch.spec.tsx` | Tests for `lang-switch`. |
-| `lang-switch.tsx` | The button that reads the console in the other language (T-2320, D-584). |
 | `layout.tsx` | The agents console's root (D-340): its own `<html>`, apart from the site's `[locale]` layout. |
 | `markdown.spec.tsx` | Tests for `markdown`. |
 | `markdown.tsx` | The Markdown the agents write their briefs and reports in, drawn as what it means (T-2212). |
@@ -4711,6 +4746,7 @@ machine, `docs/18-handover.md`.
 | `console-providers.ts` | The football data providers' comparison on the agents console (T-1830, D-423): which data API the project could buy from, measured on the project's own criteria. |
 | `console-requests.ts` | The teammate requests' runtime constants (T-1728, D-354; pictures T-1731, D-357), on the console's entry point only (`./console`). |
 | `console-server.ts` | The agents console's server page (T-2274, D-566): what the machine under the site uses, now and over time. |
+| `console-site.ts` | The agents console's page of the site's settings (T-2303 to T-2305, D-590): what the page changes, the states only the server sets, and the last changes whoever made them. |
 | `console.ts` | The agents console's runtime constants (T-1728, T-1729, T-1752, T-1830), on their own entry point `@fmip/contracts/console`: the main barrel is in every public page's first-load bundle, and these are only the console's… |
 | `contributor.ts` | Approval to post on a public match panel (blueprint 9.4 and 10.2, T-250). |
 | `conversations.ts` | Conversations (blueprint 8.3, T-220). **Order is a sequence, not a time.** Every message carries `seq`, unique and increasing within its conversation, and every question a client asks about order is asked in those terms. |

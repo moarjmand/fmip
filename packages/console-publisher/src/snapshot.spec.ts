@@ -385,7 +385,7 @@ describe("the team's own files", () => {
     const wing = {
       'marketing-manager': { schedule: 'weekly', skills: ['marketing-plan'] },
       'seo-search': { schedule: 'weekly', skills: ['search-visibility'] },
-      'social-media': { schedule: 'daily', skills: ['social-drafts', 'data-audit'] },
+      'social-media': { schedule: 'weekly', skills: ['social-drafts', 'data-audit'] },
       'growth-analyst': { schedule: 'weekly', skills: ['growth-funnel', 'data-audit'] },
     };
     for (const [name, expected] of Object.entries(wing)) {
