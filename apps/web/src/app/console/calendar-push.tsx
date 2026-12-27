@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { registerReminderDevice, removeReminderDevice, testReminder } from '@/lib/console-actions';
+import { useT } from '#console-t';
+import { plural, type Words } from '@/lib/console-lang';
 
 type Here = 'checking' | 'unsupported' | 'denied' | 'off' | 'on' | 'busy';
 
@@ -16,14 +18,19 @@ function keyBytes(key: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-const WORDS: Record<Here, string> = {
-  checking: 'در حال بررسی این مرورگر…',
-  unsupported:
-    'این مرورگر اعلان نمی‌گیرد. در آیفون، کنسول را با «افزودن به صفحهٔ اصلی» نصب کنید و از همان باز کنید.',
-  denied: 'اجازهٔ اعلان برای این نشانی بسته است؛ از تنظیمات سایت در مرورگر بازش کنید.',
-  off: 'یادآورها روی این مرورگر خاموش است.',
-  on: 'یادآورها روی این مرورگر روشن است.',
-  busy: '…',
+const WORDS: Record<Here, Words> = {
+  checking: { fa: 'در حال بررسی این مرورگر…', en: 'Checking this browser…' },
+  unsupported: {
+    fa: 'این مرورگر اعلان نمی‌گیرد. در آیفون، کنسول را با «افزودن به صفحهٔ اصلی» نصب کنید و از همان باز کنید.',
+    en: 'This browser does not get notifications. On an iPhone, install the console with “Add to Home Screen” and open it from there.',
+  },
+  denied: {
+    fa: 'اجازهٔ اعلان برای این نشانی بسته است؛ از تنظیمات سایت در مرورگر بازش کنید.',
+    en: 'Notification permission is blocked for this address; allow it in the browser’s site settings.',
+  },
+  off: { fa: 'یادآورها روی این مرورگر خاموش است.', en: 'Reminders are off on this browser.' },
+  on: { fa: 'یادآورها روی این مرورگر روشن است.', en: 'Reminders are on for this browser.' },
+  busy: { fa: '…', en: '…' },
 };
 
 /**
@@ -45,6 +52,7 @@ export function CalendarPush({
   workerUrl: string;
   scope: string;
 }) {
+  const t = useT();
   const [here, setHere] = useState<Here>('checking');
   const [message, setMessage] = useState<string | null>(null);
   const [count, setCount] = useState(devices);
@@ -102,7 +110,12 @@ export function CalendarPush({
       setCount((n) => n + 1);
       setHere('on');
     } catch {
-      setMessage('روشن کردن یادآور ممکن نشد. دوباره امتحان کنید.');
+      setMessage(
+        t(
+          'روشن کردن یادآور ممکن نشد. دوباره امتحان کنید.',
+          'Could not turn reminders on. Try again.',
+        ),
+      );
       setHere('off');
     }
   }
@@ -120,7 +133,7 @@ export function CalendarPush({
       }
       setHere('off');
     } catch {
-      setMessage('خاموش کردن ممکن نشد.');
+      setMessage(t('خاموش کردن ممکن نشد.', 'Could not turn them off.'));
       setHere('on');
     }
   }
@@ -130,19 +143,25 @@ export function CalendarPush({
     const result = await testReminder();
     setMessage(
       result === null
-        ? 'پیام آزمایشی فرستاده نشد.'
+        ? t('پیام آزمایشی فرستاده نشد.', 'The test message was not sent.')
         : 'refused' in result
           ? result.refused
           : result.delivered > 0
-            ? `پیام آزمایشی به ${new Intl.NumberFormat('fa-IR').format(result.delivered)} مرورگر رسید.`
-            : 'هیچ مرورگری پیام را نگرفت.',
+            ? t(
+                `پیام آزمایشی به ${t.n(result.delivered)} مرورگر رسید.`,
+                `The test message reached ${plural(result.delivered, 'browser')}.`,
+              )
+            : t('هیچ مرورگری پیام را نگرفت.', 'No browser received the message.'),
     );
   }
 
   if (!configured)
     return (
       <p className="text-sm text-muted">
-        فرستادن اعلان روی این سرور روشن نیست؛ یادآورها فقط در همین صفحه دیده می‌شوند.
+        {t(
+          'فرستادن اعلان روی این سرور روشن نیست؛ یادآورها فقط در همین صفحه دیده می‌شوند.',
+          'Sending notifications is not turned on for this server; reminders show only on this page.',
+        )}
       </p>
     );
 
@@ -151,7 +170,7 @@ export function CalendarPush({
   return (
     <div className="flex flex-col gap-2" data-testid="calendar-push">
       <p className="text-sm text-fg" role="status" aria-live="polite">
-        {WORDS[here]}
+        {t(WORDS[here])}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {(here === 'off' || here === 'busy') && (
@@ -161,7 +180,7 @@ export function CalendarPush({
             disabled={here === 'busy'}
             className={`${button} bg-brand text-on-brand`}
           >
-            روشن کردن یادآور روی این مرورگر
+            {t('روشن کردن یادآور روی این مرورگر', 'Turn on reminders on this browser')}
           </button>
         )}
         {here === 'on' && (
@@ -171,18 +190,24 @@ export function CalendarPush({
               onClick={test}
               className={`${button} border border-strong text-fg`}
             >
-              فرستادن پیام آزمایشی
+              {t('فرستادن پیام آزمایشی', 'Send a test message')}
             </button>
             <button type="button" onClick={switchOff} className={`${button} text-muted`}>
-              خاموش کردن
+              {t('خاموش کردن', 'Turn off')}
             </button>
           </>
         )}
       </div>
       <p className="text-xs text-caption">
         {count > 0
-          ? `یادآورها برای شما به ${new Intl.NumberFormat('fa-IR').format(count)} مرورگر فرستاده می‌شود.`
-          : 'هنوز هیچ مرورگری از شما یادآور نمی‌گیرد.'}
+          ? t(
+              `یادآورها برای شما به ${t.n(count)} مرورگر فرستاده می‌شود.`,
+              `Your reminders are sent to ${plural(count, 'browser')}.`,
+            )
+          : t(
+              'هنوز هیچ مرورگری از شما یادآور نمی‌گیرد.',
+              'None of your browsers gets reminders yet.',
+            )}
       </p>
       {message !== null && <p className="text-sm text-muted">{message}</p>}
     </div>

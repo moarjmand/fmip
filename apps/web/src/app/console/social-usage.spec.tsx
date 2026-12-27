@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SOCIAL_VIEW } from './social.fixture';
 import { UsagePanel, bytesWords, llmCost, llmTotals, msWords, usageRange } from './social-usage';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 const panel = (range: 1 | 7 | 30, usage = SOCIAL_VIEW.usage) =>
   renderToStaticMarkup(
@@ -25,8 +26,8 @@ describe('the usage tab (T-2147 over T-2146)', () => {
   it("counts today's figures from the answer, and the range's sums over its days", () => {
     const today = panel(1);
     expect(today).toContain('۶ کلیپ اندازه‌گیری‌شده از ۲۲ کلیپ');
-    expect(today).toContain(msWords(246_000));
-    expect(today).toContain(bytesWords(19_431_475));
+    expect(today).toContain(msWords(246_000, CONSOLE_T.fa));
+    expect(today).toContain(bytesWords(19_431_475, CONSOLE_T.fa));
     expect(today).toContain('۰ منتشر شد، ۱۲ رد شد');
     // Seven days: the card posts of the six days before today are added.
     const week = panel(7);
@@ -57,7 +58,7 @@ describe('the usage tab (T-2147 over T-2146)', () => {
     };
     const html = panel(1, usage);
     expect(html).toContain('از این پس اندازه‌گیری می‌شود');
-    expect(html).not.toContain(msWords(246_000));
+    expect(html).not.toContain(msWords(246_000, CONSOLE_T.fa));
   });
 });
 

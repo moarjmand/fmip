@@ -1,6 +1,7 @@
 import type { ConsoleDecision, ConsoleFinding, ConsoleSnapshot } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 vi.mock('./console-link', () => ({
   ConsoleLink: ({ children, ...rest }: { children: React.ReactNode; href: string }) => (
@@ -52,18 +53,21 @@ const NONE = {
 
 describe('«منتظر شما» (T-2209)', () => {
   it('has a row for each kind that waits, the one with a deadline first', () => {
-    const rows = inboxRows({
-      ...NONE,
-      snapshot: snapshot({
-        decisions: [
-          decision('new', { raised: '2026-12-20' }),
-          decision('old', { raised: '2026-12-01' }),
-          decision('data', { subject: 'match' }),
-          decision('done', { status: 'decided' }),
-        ],
-      }),
-      social: { posts: 2, deadline: '2026-12-23T16:30:00Z' },
-    });
+    const rows = inboxRows(
+      {
+        ...NONE,
+        snapshot: snapshot({
+          decisions: [
+            decision('new', { raised: '2026-12-20' }),
+            decision('old', { raised: '2026-12-01' }),
+            decision('data', { subject: 'match' }),
+            decision('done', { status: 'decided' }),
+          ],
+        }),
+        social: { posts: 2, deadline: '2026-12-23T16:30:00Z' },
+      },
+      CONSOLE_T.fa,
+    );
     expect(rows.map((r) => [r.key, r.count])).toEqual([
       ['social', 2],
       ['mostafa', 2],
@@ -75,7 +79,10 @@ describe('«منتظر شما» (T-2209)', () => {
 
   it("puts the reader's own desk before the other's (T-2230)", () => {
     const decisions = [decision('a'), decision('b', { subject: 'team' })];
-    const rows = inboxRows({ ...NONE, snapshot: snapshot({ decisions }), desk: 'mohammad' });
+    const rows = inboxRows(
+      { ...NONE, snapshot: snapshot({ decisions }), desk: 'mohammad' },
+      CONSOLE_T.fa,
+    );
     expect(rows.map((r) => [r.key, r.label, r.href])).toEqual([
       ['mohammad', 'منتظر تصمیم محمد', '/desk/mohammad'],
       ['mostafa', 'منتظر تصمیم مصطفی', '/desk/mostafa'],
@@ -84,20 +91,23 @@ describe('«منتظر شما» (T-2209)', () => {
 
   it('leaves out what a person has answered already', () => {
     const commands = [{ kind: 'decision.answer', target: 'a', status: 'queued' }];
-    const rows = inboxRows({
-      ...NONE,
-      snapshot: snapshot({
-        decisions: [decision('a')],
-        findings: [finding({ status: 'planned' }), finding({ id: 'qa-2', severity: 'minor' })],
-      }),
-      commands: commands as unknown as Sources['commands'],
-    });
+    const rows = inboxRows(
+      {
+        ...NONE,
+        snapshot: snapshot({
+          decisions: [decision('a')],
+          findings: [finding({ status: 'planned' }), finding({ id: 'qa-2', severity: 'minor' })],
+        }),
+        commands: commands as unknown as Sources['commands'],
+      },
+      CONSOLE_T.fa,
+    );
     expect(rows).toEqual([]);
     expect(renderToStaticMarkup(<Inbox rows={rows} now={NOW} />)).toContain('چیزی منتظر شما نیست.');
   });
 
   it('says a count it could not read is not known, never none (rule 3)', () => {
-    const rows = inboxRows({ ...NONE, social: null, counts: null });
+    const rows = inboxRows({ ...NONE, social: null, counts: null }, CONSOLE_T.fa);
     expect(rows.map((r) => [r.key, r.count])).toEqual([
       ['social', null],
       ['requests', null],
@@ -112,7 +122,7 @@ describe('«منتظر شما» (T-2209)', () => {
       detail: null,
       title: 'Open port',
     });
-    const rows = inboxRows({ ...NONE, snapshot: snapshot({ findings: [secret] }) });
+    const rows = inboxRows({ ...NONE, snapshot: snapshot({ findings: [secret] }) }, CONSOLE_T.fa);
     expect(rows).toMatchObject([{ key: 'mostafa', count: 1, critical: 1 }]);
     const html = renderToStaticMarkup(<Inbox rows={rows} now={NOW} />);
     expect(html).not.toContain('Open port');
