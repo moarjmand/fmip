@@ -174,7 +174,7 @@
   "home.lead.coverage": "Scores coverage:",
   "home.lead.open": "Open match centre",
   "home.key.yours": "Your teams",
-  "home.key.empty": "No match is scheduled in the next two weeks.",
+  "home.key.empty": "No match is scheduled in the coming days.",
   "home.key.unreachable": "The day’s matches could not be loaded.",
   "home.table.none": "No league table has been computed for this season yet.",
   "home.table.full": "Full table and fixtures",

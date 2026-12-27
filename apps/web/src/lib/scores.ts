@@ -146,9 +146,14 @@ export function viewFlags(
   return { live: view === 'live', favourites: view === 'mine', unpicked: view === 'unpicked' };
 }
 
-/** The API query string for this page state. */
+/**
+ * The API query string for this page state. Today's Live view asks from the day
+ * before (T-2291): a match that kicked off at 23:30 is in play after midnight,
+ * and the page must not say that nothing is.
+ */
 export function apiQuery(q: ScoresPageQuery, to: string = q.date): string {
-  const p = new URLSearchParams({ from: q.date, to, tz: q.timezone });
+  const from = q.live && q.date === q.today ? shiftDate(q.date, -1) : q.date;
+  const p = new URLSearchParams({ from, to, tz: q.timezone });
   if (q.live) p.set('live', '1');
   if (q.favourites) p.set('favourites', '1');
   return p.toString();
