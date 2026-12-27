@@ -5,9 +5,10 @@ import type { ReactElement } from 'react';
  * name, with a football for its last o. The drawing is the maintainer's; the
  * letters, the arcs and the ball are paths, so it needs no font and no request.
  *
- * Its colours are the theme's (`--token-text` and the four `--token-mark`
+ * Its colours are the theme's (the text's own, and the four `--token-mark`
  * ones), so one drawing serves Day, Night and more contrast and no script
- * chooses between two. The ball is drawn in full in the home page's stand
+ * chooses between two; where the reader's colours are forced, "Mind" takes
+ * the forced one. The ball is drawn in full in the home page's stand
  * and with fewer, thicker lines at the sizes of the header and the footer,
  * where the fine ones would run together.
  *
@@ -41,7 +42,10 @@ const BALL_LINES = {
 } as const;
 
 /** The drawing's box; the arcs start at its top edge. */
-const VIEW = { x: -10, y: 76, width: 3350, height: 924 } as const;
+const VIEW_BOX = '-10 76 3350 924';
+
+/** The header's drawing, by the name the footer calls it again. */
+const SMALL_ID = 'stadio-mind';
 
 export function BrandLogo({
   detail,
@@ -55,47 +59,68 @@ export function BrandLogo({
   const line = full ? 5.2 : 8;
   return (
     <svg
-      viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
+      viewBox={VIEW_BOX}
       className={className}
       data-logo={detail}
       aria-hidden="true"
       focusable="false"
     >
-      <path d={ROOF} fill="var(--token-mark)" />
-      <path d={ROOF_INNER} fill="var(--token-text)" />
-      <g
-        transform="translate(-305.4 569.6) scale(7.215)"
-        fill="var(--token-mark)"
-        fillRule="evenodd"
-      >
-        <path d={S} />
-        <path d={T} />
-        <path d={A} transform="translate(-357.4 0)" />
-        <path d={D} transform="translate(-312.1 0)" />
-        <path d={I} transform="translate(-197.1 0)" />
+      <g id={full ? undefined : SMALL_ID}>
+        <path d={ROOF} fill="var(--token-mark)" />
+        <path d={ROOF_INNER} fill="currentColor" />
+        <g
+          transform="translate(-305.4 569.6) scale(7.215)"
+          fill="var(--token-mark)"
+          fillRule="evenodd"
+        >
+          <path d={S} />
+          <path d={T} />
+          <path d={A} transform="translate(-357.4 0)" />
+          <path d={D} transform="translate(-312.1 0)" />
+          <path d={I} transform="translate(-197.1 0)" />
+        </g>
+        <g transform="translate(-481 569.6) scale(7.215)" fill="currentColor" fillRule="evenodd">
+          <path d={M} />
+          <path d={I} />
+          <path d={N} />
+          <path d={D} />
+        </g>
+        <g
+          transform="translate(1647 779) scale(2.1)"
+          stroke="var(--token-mark-line)"
+          strokeWidth={line}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle
+            r={full ? 97 : 96.5}
+            fill="var(--token-mark-ball)"
+            stroke="var(--token-mark)"
+            strokeWidth={full ? 6 : 7}
+          />
+          <path d={BALL_PANEL} fill={full ? 'var(--token-mark-panel)' : 'var(--token-mark)'} />
+          <path d={BALL_LINES[detail]} fill="none" />
+        </g>
       </g>
-      <g transform="translate(-481 569.6) scale(7.215)" fill="var(--token-text)" fillRule="evenodd">
-        <path d={M} />
-        <path d={I} />
-        <path d={N} />
-        <path d={D} />
-      </g>
-      <g
-        transform="translate(1647 779) scale(2.1)"
-        stroke="var(--token-mark-line)"
-        strokeWidth={line}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <circle
-          r={full ? 97 : 96.5}
-          fill="var(--token-mark-ball)"
-          stroke="var(--token-mark)"
-          strokeWidth={full ? 6 : 7}
-        />
-        <path d={BALL_PANEL} fill={full ? 'var(--token-mark-panel)' : 'var(--token-mark)'} />
-        <path d={BALL_LINES[detail]} fill="none" />
-      </g>
+    </svg>
+  );
+}
+
+/**
+ * The header's logo once more, for the footer: the page holds its paths
+ * already (3 kB of them), so this one only points at them. It takes its
+ * colours where it stands.
+ */
+export function BrandLogoAgain({ className }: { className?: string }): ReactElement {
+  return (
+    <svg
+      viewBox={VIEW_BOX}
+      className={className}
+      data-logo="again"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <use href={`#${SMALL_ID}`} />
     </svg>
   );
 }

@@ -7,7 +7,7 @@
 //
 // The seats and the slogan are masks: white dots on nothing, their opacity the
 // only thing that says anything. The colour is the theme's, given by
-// `globals.css`, so one file serves Day, Night and more contrast. Only a page
+// `brand.css`, so one file serves Day, Night and more contrast. Only a page
 // that draws the stand downloads them.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

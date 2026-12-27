@@ -24,12 +24,33 @@ const SIZES = [
 for (const locale of ['en', 'fa'] as const) {
   for (const [width, height, tall] of SIZES) {
     test(`/${locale} at ${width}px: the stand, then the header with its logo`, async ({ page }) => {
+      // From the first frame: where the header's foot is, and what moved: the
+      // stand in any way, the header up or down. The nav's words settle a few
+      // pixels along the row when their face arrives, as they always have, and
+      // the page's own text below is not theirs.
       await page.addInitScript(() => {
-        const seen = window as unknown as { shift: number };
-        seen.shift = 0;
+        const seen = { feet: [] as number[], moved: [] as string[] };
+        (window as unknown as { stand: typeof seen }).stand = seen;
+        const look = () => {
+          const foot = document.querySelector('.site-header')?.getBoundingClientRect().bottom;
+          if (foot !== undefined && window.scrollY === 0 && !seen.feet.includes(foot)) {
+            seen.feet.push(foot);
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
         new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
-            seen.shift += (entry as unknown as { value: number }).value;
+            const { sources } = entry as unknown as {
+              sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[];
+            };
+            for (const { node, previousRect, currentRect } of sources) {
+              const element = node instanceof Element ? node : node?.parentElement;
+              const down = Math.abs(currentRect.top - previousRect.top) >= 1;
+              if (element?.closest(down ? '.site-header, .home-stand' : '.home-stand')) {
+                seen.moved.push(element.outerHTML);
+              }
+            }
           }
         }).observe({ type: 'layout-shift', buffered: true });
       });
@@ -46,6 +67,13 @@ for (const locale of ['en', 'fa'] as const) {
       expect(home.x + home.width).toBeGreaterThanOrEqual(logo.x + logo.width - 1);
       expect(home.y).toBeLessThan(logo.y + logo.height / 2);
       await expect(page.locator('.site-header .site-logo')).toBeHidden();
+
+      // Nothing of it moved on the way in, and it pushed nothing down.
+      const seen = await page.evaluate(
+        () => (window as unknown as { stand: { feet: number[]; moved: string[] } }).stand,
+      );
+      expect(seen.moved).toEqual([]);
+      expect(seen.feet).toEqual([width < 1024 ? tall : tall + 56]);
 
       const slogan = await box(page, '.home-stand-slogan');
       expect(slogan.x).toBeGreaterThanOrEqual(0);
@@ -71,9 +99,6 @@ for (const locale of ['en', 'fa'] as const) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0);
-      expect(
-        await page.evaluate(() => (window as unknown as { shift: number }).shift),
-      ).toBeLessThan(0.02);
     });
   }
 }
@@ -86,6 +111,63 @@ for (const theme of ['light', 'dark'] as const) {
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });
 }
+
+// Under 28rem of height the header does not stick and has no layer of its own
+// (T-1759): the stand must not take the presses meant for it.
+for (const [width, height] of [
+  [844, 390],
+  [640, 400],
+] as const) {
+  test(`at ${width} x ${height} the Menu and search over the stand can be pressed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/en');
+    await page.getByTestId('nav-menu').locator(':scope > summary').click({ timeout: 5000 });
+    await expect(page.getByTestId('nav-matches')).toBeVisible();
+    await page.getByTestId('nav-menu').locator(':scope > summary').click({ timeout: 5000 });
+    await page.getByTestId('nav-search').click({ timeout: 5000 });
+    await expect(page).toHaveURL(/\/en\/search$/);
+  });
+}
+
+test('in lite mode the slogan is words and the seats are not there', async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: 'fmip_lite', value: 'on', url: baseURL ?? '' }]);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/fa');
+  const words = page.getByTestId('home-slogan').locator('span');
+  const { width, height } = (await words.boundingBox())!;
+  expect(width).toBeGreaterThan(100);
+  expect(height).toBeGreaterThan(10);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+});
+
+test('with the reader’s colours forced the slogan is words and the header has its line', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/en');
+  expect(
+    (await page.getByTestId('home-slogan').locator('span').boundingBox())!.width,
+  ).toBeGreaterThan(100);
+  await expect(page.locator('.site-header')).toHaveCSS('border-bottom-width', '1px');
+});
+
+test('the competitions panel ends inside the window under the stand', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/en');
+  const frame = page.locator('#competitions-menu .page-frame');
+  await expect(async () => {
+    await page.getByTestId('nav-competitions').click();
+    await expect(frame).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  expect(await frame.evaluate((element) => parseFloat(getComputedStyle(element).maxHeight))).toBe(
+    720 - 11.5 * 16,
+  );
+});
 
 test('leaves with the home page, and the header with it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

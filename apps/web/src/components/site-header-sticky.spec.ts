@@ -82,8 +82,8 @@ describe('the header sticks (T-1759, D-376)', () => {
     expect(lg).toMatch(/\.site-bar \{\s*block-size: 3\.5rem;\s*\}/);
     // The line the ball lies on is painted inside the header (T-2400, D-630): it adds no height.
     expect(HEADER).toContain('<header className="site-header bg-canvas">');
-    expect(BRAND).toMatch(/\.site-header \{\s*background-image: linear-gradient/);
-    expect(BRAND).not.toMatch(/\.site-header \{[^}]*\bborder/);
+    expect(BRAND).toMatch(/\n\.site-header \{[^}]*background-image: linear-gradient/);
+    expect(/\n\.site-header \{([^}]*)\}/.exec(BRAND)?.[1]).not.toMatch(/^\s*(border|padding)/m);
   });
 
   it('lets a jump land clear of it, only where there is one (not the agents console)', () => {
@@ -99,7 +99,7 @@ describe('the header sticks (T-1759, D-376)', () => {
     expect(rule(':root:has([data-match-root]) .site-header', BLOCK)).toBe(
       'position: relative;\n  z-index: auto;',
     );
-    // 60px and the hairline on a phone, 64px from 1024px: as before T-1759,
+    // 60px on a phone, its line included (T-2400), 64px from 1024px: as before T-1759,
     // so the page's first screen (the pick buttons above the pick bar) holds.
     expect(rule(':root:has([data-match-root]) .site-bar', BLOCK)).toBe('min-block-size: 3.75rem;');
     const lg = media('(width >= 64rem)', STYLES.indexOf(':root:has([data-match-root]) .site-bar'));

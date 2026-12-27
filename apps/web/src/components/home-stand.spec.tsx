@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SLOGAN, drawings } from '../../scripts/make-stand.mjs';
 import { BRAND_SLOGAN } from '@/lib/brand';
-import { BrandLogo } from './brand-logo';
+import { BrandLogo, BrandLogoAgain } from './brand-logo';
 import { HomeStand } from './home-stand';
 
 /**
@@ -66,9 +66,30 @@ describe('the logo', () => {
       const html = renderToStaticMarkup(<BrandLogo detail={detail} />);
       expect(html).toContain('aria-hidden="true"');
       expect(html).toContain('fill="var(--token-mark)"');
-      expect(html).toContain('fill="var(--token-text)"');
+      expect(html).toContain('fill="currentColor"');
       expect(html).not.toMatch(/#[0-9a-f]{3,8}\b|<title|<text/i);
     }
+  });
+});
+
+describe('the footer’s logo', () => {
+  it('points at the header’s, which every page has', () => {
+    const again = renderToStaticMarkup(<BrandLogoAgain />);
+    const id = /href="#([^"]+)"/.exec(again)?.[1];
+    expect(again).toContain('aria-hidden="true"');
+    expect(renderToStaticMarkup(<BrandLogo detail="small" />)).toContain(`<g id="${id}">`);
+    // The stand's drawing is another one: the id is on the page once.
+    expect(renderToStaticMarkup(<BrandLogo detail="full" />)).not.toContain(' id=');
+  });
+});
+
+describe('without the drawings', () => {
+  it('a lite page names no file: the masks are off, not only undrawn (D-205)', () => {
+    const lite = CSS.slice(CSS.indexOf('---- Without the drawings ----'));
+    expect(lite).toMatch(/--ball: radial-gradient/);
+    expect(lite).toMatch(/\.home-stand::after \{\s*content: none;\s*mask-image: none;/);
+    expect(lite).toMatch(/\.home-stand-slogan \{[^}]*\bmask: none;/);
+    expect(lite).not.toContain('url(');
   });
 });
 

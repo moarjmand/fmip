@@ -215,7 +215,7 @@ export async function SiteHeader({
                 4rem) above it no longer scrolls away (D-376), so the panel is
                 as tall as the screen less both bars. */}
             <div className="site-menu-panel absolute inset-x-0 top-full z-30 flex max-h-[calc(100dvh-8.25rem-env(safe-area-inset-bottom))] flex-col gap-1 overflow-y-auto border-b border-default bg-surface px-4 py-3">
-              {/* After the wordmark and before search (`order`: the search
+              {/* After the logo and before search (`order`: the search
                   link comes first in the source, for the phone). */}
               <PrimaryNav
                 locale={locale}

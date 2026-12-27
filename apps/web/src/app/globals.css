@@ -151,12 +151,11 @@
  *
  * `nav-entry`: a row of the header's nav and of More, 44px tall; the current
  * one (or More, `data-on`, when the page is one of its own) ink on the
- * raised surface, as the Design System's header draws it. Its padding is
- * tighter from 1024px to 1279px, where the six sections, More and the
- * tools share one row (D-281).
+ * raised surface. In the bar, from 1024px, `primary-nav` in brand.css gives
+ * the entries their own padding and the ball for a mark (D-630).
  */
 @utility nav-entry {
-  @apply flex min-h-touch items-center gap-1 rounded-control px-3 text-sm font-semibold whitespace-nowrap text-muted hover:text-fg lg:px-1.5 xl:px-2.5;
+  @apply flex min-h-touch items-center gap-1 rounded-control px-3 text-sm font-semibold whitespace-nowrap text-muted hover:text-fg;
 
   &[aria-current='page'],
   &[data-on] {
@@ -1570,7 +1569,7 @@ main:has([data-match-root]:not([data-status='scheduled'])) [data-pick-bar] {
  * its clones), scaled to Archivo's advance at that band's weight and width:
  * 600, 700, 800 and 900 upright; 700, 800 and 900 condensed; 400, 600 and 700
  * semi-condensed (87.5 %); 700 and 800 semi-expanded (112.5 %); 850 expanded
- * (125 %, the wordmark). Measured in Chromium against the upright face's
+ * (125 %, the wordmark's until T-2400). Measured in Chromium against the upright face's
  * 97.23 %, which the same method gave as 98.48 % and is corrected to: over the
  * text of /en, /en/scores, /en/about and a match page, and for the semi-
  * expanded, semi-condensed and expanded faces over the headings, team names

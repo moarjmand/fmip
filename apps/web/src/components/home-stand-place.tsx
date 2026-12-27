@@ -22,9 +22,9 @@ export function HomeStandPlace({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const header = document.querySelector('.site-header');
-    if (!home || stand.current === null || header === null) return;
+    if (!stand.current || !header) return;
     const watcher = new IntersectionObserver((entries) => {
-      header.toggleAttribute('data-stuck', entries.at(-1)?.isIntersecting === false);
+      header.toggleAttribute('data-stuck', !entries.pop()!.isIntersecting);
     });
     watcher.observe(stand.current);
     return () => {

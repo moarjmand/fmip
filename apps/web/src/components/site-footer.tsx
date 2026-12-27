@@ -1,5 +1,5 @@
 import Link from '@/components/ui/link';
-import { BrandLogo } from '@/components/brand-logo';
+import { BrandLogoAgain } from '@/components/brand-logo';
 import { FeedbackLink, feedbackAddress } from '@/components/feedback-link';
 import { LanguagePicker } from '@/components/language-picker';
 import { MessageText } from '@/components/message-text';
@@ -77,7 +77,7 @@ export async function SiteFooter({ locale }: { locale: string }) {
             data-testid="footer-home"
           >
             <span className="sr-only">Stadiomind</span>
-            <BrandLogo detail="small" className="h-12 w-auto" />
+            <BrandLogoAgain className="h-12 w-auto" />
           </Link>
           <p className="max-w-sm text-sm text-muted" data-testid="footer-tagline">
             <Translated locale={lang} message="shell.footer.tagline" />
