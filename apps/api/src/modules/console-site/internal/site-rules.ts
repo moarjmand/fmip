@@ -24,28 +24,42 @@ export const isId = (value: unknown): value is string =>
 const ORDER_MAX = 500;
 
 /**
- * Characters that change how a line is drawn without being seen: every format
- * character (a direction override, a zero-width space) but the half-space
- * Persian words need, and every control character and separator; a reason may
- * break its lines.
+ * Characters that are not seen, or change how the rest is drawn: every format
+ * character (a direction override, a zero-width space), every filler that is
+ * drawn as nothing, and every control character and separator. The half-space
+ * Persian words need and the mark an emoji ends with are let through; a reason
+ * may break its lines.
  */
-const HALF_SPACE = '\u200C';
+const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u;
+const LET_THROUGH = ['\u200C', '\uFE0F'];
 function hides(text: string, lineBreaks: boolean): boolean {
   return [...text].some(
     (ch) =>
-      (/\p{Cf}/u.test(ch) && ch !== HALF_SPACE) ||
+      (UNSEEN.test(ch) && !LET_THROUGH.includes(ch)) ||
       (/[\p{Cc}\p{Zl}\p{Zp}\p{Cs}]/u.test(ch) && !(lineBreaks && ch === '\n')),
   );
 }
-/** Letters that show. */
-const shown = (text: string): number => text.replace(/[\s\p{Cf}]/gu, '').length;
+/** Letters and digits that show: a line of fillers or of dots says nothing. */
+const shown = (text: string): number =>
+  [...text].filter((ch) => /[\p{L}\p{N}]/u.test(ch) && !UNSEEN.test(ch)).length;
 
 /** An e-mail address, inside a longer text or alone. */
 const HOLDS_MAIL = /[^\s@＠﹫]+[@＠﹫][^\s@＠﹫]+\.[^\s@＠﹫]/;
-/** Somewhere to go or somebody to write to: readers see the note, and nobody has reviewed an address in it. */
-const HOLDS_ADDRESS = /:\/\/|\bwww\.|[@＠﹫]|[a-z0-9-]\.[a-z]{2,}/i;
-/** Seven digits or more, whatever stands between them: a phone number. */
+/**
+ * Somewhere to go, somebody to write to or to call: readers see the note, and
+ * nobody has reviewed an address in it. This catches a slip by one of us, not
+ * somebody set on passing it; the note is drawn as plain text either way.
+ */
+const HOLDS_ADDRESS =
+  /:\/\/|\bwww\.|@|[a-z0-9-]\.(?:com|net|org|info|io|ir|me|co|uk|tv|app|link|ly|live|bet|xyz|shop|site|online|club)(?![\p{L}\p{N}])/iu;
 const HOLDS_NUMBER = /(?:\p{Nd}[\s().+-]*){7}/u;
+/** «2025-2026», «27.12.2026», «2026/12/27»: eight digits, and nobody's number. */
+const DATES =
+  /(?<!\p{Nd})(?:[12۱۲]\p{Nd}{3}[-–][12۱۲]\p{Nd}{3}|\p{Nd}{1,2}([-./])\p{Nd}{1,2}\1[12۱۲]\p{Nd}{3}|[12۱۲]\p{Nd}{3}([-./])\p{Nd}{1,2}\2\p{Nd}{1,2})(?!\p{Nd})/gu;
+function leadsAway(note: string): boolean {
+  const plain = note.normalize('NFKC');
+  return HOLDS_ADDRESS.test(plain) || HOLDS_NUMBER.test(plain.replace(DATES, ''));
+}
 
 /** The body as an object with these fields and no other. */
 function fieldsOf(body: unknown, names: readonly string[]): Checked<Record<string, unknown>> {
@@ -100,8 +114,7 @@ function noteOf(given: unknown): Checked<string> {
     return refused(`In ${CONSOLE_SITE_NOTE_MIN} to ${CONSOLE_SITE_NOTE_MAX} characters.`);
   if (hides(given as string, false))
     return refused('One line, with no hidden or direction character.');
-  if (HOLDS_ADDRESS.test(note) || HOLDS_NUMBER.test(note))
-    return refused('Words only: no link, address or phone number.');
+  if (leadsAway(note)) return refused('Words only: no link, address or phone number.');
   return { ok: true, value: note };
 }
 
@@ -152,10 +165,13 @@ const queryOf = (raw: unknown): string => {
   return typeof first === 'string' ? first.trim().replace(/\s+/g, ' ') : '';
 };
 
-/** Words to look a team or a headline up by. */
+/**
+ * Words to look a team or a headline up by. No address: a URL is written into
+ * logs. No control character either, since the database keeps none.
+ */
 export function checkWords(raw: unknown): Checked<string> {
   const q = queryOf(raw);
-  return shown(q) < 2 || q.length > 64
+  return shown(q) < 2 || q.length > 64 || /[\p{Cc}@＠﹫]|%40/iu.test(q)
     ? { ok: false, fields: { q: 'A name, in 2 to 64 characters.' } }
     : { ok: true, value: q };
 }

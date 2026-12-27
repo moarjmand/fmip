@@ -49,31 +49,25 @@ export class ConsoleSiteService {
     private readonly search: SearchService,
   ) {}
 
+  /**
+   * One part after another: read together they would take every connection the
+   * site's visitors share, for a page two people open.
+   */
   async page(by: ConsoleMe): Promise<ConsoleSiteResponse> {
-    const [acting, switches, hidden, features, languages, orders, server, changes] =
-      await Promise.all([
-        this.part('acting', async () => (await this.console.right(by)).kind),
-        this.part('switches', () => this.incident.records()),
-        this.part('hidden_stories', () => this.incident.hiddenStories()),
-        this.part('features', () => this.homepage.featuredMatches()),
-        this.part('languages', async () => languagesOf(await this.holds.records())),
-        this.part('orders', () =>
-          Promise.all([this.order.summary(null), this.order.summary('en')]),
-        ),
-        this.part('server', () => this.server()),
-        this.part('changes', () => this.store.changes(CONSOLE_SITE_HISTORY)),
-      ]);
     return {
       generated_at: new Date().toISOString(),
-      acting,
+      acting: await this.part('acting', async () => (await this.console.right(by)).kind),
       owner: by.owner === true,
-      switches,
-      hidden_stories: hidden,
-      features,
-      languages,
-      orders,
-      server,
-      changes,
+      switches: await this.part('switches', () => this.incident.records()),
+      hidden_stories: await this.part('hidden_stories', () => this.incident.hiddenStories()),
+      features: await this.part('features', () => this.homepage.featuredMatches()),
+      languages: await this.part('languages', async () => languagesOf(await this.holds.records())),
+      orders: await this.part('orders', async () => [
+        await this.order.summary(null),
+        await this.order.summary('en'),
+      ]),
+      server: await this.part('server', () => this.server()),
+      changes: await this.part('changes', () => this.store.changes(CONSOLE_SITE_HISTORY)),
     };
   }
 
@@ -84,11 +78,18 @@ export class ConsoleSiteService {
     return this.homepage.openMatches(teams, CONSOLE_SITE_MATCH_DAYS, FOUND_MAX);
   }
 
-  /** One story by its id, hidden or not, or the shown ones whose headline has these words. */
+  /**
+   * One story by its id, hidden or not, or the shown ones whose headline has
+   * these words: as Persian readers are shown them, then as the others are,
+   * because a story may have another report's headline for each (D-178).
+   */
   async stories(by: { id: string } | { words: string }): Promise<ConsoleSiteStory[]> {
     if ('id' in by) return this.incident.stories([by.id]);
-    const found = await this.search.search({ q: by.words, types: ['story'], limit: FOUND_MAX });
-    return this.incident.stories((found.stories ?? []).map((story) => story.story_id));
+    const query = { q: by.words, types: ['story' as const], limit: FOUND_MAX };
+    const persian = await this.search.search(query, null, 'fa');
+    const others = await this.search.search(query);
+    const ids = [...(persian.stories ?? []), ...(others.stories ?? [])].map((one) => one.story_id);
+    return this.incident.stories([...new Set(ids)].slice(0, FOUND_MAX));
   }
 
   /**
