@@ -1,13 +1,13 @@
 ---
 name: content-watch
-description: Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left display of what readers see. Use daily, when a source misbehaves, or when the community grows.
+description: Content and community for FMIP / Stadiomind - the news feeds' health (fetches, failing or silent sources, image licences, football only), the moderation queue and sanctions, and the Persian text and right-to-left display of what readers see. Use weekly, when a source misbehaves, or when the community grows.
 ---
 
 # Content and community (T-1694, D-339)
 
 The method of the `content-community` agent. Read `.claude/skills/team-charter/SKILL.md` first.
 
-## Daily
+## Weekly (Mondays)
 
 The site is `https://traveltohormuz.ir` (`/en/news`, `/fa/news`). Source kinds: `licensed` are
 GNews's publishers, read through GNews (never fetched one by one); `rss` are feeds fetched directly

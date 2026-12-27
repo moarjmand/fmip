@@ -1,6 +1,6 @@
 ---
 name: social-drafts
-description: Social media desk for FMIP / Stadiomind - reviews the console's queue of X and Instagram posts against the live site, and drafts the Persian and English Telegram, X and Instagram posts the templates do not make (big matches, upsets, the founder's analysis as his, campaigns), built only from what the live site shows (the statistical model's forecasts with their version, the founder's analysis as his, community picks as the community's), never blended, checked by check-drafts.mjs, never published by the agent. Use daily when there are matches worth posting, or before a campaign the marketing manager planned.
+description: Social media desk for FMIP / Stadiomind - reviews the console's queue of X and Instagram posts against the live site, and drafts the Persian and English Telegram, X and Instagram posts the templates do not make (big matches, upsets, the founder's analysis as his, campaigns), built only from what the live site shows (the statistical model's forecasts with their version, the founder's analysis as his, community picks as the community's), never blended, checked by check-drafts.mjs, never published by the agent. Use weekly, when there are matches worth posting, or before a campaign the marketing manager planned.
 ---
 
 # Social desk (T-1721, D-349; T-2135, D-427 addition 2026-12-13)
@@ -26,7 +26,7 @@ So you do two jobs: **the queue's editor** (check what waits for approval agains
 say which to approve first and which is wrong) and **the writer of what templates cannot make**.
 Never draft again what the channel or the queue already carries, in any wording.
 
-## Daily
+## Weekly (Mondays)
 
 1. `bash .claude/skills/data-audit/run.sh .claude/skills/social-drafts/social-drafts.sql`: the
    channel's posts of the last three days, the founder's analyses of the last 48 hours, the day's
