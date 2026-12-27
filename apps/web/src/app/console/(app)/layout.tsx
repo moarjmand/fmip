@@ -8,6 +8,7 @@ import { ConsoleNav, type ConsoleNavGroup } from '@/app/console/console-nav';
 import { LangSwitch } from '@/app/console/lang-switch';
 import { DESK_TITLE, menuBadge } from '@/app/console/desks';
 import { LiveHeartbeat } from '@/app/console/heartbeat-clock';
+import { SITE_PATH, SITE_TITLE } from '@/app/console/site-words';
 import { consoleT } from '@/lib/console-t-server';
 
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,7 @@ const NAV = [
   {
     title: { fa: 'سامانه', en: 'System' },
     links: [
+      [SITE_PATH, SITE_TITLE],
       ['/members', { fa: 'کاربران سایت', en: 'Site members' }],
       ['/server', { fa: 'وضعیت سرور', en: 'Server status' }],
       ['/providers', { fa: 'ارائه‌دهنده‌های داده', en: 'Data providers' }],

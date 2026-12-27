@@ -19,11 +19,12 @@ end only to say where it is done.
 |---|---|---|---|---|---|---|---|---|
 | `incident_switch` `chat` | Pauses new messages, group threads and polls; everything written stays readable | `/admin/moderation` on the site, `dist/cli/incident.js` | admin | `incident.pause`, `incident.resume` | 5 s (`SWITCH_CACHE_MS`), at once in the process that changed it | open | Members cannot write; nothing is lost | once, a drill on 12-06 |
 | `incident_switch` `panel` | Pauses new posts on the public match panels | the same | admin | the same | 5 s | open | the same | never |
+| `signup_switch` | Closes sign-ups from the console (T-2308, D-592): nobody can make an account until it is opened again. Members sign in as always. Closed when this or `SIGNUPS_CLOSED` says so, and it never opens what the server closed | «مدیریت سایت» on the console | admin; opening asks for the console password too | `signups.close`, `signups.open` | the next sign-up: it is read at each one, and one that cannot read it is refused | open | Nobody can join, or bots can; put back by one action | new on 12-27 |
 | `story_hidden` | Takes one news story from every reader (lists, its page, search, alerts, sitemap) | the same, by the story's id | admin | `story.hide`, `story.unhide` | the story's page at once; the home page's latest 60 s, a club's, a competition's and a player's news 5 min (D-503); a guest's cached page up to 30 s more | shown | A good story disappears; shown again by one action | never |
 | `homepage_feature` | One match first on the home page, with a note readers see, for 1 to 336 hours | `/admin/homepage`, by the match's id | editor, admin | `homepage_feature.feature`, `.clear` | next render; a guest's cached page up to 30 s | none | A match nobody cares about is first until cleared or its hours end | never |
 | `competition.display_order` | The order of competitions on the scores page, the home page and the lists, for every language without an order of its own (Persian today) | `/admin/competitions`, `catalog.mjs --set-order` | admin | `catalog.competition_order_set` | next render; a guest's cached page up to 30 s | unplaced: by country and name, after the placed | A league sinks or rises; put back by one action | 62 times, last 10-11 (most by the script); 16 of 49 competitions placed |
 | `competition_display_order` | The same for one language (`en` has 16 rows) | `/admin/competitions?order=en`, `--set-order --locale` | admin | the same action, with the language | the same | the default order | the same, for that language alone | in the 62 |
-| `locale_hold` | Takes a ready language out of the language picker and the first run; its pages answer in English | `/admin`, language table | admin | `locale.hold`, `locale.release` | next request; a guest's cached page up to 30 s | none held | A language's readers are sent to English | never |
+| `locale_hold` | Takes a ready language out of the language picker and the first run; a reader with no language in the address gets English, and links of notifications are made in English. Its own pages stay open at their address and are marked `noindex, nofollow` (`proxy.ts`, D-155) | `/admin`, language table | admin | `locale.hold`, `locale.release` | next request; a guest's cached page up to 30 s | none held | A language's readers are sent to English, and its pages leave the search engines, which take them back in their own time | never |
 | `rating_threshold_version` | When a rating is provisional or established, who may become a contributor | `/admin/rating-thresholds` | admin | `rating_thresholds.supersede` | at `effective_from`; insert only | version 1: 30, 50, 70, 50, 90, 30 | Members' rating labels and contributor rights change (rule 8 keeps it recomputable) | never |
 | `news_source` name, address, kind, rights, language | A publisher the news jobs read; adding fetches the feed once after robots.txt | `/admin/news-sources` | admin | `news_source.add`, `.edit` | next hourly run | 11 feeds and 1 aggregator carried | A dead or wrong feed; a rights value beyond the licence (D-061) | 11 added on 09-29, 2 edits on 10-31 |
 | `news_source.same_language_only` | Whether a publisher's stories show only to readers of its language | the same | admin | `news_source.visibility` | next read of the lists (short cache) | off for a feed, on for the aggregator | Stories in a language the reader cannot read | never |
@@ -35,8 +36,8 @@ end only to say where it is done.
 | `audience`, `campaign` | A message to a group of members | `/admin/campaigns` | admin | yes | at sending, **not undone** | none | | never |
 | `match_panel` open and close | A public panel for one match | `/admin/panels` | moderator, admin | yes | next render | opened by rule | | |
 
-**What the page «مدیریت سایت» does with them (D-590).** It changes the first seven rows of
-this table: the two switches, a hidden story, the home page's match, the two orders and a
+**What the page «مدیریت سایت» does with them (D-590).** It changes the first eight rows of
+this table: the two switches, sign-ups, a hidden story, the home page's match, the two orders and a
 held language. The rest it names in one line each, with a link to where it is done.
 
 ## 2. Already on the console
@@ -63,7 +64,7 @@ each is `docs/map/env.md`.
 
 | Variable | What it decides | May the page show the value? |
 |---|---|---|
-| `SIGNUPS_CLOSED` | Whether anybody can make an account (D-459, D-462) | yes: open or closed |
+| `SIGNUPS_CLOSED` | Whether anybody can make an account (D-459, D-462); over the console's own switch, `signup_switch` in section 1 (D-592) | yes: closed on the server |
 | `REGISTER_IP_PER_DAY` | Sign-ups one network address may try in a day | no: a number tells an attacker how much is enough |
 | `SITE_NOINDEX` | The whole site out of search engines (D-496) | yes: on or off |
 | `DEMONSTRATION_DATA` | Marks every page as invented football | yes, but not shown: every page says so itself while it is on |

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { ApiError, ConsoleMe } from '@fmip/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { ConsolePeople, PasswordPurpose } from '../agents-console/console-people.service';
 import type { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { refuseOverRate } from '../rate-limits/rate-limits.service';
 import type { ActOutcome, NoSiteRight } from './console-acting.service';
@@ -31,6 +32,33 @@ export async function consolePerson(
   const person = await sessions.person(request);
   if (person === null) throw new UnauthorizedException(SIGNED_OUT);
   return person;
+}
+
+/** Wrong passwords here lock the name for 15 minutes, like a sign-in's (T-2286). */
+const LOCKED_SECONDS = 15 * 60;
+
+/** The console password typed again before a change that asks for it; a refusal ends the request. */
+export async function passwordAgain(
+  people: ConsolePeople,
+  reply: FastifyReply,
+  by: ConsoleMe,
+  password: string,
+  purpose: PasswordPurpose,
+): Promise<void> {
+  switch (await people.confirmPassword(by, password, purpose)) {
+    case 'right':
+      return;
+    case 'wrong':
+      throw invalid({ password: 'That is not your console password.' });
+    case 'signed_out':
+      throw new UnauthorizedException(SIGNED_OUT);
+    case 'locked':
+      return refuseOverRate(
+        reply,
+        { ok: false, retryAfterSeconds: LOCKED_SECONDS },
+        'Too many wrong passwords.',
+      );
+  }
 }
 
 const NO_RIGHT: Record<NoSiteRight, string> = {
