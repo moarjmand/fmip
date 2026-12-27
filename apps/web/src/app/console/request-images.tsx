@@ -27,7 +27,7 @@ import {
 } from '@/lib/console-actions';
 import { apiErrorWords } from './words';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT } from '@/lib/console-lang';
+import { plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * Pictures on the teammate requests (T-1731, D-357), the console's only
@@ -73,12 +73,7 @@ export function sniffKind(head: Uint8Array): Kind {
 }
 
 /** Why a file cannot go, in Persian; `null` when it can. */
-export function fileProblem(
-  name: string,
-  size: number,
-  kind: Kind,
-  t: ConsoleT = CONSOLE_T.fa,
-): string | null {
+export function fileProblem(name: string, size: number, kind: Kind, t: ConsoleT): string | null {
   const label = `«${name}»`;
   if (size === 0) return t(`${label} خالی است.`, `${label} is empty.`);
   if (size > CONSOLE_REQUEST_IMAGE_MAX_BYTES)

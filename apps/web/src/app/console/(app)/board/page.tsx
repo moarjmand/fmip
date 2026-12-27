@@ -27,6 +27,7 @@ import { Badge, Card, PageTitle, inputClass } from '../../ui';
 import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
+import { Own } from '../../own';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -161,9 +162,15 @@ function BoardCard({
           <Badge tone="border-accent text-accent">{priorityWords(priority, t)}</Badge>
         )}
         {topicsOf(card.labels).map((label) => (
-          <Badge key={label}>{labelWords(label, t)}</Badge>
+          <Badge key={label}>
+            <Own>{labelWords(label, t)}</Own>
+          </Badge>
         ))}
-        {card.assignee !== null && <Badge tone="border-strong text-fg">{card.assignee}</Badge>}
+        {card.assignee !== null && (
+          <Badge tone="border-strong text-fg">
+            <Own>{card.assignee}</Own>
+          </Badge>
+        )}
       </div>
       {(card.due_on !== null || quiet !== null) && (
         <p className={`mt-2 text-xs ${late ? 'text-danger' : 'text-muted'}`}>
@@ -321,7 +328,7 @@ export default async function ConsoleBoardPage({
           <option value="">{t('همه‌ی برچسب‌ها', 'All labels')}</option>
           {labels.map((label) => (
             <option key={label} value={label}>
-              {labelWords(label, t)}
+              <Own>{labelWords(label, t)}</Own>
             </option>
           ))}
         </select>

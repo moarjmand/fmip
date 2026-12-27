@@ -1,7 +1,7 @@
 import { type ConsoleMessage, type ConsoleMessageStatus } from '@fmip/contracts';
 import { Badge, agentTitle } from './ui';
 import { useT } from '#console-t';
-import { type Words } from '@/lib/console-lang';
+import type { Words } from '@/lib/console-lang';
 
 /**
  * The chat with an agent (T-1722, D-350), drawn on the server: no model

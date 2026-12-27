@@ -24,7 +24,7 @@ import {
 import { Badge, inputClass } from './ui';
 import { SOCIAL_GATE_WORDS } from './words';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT } from '@/lib/console-lang';
+import { plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * «میز انتشار» (T-2214, the maintainer's choice of 2026-12-23): the approval
@@ -75,7 +75,7 @@ export function deskOrder(items: readonly QueueItem[]): QueueItem[] {
 export function timeLeft(
   until: string,
   now: Date,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): { words: string; urgent: boolean } {
   const minutes = Math.floor((Date.parse(until) - now.getTime()) / 60_000);
   if (!Number.isFinite(minutes))

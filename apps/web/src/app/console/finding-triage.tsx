@@ -11,7 +11,8 @@ import {
 import { type ConsoleFormState, triageFinding } from '@/lib/console-actions';
 import type { TriageGroup } from './triage';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { Own } from './own';
 
 /**
  * A finding's triage, on its row and on its own page (T-1908, D-456 point 2).
@@ -35,8 +36,9 @@ import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang
 export interface TriagePendingView {
   commandId: string;
   kind: ConsoleFindingCommandKind;
-  /** Who asked and when, worded: «مریم · ۲ آذر، ۱۰:۱۵». */
-  asked: string;
+  /** Who asked, and when in words: «۲ آذر، ۱۰:۱۵». */
+  by: string;
+  at: string;
   /** A snooze's day, worded; null otherwise. */
   until: string | null;
   /** The computer has it: it can no longer be withdrawn. */
@@ -110,7 +112,7 @@ const DAY = {
 export function snoozeDayOptions(
   min: string,
   max: string,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): { label: string; until: string }[] {
   const [first, last] = [isoToDay(min), isoToDay(max)];
   if (first === null || last === null) return [];
@@ -272,7 +274,9 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
               )}
             </p>
           )}
-          <p className="mt-1 text-xs text-caption">{pending.asked}</p>
+          <p className="mt-1 text-xs text-caption">
+            <Own>{pending.by}</Own> · {pending.at}
+          </p>
           {pending.taken ? (
             <p className="mt-2 text-xs text-caption">
               {t(

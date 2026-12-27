@@ -13,7 +13,7 @@ import {
   versionId,
   versionNumber,
 } from './model-notes';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * What the model page says about the answer, in words (T-2275): the plain
@@ -77,7 +77,7 @@ export const VERDICT_BADGE: Record<VersionVerdict['result'], Words> = {
 };
 
 /** «۲۱ دسامبر ۲۰۲۶ روی ۱٬۰۲۷ مسابقه داوری شد: رد شد.» */
-export const verdictSentence = (v: VersionVerdict, t: ConsoleT = CONSOLE_T.fa): string =>
+export const verdictSentence = (v: VersionVerdict, t: ConsoleT): string =>
   t(
     `${t.when(v.on, false)}${v.matches === null ? '' : ` روی ${t.n(v.matches)} مسابقه`} ${VERDICT_BADGE[v.result].fa}.`,
     `Judged on ${t.when(v.on, false)}${v.matches === null ? '' : ` over ${plural(v.matches, 'match', 'matches')}`}: ${v.result === 'refused' ? 'rejected' : 'passed'}.`,
@@ -106,7 +106,7 @@ export const shadowRuns = (report: ConsoleModelReport, modelVersion: string): bo
 export const shadowWords = (
   report: ConsoleModelReport,
   modelVersion: string,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): string => {
   const runs = shadowRuns(report, modelVersion);
   return runs === null
@@ -125,7 +125,7 @@ export function placeWords(
   number: VersionNumber,
   report: ConsoleModelReport,
   verdict: VersionVerdict | null,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): string {
   const own = report.versions.filter((v) => v.model_version === versionId(number));
   if (own.some((v) => v.state === 'published_now')) return t('الان روی سایت', 'On the site now');
@@ -147,7 +147,7 @@ export function placeWords(
 // --- Words for a number ---------------------------------------------------------------
 
 /** A lead time in the unit it is read in. */
-export const leadWords = (hours: number, t: ConsoleT = CONSOLE_T.fa): string =>
+export const leadWords = (hours: number, t: ConsoleT): string =>
   hours >= 48
     ? t(`${t.n(Math.round(hours / 24))} روز`, `${plural(Math.round(hours / 24), 'day')}`)
     : hours >= 2
@@ -193,7 +193,7 @@ export const spansZero = (e: { low: number | null; high: number | null }): boole
   e.low === null || e.high === null ? null : e.low <= 0 && e.high >= 0;
 
 /** The 28-day rule's outcome in one sentence, with what its interval does and does not show. */
-export function driftSentence(drift: ConsoleModelDrift, t: ConsoleT = CONSOLE_T.fa): string {
+export function driftSentence(drift: ConsoleModelDrift, t: ConsoleT): string {
   if (drift.state === 'not_judgeable') {
     return t(
       `چهار هفته‌ی اخیر را هنوز نمی‌شود با چهار هفته‌ی پیش از آن سنجید: هر دو باید دست‌کم ${t.n(CONSOLE_MODEL_DRIFT_MINIMUM)} مسابقه داشته باشند (الان ${t.n(drift.last.matches)} و ${t.n(drift.previous.matches)}).`,
@@ -225,7 +225,7 @@ export function driftSentence(drift: ConsoleModelDrift, t: ConsoleT = CONSOLE_T.
 export function candidateSentence(
   report: ConsoleModelReport,
   lab: ConsoleModelLab | null,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): string {
   if (report.candidates.length === 0)
     return report.service === 'answered'
@@ -278,7 +278,7 @@ export function candidateSentence(
 export function summarySentences(
   report: ConsoleModelReport,
   lab: ConsoleModelLab | null,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): string[] {
   const published = report.published;
   if (published === null)

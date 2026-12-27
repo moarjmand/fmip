@@ -126,7 +126,9 @@ export default async function ConsoleAppLayout({ children }: { children: ReactNo
           )}
         </Link>
         <ConsoleNav groups={groups} base={base} renderedAt={now.getTime()}>
-          <span className="min-w-0 truncate text-muted">{me.data.display_name}</span>
+          <span dir={t.own(me.data.display_name)} className="min-w-0 truncate text-muted">
+            {me.data.display_name}
+          </span>
           <form action={signOut} className="ms-auto">
             <button
               type="submit"

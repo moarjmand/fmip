@@ -37,7 +37,7 @@ import { SocialGuide } from './social-guide';
 import { Badge, Card, PageTitle, inputClass } from './ui';
 import { auditActionWords } from './words';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * The agents console's «شبکه‌های اجتماعی» tab (T-1836, D-427, the approved
@@ -647,7 +647,7 @@ const HISTORY_SHOWS: { key: string; words: Words; states: readonly SocialPostSta
 /** One line of the history: the same match, kind and outcome on the same day, each network's post in it. */
 export function historyDays(
   history: readonly SocialConsolePost[],
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): { day: string; rows: SocialConsolePost[][] }[] {
   const days = new Map<string, Map<string, SocialConsolePost[]>>();
   for (const post of history) {
@@ -825,7 +825,7 @@ const tabHref = (base: string, tab: SocialTabKey, range?: UsageRange): string =>
 /** «تولید» in one word for the strip: what the two switches make now. */
 export function generationWords(
   view: SocialConsoleView,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): { words: string; stopped: boolean } {
   const g = view.generation;
   const clips = clipsRun(g);

@@ -7,7 +7,7 @@ import type {
   ConsoleChecklistPerson,
   ConsoleChecklistStatus,
 } from '@fmip/contracts';
-import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import type { ConsoleT, Words } from '@/lib/console-lang';
 
 /**
  * The pre-launch checklist's words and arithmetic (T-1840, D-428), shared by
@@ -67,11 +67,7 @@ export const AGENTS_WORDS: Words = { fa: 'تیم عامل‌ها (Claude)', en: 
 export const NOBODY_WORDS: Words = { fa: 'بدون مسئول', en: 'No one assigned' };
 
 /** Who wrote a note or made a change (D-475): the account's name, or the agents' team in words. */
-export function byWords(
-  kind: ConsoleChecklistAuthorKind,
-  name: string,
-  t: ConsoleT = CONSOLE_T.fa,
-): string {
+export function byWords(kind: ConsoleChecklistAuthorKind, name: string, t: ConsoleT): string {
   return kind === 'agents' ? t(AGENTS_WORDS) : name;
 }
 
@@ -79,7 +75,7 @@ export function byWords(
 export function assigneeWords(
   assignee: ConsoleChecklistAssignee,
   people: readonly ConsoleChecklistPerson[],
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): string {
   if (assignee === null) return t(NOBODY_WORDS);
   if (assignee === 'agents') return t(AGENTS_WORDS);
@@ -103,7 +99,7 @@ export function historyWords(
   event: ConsoleChecklistEvent,
   people: readonly ConsoleChecklistPerson[],
   sectionTitle: (id: string) => string,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): string {
   const status = (value: string | null) =>
     value !== null && value in STATUS_WORDS

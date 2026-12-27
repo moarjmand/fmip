@@ -1,6 +1,7 @@
 import type { ConsoleRequestDetail, ConsoleRequestEvent } from '@fmip/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 vi.mock('@/lib/console-actions', () => {
   const action = async () => ({ error: null, done: null });
@@ -193,7 +194,9 @@ describe('the history', () => {
     expect(decisionNote('other: نیمی از آن')).toEqual({ choice: 'other', text: 'نیمی از آن' });
     expect(decisionNote('approve')).toEqual({ choice: 'approve', text: null });
     expect(decisionNote('nonsense')).toBeNull();
-    expect(eventWords(event({ kind: 'decided', note: 'reject' }))).toBe('تصمیم گرفت: مخالف');
+    expect(eventWords(event({ kind: 'decided', note: 'reject' }), CONSOLE_T.fa)).toBe(
+      'تصمیم گرفت: مخالف',
+    );
     for (const kind of [
       'created',
       'edited',
@@ -205,6 +208,6 @@ describe('the history', () => {
       'decided',
       'result',
     ] as const)
-      expect(eventWords(event({ kind }))).not.toMatch(/[A-Za-z]/);
+      expect(eventWords(event({ kind }), CONSOLE_T.fa)).not.toMatch(/[A-Za-z]/);
   });
 });

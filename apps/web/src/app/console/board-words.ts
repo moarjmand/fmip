@@ -58,10 +58,9 @@ export type Priority = keyof typeof PRIORITIES;
 const isPriority = (label: string): label is Priority => Object.hasOwn(PRIORITIES, label);
 
 export const priorityOf = (labels: string[]): Priority | null => labels.find(isPriority) ?? null;
-export const priorityWords = (priority: Priority, t: ConsoleT = CONSOLE_T.fa): string =>
-  t(PRIORITIES[priority]);
+export const priorityWords = (priority: Priority, t: ConsoleT): string => t(PRIORITIES[priority]);
 export const topicsOf = (labels: string[]): string[] => labels.filter((l) => !isPriority(l));
-export const labelWords = (label: string, t: ConsoleT = CONSOLE_T.fa): string =>
+export const labelWords = (label: string, t: ConsoleT): string =>
   isPriority(label) ? t(PRIORITIES[label]) : t.or(LABELS[label], label);
 
 /** What a person typed in the labels field, in either language, back to the stored keys. */

@@ -11,6 +11,7 @@ import { ConsoleForm } from './console-form';
 import { inputClass } from './ui';
 import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
+import { Own } from './own';
 
 /**
  * The pre-launch checklist's server-drawn pieces (T-1840, D-428): the
@@ -126,7 +127,7 @@ export function SectionCard({
       <div className="mb-3 flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id={headingId} className="text-base font-bold text-fg">
-            {section.title}
+            <Own>{section.title}</Own>
           </h2>
           <ProgressWords progress={progress} />
         </div>

@@ -9,6 +9,7 @@ import {
   type VersionNumber,
   matrixCell,
 } from './model-notes';
+import { CONSOLE_T } from '@/lib/console-lang';
 
 /**
  * The model page's closed facts against the version files themselves
@@ -59,14 +60,23 @@ describe('the version notes', () => {
 describe('the make-up matrix', () => {
   it('compares a version with the one it was made from, not with the column beside it', () => {
     const weights = row('xi, ridge');
-    expect(matrixCell(weights, '0.8.0')).toMatchObject({ words: 'و نُه لیگ دیگر', changed: true });
-    expect(matrixCell(weights, '0.9.0')).toMatchObject({ words: 'همان 0.7.0', changed: false });
-    expect(matrixCell(row('calibration'), '0.9.0').changed).toBe(true);
-    expect(matrixCell(row('divisions'), '0.9.0')).toMatchObject({ words: '۲۴', changed: false });
+    expect(matrixCell(weights, '0.8.0', CONSOLE_T.fa)).toMatchObject({
+      words: 'و نُه لیگ دیگر',
+      changed: true,
+    });
+    expect(matrixCell(weights, '0.9.0', CONSOLE_T.fa)).toMatchObject({
+      words: 'همان 0.7.0',
+      changed: false,
+    });
+    expect(matrixCell(row('calibration'), '0.9.0', CONSOLE_T.fa).changed).toBe(true);
+    expect(matrixCell(row('divisions'), '0.9.0', CONSOLE_T.fa)).toMatchObject({
+      words: '۲۴',
+      changed: false,
+    });
   });
 
   it('marks nothing as new in the first version', () => {
     for (const r of MODEL_MATRIX)
-      expect(matrixCell(r, VERSION_ORDER[0] as VersionNumber).changed).toBe(false);
+      expect(matrixCell(r, VERSION_ORDER[0] as VersionNumber, CONSOLE_T.fa).changed).toBe(false);
   });
 });

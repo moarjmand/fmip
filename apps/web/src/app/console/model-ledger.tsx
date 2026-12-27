@@ -13,7 +13,8 @@ import { ConsoleLink as Link } from './console-link';
 import { DifferenceStrip, score, signed } from './model-charts';
 import { Badge } from './ui';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { Own } from './own';
 
 /**
  * The model lab's ledger on the console (T-1752, D-371): everything ever
@@ -184,7 +185,7 @@ const verdictCounts = (family: Family, t: ConsoleT): string =>
     )
     .join(t('، ', ', '));
 
-export function forestRows(entries: readonly ConsoleLabEntry[], t: ConsoleT = CONSOLE_T.fa): Row[] {
+export function forestRows(entries: readonly ConsoleLabEntry[], t: ConsoleT): Row[] {
   const rows: Row[] = [];
   for (const family of families(entries)) {
     if (family.big) {
@@ -281,7 +282,11 @@ function Lane({ row, width }: { row: Row; width: number }) {
       </div>
     );
   }
-  return <p className="text-xs text-caption">{row.instead}</p>;
+  return (
+    <p className="text-xs text-caption">
+      <Own>{row.instead ?? ''}</Own>
+    </p>
+  );
 }
 
 /** A row's caption: what it was measured against when not a version, and where it was worse. */
@@ -350,13 +355,17 @@ export function Forest({ entries }: { entries: readonly ConsoleLabEntry[] }) {
                   {VERDICT_GLYPHS[row.verdict]}
                 </span>
                 <a href={row.href} className="text-fg underline-offset-2 hover:underline">
-                  {row.title}
+                  <Own>{row.title}</Own>
                 </a>
-                <span className="text-xs text-muted">{row.words}</span>
+                <span className="text-xs text-muted">
+                  <Own>{row.words}</Own>
+                </span>
                 <div className="w-[410px]">
                   <Lane row={row} width={410} />
                 </div>
-                <span className="text-xs text-caption">{caption(row, t)}</span>
+                <span className="text-xs text-caption">
+                  <Own>{caption(row, t)}</Own>
+                </span>
               </div>
             ))}
           </div>
@@ -384,15 +393,19 @@ export function Forest({ entries }: { entries: readonly ConsoleLabEntry[] }) {
                     <span aria-hidden="true" className="me-1 text-muted">
                       {VERDICT_GLYPHS[row.verdict]}
                     </span>
-                    {row.title}
+                    <Own>{row.title}</Own>
                   </a>
-                  <span className="whitespace-nowrap text-xs text-muted">{row.words}</span>
+                  <span className="whitespace-nowrap text-xs text-muted">
+                    <Own>{row.words}</Own>
+                  </span>
                 </div>
                 <div className="mx-auto mt-1 max-w-[30rem]">
                   <Lane row={row} width={290} />
                 </div>
                 {caption(row, t) !== '' && (
-                  <p className="text-xs text-caption">{caption(row, t)}</p>
+                  <p className="text-xs text-caption">
+                    <Own>{caption(row, t)}</Own>
+                  </p>
                 )}
               </div>
             ))}
@@ -438,7 +451,9 @@ function GroupTable({ entries }: { entries: readonly ConsoleLabEntry[] }) {
               <tr key={`${entry.key}-${i}`} className="border-t border-default align-top">
                 {many && (
                   <td className="p-2">
-                    <span className="text-fg">{entry.title}</span>{' '}
+                    <span className="text-fg">
+                      <Own>{entry.title}</Own>
+                    </span>{' '}
                     <VerdictBadge verdict={entry.verdict} />
                   </td>
                 )}
@@ -451,7 +466,10 @@ function GroupTable({ entries }: { entries: readonly ConsoleLabEntry[] }) {
                     <td className="p-2">
                       {t(GROUP_WORDS[group.group])}
                       {group.label !== null && (
-                        <span className="text-xs text-caption"> · {group.label}</span>
+                        <span className="text-xs text-caption">
+                          {' '}
+                          · <Own>{group.label}</Own>
+                        </span>
                       )}
                     </td>
                     <td className="p-2 tabular-nums">
@@ -495,7 +513,7 @@ function GroupTable({ entries }: { entries: readonly ConsoleLabEntry[] }) {
                       {t(RESULT_WORDS[group.result])}
                       {group.note !== null && (
                         <span className="block text-xs text-caption whitespace-normal">
-                          {group.note}
+                          <Own>{group.note}</Own>
                         </span>
                       )}
                     </td>
@@ -522,7 +540,9 @@ function Footer({ entry }: { entry: ConsoleLabEntry }) {
       )}
       {entry.task !== null && (
         <>
-          <span className="whitespace-nowrap">{entry.task}</span>
+          <span className="whitespace-nowrap">
+            <Own>{entry.task}</Own>
+          </span>
           {' · '}
         </>
       )}
@@ -564,7 +584,7 @@ function EntryCard({ entry }: { entry: ConsoleLabEntry }) {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="min-w-0 text-sm font-bold text-fg">
-          {entry.title}{' '}
+          <Own>{entry.title}</Own>{' '}
           <span className="text-xs font-normal break-all text-caption">
             <Ltr>{entry.technical}</Ltr>
           </span>
@@ -573,9 +593,13 @@ function EntryCard({ entry }: { entry: ConsoleLabEntry }) {
       </div>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm leading-7 md:grid-cols-[7rem_minmax(0,1fr)]">
         <dt className="text-muted">{t('چرا آزموده شد', 'Why it was tested')}</dt>
-        <dd className="text-fg">{entry.why}</dd>
+        <dd className="text-fg" dir={t.own(entry.why)}>
+          {entry.why}
+        </dd>
         <dt className="text-muted">{t('روی چه داده‌ای', 'On what data')}</dt>
-        <dd className="min-w-0 break-words text-fg">{entry.data === '' ? '—' : entry.data}</dd>
+        <dd className="min-w-0 break-words text-fg" dir={t.own(entry.data)}>
+          {entry.data === '' ? '—' : entry.data}
+        </dd>
         <dt className="text-muted">{t('اندازه‌گیری', 'Measurement')}</dt>
         <dd className="text-fg">
           {entry.groups.length === 0 ? (
@@ -603,7 +627,9 @@ function EntryCard({ entry }: { entry: ConsoleLabEntry }) {
             ? t('چرا پذیرفته شد', 'Why it was accepted')
             : t('حکم و دلیل', 'Verdict and reason')}
         </dt>
-        <dd className="text-fg">{entry.reason}</dd>
+        <dd className="text-fg" dir={t.own(entry.reason)}>
+          {entry.reason}
+        </dd>
       </dl>
       {entry.groups.length > 0 && (
         <details className="mt-2">
@@ -617,7 +643,9 @@ function EntryCard({ entry }: { entry: ConsoleLabEntry }) {
         <p className="mt-2 text-xs text-caption">
           {t(
             <>ثبت نشده: {entry.missing.join('؛ ')}</>,
-            <>Not recorded: {entry.missing.join('; ')}</>,
+            <>
+              Not recorded: <Own>{entry.missing.join('; ')}</Own>
+            </>,
           )}
         </p>
       )}
@@ -637,7 +665,7 @@ function FamilyCard({ family }: { family: Family }) {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-sm font-bold text-fg">
-          {family.title}{' '}
+          <Own>{family.title}</Own>{' '}
           <span className="text-xs font-normal text-caption">
             {t(
               <>{t.n(family.entries.length)} مورد</>,
@@ -649,9 +677,13 @@ function FamilyCard({ family }: { family: Family }) {
       </div>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm leading-7 md:grid-cols-[7rem_minmax(0,1fr)]">
         <dt className="text-muted">{t('چرا آزموده شد', 'Why it was tested')}</dt>
-        <dd className="text-fg">{first.why}</dd>
+        <dd className="text-fg" dir={t.own(first.why)}>
+          {first.why}
+        </dd>
         <dt className="text-muted">{t('روی چه داده‌ای', 'On what data')}</dt>
-        <dd className="text-fg">{first.data === '' ? '—' : first.data}</dd>
+        <dd className="text-fg" dir={t.own(first.data)}>
+          {first.data === '' ? '—' : first.data}
+        </dd>
       </dl>
       <details className="mt-2">
         <summary className="cursor-pointer text-sm text-muted">
@@ -662,7 +694,10 @@ function FamilyCard({ family }: { family: Family }) {
           {/* The first entry's address is the card's own, so no id is written twice. */}
           {family.entries.map((entry, i) => (
             <li key={entry.key} id={i === 0 ? undefined : anchor(entry.key)}>
-              <span className="text-fg">{entry.title}</span>: {entry.reason}{' '}
+              <span className="text-fg">
+                <Own>{entry.title}</Own>
+              </span>
+              : <Own>{entry.reason}</Own>{' '}
               <span className="whitespace-nowrap">{entry.decisions.join(t('، ', ', '))}</span>
             </li>
           ))}
@@ -716,7 +751,9 @@ export function Judgements({
           <Badge tone={j.result === 'met' ? 'border-model text-model' : 'border-strong text-fg'}>
             {j.result === 'met' ? t('برقرار', 'Met') : t('برقرار نیست', 'Not met')}
           </Badge>{' '}
-          <span className="text-fg">{j.text}</span>{' '}
+          <span className="text-fg">
+            <Own>{j.text}</Own>
+          </span>{' '}
           <span className="text-xs text-caption">
             {t.when(j.judged_on, false)}
             {j.matches !== null &&

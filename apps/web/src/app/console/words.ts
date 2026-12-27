@@ -22,11 +22,7 @@ const fa = (n: string) => CONSOLE_T.fa.n(Number(n));
  * overdue inside its grace, or the heartbeat unread, "the next sync" stands
  * without a time.
  */
-export function queuedWords(
-  heartbeat: ConsoleHeartbeat | null,
-  now: Date,
-  t: ConsoleT = CONSOLE_T.fa,
-): string {
+export function queuedWords(heartbeat: ConsoleHeartbeat | null, now: Date, t: ConsoleT): string {
   const plain = t(
     'ثبت شد. رایانه در هم‌گام‌سازی بعدی آن را انجام می‌دهد.',
     'Saved. The computer does it at its next sync.',
@@ -432,11 +428,7 @@ const PLAINER_MESSAGES: [RegExp, (m: RegExpExecArray) => string][] = [
 ];
 
 /** An API error for a form: its words, or the form's own when the message is unknown. */
-export function apiErrorWords(
-  message: string | undefined,
-  fallback: string,
-  t: ConsoleT = CONSOLE_T.fa,
-): string {
+export function apiErrorWords(message: string | undefined, fallback: string, t: ConsoleT): string {
   if (message === undefined || message === '') return fallback;
   if (t.lang === 'en')
     for (const [pattern, words] of PLAINER_MESSAGES) {
@@ -471,7 +463,7 @@ const SCHEDULES: Record<string, string> = {
 };
 
 /** The computer's outcome of a command; the publisher writes Persian since D-352, older rows are English. */
-export function outcomeWords(outcome: string, t: ConsoleT = CONSOLE_T.fa): string {
+export function outcomeWords(outcome: string, t: ConsoleT): string {
   if (t.lang === 'en') return outcome;
   const legacy: [RegExp, (m: RegExpExecArray) => string][] = [
     [/^Paused/, () => 'متوقف شد: اجرای روزانه از آن می‌گذرد.'],
@@ -520,7 +512,7 @@ export function outcomeWords(outcome: string, t: ConsoleT = CONSOLE_T.fa): strin
 }
 
 /** Who decided: the desk, either console person by name, or an agent; anything else as it is. */
-export function deciderWords(by: string | null, t: ConsoleT = CONSOLE_T.fa): string {
+export function deciderWords(by: string | null, t: ConsoleT): string {
   if (by === null || by === '') return '';
   if (/^the decision desk$/i.test(by)) return t('میز تصمیم', 'the decision desk');
   // The two people by name, as their desks are (T-2230); the snapshot has the account's display name.
@@ -674,10 +666,7 @@ const AUDIT_ACTIONS: Record<string, Words> = {
 };
 
 /** An audit row's action in words (`command.agent_pause` from `COMMAND_WORDS`); an unknown one keeps its id. */
-export function auditActionWords(
-  action: string,
-  t: ConsoleT = CONSOLE_T.fa,
-): { words: string; known: boolean } {
+export function auditActionWords(action: string, t: ConsoleT): { words: string; known: boolean } {
   const command = /^command\.(.+)$/.exec(action)?.[1]?.replace('_', '.');
   const words =
     AUDIT_ACTIONS[action] ??
@@ -705,7 +694,7 @@ const CANVAS_FIELD_WORDS: Record<string, string> = {
 };
 
 /** The reasons the API writes itself; a person's own reason is shown as written. */
-export function auditReasonWords(reason: string, t: ConsoleT = CONSOLE_T.fa): string {
+export function auditReasonWords(reason: string, t: ConsoleT): string {
   if (t.lang === 'en')
     return reason.replace(/^locked until \S+(?=;|$)/, 'locked for a while after failed tries');
   const system: [RegExp, (m: RegExpExecArray) => string][] = [

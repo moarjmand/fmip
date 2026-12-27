@@ -11,7 +11,8 @@ import type { ReactNode } from 'react';
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import { Badge } from './ui';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { Own } from './own';
 
 /**
  * The football data providers' comparison on the console (T-1830, D-423),
@@ -164,7 +165,7 @@ export function sortProviders(
 }
 
 /** A score to one decimal, in the page's digits. */
-export const scoreText = (value: number, t: ConsoleT = CONSOLE_T.fa): string =>
+export const scoreText = (value: number, t: ConsoleT): string =>
   t.n(value, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 const percent = (share: number, t: ConsoleT): string =>
@@ -293,7 +294,7 @@ function TotalBar({ total }: { total: Total }) {
   );
 }
 
-export function priceText(plan: ConsoleProviderPlan, t: ConsoleT = CONSOLE_T.fa) {
+export function priceText(plan: ConsoleProviderPlan, t: ConsoleT) {
   if (plan.price_month === null)
     return <span className="text-caption">{t('منتشر نشده', 'Not published')}</span>;
   if (plan.price_month === 0) return <span>{t('رایگان', 'Free')}</span>;
@@ -313,7 +314,7 @@ export function priceText(plan: ConsoleProviderPlan, t: ConsoleT = CONSOLE_T.fa)
 export const dirOf = (words: string | null): 'ltr' | 'rtl' =>
   words !== null && !/[\u0600-\u06FF]/.test(words) ? 'ltr' : 'rtl';
 
-export function trialText(plan: ConsoleProviderPlan, t: ConsoleT = CONSOLE_T.fa): string {
+export function trialText(plan: ConsoleProviderPlan, t: ConsoleT): string {
   if (plan.trial_note !== null) return plan.trial_note;
   if (plan.trial === true) return t('دارد', 'Yes');
   if (plan.trial === false) return t('ندارد', 'No');
@@ -405,7 +406,9 @@ export function ProviderCard({
           <TotalBar total={total} />
         </div>
         {provider.summary_fa !== null && (
-          <p className="max-w-measure text-sm text-fg">{provider.summary_fa}</p>
+          <p className="max-w-measure text-sm text-fg" dir={t.own(provider.summary_fa)}>
+            {provider.summary_fa}
+          </p>
         )}
       </header>
 
@@ -429,13 +432,17 @@ export function ProviderCard({
           <dt className="text-xs font-bold text-muted">
             {t('مجوز و نمایش عمومی', 'Licence and public display')}
           </dt>
-          <dd className="mt-1 text-fg">{provider.licence_fa ?? t('نیامده', 'Not given')}</dd>
+          <dd className="mt-1 text-fg" dir={t.own(provider.licence_fa)}>
+            {provider.licence_fa ?? t('نیامده', 'Not given')}
+          </dd>
         </div>
         <div className="rounded-tile bg-surface-raised p-3">
           <dt className="text-xs font-bold text-muted">
             {t('تحریم و پرداخت', 'Sanctions and payment')}
           </dt>
-          <dd className="mt-1 text-fg">{provider.sanctions_fa ?? t('نیامده', 'Not given')}</dd>
+          <dd className="mt-1 text-fg" dir={t.own(provider.sanctions_fa)}>
+            {provider.sanctions_fa ?? t('نیامده', 'Not given')}
+          </dd>
         </div>
       </dl>
 
@@ -452,7 +459,9 @@ export function ProviderCard({
             return (
               <li key={criterion.key} className="flex flex-col gap-1.5 py-3" data-testid="fact">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-fg">{criterion.label_fa}</span>
+                  <span className="text-sm font-bold text-fg">
+                    <Own>{criterion.label_fa}</Own>
+                  </span>
                   <ScoreCell fact={fact} muted={verifiedOnly && fact?.verified === false} />
                   {fact !== undefined && !fact.verified && <UnverifiedBadge />}
                 </div>
@@ -465,7 +474,9 @@ export function ProviderCard({
                   </p>
                 ) : (
                   <>
-                    <p className="text-sm text-fg">{fact.value_fa}</p>
+                    <p className="text-sm text-fg">
+                      <Own>{fact.value_fa}</Own>
+                    </p>
                     <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                       <span>
                         {t(
@@ -525,7 +536,9 @@ function ListBlock({
               <span aria-hidden="true" className={`font-bold ${tone}`}>
                 {glyph}
               </span>
-              <span>{item}</span>
+              <span>
+                <Own>{item}</Own>
+              </span>
             </li>
           ))}
         </ul>

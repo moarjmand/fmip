@@ -15,7 +15,7 @@ import {
   topicOfDecision,
   topicOfFinding,
 } from '@fmip/contracts/console';
-import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import type { ConsoleT, Words } from '@/lib/console-lang';
 import { matchesSearch, triageGroup } from './triage';
 
 /**
@@ -59,7 +59,7 @@ export const topicsOf = (desk: ConsoleDesk): ConsoleDeskTopic[] =>
   CONSOLE_DESK_TOPICS.filter((topic) => CONSOLE_DESK_OF_TOPIC[topic] === desk);
 
 /** A console person's name where they are one of the two; any other username as it is. */
-export const personWords = (username: string, t: ConsoleT = CONSOLE_T.fa): string =>
+export const personWords = (username: string, t: ConsoleT): string =>
   username === 'mostafa' || username === 'mohammad' ? t(DESK_PERSON[username]) : username;
 
 /** The desk of the person who is signed in; the owner's for an account that is neither. */
@@ -176,18 +176,18 @@ export function deskView(
 export const deskWaiting = (view: DeskView): number =>
   view.questions.length + view.important.length;
 
-/** The badge of a count that was not read: the same sign in both languages, so the menu knows it. */
-export const UNREAD_BADGE = '؟';
+/** The badge of a count that was not read. */
+export const UNREAD_BADGE: Words = { fa: '؟', en: '?' };
 
 /** A count beside a menu link: none at zero, and «؟» where it could not be read, never none (rule 3). */
 export const menuBadge = (
   count: number | null | undefined,
   label: string,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): { badge: string | null; badgeLabel: string } =>
   count == null
     ? {
-        badge: UNREAD_BADGE,
+        badge: t(UNREAD_BADGE),
         badgeLabel: t(`تعداد ${label} خوانده نشد`, `the number of ${label} could not be read`),
       }
     : { badge: count > 0 ? t.n(count) : null, badgeLabel: label };

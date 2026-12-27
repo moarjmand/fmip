@@ -74,7 +74,8 @@ import { Badge, Card, PageTitle } from '../../ui';
 import { useT } from '#console-t';
 import { plural, type ConsoleT } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
-import { type Words } from '@/lib/console-lang';
+import type { Words } from '@/lib/console-lang';
+import { Own } from '../../own';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -951,7 +952,7 @@ function Next({
       <ul className="mt-1 list-disc ps-5 text-sm leading-7 text-fg">
         {due.map((e) => (
           <li key={e.key}>
-            {t.when(e.due_on, false)}: <bdi>{e.title}</bdi>
+            {t.when(e.due_on, false)}: <bdi dir={t.own(e.title)}>{e.title}</bdi>
             {e.decisions.length > 0 && ` (${e.decisions.join(t('، ', ', '))})`}.
             {e.due_on !== null && e.due_on < today
               ? t(
@@ -996,7 +997,7 @@ function Next({
               <>
                 Open question on the decision desk:{' '}
                 <Link href="/decisions" className="text-accent underline">
-                  {d.title}
+                  <Own>{d.title}</Own>
                 </Link>
               </>,
             )}

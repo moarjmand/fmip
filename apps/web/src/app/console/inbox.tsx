@@ -10,7 +10,7 @@ import { DESK_TITLE, deskHref, deskView, deskWaiting, otherDesk } from './desks'
 import { WITHHELD_WORDS, titleWithheld } from './triage';
 import { Card } from './ui';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT } from '@/lib/console-lang';
+import { plural, type ConsoleT } from '@/lib/console-lang';
 
 /**
  * «منتظر شما» (T-2209): everything in the console that waits on a person, one
@@ -44,7 +44,7 @@ export function inboxRows(
     /** The desk of the person who reads: theirs comes before the other's (T-2230). */
     desk: ConsoleDesk;
   },
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): InboxRow[] {
   const { snapshot, commands, counts, social } = sources;
   const deskRow = (desk: ConsoleDesk): InboxRow => {
@@ -137,7 +137,10 @@ export function Inbox({ rows, now }: { rows: readonly InboxRow[]; now: Date }) {
                       </span>
                     )}
                     {row.first !== null && (
-                      <bdi dir="auto" className="line-clamp-1 text-xs text-muted">
+                      <bdi
+                        dir="auto"
+                        className={`line-clamp-1 text-xs text-muted ${t.lang === 'en' ? 'self-start' : ''}`.trim()}
+                      >
                         {row.first}
                       </bdi>
                     )}

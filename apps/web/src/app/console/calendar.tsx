@@ -19,7 +19,7 @@ import {
 import type { CSSProperties, ReactNode } from 'react';
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import { useT } from '#console-t';
-import { CONSOLE_T, plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 
 /**
  * The console's calendar (T-1788, D-391), drawn on the server: the month,
@@ -152,36 +152,23 @@ export const isColor = (value: unknown): value is ConsoleEventColor =>
   (CONSOLE_EVENT_COLORS as readonly unknown[]).includes(value);
 
 /** The language's digits without grouping (a year is ۱۴۰۵, not ۱٬۴۰۵). */
-export const wholeNumber = (n: number, t: ConsoleT = CONSOLE_T.fa): string =>
-  t.n(n, { useGrouping: false });
+export const wholeNumber = (n: number, t: ConsoleT): string => t.n(n, { useGrouping: false });
 
 export const monthName = (basis: ConsoleEventBasis, m: number, t: ConsoleT): string =>
   t.or((basis === 'j' ? MONTHS_J : MONTHS_G)[m - 1], '');
-export const dateWords = (
-  basis: ConsoleEventBasis,
-  day: number,
-  t: ConsoleT = CONSOLE_T.fa,
-): string => {
+export const dateWords = (basis: ConsoleEventBasis, day: number, t: ConsoleT): string => {
   const p = dayIn(basis, day);
   return `${wholeNumber(p.d, t)} ${monthName(basis, p.m, t)} ${wholeNumber(p.y, t)}`;
 };
-export const shortDate = (
-  basis: ConsoleEventBasis,
-  day: number,
-  t: ConsoleT = CONSOLE_T.fa,
-): string => {
+export const shortDate = (basis: ConsoleEventBasis, day: number, t: ConsoleT): string => {
   const p = dayIn(basis, day);
   return `${wholeNumber(p.d, t)} ${monthName(basis, p.m, t)}`;
 };
 export const other = (basis: ConsoleEventBasis): ConsoleEventBasis => (basis === 'j' ? 'g' : 'j');
-export const weekdayWords = (day: number, t: ConsoleT = CONSOLE_T.fa): string =>
-  t.or(WEEKDAYS[weekday(day)], '');
+export const weekdayWords = (day: number, t: ConsoleT): string => t.or(WEEKDAYS[weekday(day)], '');
 /** Both calendars: the page's first, the other after a dot. */
-export const bothDates = (
-  basis: ConsoleEventBasis,
-  day: number,
-  t: ConsoleT = CONSOLE_T.fa,
-): string => `${dateWords(basis, day, t)} · ${dateWords(other(basis), day, t)}`;
+export const bothDates = (basis: ConsoleEventBasis, day: number, t: ConsoleT): string =>
+  `${dateWords(basis, day, t)} · ${dateWords(other(basis), day, t)}`;
 
 /** The first day of the month `at` is in, and that month's length. */
 export function monthOf(basis: ConsoleEventBasis, at: number): { first: number; length: number } {
@@ -238,7 +225,7 @@ export function hrefWith(
 export function readQuery(
   raw: Record<string, string | string[] | undefined>,
   today: number,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): CalendarQuery & { event: string | null; newOn: number | null; sub: string | null } {
   const one = (key: string): string | undefined => {
     const value = raw[key];
@@ -647,7 +634,7 @@ export function ManageLink({ subscription }: { subscription: ConsoleSubscription
 /** A renewal reminder's draft for a subscription: monthly by the Gregorian calendar, a day before at 09:00. */
 export function renewalDraft(
   subscription: ConsoleSubscription,
-  t: ConsoleT = CONSOLE_T.fa,
+  t: ConsoleT,
 ): {
   title: string;
   note: string;

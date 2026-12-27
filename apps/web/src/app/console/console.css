@@ -25,4 +25,13 @@
   .console-root .overflow-x-auto {
     position: relative;
   }
+
+  /*
+   * On the English console a box still holds Persian (T-2299): each line of
+   * it runs the way it was written, and starts at that side.
+   */
+  .console-root :is(input, textarea):lang(en) {
+    unicode-bidi: plaintext;
+    text-align: start;
+  }
 }

@@ -27,6 +27,7 @@ import { Card, PageTitle } from '../../ui';
 import { useT } from '#console-t';
 import { plural } from '@/lib/console-lang';
 import { consoleT } from '@/lib/console-t-server';
+import { Own } from '../../own';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -233,7 +234,10 @@ function Comparison({
           <h2 className="text-base font-bold text-fg">
             {t('پیشنهاد پژوهش', 'The research’s recommendation')}
           </h2>
-          <p className="max-w-measure text-sm leading-7 text-fg">
+          <p
+            className="max-w-measure text-sm leading-7 text-fg"
+            dir={t.own(comparison.recommendation_fa)}
+          >
             {comparison.recommendation_fa ??
               t('پژوهش پیشنهادی ننوشته است.', 'The research wrote no recommendation.')}
           </p>
@@ -248,7 +252,7 @@ function Comparison({
           <h2 className="text-base font-bold text-fg">
             {t('آنچه الان به کار می‌بریم', 'What we use now')}
           </h2>
-          <p className="text-sm leading-7 text-fg">
+          <p className="text-sm leading-7 text-fg" dir={t.own(comparison.current_stack_fa)}>
             {comparison.current_stack_fa ?? t('نیامده است.', 'Not supplied.')}
           </p>
         </div>
@@ -270,14 +274,18 @@ function Comparison({
               <Card title={t('نیازهای پروژه', 'What the project needs')}>
                 <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-fg">
                   {comparison.needs_fa.map((need) => (
-                    <li key={need}>{need}</li>
+                    <li key={need}>
+                      <Own>{need}</Own>
+                    </li>
                   ))}
                 </ul>
               </Card>
             )}
             {comparison.method_fa !== null && (
               <Card title={t('روش سنجش', 'How they were scored')}>
-                <p className="text-sm leading-7 text-muted">{comparison.method_fa}</p>
+                <p className="text-sm leading-7 text-muted" dir={t.own(comparison.method_fa)}>
+                  {comparison.method_fa}
+                </p>
               </Card>
             )}
           </div>
@@ -336,7 +344,9 @@ function Comparison({
                     >
                       <SortHead view={view} sort={`c:${c.key}`}>
                         <span className="flex flex-col items-center">
-                          <span>{c.label_fa}</span>
+                          <span>
+                            <Own>{c.label_fa}</Own>
+                          </span>
                           <span className="font-normal text-caption">
                             {t(<>وزن </>, <>Weight </>)}
                             {allWeight === 0
@@ -500,7 +510,9 @@ function Comparison({
                           <td className="border-b border-default py-2 pe-3">
                             <span dir={dirOf(plan.leagues)}>{plan.leagues ?? '—'}</span>
                           </td>
-                          <td className="border-b border-default py-2">{trialText(plan, t)}</td>
+                          <td className="border-b border-default py-2">
+                            <Own>{trialText(plan, t)}</Own>
+                          </td>
                         </tr>
                       )),
                 )}
@@ -543,7 +555,9 @@ function Comparison({
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-pill bg-brand text-xs font-bold text-on-brand">
                     {t.n(i + 1)}
                   </span>
-                  <span className="pt-0.5">{step}</span>
+                  <span className="pt-0.5">
+                    <Own>{step}</Own>
+                  </span>
                 </li>
               ))}
             </ol>

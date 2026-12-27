@@ -12,6 +12,7 @@ import { Badge, inputClass } from './ui';
 import { auditReasonWords } from './words';
 import { useT } from '#console-t';
 import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
+import { Own } from './own';
 
 /**
  * What the social page's parts share (T-1836, D-427; a file of its own since
@@ -182,6 +183,7 @@ export const Ltr = ({ children, className = '' }: { children: ReactNode; classNa
 export function Reason({ text }: { text: string }) {
   const t = useT();
   const words = auditReasonWords(text, t);
+  if (t.own(words) !== undefined) return <Own>{words}</Own>;
   return /[A-Za-z]{2,}/.test(words) ? <Ltr>{words}</Ltr> : <span>{words}</span>;
 }
 

@@ -17,6 +17,7 @@ import {
 import { Badge, Card, PageTitle, FindingTitle, STATUS_WORDS, SeverityBadge } from '../../../ui';
 import { useT } from '#console-t';
 import { consoleT } from '@/lib/console-t-server';
+import { Own } from '../../../own';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
@@ -219,8 +220,13 @@ export default async function ConsoleFindingPage({ params }: { params: Promise<{
               {view.pending !== null && (
                 <Step>
                   {t(
-                    <>دستور در انتظار رایانه: {view.pending.asked}</>,
-                    <>Command waiting for the computer: {view.pending.asked}</>,
+                    <>
+                      دستور در انتظار رایانه: {view.pending.by} · {view.pending.at}
+                    </>,
+                    <>
+                      Command waiting for the computer: <Own>{view.pending.by}</Own> ·{' '}
+                      {view.pending.at}
+                    </>,
                   )}
                 </Step>
               )}
