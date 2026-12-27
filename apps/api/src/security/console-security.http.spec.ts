@@ -710,13 +710,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         expect([...PUBLIC_WRITES].filter((r) => !routes.has(r))).toEqual([]);
       });
 
-      it('the agents console canvas and member writes refuse a body a cross-site form can send (T-1856, T-2289)', async () => {
-        // The canvas (D-441) and the members (D-575) are the console's posture:
+      it('the agents console canvas, member and site writes refuse a body a cross-site form can send (T-1856, T-2289, T-2304)', async () => {
+        // The canvas (D-441), the members (D-575) and the site (D-590) are the console's posture:
         // SameSite cookie, no change on GET, no form-encoded body reaches a handler.
         const writes = [...routes].filter(
-          (r) => isWrite(r) && / \/console\/(canvas|members|social)\//.test(r),
+          (r) => isWrite(r) && / \/console\/(canvas|members|site|social)\//.test(r),
         );
-        expect(writes.length).toBeGreaterThanOrEqual(10);
+        expect(writes.length).toBeGreaterThanOrEqual(19);
         const accepted: string[] = [];
         for (const route of writes) {
           const { method, path } = parts(route);

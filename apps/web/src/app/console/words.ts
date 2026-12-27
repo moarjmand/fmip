@@ -1,6 +1,7 @@
 import type { ConsoleCommandKind, ConsoleHeartbeat } from '@fmip/contracts';
 import { CONSOLE_SYNC_TIME_ZONE, consolePcState } from '@fmip/contracts/console';
 import { CONSOLE_T, type ConsoleT, type Words } from '@/lib/console-lang';
+import { PAUSE_REASONS } from './site-words';
 
 /**
  * The console's words for what reaches it in English (T-1725, D-352): the
@@ -605,6 +606,25 @@ const AUDIT_ACTIONS: Record<string, Words> = {
   'social.withdraw': { fa: 'پس گرفتن تأیید', en: 'Approval withdrawn' },
   'social.sensitive': { fa: 'علامت موضوع حساس', en: 'Marked as sensitive' },
   'console.owner_set': { fa: 'تعیین مالک کنسول', en: 'Console owner set' },
+  // The site's settings (T-2304, D-590).
+  'site.switch_paused': {
+    fa: 'توقف گفت‌وگو یا بحث سایت',
+    en: 'Site chat or discussion paused',
+  },
+  'site.switch_resumed': {
+    fa: 'باز کردن گفت‌وگو یا بحث سایت',
+    en: 'Site chat or discussion opened',
+  },
+  'site.story_hidden': { fa: 'پنهان کردن خبر سایت', en: 'Site story hidden' },
+  'site.story_shown': { fa: 'نشان دادن دوباره‌ی خبر سایت', en: 'Site story shown again' },
+  'site.match_featured': { fa: 'بازی ویژه‌ی صفحه‌ی اول', en: 'Home page match featured' },
+  'site.feature_ended': { fa: 'برداشتن بازی ویژه', en: 'Featured match taken off' },
+  'site.language_held': { fa: 'کنار گذاشتن زبان سایت', en: 'Site language set aside' },
+  'site.language_released': {
+    fa: 'عرضه‌ی دوباره‌ی زبان سایت',
+    en: 'Site language offered again',
+  },
+  'site.order_saved': { fa: 'ترتیب رقابت‌های سایت', en: 'Site competition order' },
   // T-1880: the account commands of the server's command line.
   'console.invitation_created': { fa: 'ساخت دعوت‌نامه', en: 'Invitation made' },
   'console.user_disabled': { fa: 'غیرفعال کردن حساب', en: 'Account disabled' },
@@ -727,7 +747,7 @@ export const TRIAGE_REASONS = {
  */
 export function auditReasonWords(reason: string, t: ConsoleT): string {
   if (t.lang === 'en') {
-    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS)].find(
+    const stored = [...REJECT_REASONS, ...Object.values(TRIAGE_REASONS), ...PAUSE_REASONS].find(
       ({ fa }) => reason === fa || reason.startsWith(`${fa}: `),
     );
     if (stored !== undefined) return stored.en + reason.slice(stored.fa.length);

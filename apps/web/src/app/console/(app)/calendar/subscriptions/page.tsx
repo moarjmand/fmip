@@ -176,8 +176,8 @@ export default async function ConsoleSubscriptionsPage() {
                 <details open={s.status === 'failing'}>
                   <summary className="cursor-pointer list-none rounded-tile p-4 [&::-webkit-details-marker]:hidden">
                     <span className="flex flex-wrap items-start gap-2">
-                      <h2 className="me-auto text-base font-bold" dir="auto">
-                        {s.name}
+                      <h2 className="me-auto text-base font-bold">
+                        <bdi>{s.name}</bdi>
                       </h2>
                       <SubscriptionStatus subscription={s} />
                     </span>
