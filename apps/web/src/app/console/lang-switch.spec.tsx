@@ -51,7 +51,7 @@ describe('the button that reads the console in the other language (T-2320)', () 
         name: 'fmip_console_lang',
         value: 'en',
         httpOnly: true,
-        sameSite: 'strict',
+        sameSite: 'lax',
         path: '/',
         maxAge: 60 * 60 * 24 * 365,
       }),
