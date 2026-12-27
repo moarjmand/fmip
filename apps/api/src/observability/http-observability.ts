@@ -97,9 +97,22 @@ export function isConnectionWaitTimeout(error: unknown): boolean {
  * the same way. Looks through `cause`, as above.
  */
 export function isStatementTimeout(error: unknown): boolean {
+  return hasSqlState(error, '57014');
+}
+
+/**
+ * True when the database refused a row that puts one of the site's robots
+ * where only a person may be (T-2351, D-610): SQLSTATE PL026, raised by
+ * `refuse_robot_row()` on every such table.
+ */
+export function isRobotRefusal(error: unknown): boolean {
+  return hasSqlState(error, 'PL026');
+}
+
+function hasSqlState(error: unknown, state: string): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
-    if ((current as { code?: unknown }).code === '57014') return true;
+    if ((current as { code?: unknown }).code === state) return true;
     current = current.cause;
   }
   return false;
@@ -125,8 +138,10 @@ export function isConnectionWaitMessage(message: string | null | undefined): boo
  * its own body (the boundaries already answer with `ApiError`); a request
  * that could not get a database connection within the wait is a 503 `busy`
  * with `Retry-After` (T-2063), and so is one whose statement ran past its
- * limit (T-2269); anything else is a 500 with the request id,
- * and the stack goes to the log, never to the client.
+ * limit (T-2269); a write that names a robot where only a person may be is a
+ * 409 in words (T-2357), said here once for every table that refuses it;
+ * anything else is a 500 with the request id, and the stack goes to the log,
+ * never to the client.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -153,6 +168,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const error = exception instanceof Error ? exception : new Error(String(exception));
+    if (isRobotRefusal(error)) {
+      const refused: ApiError = {
+        error: 'conflict',
+        message: 'That account is one of the site’s robots. A robot only predicts.',
+        request_id: request.id,
+      };
+      void reply.status(HttpStatus.CONFLICT).send(refused);
+      return;
+    }
     const statementTimeout = isStatementTimeout(error);
     if (statementTimeout || isConnectionWaitTimeout(error)) {
       const seen = {

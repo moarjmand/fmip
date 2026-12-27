@@ -21,6 +21,14 @@ export interface UserRow {
   created_at: Date;
 }
 
+/** What anybody may know of the account behind a username: no address, and whether it is a robot (T-2357, D-610). */
+export interface FoundMember {
+  id: string;
+  username: string;
+  display_name: string;
+  kind: 'person' | 'robot';
+}
+
 export interface NewUser {
   username: string;
   displayName: string;
@@ -188,9 +196,10 @@ export class PostgresIdentityStore {
     return rows[0] ?? null;
   }
 
-  async findByUsername(username: string): Promise<UserRow | null> {
-    const { rows } = await this.pool.query<UserRow>(
-      `SELECT ${USER_COLUMNS} FROM user_account u WHERE u.username = $1 AND u.status = 'active'`,
+  async findByUsername(username: string): Promise<FoundMember | null> {
+    const { rows } = await this.pool.query<FoundMember>(
+      `SELECT u.id, u.username, u.display_name, u.kind
+         FROM user_account u WHERE u.username = $1 AND u.status = 'active'`,
       [username],
     );
     return rows[0] ?? null;

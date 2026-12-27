@@ -52,6 +52,11 @@ class ProbeController {
     const ended = new Error('canceling statement due to statement timeout');
     throw new Error('store failed', { cause: Object.assign(ended, { code: '57014' }) });
   }
+  @Get('robot')
+  robot(): never {
+    const refused = new Error('a robot has no place in friend_request.addressee_id');
+    throw new Error('store failed', { cause: Object.assign(refused, { code: 'PL026' }) });
+  }
   @Get('boom')
   boom(): never {
     throw new Error('the database ate my homework');
@@ -216,6 +221,22 @@ describe('HTTP observability', () => {
       status: 503,
     });
     expect(records().filter((r) => r.event === 'http.busy')).toHaveLength(0);
+  });
+
+  it('says in words that an account is a robot, without the table or a fault in the log (T-2357)', async () => {
+    lines.length = 0;
+    const refused = await app.inject({
+      method: 'GET',
+      url: '/probe/robot',
+      headers: { 'x-request-id': 'trace-robot-01' },
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({
+      error: 'conflict',
+      message: 'That account is one of the site’s robots. A robot only predicts.',
+      request_id: 'trace-robot-01',
+    });
+    expect(records().filter((r) => r.level === 'error')).toHaveLength(0);
   });
 });
 
