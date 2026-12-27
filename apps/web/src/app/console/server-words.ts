@@ -34,6 +34,7 @@ const QUEUES: Record<string, string> = {
   media: 'عکس‌ها',
   retention: 'پاک‌سازی دوره‌ای',
   'social-publishing': 'شبکه‌های اجتماعی',
+  'social-insights': 'آمار پست‌های شبکه‌های اجتماعی',
   'console-reminders': 'یادآورهای کنسول',
   watchdog: 'خود نگهبان',
 };

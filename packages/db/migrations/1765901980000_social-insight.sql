@@ -18,7 +18,10 @@
 -- asked".
 --
 -- `social_insight_run`, one row a run: when, what came of it as a closed word,
--- and what it cost in requests. Pruned after 90 days by its own writer.
+-- and what it cost in requests. Written before anything is asked, with the most
+-- it may cost, and settled after: a run that never came back is counted at its
+-- most, so the day's ceiling holds whatever happens to it. Pruned after 90 days
+-- by its own writer.
 
 SET LOCAL lock_timeout = '5s';
 
@@ -88,6 +91,7 @@ CREATE TABLE social_insight_run (
   id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   source        text NOT NULL CHECK (source IN ('buffer')),
   at            timestamptz NOT NULL,
+  finished_at   timestamptz CHECK (finished_at >= at),
   refusal       text CHECK (refusal IN ('not_set', 'unreadable', 'rejected', 'no_permission',
                                         'paused', 'unreachable', 'refused', 'unexpected')),
   http_status   smallint CHECK (http_status BETWEEN 100 AND 599),
@@ -98,13 +102,18 @@ CREATE TABLE social_insight_run (
   dropped       integer NOT NULL CHECK (dropped >= 0),
   CONSTRAINT social_insight_run_refused_reads_nothing CHECK (
     refusal IS NULL OR (posts_read = 0 AND readings_new = 0 AND dropped = 0)
+  ),
+  CONSTRAINT social_insight_run_unfinished_says_nothing CHECK (
+    finished_at IS NOT NULL
+    OR (refusal IS NULL AND http_status IS NULL AND posts_read = 0 AND readings_new = 0
+        AND dropped = 0)
   )
 );
 
 CREATE INDEX social_insight_run_at_idx ON social_insight_run (at DESC);
 
 COMMENT ON TABLE social_insight_run IS
-  'One run of the social posts'' readings (T-2331, D-600): refusal NULL is a good read; otherwise one closed word and the HTTP status, never the provider''s text. Pruned after 90 days by its own writer.';
+  'One run of the social posts'' readings (T-2331, D-600): finished_at NULL: under way, never came back, or reading was turned off meanwhile; requests is then the most it may have cost. Finished with refusal NULL is a good read; otherwise one closed word and the HTTP status, never the provider''s text. Pruned after 90 days by its own writer.';
 
 -- Down Migration
 

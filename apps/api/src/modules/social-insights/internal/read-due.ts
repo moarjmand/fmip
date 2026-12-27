@@ -3,7 +3,8 @@ import type { SocialReadRefusal } from '@fmip/contracts';
 /**
  * When the counts are read again (T-2331, D-600). The provider takes them from
  * the networks once a day, so two reads a day miss nothing; a refusal waits,
- * the longer when only a person can end it.
+ * the longer when only a person can end it. The job looks once an hour, so a
+ * wait may be an hour longer than it says here.
  */
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -22,21 +23,24 @@ const NEEDS_A_KEY: ReadonlySet<SocialReadRefusal> = new Set([
 ]);
 
 export interface LastRead {
-  /** The newest run; null: never. */
-  run: { at: Date; refusal: SocialReadRefusal | null } | null;
+  /** The newest run; null: never. `finished` is false for one under way or that never came back. */
+  run: { at: Date; finished: boolean; refusal: SocialReadRefusal | null } | null;
   /** When the key in use was entered. */
   keySetAt: Date | null;
-  /** Requests sent in the last 24 hours. */
+  /** Requests sent in the last 24 hours, an unfinished run's counted at its most. */
   requests: number;
 }
 
-export function readDue(last: LastRead, now: Date): boolean {
-  if (last.requests >= REQUESTS_A_DAY) return false;
+/** Whether to read now, given the most requests a reading sends: the day's ceiling is never passed. */
+export function readDue(last: LastRead, mostRequests: number, now: Date): boolean {
+  if (last.requests + mostRequests > REQUESTS_A_DAY) return false;
   if (last.run === null) return true;
-  if (last.keySetAt !== null && last.keySetAt > last.run.at) return true;
-  const { refusal } = last.run;
-  const wait =
-    refusal === null
+  const { refusal, finished } = last.run;
+  // One under way is waited for, whatever key was entered since.
+  if (finished && last.keySetAt !== null && last.keySetAt > last.run.at) return true;
+  const wait = !finished
+    ? RETRY_AFTER_MS
+    : refusal === null
       ? READ_EVERY_MS
       : NEEDS_A_KEY.has(refusal)
         ? KEY_RETRY_AFTER_MS

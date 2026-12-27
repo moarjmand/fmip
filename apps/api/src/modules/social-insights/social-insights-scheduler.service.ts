@@ -104,23 +104,47 @@ export class SocialInsightsScheduler implements OnModuleInit, OnApplicationShutd
     this.queue = null;
   }
 
-  /** One run, when there is one to do. */
+  /** One run, when there is one to do. What is past its time is let go of either way. */
   async collect(now = new Date()): Promise<ReadOutcome> {
+    const startedAt = Date.now();
+    await this.store.prune(now);
     if (!(await this.store.readingOn())) return { kind: 'off' };
-    const [last, keySetAt] = await Promise.all([this.store.last(now), this.ledger.keySetAt()]);
-    if (!readDue({ ...last, keySetAt }, now)) return { kind: 'not_due' };
     const posts = await this.ledger.sent(new Date(now.getTime() - READ_BACK_DAYS * DAY_MS));
     if (posts.length === 0) return { kind: 'nothing_sent' };
+    const keySetAt = await this.ledger.keySetAt();
+    const most = this.source.mostRequests;
+    const opened = await this.store.open(
+      this.source.source,
+      posts.length,
+      most,
+      (last) => readDue({ ...last, keySetAt }, most, now),
+      now,
+    );
+    if (opened === 'off' || opened === 'not_due') return { kind: opened };
 
-    // Made in the provider moments before they went out; a day over costs nothing.
-    const oldest = Math.min(...posts.map((p) => p.publishedAt.getTime()));
+    // Made in the provider moments before they were sent; a day over costs nothing.
+    const oldest = Math.min(...posts.map((p) => p.sentAt.getTime()));
     const answer = await this.source.read({
       refs: posts.map((p) => p.providerRef),
       since: new Date(oldest - DAY_MS),
     });
-    const report = await this.store.record(this.source.source, posts, answer, now);
+    const readAt = new Date(now.getTime() + Math.max(0, Date.now() - startedAt));
+    const report = await this.store.record(opened.run, this.source.source, posts, answer, readAt);
     if (report === null) return { kind: 'off' };
     const kind = report.refusal === null ? 'read' : 'refused';
+    if (
+      answer.ok &&
+      answer.complete &&
+      report.posts_read === 0 &&
+      oldest < now.getTime() - 2 * DAY_MS
+    ) {
+      // The provider takes counts once a day: by now some should be there. A key that
+      // may not read them can look like this instead of being refused.
+      this.log.warn('no post has any count, two days after the first went out', {
+        event: 'social_insights.no_counts',
+        posts: posts.length,
+      });
+    }
     this.log[kind === 'read' ? 'log' : 'warn'](
       kind === 'read' ? "the social posts' counts were read" : "the social posts' counts were not",
       { event: `social_insights.${kind}`, ...report, status: answer.ok ? null : answer.status },

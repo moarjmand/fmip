@@ -10,7 +10,8 @@ export interface SentPost {
   id: string;
   network: SocialNetwork;
   providerRef: string;
-  publishedAt: Date;
+  /** When the job took its slot and sent it: a post settled by hand is published days later. */
+  sentAt: Date;
 }
 
 /**
@@ -29,7 +30,7 @@ export class SocialLedger {
   /** The posts published from a time on, newest first. */
   async sent(since: Date): Promise<SentPost[]> {
     const { rows } = await this.pool.query<SentPost>(
-      `SELECT id, network, provider_ref AS "providerRef", published_at AS "publishedAt"
+      `SELECT id, network, provider_ref AS "providerRef", claimed_at AS "sentAt"
          FROM social_post
         WHERE state = 'published' AND published_at >= $1
         ORDER BY published_at DESC`,
