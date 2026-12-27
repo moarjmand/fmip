@@ -286,7 +286,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
     action: 'console_site_change',
     subject: 'console_user',
     enforced: 'api',
-    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again.",
+    what: "Changes to the site's settings from the agents console: the chat or the panels opened again, a story hidden or shown, a featured match ended, a language held back or offered again, the competitions' order saved.",
     routes: [
       'POST /console/site/switches/:name/resume',
       'POST /console/site/stories/:id/hide',
@@ -294,6 +294,7 @@ export const CEILINGS: readonly CeilingDefinition[] = [
       'POST /console/site/matches/:id/clear',
       'POST /console/site/languages/:locale/hold',
       'POST /console/site/languages/:locale/release',
+      'PUT /console/site/order',
     ],
   },
   // T-1880: a test message is a request from the API to a push service for each

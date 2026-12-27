@@ -716,7 +716,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         const writes = [...routes].filter(
           (r) => isWrite(r) && / \/console\/(canvas|members|site)\//.test(r),
         );
-        expect(writes.length).toBeGreaterThanOrEqual(18);
+        expect(writes.length).toBeGreaterThanOrEqual(19);
         const accepted: string[] = [];
         for (const route of writes) {
           const { method, path } = parts(route);

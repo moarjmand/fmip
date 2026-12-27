@@ -3,11 +3,14 @@ import type {
   ConsoleMe,
   ConsoleSiteChangedResponse,
   ConsoleSiteFeatureRequest,
+  ConsoleSiteOrderRequest,
+  ConsoleSiteOrderSavedResponse,
   ConsoleSiteTakeBackRequest,
   HoldableLocale,
   IncidentSwitchName,
 } from '@fmip/contracts';
 import type { PoolClient } from 'pg';
+import { CompetitionOrderService } from '../../admin/competition-order.service';
 import {
   type ActOutcome,
   type ActStep,
@@ -32,6 +35,7 @@ const ACTIONS = {
   feature_ended: 'console_site_change',
   language_held: 'console_site_change',
   language_released: 'console_site_change',
+  order_saved: 'console_site_change',
 } as const;
 type Action = keyof typeof ACTIONS;
 
@@ -44,9 +48,9 @@ const coveredBy = (ceiling: string): string[] =>
 
 /** Languages are the console owner's to hold back and to offer again. */
 export type SiteRefusal = 'owner_only';
-export type SiteOutcome =
-  | ActOutcome<ConsoleSiteChangedResponse, SiteRefusal>
-  /** No such story or match. */
+export type SiteOutcome<T = ConsoleSiteChangedResponse> =
+  | ActOutcome<T, SiteRefusal>
+  /** No such story, match or competition. */
   | { kind: 'missing'; message: string };
 
 /** What an owner's change was: made, or why it was not. */
@@ -69,6 +73,7 @@ export class ConsoleSiteActions {
     private readonly incident: IncidentSwitchesService,
     private readonly homepage: HomepageFeatureService,
     private readonly holds: LocaleHoldsService,
+    private readonly order: CompetitionOrderService,
   ) {}
 
   pause(by: ConsoleMe, name: IncidentSwitchName, reason: string): Promise<SiteOutcome> {
@@ -216,6 +221,31 @@ export class ConsoleSiteActions {
     // This process stops at once; the others read the table again within their few seconds.
     if (outcome.kind === 'done') this.incident.forget();
     return outcome;
+  }
+
+  /** The whole list at once; what it replaced is in the audit, so it can be put back. */
+  async saveOrder(
+    by: ConsoleMe,
+    locale: string | null,
+    { reason, order, seen }: ConsoleSiteOrderRequest,
+  ): Promise<SiteOutcome<ConsoleSiteOrderSavedResponse>> {
+    let moved = 0;
+    const target = ['competition_order', locale ?? 'default'] as const;
+    const outcome = await this.act(by, 'order_saved', target, reason, async (client, actorId) => {
+      const saved = await this.order.saveWithin(client, { locale, order, seen, actorId, reason });
+      switch (saved.kind) {
+        case 'unknown':
+          return { kind: 'missing', message: 'A competition that is not there.' };
+        case 'unchanged':
+          return { kind: 'conflict', message: 'The order is this one already.' };
+        case 'stale':
+          return { kind: 'conflict', message: CHANGED_SINCE };
+        case 'saved':
+          moved = saved.moved;
+          return { kind: 'done', previous: { order: saved.previous }, next: { order } };
+      }
+    });
+    return outcome.kind === 'done' ? { kind: 'done', value: { ...outcome.value, moved } } : outcome;
   }
 
   private async act(

@@ -11,6 +11,7 @@ import { IntelligenceModule } from '../intelligence/intelligence.module';
 import { LocaleHoldsModule } from '../locale-holds/locale-holds.module';
 import { SearchModule } from '../search/search.module';
 import { ConsoleSiteActionsController } from './console-site-actions.controller';
+import { ConsoleSiteOrderController } from './console-site-order.controller';
 import { ConsoleSiteController } from './console-site.controller';
 import { ConsoleSiteService } from './console-site.service';
 import { ConsoleSiteActions } from './internal/site-actions';
@@ -36,7 +37,7 @@ import { ConsoleSiteStore } from './internal/site-store';
     LocaleHoldsModule,
     SearchModule,
   ],
-  controllers: [ConsoleSiteController, ConsoleSiteActionsController],
+  controllers: [ConsoleSiteController, ConsoleSiteActionsController, ConsoleSiteOrderController],
   providers: [ConsoleSiteStore, ConsoleSiteService, ConsoleSiteActions],
 })
 export class ConsoleSiteModule {}

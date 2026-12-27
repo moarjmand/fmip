@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AdminCompetition, ConsoleSiteMark, ConsoleSiteNamed } from '@fmip/contracts';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
 
 export const ORDER_ACTION = 'catalog.competition_order_set';
@@ -10,6 +10,20 @@ export interface LastOrderChange extends ConsoleSiteMark {
   /** What moved: each competition's place before, null when it had none; undefined when nobody recorded it. */
   moved: { id: string; previous: number | null | undefined }[];
 }
+
+export type ListedCompetition = AdminCompetition & { country_id: string | null };
+
+export type OrderSaved =
+  /** `previous` is the list it replaced; `moved` counts the competitions whose place changed. */
+  | { kind: 'saved'; previous: string[]; moved: number }
+  /** Not the list the caller saw any more. */
+  | { kind: 'stale' }
+  | { kind: 'unchanged' }
+  /** A competition that is not there. */
+  | { kind: 'unknown' };
+
+const sameList = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
 
 /**
  * The competitions' order in the console (T-1162, D-154): the same write
@@ -29,14 +43,23 @@ export class PostgresCompetitionOrderStore {
 
   /** Every competition, in the order the scores page meets them: stated places first, then by country (international first) and name, as `fixtures/internal/arrange.ts` groups them. */
   async competitions(locale: string | null = null): Promise<AdminCompetition[]> {
-    const { rows } = await this.pool.query<AdminCompetition>(
-      `SELECT c.id, c.name, c.short_name, co.name AS country,
+    const all = await this.listed(locale);
+    return all.map(({ country_id: _, ...competition }) => competition);
+  }
+
+  /** The same with the country's id, which is what a name is found by in another language. */
+  async listed(
+    locale: string | null,
+    runner: Pick<PoolClient, 'query'> = this.pool,
+  ): Promise<ListedCompetition[]> {
+    const { rows } = await runner.query<ListedCompetition>(
+      `SELECT c.id, c.name, c.short_name, co.id AS country_id, co.name AS country,
               CASE WHEN $1::text IS NULL THEN c.display_order ELSE o.position END AS display_order,
               c.is_active
          FROM competition c
          LEFT JOIN country co ON co.id = c.country_id
          LEFT JOIN competition_display_order o ON o.competition_id = c.id AND o.locale = $1
-        ORDER BY 5 NULLS LAST, COALESCE(co.name, ''), c.name, c.id`,
+        ORDER BY 6 NULLS LAST, COALESCE(co.name, ''), c.name, c.id`,
       [locale],
     );
     return rows;
@@ -47,7 +70,7 @@ export class PostgresCompetitionOrderStore {
     locale: string | null,
     first: number,
   ): Promise<{ placed: number; total: number; first: ConsoleSiteNamed[] }> {
-    const all = await this.competitions(locale);
+    const all = await this.listed(locale);
     const placed = all.filter((c) => c.display_order !== null);
     return {
       placed: placed.length,
@@ -88,6 +111,69 @@ export class PostgresCompetitionOrderStore {
       reason: one.reason,
       moved: rows.map((row) => ({ id: row.id, previous: row.recorded ? row.previous : undefined })),
     };
+  }
+
+  /**
+   * The whole order at once (T-2305): the list becomes places 1 to n and every
+   * other competition loses its place, each change with its own audit row, on
+   * the caller's client. Every competition is locked first, as `setOrder`
+   * locks its one, so what is compared with `seen` is what is replaced.
+   */
+  async saveWithin(
+    client: PoolClient,
+    change: {
+      locale: string | null;
+      order: readonly string[];
+      seen: readonly string[];
+      actorId: string;
+      reason: string;
+    },
+  ): Promise<OrderSaved> {
+    await client.query(`SELECT 1 FROM competition ORDER BY id FOR NO KEY UPDATE`);
+    const all = await this.listed(change.locale, client);
+    const known = new Set(all.map((c) => c.id));
+    if (change.order.some((id) => !known.has(id))) return { kind: 'unknown' };
+    const previous = all.filter((c) => c.display_order !== null).map((c) => c.id);
+    if (!sameList(previous, change.seen)) return { kind: 'stale' };
+    if (sameList(previous, change.order)) return { kind: 'unchanged' };
+    const next = new Map(change.order.map((id, index) => [id, index + 1]));
+    const moved = all.filter((c) => (next.get(c.id) ?? null) !== c.display_order);
+    const write =
+      change.locale === null
+        ? `written AS (
+             UPDATE competition c SET display_order = m.next FROM moved m WHERE c.id = m.id
+           )`
+        : `removed AS (
+             DELETE FROM competition_display_order o USING moved m
+              WHERE m.next IS NULL AND o.competition_id = m.id AND o.locale = $6
+           ), written AS (
+             INSERT INTO competition_display_order (competition_id, locale, position)
+             SELECT m.id, $6, m.next FROM moved m WHERE m.next IS NOT NULL
+             ON CONFLICT (competition_id, locale)
+             DO UPDATE SET position = EXCLUDED.position, updated_at = now()
+           )`;
+    await client.query(
+      `WITH moved AS (
+         SELECT * FROM unnest($1::uuid[], $2::smallint[], $3::smallint[]) AS m (id, previous, next)
+       ), scope AS (
+         SELECT CASE WHEN $6::text IS NULL THEN '{}'::jsonb
+                     ELSE jsonb_build_object('locale', $6::text) END AS locale
+       ), ${write}
+       INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, previous, next)
+       SELECT $4, '${ORDER_ACTION}', 'competition', m.id::text, $5,
+              s.locale || jsonb_build_object('display_order', m.previous),
+              s.locale || jsonb_build_object('display_order', m.next)
+         FROM moved m, scope s`,
+      [
+        moved.map((c) => c.id),
+        moved.map((c) => c.display_order),
+        moved.map((c) => next.get(c.id) ?? null),
+        change.actorId,
+        change.reason,
+        change.locale,
+      ],
+    );
+    return { kind: 'saved', previous, moved: moved.length };
   }
 
   /**
