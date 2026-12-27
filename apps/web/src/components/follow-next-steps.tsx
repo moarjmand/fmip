@@ -1,3 +1,4 @@
+import { FollowSubmit } from '@/components/follow-submit';
 import Link from '@/components/ui/link';
 import type { FollowSuggestionsResponse } from '@fmip/contracts';
 import { FollowIntentMark } from '@/components/push-offer-mark';
@@ -153,10 +154,13 @@ function FollowButton({
       <input type="hidden" name="entity_type" value={type} />
       <input type="hidden" name="entity_id" value={id} />
       <FollowIntentMark />
-      <button type="submit" className="text-sm underline" data-testid="next-steps-follow">
-        <Translated locale={locale} message="feed.nextSteps.follow" />
-        <span className="sr-only"> {name}</span>
-      </button>
+      <FollowSubmit
+        locale={locale}
+        followed={false}
+        name={name}
+        size="sm"
+        testId="next-steps-follow"
+      />
     </form>
   );
 }

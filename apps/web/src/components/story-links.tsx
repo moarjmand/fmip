@@ -1,4 +1,5 @@
 import type { FollowedEntity, NewsEntity } from '@fmip/contracts';
+import { FollowSubmit } from '@/components/follow-submit';
 import Link from '@/components/ui/link';
 import { Translated } from '@/components/translated';
 import { storyFollowAction } from '@/lib/story-actions';
@@ -72,22 +73,14 @@ export function StoryFollowControls({
                   <input type="hidden" name="entity_type" value={entity.entity_type} />
                   <input type="hidden" name="entity_id" value={entity.entity_id} />
                   <input type="hidden" name="intent" value={followed ? 'unfollow' : 'follow'} />
-                  {followed && (
-                    <span className="text-muted" data-testid="story-following">
-                      <Translated locale={locale} message="story.follow.following" />
-                    </span>
-                  )}
-                  <button
-                    type="submit"
-                    className="inline-flex min-h-11 items-center underline"
-                    data-testid={followed ? 'story-unfollow' : 'story-follow-button'}
-                  >
-                    <Translated
-                      locale={locale}
-                      message={followed ? 'story.follow.unfollow' : 'story.follow.follow'}
-                    />
-                    <span className="sr-only"> {name}</span>
-                  </button>
+                  <FollowSubmit
+                    locale={locale}
+                    followed={followed}
+                    name={name}
+                    size="sm"
+                    className="min-h-touch"
+                    testId={followed ? 'story-unfollow' : 'story-follow-button'}
+                  />
                 </form>
               </li>
             );

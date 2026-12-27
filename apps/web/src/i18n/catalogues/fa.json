@@ -5758,21 +5758,9 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); reworded in T-1395 (D-210)."
   },
-  "story.follow.follow": {
-    "source": "Follow",
-    "text": "دنبال کردن",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
   "story.follow.following": {
     "source": "Following",
-    "text": "دنبال‌شده",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "story.follow.unfollow": {
-    "source": "Unfollow",
-    "text": "لغو دنبال کردن",
+    "text": "دنبال می‌کنید",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -6169,12 +6157,6 @@
   "feed.nextSteps.noTeams": {
     "source": "No fixture of this season names a team yet.",
     "text": "هنوز در هیچ دیدار این فصل نام تیمی ثبت نشده است.",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "feed.nextSteps.follow": {
-    "source": "Follow",
-    "text": "دنبال کردن",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
@@ -8959,12 +8941,6 @@
   "match.follow.start": {
     "source": "Follow this match",
     "text": "دنبال کردن این بازی",
-    "status": "translated",
-    "note": "Written by the agent at the maintainer's request (D-175)."
-  },
-  "match.follow.stop": {
-    "source": "Stop following",
-    "text": "لغو دنبال کردن",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },

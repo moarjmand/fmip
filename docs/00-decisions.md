@@ -1162,3 +1162,19 @@ Accepted · 2026-12-27 · T-2295 · Amends D-399 (the glyphs on a player's disc)
 **Decision.** One component, `GoalMark`, draws it in all three places, in ink: a ball for a goal and for a scored penalty, the ball in broken line for an own goal, a crossed ring for a missed penalty. Cards, substitutions and the kick-off keep their marks. The words beside a mark say the kind; the mark is hidden from assistive technology.
 
 **Rejected.** *The ball emoji*: every system draws its own, some in colour. *A penalty mark of its own*: the line already says "penalty", and at 14px a letter inside the ball cannot be read.
+
+
+## D-582 — One follow button: "Follow", then "Following"
+
+Accepted · 2026-12-27 · T-2296 · Amends D-364 (the match page's follow on a phone keeps its place, with the bell) · Follows the interface review of 2026-12-25, whose proposals the maintainer approved
+
+**Context.** Following was drawn seven ways: a filled button with a bell on a club, a competition and a player; an outlined one without it on a match and on the rail; underlined words under a story, in Settings and among the suggestions. Once followed, some said it in a line of their own above "Stop following", others beside "Unfollow", and Settings only offered to stop.
+
+**Decision.**
+1. One component, `FollowSubmit`, is the button of every form that follows a team, a competition, a player or a match: a bell and "Follow"; once followed, in the same place and size, a check and "Following". A second press stops it, and the button's name says so ("Following · Stop following").
+2. It is filled only on the page of the thing itself, and only while it is not followed; everywhere else it is outlined. A guest's button to sign in carries the same bell; under a story, and on a match from 768px, a guest reads one sentence that is the link. A club's next-match card, which stands under the club's own button, says a followed club is followed and offers no second way to stop.
+3. In Settings a followed one stays one row on a phone: its favourite control is a star there, with its words as its name.
+
+**Rejected.** *Two controls, a word and a way to stop*: twice the space on a phone, for something pressed rarely and undone with one more press. *The same button for the author of a post*: that one stands in a line of text, beside a name, and follows a member, not a team. *A question before stopping*: following again costs one press and loses nothing.
+
+**Consequences.** "Unfollow" and three other words for the same act leave the catalogues. In Persian the state reads «دنبال می‌کنید».
