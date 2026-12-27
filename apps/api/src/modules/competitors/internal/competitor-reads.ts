@@ -127,6 +127,7 @@ interface PageRow {
   asked_at: Date | null;
   asked_by: string | null;
   archived_at: Date | null;
+  rival_away: boolean;
 }
 
 /** A page with its pictures: whether it is covered, and whether a new picture is wanted. */
@@ -162,8 +163,9 @@ export function toPage(row: PageRow, pictures: CompetitorPicture[], today: strin
     latest,
     kept: kept.length,
     gone: pictures.length - kept.length,
+    // Nothing is asked for that could not be added: a link, or what was put away.
     due:
-      row.archived_at !== null || row.mode === 'link_only'
+      row.archived_at !== null || row.rival_away || row.mode === 'link_only'
         ? null
         : row.asked_at !== null
           ? { why: 'asked', asked_by: row.asked_by, asked_at: row.asked_at.toISOString() }
@@ -188,9 +190,11 @@ const COMPETITOR =
 const PAGE = `
   g.id, g.competitor_id, g.kind, g.topic, g.label, g.url, g.mode, g.terms_note,
   ${DAY('g.terms_read_on')} AS terms_read_on, read_.display_name AS terms_read_by,
-  g.asked_at, ask_.display_name AS asked_by, g.archived_at`;
+  g.asked_at, ask_.display_name AS asked_by, g.archived_at,
+  owner.archived_at IS NOT NULL AS rival_away`;
 const PAGE_FROM = `
   competitor_page g
+  JOIN competitor owner ON owner.id = g.competitor_id
   LEFT JOIN console_user read_ ON read_.id = g.terms_read_by
   LEFT JOIN console_user ask_ ON ask_.id = g.asked_by`;
 
