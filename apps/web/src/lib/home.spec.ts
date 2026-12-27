@@ -10,6 +10,7 @@ import type {
 import {
   accuracyFigure,
   featuredNotes,
+  fromTonight,
   heroMatch,
   heroVersion,
   homeBroadcasts,
@@ -53,6 +54,48 @@ const scores = (pinned: ScoreCard[], groups: ScoreCard[][]): ScoresResponse =>
   }) as unknown as ScoresResponse;
 
 describe('the homepage', () => {
+  it('holds what is in play past midnight, and nothing else of the day before (T-2292)', () => {
+    // 00:06 in Tehran on the 27th; the match began at 23:30 there on the 26th.
+    const late = card('late', 'live', '2026-12-26T20:00:00.000Z');
+    const over = card('over', 'finished', '2026-12-26T17:30:00.000Z', 'cup');
+    const next = card('next', 'scheduled', '2026-12-27T14:00:00.000Z');
+    const at = (list: ScoreCard[]) =>
+      fromTonight(scores([over], [list, [over]]), '2026-12-27', 'Asia/Tehran');
+    const night = at([late, next]);
+    expect(night.groups.map((g) => g.fixtures.map((c) => c.id))).toEqual([['late', 'next']]);
+    expect(night.pinned).toEqual([]);
+    expect(night.total).toBe(2);
+    expect(heroMatch(night, '2026-12-27', 'Asia/Tehran')).toEqual({
+      card: late,
+      slot: 'live',
+      sinceYesterday: true,
+    });
+    expect(keyDay(night, '2026-12-27', 'Asia/Tehran')).toBe('2026-12-27');
+    // Once it has ended it is yesterday's.
+    expect(at([{ ...late, status: 'finished' }, next]).total).toBe(1);
+    // Its panel and its broadcasts are on the page with it.
+    expect(todayFixtureIds(night, '2026-12-27', 'Asia/Tehran')).toEqual(['late', 'next']);
+  });
+
+  it('lets go at midnight of a match the provider stopped answering for (D-491)', () => {
+    const stuck = {
+      ...card('stuck', 'live', '2026-12-26T17:30:00.000Z'),
+      freshness: 'awaiting_update',
+    } as ScoreCard;
+    const real = card('real', 'live', '2026-12-26T20:35:00.000Z', 'cup');
+    const night = fromTonight(scores([], [[stuck], [real]]), '2026-12-27', 'Asia/Tehran');
+    expect(night.groups.flatMap((g) => g.fixtures.map((c) => c.id))).toEqual(['real']);
+    expect(heroMatch(night, '2026-12-27', 'Asia/Tehran')?.card.id).toBe('real');
+  });
+
+  it('leads with the bigger of two in play, whichever side of midnight each began on', () => {
+    // 23:30 and 00:05 in Tehran; the second is of the competition that ranks first.
+    const before = card('before', 'live', '2026-12-26T20:00:00.000Z', 'cup');
+    const after = card('after', 'live', '2026-12-26T20:35:00.000Z', 'pl');
+    const night = fromTonight(scores([], [[after], [before]]), '2026-12-27', 'Asia/Tehran');
+    expect(heroMatch(night, '2026-12-27', 'Asia/Tehran')?.card.id).toBe('after');
+  });
+
   it('reads the editor’s notes, and an unreachable answer as nothing featured', () => {
     expect(featuredNotes([{ fixture_id: 'a', note: 'Derby.' }]).get('a')).toBe('Derby.');
     expect(featuredNotes(null).size).toBe(0);
