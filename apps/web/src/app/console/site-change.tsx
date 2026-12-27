@@ -27,7 +27,7 @@ import { PASSWORD_WORDS } from './password-words';
 import { Badge } from './ui';
 import { Own } from './own';
 import { useT } from '#console-t';
-import { plural } from '@/lib/console-lang';
+import { type Words, plural } from '@/lib/console-lang';
 
 /**
  * Changing a setting on the console's page «مدیریت سایت» (T-2306, D-590). A
@@ -42,6 +42,9 @@ import { plural } from '@/lib/console-lang';
  */
 
 const NOTHING: SiteChangeState = { error: null, done: null, section: null, conflict: false };
+
+/** Not «بستن» alone: beside sign-ups that would read as closing them, and nothing would have been. */
+const CLOSE_FORM: Words = { fa: 'بستن فرم', en: 'Close this form' };
 
 interface Forms {
   state: SiteChangeState;
@@ -124,7 +127,7 @@ export function SiteChange({ offer }: { offer: SiteOffer }) {
         className={offer.danger === true ? DANGER : SECONDARY}
         onClick={() => setOpen(mine ? null : offer.key)}
       >
-        {mine ? t('بستن', 'Close') : offer.button}
+        {mine ? t(CLOSE_FORM) : offer.button}
         <span className="sr-only">
           {' '}
           <Own>{offer.about}</Own>
@@ -322,7 +325,7 @@ export function SiteChangeForm({ offer: offered, close }: { offer: SiteOffer; cl
           </button>
         )}
         <button type="button" disabled={busy} onClick={close} className={SECONDARY}>
-          {changed ? t('بستن', 'Close') : t('انصراف', 'Cancel')}
+          {changed ? t(CLOSE_FORM) : t('انصراف', 'Cancel')}
         </button>
       </div>
     </form>

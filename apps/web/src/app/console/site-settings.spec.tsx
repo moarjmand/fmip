@@ -319,6 +319,9 @@ describe('a change (T-2306)', () => {
       const html = form(offered);
       expect(html).toContain('این تنظیم در این فاصله عوض شده است');
       expect(html).toContain(opened.confirm);
+      // «بستن» alone would read as closing sign-ups.
+      expect(html).toContain('>بستن فرم<');
+      expect(html).not.toContain('>بستن<');
       // Nothing is left to send it with.
       expect(html).not.toContain('type="submit"');
     }

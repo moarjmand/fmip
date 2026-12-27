@@ -519,9 +519,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
       const open = (seen: string, password = PASSWORD) =>
         post('signups/open', { ...change, seen, password });
 
-      it('closes the door at once, and opens it for the console password alone', async () => {
+      it('closes the door at once, and says who did', async () => {
         expect((await page()).signups).toEqual({ state: 'open', last: null });
-        expect((await register('before')).status).toBe(201);
         expect(await code(post('signups/close', { reason: 'bots' }))).toBe(200);
         expect(await register('during')).toEqual(refused);
         const { signups, changes } = await page();
@@ -529,16 +528,19 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')("the site's s
           state: 'closed',
           last: { by: `cs_${RUN}_boss`, reason: 'bots' },
         });
-        const seen = signups!.last!.at;
         expect(changes![0]).toMatchObject({
           action: 'signups.close',
           by: `cs_${RUN}_boss`,
-          at: seen,
+          at: signups!.last!.at,
           about: null,
           entities: [],
         });
         expect(await code(post('signups/close'))).toBe(409);
+      });
 
+      it('opens it for the console password alone, and writes the password nowhere', async () => {
+        expect(await code(post('signups/close', { reason: 'bots' }))).toBe(200);
+        const seen = (await page()).signups!.last!.at;
         // The password first, then that it is still the closing the page showed.
         const wrong = await open(seen, 'not it');
         expect(wrong.statusCode).toBe(400);

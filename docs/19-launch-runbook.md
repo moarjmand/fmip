@@ -995,8 +995,9 @@ mkdir -p E:/FMIP/ops/incidents && ssh fmip-prod 'tar -C ~ -czf - incident-<stamp
 
 ### 4. Close sign-ups (writes; about a minute)
 
-The switch and its command are in section 2; during a match the guard (section 6) needs the
-reason:
+At once from the console's page «مدیریت سایت» (section 2). When the console itself may be in
+other hands, use the server's switch, which no page opens. It and its command are in section 2;
+during a match the guard (section 6) needs the reason:
 `bash deploy/rollout.sh --during-match="security incident <yyyy-mm-dd>: closing sign-ups" api`.
 
 - **Good result:** as in section 2: the rollout ends without an error, and
@@ -1209,9 +1210,10 @@ is not a trigger.
    `docker compose exec -T api node dist/cli/incident.js pause --switch chat --by <admin> --reason "<why>"`,
    then `--switch panel`. Reading, reactions, removals and reports keep working. Undo: `resume`.
 2. **Hide one story** (**writes**; seconds, but kept news boxes clear within 60 s and entity news lists within 5 minutes, D-503; do not restart the API to hurry it): `incident.js hide-story --id <uuid> --by <admin> --reason "<why>"`.
-3. **Close sign-ups** (**writes**; about a minute, a rollout of `api` only): section 2. During a predicted
+3. **Close sign-ups** (**writes**): on the console's page «مدیریت سایت», at once, with no deploy; or
+   the server's switch, about a minute, a rollout of `api` only: section 2. For the second, during a predicted
    match add `--during-match="closing sign-ups: <why>"`. Members who have an account keep signing in.
-   Check: `docker compose logs --since 5m api | grep -c identity.signups_closed` prints 1 or more.
+   Check of the second: `docker compose logs --since 5m api | grep -c identity.signups_closed` prints 1 or more.
 4. **Shed load** (**writes**; minutes, `.env` plus `rollout.sh api`): `09-deploy.md` section 10, "What is
    shed first at a match-day peak".
 5. **Cloudflare, in front of the server** (proposal, **not written, not tested, the maintainer's account**):
