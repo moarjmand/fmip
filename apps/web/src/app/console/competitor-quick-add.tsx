@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useT } from '#console-t';
 import { AddPicture } from './competitor-add';
-import { type AddGroup, FOCUS } from './competitor-words';
+import { type AddGroup, addTarget, FOCUS } from './competitor-words';
 
 /**
  * A picture added from any part of the page (T-2376, D-620): which page it is
@@ -23,7 +23,10 @@ export function QuickAdd({
   const t = useT();
   const [open, setOpen] = useState(false);
   const [id, setId] = useState('');
-  const target = groups.flatMap((group) => group.pages).find((page) => page.id === id);
+  // A picture on its way: closed or turned to another page, nobody would hear
+  // how it ended, and it would be sent again.
+  const [busy, setBusy] = useState(false);
+  const target = addTarget(groups, id);
   if (groups.length === 0) return null;
   return (
     <>
@@ -31,8 +34,9 @@ export function QuickAdd({
         type="button"
         aria-expanded={open}
         aria-controls="quick-add"
+        disabled={busy}
         onClick={() => setOpen(!open)}
-        className={`inline-flex min-h-touch items-center gap-1.5 rounded-control border px-4 text-sm font-bold ${FOCUS} ${
+        className={`inline-flex min-h-touch items-center gap-1.5 rounded-control border px-4 text-sm font-bold disabled:opacity-60 ${FOCUS} ${
           open
             ? 'border-strong bg-surface text-fg hover:bg-surface-raised'
             : 'border-transparent bg-brand text-on-brand'
@@ -53,8 +57,9 @@ export function QuickAdd({
               {t('عکس از کدام صفحه است؟', 'Which page is it of?')}
               <select
                 value={id}
+                disabled={busy}
                 onChange={(event) => setId(event.currentTarget.value)}
-                className="min-h-touch w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg focus:outline-2 focus:outline-focus"
+                className="min-h-touch w-full rounded-control border border-strong bg-canvas px-3 text-sm text-fg disabled:opacity-60 focus:outline-2 focus:outline-focus"
               >
                 <option value="">{t('انتخاب کنید', 'Choose')}</option>
                 {groups.map((group) => (
@@ -77,6 +82,7 @@ export function QuickAdd({
                 keepDays={target.keepDays}
                 account={target.account}
                 showing={null}
+                onBusy={setBusy}
               />
             )}
           </div>

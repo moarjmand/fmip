@@ -65,6 +65,7 @@ export function AddPicture({
   keepDays,
   account,
   showing,
+  onBusy,
 }: {
   base: string;
   pageId: string;
@@ -76,6 +77,11 @@ export function AddPicture({
   account: boolean;
   /** The picture open above the form, if any. */
   showing: string | null;
+  /**
+   * Given where the form stands on a list and not on the page itself: told
+   * while a picture is on its way, and the page opens as one that was gone to.
+   */
+  onBusy?: (busy: boolean) => void;
 }) {
   const t = useT();
   // Ready sentences for what is compared.
@@ -95,6 +101,8 @@ export function AddPicture({
   const [progress, setProgress] = useState<number | null>(null);
   const [said, setSaid] = useState<{ bad: boolean; words: string } | null>(null);
   const noteField = useRef<HTMLTextAreaElement>(null);
+  const busy = progress !== null;
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
 
   const forget = (): void =>
     setChosen((old) => {
@@ -193,7 +201,9 @@ export function AddPicture({
       setSaid({ bad: false, words: t('عکس اضافه شد.', 'Picture added.') });
       // The new picture opens, unless a remark on the one that is open is being written.
       const next = showing !== null && remarkBegun() ? showing : answer?.id;
-      router.replace(`${base}${pageHref(pageId, next)}`, { scroll: false });
+      const href = `${base}${pageHref(pageId, next)}`;
+      if (onBusy === undefined) router.replace(href, { scroll: false });
+      else router.push(href);
       router.refresh();
     };
     xhr.onerror = () => {

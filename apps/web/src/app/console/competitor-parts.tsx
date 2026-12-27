@@ -54,7 +54,7 @@ export function OpenPage({ url, children }: { url: string; children?: ReactNode 
   );
 }
 
-/** The top of a picture, whole in its width: a computer's keeps both its sides. */
+/** The top of a picture, as wide as the server's thumbnail of it. */
 export function Thumb({
   base,
   picture,

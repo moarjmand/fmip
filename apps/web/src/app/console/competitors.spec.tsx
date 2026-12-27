@@ -18,9 +18,11 @@ import {
 import { followed, moved } from './competitor-compare';
 import {
   addGroups,
+  addTarget,
   compareHref,
   comparedIds,
   comparedWords,
+  COVERAGE_WORDS,
   competitorsHref,
   competitorsQueryOf,
   duePages,
@@ -299,7 +301,14 @@ describe('side by side', () => {
   it('opens as the address says it is looked at', async () => {
     const p = `${OURS.id},${THEIRS.id}`;
     expect(await compare({ p, apart: '1' })).toContain('aria-pressed="false"');
-    expect(await compare({ p, over: '1' })).toContain('data-testid="overlaid"');
+    const over = await compare({ p, over: '1' });
+    expect(over).toContain('data-testid="overlaid"');
+    // Each of the two still says whether it is recent.
+    const shapes = [OURS, THEIRS].map(
+      (one) => COVERAGE_WORDS[one.fresh ? 'available' : 'delayed'].shape,
+    );
+    const said = [...over.matchAll(/<span aria-hidden="true">([●◐])<\/span>/g)];
+    expect(said.map((found) => found[1])).toEqual(shapes);
   });
 });
 
@@ -317,6 +326,10 @@ describe('the page', () => {
       .filter((it) => !it.archived)
       .flatMap((it) => it.pages.filter((page) => page.mode === 'by_hand' && !page.archived));
     expect([...ids].sort()).toEqual(byHand.map((page) => page.id).sort());
+    // The picture goes to the page that was chosen, and to none before one is.
+    for (const page of byHand)
+      expect(addTarget(groups, page.id)).toMatchObject({ id: page.id, url: page.url });
+    expect(addTarget(groups, '')).toBeUndefined();
   });
 
   it('shows each picture with its day, and folds away the pages without one', async () => {

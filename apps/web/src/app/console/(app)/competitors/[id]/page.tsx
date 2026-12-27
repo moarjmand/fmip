@@ -167,7 +167,7 @@ export default async function ConsoleCompetitorPage({ params, searchParams }: Pr
       )}
 
       {canAdd ? (
-        <div id={ADD_FORM} className="scroll-mt-4">
+        <div id={ADD_FORM} className="scroll-mt-20">
           <Card
             title={
               shown === null

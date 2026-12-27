@@ -253,6 +253,10 @@ export function addGroups(competitors: readonly Competitor[], t: ConsoleT): AddG
   ].filter((group) => group.pages.length > 0);
 }
 
+/** The page chosen in the list of pages, if one is. */
+export const addTarget = (groups: readonly AddGroup[], id: string): AddTarget | undefined =>
+  groups.flatMap((group) => group.pages).find((page) => page.id === id);
+
 /** Pictures side by side, in their order: the whole comparison is in its address. */
 export function compareHref(
   ids: readonly string[],

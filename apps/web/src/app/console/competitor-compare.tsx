@@ -154,7 +154,7 @@ export function CompareBoard({
             href={`${base}${competitorsHref()}`}
             className={`inline-flex min-h-touch items-center px-1 ${LINK} text-sm`}
           >
-            {t('افزودن عکس دیگر به مقایسه', 'Add another picture to it')}
+            {t('افزودن عکس دیگر به مقایسه', 'Add another picture to compare')}
           </Link>
         )}
       </div>
@@ -311,14 +311,16 @@ function Overlaid({
 }) {
   const t = useT();
   const [line, setLine] = useState(50);
-  const said = (one: CompetitorPictureOf): string =>
-    `${nameOf(one.competitor, t)}${t.comma}${t.when(one.seen_on, false)}`;
   return (
     <div className="flex flex-col gap-3" data-testid="overlaid">
       <label className="flex flex-col gap-1 text-sm text-fg" dir="ltr">
         <span className="flex justify-between gap-4 text-xs text-muted">
-          <bdi>{said(under)}</bdi>
-          <bdi>{said(above)}</bdi>
+          {[under, above].map((one) => (
+            <bdi key={one.id} className="flex flex-col gap-0.5">
+              <span className="font-bold text-fg">{nameOf(one.competitor, t)}</span>
+              <Coverage page={null} picture={one} />
+            </bdi>
+          ))}
         </span>
         <span className="sr-only">
           {t('خط میان دو عکس را جابه‌جا کنید', 'Move the line between the two pictures')}
