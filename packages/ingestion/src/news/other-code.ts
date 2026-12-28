@@ -786,21 +786,22 @@ export function cricketOf(headline: string, summary: string | null): boolean {
   return CRICKET_LEAGUES.test(`${headline}\n${summary ?? ''}`) || CRICKET.test(headline);
 }
 
-/**
- * The two football names darts has as well: its Premier League and its World
- * Championship. A "Premier League star" at the darts is a footballer watching.
- */
-const DARTS_SHARED = new RegExp(words('premier league(?! stars?)|(world )?championships?'), 'gi');
+/** The two football names darts has as well: its Premier League and its World Championship. */
+const DARTS_SHARED = new RegExp(words('premier league|(world )?championships?'), 'gi');
 const DARTS = new RegExp(words('darts'), 'i');
+/** A "Premier League star" at the darts is a footballer watching. */
+const FOOTBALLER_THERE = new RegExp(words('premier league stars?'), 'i');
 
 /**
  * A headline of the darts, as `footballEvidence` should read it: without the
- * names the two sports share, or `null` when it names no darts (T-2416:
- * "Beau Greaves gets verdict on Premier League call-up after World Darts
- * Championship heroics", filed to both competitions and shown on the news page).
+ * names the two sports share. `null` when it names no darts, or a footballer
+ * there (T-2416: "Beau Greaves gets verdict on Premier League call-up after
+ * World Darts Championship heroics", filed to both competitions and shown on
+ * the news page).
  */
 export function dartsHeadline(headline: string): string | null {
-  return DARTS.test(headline) ? headline.replace(DARTS_SHARED, ' ') : null;
+  if (!DARTS.test(headline) || FOOTBALLER_THERE.test(headline)) return null;
+  return headline.replace(DARTS_SHARED, ' ');
 }
 
 /**
