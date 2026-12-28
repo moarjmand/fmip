@@ -851,6 +851,8 @@ export interface NewsItemSignals {
  *   3. a broad section that is not football (`NOT_FOOTBALL_SECTIONS`), unless
  *      the headline says football or the item is filed to a club or person of
  *      ours, and its own words name no other sport;
+ *      Cricket (T-2273) and the darts (T-2416, D-648), whose competitions share
+ *      football's names, for an item filed to no club or person of ours;
  *   4. another sport in the item's own words (`otherCodeOf`), for an item a
  *      search brought or one filed to none of ours (D-290), with the markers
  *      a football story can also carry for a search's item filed to none of
@@ -895,8 +897,9 @@ export function notFootballOf(item: NewsItemSignals): NotFootball | null {
   ) {
     return 'other_sport';
   }
-  // T-2416: the darts, unless the headline says football beyond the names the two share.
-  const darts = ours ? null : dartsHeadline(item.headline);
+  // T-2416 (D-648): the darts, unless the headline says football beyond the names the two
+  // share; as with cricket, a football feed's own story filed to a competition is left alone.
+  const darts = ours || !unsure ? null : dartsHeadline(item.headline);
   if (darts !== null && !footballEvidence(darts)) return 'other_sport';
   const general = !item.searched && isGeneralSportsFeed(item.feedUrl);
   if (!general) {

@@ -789,8 +789,17 @@ export function cricketOf(headline: string, summary: string | null): boolean {
 /** The two football names darts has as well: its Premier League and its World Championship. */
 const DARTS_SHARED = new RegExp(words('premier league|(world )?championships?'), 'gi');
 const DARTS = new RegExp(words('darts'), 'i');
-/** A "Premier League star" at the darts is a footballer watching. */
-const FOOTBALLER_THERE = new RegExp(words('premier league stars?'), 'i');
+/**
+ * A footballer at the darts, watching: a "Premier League star", an "ex-Premier
+ * League ace", a "former England" player, a Premier League manager. Not
+ * "champion" or "winner", which the players of the darts are.
+ */
+const FOOTBALLER_THERE = new RegExp(
+  words(
+    '(ex|former)[- ](premier league|england)|premier league (stars?|aces?|legends?|players?|icons?|hero(es)?|hard ?m[ae]n|midfielders?|strikers?|defenders?|goalkeepers?|boss(es)?|managers?|referees?)',
+  ),
+  'i',
+);
 
 /**
  * A headline of the darts, as `footballEvidence` should read it: without the
