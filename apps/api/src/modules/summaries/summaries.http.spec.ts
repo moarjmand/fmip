@@ -15,7 +15,9 @@ import {
   type Intelligence,
   LANGUAGE_MODEL,
 } from '../intelligence/intelligence.port';
+import { PROMPT_VERSION } from './internal/match-facts';
 import { SummariesModule } from './summaries.module';
+import { SHOWN_PROMPTS, SummariesService, WITHHELD } from './summaries.service';
 
 /**
  * Match summaries through the API (T-412, T-413), with a scripted model: a
@@ -36,6 +38,8 @@ const MATCH = randomUUID();
 const UPCOMING = randomUUID();
 /** Finished, with a score and nothing else held: no summary is written from it (T-412). */
 const THIN = randomUUID();
+/** Finished, with a text written before the texts were held back (D-644). */
+const HELD = randomUUID();
 const robots: string[] = [];
 
 function cookieValue(setCookie: string | string[] | undefined): string {
@@ -134,6 +138,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
     pool = new Pool({ connectionString: DATABASE_URL });
+    // The machinery behind a shown prompt; that none is shown today has its own test below.
+    app.get(SummariesService).shownPrompts = [PROMPT_VERSION];
 
     await register(editor);
     await register(member);
@@ -151,20 +157,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       `INSERT INTO fixture (id, season_id, stage_id, round, kickoff_at, status)
        VALUES ($1, $3, $4, 'Matchday 23', now() - interval '2 hours', 'finished'),
               ($2, $3, $4, 'Matchday 24', now() + interval '5 days', 'scheduled'),
-              ($5, $3, $4, 'Matchday 22', now() - interval '3 hours', 'finished')`,
-      [MATCH, UPCOMING, PL_2025, REGULAR_SEASON, THIN],
+              ($5, $3, $4, 'Matchday 22', now() - interval '3 hours', 'finished'),
+              ($6, $3, $4, 'Matchday 21', now() - interval '4 hours', 'finished')`,
+      [MATCH, UPCOMING, PL_2025, REGULAR_SEASON, THIN, HELD],
     );
     await pool.query(
       `INSERT INTO fixture_participant (fixture_id, team_id, side)
        VALUES ($1, $2, 'home'), ($1, $3, 'away'), ($4, $2, 'home'), ($4, $3, 'away'),
-              ($5, $2, 'home'), ($5, $3, 'away')`,
-      [MATCH, HOME, AWAY, UPCOMING, THIN],
+              ($5, $2, 'home'), ($5, $3, 'away'), ($6, $2, 'home'), ($6, $3, 'away')`,
+      [MATCH, HOME, AWAY, UPCOMING, THIN, HELD],
     );
-    // MATCH holds one statistic, so its record is more than the score; THIN holds nothing else.
+    // MATCH and HELD hold one statistic, so their record is more than the score; THIN holds nothing else.
     await pool.query(
       `INSERT INTO fixture_stat (participant_id, metric, value)
-       SELECT id, 'shots', 9 FROM fixture_participant WHERE fixture_id = $1 AND side = 'home'`,
-      [MATCH],
+       SELECT id, 'shots', 9 FROM fixture_participant WHERE fixture_id = ANY($1::uuid[]) AND side = 'home'`,
+      [[MATCH, HELD]],
     );
     // Both finished matches have been asked for their detail (T-102): what is
     // missing from them is the provider's answer, not a fetch still queued.
@@ -197,7 +204,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       // Summaries and audit rows are immutable by design; a test's own rows go with the triggers off.
       await client.query(`SET session_replication_role = 'replica'`);
       await client.query(`DELETE FROM match_summary WHERE fixture_id = ANY($1::uuid[])`, [
-        [MATCH, UPCOMING, THIN],
+        [MATCH, UPCOMING, THIN, HELD],
       ]);
       await client.query(
         `DELETE FROM prediction_version WHERE prediction_id IN
@@ -212,7 +219,9 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       await client.query(`SET session_replication_role = 'origin'`);
       client.release();
     }
-    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [[MATCH, UPCOMING, THIN]]);
+    await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [
+      [MATCH, UPCOMING, THIN, HELD],
+    ]);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME, AWAY]]);
     await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`sm_${RUN}%`]);
     await pool.query(`DELETE FROM user_account WHERE id = ANY($1::uuid[])`, [robots]);
@@ -245,6 +254,38 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
     expect((await generate(MATCH, '   ')).status).toBe(400);
     expect((await generate(UPCOMING, 'first look')).body).toEqual({ outcome: 'not_finished' });
     expect((await generate(randomUUID(), 'first look')).status).toBe(404);
+  });
+
+  it('holds back a text that passes the gate while no prompt is shown, and asks for none by itself (D-644)', async () => {
+    const service = app.get(SummariesService);
+    // Nothing written and nothing going to be: a reader is not told "not yet".
+    expect((await current(HELD)).body).toMatchObject({ reason: 'not_generated', versions: 0 });
+    service.shownPrompts = SHOWN_PROMPTS;
+    expect((await current(HELD)).body).toMatchObject({ reason: 'rejected', versions: 0 });
+    service.shownPrompts = [PROMPT_VERSION];
+    script = { ...script, text: `${home} and ${away} drew.`, stop: 'end_turn' };
+    expect((await generate(HELD, 'before')).body).toMatchObject({ outcome: 'published' });
+    expect((await current(HELD)).body.summary.coverage).toBe('available');
+    service.shownPrompts = SHOWN_PROMPTS;
+    try {
+      // The text published before is no longer served; its row stays as it was.
+      expect((await current(HELD)).body).toMatchObject({
+        summary: { coverage: 'not_supplied', data: null },
+        reason: 'rejected',
+        versions: 1,
+      });
+      const before = asked.length;
+      expect((await generate(HELD, 'a trial')).body).toEqual({
+        outcome: 'rejected',
+        version_number: 2,
+        rejection: WITHHELD,
+      });
+      expect(asked.length).toBe(before + 1);
+      expect(await service.catchUp()).toEqual({ attempted: 0, published: 0 });
+      expect(asked.length).toBe(before + 1);
+    } finally {
+      service.shownPrompts = [PROMPT_VERSION];
+    }
   });
 
   it('publishes an answer that names only what the record holds, with the facts as the prompt and an audit row', async () => {

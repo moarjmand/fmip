@@ -1530,3 +1530,18 @@ Accepted · 2026-12-28 · T-2396 · From the review of T-2298
 **Rejected.** *A command for the 41 alone*: the next cause would leave others. *Placing on the feed's next reading of the item*: most of the 41 have left their feeds.
 
 **Consequences.** A joined story's own address stops answering, as it does for any joined story; an editor's marks on it would go with it (none of them is hidden, marked breaking, typed or under debate; counted 2026-12-28). A publisher with one bad item shows as partial, not failed, on the news sources page, and its other stories appear. A follower who asked for transfer or injury news is not told of a story whose item failed after its words were written.
+
+## D-644 — A machine-written match summary is not shown until its sentences are checked
+
+Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); takes effect with the maintainer's yes to the deploy
+
+**Context.** Since October a language model has written a short report after each match, and a gate published it when every name and every number in it was in the record. The gate never asked what was said *with* them. On 28 December 2026 the twelve texts published in the last fourteen days were read against their records. Ten say something their record contradicts: Juventus v Monza, 1–2, is told as a 2–1 win for Juventus; corners of 8–2 are given to the wrong side; players who went off are said to have come on; a 1–1 is called restoring a two-goal lead. An eleventh praises the defence of a side that conceded in the second minute. The gate also turned down 238 of the 250 texts, many for a possessive ("Gent’s") or for two names side by side, so a match page almost never had one. A gate rewritten to read names properly passed 147 of the 238, and the six of those read had the same mistakes.
+
+**Decision.**
+1. No text of a prompt is shown until a person has read that prompt's texts against their records. The prompts that passed are listed in the code (`SHOWN_PROMPTS`); today the list is empty, so the 98 published texts are no longer served. Their rows stay as they are.
+2. The model is not asked by itself while the current prompt is not in the list. An editor may still ask for one match: the text is stored as held back, which is how a new prompt or model is tried.
+3. The reader sees the sentence already on most match pages, that there is no written summary; an editor sees that the draft was held back. A prompt's version stands for its model too: another model takes a new version.
+
+**Rejected.** *Correcting the gate for possessives alone*: it would have put about ten times as many wrong texts on the site. *Checking the result only*: the winner was wrong once in twelve, other statements in nine more. *Deleting the texts*: versions are immutable, and they are the evidence. *A reason of its own in the answer*: the web still serving while a release replaces it fails on a reason it does not know, so the page of every finished match would have broken for about a minute (the review of 2026-12-28).
+
+**Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
