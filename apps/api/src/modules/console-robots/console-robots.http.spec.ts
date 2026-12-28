@@ -25,6 +25,7 @@ import {
 import { SettlementService } from '../predictions/settlement.service';
 import { RobotsStore } from '../robots/internal/robots-store';
 import { RobotsService } from '../robots/robots.service';
+import { RobotsDeskService } from '../robots/robots-desk.service';
 import { ConsoleRobotsModule } from './console-robots.module';
 
 /**
@@ -283,9 +284,31 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
 
     it('says there is none until the command has made them', async () => {
       for (const table of OWN_TABLES) await pool.query(`TRUNCATE ${SCHEMA}.${table}`);
-      expect((await get()).json()).toMatchObject({ acting: 'ready', robots: [], looked_at: null });
+      expect((await get()).json()).toMatchObject({
+        acting: 'ready',
+        robots: [],
+        looked_at: null,
+        overdue: { matches: 0, robots: [] },
+      });
       expect((await post('all/stop')).statusCode).toBe(404);
       expect(await consoleAudit()).toEqual([]);
+    });
+
+    it('says which matches wait too long, and for which robot, but not of one that is off', async () => {
+      const desk = app.get(RobotsDeskService, { strict: false });
+      const overdue = async (now: Date) => (await desk.overview(now)).overdue;
+      const none = { matches: 0, robots: [] };
+      await match(at(20));
+      await match(at(23));
+      // They come up a day ahead, and are answered in the first hours after that.
+      expect(await overdue(at(-1))).toEqual(none);
+      expect(await overdue(at(1))).toEqual({ matches: 1, robots: [coin, homeside, wall].sort() });
+      await post(`${wall}/stop`);
+      expect(await overdue(at(4))).toEqual({ matches: 2, robots: [coin, homeside].sort() });
+      // Too late for the first one: it is missed now, and no longer waited for.
+      expect(await overdue(at(19.5))).toEqual({ matches: 1, robots: [coin, homeside].sort() });
+      await tick(at(19.5));
+      expect(await overdue(at(19.5))).toEqual(none);
     });
 
     it('shows a robot by its rule, and its record out of its own answers', async () => {
@@ -462,6 +485,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       const stale = await post(`${coin}/start`, { reason: WHY, seen });
       expect(stale.statusCode).toBe(409);
       expect(stale.json<ApiError>().message).toBe('It was changed since this page was read.');
+      const never = await post(`${coin}/start`, { reason: WHY, seen: '9999-12-31T23:59:59.999Z' });
+      expect(never.statusCode).toBe(409);
 
       const now = (await one(coin)).robot.switched_at;
       const started = await post(`${coin}/start`, { reason: WHY, seen: now });

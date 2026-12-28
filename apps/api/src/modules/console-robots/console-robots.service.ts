@@ -37,10 +37,11 @@ export class ConsoleRobotsService {
   ) {}
 
   async page(by: ConsoleMe): Promise<ConsoleRobotsResponse> {
+    const now = new Date();
     return {
-      generated_at: new Date().toISOString(),
+      generated_at: now.toISOString(),
       acting: (await this.console.right(by)).kind,
-      ...(await this.robots.overview()),
+      ...(await this.robots.overview(now)),
     };
   }
 

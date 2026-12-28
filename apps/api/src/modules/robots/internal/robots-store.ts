@@ -43,6 +43,8 @@ export const MATCHES_A_DAY = 40;
 /** How long before kick-off a match comes up, and until when it is not too late. */
 export const HOURS_AHEAD = 24;
 export const HOURS_TOO_LATE = 1;
+/** From when an answer is overdue: at eighteen matches an hour, the most there can be take less. */
+export const HOURS_OVERDUE = 4;
 /** Days a robot does not repeat a sentence. */
 export const QUIET_DAYS = 7;
 
@@ -186,6 +188,30 @@ export class RobotsStore {
       [robotIds, now, limit],
     );
     return rows;
+  }
+
+  /**
+   * The matches that came up over four hours ago and still wait for a robot
+   * that was on all that time, and the names of those robots. While the job
+   * runs there are none; a match nobody can answer any more is not one of them.
+   */
+  async overdue(robotIds: string[], now: Date): Promise<{ matches: number; robots: string[] }> {
+    const { rows } = await this.pool.query<{ matches: number; robots: string[] }>(
+      `WITH listed AS (${listed(`f.status NOT IN ('postponed', 'cancelled')`)})
+       SELECT count(DISTINCT l.id)::int AS matches,
+              COALESCE(array_agg(DISTINCT substr(u.username, length('agent-') + 1)), '{}'::text[])
+                AS robots
+         FROM listed l ${SILENT}
+         JOIN user_account u ON u.id = r.user_id
+        WHERE l.place <= ${MATCHES_A_DAY} AND done.robot_id IS NULL AND l.status = 'scheduled'
+          AND (SELECT count(*) FROM fixture_participant p WHERE p.fixture_id = l.id) = 2
+          AND l.kickoff_at >= $2::timestamptz + interval '${HOURS_TOO_LATE} hours'
+          AND l.kickoff_at <= $2::timestamptz + interval '${HOURS_AHEAD - HOURS_OVERDUE} hours'
+          AND l.created_at < $2::timestamptz - interval '${HOURS_OVERDUE} hours'
+          AND r.updated_at < $2::timestamptz - interval '${HOURS_OVERDUE} hours'`,
+      [robotIds, now],
+    );
+    return rows[0]!;
   }
 
   /** The last matches of each side before `before`, newest first. */

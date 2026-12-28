@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { ConsoleRobot, ConsoleRobotOutcome, ConsoleRobotResponse } from '@fmip/contracts';
+import type {
+  ConsoleRobotOutcome,
+  ConsoleRobotResponse,
+  ConsoleRobotsResponse,
+} from '@fmip/contracts';
 import type { PoolClient } from 'pg';
 import { type RobotsChange, RobotsDeskStore, type Which } from './internal/robots-desk-store';
+import { RobotsStore } from './internal/robots-store';
 
 export type { RobotsChange, Which } from './internal/robots-desk-store';
 
@@ -12,14 +17,24 @@ export type { RobotsChange, Which } from './internal/robots-desk-store';
  */
 @Injectable()
 export class RobotsDeskService {
-  constructor(private readonly store: RobotsDeskStore) {}
+  constructor(
+    private readonly store: RobotsDeskStore,
+    private readonly work: RobotsStore,
+  ) {}
 
-  async overview(): Promise<{ robots: ConsoleRobot[]; looked_at: string | null }> {
+  async overview(
+    now: Date,
+  ): Promise<Pick<ConsoleRobotsResponse, 'robots' | 'looked_at' | 'overdue'>> {
     const robots = await this.store.robots(null);
     const looked = await this.store.lookedAt();
+    const acting = await this.work.acting();
     return {
       robots: robots.map(({ id: _, ...robot }) => robot),
       looked_at: looked?.toISOString() ?? null,
+      overdue: await this.work.overdue(
+        acting.map(({ id }) => id),
+        now,
+      ),
     };
   }
 
