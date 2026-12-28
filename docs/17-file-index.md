@@ -2054,7 +2054,7 @@ machine, `docs/18-handover.md`.
 | `lock.ts` | When predictions and pending picks on a match are locked (T-051, T-2026, D-493): kick-off has passed, or the match has ever been in play (`first_live_at`), or its status is anything but scheduled or postponed. |
 | `pending-pick-store.ts` | SQLSTATE raised by `refuse_pending_pick_not_open()` (migration 1765901300000); the hint says why. |
 | `pending-pick.ts` | The rules of a pending pick that are not SQL (T-1740, D-361), pure, so the spec covers them without a database: what a body must be, what the member is told when they choose, what a choice does to the pick already waiti… |
-| `prediction-store.ts` | More versions this hour than the `prediction` ceiling allows (T-2037). |
+| `prediction-store.ts` | The match's home and away were turned since the pick was worked out (T-2392). |
 | `resubmission.ts` | Whether a submission says exactly what the member's newest version already says (T-2037, sec-2026-12-06-02): the same outcome, score, confidence, reason tags in the same order, and explanation -- every field a member su… |
 | `settle.ts` | The settlement rules (blueprint 6.6: "a postponed or abandoned match is void until a valid settlement rule is applied"). |
 | `settlement-store.ts` | One settled prediction as the rating engine reads it (T-053). |

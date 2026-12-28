@@ -193,9 +193,10 @@ export async function turnFixture(client, options, say = console.log) {
     );
     for (const pick of standing) {
       await client.query(
+        // By the clock and not by the transaction, which began before the lock: this is the last word.
         `INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status, void_reason,
-                                 score_predicted, confidence)
-         VALUES ($1, $2, $3, $4, 'void', 'sides_turned', $5, $6)`,
+                                 score_predicted, confidence, settled_at)
+         VALUES ($1, $2, $3, $4, 'void', 'sides_turned', $5, $6, clock_timestamp())`,
         [
           run[0].id,
           pick.id,

@@ -304,6 +304,38 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
     }
   });
 
+  it('is the last word over a void written after it began', async () => {
+    const tag = randomUUID().slice(0, 8);
+    await client.query('BEGIN');
+    try {
+      const m = await seed(tag, true);
+      const id = await pick(m.fixture, { robot: `agent-turn-c${tag}` });
+      // A settlement run that took the match's lock first, though it began later.
+      await client.query(
+        `WITH run AS (INSERT INTO settlement_run (fixture_id, voided) VALUES ($1, 1) RETURNING id)
+         INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status, void_reason,
+                                 score_predicted, confidence, settled_at)
+         SELECT run.id, v.prediction_id, v.id, $1, 'void', 'postponed', true, 3, clock_timestamp()
+           FROM run, prediction_version v WHERE v.prediction_id = $2`,
+        [m.fixture, id],
+      );
+      const result = await turnFixture(
+        client,
+        { fixture: m.fixture, reason: 'the organiser’s own page', by: m.email },
+        () => {},
+      );
+      expect(result).toMatchObject({ voided: 1 });
+      const last = await client.query(
+        `SELECT void_reason FROM settlement WHERE prediction_id = $1
+          ORDER BY settled_at DESC, id DESC LIMIT 1`,
+        [id],
+      );
+      expect(last.rows).toEqual([{ void_reason: 'sides_turned' }]);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  });
+
   it('refuses for one person’s pick beside the robots’, writing nothing', async () => {
     const tag = randomUUID().slice(0, 8);
     await client.query('BEGIN');
