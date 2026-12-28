@@ -4122,7 +4122,7 @@ machine, `docs/18-handover.md`.
 | `match-panel.tsx` | The public match discussion (blueprint 10.2, T-251). **Reading is open, and the reading half renders for everybody including a signed-out visitor.** There is no branch in this file that hides the posts from anybody — th… |
 | `match-record.tsx` | The parts of the match centre that do not move during a match (T-1384, D-202): recent form, head-to-head and the season's coverage. |
 | `match-robots.spec.tsx` | The robots' picks on a match (T-2368, D-610, D-649): a fourth thing, each for itself. |
-| `match-robots.tsx` | How many stand in the open; the others are one press away. |
+| `match-robots.tsx` | What the site's robots picked on this match (T-2368, D-610): a fourth thing, under its own heading, apart from the model's forecast, the founder's analysis and the members' picks (rule 6). |
 | `match-row.spec.tsx` | The match row (the Design System's `MatchRow`, T-1508): status, the sides stacked home first, and the score or the model's three percentages with the receipt under the row, or a badge when there is no forecast. |
 | `match-row.tsx` | One match in a list (the Design System's `MatchRow`, T-1508, D-263): the status column, both teams stacked with home first, and at the end the score -- or, before kick-off, the model's three whole percentages over the o… |
 | `match-score-bar.spec.tsx` | The compact score bar and the sticky tab row (T-1742, D-363; boards P2-1a and P2-1b): what the bar says in each state, in English and Persian; that it is drawn from the band's own answer in the band's own render; and th… |
