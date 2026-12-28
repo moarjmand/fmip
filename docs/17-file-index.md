@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3362), grouped by folder, with one line on
+Every file in the repository (3364), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -352,11 +352,11 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 256
+- [`packages/db/migrations`](#packagesdbmigrations) — 257
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
-- [`packages/db/src`](#packagesdbsrc) — 31
+- [`packages/db/src`](#packagesdbsrc) — 32
 - [`packages/ingestion`](#packagesingestion) — 5
 - [`packages/ingestion/bakeoff`](#packagesingestionbakeoff) — 3
 - [`packages/ingestion/scripts`](#packagesingestionscripts) — 2
@@ -5204,6 +5204,7 @@ machine, `docs/18-handover.md`.
 | `1765901980000_social-insight.sql` | T-2331 (D-600): how our social posts were received, read once or twice a day from the service that sends them, and kept. |
 | `1765901981000_social-learning.sql` | T-2333 (D-602): what the team learns from its social posts, written down by the console's own people. |
 | `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
+| `1765901991000_robot-guards.sql` | A robot's row is refused wherever a member acts (T-2351, D-610 point 2). |
 
 ## packages/db/scripts
 
@@ -5271,6 +5272,7 @@ machine, `docs/18-handover.md`.
 | `person-candidates.spec.ts` | T-1864 (D-446 points 2 and 4): `person_duplicate_candidates()`, the function the data-quality check and `catalog.mjs --person-candidates` both read, and the operator's commands `--merge-people` (one pair, a batch file,… |
 | `person-merge.spec.ts` | `merge_person` and `merge_person_undo` (T-1863, D-446), against the real schema. |
 | `person-rename.spec.ts` | `catalog.mjs --rename-person` / `--rename-persons` (T-2020, D-487): a person's name put right by an administrator, audited with the previous value, all or nothing, never a mapping or a merge; and `--adopt-people` holds… |
+| `robot-guards.spec.ts` | A robot has a place in few tables, and somebody decided which (T-2351, D-610). |
 | `round-stage-twins.spec.ts` | The round rule -- the season's stage named as a match's round or as its first words, the longest name first -- is written three times (T-2010, rev-2026-12-02-02): `IngestStore.stageId` (what every poll derives), `catalo… |
 | `season-display-label.spec.ts` | `season_display_label` (T-1483, D-256): a season played within one calendar year is shown by its year; every other label is shown as stored. |
 | `seed.spec.ts` | Tests for `seed`. |
