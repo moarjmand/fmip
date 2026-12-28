@@ -12,6 +12,9 @@ import {
   availableTabs,
   countedUpcoming,
   currentMatchweek,
+  catchUpGroups,
+  catchUpMatches,
+  catchUpsOver,
   defaultRound,
   hasTable,
   lastResultDay,
@@ -812,6 +815,132 @@ describe('the season round by round (T-1636, D-298)', () => {
         seasonRounds('en', { results: [r14, early, r15a, done], fixtures: [r16] }, 'UTC'),
       )?.label,
     ).toBe('Matchweek 16');
+  });
+
+  describe('the matches put off from earlier rounds (T-2393, D-640)', () => {
+    // The Persian Gulf Pro League on 28 December 2026: the page opens on
+    // Matchweek 18, on 12 January, and two of Matchweek 13 are played tomorrow.
+    const done = (n: number, at: string) =>
+      played({ round: `Regular Season - ${n}`, kickoff_at: at });
+    const results = [
+      done(17, '2026-12-24T13:00:00.000Z'),
+      done(17, '2026-12-24T15:00:00.000Z'),
+      done(16, '2026-12-18T13:00:00.000Z'),
+      done(13, '2026-11-19T13:00:00.000Z'),
+    ];
+    const khorramabad = mw(13, '2026-12-29T12:00:00.000Z', { id: 'cu1' });
+    const babak = mw(13, '2026-12-29T14:00:00.000Z', { id: 'cu2' });
+    const january = mw(18, '2027-01-12T13:00:00.000Z', { id: 'n1' });
+    const at = (fixtures: SeasonFixture[]) =>
+      seasonRounds('en', { results, fixtures }, 'Asia/Tehran');
+    const ids = (rounds: ReturnType<typeof at>, shown = defaultRound(rounds)) =>
+      catchUpMatches(rounds, shown).map((m) => [m.round.label, m.fixture.id]);
+
+    it('lists what is played before the round the page opens on, with its own round', () => {
+      const rounds = at([khorramabad, babak, january]);
+      expect(defaultRound(rounds)?.label).toBe('Matchweek 18');
+      expect(ids(rounds)).toEqual([
+        ['Matchweek 13', 'cu1'],
+        ['Matchweek 13', 'cu2'],
+      ]);
+      expect(catchUpGroups(catchUpMatches(rounds, defaultRound(rounds)), 'Asia/Tehran')).toEqual([
+        { day: '2026-12-29', round: expect.anything(), fixtures: [khorramabad, babak] },
+      ]);
+    });
+
+    it('leaves out one played after that round begins, one with no date, and one gone quiet', () => {
+      const later = mw(13, '2027-01-20T13:00:00.000Z', { id: 'later' });
+      const postponed = mw(13, '2026-12-29T12:00:00.000Z', { id: 'off', status: 'postponed' });
+      const quiet = mw(16, '2026-12-27T12:00:00.000Z', {
+        id: 'quiet',
+        freshness: 'awaiting_update',
+      });
+      expect(ids(at([later, postponed, quiet, january]))).toEqual([]);
+    });
+
+    it('has none in a week with nothing put off', () => {
+      expect(ids(at([january]))).toEqual([]);
+      expect(catchUpMatches([], null)).toEqual([]);
+    });
+
+    it('leaves out the round shown, and keeps the others put off, while one is being played', () => {
+      const live = mw(13, '2026-12-29T12:00:00.000Z', { id: 'live', status: 'live' });
+      const other = mw(16, '2026-12-30T12:00:00.000Z', { id: 'other' });
+      const rounds = at([live, other, january]);
+      expect(defaultRound(rounds)?.label).toBe('Matchweek 13');
+      expect(ids(rounds)).toEqual([['Matchweek 16', 'other']]);
+    });
+
+    it('lists every other one when only matches put off are left', () => {
+      const other = mw(16, '2027-02-02T12:00:00.000Z', { id: 'other' });
+      const rounds = at([khorramabad, other]);
+      expect(defaultRound(rounds)?.label).toBe('Matchweek 13');
+      expect(ids(rounds)).toEqual([['Matchweek 16', 'other']]);
+    });
+
+    it('does not take a round for played by the one match brought forward from it', () => {
+      const week = (n: number, day: number, size: number) =>
+        Array.from({ length: size }, (_, i) =>
+          mw(n, `2027-01-${day}T1${i}:00:00.000Z`, { id: `w${n}-${i}` }),
+        );
+      const early = done(20, '2026-12-20T13:00:00.000Z');
+      const off = Array.from({ length: 3 }, (_, i) =>
+        mw(20, '2027-01-26T13:00:00.000Z', { id: `off${i}`, status: 'postponed' }),
+      );
+      const coming = [...week(18, 12, 4), ...week(19, 19, 4)];
+      // Stored alone, or with the rest of its round postponed and one after it to come.
+      for (const more of [[], [...off, ...week(21, 30, 4)]]) {
+        const rounds = seasonRounds(
+          'en',
+          { results: [early], fixtures: [...coming, ...more] },
+          'Asia/Tehran',
+        );
+        expect(defaultRound(rounds)?.label).toBe('Matchweek 18');
+        expect(ids(rounds)).toEqual([]);
+      }
+    });
+
+    it('measures a round by the usual one, not by one unusually large', () => {
+      const large = Array.from({ length: 12 }, (_, i) =>
+        played({ round: 'Regular Season - 5', kickoff_at: `2026-09-1${i % 10}T13:00:00.000Z` }),
+      );
+      const rounds = seasonRounds(
+        'en',
+        { results: [...results, ...large], fixtures: [khorramabad, babak, january] },
+        'Asia/Tehran',
+      );
+      expect(defaultRound(rounds)?.label).toBe('Matchweek 18');
+      expect(ids(rounds)).toHaveLength(2);
+    });
+
+    it('opens on the current round while it and a match put off are both being played', () => {
+      const late = mw(13, '2027-01-12T12:00:00.000Z', { id: 'late', status: 'live' });
+      const own = mw(18, '2027-01-12T13:00:00.000Z', { id: 'own', status: 'live' });
+      const fixtures = [late, own, mw(18, '2027-01-13T13:00:00.000Z')];
+      const rounds = at(fixtures);
+      expect(defaultRound(rounds)?.label).toBe('Matchweek 18');
+      // The header names the same round.
+      expect(currentMatchweek('en', { results, fixtures })?.label).toBe('Matchweek 18');
+      expect(ids(rounds)).toEqual([['Matchweek 13', 'late']]);
+    });
+
+    it('stands over the round the page opens on, never over another or over results', () => {
+      const page = { results, fixtures: [khorramabad, babak, january] };
+      const rounds = seasonRounds('en', page, 'Asia/Tehran');
+      const opening = defaultRound(rounds)!;
+      const other = rounds.find((r) => r.label === 'Matchweek 17')!;
+      const over = (...args: Parameters<typeof catchUpsOver>) =>
+        catchUpsOver(...args).map((m) => m.fixture.id);
+      const list = (view: 'upcoming' | 'results', asked: number | null = null) =>
+        matchList(view, rounds, page, asked);
+      expect(over('overview', rounds, opening, null)).toEqual(['cu1', 'cu2']);
+      expect(over('overview', rounds, other, null)).toEqual([]);
+      expect(over('matches', rounds, opening, list('upcoming'))).toEqual(['cu1', 'cu2']);
+      const thirteen = rounds.find((r) => r.label === 'Matchweek 13')!;
+      expect(over('matches', rounds, opening, list('upcoming', thirteen.number))).toEqual([]);
+      expect(over('matches', rounds, opening, list('results'))).toEqual([]);
+      expect(over('table', [], null, null)).toEqual([]);
+    });
   });
 
   it('counts the latest results back from the round opened on, or shows the last ones', () => {

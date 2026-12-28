@@ -1481,6 +1481,23 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
 
 
+## D-640 — Matches put off from earlier rounds stand over the round a league's page opens on
+
+Accepted · 2026-12-28 · T-2393 · Amends D-497 (point 1, and what it calls a round played) · From the walk's finding qa-2026-12-28-01
+
+**Context.** D-497 opens a league's page on the round the season is in, and leaves the matches of a round it has moved past in that round. On 28 December 2026 the Persian Gulf Pro League's page therefore opened on Matchweek 18, on 12 January, while two matches of Matchweek 13 were a day away: they were on the scores page and the home page, and on the league's own page only behind the rounds' menu.
+
+**Decision.**
+1. The page still opens on D-497's round. Over it, on the Overview and on the Matches tab's Upcoming, a card lists the matches of the rounds moved past that are being played, or are to come before the first match to come of the rounds that are not. Each day and round is a heading; the row and the model's bar are the round's own (D-378).
+2. A match with no new date, one awaiting an update, and one to be played after the next match of the rounds not moved past are not in it: they are in their own round, as before.
+3. The round shown is never in the card, since it lists its own matches. Another round the reader picks stands alone. With no such match there is no card and no sentence.
+4. A later round moves the season past the ones before it only when it has at least half as many results as the stage's rounds commonly have matches (their median, so one unusually large round changes nothing). D-497 asked for one result with nothing left to come, so one match brought forward, its round stored with it alone or with the rest postponed, would have headed whole ordinary rounds "Rearranged matches".
+5. While a match of a round moved past and one of a round that is not are both being played, the page opens on the second, its header names that one, and the card holds the first. D-497 opened on the first of the two in the season's order, and the other was on neither list.
+
+**Rejected.** *Opening on the earliest match's round*: D-497 left that for its reasons, a page headed "Matchweek 11" in December. *A line saying "2 matches come sooner"*: it names the lack and sends the reader to a menu for the matches. *Mixing them into the round's list*: a match would stand under a round it is not of.
+
+**Consequences.** Up to one more request for forecasts on a page with such a card.
+
 ## D-641 — A headline cut inside a hyphenated word is told by its address
 
 Accepted · 2026-12-28 · T-2394 · Amends D-561 (point 4, and its last consequence but one) · From the walk's finding qa-2026-12-25-01
