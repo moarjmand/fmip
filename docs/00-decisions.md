@@ -1328,6 +1328,15 @@ Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the 
 
 **Addition 2026-12-28 (T-2402, the maintainer's word: "yes, take it off").** The line of point 6 leaves the rest of the site too, which ends D-421 but for the home page's title (its point 3). About opens with the paragraph that stood under it; the site's description is what followed it, "Live football scores, match centres and the model's published accuracy, match by match."; the brand card (D-419, B10) says the slogan, with "together" lit, over the same strap. Nothing new is claimed in its place, and the model's record stays where it was, on its own pages. The card's alt text names the slogan in English inside each language's words. The card keeps D-262's mark until T-2401.
 
+**Addition 2026-12-29 (T-2401, the maintainer's word: "do all of it, all of it is approved").** The logo reaches the icons and the pictures, and D-262's three bars leave the site.
+1. *The small sign.* The whole logo cannot be read at 32px, so the favicon and the app icons are the logo's roof over a football, on the ink tile, in the logo's own turquoise. The ball is a plain one drawn for this file and not the logo's: it is read at 16px, and it does not hang on the desk's open question about where the logo's ball came from (d-2026-12-27-03).
+2. *The cards.* Every share card, the "called it" card and the social pictures carry the logo in fixed colours, Night on ink and Day on paper, from the same paths as the pages; the name in capitals beside it goes, since the logo is the name. A chat shows a card at a third of its size, so its ball is the one with fewer lines under 100px.
+3. *Rule 6.* On a card, too, the logo's turquoise says nothing about the model: the model's words keep their colour and the word "model".
+
+*Rejected:* the logo's own ball in the icon (its lines run into a grey disc at 32px), the letter S under the roof (it is not in the logo as a sign of its own), and an amber ball (amber is the site's accent, not the logo's).
+
+The clips keep the bars until T-2414: their reference frames are drawn in a container of their own.
+
 
 ## D-601 — How our posts' counts are read against each other: few claims, each with its posts
 

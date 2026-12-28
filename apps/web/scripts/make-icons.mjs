@@ -1,4 +1,4 @@
-// Draws the PWA icons (T-082) and the favicon from the mark (T-1492, D-262) without an image
+// Draws the PWA icons (T-082) and the favicon from the mark (T-2401, D-630) without an image
 // library: `public/icons/mark.svg` is read, its shapes rasterised with 4x4
 // supersampling, and the result written as PNG through zlib.
 //
@@ -13,9 +13,10 @@
 // runs once as its own CI step (`pnpm --filter @fmip/web icons:check`).
 //
 // The mark is deliberately limited to what this file can draw: a first
-// `<rect>` covering the whole view box (the tile) followed by `<rect>` and
-// `<circle>` shapes with a hex `fill`. Anything else is refused rather than
-// silently left out of the icons.
+// `<rect>` covering the whole view box (the tile) followed by `<rect>`,
+// `<circle>` and `<polygon>` shapes and crescents, each with a hex `fill`. A
+// crescent is a `<path>` of two arcs between the same two points. Anything
+// else is refused rather than silently left out of the icons.
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -63,6 +64,42 @@ function hex(value) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+const NUMBER = '(-?\\d+(?:\\.\\d+)?)';
+const CRESCENT = new RegExp(
+  `^M${NUMBER} ${NUMBER}A${NUMBER} ${NUMBER} 0 0 1 ${NUMBER} ${NUMBER}` +
+    `A${NUMBER} ${NUMBER} 0 0 0 ${NUMBER} ${NUMBER}Z$`,
+);
+
+/**
+ * A crescent's two circles, from a path that goes from its left end over the
+ * outer arc to its right end and back over the inner one. Both arcs are the
+ * shorter way round, a half circle at most, and bend up, so each centre lies on
+ * or under the line between the ends, which has to be level.
+ */
+function crescent(d) {
+  const n = (CRESCENT.exec(d ?? '') ?? []).slice(1).map(Number);
+  const [x1, y1, r, ry, x2, y2, inner, innerY, x3, y3] = n;
+  if (n.length === 0 || r !== ry || inner !== innerY || y1 !== y2 || x1 !== x3 || y1 !== y3) {
+    throw new Error(`mark.svg: a path must be one level crescent of two round arcs, got ${d}`);
+  }
+  const half = (x2 - x1) / 2;
+  const cx = x1 + half;
+  if (half <= 0 || half > r || half > inner) throw new Error(`mark.svg: no such crescent: ${d}`);
+  const below = (radius) => y1 + Math.sqrt(radius * radius - half * half);
+  return { kind: 'crescent', cx, foot: y1, cy: below(r), r, innerCy: below(inner), inner };
+}
+
+function points(text) {
+  const out = (text ?? '')
+    .trim()
+    .split(/\s+/)
+    .map((pair) => pair.split(',').map(Number));
+  if (out.length < 3 || out.some((p) => p.length !== 2 || !p.every(Number.isFinite))) {
+    throw new Error(`mark.svg: a polygon needs three "x,y" points or more, got ${text}`);
+  }
+  return out;
+}
+
 /** The mark's shapes, in paint order, in view-box units. */
 function parseMark(svg) {
   const body = svg.replace(/<!--[\s\S]*?-->/g, '');
@@ -91,6 +128,10 @@ function parseMark(svg) {
         r: Number(a.r),
         fill: hex(a.fill),
       });
+    } else if (tag === 'polygon') {
+      shapes.push({ kind: 'polygon', points: points(a.points), fill: hex(a.fill) });
+    } else if (tag === 'path') {
+      shapes.push({ ...crescent(a.d), fill: hex(a.fill) });
     } else {
       throw new Error(`mark.svg: <${tag}> cannot be drawn by make-icons.mjs`);
     }
@@ -109,14 +150,49 @@ function parseMark(svg) {
   return { box, tile, figure: shapes.slice(1) };
 }
 
+/** The box a shape lies in: most samples are outside it, and need no more than this. */
+function bounds(shape) {
+  if (shape.kind === 'circle' || shape.kind === 'crescent') {
+    const { cx, cy, r } = shape;
+    return [cx - r, cy - r, cx + r, cy + r];
+  }
+  if (shape.kind === 'rect') {
+    return [shape.x, shape.y, shape.x + shape.width, shape.y + shape.height];
+  }
+  const xs = shape.points.map(([x]) => x);
+  const ys = shape.points.map(([, y]) => y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** Whether a point is within `r` of a centre, without a square root: this runs millions of times. */
+const near = (dx, dy, r) => dx * dx + dy * dy <= r * r;
+
 function inside(shape, x, y) {
-  if (shape.kind === 'circle') return Math.hypot(x - shape.cx, y - shape.cy) <= shape.r;
+  if (shape.kind === 'circle') return near(x - shape.cx, y - shape.cy, shape.r);
+  if (shape.kind === 'crescent') {
+    return (
+      y <= shape.foot &&
+      near(x - shape.cx, y - shape.cy, shape.r) &&
+      !near(x - shape.cx, y - shape.innerCy, shape.inner)
+    );
+  }
+  if (shape.kind === 'polygon') {
+    let within = false;
+    for (let i = 0, j = shape.points.length - 1; i < shape.points.length; j = i, i += 1) {
+      const xi = shape.points[i][0];
+      const yi = shape.points[i][1];
+      const xj = shape.points[j][0];
+      const yj = shape.points[j][1];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) within = !within;
+    }
+    return within;
+  }
   const { x: left, y: top, width, height, rx } = shape;
   if (x < left || x > left + width || y < top || y > top + height) return false;
   if (rx <= 0) return true;
   const dx = Math.max(left + rx - x, x - (left + width - rx), 0);
   const dy = Math.max(top + rx - y, y - (top + height - rx), 0);
-  return Math.hypot(dx, dy) <= rx;
+  return near(dx, dy, rx);
 }
 
 /** A pixel function for `png`: the mark at `size` pixels. */
@@ -125,6 +201,13 @@ function draw({ box, tile, figure }, size, { maskable }) {
   const centre = box / 2;
   const scale = maskable ? MASKABLE_SCALE : 1;
   const bleed = maskable ? { ...tile, rx: 0 } : tile;
+  // The last painted first: the first shape a sample is inside of is the one seen.
+  const seen = figure
+    .map((shape) => {
+      const [x1, y1, x2, y2] = bounds(shape);
+      return { shape, x1, y1, x2, y2 };
+    })
+    .reverse();
   return (px, py) => {
     let r = 0;
     let g = 0;
@@ -139,7 +222,12 @@ function draw({ box, tile, figure }, size, { maskable }) {
         const fx = centre + (x - centre) / scale;
         const fy = centre + (y - centre) / scale;
         let colour = tile.fill;
-        for (const shape of figure) if (inside(shape, fx, fy)) colour = shape.fill;
+        for (let i = 0; i < seen.length; i += 1) {
+          const { shape, x1, y1, x2, y2 } = seen[i];
+          if (fx < x1 || fx > x2 || fy < y1 || fy > y2 || !inside(shape, fx, fy)) continue;
+          colour = shape.fill;
+          break;
+        }
         r += colour[0];
         g += colour[1];
         b += colour[2];

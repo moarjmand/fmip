@@ -147,13 +147,19 @@ test('in lite mode the slogan is words and the seats are not there', async ({ pa
 test('with the reader’s colours forced the slogan is words and the header has its line', async ({
   page,
 }) => {
+  const drawings: string[] = [];
+  page.on('request', (request) => {
+    if (/(seats|glow|slogan)[^/]*\.svg/.test(request.url())) drawings.push(request.url());
+  });
   await page.emulateMedia({ forcedColors: 'active' });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/en');
+  await page.goto('/en', { waitUntil: 'networkidle' });
   expect(
     (await page.getByTestId('home-slogan').locator('span').boundingBox())!.width,
   ).toBeGreaterThan(100);
   await expect(page.locator('.site-header')).toHaveCSS('border-bottom-width', '1px');
+  // The seats are not painted there, so they are not asked for either (T-2401).
+  expect(drawings).toEqual([]);
 });
 
 test('the competitions panel ends inside the window under the stand', async ({ page }) => {
@@ -187,6 +193,15 @@ test('on a phone the Menu opens over the stand, and its links are reached', asyn
   await page.goto('/en');
   await page.getByTestId('nav-menu').locator(':scope > summary').click();
   await expect(page.getByTestId('nav-sign-in')).toBeVisible();
+  // Under the stand the panel is shorter; past it, as tall as on every page (T-2401).
+  const tallest = () =>
+    page
+      .locator('.site-menu-panel')
+      .evaluate((element) => parseFloat(getComputedStyle(element).maxHeight));
+  expect(await tallest()).toBe(844 - 10.5 * 16);
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect(page.locator('.site-header')).toHaveAttribute('data-stuck', '');
+  expect(await tallest()).toBe(844 - 8.25 * 16);
   await page.getByTestId('nav-model').click();
   await expect(page).toHaveURL(/\/en\/model-accuracy$/);
 });

@@ -206,7 +206,7 @@ export function CalledItImage({
             })}
           >
             <div style={flex({ fontSize: 34, color: MUTED })}>{text.handle}</div>
-            <Wordmark host={host} size={28} />
+            <Wordmark host={host} end height={84} />
           </div>
         </div>
       </Frame>
@@ -234,7 +234,7 @@ export function CalledItImage({
         })}
       >
         <div style={flex({ fontSize: 26, color: MUTED })}>{text.handle}</div>
-        <Wordmark host={host} size={18} />
+        <Wordmark host={host} end />
       </div>
     </Frame>
   );
