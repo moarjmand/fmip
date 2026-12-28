@@ -17,7 +17,11 @@ import type {
   ConsoleRobotsChangedResponse,
   ConsoleRobotsResponse,
 } from '@fmip/contracts';
-import { CONSOLE_ROBOT_OUTCOMES, CONSOLE_ROBOTS_ALL } from '@fmip/contracts/console';
+import {
+  CONSOLE_ROBOT_OUTCOMES,
+  CONSOLE_ROBOT_PAGES,
+  CONSOLE_ROBOTS_ALL,
+} from '@fmip/contracts/console';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ConsoleSessions } from '../agents-console/console-sessions.service';
 import { type Checked, checkReason, checkTakeBack } from '../console-acting/console-reasons';
@@ -27,8 +31,6 @@ import { ConsoleRobotsService, type RobotsOutcome } from './console-robots.servi
 
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const NAME_MAX = 40;
-/** Further back than any page has: a year of forty matches a day. */
-const PAGE_MAX = 500;
 
 /**
  * The site's robots on the agents console (T-2363, D-610 point 10): a console
@@ -120,7 +122,8 @@ function outcomeOf(given: unknown): ConsoleRobotOutcome | null {
 function pageOf(given: unknown): number {
   if (given === undefined) return 1;
   const page = typeof given === 'string' && /^\d{1,3}$/.test(given) ? Number(given) : 0;
-  if (page < 1 || page > PAGE_MAX) throw invalid({ page: `A page, 1 to ${PAGE_MAX}.` });
+  if (page < 1 || page > CONSOLE_ROBOT_PAGES)
+    throw invalid({ page: `A page, 1 to ${CONSOLE_ROBOT_PAGES}.` });
   return page;
 }
 

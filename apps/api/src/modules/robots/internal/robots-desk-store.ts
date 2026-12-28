@@ -80,7 +80,7 @@ export class RobotsDeskStore {
            SELECT count(*) FILTER (WHERE c.outcome = 'picked')::int AS picked,
                   count(*) FILTER (WHERE c.outcome = 'passed')::int AS passed,
                   count(*) FILTER (WHERE c.outcome = 'missed')::int AS missed,
-                  max(c.called_at) AS last_answer_at
+                  max(c.called_at) FILTER (WHERE c.outcome <> 'missed') AS last_answer_at
              FROM robot_call c WHERE c.robot_id = r.user_id) calls
          CROSS JOIN LATERAL (
            SELECT count(*) FILTER (WHERE last.status = 'settled')::int AS settled,

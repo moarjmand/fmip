@@ -92,7 +92,7 @@ export function SiteForms({
 }
 
 /** What became of the last change of this part of the page. */
-export function SiteSaid({ section }: { section: string }) {
+export function SiteSaid({ section }: { section: SiteOffer['section'] }) {
   const { state } = useForms();
   const said = useRef<HTMLDivElement>(null);
   const words = state.section !== section ? null : state.conflict ? state.error : state.done;

@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3347), grouped by folder, with one line on
+Every file in the repository (3348), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -70,7 +70,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/channel-post/internal`](#appsapisrcmoduleschannel-postinternal) — 10
 - [`apps/api/src/modules/consensus`](#appsapisrcmodulesconsensus) — 6
 - [`apps/api/src/modules/consensus/internal`](#appsapisrcmodulesconsensusinternal) — 2
-- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 5
+- [`apps/api/src/modules/console-acting`](#appsapisrcmodulesconsole-acting) — 6
 - [`apps/api/src/modules/console-acting/internal`](#appsapisrcmodulesconsole-actinginternal) — 1
 - [`apps/api/src/modules/console-members`](#appsapisrcmodulesconsole-members) — 6
 - [`apps/api/src/modules/console-members/internal`](#appsapisrcmodulesconsole-membersinternal) — 5
@@ -1090,6 +1090,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `ceilings.ts` | The changes of the site made from the console, each by its name in the console's audit, with the ceiling of an hour it counts under (D-590, D-615). |
 | `console-acting.module.ts` | How the console changes the site (T-2301, D-591): `ConsoleActing`, and the answers its pages share (`console-replies.ts`). |
 | `console-acting.service.ts` | A change of the site made by a console person (D-575, D-591): one transaction in which the right to act is read, the ceiling counted, the change made by the module that owns it, the right read once more, and the console… |
 | `console-reasons.ts` | What a console person types when they change the site: why, and which state they saw (T-2304, D-590). |
@@ -1176,7 +1177,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `site-actions.ts` | Each change's name in the console's audit, and its ceiling. |
+| `site-actions.ts` | A change of this page, by its name in the console's audit less `site.`. |
 | `site-rules.spec.ts` | Tests for `site-rules`. |
 | `site-rules.ts` | Sign-ups opened again: a change taken back, with the console password typed again. |
 | `site-store.ts` | The last changes of the settings on the page, whoever made them: this page, the site's own pages and the server's command all write `audit_log`, so that is what is read (T-2303, D-590 point 5). |

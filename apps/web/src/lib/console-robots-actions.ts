@@ -6,6 +6,7 @@ import type { ConsoleRobotsChangedResponse } from '@fmip/contracts';
 import { CONSOLE_ROBOTS_ALL } from '@fmip/contracts/console';
 import { ROBOT_DONE } from '@/app/console/robot-words';
 import type { RobotAct, SiteChangeState } from '@/app/console/site-offers';
+import { storedReason } from '@/app/console/site-words';
 import { consoleCall } from './console-api';
 import { consoleUrl } from './console-base';
 import { CONFLICT_WORDS, refusal } from './console-refusals';
@@ -48,7 +49,7 @@ export async function changeRobots(_: SiteChangeState, form: FormData): Promise<
     {
       method: 'POST',
       body: {
-        reason: field(form, 'reason'),
+        reason: storedReason(field(form, 'reason')),
         ...(change.back ? { seen: field(form, 'seen') } : {}),
       },
     },

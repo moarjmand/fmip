@@ -1,3 +1,4 @@
+import { ceilingOf } from '../console-acting/ceilings';
 import { Injectable } from '@nestjs/common';
 import type {
   ConsoleMe,
@@ -25,8 +26,8 @@ const CHANGED_SINCE = 'It was changed since this page was read.';
 
 /**
  * What the console shows and changes of the robots (T-2363, D-615). Stopping
- * and hiding have no ceiling, as every stop here; starting counts under the
- * site's changes of an hour.
+ * and hiding have no ceiling, as every stop here; a start is one of the
+ * site's changes of an hour, together with those of the settings page.
  */
 @Injectable()
 export class ConsoleRobotsService {
@@ -83,13 +84,13 @@ export class ConsoleRobotsService {
     reason: string,
     make: (client: PoolClient, actorId: string) => Promise<RobotsChange>,
   ): Promise<RobotsOutcome> {
-    const action = `robots.${change}`;
+    const action = `robots.${change}` as const;
     try {
       return await this.console.act(
         by,
         {
           action,
-          ceiling: change === 'started' ? { name: 'console_site_change', covers: [action] } : null,
+          ceiling: ceilingOf(action),
           targetType: 'robot',
           targetId: which ?? CONSOLE_ROBOTS_ALL,
           reason,

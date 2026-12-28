@@ -1,7 +1,7 @@
 import type { ConsoleRobot, ConsoleRobotCall, ConsoleRobotOutcome } from '@fmip/contracts';
 import { CONSOLE_ROBOTS_ALL } from '@fmip/contracts/console';
 import { type ConsoleT, type Words, plural } from '@/lib/console-lang';
-import type { RobotAct, SiteOffer } from './site-offers';
+import type { RobotAct, RobotSection, SiteOffer } from './site-offers';
 
 /**
  * The words of the console's page of the site's robots (T-2363, D-615), in
@@ -99,7 +99,8 @@ export const CHANGE_WORDS: Record<string, Words> = {
   rule_changed: { fa: 'قاعده‌اش عوض شد', en: 'Its rule was changed' },
 };
 
-const REASONS: Record<'robot-stop' | 'robot-hide', readonly Words[]> = {
+/** One tap in place of a sentence; stored in Persian (D-584), so `site-words.ts` lists them too. */
+export const ROBOT_CHANGE_REASONS: Record<'robot-stop' | 'robot-hide', readonly Words[]> = {
   'robot-stop': [
     { fa: 'پیش‌بینی‌هایش عجیب است', en: 'Its picks look odd' },
     { fa: 'خطای داده', en: 'A data error' },
@@ -110,15 +111,26 @@ const REASONS: Record<'robot-stop' | 'robot-hide', readonly Words[]> = {
   ],
 };
 
-/** The changes of one robot, or of all: `section` is where the answer is said. */
+/** Where what became of a change is said: beside the robot it was made to, or beside all of them. */
+export const robotSection = (target: string): RobotSection => `robot-${target}`;
+
+/** The changes of one robot, or of all. */
 export function robotOffer(
   act: RobotAct,
-  about: { target: string; name: string; seen: string; section: string },
+  about: { target: string; name: string; seen: string },
   t: ConsoleT,
 ): SiteOffer {
-  const { target, name, seen, section } = about;
+  const { target, name, seen } = about;
   const all = target === CONSOLE_ROBOTS_ALL;
-  const shared = { key: `${act}-${target}`, section, about: name, target, act } as const;
+  const shared = {
+    // Stopping and starting one are the two ways of the same switch: an open form then says so when
+    // the page is read again under it. Of all of them, both are offered at once.
+    key: act === 'robot-hide' || all ? `${act}-${target}` : `robot-switch-${target}`,
+    section: robotSection(target),
+    about: name,
+    target,
+    act,
+  } as const;
   switch (act) {
     case 'robot-stop':
       return {
@@ -126,11 +138,13 @@ export function robotOffer(
         danger: true,
         button: all ? t('همه را متوقف کن…', 'Stop them all…') : t('متوقف کن…', 'Stop…'),
         confirm: t(
-          `${all ? 'همه‌ی ربات‌ها متوقف شوند' : `«${name}» متوقف شود`}؟ حداکثر تا ده دقیقه‌ی دیگر برای بازی تازه‌ای پیش‌بینی نمی‌کنند. پیش‌بینی‌های قبلی می‌ماند و درست و نادرستشان مثل همیشه حساب می‌شود.`,
-          `Stop ${all ? 'all the robots' : name}? Within ten minutes no new match is predicted. Earlier picks stay, and are judged by the results as always.`,
+          all
+            ? 'همه‌ی ربات‌ها متوقف شوند؟ حداکثر ده دقیقه‌ی دیگر می‌ایستند و از آن پس، تا وقتی دوباره روشن نشوند، برای هیچ بازی تازه‌ای پیش‌بینی نمی‌کنند. پیش‌بینی‌های قبلی می‌ماند و درست و نادرستشان مثل همیشه حساب می‌شود.'
+            : `«${name}» متوقف شود؟ حداکثر ده دقیقه‌ی دیگر می‌ایستد و از آن پس، تا وقتی دوباره روشن نشود، برای هیچ بازی تازه‌ای پیش‌بینی نمی‌کند. پیش‌بینی‌های قبلی می‌ماند و درست و نادرستشان مثل همیشه حساب می‌شود.`,
+          `Stop ${all ? 'all the robots' : name}? Within ten minutes the work ends, and no new match is predicted until ${all ? 'they are' : 'it is'} started again. Earlier picks stay, and are judged by the results as always.`,
         ),
         submit: all ? t('همه را متوقف کن', 'Stop them all') : t('متوقف کن', 'Stop'),
-        reasons: REASONS[act].map((reason) => t(reason)),
+        reasons: ROBOT_CHANGE_REASONS[act].map((reason) => t(reason)),
       };
     case 'robot-start':
       return {
@@ -138,7 +152,7 @@ export function robotOffer(
         seen,
         button: all ? t('همه را روشن کن…', 'Start them all…') : t('روشن کن…', 'Start…'),
         confirm: t(
-          `${all ? 'همه‌ی ربات‌های متوقف روشن شوند' : `«${name}» روشن شود`}؟ حداکثر تا ده دقیقه‌ی دیگر پیش‌بینی بازی‌های یک روز آینده شروع می‌شود. اگر از بازدیدکننده‌ها پنهان باشد، پنهان می‌ماند.`,
+          `${all ? 'همه‌ی ربات‌های متوقف روشن شوند' : `«${name}» روشن شود`}؟ پیش‌بینی بازی‌های یک روز آینده حداکثر ده دقیقه‌ی دیگر شروع می‌شود. هر چه از بازدیدکننده‌ها پنهان است، پنهان می‌ماند.`,
           `Start ${all ? 'all the robots that are stopped' : name}? Within ten minutes the matches of the next day are being predicted. What is hidden from visitors stays hidden.`,
         ),
         submit: all ? t('همه را روشن کن', 'Start them all') : t('روشن کن', 'Start'),
@@ -153,7 +167,7 @@ export function robotOffer(
           `Hide ${all ? 'all the robots, at once,' : name} from the site’s visitors? The work goes on and nothing is deleted. This page cannot show them again.`,
         ),
         submit: all ? t('همه را پنهان کن', 'Hide them all') : t('پنهان کن', 'Hide'),
-        reasons: REASONS[act].map((reason) => t(reason)),
+        reasons: ROBOT_CHANGE_REASONS[act].map((reason) => t(reason)),
       };
   }
 }

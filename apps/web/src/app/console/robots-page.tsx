@@ -29,6 +29,7 @@ import {
   robotName,
   robotOffer,
   robotReason,
+  robotSection,
 } from './robot-words';
 import { SiteChange, SiteForms, SiteReadAt, SiteSaid, SiteStale } from './site-change';
 import { Mark } from './site-mark';
@@ -79,7 +80,7 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
         aria-label={t('در یک نگاه', 'At a glance')}
       >
         <Figure
-          label={t('کار می‌کنند', 'Working')}
+          label={t('روشن‌اند', 'On')}
           value={t.n(acting)}
           tone={acting === 0 ? 'text-danger' : undefined}
         >
@@ -116,7 +117,7 @@ export function RobotsOverview({ data }: { data: ConsoleRobotsResponse }) {
         </h2>
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {robots.map((robot) => (
-            <RobotCard key={robot.name} robot={robot} />
+            <RobotCard key={robot.name} robot={robot} now={data.generated_at} />
           ))}
         </ul>
       </section>
@@ -178,11 +179,10 @@ function Everyone({ robots, may }: { robots: readonly ConsoleRobot[]; may: boole
     target: CONSOLE_ROBOTS_ALL,
     name: t('همه‌ی ربات‌ها', 'all the robots'),
     seen: newest(robots),
-    section: CONSOLE_ROBOTS_ALL,
   };
   return (
     <Card title={t('همه با هم', 'All at once')}>
-      <SiteSaid section={CONSOLE_ROBOTS_ALL} />
+      <SiteSaid section={robotSection(CONSOLE_ROBOTS_ALL)} />
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <p className="max-w-measure flex-1 basis-60 text-sm text-muted">
           {t(
@@ -243,8 +243,8 @@ function Records({ robots }: { robots: readonly ConsoleRobot[] }) {
           <>
             {' '}
             {t(
-              `خط عمودی سهم «${robotName(coin!, t)}» است (${t.percent(Math.round(line))}): قاعده‌ای که از آن عقب‌تر است از شیر یا خط بهتر نیست.`,
-              `The line across is ${robotName(coin!, t)}’s share (${t.percent(Math.round(line))}): a rule behind it does no better than a tossed coin.`,
+              `خط عمودی سهم «${robotName(coin!, t)}» است (${t.percent(Math.round(line))}): قاعده‌ای که از آن رد نشده، تا اینجا از شیر یا خط جلوتر نیست.`,
+              `The line across is ${robotName(coin!, t)}’s share (${t.percent(Math.round(line))}): a rule that has not passed it is not ahead of a tossed coin so far.`,
             )}
           </>
         )}
@@ -366,7 +366,7 @@ function States({ robot }: { robot: ConsoleRobot }) {
   return (
     <span className="flex flex-wrap gap-1">
       {robot.acting ? (
-        <Badge tone={WORKS}>{t('کار می‌کند', 'Working')}</Badge>
+        <Badge tone={WORKS}>{t('روشن', 'On')}</Badge>
       ) : (
         <Badge tone={STOPPED}>{t('متوقف', 'Stopped')}</Badge>
       )}
@@ -390,6 +390,22 @@ function LastChange({ robot }: { robot: ConsoleRobot }) {
   );
 }
 
+/** On is only the switch; whether it works is when it last answered. */
+function LastAnswer({ robot, now }: { robot: ConsoleRobot; now: string }) {
+  const t = useT();
+  const { last_answer_at: at } = robot;
+  return (
+    <p className="text-xs text-muted">
+      {at === null
+        ? t('هنوز به هیچ بازی‌ای پاسخ نداده است.', 'It has not answered on any match yet.')
+        : t(
+            `آخرین پاسخ: ${t.ago(minutesBetween(at, now))}`,
+            `Last answer: ${t.ago(minutesBetween(at, now))}`,
+          )}
+    </p>
+  );
+}
+
 /** Its buttons; each one's form opens on a line of its own under them. */
 function Changes({ robot }: { robot: ConsoleRobot }) {
   const t = useT();
@@ -397,7 +413,6 @@ function Changes({ robot }: { robot: ConsoleRobot }) {
     target: robot.name,
     name: robotName(robot, t),
     seen: robot.switched_at,
-    section: robot.name,
   };
   return (
     <div className="flex flex-wrap gap-2">
@@ -408,7 +423,7 @@ function Changes({ robot }: { robot: ConsoleRobot }) {
 }
 
 /** Its rule and how it stands; its own buttons are on its page, one tap away. */
-function RobotCard({ robot }: { robot: ConsoleRobot }) {
+function RobotCard({ robot, now }: { robot: ConsoleRobot; now: string }) {
   const t = useT();
   return (
     <li className="flex flex-col gap-3 rounded-card border border-default bg-surface p-4">
@@ -419,7 +434,10 @@ function RobotCard({ robot }: { robot: ConsoleRobot }) {
         <States robot={robot} />
       </div>
       <p className="flex-1 text-sm text-fg">{t.lang === 'fa' ? robot.rule.fa : robot.rule.en}</p>
-      <LastChange robot={robot} />
+      <div className="flex flex-col gap-1">
+        <LastAnswer robot={robot} now={now} />
+        <LastChange robot={robot} />
+      </div>
     </li>
   );
 }
@@ -456,7 +474,7 @@ export function RobotPage({
       <SiteStale at={data.generated_at} />
       <ReadOnly acting={data.acting} />
       <Card title={t('وضعیت و قاعده', 'State and rule')}>
-        <SiteSaid section={robot.name} />
+        <SiteSaid section={robotSection(robot.name)} />
         <div className="flex flex-col gap-3">
           <States robot={robot} />
           <p className="max-w-measure text-sm text-fg">
@@ -468,6 +486,7 @@ export function RobotPage({
               `Version ${t.n(robot.rule.version)} of the rule, since ${t.when(now?.since ?? robot.rule.since, false)}.`,
             )}
           </p>
+          <LastAnswer robot={robot} now={data.generated_at} />
           <LastChange robot={robot} />
           {data.acting === 'ready' && <Changes robot={robot} />}
           {before.length > 0 && (
@@ -577,7 +596,12 @@ export function RobotPage({
             <p className="text-sm text-muted">
               {counts.all === 0
                 ? t('هنوز به هیچ بازی‌ای پاسخ نداده است.', 'It has not answered on any match yet.')
-                : t('در این دسته چیزی نیست.', 'There is nothing in this group.')}
+                : data.total > 0
+                  ? t(
+                      'این صفحه خالی است؛ پاسخ‌ها در صفحه‌های پیش از این‌اند.',
+                      'This page is empty; the answers are on the pages before it.',
+                    )
+                  : t('در این دسته چیزی نیست.', 'There is nothing in this group.')}
             </p>
           </Card>
         ) : (

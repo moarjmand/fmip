@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSOLE_T, type ConsoleLang } from '@/lib/console-lang';
 import { ConsoleLangProvider } from './lang-context';
 import { ROBOT_REASONS, robotName, robotOffer } from './robot-words';
+import { reasonWords } from './site-words';
+import { auditReasonWords } from './words';
 import { ROBOTS, ROBOT_CALLS, ROBOT_DATA, robotAnswer, robotsAnswer } from './robots.fixture';
 import type { SiteChangeState } from './site-offers';
 import { SITE_NOW, before } from './site.fixture';
@@ -125,7 +127,7 @@ describe('all of them (T-2363)', () => {
   it('says how many work, how many visitors see, and when a match was last looked at', () => {
     const html = text(overview({ robots: without('wall', { acting: false }) }));
     for (const words of [
-      'کار می‌کنند ۱۱ ۱ ربات متوقف است',
+      'روشن‌اند ۱۱ ۱ ربات متوقف است',
       'بازدیدکننده‌ها می‌بینند ۰ همه پنهان‌اند',
       '۱۲ دقیقه پیش',
       'جدا از مدل پیش‌بینی و جدا از امتیاز کاربران',
@@ -183,6 +185,13 @@ describe('all of them (T-2363)', () => {
       expect(buttons(html)).toEqual([]);
       expect(buttons(one({ acting }))).toEqual([]);
     }
+  });
+
+  it('says when each last answered, since on is only its switch', () => {
+    const html = text(overview());
+    expect(html.match(/آخرین پاسخ: ۳۵ دقیقه پیش/g)).toHaveLength(4);
+    expect(html.match(/هنوز به هیچ بازی‌ای پاسخ نداده است\./g)).toHaveLength(8);
+    expect(text(one())).toContain('آخرین پاسخ: ۳۵ دقیقه پیش');
   });
 
   it('says there is none yet, in place of an empty table', () => {
@@ -253,6 +262,7 @@ describe('one of them (T-2363)', () => {
 
   it('says a group is empty, apart from a robot that has not begun', () => {
     expect(text(one({ calls: [], total: 0 }, 'missed'))).toContain('در این دسته چیزی نیست.');
+    expect(text(one({ calls: [], total: 7, page: 9 }))).toContain('این صفحه خالی است؛');
     const fresh = ROBOTS.find((robot) => robot.name === 'wall')!;
     expect(text(one({ robot: fresh, reasons: [], calls: [], total: 0 }))).toContain(
       'هنوز به هیچ بازی‌ای پاسخ نداده است.',
@@ -292,8 +302,10 @@ describe('the pages (T-2363)', () => {
       OnePage({ params: params({ name: 'form' }), searchParams: params(query) });
     await open({ outcome: 'picked', page: '3' });
     await open({ outcome: 'everything', page: '-1' });
+    await open({ page: '501' });
     expect(world.asked).toEqual([
       { path: 'form?outcome=picked&page=3', body: 'fa' },
+      { path: 'form?page=1', body: 'fa' },
       { path: 'form?page=1', body: 'fa' },
     ]);
   });
@@ -305,7 +317,7 @@ describe('a change (T-2363)', () => {
     for (const [name, value] of Object.entries(values)) form.set(name, value);
     return changeRobots(NOTHING, form);
   };
-  const about = { target: 'form', name: 'ربات فرم', seen: before(5), section: 'form' };
+  const about = { target: 'form', name: 'ربات فرم', seen: before(5) };
 
   it('says before it is sent what stays and what it cannot undo', () => {
     expect(robotOffer('robot-stop', about, fa).confirm).toContain('پیش‌بینی‌های قبلی می‌ماند');
@@ -315,12 +327,50 @@ describe('a change (T-2363)', () => {
     );
   });
 
+  it('stops until it is started again, and says so of one and of all', () => {
+    for (const target of ['form', 'all'])
+      expect(robotOffer('robot-stop', { ...about, target }, fa).confirm).toMatch(
+        /ده دقیقه‌ی دیگر می‌ایست(د|ند) و از آن پس، تا وقتی دوباره روشن نشو(د|ند)،/,
+      );
+  });
+
+  it('is the same switch both ways for one robot, so an open form says it was changed', () => {
+    const key = (act: 'robot-stop' | 'robot-start' | 'robot-hide', target: string) =>
+      robotOffer(act, { ...about, target }, fa).key;
+    expect(key('robot-stop', 'form')).toBe(key('robot-start', 'form'));
+    expect(new Set([key('robot-stop', 'form'), key('robot-stop', 'wall')]).size).toBe(2);
+    // Of all of them both are offered beside each other.
+    for (const target of ['form', 'all'])
+      expect(key('robot-hide', target)).not.toBe(key('robot-stop', target));
+    expect(key('robot-stop', 'all')).not.toBe(key('robot-start', 'all'));
+  });
+
+  it('keeps a tapped reason in Persian and shows it in either language (D-584)', async () => {
+    world.answer = { ok: true, status: 200, data: { changed: ['form'] } };
+    for (const act of ['robot-stop', 'robot-hide'] as const) {
+      const [english, persian] = [CONSOLE_T.en, fa].map((t) => robotOffer(act, about, t).reasons!);
+      for (const [at, reason] of english!.entries()) {
+        await send({ do: act, target: 'form', section: 'robot-form', reason });
+        const stored = persian![at]!;
+        expect(world.asked.at(-1)!.body).toEqual({ reason: stored });
+        expect(reasonWords(stored, CONSOLE_T.en)).toBe(reason);
+        expect(auditReasonWords(stored, CONSOLE_T.en)).toBe(reason);
+        expect(reasonWords(stored, fa)).toBe(stored);
+      }
+    }
+  });
+
   it('sends a start with the switch it was read after, and a stop without', async () => {
     world.answer = { ok: true, status: 200, data: { changed: ['form'] } };
-    const sent = { target: 'form', section: 'form', reason: 'پایان آزمایش', seen: about.seen };
+    const sent = {
+      target: 'form',
+      section: 'robot-form',
+      reason: 'پایان آزمایش',
+      seen: about.seen,
+    };
     expect(await send({ ...sent, do: 'robot-stop' })).toMatchObject({
       error: null,
-      section: 'form',
+      section: 'robot-form',
       done: expect.stringContaining('متوقف شد.') as string,
     });
     await send({ ...sent, do: 'robot-start' });

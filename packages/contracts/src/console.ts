@@ -43,6 +43,7 @@ export {
 // T-2363: the page of the site's robots.
 export {
   CONSOLE_ROBOT_CALLS_PAGE,
+  CONSOLE_ROBOT_PAGES,
   CONSOLE_ROBOT_OUTCOMES,
   CONSOLE_ROBOTS_ALL,
 } from './console-robots';

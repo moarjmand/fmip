@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ConsoleRobotOutcome } from '@fmip/contracts';
-import { CONSOLE_ROBOT_OUTCOMES } from '@fmip/contracts/console';
+import { CONSOLE_ROBOT_OUTCOMES, CONSOLE_ROBOT_PAGES } from '@fmip/contracts/console';
 import { ConsoleLink as Link } from '@/app/console/console-link';
 import { consoleRobot } from '@/lib/console-api';
 import { consoleT } from '@/lib/console-t-server';
@@ -26,8 +26,13 @@ export default async function ConsoleRobotPage({ params, searchParams }: Props) 
   const [{ name }, asked] = await Promise.all([params, searchParams]);
   const outcome: ConsoleRobotOutcome | null =
     CONSOLE_ROBOT_OUTCOMES.find((one) => one === asked.outcome) ?? null;
+  // As far as the API goes; anything else is the first page.
   const page =
-    typeof asked.page === 'string' && /^[1-9]\d{0,2}$/.test(asked.page) ? asked.page : '1';
+    typeof asked.page === 'string' &&
+    /^[1-9]\d{0,2}$/.test(asked.page) &&
+    Number(asked.page) <= CONSOLE_ROBOT_PAGES
+      ? asked.page
+      : '1';
   const query = new URLSearchParams({ ...(outcome === null ? {} : { outcome }), page });
   const result = await consoleRobot(name, query.toString(), t.lang);
   if (!result.ok && result.status === 404) notFound();
