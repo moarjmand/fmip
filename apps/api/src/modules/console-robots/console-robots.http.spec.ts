@@ -436,7 +436,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect(visitor).toEqual({
         username: `agent-${homeside}`,
         acting: true,
-        rule: { en: 'Rule.', fa: 'قاعده.', since: expect.any(String) },
+        rule: { version: 1, en: 'Rule.', fa: 'قاعده.', since: expect.any(String) },
         record: { ...recount[0], passed: 0 },
       });
       expect(recount[0]).toMatchObject({ settled: 2, outcome_right: 1 });
@@ -590,6 +590,17 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       expect((await visited()).map((robot) => robot.username)).toEqual(
         names.map((name) => `agent-${name}`),
       );
+      // One of them hidden: the others stay, and it is gone.
+      expect((await post(`${homeside}/hide`)).json()).toEqual({ changed: [homeside] });
+      expect((await visited()).map((robot) => robot.username)).toEqual([
+        `agent-${coin}`,
+        `agent-${wall}`,
+      ]);
+      await pool.query(`UPDATE user_account SET status = 'active' WHERE id = $1`, [ids[homeside]]);
+      await withTriggersOff(pool, async (client) => {
+        await client.query(`DELETE FROM console_audit WHERE actor_id = $1`, [OWNER.id]);
+        await client.query(`DELETE FROM audit_log WHERE actor_id = $1`, [siteIds[0]]);
+      });
       expect((await post('all/hide')).json()).toEqual({ changed: names });
       expect(await visited()).toEqual([]);
       const hidden = await list();

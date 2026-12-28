@@ -64,7 +64,17 @@ const NAME = `substr(u.username, length('agent-') + 1)`;
 export class RobotsDeskStore {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  async robots(which: Which): Promise<(ConsoleRobot & { id: string })[]> {
+  /** Who is shown, and nothing counted: cheap enough to ask on every read (T-2366). */
+  async shownNames(): Promise<string[]> {
+    const { rows } = await this.pool.query<{ username: string }>(
+      `SELECT u.username FROM robot r JOIN user_account u ON u.id = r.user_id
+        WHERE u.status = 'active' ORDER BY u.username`,
+    );
+    return rows.map((row) => row.username);
+  }
+
+  /** With `shownOnly`, nothing of a hidden robot is read, or counted. */
+  async robots(which: Which, shownOnly = false): Promise<(ConsoleRobot & { id: string })[]> {
     const { rows } = await this.pool.query<RobotRow>(
       `SELECT r.user_id AS id, ${NAME} AS name, u.username, u.display_name, r.acting,
               u.status = 'active' AS shown, r.updated_at AS switched_at,
@@ -97,9 +107,10 @@ export class RobotsDeskStore {
              FROM audit_log a JOIN user_account by ON by.id = a.actor_id
             WHERE a.target_type = 'robot' AND a.target_id = r.user_id::text
             ORDER BY a.created_at DESC, a.id DESC LIMIT 1) mark ON true
-        WHERE $1::text IS NULL OR u.username = 'agent-' || $1
+        WHERE ($1::text IS NULL OR u.username = 'agent-' || $1)
+          AND (NOT $2::boolean OR u.status = 'active')
         ORDER BY u.username`,
-      [which],
+      [which, shownOnly],
     );
     return rows.map(robotOf);
   }

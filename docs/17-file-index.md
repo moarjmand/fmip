@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3474), grouped by folder, with one line on
+Every file in the repository (3475), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -146,7 +146,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/reputation/internal`](#appsapisrcmodulesreputationinternal) — 15
 - [`apps/api/src/modules/retention`](#appsapisrcmodulesretention) — 5
 - [`apps/api/src/modules/retention/internal`](#appsapisrcmodulesretentioninternal) — 1
-- [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 6
+- [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 7
 - [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 10
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
 - [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 8
@@ -2192,6 +2192,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
+| `robots-desk.service.spec.ts` | T-2366: what anybody may ask for is counted once a minute, and hiding is not kept waiting. |
 | `robots-desk.service.ts` | The robots for whoever runs them (T-2363, D-610 point 10): what each does and has done, and the switches. |
 | `robots-scheduler.service.ts` | The robots' queue and worker (T-2361, D-610). |
 | `robots.controller.ts` | The robots for a visitor (T-2366, D-610): those that are shown, and no other. |

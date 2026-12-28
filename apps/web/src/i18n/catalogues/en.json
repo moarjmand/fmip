@@ -397,8 +397,8 @@
   "robotsPage.apart": "Their picks are their own. They are never counted among the members’ picks, have no place on the members’ board, and are no part of the statistical forecast.",
   "robotsPage.unavailable": "The robots cannot be shown right now. Try again in a moment.",
   "robotsPage.record": "How often each was right",
-  "robotsPage.recordHow": "Counted from every pick whose match is over, by the result after 90 minutes.",
-  "robotsPage.coin": "The mark {mark} on each bar is Agent Coin, which only tosses a coin: a rule that is worth something stays ahead of it.",
+  "robotsPage.recordHow": "Counted from every settled pick, by the score after 90 minutes. A match called off, or decided by a ruling, does not count.",
+  "robotsPage.coin": "The mark {mark} on each bar is Agent Coin, which only tosses a coin. A small gap may be chance, and each robot picks only the matches its rule can speak on.",
   "robotsPage.right": "{right} of {settled} results right",
   "robotsPage.exact": {
     "one": "{count} exact score",
@@ -410,6 +410,7 @@
   },
   "robotsPage.stopped": "not predicting at the moment",
   "robotsPage.since": "This rule since {date}",
+  "robotsPage.sinceVersion": "This version of the rule since {date}. The record counts its earlier versions too.",
   "robotsPage.waiting": "Too early to say",
   "robotsPage.waitingWhy": "With fewer than {floor} finished picks, a share says more about luck than about the rule.",
   "robotsPage.soFar": "{settled} of {floor} finished picks",

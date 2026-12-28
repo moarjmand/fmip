@@ -5,7 +5,6 @@ import type { RobotView } from '@fmip/contracts';
 import { MemberName } from '@/components/member-name';
 import { Translated } from '@/components/translated';
 import { Notice } from '@/components/ui';
-
 import { formatDate } from '@/i18n/format';
 import { type Locale } from '@/i18n/locales';
 import { message, t } from '@/i18n/messages';
@@ -90,7 +89,7 @@ export default async function RobotsPage({ params }: { params: Promise<{ locale:
           </h2>
           <p className="text-sm text-muted">
             <Translated locale={l} message="robotsPage.recordHow" />
-            {coin !== null && (
+            {coin !== null && ranked.length > 1 && (
               <>
                 {' '}
                 <span data-testid="robots-coin">
@@ -218,7 +217,7 @@ function Robot({
         {(persian ? rule.fa : rule.en).replace(SCORE, '$1\u2060–\u2060$2')}
       </p>
       <p className="text-xs text-muted">
-        {richMessage(message(locale, 'robotsPage.since'), {
+        {richMessage(message(locale, rule.version === 1 ? 'robotsPage.since' : 'robotsPage.sinceVersion'), {
           date: (
             <time dateTime={rule.since}>
               {formatDate(locale, rule.since, 'UTC', {

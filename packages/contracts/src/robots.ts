@@ -6,6 +6,8 @@
  * and it stands beside no forecast, analysis or members' picks (rule 6).
  */
 export interface RobotRule {
+  /** 1 for the first; one higher for each change of it. */
+  version: number;
   en: string;
   fa: string;
   /** Since when it follows this version of its rule (ISO 8601). */
@@ -13,7 +15,10 @@ export interface RobotRule {
 }
 
 export interface RobotRecord {
-  /** Picks whose match is over, each set against the score after ninety minutes. */
+  /**
+   * Picks set against a score after ninety minutes, whichever version of the
+   * rule made them. A match called off, or awarded, gives none.
+   */
   settled: number;
   /** Of `settled`: the winner or the draw it named. */
   outcome_right: number;
