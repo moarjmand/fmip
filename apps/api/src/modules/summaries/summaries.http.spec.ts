@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { CaptureMailer, MAILER } from '../identity/internal/mailer';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
+import { withTriggersOff } from '../../testing/cleanup';
+import { insertRobot } from '../../testing/robot';
 import {
   type Completion,
   type CompletionRequest,
@@ -34,6 +36,7 @@ const MATCH = randomUUID();
 const UPCOMING = randomUUID();
 /** Finished, with a score and nothing else held: no summary is written from it (T-412). */
 const THIN = randomUUID();
+const robots: string[] = [];
 
 function cookieValue(setCookie: string | string[] | undefined): string {
   const header = Array.isArray(setCookie) ? setCookie[0] : setCookie;
@@ -170,6 +173,22 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
        VALUES ($1, 'api_football'), ($2, 'api_football')`,
       [MATCH, THIN],
     );
+    // Twelve robots and two members called MATCH: far over the community's
+    // floor, were a robot's pick a vote (T-2352, D-610). Written with the lock
+    // off, since the match is over.
+    for (let index = 0; index < 12; index += 1)
+      robots.push(await insertRobot(pool, `sm-${RUN}-${index}`));
+    await withTriggersOff(pool, async (client) => {
+      await client.query(
+        `WITH pick AS (
+           INSERT INTO user_prediction (user_id, fixture_id)
+           SELECT id, $2 FROM unnest($1::uuid[]) AS id RETURNING id
+         )
+         INSERT INTO prediction_version (prediction_id, version_number, outcome, confidence)
+         SELECT id, 1, 'home', 3 FROM pick`,
+        [[...robots, ids.get(editor), ids.get(member)], MATCH],
+      );
+    });
   });
 
   afterAll(async () => {
@@ -180,6 +199,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       await client.query(`DELETE FROM match_summary WHERE fixture_id = ANY($1::uuid[])`, [
         [MATCH, UPCOMING, THIN],
       ]);
+      await client.query(
+        `DELETE FROM prediction_version WHERE prediction_id IN
+           (SELECT id FROM user_prediction WHERE fixture_id = $1)`,
+        [MATCH],
+      );
+      await client.query(`DELETE FROM user_prediction WHERE fixture_id = $1`, [MATCH]);
       await client.query(`DELETE FROM audit_log WHERE actor_id = ANY($1::uuid[])`, [
         [ids.get(editor), ids.get(member)],
       ]);
@@ -190,6 +215,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
     await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [[MATCH, UPCOMING, THIN]]);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME, AWAY]]);
     await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`sm_${RUN}%`]);
+    await pool.query(`DELETE FROM user_account WHERE id = ANY($1::uuid[])`, [robots]);
     await pool.end();
     await app.close();
   });
@@ -235,8 +261,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
     const facts = JSON.parse(request.prompt) as {
       home: { name: string };
       match: { status: string };
+      consensus: { sample: number | null };
     };
     expect(facts.home.name).toBe(home);
+    // The stored text rests on what people said, and two of them are no community.
+    expect(facts.consensus.sample).toBeNull();
     expect(facts.match.status).toBe('finished');
     expect(request.system).toContain('Use only what the record says');
     expect(request.system).toContain('no markdown');
