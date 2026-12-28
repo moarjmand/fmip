@@ -53,7 +53,7 @@ export class PostgresCommunitySearchStore {
       language: string;
       source_name: string;
       url: string;
-      published_at: Date;
+      published_at: Date | null;
       score: string;
       summary: string | null;
       categories: string[] | null;
@@ -108,7 +108,7 @@ export class PostgresCommunitySearchStore {
                      WHERE m.story_id = hits.story_id) AS entity_types
          FROM hits
         WHERE score >= $3
-        ORDER BY score DESC, published_at DESC, story_id
+        ORDER BY score DESC, published_at DESC NULLS LAST, story_id
         LIMIT $2`,
       [q, limit + HIDDEN_HEADROOM, MIN_SIMILARITY, locale],
     );
@@ -136,7 +136,7 @@ export class PostgresCommunitySearchStore {
       language: r.language,
       source_name: r.source_name,
       url: r.url,
-      published_at: r.published_at.toISOString(),
+      published_at: r.published_at?.toISOString() ?? null,
       score: Number(r.score),
     }));
   }

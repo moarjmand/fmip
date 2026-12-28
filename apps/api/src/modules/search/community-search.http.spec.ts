@@ -115,7 +115,12 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
     }
   };
 
-  const story = async (source: string, headline: string, language = 'en') => {
+  const story = async (
+    source: string,
+    headline: string,
+    language = 'en',
+    publishedAt: string | null = '2026-09-20T10:00:00Z',
+  ) => {
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO story DEFAULT VALUES RETURNING id`,
     );
@@ -128,8 +133,8 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
     );
     await pool.query(
       `INSERT INTO article_version (article_id, language, version_number, headline, published_at)
-       VALUES ($1, $2, 1, $3, '2026-09-20T10:00:00Z')`,
-      [article.rows[0]!.id, language, headline],
+       VALUES ($1, $2, 1, $3, $4)`,
+      [article.rows[0]!.id, language, headline, publishedAt],
     );
     await pool.query(`UPDATE story SET promoted_article_id = $2 WHERE id = $1`, [
       storyId,
@@ -274,6 +279,21 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('community se
       url: `https://scripted.test/${stories[0]}`,
       published_at: '2026-09-20T10:00:00.000Z',
     });
+  });
+
+  it('finds a story whose publisher gave no time, after those with one (T-2409)', async () => {
+    const headline = `Wombat ${RUN} signs a striker`;
+    const untimed = await story(sources[0]!, headline, 'en', null);
+    const timed = await story(sources[0]!, headline);
+    const answer = await search(`q=${encodeURIComponent(`Wombat ${RUN}`)}&types=story`);
+    expect(
+      (answer.stories ?? [])
+        .filter((s) => [timed, untimed].includes(s.story_id))
+        .map((s) => [s.story_id, s.published_at]),
+    ).toEqual([
+      [timed, '2026-09-20T10:00:00.000Z'],
+      [untimed, null],
+    ]);
   });
 
   it('finds a story by a near miss under the trigram default, the threshold set for the narrowing (T-1845)', async () => {
