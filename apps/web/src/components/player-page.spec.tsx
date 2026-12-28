@@ -643,7 +643,84 @@ describe('the career by season', () => {
     expect(html).toContain(
       '<caption id="career-record-caption" class="sr-only">Alireza Beiranvand: career by season and competition</caption>',
     );
-    expect(html).toContain('min-w-[40rem]');
+    // Only from 768px: on a phone nothing in it is wider than the screen (T-2285).
+    expect(html).toContain('md:min-w-[40rem]');
+    expect(html).not.toMatch(/[ "]min-w-\[40rem\]/);
+  });
+
+  /** The phone's list of each row, as [word, value] pairs. */
+  const lists = (html: string) =>
+    (html.match(/<dl[^>]*data-testid="phone-figures".*?<\/dl>/gs) ?? []).map((list) =>
+      [...list.matchAll(/<dt[^>]*>(.*?)<\/dt>.*?<dd[^>]*>(.*?)<\/dd>/gs)].map(([, label, value]) =>
+        [label!, value!].map((part) => part.replace(/<[^>]+>/g, '')),
+      ),
+    );
+  /** The columns' heads a phone keeps. */
+  const kept = (html: string) =>
+    [...html.matchAll(/<th scope="col" class="([^"]*)"[^>]*>(.*?)<\/th>/gs)]
+      .filter(([, classes]) => !classes!.split(' ').includes('max-md:hidden'))
+      .map(([, , text]) => text!.replace(/<[^>]+>/g, ''));
+
+  it('on a phone keeps goals and assists as columns, the rest under the row (T-2285)', () => {
+    const p = page();
+    const record = (full: boolean) =>
+      renderToStaticMarkup(
+        <RecordPanel page={p} rows={p.record.data!} locale="en" full={full} testId="record" />,
+      );
+    const words = (html: string) => lists(html)[0]!.map(([label]) => label);
+    expect(kept(record(false))).toEqual(['Season', 'Competition', 'Goals', 'Assists']);
+    expect(kept(record(true))).toEqual(['Season', 'Competition', 'Goals', 'Assists']);
+    expect(lists(record(false))).toHaveLength(p.record.data!.length);
+    expect(words(record(false))).toEqual(['Starts', 'Sub', 'Minutes']);
+    expect(words(record(true))).toEqual(['Starts', 'Sub', 'Yellow', 'Red', 'Minutes']);
+    // Every column is in one of the two, and in one only.
+    const heads = [...record(true).matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/gs)].map(([, text]) =>
+      text!.replace(/<[^>]+>/g, ''),
+    );
+    expect(heads.filter((head) => head !== 'Club').sort()).toEqual(
+      [...kept(record(true)), ...words(record(true))].sort(),
+    );
+    expect(record(true)).toMatch(/<dl class="[^"]*md:hidden/);
+  });
+
+  it('keeps "at least" and the matches it covers on a phone (rule 3, T-2285)', () => {
+    const part = row({
+      minutes: {
+        coverage: 'limited',
+        total: null,
+        matches: 5,
+        matches_with_minutes: 4,
+        supplied_minutes: 300,
+      },
+    });
+    expect(lists(career(page(), [part]))[0]!.at(-1)).toEqual([
+      'Minutes',
+      'at least 300 (4 of 5 matches)',
+    ]);
+  });
+
+  it('draws the newest seasons alone on a phone’s Overview, with the way to the rest (T-2285)', () => {
+    const p = page();
+    const some = (phoneSeasons: number) =>
+      renderToStaticMarkup(
+        <RecordPanel
+          page={p}
+          rows={p.record.data!}
+          locale="en"
+          full={false}
+          testId="career-record"
+          phoneSeasons={phoneSeasons}
+          footer={<span>All seasons</span>}
+        />,
+      );
+    // Two seasons on record: the older one is there from 768px, not on a phone.
+    const bodies = [...some(1).matchAll(/<tbody class="([^"]*)"/g)].map(([, c]) => c!);
+    expect(bodies.map((c) => c.includes('max-md:hidden'))).toEqual([false, true]);
+    expect(some(1)).toMatch(/class="[^"]*md:hidden[^"]*" data-testid="record-more"/);
+    // Nothing is left out, so nothing points elsewhere.
+    expect(some(2)).not.toContain('record-more');
+    expect(career(p)).not.toContain('max-md:hidden" data-testid="record-more"');
+    expect(PAGE).toContain('phoneSeasons={OVERVIEW_PHONE_SEASONS}');
   });
 
   it('has the cards on the Stats tab, and says why a season shows nothing', () => {
@@ -894,7 +971,14 @@ describe("the clubs' crests (T-1617)", () => {
     const record = renderToStaticMarkup(
       <RecordPanel page={page()} rows={rows} locale="en" full testId="record" />,
     );
-    expect(srcs(record)).toEqual(['/api/media/crest/tractor/0123456789ab-48.webp']);
+    // Twice in the row, once at every width: over the competition on a phone,
+    // in its own column from 768px (T-2285).
+    const club = '/api/media/crest/tractor/0123456789ab-48.webp';
+    expect(srcs(record)).toEqual([club, club]);
+    expect(record).toMatch(
+      /<td class="[^"]*max-md:hidden[^"]*"><a [^>]*href="\/en\/team\/tractor"/,
+    );
+    expect(record).toMatch(/<span class="[^"]*md:hidden[^"]*"><a [^>]*href="\/en\/team\/tractor"/);
     const m = match();
     const matches = [
       match({
