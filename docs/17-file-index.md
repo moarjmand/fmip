@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3312), grouped by folder, with one line on
+Every file in the repository (3368), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -13,7 +13,7 @@ machine, `docs/18-handover.md`.
 - [`.claude`](#claude) — 1
 - [`.claude/agent-memory/architect`](#claudeagent-memoryarchitect) — 4
 - [`.claude/agent-memory/business-adviser`](#claudeagent-memorybusiness-adviser) — 6
-- [`.claude/agent-memory/code-reviewer`](#claudeagent-memorycode-reviewer) — 21
+- [`.claude/agent-memory/code-reviewer`](#claudeagent-memorycode-reviewer) — 22
 - [`.claude/agent-memory/content-community`](#claudeagent-memorycontent-community) — 2
 - [`.claude/agent-memory/designer`](#claudeagent-memorydesigner) — 12
 - [`.claude/agent-memory/growth-analyst`](#claudeagent-memorygrowth-analyst) — 3
@@ -148,8 +148,10 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
 - [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
-- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 18
-- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 25
+- [`apps/api/src/modules/social-insights`](#appsapisrcmodulessocial-insights) — 6
+- [`apps/api/src/modules/social-insights/internal`](#appsapisrcmodulessocial-insightsinternal) — 12
+- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 19
+- [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 27
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 7
 - [`apps/api/src/modules/standings/internal`](#appsapisrcmodulesstandingsinternal) — 3
@@ -190,7 +192,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/public`](#appswebpublic) — 2
 - [`apps/web/public/fonts/card`](#appswebpublicfontscard) — 10
 - [`apps/web/public/icons`](#appswebpublicicons) — 6
-- [`apps/web/scripts`](#appswebscripts) — 8
+- [`apps/web/scripts`](#appswebscripts) — 10
 - [`apps/web/scripts/lib`](#appswebscriptslib) — 4
 - [`apps/web/src`](#appswebsrc) — 3
 - [`apps/web/src/app`](#appswebsrcapp) — 13
@@ -278,8 +280,9 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/api/media/[kind]/[id]/[version]`](#appswebsrcappapimediakindidversion) — 1
 - [`apps/web/src/app/api/scores/stream`](#appswebsrcappapiscoresstream) — 1
 - [`apps/web/src/app/api/search/suggest`](#appswebsrcappapisearchsuggest) — 2
+- [`apps/web/src/app/brand`](#appswebsrcappbrand) — 9
 - [`apps/web/src/app/brand-card.png`](#appswebsrcappbrand-cardpng) — 1
-- [`apps/web/src/app/console`](#appswebsrcappconsole) — 110
+- [`apps/web/src/app/console`](#appswebsrcappconsole) — 122
 - [`apps/web/src/app/console/(app)`](#appswebsrcappconsoleapp) — 4
 - [`apps/web/src/app/console/(app)/[...path]`](#appswebsrcappconsoleapppath) — 1
 - [`apps/web/src/app/console/(app)/agents/[name]`](#appswebsrcappconsoleappagentsname) — 1
@@ -305,6 +308,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/console/(app)/settings`](#appswebsrcappconsoleappsettings) — 1
 - [`apps/web/src/app/console/(app)/settings/order`](#appswebsrcappconsoleappsettingsorder) — 1
 - [`apps/web/src/app/console/(app)/social`](#appswebsrcappconsoleappsocial) — 1
+- [`apps/web/src/app/console/(app)/social/analytics`](#appswebsrcappconsoleappsocialanalytics) — 1
 - [`apps/web/src/app/console/(open)/invite/[token]`](#appswebsrcappconsoleopeninvitetoken) — 1
 - [`apps/web/src/app/console/(open)/login`](#appswebsrcappconsoleopenlogin) — 1
 - [`apps/web/src/app/console/portraits`](#appswebsrcappconsoleportraits) — 16
@@ -318,12 +322,12 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 363
+- [`apps/web/src/components`](#appswebsrccomponents) — 367
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 278
-- [`apps/web/tests/e2e`](#appswebtestse2e) — 32
+- [`apps/web/src/lib`](#appswebsrclib) — 281
+- [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
 - [`apps/web/tests/e2e/journeys`](#appswebtestse2ejourneys) — 34
@@ -348,7 +352,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 256
+- [`packages/db/migrations`](#packagesdbmigrations) — 258
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -442,6 +446,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `MEMORY.md` | — |
+| `console-client-form-leads.md` | Faults to look for in the console's client forms (React form reset, self-refresh under an open form) and how to run the real components in headless Chromium |
 | `console-security-review-leads.md` | Leads for reviewing agents-console security changes (redaction, publisher ssh, CSP/Caddy) and cheap proofs that worked on PRs #944/#947/#949 |
 | `data-quality-review-leads.md` | Data-quality check and watchdog-count facts for reviews - lineup_not_eleven means other than eleven (over too), line-up writes replace, coverage_profile one row per season+module |
 | `db-specs-and-passwords.md` | How to handle DB-backed HTTP specs in reviews when running them needs the local Postgres password from .env |
@@ -522,7 +527,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `MEMORY.md` | — |
-| `signup-rate-limit-map.md` | Where the sign-up/sign-in rate limits and the trusted client-address chain live, and facts already verified (no prune job on auth_rate_window, no FK on rate_refusal) |
+| `signup-rate-limit-map.md` | Sign-up and sign-in rate limits, the trusted client-address chain, the only account writer and the sign-ups switch, with facts already verified |
 | `weekly-check-baselines.md` | Normal values for the weekly server/site check (ports, SSH, failed logins, reboot pattern, D-332 header stages), how to read what the guard allows, and false alarms already ruled out |
 
 ## .claude/agent-memory/seo-search
@@ -2182,6 +2187,34 @@ machine, `docs/18-handover.md`.
 | `social.schema.spec.ts` | The social graph against the real schema (T-200). |
 | `social.service.ts` | SQLSTATE raised by the T-200 triggers when a block stands between two members. |
 
+## apps/api/src/modules/social-insights
+
+| File | What it is |
+|---|---|
+| `social-insights-scheduler.service.ts` | Reads how our posts were received (T-2331, D-600), on a queue of its own and on the one instance that runs the jobs (`INGESTION_SCHEDULE=on`): apart from the publishing tick, so neither waits for the other or fails with… |
+| `social-insights.controller.ts` | `GET /console/social/insights` (T-2332, D-601): how the social posts were received, for the agents console alone, behind its own session as every console route is. |
+| `social-insights.http.spec.ts` | How our posts were received, against the real schema with a stubbed source (T-2331, D-600): no real request, no real figure. |
+| `social-insights.module.ts` | How the social posts were received (T-2331, D-600). |
+| `social-insights.service.ts` | What the console's page on the posts' reception shows (T-2332, D-601): what publishing recorded of the posts, read through `SocialLedger`, against the counts kept of them. |
+| `social-learning.controller.ts` | What the agents console's two people write down about the social posts (T-2333, D-602): a mark on a post, an experiment and its end, a network's followers, and whether the counts are read at all. |
+
+## apps/api/src/modules/social-insights/internal
+
+| File | What it is |
+|---|---|
+| `compare.spec.ts` | Posts of one group, a day apart, each of a competition of its own. |
+| `compare.ts` | Comparing two groups of one network's posts by their headline count at seven days (T-2332, D-601). |
+| `experiment-result.spec.ts` | Ten days from Monday 1 May 2051, in London an hour ahead of UTC. |
+| `experiment-result.ts` | What an experiment's posts did against those of the days before it (T-2333, D-602), by the same rules two groups are compared with (D-601), what else differs between them included. |
+| `insights-view.spec.ts` | Readings of a post at some ages, the last the latest, as the store gives them. |
+| `insights-view.ts` | How our posts were received, put together for the console (T-2332, D-601): pure, from what publishing recorded and what was read of the counts. |
+| `learning-rules.spec.ts` | 00:30 in London on 11 June, still the 10th in UTC. |
+| `learning-rules.ts` | What a console person may write down about the posts (T-2333, D-602): each body is judged here, in the words of its own fields, before anything is read or written. |
+| `learning-store.ts` | The `rate_limit` row of what a person writes here in a clock hour, and the actions it counts. |
+| `read-due.spec.ts` | Tests for `read-due`. |
+| `read-due.ts` | When the counts are read again (T-2331, D-600). |
+| `reading-store.ts` | How long a reading is kept, and a run's record; pruned here only. |
+
 ## apps/api/src/modules/social-publishing
 
 | File | What it is |
@@ -2191,6 +2224,7 @@ machine, `docs/18-handover.md`.
 | `social-card.module.ts` | The social posts' card read (T-1835, D-427 point 11), apart from `SocialPublishingModule` (T-1838) so the two land without touching each other: it reads `social_post` alone, through the global database pool, and imports… |
 | `social-console.controller.ts` | The longest reason a person writes for an action; the audit row keeps it whole. |
 | `social-insights-source.port.ts` | Where the counts of our posts come from (T-2330, D-600), behind one port beside `SocialPublisher`: that one sends, this one reads how what was sent was received. |
+| `social-ledger.service.ts` | One of our posts that went out, and the provider's reference to it. |
 | `social-post.schema.spec.ts` | Social posts against the real schema (T-1834, D-427; review of PR #893): what migration `1765901834000_social-post.sql` keeps by itself, before any store exists. |
 | `social-publisher.port.ts` | Where a social post goes out (T-1837, D-427 point 10), behind one port. |
 | `social-publishing-scheduler.service.ts` | Every five minutes: the slots (08:30, 12:00, 16:30, 19:00, 21:45 London) fall on a tick. |
@@ -2223,6 +2257,8 @@ machine, `docs/18-handover.md`.
 | `secret-box.ts` | The social publisher's key at rest (T-1837, D-427 point 9): AES-256-GCM with a 32-byte key derived by HKDF-SHA256 from `SESSION_SECRET`, info `fmip/social-credential/v1`, `node:crypto` only -- no new variable, no depend… |
 | `social-day-store.ts` | How long a day's order is kept; written and pruned here only. |
 | `social-generation-store.ts` | The `social_generation` row (T-2144, D-522). |
+| `social-outcomes.spec.ts` | London is an hour ahead of UTC on these days: the slots are at 07:30, 11:00, 15:30, 18:00, 20:45. |
+| `social-outcomes.ts` | Why an approved post never went out, and how many of those waiting still can (T-2332, D-601): pure, from the slot rules the publisher keeps (`dueSlot`, `withinLimit`) and the slots that were held. |
 | `social-post-store.ts` | The social posts' tables (T-1838, D-427): `social_post`, `social_automation` and `social_switch`, and the publisher's sealed key `social_credential` (T-1837), written only here. |
 | `social-rules.spec.ts` | Tests for `social-rules`. |
 | `social-rules.ts` | Posts to X and Instagram, the pure part (T-1834, D-427): the gates, the sensitive-topic check, the fixed templates of the three kinds, the daily cap as slots of a Europe/London day, the state machine and the automation… |
@@ -2727,6 +2763,8 @@ machine, `docs/18-handover.md`.
 | `loadable-chunks.mjs` | Fails when a page's `react-loadable-manifest.json` names a chunk the build did not write (T-2054): the page would preload a 404 on every load. |
 | `make-icons.manifest.json` | JSON data or settings. |
 | `make-icons.mjs` | `/favicon.ico` (T-2017): browsers and crawlers ask for it whatever the page's `<link rel="icon">` says. |
+| `make-stand.d.mts` | — |
+| `make-stand.mjs` | The seats: rows of dots on arcs round the logo, brightest beside it and almost gone under the words. |
 | `perf-budgets.mjs` | The first-load JavaScript budgets (T-808), checked against the build in `.next`. |
 
 ## apps/web/scripts/lib
@@ -3314,6 +3352,20 @@ machine, `docs/18-handover.md`.
 | `route.spec.ts` | `GET /api/search/suggest` (T-1844, D-435): only a term and a locale the route takes are asked, no cookie goes with them, a failure is said as one and never kept, and an answer may be kept for a minute. |
 | `route.ts` | The suggestions a search field shows while a reader types (T-1844, D-435): `GET /api/search/suggest?q=&locale=`. |
 
+## apps/web/src/app/brand
+
+| File | What it is |
+|---|---|
+| `ball.svg` | Image asset. |
+| `brand.css` | — |
+| `glow.svg` | Image asset. |
+| `seats-phone-lit.svg` | Image asset. |
+| `seats-phone.svg` | Image asset. |
+| `seats-wide-lit.svg` | Image asset. |
+| `seats-wide.svg` | Image asset. |
+| `slogan-line.svg` | Image asset. |
+| `slogan-two.svg` | Image asset. |
+
 ## apps/web/src/app/brand-card.png
 
 | File | What it is |
@@ -3424,6 +3476,18 @@ machine, `docs/18-handover.md`.
 | `social-generation.tsx` | «تولید» (T-2145, D-522, the designer's boards of 2026-12-14): what the social desk makes, apart from the kill switch that stops publishing. "Stop all", the clip and card switches with what each combination does, each co… |
 | `social-guide.spec.tsx` | Tests for `social-guide`. |
 | `social-guide.tsx` | The «شبکه‌های اجتماعی» tab's own guide (T-2138): what every part of the page does, the one-time set-up, the slots and validity, the gates, the two-person rule, automation and what to do when something goes wrong, for th… |
+| `social-insights-compare.tsx` | Two groups of one network's posts side by side (T-2334, D-601): each post a dot at its count on the seventh day, on one scale, with the middle marked. |
+| `social-insights-dots.tsx` | Every post of one network as a mark (T-2334, D-603): when it went out along the plot, how many saw it up it. |
+| `social-insights-forms-words.ts` | The words of what a person writes down about the social posts (T-2335, D-602), in both languages. |
+| `social-insights-forms.spec.tsx` | The control of a name, as it is written. |
+| `social-insights-forms.tsx` | What a person writes down about the social posts (T-2335, D-602): a mark on a post, an experiment and its end, a network's followers, and whether the counts are read. |
+| `social-insights-next.tsx` | What to try next (T-2334, D-601): each line one thing a person can do, with the numbers it rests on and where it is done. |
+| `social-insights-posts.tsx` | Every published post with its counts (T-2334, D-603): the newest first, one line each, and the chosen one's sheet under its own line (`?post=`), so a post has an address and the page needs no script to open it. |
+| `social-insights-said.tsx` | What a form did, said after the form itself is gone (T-2336): deleting the counts, taking a mark back and ending an experiment each remove the form that was sent, and its answer with it. |
+| `social-insights-words.ts` | The words of the page on how the social posts were received (T-2334, D-603), each in both of the console's languages. |
+| `social-insights.fixture.ts` | The answer of `GET /console/social/insights` for the specs and the console's two-language scan (T-2334): made-up posts and counts, one of every state the page words. |
+| `social-insights.spec.tsx` | What a person reads: the text without the tags. |
+| `social-insights.tsx` | «بازخورد پست‌ها» (T-2334, D-603): how the social posts were received, and what to do about it. |
 | `social-parts.tsx` | What the social page's parts share (T-1836, D-427; a file of its own since T-2214): the words for kinds, states and reasons, and one post's caption, clip, edit and settling. |
 | `social-usage.spec.tsx` | Tests for `social-usage`. |
 | `social-usage.tsx` | «مصرف منابع» (T-2147 over T-2146's figures, D-522 point 5): what generating and publishing used, from what the database records only. |
@@ -3588,6 +3652,12 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `page.tsx` | «شبکه‌های اجتماعی» (T-1836, D-427): the social posts' queue and controls, one read of `GET /console/social`. |
 
+## apps/web/src/app/console/(app)/social/analytics
+
+| File | What it is |
+|---|---|
+| `page.tsx` | «بازخورد پست‌ها» (T-2334, D-603): one read of `GET /console/social/insights`. |
+
 ## apps/web/src/app/console/(open)/invite/[token]
 
 | File | What it is |
@@ -3706,6 +3776,7 @@ machine, `docs/18-handover.md`.
 | `appearance-switch.spec.tsx` | Text size, contrast and motion (blueprint 2.2, T-621), kept the way the theme is (T-602): each value one of its own list; the page rendered with the choice already on <html>; a member's choice on the account; and each c… |
 | `appearance-switch.tsx` | Text size, contrast or motion (blueprint 2.2, T-621), built as the theme switch is: one form of submit buttons named after the preference, the current one marked with `aria-pressed`, so it works before any script has lo… |
 | `audiences-admin.tsx` | Audiences (T-332, D-075): saved filters with a live size. |
+| `brand-logo.tsx` | The Stadio Mind logo (T-2400, D-630): two arcs, a stadium's roof, over the name, with a football for its last o. |
 | `brand-mark.spec.ts` | T-604: one mark. `public/icons/mark.svg` is the source; the icons are drawn from it and the inline component is a transcription of it. |
 | `brand-mark.tsx` | The logo's bars, home, draw and away, on its 24-unit grid. |
 | `breaking-strip.spec.tsx` | The homepage's breaking strip (T-1004, D-125), left to right and right to left. |
@@ -3814,6 +3885,9 @@ machine, `docs/18-handover.md`.
 | `home-member.spec.tsx` | The homepage's member sections and today's panels (T-942, D-115), rendered: each section says once when it has nothing, says so when it could not be loaded, and a friend's call is labelled as a member's own and never as… |
 | `home-member.tsx` | The homepage's member sections and today's panels (blueprint 2.3, T-942, D-115). |
 | `home-rail.tsx` | The homepage's side column and its news in the Hybrid design (T-1382, D-200; boards h1 and h9): the league table's top five, the model's accuracy, today's broadcasts, the member's teams, the founder's column and the cal… |
+| `home-stand-place.tsx` | The home page: `/en`, and nothing under it. |
+| `home-stand.spec.tsx` | The home page's stand (T-2400, D-630): on the home page alone, the logo and the slogan as text a screen reader hears, nothing of the model's (rule 6), and the drawings beside brand.css the ones their script makes. |
+| `home-stand.tsx` | The home page's stand (T-2400, D-630): a low band over the header, drawn as rows of seats round the Stadio Mind logo, a few of them lit, with the slogan in the same dots, as supporters hold it up. 84px on a phone, with… |
 | `homepage-features-admin.spec.ts` | Featured matches on the homepage (T-1161, D-153): feature and clear over the audited API. |
 | `homepage-features-admin.tsx` | Featured matches on the homepage (T-1161, D-153): an editor features a match for a window with a note readers see, and may clear it early with a reason. |
 | `hybrid-atoms.spec.tsx` | The Hybrid design's shared data atoms (T-1388, D-206) not yet rebuilt to the Design System, each in its states: the community spread and the next-match card -- in English and in Persian, where the reading order turns ro… |
@@ -4006,7 +4080,7 @@ machine, `docs/18-handover.md`.
 | `shell-nav.tsx` | The shell's two navigations (T-1381, D-199; Stadiomind, D-267), the only parts of the header that need the pathname: which entry is current. |
 | `site-footer.spec.tsx` | The site footer (T-1610, D-281): the name and a line on what the site is, every section in three columns with the three prediction products each under its own name (rule 6), What Stadiomind is and the rules (linked from… |
 | `site-footer.tsx` | Each column's heading. "Stadiomind" is the name, the same in every language. |
-| `site-header-fit.spec.ts` | The search field keeps its word whole beside a long handle (T-1991). |
+| `site-header-fit.spec.ts` | The header's row at its tightest: search, and a long handle (T-1991, T-2400, D-630). |
 | `site-header-sticky.spec.ts` | The sticky header (T-1759, D-376; board P4-7), held to the stylesheet that draws it, since it is CSS alone: 48px on a phone and 56px from 768px, stuck at the top at layer 30 on every page but the match page (which keeps… |
 | `site-header.tsx` | The site shell (T-1381, D-199): the header, the matchday rail under it (T-1624, D-292) and the phone's bottom tab bar, the same on every page. |
 | `social-card-image.spec.tsx` | T-1835 (D-427 point 11): each social card draws at exactly 1080 x 1350 from its frozen payload; the route answers 404 with no picture for an id the API does not answer, 503 when the API cannot be asked or the renderer f… |
@@ -4141,6 +4215,7 @@ machine, `docs/18-handover.md`.
 | `bracket.spec.ts` | The knockout bracket's words (T-630). Acceptance: a tie not yet drawn is stated, never invented — and a tie not yet decided names no winner. |
 | `bracket.ts` | The knockout bracket's words (T-630). Pure, so what a reader is told about a tie — and above all what they are not told while it is undecided — is one tested place. In the reader's language (T-1309); `locale` defaults t… |
 | `brand-colours.ts` | The light colour tokens as plain values, for the renderers that cannot read a CSS variable (T-602, D-090): `next/og` drawing the share cards, the web manifest, the `theme-color` meta and the inline mark that `next/og` a… |
+| `brand.ts` | The site's slogan (T-2400, D-630), the maintainer's words of 2026-12-27. |
 | `breaking-actions.ts` | The editor's breaking mark from the news page (T-1004, D-125, rule 10): marking a story with the note readers see on the homepage strip, and ending a mark early with a reason. |
 | `briefing-actions.ts` | What became of the inbox notification (T-432), as the second sentence of a published outcome. |
 | `campaign-actions.ts` | Campaigns from the administration area (T-332, D-075). |
@@ -4357,6 +4432,8 @@ machine, `docs/18-handover.md`.
 | `social-card-colours.ts` | The social cards' team colours on the light ground (T-2140; T-2215, D-540): how a club's own colour (D-218, frozen in the post's payload) becomes the ink of its name, its steps and its squares. |
 | `social-card.spec.ts` | T-1835 (D-427 point 11): a social card's words come from the post's frozen payload alone. |
 | `social-card.ts` | A post's id as the route takes it: a UUID, or nothing worth asking the API about. |
+| `social-insights-actions.spec.ts` | What the analytics page's forms send, and what each answer says (T-2335). |
+| `social-insights-actions.ts` | What a person writes down about the social posts (T-2335, D-602), as server actions beside `console-actions.ts` and under its rules: each posts to the API with the console's cookie, and the page says what happened. |
 | `social-story.spec.ts` | T-2215 (D-540): what the social cards draw is the match, minute by minute, and nothing else. |
 | `social-story.ts` | What the social cards draw (T-2215, D-540 point 2), as pure geometry: a result as the score grew, a step a goal at its minute for each side, and a forecast as a hundred squares. |
 | `stage-label.spec.ts` | Every form the provider sends that the helper knows (T-1339). |
@@ -4411,6 +4488,7 @@ machine, `docs/18-handover.md`.
 | `header-row.spec.ts` | The desktop header is one row at every width, whatever the face (T-1534). |
 | `highlights.spec.ts` | The Highlights page without an API behind it (T-1434). |
 | `home-hybrid.spec.ts` | The home page on the production build (T-1382, D-200; rebuilt in T-1495, D-270), at a phone's 390 px and a desktop's 1440 px, in English, Persian and the RTL pseudo-locale. |
+| `home-stand.spec.ts` | The home page's stand (T-2400, D-630) in a real browser, without an API: the header's one home link lies over the stand's logo, on a phone the header lies over the stand, scrolling past it brings the header with its log… |
 | `lite.spec.ts` | Lite mode for slow connections (T-1387, D-205) in a real browser against the production build: the server renders it from the choice or `Save-Data`; a lite page requests no web font and no image; a slow connection only… |
 | `match.spec.ts` | The match centre page without an API behind it (CI's E2E job runs the web app alone): a malformed id is a 404 page, an unreachable service is named, and the stream proxy answers honestly. |
 | `mobile.spec.ts` | Scores and the match centre on a phone (T-605): at 360 x 800, in light and dark, at the default text size and the largest (T-621), in both writing directions, the page itself never scrolls sideways (a wide table may, in… |
@@ -4422,7 +4500,7 @@ machine, `docs/18-handover.md`.
 | `scorer-fit.spec.ts` | The match band never widens the page on a phone, in either direction (T-1947, finding qa-2026-11-20-01). |
 | `scores.spec.ts` | The scores page without an API behind it (CI's E2E job runs the web app alone). |
 | `scroll-box-rtl.spec.ts` | A box that scrolls sideways keeps what it holds, screen-reader text included, on a 375px phone in both directions (T-1860). |
-| `search-results.spec.ts` | The search results page after a search (T-1850, D-435's design, option B): the heading names the term, and from 1280px the header's field carries it so the page draws no second field; below 1280px a compact field stays,… |
+| `search-results.spec.ts` | The search results page after a search (T-1850, D-435's design, option B): the heading names the term, and a compact field with it stays under the heading at every width, without the button: the header's own field is a… |
 | `search-suggest.spec.ts` | Suggestions under the search fields while a reader types (T-1844, D-435). |
 | `seo.spec.ts` | The SEO surface (T-039) with JavaScript switched off: what a crawler gets is the rendered HTML, so the content, the canonical link, the language alternates, the robots rule and the structured data all have to be in it. |
 | `share-cards.spec.ts` | The share cards (T-520) are drawn, not just linked (T-1505). |
@@ -5126,6 +5204,8 @@ machine, `docs/18-handover.md`.
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
 | `1765901970000_console-site-ceilings.sql` | What the agents console changes of the site's settings (T-2304, D-590). |
 | `1765901971000_signup-switch.sql` | Sign-ups closed from the agents console (T-2308, D-592). |
+| `1765901980000_social-insight.sql` | T-2331 (D-600): how our social posts were received, read once or twice a day from the service that sends them, and kept. |
+| `1765901981000_social-learning.sql` | T-2333 (D-602): what the team learns from its social posts, written down by the console's own people. |
 | `1765901990000_account-kind.sql` | An account says whether it is a person or a robot (T-2350, D-610). |
 | `1765901991000_robot-guards.sql` | A robot's row is refused wherever a member acts (T-2351, D-610 point 2). |
 | `1765901992000_people-only-contributors.sql` | The contributors' requirements are read of people only (T-2353, D-610). |

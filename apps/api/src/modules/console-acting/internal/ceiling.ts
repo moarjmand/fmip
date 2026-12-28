@@ -9,7 +9,7 @@ import type { PoolClient } from 'pg';
  */
 export async function overCeiling(
   client: PoolClient,
-  by: ConsoleMe,
+  by: Pick<ConsoleMe, 'id'>,
   ceiling: string,
   actions: readonly string[],
 ): Promise<number | null> {
