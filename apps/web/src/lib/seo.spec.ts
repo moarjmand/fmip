@@ -113,7 +113,7 @@ describe('pageMetadata', () => {
         url: 'https://fmip.example/brand-card.png',
         width: 1200,
         height: 630,
-        alt: 'Stadiomind: مدل پیش‌بینی‌ای که کارنامه‌اش را علنی نشان می‌دهد',
+        alt: 'Stadiomind با شعار «Where football thinks together»',
         type: 'image/png',
       },
     ]);
