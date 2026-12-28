@@ -471,6 +471,33 @@ export function competitionBreadcrumbJsonLd(
   return trail(locale, [{ name: c.name, path }], origin);
 }
 
+/** Home, the team (T-2403). It plays in several competitions, so none of them is said to hold it. */
+export function teamBreadcrumbJsonLd(
+  locale: string,
+  t: Pick<TeamPage['team'], 'id' | 'name'>,
+  origin = siteUrl(),
+): JsonLd {
+  return trail(locale, [{ name: t.name, path: `/team/${t.id}` }], origin);
+}
+
+/** Home, the club of the current spell when one is held, the player (T-2403). */
+export function playerBreadcrumbJsonLd(
+  locale: string,
+  page: Pick<PlayerPage, 'person' | 'current_spell'>,
+  origin = siteUrl(),
+): JsonLd {
+  const p = page.person;
+  const club = page.current_spell?.team ?? null;
+  return trail(
+    locale,
+    [
+      ...(club !== null ? [{ name: club.name, path: `/team/${club.id}` }] : []),
+      { name: p.localised_name ?? p.known_as ?? p.full_name, path: `/player/${p.id}` },
+    ],
+    origin,
+  );
+}
+
 /**
  * A news story as a schema.org NewsArticle (T-2024). The words and the
  * credit are the publisher's (D-061): the publisher is the source, the author

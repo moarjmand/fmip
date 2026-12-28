@@ -13,9 +13,11 @@ import {
   newsArticleJsonLd,
   notFoundMetadata,
   pageMetadata,
+  playerBreadcrumbJsonLd,
   playerJsonLd,
   shownLocales,
   siteUrl,
+  teamBreadcrumbJsonLd,
   teamJsonLd,
   websiteJsonLd,
 } from './seo';
@@ -439,6 +441,44 @@ describe('news articles and breadcrumbs (T-2024)', () => {
     expect(crumbs(false)[1]).toBe(
       `${ORIGIN}/fa/competition/${f.competition.id}?season=${f.season.id}`,
     );
+  });
+});
+
+describe('the trails of a team and a player (T-2403)', () => {
+  const items = (ld: Record<string, unknown>) =>
+    (ld.itemListElement as { position: number; name: string; item: string }[]).map((i) => [
+      i.position,
+      i.name,
+      i.item,
+    ]);
+  const player = (over: Record<string, unknown>) =>
+    playerBreadcrumbJsonLd(
+      'fa',
+      {
+        person: { id: 'p1', full_name: 'Full Name', known_as: 'Known', localised_name: null },
+        current_spell: null,
+        ...over,
+      } as unknown as Parameters<typeof playerBreadcrumbJsonLd>[1],
+      ORIGIN,
+    );
+
+  it('leads from the home page to the team', () => {
+    expect(items(teamBreadcrumbJsonLd('en', { id: 't1', name: 'Club' }, ORIGIN))).toEqual([
+      [1, 'Stadiomind', `${ORIGIN}/en`],
+      [2, 'Club', `${ORIGIN}/en/team/t1`],
+    ]);
+  });
+
+  it('leads through the club a player is at now, and names none when none is held', () => {
+    expect(items(player({ current_spell: { team: { id: 't1', name: 'Club' } } }))).toEqual([
+      [1, 'Stadiomind', `${ORIGIN}/fa`],
+      [2, 'Club', `${ORIGIN}/fa/team/t1`],
+      [3, 'Known', `${ORIGIN}/fa/player/p1`],
+    ]);
+    expect(items(player({}))).toEqual([
+      [1, 'Stadiomind', `${ORIGIN}/fa`],
+      [2, 'Known', `${ORIGIN}/fa/player/p1`],
+    ]);
   });
 });
 
