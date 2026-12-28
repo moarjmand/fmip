@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { registerReminderDevice, removeReminderDevice, testReminder } from '@/lib/console-actions';
 import { useT } from '#console-t';
 import { plural, type Words } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
 
 type Here = 'checking' | 'unsupported' | 'denied' | 'off' | 'on' | 'busy';
 
@@ -55,6 +56,7 @@ export function CalendarPush({
   const t = useT();
   const [here, setHere] = useState<Here>('checking');
   const [message, setMessage] = useState<string | null>(null);
+  const worded = useWordedNow(message);
   const [count, setCount] = useState(devices);
 
   useEffect(() => {
@@ -209,7 +211,7 @@ export function CalendarPush({
               'None of your browsers gets reminders yet.',
             )}
       </p>
-      {message !== null && <p className="text-sm text-muted">{message}</p>}
+      {worded && message !== null && <p className="text-sm text-muted">{message}</p>}
     </div>
   );
 }

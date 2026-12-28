@@ -1646,6 +1646,12 @@ describe('the Persian-only scan', () => {
     }
   });
 
+  // T-2322: under `no-referrer` a form pressed before the script names no origin, and Next refuses it.
+  it('lets an invitation’s forms name their origin, and no other site the invitation', async () => {
+    const { generateMetadata } = await import('./(open)/invite/[token]/page');
+    expect((await generateMetadata()).referrer).toBe('same-origin');
+  });
+
   it('names each desk in its title (T-2230)', async () => {
     const { generateMetadata } = await import('./(app)/desk/[desk]/page');
     const title = async (desk: string) =>
