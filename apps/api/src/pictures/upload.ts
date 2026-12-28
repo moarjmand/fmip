@@ -112,6 +112,8 @@ export interface PictureProfile {
   /** The stored picture fits inside this, and is never enlarged. */
   full: { width: number; height: number };
   thumb: ResizeOptions;
+  /** The thumbnail of a picture wider in shape than `thumb`, when it is made another way. */
+  thumbWide?: ResizeOptions;
   /**
    * A picture that fits only by being narrowed is refused instead: a phone's
    * long page squeezed to the height limit is a strip nobody can read.
@@ -134,11 +136,13 @@ export const REQUEST_PROFILE: PictureProfile = {
 /**
  * A page of a site or an app (D-620): often far taller than wide, read from
  * its top. At most 1600 px wide and 8000 tall; the thumbnail is the top of
- * the page, four by five, not a thin strip of all of it.
+ * the page, four by five, not a thin strip of all of it. A picture wider than
+ * that (a computer's screen) is shown whole: cut, it would lose its two sides.
  */
 export const PAGE_PROFILE: PictureProfile = {
   full: { width: 1600, height: 8000 },
   thumb: { width: 480, height: 600, fit: 'cover', position: 'top', withoutEnlargement: true },
+  thumbWide: { width: 480, height: 600, fit: 'inside', withoutEnlargement: true },
   refuseTooTall: true,
 };
 
@@ -220,8 +224,10 @@ export function processUpload(
         .resize({ ...profile.full, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: FULL_QUALITY, effort: 4 })
         .toBuffer({ resolveWithObject: true });
+      const { thumb: usual, thumbWide } = profile;
+      const wide = shape.width * (usual.height ?? 0) > shape.height * (usual.width ?? 0);
       const thumb = await sharp(full.data)
-        .resize(profile.thumb)
+        .resize(wide && thumbWide !== undefined ? thumbWide : usual)
         .webp({ quality: THUMB_QUALITY, effort: 4 })
         .toBuffer({ resolveWithObject: true });
       return {

@@ -16,6 +16,11 @@ import { IMAGE_REFUSALS, PAGE_PROFILE, processUpload } from './upload';
 const solid = (width: number, height: number) =>
   sharp({ create: { width, height, channels: 3, background: { r: 200, g: 60, b: 20 } } });
 
+const blue = (width: number, height: number): Promise<Buffer> =>
+  sharp({ create: { width, height, channels: 3, background: { r: 20, g: 40, b: 200 } } })
+    .png()
+    .toBuffer();
+
 /** A PNG that says its size and depth and holds almost nothing: no test draws 240 MB. */
 function headerOnly(width: number, height: number, depth: 8 | 16): Buffer {
   const chunk = (type: string, body: Buffer): Buffer => {
@@ -65,6 +70,26 @@ describe('a page picture', () => {
       .toBuffer({ resolveWithObject: true });
     expect(data[1]).toBeGreaterThan(150);
     expect(data[0]).toBeLessThan(60);
+  });
+
+  it('is shown whole in the thumbnail when it is wider than the thumbnail is, sides included', async () => {
+    const screen = await solid(1600, 900)
+      .composite([
+        { input: await blue(160, 900), left: 0, top: 0 },
+        { input: await blue(160, 900), left: 1440, top: 0 },
+      ])
+      .png()
+      .toBuffer();
+    const stored = await processUpload(screen, 'image/png', PAGE_PROFILE);
+    if (!stored.ok) throw new Error(stored.reason);
+    expect([stored.value.thumb.width, stored.value.thumb.height]).toEqual([480, 270]);
+    const at = async (left: number): Promise<Buffer> =>
+      sharp(stored.value.thumb.bytes)
+        .extract({ left, top: 135, width: 1, height: 1 })
+        .raw()
+        .toBuffer();
+    for (const side of [10, 470]) expect((await at(side))[2]).toBeGreaterThan(150);
+    expect((await at(240))[0]).toBeGreaterThan(150);
   });
 
   it('refuses a page too tall to stay readable, in its own sentence', async () => {
