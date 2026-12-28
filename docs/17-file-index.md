@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3381), grouped by folder, with one line on
+Every file in the repository (3386), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -143,7 +143,8 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/reputation/internal`](#appsapisrcmodulesreputationinternal) — 15
 - [`apps/api/src/modules/retention`](#appsapisrcmodulesretention) — 5
 - [`apps/api/src/modules/retention/internal`](#appsapisrcmodulesretentioninternal) — 1
-- [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 7
+- [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 4
+- [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 8
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
 - [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 7
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
@@ -2139,11 +2140,21 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `retention-store.ts` | The retention purge's bounded delete statements, one per table (T-1715, D-345). |
 
+## apps/api/src/modules/robots
+
+| File | What it is |
+|---|---|
+| `robots-scheduler.service.ts` | The robots' queue and worker (T-2361, D-610). |
+| `robots.http.spec.ts` | The robots at work against the database (T-2361, D-610 points 4 and 5). |
+| `robots.module.ts` | The robots boundary (D-610): fixed rules on our own results and tables, a robot's answer on each match, and nothing of the forecast, the founder's analysis, the consensus or any odds (`internal/rules.spec.ts`). |
+| `robots.service.ts` | Matches a tick: with a tick every ten minutes, eighteen an hour a robot. |
+
 ## apps/api/src/modules/robots/internal
 
 | File | What it is |
 |---|---|
 | `facts.ts` | What a robot may know of a match (T-2359, D-610 point 4): our own stored results and tables, as they stood when it looked. |
+| `robots-store.ts` | The word of its username, the key of its rule. |
 | `rules.spec.ts` | The robots' rules (T-2359, D-610): each version is held to its examples, a pass included, so that a rule cannot change without its version changing. |
 | `rules.ts` | What each robot makes of a match (T-2359, D-610): a fixed rule on the facts and nothing else, so the same facts and version always give the same pick. |
 | `say.ts` | What a robot says of one pick: which sentence, and how it reads in each language. |
@@ -5242,7 +5253,7 @@ machine, `docs/18-handover.md`.
 | `name-repair.mjs` | Names stored as doubled UTF-8, put right (T-2015, D-485, aud-2026-12-03-11): node scripts/name-repair.mjs --reason "<why>" --by <admin e-mail> [--dry-run] Highlightly sent some names as UTF-8 read once more as Windows-1… |
 | `person-merge.mjs` | Duplicate persons, as an operator sees them (T-1864, D-446). |
 | `person-rename.mjs` | A person's name put right by an administrator (T-2020, D-487). |
-| `robot.mjs` | Create, start, stop and list the site's robots (T-2358, D-610). docker compose run --rm migrate node scripts/robot.mjs --list docker compose run --rm migrate node scripts/robot.mjs --create all \ --by <administrator's a… |
+| `robot.mjs` | Create, start, stop and list the site's robots (T-2358, D-610). docker compose run --rm migrate node scripts/robot.mjs --list docker compose run --rm migrate node scripts/robot.mjs --check docker compose run --rm migrat… |
 | `team-merge.mjs` | Two clubs that are one, as an operator merges them (T-2013, D-483). |
 | `viewing.mjs` | The editorial desk's watch listings, from a terminal (T-1360, D-181). docker compose run --rm -T migrate node scripts/viewing.mjs --list-defaults docker compose run --rm -T migrate node scripts/viewing.mjs --set-default… |
 

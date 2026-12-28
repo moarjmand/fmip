@@ -1,7 +1,7 @@
 import { Client } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain script, deliberately not part of the TypeScript build.
-import { ROBOTS, change, list, parseArgs } from '../scripts/robot.mjs';
+import { CLOSED_COLUMNS, ROBOTS, change, check, list, parseArgs } from '../scripts/robot.mjs';
 
 /**
  * The robots' tables and the command that makes them (T-2358, D-610): only
@@ -40,6 +40,7 @@ describe('the arguments', () => {
 
   it('reads a listing, one robot and all of them', () => {
     expect(parseArgs(['--list'])).toEqual({ command: 'list' });
+    expect(parseArgs(['--check'])).toEqual({ command: 'check' });
     expect(parseArgs(['--create', 'form', ...asked])).toEqual({
       command: 'create',
       names: ['form'],
@@ -77,9 +78,15 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
   const within = {
     query: (sql: string, values?: unknown[]) =>
       client.query(
-        { BEGIN: 'SAVEPOINT cmd', COMMIT: 'RELEASE cmd', ROLLBACK: 'ROLLBACK TO cmd' }[sql] ?? sql,
+        {
+          BEGIN: 'SAVEPOINT cmd',
+          'BEGIN READ ONLY': 'SAVEPOINT cmd',
+          COMMIT: 'RELEASE cmd',
+          ROLLBACK: 'ROLLBACK TO cmd',
+        }[sql] ?? sql,
         values,
       ),
+    escapeIdentifier: (name: string) => client.escapeIdentifier(name),
   };
   const run = (command: string, names: string[], reason = 'the robot spec'): Promise<number> =>
     change(
@@ -142,7 +149,66 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     await client.query(`UPDATE user_account SET status = 'suspended' WHERE id = $1`, [adminId]);
     expect(await run('create', ['form'])).toBe(1);
     expect(said).toEqual(Array(2).fill('--by names no active administrator of this site.'));
-    expect(await one(`SELECT count(*)::int AS n FROM robot`)).toEqual({ n: 0 });
+    expect(
+      await one(`SELECT count(*)::int AS n FROM user_account WHERE username = 'agent-form'`),
+    ).toEqual({ n: 0 });
+  });
+
+  it('looks in every closed column, and names the one a robot came into', async () => {
+    await administrator();
+    await run('create', ['coin']);
+    said.length = 0;
+    const looked = () =>
+      check(
+        within,
+        (line: string) => said.push(line),
+        (line: string) => said.push(line),
+      );
+    expect(await looked()).toBe(0);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/^\d+ robot\(s\), \d+ closed column\(s\), 0 row\(s\) found\.$/);
+    const { closed } = await one<{ closed: number }>(
+      `SELECT sum(tgnargs)::int AS closed FROM pg_trigger
+        WHERE tgfoid = 'refuse_robot_row()'::regprocedure AND NOT tgisinternal`,
+    );
+    expect(said[0]).toContain(` ${closed} closed column(s)`);
+    expect(closed).toBe(CLOSED_COLUMNS);
+
+    // A guard switched off is one that is missing.
+    said.length = 0;
+    await client.query('SAVEPOINT off');
+    await client.query('ALTER TABLE user_role DISABLE TRIGGER USER');
+    expect(await looked()).toBe(1);
+    expect(said[0]).toContain('a guard is missing or switched off');
+    await client.query('ROLLBACK TO off');
+
+    // A pick with no note of the rule that made it.
+    said.length = 0;
+    await client.query('SAVEPOINT loose');
+    await client.query(
+      `WITH c AS (INSERT INTO competition (name, kind, scope, gender)
+                  VALUES ('Robot check spec', 'cup', 'international', 'men') RETURNING id),
+            s AS (INSERT INTO season (competition_id, label, start_date, end_date)
+                  SELECT id, 'robot-check', now(), now() + interval '30 days' FROM c RETURNING id),
+            f AS (INSERT INTO fixture (season_id, kickoff_at, status)
+                  SELECT id, now() + interval '1 day', 'scheduled' FROM s RETURNING id)
+       INSERT INTO user_prediction (user_id, fixture_id)
+       SELECT u.id, f.id FROM f, user_account u WHERE u.username = 'agent-coin'`,
+    );
+    expect(await looked()).toBe(1);
+    expect(said[0]).toBe('1 prediction(s) of a robot with no note of the rule that made it.');
+    await client.query('ROLLBACK TO loose');
+
+    // A row that came in while the guards were off, as a restore would leave it.
+    await client.query("SET LOCAL session_replication_role = 'replica'");
+    await client.query(
+      `INSERT INTO user_role (user_id, role, reason)
+       SELECT id, 'editor', 'the robot spec' FROM user_account WHERE username = 'agent-coin'`,
+    );
+    await client.query("SET LOCAL session_replication_role = 'origin'");
+    said.length = 0;
+    expect(await looked()).toBe(1);
+    expect(said[0]).toBe('user_role.user_id: 1 row(s) of a robot.');
   });
 
   it('makes each robot stopped and hidden, with its rule and one row of who and why', async () => {
@@ -210,6 +276,47 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('the command'
     said.length = 0;
     await list(within, (line: string) => said.push(line));
     expect(said).toContain('Agent Form (@agent-form): stopped, hidden, rule 1, 0 pick(s)');
+  });
+
+  it('writes a newer version of a rule beside the older, and nothing else', async () => {
+    await administrator();
+    const listed = robots.find((robot) => robot.name === 'form')!;
+    const rule = (changes: Partial<Listed>): Promise<number> =>
+      change(
+        within,
+        { command: 'rule', names: ['form'], by, reason: 'a better rule' },
+        (line: string) => said.push(line),
+        (line: string) => said.push(line),
+        [{ ...listed, ...changes }],
+      );
+    expect(await rule({})).toBe(1);
+    expect(said.at(-1)).toContain('has not been made yet');
+    await run('create', ['form']);
+    expect(await rule({})).toBe(0);
+    expect(said.at(-1)).toContain('already');
+    // A changed rule under its old number would rewrite what the picks say of themselves.
+    expect(await rule({ rule_en: 'Another rule.' })).toBe(1);
+    expect(said.at(-1)).toContain('a changed rule is a new version');
+
+    const next = listed.version + 1;
+    expect(await rule({ version: next, rule_en: 'Another rule.' })).toBe(0);
+    expect(await rule({})).toBe(1);
+    expect(said.at(-1)).toContain("newer than the list's");
+    const { rows } = await client.query(
+      `SELECT l.version, l.rule_en, a.previous, a.next, a.reason
+         FROM robot_rule l JOIN user_account u ON u.id = l.robot_id AND u.username = 'agent-form'
+         LEFT JOIN audit_log a ON a.target_id = u.id::text AND a.action = 'robot.rule_changed'
+        ORDER BY l.version`,
+    );
+    const kept = {
+      previous: { rule_version: listed.version },
+      next: { rule_version: next },
+      reason: 'a better rule',
+    };
+    expect(rows).toEqual([
+      { version: listed.version, rule_en: listed.rule_en, ...kept },
+      { version: next, rule_en: 'Another rule.', ...kept },
+    ]);
   });
 
   it('takes a robot’s account alone, and never rewrites what a robot did', async () => {
