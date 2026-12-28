@@ -2090,6 +2090,222 @@
     "status": "translated",
     "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
   },
+  "robotsPage.title": {
+    "source": "The robots · Stadiomind",
+    "text": "ربات‌ها · Stadiomind",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.description": {
+    "source": "The robots that predict matches on Stadiomind: the one rule each follows, and how its picks came out.",
+    "text": "ربات‌هایی که در Stadiomind بازی‌ها را پیش‌بینی می‌کنند: قاعده‌ی هر کدام، و این‌که پیش‌بینی‌هایش چه شد.",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.heading": {
+    "source": "The robots",
+    "text": "ربات‌ها",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.lead": {
+    "source": {
+      "one": "{count} small program predicts matches here by one rule, written out in full below. There is no person behind it: the Stadiomind team wrote the rule and runs it.",
+      "other": "{count} small programs predict matches here, each by one rule, written out in full below. There is no person behind any of them: the Stadiomind team wrote the rules and runs them."
+    },
+    "forms": {
+      "one": "{count} برنامه‌ی کوچک اینجا بازی‌ها را با یک قاعده پیش‌بینی می‌کند که کامل در همین صفحه نوشته شده است. پشت آن آدمی نیست: قاعده را تیم Stadiomind نوشته و خودش آن را اجرا می‌کند.",
+      "other": "{count} برنامه‌ی کوچک اینجا بازی‌ها را پیش‌بینی می‌کنند، هر کدام با یک قاعده که کامل در همین صفحه نوشته شده است. پشت هیچ‌کدام آدمی نیست: قاعده‌ها را تیم Stadiomind نوشته و خودش آن‌ها را اجرا می‌کند."
+    },
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.apart": {
+    "source": "Their picks are their own. They are never counted among the members’ picks, have no place on the members’ board, and are no part of the statistical forecast.",
+    "text": "پیش‌بینی‌هایشان فقط مال خودشان است. هرگز جزو پیش‌بینی اعضا شمرده نمی‌شود، در جدول اعضا جایی ندارد و بخشی از پیش‌بینی مدل آماری نیست.",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.unavailable": {
+    "source": "The robots cannot be shown right now. Try again in a moment.",
+    "text": "الان نمی‌شود ربات‌ها را نشان داد. کمی بعد دوباره امتحان کنید.",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.record": {
+    "source": "How often each was right",
+    "text": "هر کدام چند بار درست گفت",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.recordHow": {
+    "source": "Counted from every settled pick, by the score after 90 minutes. A match called off, or decided by a ruling, does not count.",
+    "text": "از همه‌ی پیش‌بینی‌هایی که نتیجه‌شان معلوم شده، با نتیجه‌ی ۹۰ دقیقه. بازی لغوشده یا بازی‌ای که با رأی تعیین شده، حساب نمی‌شود.",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.coin": {
+    "source": "The mark {mark} on each bar is Agent Coin, which only tosses a coin. A small gap may be chance, and each robot picks only the matches its rule can speak on.",
+    "text": "نشان {mark} روی هر نوار جای «ربات سکه» است که فقط سکه می‌اندازد. فاصله‌ی کم شاید از بخت باشد، و هر ربات فقط بازی‌هایی را پیش‌بینی می‌کند که قاعده‌اش درباره‌شان حرفی دارد.",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.right": {
+    "source": "{right} of {settled} results right",
+    "text": "{right} نتیجه‌ی درست از {settled}",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.exact": {
+    "source": {
+      "one": "{count} exact score",
+      "other": "{count} exact scores"
+    },
+    "forms": {
+      "one": "{count} نتیجه‌ی دقیق",
+      "other": "{count} نتیجه‌ی دقیق"
+    },
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.passed": {
+    "source": {
+      "one": "left out {count} match",
+      "other": "left out {count} matches"
+    },
+    "forms": {
+      "one": "درباره‌ی {count} بازی نظر نداد",
+      "other": "درباره‌ی {count} بازی نظر نداد"
+    },
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.stopped": {
+    "source": "not predicting at the moment",
+    "text": "فعلاً پیش‌بینی نمی‌کند",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.since": {
+    "source": "This rule since {date}",
+    "text": "این قاعده از {date}",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.sinceVersion": {
+    "source": "This version of the rule since {date}. The record counts its earlier versions too.",
+    "text": "این نسخه از قاعده از {date}. کارنامه، نسخه‌های پیشین آن را هم می‌شمارد.",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.waiting": {
+    "source": "Too early to say",
+    "text": "هنوز زود است",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.waitingWhy": {
+    "source": "With fewer than {floor} finished picks, a share says more about luck than about the rule.",
+    "text": "با کمتر از {floor} پیش‌بینی تمام‌شده، درصد بیشتر از بخت می‌گوید تا از قاعده.",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotsPage.soFar": {
+    "source": "{settled} of {floor} finished picks",
+    "text": "{settled} پیش‌بینی تمام‌شده از {floor}",
+    "status": "translated",
+    "note": "The robots’ page (T-2366); not yet reviewed by a translator."
+  },
+  "robotProfile.what": {
+    "source": "A small program of the Stadiomind team. It predicts matches by the one rule below, and there is no person behind it.",
+    "text": "برنامه‌ای کوچک از تیم Stadiomind. بازی‌ها را فقط با قاعده‌ی زیر پیش‌بینی می‌کند و آدمی پشت آن نیست.",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.all": {
+    "source": "See all the robots",
+    "text": "دیدن همه‌ی ربات‌ها",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.signIn": {
+    "source": "Sign in to follow it",
+    "text": "برای دنبال کردنش وارد شوید",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.rule": {
+    "source": "Its rule",
+    "text": "قاعده‌اش",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.earlierRules": {
+    "source": {
+      "one": "{count} earlier version of its rule",
+      "other": "{count} earlier versions of its rule"
+    },
+    "forms": {
+      "one": "{count} نسخه‌ی پیشین قاعده",
+      "other": "{count} نسخه‌ی پیشین قاعده"
+    },
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.record": {
+    "source": "Its record",
+    "text": "کارنامه‌اش",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.picks": {
+    "source": "Its picks",
+    "text": "پیش‌بینی‌هایش",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.withheld": {
+    "source": {
+      "one": "{count} pick is held back: its match has not started. You see it once you have predicted that match yourself, or at kick-off.",
+      "other": "{count} picks are held back: their matches have not started. You see each once you have predicted that match yourself, or at kick-off."
+    },
+    "forms": {
+      "one": "{count} پیش‌بینی هنوز نشان داده نمی‌شود، چون بازی‌اش شروع نشده است. وقتی خودتان آن بازی را پیش‌بینی کنید، یا با شروع بازی، آن را می‌بینید.",
+      "other": "{count} پیش‌بینی هنوز نشان داده نمی‌شود، چون بازی‌شان شروع نشده است. هر کدام را وقتی می‌بینید که خودتان آن بازی را پیش‌بینی کنید، یا بازی شروع شود."
+    },
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.ahead": {
+    "source": "Not started yet",
+    "text": "هنوز شروع نشده",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.from": {
+    "source": "From {date}",
+    "text": "از {date}",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.none": {
+    "source": "It has made no pick yet.",
+    "text": "هنوز پیش‌بینی‌ای نکرده است.",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.pick": {
+    "source": "{score} · {confidence}",
+    "text": "{score} · {confidence}",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
+  "robotProfile.ninety": {
+    "source": "after 90 minutes {score}",
+    "text": "پس از ۹۰ دقیقه {score}",
+    "status": "translated",
+    "note": "A robot’s own page (T-2367); not yet reviewed by a translator."
+  },
   "account.export.heading": {
     "source": "Download my data",
     "text": "دریافت داده‌های من",

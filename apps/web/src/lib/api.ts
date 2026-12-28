@@ -126,6 +126,9 @@ import type {
   MyRatingResponse,
   RatingResponse,
   ScoresResponse,
+  FollowStatus,
+  RobotResponse,
+  RobotsResponse,
   SearchResponse,
   SessionResponse,
   StoryPage,
@@ -1123,6 +1126,37 @@ export function fetchLeaderboard(
 ): Promise<ApiResult<LeaderboardResponse>> {
   return apiRequest<LeaderboardResponse>(
     `/leaderboard?${query}`,
+    cookie === undefined ? {} : { cookie },
+  );
+}
+
+/** `GET /robots`: the site's robots that are shown, with their rules and records (T-2366). Public. */
+export function fetchRobots(): Promise<ApiResult<RobotsResponse>> {
+  return apiRequest<RobotsResponse>('/robots');
+}
+
+/**
+ * One of them by its username (`agent-form`), with a page of its picks as this
+ * reader may see them (T-2367): one on a match still open only after their own.
+ */
+export function fetchRobot(
+  username: string,
+  page: number,
+  cookie: string | undefined,
+): Promise<ApiResult<RobotResponse>> {
+  return apiRequest<RobotResponse>(
+    `/robots/${encodeURIComponent(username.replace(/^agent-/, ''))}?page=${page}`,
+    cookie === undefined ? {} : { cookie },
+  );
+}
+
+/** How the reader stands to a member they may follow (T-252). */
+export function fetchFollowStatus(
+  username: string,
+  cookie: string | undefined,
+): Promise<ApiResult<FollowStatus>> {
+  return apiRequest<FollowStatus>(
+    `/members/${encodeURIComponent(username)}/follow`,
     cookie === undefined ? {} : { cookie },
   );
 }

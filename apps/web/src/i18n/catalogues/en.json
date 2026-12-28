@@ -387,6 +387,52 @@
   "robot.name.fresh-legs": "Agent Fresh Legs",
   "robot.name.memory": "Agent Memory",
   "robot.name.chances": "Agent Chances",
+  "robotsPage.title": "The robots · Stadiomind",
+  "robotsPage.description": "The robots that predict matches on Stadiomind: the one rule each follows, and how its picks came out.",
+  "robotsPage.heading": "The robots",
+  "robotsPage.lead": {
+    "one": "{count} small program predicts matches here by one rule, written out in full below. There is no person behind it: the Stadiomind team wrote the rule and runs it.",
+    "other": "{count} small programs predict matches here, each by one rule, written out in full below. There is no person behind any of them: the Stadiomind team wrote the rules and runs them."
+  },
+  "robotsPage.apart": "Their picks are their own. They are never counted among the members’ picks, have no place on the members’ board, and are no part of the statistical forecast.",
+  "robotsPage.unavailable": "The robots cannot be shown right now. Try again in a moment.",
+  "robotsPage.record": "How often each was right",
+  "robotsPage.recordHow": "Counted from every settled pick, by the score after 90 minutes. A match called off, or decided by a ruling, does not count.",
+  "robotsPage.coin": "The mark {mark} on each bar is Agent Coin, which only tosses a coin. A small gap may be chance, and each robot picks only the matches its rule can speak on.",
+  "robotsPage.right": "{right} of {settled} results right",
+  "robotsPage.exact": {
+    "one": "{count} exact score",
+    "other": "{count} exact scores"
+  },
+  "robotsPage.passed": {
+    "one": "left out {count} match",
+    "other": "left out {count} matches"
+  },
+  "robotsPage.stopped": "not predicting at the moment",
+  "robotsPage.since": "This rule since {date}",
+  "robotsPage.sinceVersion": "This version of the rule since {date}. The record counts its earlier versions too.",
+  "robotsPage.waiting": "Too early to say",
+  "robotsPage.waitingWhy": "With fewer than {floor} finished picks, a share says more about luck than about the rule.",
+  "robotsPage.soFar": "{settled} of {floor} finished picks",
+  "robotProfile.what": "A small program of the Stadiomind team. It predicts matches by the one rule below, and there is no person behind it.",
+  "robotProfile.all": "See all the robots",
+  "robotProfile.signIn": "Sign in to follow it",
+  "robotProfile.rule": "Its rule",
+  "robotProfile.earlierRules": {
+    "one": "{count} earlier version of its rule",
+    "other": "{count} earlier versions of its rule"
+  },
+  "robotProfile.record": "Its record",
+  "robotProfile.picks": "Its picks",
+  "robotProfile.withheld": {
+    "one": "{count} pick is held back: its match has not started. You see it once you have predicted that match yourself, or at kick-off.",
+    "other": "{count} picks are held back: their matches have not started. You see each once you have predicted that match yourself, or at kick-off."
+  },
+  "robotProfile.ahead": "Not started yet",
+  "robotProfile.from": "From {date}",
+  "robotProfile.none": "It has made no pick yet.",
+  "robotProfile.pick": "{score} · {confidence}",
+  "robotProfile.ninety": "after 90 minutes {score}",
   "account.export.heading": "Download my data",
   "account.export.contents": "One file (JSON) of what this site holds about you: your account and preferences, follows, friendships, groups, every version of your predictions and how they settled, your rating history and achievements, saved stories, the messages and match panel posts you wrote, your community analysis, the reports you filed and the notifications sent to you.",
   "account.export.others": "Only your own words and rows are in it: never another member's messages, name or predictions. A conversation shows only what you wrote.",

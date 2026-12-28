@@ -336,8 +336,14 @@ describe('the strengths', () => {
 const FORBIDDEN =
   /from '[^']*\/(?:forecast|founder|analysis|consensus|intelligence|summaries|model-upset|console-model)\b|\bforecast|founder_|community_analysis|consensus|power_index|bookmaker|\bodds\b|\b(?:user|person)_prediction\b|\bprediction_version\b|\bsettlement\b|\btraining\.|callsOn/i;
 
-/** The record of the robots, for the console: it reads the picks and settlements no rule may. */
+/**
+ * The record of the robots, for the console and for visitors: it reads the picks
+ * and settlements no rule may, and of a person's picks one thing alone, whether
+ * the reader has made theirs (T-2367, D-610 point 9).
+ */
 const DESK = 'robots-desk-store.ts';
+const OF_THE_DESK =
+  /\b(?:prediction_version|settlement)\b|\bEXISTS \(SELECT 1 FROM user_prediction own\s+WHERE own\.fixture_id = f\.id AND own\.user_id = \$2\)/g;
 
 describe('what the robots read', () => {
   const files = (readdirSync(resolve(HERE, '..'), { recursive: true }) as string[]).filter(
@@ -351,9 +357,7 @@ describe('what the robots read', () => {
     expect(files.length).toBeGreaterThanOrEqual(3);
     const found = files.filter((file) => {
       const source = code(readFileSync(resolve(HERE, '..', file), 'utf8'));
-      return FORBIDDEN.test(
-        file.endsWith(DESK) ? source.replace(/\b(?:prediction_version|settlement)\b/g, '') : source,
-      );
+      return FORBIDDEN.test(file.endsWith(DESK) ? source.replace(OF_THE_DESK, '') : source);
     });
     expect(found).toEqual([]);
   });
@@ -362,7 +366,12 @@ describe('what the robots read', () => {
     const importers = files.filter((file) =>
       /robots-desk/.test(code(readFileSync(resolve(HERE, '..', file), 'utf8'))),
     );
-    expect(importers.sort()).toEqual(['robots-desk.service.ts', 'robots.module.ts']);
+    // The desk itself, the module, and what a visitor is told (T-2366): no rule, and no look at a match.
+    expect(importers.sort()).toEqual([
+      'robots-desk.service.ts',
+      'robots.controller.ts',
+      'robots.module.ts',
+    ]);
   });
 
   it('is caught by the words above', () => {

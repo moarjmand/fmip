@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { withTriggersOff } from '../../testing/cleanup';
+import { OWNER_TURN_MS, holdConsoleOwner } from '../../testing/console-owner';
 import { CONSOLE_OPTIONS } from '../agents-console/agents-console.controller';
 import { consoleTokenText } from '../agents-console/internal/console-rules';
 import { PostgresConsoleStore } from '../agents-console/internal/console-store';
@@ -438,6 +439,18 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
         [article.rows[0]!.id, link.type, link.id],
       );
     }
+
+    // The owner is one account at a time, and another file names its own (T-2419).
+    // Set first, so that it is given back after everything else is put back.
+    let giveBackOwner: (() => Promise<void>) | undefined;
+    const ownerPool = new Pool({ connectionString: DATABASE_URL });
+    beforeAll(async () => {
+      giveBackOwner = await holdConsoleOwner(ownerPool);
+    }, OWNER_TURN_MS);
+    afterAll(async () => {
+      await giveBackOwner?.();
+      await ownerPool.end();
+    });
 
     beforeAll(async () => {
       moduleRef = await Test.createTestingModule({

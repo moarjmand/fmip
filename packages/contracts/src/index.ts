@@ -934,6 +934,15 @@ export type {
   SetUserStatusRequest,
   SetUserStatusResponse,
 } from './admin';
+export type {
+  RobotPick,
+  RobotRecord,
+  RobotResponse,
+  RobotRule,
+  RobotView,
+  RobotsResponse,
+} from './robots';
+export { ROBOT_PICKS_LAST_PAGE, ROBOT_PICKS_PAGE } from './robots';
 export { SEARCH_COMMUNITY_TYPES, SEARCH_ENTITY_TYPES, SEARCH_TYPES } from './search';
 export type {
   GroupSearchResult,

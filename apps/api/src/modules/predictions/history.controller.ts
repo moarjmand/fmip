@@ -9,13 +9,14 @@ import {
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
-import type {
-  ApiError,
-  FriendPredictionsResponse,
-  GroupPredictionCall,
-  GroupPredictionComparisonResponse,
-  OwnPredictionHistoryResponse,
-  PredictionHistoryResponse,
+import {
+  type ApiError,
+  type FriendPredictionsResponse,
+  type GroupPredictionCall,
+  type GroupPredictionComparisonResponse,
+  type OwnPredictionHistoryResponse,
+  type PredictionHistoryResponse,
+  isRobotMember,
 } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
 import { ForbiddenException } from '@nestjs/common';
@@ -137,7 +138,12 @@ export class HistoryController {
     if (access.kind === 'unknown') throw new NotFoundException(NO_USER);
     if (access.kind === 'restricted')
       return { kind: 'restricted', username: access.username, visibility: access.visibility };
-    const page = await this.predictions.history(access.userId, paging);
+    const robot = isRobotMember(access.username);
+    const page = await this.predictions.history(
+      access.userId,
+      paging,
+      robot ? { viewerId: viewer?.id ?? null } : undefined,
+    );
     return {
       kind: 'visible',
       username: access.username,
@@ -146,6 +152,7 @@ export class HistoryController {
       limit: paging.limit,
       offset: paging.offset,
       items: page.items,
+      ...(robot ? { withheld: page.withheld } : {}),
     };
   }
 
