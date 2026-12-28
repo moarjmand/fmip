@@ -16,7 +16,8 @@ The method of the `designer` agent. Read `.claude/skills/team-charter/SKILL.md` 
   (`https://claude.ai/artifact/XXXSf9yhanxxCLcMtuYyrC`): read it with the Artifact tool's `read`.
 - **The brand and its decisions:** Stadiomind, English first, Sofascore and Opta as the taste
   (the 2026-10-24 brief), and the redesign decisions D-256 onwards; the moments rail D-300 to D-302.
-- **Type:** Vazirmatn for both scripts, tabular numbers for scores and tables.
+- **Type:** Vazirmatn for both scripts, tabular numbers for scores and tables; on a Persian page
+  one rule draws them at their own widths (D-604), so never judge a Persian column by digits.
 - **Rules that are not taste:** logical properties only (rule 7; Stylelint and ESLint refuse the
   physical ones), the coverage states (rule 3: a missing module says so, never an empty box), the
   freshness line on live surfaces (rule 4), the three prediction products visibly apart (rule 6).

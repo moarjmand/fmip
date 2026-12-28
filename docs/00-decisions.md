@@ -1638,6 +1638,18 @@ Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); tak
 
 **Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
 
+## D-604 — A Persian number is drawn with its digits' own widths, never tabular ones
+
+Accepted · 2026-12-29 · T-2338 · Corrects point 3 of D-498; widens to the whole web app what D-603 did for one page · The designer's review is of the same day
+
+**Context.** The site and the console ask for tabular digits in about ninety files, so that numbers stand in columns and a changing score does not move. In Vazirmatn, tabular Persian digits all take the width of the widest one. Measured in Chromium from the shipped files, at weight 400: ۱ goes from 0.289 to 0.659 em, ۰ from 0.422 and ۲ from 0.523, so «۲۰» reads as «۲ ۰» and «۱۵:۳۰» falls apart, worst in the tables. The Latin digits of the same face are 0.562 em each with or without the feature. D-498 said that the Persian digits are of one width without it, 0.526 em each. They are not: that is the width of a Persian digit in Times New Roman, so a face of the device was most likely measured that day.
+
+**Decision.** `font-feature-settings: 'tnum' 0` on `<html>` of a Persian or an Arabic page, in the base layer of `globals.css`. It is inherited and is applied after `font-variant-numeric`, so no component names a language, and `tabular-nums` keeps its meaning everywhere else. The console's social page drops its own exception.
+
+**Rejected.** *Tabular digits kept inside tables*: that is where the gaps hurt most, and those columns are centred or aligned at one end as they were. *An exception in each file*: ninety places, and the ninety-first would forget it. *A cut of the face with narrower tabular digits*: a font of our own to keep.
+
+**Consequences.** Persian digits no longer stand exactly under one another, which a column of long numbers may miss. A figure that changes on the screen may change its width: a two-digit minute by at most 0.74 em, about 10 px at 14 px, at the moment it changes; in the lists of matches the time stands in a column of fixed width. An English page of the console that holds a Persian number someone typed keeps the wide digits, and so would a tabular number inside `code` or `pre`, where Tailwind's base styles reset the property; there is none today.
+
 ## D-645 — A match the robots predicted can be turned round: their picks are set aside for good
 
 Accepted · 2026-12-28 · T-2392 · Extends D-531; ends the cost named in D-613
