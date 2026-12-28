@@ -324,6 +324,7 @@ const ROUTES: Record<string, Row> = {
     '/console/requests/counts',
     '/console/snapshot',
     '/console/social',
+    '/console/social/insights',
     '/console/social/videos/:id/poster.png',
     '/console/social/videos/:id/video.mp4',
     '/console/social/waiting',
