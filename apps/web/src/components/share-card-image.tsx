@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { BrandMark } from '@/components/brand-mark';
+import { BrandLogoPicture } from '@/components/brand-logo';
 import { initials } from '@/components/entity-image';
 import { NIGHT_COLOURS } from '@/lib/brand-colours';
 import { CARD_FACES } from '@/lib/card-fonts';
@@ -134,28 +134,23 @@ export function Crest({
   );
 }
 
-/** The mark, the name in capitals, and the address the card links to. */
+/** The logo (T-2401), and under it the address the card links to. */
 export function Wordmark({
   host,
-  size = 20,
+  end = false,
+  height = 52,
 }: {
-  host: string | null;
-  size?: number;
+  host: string;
+  /** At the end of its row, where the address ends with the logo. */ end?: boolean;
+  height?: number;
 }): ReactElement {
   return (
-    <div style={flex({ alignItems: 'center', gap: Math.round(size * 0.6) })}>
-      <BrandMark size={Math.round(size * 2)} ground="night" />
-      <div style={flex({ flexDirection: 'column', gap: 4 })}>
-        <div style={flex({ fontFamily: BLACK, fontWeight: 900, fontSize: size, letterSpacing: 1 })}>
-          STADIOMIND
-        </div>
-        {host !== null && (
-          <div
-            style={flex({ fontFamily: MONO, fontSize: Math.round(size * 0.75), color: CAPTION })}
-          >
-            {host}
-          </div>
-        )}
+    <div
+      style={flex({ flexDirection: 'column', alignItems: end ? 'flex-end' : 'flex-start', gap: 6 })}
+    >
+      <BrandLogoPicture height={height} ground="night" />
+      <div style={flex({ fontFamily: MONO, fontSize: Math.round(height * 0.31), color: CAPTION })}>
+        {host}
       </div>
     </div>
   );
@@ -165,12 +160,7 @@ export function Wordmark({
 export function PlainCard(): ReactElement {
   return (
     <Frame padding="56px 72px">
-      <div style={flex({ alignItems: 'center', gap: 28 })}>
-        <BrandMark size={96} ground="night" />
-        <div style={flex({ fontFamily: BLACK, fontWeight: 900, fontSize: 72, letterSpacing: 2 })}>
-          STADIOMIND
-        </div>
-      </div>
+      <BrandLogoPicture height={180} ground="night" />
       <div style={flex({ fontSize: 34, color: MUTED })}>
         Live scores, match centres and forecasts
       </div>
@@ -181,7 +171,7 @@ export function PlainCard(): ReactElement {
 /**
  * The brand card (T-1825, D-419; B10 "Typographic wall"): the card of every
  * page with no card of its own. Only type: the slogan at 128px over two
- * lines with "together" lit in saffron, the mark and name above it, the strap
+ * lines with "together" lit in saffron, the logo above it, the strap
  * and the address under it. Static, so it never goes stale. The
  * renderer does not flow text across differently styled spans, so the slogan
  * is one word per box in a wrapping row, a word space apart.
@@ -193,7 +183,7 @@ export function BrandCardImage({ host }: { host: string }): ReactElement {
   ];
   return (
     <Frame padding="52px 64px 44px" gap={0}>
-      <Wordmark host={null} size={28} />
+      <BrandLogoPicture height={92} ground="night" />
       <div
         style={flex({
           flexWrap: 'wrap',
@@ -347,7 +337,7 @@ export function MatchCardImage({
             )}
           </div>
         )}
-        <Wordmark host={host} />
+        <Wordmark host={host} end />
       </div>
     </Frame>
   );
@@ -424,7 +414,7 @@ export function MemberCardImage({
  * the neutral slate when the club has none or one that looks like a
  * placeholder), with the crest on its white tile -- or an empty ring --, the
  * eyebrow and the name; under it the main competition and the standing,
- * the next match in its own panel, the date the card was drawn and the mark.
+ * the next match in its own panel, the date the card was drawn and the logo.
  * An absent competition or match is said in the muted colour, never hidden
  * or invented (rule 3). Laid out absolutely, as the board draws it: the
  * renderer draws left to right only, and the words are English (D-419).
@@ -589,8 +579,11 @@ export function TeamCardImage({
       >
         {text.asOf}
       </div>
-      <div style={flex({ position: 'absolute', right: 64, bottom: 40 })}>
-        <Wordmark host={host} size={22} />
+      <div
+        style={flex({ position: 'absolute', right: 64, bottom: 32, alignItems: 'center', gap: 20 })}
+      >
+        <div style={flex({ fontFamily: MONO, fontSize: 18, color: CAPTION })}>{host}</div>
+        <BrandLogoPicture height={52} ground="night" />
       </div>
     </div>
   );

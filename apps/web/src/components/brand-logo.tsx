@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { BRAND_COLOURS, LOGO_COLOURS, NIGHT_COLOURS } from '@/lib/brand-colours';
 
 /**
  * The Stadio Mind logo (T-2400, D-630): two arcs, a stadium's roof, over the
@@ -14,6 +15,9 @@ import type { ReactElement } from 'react';
  *
  * Decorative: the product's name, "Stadiomind", stands beside it as text for
  * a screen reader, so nothing reads the logo's two words as another name.
+ *
+ * `BrandLogoPicture` is the same drawing for `next/og` (T-2401), which reads
+ * no CSS variable: the share cards and the social pictures.
  */
 
 const ROOF = 'M862 470A1007.57 1007.57 0 0 1 2448 470L2448 470A942.41 942.41 0 0 0 1024 470Z';
@@ -43,6 +47,66 @@ const BALL_LINES = {
 
 /** The drawing's box; the arcs start at its top edge. */
 const VIEW_BOX = '-10 76 3350 924';
+const RATIO = 3350 / 924;
+
+type Detail = keyof typeof BALL_LINES;
+
+interface LogoColours {
+  mark: string;
+  text: string;
+  ball: string;
+  line: string;
+  panel: string;
+}
+
+/** The theme's own colours, for a page. */
+const THEME: LogoColours = {
+  mark: 'var(--token-mark)',
+  text: 'currentColor',
+  ball: 'var(--token-mark-ball)',
+  line: 'var(--token-mark-line)',
+  panel: 'var(--token-mark-panel)',
+};
+
+/** The drawing itself, a function and not a component: `next/og` draws plain elements only. */
+function drawing(detail: Detail, colours: LogoColours, id?: string): ReactElement {
+  const full = detail === 'full';
+  return (
+    <g {...(id === undefined ? {} : { id })}>
+      <path d={ROOF} fill={colours.mark} />
+      <path d={ROOF_INNER} fill={colours.text} />
+      <g transform="translate(-305.4 569.6) scale(7.215)" fill={colours.mark} fillRule="evenodd">
+        <path d={S} />
+        <path d={T} />
+        <path d={A} transform="translate(-357.4 0)" />
+        <path d={D} transform="translate(-312.1 0)" />
+        <path d={I} transform="translate(-197.1 0)" />
+      </g>
+      <g transform="translate(-481 569.6) scale(7.215)" fill={colours.text} fillRule="evenodd">
+        <path d={M} />
+        <path d={I} />
+        <path d={N} />
+        <path d={D} />
+      </g>
+      <g
+        transform="translate(1647 779) scale(2.1)"
+        stroke={colours.line}
+        strokeWidth={full ? 5.2 : 8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle
+          r={full ? 97 : 96.5}
+          fill={colours.ball}
+          stroke={colours.mark}
+          strokeWidth={full ? 6 : 7}
+        />
+        <path d={BALL_PANEL} fill={full ? colours.panel : colours.mark} />
+        <path d={BALL_LINES[detail]} fill="none" />
+      </g>
+    </g>
+  );
+}
 
 /** The header's drawing, by the name the footer calls it again. */
 const SMALL_ID = 'stadio-mind';
@@ -52,11 +116,9 @@ export function BrandLogo({
   className,
 }: {
   /** How much of the ball is drawn: `full` from about 70px tall. */
-  detail: 'full' | 'small';
+  detail: Detail;
   className?: string;
 }): ReactElement {
-  const full = detail === 'full';
-  const line = full ? 5.2 : 8;
   return (
     <svg
       viewBox={VIEW_BOX}
@@ -65,43 +127,7 @@ export function BrandLogo({
       aria-hidden="true"
       focusable="false"
     >
-      <g id={full ? undefined : SMALL_ID}>
-        <path d={ROOF} fill="var(--token-mark)" />
-        <path d={ROOF_INNER} fill="currentColor" />
-        <g
-          transform="translate(-305.4 569.6) scale(7.215)"
-          fill="var(--token-mark)"
-          fillRule="evenodd"
-        >
-          <path d={S} />
-          <path d={T} />
-          <path d={A} transform="translate(-357.4 0)" />
-          <path d={D} transform="translate(-312.1 0)" />
-          <path d={I} transform="translate(-197.1 0)" />
-        </g>
-        <g transform="translate(-481 569.6) scale(7.215)" fill="currentColor" fillRule="evenodd">
-          <path d={M} />
-          <path d={I} />
-          <path d={N} />
-          <path d={D} />
-        </g>
-        <g
-          transform="translate(1647 779) scale(2.1)"
-          stroke="var(--token-mark-line)"
-          strokeWidth={line}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <circle
-            r={full ? 97 : 96.5}
-            fill="var(--token-mark-ball)"
-            stroke="var(--token-mark)"
-            strokeWidth={full ? 6 : 7}
-          />
-          <path d={BALL_PANEL} fill={full ? 'var(--token-mark-panel)' : 'var(--token-mark)'} />
-          <path d={BALL_LINES[detail]} fill="none" />
-        </g>
-      </g>
+      {detail === 'full' ? drawing(detail, THEME) : drawing(detail, THEME, SMALL_ID)}
     </svg>
   );
 }
@@ -121,6 +147,39 @@ export function BrandLogoAgain({ className }: { className?: string }): ReactElem
       focusable="false"
     >
       <use href={`#${SMALL_ID}`} />
+    </svg>
+  );
+}
+
+/**
+ * The logo in fixed colours, for a picture `next/og` draws: the Day set on
+ * paper (the social pictures), the Night set on ink (the share cards). A card
+ * is seen at a third of its size in a chat, so the ball's fine lines are kept
+ * for a logo of 100px and more.
+ */
+export function BrandLogoPicture({
+  height,
+  ground,
+}: {
+  height: number;
+  ground: keyof typeof LOGO_COLOURS;
+}): ReactElement {
+  const logo = LOGO_COLOURS[ground];
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={VIEW_BOX}
+      width={Math.round(height * RATIO)}
+      height={height}
+      aria-hidden="true"
+    >
+      {drawing(height < 100 ? 'small' : 'full', {
+        mark: logo.mark,
+        text: (ground === 'day' ? BRAND_COLOURS : NIGHT_COLOURS).text,
+        ball: logo['mark-ball'],
+        line: logo['mark-line'],
+        panel: logo['mark-panel'],
+      })}
     </svg>
   );
 }
