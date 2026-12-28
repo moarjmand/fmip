@@ -1605,3 +1605,16 @@ Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); tak
 
 **Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
 
+## D-646 — "Agent …" and «ربات …» are the robots' names, and nobody else takes one
+
+Accepted · 2026-12-28 · T-2364 · Carries out D-610 point 1
+
+**Context.** A robot's display name begins with "Agent" or «ربات» and its username with `agent-`, whose hyphen the database refuses to people. Nothing stopped a person from the display name "Agent Form" or the username `agent_form`.
+
+**Decision.**
+1. At sign-up, and when the name is changed in the settings, a name whose first word reads as "agent" or «ربات» is refused, in the username too. The answer says that such names are kept, and says nothing of robots, which no visitor has been shown.
+2. The word is read as an eye reads it: invisible characters, accents, width, case and capitals inside it do not matter, and Greek, Cyrillic and Arabic letters drawn like its own count as its own.
+3. What only begins alike is free: Agnes, Agentur, رباتی. So is the word later in a name.
+4. A name taken before this stands. The settings form sends the name with every save, so an unchanged one is let through.
+
+**Rejected.** *Only the twelve names*: "Agent Forms" would pass, and a thirteenth robot would find its name taken. *Refusing the word anywhere in a name*: it takes "Real estate agent" from people and stops no confusion. *A rule in the database*: it cannot read look-alike letters without a table of them, and no other way in writes these two fields.

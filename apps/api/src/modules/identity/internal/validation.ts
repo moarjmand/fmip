@@ -12,6 +12,7 @@ import type {
 import { signupSource } from '@fmip/contracts';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './password';
 import { isWellFormedToken } from './tokens';
+import { isRobotName, NAME_IS_KEPT } from '../../../text/robot-name';
 import { trimInvisible } from '../../../text/visible-text';
 
 /**
@@ -91,6 +92,8 @@ export function validateRegister(body: unknown): Validated<RegisterRequest> {
   const username = str(body.username)?.trim().toLowerCase();
   if (username === undefined || !USERNAME.test(username)) {
     fields.username = '3 to 20 characters: lower-case letters, digits, underscore';
+  } else if (isRobotName(username)) {
+    fields.username = NAME_IS_KEPT;
   }
 
   // Invisible characters alone are no name (T-2079).
@@ -98,6 +101,8 @@ export function validateRegister(body: unknown): Validated<RegisterRequest> {
   const displayName = displayNameRaw === undefined ? undefined : trimInvisible(displayNameRaw);
   if (displayName === undefined || displayName.length < 1 || displayName.length > 50) {
     fields.display_name = '1 to 50 characters';
+  } else if (isRobotName(displayName)) {
+    fields.display_name = NAME_IS_KEPT;
   }
 
   const email = str(body.email)?.trim().toLowerCase();
