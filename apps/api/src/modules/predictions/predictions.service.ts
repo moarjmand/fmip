@@ -77,8 +77,10 @@ export class PredictionsService {
   history(
     userId: string,
     query: HistoryQuery,
-  ): Promise<{ total: number; items: PredictionHistoryItem[] }> {
-    return this.store.history(userId, query.limit, query.offset);
+    /** Who reads a robot's history: its picks on open matches wait for theirs (D-610 point 9). */
+    reader?: { viewerId: string | null },
+  ): Promise<{ total: number; withheld: number; items: PredictionHistoryItem[] }> {
+    return this.store.history(userId, query.limit, query.offset, reader);
   }
 
   /**

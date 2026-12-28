@@ -3,6 +3,10 @@ import type {
   ConsoleRobotOutcome,
   ConsoleRobotResponse,
   ConsoleRobotsResponse,
+  ConsoleRobot,
+  ConsoleRobotRule,
+  RobotResponse,
+  RobotRule,
   RobotView,
 } from '@fmip/contracts';
 import type { PoolClient } from 'pg';
@@ -44,20 +48,35 @@ export class RobotsDeskService {
    * page has besides (who changed a robot and why) stays there.
    */
   async shown(): Promise<RobotView[]> {
-    const robots = await this.store.robots(null);
-    return robots
-      .filter((robot) => robot.shown)
-      .map(({ username, acting, rule, record }) => ({
-        username,
-        acting,
-        rule: { en: rule.en, fa: rule.fa, since: rule.since },
-        record: {
-          settled: record.settled,
-          outcome_right: record.outcome_right,
-          score_right: record.score_right,
-          passed: record.passed,
-        },
-      }));
+    return (await this.store.robots(null)).filter((robot) => robot.shown).map(viewOf);
+  }
+
+  /**
+   * One that is shown, with a page of its picks as this reader may see them
+   * (T-2367); null for a hidden robot as for a name no robot has.
+   */
+  async shownRobot(
+    name: string,
+    viewerId: string | null,
+    page: number,
+  ): Promise<Omit<RobotResponse, 'generated_at'> | null> {
+    const [found] = await this.store.robots(name);
+    if (found === undefined || !found.shown) return null;
+    const { picks, total, withheld } = await this.store.picks(found.id, viewerId, page);
+    return {
+      robot: viewOf(found),
+      rules: (await this.store.rules(found.id)).map(ruleOf),
+      picks: picks.map((call) => ({
+        match: call.match,
+        pick: call.pick!,
+        said: call.said,
+        picked_at: call.answered_at,
+        result: call.result,
+      })),
+      total,
+      withheld,
+      page,
+    };
   }
 
   /** One robot with a page of its answers; null for a name no robot has. */
@@ -113,3 +132,17 @@ export class RobotsDeskService {
     return this.store.hideWithin(client, which, { actorId, reason });
   }
 }
+
+const ruleOf = ({ en, fa, since }: ConsoleRobotRule): RobotRule => ({ en, fa, since });
+
+const viewOf = ({ username, acting, rule, record }: ConsoleRobot): RobotView => ({
+  username,
+  acting,
+  rule: ruleOf(rule),
+  record: {
+    settled: record.settled,
+    outcome_right: record.outcome_right,
+    score_right: record.score_right,
+    passed: record.passed,
+  },
+});

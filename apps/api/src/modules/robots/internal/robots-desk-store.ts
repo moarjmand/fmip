@@ -8,6 +8,7 @@ import type {
   ConsoleRobotResponse,
   ConsoleRobotRule,
 } from '@fmip/contracts';
+import { ROBOT_PICKS_PAGE } from '@fmip/contracts';
 import { CONSOLE_ROBOT_CALLS_PAGE } from '@fmip/contracts/console';
 import type { Pool, PoolClient } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
@@ -142,6 +143,17 @@ export class RobotsDeskStore {
     outcome: ConsoleRobotOutcome | null,
     page: number,
   ): Promise<ConsoleRobotCall[]> {
+    return this.callsOf(
+      `SELECT c.*, f.kickoff_at FROM robot_call c JOIN fixture f ON f.id = c.fixture_id
+        WHERE c.robot_id = $1 AND ($2::text IS NULL OR c.outcome = $2)
+        ORDER BY f.kickoff_at DESC, f.id
+        LIMIT ${CONSOLE_ROBOT_CALLS_PAGE} OFFSET $3`,
+      [robotId, outcome, (page - 1) * CONSOLE_ROBOT_CALLS_PAGE],
+    );
+  }
+
+  /** The answers `chosen` selects from `robot_call`, with their matches and what came of them. */
+  private async callsOf(chosen: string, values: unknown[]): Promise<ConsoleRobotCall[]> {
     const { rows } = await this.pool.query<CallRow>(
       `SELECT c.outcome, c.reason, c.said_en, c.said_fa, c.rule_version, c.called_at,
               f.id AS fixture_id, f.kickoff_at, f.status,
@@ -150,10 +162,7 @@ export class RobotsDeskStore {
               pick.home_goals, pick.away_goals, pick.confidence,
               last.status AS settlement, last.actual_home, last.actual_away,
               last.outcome_correct, last.score_correct
-         FROM (SELECT c.*, f.kickoff_at FROM robot_call c JOIN fixture f ON f.id = c.fixture_id
-                WHERE c.robot_id = $1 AND ($2::text IS NULL OR c.outcome = $2)
-                ORDER BY f.kickoff_at DESC, f.id
-                LIMIT ${CONSOLE_ROBOT_CALLS_PAGE} OFFSET $3) c
+         FROM (${chosen}) c
          JOIN fixture f ON f.id = c.fixture_id
          JOIN season s ON s.id = f.season_id
          JOIN competition comp ON comp.id = s.competition_id
@@ -169,9 +178,39 @@ export class RobotsDeskStore {
             WHERE prediction_id = c.prediction_id
             ORDER BY settled_at DESC, id DESC LIMIT 1) last ON true
         ORDER BY f.kickoff_at DESC, f.id`,
-      [robotId, outcome, (page - 1) * CONSOLE_ROBOT_CALLS_PAGE],
+      values,
     );
     return rows.map(callOf);
+  }
+
+  /**
+   * A page of its picks as `viewerId` may read them (T-2367, D-610 point 9), and
+   * how many it may and may not: one on a match still open waits for the
+   * reader's own pick, or for the lock. Null is a visitor, who has none.
+   */
+  async picks(
+    robotId: string,
+    viewerId: string | null,
+    page: number,
+  ): Promise<{ picks: ConsoleRobotCall[]; total: number; withheld: number }> {
+    const mayRead = `(prediction_lock_reached(f.kickoff_at, f.first_live_at, f.status)
+                      OR EXISTS (SELECT 1 FROM user_prediction own
+                                  WHERE own.fixture_id = f.id AND own.user_id = $2))`;
+    const { rows: counts } = await this.pool.query<{ total: number; withheld: number }>(
+      `SELECT count(*) FILTER (WHERE ${mayRead})::int AS total,
+              count(*) FILTER (WHERE NOT ${mayRead})::int AS withheld
+         FROM robot_call c JOIN fixture f ON f.id = c.fixture_id
+        WHERE c.robot_id = $1 AND c.outcome = 'picked'`,
+      [robotId, viewerId],
+    );
+    const picks = await this.callsOf(
+      `SELECT c.*, f.kickoff_at FROM robot_call c JOIN fixture f ON f.id = c.fixture_id
+        WHERE c.robot_id = $1 AND c.outcome = 'picked' AND ${mayRead}
+        ORDER BY f.kickoff_at DESC, f.id
+        LIMIT ${ROBOT_PICKS_PAGE} OFFSET $3`,
+      [robotId, viewerId, (page - 1) * ROBOT_PICKS_PAGE],
+    );
+    return { picks, ...counts[0]! };
   }
 
   /** `acting` for one robot or all, in the caller's transaction, with a row in the site's audit for each. */
