@@ -474,7 +474,7 @@ describe('the Table tab’s switch (T-2421)', () => {
       expect(html).not.toContain('Champions League');
       // On a phone: played, difference, points and form, so no line about a swipe.
       expect(html).not.toContain('data-testid="table-swipe"');
-      expect(text(html)).toContain('The whole table decides the league’s places.');
+      expect(text(html)).toContain('This table does not decide the league’s places.');
       expect(html.indexOf('Team b')).toBeLessThan(html.indexOf('Team a'));
     }
   });

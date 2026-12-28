@@ -1,5 +1,6 @@
 import type {
   CompetitionPage,
+  CompetitionTable,
   PublicAccuracyPoint,
   PublicModelAccuracyResponse,
   SeasonFixture,
@@ -23,6 +24,7 @@ import {
   mainResults,
   matchList,
   hasPartTables,
+  partTableOf,
   matchesHref,
   readTableParam,
   tableHref,
@@ -182,6 +184,18 @@ describe('the Table tab’s part tables (T-2421)', () => {
     const several = { coverage: 'available' as const, last_updated_at: null, data: [] };
     expect(hasPartTables({ ...league, group_tables: several })).toBe(false);
     expect(hasPartTables({ ...league, conference_tables: several })).toBe(false);
+  });
+
+  it('are shown only when they are the ones asked for, of the season on the page (rule 3)', () => {
+    const table = { coverage: 'available' as const, last_updated_at: null, data: [] };
+    const answer = { season: { id: 's1' }, counts: 'home', table } as unknown as CompetitionTable;
+    expect(partTableOf(answer, 'home', 's1')).toBe(table);
+    expect(partTableOf(answer, 'away', 's1')).toBeNull();
+    expect(partTableOf(answer, 'home', 's2')).toBeNull();
+    // An API that does not know the question answers with the whole table, unmarked.
+    const older = { season: { id: 's1' }, table } as unknown as CompetitionTable;
+    expect(partTableOf(older, 'home', 's1')).toBeNull();
+    expect(partTableOf(null, 'home', 's1')).toBeNull();
   });
 });
 

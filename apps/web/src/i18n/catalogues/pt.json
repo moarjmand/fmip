@@ -16890,7 +16890,7 @@
     "status": "untranslated"
   },
   "competitionPage.tableSwitch.label": {
-    "source": "Matches the table counts",
+    "source": "Which matches count",
     "text": "",
     "status": "untranslated"
   },
@@ -16930,17 +16930,17 @@
     "status": "untranslated"
   },
   "competitionPage.partTable.homeNote": {
-    "source": "Only each club’s home matches count here, in the form as well. The whole table decides the league’s places.",
+    "source": "Only each club’s home matches count here, in the form as well. This table does not decide the league’s places.",
     "text": "",
     "status": "untranslated"
   },
   "competitionPage.partTable.awayNote": {
-    "source": "Only each club’s away matches count here, in the form as well. The whole table decides the league’s places.",
+    "source": "Only each club’s away matches count here, in the form as well. This table does not decide the league’s places.",
     "text": "",
     "status": "untranslated"
   },
   "competitionPage.partTable.formNote": {
-    "source": "Each club’s last five league matches, home and away. The whole table decides the league’s places.",
+    "source": "Each club’s last five league matches, home and away. This table does not decide the league’s places.",
     "text": "",
     "status": "untranslated"
   },

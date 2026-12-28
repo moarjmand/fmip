@@ -78,13 +78,38 @@ describe('what a table is counted from (T-2420)', () => {
   });
 
   it('counts each club’s last five and no more, wherever they were played', () => {
-    // a wins one, then loses five to a side of its own each time.
+    // a wins one, then loses five, two of them away, to a side of its own each time.
     const long = [result(1, 'a', 'z', 9, 0)].concat(
-      [2, 3, 4, 5, 6].map((n) => result(n, 'a', `c${n}`, 0, 1)),
+      [2, 3, 4].map((n) => result(n, 'a', `c${n}`, 0, 1)),
+      [5, 6].map((n) => result(n, `c${n}`, 'a', 1, 0)),
     );
     const a = rankTable(long, [], DEFAULT_RANKING, 'form').find((r) => r.team.id === 'a');
     expect(a).toMatchObject({ played: 5, points: 0, goals_for: 0, goals_against: 5 });
     expect(rankTable(long).find((r) => r.team.id === 'a')).toMatchObject({ played: 6, points: 3 });
+  });
+
+  it('ranks by the league’s own order, as the whole table does', () => {
+    // At home: a one win and one defeat, b three draws. Level on points; a has the more wins,
+    // b the better goal difference.
+    const level = [
+      result(1, 'a', 'x', 1, 0),
+      result(2, 'a', 'y', 0, 4),
+      result(3, 'b', 'x', 1, 1),
+      result(4, 'b', 'y', 1, 1),
+      result(5, 'b', 'z', 1, 1),
+    ];
+    const first = (order: typeof DEFAULT_RANKING) =>
+      rankTable(level, [], order, 'home')[0]!.team.id;
+    expect(first(['points', 'goal_difference', 'goals_for'])).toBe('b');
+    expect(first(['points', 'wins', 'goal_difference'])).toBe('a');
+  });
+
+  it('keeps a club that has not played at all in every part table', () => {
+    const newcomer = { id: 'n', name: 'n', short_name: null };
+    for (const counts of ['home', 'away', 'form'] as const) {
+      const table = rankTable([result(1, 'a', 'b', 1, 0)], [newcomer], DEFAULT_RANKING, counts);
+      expect(table.find((r) => r.team.id === 'n')).toMatchObject({ played: 0, points: 0 });
+    }
   });
 
   it('keeps a club with no such match, at nought', () => {

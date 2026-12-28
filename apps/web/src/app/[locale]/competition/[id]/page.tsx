@@ -65,6 +65,7 @@ import {
   currentMatchweek,
   defaultRound,
   hasPartTables,
+  partTableOf,
   hasTable,
   lastResultDay,
   leagueModel,
@@ -382,14 +383,7 @@ export default async function CompetitionPage({
             {...ctx}
             stage={readStageParam(query, page.bracket)}
             counts={counts}
-            // Only the table that was asked for, of the season on the page.
-            part={
-              part?.ok === true &&
-              part.data.counts === counts &&
-              part.data.season.id === page.season.id
-                ? part.data.table
-                : null
-            }
+            part={partTableOf(part?.ok === true ? part.data : null, counts, page.season.id)}
           />
         )}
         {list !== null && (

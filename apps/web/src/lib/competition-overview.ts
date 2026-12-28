@@ -2,6 +2,7 @@ import type {
   AccuracyMetrics,
   AccuracyPoint,
   CompetitionPage,
+  CompetitionTable,
   CoverageState,
   PublicModelAccuracyResponse,
   SeasonFixture,
@@ -951,6 +952,20 @@ export function hasPartTables(
     page.conference_tables === null &&
     (page.table.data ?? []).some((row) => row.played > 0)
   );
+}
+
+/**
+ * The part table that was asked for, of the season on the page, or null. An API
+ * that does not know `counts` answers with the whole table, which is never
+ * shown under a part table's name (rule 3).
+ */
+export function partTableOf(
+  answer: CompetitionTable | null,
+  counts: TableCount,
+  seasonId: string,
+): CompetitionTable['table'] | null {
+  if (answer === null || answer.counts !== counts || answer.season.id !== seasonId) return null;
+  return answer.table;
 }
 
 /** A knockout round's chip on the Table tab (T-1763): `?tab=table&stage=<key>#bracket`, keeping the season. */
