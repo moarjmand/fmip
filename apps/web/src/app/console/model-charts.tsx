@@ -607,7 +607,7 @@ export function CountMeter({
 
 // --- A headline figure against the one-third guess (T-1752) --------------------
 
-const TILE = { width: 210, height: 54, left: 10, right: 200 } as const;
+const TILE = { width: 210, height: 60, left: 10, right: 200 } as const;
 
 /**
  * One figure, its 95% interval and the one-third guess on the figure's own

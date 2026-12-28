@@ -17,7 +17,7 @@ import { Score, ScorePair } from '@/components/score';
 import { GROUP_LIST } from '@/components/match-group';
 import { COVERAGE_KEY, ScoreCard as ScoreRow } from '@/components/score-card';
 import { Translated } from '@/components/translated';
-import { ButtonLink, CoverageBadge, Icon, inlineTargetClasses } from '@/components/ui';
+import { ButtonLink, CoverageBadge, Icon } from '@/components/ui';
 import { cx } from '@/components/ui/cx';
 import { formatDate, formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
@@ -127,46 +127,6 @@ export function HomeDateline({
         {zoneName(l, timeZone)}
       </p>
     </div>
-  );
-}
-
-/**
- * The brand line as a quiet strap under "Today" (T-1827, D-421; package 10,
- * placement A): for a guest only -- a member has been here and keeps a
- * scores-first page -- and beside its proof, a link to the model's published
- * record. Text and tokens only, drawn on the server: no client code (the
- * home page's first load is held to its budget).
- */
-export function BrandLineStrap({
-  locale,
-  placement = 'top',
-}: {
-  locale: string;
-  /**
-   * Under "Today" from 768px; on a phone after the day's matches, which come
-   * first there (T-2272). The page draws both and each hides the other.
-   */
-  placement?: 'top' | 'phone';
-}) {
-  const l = asLocale(locale);
-  return (
-    <p
-      className={cx(
-        'flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-card border border-s-4 border-default border-s-accent bg-surface px-3.5 py-2.5 text-[0.9375rem]',
-        placement === 'top' ? 'max-md:hidden' : 'md:hidden',
-      )}
-      data-testid={placement === 'top' ? 'brand-line-strap' : 'brand-line-strap-phone'}
-    >
-      <strong className="font-bold">
-        <Translated locale={l} message="brand.line" />
-      </strong>
-      <Link
-        href={`/${locale}/model-accuracy`}
-        className={inlineTargetClasses('font-bold text-accent underline')}
-      >
-        <Translated locale={l} message="home.brandLine.link" />
-      </Link>
-    </p>
   );
 }
 

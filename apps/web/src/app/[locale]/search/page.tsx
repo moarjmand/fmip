@@ -252,13 +252,14 @@ export default async function SearchPage({
         )}
       </h1>
 
-      {/* From 1280px the header's field carries the term, so a result page
-          draws no second one; below it a compact field stays, without the
-          button (T-1850). The empty page, and a term too short to ask, keep both. */}
+      {/* A result page keeps a compact field with its term, without the button
+          (T-1850), at every width: the header's own is a magnifier until it is
+          asked for (T-2400, D-630). The empty page, and a term too short to
+          ask, keep the button. */}
       <form
         action={`/${locale}/search`}
         method="get"
-        className={searched ? 'relative flex gap-2 xl:hidden' : 'relative flex gap-2'}
+        className="relative flex gap-2"
         role="search"
         data-testid="search-form"
       >
