@@ -13,8 +13,11 @@ import type { HTMLAttributes, ReactNode } from 'react';
  * Plain data and plain functions, no catalogue: client components use it too.
  */
 
-/** A handle as the API recognises a mention (`conversations.service.ts`). */
-const HANDLE = /(@[a-z0-9_]{3,20})/gi;
+/**
+ * A handle as the API recognises a mention (`conversations.service.ts`), and a
+ * robot's, whose hyphen no person's has (T-2365): `@agent-form` stays whole.
+ */
+const HANDLE = /(@(?:agent(?:-[a-z0-9]+)+|[a-z0-9_]{3,20}))/gi;
 const LINK = /\b(?:https?:\/\/|www\.)\S+/gi;
 /** A letter of a right-to-left script. */
 const RTL_LETTER =
@@ -66,7 +69,8 @@ export function wordsIsolate(text: string): string {
  * matched first, so `https://youtube.com/@varzesh3` is one isolate rather than
  * a link cut around a handle; trailing punctuation (`،`, `.`, `)`) stays out.
  */
-const LEFT_TO_RIGHT = /(\b(?:https?:\/\/|www\.)\S+?(?=[.,!?;:،؛)\]]*(?:\s|$))|@[a-z0-9_]{3,20})/gi;
+const LEFT_TO_RIGHT =
+  /(\b(?:https?:\/\/|www\.)\S+?(?=[.,!?;:،؛)\]]*(?:\s|$))|@(?:agent(?:-[a-z0-9]+)+|[a-z0-9_]{3,20}))/gi;
 
 /** The words with each link and each `@handle` in a left-to-right isolate. */
 export function withHandles(text: string): ReactNode[] {

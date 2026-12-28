@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3467), grouped by folder, with one line on
+Every file in the repository (3468), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -335,7 +335,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 368
+- [`apps/web/src/components`](#appswebsrccomponents) — 369
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -4131,6 +4131,7 @@ machine, `docs/18-handover.md`.
 | `member-moderation-history.tsx` | Everything about one member's standing, on one page (T-611). |
 | `member-name.tsx` | A member's name on a page (T-908): the display name, a link to the profile when `link` is set, and for a deleted account "a deleted member" from the catalogue, with no link and no handle. |
 | `member-names.spec.ts` | "A deleted member" wherever a member is named (T-908, D-094). |
+| `member-robot.spec.tsx` | One of the site's robots is told from a person wherever it is named (T-2365, D-610). |
 | `member-text-direction.spec.tsx` | Members' words keep their own direction, and handles keep their `@` in front (T-1975, rule 7). - What a member wrote (a message, a post, a bio, an explanation, a report's details) goes through `MemberWords`: the element… |
 | `member-words.tsx` | What a member wrote, in its own direction, with every `@handle` in it kept left to right (T-1975, rule 7). |
 | `message-text.tsx` | A message already resolved, rendered with the truth about where it came from (T-151). |
