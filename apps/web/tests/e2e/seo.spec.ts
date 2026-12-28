@@ -55,7 +55,10 @@ test.describe('SEO surface without JavaScript', () => {
     await expect(page.getByTestId('home-slogan')).toHaveText('Where football thinks together');
     await expect(page.locator('main')).not.toContainText('shows its record in public');
 
-    // The older line is gone from the site (T-2402).
+    // The older line is gone from About too, in both languages (T-2402).
+    await page.goto('/en/about');
+    await expect(page.getByTestId('about-lead')).toContainText('Live scores and match centres');
+    await expect(page.locator('main')).not.toContainText('record in public');
     await page.goto('/fa/about');
     await expect(page.getByTestId('about-lead')).toContainText('نتایج زنده و مرکز مسابقه');
     await expect(page.locator('main')).not.toContainText('کارنامه‌اش را علنی');
