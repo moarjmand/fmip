@@ -119,6 +119,7 @@ function match(status: MatchCentre['fixture']['status'], incidents: MatchInciden
     player_statistics: NONE,
     player_expected_goals: { ...NONE, source: 'highlightly', unplaced: 0 },
     lineups: NONE,
+    availability: NONE,
     coverage: {
       scores: 'available',
       incidents: 'available',

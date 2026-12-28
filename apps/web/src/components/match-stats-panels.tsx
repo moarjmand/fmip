@@ -16,7 +16,7 @@ import Link from '@/components/ui/link';
 import { FilledMessage } from '@/components/filled-message';
 import { LiveAge } from '@/components/live-age';
 import { Module } from '@/components/match-centre-cards';
-import { comingModules } from '@/components/match-centre-view';
+import { namedModules } from '@/components/match-centre-view';
 import { MatchLineupsView, type PlayerExtra } from '@/components/match-lineups';
 import { MessageText } from '@/components/message-text';
 import { CoverageBadge } from '@/components/ui/coverage-badge';
@@ -540,12 +540,13 @@ interface Props {
 
 /**
  * The Stats tab in every state (T-1813, D-409): the sides' statistics, then
- * `PlayerStats`. Before kick-off a module the coming card names
- * (`comingModules`, T-1745) is not drawn: the card says it will come.
+ * `PlayerStats`. A module that one card names in its place (`namedModules`)
+ * is not drawn: before kick-off the coming card (T-1745), after the match the
+ * line of what it has no data for (T-2284).
  */
 export function MatchStats(props: Props) {
-  const coming = comingModules(props.centre).some((item) => item.id === 'statistics');
-  return coming ? null : <Statistics {...props} />;
+  const named = namedModules(props.centre).some((item) => item.id === 'statistics');
+  return named ? null : <Statistics {...props} />;
 }
 
 /**
@@ -554,11 +555,11 @@ export function MatchStats(props: Props) {
  * once the match has kicked off (T-2281, D-569).
  */
 export function PlayerStats(props: Props) {
-  const coming = new Set(comingModules(props.centre).map((item) => item.id));
+  const named = new Set(namedModules(props.centre).map((item) => item.id));
   return (
     <>
-      {!coming.has('player_statistics') && <PlayerStatistics {...props} />}
-      {!coming.has('expected_goals') && <PlayerExpectedGoals {...props} />}
+      {!named.has('player_statistics') && <PlayerStatistics {...props} />}
+      {!named.has('expected_goals') && <PlayerExpectedGoals {...props} />}
     </>
   );
 }
