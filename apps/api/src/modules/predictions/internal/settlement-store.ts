@@ -108,10 +108,8 @@ export const toSettlement = (row: SettlementRow): Settlement => ({
   version_number: row.version_number,
 });
 
-const SELECT = `
-  SELECT s.id, s.status, s.void_reason, s.actual_home, s.actual_away, s.outcome_correct,
-         s.score_predicted, s.score_correct, s.confidence, s.settled_at, v.version_number
-    FROM settlement s JOIN prediction_version v ON v.id = s.version_id`;
+const COLUMNS = `s.id, s.status, s.void_reason, s.actual_home, s.actual_away, s.outcome_correct,
+         s.score_predicted, s.score_correct, s.confidence, s.settled_at, v.version_number`;
 
 /** SQL for settlement (D-025). Rows are only ever inserted; each run is recorded. */
 @Injectable()
@@ -283,7 +281,8 @@ export class PostgresSettlementStore {
         right.length === 0
           ? { rows: [] }
           : await client.query<{ id: string; user_id: string }>(
-              `SELECT id, user_id FROM user_prediction WHERE id = ANY($1::uuid[])`,
+              // People only: a robot is told nothing (D-610).
+              `SELECT id, user_id FROM person_prediction WHERE id = ANY($1::uuid[])`,
               [right],
             );
       await client.query('COMMIT');
@@ -303,17 +302,23 @@ export class PostgresSettlementStore {
   /** The current (newest) settlement of one prediction, or null. */
   async currentFor(predictionId: string): Promise<Settlement | null> {
     const { rows } = await this.pool.query<SettlementRow>(
-      `${SELECT} WHERE s.prediction_id = $1 ORDER BY s.settled_at DESC, s.id DESC LIMIT 1`,
+      `SELECT ${COLUMNS}
+         FROM settlement s JOIN prediction_version v ON v.id = s.version_id
+        WHERE s.prediction_id = $1 ORDER BY s.settled_at DESC, s.id DESC LIMIT 1`,
       [predictionId],
     );
     const row = rows[0];
     return row === undefined ? null : toSettlement(row);
   }
 
-  /** Every settlement row for the fixture, newest first per prediction. */
+  /**
+   * Every settlement row of people's predictions on the fixture, newest first
+   * per prediction. What the site publishes of it counts people (D-610).
+   */
   async forFixture(fixtureId: string): Promise<(Settlement & { prediction_id: string })[]> {
     const { rows } = await this.pool.query<SettlementRow & { prediction_id: string }>(
-      `${SELECT.replace('SELECT s.id,', 'SELECT s.prediction_id, s.id,')}
+      `SELECT s.prediction_id, ${COLUMNS}
+         FROM person_settlement s JOIN prediction_version v ON v.id = s.version_id
         WHERE s.fixture_id = $1 ORDER BY s.prediction_id, s.settled_at DESC, s.id DESC`,
       [fixtureId],
     );
@@ -329,7 +334,8 @@ export class PostgresSettlementStore {
   }
 
   /**
-   * The same current `settled` rows, for every member (or those in `among`),
+   * The same current `settled` rows, for every person (or those in `among`;
+   * never a robot, which is on no board: D-610),
    * narrowed to a period (T-641): settled in `[from, to)`, or on a fixture in
    * a season with this label, in any competition. Oldest first per member.
    * One query shared with `settledHistory`, so a period board and a recompute
@@ -346,13 +352,13 @@ export class PostgresSettlementStore {
   }
 
   /**
-   * Competitions with a settled prediction (T-843), the most recently
+   * Competitions with a person's settled prediction (T-843), the most recently
    * settled first: the competition board's picker.
    */
   async settledCompetitions(limit: number): Promise<{ id: string; name: string }[]> {
     const { rows } = await this.pool.query<{ id: string; name: string }>(
       `SELECT c.id, c.name
-         FROM settlement s
+         FROM person_settlement s
          JOIN fixture f ON f.id = s.fixture_id
          JOIN season se ON se.id = f.season_id
          JOIN competition c ON c.id = se.competition_id
@@ -372,11 +378,11 @@ export class PostgresSettlementStore {
     return rows[0]?.name ?? null;
   }
 
-  /** Months (`YYYY-MM`, UTC) with a settled prediction, newest first. */
+  /** Months (`YYYY-MM`, UTC) with a person's settled prediction, newest first. */
   async settledMonths(limit: number): Promise<string[]> {
     const { rows } = await this.pool.query<{ month: string }>(
       `SELECT to_char(date_trunc('month', s.settled_at AT TIME ZONE 'UTC'), 'YYYY-MM') AS month
-         FROM settlement s
+         FROM person_settlement s
         WHERE s.status = 'settled'
         GROUP BY 1 ORDER BY 1 DESC LIMIT $1`,
       [limit],
@@ -384,11 +390,11 @@ export class PostgresSettlementStore {
     return rows.map((r) => r.month);
   }
 
-  /** Season labels with a settled prediction, the latest-starting first. */
+  /** Season labels with a person's settled prediction, the latest-starting first. */
   async settledSeasons(limit: number): Promise<string[]> {
     const { rows } = await this.pool.query<{ label: string }>(
       `SELECT se.label
-         FROM settlement s
+         FROM person_settlement s
          JOIN fixture f ON f.id = s.fixture_id
          JOIN season se ON se.id = f.season_id
         WHERE s.status = 'settled'
@@ -406,6 +412,8 @@ export class PostgresSettlementStore {
     seasonLabel?: string;
     competitionId?: string;
   }): Promise<MemberSettledRecord[]> {
+    // One account's own record is read whoever it is; a board is people (D-610).
+    const predictions = filter.userId === undefined ? 'person_prediction' : 'user_prediction';
     const { rows } = await this.pool.query<{
       user_id: string;
       id: string;
@@ -425,7 +433,7 @@ export class PostgresSettlementStore {
               s.settled_at, s.outcome_correct,
               s.score_predicted, s.score_correct, s.confidence, s.actual_home, s.actual_away,
               c.id AS competition_id, c.name AS competition_name
-         FROM user_prediction p
+         FROM ${predictions} p
          -- The current row per prediction. The all-time board's recency rule
          -- repeats this choice (RECENTLY_SETTLED in reputation/internal/
          -- rating-store.ts, T-2061): change both together.
@@ -542,20 +550,20 @@ export class PostgresSettlementStore {
     return [...rounds.values()];
   }
 
-  /** Members with a prediction on the fixture. */
+  /** People with a prediction on the fixture: whose rating to recompute (a robot has none, D-610). */
   async predictors(fixtureId: string): Promise<string[]> {
     const { rows } = await this.pool.query<{ user_id: string }>(
-      `SELECT DISTINCT user_id FROM user_prediction WHERE fixture_id = $1 ORDER BY user_id`,
+      `SELECT DISTINCT user_id FROM person_prediction WHERE fixture_id = $1 ORDER BY user_id`,
       [fixtureId],
     );
     return rows.map((r) => r.user_id);
   }
 
-  /** Members whose predictions were settled most recently. */
+  /** People whose predictions were settled most recently (never a robot, D-610). */
   async recentlySettledUsers(limit: number): Promise<string[]> {
     const { rows } = await this.pool.query<{ user_id: string }>(
       `SELECT p.user_id
-         FROM settlement s JOIN user_prediction p ON p.id = s.prediction_id
+         FROM settlement s JOIN person_prediction p ON p.id = s.prediction_id
         GROUP BY p.user_id ORDER BY max(s.settled_at) DESC LIMIT $1`,
       [limit],
     );

@@ -1393,7 +1393,7 @@ Accepted · 2026-12-27 · T-2350 to T-2369, T-2390, T-2391 · The maintainer cho
 
 **Decision.**
 1. `user_account.kind` is `person` or `robot`, `person` by default, and never changes. A robot has no e-mail, no country, no accepted rules, no password and no session, and the database refuses each. Its username is `agent-` and a word; the hyphen is refused to people.
-2. The database refuses a robot's row in every table where a member acts, except its predictions, its profile and its privacy setting. A person may follow or block a robot. A notification to a robot is not written.
+2. The database refuses a robot's row in every table where a member acts, except its predictions, its profile and its privacy setting. A person may follow or block a robot. A notification to a robot, or about one, is not written.
 3. A read that counts or lists people uses `person_account`, `person_prediction` or `person_settlement`. Three specs hold it: every foreign key to `user_account` is closed or named open with its reason; every raw read of the prediction tables, and every read that starts at `user_account`, is listed with its reason; and every `GET` route and every measuring script answers the same before and after twelve robots are added, except those named.
 4. Each robot is a fixed, versioned rule on facts we hold. It never reads the model's forecast, the founder's analysis, the community's consensus or any odds. Too little data means it passes and says why (rule 3). Its words come from written sentences, never from a language model.
 5. A robot predicts through the same service, lock and hourly ceiling as a person, once per match, about 24 hours ahead, and never changes it.

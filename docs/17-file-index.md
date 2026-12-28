@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3364), grouped by folder, with one line on
+Every file in the repository (3365), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -163,7 +163,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/watchdog/internal`](#appsapisrcmoduleswatchdoginternal) — 7
 - [`apps/api/src/observability`](#appsapisrcobservability) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
-- [`apps/api/src/testing`](#appsapisrctesting) — 3
+- [`apps/api/src/testing`](#appsapisrctesting) — 4
 - [`apps/api/src/text`](#appsapisrctext) — 4
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
@@ -1079,7 +1079,7 @@ machine, `docs/18-handover.md`.
 
 | File | What it is |
 |---|---|
-| `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `user_prediction` / `prediction_version` and `rating_snapshot` directly rather than through the predictions and reputation services. That is… |
+| `consensus-store.ts` | The SQL for community consensus (T-134). All of it, and nothing else. It reads `person_prediction` (the community is people: a robot's pick is never a vote, D-610) / `prediction_version` and `rating_snapshot` directly r… |
 | `distribution.ts` | Turning a fixture's standing predictions into the two distributions blueprint 6.6 asks for (T-134). |
 
 ## apps/api/src/modules/console-acting
@@ -2410,6 +2410,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `cleanup.spec.ts` | The cleanup convention, made enforceable (`docs/03-project-map.md`). |
 | `cleanup.ts` | Deleting the rows a cascade cannot reach, without turning a guard off for everybody else. **The bug this exists to stop happening a third time.** Immutable tables are guarded by `refuse_change()` triggers, so a spec's o… |
+| `robot.ts` | One robot account for a spec (T-2352, D-610): the only shape the database takes, with no e-mail address, country or accepted rules. |
 | `settled-pick.ts` | Settled picks for a database spec, each on a fixture of its own in a season only this spec uses (T-2061). |
 
 ## apps/api/src/text

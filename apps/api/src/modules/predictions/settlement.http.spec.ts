@@ -13,6 +13,7 @@ import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity
 import { PredictionsModule } from './predictions.module';
 import { SettlementService } from './settlement.service';
 import { withTriggersOff } from '../../testing/cleanup';
+import { insertRobot } from '../../testing/robot';
 
 // Settlement is decided by rows in the database and must be safe to re-run:
 // these tests run only against the real schema (CI has it).
@@ -37,6 +38,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('settlement',
   const users: { id: string; cookie: string }[] = [];
   let admin = '';
   const fixtures: string[] = [];
+  let robot = '';
 
   const put = (fixtureId: string, cookie: string, payload: unknown) =>
     app.inject({
@@ -168,6 +170,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('settlement',
     });
     // Accounts after, with foreign-key triggers back on, so the cascade runs.
     await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`st_${RUN}%`]);
+    if (robot !== '') await pool.query(`DELETE FROM user_account WHERE id = $1`, [robot]);
     await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [fixtures]);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME_TEAM, AWAY_TEAM]]);
     await pool.end();
@@ -283,6 +286,101 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('settlement',
     );
     // Both rows remain: the history is never rewritten.
     expect(rows.map((r) => r.status)).toEqual(['void', 'settled']);
+  });
+
+  it('settles a robot like everybody, and counts it among nobody (T-2352, D-610)', async () => {
+    const id = await openFixture();
+    const member = users[0]!;
+    robot = await insertRobot(pool, `st-${RUN}`);
+    expect((await put(id, member.cookie, { outcome: 'draw', confidence: 4 })).statusCode).toBe(200);
+    await pool.query(
+      `WITH pick AS (
+         INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2) RETURNING id
+       )
+       INSERT INTO prediction_version (prediction_id, version_number, outcome, confidence)
+       SELECT id, 1, 'home', 3 FROM pick`,
+      [robot, id],
+    );
+    await finish(id, 'finished', { home: 1, away: 0 });
+    expect((await settle(id, admin)).json()).toMatchObject({ settled: 2, void: 0 });
+
+    // Its own record is there to be read by its id...
+    const service = app.get(SettlementService);
+    expect(await service.settledHistory(robot)).toMatchObject([
+      { fixtureId: id, outcomeCorrect: true },
+    ]);
+
+    // ...and it is in no count, on no board, in no recompute, and told nothing.
+    const summary = (
+      await app.inject({ method: 'GET', url: `/fixtures/${id}/settlements` })
+    ).json() as FixtureSettlementsResponse;
+    expect(summary).toMatchObject({ predictions: 1, settled: 1, outcome_correct: 0 });
+    expect(await service.predictors(id)).toEqual([member.id]);
+    const recent = await service.recentlySettledUsers(Number.MAX_SAFE_INTEGER);
+    expect(recent).toContain(member.id);
+    expect(recent).not.toContain(robot);
+    const board = await service.settledInPeriod({ among: null, from: '2000-01-01T00:00:00Z' });
+    expect(board.some((row) => row.userId === member.id)).toBe(true);
+    expect(board.some((row) => row.userId === robot)).toBe(false);
+    expect(await service.settledInPeriod({ among: [robot] })).toEqual([]);
+    const told = await pool.query(`SELECT 1 FROM notification WHERE user_id = $1`, [robot]);
+    expect(told.rowCount).toBe(0);
+  });
+
+  it('offers no period and no competition only a robot has settled in (T-2352)', async () => {
+    const service = app.get(SettlementService);
+    const [competition, season, fixture] = [randomUUID(), randomUUID(), randomUUID()];
+    const label = `R${RUN}`;
+    await pool.query(
+      `INSERT INTO competition (id, country_id, name, kind, scope, gender)
+       VALUES ($1, $2, $3, 'league', 'domestic', 'men')`,
+      [competition, ENGLAND, `Robot League ${RUN}`],
+    );
+    await pool.query(
+      `INSERT INTO season (id, competition_id, label, start_date, end_date, is_current)
+       VALUES ($1, $2, $3, DATE '2025-08-01', DATE '2026-05-31', false)`,
+      [season, competition, label],
+    );
+    fixtures.push(fixture);
+    try {
+      await pool.query(
+        `INSERT INTO fixture (id, season_id, kickoff_at, status)
+         VALUES ($1, $2, now() + interval '1 hour', 'scheduled')`,
+        [fixture, season],
+      );
+      await pool.query(
+        `INSERT INTO fixture_participant (fixture_id, team_id, side)
+         VALUES ($1, $2, 'home'), ($1, $3, 'away')`,
+        [fixture, HOME_TEAM, AWAY_TEAM],
+      );
+      await pool.query(
+        `WITH pick AS (
+           INSERT INTO user_prediction (user_id, fixture_id) VALUES ($1, $2) RETURNING id
+         )
+         INSERT INTO prediction_version (prediction_id, version_number, outcome, confidence)
+         SELECT id, 1, 'home', 3 FROM pick`,
+        [robot, fixture],
+      );
+      await finish(fixture, 'finished', { home: 1, away: 0 });
+      expect((await settle(fixture, admin)).json()).toMatchObject({ settled: 1 });
+      const boards = await service.settledCompetitions(1000);
+      expect(boards.map((row) => row.id)).not.toContain(competition);
+      expect((await service.settledPeriods(1000)).seasons).not.toContain(label);
+    } finally {
+      await withTriggersOff(pool, async (client) => {
+        await client.query(`DELETE FROM settlement WHERE fixture_id = $1`, [fixture]);
+        await client.query(`DELETE FROM settlement_run WHERE fixture_id = $1`, [fixture]);
+        await client.query(
+          `DELETE FROM prediction_version WHERE prediction_id IN
+             (SELECT id FROM user_prediction WHERE fixture_id = $1)`,
+          [fixture],
+        );
+      });
+      await pool.query(`DELETE FROM user_prediction WHERE fixture_id = $1`, [fixture]);
+      await pool.query(`DELETE FROM fixture WHERE id = $1`, [fixture]);
+      await pool.query(`DELETE FROM season WHERE id = $1`, [season]);
+      await pool.query(`DELETE FROM competition WHERE id = $1`, [competition]);
+    }
   });
 
   it('is refused by the database on any edit of a settlement or a run', async () => {

@@ -65,6 +65,11 @@ something in the last 60 days (D-500), so the board specs that rank
 hand-written snapshots give each member one, and date the snapshot a day
 ahead so a recompute another suite runs over that pick never shadows it.
 
+**A robot for a spec.** `src/testing/robot.ts` (`insertRobot(db, slug)`, T-2352,
+D-610): one account of the site's robots, in the only shape the database takes.
+A spec of a number about people puts some beside its members and expects the
+same number.
+
 **What it was actually costing.** `ALTER TABLE` takes an `ACCESS EXCLUSIVE` lock
 on every table it names. Under a parallel run that is contention in the
 `afterAll`, and the cleanups were one all-or-nothing transaction, so a blocked
