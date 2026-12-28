@@ -12,6 +12,7 @@ import { Badge, Card } from './ui';
 import { Own } from './own';
 import { useT } from '#console-t';
 import { type ConsoleT, type Words, plural } from '@/lib/console-lang';
+import { useWordedNow } from './lang-context';
 
 /**
  * The competitions' order (T-2307, D-590): up, down and "to place…", all by
@@ -73,6 +74,7 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
     focus.current = null;
   });
   const answer = useRef<HTMLDivElement>(null);
+  const worded = useWordedNow(state);
   useEffect(() => {
     if (state.done !== null) answer.current?.focus();
   }, [state]);
@@ -113,7 +115,7 @@ export function OrderEditor({ data, may }: { data: ConsoleSiteOrderResponse; may
         aria-live="polite"
         className="text-sm outline-none empty:hidden"
       >
-        {(state.done !== null || changed || met) && (
+        {((worded && state.done !== null) || changed || met) && (
           <p
             className={`rounded-tile border p-3 text-fg ${changed ? 'border-warning' : 'border-success'}`}
           >
@@ -466,7 +468,8 @@ function Review({
   const said = useId();
   useEffect(() => heading.current?.focus(), []);
   const [before] = useState(state);
-  const refused = state === before ? null : state.error;
+  const worded = useWordedNow(state);
+  const refused = state === before || !worded ? null : state.error;
   useEffect(() => {
     if (refused !== null) why.current?.focus();
   }, [state, refused]);

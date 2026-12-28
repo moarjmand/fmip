@@ -650,8 +650,8 @@ export function DailyLimits({
       </p>
       <p className="max-w-measure text-xs text-muted">
         {t(
-          'اولویت: اول بررسی پیش‌بینی‌ای که خودمان منتشر کرده‌ایم (حتی بالاتر از سقف، تا پنج پست)، بعد مسابقه‌ی مهم‌تر، بازی حذفی، تیم‌هایی که در خبرهای انگلیسی دو هفته‌ی گذشته بیشتر نامشان آمده و در آخر بازی‌ای که زودتر شروع می‌شود.',
-          'Priority: first the review of a forecast we published ourselves (even above the cap, up to five posts), then the more important competition, a knockout match, the teams named more often in the last two weeks’ English news, and last the match that starts earlier.',
+          'اولویت: اول بررسی پیش‌بینی‌ای که خودمان منتشر کرده‌ایم (حتی بالاتر از سقف، تا پنج پست)، بعد مسابقه‌ی مهم‌تر، بازی حذفی، تیم‌هایی که در خبرهای انگلیسی دو هفته‌ی گذشته بیشتر نامشان آمده و بازی‌ای که زودتر شروع می‌شود. بازی‌ای که در میانه‌ی روز به فهرست برسد، پشت سر بقیه می‌رود. از پست‌های یک مسابقه، اول پیش‌بینی می‌رود، بعد بررسی مدل و در آخر نتیجه.',
+          'Priority: first the review of a forecast we published ourselves (even above the cap, up to five posts), then the more important competition, a knockout match, the teams named more often in the last two weeks’ English news, and the match that starts earlier. A match that joins the list during the day goes behind the others. Of one match’s posts the forecast goes first, then the model review, and last the result.',
         )}
       </p>
       {limits

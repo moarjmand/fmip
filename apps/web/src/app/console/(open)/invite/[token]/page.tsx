@@ -9,7 +9,10 @@ import { LangSwitch } from '../../../lang-switch';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await consoleT();
-  return { title: t('دعوت', 'Invitation'), referrer: 'no-referrer' };
+  // `no-referrer` makes a browser name no origin with a form it posts itself, and
+  // Next refuses such a form: before the page's script had loaded, nothing here
+  // worked (T-2322). The address, a key, still reaches no other site.
+  return { title: t('دعوت', 'Invitation'), referrer: 'same-origin' };
 }
 export const dynamic = 'force-dynamic';
 

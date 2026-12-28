@@ -1,6 +1,6 @@
 ---
 name: signup-rate-limit-map
-description: Where the sign-up/sign-in rate limits and the trusted client-address chain live, and facts already verified (no prune job on auth_rate_window, no FK on rate_refusal)
+description: Sign-up and sign-in rate limits, the trusted client-address chain, the only account writer and the sign-ups switch, with facts already verified
 metadata:
   type: reference
 ---
@@ -16,3 +16,10 @@ metadata:
   refused attempts (lockout cost; see the 2026-12-11 PR #1096 review).
 - Tooling: finding.mjs `add` takes no --as (only `seen` does); the guard refuses `$VAR` in
   finding.mjs args, so pass literal scratchpad paths.
+- Account writers, verified 2026-12-27 (PR #1301): the only product path is POST /auth/register ->
+  IdentityService.register -> identity-store.ts createUser. scripts/load-match-alerts.mjs inserts
+  directly (load test only). Re-check with `git grep "INTO user_account"` when a PR adds accounts
+  (the robots' series, T-2350 on, had none outside tests on that day).
+- Sign-ups are closed by SIGNUPS_CLOSED or the row in signup_switch (T-2308, D-592), read at each
+  sign-up with no cache. Console changes all go through ConsoleActing.act (right read twice, ceiling,
+  both audits in one transaction); the password check (confirmPassword) runs before it, outside it.
