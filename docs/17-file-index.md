@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3321), grouped by folder, with one line on
+Every file in the repository (3330), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -13,7 +13,7 @@ machine, `docs/18-handover.md`.
 - [`.claude`](#claude) — 1
 - [`.claude/agent-memory/architect`](#claudeagent-memoryarchitect) — 4
 - [`.claude/agent-memory/business-adviser`](#claudeagent-memorybusiness-adviser) — 6
-- [`.claude/agent-memory/code-reviewer`](#claudeagent-memorycode-reviewer) — 21
+- [`.claude/agent-memory/code-reviewer`](#claudeagent-memorycode-reviewer) — 22
 - [`.claude/agent-memory/content-community`](#claudeagent-memorycontent-community) — 2
 - [`.claude/agent-memory/designer`](#claudeagent-memorydesigner) — 12
 - [`.claude/agent-memory/growth-analyst`](#claudeagent-memorygrowth-analyst) — 3
@@ -148,7 +148,9 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/server-metrics`](#appsapisrcmodulesserver-metrics) — 3
 - [`apps/api/src/modules/server-metrics/internal`](#appsapisrcmodulesserver-metricsinternal) — 3
 - [`apps/api/src/modules/social`](#appsapisrcmodulessocial) — 5
-- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 18
+- [`apps/api/src/modules/social-insights`](#appsapisrcmodulessocial-insights) — 3
+- [`apps/api/src/modules/social-insights/internal`](#appsapisrcmodulessocial-insightsinternal) — 3
+- [`apps/api/src/modules/social-publishing`](#appsapisrcmodulessocial-publishing) — 19
 - [`apps/api/src/modules/social-publishing/internal`](#appsapisrcmodulessocial-publishinginternal) — 25
 - [`apps/api/src/modules/social/internal`](#appsapisrcmodulessocialinternal) — 1
 - [`apps/api/src/modules/standings`](#appsapisrcmodulesstandings) — 7
@@ -349,7 +351,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 94
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 253
+- [`packages/db/migrations`](#packagesdbmigrations) — 254
 - [`packages/db/scripts`](#packagesdbscripts) — 14
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 2
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -443,6 +445,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `MEMORY.md` | — |
+| `console-client-form-leads.md` | Faults to look for in the console's client forms (React form reset, self-refresh under an open form) and how to run the real components in headless Chromium |
 | `console-security-review-leads.md` | Leads for reviewing agents-console security changes (redaction, publisher ssh, CSP/Caddy) and cheap proofs that worked on PRs #944/#947/#949 |
 | `data-quality-review-leads.md` | Data-quality check and watchdog-count facts for reviews - lineup_not_eleven means other than eleven (over too), line-up writes replace, coverage_profile one row per season+module |
 | `db-specs-and-passwords.md` | How to handle DB-backed HTTP specs in reviews when running them needs the local Postgres password from .env |
@@ -523,7 +526,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `MEMORY.md` | — |
-| `signup-rate-limit-map.md` | Where the sign-up/sign-in rate limits and the trusted client-address chain live, and facts already verified (no prune job on auth_rate_window, no FK on rate_refusal) |
+| `signup-rate-limit-map.md` | Sign-up and sign-in rate limits, the trusted client-address chain, the only account writer and the sign-ups switch, with facts already verified |
 | `weekly-check-baselines.md` | Normal values for the weekly server/site check (ports, SSH, failed logins, reboot pattern, D-332 header stages), how to read what the guard allows, and false alarms already ruled out |
 
 ## .claude/agent-memory/seo-search
@@ -2181,6 +2184,22 @@ machine, `docs/18-handover.md`.
 | `social.schema.spec.ts` | The social graph against the real schema (T-200). |
 | `social.service.ts` | SQLSTATE raised by the T-200 triggers when a block stands between two members. |
 
+## apps/api/src/modules/social-insights
+
+| File | What it is |
+|---|---|
+| `social-insights-scheduler.service.ts` | Reads how our posts were received (T-2331, D-600), on a queue of its own and on the one instance that runs the jobs (`INGESTION_SCHEDULE=on`): apart from the publishing tick, so neither waits for the other or fails with… |
+| `social-insights.http.spec.ts` | How our posts were received, against the real schema with a stubbed source (T-2331, D-600): no real request, no real figure. |
+| `social-insights.module.ts` | How the social posts were received (T-2331, D-600). |
+
+## apps/api/src/modules/social-insights/internal
+
+| File | What it is |
+|---|---|
+| `read-due.spec.ts` | Tests for `read-due`. |
+| `read-due.ts` | When the counts are read again (T-2331, D-600). |
+| `reading-store.ts` | How long a reading is kept, and a run's record; pruned here only. |
+
 ## apps/api/src/modules/social-publishing
 
 | File | What it is |
@@ -2190,6 +2209,7 @@ machine, `docs/18-handover.md`.
 | `social-card.module.ts` | The social posts' card read (T-1835, D-427 point 11), apart from `SocialPublishingModule` (T-1838) so the two land without touching each other: it reads `social_post` alone, through the global database pool, and imports… |
 | `social-console.controller.ts` | The longest reason a person writes for an action; the audit row keeps it whole. |
 | `social-insights-source.port.ts` | Where the counts of our posts come from (T-2330, D-600), behind one port beside `SocialPublisher`: that one sends, this one reads how what was sent was received. |
+| `social-ledger.service.ts` | One of our posts that went out, and the provider's reference to it. |
 | `social-post.schema.spec.ts` | Social posts against the real schema (T-1834, D-427; review of PR #893): what migration `1765901834000_social-post.sql` keeps by itself, before any store exists. |
 | `social-publisher.port.ts` | Where a social post goes out (T-1837, D-427 point 10), behind one port. |
 | `social-publishing-scheduler.service.ts` | Every five minutes: the slots (08:30, 12:00, 16:30, 19:00, 21:45 London) fall on a tick. |
@@ -5146,6 +5166,7 @@ machine, `docs/18-handover.md`.
 | `1765901966000_console-member-actions.sql` | What the agents console does to a site member (T-2289, D-575). |
 | `1765901970000_console-site-ceilings.sql` | What the agents console changes of the site's settings (T-2304, D-590). |
 | `1765901971000_signup-switch.sql` | Sign-ups closed from the agents console (T-2308, D-592). |
+| `1765901980000_social-insight.sql` | T-2331 (D-600): how our social posts were received, read once or twice a day from the service that sends them, and kept. |
 
 ## packages/db/scripts
 
