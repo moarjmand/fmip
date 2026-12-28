@@ -153,14 +153,14 @@ export const CANVAS_NAMES: Record<ConsoleCanvasKey, Record<CanvasLang, string>> 
 /** The page's own words, in the shown language. */
 export const CANVAS_WORDS = {
   fa: {
-    title: 'بوم مدل کسب‌وکار',
+    title: 'بوم کسب‌وکار',
     lede: 'پیش‌نویس زنده از وضعیت واقعی پروژه. هر کارت منبعش را دارد؛ آنچه سنجیده نشده «فرض» است و هر رقم ناشناخته «پرسش باز». هر تغییر با نام و زمان در تاریخچه و کارنامه‌ی کنسول می‌ماند.',
     ledeTeammate:
       'بومی که هم‌تیمی خودش پر می‌کند؛ همان نُه بخش و همان امکانات کارت. هر تغییر با نام و زمان در تاریخچه و کارنامه‌ی کنسول می‌ماند.',
     tabs: 'دو بوم',
     emptyCanvas:
       'این بوم هنوز خالی است. در هر بخش «افزودن کارت» را بزنید، متن را به فارسی یا انگلیسی بنویسید و ذخیره کنید؛ برچسب، یادداشت و منبع را هم می‌شود همان‌جا گذاشت.',
-    sheetHead: 'Stadiomind · بوم مدل کسب‌وکار',
+    sheetHead: 'Stadiomind · بوم کسب‌وکار',
     sheetOrder: 'شماره‌ی هر خانه ترتیب پرکردن بوم است',
     all: 'همه',
     tags: 'برچسب‌ها',
@@ -213,14 +213,14 @@ export const CANVAS_WORDS = {
     lastChange: 'آخرین تغییر',
   },
   en: {
-    title: 'Business model canvas',
+    title: 'Business canvas',
     lede: 'A live draft from the project’s real state. Every card names its source; anything untested is an assumption, and every unknown number is an open question. Every change is kept with its name and time in the history and the Console log.',
     ledeTeammate:
       'The canvas the teammate fills in himself: the same nine blocks and the same cards. Every change is kept with its name and time in the history and the Console log.',
     tabs: 'The two canvases',
     emptyCanvas:
       'This canvas is still empty. Press “Add card” in any block, write the text in Persian or English, and save; the tag, note and source go in the same place.',
-    sheetHead: 'Stadiomind · Business model canvas',
+    sheetHead: 'Stadiomind · Business canvas',
     sheetOrder: 'Each cell’s number is the order the canvas is filled in',
     all: 'All',
     tags: 'Tags',

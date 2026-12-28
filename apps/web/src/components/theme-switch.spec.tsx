@@ -128,31 +128,17 @@ describe('the header at every width (T-1479)', () => {
     expect(buttons.find((b) => /lg:flex/.test(b))).toContain('value="system"');
   });
 
-  it('keeps the bar one row from 1024px, the search giving way first (T-1534)', () => {
+  it('keeps the bar one row from 1024px (T-1534; the magnifier, T-2400)', () => {
     // A fixed height and no wrap: a face arriving late cannot add a row. The
-    // gaps are tighter below 1280px, where six sections share it (D-281), and
-    // for a guest at every width, whose bar carries two account buttons
-    // (T-1736, D-358). 8px between the bar's tools and 2px between the
-    // nav's entries from 1024px since T-1786 (D-389): "Leaderboard" is wider
-    // than "Predictions" was.
-    // The height is `.site-bar`'s in globals.css since T-1759 (D-376): a
-    // fixed `block-size` from 1024px, 56px (64px on the match page).
-    expect(HEADER).toContain('site-bar page-frame flex items-center gap-x-2 ${');
-    expect(HEADER).toContain('lg:flex-row lg:items-center lg:gap-0.5');
+    // height is `.site-bar`'s in globals.css since T-1759 (D-376): a fixed
+    // `block-size` from 1024px, 56px (64px on the match page). Search takes a
+    // magnifier's room at every width, so nothing has to give way for it
+    // (`site-header-fit.spec.ts`).
+    expect(HEADER).toContain('"site-bar page-frame flex items-center gap-x-0.5 xl:gap-x-1"');
+    expect(HEADER).toContain('primary-nav flex flex-col lg:-order-1 lg:shrink-0 lg:flex-row');
     const STYLES = readFileSync(join(HERE, '..', 'app', 'globals.css'), 'utf8');
     expect(STYLES).toMatch(/@media \(width >= 64rem\) \{\s*\.site-bar \{\s*block-size: 3\.5rem;/);
-    expect(HEADER).toContain("me === null ? '' : 'xl:gap-x-4'");
-    expect(HEADER).toContain("me === null ? 'xl:[&_.nav-entry]:px-1.5' : ''");
     expect(HEADER).not.toContain('lg:flex-wrap');
     expect(HEADER).not.toContain('lg:max-xl:order-last');
-    // The field gives way rather than pushing the tools on: in a guest's row
-    // down to its icon, beside a member's menu down to 7.5rem, where its word
-    // is still whole, and then the handle is cut (T-1991,
-    // `site-header-fit.spec.ts`); below 1280px it is the search link, and
-    // the mark stands without its name.
-    expect(HEADER).toContain('xl:ms-auto xl:flex xl:max-w-64 xl:grow ${');
-    expect(HEADER).toContain("me === null ? 'xl:min-w-11 xl:basis-64' : 'xl:min-w-30 xl:basis-30'");
-    expect(HEADER).toContain('`${tool} lg:ms-auto lg:shrink-0 xl:hidden`');
-    expect(HEADER).toContain('lg:text-lg lg:max-xl:sr-only');
   });
 });
