@@ -301,6 +301,7 @@ describe('the match centre', () => {
         forecast: <p>MODEL</p>,
         analysis: <p>FOUNDER</p>,
         community: <p>CROWD</p>,
+        robots: <p>ROBOTS</p>,
         discussion: <p>TALK</p>,
         watch: <p>TV</p>,
         news: <p>NEWS</p>,
@@ -377,6 +378,9 @@ describe('the match centre', () => {
     expect(at('analysis')).toBeLessThan(at('community'));
     expect(at('community')).toBeLessThan(at('forecast'));
     const section = (id: string, next: string) => html.slice(at(id), at(next));
+    // The robots' picks are a part of their own after the members', in none of the three (T-2368).
+    expect(at('community')).toBeLessThan(at('robots'));
+    expect(section('community', 'robots')).not.toContain('ROBOTS');
     expect(section('analysis', 'community')).toContain('FOUNDER');
     expect(section('analysis', 'community')).not.toMatch(/MODEL|CROWD/);
     expect(section('community', 'forecast')).toContain('CROWD');

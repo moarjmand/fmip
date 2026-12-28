@@ -1,4 +1,5 @@
-import type { RobotView } from '@fmip/contracts';
+import type { RobotCall, RobotView } from '@fmip/contracts';
+import type { MessageKey } from '@/i18n/messages';
 
 /** Fewer finished picks than this say more about luck than about a rule: no share, no place. */
 export const ROBOT_FLOOR = 30;
@@ -36,4 +37,12 @@ export function rankRobots(robots: readonly RobotView[]): {
       .sort((a, b) => b.record.settled - a.record.settled || byName(a, b)),
     coin: ranked.find(({ username }) => username === YARDSTICK)?.share ?? null,
   };
+}
+
+/** How a robot's pick stands: the words a member's own has, but a robot never changes one. */
+export function robotStanding(result: RobotCall['result'], open: boolean): MessageKey {
+  if (result === null) return open ? 'robotProfile.ahead' : 'history.settlement.awaiting';
+  if (result.kind === 'void') return 'history.settlement.void';
+  if (result.score_right) return 'history.settlement.exact';
+  return result.outcome_right ? 'history.settlement.correct' : 'history.settlement.wrong';
 }
