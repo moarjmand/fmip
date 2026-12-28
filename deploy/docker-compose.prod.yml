@@ -368,6 +368,8 @@ services:
       SOCIAL_VIDEO: ${SOCIAL_VIDEO:-off}
       # Where the clips are: the volume the `renderer` service writes into (T-1942).
       SOCIAL_VIDEO_DIR: /data/social-videos
+      # The console's pictures of competitors (T-2373, D-620).
+      COMPETITOR_DIR: /data/competitors
       HIGHLIGHTLY_DAILY_BUDGET: ${HIGHLIGHTLY_DAILY_BUDGET:-}
       API_FOOTBALL_DAILY_BUDGET: ${API_FOOTBALL_DAILY_BUDGET:-}
       # The tiers' shares of that ceiling (T-1365, D-183): 70 and 90 unless set.
@@ -443,6 +445,7 @@ services:
       # The clips the renderer wrote (T-1942): served by their random id from a
       # post's approval, the MP4 deleted 30 days after the post is final.
       - social-videos:/data/social-videos
+      - competitor-pictures:/data/competitors
     depends_on:
       postgres:
         condition: service_healthy
@@ -582,6 +585,10 @@ volumes:
   # by `renderer`, about 1 MB a clip. Not backed up: a clip is rendered again
   # from its `social_video` row.
   social-videos:
+  # The pictures a console person adds of competitors' pages (T-2373, D-620),
+  # at most 1 GB. Never backed up, on purpose: a picture is another's work,
+  # kept for a while, and one taken away or past its day has to be gone.
+  competitor-pictures:
 
 networks:
   # The render worker's network (T-1932): internal, so nothing on it reaches

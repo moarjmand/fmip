@@ -1480,6 +1480,48 @@ Accepted · 2026-12-28 · T-2362 · Carries out D-610 point 4, adds to D-611
 
 **Rejected.** *Line-ups and injuries for Fresh Legs*: they are known an hour before the match, and a robot answers a day ahead. *Expected goals estimated where none were measured*: a value nobody supplied (rule 3).
 
+## D-615 — The console shows what the robots do, stops them, and hides them
+
+Accepted · 2026-12-28 · T-2363 · Carries out D-610 point 10
+
+**Context.** D-610 lets the team stop and hide the robots at once. Until now that was a command on the server, which one person runs, and nobody could see a robot's record without a query.
+
+**Decision.**
+1. A page of the agents console lists the robots: each one's rule in its newest version, how many matches it picked, passed on and missed, and how its picks came out. A robot's own page has every version of its rule, why it did not pick, and its answers match by match.
+2. The record is counted when the page is read, from the stored answers and the newest settlement of each pick (rule 8). It is right results and exact scores out of settled picks, never a rating or points, and it stands beside no forecast and no member's record (rule 6).
+3. The page changes three things, for one robot or for all: stop, start, hide. Each asks for a reason, is made as the linked site administrator (D-591), and leaves one row a robot in the site's audit and one in the console's, with what was before.
+4. A stopped robot answers on no new match from its next look on, ten minutes at most. What it said stands and is settled. Matches that go by meanwhile are not written down as missed.
+5. Starting is on the page as well as on the server, so that a stop can be taken back by the one who made it. It names the last switch the person saw, and is refused when somebody has stopped or started one since. It is one of the twenty changes of the site an hour, counted together with those of the settings page; stopping and hiding never count.
+6. Hiding all is one statement in one transaction: nobody sees half of them gone. Hiding does not stop, and stopping does not hide: a robot may work unseen, as in its first weeks.
+7. No button shows a robot to visitors. That waits for the pages that name it as a robot (T-2391) and for the maintainer's word.
+8. Making a robot and changing its rule stay with the command: both need the code that has the rule.
+9. A share of right results is written only from thirty settled picks; below that the counts stand alone. Beside the shares stands the coin's, as the mark to compare with, and the page says that with few results ten or twenty points between them may be chance, and that each robot picks its own matches. Thirty is few: with thirty settled picks each, a rule that is right 45 times in 100 is behind the robots' three-sided coin about once in seven, and not ahead of it about once in five.
+10. «On» is a switch, not proof of work. The page says so when a match that came up over five hours ago still waits for a robot that is on, and names the robot. One day's forty matches take under two and a half hours at eighteen an hour, and two days' at once, eighty, up to four and a half. The watchdog sees a job that fails, this sees one that does not run.
+
+**Cost.** The records are counted anew on each read: about forty answers a day a robot. A year of twelve robots is 175,000 rows; when the page takes over a second, the counts get a table of their own.
+
+**Rejected.** *A button that shows a robot*: one press would put it before every visitor before the pages say what it is. *One switch that stops and hides*: the shadow weeks need a robot that works and is not seen. *The records in the members' rating tables*: D-610 keeps the two apart.
+
+## D-620 — The console's page of competitors: pictures taken by people, kept privately for a set time; no automatic capture without a site's written permission
+
+Accepted · 2026-12-27 · T-2370 to T-2378 · Follows D-340, D-357, D-454, D-575 · The business adviser's paper of the day is not legal advice; how the pictures come in is confirmed by the maintainer with the page's screenshots, before it is deployed
+
+**Context.** The maintainer asked for a console page with pictures of competitors' sites and social accounts, seen one by one, side by side and in time, for the console's two people. The business adviser read the terms on 2026-12-27: seven of fourteen sites forbid automatic access or copying, two more refuse programs, none of the other five gives clear permission, and every social network forbids it. The server has 2 cores and about 1.75 GB available, a clip render peaks at 859 MB, and the off-provider backup holds 6.46 of 10 GB and never deletes.
+
+**Decision.**
+1. **People take the pictures** in their own browser and add them on the console, beside a plain link to each page or account. Nothing is embedded, and nothing signs in.
+2. **A picture is stored only with** its page, the day it was seen and a note of what is compared. A source whose terms also restrict copying by hand is `link_only`, and the API refuses its pictures.
+3. **Freshness.** Up to 30 days old `available`, older `delayed`, `link_only` `limited`, none or expired `not_supplied`. The day is always shown.
+4. **Retention.** A site's picture goes after 180 days and a social one after 90, or at once by hand with a reason. The row, its notes and the link stay.
+5. **Storage.** A volume of its own, `competitor-pictures`, at most 1 GB, in neither the nightly off-provider copy nor `pull-copy.sh`, so a deletion is a deletion. Served to a console session only. No command line and no agent reads these pictures. A picture past its day leaves the page that day, whenever the daily pass deletes its files.
+6. **Module.** `competitors` owns the `competitor_*` tables and takes only the session check, the audit writer and, for an idea that becomes a request, `ConsoleRequests` from `agents-console`, and the ceiling count from `console-acting`. Nothing in it opens an address, and a spec reads its source for that. The picture code moves to `apps/api/src/pictures/` with a profile per use and one queue for the process. Every write has its `console_audit` row and its ceiling.
+7. **No automatic capture** unless a site has given written permission, recorded on the page's row, and never for a social network. If one does, it is a browser container on our server with no network but an egress gate and no link to the API but two spool directories, taking one picture at a time while no match is in play and no clip is rendering. It is measured on the server before it is used.
+
+**Rejected.** *A job on the maintainer's computer*: a stranger's page beside the production key. *GitHub Actions*: outside the purpose of its runners, a public write door on the console, and no free minutes left if the repository becomes private. *A paid screenshot service*: money, and the same terms. *The browser on Redis, as the renderer is, or calling the API with a token*: a hostile page would hold a way in. *Reusing the renderer*: it runs without internet on purpose. *The `media` volume*: copied off the server and never deleted there. *Keeping compared pictures for ever*: it would undo point 4.
+
+**Consequences.** Two additive migrations: the tables, and the first nineteen of them (our own site and eighteen rivals the product strategist opened that day, with their pages and the accounts their own sites name); no backfill. A new volume in the compose file and its directory in `apps/api/Dockerfile`. Comparison in time reaches back six months at most. The page is as fresh as the two people keep it; the list of pages due for a picture is what holds that. Losing the server's disk loses the pictures.
+
+**Links only at the start:** the sites of FotMob, OneFootball, the BBC, ESPN and Flashscore, and every X account, whose terms also restrict copying by hand. The page's row says who read which terms and when, and changing it is audited.
 
 ## D-640 — Matches put off from earlier rounds stand over the round a league's page opens on
 
@@ -1562,3 +1604,4 @@ Accepted · 2026-12-28 · T-2399 · Amends the gate of T-411 (D-070 stands); tak
 **Rejected.** *Correcting the gate for possessives alone*: it would have put about ten times as many wrong texts on the site. *Checking the result only*: the winner was wrong once in twelve, other statements in nine more. *Deleting the texts*: versions are immutable, and they are the evidence. *A reason of its own in the answer*: the web still serving while a release replaces it fails on a reason it does not know, so the page of every finished match would have broken for about a minute (the review of 2026-12-28).
 
 **Consequences.** No match page has a written report for now. The tokens of about eighteen texts a day are saved. What could replace it is a report put together by rule from the timeline, which cannot say what the record does not, or a stronger model tried as in point 2; neither is decided here. Before any trial the record must say which player came on and which end of the recent form is the newest: today it says neither, so no model could know.
+

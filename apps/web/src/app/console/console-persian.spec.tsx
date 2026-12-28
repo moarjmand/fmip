@@ -27,9 +27,20 @@ import {
   MODEL_REPORT,
   MODEL_REPORT_DECEMBER,
 } from './model-report.fixture';
+import {
+  COMPARISONS,
+  COMPETITORS,
+  NOTES,
+  OURS,
+  THEIRS,
+  pageAnswer,
+  pictureOf,
+  uuid,
+} from './competitors.fixture';
 import { MEMBER_ROWS, memberAnswer, membersAnswer } from './members.fixture';
 import { PROVIDERS } from './providers.fixture';
 import { condition, serverReport } from './server-report.fixture';
+import { ROBOTS, robotAnswer, robotsAnswer } from './robots.fixture';
 import { orderAnswer, siteInTrouble } from './site.fixture';
 import { SOCIAL_VIDEO_VIEW, SOCIAL_VIEW } from './social.fixture';
 import {
@@ -114,6 +125,7 @@ vi.mock('next/headers', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => '/findings',
   useRouter: () => ({ refresh: () => undefined }),
+  useSearchParams: () => null,
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
@@ -197,6 +209,39 @@ vi.mock('@/lib/console-site-actions', () => ({
   saveSiteOrder: async () => ({ error: null, done: null, section: null, conflict: false }),
   findForSite: async () => ({ typed: '', error: null, found: null }),
 }));
+// T-2376: the page of competitors.
+vi.mock('@/lib/console-competitor-actions', () => {
+  const action = async () => ({ error: null, done: null });
+  return {
+    saveCompetitor: action,
+    archiveCompetitor: action,
+    addCompetitorPage: action,
+    editCompetitorPage: action,
+    archiveCompetitorPage: action,
+    askForPicture: action,
+    removeCompetitorPicture: action,
+    addCompetitorNote: action,
+    removeCompetitorNote: action,
+    requestFromNote: action,
+    saveComparison: action,
+    removeComparison: action,
+  };
+});
+vi.mock('@/lib/console-competitors', () => {
+  const ok = <T,>(data: T) =>
+    Promise.resolve({ ok: true as const, status: 200, data, setCookie: null });
+  return {
+    consoleCompetitors: () => ok(COMPETITORS),
+    consoleCompetitorPage: () => ok(pageAnswer()),
+    consoleCompetitorPictures: () =>
+      ok({ generated_at: '', pictures: [pictureOf(OURS), pictureOf(THEIRS)] }),
+    consoleCompetitorNotes: () => ok(NOTES),
+    consoleCompetitorComparisons: () => ok(COMPARISONS),
+  };
+});
+vi.mock('@/lib/console-robots-actions', () => ({
+  changeRobots: async () => ({ error: null, done: null, section: null, conflict: false }),
+}));
 vi.mock('@/lib/console-api', () => {
   const ok = <T,>(data: T) =>
     Promise.resolve({ ok: true as const, status: 200, data, setCookie: null });
@@ -225,6 +270,18 @@ vi.mock('@/lib/console-api', () => {
     // T-2306: the site's settings, with something of each kind paused, hidden, featured and held.
     consoleSite: () => ok(siteInTrouble()),
     consoleSiteOrder: () => ok(orderAnswer()),
+    // T-2363: the site's robots, one of them stopped and one shown to visitors.
+    consoleRobots: () =>
+      ok(
+        robotsAnswer({
+          robots: ROBOTS.map((robot) => ({
+            ...robot,
+            acting: robot.name !== 'wall',
+            shown: robot.name === 'form',
+          })),
+        }),
+      ),
+    consoleRobot: () => ok(robotAnswer()),
     // T-2288: the site's members.
     consoleMembers: () =>
       ok(
@@ -1026,6 +1083,9 @@ function stringsIn(value: unknown, out: Set<string> = new Set()): Set<string> {
   return out;
 }
 
+/** What the competitors' pages are given (T-2376): their Persian is people's own. */
+const COMPETITOR_DATA = [COMPETITORS, pageAnswer(), NOTES, COMPARISONS];
+
 /** What is Persian on a page once the data's own words are taken out. */
 function persianLeft(html: string, data: readonly string[]): string[] {
   const visible = html
@@ -1379,6 +1439,17 @@ describe('the Persian-only scan', () => {
       async () =>
         render((await import('./(app)/settings/order/page')).default({ searchParams: params({}) })),
     ],
+    ['the site’s robots', async () => render((await import('./(app)/robots/page')).default())],
+    [
+      'one of the site’s robots',
+      async () =>
+        render(
+          (await import('./(app)/robots/[name]/page')).default({
+            params: params({ name: 'form' }),
+            searchParams: params({}),
+          }),
+        ),
+    ],
     [
       'the site’s members',
       async () =>
@@ -1390,6 +1461,36 @@ describe('the Persian-only scan', () => {
         render(
           (await import('./(app)/members/[id]/page')).default({
             params: params({ id: MEMBER_ROWS[4]!.id }),
+          }),
+        ),
+    ],
+    ...['gallery', 'subjects', 'due', 'notes', 'saved', 'manage'].map(
+      (view): [string, () => Promise<string>] => [
+        `the competitors: ${view}`,
+        async () =>
+          render(
+            (await import('./(app)/competitors/page')).default({
+              searchParams: params({ view }),
+            }),
+          ),
+      ],
+    ),
+    [
+      'one page of a competitor',
+      async () =>
+        render(
+          (await import('./(app)/competitors/[id]/page')).default({
+            params: params({ id: uuid(20) }),
+            searchParams: params({}),
+          }),
+        ),
+    ],
+    [
+      'the competitors compared',
+      async () =>
+        render(
+          (await import('./(app)/competitors/compare/page')).default({
+            searchParams: params({ p: `${OURS.id},${THEIRS.id}` }),
           }),
         ),
     ],
@@ -1444,7 +1545,15 @@ describe('the Persian-only scan', () => {
         api.consoleCanvas!('teammate'),
       ]);
       data = [
-        ...stringsIn([answers, MODEL_LAB, MODEL_LAB_DECEMBER, 'بدنه', 'فارسی', 'بوم به فارسی']),
+        ...stringsIn([
+          answers,
+          MODEL_LAB,
+          MODEL_LAB_DECEMBER,
+          COMPETITOR_DATA,
+          'بدنه',
+          'فارسی',
+          'بوم به فارسی',
+        ]),
       ]
         .filter((text) => /[\u0600-\u06ff]/.test(text))
         .sort((a, b) => b.length - a.length);
@@ -1662,6 +1771,9 @@ describe('the Persian-only scan', () => {
       './(app)/calendar/subscriptions/page',
       './(app)/canvas/page',
       './(app)/checklist/page',
+      './(app)/competitors/page',
+      './(app)/competitors/[id]/page',
+      './(app)/competitors/compare/page',
       './(app)/findings/page',
       './(app)/findings/[id]/page',
       './(app)/members/page',
@@ -1670,6 +1782,8 @@ describe('the Persian-only scan', () => {
       './(app)/providers/page',
       './(app)/reports/page',
       './(app)/requests/page',
+      './(app)/robots/page',
+      './(app)/robots/[name]/page',
       './(app)/server/page',
       './(app)/settings/page',
       './(app)/settings/order/page',

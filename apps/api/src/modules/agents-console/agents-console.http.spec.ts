@@ -47,7 +47,7 @@ import {
 } from './internal/console-rules';
 import { DISABLED_MESSAGE_FAILURE, PostgresConsoleStore } from './internal/console-store';
 import { PostgresRequestStore } from './internal/request-store';
-import { IMAGE_REFUSALS } from './internal/request-images';
+import { IMAGE_REFUSALS } from '../../pictures/upload';
 
 /**
  * The agents console (T-1696, T-1697, D-340): an account opens only from a

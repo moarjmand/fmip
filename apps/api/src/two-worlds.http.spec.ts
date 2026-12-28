@@ -147,6 +147,10 @@ const ROUTES: Record<string, Row> = {
   'GET /users/:username/points': same('username', at(`/users/${PEOPLE[0]!}/points`)),
   'GET /users/:username/achievements': same('username', at(`/users/${PEOPLE[0]!}/achievements`)),
 
+  // The team's own page of the robots, each with its own record beside no person's.
+  'GET /console/robots': { shown: 'every robot, for the team alone (T-2363)' },
+  'GET /console/robots/:name': { shown: 'the robot named, for the team alone (T-2363)' },
+
   // Where a robot shown to readers is found, by its own name.
   'GET /profiles/:username': { shown: 'the profile of the account named, and its label (T-2359)' },
   'GET /search': { shown: 'a search for a name finds a robot that is shown' },
@@ -314,6 +318,13 @@ const ROUTES: Record<string, Row> = {
     '/console/canvas',
     '/console/checklist',
     '/console/commands',
+    '/console/competitor-comparisons',
+    '/console/competitor-notes',
+    '/console/competitor-pages/:id',
+    '/console/competitor-pictures',
+    '/console/competitor-pictures/:id/file',
+    '/console/competitor-pictures/:id/thumb',
+    '/console/competitors',
     '/console/heartbeat',
     '/console/invitations/:token',
     '/console/me',

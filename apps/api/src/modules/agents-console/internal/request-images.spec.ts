@@ -1,13 +1,8 @@
 import { CONSOLE_REQUEST_IMAGE_MAX_BYTES } from '@fmip/contracts/console';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import {
-  IMAGE_REFUSALS,
-  checkCaption,
-  checkUpload,
-  processUpload,
-  sniffUpload,
-} from './request-images';
+import { IMAGE_REFUSALS, checkUpload, processUpload, sniffUpload } from '../../../pictures/upload';
+import { checkCaption } from './request-images';
 
 /**
  * Pictures on the teammate requests (T-1731, D-357): the first bytes decide

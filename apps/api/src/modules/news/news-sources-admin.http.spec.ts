@@ -190,7 +190,6 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news sources
   });
 
   it('previews a feed after its robots.txt, and writes nothing', async () => {
-    const before = await pool.query(`SELECT count(*)::int AS n FROM news_source`);
     const response = await call('POST', '/admin/news-sources/preview', admin, {
       feed_url: `${HOST}/feed.xml`,
     });
@@ -202,8 +201,11 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('news sources
       headline: `Scripted headline ${RUN}`,
       summary: 'A summary the publisher wrote.',
     });
-    const after = await pool.query(`SELECT count(*)::int AS n FROM news_source`);
-    expect(after.rows[0]).toEqual(before.rows[0]);
+    // Its own publisher alone: other specs add sources to this database at the same time.
+    const written = await pool.query(`SELECT 1 FROM news_source WHERE feed_url LIKE $1`, [
+      `${HOST}/%`,
+    ]);
+    expect(written.rowCount).toBe(0);
   });
 
   it('does not fetch a feed robots.txt disallows, or one whose robots.txt cannot be asked', async () => {
