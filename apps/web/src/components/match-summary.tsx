@@ -22,6 +22,7 @@ const REASON_KEY: Record<MatchSummaryReason, MessageKey> = {
   not_generated: 'summary.reason.notGenerated',
   thin_record: 'summary.reason.thinRecord',
   rejected: 'summary.reason.rejected',
+  withheld: 'summary.reason.withheld',
 };
 
 const PART_KEY: Record<keyof SummaryGrounding, MessageKey> = {
@@ -70,12 +71,13 @@ export function MatchSummaryPanel({
       )}
       {summary !== null && data === null && summary.reason !== null && (
         <p className="text-sm text-muted" data-testid="match-summary-reason">
-          {/* A draft held back is the desk's business (T-1799, F4): a reader
-              is told only that there is no summary, an editor why. */}
+          {/* A text held back, one draft or all of them (D-644), is the desk's
+              business (T-1799, F4): a reader is told only that there is no
+              summary, an editor why. */}
           <Translated
             locale={locale}
             message={
-              summary.reason === 'rejected' && !editor
+              (summary.reason === 'rejected' || summary.reason === 'withheld') && !editor
                 ? 'summary.reason.held'
                 : REASON_KEY[summary.reason]
             }

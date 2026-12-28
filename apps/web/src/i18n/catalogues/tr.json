@@ -3477,6 +3477,11 @@
     "text": "",
     "status": "untranslated"
   },
+  "summary.reason.withheld": {
+    "source": "No summary is shown: too many of the texts a language model wrote said something wrong about their match, so they are held back until they can be checked.",
+    "text": "",
+    "status": "untranslated"
+  },
   "summary.reason.thinRecord": {
     "source": "The record of this match holds only the score, so there is no summary: nothing else would be from the record.",
     "text": "",
