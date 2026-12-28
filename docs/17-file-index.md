@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3477), grouped by folder, with one line on
+Every file in the repository (3480), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -276,7 +276,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/[locale]/settings/data-export`](#appswebsrcapplocalesettingsdata-export) — 1
 - [`apps/web/src/app/[locale]/settings/notifications`](#appswebsrcapplocalesettingsnotifications) — 1
 - [`apps/web/src/app/[locale]/team/[id]`](#appswebsrcapplocaleteamid) — 2
-- [`apps/web/src/app/[locale]/u/[username]`](#appswebsrcapplocaleuusername) — 3
+- [`apps/web/src/app/[locale]/u/[username]`](#appswebsrcapplocaleuusername) — 4
 - [`apps/web/src/app/[locale]/u/[username]/compare`](#appswebsrcapplocaleuusernamecompare) — 1
 - [`apps/web/src/app/[locale]/verify-email`](#appswebsrcapplocaleverify-email) — 1
 - [`apps/web/src/app/[locale]/watch`](#appswebsrcapplocalewatch) — 2
@@ -336,7 +336,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 368
+- [`apps/web/src/components`](#appswebsrccomponents) — 370
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -3390,6 +3390,7 @@ machine, `docs/18-handover.md`.
 | `opengraph-image.tsx` | The card a chat app shows for a member's profile link (T-520): their name, their rating and their latest settled predictions, exactly as a signed-out visitor would see them -- every request here is made without a sessio… |
 | `page.tsx` | A member's public profile (blueprint 7.2). |
 | `profile-page.spec.tsx` | A new member's profile (T-1787, D-390; board P7-6), rendered whole with the API mocked: the member's own "Your first steps" until there is a settled pick and the three steps are done, the empty sections as one-line stat… |
+| `robot-page.spec.tsx` | A robot's own page (T-2367, D-610), rendered whole with the API mocked: its rule, record and picks, and nothing that only a person has. |
 
 ## apps/web/src/app/[locale]/u/[username]/compare
 
@@ -4227,6 +4228,8 @@ machine, `docs/18-handover.md`.
 | `remember-cookie.tsx` | Sets one cookie once the page it is on has been shown (T-1163): how a notice meant to be read once is not shown again. |
 | `report-member.spec.tsx` | «گزارش» / "Report" (T-1973): beside Block on a member's profile and on each row of /friends, and on somebody else's message in a conversation; never for a guest, never on the member's own profile. |
 | `report-member.tsx` | «گزارش» / "Report" (T-1973; the platform rules: "anybody can report a member. |
+| `robot-parts.tsx` | A score inside a robot's sentence stays on one line. |
+| `robot-profile.tsx` | One of the site's robots (T-2367, D-610) at `/u/agent-…`: its rule, its record, its picks and what it said of each. |
 | `rules-prompt.tsx` | The ask (T-931, D-113): a newer version of the platform rules is published and the member has not accepted it. |
 | `save-article.spec.tsx` | Saved articles on the web (T-842): a save control on the news cards and the story page, and a Saved list under Following that shows the publisher's headline and link only (D-061), says so when a publisher was dropped, a… |
 | `save-article.tsx` | The save control on a news card and the story page (T-842): a plain form over a server action, so it works without script. |

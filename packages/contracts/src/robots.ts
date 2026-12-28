@@ -44,3 +44,55 @@ export interface RobotsResponse {
   /** By username. Empty while no robot is shown. */
   robots: RobotView[];
 }
+
+/** How many picks one page of a robot's list has. */
+export const ROBOT_PICKS_PAGE = 20;
+/** The last page it may be asked for: a year of forty matches a day. */
+export const ROBOT_PICKS_LAST_PAGE = 800;
+
+/** One match, what the robot said of it, and how that came out. */
+export interface RobotPick {
+  match: {
+    id: string;
+    kickoff_at: string;
+    status: string;
+    competition: { id: string; name: string };
+    home: { id: string; name: string };
+    away: { id: string; name: string };
+  };
+  pick: { home: number; away: number; confidence: number };
+  /** Its reason, as written then in both languages; null when it kept quiet. */
+  said: { en: string; fa: string } | null;
+  picked_at: string;
+  /** Null until the match is settled. */
+  result:
+    | { kind: 'void' }
+    | {
+        kind: 'settled';
+        /** After ninety minutes, which is what a pick is settled by. */
+        home: number;
+        away: number;
+        outcome_right: boolean;
+        score_right: boolean;
+      }
+    | null;
+}
+
+/** `GET /robots/:name?page=`; a robot that is not shown is not found. */
+export interface RobotResponse {
+  generated_at: string;
+  robot: RobotView;
+  /** Every version of its rule, the newest first. */
+  rules: RobotRule[];
+  /** The latest match first; only those this reader may see. */
+  picks: RobotPick[];
+  /** Of those the reader may see, all pages. */
+  total: number;
+  /**
+   * Its picks on matches still open that this reader has not picked themself:
+   * a robot's pick is shown to a member after their own, and to everyone at
+   * the lock (D-610 point 9), so that it leads nobody's first pick.
+   */
+  withheld: number;
+  page: number;
+}

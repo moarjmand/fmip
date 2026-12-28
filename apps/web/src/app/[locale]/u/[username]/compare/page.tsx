@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from '@/components/ui/link';
 import { notFound, redirect } from 'next/navigation';
-import type { PredictionOutcome, Rating } from '@fmip/contracts';
+import { type PredictionOutcome, type Rating, isRobotMember } from '@fmip/contracts';
 import { Translated } from '@/components/translated';
 import { formatNumber } from '@/i18n/format';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n/locales';
@@ -72,6 +72,8 @@ export default async function ComparePage({
   const { locale, username } = await params;
   const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const name = decodeURIComponent(username);
+  // A robot has no rating: there is nothing to set a member's beside (T-2367).
+  if (isRobotMember(name.toLowerCase())) notFound();
   const cookie = await sessionCookieHeader();
   const me = await fetchMe(cookie);
   if (me === null) redirect(loginHref(locale, `/${locale}/u/${username}/compare`));

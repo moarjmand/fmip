@@ -153,6 +153,11 @@ export type PredictionHistoryResponse =
       limit: number;
       offset: number;
       items: PredictionHistoryItem[];
+      /**
+       * Of a robot alone (D-610 point 9): how many of its picks are left out, of
+       * matches still open that this reader has not picked. Not in `total`.
+       */
+      withheld?: number;
     }
   | {
       kind: 'restricted';

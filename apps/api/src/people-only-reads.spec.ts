@@ -172,8 +172,8 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   [
     `${MODULES}/predictions/internal/prediction-store.ts`,
     'user_prediction',
-    7,
-    'one member’s own picks and history, or those of the ids given; writing a pick',
+    9,
+    'one member’s own picks and history, or those of the ids given; a robot’s history as its reader may see it; writing a pick',
   ],
   [
     `${MODULES}/predictions/internal/prediction-store.ts`,
@@ -237,6 +237,12 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
   ],
   [
     `${MODULES}/robots/internal/robots-desk-store.ts`,
+    'user_prediction',
+    1,
+    'whether the reader has picked the match a robot’s pick is on',
+  ],
+  [
+    `${MODULES}/robots/internal/robots-desk-store.ts`,
     'prediction_version',
     1,
     'the pick a robot’s own answer names',
@@ -245,7 +251,7 @@ const READS: [file: string, table: Table, count: number, why: string][] = [
     `${MODULES}/robots/internal/robots-desk-store.ts`,
     'settlement',
     2,
-    'how the picks came out that a robot’s own answers name: its record, for the team alone',
+    'how the picks came out that a robot’s own answers name: its record, for the team and, of those shown, for visitors',
   ],
   [
     `${MODULES}/search/internal/community-search-store.ts`,
