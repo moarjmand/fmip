@@ -183,7 +183,7 @@ function Picker({
             </span>
           </>
         )}
-        <span aria-hidden="true" className="lg:max-xl:hidden">
+        <span aria-hidden="true" className="lg:hidden">
           ▾
         </span>
       </summary>

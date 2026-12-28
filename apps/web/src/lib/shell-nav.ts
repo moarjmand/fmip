@@ -37,7 +37,7 @@ const LEAGUES = ['/competitions', '/competition', '/team', '/player', '/coach'];
 /**
  * The header's nav (D-281, D-577): Matches, Competitions, The model, News,
  * Highlights -- football first, then the model, then what to read and watch.
- * The wordmark leads home, so the homepage has no entry of its own. Each
+ * The logo leads home, so the homepage has no entry of its own. Each
  * entry leads to a page of its own, and is current there. The leaderboard
  * waits under More while nobody has the settled picks to be ranked (T-2291).
  */
