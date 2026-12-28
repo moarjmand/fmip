@@ -1,7 +1,13 @@
 import Link from '@/components/ui/link';
 import { Fragment, type ReactNode } from 'react';
-import type { CompetitionPage, CoverageState, Covered, SeasonFixture } from '@fmip/contracts';
-import { ACCURACY_MINIMUM_MATCHES } from '@fmip/contracts';
+import type {
+  CompetitionPage,
+  CoverageState,
+  Covered,
+  SeasonFixture,
+  TableCount,
+} from '@fmip/contracts';
+import { ACCURACY_MINIMUM_MATCHES, TABLE_COUNTS } from '@fmip/contracts';
 import { Coverage, LiveFreshness, ZoneLegend, zoneWords } from '@/components/competition-page';
 import { EntityImage } from '@/components/entity-image';
 import { FilledMessage } from '@/components/filled-message';
@@ -14,6 +20,7 @@ import { RowForecast } from '@/components/score-card-forecast';
 import { Stamp } from '@/components/stamp';
 import { StandingsTable } from '@/components/standings-table';
 import { Translated } from '@/components/translated';
+import { Notice } from '@/components/ui';
 import { cx } from '@/components/ui/cx';
 import { formatDate, formatGregorianMonth, formatNumber } from '@/i18n/format';
 import { type MessageKey, message } from '@/i18n/messages';
@@ -33,6 +40,7 @@ import {
   roundDays,
   countedUpcoming,
   stillToCome,
+  tableHref,
 } from '@/lib/competition-overview';
 import { awaitingUpdate } from '@/lib/live';
 import { pickCardPath, pickOpen } from '@/lib/pick';
@@ -215,6 +223,7 @@ export function TableCard({
   timeZone,
   overall = false,
   fullTableHref,
+  part,
 }: {
   page: CompetitionPage;
   locale: string;
@@ -222,25 +231,36 @@ export function TableCard({
   overall?: boolean;
   /** On the overview: where every column is, since a phone shows the ranking ones here (T-2272). */
   fullTableHref?: string;
+  /** Counted from some of the matches only (T-2421); it marks no places, since none is won on it. */
+  part?: { counts: PartTable; table: CompetitionPage['table'] };
 }) {
-  const rows = page.table.data ?? [];
+  const table = part?.table ?? page.table;
+  const zones = part === undefined ? page.zones : null;
+  const rows = table.data ?? [];
+  const title: MessageKey =
+    part !== undefined
+      ? PART_TABLE[part.counts].title
+      : overall
+        ? 'competitionPage.overallTable'
+        : 'competitionPage.table';
+  const name = page.competition.localised_name ?? page.competition.name;
   return (
     <CoveredCard
       testId="table"
-      title={
-        <Translated
-          locale={locale}
-          message={overall ? 'competitionPage.overallTable' : 'competitionPage.table'}
-        />
-      }
-      module={page.table}
+      title={<Translated locale={locale} message={title} />}
+      module={table}
       locale={locale}
       timeZone={timeZone}
       flush
       footer={
         rows.length > 0 ? (
           <>
-            <ZoneLegend locale={locale} zones={page.zones} />
+            {zones !== null && <ZoneLegend locale={locale} zones={zones} />}
+            {part !== undefined && (
+              <p data-testid="part-table-note">
+                <Translated locale={locale} message={PART_TABLE[part.counts].note} />
+              </p>
+            )}
             {/* On a phone the line under the table says to swipe for the form (T-1760). */}
             <p
               data-testid="form-order"
@@ -265,15 +285,90 @@ export function TableCard({
         <StandingsTable
           rows={data}
           locale={locale}
-          zones={page.zones}
+          zones={zones}
           flush
           phoneBrief={fullTableHref !== undefined}
-          caption={say(locale, 'competitionPage.tableCaption', {
-            name: page.competition.localised_name ?? page.competition.name,
-          })}
+          caption={
+            part === undefined
+              ? say(locale, 'competitionPage.tableCaption', { name })
+              : `${name}: ${say(locale, title)}`
+          }
         />
       )}
     </CoveredCard>
+  );
+}
+
+type PartTable = Exclude<TableCount, 'all'>;
+
+const PART_TABLE: Record<PartTable, { title: MessageKey; note: MessageKey }> = {
+  home: { title: 'competitionPage.partTable.home', note: 'competitionPage.partTable.homeNote' },
+  away: { title: 'competitionPage.partTable.away', note: 'competitionPage.partTable.awayNote' },
+  form: { title: 'competitionPage.partTable.form', note: 'competitionPage.partTable.formNote' },
+};
+
+const TABLE_SWITCH: Record<TableCount, MessageKey> = {
+  all: 'competitionPage.tableSwitch.all',
+  home: 'competitionPage.tableSwitch.home',
+  away: 'competitionPage.tableSwitch.away',
+  form: 'competitionPage.tableSwitch.form',
+};
+
+/**
+ * The Table tab's league table with its switch (T-2421): the whole table, or
+ * the one counted from home matches, away matches or each club's last five.
+ * Links, so it works without a script and each table has an address. A part
+ * table that could not be read says so; the whole one is never shown in its
+ * place (rule 3).
+ */
+export function SwitchedTable({
+  page,
+  locale,
+  timeZone,
+  counts,
+  table,
+}: {
+  page: CompetitionPage;
+  locale: string;
+  timeZone: string;
+  counts: TableCount;
+  /** The part table as the API answered it; null when it did not, and for the whole table. */
+  table: CompetitionPage['table'] | null;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <nav
+        aria-label={say(locale, 'competitionPage.tableSwitch.label')}
+        className="flex max-w-full flex-wrap gap-1 self-start rounded-control border border-default bg-surface p-1"
+        data-testid="table-switch"
+      >
+        {TABLE_COUNTS.map((each) => (
+          <Link
+            key={each}
+            href={tableHref(locale, page.competition.id, page.season, each)}
+            aria-current={each === counts ? 'true' : undefined}
+            className={cx(
+              'inline-flex min-h-touch items-center rounded-control px-3 text-sm font-bold sm:px-3.5',
+              each === counts ? 'bg-fg text-canvas' : 'text-muted hover:text-fg',
+            )}
+            data-testid={`table-switch-${each}`}
+          >
+            <Translated locale={locale} message={TABLE_SWITCH[each]} />
+          </Link>
+        ))}
+      </nav>
+      {counts === 'all' ? (
+        <TableCard page={page} locale={locale} timeZone={timeZone} />
+      ) : table === null ? (
+        <Card testId="table" title={say(locale, PART_TABLE[counts].title)}>
+          <Notice tone="danger" data-testid="part-table-unreachable">
+            <Translated locale={locale} message="competitionPage.partTable.unreachable" />
+          </Notice>
+        </Card>
+      ) : (
+        <TableCard page={page} locale={locale} timeZone={timeZone} part={{ counts, table }} />
+      )}
+    </div>
   );
 }
 

@@ -22,7 +22,10 @@ import {
   leagueNumbers,
   mainResults,
   matchList,
+  hasPartTables,
   matchesHref,
+  readTableParam,
+  tableHref,
   monthInSeason,
   monthsTotal,
   nextMatchDay,
@@ -140,6 +143,45 @@ describe('the tabs (T-1385, T-1498)', () => {
     expect(
       availableTabs(shape({ competition: { kind: 'cup' }, bracket: { rounds: [] } })),
     ).toContain('table');
+  });
+});
+
+describe('the Table tab’s part tables (T-2421)', () => {
+  it('reads the table asked for, and the whole one for anything else', () => {
+    expect(readTableParam({ table: 'home' })).toBe('home');
+    expect(readTableParam({ table: ['form', 'home'] })).toBe('form');
+    for (const params of [{}, { table: '' }, { table: 'all' }, { table: 'neutral' }])
+      expect(readTableParam(params)).toBe('all');
+  });
+
+  it('gives each its address, the season kept', () => {
+    const now = { id: 's2', is_current: true };
+    const old = { id: 's1', is_current: false };
+    expect(tableHref('en', 'c', now, 'all')).toBe('/en/competition/c?tab=table');
+    expect(tableHref('fa', 'c', now, 'away')).toBe('/fa/competition/c?tab=table&table=away');
+    expect(tableHref('en', 'c', old, 'form')).toBe(
+      '/en/competition/c?season=s1&tab=table&table=form',
+    );
+  });
+
+  it('are a league’s with one table and a result, and nobody else’s', () => {
+    const covered = (played: number) => ({
+      coverage: 'available' as const,
+      last_updated_at: null,
+      data: [{ played } as TableRow],
+    });
+    const league = {
+      competition: { kind: 'league' as const },
+      table: covered(3),
+      group_tables: null,
+      conference_tables: null,
+    };
+    expect(hasPartTables(league)).toBe(true);
+    expect(hasPartTables({ ...league, table: covered(0) })).toBe(false);
+    expect(hasPartTables({ ...league, competition: { kind: 'cup' } })).toBe(false);
+    const several = { coverage: 'available' as const, last_updated_at: null, data: [] };
+    expect(hasPartTables({ ...league, group_tables: several })).toBe(false);
+    expect(hasPartTables({ ...league, conference_tables: several })).toBe(false);
   });
 });
 

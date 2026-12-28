@@ -1720,3 +1720,20 @@ Accepted · 2026-12-29 · T-2367, T-2368 · Builds on D-610 point 9 · Touches C
 **Accepted.** A match postponed and past its old kick-off is locked until it has a new one. In between the robot's pick is public, as every member's is; with the new date it is held back again. A member may see a robot's pick after their own and then change theirs: the rule protects the first answer, as the community's split does (D-206).
 
 **Rejected.** *Hiding it on the page alone*: the answer would still carry it. *Showing it once the reader says they will not predict*: that is a click, and no answer.
+
+---
+
+## D-651 — A league's home, away and last-five tables are switches on the Table tab, and mark no places
+
+Accepted · 2026-12-29 · T-2420, T-2421 · The third wave of the design review of 2026-12-26 · Beside D-171, D-319 and D-377
+
+**Context.** A reader before a match asks how the one side does at home and the other away. The team page has its own figures for that; the league's page had only the whole table. We hold every finished league match, so the three tables need no new data.
+
+**Decision.**
+1. The Table tab of a league with one table has four links over it: all matches, home, away, last five. Each is an address (`?tab=table&table=home`), so it works without a script and can be shared.
+2. The part tables are counted by the same code and the same ranking as the whole one, from fewer matches. A home match is the listed home side's, wherever it was played.
+3. They mark no qualification or relegation places, and say that the whole table decides them.
+4. A part table that cannot be read says so. The whole table is never shown under its name (rule 3).
+5. A league of conferences or groups, and a cup's league phase, keep the page they have.
+
+**Rejected.** *Home and away columns in the one table*: ten columns already slide on a phone. *Counting in the browser*: the page holds only the results it shows.

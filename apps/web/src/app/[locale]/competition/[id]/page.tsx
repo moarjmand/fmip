@@ -7,6 +7,7 @@ import type {
   Covered,
   KnockoutRoundKey,
   SeasonFixture,
+  TableCount,
 } from '@fmip/contracts';
 import { MAX_FORECAST_FIXTURES } from '@fmip/contracts';
 import {
@@ -38,6 +39,7 @@ import { localDigits } from '@/i18n/format';
 import { message } from '@/i18n/messages';
 import {
   fetchCompetition,
+  fetchCompetitionTable,
   fetchEntityNews,
   fetchFollowing,
   fetchForecastSummaries,
@@ -62,6 +64,7 @@ import {
   catchUpsOver,
   currentMatchweek,
   defaultRound,
+  hasPartTables,
   hasTable,
   lastResultDay,
   leagueModel,
@@ -69,6 +72,7 @@ import {
   matchList,
   readRoundParam,
   readTabParam,
+  readTableParam,
   readViewParam,
   resultsBefore,
   roundHref,
@@ -101,6 +105,7 @@ import {
   ModelMonths,
   ResultsCard,
   SeasonOutlookLine,
+  SwitchedTable,
   TableCard,
   TableMissingCard,
 } from './competition-cards';
@@ -205,8 +210,9 @@ export default async function CompetitionPage({
   const seasonParam = readSeasonParam(query);
   const minMinutes = readMinMinutesParam(query);
   const requested = readTabParam(query);
+  const counts = readTableParam(query);
   const cookie = await sessionCookieHeader();
-  const [result, me, following, founder, news, accuracy] = await Promise.all([
+  const [result, me, following, founder, news, accuracy, part] = await Promise.all([
     competitionRead(id, competitionQuery(seasonParam, minMinutes), locale),
     fetchMe(cookie),
     fetchFollowing(cookie),
@@ -216,6 +222,9 @@ export default async function CompetitionPage({
     // The league's own figures only: no calibration is read (T-1751).
     requested === 'overview' || requested === 'model'
       ? fetchModelAccuracy('month', { calibration: false })
+      : null,
+    requested === 'table' && counts !== 'all'
+      ? fetchCompetitionTable(id, locale, { season: seasonParam, counts })
       : null,
   ]);
   if (!result.ok) {
@@ -368,7 +377,21 @@ export default async function CompetitionPage({
             <CoveragePanel page={page} locale={locale} timeZone={timeZone} now={now} />
           </>
         )}
-        {tab === 'table' && <TableTab {...ctx} stage={readStageParam(query, page.bracket)} />}
+        {tab === 'table' && (
+          <TableTab
+            {...ctx}
+            stage={readStageParam(query, page.bracket)}
+            counts={counts}
+            // Only the table that was asked for, of the season on the page.
+            part={
+              part?.ok === true &&
+              part.data.counts === counts &&
+              part.data.season.id === page.season.id
+                ? part.data.table
+                : null
+            }
+          />
+        )}
         {list !== null && (
           <MatchesTab
             {...ctx}
@@ -503,11 +526,27 @@ function TableTab({
   locale,
   timeZone,
   stage,
-}: TabProps & { stage: KnockoutRoundKey | null }) {
+  counts,
+  part,
+}: TabProps & {
+  stage: KnockoutRoundKey | null;
+  counts: TableCount;
+  part: Page['table'] | null;
+}) {
   const bracket = page.bracket;
   return (
     <>
-      <TableModules page={page} locale={locale} timeZone={timeZone} />
+      {hasPartTables(page) ? (
+        <SwitchedTable
+          page={page}
+          locale={locale}
+          timeZone={timeZone}
+          counts={counts}
+          table={part}
+        />
+      ) : (
+        <TableModules page={page} locale={locale} timeZone={timeZone} />
+      )}
       {bracket !== null && (
         <div className="min-w-0 rounded-tile border border-default bg-surface p-4 sm:p-4.5 [&_h2]:text-lg [&_h2]:font-extrabold">
           <KnockoutBracket
