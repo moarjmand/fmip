@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3469), grouped by folder, with one line on
+Every file in the repository (3474), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -146,7 +146,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/modules/reputation/internal`](#appsapisrcmodulesreputationinternal) — 15
 - [`apps/api/src/modules/retention`](#appsapisrcmodulesretention) — 5
 - [`apps/api/src/modules/retention/internal`](#appsapisrcmodulesretentioninternal) — 1
-- [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 5
+- [`apps/api/src/modules/robots`](#appsapisrcmodulesrobots) — 6
 - [`apps/api/src/modules/robots/internal`](#appsapisrcmodulesrobotsinternal) — 10
 - [`apps/api/src/modules/search`](#appsapisrcmodulessearch) — 8
 - [`apps/api/src/modules/search/internal`](#appsapisrcmodulessearchinternal) — 8
@@ -268,6 +268,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/[locale]/predictions/[id]/share/preview`](#appswebsrcapplocalepredictionsidsharepreview) — 1
 - [`apps/web/src/app/[locale]/register`](#appswebsrcapplocaleregister) — 1
 - [`apps/web/src/app/[locale]/reset-password`](#appswebsrcapplocalereset-password) — 1
+- [`apps/web/src/app/[locale]/robots`](#appswebsrcapplocalerobots) — 2
 - [`apps/web/src/app/[locale]/rules`](#appswebsrcapplocalerules) — 2
 - [`apps/web/src/app/[locale]/scores`](#appswebsrcapplocalescores) — 8
 - [`apps/web/src/app/[locale]/search`](#appswebsrcapplocalesearch) — 2
@@ -339,7 +340,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 289
+- [`apps/web/src/lib`](#appswebsrclib) — 290
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -362,7 +363,7 @@ machine, `docs/18-handover.md`.
 - [`packages/console-publisher/src`](#packagesconsole-publishersrc) — 22
 - [`packages/contracts`](#packagescontracts) — 6
 - [`packages/contracts/glossary`](#packagescontractsglossary) — 9
-- [`packages/contracts/src`](#packagescontractssrc) — 96
+- [`packages/contracts/src`](#packagescontractssrc) — 97
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
 - [`packages/db/migrations`](#packagesdbmigrations) — 262
@@ -2193,6 +2194,7 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `robots-desk.service.ts` | The robots for whoever runs them (T-2363, D-610 point 10): what each does and has done, and the switches. |
 | `robots-scheduler.service.ts` | The robots' queue and worker (T-2361, D-610). |
+| `robots.controller.ts` | The robots for a visitor (T-2366, D-610): those that are shown, and no other. |
 | `robots.http.spec.ts` | The robots at work against the database (T-2361, D-610 points 4 and 5). |
 | `robots.module.ts` | The robots boundary (D-610): fixed rules on our own results and tables, a robot's answer on each match, and nothing of the forecast, the founder's analysis, the consensus or any odds (`internal/rules.spec.ts`). |
 | `robots.service.ts` | Matches a tick: with a tick every ten minutes, eighteen an hour a robot. |
@@ -3317,6 +3319,13 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `page.tsx` | Next.js page for the route `/[locale]/reset-password`. |
+
+## apps/web/src/app/[locale]/robots
+
+| File | What it is |
+|---|---|
+| `page.tsx` | The site's robots (T-2366, D-610): the one rule each follows, in full, and how its picks came out, beside those of a robot that tosses a coin. |
+| `robots.spec.tsx` | The words of one robot's row, tags gone. |
 
 ## apps/web/src/app/[locale]/rules
 
@@ -4563,6 +4572,7 @@ machine, `docs/18-handover.md`.
 | `reset-password-action.spec.ts` | The e-mailed reset as the web sends it (T-2003). |
 | `return-to.spec.ts` | Tests for `return-to`. |
 | `return-to.ts` | The return address (T-1736, D-358): where a guest was going when a page asked them to sign in or create an account, carried as `?next=` through the login and register pages and back out of their actions. |
+| `robots-page.ts` | Fewer finished picks than this say more about luck than about a rule: no share, no place. |
 | `rules-actions.ts` | Accept the platform rules the member just read (T-931, D-113). |
 | `saved-actions.ts` | Save a story to the member's list (T-842). |
 | `score-card-products.spec.ts` | Tests for `score-card-products`. |
@@ -5080,6 +5090,7 @@ machine, `docs/18-handover.md`.
 | `rating-threshold.ts` | Rating thresholds as versioned rows (T-1160, D-152, D-164). |
 | `refusals.spec.ts` | T-904 (D-108): one refusal body per role, each a `forbidden` and nothing else. |
 | `reputation.ts` | Performance Rating (blueprint 9.1, T-053): a 0–100 measure of prediction quality, provisional until 30 settled predictions and established at 50. |
+| `robots.ts` | The site's robots as a visitor sees them (T-2366, D-610): what each one's rule is and how it did. |
 | `scores.spec.ts` | Where a live match's freshness is measured from (T-1394, D-209): the last change in play, and the later of that and the provider's last live answer where the stored clock stands still. |
 | `scores.ts` | `GET /scores` (T-030): the scores list of blueprint 4.1. |
 | `search.ts` | Search (blueprint 2.2 and 5). Entity search (T-038): teams, competitions and people by name, accent-folded and trigram-matched, and by alias — the spellings, transliterations and abbreviations a name does not carry itse… |

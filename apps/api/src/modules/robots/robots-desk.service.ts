@@ -3,6 +3,7 @@ import type {
   ConsoleRobotOutcome,
   ConsoleRobotResponse,
   ConsoleRobotsResponse,
+  RobotView,
 } from '@fmip/contracts';
 import type { PoolClient } from 'pg';
 import { type RobotsChange, RobotsDeskStore, type Which } from './internal/robots-desk-store';
@@ -36,6 +37,27 @@ export class RobotsDeskService {
         now,
       ),
     };
+  }
+
+  /**
+   * Those a visitor may see (T-2366). Written field by field: what the team's
+   * page has besides (who changed a robot and why) stays there.
+   */
+  async shown(): Promise<RobotView[]> {
+    const robots = await this.store.robots(null);
+    return robots
+      .filter((robot) => robot.shown)
+      .map(({ username, acting, rule, record }) => ({
+        username,
+        acting,
+        rule: { en: rule.en, fa: rule.fa, since: rule.since },
+        record: {
+          settled: record.settled,
+          outcome_right: record.outcome_right,
+          score_right: record.score_right,
+          passed: record.passed,
+        },
+      }));
   }
 
   /** One robot with a page of its answers; null for a name no robot has. */

@@ -126,6 +126,7 @@ import type {
   MyRatingResponse,
   RatingResponse,
   ScoresResponse,
+  RobotsResponse,
   SearchResponse,
   SessionResponse,
   StoryPage,
@@ -1125,6 +1126,11 @@ export function fetchLeaderboard(
     `/leaderboard?${query}`,
     cookie === undefined ? {} : { cookie },
   );
+}
+
+/** `GET /robots`: the site's robots that are shown, with their rules and records (T-2366). Public. */
+export function fetchRobots(): Promise<ApiResult<RobotsResponse>> {
+  return apiRequest<RobotsResponse>('/robots');
 }
 
 /**

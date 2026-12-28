@@ -1,0 +1,138 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RobotView } from '@fmip/contracts';
+import type * as Api from '@/lib/api';
+import { rankRobots } from '@/lib/robots-page';
+
+const read = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/api', async (original) => ({
+  ...(await original<typeof Api>()),
+  fetchRobots: read,
+}));
+// One read a request is React's; a test asks anew each time.
+vi.mock('react', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  cache: (fn: unknown) => fn,
+}));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
+}));
+const { default: RobotsPage, generateMetadata } = await import('./page');
+
+const robot = (name: string, settled: number, right: number, over: Partial<RobotView> = {}) => ({
+  username: `agent-${name}`,
+  acting: true,
+  rule: { en: `The rule of ${name}.`, fa: `قاعده‌ی ${name}.`, since: '2026-12-29T00:00:00.000Z' },
+  record: { settled, outcome_right: right, score_right: 3, passed: 12 },
+  ...over,
+});
+const answer = (...robots: RobotView[]) =>
+  read.mockResolvedValue({
+    ok: true,
+    status: 200,
+    data: { generated_at: '2026-12-29T00:00:00.000Z', robots },
+    setCookie: null,
+  });
+const params = (locale: string) => ({ params: Promise.resolve({ locale }) });
+const page = async (locale = 'en') => renderToStaticMarkup(await RobotsPage(params(locale)));
+/** The words of one robot's row, tags gone. */
+const row = (html: string, name: string) =>
+  (html.split('<li').find((part) => part.includes(`data-robot="agent-${name}"`)) ?? '')
+    .replace(/^[^>]*>/, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+
+beforeEach(() => read.mockReset());
+
+describe('while no robot is shown', () => {
+  it('there is no page', async () => {
+    answer();
+    await expect(page()).rejects.toThrow('NOT_FOUND');
+    expect((await generateMetadata(params('en'))).title).not.toContain('robots');
+  });
+
+  it('a read that failed is said, and not indexed', async () => {
+    read.mockResolvedValue({ ok: false, status: 503, error: null, setCookie: null });
+    expect(await page()).toContain('data-testid="robots-unavailable"');
+    expect((await generateMetadata(params('en'))).robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe('the order', () => {
+  it('is by the share right, then by how much it rests on, and none under the floor', () => {
+    const { ranked, waiting, coin } = rankRobots([
+      robot('coin', 100, 34),
+      robot('form', 60, 30),
+      robot('ledger', 120, 60),
+      robot('wall', 29, 29),
+      robot('skeptic', 0, 0),
+    ]);
+    expect(ranked.map((r) => [r.username, r.share])).toEqual([
+      ['agent-ledger', 50],
+      ['agent-form', 50],
+      ['agent-coin', 34],
+    ]);
+    expect(waiting.map((r) => r.username)).toEqual(['agent-wall', 'agent-skeptic']);
+    expect(coin).toBe(34);
+    expect(rankRobots([robot('form', 60, 30), robot('coin', 29, 10)]).coin).toBeNull();
+  });
+});
+
+describe('the page', () => {
+  it('says who runs them, and that their picks are nobody else’s', async () => {
+    answer(robot('form', 60, 30));
+    const html = await page();
+    expect(html).toContain('There is no person behind it: the Stadiomind team wrote the rule');
+    expect(html).toContain('never counted among the members’ picks');
+  });
+
+  it('gives each its whole rule and its record, and its label', async () => {
+    answer(robot('form', 60, 31), robot('coin', 100, 34));
+    const html = await page();
+    expect(row(html, 'form')).toContain(
+      'Agent Form Robot 52% 31 of 60 results right 3 exact scores left out 12 matches',
+    );
+    expect(row(html, 'form')).toContain('The rule of form. This rule since 29 December 2026');
+    expect(html).toContain('href="/en/u/agent-form"');
+  });
+
+  it('marks the coin’s share on the others’ bars alone, and only when it has one', async () => {
+    answer(robot('form', 60, 30), robot('coin', 100, 34));
+    const marked = await page();
+    expect(marked.match(/data-testid="robot-coin"/g)).toHaveLength(1);
+    expect(marked).toContain('inset-inline-start:34%');
+    expect(marked).toContain('data-testid="robots-coin"');
+    answer(robot('form', 60, 30), robot('coin', 10, 3));
+    expect(await page()).not.toMatch(/robots?-coin/);
+  });
+
+  it('gives no share under thirty finished picks, and says how many there are', async () => {
+    answer(robot('wall', 7, 7));
+    const html = await page();
+    expect(row(html, 'wall')).toContain('7 of 30 finished picks');
+    expect(html).not.toMatch(/robot-share|%/);
+  });
+
+  it('keeps a score in the rule on one line', async () => {
+    const rule = { en: 'It is 0–0; or 1–1.', fa: '۰–۰', since: '2026-12-29T00:00:00.000Z' };
+    answer(robot('wall', 60, 30, { rule }));
+    expect(await page()).toContain('It is 0\u2060–\u20600; or 1\u2060–\u20601.');
+    expect(await page('fa')).toContain('۰\u2060–\u2060۰');
+  });
+
+  it('says when one has been stopped', async () => {
+    answer(robot('form', 60, 30, { acting: false }));
+    expect(row(await page(), 'form')).toContain('not predicting at the moment');
+  });
+
+  it('is in Persian on the Persian page, the rule too; elsewhere the rule is the English one', async () => {
+    answer(robot('form', 60, 30));
+    const fa = await page('fa');
+    expect(row(fa, 'form')).toContain('ربات فرم');
+    expect(row(fa, 'form')).toContain('۳۰ نتیجه‌ی درست از ۶۰');
+    expect(fa).toContain('<p lang="fa" dir="rtl" data-testid="robot-rule">قاعده‌ی form.</p>');
+    expect(await page('de')).toContain('<p lang="en" dir="ltr" data-testid="robot-rule">The rule');
+  });
+});
