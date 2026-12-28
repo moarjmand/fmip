@@ -2012,6 +2012,84 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "robot.label": {
+    "source": "Robot",
+    "text": "حساب خودکار",
+    "status": "translated",
+    "note": "The label beside a robot's name, which already begins with «ربات» (T-2365); not yet reviewed by a translator."
+  },
+  "robot.name.homeside": {
+    "source": "Agent Homeside",
+    "text": "ربات میزبان",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.form": {
+    "source": "Agent Form",
+    "text": "ربات فرم",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.ledger": {
+    "source": "Agent Ledger",
+    "text": "ربات رده‌بندی",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.skeptic": {
+    "source": "Agent Skeptic",
+    "text": "ربات محتاط",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.coin": {
+    "source": "Agent Coin",
+    "text": "ربات سکه",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.wall": {
+    "source": "Agent Wall",
+    "text": "ربات دیوار",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.underdog": {
+    "source": "Agent Underdog",
+    "text": "ربات ضعیف‌نواز",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.deadlock": {
+    "source": "Agent Deadlock",
+    "text": "ربات مساوی",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.goals": {
+    "source": "Agent Goals",
+    "text": "ربات گل‌دوست",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.fresh-legs": {
+    "source": "Agent Fresh Legs",
+    "text": "ربات نفس‌تازه",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.memory": {
+    "source": "Agent Memory",
+    "text": "ربات حافظه",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
+  "robot.name.chances": {
+    "source": "Agent Chances",
+    "text": "ربات موقعیت",
+    "status": "translated",
+    "note": "A robot's name (T-2365, D-610), as in robots.json; not yet reviewed by a translator."
+  },
   "account.export.heading": {
     "source": "Download my data",
     "text": "دریافت داده‌های من",
@@ -2245,6 +2323,12 @@
     "text": "۱ تا ۵۰ نویسه",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175); T-2107, not yet reviewed by a translator."
+  },
+  "auth.api.field.nameKept": {
+    "source": "names that begin with this word are kept; choose another",
+    "text": "نام‌هایی که با این کلمه شروع می‌شوند رزرو شده‌اند؛ نام دیگری بنویسید",
+    "status": "translated",
+    "note": "Written by the agent (T-2364); not yet reviewed by a translator."
   },
   "auth.api.field.rules": {
     "source": "the platform rules must be accepted",
@@ -14289,6 +14373,11 @@
     "text": "نتیجه بیرون از زمین اعلام شد",
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
+  },
+  "history.void.sidesTurned": {
+    "source": "home and away were corrected after the pick",
+    "text": "میزبان و مهمان پس از پیش‌بینی اصلاح شد",
+    "status": "translated"
   },
   "history.earlier": {
     "source": {

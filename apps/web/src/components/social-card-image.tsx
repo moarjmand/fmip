@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { SocialCardPayload } from '@fmip/contracts';
-import { BrandMark } from '@/components/brand-mark';
+import { BrandLogoPicture } from '@/components/brand-logo';
 import { FAILED_CARD_CACHE, drawCard } from '@/components/draw-card';
 import { BLACK, NARROW, SANS } from '@/components/share-card-image';
 import { BRAND_COLOURS } from '@/lib/brand-colours';
@@ -48,7 +48,7 @@ const flex = (style: CSSProperties = {}): CSSProperties => ({ display: 'flex', .
 const column = (style: CSSProperties = {}): CSSProperties =>
   flex({ flexDirection: 'column', ...style });
 
-/** The product's name, and what the card is; the rule under it is the model's colour on its cards. */
+/** The logo, and what the card is; the rule under it is the model's colour on its cards. */
 function Header({ chip, model }: { chip: string; model: boolean }): ReactElement {
   return (
     <div
@@ -59,12 +59,7 @@ function Header({ chip, model }: { chip: string; model: boolean }): ReactElement
         borderBottom: `8px solid ${model ? MODEL : INK}`,
       })}
     >
-      <div style={flex({ alignItems: 'center', gap: 16 })}>
-        <BrandMark size={52} ground="day" />
-        <div style={flex({ fontFamily: BLACK, fontWeight: 900, fontSize: 32, letterSpacing: 1 })}>
-          STADIOMIND
-        </div>
-      </div>
+      <BrandLogoPicture height={76} ground="day" />
       <div style={flex({ fontSize: 32, fontWeight: 700, color: model ? MODEL : INK })}>{chip}</div>
     </div>
   );

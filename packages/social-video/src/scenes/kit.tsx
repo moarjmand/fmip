@@ -1,7 +1,21 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { AbsoluteFill, Easing, interpolate } from 'remotion';
+import {
+  BALL_LINES,
+  BALL_PANEL,
+  LETTER_A,
+  LETTER_D,
+  LETTER_I,
+  LETTER_M,
+  LETTER_N,
+  LETTER_S,
+  LETTER_T,
+  LOGO_BOX,
+  ROOF,
+  ROOF_INNER,
+} from '../logo.ts';
 import type { ClipLocale } from '../props.ts';
-import { BLACK, MARK_BARS, MARK_DAY, MONO, PAPER, PERSIAN, SANS } from '../tokens.ts';
+import { BLACK, LOGO_DAY, MONO, PAPER, PERSIAN, SANS } from '../tokens.ts';
 
 /**
  * What every scene shares (T-1935). A scene is a plain function of a
@@ -88,30 +102,47 @@ export function Block({
   );
 }
 
-/** The Stadiomind mark and wordmark, always left to right. */
-export function Wordmark({ size = 64 }: { size?: number }): ReactElement {
+/** The Stadio Mind logo (T-2414, D-630): one drawing, the same way round in every language. */
+export function Logo({ height = 84 }: { height?: number }): ReactElement {
   return (
-    <div dir="ltr" style={row({ alignItems: 'center', gap: Math.round(size * 0.3) })}>
-      <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-        {MARK_BARS.map(({ y, width, colour }) => (
-          <rect key={colour} x={3} y={y} width={width} height={4} rx={2} fill={MARK_DAY[colour]} />
-        ))}
-      </svg>
-      <div
-        style={{
-          fontFamily: BLACK,
-          fontWeight: 900,
-          fontSize: Math.round(size * 0.47),
-          letterSpacing: 1,
-        }}
+    <svg
+      viewBox={LOGO_BOX.viewBox}
+      width={Math.round(height * LOGO_BOX.ratio)}
+      height={height}
+      aria-hidden="true"
+      data-logo=""
+    >
+      <path d={ROOF} fill={LOGO_DAY.mark} />
+      <path d={ROOF_INNER} fill={PAPER.text} />
+      <g transform="translate(-305.4 569.6) scale(7.215)" fill={LOGO_DAY.mark} fillRule="evenodd">
+        <path d={LETTER_S} />
+        <path d={LETTER_T} />
+        <path d={LETTER_A} transform="translate(-357.4 0)" />
+        <path d={LETTER_D} transform="translate(-312.1 0)" />
+        <path d={LETTER_I} transform="translate(-197.1 0)" />
+      </g>
+      <g transform="translate(-481 569.6) scale(7.215)" fill={PAPER.text} fillRule="evenodd">
+        <path d={LETTER_M} />
+        <path d={LETTER_I} />
+        <path d={LETTER_N} />
+        <path d={LETTER_D} />
+      </g>
+      <g
+        transform="translate(1647 779) scale(2.1)"
+        stroke={LOGO_DAY['mark-line']}
+        strokeWidth={8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       >
-        STADIOMIND
-      </div>
-    </div>
+        <circle r={96.5} fill={LOGO_DAY['mark-ball']} stroke={LOGO_DAY.mark} strokeWidth={7} />
+        <path d={BALL_PANEL} fill={LOGO_DAY.mark} />
+        <path d={BALL_LINES} fill="none" />
+      </g>
+    </svg>
   );
 }
 
-/** The product's name, what the clip is, and the rule under them: the model's colour on its clips. */
+/** The logo, what the clip is, and the rule under them: the model's colour on its clips. */
 export function Header({
   top,
   chip,
@@ -133,7 +164,7 @@ export function Header({
         borderBlockEnd: `8px solid ${colour}`,
       })}
     >
-      <Wordmark />
+      <Logo />
       <div style={{ fontFamily: faceOf(locale), fontSize: 34, fontWeight: 700, color: colour }}>
         {chip}
       </div>

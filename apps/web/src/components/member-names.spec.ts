@@ -247,6 +247,22 @@ describe('every contract field that names a member', () => {
     });
   }
 
+  it('labels a robot in every row, by the component or by the name itself (T-2365)', () => {
+    /** Rows no robot can stand in: the database writes it none (`refuse_robot_row`, D-610). */
+    const none = [
+      'match-panel.ts:PanelAuthor.display_name',
+      'notifications.ts:Notification.source',
+    ];
+    const outside = Object.entries(FIELDS).flatMap(([field, rule]) =>
+      'exempt' in rule || none.includes(field)
+        ? []
+        : rule.rendered
+            .filter(([file]) => !/<MemberName\b|\bmemberName\(/.test(read(file)))
+            .map(([file]) => `${field} in ${file}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
   it('and the username-only surfaces too', () => {
     for (const [file, needle] of USERNAME_ONLY) expect(read(file), file).toContain(needle);
   });

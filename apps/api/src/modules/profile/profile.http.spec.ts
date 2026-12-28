@@ -120,6 +120,40 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('profiles and
     expect((await get(`/profiles/nobody_${RUN}`)).statusCode).toBe(404);
   });
 
+  it('refuses a name kept for the robots, and leaves one held from before alone (T-2364)', async () => {
+    const refused = await patch(
+      '/me/profile',
+      { display_name: 'Аgent\u200BForm', bio: 'Not kept.' },
+      ownerCookie,
+    );
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json()).toMatchObject({
+      error: 'validation',
+      fields: { display_name: 'names that begin with this word are kept; choose another' },
+    });
+    const before = (await get(`/profiles/${owner}`)).json().profile;
+    expect(before).toMatchObject({ display_name: `Member ${owner}`, bio: null });
+
+    // The form sends the name with every save: an older name does not close it.
+    const rename = (name: string) =>
+      pool.query(`UPDATE user_account SET display_name = $1 WHERE username = $2`, [name, owner]);
+    await rename('Agent Carter');
+    try {
+      const saved = await patch(
+        '/me/profile',
+        { display_name: 'Agent Carter', bio: null, avatar_url: null },
+        ownerCookie,
+      );
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json().profile.display_name).toBe('Agent Carter');
+      expect(
+        (await patch('/me/profile', { display_name: 'Agent Form' }, ownerCookie)).statusCode,
+      ).toBe(400);
+    } finally {
+      await rename(`Member ${owner}`);
+    }
+  });
+
   it('the owner edits bio, avatar and display name; a stranger sees the result', async () => {
     const updated = await patch(
       '/me/profile',

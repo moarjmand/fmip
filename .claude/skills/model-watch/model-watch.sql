@@ -14,7 +14,7 @@
 -- record counts, and the paired count the look is taken at. Until then, while in shadow, the watch
 -- gives counts only: no log loss, Brier, accuracy, difference or interval, and D-140's 300 does not apply.
 -- The last column is the day the look was taken, or NULL::date: from then on it is counts only again
--- (T-2414), since a second reading of the same figures is a second look. The verdict is in that day's report.
+-- (T-2417), since a second reading of the same figures is a second look. The verdict is in that day's report.
 \set one_look 'VALUES (''dixon-coles-elo@0.9.0'', TIMESTAMPTZ ''2026-11-18 00:00:00+00'', 1000, DATE ''2026-12-21'')'
 WITH one_look(model_id, from_at, look_at, taken_on) AS (:one_look), counted AS (:counted), v AS (
   SELECT c.model_id, c.role, count(*) AS n, avg(c.log_loss) AS ll, avg(c.brier) AS b, avg(c.rps) AS rps,

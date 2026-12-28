@@ -10,6 +10,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { DEFAULT_IDENTITY_OPTIONS, IDENTITY_OPTIONS } from '../identity/identity.service';
+import { PostgresSettlementStore } from './internal/settlement-store';
 import { PredictionsModule } from './predictions.module';
 import { SettlementService } from './settlement.service';
 import { withTriggersOff } from '../../testing/cleanup';
@@ -250,6 +251,52 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('settlement',
       void: 0,
       outcome_correct: 1,
       score_correct: 1,
+    });
+  });
+
+  it('leaves a pick set aside when its match was turned round, whatever is played after', async () => {
+    const id = await openFixture();
+    const [a, b] = users;
+    await put(id, a!.cookie, { outcome: 'home', confidence: 3 });
+    // As `fixture-turn.mjs` writes it (T-2392).
+    await pool.query(
+      `WITH run AS (INSERT INTO settlement_run (fixture_id, voided) VALUES ($1, 1) RETURNING id)
+       INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status, void_reason,
+                               score_predicted, confidence)
+       SELECT run.id, p.id, v.id, $1, 'void', 'sides_turned', false, v.confidence
+         FROM run, user_prediction p JOIN prediction_version v ON v.prediction_id = p.id
+        WHERE p.fixture_id = $1`,
+      [id],
+    );
+    // Another's, made after the turn, is judged as any.
+    await put(id, b!.cookie, { outcome: 'home', confidence: 3 });
+    await finish(id, 'finished', { home: 1, away: 0 });
+    const store = app.get(PostgresSettlementStore, { strict: false });
+    expect(await store.due(100_000)).toContain(id);
+    // A run that read the pick before it was set aside finds it so under the lock.
+    const rows = (await store.settleables(id)).map((one) => ({
+      predictionId: one.predictionId,
+      versionId: one.versionId,
+      status: 'settled' as const,
+      voidReason: null,
+      actual: { home: 1, away: 0 },
+      outcomeCorrect: true,
+      scorePredicted: false,
+      scoreCorrect: null,
+      confidence: one.confidence,
+    }));
+    expect(rows).toHaveLength(2);
+    expect(await store.record(id, rows, 0)).toMatchObject({ settled: 1, unchanged: 1 });
+    expect((await settle(id, admin)).json() as SettlementRunResponse).toMatchObject({
+      settled: 0,
+      void: 0,
+      unchanged: 2,
+    });
+    expect(await store.due(100_000)).not.toContain(id);
+    const mine = (await own(id, a!.cookie)).json() as PredictionResponse;
+    expect(mine.prediction.settlement).toMatchObject({
+      status: 'void',
+      void_reason: 'sides_turned',
     });
   });
 

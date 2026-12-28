@@ -1670,6 +1670,71 @@
     "text": "",
     "status": "untranslated"
   },
+  "robot.label": {
+    "source": "Robot",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.homeside": {
+    "source": "Agent Homeside",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.form": {
+    "source": "Agent Form",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.ledger": {
+    "source": "Agent Ledger",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.skeptic": {
+    "source": "Agent Skeptic",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.coin": {
+    "source": "Agent Coin",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.wall": {
+    "source": "Agent Wall",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.underdog": {
+    "source": "Agent Underdog",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.deadlock": {
+    "source": "Agent Deadlock",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.goals": {
+    "source": "Agent Goals",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.fresh-legs": {
+    "source": "Agent Fresh Legs",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.memory": {
+    "source": "Agent Memory",
+    "text": "",
+    "status": "untranslated"
+  },
+  "robot.name.chances": {
+    "source": "Agent Chances",
+    "text": "",
+    "status": "untranslated"
+  },
   "account.export.heading": {
     "source": "Download my data",
     "text": "",
@@ -1862,6 +1927,11 @@
   },
   "auth.api.field.displayName": {
     "source": "1 to 50 characters",
+    "text": "",
+    "status": "untranslated"
+  },
+  "auth.api.field.nameKept": {
+    "source": "names that begin with this word are kept; choose another",
     "text": "",
     "status": "untranslated"
   },
@@ -11739,6 +11809,11 @@
   },
   "history.void.awarded": {
     "source": "result awarded off the pitch",
+    "text": "",
+    "status": "untranslated"
+  },
+  "history.void.sidesTurned": {
+    "source": "home and away were corrected after the pick",
     "text": "",
     "status": "untranslated"
   },

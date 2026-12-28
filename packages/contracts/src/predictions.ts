@@ -48,7 +48,13 @@ export interface PredictionVersion {
   submitted_at: string;
 }
 
-export type SettlementVoidReason = 'postponed' | 'abandoned' | 'cancelled' | 'awarded';
+/**
+ * The match's own states, each until it is played after all; and
+ * `sides_turned`, for good: home and away were turned round after the pick was
+ * made (T-2392). Only a robot's pick is set aside so; a person's refuses the turn.
+ */
+export type SettlementVoidReason =
+  'postponed' | 'abandoned' | 'cancelled' | 'awarded' | 'sides_turned';
 
 /**
  * How a prediction was settled (T-052). `settled` judges the version that

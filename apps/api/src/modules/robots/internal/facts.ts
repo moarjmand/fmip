@@ -6,7 +6,7 @@
  * The shape's number goes with every stored row (`robot_facts.shape`). A fact
  * added, dropped or measured otherwise is a new number.
  */
-export const FACTS_SHAPE = 2;
+export const FACTS_SHAPE = 3;
 
 /** How many of a side's last matches are kept, newest first. */
 export const RECENT_MATCHES = 10;
@@ -41,6 +41,9 @@ export interface MatchFacts {
   fixture_id: string;
   /** As it stood when the robots looked (ISO 8601). */
   kickoff_at: string;
+  /** Whose facts `home` and `away` are: a match can be turned round after the look (T-2392). */
+  home_team_id: string;
+  away_team_id: string;
   /**
    * Whether the side named first plays at its own ground: false on ground
    * marked neutral, null where our records cannot tell. The feed does not say

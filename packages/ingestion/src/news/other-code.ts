@@ -786,6 +786,33 @@ export function cricketOf(headline: string, summary: string | null): boolean {
   return CRICKET_LEAGUES.test(`${headline}\n${summary ?? ''}`) || CRICKET.test(headline);
 }
 
+/** The two football names darts has as well: its Premier League and its World Championship. */
+const DARTS_SHARED = new RegExp(words('premier league|(world )?championships?'), 'gi');
+const DARTS = new RegExp(words('darts'), 'i');
+/**
+ * A footballer at the darts, watching: a "Premier League star", an "ex-Premier
+ * League ace", a "former England" player, a Premier League manager. Not
+ * "champion" or "winner", which the players of the darts are.
+ */
+const FOOTBALLER_THERE = new RegExp(
+  words(
+    '(ex|former)[- ](premier league|england)|premier league (stars?|aces?|legends?|players?|icons?|hero(es)?|hard ?m[ae]n|midfielders?|strikers?|defenders?|goalkeepers?|boss(es)?|managers?|referees?)',
+  ),
+  'i',
+);
+
+/**
+ * A headline of the darts, as `footballEvidence` should read it: without the
+ * names the two sports share. `null` when it names no darts, or a footballer
+ * there (T-2416: "Beau Greaves gets verdict on Premier League call-up after
+ * World Darts Championship heroics", filed to both competitions and shown on
+ * the news page).
+ */
+export function dartsHeadline(headline: string): string | null {
+  if (!DARTS.test(headline) || FOOTBALLER_THERE.test(headline)) return null;
+  return headline.replace(DARTS_SHARED, ' ');
+}
+
 /**
  * Other sports whose own events a headline can name (T-1833): polo,
  * wrestling, weightlifting and the rest of a general sports feed's sports.
