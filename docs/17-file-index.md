@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3464), grouped by folder, with one line on
+Every file in the repository (3465), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -339,7 +339,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
-- [`apps/web/src/lib`](#appswebsrclib) — 288
+- [`apps/web/src/lib`](#appswebsrclib) — 289
 - [`apps/web/tests/e2e`](#appswebtestse2e) — 33
 - [`apps/web/tests/e2e/budgets`](#appswebtestse2ebudgets) — 1
 - [`apps/web/tests/e2e/fixtures/match-band`](#appswebtestse2efixturesmatch-band) — 14
@@ -4402,6 +4402,7 @@ machine, `docs/18-handover.md`.
 | `console-competitor-actions.spec.ts` | What the forms of the page of competitors really send (T-2376 to T-2378, D-620). |
 | `console-competitor-actions.ts` | What a person changes on the page of competitors (T-2376 to T-2378, D-620), as server actions: each posts to the API with the console's cookie. |
 | `console-competitors.ts` | What the page of competitors reads (T-2376, D-620). |
+| `console-cookie.spec.ts` | The console's cookie in the browser: one only the console's own host can set (T-2418). |
 | `console-headers.ts` | The response headers of every agents-console route (T-1881, D-340, D-341): never framed, never cached, never indexed, no referrer, and an enforced content policy that names only what the console loads. |
 | `console-host.ts` | The agents console's host (D-340): `CONSOLE_HOST`, e.g. |
 | `console-lang-action.ts` | The console's language for this browser (T-2299, D-584): a choice of display, so it needs no session and no audit. |
