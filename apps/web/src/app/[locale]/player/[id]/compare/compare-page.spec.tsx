@@ -30,7 +30,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { default: ComparePlayersPage } = await import('./page');
+const { default: ComparePlayersPage, generateMetadata } = await import('./page');
 
 const MBAPPE = '420771d9-e919-40f4-849c-b5e837c57b21';
 const UNKNOWN = '00000000-0000-4000-8000-00000000c002';
@@ -313,6 +313,34 @@ describe('the picker tells namesakes apart (T-1804, D-402)', () => {
     );
     expect(second).not.toContain('compare-candidate-line');
     expect(second).toContain('Somewhere FC');
+  });
+});
+
+describe('the title of a comparison that does not exist (T-2404)', () => {
+  const title = async (id: string, query: Record<string, string> = {}) => {
+    const { title: text } = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', id }),
+      searchParams: Promise.resolve(query),
+    });
+    return JSON.stringify(text);
+  };
+  beforeEach(() => {
+    api.fetchPlayer.mockImplementation(async (id: string) =>
+      id === MBAPPE ? { ok: true, data: mbappe } : { ok: false, status: 404, error: 'x' },
+    );
+  });
+
+  it('is the not-found title for an unknown player, with or without a second one', async () => {
+    expect(await title(UNKNOWN)).toContain('Page not found');
+    expect(await title(UNKNOWN, { with: MBAPPE })).toContain('Page not found');
+    expect(await title(MBAPPE, { with: UNKNOWN })).toContain('Page not found');
+  });
+
+  it("stays the picker's for a player who exists, and on an error that is not a 404", async () => {
+    expect(await title(MBAPPE)).toContain('Compare players');
+    expect(await title(MBAPPE, { with: MBAPPE })).toContain('Compare players');
+    api.fetchPlayer.mockResolvedValue({ ok: false, status: 503, error: 'x' });
+    expect(await title(UNKNOWN)).toContain('Compare players');
   });
 });
 
