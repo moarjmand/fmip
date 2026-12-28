@@ -10,13 +10,14 @@ import type {
 } from '@fmip/ingestion';
 import { Queue } from 'bullmq';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DatabaseModule } from '../../database/database.module';
 import { OUTBOUND_DELIVERY, type OutboundPush } from '../delivery/delivery.port';
 import { IngestionJobsService } from '../ingestion/ingestion-jobs.service';
 import { IngestionModule } from '../ingestion/ingestion.module';
 import { INGESTION_SOURCES, type IngestionSources } from '../ingestion/internal/sources';
 import { NotificationsService, WEB_ORIGIN } from '../notifications/notifications.service';
+import { LocalisedNamesService } from '../localised-names/localised-names.service';
 import { MatchAlertsStore } from './internal/match-alerts-store';
 import { MATCH_ALERTS_QUEUE, MatchAlertsService } from './match-alerts.service';
 
@@ -312,6 +313,26 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')(
       await pool.query(`DELETE FROM season WHERE id = $1`, [SEASON]);
       await pool.query(`DELETE FROM competition WHERE id = $1`, [COMPETITION]);
       await pool.end();
+    });
+
+    it('calls a side what the English pages call it, in an alert and in the team news (T-2398)', async () => {
+      await pool.query(
+        `INSERT INTO entity_alias (entity_type, entity_id, alias, kind, language, source)
+         VALUES ('team', $1, 'Alert Town', 'name', 'en', 'test')`,
+        [HOME],
+      );
+      try {
+        const names = new LocalisedNamesService(pool);
+        const fresh = new MatchAlertsStore(pool, names);
+        const teams = { home: 'Alert Town', away: 'Alert Away' };
+        expect((await fresh.reading(FIXTURE))?.teams).toEqual(teams);
+        expect((await fresh.teamNews(FIXTURE))?.teams).toEqual(teams);
+        // A name that cannot be read costs the spelling, never the alert.
+        vi.spyOn(names, 'localise').mockRejectedValue(new Error('the names are away'));
+        expect((await fresh.reading(FIXTURE))?.teams.home).toBe('Alert Home');
+      } finally {
+        await pool.query(`DELETE FROM entity_alias WHERE entity_id = $1`, [HOME]);
+      }
     });
 
     it('kick-off: told to the followers the switches allow, one push each', async () => {
