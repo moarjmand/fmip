@@ -421,6 +421,9 @@ export const MATCH_KEYS = [
   'matchCentre.coming.limitedWhy',
   'matchCentre.coming.notSupplied',
   'matchCentre.coming.notSuppliedWhy',
+  // After the match, the one line of what it has no data for (T-2284, D-572).
+  'matchCentre.absent.title',
+  'summary.title',
   // The absences grouped by status and reason, a long group folded (T-1746).
   'matchCentre.absences.group',
   'matchCentre.absences.groupPlain',

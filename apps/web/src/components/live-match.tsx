@@ -3,7 +3,12 @@
 import type { MatchCentre } from '@fmip/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { type MatchHero, MatchCentreView, type MatchSlots } from '@/components/match-centre-view';
+import {
+  type MatchHero,
+  MatchCentreView,
+  type MatchSlots,
+  type PageAbsence,
+} from '@/components/match-centre-view';
 import { LiveClockProvider } from '@/components/live-age';
 import { matchAnnouncements } from '@/lib/announce';
 import { withLocale } from '@/lib/locale-query';
@@ -100,6 +105,7 @@ export function LiveMatch({
   locale,
   slots,
   hero = {},
+  absent,
   words,
   instance,
 }: {
@@ -118,6 +124,8 @@ export function LiveMatch({
   slots: MatchSlots;
   /** Where to watch and the highlight, for the score band (T-1384). */
   hero?: Omit<MatchHero, 'live'>;
+  /** What the page's own reads came back without (T-2284). */
+  absent?: readonly PageAbsence[];
   /** The reader's words, resolved by the page on the server (T-1303). */
   words: MatchWords;
 }) {
@@ -452,6 +460,7 @@ export function LiveMatch({
         now={now}
         slots={fresh !== null && fresh.from === slots ? { ...slots, ...fresh.slots } : slots}
         hero={{ ...hero, live, streamBroken: inPlay && broken }}
+        absent={absent}
         words={words}
       />
     </LiveClockProvider>

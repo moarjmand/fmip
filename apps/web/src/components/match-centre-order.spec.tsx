@@ -14,6 +14,8 @@ import { MatchCentreView, opensWith } from './match-centre-view';
  */
 
 const empty = { coverage: 'not_supplied' as const, last_updated_at: null, data: null };
+/** In, so a finished match has nothing for its absent line (T-2284). */
+const full = { coverage: 'available' as const, last_updated_at: null, data: [] };
 const team = (id: string, name: string) => ({
   id,
   name,
@@ -58,11 +60,11 @@ const centre = (
       freshness: null,
     },
     timeline: events ? { ...empty, coverage: 'available', data: [] } : empty,
-    statistics: empty,
-    lineups: empty,
-    availability: empty,
-    player_statistics: empty,
-    player_expected_goals: { ...empty, source: 'highlightly', unplaced: 0 },
+    statistics: full,
+    lineups: { ...full, data: { home: [], away: [] } },
+    availability: full,
+    player_statistics: full,
+    player_expected_goals: { ...full, source: 'highlightly', unplaced: 0 },
     form: { home: empty, away: empty },
     head_to_head: empty,
     coverage: {

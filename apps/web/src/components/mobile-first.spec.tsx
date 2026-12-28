@@ -612,8 +612,11 @@ describe('why the line-ups and the absences are empty (T-1364)', () => {
     const before = scheduled.slice(scheduled.indexOf('data-testid="coming-lineups"'));
     expect(before.slice(0, before.indexOf('</p>'))).toContain(EN['matchCentre.lineupsNotYet']);
     expect(before).toContain('about an hour before kick-off');
-    const after = section(page({ lineups: empty }, 'finished'), 'lineups');
-    expect(after).toContain('Not supplied for this match.');
+    // After it, they are in the line of what the match has no data for (T-2284).
+    const finished = page({ lineups: empty }, 'finished');
+    const line = finished.slice(finished.indexOf('data-absent="all"'));
+    const after = line.slice(0, line.indexOf('</section>'));
+    expect(after).toContain('data-module="lineups"');
     expect(after).not.toContain('kick-off');
   });
 
