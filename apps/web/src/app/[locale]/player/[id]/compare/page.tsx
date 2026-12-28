@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from '@/components/ui/link';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -44,6 +45,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
+/** One read a request for the metadata and the page: each API read is its own fetch otherwise (T-2404). */
+const playerRead = cache((id: string, locale: string) => fetchPlayer(id, locale));
+
 export async function generateMetadata({
   params,
   searchParams,
@@ -59,11 +63,16 @@ export async function generateMetadata({
   };
   // What the page answers with a 404 is titled as one (T-2224).
   if (!UUID.test(id) || other.state === 'malformed') return notFoundMetadata(locale);
-  if (other.state !== 'id' || other.id === id.toLowerCase()) return noindex;
-  const [a, b] = await Promise.all([fetchPlayer(id, locale), fetchPlayer(other.id, locale)]);
+  // The picker names one player, and is a 404 when nobody has that id (T-2404).
+  const [a, b] = await Promise.all([
+    playerRead(id, locale),
+    other.state !== 'id' || other.id === id.toLowerCase() ? null : playerRead(other.id, locale),
+  ]);
+  if ((!a.ok && a.status === 404) || (b !== null && !b.ok && b.status === 404)) {
+    return notFoundMetadata(locale);
+  }
   // Indexed only when both players exist: a picker, an error or a 404 is not a page.
-  if ((!a.ok && a.status === 404) || (!b.ok && b.status === 404)) return notFoundMetadata(locale);
-  if (!a.ok || !b.ok) return noindex;
+  if (!a.ok || b === null || !b.ok) return noindex;
   return pageMetadata({
     locale,
     path: `/player/${a.data.person.id}/compare?with=${b.data.person.id}`,
@@ -170,8 +179,8 @@ export default async function ComparePlayersPage({
   const ask = otherId === null ? pickerQuery(term) : null;
 
   const [a, b, search, me] = await Promise.all([
-    fetchPlayer(id, locale),
-    otherId === null ? Promise.resolve(null) : fetchPlayer(otherId, locale),
+    playerRead(id, locale),
+    otherId === null ? Promise.resolve(null) : playerRead(otherId, locale),
     ask === null ? Promise.resolve(null) : fetchSearch(ask),
     sessionCookieHeader().then(fetchMe),
   ]);

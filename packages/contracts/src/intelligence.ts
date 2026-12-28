@@ -64,7 +64,7 @@ export type MatchSummaryReason =
   | 'not_generated'
   /** The record holds only the score -- no timeline, statistics or line-ups -- and nothing is written from a score alone (T-412). */
   | 'thin_record'
-  /** Every attempt so far was turned down -- by the grounding gate, a refusal or a truncation -- and none is shown. */
+  /** No text is shown: every attempt was turned down -- by the grounding gate, a refusal or a truncation -- or no prompt's texts have been passed yet (D-644). */
   | 'rejected';
 
 /** `GET /fixtures/:id/summary`. */

@@ -19,6 +19,7 @@ import { formatDate, formatGregorianMonth, formatNumber } from '@/i18n/format';
 import { type MessageKey, message } from '@/i18n/messages';
 import { STATUS_KEY, pageLocale, say } from '@/lib/competition';
 import {
+  type CatchUpMatch,
   type LeagueModel,
   MATCH_VIEWS,
   type MatchDay,
@@ -26,6 +27,7 @@ import {
   type MatchView,
   type SeasonOutlook,
   type SeasonRound,
+  catchUpGroups,
   dayKey,
   matchesHref,
   roundDays,
@@ -780,6 +782,41 @@ export function RoundPicker({
  */
 const ROWS = '@container flex flex-col divide-y divide-default';
 
+/** Under a list of rows: whose percentages they are, when it has any, and the kick-offs' zone. */
+function RowsReceipt({
+  testId,
+  forecasts,
+  locale,
+  timeZone,
+}: {
+  testId: string;
+  forecasts: Record<string, CardForecast>;
+  locale: string;
+  timeZone: string;
+}) {
+  const versions = [
+    ...new Set(
+      Object.values(forecasts).flatMap((f) => (f.state === 'available' ? [f.model_version] : [])),
+    ),
+  ];
+  return (
+    <p data-testid={testId}>
+      {versions.length > 0 ? (
+        // Each version an element, never "name@x.y.z" as one run (T-1580).
+        <FilledMessage
+          message={message(pageLocale(locale), 'competitionPage.day.receipt')}
+          params={{
+            versions: <ModelVersions versions={versions} />,
+            zone: zoneWords(locale, timeZone),
+          }}
+        />
+      ) : (
+        zoneWords(locale, timeZone)
+      )}
+    </p>
+  );
+}
+
 /**
  * The matches of a round with the model's bar (T-1498; a round rather than a
  * day since T-1636, D-298; D-374's row since T-1762, D-378): the round the
@@ -842,11 +879,6 @@ export function MatchweekCard({
    */
   leftovers?: boolean;
 }) {
-  const versions = [
-    ...new Set(
-      Object.values(forecasts).flatMap((f) => (f.state === 'available' ? [f.model_version] : [])),
-    ),
-  ];
   const shown = round === null ? [] : (fixtures ?? round.fixtures);
   return (
     <Card
@@ -879,20 +911,12 @@ export function MatchweekCard({
       }
       footer={
         round === null ? undefined : (
-          <p data-testid={`${testId}-receipt`}>
-            {model && versions.length > 0 ? (
-              // Each version an element, never "name@x.y.z" as one run (T-1580).
-              <FilledMessage
-                message={message(pageLocale(locale), 'competitionPage.day.receipt')}
-                params={{
-                  versions: <ModelVersions versions={versions} />,
-                  zone: zoneWords(locale, timeZone),
-                }}
-              />
-            ) : (
-              zoneWords(locale, timeZone)
-            )}
-          </p>
+          <RowsReceipt
+            testId={`${testId}-receipt`}
+            forecasts={model ? forecasts : {}}
+            locale={locale}
+            timeZone={timeZone}
+          />
         )
       }
     >
@@ -1020,6 +1044,92 @@ export function TableMissingCard({ locale }: { locale: string }) {
 }
 
 /**
+ * The matches put off from earlier rounds that come before the season's next
+ * round, or all of them when no other is left (`catchUpMatches`, T-2393,
+ * D-640), over the page's own round: each day and round is a heading, then
+ * D-374's row with the model's bar. Nothing at all when there are none, which
+ * is most weeks of most leagues. With one in play the card says how fresh its
+ * list is (rule 4), as the round's own card does.
+ */
+export function CatchUpCard({
+  matches,
+  forecasts,
+  page,
+  locale,
+  timeZone,
+  now,
+  freshnessWords,
+}: {
+  matches: readonly CatchUpMatch[];
+  forecasts: Record<string, CardForecast>;
+  page: CompetitionPage;
+  locale: string;
+  timeZone: string;
+  now: number;
+  freshnessWords: FreshnessWords;
+}) {
+  if (matches.length === 0) return null;
+  return (
+    <Card
+      testId="catch-up"
+      title={<Translated locale={locale} message="competitionPage.catchUp.title" />}
+      flush
+      aside={
+        <>
+          <LiveFreshness
+            fixtures={matches.map((m) => m.fixture)}
+            checkedAt={page.last_updated_at}
+            now={now}
+            locale={locale}
+            words={freshnessWords}
+          />
+          <span className="text-xs font-semibold text-model">
+            <Translated locale={locale} message="competitionPage.day.modelHead" />
+          </span>
+        </>
+      }
+      footer={
+        <RowsReceipt
+          testId="catch-up-receipt"
+          forecasts={forecasts}
+          locale={locale}
+          timeZone={timeZone}
+        />
+      }
+    >
+      {catchUpGroups(matches, timeZone).map((group) => (
+        <div
+          key={`${group.day}-${group.round.number}`}
+          className="flex flex-col"
+          data-testid="catch-up-day"
+        >
+          <h3 className="flex flex-wrap justify-between gap-x-3 border-b border-default bg-surface-raised px-4 py-2 text-xs font-bold text-muted sm:px-4.5">
+            <span>{dayName(locale, group.day, timeZone)}</span>
+            {group.round.label !== null && (
+              <span className="font-semibold" data-testid="catch-up-round">
+                {group.round.label}
+              </span>
+            )}
+          </h3>
+          <ul className={ROWS}>
+            {group.fixtures.map((f) => (
+              <MatchLine
+                key={f.id}
+                fixture={f}
+                locale={locale}
+                timeZone={timeZone}
+                forecast={forecasts[f.id] ?? { state: 'none' }}
+                now={now}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/**
  * The Matches tab (T-1762, D-378's D4-D6): one round of one list at a time.
  * A two-way switch, Upcoming and Results, each with its count (links:
  * `?tab=matches&view=`), then the round picker of the Overview listing only
@@ -1038,6 +1148,7 @@ export function MatchesTab({
   rounds,
   list,
   forecasts,
+  before,
 }: {
   page: CompetitionPage;
   locale: string;
@@ -1047,6 +1158,8 @@ export function MatchesTab({
   rounds: readonly SeasonRound[];
   list: MatchList;
   forecasts: Record<string, CardForecast>;
+  /** What stands between the switch and the round: the catch-up matches (T-2393). */
+  before?: ReactNode;
 }) {
   const href = (view: MatchView, n: number | null) =>
     matchesHref(locale, page.competition.id, page.season, view, n);
@@ -1138,6 +1251,7 @@ export function MatchesTab({
           );
         })}
       </nav>
+      {before}
       <MatchweekCard
         testId={upcoming ? 'fixtures' : 'results'}
         rounds={rounds}

@@ -35,8 +35,7 @@ describe('the match summary when the last draft was held back (T-1799, F4)', () 
     const html = panel(false);
     expect(html).toContain('data-state="rejected"');
     expect(html).toContain(EN['summary.reason.held']);
-    expect(html).not.toContain('did not agree');
-    expect(html).not.toContain('held back');
+    expect(html).not.toContain(EN['summary.reason.rejected']);
     expect(panel(false, 'fa')).toContain('برای این بازی خلاصه‌ی نوشته‌شده‌ای نیست');
   });
 

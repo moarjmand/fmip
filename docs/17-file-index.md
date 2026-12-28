@@ -2882,7 +2882,7 @@ machine, `docs/18-handover.md`.
 | `not-found-body.tsx` | The body of a page that does not exist, inside the locale (T-809): a page's own `notFound()` (a malformed id, an unknown competition) and any unknown path under a locale (`[...missing]/page.tsx`) land here, so the docum… |
 | `not-found.tsx` | The head of a page that does not exist (T-2195, qa-2026-12-04-07): Next builds a 404's metadata from the layouts and this file only, never from the page that called `notFound()`, so the page's own `generateMetadata` nev… |
 | `page.tsx` | The home page in the Stadiomind design (T-1495, D-263, D-270; the canvas boards Home and HomePhone): the day's heading, the big match with the model's forecast and the other two voices kept apart, the first run's strip,… |
-| `primary-read-once.spec.tsx` | T-2067: the player, team, match and competition pages read their primary data once per request. |
+| `primary-read-once.spec.tsx` | T-2067: the player, team, match and competition pages (and, T-2404, the comparison of players) read their primary data once per request. |
 | `unavailable-metadata.spec.tsx` | T-2067 (D-505): when the primary read of a player, team, match or competition page fails for any reason but 404 -- the API busy (503), failing (500, 502) or not answering (status 0) -- the page's "cannot be shown right… |
 
 ## apps/web/src/app/[locale]/[...missing]
@@ -3267,7 +3267,7 @@ machine, `docs/18-handover.md`.
 | File | What it is |
 |---|---|
 | `compare-page.spec.tsx` | The compare page names each player's club, national team, position and age (T-1630). |
-| `page.tsx` | One player's identity beside the other's (T-1630): position, the club with its crest and what says so (T-1629), the national team when a line-up names one, and the age. |
+| `page.tsx` | One read a request for the metadata and the page: each API read is its own fetch otherwise (T-2404). |
 
 ## apps/web/src/app/[locale]/predictions
 
