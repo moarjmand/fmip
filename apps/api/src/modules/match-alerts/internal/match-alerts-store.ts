@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { MatchAlertKind } from '@fmip/contracts';
 import { Pool } from 'pg';
 import { PG_POOL } from '../../../database/database.module';
+import { LocalisedNamesService } from '../../localised-names/localised-names.service';
 import type { MatchIncident, MatchState, Side } from './match-events';
 import type { TeamNewsState } from './team-news';
 
@@ -40,20 +41,39 @@ export interface TeamNewsReading {
  */
 @Injectable()
 export class MatchAlertsStore {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly names: LocalisedNamesService,
+  ) {}
+
+  /** The two sides as an alert calls them: its words are English, so by their names there (T-2398). */
+  private async sides(row: {
+    home_id: string;
+    home: string;
+    away_id: string;
+    away: string;
+  }): Promise<{ home: string; away: string }> {
+    const named = await this.names.localise(
+      { home: { id: row.home_id, name: row.home }, away: { id: row.away_id, name: row.away } },
+      'en',
+    );
+    return { home: named.home.name, away: named.away.name };
+  }
 
   /** The match as it is stored now, or null when there is no such fixture or no two sides yet. */
   async reading(fixtureId: string): Promise<MatchReading | null> {
     const { rows } = await this.pool.query<{
       status: string;
+      home_id: string | null;
       home: string | null;
+      away_id: string | null;
       away: string | null;
       score_home: number | null;
       score_away: number | null;
     }>(
       `SELECT f.status,
-              home_team.name AS home,
-              away_team.name AS away,
+              home_team.id AS home_id, home_team.name AS home,
+              away_team.id AS away_id, away_team.name AS away,
               s.home AS score_home,
               s.away AS score_away
          FROM fixture f
@@ -66,7 +86,9 @@ export class MatchAlertsStore {
       [fixtureId],
     );
     const row = rows[0];
-    if (row === undefined || row.home === null || row.away === null) return null;
+    if (row === undefined) return null;
+    const { home_id, home, away_id, away } = row;
+    if (home_id === null || home === null || away_id === null || away === null) return null;
 
     const incidents = await this.pool.query<{
       sequence: number;
@@ -101,7 +123,7 @@ export class MatchAlertsStore {
     }));
     return {
       fixtureId,
-      teams: { home: row.home, away: row.away },
+      teams: await this.sides({ home_id, home, away_id, away }),
       state: {
         status: row.status,
         score:
@@ -121,14 +143,16 @@ export class MatchAlertsStore {
   async teamNews(fixtureId: string): Promise<TeamNewsReading | null> {
     const { rows } = await this.pool.query<{
       status: string;
+      home_id: string | null;
       home: string | null;
+      away_id: string | null;
       away: string | null;
       starters_home: number;
       starters_away: number;
     }>(
       `SELECT f.status,
-              home_team.name AS home,
-              away_team.name AS away,
+              home_team.id AS home_id, home_team.name AS home,
+              away_team.id AS away_id, away_team.name AS away,
               (SELECT count(*)::int FROM lineup l
                 WHERE l.participant_id = hp.id AND l.role = 'starter') AS starters_home,
               (SELECT count(*)::int FROM lineup l
@@ -142,7 +166,9 @@ export class MatchAlertsStore {
       [fixtureId],
     );
     const row = rows[0];
-    if (row === undefined || row.home === null || row.away === null) return null;
+    if (row === undefined) return null;
+    const { home_id, home, away_id, away } = row;
+    if (home_id === null || home === null || away_id === null || away === null) return null;
     const out = await this.pool.query<{
       person_id: string;
       name: string | null;
@@ -163,7 +189,7 @@ export class MatchAlertsStore {
     );
     return {
       fixtureId,
-      teams: { home: row.home, away: row.away },
+      teams: await this.sides({ home_id, home, away_id, away }),
       state: {
         status: row.status,
         starters: { home: row.starters_home, away: row.starters_away },

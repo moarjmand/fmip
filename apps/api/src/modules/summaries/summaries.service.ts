@@ -4,6 +4,7 @@ import { ConsensusService } from '../consensus/consensus.service';
 import { FixturesService } from '../fixtures/fixtures.service';
 import { ForecastService } from '../forecast/forecast.service';
 import { IntelligenceService } from '../intelligence/intelligence.service';
+import { LocalisedNamesService } from '../localised-names/localised-names.service';
 import { checkGrounding } from './internal/grounding';
 import {
   FACTS_VERSION,
@@ -61,6 +62,7 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
     private readonly forecasts: ForecastService,
     private readonly consensus: ConsensusService,
     private readonly intelligence: IntelligenceService,
+    private readonly names: LocalisedNamesService,
   ) {}
 
   /** Full time's mechanism: a periodic catch-up, only when there is a model to ask. */
@@ -143,8 +145,11 @@ export class SummariesService implements OnModuleInit, OnModuleDestroy {
     requestedBy: string | null,
     reason: string | null,
   ): Promise<MatchSummaryOutcome | 'no_fixture'> {
-    const centre = await this.fixtures.matchCentre(fixtureId);
-    if (centre === null) return 'no_fixture';
+    const stored = await this.fixtures.matchCentre(fixtureId);
+    if (stored === null) return 'no_fixture';
+    // The record is given to the writer in the names the English match page has (T-2398): it
+    // spells them as the record does, and its text stands on that page.
+    const centre = await this.names.localise(stored, LANGUAGE);
     if (centre.fixture.status !== 'finished') return { outcome: 'not_finished' };
     const [forecast, consensus] = await Promise.all([
       this.forecasts.versions(fixtureId),

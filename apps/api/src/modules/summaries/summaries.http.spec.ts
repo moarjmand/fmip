@@ -145,7 +145,13 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
     await pool.query(
       `INSERT INTO team (id, country_id, name, short_name, kind, gender)
        VALUES ($1, $3, $4, 'NWV', 'club', 'men'), ($2, $3, $5, 'QTF', 'club', 'men')`,
-      [HOME, AWAY, ENGLAND, home, away],
+      [HOME, AWAY, ENGLAND, `FEED ${home}`, away],
+    );
+    // The feed's own spelling is on no English page: the site's name row is (T-2398).
+    await pool.query(
+      `INSERT INTO entity_alias (entity_type, entity_id, alias, kind, language, source)
+       VALUES ('team', $1, $2, 'name', 'en', 'test')`,
+      [HOME, home],
     );
     await pool.query(
       `INSERT INTO fixture (id, season_id, stage_id, round, kickoff_at, status)
@@ -213,6 +219,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       client.release();
     }
     await pool.query(`DELETE FROM fixture WHERE id = ANY($1::uuid[])`, [[MATCH, UPCOMING, THIN]]);
+    await pool.query(`DELETE FROM entity_alias WHERE entity_id = $1`, [HOME]);
     await pool.query(`DELETE FROM team WHERE id = ANY($1::uuid[])`, [[HOME, AWAY]]);
     await pool.query(`DELETE FROM user_account WHERE username LIKE $1`, [`sm_${RUN}%`]);
     await pool.query(`DELETE FROM user_account WHERE id = ANY($1::uuid[])`, [robots]);
@@ -264,6 +271,7 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('match summar
       consensus: { sample: number | null };
     };
     expect(facts.home.name).toBe(home);
+    expect(request.prompt).not.toContain('FEED');
     // The stored text rests on what people said, and two of them are no community.
     expect(facts.consensus.sample).toBeNull();
     expect(facts.match.status).toBe('finished');
