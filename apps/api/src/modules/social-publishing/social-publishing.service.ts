@@ -52,6 +52,7 @@ import { CatalogService } from '../catalog/catalog.service';
 import { EvaluationService, type CountedEvaluation } from '../forecast/evaluation.service';
 import { ForecastService, roundToTotalOne } from '../forecast/forecast.service';
 import { FixturesService } from '../fixtures/fixtures.service';
+import { LocalisedNamesService } from '../localised-names/localised-names.service';
 import { IngestRunsService } from '../ingestion/ingest-runs.service';
 import { NewsHeadlines } from '../news/news-headlines.service';
 import { type SecretBox, SOCIAL_SECRET_BOX, credentialAad } from './internal/secret-box';
@@ -349,8 +350,11 @@ const hostOf = (origin: string): string | null => {
 
 /** One match as the scores list gives it to a guest, with its competition's stated place (T-504). */
 interface Candidate {
+  /** The clubs and the competition by the names the English match page gives them (T-2397). */
   card: ScoreCard;
   rank: number | null;
+  /** The same three as the feed spells them, which a publisher's headline may use too. */
+  feedNames: readonly string[];
 }
 
 const dayKey = (fixtureId: string, day: string): string => `${fixtureId}:${day}`;
@@ -470,6 +474,7 @@ export class SocialPublishingService {
     private readonly runs: IngestRunsService,
     private readonly catalog: CatalogService,
     private readonly store: PostgresSocialPostStore,
+    private readonly names: LocalisedNamesService,
     @Inject(SOCIAL_OPTIONS) private readonly options: SocialOptions,
     @Inject(SOCIAL_PUBLISHER) private readonly publisher: SocialPublisher,
     @Inject(SOCIAL_SECRET_BOX) private readonly box: SecretBox | null,
@@ -643,7 +648,7 @@ export class SocialPublishingService {
             report.skipped.push({ fixture_id: card.id, kind, reason: 'too_long' });
             continue;
           }
-          if (sensitive === undefined) sensitive = await this.sensitivityOf(card, now);
+          if (sensitive === undefined) sensitive = await this.sensitivityOf(candidate, now);
           // The clip first (T-1938): its post when it is rendered, nothing while it is
           // awaited, the card when there is none, it failed or it was late.
           const format = videoOn ? this.videoFormat(kind) : null;
@@ -1242,7 +1247,7 @@ export class SocialPublishingService {
       return { go: false, why: ended.ok ? outcome : 'gone', failed: gates.failed };
     }
     if (!post.sensitive && card !== undefined) {
-      const reason = await this.sensitivityOf(card.card, now);
+      const reason = await this.sensitivityOf(card, now);
       if (reason !== null) {
         const marked = await this.store.markSensitive(id, reason);
         if (!marked.ok || marked.value === 'pending_approval') {
@@ -1637,8 +1642,22 @@ export class SocialPublishingService {
     };
     // The posts are English: ranked as the English scores page is, not by the Persian default (T-2276).
     const { response, statedOrder } = await this.fixtures.rankedScores(filters, 'en');
-    return response.groups.flatMap((group) =>
-      group.fixtures.map((card) => ({ card, rank: statedOrder.get(group.competition.id) ?? null })),
+    const feedNames = new Map(
+      response.groups.flatMap((group) =>
+        group.fixtures.map(
+          (card) => [card.id, [card.home.name, card.away.name, card.competition.name]] as const,
+        ),
+      ),
+    );
+    // Named as the page a post links to names them, "Gil Vicente" and not the feed's "GIL Vicente":
+    // the global interceptor does it for a page's answer, and this one never passes it (T-2397).
+    const named = await this.names.localise(response, 'en');
+    return named.groups.flatMap((group) =>
+      group.fixtures.map((card) => ({
+        card,
+        rank: statedOrder.get(group.competition.id) ?? null,
+        feedNames: feedNames.get(card.id) ?? [],
+      })),
     );
   }
 
@@ -1834,7 +1853,10 @@ export class SocialPublishingService {
     return { home, away };
   }
 
-  private async sensitivityOf(card: ScoreCard, now: Date): Promise<SocialSensitiveReason | null> {
+  private async sensitivityOf(
+    { card, feedNames }: Pick<Candidate, 'card' | 'feedNames'>,
+    now: Date,
+  ): Promise<SocialSensitiveReason | null> {
     let headlines: string[] | null;
     try {
       headlines = await this.headlines.recent(
@@ -1850,7 +1872,7 @@ export class SocialPublishingService {
     }
     const names = [card.home, card.away]
       .flatMap((t) => [t.name, t.short_name, t.code])
-      .concat(card.competition.name, card.competition.short_name)
+      .concat(card.competition.name, card.competition.short_name, feedNames)
       .filter((n): n is string => n !== null && n !== undefined);
     return sensitivity(headlines, { names });
   }
