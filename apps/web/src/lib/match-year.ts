@@ -1,6 +1,6 @@
 import { formatDate } from '@/i18n/format';
 
-/** Within half a year a day and a month name one day only. */
+/** Within half a year, on either side of now, a day and a month name one day only. */
 const PLAIN_FOR_MS = 182 * 24 * 60 * 60 * 1000;
 
 /**

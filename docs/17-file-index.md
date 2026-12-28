@@ -4489,7 +4489,7 @@ machine, `docs/18-handover.md`.
 | `match-meta.ts` | What the match page's description is built from: the header, nothing else. |
 | `match-note-actions.ts` | An editor's sourced notes on a match from the console (T-1987, D-473), over the audited API. |
 | `match-year.spec.ts` | Tests for `match-year`. |
-| `match-year.ts` | Within half a year a day and a month name one day only. |
+| `match-year.ts` | Within half a year, on either side of now, a day and a month name one day only. |
 | `match.spec.ts` | Tests for `match`. |
 | `match.ts` | Pure helpers for the match centre page (T-034): the catalogue keys for incidents and statistics, minutes and statistic values in the reader's digits (T-1309), and the list of blueprint 4.2 modules the platform does not… |
 | `matchday-rail.spec.ts` | The matchday rail's rules (T-1624, D-292): which leagues, in which order, with which status, and which league's matches the drawer opens on. |

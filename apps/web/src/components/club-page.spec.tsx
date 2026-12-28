@@ -731,6 +731,24 @@ describe('a club’s match row', () => {
 });
 
 describe('recent results and coming up', () => {
+  it('says the year of a result of another year (T-2411)', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-28T12:00:00Z') });
+    try {
+      const results = ['2026-03-10', '2025-11-21'].map((day, i) =>
+        fixture({ id: `y${i}`, kickoff_at: `${day}T14:00:00.000Z` }),
+      );
+      const html = renderToStaticMarkup(
+        <RecentResults page={page({ results })} locale="en" timeZone="UTC" />,
+      );
+      const days = [...html.matchAll(/<time[^>]*>([^<]*)</g)].map((m) => m[1]);
+      expect(days).toEqual(['Tue 10 Mar', 'Fri 21 Nov 2025']);
+      // On a phone the day stands in the line under the names.
+      expect(html).toMatch(/· Fri 21 Nov 2025</);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('lists six results from the club’s side, its goals first, with the form for phones', () => {
     const many = Array.from({ length: 8 }, (_, i) =>
       // Every other one away, a 2–1 win there: the club's goals still first.
