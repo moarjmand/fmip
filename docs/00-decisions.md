@@ -1732,7 +1732,7 @@ Accepted · 2026-12-29 · T-2420, T-2421 · The third wave of the design review 
 **Decision.**
 1. The Table tab of a league with one table has four links over it: all matches, home, away, last five. Each is an address (`?tab=table&table=home`), so it works without a script and can be shared.
 2. The part tables are counted by the same code and the same ranking as the whole one, from fewer matches. A home match is the listed home side's, wherever it was played.
-3. They mark no qualification or relegation places, and say that the whole table decides them.
+3. They mark no qualification or relegation places, and say that the whole table decides them. On a phone they show played, goal difference, points and form, so the points are in sight without a swipe in Persian too; the whole table keeps every column (D-377).
 4. A part table that cannot be read says so. The whole table is never shown under its name (rule 3).
 5. A league of conferences or groups, and a cup's league phase, keep the page they have.
 

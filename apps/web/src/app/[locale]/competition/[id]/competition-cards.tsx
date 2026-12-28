@@ -236,6 +236,8 @@ export function TableCard({
 }) {
   const table = part?.table ?? page.table;
   const zones = part === undefined ? page.zones : null;
+  // On a phone a part table is its ranking columns, the points in sight without a swipe.
+  const phoneBrief = fullTableHref !== undefined || part !== undefined;
   const rows = table.data ?? [];
   const title: MessageKey =
     part !== undefined
@@ -262,10 +264,7 @@ export function TableCard({
               </p>
             )}
             {/* On a phone the line under the table says to swipe for the form (T-1760). */}
-            <p
-              data-testid="form-order"
-              className={fullTableHref === undefined ? 'max-sm:hidden' : undefined}
-            >
+            <p data-testid="form-order" className={phoneBrief ? undefined : 'max-sm:hidden'}>
               <Translated locale={locale} message="competitionPage.formLatestFirst" />
             </p>
             {fullTableHref !== undefined && (
@@ -287,7 +286,7 @@ export function TableCard({
           locale={locale}
           zones={zones}
           flush
-          phoneBrief={fullTableHref !== undefined}
+          phoneBrief={phoneBrief}
           caption={
             part === undefined
               ? say(locale, 'competitionPage.tableCaption', { name })

@@ -467,10 +467,13 @@ describe('the Table tab’s switch (T-2421)', () => {
 
   it('marks the league’s places on the whole table and on no other', () => {
     expect(draw('all', null)).toContain('data-zone="champions_league"');
+    expect(draw('all', null)).toContain('data-testid="table-swipe"');
     for (const counts of ['home', 'away', 'form'] as const) {
       const html = draw(counts, part);
       expect(html).not.toContain('data-zone=');
       expect(html).not.toContain('Champions League');
+      // On a phone: played, difference, points and form, so no line about a swipe.
+      expect(html).not.toContain('data-testid="table-swipe"');
       expect(text(html)).toContain('The whole table decides the league’s places.');
       expect(html.indexOf('Team b')).toBeLessThan(html.indexOf('Team a'));
     }
