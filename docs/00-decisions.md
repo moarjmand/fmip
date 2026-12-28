@@ -1721,3 +1721,20 @@ Accepted · 2026-12-29 · T-2367, T-2368 · Builds on D-610 point 9 · Touches C
 **Accepted.** A match postponed and past its old kick-off is locked until it has a new one. In between the robot's pick is public, as every member's is; with the new date it is held back again. A member may see a robot's pick after their own and then change theirs: the rule protects the first answer, as the community's split does (D-206).
 
 **Rejected.** *Hiding it on the page alone*: the answer would still carry it. *Showing it once the reader says they will not predict*: that is a click, and no answer.
+
+---
+
+## D-652 — After a follow, an iPhone is shown how to put the site on its home screen
+
+Accepted · 2026-12-29 · T-2422 · The third wave of the design review of 2026-12-26 · Extends D-221
+
+**Context.** Push is offered beside the followed state (D-221), only where the browser can take it. On an iPhone or iPad no browser tab can: push exists only for a site opened from its home screen icon, from iOS 16.4 on. Those readers were offered nothing, and Settings told them that their browser does not support push.
+
+**Decision.**
+1. Where push is missing and the device is an iPhone or iPad with iOS 16.4 or later, in a full browser and not yet on the home screen, the offer after a follow shows three steps: Share, Add to Home Screen, open from the icon and turn push on.
+2. The rules of D-221 hold: after a follow only, once per click, never on a page load, never on a deployment without push, and "Got it" quiets it for sixty days as "Not now" does.
+3. Settings, Notifications shows the same steps in place of "not supported".
+4. The browser inside another app (Instagram, Telegram) has no such button and is shown nothing.
+5. The steps keep the menu's English name in Persian too, because iOS has no Persian menus. They say to sign in from the icon, whose storage is its own.
+
+**Rejected.** *A banner on every page*: a nag, and it is useful to a member who follows something, not to every reader. *A picture of the menus*: they change with each iOS version.

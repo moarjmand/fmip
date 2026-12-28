@@ -2,8 +2,10 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import type { PushState } from '@fmip/contracts';
+import { HomeScreenSteps } from '@/components/home-screen-steps';
 import { MessageText } from '@/components/message-text';
 import type { Message } from '@/i18n/messages';
+import { homeScreenWouldHelp } from '@/lib/home-screen';
 import type { PushToggleMessages } from '@/lib/notification-messages';
 import { unsubscribePushAction } from '@/lib/push-actions';
 import { subscribeThisDevice } from '@/lib/push-subscribe';
@@ -23,7 +25,7 @@ import { Button } from '@/components/ui';
  * Its words are resolved on the server for the reader's locale and handed
  * down (T-1040, T-1305); the device count is a plural resolved there too.
  */
-type Phase = 'checking' | 'unsupported' | 'off' | 'on' | 'working';
+type Phase = 'checking' | 'unsupported' | 'homeScreen' | 'off' | 'on' | 'working';
 
 export function PushToggle({
   locale,
@@ -51,7 +53,8 @@ export function PushToggle({
     // one browser or the other.
     const detect = async (): Promise<Phase> => {
       await Promise.resolve();
-      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return 'unsupported';
+      if (!('serviceWorker' in navigator) || !('PushManager' in window))
+        return homeScreenWouldHelp() ? 'homeScreen' : 'unsupported';
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       return subscription === null ? 'off' : 'on';
@@ -125,6 +128,7 @@ export function PushToggle({
           <MessageText message={messages['alerts.push.unsupported']} />
         </p>
       )}
+      {phase === 'homeScreen' && <HomeScreenSteps messages={messages} />}
       {(phase === 'off' || phase === 'on' || phase === 'working') && (
         <Button
           size="md"

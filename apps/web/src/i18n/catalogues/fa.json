@@ -5968,6 +5968,36 @@
     "status": "translated",
     "note": "Written by the agent at the maintainer's request (D-175)."
   },
+  "homeScreen.why": {
+    "source": "On an iPhone or iPad, alerts reach you only when Stadiomind is on your home screen.",
+    "text": "در آیفون و آیپد، اعلان‌ها فقط وقتی می‌رسند که Stadiomind روی صفحه‌ی اصلی دستگاه باشد.",
+    "status": "translated",
+    "note": "Written by the agent (T-2422); not yet reviewed by a translator."
+  },
+  "homeScreen.share": {
+    "source": "Tap the browser's Share button. In newer versions it is behind the ••• button.",
+    "text": "دکمه‌ی Share مرورگر را بزنید. در نسخه‌های تازه، این گزینه داخل دکمه‌ی ••• است.",
+    "status": "translated",
+    "note": "Written by the agent (T-2422); not yet reviewed by a translator."
+  },
+  "homeScreen.add": {
+    "source": "Choose “Add to Home Screen”, then Add.",
+    "text": "گزینه‌ی «Add to Home Screen» (افزودن به صفحه‌ی اصلی) را بزنید و بعد Add را.",
+    "status": "translated",
+    "note": "Written by the agent (T-2422); not yet reviewed by a translator."
+  },
+  "homeScreen.open": {
+    "source": "Open Stadiomind from the new icon, sign in there, and turn push on in Settings, Notifications.",
+    "text": "Stadiomind را با آیکن تازه‌اش باز کنید، همان‌جا وارد حسابتان شوید و در تنظیمات، بخش اعلان‌ها، اعلان مرورگر را روشن کنید.",
+    "status": "translated",
+    "note": "Written by the agent (T-2422); not yet reviewed by a translator."
+  },
+  "homeScreen.gotIt": {
+    "source": "Got it",
+    "text": "فهمیدم",
+    "status": "translated",
+    "note": "Written by the agent (T-2422); not yet reviewed by a translator."
+  },
   "story.bodyAtSource": {
     "source": "Only the headline and summary appear here; the full article is on the publisher's site.",
     "text": "تنها تیتر و خلاصه در اینجا آمده است؛ متن کامل خبر در سایت ناشر است.",

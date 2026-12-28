@@ -4915,6 +4915,31 @@
     "text": "",
     "status": "untranslated"
   },
+  "homeScreen.why": {
+    "source": "On an iPhone or iPad, alerts reach you only when Stadiomind is on your home screen.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "homeScreen.share": {
+    "source": "Tap the browser's Share button. In newer versions it is behind the ••• button.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "homeScreen.add": {
+    "source": "Choose “Add to Home Screen”, then Add.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "homeScreen.open": {
+    "source": "Open Stadiomind from the new icon, sign in there, and turn push on in Settings, Notifications.",
+    "text": "",
+    "status": "untranslated"
+  },
+  "homeScreen.gotIt": {
+    "source": "Got it",
+    "text": "",
+    "status": "untranslated"
+  },
   "story.bodyAtSource": {
     "source": "Only the headline and summary appear here; the full article is on the publisher's site.",
     "text": "",

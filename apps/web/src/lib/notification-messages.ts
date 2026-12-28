@@ -83,7 +83,16 @@ export type NotificationSettingsMessages = Record<
   Message
 >;
 
+/** How an iPhone gets alerts (T-2422): shown by the switch and by the offer alike. */
+export const HOME_SCREEN_KEYS = [
+  'homeScreen.why',
+  'homeScreen.share',
+  'homeScreen.add',
+  'homeScreen.open',
+] as const;
+
 export const PUSH_TOGGLE_KEYS = [
+  ...HOME_SCREEN_KEYS,
   'alerts.push.absent',
   'alerts.push.absentEmail',
   'alerts.push.intro',
@@ -103,6 +112,8 @@ export type PushToggleMessages = Record<(typeof PUSH_TOGGLE_KEYS)[number], Messa
 
 /** The offer a follow brings up (T-1429); its question is resolved per follow. */
 export const PUSH_OFFER_KEYS = [
+  ...HOME_SCREEN_KEYS,
+  'homeScreen.gotIt',
   'pushOffer.detail',
   'pushOffer.yes',
   'pushOffer.notNow',
