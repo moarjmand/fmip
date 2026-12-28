@@ -35,7 +35,7 @@ test.describe('SEO surface without JavaScript', () => {
     await expect(page.locator('meta[name="robots"]')).not.toHaveAttribute('content', /noindex/);
   });
 
-  test('the home page leads with the brand line and shows the brand card (T-1825, T-1827)', async ({
+  test('the description of the home page leads with the brand line, and it shows the brand card (T-1825)', async ({
     page,
   }) => {
     await page.goto('/en');
@@ -51,13 +51,9 @@ test.describe('SEO surface without JavaScript', () => {
       'content',
       'summary_large_image',
     );
-    // A guest sees the strap, with its link to the record.
-    const strap = page.getByTestId('brand-line-strap');
-    await expect(strap).toContainText('A forecast model that shows its record in public.');
-    await expect(strap.getByRole('link', { name: 'See the record' })).toHaveAttribute(
-      'href',
-      '/en/model-accuracy',
-    );
+    // The page itself says the slogan instead (T-2400, D-630).
+    await expect(page.getByTestId('home-slogan')).toHaveText('Where football thinks together');
+    await expect(page.locator('main')).not.toContainText('shows its record in public');
 
     await page.goto('/fa/about');
     await expect(page.getByTestId('about-lead')).toHaveText(

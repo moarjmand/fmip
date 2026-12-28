@@ -1307,3 +1307,22 @@ Accepted · 2026-12-28 · T-2323 · Amends the page of an invite link in D-132 (
 **Decision.** The page asks for `same-origin`. Another site still learns nothing, the origin included. Only requests to our own host carry the address, which that host has just served and has in its access log already. The one page that reads a `Referer` is the sign-up page (D-415), which keeps the kind of page for one of ours and never its path.
 
 **Rejected.** *The same change on a "called it" card*: it has no form of its own. Its `no-referrer` costs only the header's sign-out button before the script has loaded, and stays.
+
+## D-630 — The Stadio Mind logo, the ball on the line, and a stand with the slogan on the home page
+
+Accepted · 2026-12-27 · T-2400 · Supersedes D-262's wordmark and mark in the header and the footer, and D-421's strap on the home page · Amends D-263 and D-267 (turquoise is no longer the model's alone: the logo has its own), D-281 and T-1991 (the header's search field), D-435 point 6 (the results page's own field) and D-376 (the home page's header, point 4) · The maintainer chose the logo, the menu and the slogan's design from pictures on 2026-12-26 and 2026-12-27
+
+**Context.** The maintainer brought a logo of their own (two arcs over "Stadio Mind", a football for the last o) and chose, from ten each, the menu "the ball on the line" and the slogan "Where football thinks together" set as supporters' dots. The amber and the grounds stay as they are.
+
+**Decision.**
+1. The logo is one drawing in the theme's colours (`BrandLogo`, the `--token-mark` colours), in the header and the footer. The product's name stays "Stadiomind", as text beside it: titles, addresses and what a screen reader says do not change.
+2. The logo's turquoise is a token of its own. It colours the logo, the stand and the slogan's second line and no figure, label or control; what the model says keeps `--token-model` and its word "Model" (rule 6).
+3. In the bar the current entry is ink, with the ball under it on the header's line; below 1024px the ball rolls along the line as the page is read, by the browser's scroll timeline and no script, and not where less motion is asked for.
+4. The home page alone has a stand over the header: rows of seats round the logo, a few lit, and the slogan in the same dots. It scrolls away, and the header then shows the logo. One copy of every link: the header's home link lies over the stand's logo, and on a phone the header itself lies over the stand. A script says when the stand has gone; without one the home page's header does not stick on a phone, and on a desktop it sticks without its logo.
+5. The slogan is English in every language, as the logo is, and is text for a screen reader. A lite page (D-205) and one whose colours the reader forces show it as words, with no picture asked for.
+6. "A forecast model that shows its record in public" leaves the home page, in every language, with its link. The model's record is one press away in the header ("The model"). The line stays in the page description, on About and on the share cards until the maintainer says otherwise.
+7. From 1280px search is a magnifier that opens into the same field, 18rem wide, over the nav's end. In the row it had 112px beside a guest's two buttons. A results page therefore keeps its own field with the term at every width; D-435 left it to the header's from 1280px.
+
+**Rejected.** *The logo as a picture file for each theme*: a request more, and a flash when the theme changes. *The seats as markup*: 20 KB in every page; they are masks a page asks for only where they are drawn. The logo is markup all the same, 3 kB of it in the header, because it follows the theme; the footer points at the header's paths instead of repeating them. *A second header for the home page's phone*: every link twice for a keyboard and a screen reader.
+
+**Consequences.** The favicon, the app icons, the share cards, the social pictures and the clips still wear D-262's mark (T-2401). The origin of the drawing and the likeness to other marks are open questions on the decision desk (d-2026-12-27-03 to -05, -07, -08): a changed letter or ball changes `brand-logo.tsx` alone.
