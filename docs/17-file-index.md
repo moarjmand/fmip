@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3465), grouped by folder, with one line on
+Every file in the repository (3469), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -170,7 +170,7 @@ machine, `docs/18-handover.md`.
 - [`apps/api/src/pictures`](#appsapisrcpictures) — 6
 - [`apps/api/src/security`](#appsapisrcsecurity) — 4
 - [`apps/api/src/testing`](#appsapisrctesting) — 4
-- [`apps/api/src/text`](#appsapisrctext) — 4
+- [`apps/api/src/text`](#appsapisrctext) — 6
 - [`apps/model`](#appsmodel) — 3
 - [`apps/model/contract`](#appsmodelcontract) — 3
 - [`apps/model/fmip_model`](#appsmodelfmip-model) — 1
@@ -365,7 +365,7 @@ machine, `docs/18-handover.md`.
 - [`packages/contracts/src`](#packagescontractssrc) — 96
 - [`packages/contracts/zones`](#packagescontractszones) — 1
 - [`packages/db`](#packagesdb) — 6
-- [`packages/db/migrations`](#packagesdbmigrations) — 261
+- [`packages/db/migrations`](#packagesdbmigrations) — 262
 - [`packages/db/scripts`](#packagesdbscripts) — 15
 - [`packages/db/scripts/data`](#packagesdbscriptsdata) — 3
 - [`packages/db/seed`](#packagesdbseed) — 7
@@ -396,7 +396,7 @@ machine, `docs/18-handover.md`.
 - [`packages/social-video/fixtures`](#packagessocial-videofixtures) — 6
 - [`packages/social-video/golden`](#packagessocial-videogolden) — 25
 - [`packages/social-video/scripts`](#packagessocial-videoscripts) — 5
-- [`packages/social-video/src`](#packagessocial-videosrc) — 14
+- [`packages/social-video/src`](#packagessocial-videosrc) — 15
 - [`packages/social-video/src/compositions`](#packagessocial-videosrccompositions) — 4
 - [`packages/social-video/src/scenes`](#packagessocial-videosrcscenes) — 4
 - [`scripts`](#scripts) — 10
@@ -2054,7 +2054,7 @@ machine, `docs/18-handover.md`.
 | `lock.ts` | When predictions and pending picks on a match are locked (T-051, T-2026, D-493): kick-off has passed, or the match has ever been in play (`first_live_at`), or its status is anything but scheduled or postponed. |
 | `pending-pick-store.ts` | SQLSTATE raised by `refuse_pending_pick_not_open()` (migration 1765901300000); the hint says why. |
 | `pending-pick.ts` | The rules of a pending pick that are not SQL (T-1740, D-361), pure, so the spec covers them without a database: what a body must be, what the member is told when they choose, what a choice does to the pick already waiti… |
-| `prediction-store.ts` | More versions this hour than the `prediction` ceiling allows (T-2037). |
+| `prediction-store.ts` | The match's home and away were turned since the pick was worked out (T-2392). |
 | `resubmission.ts` | Whether a submission says exactly what the member's newest version already says (T-2037, sec-2026-12-06-02): the same outcome, score, confidence, reason tags in the same order, and explanation -- every field a member su… |
 | `settle.ts` | The settlement rules (blueprint 6.6: "a postponed or abandoned match is void until a valid settlement rule is applied"). |
 | `settlement-store.ts` | One settled prediction as the rating engine reads it (T-053). |
@@ -2509,6 +2509,8 @@ machine, `docs/18-handover.md`.
 |---|---|
 | `address-shape.spec.ts` | Tests for `address-shape`. |
 | `address-shape.ts` | The shapes of an address in text a language model wrote (T-2000, T-2174): shared by the briefing gate (`briefings/internal/briefing-document.ts`) and the clip caption director (`social-publishing/internal/video-director… |
+| `robot-name.spec.ts` | T-2364 (D-646): a person cannot take a name that reads as one of the site's robots. |
+| `robot-name.ts` | Whether a member's name begins as the names of the site's robots do (T-2364, D-646): "Agent …" and «ربات …», `agent-…` in a username. |
 | `visible-text.spec.ts` | T-2079: text made only of invisible characters is empty. |
 | `visible-text.ts` | Text a member types that must show something (T-2079, qa-2026-12-10-01): a display name, a prediction note. |
 
@@ -3934,8 +3936,7 @@ machine, `docs/18-handover.md`.
 | `appearance-switch.tsx` | Text size, contrast or motion (blueprint 2.2, T-621), built as the theme switch is: one form of submit buttons named after the preference, the current one marked with `aria-pressed`, so it works before any script has lo… |
 | `audiences-admin.tsx` | Audiences (T-332, D-075): saved filters with a live size. |
 | `brand-logo.tsx` | The Stadio Mind logo (T-2400, D-630): two arcs, a stadium's roof, over the name, with a football for its last o. |
-| `brand-mark.spec.ts` | T-604: one mark. `public/icons/mark.svg` is the source; the icons are drawn from it and the inline component is a transcription of it. |
-| `brand-mark.tsx` | The logo's bars, home, draw and away, on its 24-unit grid. |
+| `brand-mark.spec.ts` | One logo (T-2401, D-630): the pages and the pictures draw the same paths, and the icons are drawn from its small sign, `public/icons/mark.svg`. |
 | `breaking-strip.spec.tsx` | The homepage's breaking strip (T-1004, D-125), left to right and right to left. |
 | `breaking-strip.tsx` | The homepage's breaking strip (blueprint 2.3, T-1004, D-125): the stories an editor marked breaking whose window has not run out, each with the editor's note, the publisher's headline (in its own language) and a way to… |
 | `briefing.tsx` | The member's briefing on the Following page (E43, T-431): a machine's prose over the feed below it, labelled as such with the model, the window and the time; the sentence that says why there is none; and the button that… |
@@ -4129,6 +4130,7 @@ machine, `docs/18-handover.md`.
 | `member-moderation-history.tsx` | Everything about one member's standing, on one page (T-611). |
 | `member-name.tsx` | A member's name on a page (T-908): the display name, a link to the profile when `link` is set, and for a deleted account "a deleted member" from the catalogue, with no link and no handle. |
 | `member-names.spec.ts` | "A deleted member" wherever a member is named (T-908, D-094). |
+| `member-robot.spec.tsx` | One of the site's robots is told from a person wherever it is named (T-2365, D-610). |
 | `member-text-direction.spec.tsx` | Members' words keep their own direction, and handles keep their `@` in front (T-1975, rule 7). - What a member wrote (a message, a post, a bio, an explanation, a report's details) goes through `MemberWords`: the element… |
 | `member-words.tsx` | What a member wrote, in its own direction, with every `@handle` in it kept left to right (T-1975, rule 7). |
 | `message-text.tsx` | A message already resolved, rendered with the truth about where it came from (T-151). |
@@ -5380,6 +5382,7 @@ machine, `docs/18-handover.md`.
 | `1765901993000_robots.sql` | The robots, their rules, and what each did with a match (T-2358, D-610). |
 | `1765902000000_competitors.sql` | The agents console's page of the site's competitors (T-2371, D-620): who they are, their pages and accounts, pictures of those that a person took, what was noted on a picture, and saved comparisons. |
 | `1765902001000_competitor-seed.sql` | The first competitors of the console's page, their pages and their accounts (T-2371, D-620), as the product strategist found and opened them on 2026-12-27; our own site is the first. |
+| `1765903000000_settlement-sides-turned.sql` | A pick set aside because its match was turned round (T-2392, D-645). |
 
 ## packages/db/scripts
 
@@ -5765,6 +5768,7 @@ machine, `docs/18-handover.md`.
 | `golden.spec.ts` | A channel may differ by this much (font edges across machines) ... |
 | `index.ts` | Re-exports this folder’s public parts. |
 | `label.spec.ts` | Each format's own fixture, in Persian with the names a Persian clip needs. |
+| `logo.ts` | The Stadio Mind logo's paths (T-2414, D-630), as `apps/web`'s `components/brand-logo.tsx` holds them: `packages/*` may not import from an app, so they are written here a second time and `colours.spec.ts` fails if one of… |
 | `props.spec.ts` | Tests for `props`. |
 | `props.ts` | The matchday preview's props (T-1931, the spike's seed of T-1935's `props.ts`): what one clip is drawn from, and the check that refuses a clip the rules forbid before a frame is rendered. - Rule 6, D-454 point 6: one pr… |
 | `root.tsx` | One composition per format and aspect (D-454 point 10): 15 s at 30 frames a second. |

@@ -15,7 +15,8 @@ const turnFixture = script.turnFixture as (
 /**
  * `fixture-turn.mjs` (T-2187, D-531): a match's sides turned round by an
  * administrator, its forecasts set aside (never changed), the participant
- * rows' ids and everything hanging off them kept, all audited.
+ * rows' ids and everything hanging off them kept, all audited. The picks of the
+ * site's robots are set aside with them (T-2392); a person's refuses the turn.
  */
 describe('fixture-turn, parsed', () => {
   const fixture = '5480022a-f26d-4134-bf39-d265544b67b2';
@@ -211,6 +212,174 @@ describe.skipIf(DATABASE_URL === undefined || DATABASE_URL === '')('turning a ma
         m.forecast,
       ]);
       expect(set.rowCount).toBe(0);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  });
+
+  /** A robot's or a person's pick on a match still to come, home side to win 2-1. */
+  async function pick(fixture: string, who: { robot: string } | { email: string }) {
+    await client.query(`UPDATE fixture SET kickoff_at = now() + interval '2 days' WHERE id = $1`, [
+      fixture,
+    ]);
+    if ('robot' in who)
+      await client.query(
+        `INSERT INTO user_account
+           (kind, username, display_name, preferred_language, timezone, accepted_rules_version)
+         VALUES ('robot', $1, 'Spec robot', 'en', 'UTC', NULL)`,
+        [who.robot],
+      );
+    const { rows } = await client.query<{ id: string }>(
+      `WITH p AS (INSERT INTO user_prediction (user_id, fixture_id)
+                  SELECT id, $1 FROM user_account WHERE $2 IN (username, email) RETURNING id)
+       INSERT INTO prediction_version
+         (prediction_id, version_number, outcome, home_goals, away_goals, confidence)
+       SELECT id, 1, 'home', 2, 1, 3 FROM p RETURNING prediction_id AS id`,
+      [fixture, 'robot' in who ? who.robot : who.email],
+    );
+    return rows[0]?.id ?? '';
+  }
+
+  it('sets the robots’ picks aside for good, each with its reason and an audit row', async () => {
+    const tag = randomUUID().slice(0, 8);
+    await client.query('BEGIN');
+    try {
+      const m = await seed(tag, true);
+      const picks = [
+        await pick(m.fixture, { robot: `agent-turn-a${tag}` }),
+        await pick(m.fixture, { robot: `agent-turn-b${tag}` }),
+      ].sort();
+      const turn = () =>
+        turnFixture(
+          client,
+          { fixture: m.fixture, reason: 'the organiser’s own page', by: m.email },
+          () => {},
+        );
+      expect(await turn()).toMatchObject({ voided: 2 });
+      expect(await sides(m.fixture)).toEqual({ home: m.rosario, away: m.river });
+      const rows = async () =>
+        (
+          await client.query(
+            `SELECT s.prediction_id, s.status, s.void_reason, s.score_predicted, s.confidence, r.voided
+               FROM settlement s JOIN settlement_run r ON r.id = s.run_id
+              WHERE s.fixture_id = $1 ORDER BY s.prediction_id`,
+            [m.fixture],
+          )
+        ).rows;
+      const set = picks.map((id) => ({
+        prediction_id: id,
+        status: 'void',
+        void_reason: 'sides_turned',
+        score_predicted: true,
+        confidence: 3,
+        voided: 2,
+      }));
+      expect(await rows()).toEqual(set);
+      const audit = await client.query(
+        `SELECT target_id, reason, previous, next FROM audit_log
+          WHERE action = 'prediction.voided' AND target_id = ANY($1::text[]) ORDER BY target_id`,
+        [picks],
+      );
+      expect(audit.rows).toEqual(
+        picks.map((id) => ({
+          target_id: id,
+          reason: 'the organiser’s own page',
+          previous: { void_reason: null, home_team_id: m.river },
+          next: { void_reason: 'sides_turned' },
+        })),
+      );
+      // The pick stands as it was made.
+      const kept = await client.query(
+        `SELECT DISTINCT outcome, home_goals, away_goals FROM prediction_version
+          WHERE prediction_id = ANY($1::uuid[])`,
+        [picks],
+      );
+      expect(kept.rows).toEqual([{ outcome: 'home', home_goals: 2, away_goals: 1 }]);
+
+      // Turned back: what was set aside stays so, and is not written again.
+      expect(await turn()).toMatchObject({ voided: 0 });
+      expect(await rows()).toEqual(set);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  });
+
+  it('is the last word over a void written after it began', async () => {
+    const tag = randomUUID().slice(0, 8);
+    await client.query('BEGIN');
+    try {
+      const m = await seed(tag, true);
+      const id = await pick(m.fixture, { robot: `agent-turn-c${tag}` });
+      // A settlement run that took the match's lock first, though it began later.
+      await client.query(
+        `WITH run AS (INSERT INTO settlement_run (fixture_id, voided) VALUES ($1, 1) RETURNING id)
+         INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status, void_reason,
+                                 score_predicted, confidence, settled_at)
+         SELECT run.id, v.prediction_id, v.id, $1, 'void', 'postponed', true, 3, clock_timestamp()
+           FROM run, prediction_version v WHERE v.prediction_id = $2`,
+        [m.fixture, id],
+      );
+      const result = await turnFixture(
+        client,
+        { fixture: m.fixture, reason: 'the organiser’s own page', by: m.email },
+        () => {},
+      );
+      expect(result).toMatchObject({ voided: 1 });
+      const last = await client.query(
+        `SELECT void_reason FROM settlement WHERE prediction_id = $1
+          ORDER BY settled_at DESC, id DESC LIMIT 1`,
+        [id],
+      );
+      expect(last.rows).toEqual([{ void_reason: 'sides_turned' }]);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  });
+
+  it('refuses for one person’s pick beside the robots’, writing nothing', async () => {
+    const tag = randomUUID().slice(0, 8);
+    await client.query('BEGIN');
+    try {
+      const m = await seed(tag, true);
+      await pick(m.fixture, { robot: `agent-turn-${tag}` });
+      await pick(m.fixture, { email: m.email });
+      const result = await turnFixture(
+        client,
+        { fixture: m.fixture, reason: 'r', by: m.email },
+        () => {},
+      );
+      expect(result.refused).toMatch(/^1 member prediction/);
+      expect(await sides(m.fixture)).toEqual({ home: m.river, away: m.rosario });
+      const written = await client.query(`SELECT 1 FROM settlement WHERE fixture_id = $1`, [
+        m.fixture,
+      ]);
+      expect(written.rowCount).toBe(0);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  });
+
+  it('refuses when a robot’s pick is already settled', async () => {
+    const tag = randomUUID().slice(0, 8);
+    await client.query('BEGIN');
+    try {
+      const m = await seed(tag, true);
+      const id = await pick(m.fixture, { robot: `agent-turn-${tag}` });
+      await client.query(
+        `WITH run AS (INSERT INTO settlement_run (fixture_id, settled) VALUES ($1, 1) RETURNING id)
+         INSERT INTO settlement (run_id, prediction_id, version_id, fixture_id, status, actual_home,
+                                 actual_away, outcome_correct, score_predicted, score_correct, confidence)
+         SELECT run.id, v.prediction_id, v.id, $1, 'settled', 2, 1, true, true, true, 3
+           FROM run, prediction_version v WHERE v.prediction_id = $2`,
+        [m.fixture, id],
+      );
+      const result = await turnFixture(
+        client,
+        { fixture: m.fixture, reason: 'r', by: m.email },
+        () => {},
+      );
+      expect(result.refused).toMatch(/already settled/);
+      expect(await sides(m.fixture)).toEqual({ home: m.river, away: m.rosario });
     } finally {
       await client.query('ROLLBACK');
     }

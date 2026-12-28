@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { DEFAULT_LOCALE, directionOf, isLocale } from '@/i18n/locales';
 import { t } from '@/i18n/messages';
-import { MARK_COLOURS } from './brand-colours';
+import { ICON_TILE } from './brand-colours';
 import { INDEXABLE_LOCALES } from './seo';
 
 /**
@@ -29,8 +29,8 @@ export function webManifest(locale: string): MetadataRoute.Manifest {
     orientation: 'portrait',
     // The ink of the icons' tile (T-1492): the splash screen around the icon
     // and the installed app's bar, which have one colour whatever the theme.
-    background_color: MARK_COLOURS.tile,
-    theme_color: MARK_COLOURS.tile,
+    background_color: ICON_TILE,
+    theme_color: ICON_TILE,
     lang,
     dir: directionOf(lang),
     icons: [

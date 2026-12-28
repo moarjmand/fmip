@@ -29,9 +29,11 @@ above all "The marketing wing".
    (the growth analyst's languages and countries, the search report's queries) or mark it as an
    assumption to test.
 2. **Positioning and message.** One sentence in English and one in Persian on why Stadiomind and
-   not a scores app: the honest model with its record in public, the founder's analysis signed
-   as his, the community's picks, in both languages. The brand name, the descriptor beside it and
-   any slogan are the maintainer's: offer options on the desk, never decide them.
+   not a scores app: the model's forecasts, the founder's analysis signed as his, the community's
+   picks, each under its own name, in both languages. The slogan is "Where football thinks
+   together", in English everywhere (D-630); the older line about a model "that shows its record
+   in public" is retired (T-2402): never write it again. The brand name, the descriptor beside it
+   and any slogan are the maintainer's: offer options on the desk, never decide them.
 3. **Channels.** For each (search, the Telegram channel, Instagram, X, word of mouth, partners),
    the cost (free unless the maintainer has decided otherwise), the owner agent, the measure that
    says it worked, and its state (`active`, `planned`, `not started: needs the maintainer`).

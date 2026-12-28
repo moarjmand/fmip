@@ -1281,6 +1281,45 @@ describe('notFootballOf, the other sports of December (T-2155)', () => {
     ).toBeNull();
   });
 
+  it('leaves out the darts filed to the competitions whose names it shares (T-2416)', () => {
+    for (const headline of [
+      'Beau Greaves gets verdict on Premier League call-up after World Darts Championship heroics',
+      "'Ally Pally is now a circus and the Premier League is a flush - darts is at a crossroads'",
+      'Gerwyn Price makes major darts announcement as he steps back to put family first',
+    ])
+      expect(
+        notFootballOf(item({ headline, searched: true, filedTo: ['competition'] })),
+        headline,
+      ).toBe('other_sport');
+    // Football said beyond the shared names, or a club's or a player's story.
+    for (const headline of [
+      'Ex-Premier League footballer kicked out of World Darts Championship',
+      'Ex-Premier League star dragged out of World Darts Championship by security',
+      'Ex-Premier League ace kicked out of World Darts Championship',
+      'Premier League hardman spotted at the World Darts Championship',
+      'Former England star kicked out of the darts',
+      'Premier League boss swaps dugout for the darts',
+    ])
+      expect(
+        notFootballOf(item({ headline, searched: true, filedTo: ['competition'] })),
+        headline,
+      ).toBeNull();
+    expect(
+      notFootballOf(
+        item({
+          headline: 'Luke Littler would sacrifice world darts title for Man United survival',
+          filedTo: ['team'],
+        }),
+      ),
+    ).toBeNull();
+    // The word as a figure of speech, in a football publisher's own feed.
+    expect(
+      notFootballOf(
+        item({ headline: 'The title race is like darts now', filedTo: ['competition'] }),
+      ),
+    ).toBeNull();
+  });
+
   it('leaves out table football, which a search brought', () => {
     for (const headline of [
       'Parents of UK table football champion fear for his safety after ‘harrowing’ ICE arrest',

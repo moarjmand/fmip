@@ -108,6 +108,22 @@ describe('validateRegister', () => {
     expect(kept.ok && kept.value.display_name).toBe('می\u200Cخواهم');
   });
 
+  it('keeps the names of the site’s robots from a sign-up, in both fields (T-2364)', () => {
+    const kept = 'names that begin with this word are kept; choose another';
+    for (const [field, name] of [
+      ['username', 'agent_form'],
+      ['username', 'Agent7'],
+      ['display_name', 'Agent Form'],
+      ['display_name', 'ربات\u200Cفرم'],
+    ] as const) {
+      const result = validateRegister({ ...valid, [field]: name });
+      expect(result).toEqual({ ok: false, fields: { [field]: kept } });
+    }
+    expect(validateRegister({ ...valid, username: 'agentur', display_name: 'Agnes' }).ok).toBe(
+      true,
+    );
+  });
+
   it('normalises username and e-mail to lower case and trims the display name', () => {
     const result = validateRegister(valid);
 

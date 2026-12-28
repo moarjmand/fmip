@@ -421,6 +421,18 @@ export function isDeletedMember(username: string): boolean {
 }
 
 /**
+ * The username of one of the site's robots (D-610): `agent-form`. The database
+ * ties it to the kind of the account both ways -- no person's has a hyphen, no
+ * robot's is without `agent-` -- so whoever has the username knows a robot by
+ * it, and no answer needs a field of its own to say so (T-2365).
+ */
+export const ROBOT_USERNAME_PATTERN = /^agent-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function isRobotMember(username: string): boolean {
+  return ROBOT_USERNAME_PATTERN.test(username);
+}
+
+/**
  * The error body every `apps/api` endpoint uses. `fields` names the offending
  * request fields for validation and conflict errors.
  */

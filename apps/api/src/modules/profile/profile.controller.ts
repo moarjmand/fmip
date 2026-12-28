@@ -26,6 +26,7 @@ import {
   type ViewingTerritoryResponse,
 } from '@fmip/contracts';
 import type { FastifyRequest } from 'fastify';
+import { NAME_IS_KEPT } from '../../text/robot-name';
 import { IdentityService, SESSION_COOKIE, parseCookies } from '../identity/identity.service';
 import {
   type Validated,
@@ -119,6 +120,7 @@ export class ProfileController {
     const userId = await this.requireViewer(request);
     const own = await this.profiles.updateProfile(userId, unwrap(validateUpdateProfile(body)));
     if (own === null) throw new UnauthorizedException(UNAUTHENTICATED);
+    if (own === 'kept') return unwrap({ ok: false, fields: { display_name: NAME_IS_KEPT } });
     return own;
   }
 

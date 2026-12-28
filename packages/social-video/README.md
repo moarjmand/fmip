@@ -15,7 +15,7 @@ with logical properties only, no word of another prediction product, no picture 
 
 | Path                                    | What it is                                                                                                                                                                                                                                                                                                                           |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/scenes/kit.tsx` | `Canvas`, the easings, `Stage` (the light ground, direction, face), `Header` (the wordmark, what the clip is, the rule in the model's colour on its clips), `Where`, `nameSize`, `RunRule`. A team is its name in its own colour: never a crest or a picture (D-454 point 5). |
+| `src/scenes/kit.tsx` | `Canvas`, the easings, `Stage` (the light ground, direction, face), `Header` (the logo from `src/logo.ts`, what the clip is, the rule in the model's colour on its clips), `Where`, `nameSize`, `RunRule`. A team is its name in its own colour: never a crest or a picture (D-454 point 5). |
 | `src/scenes/steps.tsx` | The match as its score grew (T-2216, D-540): `Steps`, each side's line climbing a step a goal at its minute as the ninety minutes run, and `Scorers`, each appearing with its goal, marked as the result card marks them ("45+2′", "88′ pen.", "12′ o.g."). Given the whole list or not drawn at all. |
 | `src/scenes/hundred.tsx` | The model's three shares as a hundred squares (T-2216, D-540), twenty to a row, filling home, draw, away with the exact figures counting up under them. |
 | `src/colours.ts`, `src/story.ts` | The cards' colour rules and geometry (T-2215) written a second time: a club's ink kept to 4.5:1 on the light ground, the page's own ink without one or when two are too alike; the steps and the hundred squares. `colours.spec.ts` and `story.spec.ts` fail if they part from `apps/web/src/lib`. |
@@ -176,9 +176,9 @@ The same props give the same bytes.
 
 `--locale fa` draws the same composition with `dir="rtl"` and Vazirmatn (the variable face from
 `@fontsource-variable/vazirmatn`, the package the site uses). Looked at, frame by frame: the layout
-mirrors (the home side and the wordmark at the right, the bar filling from the right), the letters
+mirrors (the home side and the logo at the right, the bar filling from the right), the letters
 join and the zero-width non-joiners hold (`پیش‌بینی`, `خرم‌آباد`), the day is the Persian calendar's
-in Tehran time with Persian digits and the momayyez, and the Latin islands (the wordmark, the
+in Tehran time with Persian digits and the momayyez, and the Latin islands (the logo, the
 model's `name@version`, the kick-off time) stay left-to-right inside the right-to-left frame.
 
 Found and fixed in the spike: the three Persian figures overflowed the frame's edge in 9:16.
