@@ -1,6 +1,6 @@
 # File index
 
-Every file in the repository (3463), grouped by folder, with one line on
+Every file in the repository (3464), grouped by folder, with one line on
 what it is, taken from the file’s own header comment. **Generated** by
 `node scripts/file-index.mjs` — never edit by hand; rerun it after adding,
 moving or re-describing files. For *why* things are where they are and how
@@ -335,7 +335,7 @@ machine, `docs/18-handover.md`.
 - [`apps/web/src/app/sitemaps`](#appswebsrcappsitemaps) — 1
 - [`apps/web/src/app/social-card/[id]/card.png`](#appswebsrcappsocial-cardidcardpng) — 1
 - [`apps/web/src/app/social-videos/[id]/[file]`](#appswebsrcappsocial-videosidfile) — 1
-- [`apps/web/src/components`](#appswebsrccomponents) — 367
+- [`apps/web/src/components`](#appswebsrccomponents) — 368
 - [`apps/web/src/components/ui`](#appswebsrccomponentsui) — 27
 - [`apps/web/src/i18n`](#appswebsrci18n) — 9
 - [`apps/web/src/i18n/catalogues`](#appswebsrci18ncatalogues) — 9
@@ -4173,6 +4173,7 @@ machine, `docs/18-handover.md`.
 | `panel-social.tsx` | Reacting to a panel post, and following a contributor (blueprint 10.2, T-252). **Both of these are shown to any signed-in member, and to nobody else.** Not because approval is being checked — it is deliberately not — bu… |
 | `panels-admin.spec.ts` | Featured matches on the web (T-613): open and close a discussion with a reason, over T-253's API. |
 | `panels-admin.tsx` | Featured matches (blueprint 10.2, T-613): which fixtures have a public discussion, who opened it and why, and opening or closing one with a reason. |
+| `phone-figures.tsx` | A wide table's lesser figures on a phone (T-2285, D-573): under the row's name, each behind its column's word, so the two columns the reader came for fit on the screen. |
 | `pick-control.spec.tsx` | The pick control's four states (T-1738, D-359): nothing chosen, chosen by a guest, saved for a member, locked after kick-off -- each as markup a server renders, with the chosen outcome exposed to assistive technology an… |
 | `pick-control.tsx` | The pick control (T-1738, D-359; the board's `PickControl`): one component for every place a pick starts -- the matches page's panel and sheet, and, wired by their own tasks, the match page, a team's next-match card and… |
 | `pick-form.spec.tsx` | A refused field's error is tied to its control (T-2032, des-2026-12-06-02): the controls are the server's markup, so the form marks them after each answer. |
