@@ -70,6 +70,12 @@ export function MemberModerationHistoryView({
 }) {
   return (
     <div className="flex flex-col gap-8">
+      {isRobotMember(history.username) && (
+        <p className="text-sm" data-testid="moderation-history-robot">
+          Robot of the site, not a member: it is hidden on the agents console, never warned or
+          restricted here.
+        </p>
+      )}
       <section className="flex flex-col gap-2" data-testid="moderation-history-sanctions">
         <h2 className="text-lg font-semibold">Restrictions</h2>
         {history.sanctions.length === 0 ? (

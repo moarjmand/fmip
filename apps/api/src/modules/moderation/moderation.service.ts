@@ -543,7 +543,7 @@ export class ModerationService {
     if (subject === null) return { ok: false, reason: 'unknown_subject' };
     // Nobody decides their own case (sec-2026-12-08-04).
     if (subject.id === moderatorId) return { ok: false, reason: 'self' };
-    // A robot is hidden or corrected on the console, never warned or restricted
+    // A robot is hidden on the console, never warned or restricted here
     // (D-650); the database refuses it a sanction too.
     const allowed: readonly ModerationOutcome[] = ROBOT_OUTCOMES;
     if (isRobotMember(subject.username) && (!allowed.includes(body.outcome) || item !== null)) {
