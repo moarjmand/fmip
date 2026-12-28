@@ -23,7 +23,6 @@
   "shell.manifest.description": "Football match intelligence: live scores, match centre, forecasts and predictions.",
   "shell.meta.description": "A forecast model that shows its record in public. Live football scores, match centres and the model’s published accuracy, match by match.",
   "brand.line": "A forecast model that shows its record in public.",
-  "home.brandLine.link": "See the record",
   "shell.nav.primary": "Primary",
   "shell.register": "Create account",
   "shell.language": "Language",

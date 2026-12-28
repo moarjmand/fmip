@@ -13,6 +13,8 @@ import type { TriageGroup } from './triage';
 import { useT } from '#console-t';
 import { plural, type ConsoleT, type Words } from '@/lib/console-lang';
 import { Own } from './own';
+import { direction } from './markdown';
+import { useWordedNow } from './lang-context';
 
 /**
  * A finding's triage, on its row and on its own page (T-1908, D-456 point 2).
@@ -215,6 +217,7 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
   }, [state]);
 
   const { pending } = view;
+  const worded = useWordedNow(state);
   // The success line belongs to the command that waits (or to its withdrawal); once the
   // snapshot has moved on it would be an old sentence about a new state.
   const done =
@@ -350,10 +353,10 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
             <p className="mt-1 text-muted">
               {t(
                 <>
-                  دلیل: <bdi dir="auto">{view.reason}</bdi>
+                  دلیل: <bdi dir={direction(view.reason)}>{view.reason}</bdi>
                 </>,
                 <>
-                  Reason: <bdi dir="auto">{view.reason}</bdi>
+                  Reason: <bdi dir={direction(view.reason)}>{view.reason}</bdi>
                 </>,
               )}
             </p>
@@ -539,13 +542,13 @@ export function FindingTriage({ view, labelledBy }: { view: TriageView; labelled
       )}
 
       <div ref={outcome} tabIndex={-1} className="outline-none focus-visible:outline-none">
-        {state.error !== null && (
+        {worded && state.error !== null && (
           <p role="alert" className="rounded-tile border border-danger p-2 text-danger">
             {state.error}
           </p>
         )}
         <p role="status" aria-live="polite" className="text-success">
-          {state.error === null && done}
+          {worded && state.error === null && done}
         </p>
       </div>
     </div>

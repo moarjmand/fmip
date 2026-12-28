@@ -3,21 +3,18 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The search field keeps its word whole beside a long handle (T-1991). In
- * the console at 1440px, `@shots_editor` in the member's menu took the room
- * the field needed and its placeholder read "Searc": the field was what gave
- * way, down to its icon, while the handle kept its full width. Now, beside
- * a member's menu, the field never goes below 7.5rem: its icon, its word
- * whole ("Search", «جستجو») and the room Chrome keeps for a search field's
- * clear button. The handle gives way instead, cut with an ellipsis, the whole
- * of it in the title of its own left-to-right isolate. A guest's row, where
- * nothing else gives way, keeps the field that shrinks to its icon
- * (rev-2026-11-30-08). Held to the source, since it is CSS alone (as
- * `site-header-sticky.spec.ts` is); the widths themselves were measured on
- * the built site (docs/04-tasks-launch.md, T-1991).
+ * The header's row at its tightest: search, and a long handle (T-1991,
+ * T-2400, D-630). Search takes a magnifier's 44px at rest and opens to 18rem
+ * over the nav's end when it has the focus, so the row leaves it no room and
+ * its word is never cut ("Searc", beside `@shots_editor` at 1440px); a long
+ * handle is what gives way, cut with an ellipsis, the whole of it in the
+ * title of its own left-to-right isolate. Held to the source, since it is
+ * CSS alone (as `site-header-sticky.spec.ts` is); the widths themselves are
+ * measured in a browser (`tests/e2e/header-row.spec.ts`).
  */
 
 const HEADER = readFileSync(join(__dirname, 'site-header.tsx'), 'utf8');
+const BRAND = readFileSync(join(__dirname, '..', 'app', 'brand', 'brand.css'), 'utf8');
 
 /** The opening tag `<name ...>` that starts at `start`, its braces balanced. */
 function openingTag(start: number): string {
@@ -60,24 +57,14 @@ const ACCOUNT = tagWith('details', MENU);
 const SUMMARY = tagAfter('summary', MENU);
 const HANDLE = tagAfter('bdi', MENU);
 
-/** The search form's classes for a guest and for a member: one shared list and one ternary on `me`. */
-function searchClasses(): { shared: string[]; guest: string[]; member: string[] } {
-  const found = /className=\{`([^`$]*)\$\{\s*me === null \? '([^']*)' : '([^']*)'\s*\}`\}/.exec(
-    SEARCH,
-  );
-  expect(found, SEARCH).not.toBeNull();
-  const words = (text: string | undefined) => (text ?? '').split(/\s+/).filter(Boolean);
-  const shared = words(found?.[1]);
-  return {
-    shared,
-    guest: [...shared, ...words(found?.[2])],
-    member: [...shared, ...words(found?.[3])],
-  };
+/** The declarations of brand.css's rule with exactly this selector. */
+function rule(selector: string): string {
+  const at = BRAND.indexOf(`\n${selector} {`);
+  expect(at, selector).toBeGreaterThan(-1);
+  return BRAND.slice(BRAND.indexOf('{', at) + 1, BRAND.indexOf('}', at)).trim();
 }
 
-const floorAndBasis = (list: string[]) => list.filter((c) => /^xl:(min-w|basis)-/.test(c)).sort();
-
-describe("the header's search field beside a long handle (T-1991)", () => {
+describe("the header's search field beside a long handle (T-1991, T-2400)", () => {
   it('reads the member menu button and the handle in it', () => {
     const at = HEADER.indexOf(HANDLE);
     expect(HEADER.indexOf(SUMMARY)).toBeLessThan(at);
@@ -85,26 +72,28 @@ describe("the header's search field beside a long handle (T-1991)", () => {
     expect(HEADER.indexOf('</summary>', HEADER.indexOf(SUMMARY))).toBeGreaterThan(at);
   });
 
-  it("keeps a member's field at least 7.5rem wide from 1280px: its basis is that minimum", () => {
-    const { shared, member } = searchClasses();
-    expect(member).toEqual(
-      expect.arrayContaining(['xl:min-w-30', 'xl:basis-30', 'xl:grow', 'xl:max-w-64']),
-    );
-    // No other floor or basis beside it: the field no longer shrinks to its icon.
-    expect(floorAndBasis(member)).toEqual(['xl:basis-30', 'xl:min-w-30']);
-    // The floor and basis are only in the branches, never in the shared list.
-    expect(floorAndBasis(shared)).toEqual([]);
+  it('takes 44px at rest and never shrinks, for a guest and a member alike', () => {
+    expect(rule('.site-search-slot')).toContain('flex: none;');
+    expect(rule('.site-search-slot')).toContain('inline-size: 2.75rem;');
+    // No branch on who is reading: the row is the same for both.
+    expect(SEARCH).not.toContain('me ===');
     // A field only from 1280px; below it search is the link (`nav-search`).
-    expect(shared).toEqual(expect.arrayContaining(['hidden', 'xl:flex']));
+    expect(HEADER).toContain('<div className="site-search-slot hidden xl:ms-auto xl:block">');
   });
 
-  it("leaves a guest's field as it was: it still shrinks to its icon (rev-2026-11-30-08)", () => {
-    const { guest } = searchClasses();
-    expect(floorAndBasis(guest)).toEqual(['xl:basis-64', 'xl:min-w-11']);
-    expect(guest).toEqual(
-      expect.arrayContaining(['site-search', 'hidden', 'xl:ms-auto', 'xl:flex', 'xl:max-w-64']),
-    );
-    expect(guest).toContain('xl:grow');
+  it('opens to 18rem with the focus, over the row and not in it', () => {
+    expect(rule('.site-search')).toContain('position: absolute;');
+    expect(rule('.site-search:focus-within')).toBe('inline-size: 18rem;');
+  });
+
+  it('shows no cut word at rest: the magnifier covers the whole of the box', () => {
+    // The input's own room starts where the 44px box ends, its hairline counted.
+    expect(rule('.site-search-input')).toContain('padding-inline: calc(2.75rem - 2px) 0;');
+  });
+
+  it('clips nothing: the suggestions hang from the label', () => {
+    expect(rule('.site-search > label')).not.toContain('overflow');
+    expect(rule('.site-search')).not.toContain('overflow');
   });
 
   it('lets the handle give way in the bar: the menu may shrink below its content from 1024px', () => {
